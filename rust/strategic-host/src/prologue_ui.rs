@@ -15,8 +15,6 @@ use wwo_map_lab::formal_character::{
 
 pub const CHAPTER_FADE: std::time::Duration = std::time::Duration::from_millis(1);
 pub const SCENE_SIZE: [u32; 2] = [1672, 941];
-const INK: [u8; 4] = [54, 33, 22, 255];
-const FAINT_INK: [u8; 4] = [94, 67, 48, 255];
 
 const SCENE_POLITIES: [&str; 6] = [
     "state:country_fra",
@@ -104,12 +102,9 @@ pub struct Draft {
 }
 
 impl Draft {
-    pub fn new_for_opening(
-        country: usize,
-        polity_id: String,
-        place: String,
-        language: Option<Language>,
-    ) -> Self {
+    pub fn new_for_opening(country: usize, opening: &Opening) -> Self {
+        let polity_id = opening.id.clone();
+        let language = opening.language;
         let pickable = opening_pickable_traits();
         let mut selected_tags = if language.is_some() {
             vec!["poor_laborer".to_owned(), "literate".to_owned()]
@@ -118,21 +113,25 @@ impl Draft {
         };
         let mut starter = StarterItem::Cash;
         let mut golden_finger = GoldenFinger::InsightFulcrum;
-        let mut remember_last = true;
-        let mut chosen_place = place;
+        let saved = QuickOpeningConfig::load_preferences();
+        let remember_last = saved.as_ref().is_none_or(|cfg| cfg.remember_last);
+        let mut chosen_place = opening.sites.iter().find(|site| site.unavailable.is_none())
+            .map(|site| site.id.clone()).unwrap_or_default();
 
-        if let Some(saved) = QuickOpeningConfig::load_remembered() {
-            remember_last = saved.remember_last;
+        if let Some(saved) = saved.filter(|cfg| cfg.remember_last) {
             starter = saved.starter;
             golden_finger = saved.golden_finger;
-            if !saved.polity.is_empty() && saved.polity == polity_id && !saved.place.is_empty() {
+            if saved.polity == polity_id && opening.sites.iter()
+                .any(|site| site.id == saved.place && site.unavailable.is_none()) {
                 chosen_place = saved.place;
             }
-            let valid: Vec<String> = saved
-                .origin_tags
-                .into_iter()
-                .filter(|id| pickable.iter().any(|def| def.id == *id))
-                .collect();
+            let mut valid = Vec::new();
+            for id in saved.origin_tags {
+                if pickable.iter().any(|def| def.id == id) {
+                    add_tag_with_physical_exclusivity(&mut valid, &id);
+                    if valid.len() == 3 { break; }
+                }
+            }
             if valid.len() >= 2 {
                 selected_tags = valid;
             }
@@ -164,8 +163,9 @@ impl Draft {
         draft
     }
 
-    pub fn confirm(&self) -> bool {
-        true
+    pub fn site_index(&self, opening: &Opening) -> Option<usize> {
+        if self.polity_id != opening.id { return None; }
+        opening.sites.iter().position(|site| site.id == self.place && site.unavailable.is_none())
     }
 
     pub fn toggle_tag(&mut self, index: usize) {
@@ -307,7 +307,15 @@ pub(crate) fn scene_raster(index: usize) -> std::io::Result<Raster> {
     })
 }
 
-fn paper_choice(
+const ORIGIN_COLUMNS: usize = 5;
+
+pub(crate) fn quick_height() -> f32 {
+    let rows = opening_pickable_traits().len().div_ceil(ORIGIN_COLUMNS);
+    // Location, three headings, option rows and the launch buttons.
+    282. + 36. * rows as f32
+}
+
+fn quick_choice(
     skin: &formal_ui::Skin,
     surface: &mut Mesh,
     text: &mut Mesh,
@@ -321,13 +329,15 @@ fn paper_choice(
     let [x, y, w, h] = area;
     let theme = crate::skin1900::palette();
     crate::skin1900::button(surface, area, selected, command.is_some());
-    skin.paragraph(
+    let factor = (scale * 0.96).min((w - 10.) / skin.width(label, 0).max(1.));
+    skin.text_scaled(
         text,
         label,
         0,
-        [x + 6., y + 4., w - 12., h - 4.],
+        [x + 5., y + (h - 22. * factor) * 0.5, w - 9.],
         if command.is_some() { theme.ivory } else { theme.muted },
-        scale * 0.92,
+        factor,
+        false,
     );
     if let Some(command) = command {
         hits.push(Hit {
@@ -350,7 +360,6 @@ impl Display<'_> {
         world: &World,
     ) {
         let [width, height] = self.size.map(|n| n as f32);
-        let skin = self.skin;
         let image = &ART[scene_index(country, &draft.place)];
         let aspect = width * SCENE_SIZE[1] as f32 / (height * SCENE_SIZE[0] as f32);
         let [u, v] = [0.5 * aspect.min(1.), 0.5 / aspect.max(1.)];
@@ -358,10 +367,7 @@ impl Display<'_> {
 
         let margin = (width * 0.025).clamp(14., 48.);
         let card_w = (width * image.safe_width).clamp(430., 680.).min(width - 2. * margin);
-        let scale = (height / 660.).clamp(0.82, 1.08);
-        let row_h = 30. * scale;
-        let gap = 6. * scale;
-        let card_h = (470. * scale).min(height - 24.);
+        let card_h = (quick_height() + 34.).min(height - 24.);
         let [horizontal, vertical] = image.anchor;
         let card_x = (width * horizontal - if horizontal >= 0.5 { card_w } else { 0. })
             .clamp(margin, width - margin - card_w);
@@ -371,167 +377,119 @@ impl Display<'_> {
         crate::skin1900::rule(surface, card_x + 8., card_y + 5., card_w - 16.);
         crate::skin1900::rule(surface, card_x + 8., card_y + card_h - 6., card_w - 16.);
 
-        let left = card_x + 18.;
-        let inner = card_w - 36.;
-        let mut y = card_y + 14. * scale;
+        crate::skin1900::panel(surface, [card_x + 7., card_y + 7., card_w - 14., card_h - 14.]);
+        self.draw_quick_choices(surface, text, hits, draft, country, world,
+            [card_x + 18., card_y + 17., card_w - 36., card_h - 34.], false, None);
+    }
 
-        // Header + quick controls
-        skin.paragraph(text, "快速开局 · 1900", 1, [left, y, inner * 0.48, 30. * scale], INK, 1.05 * scale);
-        let rand_w = 88. * scale;
-        let rem_w = 112. * scale;
-        paper_choice(
-            skin, surface, text, hits,
-            [card_x + card_w - 18. - rand_w - rem_w - 6., y, rand_w, row_h],
-            "一键随机",
-            Some(Command::PrologueRandom),
-            false,
-            scale,
-        );
-        paper_choice(
-            skin, surface, text, hits,
-            [card_x + card_w - 18. - rem_w, y, rem_w, row_h],
-            if draft.remember_last { "记住上次：开" } else { "记住上次：关" },
-            Some(Command::PrologueToggleRemember),
-            draft.remember_last,
-            scale,
-        );
-        y += row_h + 12. * scale;
-
-        // Section 1: Location & inherited ethnicity/culture tags
-        let polity_key = if draft.polity_id.is_empty() {
-            country.id.as_str()
-        } else {
-            draft.polity_id.as_str()
+    pub(crate) fn draw_quick_choices(
+        &self, surface: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>,
+        draft: &Draft, country: &Opening, world: &World,
+        [left, top, width, height]: lobby::Rect, busy: bool, nav: Option<&lobby::Selection>,
+    ) {
+        let skin = self.skin;
+        let theme = crate::skin1900::palette();
+        let scale = height / quick_height();
+        let row = 31. * scale;
+        let gap = 5. * scale;
+        let right = left + width;
+        let mut y = top;
+        let heading = |text: &mut Mesh, label: &str, y: f32, span: f32| {
+            let factor = (0.94 * scale).min((span - 1.) / skin.width(label, 0).max(1.));
+            skin.text_scaled(text, label, 0, [left, y, span], theme.gold, factor, false);
         };
-        let place_label = country
-            .sites
-            .iter()
-            .find(|site| site.id == draft.place)
-            .map_or(country.label.as_str(), |site| {
-                skin.opening_name(world, &site.id, &site.label)
-            });
-        let inherited = polity_default_tags(polity_key)
-            .into_iter()
-            .map(|id| trait_label_zh(&id).to_owned())
-            .collect::<Vec<_>>()
-            .join(" · ");
-        skin.paragraph(text, "1. 落点（自动继承民族/文化）", 0, [left, y, inner, 20. * scale], FAINT_INK, scale * 0.92);
-        y += 22. * scale;
-        let nav_w = 34. * scale;
-        paper_choice(skin, surface, text, hits, [left, y, nav_w, row_h], "<", Some(Command::PrologueCity(-1)), false, scale);
-        paper_choice(
-            skin, surface, text, hits,
-            [left + card_w - 36. - nav_w, y, nav_w, row_h],
-            ">",
-            Some(Command::PrologueCity(1)),
-            false,
-            scale,
-        );
-        let loc_text = format!("{} · {}  [{}]", country.label, place_label, inherited);
-        skin.paragraph(
-            text, &loc_text, 0,
-            [left + nav_w + 8., y + 5. * scale, inner - 2. * nav_w - 16., row_h],
-            INK, scale * 0.95,
-        );
-        y += row_h + 12. * scale;
-
-        // Section 2: Origin/background tags (2-3)
-        let pickable = opening_pickable_traits();
-        let cash_text = match draft.opening.family {
-            wwo_character_core::Family::Poor => "紧",
-            wwo_character_core::Family::Ordinary => "中",
-            wwo_character_core::Family::Wealthy => "宽",
+        let button = |surface: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>,
+                      area, label: &str, command: Option<Command>, selected| {
+            quick_choice(skin, surface, text, hits, area, label, command.filter(|_| !busy), selected, scale);
         };
-        let lit_text = if draft.opening.education == wwo_character_core::Education::ReadingLessons {
+        let inherited = polity_default_tags(&draft.polity_id).iter()
+            .map(|tag| trait_label_zh(tag)).collect::<Vec<_>>().join(" · ");
+        let random_w = 76. * scale;
+        let remember_w = 111. * scale;
+        let random_x = right - random_w - remember_w - gap;
+        heading(text, &format!("快速开局 · {inherited}"), y + gap, random_x - left - gap);
+        button(surface, text, hits, [random_x, y, random_w, row],
+            "一键随机", Some(Command::PrologueRandom), false);
+        button(surface, text, hits, [right - remember_w, y, remember_w, row],
+            if draft.remember_last { "记住上次 · 开" } else { "记住上次 · 关" },
+            Some(Command::PrologueToggleRemember), draft.remember_last);
+        y += row + 7. * scale;
+
+        let site = draft.site_index(country).map(|index| &country.sites[index]);
+        let location = site.map_or_else(|| "本国暂无可登记的出生地".to_owned(), |site| {
+            let name = skin.opening_name(world, &site.id, &site.label);
+            let district = site.path.last().map(|area| skin.opening_name(world, &area.id, &area.label));
+            match district {
+                Some(label) if label != name => format!("出生地 · {label} / {name}"),
+                _ => format!("出生地 · {name}"),
+            }
+        });
+        let arrow = 32. * scale;
+        button(surface, text, hits, [left, y, arrow, row], "<",
+            site.map(|_| Command::PrologueCity(-1)), false);
+        button(surface, text, hits, [left + arrow + gap, y, width - 2. * (arrow + gap), row],
+            &location, nav.filter(|_| !country.sites.is_empty()).map(|_| Command::Drawer),
+            nav.is_some_and(|nav| nav.drawer));
+        button(surface, text, hits, [right - arrow, y, arrow, row], ">",
+            site.map(|_| Command::PrologueCity(1)), false);
+        y += row + 10. * scale;
+
+        let funds = match draft.opening.family {
+            wwo_character_core::Family::Poor => "拮据",
+            wwo_character_core::Family::Ordinary => "普通",
+            wwo_character_core::Family::Wealthy => "宽裕",
+        };
+        let literacy = if draft.opening.education == wwo_character_core::Education::ReadingLessons {
             "识字"
-        } else {
-            "未识字"
-        };
-        let body_text = match draft.health {
+        } else { "未识字" };
+        let health = match draft.health {
             Some(OpeningHealth::Strong) => "强健",
             Some(OpeningHealth::OldInjury) => "旧伤",
             Some(OpeningHealth::ProlongedIllness) => "病弱",
             None => "常规",
         };
-        skin.paragraph(
-            text,
-            &format!("2. 出身标签（选 2–3 项，当前 {}）· 资金:{cash_text} · {lit_text} · {body_text}", draft.selected_tags.len()),
-            0, [left, y, inner, 20. * scale], FAINT_INK, scale * 0.92,
-        );
-        y += 22. * scale;
-        let cols = 5usize;
-        let pill_w = (inner - gap * (cols as f32 - 1.)) / cols as f32;
-        for (idx, def) in pickable.iter().enumerate() {
-            let r = idx / cols;
-            let c = idx % cols;
-            let selected = draft.selected_tags.iter().any(|id| id == &def.id);
-            paper_choice(
-                skin, surface, text, hits,
-                [left + c as f32 * (pill_w + gap), y + r as f32 * (row_h + gap), pill_w, row_h],
-                &def.label_zh,
-                Some(Command::PrologueTag(idx)),
-                selected,
-                scale,
-            );
+        heading(text, &format!("出身标签 · 已选 {} 项（选 2–3 项）  家境{funds} · {literacy} · {health}",
+            draft.selected_tags.len()), y, width);
+        y += 24. * scale;
+        let traits = opening_pickable_traits();
+        let stride = (width + gap) / ORIGIN_COLUMNS as f32;
+        for (i, def) in traits.iter().enumerate() {
+            let x = left + (i % ORIGIN_COLUMNS) as f32 * stride;
+            let top = y + (i / ORIGIN_COLUMNS) as f32 * (row + gap);
+            button(surface, text, hits, [x, top, stride - gap, row], &def.label_zh,
+                Some(Command::PrologueTag(i)), draft.selected_tags.contains(&def.id));
         }
-        let rows = pickable.len().div_ceil(cols);
-        y += rows as f32 * (row_h + gap) + 10. * scale;
+        y += traits.len().div_ceil(ORIGIN_COLUMNS) as f32 * (row + gap) + gap;
 
-        // Section 3: Starter Item (4 pick 1)
-        skin.paragraph(
-            text,
-            &format!("3. 起手物（4 选 1）· {}", draft.starter.summary_zh()),
-            0, [left, y, inner, 20. * scale], FAINT_INK, scale * 0.92,
-        );
-        y += 22. * scale;
-        let q_w = (inner - gap * 3.) / 4.;
-        for (idx, item) in StarterItem::ALL.into_iter().enumerate() {
-            paper_choice(
-                skin, surface, text, hits,
-                [left + idx as f32 * (q_w + gap), y, q_w, row_h],
-                item.label_zh(),
-                Some(Command::PrologueStarter(idx)),
-                draft.starter == item,
-                scale,
-            );
+        heading(text, &format!("起手物 · {}", draft.starter.summary_zh()), y, width);
+        y += 24. * scale;
+        let stride = (width + gap) / StarterItem::ALL.len() as f32;
+        for (i, item) in StarterItem::ALL.into_iter().enumerate() {
+            button(surface, text, hits, [left + i as f32 * stride, y, stride - gap, row],
+                item.label_zh(), Some(Command::PrologueStarter(i)), draft.starter == item);
         }
-        y += row_h + 12. * scale;
+        y += row + 10. * scale;
 
-        // Section 4: Golden Finger (4 pick 1)
-        skin.paragraph(
-            text,
-            &format!("4. 金手指（4 选 1）· {}", draft.golden_finger.summary_zh()),
-            0, [left, y, inner, 20. * scale], FAINT_INK, scale * 0.92,
-        );
-        y += 22. * scale;
-        for (idx, item) in GoldenFinger::ALL.into_iter().enumerate() {
-            paper_choice(
-                skin, surface, text, hits,
-                [left + idx as f32 * (q_w + gap), y, q_w, row_h],
-                item.label_zh(),
-                Some(Command::PrologueGolden(idx)),
-                draft.golden_finger == item,
-                scale,
-            );
+        heading(text, &format!("金手指 · {}", draft.golden_finger.summary_zh()), y, width);
+        y += 24. * scale;
+        let stride = (width + gap) / GoldenFinger::ALL.len() as f32;
+        for (i, item) in GoldenFinger::ALL.into_iter().enumerate() {
+            button(surface, text, hits, [left + i as f32 * stride, y, stride - gap, row],
+                item.label_zh(), Some(Command::PrologueGolden(i)), draft.golden_finger == item);
         }
+        y += row + 10. * scale;
 
-        // Footer
-        let foot = card_y + card_h - 44. * scale;
-        paper_choice(
-            skin, surface, text, hits,
-            [left, foot, 92. * scale, 32. * scale],
-            "返回",
-            Some(Command::PrologueBack),
-            false,
-            scale,
-        );
-        paper_choice(
-            skin, surface, text, hits,
-            [card_x + card_w - 18. - 120. * scale, foot, 120. * scale, 32. * scale],
-            "开始",
-            Some(Command::PrologueNext),
-            true,
-            scale,
-        );
+        crate::skin1900::rule(surface, left, y, width);
+        let footer = 34. * scale;
+        let foot = top + height - footer;
+        let half = (width - gap) * 0.5;
+        if nav.is_none() {
+            button(surface, text, hits, [left, foot, half, footer], "返回", Some(Command::PrologueBack), false);
+        } else if country.sovereign {
+            button(surface, text, hits, [left, foot, half, footer], "以任职人物开局", Some(Command::Officeholder), false);
+        }
+        let start = if nav.is_some() { Command::Enter } else { Command::PrologueNext };
+        button(surface, text, hits, [right - half, foot, half, footer],
+            "开始人生", site.map(|_| start), site.is_some());
     }
 }

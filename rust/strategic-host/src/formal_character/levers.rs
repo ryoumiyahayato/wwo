@@ -180,11 +180,14 @@ impl QuickOpeningConfig {
         Some(PathBuf::from(base).join("WWO").join("character_quick_opening_v2.json"))
     }
 
-    pub fn load_remembered() -> Option<Self> {
+    pub fn load_preferences() -> Option<Self> {
         let path = Self::remembered_path()?;
         let bytes = fs::read(path).ok()?;
-        let parsed: Self = serde_json::from_slice(&bytes).ok()?;
-        parsed.remember_last.then_some(parsed)
+        serde_json::from_slice(&bytes).ok()
+    }
+
+    pub fn load_remembered() -> Option<Self> {
+        Self::load_preferences().filter(|saved| saved.remember_last)
     }
 
     pub fn save_remembered(&self) {

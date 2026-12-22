@@ -982,6 +982,7 @@ impl NativeSession {
                         "consume_quantity":if consumable {Some(quantity.min(1000))} else {None}}))
         }).collect();
         let mut character = serde_json::to_value(world.character_for_player())?;
+        character["card"] = serde_json::to_value(crate::formal_ui::CharacterCard::read(world))?;
         character["settled_day"] = json!(clock.current_day());
         character["location"] = json!(world.character_location(&world.player().id).map(|location| {
             character_location_label(world, &location)

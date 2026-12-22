@@ -371,6 +371,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     let market_area=[(w-506.)/2.,83.,506.,44.];
     if ui.formal.hud.market_map {occupied.push(market_area);}
     ui.formal.reserve_compass_seals(&mut occupied);
+    occupied.extend(ui.formal.character_card_bounds());
     if ui.formal.population_debug {occupied.push(crate::pop_debug_ui::bounds(ui.size));}
     let card=place_card(ui.selected,ui.formal.hud.page==crate::formal_ui::Page::Map);
     let card=card.map(|object| {

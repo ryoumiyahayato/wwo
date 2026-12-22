@@ -335,23 +335,31 @@ impl ProfileLayout {
         directory: &Directory, nav: &Selection) -> Self
     {
         let [width, height] = size.map(|value| value as f32);
-        let w = (width * 0.34).clamp(305., 440.).min(width - 24.);
+        let quick = opening.is_some_and(|row| row.native);
+        let w = if quick { (width * 0.42).clamp(450., 620.) }
+            else { (width * 0.34).clamp(305., 440.) }.min(width - 24.);
         let x = width - w - 12.;
         let y = 14.;
         let title = polity_label(p, opening, skin.english());
         let title_width = w - 108.;
-        let title_height = skin.wrapped_lines(title, 1, title_width, 0.92).len().max(1) as f32 * 27.;
+        let title_height = if quick { 34. } else {
+            skin.wrapped_lines(title, 1, title_width, 0.92).len().max(1) as f32 * 27.
+        };
         let summary_y = y + (title_height + 24.).max(58.);
         let summary_width = w - 32.;
         let summary_lines = skin.wrapped_lines(opening_brief(p), 0, summary_width, 0.92).len();
-        let field_label = opening.and_then(|o| nav.path_label(o, world, skin));
-        let field_height = field_label.as_deref().map_or(30., |label|
-            (skin.wrapped_lines(label, 0, w - 64., 0.9).len() as f32 * 20. + 10.).max(30.));
+        let field_height = if quick {
+            crate::prologue_ui::quick_height().min((height - summary_y - 98.).max(1.))
+        } else {
+            opening.and_then(|o| nav.path_label(o, world, skin)).map_or(30., |label|
+                (skin.wrapped_lines(&label, 0, w - 64., 0.9).len() as f32 * 20. + 10.).max(30.))
+        };
         let reserve = if nav.drawer && width < 790. { 147. } else { 15. };
         let visible_lines = ((height - summary_y - field_height - 82. - reserve) / 21.).floor().max(1.) as usize;
+        let visible_lines = if quick { visible_lines.min(4) } else { visible_lines };
         let summary_height = summary_lines.min(visible_lines) as f32 * 21.;
         let field_y = summary_y + summary_height + if summary_lines > 0 { 10. } else { 0. };
-        let card = [x, y, w, field_y - y + field_height + if nav.site.is_some() { 42. } else { 72. }];
+        let card = [x, y, w, field_y - y + field_height + if quick { 10. } else if nav.site.is_some() { 42. } else { 72. }];
         let rows = opening.filter(|_| nav.drawer).map_or_else(Vec::new, |o| nav.rows(o, &directory.query, world, skin));
         let below = height - card[1] - card[3] - 20.;
         let side = nav.drawer && below < 172. && width >= 790.;
@@ -638,7 +646,7 @@ impl Display<'_> {
                     SelectionStage::Profile => {
                         if let Some(p) = world.polities.get(selection) {
                             self.opening_card(&mut panels, &mut text, &mut flags, &mut hits,
-                                p, state.and_then(|s| s.opening(p)), directory, &view, busy);
+                                p, state.and_then(|s| s.opening(p)), directory, &view, busy, draft);
                         }
                     }
                 }
@@ -736,6 +744,7 @@ impl Display<'_> {
     fn opening_card(
         &self, panels: &mut Mesh, text: &mut Mesh, flags: &mut Mesh, hits: &mut Vec<Hit>,
         polity: &Polity, opening: Option<&Opening>, directory: &Directory, view: &SelectionView<'_>, busy: bool,
+        draft: Option<&crate::prologue_ui::Draft>,
     ) {
         let nav = view.navigation;
         let layout = ProfileLayout::new(self.size, view.world, self.skin, polity, opening, directory, nav);
@@ -786,13 +795,17 @@ impl Display<'_> {
         }
         let say = |zh, en| self.skin.choose(zh, en);
         let title = polity_label(polity, opening, self.skin.english());
-        self.skin.paragraph(text, title, 1, layout.title, IVORY, 0.92);
+        self.skin.person_name(text, title, 1, layout.title, IVORY, 0.92);
         let [left, top, width, height] = layout.summary;
         let lines = self.skin.wrapped_lines(opening_brief(polity), 0, width, 0.92);
         let visible = (height / 21.).floor() as usize;
         let offset = nav.profile_scroll.min(lines.len().saturating_sub(visible));
         for (i, line) in lines.iter().skip(offset).take(visible).enumerate() {
             self.skin.paragraph(text, line, 0, [left, top + i as f32 * 21., width, 22.], IVORY, 0.92);
+        }
+        if let Some((draft, opening)) = draft.zip(opening).filter(|(draft, row)| row.native && draft.polity_id == row.id) {
+            self.draw_quick_choices(panels, text, hits, draft, opening, view.world, layout.field, busy, Some(nav));
+            return;
         }
         let has_sites = opening.is_some_and(|row| !row.sites.is_empty());
         let legacy = opening.is_some_and(|row| !row.native);
@@ -808,11 +821,7 @@ impl Display<'_> {
                 say("以任职人物开局","Play as officeholder"),(!busy).then_some(action(Command::Officeholder)),true);
         }
         let can_enter = !busy && (nav.site.is_some() || legacy);
-        let begin = if legacy {
-            say("开始", "Start")
-        } else {
-            say("开始人生序章", "Begin prologue")
-        };
+        let begin = say("开始", "Start");
         let button_width = (self.skin.width(begin, 0) + 30.).min((w-36.)*0.46);
         self.row(panels, text, hits, [x + w - 14. - button_width, y + h - 40., button_width, 29.],
             begin, can_enter.then_some(action(Command::Enter)), can_enter);
