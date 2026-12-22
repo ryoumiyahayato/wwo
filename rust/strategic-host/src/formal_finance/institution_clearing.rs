@@ -82,6 +82,10 @@ impl InitialWorld {
         if !allowed { return Err(invalid("票据或汇款缺少相应主体的经办授权")); }
         self.apply_private_finance_order(order)
     }
+    pub(in crate::formal_bootstrap) fn has_institution_clearing(&self, id: &str) -> bool {
+        self.finance.private_credit.clearings.contains_key(id)
+    }
+
     pub fn institution_reserves(&self, id: &str) -> Option<ReservePosition> {
         let bank=self.finance.private_credit.banks.get(id)?;
         let cash=bank.balance(&self.ledger)?;

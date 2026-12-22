@@ -598,6 +598,14 @@ impl InitialWorld {
         {
             return Err(invalid("扩建缺少必需建筑材料。"));
         }
+        // A mapped transfer expansion commissions a berth, not merely an
+        // operational slot. Refuse incomplete physical works before checkout.
+        if self.transport.has_berth_facility(segment) {
+            let minimum = i64::from(increase) * 1000;
+            if !materials.iter().any(|&(good, n)| good == "cement" && n >= minimum)
+                || !materials.iter().any(|&(good, n)| good == "steel" && n >= minimum / 2)
+            { return Err(invalid("码头泊位扩建缺少足量水泥或钢材。")); }
+        }
         let firm = self.organization(sponsor).and_then(|org| org.firm.as_deref())
             .ok_or_else(|| invalid("扩建组织没有运营账户。"))?;
         let payer = self.ledger.default_account(firm).ok_or_else(|| invalid("扩建付款账户不存在。"))?.account_id.to_owned();

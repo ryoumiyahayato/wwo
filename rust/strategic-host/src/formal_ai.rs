@@ -54,6 +54,8 @@ mod government;
 pub(crate) mod enterprise_lifecycle;
 #[path = "formal_ai/diplomacy.rs"]
 mod diplomacy;
+#[path = "formal_ai/autonomy.rs"]
+mod autonomy;
 
 // A four-week policy cycle. The stable roster spreads reviews across midnights;
 // the saved world day determines the next batch even for a pre-AI slot.
@@ -229,7 +231,9 @@ impl InitialWorld {
             let mut owners = self.collect_domestic_tax(area, day)?;
             for owner in &owners {
                 if !self.player_directs(owner) && reviewed.insert(owner.clone()) {
-                    self.review_government(owner, area, controlled.get(owner).map(Vec::as_slice).unwrap_or_default())?;
+                    let districts = controlled.get(owner).map(Vec::as_slice).unwrap_or_default();
+                    self.review_government(owner, area, districts)?;
+                    self.review_autonomous_minerals(owner, districts)?;
                     if !self.fiscal_standing(owner).is_some_and(|s| s.under_pressure)
                         && self.discretionary_cash(owner) > 0
                     {
@@ -244,6 +248,7 @@ impl InitialWorld {
             self.review_civic_upkeep(area, &owners)?;
         }
         self.review_diplomacy(day)?;
+        self.review_autonomous_logistics(day)?;
         crate::formal_bootstrap::step::mark("government_diplomacy");
         self.record_expansion_gaps();
         self.review_industrial_capital(batch)?;
@@ -273,6 +278,7 @@ impl InitialWorld {
             }
         }
         for id in &batch.enterprises {
+            self.review_merchant_remittance(id, day)?;
             let Some(org) = self.organization(id) else { continue };
             #[cfg(test)]
             audit::record_site_review(self, org);

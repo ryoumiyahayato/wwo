@@ -323,9 +323,27 @@ impl InitialWorld {
         scope.filter_entries(entries)
     }
 
-    fn resolve_mineral_sponsor_account(&self, sponsor: &str, mine_founding: bool) -> io::Result<(String, i64, &'static str)> {
+    fn resolve_mineral_sponsor_account(&self, sponsor: &str, actor: &str, district: AdminId,
+        mine_founding: bool,
+    ) -> io::Result<(String, i64, &'static str)> {
+        if actor != self.player {
+            // Political governments are registered independently of the city
+            // merchant/civic directory. Use the exact canonical treasury.
+            use crate::formal_ledger::Ledger;
+            if self.political_organization(sponsor).is_none()
+                || !self.serves_government(sponsor, actor) || self.player_directs(sponsor)
+                || self.administration().get(district).is_none_or(|row| row.contested
+                    || row.controlling_government_org_id.as_deref() != Some(sponsor))
+            { return Err(invalid("矿务委托没有现任地方主管授权。")); }
+            let key = super::market_party::OrgId::new(sponsor)?;
+            let treasury_id = Ledger::org_account_id(&key, true);
+            let treasury = self.ledger.org_account(&key).filter(|a| a.account_id == treasury_id)
+                .ok_or_else(|| invalid("矿务委托缺少已登记的国库账户。"))?;
+            return Ok((treasury.account_id.to_owned(), self.discretionary_cash(sponsor),
+                if mine_founding { "public_construction" } else { "research" }));
+        }
         if let Some(org) = self.organization(sponsor) {
-            if !self.player_alive() || !self.org_can_act(sponsor, &self.player,
+            if !self.player_alive() || !self.org_can_act(sponsor, actor,
                 crate::org_core::OrgAction::BorrowOrTransferAsset) {
                 return Err(invalid("矿务委托没有组织授权。"));
             }
@@ -348,7 +366,7 @@ impl InitialWorld {
             }
             return Err(invalid("sponsor organization has no spendable ledger account"));
         }
-        if sponsor != self.player || !self.player_alive() {
+        if sponsor != self.player || actor != self.player || !self.player_alive() {
             return Err(invalid("矿务委托没有付款人授权。"));
         }
         let acc = self
@@ -421,6 +439,13 @@ impl InitialWorld {
         commodity_id: &str,
         kind: MineralSurveyKind,
     ) -> io::Result<MineralOperationReceipt> {
+        let actor = self.player.clone();
+        self.dispatch_mineral_survey_as(sponsor, &actor, district, commodity_id, kind)
+    }
+
+    pub(in crate::formal_bootstrap) fn dispatch_mineral_survey_as(&mut self, sponsor: &str,
+        actor: &str, district: AdminId, commodity_id: &str, kind: MineralSurveyKind,
+    ) -> io::Result<MineralOperationReceipt> {
         let admin_u16 = district.index() as u16;
         let deep = matches!(kind, MineralSurveyKind::Deep);
         let required_hours = {
@@ -447,7 +472,7 @@ impl InitialWorld {
         let cost_centimes = (required_hours as i64)
             .checked_mul(SURVEY_CENTIMES_PER_HOUR)
             .ok_or_else(|| invalid("survey cost overflow"))?;
-        let (payer, available_cash, pay_kind) = self.resolve_mineral_sponsor_account(sponsor, false)?;
+        let (payer, available_cash, pay_kind) = self.resolve_mineral_sponsor_account(sponsor, actor, district, false)?;
         if available_cash < cost_centimes {
             return Err(invalid("insufficient funds for mineral survey"));
         }
@@ -497,6 +522,13 @@ impl InitialWorld {
         commodity_id: &str,
         target_capacity_milli: Option<u64>,
     ) -> io::Result<MineralOperationReceipt> {
+        let actor = self.player.clone();
+        self.invest_mineral_mine_as(sponsor, &actor, district, commodity_id, target_capacity_milli)
+    }
+
+    pub(in crate::formal_bootstrap) fn invest_mineral_mine_as(&mut self, sponsor: &str,
+        actor: &str, district: AdminId, commodity_id: &str, target_capacity_milli: Option<u64>,
+    ) -> io::Result<MineralOperationReceipt> {
         let admin_u16 = district.index() as u16;
         let (target, added, needs_ac) = {
             let mine = self
@@ -531,7 +563,7 @@ impl InitialWorld {
         let cost_centimes = (labor_hours as i64)
             .checked_mul(MINE_CENTIMES_PER_HOUR)
             .ok_or_else(|| invalid("mine investment cost overflow"))?;
-        let (payer, available_cash, pay_kind) = self.resolve_mineral_sponsor_account(sponsor, true)?;
+        let (payer, available_cash, pay_kind) = self.resolve_mineral_sponsor_account(sponsor, actor, district, true)?;
         if available_cash < cost_centimes {
             return Err(invalid("insufficient funds for mine investment"));
         }

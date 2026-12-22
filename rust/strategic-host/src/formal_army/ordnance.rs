@@ -173,6 +173,48 @@ impl InitialWorld {
         Ok((if local { n } else { 0 }, dispatched))
     }
 
+    /// AI may pre-position only missing equipment at a different service station.
+    /// Local depot stock is still issued by the ordinary daily procurement step.
+    pub(in crate::formal_bootstrap) fn preposition_depot_equipment(&mut self, id: &str) -> io::Result<()> {
+        let Some(a) = self.armies.units.get(id) else { return Ok(()); };
+        let Some(district) = self.deployed_district(a) else { return Ok(()); };
+        let Some(station) = self.depot_service_station(&a.government) else { return Ok(()); };
+        if self.administrative_opening.station_district(self.transport.network(), station)
+                .is_none_or(|origin| origin == district)
+            || self.army_unavailable_for_land(id) || !self.military_counter_public(a)
+            || a.destination.is_some() || self.armies.engaged(id)
+        { return Ok(()); }
+        let missing: Vec<_> = a.equipment_targets().into_iter().filter_map(|(good, required)| {
+            let held = a.ordnance.equipment_milli.get(&good).copied().unwrap_or(0)
+                .saturating_add(self.in_transit_army_milli(id, &good))
+                .saturating_add(self.unissued_army_freight_milli(id, &good));
+            (required > held).then(|| (good, required - held))
+        }).collect();
+        for (good, n) in missing {
+            let (_, dispatched) = self.supply_from_military_depot(id, &good, n)?;
+            // Leave the rest of the daily treasury budget to ordinary procurement.
+            if dispatched > 0 { break; }
+        }
+        Ok(())
+    }
+
+    /// A physically separate recruiting district is required; an AI order must
+    /// use the same paid passenger transit as the explicit command.
+    pub(in crate::formal_bootstrap) fn paid_replacement_need(&self, id: &str) -> Option<u64> {
+        let a = self.armies.units.get(id)?;
+        let receiving = self.deployed_district(a)?;
+        let origin = self.transport.network().routing_node(&a.recruiting_place)?;
+        let terminal = self.controlled_logistics_station(&a.government, receiving, a.point)?;
+        if origin == terminal || a.destination.is_some() || self.armies.engaged(id)
+            || self.army_unavailable_for_land(id) || a.condition.shortage_days != 0
+            || a.condition.unpaid_wages_centimes != 0
+        { return None; }
+        // Wounded already on the roll define the temporary replacement need;
+        // consider at most one small, fully paid passenger booking per review.
+        let n = a.condition.wounded.min(a.strength / 20).min(12);
+        (n > 0).then_some(n)
+    }
+
     // No stock is an ordinary shortage. A malformed local offer is not: reject
     // that lot, leave its stock/cash untouched and expose the reason via the
     // host's diagnostic report. Other suppliers and the daily close may proceed.

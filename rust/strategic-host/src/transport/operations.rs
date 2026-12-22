@@ -236,6 +236,10 @@ pub struct OperationsState {
     // profiles, including the initial value needed by older paid contracts.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     installed_capacity: BTreeMap<String, Vec<u32>>,
+    // Completed additional berths, a bounded counter per physical transfer
+    // edge. A legacy track-capacity upgrade did not purchase an extra berth.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    installed_berths: BTreeMap<String, u32>,
     #[serde(default, skip_serializing_if = "fleet::Fleet::empty")]
     fleet: fleet::Fleet,
     reservations: BTreeMap<u64, Reservation>,
@@ -243,7 +247,7 @@ pub struct OperationsState {
 
 impl Default for OperationsState {
     fn default() -> Self {
-        Self { fleet: Default::default(), next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), installed_capacity: BTreeMap::new(), reservations: BTreeMap::new() }
+        Self { fleet: Default::default(), next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), installed_capacity: BTreeMap::new(), installed_berths: BTreeMap::new(), reservations: BTreeMap::new() }
     }
 }
 
@@ -548,7 +552,16 @@ impl Operations {
         }
         let freight_catchments = Self::freight_catchments(sources, &network);
         let steam = SteamFreightTable::load()?;
-        let (berth_edges, berth_pools) = steam.bind_berths(&network)?;
+        let (berth_edges, mut berth_pools) = steam.bind_berths(&network)?;
+        for (edge, &extra) in &state.installed_berths {
+            let key = network.segment_ids.get(edge).and_then(|index| berth_edges.get(index))
+                .ok_or_else(|| invalid("存档泊位没有对应装卸线路。"))?;
+            if extra == 0 || state.installed_capacity.get(edge)
+                .is_none_or(|levels| u64::from(extra) >= levels.len() as u64)
+            { return Err(invalid("存档扩建泊位无对应的竣工记录。")); }
+            let pool = berth_pools.get_mut(key).expect("bound port berth pool");
+            pool.slots = pool.slots.checked_add(extra).ok_or_else(|| invalid("存档港口泊位数超限。"))?;
+        }
         let mut operations = Self { steam, berth_edges, berth_pools, aboard: vec![[0; 4]; network.segments.len()], calendars: (0..network.segments.len()).map(|_| CapacityCalendar::default()).collect(), network, freight_technology, state, incoming, trade_events: BTreeSet::new(), bulk_routes: Default::default(), bulk_trees: BTreeMap::new(), merchant_trees: BTreeMap::new(), fleet_limits: Vec::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, freight_booking_revision: 0, now };
         operations.restore_fleet(now)?;
         if operations.state.next_id == 0 {
@@ -698,6 +711,9 @@ impl Operations {
         if !Self::expandable(edge) || self.network.catalogue.retired_access.contains(&edge.id) || increase == 0 {
             return Err(invalid("只有在用铁路线和港口装卸线可增加安装运力。"));
         }
+        if self.berth_edges.get(&self.network.segment_ids[id])
+            .is_some_and(|key| self.berth_pools[key].slots == u32::MAX)
+        { return Err(invalid("扩建后的港口泊位数超限。")); }
         edge.profile.capacity_units.checked_add(increase).filter(|&n| n <= i32::MAX as u32)
             .ok_or_else(|| invalid("扩建后的安装运力超限。"))
     }
@@ -711,6 +727,11 @@ impl Operations {
         segment.profile.capacity_units = capacity;
         let id = segment.id.clone();
         self.state.installed_capacity.entry(id.clone()).or_insert_with(|| vec![previous]).push(capacity);
+        if let Some(key) = self.berth_edges.get(&index) {
+            self.berth_pools.get_mut(key).expect("bound port berth pool").slots += 1;
+            *self.state.installed_berths.entry(id.clone()).or_default() += 1;
+        }
+
         let access = self.state.restrictions.get(&id).copied().unwrap_or(SegmentAvailability {
             open: !self.state.closed.contains(&id), capacity_units: capacity, cause: None,
         });
@@ -722,6 +743,25 @@ impl Operations {
         self.invalidate_freight_access();
         self.freight_rates.get_mut().unwrap().clear();
         self.freight_booking_revision = self.freight_booking_revision.wrapping_add(1);
+    }
+
+    pub(crate) fn expansion_basis(&self, id: &str) -> Option<(u32, usize)> {
+        let edge = self.network.segment(id)?;
+        Some(self.state.installed_capacity.get(id).map_or((edge.profile.capacity_units, 0),
+            |levels| (levels[0], levels.len() - 1)))
+    }
+
+    pub(crate) fn has_berth_facility(&self, id: &str) -> bool {
+        self.network.segment_ids.get(id).is_some_and(|index| self.berth_edges.contains_key(index))
+    }
+
+    pub(crate) fn berth_pool_busy(&self, id: &str) -> bool {
+        let Some(pool) = self.network.segment_ids.get(id).and_then(|i| self.berth_edges.get(i))
+            .and_then(|key| self.berth_pools.get(key)) else { return false; };
+        let index = pool.bookings.changes.partition_point(|&(minute, _)| minute <= self.now);
+        index.checked_sub(1).is_some_and(|i| {
+            pool.bookings.changes[i].1[0] >= i64::from(pool.slots)
+        })
     }
 
     fn directional_limits(&self, segment: &str, from: &str, nominal: u32) -> ServiceCapacity {

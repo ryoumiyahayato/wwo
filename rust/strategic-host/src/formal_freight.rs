@@ -2011,6 +2011,10 @@ impl InitialWorld {
             .fold(depot, |sum, (_,o)| sum.saturating_add(o.milli))
     }
 
+    pub(in crate::formal_bootstrap) fn unissued_army_freight_milli(&self, army: &str, good: &str) -> i64 {
+        self.freight.delivered.get(army).and_then(|stock| stock.get(good)).copied().unwrap_or(0)
+    }
+
     pub(crate) fn take_army_allocation(&mut self, army: &str, good: &str, limit: i64) -> i64 {
         let Some(stock) = self.freight.delivered.get_mut(army) else { return 0 };
         let Some(q) = stock.get_mut(good) else { return 0 };
