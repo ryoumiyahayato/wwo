@@ -747,8 +747,23 @@ impl MarketBook {
             world.population.journal_revision(), world.service.cohort_revision(), world.migration.revision)
     }
 
-    pub(in crate::formal_bootstrap) fn ethos_district(&self, pool: &str) -> Option<AdminId> {
-        self.pool_districts.get(pool).copied()
+    /// Project current census residents through the same market and district
+    /// apportionment as the daily population book, without mutating it.
+    pub(in crate::formal_bootstrap) fn district_resident_portions(
+        &self, pool: &str, primary: &String, residents: u64, named: u64,
+    ) -> BTreeMap<AdminId, u64> {
+        let mut portions = BTreeMap::new();
+        for (center, count, _) in self.resident_portions(pool, primary, residents, named) {
+            if count == 0 { continue; }
+            if let Some(rows) = self.district_shares.get(pool).and_then(|markets| markets.get(center)) {
+                for (id, n) in alignment::district_portions(count, rows).filter(|&(_, n)| n > 0) {
+                    *portions.entry(id).or_default() += n;
+                }
+            } else if let Some(&id) = self.pool_districts.get(pool) {
+                *portions.entry(id).or_default() += count;
+            }
+        }
+        portions
     }
 
     pub(in crate::formal_bootstrap) fn collect_population(&mut self, world: &InitialWorld) {

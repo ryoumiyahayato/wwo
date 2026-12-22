@@ -205,6 +205,10 @@ impl Population {
         &self.ethos
     }
 
+    pub(crate) fn begin_ethos_month(&mut self, month: i64) -> bool {
+        self.ethos.begin_month(month)
+    }
+
     pub(crate) fn review_ethos(&mut self, pool: &str, target: &ethos::EthosProfile) {
         if self.resident_pool(pool).is_some_and(|n| n > 0) {
             self.ethos.monthly_review(pool, target);

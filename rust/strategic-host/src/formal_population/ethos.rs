@@ -1,5 +1,8 @@
 //! Sparse social dispositions. No output, labour, or material coefficients.
-use crate::resource_geography::DistrictNaturalTraits;
+use crate::{
+    org_core::ethos_bridge::OrganizationSocialSignals,
+    resource_geography::{Coverage, DistrictNaturalTraits},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -75,6 +78,36 @@ pub enum SocialTraitAxis {
     Mobility,
 }
 
+impl SocialTraitAxis {
+    /// Central band of the axis, inclusive. These are simulation thresholds,
+    /// not historical measurements or productivity modifiers.
+    fn central_band(self) -> (Bp, Bp) {
+        use SocialTraitAxis::*;
+        let width = match self {
+            CivicOrganization => 500,
+            MarketConsumption => 600,
+            CivicMobilization => 450,
+            PrecautionarySaving => 425,
+            Mobility => 650,
+        };
+        (Bp(Bp::NEUTRAL.get() - width), Bp(Bp::NEUTRAL.get() + width))
+    }
+
+    fn band(self, value: Bp) -> i8 {
+        let (lower, upper) = self.central_band();
+        if value < lower { -1 } else if value > upper { 1 } else { 0 }
+    }
+
+    fn monthly_rate(self, current: Bp, target: Bp) -> Bp {
+        let base = RegionalEthosRule::MONTHLY_RATE.get();
+        match (self.band(current), self.band(target)) {
+            (a, b) if a != 0 && b != 0 && a != b => Bp(base + 200),
+            (a, b) if a != 0 && a == b => Bp(base - 200),
+            _ => RegionalEthosRule::MONTHLY_RATE,
+        }
+    }
+}
+
 const AXES: [SocialTraitAxis; 5] = [
     SocialTraitAxis::CivicOrganization,
     SocialTraitAxis::MarketConsumption,
@@ -121,8 +154,15 @@ impl EthosProfile {
     }
 
     pub fn converge(&mut self, target: &Self, rate: Bp) {
+        self.converge_with(target, |_, _, _| rate);
+    }
+
+    fn converge_with(&mut self, target: &Self, rate: impl Fn(SocialTraitAxis, Bp, Bp) -> Bp) {
         for axis in AXES {
-            self.set(axis, Bp(integer_converge_u16(self.axis(axis).get(), target.axis(axis).get(), rate)));
+            let current = self.axis(axis);
+            let goal = target.axis(axis);
+            let next = integer_converge_u16(current.get(), goal.get(), rate(axis, current, goal));
+            self.set(axis, Bp(next));
         }
     }
 }
@@ -157,6 +197,16 @@ pub struct SocialBehaviorModifiers {
     pub mobility: Bp,
 }
 
+impl SocialBehaviorModifiers {
+    /// Organization policy reads social tendencies, never output or labour multipliers.
+    pub const fn organization_signals(self) -> OrganizationSocialSignals {
+        OrganizationSocialSignals::new(
+            self.civic_organization, self.civic_mobilization,
+            self.precautionary_saving, self.mobility,
+        )
+    }
+}
+
 impl EthosProfile {
     pub fn social_behavior_modifiers(&self) -> SocialBehaviorModifiers {
         SocialBehaviorModifiers {
@@ -181,61 +231,169 @@ impl RegionalEthosRule {
     pub const MONTHLY_RATE: Bp = Bp(600);
 
     pub fn target(self, district: Option<&DistrictNaturalTraits>) -> EthosProfile {
+        self.target_with_geography(EthosGeography::weighted(district.into_iter().map(|row| (row, 1))))
+    }
+
+    pub(crate) fn target_with_geography(self, geography: EthosGeography) -> EthosProfile {
         use SocialTraitAxis::*;
         let centered = |value: Option<Bp>| i32::from(value.unwrap_or(Bp::NEUTRAL).get()) - 5_000;
-        let quantize = |value: Option<f64>| {
-            value.filter(|f| (0.0..=1.0).contains(f))
-                .map(|f| Bp((f * f64::from(SCALE)).round() as u16))
-        };
+        let observed = |value: Option<Bp>| i32::from(value.unwrap_or(Bp::ZERO).get());
         let urban = centered(self.urban_share);
         let literacy = centered(self.literacy_share);
-        let industrial = centered(self.industrial_share);
-        let coast = centered(quantize(district.and_then(|d| d.coastal_fraction)));
-        let crops = centered(quantize(district.and_then(|d| d.cropland_fraction)));
+        // Zero measured activity and missing evidence both mean no positive
+        // signal, not that the region falls below an assumed 50% baseline.
+        let urban_contact = observed(self.urban_share);
+        let industrial = observed(self.industrial_share);
+        let coast = observed(geography.coastal);
+        let crops = observed(geography.cropland);
         EthosProfile::from_axes([
             (CivicOrganization, literacy / 5 + urban / 10),
-            (MarketConsumption, urban / 6 + industrial / 8 + coast / 16),
+            (MarketConsumption, urban_contact / 6 + industrial / 8 + coast / 16),
             (CivicMobilization, literacy / 8 + urban / 10),
             (PrecautionarySaving, crops / 8 - industrial / 10),
-            (Mobility, coast / 8 + urban / 8 + industrial / 10),
+            (Mobility, coast / 8 + urban_contact / 8 + industrial / 10),
         ].map(|(axis, deviation)| (axis, Bp((5_000 + deviation) as u16))))
     }
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(transparent)]
-pub struct PopulationEthosState(BTreeMap<String, EthosProfile>);
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct EthosGeography {
+    coastal: Option<Bp>,
+    cropland: Option<Bp>,
+}
+
+impl EthosGeography {
+    pub(crate) fn weighted<'a>(rows: impl IntoIterator<Item = (&'a DistrictNaturalTraits, u64)>) -> Self {
+        let mut totals = [(0_u128, 0_u128); 2];
+        for (row, residents) in rows {
+            if residents == 0 || !matches!(row.coverage, Coverage::Resource | Coverage::ResourcePoint | Coverage::ZeroMapped) {
+                continue;
+            }
+            for ((sum, weight), share) in totals.iter_mut().zip([row.coastal_fraction, row.cropland_fraction]) {
+                let Some(share) = share.filter(|v| (0.0..=1.0).contains(v)) else { continue };
+                let bp = (share * f64::from(SCALE)).round() as u16;
+                *sum += u128::from(bp) * u128::from(residents);
+                *weight += u128::from(residents);
+            }
+        }
+        let [coastal, cropland] = totals.map(|(sum, weight)| {
+            (weight > 0).then(|| Bp(((sum + weight / 2) / weight) as u16))
+        });
+        Self { coastal, cropland }
+    }
+}
+
+const fn unsettled_month() -> i64 { -1 }
+fn is_unsettled_month(month: &i64) -> bool { *month == unsettled_month() }
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(from = "EthosSave")]
+pub struct PopulationEthosState {
+    profiles: BTreeMap<String, EthosProfile>,
+    #[serde(default = "unsettled_month", skip_serializing_if = "is_unsettled_month")]
+    last_settled_month: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum EthosSave {
+    Current(EthosSaveCurrent),
+    Legacy(BTreeMap<String, EthosProfile>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EthosSaveCurrent {
+    profiles: BTreeMap<String, EthosProfile>,
+    #[serde(default = "unsettled_month")]
+    last_settled_month: i64,
+}
+
+impl From<EthosSave> for PopulationEthosState {
+    fn from(save: EthosSave) -> Self {
+        match save {
+            EthosSave::Current(state) => Self {
+                profiles: state.profiles, last_settled_month: state.last_settled_month,
+            },
+            EthosSave::Legacy(profiles) => Self { profiles, ..Self::default() },
+        }
+    }
+}
+
+impl Default for PopulationEthosState {
+    fn default() -> Self {
+        Self { profiles: BTreeMap::new(), last_settled_month: unsettled_month() }
+    }
+}
 
 impl PopulationEthosState {
     pub fn profile(&self, pool: &str) -> Option<&EthosProfile> {
-        self.0.get(pool)
+        self.profiles.get(pool)
     }
 
     pub(crate) fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.profiles.is_empty() && is_unsettled_month(&self.last_settled_month)
+    }
+
+    pub(super) fn begin_month(&mut self, month: i64) -> bool {
+        if month < 0 || month <= self.last_settled_month { return false; }
+        self.last_settled_month = month;
+        true
+    }
+
+    pub(super) fn restore_month(&mut self, final_month: i64) -> bool {
+        if self.last_settled_month < unsettled_month() || self.last_settled_month > final_month {
+            return false;
+        }
+        // A legacy save after a completed review already reflects that month.
+        if is_unsettled_month(&self.last_settled_month) && final_month > 0 {
+            self.last_settled_month = final_month;
+        }
+        true
+    }
+
+    pub(crate) fn weighted_profile<'a>(
+        rows: impl IntoIterator<Item = (u64, Option<&'a EthosProfile>)>,
+    ) -> Option<EthosProfile> {
+        let mut residents = 0_u128;
+        let mut totals = [0_u128; AXES.len()];
+        for (n, profile) in rows {
+            let n = u128::from(n);
+            residents += n;
+            for (axis, total) in AXES.into_iter().zip(totals.iter_mut()) {
+                let value = profile.map_or(Bp::NEUTRAL, |p| p.axis(axis)).get();
+                *total += u128::from(value) * n;
+            }
+        }
+        (residents > 0).then(|| EthosProfile::from_axes(
+            AXES.into_iter().zip(totals.map(|sum| Bp(((sum + residents / 2) / residents) as u16)))
+        ))
     }
 
     pub(super) fn forget_pool(&mut self, pool: &str) {
-        self.0.remove(pool);
+        self.profiles.remove(pool);
     }
 
     pub(super) fn monthly_review(&mut self, pool: &str, target: &EthosProfile) {
-        if target.0.is_empty() && !self.0.contains_key(pool) { return; }
-        let profile = self.0.entry(pool.to_owned()).or_default();
-        profile.converge(target, RegionalEthosRule::MONTHLY_RATE);
-        if profile.0.is_empty() { self.0.remove(pool); }
+        if target.0.is_empty() && !self.profiles.contains_key(pool) { return; }
+        let profile = self.profiles.entry(pool.to_owned()).or_default();
+        // Established dispositions adjust more slowly within the same band.
+        // An opposite regional signal changes the profile faster, without
+        // overshoot, changing the population total, or modifying production.
+        profile.converge_with(target, SocialTraitAxis::monthly_rate);
+        if profile.0.is_empty() { self.profiles.remove(pool); }
     }
 
     pub(super) fn arrive(&mut self, source: Option<&str>, destination: &str, residents: u64, arrivals: u64) {
         let incoming = source.and_then(|pool| self.profile(pool)).cloned().unwrap_or_default();
-        if incoming.0.is_empty() && !self.0.contains_key(destination) { return; }
-        let profile = self.0.entry(destination.to_owned()).or_default();
+        if incoming.0.is_empty() && !self.profiles.contains_key(destination) { return; }
+        let profile = self.profiles.entry(destination.to_owned()).or_default();
         profile.blend_on_arrival(residents, &incoming, arrivals);
-        if profile.0.is_empty() { self.0.remove(destination); }
+        if profile.0.is_empty() { self.profiles.remove(destination); }
     }
 
     pub(super) fn valid_for(&self, pools: &BTreeMap<String, u64>) -> bool {
-        self.0.iter().all(|(pool, profile)|
+        self.profiles.iter().all(|(pool, profile)|
             pools.get(pool).is_some_and(|&residents| residents > 0)
                 && !profile.0.is_empty()
                 && profile.0.values().all(|&value| value != Bp::NEUTRAL))
@@ -298,9 +456,9 @@ mod tests {
         };
         let profile = rule.target(Some(fixture));
         let unknown_land = rule.target(None);
-        assert!(profile.axis(Mobility) < unknown_land.axis(Mobility));
+        assert_eq!(profile.axis(Mobility), unknown_land.axis(Mobility));
         assert_eq!(profile.axis(CivicOrganization), bp(5_500));
-        assert_eq!(unknown_land.discretionary_goods_weight(), WeightBp::try_from(10_270).unwrap());
+        assert_eq!(unknown_land.discretionary_goods_weight(), WeightBp::try_from(11_000).unwrap());
         assert_eq!(profile.social_behavior_modifiers().civic_mobilization, bp(5_350));
         assert!(RegionalEthosRule::default().target(None).0.is_empty());
         assert!(serde_json::from_str::<Bp>("10001").is_err());
