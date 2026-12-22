@@ -868,7 +868,10 @@ impl Host {
                 }
             }
             Command::PrologueToggleRemember if self.lobby_page == Page::Prologue => {
-                if let Some(draft) = &mut self.prologue { draft.toggle_remember(); }
+                if let Some(draft) = &mut self.prologue {
+                    draft.toggle_remember();
+                    draft.to_quick_config().persist_remember_flag();
+                }
             }
             Command::PrologueCity(delta) if self.lobby_page == Page::Prologue => {
                 let opening = self.state.lobby.as_ref()

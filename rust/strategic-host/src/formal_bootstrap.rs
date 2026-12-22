@@ -174,6 +174,15 @@ mod industrial_settlement;
 #[path = "formal_enterprise/production_methods.rs"]
 mod production_methods;
 
+fn new_turnover_salt(org_id: &str) -> u32 {
+    let mut h = 0x811c_9dc5_u32;
+    for b in org_id.bytes() {
+        h ^= u32::from(b);
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    h
+}
+
 pub(crate) const START_DATE: &str = "1900-01-01";
 
 // Player selection only chooses a place and identity. Every opening uses the
@@ -955,9 +964,10 @@ impl InitialWorld {
         &self.character_engine
     }
 
-    pub fn contact_organization_leader(&mut self, org_id: &str) -> io::Result<formal_character::ActiveLeader> {
-        let org = self.organization(org_id).ok_or_else(|| invalid("组织尚未登记"))?;
-        let polity = self.place_polity_id(&org.place)
+    fn org_leader_meta(&self, org_id: &str) -> Option<(String, &'static str, usize, Option<String>)> {
+        let org = self.organization(org_id)?;
+        let polity = self
+            .place_polity_id(&org.place)
             .unwrap_or_else(|| self.opening_source.as_str())
             .to_owned();
         let kind_key = match org.kind {
@@ -974,26 +984,104 @@ impl InitialWorld {
             .organization_policy_bps(org_id)
             .and_then(|bps| bps.into_iter().enumerate().max_by_key(|(_, v)| *v).map(|(i, _)| i))
             .unwrap_or(0);
+        let bound = self
+            .civic_leader(org_id)
+            .or_else(|| self.government_cabinet(org_id).and_then(|c| c.leader.as_deref()))
+            .or_else(|| org.principal())
+            .map(str::to_owned);
+        Some((polity, kind_key, ideology_idx, bound))
+    }
+
+    fn org_ledger_account(&self, org_id: &str) -> Option<(String, i64)> {
+        if let Some(org) = self.organization(org_id) {
+            if let Some(firm) = org.firm.as_deref() {
+                if let Some(bal) = self.ledger.default_account(firm) {
+                    return Some((bal.account_id.to_owned(), bal.available));
+                }
+            }
+            if let Some(bal) = self.ledger.default_account(&org.id) {
+                return Some((bal.account_id.to_owned(), bal.available));
+            }
+            if let Some(principal) = org.principal() {
+                if let Some(bal) = self.ledger.default_account(principal) {
+                    return Some((bal.account_id.to_owned(), bal.available));
+                }
+            }
+        }
+        if let Some(leader) = self.government_cabinet(org_id).and_then(|c| c.leader.as_deref()) {
+            if let Some(bal) = self.ledger.default_account(leader) {
+                return Some((bal.account_id.to_owned(), bal.available));
+            }
+        }
+        None
+    }
+
+    pub fn contact_organization_leader(&mut self, org_id: &str) -> io::Result<formal_character::ActiveLeader> {
+        let (polity, kind_key, ideology_idx, bound) = self
+            .org_leader_meta(org_id)
+            .ok_or_else(|| invalid("组织尚未登记"))?;
         let seed = self.clock.current_day().max(0) as u64;
-        let leader = self
+        let (leader, is_new) = self
             .character_engine
             .pool
-            .contact_organization(org_id, &polity, kind_key, ideology_idx, seed)
-            .clone();
+            .contact_organization(org_id, &polity, kind_key, ideology_idx, seed, bound);
+        let leader = leader.clone();
+        if is_new {
+            let day = self.clock.current_day().max(0) as u32;
+            formal_character::growth::record_fulcrum_inspection(
+                &mut self.character_engine.player_tags,
+                &mut self.character_engine.counters,
+                &mut self.character_engine.notices,
+                day,
+            );
+        }
         Ok(leader)
     }
 
+    pub fn apply_player_lever_inspect(&mut self, org_id: &str) -> io::Result<String> {
+        let leader = self.contact_organization_leader(org_id)?;
+        let day = self.clock.current_day().max(0) as u32;
+        formal_character::growth::record_fulcrum_inspection(
+            &mut self.character_engine.player_tags,
+            &mut self.character_engine.counters,
+            &mut self.character_engine.notices,
+            day,
+        );
+        let report = self
+            .character_engine
+            .evaluate_fulcrum(org_id, day)
+            .ok_or_else(|| invalid("尚未接触该组织头目"))?;
+        if report.exact_revealed {
+            Ok(format!(
+                "已看穿 {} 底牌：物质{} 权力{} 理念{} 把柄{}，门槛 {}%",
+                leader.name,
+                report.preference.material,
+                report.preference.power,
+                report.preference.ideology,
+                report.preference.leverage,
+                report.effective_threshold_pct
+            ))
+        } else {
+            Ok(format!(
+                "已评估 {}：主导倾向「{}」，门槛 {}%",
+                leader.name, report.dominant_channel, report.effective_threshold_pct
+            ))
+        }
+    }
+
     pub fn evaluate_organization_fulcrum(&self, org_id: &str) -> Option<formal_character::FulcrumReport> {
-        self.character_engine.evaluate_fulcrum(org_id)
+        let day = self.clock.current_day().max(0) as u32;
+        self.character_engine.evaluate_fulcrum(org_id, day)
     }
 
     pub fn apply_player_lever_amplify(&mut self, org_id: &str) -> io::Result<String> {
         if !self.character_engine.pool.active.contains_key(org_id) {
             let _ = self.contact_organization_leader(org_id)?;
         }
+        let day = self.clock.current_day().max(0) as u32;
         let plan = self
             .character_engine
-            .compute_amplifier(org_id)
+            .compute_amplifier(org_id, day)
             .ok_or_else(|| invalid("尚未接触该组织头目"))?;
         let leader = self
             .character_engine
@@ -1010,15 +1098,18 @@ impl InitialWorld {
             .saturating_add(plan.friction_delta_bp)
             .min(10_000);
         let leader_name = leader.name.clone();
-        let day = self.clock.current_day().max(0) as u32;
-        formal_character::growth::record_lever_use(
+        if plan.used_golden_surge {
+            self.character_engine.golden_cooldown_until_day = day.saturating_add(5);
+        }
+        formal_character::growth::record_amplify_use(
             &mut self.character_engine.player_tags,
             &mut self.character_engine.counters,
             &mut self.character_engine.notices,
             day,
         );
+        let surge = if plan.used_golden_surge { "（金手指强推）" } else { "" };
         Ok(format!(
-            "已放大对 {} 的动员推进（动员 +{:.1}%，摩擦 +{:.1}%）",
+            "已放大 {} 的动员推进{surge}（动员 +{:.1}%，摩擦 +{:.1}%）",
             leader_name,
             f32::from(plan.mobilization_delta_bp) / 100.,
             f32::from(plan.friction_delta_bp) / 100.
@@ -1029,9 +1120,10 @@ impl InitialWorld {
         if !self.character_engine.pool.active.contains_key(org_id) {
             let _ = self.contact_organization_leader(org_id)?;
         }
+        let day = self.clock.current_day().max(0) as u32;
         let plan = self
             .character_engine
-            .compute_reducer(org_id)
+            .compute_reducer(org_id, day)
             .ok_or_else(|| invalid("尚未接触该组织头目"))?;
         let leader = self
             .character_engine
@@ -1041,19 +1133,254 @@ impl InitialWorld {
             .ok_or_else(|| invalid("尚未接触该组织头目"))?;
         leader.friction_bp = leader.friction_bp.saturating_sub(plan.friction_reduction_bp);
         let leader_name = leader.name.clone();
+        if plan.used_golden_surge {
+            self.character_engine.golden_cooldown_until_day = day.saturating_add(5);
+        }
+        formal_character::growth::record_reduce_use(
+            &mut self.character_engine.player_tags,
+            &mut self.character_engine.counters,
+            &mut self.character_engine.notices,
+            day,
+        );
+        let surge = if plan.used_golden_surge { "（金手指强压）" } else { "" };
+        Ok(format!(
+            "已压制 {} 的内部震荡{surge}（摩擦 -{:.1}%，压险 {}）",
+            leader_name,
+            f32::from(plan.friction_reduction_bp) / 100.,
+            plan.exposure_reduction
+        ))
+    }
+
+    pub fn apply_player_lever_cash_bribe(&mut self, org_id: &str) -> io::Result<String> {
+        const BRIBE_AMOUNT: i64 = 40;
+        if !self.character_engine.pool.active.contains_key(org_id) {
+            let _ = self.contact_organization_leader(org_id)?;
+        }
+        let (from, player_avail) = {
+            let bal = self
+                .ledger
+                .default_account(&self.player)
+                .ok_or_else(|| invalid("缺少个人账户"))?;
+            (bal.account_id.to_owned(), bal.available)
+        };
+        if player_avail < BRIBE_AMOUNT {
+            return Err(invalid("现金不足 40 生丁，无法实账撬动"));
+        }
+        let (to, _) = self
+            .org_ledger_account(org_id)
+            .ok_or_else(|| invalid("该组织暂无可接收转账的登记账户"))?;
+        if from == to {
+            return Err(invalid("不能向本人账户执行物质撬动"));
+        }
+        let minute = self.clock.snapshot().total_minutes;
         let day = self.clock.current_day().max(0) as u32;
+        let tx_id = format!("char_lever_cash:{org_id}:{minute}:{}", self.character_engine.counters.lever_uses);
+        self.ledger.transfer(&tx_id, &from, &to, BRIBE_AMOUNT, minute, "service_fee", org_id)?;
+
+        let all_tags = self.character_engine.pool.active[org_id].all_tags();
+        let pref = formal_character::traits::aggregate_preferences(&all_tags);
+        let mob_gain = (400_i32 * i32::from(pref.material) / 100).clamp(180, 950) as u16;
+        let fric_cut = (350_i32 * i32::from(pref.material) / 100).clamp(150, 750) as u16;
+        let leader = self.character_engine.pool.active.get_mut(org_id).unwrap();
+        leader.mobilization_bp = leader.mobilization_bp.saturating_add(mob_gain).min(10_000);
+        leader.friction_bp = leader.friction_bp.saturating_sub(fric_cut);
+        let leader_name = leader.name.clone();
+        self.character_engine.cash_bribed_orgs.insert(org_id.to_owned());
         formal_character::growth::record_lever_use(
             &mut self.character_engine.player_tags,
             &mut self.character_engine.counters,
             &mut self.character_engine.notices,
             day,
         );
+        formal_character::growth::push_short_notice(
+            &mut self.character_engine.notices,
+            day,
+            format!("实账 40 生丁撬动 {leader_name}（门槛 -12%）"),
+        );
         Ok(format!(
-            "已压制 {} 的内部震荡与风险（摩擦 -{:.1}%，压险 {}）",
+            "已向 {} 关联账户实账划转 40 生丁（动员 +{:.1}%，摩擦 -{:.1}%）",
             leader_name,
-            f32::from(plan.friction_reduction_bp) / 100.,
-            plan.exposure_reduction
+            f32::from(mob_gain) / 100.,
+            f32::from(fric_cut) / 100.
         ))
+    }
+
+    pub fn apply_player_starter_referral(&mut self, org_id: &str) -> io::Result<String> {
+        if self.character_engine.starter_referral_uses == 0 {
+            return Err(invalid("当前没有可用的介绍信"));
+        }
+        if !self.character_engine.pool.active.contains_key(org_id) {
+            let _ = self.contact_organization_leader(org_id)?;
+        }
+        let day = self.clock.current_day().max(0) as u32;
+        self.character_engine.starter_referral_uses -= 1;
+        self.character_engine.referral_orgs.insert(org_id.to_owned());
+        let leader = self.character_engine.pool.active.get_mut(org_id).unwrap();
+        leader.friction_bp = leader.friction_bp.saturating_sub(400);
+        let leader_name = leader.name.clone();
+        formal_character::growth::record_lever_use(
+            &mut self.character_engine.player_tags,
+            &mut self.character_engine.counters,
+            &mut self.character_engine.notices,
+            day,
+        );
+        formal_character::growth::push_short_notice(
+            &mut self.character_engine.notices,
+            day,
+            format!("向 {leader_name} 递交介绍信（门槛 -20%）"),
+        );
+        Ok(format!("已向 {leader_name} 递交介绍信，当前门槛降低 20%"))
+    }
+
+    pub fn apply_player_starter_leverage(&mut self, org_id: &str) -> io::Result<String> {
+        if self.character_engine.starter != Some(formal_character::StarterItem::Leverage)
+            || self.character_engine.starter_leverage_used
+        {
+            return Err(invalid("当前没有可用的起手把柄"));
+        }
+        if !self.character_engine.pool.active.contains_key(org_id) {
+            let _ = self.contact_organization_leader(org_id)?;
+        }
+        let day = self.clock.current_day().max(0) as u32;
+        self.character_engine.starter_leverage_used = true;
+        self.character_engine.leveraged_orgs.insert(org_id.to_owned());
+        let all_tags = self.character_engine.pool.active[org_id].all_tags();
+        let pref = formal_character::traits::aggregate_preferences(&all_tags);
+        let mob_gain = (800_i32 * i32::from(pref.leverage) / 100).clamp(400, 1500) as u16;
+        let leader = self.character_engine.pool.active.get_mut(org_id).unwrap();
+        leader.mobilization_bp = leader.mobilization_bp.saturating_add(mob_gain).min(10_000);
+        leader.friction_bp = leader.friction_bp.saturating_add(650).min(10_000);
+        let leader_name = leader.name.clone();
+        formal_character::growth::record_high_exposure(
+            &mut self.character_engine.player_tags,
+            &mut self.character_engine.counters,
+            &mut self.character_engine.notices,
+            day,
+        );
+        formal_character::growth::record_lever_use(
+            &mut self.character_engine.player_tags,
+            &mut self.character_engine.counters,
+            &mut self.character_engine.notices,
+            day,
+        );
+        formal_character::growth::push_short_notice(
+            &mut self.character_engine.notices,
+            day,
+            format!("亮出把柄强撬 {leader_name}（门槛 -25%，风险上升）"),
+        );
+        Ok(format!(
+            "已强撬 {leader_name}（把柄轴动员 +{:.1}%，摩擦 +6.5%，暴露计数 +1）",
+            f32::from(mob_gain) / 100.
+        ))
+    }
+
+    pub fn apply_player_cross_org_broker(&mut self, org_id: &str) -> io::Result<String> {
+        if self.character_engine.golden_finger != Some(formal_character::GoldenFinger::CrossOrgBroker) {
+            return Err(invalid("需要「跨组织撮合」金手指"));
+        }
+        let day = self.clock.current_day().max(0) as u32;
+        if day < self.character_engine.golden_cooldown_until_day {
+            let left = self.character_engine.golden_cooldown_until_day - day;
+            return Err(invalid(format!("跨组织撮合冷却中，剩余 {left} 天")));
+        }
+        if !self.character_engine.pool.active.contains_key(org_id) {
+            let _ = self.contact_organization_leader(org_id)?;
+        }
+        let Some(first) = self.character_engine.bridge_source_org.clone() else {
+            self.character_engine.bridge_source_org = Some(org_id.to_owned());
+            let name = self.character_engine.pool.active[org_id].name.clone();
+            return Ok(format!("已选定撮合起点：{name}，请接触另一组织后再点一次撮合"));
+        };
+        if first == org_id {
+            self.character_engine.bridge_source_org = None;
+            return Ok("已取消撮合起点".into());
+        }
+        if !self.character_engine.pool.active.contains_key(&first) {
+            self.character_engine.bridge_source_org = Some(org_id.to_owned());
+            let name = self.character_engine.pool.active[org_id].name.clone();
+            return Ok(format!("原起点已失效，已改选 {name} 为撮合起点"));
+        }
+        let shared_a = formal_character::traits::compute_resonance(
+            &self.character_engine.player_tags,
+            &self.character_engine.pool.active[&first].all_tags(),
+        )
+        .shared_tags
+        .len();
+        let shared_b = formal_character::traits::compute_resonance(
+            &self.character_engine.player_tags,
+            &self.character_engine.pool.active[org_id].all_tags(),
+        )
+        .shared_tags
+        .len();
+        if shared_a == 0 && shared_b == 0 {
+            return Err(invalid("至少须与其中一个目标存在共享标签方可作为桥梁"));
+        }
+        let (name_a, name_b) = {
+            let a = self.character_engine.pool.active.get_mut(&first).unwrap();
+            a.friction_bp = a.friction_bp.saturating_sub(500);
+            a.mobilization_bp = a.mobilization_bp.saturating_add(300).min(10_000);
+            let na = a.name.clone();
+            let b = self.character_engine.pool.active.get_mut(org_id).unwrap();
+            b.friction_bp = b.friction_bp.saturating_sub(500);
+            b.mobilization_bp = b.mobilization_bp.saturating_add(300).min(10_000);
+            let nb = b.name.clone();
+            (na, nb)
+        };
+        self.character_engine.bridge_source_org = None;
+        self.character_engine.golden_cooldown_until_day = day.saturating_add(7);
+        self.character_engine
+            .brokered_pairs
+            .retain(|(a, b, until)| *until > day && !((a == &first && b == org_id) || (a == org_id && b == &first)));
+        if self.character_engine.brokered_pairs.len() >= 6 {
+            self.character_engine.brokered_pairs.remove(0);
+        }
+        self.character_engine
+            .brokered_pairs
+            .push((first, org_id.to_owned(), day.saturating_add(30)));
+        formal_character::growth::record_lever_use(
+            &mut self.character_engine.player_tags,
+            &mut self.character_engine.counters,
+            &mut self.character_engine.notices,
+            day,
+        );
+        formal_character::growth::push_short_notice(
+            &mut self.character_engine.notices,
+            day,
+            format!("撮合 {name_a} ↔ {name_b} 合作（30 日）"),
+        );
+        Ok(format!("已撮合 {name_a} 与 {name_b} 达成 30 日合作，双方摩擦 -5.0%"))
+    }
+
+    pub(in crate::formal_bootstrap) fn on_person_death_update_leaders(&mut self, person: &str) {
+        let day = self.clock.current_day().max(0) as u32;
+        let affected: Vec<String> = self
+            .character_engine
+            .pool
+            .active
+            .iter()
+            .filter(|(_, leader)| leader.bound_person_id.as_deref() == Some(person))
+            .map(|(org_id, _)| org_id.clone())
+            .collect();
+        for org_id in affected {
+            let Some((polity, kind_key, ideology_idx, bound)) = self.org_leader_meta(&org_id) else {
+                continue;
+            };
+            let next_bound = bound.filter(|id| id != person);
+            let (new_leader, old_name) = self.character_engine.pool.replace_leader(
+                &org_id,
+                &polity,
+                kind_key,
+                ideology_idx,
+                u64::from(day).wrapping_add(13),
+                next_bound,
+            );
+            let prev = old_name.unwrap_or_else(|| "前任".into());
+            formal_character::growth::push_short_notice(
+                &mut self.character_engine.notices,
+                day,
+                format!("头目身故更迭：{prev} → {}", new_leader.name),
+            );
+        }
     }
 
     pub(crate) fn settle_character_engine_day(&mut self) {
@@ -1069,6 +1396,17 @@ impl InitialWorld {
                     &mut self.character_engine.notices,
                     day,
                     cash - prev,
+                );
+            }
+        }
+        let credit = self.negotiation_credit(&self.player);
+        if let Some(prev_credit) = self.character_engine.last_negotiation_credit.replace(credit) {
+            if credit < prev_credit {
+                formal_character::growth::record_default(
+                    &mut self.character_engine.player_tags,
+                    &mut self.character_engine.counters,
+                    &mut self.character_engine.notices,
+                    day,
                 );
             }
         }
@@ -1089,6 +1427,84 @@ impl InitialWorld {
                 &mut self.character_engine.notices,
                 day,
             );
+        }
+
+        // Leader turnover check (death, incumbent change, ousted friction, tenure expiry).
+        let org_ids: Vec<String> = self.character_engine.pool.active.keys().cloned().collect();
+        for org_id in org_ids {
+            let meta = self.org_leader_meta(&org_id);
+            let mut replace_reason = None;
+            let mut next_bound = None;
+            if let Some((_, _, _, bound)) = &meta {
+                next_bound = bound.clone();
+            }
+            if let Some(leader) = self.character_engine.pool.active.get_mut(&org_id) {
+                leader.tenure_days = leader.tenure_days.saturating_add(1);
+                if let Some(bound_id) = leader.bound_person_id.as_deref() {
+                    if self.population.known_dead(bound_id) {
+                        replace_reason = Some("身故");
+                    } else if next_bound.as_deref().is_some_and(|cur| cur != bound_id) {
+                        replace_reason = Some("撤职");
+                    }
+                }
+                if replace_reason.is_none() && leader.friction_bp >= 9000 {
+                    replace_reason = Some("倒台");
+                } else if replace_reason.is_none() && leader.tenure_days >= leader.max_tenure_days {
+                    replace_reason = Some("换届");
+                }
+            }
+            if let (Some(reason), Some((polity, kind_key, ideology_idx, bound))) = (replace_reason, meta) {
+                let (new_leader, old_name) = self.character_engine.pool.replace_leader(
+                    &org_id,
+                    &polity,
+                    kind_key,
+                    ideology_idx,
+                    u64::from(day).wrapping_add(u64::from(new_turnover_salt(&org_id))),
+                    bound,
+                );
+                let prev = old_name.unwrap_or_else(|| "前任".into());
+                formal_character::growth::push_short_notice(
+                    &mut self.character_engine.notices,
+                    day,
+                    format!("头目{reason}：{prev} → {}", new_leader.name),
+                );
+            }
+        }
+
+        // Prune expired brokered pairs.
+        self.character_engine
+            .brokered_pairs
+            .retain(|(_, _, until)| *until > day);
+
+        // Real ledger-conserved equity dividend every 7 days.
+        if self.character_engine.starter == Some(formal_character::StarterItem::Equity)
+            && day >= self.character_engine.last_dividend_day.saturating_add(7)
+        {
+            if let Some(org_id) = self.character_engine.starter_equity_org.clone() {
+                if let (Some((from, avail)), Some(to)) = (
+                    self.org_ledger_account(&org_id),
+                    self.ledger.default_account(&self.player).map(|b| b.account_id.to_owned()),
+                ) {
+                    if from != to && avail >= 1000 {
+                        let payout = ((avail - 800)
+                            * i64::from(self.character_engine.starter_equity_share_bps)
+                            / 10_000)
+                            .clamp(1, 30);
+                        let minute = self.clock.snapshot().total_minutes;
+                        let tx_id = format!("char_equity_div:{org_id}:{day}");
+                        if self.ledger.transfer(&tx_id, &from, &to, payout, minute, "dividend", &org_id).is_ok() {
+                            self.character_engine.last_dividend_day = day;
+                            formal_character::growth::push_short_notice(
+                                &mut self.character_engine.notices,
+                                day,
+                                format!("股权实账分红 +{payout} 生丁"),
+                            );
+                        }
+                    } else {
+                        self.character_engine.last_dividend_day = day;
+                    }
+                }
+            }
         }
     }
 

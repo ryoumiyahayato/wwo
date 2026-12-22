@@ -9,8 +9,9 @@ pub mod traits;
 
 pub use growth::{BehaviorCounters, TraitNotice};
 pub use levers::{
-    active_leader_summary, AmplifierPlan, CharacterEngineState, FulcrumReport, GoldenFinger,
-    QuickOpeningConfig, ReducerPlan, StarterItem,
+    active_leader_summary, rough_bar_fraction, rough_tier_zh, AmplifierPlan,
+    CharacterEngineState, FulcrumReport, GoldenFinger, QuickOpeningConfig, ReducerPlan,
+    StarterItem,
 };
 pub use pool::{ActiveLeader, LeaderPool, OrgTagProfile};
 pub use traits::{

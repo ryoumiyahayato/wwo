@@ -101,7 +101,8 @@ struct Offer { title: String, detail: String, request: Request, confirm: bool }
 #[derive(Clone)]
 enum Request {
     Select(Panel, String), Bank(String), LandingArmy(String),
-    LeverAmplify(String), LeverReduce(String),
+    LeverInspect(String), LeverAmplify(String), LeverReduce(String),
+    LeverCash(String), LeverReferral(String), LeverLeverage(String), LeverBroker(String),
     Character(CharacterAction), CancelCharacter(u64),
     Amend(String, Amendment), Vote(String, bool), Enact(String), Withdraw(String), Heir(Option<String>),
     Challenge(PoliticalChallenge), Endorse(String), ResolveChallenge(String),
@@ -267,8 +268,13 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
     match request {
         Request::Character(order) => { w.start_character_action(&player, order)?; Ok("行动已开始，费用与占用时间已登记".into()) }
         Request::CancelCharacter(id) => { w.cancel_character_action(&player, id)?; Ok("行动已取消；按既有规则释放预留资本".into()) }
+        Request::LeverInspect(org_id) => w.apply_player_lever_inspect(&org_id),
         Request::LeverAmplify(org_id) => w.apply_player_lever_amplify(&org_id),
         Request::LeverReduce(org_id) => w.apply_player_lever_reduce(&org_id),
+        Request::LeverCash(org_id) => w.apply_player_lever_cash_bribe(&org_id),
+        Request::LeverReferral(org_id) => w.apply_player_starter_referral(&org_id),
+        Request::LeverLeverage(org_id) => w.apply_player_starter_leverage(&org_id),
+        Request::LeverBroker(org_id) => w.apply_player_cross_org_broker(&org_id),
         Request::Amend(gov, amendment) => { w.propose_government_change(&gov, &player, wwo_map_lab::formal_bootstrap::regime::GovernmentProposal::Amend(amendment))?; Ok("修正案已提交，等待法定表决".into()) }
         Request::Vote(gov, approve) => { w.vote_government_change(&gov, &player, approve)?; Ok("表决意见已登记".into()) }
         Request::Enact(gov) => { w.enact_government_change(&gov, &player)?; Ok("提案已依法生效".into()) }

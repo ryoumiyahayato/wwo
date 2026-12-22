@@ -604,6 +604,7 @@ impl InitialWorld {
         self.households.leave(person);
         self.remove_deceased_from_ranks(person)?;
         self.service.release_named(person);
+        self.on_person_death_update_leaders(person);
         self.settle_estate(person, title)
     }
 

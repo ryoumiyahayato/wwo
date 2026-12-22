@@ -266,8 +266,50 @@ impl Host {
                     return Err(invalid("组织入口已失效"));
                 };
                 w.contact_organization_leader(&org_id)?;
-                desk.open(Drawer::Actions);
+                desk.selected_region_org = Some(org_id.clone());
                 desk.operations.select_org(org_id);
+            }
+            Control::RegionRefreshFulcrum => {
+                let Some(org_id) = desk.selected_region_org.clone() else {
+                    return Err(invalid("请先选择一个组织"));
+                };
+                desk.message = w.apply_player_lever_inspect(&org_id)?;
+            }
+            Control::RegionLeverAmplify => {
+                let Some(org_id) = desk.selected_region_org.clone() else {
+                    return Err(invalid("请先选择一个组织"));
+                };
+                desk.message = w.apply_player_lever_amplify(&org_id)?;
+            }
+            Control::RegionLeverReduce => {
+                let Some(org_id) = desk.selected_region_org.clone() else {
+                    return Err(invalid("请先选择一个组织"));
+                };
+                desk.message = w.apply_player_lever_reduce(&org_id)?;
+            }
+            Control::RegionLeverCash => {
+                let Some(org_id) = desk.selected_region_org.clone() else {
+                    return Err(invalid("请先选择一个组织"));
+                };
+                desk.message = w.apply_player_lever_cash_bribe(&org_id)?;
+            }
+            Control::RegionLeverReferral => {
+                let Some(org_id) = desk.selected_region_org.clone() else {
+                    return Err(invalid("请先选择一个组织"));
+                };
+                desk.message = w.apply_player_starter_referral(&org_id)?;
+            }
+            Control::RegionLeverLeverage => {
+                let Some(org_id) = desk.selected_region_org.clone() else {
+                    return Err(invalid("请先选择一个组织"));
+                };
+                desk.message = w.apply_player_starter_leverage(&org_id)?;
+            }
+            Control::RegionLeverBroker => {
+                let Some(org_id) = desk.selected_region_org.clone() else {
+                    return Err(invalid("请先选择一个组织"));
+                };
+                desk.message = w.apply_player_cross_org_broker(&org_id)?;
             }
             Control::Partners => {
                 desk.partner = None;

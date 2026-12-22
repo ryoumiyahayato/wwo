@@ -2,6 +2,10 @@ use super::traits::{add_tag_with_physical_exclusivity, catalog};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+fn default_max_tenure() -> u16 {
+    240
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct OrgTagProfile {
     pub ethnicity: Vec<String>,
@@ -21,9 +25,10 @@ impl OrgTagProfile {
             .unwrap_or_default();
         let class = match org_kind_key {
             "enterprise" | "chamber" => vec!["class_capitalist".to_owned(), "merchant_clerk".to_owned()],
-            "union" => vec!["poor_laborer".to_owned(), "fac_labor_solidarity".to_owned()],
+            "union" => vec!["poor_laborer".to_owned(), "cult_dockyard_solidarity".to_owned()],
             "government" | "office" => vec!["class_bureaucrat".to_owned(), "gentry_heir".to_owned()],
             "military" => vec!["army_veteran".to_owned(), "cult_martial_ethos".to_owned()],
+            "party" => vec!["class_student_intelligentsia".to_owned(), "local_networks".to_owned()],
             _ => vec!["local_networks".to_owned()],
         };
         let faction = match ideology_idx % 5 {
@@ -64,9 +69,27 @@ pub struct ActiveLeader {
     pub org_id: String,
     pub generation: u32,
     pub tags: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_tags: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bound_person_id: Option<String>,
     pub alive: bool,
     pub friction_bp: u16,
     pub mobilization_bp: u16,
+    #[serde(default)]
+    pub tenure_days: u16,
+    #[serde(default = "default_max_tenure")]
+    pub max_tenure_days: u16,
+}
+
+impl ActiveLeader {
+    pub fn all_tags(&self) -> Vec<String> {
+        let mut out = Vec::with_capacity(self.tags.len() + self.hidden_tags.len());
+        for tag in self.tags.iter().chain(self.hidden_tags.iter()) {
+            add_tag_with_physical_exclusivity(&mut out, tag);
+        }
+        out
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -91,7 +114,8 @@ impl LeaderPool {
         org_kind_key: &str,
         ideology_idx: usize,
         seed: u64,
-    ) -> &ActiveLeader {
+        bound_person_id: Option<String>,
+    ) -> (&ActiveLeader, bool) {
         let needs_draw = self
             .active
             .get(org_id)
@@ -100,24 +124,55 @@ impl LeaderPool {
             let next_gen = self.generations.entry(org_id.to_owned()).or_insert(0);
             *next_gen = next_gen.saturating_add(1);
             let generation = *next_gen;
-            let leader = draw_leader(org_id, polity_id, org_kind_key, ideology_idx, generation, seed);
+            let leader = draw_leader(
+                org_id,
+                polity_id,
+                org_kind_key,
+                ideology_idx,
+                generation,
+                seed,
+                bound_person_id,
+            );
             self.active.insert(org_id.to_owned(), leader);
+            return (self.active.get(org_id).expect("leader drawn"), true);
         }
-        self.active.get(org_id).expect("leader drawn")
+        if let Some(existing) = self.active.get_mut(org_id) {
+            if existing.bound_person_id.is_none() && bound_person_id.is_some() {
+                existing.bound_person_id = bound_person_id;
+            }
+        }
+        (self.active.get(org_id).expect("leader present"), false)
     }
 
-    pub fn replace_if_gone(
+    /// Replaces the leader for `org_id` with the next generation drawn from live org tags.
+    /// Returns `(new_leader, old_leader_name)`.
+    pub fn replace_leader(
         &mut self,
         org_id: &str,
         polity_id: &str,
         org_kind_key: &str,
         ideology_idx: usize,
         seed: u64,
-    ) -> &ActiveLeader {
-        if let Some(existing) = self.active.get_mut(org_id) {
+        bound_person_id: Option<String>,
+    ) -> (ActiveLeader, Option<String>) {
+        let old_name = self.active.get_mut(org_id).map(|existing| {
             existing.alive = false;
-        }
-        self.contact_organization(org_id, polity_id, org_kind_key, ideology_idx, seed)
+            existing.name.clone()
+        });
+        let next_gen = self.generations.entry(org_id.to_owned()).or_insert(0);
+        *next_gen = next_gen.saturating_add(1);
+        let generation = *next_gen;
+        let leader = draw_leader(
+            org_id,
+            polity_id,
+            org_kind_key,
+            ideology_idx,
+            generation,
+            seed,
+            bound_person_id,
+        );
+        self.active.insert(org_id.to_owned(), leader.clone());
+        (leader, old_name)
     }
 }
 
@@ -139,27 +194,53 @@ fn draw_leader(
     ideology_idx: usize,
     generation: u32,
     seed: u64,
+    bound_person_id: Option<String>,
 ) -> ActiveLeader {
     let profile = OrgTagProfile::for_org(polity_id, org_kind_key, ideology_idx);
     let mut tags = profile.merged();
     let h1 = mix(seed, org_id, u64::from(generation));
     let h2 = mix(h1, polity_id, 0x51a7);
-    let personal_pool = [
+    let h3 = mix(h2, org_kind_key, 0x9b3d);
+
+    let public_pool = [
+        "literate",
+        "local_networks",
+        "cult_print_salon",
+        "cult_salon_diplomacy",
+        "per_charismatic",
+        "per_cautious",
+        "per_frugal",
+        "per_patronizing",
+        "class_artisan_master",
+        "class_banker_financier",
+    ];
+    let hidden_pool = [
         "per_pragmatic",
         "per_mercenary",
         "per_zealous",
         "per_suspicious",
         "per_incorruptible",
-        "literate",
-        "local_networks",
-        "cult_print_salon",
+        "per_ruthless",
+        "cult_secret_brotherhood",
     ];
-    let first = personal_pool[(h1 as usize) % personal_pool.len()];
-    add_tag_with_physical_exclusivity(&mut tags, first);
+    add_tag_with_physical_exclusivity(&mut tags, public_pool[(h1 as usize) % public_pool.len()]);
     if (h2 & 1) == 0 {
-        let second = personal_pool[((h2 >> 8) as usize) % personal_pool.len()];
-        add_tag_with_physical_exclusivity(&mut tags, second);
+        let extra = public_pool[((h2 >> 8) as usize) % public_pool.len()];
+        add_tag_with_physical_exclusivity(&mut tags, extra);
     }
+
+    let mut hidden_tags = Vec::new();
+    let h_first = hidden_pool[(h3 as usize) % hidden_pool.len()];
+    if !tags.iter().any(|t| t == h_first) {
+        add_tag_with_physical_exclusivity(&mut hidden_tags, h_first);
+    }
+    if (h3 & 2) == 0 {
+        let h_second = hidden_pool[((h3 >> 12) as usize) % hidden_pool.len()];
+        if !tags.iter().any(|t| t == h_second) {
+            add_tag_with_physical_exclusivity(&mut hidden_tags, h_second);
+        }
+    }
+
     let name = pick_name(polity_id, h1, h2);
     let title = match org_kind_key {
         "enterprise" => "董事经理",
@@ -173,6 +254,7 @@ fn draw_leader(
     .to_owned();
     let friction_bp = 1200 + ((h2 >> 16) % 2400) as u16;
     let mobilization_bp = 1500 + ((h1 >> 16) % 2500) as u16;
+    let max_tenure_days = 180 + ((h3 >> 20) % 361) as u16;
     ActiveLeader {
         id: format!("pool:{org_id}:g{generation}"),
         name,
@@ -180,9 +262,13 @@ fn draw_leader(
         org_id: org_id.to_owned(),
         generation,
         tags,
+        hidden_tags,
+        bound_person_id,
         alive: true,
         friction_bp,
         mobilization_bp,
+        tenure_days: 0,
+        max_tenure_days,
     }
 }
 

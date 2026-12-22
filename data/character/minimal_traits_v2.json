@@ -102,6 +102,50 @@
       "opening_pickable": false
     },
     {
+      "id": "eth_nordic_coop",
+      "label_zh": "北欧互助社",
+      "label_en": "Nordic Cooperative",
+      "layers": ["ethnicity", "culture"],
+      "preference": [6, -2, 12, -4],
+      "action_coeff": [8, 2, 8, 12],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "eth_balkan_komitadji",
+      "label_zh": "山地武装结社",
+      "label_en": "Mountain Brotherhood",
+      "layers": ["ethnicity", "culture", "faction"],
+      "preference": [-6, 12, 16, 12],
+      "action_coeff": [0, 14, 14, 4],
+      "resonance_weight": 14,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "eth_colonial_raj",
+      "label_zh": "督政庇护网",
+      "label_en": "Patronage Bureaucracy",
+      "layers": ["ethnicity", "culture"],
+      "preference": [10, 16, -2, 12],
+      "action_coeff": [6, 8, 0, 10],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "eth_iberian_cortes",
+      "label_zh": "地方议绅惯例",
+      "label_en": "Provincial Cortes",
+      "layers": ["ethnicity", "culture"],
+      "preference": [8, 12, 8, 8],
+      "action_coeff": [2, 6, 6, 4],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
       "id": "cult_print_salon",
       "label_zh": "报刊沙龙",
       "label_en": "Print Salon",
@@ -175,6 +219,72 @@
       "preference": [18, 4, -6, 6],
       "action_coeff": [10, 6, 4, 4],
       "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "cult_salon_diplomacy",
+      "label_zh": "沙龙周旋",
+      "label_en": "Salon Diplomacy",
+      "layers": ["culture", "person"],
+      "preference": [6, 12, 4, 10],
+      "action_coeff": [6, 10, 8, 8],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "cult_secret_brotherhood",
+      "label_zh": "秘密会党",
+      "label_en": "Secret Brotherhood",
+      "layers": ["culture", "faction", "person"],
+      "preference": [2, 10, 8, 16],
+      "action_coeff": [2, 18, 12, 4],
+      "resonance_weight": 14,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "cult_rail_industrial",
+      "label_zh": "铁路工矿作息",
+      "label_en": "Rail Industrial Cadence",
+      "layers": ["culture", "class"],
+      "preference": [10, 4, 2, 0],
+      "action_coeff": [14, -2, 6, 8],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "cult_cooperative_credit",
+      "label_zh": "信用合作社",
+      "label_en": "Credit Cooperative",
+      "layers": ["culture", "class", "faction"],
+      "preference": [14, -2, 8, 2],
+      "action_coeff": [8, 4, 10, 10],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "cult_mission_school",
+      "label_zh": "西学教习",
+      "label_en": "Modern Schooling",
+      "layers": ["culture", "class", "person"],
+      "preference": [2, 6, 14, 2],
+      "action_coeff": [12, 2, 8, 4],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "cult_dockyard_solidarity",
+      "label_zh": "码头帮会互助",
+      "label_en": "Dockyard Solidarity",
+      "layers": ["culture", "class", "faction"],
+      "preference": [6, 2, 12, 6],
+      "action_coeff": [4, 8, 16, 6],
+      "resonance_weight": 12,
       "physical_exclusivity": null,
       "opening_pickable": false
     },
@@ -344,6 +454,72 @@
       "opening_pickable": false
     },
     {
+      "id": "class_landlord_junker",
+      "label_zh": "庄园地主",
+      "label_en": "Estate Landlord",
+      "layers": ["class", "faction", "person"],
+      "preference": [12, 18, 6, 4],
+      "action_coeff": [4, 2, 0, 14],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "class_artisan_master",
+      "label_zh": "作坊掌作",
+      "label_en": "Master Artisan",
+      "layers": ["class", "person"],
+      "preference": [12, 2, 6, 2],
+      "action_coeff": [14, 4, 6, 8],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "class_rail_worker",
+      "label_zh": "路局机工",
+      "label_en": "Railway Hand",
+      "layers": ["class", "faction"],
+      "preference": [8, 0, 14, 4],
+      "action_coeff": [8, 4, 16, 6],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "class_banker_financier",
+      "label_zh": "银号票商",
+      "label_en": "Banker Financier",
+      "layers": ["class", "faction", "person"],
+      "preference": [26, 12, -10, 14],
+      "action_coeff": [16, 8, -2, 8],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "class_colonial_comprador",
+      "label_zh": "洋行买办",
+      "label_en": "Port Comprador",
+      "layers": ["class", "person"],
+      "preference": [22, 8, -8, 12],
+      "action_coeff": [12, 10, 2, 2],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "class_student_intelligentsia",
+      "label_zh": "学堂清流",
+      "label_en": "Student Intelligentsia",
+      "layers": ["class", "faction", "person"],
+      "preference": [-8, 4, 24, 2],
+      "action_coeff": [6, 2, 18, -4],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
       "id": "fac_conservative",
       "label_zh": "守成护序",
       "label_en": "Conservative Order",
@@ -399,6 +575,50 @@
       "opening_pickable": false
     },
     {
+      "id": "fac_agrarian_populist",
+      "label_zh": "均田民粹",
+      "label_en": "Agrarian Populist",
+      "layers": ["faction", "class"],
+      "preference": [4, 4, 20, 4],
+      "action_coeff": [0, 6, 18, 4],
+      "resonance_weight": 14,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "fac_monarchist_court",
+      "label_zh": "宫廷保皇",
+      "label_en": "Court Monarchist",
+      "layers": ["faction", "person"],
+      "preference": [8, 22, 10, 10],
+      "action_coeff": [4, 8, -4, 14],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "fac_syndicalist",
+      "label_zh": "总罢工派",
+      "label_en": "Syndicalist Direct Action",
+      "layers": ["faction", "person"],
+      "preference": [-8, 6, 24, 10],
+      "action_coeff": [2, 10, 24, -4],
+      "resonance_weight": 14,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "fac_constitutional_whig",
+      "label_zh": "宪政自由派",
+      "label_en": "Constitutional Whig",
+      "layers": ["faction", "person"],
+      "preference": [12, 10, 10, 0],
+      "action_coeff": [8, 4, 6, 10],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
       "id": "per_pragmatic",
       "label_zh": "务实权衡",
       "label_en": "Pragmatic",
@@ -449,6 +669,61 @@
       "layers": ["person", "faction"],
       "preference": [-24, 2, 16, 6],
       "action_coeff": [6, 4, 8, 12],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "per_charismatic",
+      "label_zh": "长于鼓动",
+      "label_en": "Charismatic",
+      "layers": ["person"],
+      "preference": [4, 12, 10, -2],
+      "action_coeff": [6, -2, 20, 6],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "per_cautious",
+      "label_zh": "老成持重",
+      "label_en": "Cautious",
+      "layers": ["person"],
+      "preference": [6, 4, -2, 14],
+      "action_coeff": [4, 14, -4, 14],
+      "resonance_weight": 6,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "per_ruthless",
+      "label_zh": "果决冷峻",
+      "label_en": "Ruthless",
+      "layers": ["person", "faction"],
+      "preference": [4, 18, -4, 18],
+      "action_coeff": [10, 8, 6, 8],
+      "resonance_weight": 6,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "per_frugal",
+      "label_zh": "节俭笃实",
+      "label_en": "Frugal",
+      "layers": ["person", "class"],
+      "preference": [14, -4, 4, 0],
+      "action_coeff": [10, 6, 0, 10],
+      "resonance_weight": 8,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "per_patronizing",
+      "label_zh": "好施门第",
+      "label_en": "Patronizing",
+      "layers": ["person"],
+      "preference": [10, 14, 0, 6],
+      "action_coeff": [4, 2, 12, 6],
       "resonance_weight": 10,
       "physical_exclusivity": null,
       "opening_pickable": false
@@ -518,6 +793,39 @@
       "resonance_weight": 14,
       "physical_exclusivity": null,
       "opening_pickable": false
+    },
+    {
+      "id": "keen_judge",
+      "label_zh": "识人敏锐",
+      "label_en": "Keen Judge",
+      "layers": ["person"],
+      "preference": [4, 8, 2, 14],
+      "action_coeff": [10, 10, 6, 8],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "crowd_igniter",
+      "label_zh": "煽动干才",
+      "label_en": "Crowd Igniter",
+      "layers": ["person", "faction"],
+      "preference": [-4, 8, 16, 4],
+      "action_coeff": [6, -4, 22, 2],
+      "resonance_weight": 14,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "crisis_firefighter",
+      "label_zh": "稳局能臣",
+      "label_en": "Crisis Stabilizer",
+      "layers": ["person"],
+      "preference": [4, 10, 2, 10],
+      "action_coeff": [8, 16, 2, 20],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
     }
   ],
   "polity_defaults": {
@@ -562,8 +870,12 @@
       "culture": ["cult_craft_pride"]
     },
     "spain_1900": {
-      "ethnicity": ["eth_latin_patrimony"],
+      "ethnicity": ["eth_iberian_cortes"],
       "culture": ["cult_print_salon"]
+    },
+    "portugal_1900": {
+      "ethnicity": ["eth_iberian_cortes"],
+      "culture": ["cult_coastal_mercantile"]
     },
     "argentina_1900": {
       "ethnicity": ["eth_latin_patrimony"],
@@ -572,6 +884,18 @@
     "brazil_1900": {
       "ethnicity": ["eth_latin_patrimony"],
       "culture": ["cult_coastal_mercantile"]
+    },
+    "sweden_1900": {
+      "ethnicity": ["eth_nordic_coop"],
+      "culture": ["cult_cooperative_credit"]
+    },
+    "british_india": {
+      "ethnicity": ["eth_colonial_raj"],
+      "culture": ["cult_mission_school"]
+    },
+    "serbia_1900": {
+      "ethnicity": ["eth_balkan_komitadji"],
+      "culture": ["cult_secret_brotherhood"]
     },
     "default": {
       "ethnicity": ["eth_frontier_selfrule"],

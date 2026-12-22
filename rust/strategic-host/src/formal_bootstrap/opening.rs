@@ -292,9 +292,27 @@ impl WorldBootstrap {
         let mut world = Self::finish_opening(world)?;
         let equity_org = (config.starter == formal_character::StarterItem::Equity)
             .then(|| {
+                let has_ledger = |org: &super::organization_registration::Organization| {
+                    org.firm.as_deref().is_some_and(|f| world.ledger.default_account(f).is_some())
+                        || world.ledger.default_account(&org.id).is_some()
+                };
                 world.organizations()
-                    .find(|org| org.kind == super::organization_registration::OrganizationKind::Enterprise && org.place == place)
-                    .or_else(|| world.organizations().find(|org| org.kind == super::organization_registration::OrganizationKind::Enterprise))
+                    .find(|org| {
+                        org.kind == super::organization_registration::OrganizationKind::Enterprise
+                            && org.place == place
+                            && has_ledger(org)
+                    })
+                    .or_else(|| {
+                        world.organizations().find(|org| {
+                            org.kind == super::organization_registration::OrganizationKind::Enterprise
+                                && has_ledger(org)
+                        })
+                    })
+                    .or_else(|| {
+                        world.organizations().find(|org| {
+                            org.kind == super::organization_registration::OrganizationKind::Enterprise
+                        })
+                    })
                     .map(|org| org.id.clone())
             })
             .flatten();
@@ -307,6 +325,7 @@ impl WorldBootstrap {
             .flatten();
         world.character_engine.initialize_from_opening(config, equity_org, leverage_target);
         world.character_engine.last_cash = world.balance().map(|b| b.cash);
+        world.character_engine.last_negotiation_credit = Some(world.negotiation_credit(&world.player));
         Ok(world)
     }
 

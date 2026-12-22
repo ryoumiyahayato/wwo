@@ -30,6 +30,19 @@ fn overview(list: &mut List, state: &State, w: &InitialWorld) {
     }
     if let Some(starter) = engine.starter {
         list.text(format!("起手物：{} · {}", starter.label_zh(), starter.summary_zh()));
+        if starter == wwo_map_lab::formal_character::StarterItem::Equity {
+            if let Some(org_id) = engine.starter_equity_org.as_deref() {
+                list.note(format!(
+                    "分红绑定：{}（{:.1}% · 每 7 日实账）",
+                    org_name(w, org_id),
+                    f32::from(engine.starter_equity_share_bps) / 100.
+                ));
+            }
+        }
+    }
+    let cd = engine.cooldown_remaining(w.clock().current_day().max(0) as u32);
+    if cd > 0 {
+        list.note(format!("金手指冷却剩余：{cd} 天"));
     }
     let pref = engine.player_preferences();
     let coeff = engine.player_action_coeffs();
@@ -86,21 +99,25 @@ fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld, 
     list.heading(org_name(w, id));
     button(list, "切换组织", Control::Picker(Picker::Organizations));
     if let Some(fulcrum) = w.evaluate_organization_fulcrum(id) {
+        let engine = w.character_engine();
         list.heading(format!("活跃头目 · {}（{}）", fulcrum.leader_name, fulcrum.leader_title));
         let ltags = fulcrum
-            .leader_tags
+            .visible_tags
             .iter()
             .map(|tag| wwo_map_lab::formal_character::traits::trait_label_zh(tag))
             .collect::<Vec<_>>()
             .join(" · ");
-        list.note(format!("头目标签：{ltags}"));
-        if let Some(p) = fulcrum.preference {
-            list.text(format!(
-                "4 维偏好 [物质 {} · 权力 {} · 理念 {} · 把柄 {}]",
-                p.material, p.power, p.ideology, p.leverage
-            ));
-        } else {
-            list.text(format!("主导倾向：{}（透视底牌或 3 项共振解锁精确值）", fulcrum.dominant_channel));
+        list.note(format!("公开特质：{ltags}"));
+        if fulcrum.exact_revealed && !fulcrum.hidden_tags_revealed.is_empty() {
+            let htags = fulcrum
+                .hidden_tags_revealed
+                .iter()
+                .map(|tag| wwo_map_lab::formal_character::traits::trait_label_zh(tag))
+                .collect::<Vec<_>>()
+                .join(" · ");
+            list.text(format!("透视隐藏：{htags}"));
+        } else if fulcrum.hidden_count > 0 {
+            list.note(format!("另有 {} 项隐藏特质", fulcrum.hidden_count));
         }
         let shared = if fulcrum.resonance.shared_tags.is_empty() {
             "无".to_owned()
@@ -111,16 +128,48 @@ fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld, 
                 .join("、")
         };
         list.text(format!(
-            "标签共振：{} · 门槛 -{}% · 动员 +{}%",
-            shared, fulcrum.resonance.threshold_discount_pct, fulcrum.resonance.mobilization_bonus_pct
+            "共同标签：{shared} · 当前门槛 {}% · 动员 +{}%",
+            fulcrum.effective_threshold_pct, fulcrum.resonance.mobilization_bonus_pct
         ));
+        for (label, value) in [
+            ("物质", fulcrum.preference.material),
+            ("权力", fulcrum.preference.power),
+            ("理念", fulcrum.preference.ideology),
+            ("把柄", fulcrum.preference.leverage),
+        ] {
+            let frac = wwo_map_lab::formal_character::rough_bar_fraction(value, fulcrum.exact_revealed);
+            let caption = if fulcrum.exact_revealed {
+                format!("偏好 · {label} {value}")
+            } else {
+                format!("偏好 · {label} {}", wwo_map_lab::formal_character::rough_tier_zh(value))
+            };
+            progress(list, caption, (frac * 10_000.) as u16);
+        }
         list.note(format!(
             "组织张力：动员 {:.1}% · 摩擦 {:.1}%",
             f32::from(fulcrum.mobilization_bp) / 100.,
             f32::from(fulcrum.friction_bp) / 100.
         ));
-        offer(list, state, "杠杆 · 放大动员", "按行动系数与共振放大组织动员推进。", Request::LeverAmplify(id.into()), false);
-        offer(list, state, "杠杆 · 压制震荡", "按稳定与隐蔽系数压低组织摩擦风险。", Request::LeverReduce(id.into()), false);
+        offer(list, state, "找支点 · 评估底牌", "研判头目诉求与共振门槛。", Request::LeverInspect(id.into()), false);
+        offer(list, state, "当放大器 · 放大动员", "按行动系数与共振放大组织动员推进。", Request::LeverAmplify(id.into()), false);
+        offer(list, state, "当缩小器 · 压制震荡", "按稳定与隐蔽系数压低组织摩擦风险。", Request::LeverReduce(id.into()), false);
+        offer(list, state, "物质撬动 · 实账 40 生丁", "走双轨账本向关联账户实付 40 生丁。", Request::LeverCash(id.into()), false);
+        if engine.starter_referral_uses > 0 {
+            offer(list, state, format!("递交介绍信（余 {} 次）", engine.starter_referral_uses), "降低该组织当前门槛 20%。", Request::LeverReferral(id.into()), false);
+        }
+        if engine.starter == Some(wwo_map_lab::formal_character::StarterItem::Leverage) && !engine.starter_leverage_used {
+            offer(list, state, "亮出把柄 · 高风险强撬", "压低把柄轴门槛 25%，伴随暴露与摩擦上升。", Request::LeverLeverage(id.into()), false);
+        }
+        if engine.golden_finger == Some(wwo_map_lab::formal_character::GoldenFinger::CrossOrgBroker) {
+            let lbl = if fulcrum.is_bridge_source {
+                "跨组织撮合 · 取消起点"
+            } else if engine.bridge_source_org.is_some() {
+                "跨组织撮合 · 与起点达成合作"
+            } else {
+                "跨组织撮合 · 设为起点"
+            };
+            offer(list, state, lbl, "以自身共享标签作为桥梁促成合作。", Request::LeverBroker(id.into()), false);
+        }
     }
     if !can_read {
         list.note("组织文书行动须能阅读当地书面语，可在人物页学习。");
