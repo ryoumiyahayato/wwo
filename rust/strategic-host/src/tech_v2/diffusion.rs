@@ -210,6 +210,8 @@ pub enum StepError {
 }
 
 impl Diffusion {
+    pub(super) fn last_closed_day(&self) -> Option<u32> { self.last_day }
+
     /// Import an already attested holder/process at its actual locality.
     pub fn seed_existing(&mut self, at: Site, tech: &str) {
         self.local

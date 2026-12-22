@@ -18,6 +18,8 @@ use crate::{
 #[path = "formal_finance.rs"]
 pub mod finance;
 mod estate;
+#[path = "formal_technology_v2.rs"]
+mod technology_v2;
 #[path = "formal_ai.rs"]
 pub mod ai;
 #[path = "baseline_metrics.rs"]
@@ -404,6 +406,7 @@ pub struct InitialWorld {
     district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     ai_calendar: Arc<ai::Calendar>,
     technology: tech::TechnologySystem,
+    technology_v2: technology_v2::HostTechnology,
     administrative_opening: Arc<AdministrativeOpening>,
     administrative_state: Arc<AdminStateTable>,
     administrative_markets: Option<BTreeMap<AdminId, Arc<MarketStatus>>>,

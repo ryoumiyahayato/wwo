@@ -275,6 +275,8 @@ pub struct Bulletin {
 }
 
 impl MilestoneObserver {
+    pub(super) fn last_closed_day(&self) -> Option<i32> { self.last_closed_day }
+
     pub fn chronicle(&self) -> &ChronicleLog {
         &self.chronicle
     }

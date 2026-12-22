@@ -595,6 +595,7 @@ impl InitialWorld {
         mark("settle_research_day");
         self.clock = boundary;
         self.service_retrofits()?;
+        self.settle_technology_v2_day(boundary)?;
         self.settle_production_methods()?;
         self.recover_character_exposure();
         self.settle_character_engine_day();

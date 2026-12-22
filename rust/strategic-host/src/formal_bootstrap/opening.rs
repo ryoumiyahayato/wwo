@@ -533,6 +533,7 @@ impl WorldBootstrap {
             district_resources: Arc::clone(&self.district_resources),
             ai_calendar: Arc::clone(&self.ai_calendar),
             technology: super::tech::TechnologySystem::opening(Arc::clone(&self.technology_catalog)),
+            technology_v2: super::technology_v2::HostTechnology::opening(sources)?,
             administrative_opening: Arc::clone(&self.administrative_opening),
             administrative_state: Arc::clone(&self.administrative_opening.initial),
             administrative_markets: None,

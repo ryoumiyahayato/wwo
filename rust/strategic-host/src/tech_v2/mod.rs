@@ -287,11 +287,47 @@ impl TechV2State {
         }
         Ok(counts)
     }
+    /// Live paid furnace output feeds only the Prototyper throughput
+    /// opportunity index. No test charge, laboratory qualification, or
+    /// successful trial is created by this production receipt.
+    pub(crate) fn record_furnace_work(&mut self, holder: &str, country: &str, day: u32,
+        activity: &str, tonnes: u64,
+    ) -> Result<(), CoreError> {
+        if self.0.blueprints.kind(holder).is_err() {
+            self.0.blueprints.register_holder(holder, HolderKind::OrganizationWarehouse, country)?;
+        }
+        if !self.0.trials.contains_key(holder) {
+            let site = prototyping::Site { kind: "ironworks".to_owned(),
+                tools: BTreeSet::from(["furnace_plant".to_owned(), "blast_furnace_and_blast".to_owned()]),
+                stock: BTreeMap::new() };
+            self.open_trials(holder, Actor::SyndicateOrGovernment, site)?;
+        }
+        self.begin_trial_day(holder, day, BTreeMap::new())?;
+        self.record_operation(holder, activity, tonnes)?;
+        Ok(())
+    }
+
     pub fn blueprints(&self) -> &BlueprintRegistry {
         &self.0.blueprints
     }
     pub fn blueprints_mut(&mut self) -> &mut BlueprintRegistry {
         &mut self.0.blueprints
+    }
+    pub(crate) fn attest_local_practice(&mut self, at: Site, tech: &str) {
+        self.0.diffusion.seed_existing(at, tech);
+    }
+    pub(crate) fn matches_countries<'a>(&self, expected: impl Iterator<Item = (u16, &'a str)>) -> bool {
+        let mut actual = self.0.countries.iter();
+        for (number, name) in expected {
+            if !actual.next().is_some_and(|(&i, id)| i == number && id.as_str() == name) {
+                return false;
+            }
+        }
+        actual.next().is_none()
+    }
+    pub(crate) fn closed_on(&self, day: Option<u32>) -> bool {
+        self.0.diffusion.last_closed_day() == day
+            && self.0.milestones.last_closed_day().map(|v| v as u32) == day
     }
     pub fn diffusion(&self) -> &Diffusion {
         &self.0.diffusion

@@ -1,0 +1,340 @@
+//! One settled-day owner for physical technology facts. Money, commodities,
+//! shifts, and freight remain owned by their existing formal ledgers.
+use super::{invalid, GameClock, InitialWorld, WorldSources, MINUTES_PER_DAY};
+use crate::{
+    administrative::AdminId,
+    tech_v2::{
+        diffusion::{Activity, Contact, ContactChannel, DaySnapshot, Observation, Openness, Site, Thresholds},
+        milestones::{MilestoneCatalog, Observation as MilestoneObservation, ObservedFact, Origin},
+        learning_audit::{self, Metric},
+        pm_expansion_audit::{self, Expansion},
+        TechV2State,
+    },
+    transport::TransportMode,
+};
+use serde::{Deserialize, Serialize};
+use std::{collections::{BTreeMap, BTreeSet}, io, num::NonZeroU32, sync::OnceLock};
+
+fn core_error(e: impl std::fmt::Debug) -> io::Error {
+    invalid(format!("技术记录无法结算：{e:?}"))
+}
+
+struct Catalogs {
+    expansions: pm_expansion_audit::Catalog,
+    milestones: MilestoneCatalog,
+    learning: learning_audit::Catalog,
+}
+fn catalogs() -> io::Result<&'static Catalogs> {
+    static CATALOGS: OnceLock<Result<Catalogs, String>> = OnceLock::new();
+    CATALOGS.get_or_init(|| Ok(Catalogs {
+        // Load and audit all 51 immutable bills against the 67-good market.
+        expansions: pm_expansion_audit::load()?,
+        milestones: MilestoneCatalog::historical()?,
+        learning: learning_audit::Catalog::opening()?,
+    })).as_ref().map_err(|e| invalid(e.clone()))
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct HostTechnology {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_closed_day: Option<u32>,
+    state: TechV2State,
+    // Saturating values and a small, stable set of connected stations, never
+    // one row per delivery or clock tick. Omit sites that have no evidence.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    rail_evidence: BTreeMap<String, RailEvidence>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    furnace_remainder_kg: BTreeMap<String, u16>,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RailEvidence {
+    regions: BTreeSet<AdminId>,
+    accepted: u32,
+}
+
+const REGION_TARGET: usize = 3;
+const RAIL_RECEIPT_TARGET: u32 = 5;
+fn rail_observation(origin: Origin, subject: &str, observed: &RailEvidence) -> MilestoneObservation {
+    MilestoneObservation {
+        origin,
+        subject_id: subject.to_owned(),
+        fact: ObservedFact::InterregionalRailNetwork {
+            regions_on_connected_rail_network: observed.regions.len() as u32,
+            completed_scheduled_interregional_freights: observed.accepted,
+        },
+    }
+}
+
+fn countries(sources: &WorldSources) -> impl Iterator<Item = (u16, &str)> {
+    // The append-only local AdminId identifies the locality. Diffusion's
+    // country number is bound against this opening's source polity registry.
+    sources.polities.keys().enumerate().filter_map(|(i, stable)| {
+        Some((u16::try_from(i + 1).ok()?, stable.as_str()))
+    })
+}
+
+impl HostTechnology {
+    pub(super) fn opening(sources: &WorldSources) -> io::Result<Self> {
+        catalogs()?;
+        let mut state = TechV2State::from_opening_1900().map_err(core_error)?;
+        for (i, stable) in countries(sources) {
+            state.bind_country(i, stable).map_err(core_error)?;
+        }
+        Ok(Self { last_closed_day: None, state, rail_evidence: BTreeMap::new(),
+            furnace_remainder_kg: BTreeMap::new() })
+    }
+
+    pub(super) fn validate_clock(&self, clock: GameClock, sources: &WorldSources) -> io::Result<()> {
+        if self.last_closed_day.is_some_and(|d| i64::from(d) != clock.current_day())
+            || !self.state.closed_on(self.last_closed_day)
+            || !self.state.matches_countries(countries(sources))
+            || self.rail_evidence.values().any(|r| r.regions.len() > REGION_TARGET
+                || r.accepted == 0 || r.accepted > RAIL_RECEIPT_TARGET)
+            || self.furnace_remainder_kg.values().any(|q| !(1..1000).contains(q))
+        {
+            return Err(invalid("存档的技术日结与世界时间不符。"));
+        }
+        Ok(())
+    }
+}
+
+struct SettledContact {
+    from: Site,
+    to: Site,
+    channel: ContactChannel,
+    technique: &'static str,
+}
+
+impl InitialWorld {
+    /// Immutable native v2 history, including actual completed trials and milestones.
+    pub fn live_technology_v2(&self) -> &TechV2State { &self.technology_v2.state }
+
+    /// The actual validated commissioned-asset and operating bills, exposed
+    /// separately from the legacy production methods. They confer no inventory.
+    pub fn technology_expansion(&self, id: &str) -> Option<&'static Expansion> {
+        catalogs().ok()?.expansions.get(id)
+    }
+
+    /// Registry and knowledge eligibility for a request, not a commission.
+    /// An evidenced service/asset installer must still settle the declared
+    /// inputs, site equipment and named specialty before crediting any work.
+    pub fn technology_expansion_candidate(&self, organization: &str, id: &str) -> Option<&'static Expansion> {
+        let org = self.organization(organization)?;
+        let row = self.technology_expansion(id)?;
+        let state = &self.technology_v2.state;
+        let country = self.sources.place_polity(&org.place).map_or(org.unit.as_str(), |p| p.id.as_str());
+        let list = countries(&self.sources).map(|(i, id)| (id, i)).collect::<BTreeMap<_, _>>();
+        let local = self.technology_site_at(&org.place, country, &list).map(|(_, site)| site);
+        let knows = |tech: &str| state.blueprints().knowledge_eligibility(organization, country, tech)
+            .is_ok_and(|k| k.may_adopt())
+            || local.is_some_and(|site| state.diffusion().eligible(site, tech));
+        (i64::from(row.available_from) <= self.clock.current_date().year
+            && knows(id) && row.requires.iter().all(|id| knows(id)))
+            .then_some(row)
+    }
+
+    fn technology_site_at(&self, place: &str, polity: &str,
+        lookup: &BTreeMap<&str, u16>,
+    ) -> Option<(AdminId, Site)> {
+        let district = self.administrative_opening.station_district(self.transport.network(), place)?;
+        let registered_country = self.administration().get(district)
+            .and_then(|row| row.legal_polity_id.as_deref())
+            .map(|id| id.strip_prefix("state:").unwrap_or(id))
+            .and_then(|id| lookup.get(id))
+            .copied();
+        let country = registered_country.or_else(|| self.sources.place_polity(place)
+            .and_then(|p| lookup.get(p.id.as_str()).copied()))
+            .or_else(|| lookup.get(polity).copied())?;
+        Some((district, Site { country, locality: district.index() as u32 }))
+    }
+
+    fn constitutional_technology_facts(&self, minute: i64) -> Vec<MilestoneObservation> {
+        use super::regime::{GovernmentAction, GovernmentProposal};
+        if self.technology_v2.state.chronicle().entries().iter()
+            .any(|entry| entry.milestone_id == "constitutional_settlement")
+        {
+            return Vec::new();
+        }
+        self.government_roster().filter_map(|owner| {
+            let id = owner.identity.id.as_str();
+            if self.political_successor(id).is_some() { return None; }
+            let government = self.regime_government(id)?;
+            // Only the last actual change in regime type can start an
+            // unbroken duration. Cabinet reallocations alone do not restart it.
+            let change = government.records.iter().rev().find(|r| matches!(&r.action,
+                GovernmentAction::Ratified { name_before, name_after, .. }
+                    if name_before != name_after))?;
+            let GovernmentAction::Ratified { motion, .. } = &change.action else { return None };
+            if !matches!(&motion.proposal, GovernmentProposal::Amend(_)) { return None; }
+            let elapsed = minute.checked_sub(change.minute)?.div_euclid(MINUTES_PER_DAY);
+            if elapsed <= 0 { return None; }
+            let polity = self.sources.polities.get(owner.opening_polity_id.as_deref()?.strip_prefix("state:")?)?;
+            let capital = polity.capital.as_ref()?;
+            Some(MilestoneObservation {
+                origin: Origin {
+                    site_id: format!("capital:{}", polity.id),
+                    longitude_e6: (capital.lon * 1_000_000.0).round() as i32,
+                    latitude_e6: (capital.lat * 1_000_000.0).round() as i32,
+                },
+                subject_id: id.to_owned(),
+                fact: ObservedFact::ConstitutionalSettlement {
+                    enacted_regime_changing_amendments: 1,
+                    consecutive_days_new_regime_in_force: u32::try_from(elapsed).ok()?,
+                },
+            })
+        }).collect()
+    }
+
+    pub(super) fn settle_technology_v2_day(&mut self, boundary: GameClock) -> io::Result<()> {
+        let day = u32::try_from(boundary.current_day()).map_err(core_error)?;
+        let minute = boundary.snapshot().total_minutes;
+        let catalog = catalogs()?;
+        let mut milestone_facts = self.constitutional_technology_facts(minute);
+        let steam = &catalog.expansions["steam_railway"];
+        // A paid rail leg can prove a geographic contact; a timetable or
+        // a blueprint alone cannot. Do not treat this as commissioning the
+        // expansion passenger train or as prepaying its listed operating bill.
+        let rail_contact_live = steam.operate.condition == "operating_rail_leg"
+            && i64::from(steam.available_from) <= boundary.current_date().year;
+        // The furnace's installed recipe, paid batch counter and issued
+        // pig iron attest operational practice. Ordinary ore inventory alone
+        // is not an assay or a specialized research crew.
+        let mut furnace_practice = BTreeMap::<String, (&str, u64)>::new();
+        let tonne = self.macro_economy.freight_mass("pig_iron")?.tonnes(1.0);
+        for (firm, &batches) in &self.enterprises.industry_daily_batches {
+            let Some(line) = self.enterprises.lines.get(firm) else { continue };
+            let p = &line.plant;
+            if batches <= 0 || p.recipe != "blast_furnace"
+                || !p.method.as_ref().is_some_and(|m| m.primary_output == "pig_iron")
+                || !["iron_ore", "coke", "limestone"].iter().all(|g| p.inputs.get(*g).is_some_and(|&q| q > 0))
+            {
+                continue;
+            }
+            let Some(milli) = p.outputs.get("pig_iron").and_then(|q| q.checked_mul(batches))
+                .and_then(|q| u64::try_from(q).ok())
+            else { continue };
+            // Thousandths of a catalog unit times tonnes per unit are kg.
+            // Record only exact integer kg and preserve the fractional tonne.
+            let kg = milli as f64 * tonne;
+            if !kg.is_finite() || kg.fract() != 0.0 || kg >= u64::MAX as f64 { continue; }
+            let country = self.administrative_state.get(p.district_id)
+                .and_then(|row| row.legal_polity_id.as_deref())
+                .map(|id| id.strip_prefix("state:").unwrap_or(id))
+                .unwrap_or(&p.polity);
+            furnace_practice.insert(p.organization(), (country, kg as u64));
+        }
+        let furnace_rule = catalog.learning.learning_by_doing.iter().find_map(|r| match &r.evidence {
+            Metric::MetricTonnes { activity, commodity }
+                if r.blueprint == "ironworks" && commodity == "pig_iron" => Some(activity.as_str()),
+            _ => None,
+        }).ok_or_else(|| invalid("缺少已登记的高炉试制观察规则。"))?;
+        let mut contacts = Vec::new();
+        let mut paid_rail = Vec::new();
+        let mut rail_origins = BTreeMap::new();
+        let list = countries(&self.sources).map(|(i, id)| (id, i)).collect::<BTreeMap<_, _>>();
+        let rail_witnessed = !self.technology_v2.state.chronicle().entries().iter()
+            .any(|entry| entry.milestone_id == "interregional_rail_network");
+        // begin_settlement has collected the just-closed day's actual arrivals.
+        // Interval partitions are disjoint, even if last_arrivals retains old data.
+        for delivery in self.macro_economy.last_arrivals() {
+            let Some(freight) = delivery.carriage.as_ref() else { continue };
+            if freight.arrival_minute <= minute - MINUTES_PER_DAY
+                || freight.arrival_minute > minute
+                || freight.held || freight.returning || freight.fare_centimes <= 0
+                || delivery.received_units() <= 0.0
+            {
+                continue;
+            }
+            let Some(segment) = self.transport.network().segment(&delivery.route_id) else { continue };
+            let (channel, technique) = match segment.mode {
+                TransportMode::Rail if rail_contact_live => (ContactChannel::RailCaravan, "steam_railway"),
+                _ => continue,
+            };
+            // Observe the actual contracted send/receive sites, not national
+            // average stock or whatever route happens to be open when read.
+            let Some([from, to]) = &freight.centers else { continue };
+            let Some(from) = from.strip_prefix("market:center:") else { continue };
+            let Some(to) = to.strip_prefix("market:center:") else { continue };
+            let Some((a, from_site)) = self.technology_site_at(from, &delivery.origin, &list) else { continue };
+            let Some((b, to_site)) = self.technology_site_at(to, &delivery.destination, &list) else { continue };
+            if a == b { continue; }
+            // Imported objects do not count as hands-on reverse engineering.
+            // A rail or ocean contact can teach the freight practice only
+            // where a real same-mode service has actually taken place.
+            contacts.push(SettledContact { from: from_site, to: to_site, channel, technique });
+            if rail_witnessed && matches!(channel, ContactChannel::RailCaravan)
+                && from_site.country == to_site.country
+                && (segment.from == from && segment.to == to || segment.from == to && segment.to == from)
+            {
+                // A star rooted at one real station is a connected railway
+                // subnetwork, without inferring links between unrelated stations.
+                for (root, next) in [(from, b), (to, a)] {
+                    let Some([lon, lat]) = self.transport.network().node_coordinates(root) else { continue };
+                    let Some(root_id) = self.administrative_opening.station_district(self.transport.network(), root) else { continue };
+                    rail_origins.entry(root.to_owned()).or_insert(Origin {
+                        site_id: root.to_owned(),
+                        longitude_e6: (lon * 1_000_000.0).round() as i32,
+                        latitude_e6: (lat * 1_000_000.0).round() as i32,
+                    });
+                    paid_rail.push((root.to_owned(), root_id, next));
+                }
+            }
+        }
+        let book = &mut self.technology_v2;
+        for (holder, (country, kg)) in furnace_practice {
+            let total = kg.checked_add(u64::from(book.furnace_remainder_kg.remove(&holder).unwrap_or_default()))
+                .ok_or_else(|| invalid("高炉实绩结算超过账本上限。"))?;
+            let remainder = (total % 1000) as u16;
+            if remainder != 0 { book.furnace_remainder_kg.insert(holder.clone(), remainder); }
+            if total >= 1000 {
+                book.state.record_furnace_work(&holder, country, day, furnace_rule, total / 1000).map_err(core_error)?;
+            }
+        }
+        for (station, here, there) in paid_rail {
+            let row = book.rail_evidence.entry(station).or_default();
+            for region in [here, there] {
+                if row.regions.len() < REGION_TARGET { row.regions.insert(region); }
+            }
+            row.accepted = (row.accepted + 1).min(RAIL_RECEIPT_TARGET);
+        }
+        milestone_facts.extend(rail_origins.into_iter().filter_map(|(station, origin)| {
+            Some(rail_observation(origin, &station, book.rail_evidence.get(&station)?))
+        }));
+        let mut snapshot = DaySnapshot::default();
+        // Milestone/learning entries are based on completed transport, so
+        // contact already cleared the boundary's physical and policy gates.
+        let practice_threshold = NonZeroU32::new(2).expect("two observed contacts");
+        let rules: BTreeMap<_, _> = ["steam_railway"].into_iter().map(|id| (
+            id.to_owned(),
+            Thresholds { independent: practice_threshold, reverse: practice_threshold, contact: practice_threshold },
+        )).collect();
+        for (index, contact) in contacts.into_iter().enumerate() {
+            // The physical dispatch attests the sending site's operating
+            // practice; mere inventory or an expired timetable does not.
+            book.state.attest_local_practice(contact.from, contact.technique);
+            snapshot.events.insert(index as u64, Observation {
+                tech: contact.technique.to_owned(),
+                at: contact.to,
+                activity: Activity::Encounter(Contact {
+                    from: contact.from,
+                    channel: contact.channel,
+                    encounters: 1,
+                    link_capacity: Openness::OPEN,
+                    local_demand: true,
+                    can_adopt_locally: true,
+                }),
+            });
+        }
+        book.state.advance_diffusion(day, &rules, &snapshot, &[]).map_err(core_error)?;
+        book.state.close_milestone_day(i32::try_from(day).map_err(core_error)?, &milestone_facts, &catalog.milestones)
+            .map_err(core_error)?;
+        if book.state.chronicle().entries().iter().any(|entry| entry.milestone_id == "interregional_rail_network") {
+            book.rail_evidence.clear();
+        }
+        book.last_closed_day = Some(day);
+        Ok(())
+    }
+}

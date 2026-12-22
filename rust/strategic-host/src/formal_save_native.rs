@@ -33,6 +33,8 @@ struct WorldSnapshotData {
     #[serde(default)]
     technology: tech::ResearchBook,
     #[serde(default)]
+    technology_v2: Option<technology_v2::HostTechnology>,
+    #[serde(default)]
     finance: finance::Finance,
     #[serde(default)]
     admin_state: Vec<crate::administrative::AdminStateRecord>,
@@ -199,6 +201,7 @@ impl InitialWorld {
             "navy": self.navy,
             "land_battle_history": self.land_battle_history,
         });
+        snapshot["technology_v2"] = serde_json::json!(&self.technology_v2);
         snapshot["org_registry"] = serde_json::json!(&self.org_registry);
         snapshot["mineral_version"] = serde_json::json!(1);
         snapshot["minerals"] = serde_json::json!(self.minerals().snapshot());
@@ -426,6 +429,10 @@ impl WorldBootstrap {
         }
         world.intraday.mineral_labor_spent = saved.mineral_labor_spent;
         world.restore_research(saved.technology)?;
+        if let Some(technology_v2) = saved.technology_v2 {
+            technology_v2.validate_clock(clock, &world.sources)?;
+            world.technology_v2 = technology_v2;
+        }
         world.validate_method_technology()?;
         let booked_technology = world.booked_transport_technology(battle_changes());
         world.transport = Operations::restore_with_freight_technology(&world.sources, minute, saved.transport, booked_technology)?;
