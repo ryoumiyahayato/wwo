@@ -27,6 +27,14 @@ use std::{
     io,
 };
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FreightSaleQuote {
+    pub unit_centimes: i64,
+    pub amount_centimes: i64,
+    pub quantity_milli: i64,
+    pub remaining_milli: i64,
+}
+
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct FreightBook {
@@ -684,7 +692,14 @@ impl InitialWorld {
 
     /// A market can draw on its finite reserve for goods it needs to restock.
     pub fn freight_sale_quote(&self, id: u64) -> io::Result<(i64, i64)> {
-        self.lot_sale_quote(self.owned_lot(id)?, &self.trade_policy()).map(|(price, amount, _)| (price, amount))
+        self.freight_sale_details(id).map(|q| (q.unit_centimes, q.amount_centimes))
+    }
+
+    pub fn freight_sale_details(&self, id: u64) -> io::Result<FreightSaleQuote> {
+        let lot = self.owned_lot(id)?;
+        let (unit_centimes, amount_centimes, quantity_milli) = self.lot_sale_quote(lot, &self.trade_policy())?;
+        Ok(FreightSaleQuote { unit_centimes, amount_centimes, quantity_milli,
+            remaining_milli: lot.quantity_milli - quantity_milli })
     }
 
     // A new replenishment authorization is possible only on a later day.
@@ -1288,6 +1303,9 @@ mod tests {
                 missing, minute, "service_fee", &market).unwrap();
         }
         let (price, value) = world.freight_sale_quote(id).unwrap();
+        assert_eq!(world.freight_sale_details(id).unwrap(), FreightSaleQuote {
+            unit_centimes: price, amount_centimes: value, quantity_milli: 1000, remaining_milli: 0,
+        });
         let before = world.balance().unwrap().cash;
         assert!(world.sell_freight(id, price + 1).is_err());
         assert_eq!(world.sell_freight(id, price).unwrap(), value - cost);

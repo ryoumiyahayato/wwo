@@ -47,11 +47,16 @@ pub(crate) struct Logistics {
     edges: Vec<usize>,
     nodes: Vec<usize>,
     projection: Option<(Camera, [u32;2], String, Vec<String>)>,
+    summary_access: bool,
     paths: Vec<VisiblePath>,
     dots: Vec<(String, Vec2, f32)>,
+    station_bounds: Vec<[f32;4]>,
     lines: Mesh,
     symbols: Mesh,
     revision: u64,
+    dynamic: Mesh,
+    dynamic_key: Option<(u64, Option<u64>, Option<ObjectId>)>,
+    dynamic_revision: u64,
 }
 
 fn edge_color(edge: &LogisticsEdge, moving: u64) -> [u8;4] {
@@ -64,6 +69,8 @@ fn edge_color(edge: &LogisticsEdge, moving: u64) -> [u8;4] {
 
 impl Logistics {
     pub(crate) fn snapshot(&self) -> Option<&LogisticsMapSnapshot> { self.data.as_ref() }
+    pub(crate) fn station_bounds(&self) -> &[[f32;4]] { &self.station_bounds }
+    pub(crate) fn has_summary_access(&self) -> bool { self.summary_access }
 
     pub(crate) fn edge_visible(&self, id:&str) -> bool {
         self.paths.iter().any(|p|p.id == id) || self.cargo.as_ref().is_some_and(|state|
@@ -121,8 +128,10 @@ impl Logistics {
         }
         self.data = data;
         self.projection = None;
+        self.summary_access = false;
         self.paths.clear();
         self.dots.clear();
+        self.station_bounds.clear();
         self.lines = Mesh::default();
         self.symbols = Mesh::default();
         self.edges.clear();
@@ -166,6 +175,7 @@ impl Logistics {
             return;
         }
         self.projection = Some((camera.clone(), size, date.into(), preview.to_vec()));
+        self.summary_access = self.data.is_some() && preview.iter().any(|id|scene.summary_access.contains_key(id));
         self.revision = next_revision();
         self.lines.vertices.clear();
         self.lines.indices.clear();
@@ -173,6 +183,7 @@ impl Logistics {
         self.symbols.indices.clear();
         self.paths.clear();
         self.dots.clear();
+        self.station_bounds.clear();
         let alpha = logistics_opacity(camera.mpp);
         let Some(data) = self.data.as_ref().filter(|_|alpha > 0.01) else { return; };
         let lod = Lod::logistics(camera);
@@ -185,6 +196,13 @@ impl Logistics {
         let cap = if far { 384 } else { 1536 };
         let mut cells = BTreeSet::new();
         let mut arrow_cells = BTreeSet::new();
+        // Quoted area access is not added to the operating map, vehicle
+        // geometry, station list or hit index. Preserve each booked leg.
+        for path in preview.iter().filter_map(|id|scene.summary_access.get(id)) {
+            if reach.intersects(path.center,path.radius) {
+                draw_summary_access(&mut self.lines,camera,size,path);
+            }
+        }
         // Share geometry selection across both paths, never their permissions.
         // Only the physical endpoints of this exact leg can supply a dashed
         // fallback. Historical geometry wins throughout its validity period.
@@ -300,6 +318,10 @@ impl Logistics {
                 selection_corners(&mut self.symbols,point,radius+3.);
             }
             self.dots.push((n.id.clone(),point,radius+3.));
+            // Reserve the visible marker plus its selection corners. Keeping
+            // this envelope stable avoids displacing labels on every hover.
+            let extent = radius + 3. + 3. + 0.7;
+            self.station_bounds.push([point.x-extent,point.y-extent,extent*2.,extent*2.]);
             if self.dots.len()>=lod.marker_limit() {break;}
         }
         if alpha < 1. {
@@ -334,7 +356,14 @@ impl Logistics {
         }).min_by(|a,b|a.0.total_cmp(&b.0)).map(|(_,id)| ObjectId::Segment(id.clone()))
     }
 
-    pub(crate) fn highlight(&self, mesh:&mut Mesh, target:Option<&ObjectId>) {
+    pub(crate) fn highlight(&mut self, target:Option<&ObjectId>) {
+        let cargo = self.cargo.as_ref().map(freight_overlay::State::mesh_revision);
+        if self.dynamic_key.as_ref().is_some_and(|(revision,frame,selection)|
+            *revision == self.revision && *frame == cargo && selection.as_ref() == target)
+        { return; }
+        self.dynamic_key = Some((self.revision,cargo,target.cloned()));
+        self.dynamic_revision = next_revision();
+        let mesh = &mut self.dynamic;
         mesh.vertices.clear();
         mesh.indices.clear();
         if let Some(layer)=&self.cargo {mesh.append(layer.mesh());}
@@ -360,11 +389,12 @@ impl Logistics {
         }
     }
 
-    pub(crate) fn overlay<'a>(&'a self, vehicles:&'a Mesh) -> crate::render::TransportOverlay<'a> {
+    pub(crate) fn overlay(&self) -> crate::render::TransportOverlay<'_> {
         crate::render::TransportOverlay {
             logistics:true,
             network: (!self.lines.indices.is_empty()).then_some((self.revision,&self.lines)),
-            economy: (!self.symbols.indices.is_empty()).then_some((self.revision,&self.symbols)), vehicles,
+            economy: (!self.symbols.indices.is_empty()).then_some((self.revision,&self.symbols)),
+            vehicles: (!self.dynamic.indices.is_empty()).then_some((self.dynamic_revision,&self.dynamic)),
         }
     }
 
@@ -394,6 +424,36 @@ impl Logistics {
     }
 }
 
+fn draw_summary_access(mesh: &mut Mesh, camera: &Camera, size: [u32;2], path: &Path) {
+    // Follow the same bounded globe interpolation as the physical overlay.
+    // Keep the dot phase anchored to the area when panning across the leg.
+    let Some(span) = path.spans.first() else { return; };
+    let steps = (path.length / 240_000.).ceil() as u32;
+    let mut previous = project(camera, size, span.start);
+    let mut phase = 0_f32;
+    const SPACING: f32 = 11.;
+    for step in 1..=steps {
+        let at = path.length * f64::from(step) / f64::from(steps);
+        let next = project(camera, size, span.at(at).0);
+        if let (Some(a), Some(b)) = (previous, next) {
+            let delta = b-a;
+            let length = delta.length();
+            if let Some((start, end)) = clip_line(a,b,size).filter(|_|length > 0.02) {
+                let mut offset = start*length + (-phase-start*length).rem_euclid(SPACING);
+                while offset < end*length {
+                    if mesh.vertices.len()+20 > MAX_RIBBON_QUADS*4 { return; }
+                    let p = a + delta*(offset/length);
+                    dot(mesh,p,3.1,DARK);
+                    dot(mesh,p,2.2,SELECTED);
+                    offset += SPACING;
+                }
+            }
+            phase = (phase+length).rem_euclid(SPACING);
+        }
+        previous = next;
+    }
+}
+
 fn dot(mesh:&mut Mesh, p:Vec2, r:f32, color:[u8;4]) {
     let points: [[f32;2];10] = std::array::from_fn(|i| {
         let a = i as f32 * std::f32::consts::TAU / 10.;
@@ -405,6 +465,107 @@ fn dot(mesh:&mut Mesh, p:Vec2, r:f32, color:[u8;4]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn logistics_frontend_london_dover_summary_access_is_preview_only() {
+        use wwo_map_lab::transport::{map_data::load_world_network, ModeSet, TransportRequest};
+        let bootstrap = wwo_map_lab::formal_bootstrap::WorldBootstrap::load().unwrap();
+        let mut network = load_world_network(bootstrap.sources(), 0).unwrap();
+        let route = network.route(&TransportRequest {
+            from:"place:london".into(), to:"place:dover".into(),
+            allowed_modes:ModeSet::ALL, capacity_units:1,
+        }).unwrap();
+        let legs: Vec<_> = route.legs.iter().map(|leg|leg.segment_id.clone()).collect();
+        let world = bootstrap.create("british_isles_1900").unwrap();
+        let scene = TransportScene::new(world.transport()).unwrap();
+        let area = "area:british_isles_1900";
+        let last = route.legs.last().unwrap();
+        assert_eq!(last.mode,TransportMode::Domestic);
+        assert_eq!(last.from,area);
+        let span = &scene.summary_access[&last.segment_id].spans[0];
+        let geometry = network.map_geometry().unwrap();
+        assert_eq!(span.start,radial(geometry.station(area).unwrap().1));
+        assert_eq!(span.end,radial(geometry.station("place:dover").unwrap().1));
+        assert_ne!(span.start,radial(geometry.station("place:london").unwrap().1));
+        let size = [1920,1080];
+        let mut camera = Camera::new(size);
+        camera.focus([-0.1276,51.5072],625.,size);
+        let mut layer = Logistics::default();
+        assert!(layer.update(&world,false,None,0));
+        layer.prepare_cargo(&world,&scene,&camera,size).unwrap();
+        layer.prepare(&scene,&camera,size,"1900-01-01",&[]);
+        let base = layer.lines.vertices.len();
+        let stops = layer.dots.clone();
+        assert!(!layer.has_summary_access());
+        layer.prepare(&scene,&camera,size,"1900-01-01",&legs);
+        assert!(layer.has_summary_access());
+        assert!(layer.lines.vertices.len()>base);
+        assert!(layer.lines.vertices.iter().filter(|v|v.color==SELECTED).count()>20);
+        assert_eq!(layer.dots,stops);
+        assert!(!layer.edge_visible(&last.segment_id));
+        assert!(layer.dots.iter().all(|(id,_,_)|id!=area));
+        let revision = layer.revision;
+        layer.prepare(&scene,&camera,size,"1900-01-01",&legs);
+        assert_eq!(revision,layer.revision);
+        camera.mpp = crate::camera::MIN_MPP;
+        layer.prepare(&scene,&camera,size,"1900-01-01",&legs);
+        assert!(layer.lines.vertices.is_empty() && layer.has_summary_access());
+        layer.prepare(&scene,&camera,size,"1900-01-01",&[]);
+        assert!(!layer.has_summary_access());
+    }
+
+    #[test]
+    fn logistics_frontend_london_transfer_and_frozen_vehicle_cache() {
+        let mut world = wwo_map_lab::formal_bootstrap::WorldBootstrap::load().unwrap()
+            .create("british_isles_1900").unwrap();
+        let scene = TransportScene::new(world.transport()).unwrap();
+        let mut layer = Logistics::default();
+        let size = [1920,1080];
+        let mut camera = Camera::new(size);
+        camera.focus([-0.06,51.5],96.,size);
+        let id = "transfer:port_london".to_owned();
+        let leg = std::slice::from_ref(&id);
+        let target = ObjectId::Segment(id.clone());
+        assert!(layer.update(&world,true,None,0));
+        layer.prepare_cargo(&world,&scene,&camera,size).unwrap();
+        layer.prepare(&scene,&camera,size,"1900-01-01",leg);
+        assert!(layer.registered[&id].length > 0.);
+        let path = layer.paths.iter().find(|p| p.id==id).unwrap();
+        assert!(path.dash_strokes.is_some() && path.strokes().len()>2);
+        assert!(path.strokes().iter().any(|&(a,b)|
+            layer.pick(((a+b)*0.5).as_dvec2().to_array()).as_ref()==Some(&target)));
+        assert!(layer.lines.vertices.iter().any(|v|v.color==SELECTED));
+        assert!(layer.cargo.as_ref().unwrap().frame().markers.iter().all(|m|m.segment_id!=id));
+        assert!(!layer.dots.is_empty());
+        assert_eq!(layer.dots.len(),layer.station_bounds().len());
+        for ((_,p,r), &[x,y,w,h]) in layer.dots.iter().zip(layer.station_bounds()) {
+            assert!(x<=p.x-r && y<=p.y-r && x+w>=p.x+r && y+h>=p.y+r);
+        }
+        layer.highlight(Some(&target));
+        let (first, mesh) = layer.overlay().vehicles.unwrap();
+        let vertices = mesh.vertices.as_ptr();
+        assert!(!layer.update(&world,true,None,0));
+        layer.prepare_cargo(&world,&scene,&camera,size).unwrap();
+        layer.prepare(&scene,&camera,size,"1900-01-01",leg);
+        layer.highlight(Some(&target));
+        let (warm, mesh) = layer.overlay().vehicles.unwrap();
+        assert_eq!((warm, mesh.vertices.as_ptr()), (first, vertices));
+        world.advance_migrated_domains(15,&BTreeMap::new()).unwrap();
+        layer.update(&world,true,None,0);
+        layer.prepare_cargo(&world,&scene,&camera,size).unwrap();
+        layer.prepare(&scene,&camera,size,"1900-01-01",leg);
+        layer.highlight(Some(&target));
+        let next = layer.overlay().vehicles.unwrap().0;
+        assert_ne!(next,warm);
+        layer.highlight(None);
+        assert_ne!(next,layer.dynamic_revision);
+        assert!(layer.update(&world,false,None,0));
+        camera.mpp=crate::camera::MIN_MPP;
+        layer.prepare_cargo(&world,&scene,&camera,size).unwrap();
+        layer.prepare(&scene,&camera,size,"1900-01-01",&[]);
+        layer.highlight(Some(&target));
+        assert!(layer.overlay().vehicles.is_none() && layer.station_bounds().is_empty());
+    }
 
     #[test]
     fn logistics_frontend_chantilly_preview_uses_registered_legs_without_remote_picking() {
@@ -531,14 +692,14 @@ mod tests {
         });
         layer.dots.push(("port".into(), Vec2::ZERO, 4.));
         let size = [1280, 720];
-        let mut mesh = Mesh::default();
         for scale in [5000., 3500., 2300., 2000.] {
             let mut camera = Camera::new(size);
             camera.mpp = scale / crate::camera::SCALE_TARGET_PIXELS;
             let alpha = logistics_opacity(camera.mpp);
             layer.projection = Some((camera, size, "1900-01-01".into(), Vec::new()));
             for target in [ObjectId::Segment("rail".into()), ObjectId::Node("port".into())] {
-                layer.highlight(&mut mesh, Some(&target));
+                layer.highlight(Some(&target));
+                let mesh = &layer.dynamic;
                 assert_eq!(mesh.vertices.is_empty(), alpha <= 0.01);
                 let expected = (f64::from(SELECTED[3]) * alpha).round() as u8;
                 assert!(mesh.vertices.iter().all(|v| v.color[3] == expected));

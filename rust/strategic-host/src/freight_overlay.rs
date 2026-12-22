@@ -248,6 +248,7 @@ pub struct State {
     place_names: PlaceNames,
     snapshot: Snapshot,
     revision: Option<u64>,
+    mesh_revision: u64,
     view: Option<(Camera, [u32; 2])>,
     frame: Frame,
     mesh: Mesh,
@@ -259,7 +260,7 @@ impl State {
         let date = arrival_date(world.clock().snapshot().total_minutes).expect("valid world clock");
         for path in geometry.values_mut() { path.select_date(&date); }
         Ok(Self { geometry, geometry_day: world.clock().current_day(), place_names: PlaceNames::new(world)?, snapshot: Snapshot::default(),
-            revision: None, view: None, frame: Frame::default(), mesh: Mesh::default() })
+            revision: None, mesh_revision: 0, view: None, frame: Frame::default(), mesh: Mesh::default() })
     }
 
     #[cfg(test)]
@@ -285,6 +286,7 @@ impl State {
             self.view = None;
         }
         if self.snapshot.minute == minute && self.view.as_ref().is_some_and(|(c,s)| c == camera && *s == size) {return;}
+        self.mesh_revision = self.mesh_revision.wrapping_add(1);
         self.snapshot.minute = minute;
         self.view = Some((camera.clone(), size));
         let alpha = crate::transport_ribbons::logistics_opacity(camera.mpp);
@@ -298,6 +300,7 @@ impl State {
     }
 
     pub fn mesh(&self) -> &Mesh { &self.mesh }
+    pub(crate) fn mesh_revision(&self) -> u64 { self.mesh_revision }
     pub fn frame(&self) -> &Frame { &self.frame }
     /// The static fallback belongs to one registered segment, even when a
     /// dated corridor currently supersedes its endpoint record.
@@ -429,7 +432,10 @@ pub(crate) fn load_geometry(network: &TransportNetwork) -> io::Result<BTreeMap<S
     let opening = network.map_geometry()?;
     let sea: Vec<SeaRecord> = serde_json::from_slice(include_bytes!("../../../data/world_map/shipping_geometry.json"))?;
     let mut geometries = BTreeMap::new();
-    for edge in network.segments().filter(|edge| VehicleKind::for_mode(edge.mode).is_some()) {
+    // Handling can join two separate registered sites. Polyline rejects
+    // coincident endpoints. VehicleKind still excludes all port transfers.
+    for edge in network.segments().filter(|edge| edge.mode == TransportMode::PortTransfer
+        || VehicleKind::for_mode(edge.mode).is_some()) {
         let (points, evidence) = if let Some(track) = opening.tracks.get(&edge.id) {
             let evidence = if edge.mode == TransportMode::Shipping { GeometryEvidence::EstimatedSeaTrack }
                 else { GeometryEvidence::EstimatedCorridor };

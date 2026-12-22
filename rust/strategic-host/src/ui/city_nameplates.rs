@@ -288,6 +288,24 @@ impl Run {
     }
 }
 
+pub(super) fn station_anchor([x, y]: [f32; 2], stations: &[Rect]) -> Option<Rect> {
+    stations.iter().copied().find(|&area| intersects([x - 3., y - 3., 6., 6.], area))
+}
+
+// Use the projected symbol, not an assumed map distance. A terminal may be
+// offset from its city or be the only visible mark at a sprite-free place.
+pub(super) fn caption_anchor([x, y, w, h]: Rect, terminals: &[Rect], mpp: f64) -> Rect {
+    let mut bounds = [x, y, x + w, y + h];
+    if let Some([u, v, a, b]) = station_anchor([x + w * 0.5, y + h * 0.5], terminals) {
+        bounds = [x.min(u), y.min(v), bounds[2].max(u + a), bounds[3].max(v + b)];
+    }
+    let [left, top, right, bottom] = bounds;
+    let radius = (right - left).max(bottom - top) * 0.5;
+    let near = 1. - crate::camera::smooth(125., crate::camera::ENTER, mpp) as f32;
+    let pad = (radius * (0.12 + near * 0.18)).min(5.);
+    [left - pad, top - pad, right - left + 2. * pad, bottom - top + 2. * pad]
+}
+
 fn locate([x, y, w, h]: Rect, [width, height]: [f32; 2], screen: [f32; 2], occupied: &[Rect]) -> Option<Rect> {
     const GAP: f32 = 5.;
     let [cx, cy] = [x + (w - width) * 0.5, y + (h - height) * 0.5];
@@ -508,6 +526,15 @@ mod tests {
     }
 
     #[test]
+    fn logistics_frontend_city_title_clears_station_and_badge() {
+        let stations = [[90., 88., 29., 22.], [120., 88., 22., 22.]];
+        let anchor = station_anchor([100., 100.], &stations).unwrap();
+        let title = locate(anchor, [60., 20.], [300., 200.], &stations).unwrap();
+        assert!(stations.iter().all(|&s| !intersects(title, s)));
+        assert!(station_anchor([100., 100.], &[]).is_none());
+    }
+
+    #[test]
     fn crowded_markers_avoid_one_another_and_blocked_edges() {
         let screen = [360., 200.];
         let anchor = [174., 90., 21., 21.];
@@ -716,6 +743,8 @@ mod tests {
                         resource_controls: false,
                         logistics: &crate::thematic_map::Logistics::default(),
                         logistics_ui: &crate::logistics_ui::State::default(),
+                        logistics_station_bounds: &[],
+                        terminal_bounds: &[],
                         thematic: &crate::thematic_map::State::default(),
                         year: 1900,
                         labels: true,
@@ -756,6 +785,7 @@ mod tests {
                         &mut shown,
                         &mut art,
                         &mut text,
+                        &mut Mesh::default(),
                         &mut Mesh::default(),
                         &mut hits,
                     );
@@ -802,6 +832,7 @@ mod tests {
                             &mut HashSet::new(),
                             &mut Mesh::default(),
                             &mut debug_text,
+                            &mut Mesh::default(),
                             &mut Mesh::default(),
                             &mut debug_hits,
                         );

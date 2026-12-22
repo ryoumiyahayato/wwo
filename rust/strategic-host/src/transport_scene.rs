@@ -160,6 +160,9 @@ pub(crate) struct GroundRails(Vec<(String, Arc<Path>)>);
 pub struct TransportScene {
     backbone: BTreeMap<String, Arc<Path>>,
     schematic: BTreeMap<String, Path>,
+    // Access to a statistical area is a relation, never a physical course.
+    // Only an explicit freight preview may draw these reference points.
+    summary_access: BTreeMap<String, Path>,
     sea: BTreeMap<String, SeaGeometry>,
     regions: Vec<Region>,
     incident: BTreeMap<String, Vec<String>>,
@@ -173,6 +176,7 @@ pub struct TransportScene {
     overlay: Mesh,
     revision: u64,
     visible: Vec<VisibleNode>,
+    pub(crate) terminal_bounds: Vec<[f32; 4]>,
     paths: Vec<VisiblePath>,
     corridor_page: Option<(usize, usize)>,
 }
@@ -523,11 +527,24 @@ impl TransportScene {
         let opening = network.map_geometry()?;
         let mut backbone = BTreeMap::new();
         let mut schematic = BTreeMap::new();
+        let mut summary_access = BTreeMap::new();
         let mut incident: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut rail_pairs: BTreeMap<_, Vec<_>> = BTreeMap::new();
         for edge in network.segments() {
             for id in [&edge.from, &edge.to] {
                 incident.entry(id.clone()).or_default().push(edge.id.clone());
+            }
+            if edge.mode == TransportMode::Domestic && edge.id.starts_with("access:")
+                && network.evidence(&edge.id).is_some_and(|e| e.layer == NetworkLayer::Domestic)
+                && network.node(&edge.from).is_some_and(|n| n.kind == NodeKind::Area)
+            {
+                // NetworkGeometry resolves area_reference_points and the
+                // existing external gateway mapping without creating stops.
+                if let (Some((_, area)), Some((_, city))) =
+                    (opening.station(&edge.from), opening.station(&edge.to))
+                {
+                    summary_access.insert(edge.id.clone(), Path::new([area, city]));
+                }
             }
             if let Some(track) = opening.tracks.get(&edge.id) {
                 if edge.mode != TransportMode::Shipping {
@@ -580,6 +597,7 @@ impl TransportScene {
         Ok(Self {
             backbone,
             schematic,
+            summary_access,
             sea: SeaGeometry::load(network, opening)?,
             terminals,
             terminal_cells,
@@ -603,6 +621,7 @@ impl TransportScene {
             overlay: Mesh::default(),
             revision: 0,
             visible: Vec::new(),
+            terminal_bounds: Vec::new(),
             paths: Vec::new(),
             corridor_page: None,
         })
@@ -682,6 +701,7 @@ impl TransportScene {
         self.overlay.vertices.clear();
         self.overlay.indices.clear();
         self.visible.clear();
+        self.terminal_bounds.clear();
         self.paths.clear();
         self.vehicle_segments.clear();
         let current = self.regions.iter()
@@ -870,6 +890,9 @@ impl TransportScene {
                         };
                         let radius = map_markers::DIAMOND_RADIUS;
                         if context || highlighted_terminal {
+                            // Include the selection brackets and their half-stroke on hover.
+                            let extent = radius + 3. + 0.7;
+                            self.terminal_bounds.push([position.x-extent, position.y-extent, extent*2., extent*2.]);
                             terminal_marker(&mut self.overlay, position, radius, port, has_direct_link);
                             if let Some(ink) = status {
                                 self.overlay.rect(position.x + radius - 1., position.y - radius - 1., 2.7, 2.7, ink);
@@ -1005,7 +1028,7 @@ impl TransportScene {
             return;
         }
         // Map panels use a solid surface; text uses the HUD glyph atlas.
-        let [_, _, _, _, _, _, (panel, crate::ui::Ink::Solid), _, _, _, _, _, (text, crate::ui::Ink::HudText)] = meshes
+        let [(marks, crate::ui::Ink::Solid), _, _, _, _, _, _, (panel, crate::ui::Ink::Solid), _, _, _, _, (text, crate::ui::Ink::HudText)] = meshes
             else { return; };
         let mut lines = Vec::new();
         let nearby = self.nearest_terminal(cursor);
@@ -1048,8 +1071,8 @@ impl TransportScene {
                     };
                     for (dx, dy) in [(-1., -1.), (-1., 1.), (1., -1.), (1., 1.)] {
                         let at = [xy.x + dx * r, xy.y + dy * r];
-                        panel.line(at, [at[0] - dx * 4., at[1]], 1.4, c);
-                        panel.line(at, [at[0], at[1] - dy * 4.], 1.4, c);
+                        marks.line(at, [at[0] - dx * 4., at[1]], 1.4, c);
+                        marks.line(at, [at[0], at[1] - dy * 4.], 1.4, c);
                     }
                 }
                 let mode = match edge.mode {
@@ -1237,7 +1260,7 @@ impl TransportScene {
     }
 }
 
-fn next_revision() -> u64 {
+pub(crate) fn next_revision() -> u64 {
     DRAW_REVISION.fetch_add(1, Ordering::Relaxed).wrapping_add(1)
 }
 

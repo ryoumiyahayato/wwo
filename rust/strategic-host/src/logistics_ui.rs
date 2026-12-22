@@ -21,6 +21,7 @@ pub struct State {
     origin: Option<String>,
     destination: Option<String>,
     shops: Vec<String>,
+    shop_filter: bool,
     held: Vec<u64>,
     quantity: i64,
     preview: Option<ShipmentPreview>,
@@ -109,6 +110,7 @@ impl State {
         self.origin=None;
         self.destination=None;
         self.shops.clear();
+        self.shop_filter=false;
         self.held.clear();
         self.quantity=1000;
         self.reroute=None;
@@ -127,14 +129,27 @@ impl State {
         self.held.clear();
         let Some(from)=&self.origin else {return;};
         if !w.can_read_translated_records(){return;}
-        // Global map visibility does not confer the right to inspect a private lot.
+        // Until a merchant is explicitly selected, include personal and visiting lots.
+        let firm=if self.shop_filter {
+            let Some(firm)=self.shops.first().and_then(|id|w.organization(id)).and_then(|o|o.firm.as_deref()) else{return;};
+            Some(firm)
+        } else {None};
         self.held.extend(w.freight_lots().filter(|lot|
             self.good.as_ref().is_none_or(|g|g==&lot.good)
+            && firm.is_none_or(|owner|lot.owner()==owner)
             && matches!(&lot.state,FreightState::Interrupted{place} if place==from))
             .map(|lot|lot.id));
     }
 
+    pub fn current_held(&mut self,w:&InitialWorld,id:u64)->bool {
+        self.sync_viewer(w);
+        if self.destination.is_some() || self.reroute.is_some() || self.held.first()!=Some(&id) {return false;}
+        self.refresh_held(w);
+        self.held.contains(&id)
+    }
+
     pub fn reroute(&mut self,w:&InitialWorld,id:u64) {
+        self.sync_viewer(w);
         self.reset();
         let Some(lot)=w.freight_lots().find(|lot|lot.id==id) else {self.note="货批不存在".into();return;};
         let from=match &lot.state {
@@ -236,6 +251,7 @@ impl State {
                         .map_or(if step>0 {0}else{choices.len()-1},|i|(i as i32+step).rem_euclid(choices.len() as i32) as usize);
                     self.good=Some(choices[i].to_owned());
                 }
+                self.refresh_held(w);
             }
             _=>{}
         }
@@ -252,10 +268,12 @@ impl State {
             }
             _ if observer=>return false,
             Command::NextLot if self.held.len()>1=>self.held.rotate_left(1),
-            Command::Reroute(id) if self.held.contains(&id) && w.can_read_translated_records()=>self.reroute(w,id),
+            Command::Reroute(id) if self.current_held(w,id)=>self.reroute(w,id),
             Command::Shop if self.shops.len()>1=>{
                 self.shops.rotate_left(1);
+                self.shop_filter=true;
                 self.choose_good(w);
+                self.refresh_held(w);
                 if self.destination.is_some(){self.quote(w);}
             }
             Command::Quantity(step) if self.reroute.is_none()=>{
@@ -303,12 +321,14 @@ impl State {
 
 impl State {
     pub fn bounds(&self,size:[u32;2])->[f32;4] {
-        let width=322_f32.min(size[0] as f32-30.);
+        // Reserve the full message tab and a gap, including when details expand on hover.
+        let right=44.;
+        let width=322_f32.min(size[0] as f32-15.-right);
         let height=if self.origin.is_some() {if self.detail.is_some(){478.}else{372.}} else if self.detail.is_some() || self.hover.is_some() || self.selected.is_some(){224.}else{158.};
-        [size[0] as f32-width-15.,121.,width,height]
+        [size[0] as f32-width-right,121.,width,height]
     }
 
-    pub fn draw(&self,d:&Display<'_>,snapshot:Option<&LogisticsMapSnapshot>,resources:bool,
+    pub fn draw(&self,d:&Display<'_>,logistics:&crate::thematic_map::Logistics,resources:bool,
         mesh:&mut Mesh,text:&mut Mesh,hits:&mut Vec<Hit>) {
         use Command::*;
         let Some(w)=d.written_world else{return;};
@@ -322,7 +342,14 @@ impl State {
         let place=|id:&str|w.place_display_name(id,skin.english()).to_owned();
         let label=|t:&mut Mesh,dy,value:&str,ink| skin.text(t,value,0,[x,top+dy],span,ink);
         crate::skin1900::panel(mesh,bounds);
-        label(text,9.,skin.choose("商路与货运","Trade routes"),palette.gold);
+        if (self.preview.is_some() || self.plan.is_some()) && logistics.has_summary_access() {
+            let title=skin.choose("商路与货运 · 点线为汇总接入","Trade routes · Dots mark aggregate access");
+            let available=span-92.;
+            let scale=(available/(skin.width(title,0)+1.)).min(1.);
+            skin.text_scaled(text,title,0,[x,top+9.,available],palette.gold,scale,false);
+        } else {
+            label(text,9.,skin.choose("商路与货运","Trade routes"),palette.gold);
+        }
         if self.active() {
             d.row(mesh,text,hits,row(span-86.,6.,86.),skin.choose("重选","Reset"),Some(Action::Logistics(Reset)),false);
         }
@@ -405,7 +432,7 @@ impl State {
         } else if self.detail.is_none() {
             if let Some(ObjectId::Node(id))=self.hover.as_ref().or(self.selected.as_ref()) {
                 label(text,104.,&place(id),palette.ivory);
-                if let Some(node)=snapshot.and_then(|s|s.nodes.binary_search_by(|n|n.id.cmp(id)).ok()
+                if let Some(node)=logistics.snapshot().and_then(|s|s.nodes.binary_search_by(|n|n.id.cmp(id)).ok()
                     .and_then(|i|s.nodes.get(i))) {
                     let status=match node.status {
                         NodeStatus::Normal=>"畅通",NodeStatus::Shortage=>"短缺",
@@ -510,6 +537,32 @@ mod tests {
     }
 
     #[test]
+    fn logistics_frontend_reroute_survives_viewer_change_and_filters_drop_stale_lots() {
+        let mut w=WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let price=w.quote_stock("potatoes",1000).unwrap().unit_centimes;
+        let id=w.buy_freight("potatoes",1000,price).unwrap();
+        let origin=w.freight_lots().find(|lot|lot.id==id).unwrap().origin.clone();
+        let mut state=State::default();
+        state.viewer=Some((w.player().id.clone(),w.player_alive(),w.can_read_translated_records(),Some("place:london".into())));
+        state.reroute(&w,id);
+        state.sync_viewer(&w);
+        assert_eq!(state.reroute,Some(id));
+        assert_eq!(state.origin.as_ref(),Some(&origin));
+        state.reset();
+        state.origin=Some(origin);
+        state.held.push(id);
+        state.filter(&w,Command::Good(1));
+        assert!(state.held.is_empty());
+        assert!(!state.current_held(&w,id));
+        state.shops=vec!["old".into(),"new".into()];
+        state.held.push(id);
+        state.command(&mut w,Command::Shop,false);
+        assert!(state.held.is_empty());
+        state.command(&mut w,Command::Reroute(id),false);
+        assert!(state.reroute.is_none());
+    }
+
+    #[test]
     fn logistics_frontend_confirmation_needs_paused_current_quote() {
         assert!(!confirmable(false,1500,Some(1500)));
         assert!(!confirmable(true,1515,Some(1500)));
@@ -528,10 +581,10 @@ mod tests {
     #[test]
     fn logistics_frontend_resource_drawer_does_not_cover_route_controls() {
         let state=State{origin:Some("station".into()),..State::default()};
-        for size in [[800,600],[1280,720],[1920,1080]] {
+        for size in [[800,600],[1280,720],[1600,900],[1920,1080]] {
             let [left,_,width,_]=crate::resource_map::bounds(size);
             let [x,y,w,h]=state.bounds(size);
-            assert!(left+width < x && x+w <= size[0] as f32 && y+h <= size[1] as f32);
+            assert!(left+width < x && x+w < size[0] as f32-36. && y+h <= size[1] as f32);
         }
     }
 }

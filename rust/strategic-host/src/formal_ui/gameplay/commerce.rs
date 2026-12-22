@@ -2,7 +2,7 @@
 use super::{Control, Desk, Drawer, InitialWorld, List};
 use std::io;
 use wwo_map_lab::{display_names as names, formal_bootstrap::freight::{
-    FreightState, logistics::{DenyReason, ShipmentRequest, StandingRouteStatus},
+    FreightSaleQuote, FreightState, logistics::{DenyReason, ShipmentRequest, StandingRouteStatus},
 }};
 
 #[derive(Clone, Copy)]
@@ -10,7 +10,7 @@ pub enum Order {
     Home, New, Pick(usize), Destination(usize), Page(usize),
     Quantity(i64), Margin(i64), Preview, Register,
     Pause(u64, bool), ReviewRemoval(u64), Remove(u64),
-    Reroute(u64), Quote(u64), Sell(u64, i64, i64),
+    Reroute(u64), Quote(u64), Sell(u64, FreightSaleQuote),
 }
 
 #[derive(Default)]
@@ -22,7 +22,7 @@ pub(super) struct State {
     selecting: bool,
     focused_lot: Option<u64>,
     removing: Option<u64>,
-    quote: Option<(u64, i64, i64)>,
+    quote: Option<(u64, FreightSaleQuote)>,
 }
 
 fn reason(r: DenyReason) -> &'static str {
@@ -41,8 +41,16 @@ fn reason(r: DenyReason) -> &'static str {
 fn goods(w: &InitialWorld, good: &str, qty: i64) -> String {
     let (name, _, unit) = w.macro_economy().commodity_info(good).unwrap_or(("货品", "", ""));
     let label = names::entity_or("commodities", good, name, false);
+    format!("{label} {}", quantity(qty, unit))
+}
+
+fn quantity(qty: i64, unit: &str) -> String {
     let value = format!("{}.{:03}", qty / 1000, qty % 1000);
-    format!("{label} {}{unit}", value.trim_end_matches('0').trim_end_matches('.'))
+    format!("{}{unit}", value.trim_end_matches('0').trim_end_matches('.'))
+}
+
+fn sale_volume(q: FreightSaleQuote, unit: &str) -> String {
+    format!("本次成交 {} · 余货 {}", quantity(q.quantity_milli, unit), quantity(q.remaining_milli, unit))
 }
 
 fn details(list: &mut List, w: &InitialWorld, req: &ShipmentRequest) {
@@ -203,9 +211,11 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
         list.heading(format!("第 {} 批 · {status} {}", lot.id, w.place_name(place)));
         list.text(format!("{} · {owner}", goods(w, &lot.good, lot.quantity_milli)));
         if matches!(lot.state, Delivered { .. } | Interrupted { .. }) {
-            if let Some((id, price, amount)) = state.quote.filter(|q| q.0==lot.id) {
-                list.text(format!("每单位 {price} 生丁 · 本次货款 {amount} 生丁"));
-                list.button("确认就地出售", Control::Commerce(Sell(id,price,amount)));
+            if let Some((id, q)) = state.quote.filter(|q| q.0==lot.id) {
+                let unit = w.macro_economy().commodity_info(&lot.good).map_or("", |v| v.2);
+                list.text(format!("确认后 · {}", sale_volume(q, unit)));
+                list.text(format!("每单位 {} 生丁 · 本次货款 {} 生丁", q.unit_centimes, q.amount_centimes));
+                list.button("确认就地出售", Control::Commerce(Sell(id,q)));
             } else {
                 list.button("询当地收购价", Control::Commerce(Quote(lot.id)));
             }
@@ -305,16 +315,19 @@ pub(crate) fn apply(order: Order, desk: &mut Desk, w: &mut InitialWorld) -> io::
         Quote(id) => {
             *state = State { focused_lot: Some(id), ..State::default() };
             desk.offset = 0;
-            let (price, amount) = w.freight_sale_quote(id)?;
-            state.quote = Some((id, price, amount));
+            state.quote = Some((id, w.freight_sale_details(id)?));
             return Ok(());
         }
-        Sell(id, price, amount) => {
-            if state.quote.take() != Some((id, price, amount)) || w.freight_sale_quote(id)? != (price, amount) {
-                return Err(io::Error::other("收购价已变，请重新询价"));
+        Sell(id, q) => {
+            if state.quote.take() != Some((id, q)) || w.freight_sale_details(id)? != q {
+                return Err(io::Error::other("收购价或货量已变，请重新询价"));
             }
-            w.sell_freight(id, price)?;
-            desk.message = format!("第 {id} 批已成交，货款 {amount} 生丁");
+            let lot = w.freight_lots().find(|lot| lot.id==id).ok_or_else(stale)?;
+            let unit = w.macro_economy().commodity_info(&lot.good).map_or("", |v| v.2);
+            let volume = sale_volume(q, unit);
+            w.sell_freight(id, q.unit_centimes)?;
+            desk.message = format!("第 {id} 批 · {volume} · 货款 {} 生丁", q.amount_centimes);
+            desk.offset = 0;
             return Ok(());
         }
         Reroute(_) => return Err(stale()),
@@ -328,6 +341,15 @@ mod tests {
     use super::*;
     use super::super::{Action, Command, Entry};
     use wwo_map_lab::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn commerce_partial_sale_volume_includes_remaining_stock() {
+        let quote = FreightSaleQuote { unit_centimes: 500, amount_centimes: 6,
+            quantity_milli: 12, remaining_milli: 8 };
+        assert_eq!(sale_volume(quote, "吨"), "本次成交 0.012吨 · 余货 0.008吨");
+        assert_eq!(sale_volume(FreightSaleQuote { remaining_milli: 0, ..quote }, "吨"),
+            "本次成交 0.012吨 · 余货 0吨");
+    }
 
     #[test]
     fn commerce_escape_follows_back_through_draft_and_lot_views() {

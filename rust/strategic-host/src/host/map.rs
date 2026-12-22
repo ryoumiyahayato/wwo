@@ -244,7 +244,8 @@ impl Host {
                         _=>cmd,
                     };
                     if let crate::logistics_ui::Command::CommerceLot(id)=cmd {
-                        if !observer {
+                        if !observer && self.config.native.as_ref().and_then(crate::native_start::NativeSession::active_world)
+                            .is_some_and(|w|self.logistics_ui.current_held(w,id)) {
                             self.logistics_ui.reset();
                             self.open_commerce_lot(id);
                             self.dirty=true;

@@ -1360,9 +1360,7 @@ impl Host {
                 self.logistics_ui.selected=None;
             }
             self.logistics_ui.set_hover(hover,world);
-            if let Some(map) = self.published_map.as_mut() {
-                self.logistics.highlight(&mut map.vehicles,self.logistics_ui.hover.as_ref().or(self.logistics_ui.selected.as_ref()));
-            }
+            self.logistics.highlight(self.logistics_ui.hover.as_ref().or(self.logistics_ui.selected.as_ref()));
         }
         if economic && !(show_logistics && self.logistics_ui.heat && self.logistics_ui.good.is_some()
             && self.logistics.snapshot().is_some()) {
@@ -1411,6 +1409,10 @@ impl Host {
             search:self.search.as_deref(),search_results:&search,econ_label:&econ_label,econ_legend:&econ_legend,
             resources:&self.resources,resource_controls:self.resources_available(),year:self.state.date.year,
             logistics:&self.logistics,logistics_ui:&self.logistics_ui,
+            logistics_station_bounds:if show_logistics {self.logistics.station_bounds()} else {&[]},
+            terminal_bounds:if !economic && self.published_map.is_some() && (self.mode.transport_overlay() || planning_transport) {
+                self.transport_scene.as_ref().map_or(&[][..], |scene|scene.terminal_bounds.as_slice())
+            } else {&[]},
             thematic:&self.thematic,
             labels:self.labels,formal,
             transport_detail:self.transport_detail.as_ref().filter(|_|show_transport_detail).map(|(_, detail)|detail),
@@ -1626,10 +1628,13 @@ impl Host {
                 &mut models,|model|renderer.has_model(model));
         }
         let transport=if economic {
-            self.published_map.as_ref().filter(|_|show_logistics).map(|map|self.logistics.overlay(&map.vehicles))
+            self.published_map.as_ref().filter(|_|show_logistics).map(|_|self.logistics.overlay())
         } else {self.published_map.as_ref().zip(self.transport_scene.as_ref())
             .filter(|_| self.mode.transport_overlay() || planning_transport)
-            .map(|(map,scene)|render::TransportOverlay{network:scene.map_overlay(),economy:None,vehicles:&map.vehicles,logistics:false})};
+            .map(|(map,scene)|render::TransportOverlay{network:scene.map_overlay(),economy:None,
+                // Political and travel views still build live vehicles on every draw.
+                vehicles:(!map.vehicles.indices.is_empty()).then(||(transport_scene::next_revision(),&map.vehicles)),
+                logistics:false})};
         if model_alpha<1. {
             for model in &mut models {model.lod_range[1]=model.lod_range[1].min(model_alpha);}
             models.retain(|m|m.lod_range[0]<m.lod_range[1]);

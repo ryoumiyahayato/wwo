@@ -71,6 +71,8 @@ pub struct Ui<'a> {
     pub econ_legend:&'a [(String,[u8;4])],
     pub resources: &'a crate::resource_map::State,
     pub logistics_ui: &'a crate::logistics_ui::State,
+    pub logistics_station_bounds: &'a [[f32;4]],
+    pub terminal_bounds: &'a [[f32;4]],
     pub logistics: &'a crate::thematic_map::Logistics,
     pub resource_controls: bool,
     pub thematic: &'a crate::thematic_map::State,
@@ -123,7 +125,7 @@ fn fade_new(mesh:&mut Mesh,first:usize,alpha:f32) {
 }
 
 fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mut HashSet<usize>,
-    art:&mut Mesh,text:&mut Mesh,map:&mut Mesh,hits:&mut Vec<Hit>)
+    art:&mut Mesh,text:&mut Mesh,map:&mut Mesh,plates:&mut Mesh,hits:&mut Vec<Hit>)
 {
     use crate::formal_ui::{Command, IVORY};
     use city_nameplates::{Plate, Tier, WorldCity};
@@ -206,6 +208,22 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
     previous.clear();
     for (i,place,kind,[x,y,px,_],chosen,_,_,facility,tier,opacity) in candidates {
         if placed.len()>=(if regional {160} else {24}) {break;}
+        if ui.mode==Mode::Economic && tier.is_some() {
+            // A visible freight marker replaces the city's symbol as its caption anchor.
+            if let Some(anchor)=city_nameplates::station_anchor([x+px/2.,y+px/2.],ui.logistics_station_bounds) {
+                placed.push((i,place,anchor,chosen,tier,opacity));
+                continue;
+            }
+        }
+        // A sprite-free capital can still show the seven-pixel star during
+        // the regional transition. Reserve it before laying out any names.
+        if px==0. && regional && overview && tier==Some(Tier::Capital) && !chosen && ui.camera.mpp>1025. {
+            let star=[x-7.,y-7.,14.,14.];
+            if occupied.iter().any(|&old|intersects(star,old)) {continue;}
+            occupied.push(star);
+            placed.push((i,place,star,chosen,tier,opacity));
+            continue;
+        }
         if (!chosen || ui.search.is_some()) && occupied.iter().any(|&old|intersects([x-2.,y-2.,px+4.,px+4.],old)) {continue;}
         if px==0. {
             placed.push((i,place,[x,y,0.,0.],chosen,tier,opacity));
@@ -235,9 +253,12 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         previous.insert(i);
         placed.push((i,place,[x,y,px,px],chosen,tier,opacity));
     }
-    if regional && ui.labels {
+    if (regional || !overview) && ui.labels {
         if let Some([x,y])=player {occupied.push([x-12.,y-29.,24.,31.]);}
     }
+    // Political and travel terminals are behind the city sprites, but captions
+    // must clear both. Keep this after symbol selection so capitals retain their art.
+    occupied.extend_from_slice(ui.terminal_bounds);
     placed.sort_by_key(|&(_,_,_,chosen,tier,_)|std::cmp::Reverse((chosen,tier)));
     for (i,place,anchor,chosen,tier,opacity) in placed {
         if opacity<=0. {continue;}
@@ -260,24 +281,25 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         let public=city_nameplates::public_name(map_facilities::symbol(&place.symbol),Facility::at(place,ui.date));
         let name=readable_map_name(world,skin,public || (ui.map_name_visible)(object),object);
         if let (Some(tier), Some(name))=(tier,name) {
+            let anchor=city_nameplates::caption_anchor(anchor,ui.terminal_bounds,ui.camera.mpp);
             let plate=Plate {tier,opacity,anchor,chosen};
-            if let Some(area)=plate.draw(skin,name,[w,h],occupied,map,text) {
+            if let Some(area)=plate.draw(skin,name,[w,h],occupied,plates,text) {
                 occupied.push(area);
                 if place.selectable {hits.push(Hit{area,action:Action::Select(object)});}
             }
             continue;
         }
-        let [x,y,px,_]=anchor;
-        if px==0. {continue;}
-        let [x,y]=[x+px+4.,y+px*0.5-7.];
+        if anchor[2]==0. {continue;}
+        let [x,y,px,ph]=city_nameplates::caption_anchor(anchor,ui.terminal_bounds,ui.camera.mpp);
+        let [x,y]=[x+px+4.,y+ph*0.5-7.];
         let width=name.map_or(36., |name|skin.width(name,0));
         let area=[x-2.,y-2.,width+4.,19.];
-        if x+width>w||((!chosen || ui.search.is_some()) && occupied.iter().any(|&old|intersects(area,old))) {continue;}
+        if x+width>w || occupied.iter().any(|&old|intersects(area,old)) {continue;}
         occupied.push(area);
-        let first=map.vertices.len();
         let Some(name)=name else {
-            ui.formal.ink_block(map,[x,y+6.,width,9.]);
-            if overview {fade_new(map,first,opacity);}
+            let first=plates.vertices.len();
+            ui.formal.ink_block(plates,[x,y+6.,width,9.]);
+            if overview {fade_new(plates,first,opacity);}
             continue;
         };
         for [dx,dy] in [[-1.,0.],[1.,0.],[0.,-1.],[0.,1.]] {
@@ -385,7 +407,10 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     if let Some(rect)=ui.formal.page_rect(){occupied.push(rect);}
     let resource_detail=ui.resource_controls && ui.resources.open;
     let logistics=ui.mode==Mode::Economic && ui.resource_controls && ui.formal.written_world.is_some();
+    // Search hides the controls while the map still draws the stations.
+    let label_limit=95+ui.logistics_station_bounds.len();
     if logistics {occupied.push(ui.logistics_ui.bounds(ui.size));}
+    occupied.extend_from_slice(ui.logistics_station_bounds);
     let map_page=ui.formal.hud.page==crate::formal_ui::Page::Map && !ui.formal.hud.market_map
         && !ui.formal.population_debug;
     if resource_detail {
@@ -409,7 +434,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     let readable=ui.formal.can_read_world();
     let projection = ui.camera.point_projection(ui.size);
     for label in labels(world,&ui,&projection).into_iter().filter(|_|ui.labels) {
-        if occupied.len()>95 {break;}
+        if occupied.len()>label_limit {break;}
         let readable=(ui.map_name_visible)(label.object);
         let [x,y]=label.xy;
         if x<8. || x>w-8. || y<55. || y>h-51. {continue;}
@@ -451,7 +476,23 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         fade_new(&mut map,first,alpha);
         hits.push(Hit{area,action:Action::Select(label.object)});
     }
-    crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,markers,&mut marker_art,&mut marker_type,&mut map,&mut hits));
+    // Reserve all market diamonds before placing city and market captions.
+    let mut market_points=Vec::new();
+    if ui.formal.hud.market_map && ui.formal.hud.menu==crate::formal_ui::Menu::None {
+        if let Some(market)=ui.formal.session.and_then(|s|s.market.as_ref()) {
+            let start=occupied.len();
+            for (index,site) in market.sites.iter().enumerate() {
+                let Some([x,y])=ui.camera.project(site.point,ui.size).map(|p|p.map(|n|n as f32)) else{continue;};
+                if x<16.||x>w-16.||y<113.||y>h-80. {continue;}
+                let area=[x-12.,y-12.,24.,24.];
+                if intersects(area,market_area) || occupied[start..].iter().any(|old|intersects(area,*old)) {continue;}
+                occupied.push(area);
+                market_points.push((index,[x,y],area));
+            }
+        }
+    }
+    let mut plates=Mesh::default();
+    crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,markers,&mut marker_art,&mut marker_type,&mut map,&mut plates,&mut hits));
     let skin=ui.formal.skin;
     let theme=crate::skin1900::palette();
     if let Some((i,topic,[x,y,width,height]))=card {
@@ -547,7 +588,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         } else {
             ui.logistics.legend(&ui.formal,&mut panels,&mut hud_type);
         }
-        ui.logistics_ui.draw(&ui.formal,ui.logistics.snapshot(),resource_detail,&mut panels,&mut hud_type,&mut hits);
+        ui.logistics_ui.draw(&ui.formal,ui.logistics,resource_detail,&mut panels,&mut hud_type,&mut hits);
         let [_,y,_,height]=ui.logistics_ui.bounds(ui.size);
         debug_right=y+height+6.;
     } else if crate::resource_map::available(ui.mode,ui.formal.hud.page,ui.formal.hud.menu,ui.formal.hud.market_map,ui.transport_detail.is_some())
@@ -588,13 +629,8 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
             skin.text(&mut hud_type,&format!("{} · 点击交易地点",market.good_label),1,[left+57.,top+9.],321.,theme.ivory);
             ui.formal.row(&mut panels,&mut hud_type,&mut hits,[left+388.,top+8.,106.,27.],"搜索地点",
                 Some(Action::Hud(Market("search_locations",0))),false);
-            let mut placed=vec![market_area];
-            for (index,site) in market.sites.iter().enumerate() {
-                let Some([x,y])=ui.camera.project(site.point,ui.size).map(|p|p.map(|n|n as f32)) else{continue;};
-                if x<16.||x>w-16.||y<113.||y>h-80. {continue;}
-                let area=[x-12.,y-12.,24.,24.];
-                if placed.iter().any(|old|intersects(area,*old)) {continue;}
-                placed.push(area);
+            for (index,[x,y],area) in market_points {
+                let site=&market.sites[index];
                 map.shape(&[[x,y-9.],[x+9.,y],[x,y+9.],[x-9.,y]],[28,44,40,255]);
                 let ink=if site.ask.is_some(){[242,206,115,255]}else{[126,214,183,255]};
                 map.shape(&[[x,y-6.],[x+6.,y],[x,y+6.],[x-6.,y]],ink);
@@ -602,7 +638,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
                 let label=[x+12.,y-9.,span+4.,20.];
                 if x+span+16.<w && !occupied.iter().any(|old|intersects(label,*old)) {
                     occupied.push(label);
-                    map.rect(label[0],label[1],label[2],label[3],theme.shade);
+                    plates.rect(label[0],label[1],label[2],label[3],theme.shade);
                     skin.text(&mut marker_type,&site.name,0,[label[0]+2.,label[1]],span,theme.ivory);
                     hits.push(Hit{area:label,action:Action::Hud(Market("location",index))});
                 }
@@ -622,9 +658,11 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     }
     let history_light=ui.formal.history_light();
     crate::map_timing::timed("formal_hud",||ui.formal.draw(&mut panels,&mut hud_art,&mut hud_type,&mut clock,&mut flags,&mut instrument,&mut hits));
+    // The renderer inserts freight symbols after marker_art. Keep both the
+    // frame and the glyphs above them and below all floating panels.
     ([(map,Ink::Solid),(instrument,Ink::Instrument),(history_light,Ink::HistoryLight),
-      (marker_art,Ink::HudArt),(labels_mesh,Ink::CountryText),(marker_type,Ink::HudText),
-      (panels,Ink::Solid),(text,Ink::Text),(flags,Ink::Flag),(ui.formal.clock_gears(),Ink::ClockGears),(hud_art,if ui.formal.hud.mechanical.hidden {Ink::HudArt}else{Ink::HudArtGlass}),(clock,Ink::Solid),(hud_type,Ink::HudText)],hits)
+      (marker_art,Ink::HudArt),(plates,Ink::Solid),(labels_mesh,Ink::CountryText),(marker_type,Ink::HudText),
+      (panels,Ink::Solid),(flags,Ink::Flag),(ui.formal.clock_gears(),Ink::ClockGears),(hud_art,if ui.formal.hud.mechanical.hidden {Ink::HudArt}else{Ink::HudArtGlass}),(clock,Ink::Solid),(hud_type,Ink::HudText)],hits)
 }
 
 pub fn object_name<'a>(world:&'a World,skin:&'a crate::formal_ui::Skin,object:Object)->&'a str {

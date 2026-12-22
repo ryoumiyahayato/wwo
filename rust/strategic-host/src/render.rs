@@ -553,7 +553,7 @@ impl SurveyStencil {
 pub struct TransportOverlay<'a> {
     pub network: Option<(u64, &'a Mesh)>,
     pub economy: Option<(u64, &'a Mesh)>,
-    pub vehicles: &'a Mesh,
+    pub vehicles: Option<(u64, &'a Mesh)>,
     pub logistics: bool,
 }
 
@@ -669,7 +669,7 @@ pub struct Renderer {
     city_plan_active: bool,
     transport_network: Option<(u64, MeshBuffers)>,
     transport_economy: Option<(u64, MeshBuffers)>,
-    transport_vehicles: Option<MeshBuffers>,
+    transport_vehicles: Option<(u64, MeshBuffers)>,
     battle: Option<crate::battle_render::Scene>,
     landscape: Option<Landscape>,
     map_layout: wgpu::BindGroupLayout,
@@ -3856,15 +3856,11 @@ impl Renderer {
 
     fn prepare_transport(&mut self, overlay: Option<TransportOverlay<'_>>) -> [bool;3] {
         let Some(overlay)=overlay else {return [false;3];};
-        for (draw,cache) in [(overlay.network,&mut self.transport_network),(overlay.economy,&mut self.transport_economy)] {
+        for (draw,cache) in [(overlay.network,&mut self.transport_network),(overlay.economy,&mut self.transport_economy),
+            (overlay.vehicles,&mut self.transport_vehicles)] {
             Self::prepare_static_overlay(&self.device,&self.queue,draw,cache);
         }
-        let vehicles=!overlay.vehicles.indices.is_empty();
-        if vehicles {
-            let buffers=self.transport_vehicles.get_or_insert_with(||MeshBuffers::new(&self.device,4096,2048));
-            buffers.upload(&self.device,&self.queue,overlay.vehicles);
-        }
-        [overlay.network.is_some(),overlay.economy.is_some(),vehicles]
+        [overlay.network.is_some(),overlay.economy.is_some(),overlay.vehicles.is_some()]
     }
 
     fn wait_for_warp<T>(&self, ready: &mpsc::Receiver<T>, stage: &str) -> io::Result<T> {
@@ -4298,7 +4294,7 @@ impl Renderer {
                 if !logistics {
                     if draw_network {self.transport_network.as_ref().unwrap().1.draw(&mut pass);}
                     if draw_economy {self.transport_economy.as_ref().unwrap().1.draw(&mut pass);}
-                    if draw_vehicles {self.transport_vehicles.as_ref().unwrap().draw(&mut pass);}
+                    if draw_vehicles {self.transport_vehicles.as_ref().unwrap().1.draw(&mut pass);}
                 }
             }
             let cold = self.cold_scene.as_ref().filter(|scene| show_map && scene.visible());
@@ -4346,7 +4342,7 @@ impl Renderer {
                     crate::map_timing::pipeline(&mut pass,&self.solid);
                     pass.set_bind_group(0,&self.screen,&[]);
                     if draw_economy {self.transport_economy.as_ref().unwrap().1.draw(&mut pass);}
-                    if draw_vehicles {self.transport_vehicles.as_ref().unwrap().draw(&mut pass);}
+                    if draw_vehicles {self.transport_vehicles.as_ref().unwrap().1.draw(&mut pass);}
                 }
                 if draw.count==0 {continue;}
                 match ink {
