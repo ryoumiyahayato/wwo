@@ -60,7 +60,10 @@ fn occurrences() -> &'static BTreeMap<u16, Vec<(ResourceType, Development, u32)>
 }
 
 impl InitialWorld {
-    pub fn query_resources(&self, area: ResourceArea<'_>) -> Vec<DistrictResources> {
+    pub fn query_resources(&self, area: ResourceArea<'_>, scope: &crate::resource_layers::contract::ViewerScope) -> Vec<DistrictResources> {
+        // Precise occurrence rows are a host diagnostic, not a player disclosure API.
+        // UI consumers use mineral_site_live_states and resource_layer_entries.
+        if !scope.is_debug_global() { return Vec::new(); }
         let opening = &self.district_resources;
         let centers = self.administrative_market_book.as_ref().map(|b| &b.resource_centers);
         let day = self.clock().current_day();
@@ -85,7 +88,7 @@ impl InitialWorld {
             }
             renewables.sort_by(|a,b| a.commodity.cmp(&b.commodity));
             let deposits = self.minerals().district(number).filter(|(_,m)| m.discovered()).map(|(good,m)| {
-                let capacity = match m.opening_capacity_milli() { 0 => m.capacity_milli(), v => v };
+                let capacity = m.working_capacity_milli();
                 let remaining = match m.reserve_milli() {
                     0 => ReserveBand::Exhausted,
                     n if n < capacity.saturating_mul(365) => ReserveBand::UnderOneYear,
@@ -96,7 +99,7 @@ impl InitialWorld {
                 let actual = m.extraction_at(day);
                 ProvenDeposit { commodity: (!bullion).then(|| good.to_owned()), bullion: bullion.then(|| good.to_owned()),
                     remaining, depth: m.working_depth(), day_cap_milli: m.seam_allowance(),
-                    extracted_today_milli: actual, extraction_bp_of_working_capacity: actual.map(|n|
+                    extracted_today_milli: actual, extraction_bp_of_working_capacity: actual.filter(|_| capacity > 0).map(|n|
                         (u128::from(n)*10_000/u128::from(capacity)) as u16) }
             }).collect();
             let occurrences = occurrences().get(&number).into_iter().flatten().map(|&(kind,status,n)| {

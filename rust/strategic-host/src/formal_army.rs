@@ -20,6 +20,8 @@ mod board;
 pub use board::facts::StaffReadings;
 #[path = "formal_army/condition.rs"]
 mod condition;
+#[path = "resource_layers/battlefield_salvage.rs"]
+pub mod battlefield_salvage;
 #[path = "formal_army/supply.rs"]
 mod supply;
 pub use condition::{ArmyCondition, TacticalLoss};
@@ -118,6 +120,8 @@ pub(super) struct ArmyBook {
     war: exhaustion::WarBook,
     #[serde(default)]
     depots: BTreeMap<String, BTreeMap<String, i64>>,
+    #[serde(default, skip_serializing_if = "battlefield_salvage::SalvageBook::is_empty")]
+    salvage: battlefield_salvage::SalvageBook,
     pub(super) pending: VecDeque<String>,
     #[serde(default, rename = "contacts", with = "condition::contacts")]
     contact: BTreeMap<MilitaryCell, Contact>,
@@ -613,6 +617,7 @@ impl InitialWorld {
     pub(super) fn advance_army_day(&mut self) -> io::Result<()> {
         if self.armies.units.is_empty() {
             self.settle_war_exhaustion()?;
+            self.settle_battlefield_salvage();
             return Ok(());
         }
         let sites = self.army_sites()?;
@@ -742,7 +747,9 @@ impl InitialWorld {
                 self.armies.contact.remove(&cell);
             }
         }
-        self.settle_war_exhaustion()
+        self.settle_war_exhaustion()?;
+        self.settle_battlefield_salvage();
+        Ok(())
     }
 
     pub(super) fn start_pending_army_battle(&mut self) -> io::Result<()> {
@@ -932,6 +939,7 @@ impl InitialWorld {
 
     pub(super) fn validate_armies(&self) -> io::Result<()> {
         self.validate_war_state()?;
+        self.validate_battlefield_salvage()?;
         let bad = || invalid("invalid strategic army, service assignment or contact");
         let mut counts = BTreeMap::new();
         self.validate_command_history()?;
