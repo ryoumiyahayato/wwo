@@ -42,11 +42,11 @@ fn record_markets(day: i64, opening: Balances, closing: Balances, tape: &Tape,
         if err.abs() > 1e-12 && metrics.bad <= 20 {
             eprintln!("SPLIT residual: D{day} {key:?} adjusted={err:.17e} raw={raw:.17e}, before={before:?} after={after:?}");
         }
-        let [a, b] = before;
-        let [c, d] = after;
-        write!(output, "{day},{},{},{a:.17e},{b:.17e}", csv(&key.0), csv(&key.1))?;
+        let [a,b,e0,e1,e2,e3,e4] = before;
+        let [c,d,f0,f1,f2,f3,f4] = after;
+        write!(output, "{day},{},{},{a:.17e},{b:.17e},{e0:.17e},{e1:.17e},{e2:.17e},{e3:.17e},{e4:.17e}", csv(&key.0), csv(&key.1))?;
         for amount in &row.0 { write!(output, ",{:.17e}", amount.value())?; }
-        writeln!(output, ",{c:.17e},{d:.17e},{raw:.17e},{err:.17e}")?;
+        writeln!(output, ",{c:.17e},{d:.17e},{f0:.17e},{f1:.17e},{f2:.17e},{f3:.17e},{f4:.17e},{raw:.17e},{err:.17e}")?;
         for (total, flow) in production.entry(key.1).or_default().iter_mut().zip(&row.0[..3]) {
             total.combine(flow, 1.);
         }
@@ -127,7 +127,7 @@ fn d90_formal_split_ledger() -> io::Result<()> {
     let mut lines = writer(&out, "production-lines.ndjson")?;
     let mut ship_file = writer(&out, "transit.csv")?;
     let mut daily = writer(&out, "daily.csv")?;
-    writeln!(market_file, "day,market,commodity,opening_shelf,opening_relief,{},closing_shelf,closing_relief,raw_residual,posted_residual", COLUMNS.join(","))?;
+    writeln!(market_file, "day,market,commodity,opening_shelf,opening_relief,opening_class0,opening_class1,opening_class2,opening_class3,opening_class4,{},closing_shelf,closing_relief,closing_class0,closing_class1,closing_class2,closing_class3,closing_class4,raw_residual,posted_residual", COLUMNS.join(","))?;
     writeln!(ship_file, "day,origin,commodity,opening_gross,dispatch_gross,settled_gross,arrived_net,loss,private_recipient,closing_gross,gross_residual,allocation_residual,explicit_org_dispatch_memo,explicit_org_arrival_memo")?;
     writeln!(daily, "day,markets,goods,cumulative_rows,rows_over_1e_minus_12,raw_rows_over_1e_minus_12,transit_rows_over_1e_minus_12,max_abs,raw_max_abs,transit_max_abs,machine_clamp_max_abs,unexplained_clamp_rows,cash_delta,global_raw_max,global_relative_max")?;
     let mut production = BTreeMap::<String, [Exact; 3]>::new();

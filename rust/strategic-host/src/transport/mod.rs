@@ -201,6 +201,8 @@ pub struct TransportNetwork {
     outgoing: Vec<Vec<Arc>>,
     availability: Vec<SegmentAvailability>,
     waterways: BTreeMap<usize, waterways::WaterLink>,
+    // Directed inbound water corridors, including the actual port-to-city transfer.
+    grain_inlets: BTreeMap<usize, Vec<(usize, Option<usize>)>>,
     pub(super) freight_slots: Vec<i32>,
     cache: VecDeque<routing::CacheEntry>,
     cache_limit: usize,
@@ -307,6 +309,7 @@ impl TransportNetwork {
             outgoing,
             availability,
             waterways: BTreeMap::new(),
+            grain_inlets: BTreeMap::new(),
             cache_limit,
             cache: VecDeque::new(),
         })

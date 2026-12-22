@@ -2,6 +2,8 @@
 //! Coordinates are [longitude, latitude] in degrees. Day zero is 1900-01-01.
 use crate::calendar::{date_at_day, month_length};
 
+pub(crate) mod reserve;
+
 const FULL: u32 = 10_000;
 const WEATHER_SEED: u64 = 19_000_101;
 
@@ -95,6 +97,12 @@ fn weather([lon, lat]: [f64; 2], year: i64, autumn: bool) -> (Shock, u32) {
     (shock, normal * retained / FULL)
 }
 
+pub(crate) fn harvest_month(month: u32, latitude: f64) -> bool {
+    let local = local_month(month, latitude);
+    matches!(season(local), Season::Autumn)
+        || (latitude.abs() < 23.5 && matches!(season(local), Season::Spring))
+}
+
 /// Reconstruct a district's crop from its coordinates and the production day.
 /// Tropical fields have two sow/grow/harvest cycles and no dormant quarter.
 pub fn crop_day(day: i64, point: [f64; 2]) -> CropDay {
@@ -103,8 +111,7 @@ pub fn crop_day(day: i64, point: [f64; 2]) -> CropDay {
     let season = season(local);
     let tropical = point[1].abs() < 23.5;
     let phase = match season {
-        Season::Autumn => CropPhase::Harvest,
-        Season::Spring if tropical => CropPhase::Harvest,
+        _ if harvest_month(month, point[1]) => CropPhase::Harvest,
         Season::Spring => CropPhase::Sowing,
         _ if tropical && matches!(local, 6 | 12) => CropPhase::Sowing,
         Season::Winter if !tropical => CropPhase::Dormant,

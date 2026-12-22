@@ -11,6 +11,7 @@ use crate::formal_ledger::producer_clearing::PlantInvoice;
 mod carryover;
 mod living;
 mod farming;
+mod seasonal;
 mod background_wages;
 use background_wages::{BackgroundWages, Shift as BackgroundShift, Source as WorkSource, Window as WageWindow, WorkKind};
 
@@ -197,6 +198,8 @@ pub(crate) struct LocalMarket {
     pub(super) history: history::TradeHistory,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub relief_food: BTreeMap<String,f64>,
+    #[serde(default, skip_serializing_if = "seasonal::ReserveBook::is_empty")]
+    pub(crate) seasonal: seasonal::ReserveBook,
     /// Harvest meals and workshop withdrawals, excluded from public quotes.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     internal_use: BTreeMap<String, [f64; 2]>,
@@ -291,7 +294,7 @@ impl LocalMarket {
         let inputs = self.input_orders.get(good).copied().unwrap_or_default();
         let demand = (row.demanded - meals).max(0.) + (inputs - workshop).max(0.)
             + self.paid_order_rate(good);
-        (demand, (row.produced - meals - workshop).max(0.))
+        (demand, (row.produced - meals - workshop - self.seasonal.retained.get(good).copied().unwrap_or_default()).max(0.))
     }
     #[cfg(test)]
     pub(crate) fn set_test_factory_order(&mut self, good: &str, quantity: f64) {
@@ -636,6 +639,7 @@ impl MacroEconomy {
                     civic_upkeep: BTreeMap::new(),
                     history: history::TradeHistory::new(&self.inputs),
                     relief_food: BTreeMap::new(),
+                    seasonal: Default::default(),
                     unit: unit.into(),
                     goods,
                     input_orders: BTreeMap::new(),
@@ -755,6 +759,7 @@ impl MacroEconomy {
                 || node.staffed_jobs.is_some_and(|jobs| jobs[1] != 0
                 || jobs.iter().any(|&n| n > crate::formal_population::MAX_POPULATION))
                 || !node.farm.valid() || !(0.0..=1.).contains(&node.disappointment)
+                || !node.seasonal.valid(&node.relief_food)
                 || node.relief_food.iter().any(|(g,q)| energy(g)==0. || !q.is_finite() || !(0. ..=MAX_AMOUNT as f64/1000.).contains(q))
                 || node.class_accounts.is_some_and(|accounts| {
                 accounts.iter().any(|a| {
@@ -988,6 +993,7 @@ impl MacroEconomy {
             let available = payment.as_ref().map_or(0, |(ledger, _)| {
                 markets[&node.unit].available_cash(ledger, Self::producer_receipts_due(claims, &node.unit))
             });
+            let previous_reserves = node.seasonal.clone();
             let result = node.settle(
                 catalog, &mut fills, &inputs[id], &mut rows, &plant, crew, wages, orders,
                 fares.get(id).copied().unwrap_or_default(),
@@ -1004,12 +1010,15 @@ impl MacroEconomy {
                     rows[i].imports = node.goods[&catalog.commodities[i].commodity_id].imports;
                 }
             }
-            (id, node, rows, fills, spent, result)
+            // No new physical claim exists before the cash receipt succeeds.
+            // If any center's payment fails, unposted centers retain their own opening stores.
+            let staged_reserves = std::mem::replace(&mut node.seasonal, previous_reserves);
+            (id, node, rows, fills, spent, result, staged_reserves)
         }).collect();
         // Indexed collection preserves BTreeMap center order, including the
         // original floating point sum, rebate and working capital order.
         let mut staple_needs = BTreeMap::<String, i64>::new();
-        for (id, node, rows, fills, spent, result) in results {
+        for (id, node, rows, fills, spent, result, staged_reserves) in results {
             #[cfg(test)]
             let result = {
                 let (result, audit, split) = result;
@@ -1056,6 +1065,7 @@ impl MacroEconomy {
                     self.reorders.insert(id.clone(), draw);
                 }
             }
+            node.seasonal = staged_reserves;
             for (i, price, units) in fills {
                 node.history.fill(&mut self.trade_sequence, i, price, units);
             }
@@ -1318,6 +1328,19 @@ impl LocalMarket {
             store.set_shares(pop.classes);
         }
         let goods = &catalog.commodities;
+        self.seasonal.windows.clear();
+        self.seasonal.retained.clear();
+        for (i,g) in goods.iter().enumerate().filter(|(_,g)| crate::l0_seasons::reserve::cereal(&g.commodity_id)) {
+            let h = pop.resources.reserve_window(i);
+            let id = g.commodity_id.as_str();
+            // Bread-eating districts have no raw wheat on their nominal menu.
+            // Keep the grain actually drawn by mills and the preceding real
+            // local basket, not an invented bread -> wheat conversion.
+            let need = pop.basket.get(id).copied().unwrap_or_default().max(rows[i].demanded)
+                + self.material_turnover.get(id).copied().unwrap_or_default()
+                    .max(material_orders.get(id).map_or(0., |order| order.taken));
+            if h.days > 0 && need > 0. { self.seasonal.windows.insert(g.commodity_id.clone(), (h, need)); }
+        }
         let mut household = Vec::with_capacity(goods.len());
         let mut free_meals = Vec::with_capacity(goods.len());
         for (row, g) in rows.iter_mut().zip(goods) {
@@ -1327,7 +1350,7 @@ impl LocalMarket {
                 .copied()
                 .unwrap_or(0.);
             let store=self.relief_food.entry(g.commodity_id.clone()).or_default();
-            let ration=quantity.min(*store);
+            let ration=self.seasonal.release_public(&g.commodity_id, quantity, *store, self.nutrition < 0.8);
             #[cfg(test)]
             split::mutation(None, &g.commodity_id, Kind::Household, ration, *store);
             *store-=ration;
@@ -1553,7 +1576,7 @@ impl LocalMarket {
             }
             self.background_wages.accrue(minute, operating_income("market_sales"), 0., net.map(|n| n * rate))?;
         }
-        let shelf: Vec<_> = rows.iter().map(|r| r.inventory).collect();
+        let shelf: Vec<_> = rows.iter().zip(goods).map(|(r,g)| r.inventory + self.seasonal.private(&g.commodity_id)).collect();
         substitute(catalog, rows, &mut household, &shelf);
         let own_shelf: Vec<_> = shelf.iter().map(|q| q * pop.classes[SMALLHOLDER]).collect();
         for (need, buy) in rations.needs.iter_mut().zip(&rations.buy) { *need += buy; }
@@ -1571,7 +1594,7 @@ impl LocalMarket {
         // Yesterday's closing receipts fund this checkout. They were already
         // reported as income yesterday and must not enter today's report twice.
         let carried = self.class_accounts.unwrap_or_default().map(|a| a.closing_income.unwrap_or(0));
-        let (effective, consumed, spending) = self.settle_class_purchases(
+        let (effective, consumed, spending, stock_sales) = self.checkout_with_reserves(
             goods,
             rows,
             &household,
@@ -1619,10 +1642,11 @@ impl LocalMarket {
             }
             let [paid, open] = self.funded_household_orders(&g.commodity_id);
             // Checkout used these exact ticks. clear_price posts tomorrow's quote.
-            if paid > 0. { fills.push((i, row.ask_ticks() as f64 / PRICE_SCALE as f64, paid)); }
+            let sold = paid + stock_sales[i] as f64 / 1000.;
+            if sold > 0. { fills.push((i, row.ask_ticks() as f64 / PRICE_SCALE as f64, sold)); }
             // The rolling spot rate already buffers stock in previous[i].
             // A past sale cannot act as a fresh funded bid every day.
-            let traded = paid + other_sales[i];
+            let traded = sold + other_sales[i];
             let open_bids = open + (input_orders[i] - inputs_used[i]).max(0.)
                 + self.export_bids.get(&g.commodity_id).copied().unwrap_or_default();
             let mut gap = material_gap[i].unwrap_or_default();
@@ -1633,8 +1657,10 @@ impl LocalMarket {
             }
             let mut quote = *row;
             let [meals, workshop] = self.internal_use.get(&g.commodity_id).copied().unwrap_or_default();
-            quote.produced = (row.produced - meals - workshop).max(0.);
-            quote.clear_price(g, traded, open_bids, previous[i], gap);
+            quote.produced = (row.produced - meals - workshop - self.seasonal.retained.get(&g.commodity_id).copied().unwrap_or_default()).max(0.);
+            let coverage = self.seasonal.windows.get(&g.commodity_id)
+                .map_or(g.target_stock_days, |(h,_)| g.target_stock_days.max(seasonal::grain_days(&g.commodity_id,*h)));
+            quote.clear_price_for(g, traded, open_bids, previous[i], gap, coverage);
             row.price_centimes = quote.price_centimes;
             row.precise_price = quote.precise_price;
         }
@@ -1874,7 +1900,7 @@ impl LocalMarket {
                 .outputs
                 .iter()
                 .map(|&(j, qty)| {
-                    let buffer = goods[j].target_stock_days.max(1.) * requirements[j];
+                    let buffer = (goods[j].target_stock_days.max(1.) * requirements[j]).max(self.reserve_shelf(&goods[j].commodity_id));
                     let coverage = if buffer > 0. {
                         rows[j].inventory / buffer
                     } else {
@@ -1924,7 +1950,7 @@ impl LocalMarket {
                     let days = if market_production::industrial_buffer(id) {
                         7.
                     } else { goods[j].target_stock_days.max(1.) };
-                    ((days * requirements[j] - rows[j].inventory).max(0.)) / qty
+                    ((days * requirements[j]).max(self.reserve_shelf(id)) - rows[j].inventory).max(0.) / qty
                 }).fold(0., f64::max);
                 batches = batches.min(remaining.max(machines));
             }
@@ -2053,7 +2079,16 @@ impl LocalMarket {
                     { output.min(rations.needs[i]) } else { 0. };
                     let saleable = if process.inputs.is_empty()
                         && goods[i].category == "agricultural_food" && staple(&goods[i].commodity_id) {
-                        rations.harvest(i, output)
+                        let remaining = rations.harvest(i, output);
+                        let id = goods[i].commodity_id.as_str();
+                        let farmer_meal = rations.eaten[i] + rations.needs[i];
+                        let domestic = pop.basket.get(id).copied().unwrap_or_default();
+                        // Only the unincorporated farm's own surplus goes into its
+                        // pantry. Keep today's other meals and contracted lots on sale.
+                        let leave = (domestic - farmer_meal).max(0.)
+                            + self.export_bids.get(id).copied().unwrap_or_default();
+                        remaining - self.seasonal.keep_harvest(id,remaining,rows[i].inventory,
+                            leave,pop.classes[SMALLHOLDER],farmer_meal)
                     } else { output };
                     #[cfg(test)]
                     if split::recording() && output > 0. {
@@ -2118,6 +2153,7 @@ impl LocalMarket {
         Ok(())
     }
 
+    #[cfg(test)]
     fn settle_class_purchases(
         &mut self,
         goods: &[Commodity],
@@ -2130,6 +2166,26 @@ impl LocalMarket {
         proprietor_income: f64,
         checkout: Option<Checkout<'_>>,
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64)> {
+        let old = self.seasonal.clone();
+        match self.checkout_with_reserves(goods, rows, needs, smallholder_needs, shares,
+            reserved, wages, proprietor_income, checkout) {
+            Ok((demand,eaten,spent,_)) => Ok((demand,eaten,spent)),
+            Err(error) => { self.seasonal = old; Err(error) }
+        }
+    }
+
+    fn checkout_with_reserves(
+        &mut self,
+        goods: &[Commodity],
+        rows: &mut [CommodityState],
+        needs: &[f64],
+        smallholder_needs: Option<&[f64]>,
+        shares: [f64; 5],
+        reserved: [f64; 5],
+        wages: f64,
+        proprietor_income: f64,
+        checkout: Option<Checkout<'_>>,
+    ) -> io::Result<(Vec<f64>, Vec<f64>, f64, Vec<u64>)> {
         let wallets = match &checkout {
             Some(Checkout::Planned { ledger, center, minute, .. }) =>
                 Some(ledger.household_wallets(center, *minute)?),
@@ -2172,11 +2228,17 @@ impl LocalMarket {
             let liquid = wallets.as_ref().map_or(accounts[c].cash, |w| w[c].available as f64);
             (liquid - reserved[c]).max(0.)
         };
+        let mut pantry_meals = vec![0.; goods.len()];
         let class_needs = std::array::from_fn::<_, 5, _>(|c| {
             let mut basket: Vec<_> = match smallholder_needs {
                 Some(residual) if c == SMALLHOLDER => residual.to_vec(),
                 _ => needs.iter().map(|q| q * shares[c]).collect(),
             };
+            for (i,g) in goods.iter().enumerate() {
+                let eaten = self.seasonal.draw(&g.commodity_id, c, basket[i], rows[i].inventory * shares[c], available(c), rows[i].unit_price());
+                basket[i] -= eaten;
+                pantry_meals[i] += eaten;
+            }
             let shelf: Vec<_> = rows.iter().map(|r| r.inventory * shares[c]).collect();
             affordable_staples(goods, rows, &mut basket, &shelf, available(c));
             basket
@@ -2207,6 +2269,41 @@ impl LocalMarket {
         let (purchases, basic) = demand::settle_precise(&fixed_goods, &mut stock, &mut fixed_accounts,
             |i, c, factor| carryover::order(&mut remainders[i][c], class_needs[c][i],
                 accounts[c].living.scale(fixed_goods[i].tier, factor)));
+        // Today's survival and ordinary checkout is complete. Buy reserve lots
+        // only with spare cash; keep a normal week of necessities liquid.
+        let mut stored = vec![0u64; goods.len()];
+        for (i,g) in goods.iter().enumerate() {
+            let Some(&(h,daily)) = self.seasonal.windows.get(&g.commodity_id) else { continue; };
+            if !h.stocking { continue; }
+            let price = fixed_goods[i].price;
+            let public = self.relief_food.get(&g.commodity_id).copied().unwrap_or_default();
+            let available_stock = stock[i].saturating_sub(quantize(daily * 1000.));
+            let mut bids = [0;5];
+            for c in 0..5 {
+                let liquid = fixed_accounts[c].cash.saturating_sub(basic[c].saturating_mul(demand::SAVINGS_DAYS));
+                // The household may reserve only its own realized food basket,
+                // never a mill's industrial input budget at the family's expense.
+                let need = class_needs[c][i].min(daily * shares[c]);
+                let deficit = (need * seasonal::grain_days(&g.commodity_id,h) - public * shares[c]
+                    - self.seasonal.holding(&g.commodity_id,c)).max(0.);
+                bids[c] = quantize(deficit * 1000.).min(demand::mul_div(liquid, 1000 * PRICE_SCALE as u64,price));
+            }
+            let allocated = demand::allocate_stock(available_stock,bids);
+            #[cfg(test)]
+            soak::checkout(&g.commodity_id, allocated, price);
+            for (c,quantity) in allocated.into_iter().enumerate() {
+                if quantity == 0 {continue;}
+                let bill = demand::precise_expense(quantity, price);
+                fixed_accounts[c].cash -= bill;
+                fixed_accounts[c].spending += bill;
+                let account = &mut self.seasonal.pantry.entry(g.commodity_id.clone()).or_default()[c];
+                #[cfg(test)]
+                split::rounding(None, &g.commodity_id, *account, quantity as f64 / 1000., 0.);
+                *account += quantity as f64 / 1000.;
+                stored[i] += quantity;
+            }
+            stock[i] -= stored[i];
+        }
         self.disappointment = 0.;
         for c in 0..4 {
             if shares[c] <= 0. { continue; }
@@ -2249,13 +2346,19 @@ impl LocalMarket {
             // Purchases cannot exceed the integer shelf. Multiplying by 1000
             // can round a balance just below a milli-unit boundary up to it.
             // Keep positive residues and discard only round-off at sellout.
+            let saved = stored[i] as f64 / 1000.;
+            let withdrawn = filled + saved;
             #[cfg(test)]
-            split::mutation(None, id, Kind::Household, filled, row.inventory);
-            row.inventory -= filled;
-            if stock[i] == 0 && filled > 0. && row.inventory < 0. {
+            {
+                split::post(None, id, Kind::Household, filled);
+                split::rounding(None, id, row.inventory, -withdrawn, 0.);
+                split::rounding(None, id, -filled, -saved, 0.);
+            }
+            row.inventory -= withdrawn;
+            if stock[i] == 0 && withdrawn > 0. && row.inventory < 0. {
                 #[cfg(test)]
-                split::clamp(id, row.inventory + filled, filled, -row.inventory);
-                debug_assert!(-row.inventory <= 2. * f64::EPSILON * filled);
+                split::clamp(id, row.inventory + withdrawn, withdrawn, -row.inventory);
+                debug_assert!(-row.inventory <= 2. * f64::EPSILON * withdrawn);
                 row.inventory = 0.;
             }
             if filled + pending > 0. {
@@ -2267,17 +2370,21 @@ impl LocalMarket {
             a.spending = fixed.spending as f64;
             a.cash -= a.spending;
         }
-        let bought = purchases.bought.into_iter().map(|q| q as f64 / 1000.).collect();
-        let demand = purchases.demand.into_iter().map(|q| q as f64 / 1000.).collect();
+        let bought = purchases.bought.into_iter().zip(&pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
+        let demand = purchases.demand.into_iter().zip(pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
         if wallets.is_some() { self.income = accounts.iter().map(|a| a.income).sum(); }
         self.class_accounts = Some(accounts);
-        Ok((demand, bought, accounts.iter().map(|a| a.spending).sum()))
+        Ok((demand, bought, accounts.iter().map(|a| a.spending).sum(), stored))
     }
 }
 
 impl CommodityState {
+    #[cfg(test)]
     fn clear_price(&mut self, good: &Commodity, traded: f64, open_bids: f64, previous: f64, material_gap: f64) {
+        self.clear_price_for(good,traded,open_bids,previous,material_gap,good.target_stock_days);
+    }
+    fn clear_price_for(&mut self, good: &Commodity, traded: f64, open_bids: f64, previous: f64, material_gap: f64, coverage_days: f64) {
         // Scenario bounds. Only the next quote changes here.
         const NORMAL_STEP: f64 = 0.04;
         const MAX_MARKUP: f64 = 0.06;
@@ -2292,7 +2399,7 @@ impl CommodityState {
         if orders <= 0. && supply <= 0. { return; }
         // A large inherited balance is weak evidence if today's inflow
         // cannot even replace actual withdrawals.
-        let covered = self.inventory / good.target_stock_days.max(1.);
+        let covered = self.inventory / coverage_days.max(1.);
         let turnover = orders.max(previous);
         let overhang = if good.target_stock_days > 0. {
             let excess = (supply - traded).max(0.);
@@ -2397,6 +2504,7 @@ mod migration_cash_tests {
             civic_upkeep: BTreeMap::new(),
             history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(),
+            seasonal: Default::default(),
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), household_remainders: BTreeMap::new(),
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
@@ -2411,6 +2519,173 @@ mod migration_cash_tests {
             international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
         };
         (market, coal)
+    }
+
+    #[test]
+    fn seasonal_reserve_civil_calendar_and_public_emergency() {
+        use crate::l0_seasons::{harvest_month, navigation, Waterway, reserve::horizon};
+        let crop = |d,lat| horizon(d, |t| harvest_month(crate::calendar::date_at_day(t).1,lat),93);
+        assert!(crop(243,45.).stocking);
+        assert!(!crop(243,-45.).stocking);
+        assert!(crop(59,-45.).stocking);
+        assert!(crop(243,45.).days > 240 && crop(243,0.).days < 100);
+        // 1904 is a leap year; January winter must carry February 29.
+        assert_eq!(crop(1460,45.).days,244);
+        let ice = |d,lat| horizon(d,|t| navigation(t,lat,Waterway::Port).navigable,45);
+        assert!(!ice(180,65.).stocking);
+        assert!(ice(320,65.).stocking == navigation(320,65.,Waterway::Port).navigable);
+        assert_eq!(ice(320,12.).days,0);
+        assert_eq!(horizon(0, |_| false,45).days,0);
+        let (mut local, _) = household_fixture();
+        local.seasonal.windows.insert("wheat".into(), (crop(243,45.),1.));
+        local.seasonal.granary.insert("wheat".into(),8.);
+        assert_eq!(local.seasonal.release_public("wheat",4.,10.,false),2.);
+        assert_eq!(local.seasonal.release_public("wheat",4.,8.,true),4.);
+        assert_eq!(local.seasonal.granary["wheat"],4.);
+        // Own crop is physical, not subsidized: no harvest/insufficient surplus
+        // yields none, and only the smallholder share enters private storage.
+        assert_eq!(local.seasonal.keep_harvest("wheat",0.,20.,2.,0.5,1.),0.);
+        assert_eq!(local.seasonal.keep_harvest("wheat",2.,0.,3.,0.5,1.),0.);
+        assert_eq!(local.seasonal.keep_harvest("wheat",10.,0.,2.,0.5,1.),5.);
+        assert_eq!(local.seasonal.holding("wheat",SMALLHOLDER),5.);
+        assert_eq!(local.seasonal.holding("wheat",0),0.);
+        assert_eq!(local.seasonal.retained["wheat"],5.);
+        assert_eq!(local.household_cash,100.);
+    }
+
+    // Same civil calendar, food demand, private purse, available sources and
+    // prices in each A/B. The former fixed target never changes. This is
+    // a controlled two-market stress fixture, not an annual global forecast.
+    fn seasonal_curve(port: bool, seasonal: bool, supply_limit: f64, cash: f64) -> (usize,f64,f64) {
+        use crate::transport::operations::{Operations, OperationsState};
+        use crate::formal_macro::resources::{Catchment, ResourceDay, ResourceOpening};
+        use crate::administrative::AdminId;
+        use std::sync::Arc;
+        let bootstrap = crate::formal_bootstrap::WorldBootstrap::load().unwrap();
+        let mut transport = Operations::restore(bootstrap.sources(),0,OperationsState::default()).unwrap();
+        let sea = transport.network().segment("sea:061").unwrap().to.clone(); // Copenhagen to Reykjavík.
+        let port_station = transport.freight_station(&sea).unwrap();
+        let catalog = MarketInputs::load(BTreeMap::new()).unwrap();
+        let registry = serde_json::from_str(include_str!("../../../../data/world_map/historical/admin_id_registry.json")).unwrap();
+        let opening = ResourceOpening::load(&catalog,&registry).unwrap();
+        let id = AdminId::from_pixel(573).unwrap(); // Temperate Brandenburg wheat.
+        let slot = Arc::clone(&opening.districts[&id]);
+        assert_eq!(slot.crop_day(243).unwrap().shock,crate::l0_seasons::Shock::None);
+        let sites = Arc::new(Catchment::from(vec![slot]));
+        let wheat = catalog.indexes["wheat"];
+        let (mut local, _) = household_fixture();
+        let grain = &catalog.commodities[wheat]; // Real legacy wheat target: 30 days.
+        let price = grain.base_price_centimes as f64;
+        let mut shelf = [CommodityState {price_centimes:grain.base_price_centimes,inventory:1.,..Default::default()}];
+        local.household_cash = cash;
+        let mut wholesaler = 100_000_u64;
+        let (mut producer,mut foreign_cash,mut outgoing,mut losses,mut eaten,mut scarce) = (0u64,0u64,0.,0.,0.,0);
+        let mut source = if port {800.} else {0.};
+        let mut delivery = 0.;
+        let mut external_buyer = 100_000_u64;
+        let mut deposited = 0.;
+        let mut funded_grain_days = 0usize;
+        let mut csv = String::from("civil_day,received,menu,posted_need,eaten,shelf,household_stock,spoilage,paid\n");
+        for offset in 0..365 {
+            let day = 243 + offset;
+            transport.advance(day * MINUTES_PER_DAY);
+            let mut shift = ResourceDay::new(day,&sites,8,1.,&BTreeMap::new(), |_| true);
+            let window = if port { transport.network().grain_ice_window(port_station,day) }
+                else { shift.reserve_window(wheat) };
+            if seasonal && window.days > 0 { local.seasonal.windows.insert("wheat".into(),(window,1.)); }
+            else { local.seasonal.windows.clear(); }
+            let mut receipt = 0.;
+            if port {
+                if transport.network().availability("sea:061").unwrap().open {
+                    let need = grain.target_stock_days.max(local.reserve_bid("wheat",1.)) - shelf[0].inventory;
+                    let cap = need.max(0.).min(supply_limit).min(source).min(wholesaler as f64/price);
+                    let milli = (cap * 1000.).floor() as u64;
+                    receipt = milli as f64 / 1000.;
+                    let bill = crate::formal_household::demand::expense(milli,grain.base_price_centimes as u64);
+                    // The source seller receives precisely the importer's expenditure.
+                    wholesaler -= bill; foreign_cash += bill;
+                }
+            } else {
+                let hours = shift.available_labor_hours();
+                receipt = shift.extract(wheat,supply_limit,1.,Some(id));
+                assert!((hours - shift.available_labor_hours() - receipt).abs() < 1e-9);
+                // Only real land/harvest/labor can add grain to this fixture.
+                source += receipt;
+            }
+            source -= receipt; shelf[0].inventory += receipt; delivery += receipt;
+            let (demand,bought,spent) = local.settle_class_purchases(std::slice::from_ref(grain),&mut shelf,&[1.],None,[1.,0.,0.,0.,0.],[0.;5],0.,0.,None).unwrap();
+            assert_eq!(spent.fract(),0.); producer += spent as u64; eaten += bought[0];
+            assert!((demand[0]-1.).abs() < 0.001001, "daily basket {demand:?}");
+            scarce += usize::from(demand[0] - bought[0] > 1e-12);
+            let pantry = local.seasonal.private("wheat");
+            if pantry > deposited {deposited = pantry;}
+            if pantry > 0. {funded_grain_days += 1;}
+            // Excess is shipped outside, not erased; ownership is recorded.
+            let reserve = grain.target_stock_days.max(local.reserve_shelf("wheat"));
+            let milli = (1000.*(shelf[0].inventory-reserve).max(0.).min(external_buyer as f64/price)).floor() as u64;
+            let sell = milli as f64 / 1000.;
+            let bill = crate::formal_household::demand::expense(milli,grain.base_price_centimes as u64);
+            external_buyer -= bill; producer += bill;
+            outgoing += sell; shelf[0].inventory -= sell;
+            let mut lost = shelf[0].inventory * 0.0005; shelf[0].inventory -= lost;
+            if let Some(held) = local.seasonal.pantry.get_mut("wheat") {
+                let loss = held[0] * 0.0005; lost += loss; held[0] -= loss;
+            }
+            losses += lost;
+            let goods = if port {801.} else {1.+delivery};
+            assert!((source+outgoing+losses+eaten+shelf[0].inventory+local.seasonal.private("wheat")-goods).abs() <= goods * 1e-12);
+            assert_eq!(local.household_cash.fract(),0.);
+            assert_eq!(local.household_cash as u64 + producer + wholesaler + foreign_cash + external_buyer, cash as u64 + 200_000);
+            csv.push_str(&format!("{day},{receipt},1,{},{},{},{},{lost},{spent}\n",demand[0],bought[0],shelf[0].inventory,pantry));
+        }
+        if let Ok(dir) = std::env::var("WWO_RESERVE_CURVES") {
+            std::fs::write(std::path::Path::new(&dir).join(format!("port-{port}-adaptive-{seasonal}-cap-{supply_limit}-cash-{cash}.csv")),csv).unwrap();
+        }
+        eprintln!("SEASONAL 365 port={port} adaptive={seasonal} limit={supply_limit} cash={cash} shortage_days={scarce} eaten={eaten:.5}/365 delivered={delivery:.5} peak_paid_pantry={deposited:.5} pantry_days={funded_grain_days}");
+        (scarce,eaten,deposited)
+    }
+
+    #[test]
+    fn seasonal_reserve_rejected_duplicate_checkout_cannot_create_private_stock() {
+        let (mut m, mut wheat)=household_fixture();
+        wheat.commodity_id="wheat".into(); wheat.category="agricultural_food".into();
+        let h=crate::l0_seasons::reserve::Horizon {days:30,stocking:true};
+        m.seasonal.windows.insert("wheat".into(),(h,1.));
+        let mut rows=[CommodityState {inventory:5.,price_centimes:100,..Default::default()}];
+        let mut ledger=Ledger::initialize_people([]).unwrap();
+        ledger.open_firm("firm:mill","account:mill",0).unwrap();
+        ledger.open_household_accounts("town",[10_000,0,0,0,0]).unwrap();
+        let execute=|m:&mut LocalMarket,rows:&mut [CommodityState],ledger:&mut Ledger| {
+            m.settle_class_purchases(std::slice::from_ref(&wheat), rows,&[1.],None,
+                [1.,0.,0.,0.,0.],[0.;5],0.,0.,Some(Checkout::Direct {ledger,
+                center:"town",market:"market",minute:1440}))
+        };
+        execute(&mut m,&mut rows,&mut ledger).unwrap();
+        assert_eq!(m.seasonal.private("wheat"),3.);
+        // A later delivery is present, but this day's receipt already exists.
+        rows[0].inventory=10.;
+        let before=serde_json::to_vec(&m.seasonal).unwrap();
+        let cash=ledger.snapshot();
+        assert!(execute(&mut m,&mut rows,&mut ledger).is_err());
+        assert_eq!(serde_json::to_vec(&m.seasonal).unwrap(),before);
+        assert_eq!(rows[0].inventory,10.);
+        assert_eq!(ledger.snapshot(),cash);
+    }
+
+    #[test]
+    fn seasonal_reserve_temperate_365_and_real_failed_harvest() {
+        let old=seasonal_curve(false,false,8.,100_000.);
+        let new=seasonal_curve(false,true,8.,100_000.);
+        assert!(old.0>200 && new.0==0 && new.2>200.);
+        assert!(seasonal_curve(false,true,1.,100_000.).0>200);
+    }
+    #[test]
+    fn seasonal_reserve_frozen_port_365_and_unfunded_household() {
+        let old=seasonal_curve(true,false,10.,100_000.);
+        let new=seasonal_curve(true,true,10.,100_000.);
+        assert!(old.0>30 && new.0==0 && new.2>30.);
+        let empty=seasonal_curve(true,true,10.,0.);
+        assert_eq!(empty,(365,0.,0.));
     }
 
     #[test]

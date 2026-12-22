@@ -131,10 +131,15 @@ impl InitialWorld {
                     free / 365.
                 } else { 0. };
                 // Midnight settlement advances the world clock only after production.
-                let resources = crate::formal_macro::resources::ResourceDay::new(
+                let mut resources = crate::formal_macro::resources::ResourceDay::new(
                     self.crop_calendar_day(self.clock.current_day()), &node.resources,
                     pop.annual_civilian_labor_hours, share, &pop.district_hours,
                     |district| self.administration().get(district).is_none_or(|s| !s.contested));
+                let net = self.transport.network();
+                if let Some(station) = id.strip_prefix("market:center:").or_else(|| net.area_node(&node.unit))
+                    .and_then(|p| self.transport.freight_station(p)) {
+                    resources.ice_window = net.grain_ice_window(station, self.clock.current_day());
+                }
                 let hours = resources.available_labor_hours();
                 (
                     id.clone(),

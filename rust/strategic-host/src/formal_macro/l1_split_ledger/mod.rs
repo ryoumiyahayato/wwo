@@ -195,12 +195,15 @@ fn source<'a>(economy: &'a MacroEconomy, lot: &'a Shipment) -> &'a str {
         .unwrap_or(&economy.markets[&lot.origin].id)
 }
 
-type Balances = BTreeMap<Key, [f64; 2]>;
+type Balances = BTreeMap<Key, [f64; 7]>;
 fn balances(economy: &MacroEconomy) -> Balances {
     economy.local.iter().flat_map(|(market, node)| {
         node.goods.iter().filter(|(good, _)| economy.commodity_info(good).unwrap().1 != "local_service")
             .map(move |(good, row)| ((market.clone(), good.clone()),
-                [row.inventory, node.relief_food.get(good).copied().unwrap_or(0.)]))
+                {
+                    let [a,b,c,d,e] = node.seasonal.pantry.get(good).copied().unwrap_or_default();
+                    [row.inventory, node.relief_food.get(good).copied().unwrap_or(0.),a,b,c,d,e]
+                }))
     }).collect()
 }
 
@@ -215,7 +218,7 @@ fn in_transit(economy: &MacroEconomy) -> BTreeMap<Key, Exact> {
 
 const SIGNS: [f64; COLUMNS.len()] = [1., 1., 1., 1., -1., -1., 1., -1., -1., -1., -1., 1., 1., 1., 0.];
 impl Row {
-    fn error(&self, before: [f64; 2], after: [f64; 2], arithmetic: bool) -> f64 {
+    fn error<const N: usize>(&self, before: [f64; N], after: [f64; N], arithmetic: bool) -> f64 {
         let mut total = Exact::default();
         for q in before { total.add(q); }
         for (i, terms) in self.0.iter().enumerate() {

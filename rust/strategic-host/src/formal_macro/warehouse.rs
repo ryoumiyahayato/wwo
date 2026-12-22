@@ -142,7 +142,7 @@ fn occupancy(node: &LocalMarket, catalog: &MarketInputs, store: &Warehouse) -> f
         .iter()
         .map(|g| {
             let id = &g.commodity_id;
-            let units = node.goods[id].inventory + node.relief_food.get(id).copied().unwrap_or(0.);
+            let units = node.goods[id].inventory + node.seasonal.private(id) + node.relief_food.get(id).copied().unwrap_or(0.);
             FreightMass(g.unit_mass_kg).tonnes(units)
         })
         .sum::<f64>()
@@ -220,6 +220,16 @@ impl MacroEconomy {
                     l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, *relief);
                     *relief -= loss;
                     lost += loss;
+                }
+                if let Some(saved) = node.seasonal.granary.get_mut(good) { *saved -= *saved * rate; }
+                if let Some(pantry) = node.seasonal.pantry.get_mut(good) {
+                    for held in pantry {
+                        let loss = *held * rate;
+                        #[cfg(test)]
+                        l1_split_ledger::mutation(Some(id),good,l1_split_ledger::Kind::Loss,loss,*held);
+                        *held -= loss;
+                        lost += loss;
+                    }
                 }
                 if lost > 0. {
                     store.last_day.lost_units.insert(good.clone(), lost);

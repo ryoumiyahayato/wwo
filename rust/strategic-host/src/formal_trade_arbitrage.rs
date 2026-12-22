@@ -507,7 +507,7 @@ impl InitialWorld {
             else { local.funded_daily_orders(good) };
         let on_hand = local.goods[good].inventory;
         let financing = if source == customer.unit { 1. } else { 1. + import_credit_bp as f64 / 10_000. };
-        let target = days * financing * daily - on_hand;
+        let target = (days * financing * daily).max(local.reserve_bid(good, daily)) - on_hand;
         let key = (customer.stock.clone(), good.into());
         let total = incoming.get(&key).copied().unwrap_or_default();
         let near = soon.get(&key).copied().unwrap_or_default();
@@ -633,11 +633,12 @@ impl InitialWorld {
             else { buy.demand_units_per_day };
         let (spot, discount_reserve) = merchant_export_reserves(good, settled, daily, buy.production_units_per_day, days);
         let stock = self.macro_economy.local[from_stock].goods[good];
-        let mut supply = buy.allocated_stock_units - spot;
+        let winter = self.macro_economy.local[from_stock].reserve_shelf(good);
+        let mut supply = buy.allocated_stock_units - spot.max(winter);
         if supply <= 0. { return Err(DenyReason::NoStock); }
         let mut price = buy.unit_centimes;
         if settled {
-            let surplus = (buy.allocated_stock_units - discount_reserve).min(liquidity);
+            let surplus = (buy.allocated_stock_units - discount_reserve.max(winter)).min(liquidity);
             let posted = stock.price_ticks_at(price) as f64 / PRICE_SCALE as f64;
             let ask = self.macro_economy.surplus_input_ask(from_stock, good, posted, surplus);
             // Keep the posted fractional tick in both the quote and invoice.
