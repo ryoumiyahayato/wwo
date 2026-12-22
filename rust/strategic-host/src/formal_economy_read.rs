@@ -980,6 +980,7 @@ fn rural_market_population_audit() {
         let combined = stock(&to) + stock(&from);
         world.macro_economy.set_test_local_inventory(&to, "rye", 0.);
         world.macro_economy.set_test_local_inventory(&from, "rye", combined);
+        world.fund_test_migration(CITY,RURAL,8);
         let links: Vec<_> = world.transport().segments()
             .filter(|s| s.from == destination || s.to == destination)
             .map(|s| s.id.clone()).collect();

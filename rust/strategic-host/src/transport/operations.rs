@@ -829,6 +829,25 @@ impl Operations {
     pub fn reserve_freight(&mut self, plan: Plan) -> io::Result<u64> { self.book(plan, Traffic::PlayerFreight) }
 
     pub fn reserve_migration(&mut self, plan: Plan) -> io::Result<u64> { self.book(plan, Traffic::Migration) }
+    /// Rebook only outstanding legs of a paid passenger contract, including
+    /// its original blockade jurisdiction. A cheaper detour does not void a
+    /// valid ticket, and a neutral connection cannot bypass a closed border.
+    pub(crate) fn requote_held_migration(&self, reservation: u64, now: i64) -> io::Result<Plan> {
+        let r = self.state.reservations.get(&reservation)
+            .filter(|r| r.traffic == Traffic::Migration && r.status == Status::Held && now >= self.now)
+            .ok_or_else(|| invalid("没有待恢复的客运行程。"))?;
+        let old = &r.plan;
+        let request = TransportRequest { from: r.station().to_owned(), to: old.route.to.clone(),
+            allowed_modes: ModeSet::ALL, capacity_units: old.load };
+        let path = old.route.legs[r.leg..].iter().map(|leg| (
+            self.network.node_ids[&leg.from], self.network.segment_ids[&leg.segment_id], self.network.node_ids[&leg.to]
+        )).collect();
+        let mut route = self.network.describe(&request, &path);
+        route.carrier_account_id.clone_from(&old.route.carrier_account_id);
+        self.schedule(route, old.load, now, Traffic::Migration, i64::MAX, Some(old.naval_origin()))
+    }
+
+    pub(crate) fn prepare_migration(&mut self, plan: Plan) -> io::Result<PendingBooking<'_>> { self.prepare(plan, Traffic::Migration) }
     pub(crate) fn prepare_trade(&mut self, plan: Plan) -> io::Result<PendingBooking<'_>> { self.prepare(plan, Traffic::Trade) }
     #[cfg(test)]
     pub(crate) fn reserve_trade(&mut self, plan: Plan) -> io::Result<u64> { self.book(plan, Traffic::Trade) }

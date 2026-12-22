@@ -851,6 +851,7 @@ mod tests {
         world.settle_industrial_plants(world.clock(), &mut inputs).unwrap();
         assert_eq!(world.enterprises.industry_batches.as_ref().unwrap()[&firm], 1,
             "the funded plant must complete one batch before departure");
+        world.fund_test_migration(&source,&destination,1);
         if let Some(cohort) = cohort {
             world.dispatch_cohort_migration(&source, &destination, &cohort, 1, 0).unwrap();
         } else {

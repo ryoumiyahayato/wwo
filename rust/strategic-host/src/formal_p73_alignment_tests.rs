@@ -877,3 +877,46 @@ fn seasonal_reserve_formal_d90_d45() -> io::Result<()> {
     eprintln!("SEASONAL D90 markets={} cash_zero_days=90 physical=65 max_abs={raw:e} max_relative={:e} D45_pantry_markets={d45_holders} identical_bytes={}", replay.macro_economy.local.len(),book.max_relative,expected.len());
     Ok(())
 }
+
+#[test]
+#[ignore = "installed British world and two independent continuations"]
+fn migration_tickets_native_d90_and_d45_restart() -> io::Result<()> {
+    let atlas=PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
+    let out=PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("unique WWO_YEAR_DIR"));
+    let bootstrap=WorldBootstrap::load_from(&atlas)?;
+    let mut world=bootstrap.create("british_isles_1900")?;
+    assert_eq!(world.administrative_opening.market_regions.len(),9058,"installed administrative release, not fixtures");
+    eprintln!("MIGRATION official regions={} markets={} factories={}",world.administrative_opening.market_regions.len(),
+        world.macro_economy.local.len(),world.industrial_plants().count());
+    assert_eq!(physical_stocks(&world).len(),65);
+    let d45=out.join("migration-d45.wwob"); let direct=out.join("migration-direct90.wwob");
+    let replay=out.join("migration-reload90.wwob");
+    assert!(!d45.exists() && !direct.exists() && !replay.exists());
+    let mut book=year::YearBook::default();let mut raw=0.0f64;
+    let mut receipts=BTreeSet::new(); let mut tickets=BTreeSet::new(); let mut fares=0i128;
+    for day in 1..=90 {
+        raw=raw.max(advance_observed(&mut world,day,"migration direct",Some(&mut book))?);
+        for r in world.ledger.personal_receipts("service:formal_transport")
+            .take_while(|r|r.minute>=(day-1)*MINUTES_PER_DAY)
+            .filter(|r|r.incoming && r.kind=="transport_fare" && r.id.starts_with("population-ticket:")) {
+            if receipts.insert(r.id.to_owned()) { tickets.insert(r.reference.to_owned()); fares+=i128::from(r.amount); }
+        }
+        world.validate_banknotes()?; assert_eq!(physical_stocks(&world).len(),65);
+        if day==45 {write_native_slot(&d45,&world)?;}
+    }
+    write_native_slot(&direct,&world)?;
+    drop(world);
+    let mut restarted=read_native_slot(&d45,&bootstrap)?;
+    let roundtrip=out.join("migration-reload45.wwob"); write_native_slot(&roundtrip,&restarted)?;
+    assert!(std::fs::read(&roundtrip)?==std::fs::read(&d45)?,"D45 WWOB differs");
+    for day in 46..=90 {
+        raw=raw.max(advance_observed(&mut restarted,day,"migration replay",Some(&mut book))?);
+        restarted.validate_banknotes()?; assert_eq!(physical_stocks(&restarted).len(),65);
+    }
+    write_native_slot(&replay,&restarted)?;
+    let bytes=std::fs::read(&direct)?;
+    assert!(bytes.starts_with(b"WWOB\x02") && std::fs::read(&replay)?==bytes,"D90 WWOB differs");
+    eprintln!("MIGRATION 90/90 cash=0 goods=65 relative={:e} raw={:e} replay_days=45 D90_WWOB_bytes={}",book.max_relative,raw,bytes.len());
+    eprintln!("MIGRATION observed public-carrier tickets={} cash paid={fares}",tickets.len());
+    Ok(())
+}

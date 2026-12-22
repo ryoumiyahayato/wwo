@@ -1493,6 +1493,7 @@ mod tests {
         let demand_before = world.administrative_market_book().unwrap().nodes[&market]
             .population.household_demand["bread"];
         let origin_before = district_node(&world, washington).population.residents;
+        world.fund_test_migration(&source,&destination,5);
         let (cohort, _, _) = world
             .population
             .cohorts_in(&source)
