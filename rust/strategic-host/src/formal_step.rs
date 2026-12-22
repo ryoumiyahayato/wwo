@@ -290,6 +290,7 @@ impl InitialWorld {
                 .chain(self.next_territorial_minute())
                 .chain(self.next_character_action_minute())
                 .chain(self.next_negotiation_minute())
+                .chain(self.next_telegraph_minute())
                 .chain(self.next_historical_boundary())
                 .min().map_or(through, |event| event.min(through));
             // Visit every hour in [start, end), including fast-forward and
@@ -325,6 +326,7 @@ impl InitialWorld {
             self.settle_historical_events()?;
             mark("settle_historical_events");
             self.settle_due_negotiations()?;
+            self.deliver_telegraph(minute);
             mark("settle_due_negotiations");
             #[cfg(feature = "baseline-profile")]
             day_measurement::mark_extra(&mut boundary_measure, 6);
@@ -365,7 +367,11 @@ impl InitialWorld {
                 mark("settle_organization_employment");
                 self.settle_civic_closes()?;
                 mark("settle_civic_closes");
-                self.advance_charter_reforms()?;
+                for reform in self.advance_charter_reforms()? {
+                    let organization = reform.org.as_str();
+                    let reference = format!("charter_reform:{organization}:{}", reform.day);
+                    self.report_charter_reform(organization, &reference);
+                }
                 mark("charter_reforms");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 3);

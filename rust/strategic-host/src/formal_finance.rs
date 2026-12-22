@@ -582,6 +582,7 @@ impl InitialWorld {
         for (issuer, amount) in dues {
             self.finance_shortfall(&issuer, amount, minute, "debt", false)?;
         }
+        let mut defaults = Vec::new();
         for (reference, debt) in &mut self.finance.debts {
             if !debt.late(day) {
                 continue;
@@ -616,7 +617,13 @@ impl InitialWorld {
                 }
                 cash -= amount;
             }
-            debt.defaulted |= debt.late(day);
+            if !debt.defaulted && debt.late(day) {
+                debt.defaulted = true;
+                defaults.push((debt.government.clone(), reference.clone()));
+            }
+        }
+        for (government, reference) in defaults {
+            self.report_sovereign_default(&government, &reference, minute);
         }
         Ok(())
     }

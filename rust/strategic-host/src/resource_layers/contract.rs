@@ -206,6 +206,7 @@ pub enum OrganizationRole {
 #[derive(Clone, Debug)]
 pub struct ResourceObserver {
     actor: Option<String>,
+    acting_for: Option<OrgId>,
     now_minute: i64,
     region: Option<AdminId>,
     organizations: BTreeSet<String>,
@@ -216,6 +217,7 @@ impl ResourceObserver {
     pub fn public(now_minute: i64) -> Self {
         Self {
             actor: None,
+            acting_for: None,
             now_minute,
             region: None,
             organizations: BTreeSet::new(),
@@ -230,6 +232,7 @@ impl ResourceObserver {
         }
         Self {
             actor: Some(actor),
+            acting_for: None,
             now_minute,
             region,
             organizations: BTreeSet::new(),
@@ -241,6 +244,12 @@ impl ResourceObserver {
         self.actor.as_deref()
     }
 
+    pub(crate) fn acting_for(&self) -> Option<&OrgId> { self.acting_for.as_ref() }
+
+    pub(crate) fn set_acting_for(&mut self, organization: Option<OrgId>) {
+        self.acting_for = organization;
+    }
+
     pub fn now_minute(&self) -> i64 {
         self.now_minute
     }
@@ -249,7 +258,7 @@ impl ResourceObserver {
         self.region
     }
 
-    pub fn register_membership(
+    pub(crate) fn register_membership(
         &mut self,
         person: &str,
         organization: &OrgId,
@@ -271,7 +280,7 @@ impl ResourceObserver {
         }
     }
 
-    pub fn register_hoard_dossier(&mut self, site_id: u64, dossier_id: u64) {
+    pub(crate) fn register_hoard_dossier(&mut self, site_id: u64, dossier_id: u64) {
         if self.actor.is_none() || site_id == 0 || dossier_id == 0 {
             return;
         }
@@ -281,8 +290,15 @@ impl ResourceObserver {
             .insert(format!("hoard:{site_id}:dossier:{dossier_id}"));
     }
 
+    pub(crate) fn register_field_cache(&mut self, site_id: u64, minute: i64) {
+        if self.actor.is_some() && site_id > 0 && (0..=self.now_minute).contains(&minute) {
+            self.intel.entry(format!("hoard:{site_id}")).or_default()
+                .insert(format!("hoard:{site_id}:survey:{minute}"));
+        }
+    }
+
     /// Survey keys apply strictly to geological deposits and never unlock hoards.
-    pub fn register_geological_survey(&mut self, deposit_entry_id: &str, key: &str) {
+    pub(crate) fn register_geological_survey(&mut self, deposit_entry_id: &str, key: &str) {
         if self.actor.is_none()
             || deposit_entry_id.trim().is_empty()
             || key.trim().is_empty()
@@ -294,6 +310,10 @@ impl ResourceObserver {
             .entry(deposit_entry_id.to_owned())
             .or_default()
             .insert(key.to_owned());
+    }
+
+    pub(crate) fn has_intel(&self, entry_id: &str, key: &str) -> bool {
+        self.intel.get(entry_id).is_some_and(|keys| keys.contains(key))
     }
 
     pub fn permits(&self, entry: &ResourceEntry) -> bool {
@@ -318,6 +338,12 @@ impl ResourceObserver {
             && entry.visibility != ResourceVisibility::SecretIntel
         {
             return false;
+        }
+        if entry.kind == ResourceLayerKind::UndergroundDeposit && entry.status == ResourceStatus::Geological {
+            return entry.visibility == ResourceVisibility::SecretIntel
+                && matches!(&entry.access, AccessRequirement::Intel(key) if key == &entry.id)
+                && (clue(&entry.id) || entry.id.strip_suffix(":survey")
+                    .is_some_and(|id| clue(&format!("{id}:charted"))));
         }
         match &entry.access {
             AccessRequirement::None => entry.visibility != ResourceVisibility::SecretIntel,

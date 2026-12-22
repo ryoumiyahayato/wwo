@@ -528,7 +528,9 @@ fn l0_seasons_365_day_harvest_warnings_resume_mid_streak() {
                 world.transport.network().availability(id).unwrap());
             serde_json::to_writer(&mut daily, &(day, crops, access)).unwrap();
             world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
-            world.transport.advance(world.clock.snapshot().total_minutes);
+            let through = world.clock.snapshot().total_minutes;
+            world.transport.advance(through);
+            world.deliver_telegraph(through);
             world.inspect_dynamic_crises().unwrap();
         }
         daily
@@ -559,7 +561,8 @@ fn l0_seasons_365_day_harvest_warnings_resume_mid_streak() {
             ..Default::default()
         }).filter(|r| r.source_id == event.reference()).collect();
         assert_eq!(reports.len(), 1);
-        assert_eq!((reports[0].day, reports[0].importance), (event.opened_day, Importance::Headline));
+        assert!((event.opened_day..=event.opened_day + 4).contains(&reports[0].day));
+        assert_eq!(reports[0].importance, Importance::Headline);
         assert!(reports[0].title.contains(label) && reports[0].title.contains("粮荒预警"));
     }
     let expected = save(&world);
@@ -585,6 +588,7 @@ fn telegraph_publishes_once_on_each_crisis_transition() {
     let mut w = b.create("german_empire").unwrap();
     for day in 1..=45 {
         w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+        w.deliver_telegraph(w.clock.snapshot().total_minutes);
         for kind in CrisisKind::ALL {
             let mut s = detector_signal(kind);
             s.scope = match kind {
@@ -605,8 +609,12 @@ fn telegraph_publishes_once_on_each_crisis_transition() {
         let reports: Vec<_> = w.world_telegraph().query(DispatchQuery::default())
             .filter(|r| r.source_id == event.reference()).collect();
         assert_eq!(reports.len(), 2);
-        assert_eq!((reports[1].day,reports[1].importance), (event.opened_day,Importance::Headline));
-        assert_eq!((Some(reports[0].day),reports[0].importance), (event.resolved_day,Importance::Brief));
+        let lag = if event.signal.kind == CrisisKind::Famine { 4 } else { 0 };
+        assert!((event.opened_day..=event.opened_day + lag).contains(&reports[1].day));
+        let resolved = event.resolved_day.unwrap();
+        assert!((resolved..=resolved + lag).contains(&reports[0].day));
+        assert_eq!(reports[1].importance, Importance::Headline);
+        assert_eq!(reports[0].importance, Importance::Brief);
         if event.signal.kind == CrisisKind::TechFirstBreakthrough {
             assert_eq!(reports[1].section, Section::Science);
         }

@@ -126,6 +126,8 @@ struct WorldSnapshotData {
     #[serde(default)]
     resource_hoards: Option<serde_json::Value>,
     #[serde(default)]
+    resource_clues: resource_intel::ResourceClues,
+    #[serde(default)]
     navy: Option<navy::NavyBook>,
     #[serde(default)]
     land_battle_history: Vec<WorldLandBattle>,
@@ -210,6 +212,9 @@ impl InitialWorld {
         }
         if !self.resource_hoards.is_empty() {
             snapshot["resource_hoards"] = serde_json::json!(&self.resource_hoards);
+        }
+        if !self.resource_clues.is_empty() {
+            snapshot["resource_clues"] = serde_json::json!(&self.resource_clues);
         }
         snapshot["production_methods"] = serde_json::json!(self.enterprises.lines);
         if !self.market_quotes.is_empty() {
@@ -611,6 +616,8 @@ impl WorldBootstrap {
         world.restore_dynamic_crises(saved.dynamic_crises)?;
         world.validate_character_actions()?;
         world.restore_negotiations(saved.negotiations, &saved.ledger)?;
+        saved.resource_clues.validate(&world, minute)?;
+        world.resource_clues = saved.resource_clues;
         world.telegraph = saved.world_telegraph;
         world.restore_armistice_expiration_dispatches()?;
         if let Some(archive) = saved.market_quotes {

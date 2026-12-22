@@ -261,6 +261,46 @@ fn reserve_new(ledger: &mut Ledger, key: &str, owner: &str, amount: i64) -> io::
 }
 
 impl HoardBook {
+    pub(crate) fn last_issued_site(&self) -> u64 { self.last_id }
+
+    /// Candidate selection never takes a caller-provided cache ID. Coordinates
+    /// come from the formal actor's scene; no undiscovered assets are created.
+    pub(crate) fn nearby_field_sites(&self, point: [f64; 2], radius_km: f64, owned: bool) -> Vec<u64> {
+        if !ResourceAnchor::GeoCoord(point).is_valid() { return Vec::new(); }
+        let mut sites = self.sites.iter().filter_map(|(&id, site)| {
+            if (site.state == State::Owned) != owned { return None; }
+            let km = crate::transport::map_data::distance_km(point, site.location);
+            (km <= radius_km).then_some((km, id))
+        }).collect::<Vec<_>>();
+        sites.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        sites.into_iter().take(8).map(|(_, id)| id).collect()
+    }
+
+    pub(crate) fn observe_field_site(&self, id: u64, seen: i64, now: i64) -> Option<ResourceEntry> {
+        let site = self.sites.get(&id)?;
+        if !(site.changed..=now).contains(&seen) { return None; }
+        let title = match site.state {
+            State::Owned => return None,
+            State::Buried => "无主窖藏",
+            State::Wreck => "近岸沉船",
+        };
+        // Field recognition identifies an actual site, not its concealed
+        // inventory or custody; use the original dossier/recovery rules for that.
+        Some(ResourceEntry {
+            id: format!("hoard:{id}"),
+            kind: ResourceLayerKind::LostTreasureAndWreck,
+            status: ResourceStatus::Unclaimed,
+            anchor: ResourceAnchor::GeoCoord(site.location),
+            stacks: Vec::new(),
+            visibility: ResourceVisibility::SecretIntel,
+            access: AccessRequirement::Intel(format!("hoard:{id}:survey:{seen}")),
+            decay: None,
+            regional_admin: None,
+            observed_minute: Some(now),
+            hover: ResourceSummary { title: title.to_owned(), detail: None },
+        })
+    }
+
     pub fn is_empty(&self) -> bool {
         self.last_id == 0 && self.sites.is_empty() && self.last_freeze.is_empty()
     }

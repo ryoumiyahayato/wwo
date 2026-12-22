@@ -597,6 +597,7 @@ impl WorldBootstrap {
             org_registry: Default::default(),
             armies: Default::default(),
             resource_hoards: Default::default(),
+            resource_clues: Default::default(),
             navy: super::navy::NavyBook::opening()?,
             land_battle_history: Vec::new(),
             parcel_revision: super::next_parcel_revision(),

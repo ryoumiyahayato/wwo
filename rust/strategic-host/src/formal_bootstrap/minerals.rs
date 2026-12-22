@@ -41,8 +41,13 @@ impl InitialWorld {
         if !self.player_alive() {
             return ViewerScope::Public;
         }
+        ViewerScope::Observer(self.resource_observer_for_player(None))
+    }
+
+    pub(super) fn resource_observer_for_player(&self, acting_for: Option<super::market_party::OrgId>) -> ResourceObserver {
         let now = self.clock.snapshot().total_minutes;
         let mut observer = ResourceObserver::for_actor(self.player.clone(), now, self.resource_player_district());
+        observer.set_acting_for(acting_for.clone());
         for org in self.organizations() {
             let Ok(org_id) = self.market_org_id(&org.id) else { continue };
             let is_custodian = self.civic_leader(&org.id) == Some(self.player.as_str())
@@ -61,7 +66,7 @@ impl InitialWorld {
             };
             observer.register_membership(&self.player, &org_id, OrganizationOpenness::CustodiansOnly, role);
         }
-        for entry in self.resource_hoards.entries_for(self, &self.player, None) {
+        for entry in self.resource_hoards.entries_for(self, &self.player, acting_for.as_ref()) {
             if let AccessRequirement::Intel(ref key) = entry.access {
                 if let Some((site_part, dossier_part)) = key
                     .strip_prefix("hoard:")
@@ -73,7 +78,8 @@ impl InitialWorld {
                 }
             }
         }
-        ViewerScope::Observer(observer)
+        self.fill_resource_clues(&mut observer);
+        observer
     }
 
     /// Unified read-only live mineral-site state query backed by `world.minerals()`
@@ -81,7 +87,6 @@ impl InitialWorld {
     /// are gated unless `ViewerScope::DebugGlobal` or an explicit survey grant applies.
     pub fn mineral_site_live_states(&self, scope: &ViewerScope) -> Vec<MineralSiteLiveState> {
         let day = self.clock.current_day();
-        let now = self.clock.snapshot().total_minutes;
         let crisis = self.dynamic_crises.industry_effects(day);
         let centers = self
             .administrative_market_book
@@ -105,23 +110,16 @@ impl InitialWorld {
             let Some(admin_id) = AdminId::from_pixel(admin_u16) else { continue };
             let discovered = mine.discovered();
             let deep_surveyed = mine.deep_surveyed();
-            let has_survey_access = {
-                let gate_entry = ResourceEntry {
-                    id: format!("deposit:{}:survey", mine.id()),
-                    anchor: ResourceAnchor::GeoCoord(mine.anchor()),
-                    kind: ResourceLayerKind::UndergroundDeposit,
-                    stacks: Vec::new(),
-                    status: ResourceStatus::Geological,
-                    decay: None,
-                    visibility: ResourceVisibility::SecretIntel,
-                    access: AccessRequirement::Intel(format!("deposit:{}:survey", mine.id())),
-                    regional_admin: None,
-                    observed_minute: Some(now),
-                    hover: ResourceSummary { title: mine.name().to_owned(), detail: None },
-                };
-                scope.is_debug_global() || scope.permits(&gate_entry)
+            let survey_key = format!("deposit:{}:survey", mine.id());
+            let (has_survey_access, has_outcrop_clue) = match scope {
+                ViewerScope::DebugGlobal => (true, true),
+                ViewerScope::Observer(obs) if self.valid_resource_observer(obs) => (
+                    obs.has_intel(&survey_key, &survey_key),
+                    obs.has_intel(&survey_key, &format!("deposit:{}:charted", mine.id())),
+                ),
+                _ => (false, false),
             };
-            if !discovered && !has_survey_access { continue; }
+            if !discovered && !has_survey_access && !has_outcrop_clue { continue; }
             let contested = self.administration().get(admin_id).is_some_and(|s| s.contested);
             let strike = crisis.strikes(admin_id);
             let site_plants = plants_by_site.get(&(admin_id, good));
@@ -313,12 +311,13 @@ impl InitialWorld {
         entries.extend(self.battlefield_resource_entries());
         match scope {
             ViewerScope::DebugGlobal => entries.extend(self.resource_hoards.debug_entries(now)),
-            ViewerScope::Observer(obs) => {
-                if let Some(actor) = obs.actor() {
-                    entries.extend(self.resource_hoards.entries_for(self, actor, None));
+            ViewerScope::Observer(obs) if self.valid_resource_observer(obs) => {
+                entries.extend(self.resource_hoards.entries_for(self, &self.player, obs.acting_for()));
+                for entry in self.field_cache_entries(obs) {
+                    if !entries.iter().any(|prior| prior.id == entry.id) { entries.push(entry); }
                 }
             }
-            ViewerScope::Public => {}
+            _ => {}
         }
         scope.filter_entries(entries)
     }
@@ -501,6 +500,9 @@ impl InitialWorld {
             .minerals
             .survey_explicit(admin_u16, commodity_id, day, deep, tech, &mut commit_hours)?;
         *self.intraday.mineral_labor_spent.entry(district).or_default() += required_hours as f64;
+        let report_id = self.minerals().get(admin_u16, commodity_id).expect("verified deposit").id().to_owned();
+        self.remember_mineral_report(sponsor, report_id, deep, minute);
+        self.report_mineral_discovery(district, commodity_id, deep, minute);
         let updated = self.minerals().get(admin_u16, commodity_id).expect("verified deposit");
         Ok(MineralOperationReceipt {
             admin_id: district,
@@ -643,6 +645,7 @@ impl InitialWorld {
         let mut remaining_spent = std::mem::take(&mut self.intraday.mineral_labor_spent);
         let centers = &self.administrative_market_book.as_ref().unwrap().resource_centers;
         let before = self.minerals().specie();
+        let mut discoveries = Vec::new();
         for (id, good, _) in opening().iter() {
             let district = AdminId::from_pixel(id).unwrap();
             let Some(input) = centers.get(&district).and_then(|c| local.get_mut(c)) else { continue };
@@ -660,7 +663,9 @@ impl InitialWorld {
                     line.plant.district_id == district && line.state.operating_id() == Some("coal_mine.steam_drainage")
                     && self.enterprises.industry_daily_batches.get(firm).is_some_and(|&n| n > 0));
                 if mine.can_survey(tech, *hours, pumped) {
+                    let deep = mine.discovered();
                     self.macro_economy.minerals.survey_at_working_pit(id, good, day, tech, hours, pumped)?;
+                    discoveries.push((district, good, deep));
                 }
             }
             let mine = self.minerals().get(id, good).unwrap();
@@ -684,7 +689,11 @@ impl InitialWorld {
             }
         }
         let after = self.minerals().specie();
-        self.credit_mined_specie(after[0] - before[0], after[1] - before[1])
+        self.credit_mined_specie(after[0] - before[0], after[1] - before[1])?;
+        for (district, good, deep) in discoveries {
+            self.report_mineral_discovery(district, good, deep, day * super::MINUTES_PER_DAY);
+        }
+        Ok(())
     }
 }
 

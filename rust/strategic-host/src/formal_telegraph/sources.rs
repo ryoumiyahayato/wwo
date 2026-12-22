@@ -313,13 +313,12 @@ impl InitialWorld {
             ),
             _ => return,
         };
-        self.publish(
-            section,
-            if closed { Brief } else { Headline },
-            a,
-            title,
-            summary,
-        );
+        let importance = if closed { Brief } else { Headline };
+        if s.kind == Famine {
+            self.transmit(section, importance, a, title, summary, self.clock.snapshot().total_minutes);
+        } else {
+            self.publish(section, importance, a, title, summary);
+        }
     }
 
     pub(in crate::formal_bootstrap) fn diplomatic_copy(
@@ -332,7 +331,7 @@ impl InitialWorld {
             DeclareWar => (
                 Diplomacy,
                 format!("{a}向{b}宣战"),
-                format!("两国邦交生变，{a}已正式宣战。交战自今日始。"),
+                format!("两国邦交生变，{a}已正式宣战，交战令已经颁行。"),
             ),
             Conclude {
                 treaty: TreatyKind::Alliance,
@@ -384,46 +383,106 @@ impl InitialWorld {
             orgs: vec![o.issuer.clone(), o.counterparty.clone()],
             ..Default::default()
         };
-        self.publish(section, Headline, a, title, body);
+        if matches!(&o.decision, DiplomaticAction::DeclareWar | DiplomaticAction::Armistice { .. }
+            | DiplomaticAction::MakePeace { .. } | DiplomaticAction::MakePeaceWithReparations { .. })
+        {
+            self.transmit(section, Headline, a, title, body, self.clock.snapshot().total_minutes);
+        } else {
+            self.publish(section, Headline, a, title, body);
+        }
     }
 
     pub(in crate::formal_bootstrap) fn report_armistice_expirations(&mut self) {
-        let pending: Vec<_> = self.armistice_expiration_events().iter()
-            .filter(|e| !self.telegraph.reported_armistice_expirations.contains(&e.event_id))
-            .cloned().collect();
-        for event in pending {
+        let first = self.telegraph.armistice_cursor.unwrap_or(0);
+        let end = self.armistice_expiration_events().len();
+        for i in first..end {
+            let event = self.armistice_expiration_events()[i].clone();
+            if self.telegraph.reported_armistice_expirations.contains(&event.event_id) { continue; }
             let [a, b] = &event.parties;
             let (left, right) = (self.org_label(a), self.org_label(b));
-            self.publish(
+            self.transmit(
                 Diplomacy,
                 Headline,
                 Attribution {
-                    source: event.event_id.clone(),
+                    source: event.event_id,
                     orgs: event.parties.into(),
                     ..Default::default()
                 },
                 format!("{left}与{right}休战期满复战"),
                 format!("两国休战期限于{}届满，交战状态自该日起恢复。", super::format_date(event.day)),
+                event.day * super::MINUTES_PER_DAY,
             );
-            self.telegraph.reported_armistice_expirations.insert(event.event_id);
         }
+        self.telegraph.armistice_cursor = (end != 0).then_some(end);
+        self.telegraph.reported_armistice_expirations.clear();
     }
 
     pub(in crate::formal_bootstrap) fn restore_armistice_expiration_dispatches(&mut self) -> std::io::Result<()> {
         let valid: std::collections::BTreeSet<_> = self.armistice_expiration_events().iter()
             .map(|e| e.event_id.clone()).collect();
-        if !self.telegraph.reported_armistice_expirations.is_subset(&valid) {
+        if !self.telegraph.reported_armistice_expirations.is_subset(&valid)
+            || self.telegraph.armistice_cursor.is_some_and(|count| count > self.armistice_expiration_events().len())
+        {
             return Err(super::invalid("telegraph references an unknown armistice expiration"));
         }
-        // Older archives can carry the dispatch without the durable consumed set.
+        // Legacy saves may only preserve a mixed publication archive. Compact
+        // these consumed IDs into the chronological cursor on this restore.
         for row in &self.telegraph.rows {
             if valid.contains(&row.source_id) {
                 self.telegraph.reported_armistice_expirations.insert(row.source_id.clone());
             }
         }
-        // Also delivers an outcome saved after expiry but before publication.
         self.report_armistice_expirations();
+        self.deliver_telegraph(self.clock.snapshot().total_minutes);
         Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn report_sovereign_default(&mut self, government: &str, reference: &str, minute: i64) {
+        let name = self.org_label(government);
+        self.transmit(
+            Economy, Headline,
+            Attribution { source: format!("sovereign_default:{reference}"), orgs: vec![government.to_owned()], ..Default::default() },
+            format!("{name}未能按期偿债"),
+            "经当期款项结算，尚有到期本息未能付清。".to_owned(),
+            minute,
+        );
+    }
+
+    /// Called only for an actually completed charter transition, never a
+    /// proposed reform or a growing faction bar.
+    pub(in crate::formal_bootstrap) fn report_charter_reform(&mut self, organization: &str, reference: &str) {
+        if self.political_organization(organization).is_none() && self.organization(organization).is_none() {
+            return;
+        }
+        let name = self.org_label(organization);
+        self.transmit(
+            Society, Headline,
+            Attribution { source: reference.to_owned(), orgs: vec![organization.to_owned()], ..Default::default() },
+            format!("{name}改定章程"),
+            "章程所定的新议事或治理办法已经生效。".to_owned(),
+            self.clock.snapshot().total_minutes,
+        );
+    }
+
+    pub(in crate::formal_bootstrap) fn report_mineral_discovery(
+        &mut self, district: AdminId, good: &str, deep: bool, minute: i64,
+    ) {
+        // Public notice names only the district and the operation. The source
+        // does not expose a point, exact reserves or the private report.
+        let kind = if deep { "深层矿藏" } else { "矿床" };
+        let name = self.macro_economy.commodity_info(good).map_or("", |row| row.0);
+        let name = chinese(name, "矿产");
+        self.transmit(
+            Science, Headline,
+            Attribution {
+                source: format!("mineral_discovery:{}:{good}:{}", district.index(), if deep { "deep" } else { "initial" }),
+                districts: vec![district],
+                ..Default::default()
+            },
+            format!("本区探明{kind}"),
+            format!("本区实地勘查已证实{name}矿藏，储量与矿址不刊。"),
+            minute,
+        );
     }
 
     pub(in crate::formal_bootstrap) fn report_territory(&mut self, i: usize) {

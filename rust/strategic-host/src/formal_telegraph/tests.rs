@@ -117,9 +117,9 @@ fn diplomatic(w: &mut InitialWorld, id: &str, decision: DiplomaticAction) {
     };
     w.apply_diplomatic_order(o.clone())
         .unwrap_or_else(|e| panic!("{id} on day {}: {e}", w.clock.current_day()));
-    let n = w.telegraph.rows.len();
+    let n = (w.telegraph.rows.len(), w.telegraph.wire.len());
     w.apply_diplomatic_order(o).unwrap();
-    assert_eq!(w.telegraph.rows.len(), n);
+    assert_eq!((w.telegraph.rows.len(), w.telegraph.wire.len()), n);
 }
 
 #[test]
@@ -139,8 +139,13 @@ fn armistice_expiry_is_reported_once_across_native_restore_and_archive_eviction(
     }
     let id = w.armistice_expiration_events()[0].event_id.clone();
     assert_eq!(resumed.armistice_expiration_events()[0].event_id, id);
+    assert!(!w.telegraph.rows.iter().any(|row| row.source_id == id));
+    let due = w.telegraph.wire.iter().find(|item| item.row.source_id == id).expect("expiry transmission").arrives_minute;
+    let advance = due - w.clock.snapshot().total_minutes;
+    assert!(advance > 0);
+    w.advance_migrated_domains(advance, &BTreeMap::new()).unwrap();
     let dispatch = w.telegraph.rows.iter().find(|r| r.source_id == id).expect("expiry dispatch");
-    assert_eq!(dispatch.day, 2);
+    assert_eq!(dispatch.day, due / MINUTES_PER_DAY);
     assert_eq!(dispatch.section, Section::Diplomacy);
     assert!(dispatch.title.contains("休战期满复战"));
     for _ in 0..2 {
@@ -153,6 +158,7 @@ fn armistice_expiry_is_reported_once_across_native_restore_and_archive_eviction(
     let mut pending = w.snapshot();
     pending["world_telegraph"]["rows"].as_array_mut().unwrap()
         .retain(|r| r["source_id"].as_str() != Some(&id));
+    pending["world_telegraph"].as_object_mut().unwrap().remove("armistice_cursor");
     pending["world_telegraph"]["reported_armistice_expirations"] = serde_json::json!([]);
     let caught_up = b.restore_native(serde_json::from_value(pending).unwrap()).unwrap();
     assert_eq!(caught_up.telegraph.rows.iter().filter(|r| r.source_id == id).count(), 1);
@@ -204,7 +210,9 @@ fn retired_government_expiry_uses_deadline_authority_during_live_play_and_restor
         assert!(w.political_successor(JP).is_some());
         let expected = usize::from(merger_minute >= MINUTES_PER_DAY);
         assert_eq!(w.armistice_expiration_events().len(), expected, "merger minute {merger_minute}");
-        assert_eq!(w.telegraph.rows.iter().filter(|r| r.title.contains("休战期满复战")).count(), expected);
+        let seen = w.telegraph.rows.iter().filter(|r| r.title.contains("休战期满复战")).count()
+            + w.telegraph.wire.iter().filter(|item| item.row.title.contains("休战期满复战")).count();
+        assert_eq!(seen, expected);
         let saved = w.snapshot();
         let mut resumed = b.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
         resumed.expire_diplomacy_day();

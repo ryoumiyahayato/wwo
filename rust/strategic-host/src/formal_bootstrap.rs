@@ -54,6 +54,7 @@ mod administration;
 pub use administration::CommercialMarketSite;
 mod economic_population;
 mod minerals;
+mod resource_intel;
 pub mod resource_query;
 mod population_lookup;
 pub use population_lookup::{DistrictPopulationCoverage, DistrictPopulationReadout, DistrictPopulationSummary};
@@ -468,6 +469,7 @@ pub struct InitialWorld {
     pub(crate) org_registry: crate::org_core::Organizations,
     armies: army::ArmyBook,
     resource_hoards: crate::resource_layers::hoards_treasures::HoardBook,
+    resource_clues: resource_intel::ResourceClues,
     navy: navy::NavyBook,
     land_battle_history: Vec<WorldLandBattle>,
     parcel_revision: u64,

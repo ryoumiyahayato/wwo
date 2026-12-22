@@ -16,7 +16,7 @@ pub enum Section {
     Society,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Importance {
     Headline,
     Brief,
@@ -60,11 +60,48 @@ pub struct DispatchQuery<'a> {
 pub struct WorldTelegraph {
     rows: VecDeque<TelegraphDispatch>,
     /// Keep consumption separate from the bounded newspaper window.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     reported_armistice_expirations: BTreeSet<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    armistice_cursor: Option<usize>,
+    #[serde(skip_serializing_if = "VecDeque::is_empty")]
+    wire: VecDeque<WireDispatch>,
+}
+
+/// One copy per fact in transit to the player's newspaper catchment at filing.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireDispatch {
+    filed_minute: i64,
+    arrives_minute: i64,
+    row: TelegraphDispatch,
 }
 
 impl WorldTelegraph {
     pub const CAPACITY: usize = 400;
+    const WIRE_CAPACITY: usize = 60;
+
+    fn queue(&mut self, item: WireDispatch) {
+        let id = &item.row.source_id;
+        let same = |row: &TelegraphDispatch| &row.source_id == id && row.importance == item.row.importance;
+        if id.is_empty() || self.rows.iter().any(same)
+            || self.wire.iter().any(|prior| same(&prior.row))
+        {
+            return;
+        }
+        if self.wire.len() == Self::WIRE_CAPACITY {
+            // Shed the oldest filing on a surge rather than keep unbounded traffic.
+            let oldest = self.wire.iter().enumerate()
+                .min_by_key(|(_, item)| (item.filed_minute, item.row.source_id.as_str()))
+                .map_or(0, |(i, _)| i);
+            self.wire.remove(oldest);
+        }
+        let index = self.wire.partition_point(|prior| {
+            (prior.arrives_minute, prior.row.source_id.as_str(), prior.row.importance)
+                < (item.arrives_minute, item.row.source_id.as_str(), item.row.importance)
+        });
+        self.wire.insert(index, item);
+    }
 
     /// Newest first. Both day bounds are inclusive.
     pub fn query<'a>(
@@ -125,17 +162,41 @@ impl WorldTelegraph {
             }
         };
         let day = world.clock.current_day();
+        let now = world.clock.snapshot().total_minutes;
+        let mut last_wire = None;
+        let mut wire_ids = BTreeSet::new();
+        if self.wire.len() > Self::WIRE_CAPACITY {
+            errors.push(error("world_telegraph", "wire", "在途电讯超过容量"));
+        }
+        for item in &self.wire {
+            let key = (item.arrives_minute, item.row.source_id.as_str(), item.row.importance);
+            if item.row.dispatch_id != 0 || item.row.source_id.is_empty()
+                || !(0..=now).contains(&item.filed_minute)
+                || item.arrives_minute <= now
+                || item.arrives_minute.saturating_sub(item.filed_minute) > 4 * MINUTES_PER_DAY
+                || item.row.day != item.filed_minute / MINUTES_PER_DAY
+                || last_wire.is_some_and(|prior| prior >= key)
+                || !wire_ids.insert((item.row.source_id.as_str(), item.row.importance))
+                || self.rows.iter().any(|row| row.source_id == item.row.source_id && row.importance == item.row.importance)
+            {
+                errors.push(error(&item.row.source_id, "wire", "电讯传递分钟、顺序或来源重复"));
+            }
+            last_wire = Some(key);
+        }
         let mut last = (0, 0);
         if self.rows.len() > Self::CAPACITY {
             errors.push(error("world_telegraph", "rows", "电讯报档案超过容量")
                 .with_expected(Self::CAPACITY.to_string()).with_actual(self.rows.len().to_string()));
         }
-        for r in &self.rows {
-            let id = r.dispatch_id.to_string();
-            if r.dispatch_id <= last.0 || r.dispatch_id >= u64::MAX - 1 {
+        for (r, on_wire) in self.rows.iter().map(|r| (r, false))
+            .chain(self.wire.iter().map(|item| (&item.row, true)))
+        {
+            let id = if on_wire { r.source_id.clone() } else { r.dispatch_id.to_string() };
+            if !on_wire && (r.dispatch_id <= last.0 || r.dispatch_id >= u64::MAX - 1) {
                 errors.push(error(&id, "dispatch_id", "报文编号未递增或已溢出有效范围"));
             }
-            if !(last.1..=day).contains(&r.day) || r.day < 0 {
+            let earliest = if on_wire { 0 } else { last.1 };
+            if !(earliest..=day).contains(&r.day) || r.day < 0 {
                 errors.push(error(&id, "day", "报文日期未按顺序排列或超出世界日期").with_actual(r.day.to_string()));
             }
             if (0..=day).contains(&r.day) && format_date(r.day) != r.date {
@@ -160,7 +221,7 @@ impl WorldTelegraph {
                     errors.push(error(&id, &field, "政体 ID 从未登记，政体筛选归属失效").with_dependency(polity));
                 }
             }
-            last = (r.dispatch_id, r.day);
+            if !on_wire { last = (r.dispatch_id, r.day); }
         }
         errors
     }
@@ -238,13 +299,22 @@ impl InitialWorld {
             .map(|p| p.trim_start_matches("state:").to_owned())
     }
 
-    fn publish(
+    fn publish(&mut self, section: Section, importance: Importance, a: Attribution, title: String, summary: String) {
+        self.publish_at(section, importance, a, title, summary, None);
+    }
+
+    fn transmit(&mut self, section: Section, importance: Importance, a: Attribution, title: String, summary: String, minute: i64) {
+        self.publish_at(section, importance, a, title, summary, Some(minute));
+    }
+
+    fn publish_at(
         &mut self,
         section: Section,
         importance: Importance,
         mut a: Attribution,
         title: String,
         summary: String,
+        filed_at: Option<i64>,
     ) {
         let mut polities = Vec::new();
         if let Some(p) = a.polity.take() {
@@ -356,14 +426,30 @@ impl InitialWorld {
         } else {
             summary
         };
+        let delay = if filed_at.is_some() {
+            let source = a.locations.iter().find_map(|place| self.market_center_at(place))
+                .or_else(|| a.districts.iter().find_map(|district| {
+                    self.administrative_market_book.as_ref()?.resource_centers.get(district).cloned()
+                }))
+                .or_else(|| polities.first()
+                    .and_then(|polity| self.transport.network().capital_node(polity))
+                    .and_then(|place| self.market_center_at(place)));
+            let recipient = self.player_quote_center().or_else(|| self.market_center_at(self.player_home()));
+            // Do not invent a relay when neither an actual source catchment nor
+            // a recipient newspaper market can be resolved.
+            let Some(delay) = recipient.zip(source).and_then(|(to, from)| self.market_quote_delay_minutes(&to, &from)) else {
+                return;
+            };
+            Some(delay.max(1))
+        } else { None };
         let mut location_ids: std::collections::BTreeSet<_> = a.locations.drain(..).collect();
         for d in &a.districts {
             if let Some(id) = self.administrative_opening.region_id(*d) {
                 location_ids.insert(id.to_owned());
             }
         }
-        let day = self.clock.current_day();
-        self.telegraph.push(TelegraphDispatch {
+        let day = filed_at.map_or_else(|| self.clock.current_day(), |m| m / MINUTES_PER_DAY);
+        let row = TelegraphDispatch {
             dispatch_id: 0,
             day,
             date: format_date(day),
@@ -381,7 +467,29 @@ impl InitialWorld {
             districts: a.districts,
             title,
             summary,
-        });
+        };
+        if let Some((filed_minute, delay)) = filed_at.zip(delay) {
+            if let Some(arrives_minute) = filed_minute.checked_add(delay) {
+                self.telegraph.queue(WireDispatch { filed_minute, arrives_minute, row });
+            }
+        } else {
+            self.telegraph.push(row);
+        }
+    }
+
+    pub(super) fn next_telegraph_minute(&self) -> Option<i64> {
+        let now = self.clock.snapshot().total_minutes;
+        self.telegraph.wire.front().map(|item| item.arrives_minute).filter(|&minute| minute > now)
+    }
+
+    pub(super) fn deliver_telegraph(&mut self, through: i64) {
+        while self.telegraph.wire.front().is_some_and(|item| item.arrives_minute <= through) {
+            let mut row = self.telegraph.wire.pop_front().expect("checked wire queue").row;
+            // The publication date is the delivery date, not the filing date.
+            row.day = through / MINUTES_PER_DAY;
+            row.date = format_date(row.day);
+            self.telegraph.push(row);
+        }
     }
 }
 
