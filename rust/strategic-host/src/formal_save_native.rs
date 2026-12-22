@@ -598,7 +598,7 @@ impl WorldBootstrap {
         world.reconcile_government_vacancies();
         world.validate_regime_conflicts()?;
         world.validate_organization_members()?;
-        world.restore_diplomacy(saved.diplomacy)?;
+        world.restore_diplomacy(saved.diplomacy, saved.world_telegraph.legacy_armistice_sources())?;
         world.restore_landing_reservations()?;
         world.validate_navy()?;
         // Local markets must be restored before finance. The loaded book

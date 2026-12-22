@@ -81,6 +81,10 @@ impl WorldTelegraph {
     pub const CAPACITY: usize = 400;
     const WIRE_CAPACITY: usize = 60;
 
+    pub(super) fn legacy_armistice_sources(&self) -> BTreeSet<String> {
+        self.reported_armistice_expirations.clone()
+    }
+
     fn queue(&mut self, item: WireDispatch) {
         let id = &item.row.source_id;
         let same = |row: &TelegraphDispatch| &row.source_id == id && row.importance == item.row.importance;
