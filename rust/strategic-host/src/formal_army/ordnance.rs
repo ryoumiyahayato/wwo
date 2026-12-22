@@ -334,6 +334,7 @@ impl InitialWorld {
         }
         let mut bought = BTreeMap::<String,i64>::new();
         let mut spending = 0i64;
+        let mut treasury_shortfall = false;
         for (source, center, _) in sources.iter().cloned() {
             let market = self.macro_economy.markets()[&source].id.clone();
             for (good, requested) in &demand {
@@ -350,11 +351,11 @@ impl InitialWorld {
                 let ticks = stock.price_ticks_at(price);
                 let bill = (left.min(available) as u128 * ticks as u128)
                     .div_ceil(1000 * PRICE_SCALE as u128);
-                self.finance_shortfall(&owner, quantity(bill), self.clock.snapshot().total_minutes,
-                    &format!("ordnance:{id}:{day}:{center}:{good}"), false)?;
-                let cash = self.ledger.default_account(&owner).unwrap().available;
+                let cash = self.field_purchase_cash(&owner, &source, quantity(bill),
+                    &format!("ordnance:{id}:{day}:{center}:{good}"))?;
                 let affordable = quantity(cash.max(0) as u128 * 1000 * PRICE_SCALE as u128 / ticks as u128);
                 let n = left.min(available).min(affordable);
+                treasury_shortfall |= n < left.min(available);
                 if n <= 0 { continue; }
                 let quote = self.macro_economy.retail_quote(&source, &center, good, n, price)?;
                 let reference = format!("ordnance:{id}:{day}:{center}:{good}");
@@ -368,8 +369,8 @@ impl InitialWorld {
                 *bought.entry(good.clone()).or_default() += n;
             }
         }
-        // Keep existing commitments ahead of new spending. No duplicate
-        // routing search, no direct access to a national pool or free rations.
+        // Apply the same appropriation to rations after the existing delivery
+        // and equipment settlement order; rations still come from local sellers.
         let rations = self.issue_land_rations(id, &sources, &payer)?;
         spending += rations.spending();
         let army = self.armies.units.get_mut(id).unwrap();
@@ -407,7 +408,8 @@ impl InitialWorld {
         army.morale = army.morale.min(30 + (u32::from(10_000 - shortage) * 7 / 1000) as u8);
         let country = self.armies.war.countries.entry(owner).or_default();
         country.daily_spending = country.daily_spending.saturating_add(spending).min(MAX_AMOUNT);
-        country.fiscal_pressure |= spending > 0 && i128::from(spending) * 10 >= i128::from(opening_cash);
+        country.fiscal_pressure |= treasury_shortfall
+            || spending > 0 && i128::from(spending) * 10 >= i128::from(opening_cash);
         Ok(())
     }
 }

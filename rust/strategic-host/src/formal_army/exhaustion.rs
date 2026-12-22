@@ -1,5 +1,8 @@
 use super::*;
-use crate::formal_ledger::MAX_AMOUNT;
+use crate::{
+    formal_ledger::MAX_AMOUNT,
+    formal_population::ethos::{Bp, SocialTraitAxis},
+};
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -48,7 +51,6 @@ impl InitialWorld {
     }
     pub fn recruitment_response_bp(&self, owner: &str, district: AdminId) -> u16 {
         let country = self.war_exhaustion(owner).map_or(0, |w| w.war_exhaustion);
-        use crate::formal_population::ethos::{Bp, SocialTraitAxis};
         let weariness = self.district_war_effects(district).map_or(0, |w| w.war_exhaustion);
         let willingness = self.district_ethos_profile(district)
             .map_or(Bp::NEUTRAL, |profile| profile.axis(SocialTraitAxis::CivicMobilization));
@@ -135,22 +137,93 @@ impl InitialWorld {
         for (id,owner) in ids { self.demobilize_army(&owner,&id,10_000)?; }
         Ok(())
     }
+    // Use the same effective inbound approaches which keep market manifests
+    // out of blocked lanes. Exhaustion is a consequence of a local closing
+    // basket shortfall, not a second price or stock adjustment.
+    fn civilian_blockade_stress(&self) -> io::Result<BTreeMap<String, BTreeMap<AdminId, u16>>> {
+        let network = self.transport();
+        if !network.has_naval_restrictions() { return Ok(BTreeMap::new()); }
+        let Some(markets) = self.administrative_market_book() else { return Ok(BTreeMap::new()); };
+        let bridge = self.diplomacy_status_bridge(None);
+        let ports = super::super::navy::catalogue()?;
+        let mut stress = BTreeMap::<String, BTreeMap<AdminId, u16>>::new();
+        for port in ports.ports.values() {
+            let station = if port.transport_node_id.is_empty() {
+                format!("place:{}", port.id)
+            } else { port.transport_node_id.clone() };
+            let Some(district) = self.administrative_opening.station_district(network, &station) else {
+                continue;
+            };
+            let Some(owner) = self.administration().get(district)
+                .filter(|state| !state.contested)
+                .and_then(|state| state.controlling_government_org_id.as_deref()) else { continue; };
+            if self.active_opponent(owner).is_none() || !network.has_sea_blockade(owner) {
+                continue;
+            }
+            let Some(status) = bridge.port_for_government(&port.id, owner)? else { continue; };
+            let blocked = status.inbound.blockaded;
+            if blocked == 0 { continue; }
+            let Some((center, _)) = markets.districts.get(&district) else { continue; };
+            let Some(market) = self.macro_economy.local.get(center).filter(|m| m.residents_served > 0.) else {
+                continue;
+            };
+            let (cover, cost_bp) = self.macro_economy.crisis_food_metrics(center);
+            let food_gap = ((1. - market.nutrition).clamp(0., 1.) * 10_000.).round() as u32;
+            let near_empty = ((1. - cover).clamp(0., 1.) * 10_000.).round() as u32;
+            let premium = cost_bp.saturating_sub(10_000).min(10_000);
+            let need = food_gap.max(near_empty.min(premium));
+            if need == 0 { continue; }
+            let share = 10_000 * blocked as u128 / (blocked + status.inbound.unblockaded) as u128;
+            let pressure = (u128::from(need) * share * 30 / 100_000_000) as u16;
+            if pressure > 0 {
+                let row = stress.entry(owner.into()).or_default().entry(district).or_default();
+                *row = (*row).max(pressure);
+            }
+        }
+        Ok(stress)
+    }
+
+    // Allocate the daily effect to the households that actually inhabit the
+    // exposed districts. A pool split across districts is not nudged twice.
+    fn settle_blockade_ethos(&mut self, exposure: &BTreeMap<AdminId, u16>) {
+        if exposure.is_empty() { return; }
+        let Some(markets) = self.administrative_market_book() else { return; };
+        let pulses: Vec<_> = markets.pool_markets.iter().filter_map(|(pool, center)| {
+            let total = self.population.resident_pool(pool).filter(|n| *n > 0)?;
+            let portions = markets.district_resident_portions(
+                pool, center, total, self.population.named_in_pool(pool),
+            );
+            let weighted = portions.iter().filter_map(|(district, count)| {
+                Some(u128::from(*count) * u128::from(*exposure.get(district)?))
+            }).sum::<u128>();
+            let pulse = (weighted / u128::from(total)).min(30) as i16;
+            (pulse > 0).then(|| (pool.clone(), pulse))
+        }).collect();
+        for (pool, pulse) in pulses {
+            self.population.nudge_ethos_axis(&pool, SocialTraitAxis::CivicMobilization, -pulse);
+        }
+    }
+
     pub(super) fn settle_war_exhaustion(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
         if self.armies.war.last_day == Some(day) { return Ok(()); }
+        let civilian = self.civilian_blockade_stress()?;
+        let mut exposure = BTreeMap::new();
         let mut owners: BTreeSet<_> = self.armies.war.countries.keys().cloned().collect();
+        owners.extend(civilian.keys().cloned());
         owners.extend(self.armies.units.values().map(|a| a.government.clone()));
         for event in self.diplomatic_events() {
             owners.insert(event.order.issuer.clone()); owners.insert(event.order.counterparty.clone());
         }
         // Previously affected districts recover even after the front moves away.
-        let mut district_inputs: BTreeMap<AdminId, (bool, u16, u16, bool)> = self.armies.war.districts.keys()
-            .map(|district| (*district, (false, 0, 0, false))).collect();
+        let mut district_inputs: BTreeMap<AdminId, (bool, u16, u16, bool, u16)> = self.armies.war.districts.keys()
+            .map(|district| (*district, (false, 0, 0, false, 0))).collect();
         for owner in owners {
             let war = self.active_opponent(&owner).is_some();
             let soldiers = self.armies.units.values().filter(|a| a.government == owner).map(|a| u128::from(a.strength)).sum::<u128>();
-            let blockaded = self.naval_blockade_pressure(&owner);
-            let short = blockaded || self.armies.units.values().any(|a| a.government == owner && a.strength > 0
+            let port_stress = civilian.get(&owner);
+            let national_stress = port_stress.and_then(|ports| ports.values().max()).copied().unwrap_or_default();
+            let short = self.armies.units.values().any(|a| a.government == owner && a.strength > 0
                 && (a.supply == ArmySupply::CutOff || a.ordnance.ammunition_bp < 5000
                     || a.ordnance.equipment_bp < 5000 || a.ordnance.maintenance_bp < 5000));
             let spending = self.armies.units.values().filter(|a| a.government == owner && a.ordnance.last_day == Some(day))
@@ -165,7 +238,7 @@ impl InitialWorld {
             // Daily scenario calibration: duration + bereavement + shortages + fiscal strain.
             if war {
                 state.days_at_war = state.days_at_war.saturating_add(1);
-                state.war_exhaustion = state.war_exhaustion.saturating_add(15 + loss + if short {35} else {0}
+                state.war_exhaustion = state.war_exhaustion.saturating_add(15 + loss + national_stress + if short {35} else {0}
                     + if state.fiscal_pressure {30} else {0}).min(10_000);
             } else { state.war_exhaustion = state.war_exhaustion.saturating_sub(80); }
             state.pending_deaths = 0;
@@ -174,17 +247,21 @@ impl InitialWorld {
             let mut districts: BTreeSet<_> = self.armies.units.values().filter(|a| a.government == owner).flat_map(|a|
                 [Some(a.district), (a.strength > 0 || a.condition.wounded > 0).then(|| self.administrative_opening.district_at(a.point)).flatten()]
                     .into_iter().flatten()).collect();
-            if blockaded { districts.extend(self.administrative_opening.places.values().copied().filter(|d| self.administrative_state.get(*d).is_some_and(|r|r.controlling_government_org_id.as_deref()==Some(owner.as_str())))); }
+            districts.extend(port_stress.into_iter().flat_map(|p| p.keys().copied()));
             let national = state.war_exhaustion;
             for district in districts {
                 let entry = district_inputs.entry(district).or_default();
                 entry.0 |= war; entry.1 = entry.1.max(national); entry.2 = entry.2.saturating_add(loss); entry.3 |= short;
+                if let Some(pressure) = port_stress.and_then(|p| p.get(&district)).copied() {
+                    entry.4 = entry.4.max(pressure);
+                    exposure.insert(district, pressure);
+                }
             }
         }
-        for (district, (war, national, loss, short)) in district_inputs {
+        for (district, (war, national, loss, short, port_stress)) in district_inputs {
             let effects = self.armies.war.districts.entry(district).or_default();
             let local_loss = effects.pending_deaths.min(100) as u16;
-            effects.war_exhaustion = if war { effects.war_exhaustion.saturating_add(15 + loss.min(1000) + local_loss + if short {35} else {0}).max(national).min(10_000) }
+            effects.war_exhaustion = if war { effects.war_exhaustion.saturating_add(15 + loss.min(1000) + local_loss + port_stress + if short {35} else {0}).max(national).min(10_000) }
                 else { effects.war_exhaustion.saturating_sub(80) };
             effects.pending_deaths = 0;
             effects.unrest_bp = effects.war_exhaustion.saturating_sub(3000);
@@ -192,6 +269,7 @@ impl InitialWorld {
             effects.antiwar_bp = effects.war_exhaustion / 2;
             effects.radicalization_bp = effects.war_exhaustion.saturating_sub(5000) / 2;
         }
+        self.settle_blockade_ethos(&exposure);
         self.armies.war.last_day = Some(day);
         Ok(())
     }

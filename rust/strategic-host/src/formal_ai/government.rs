@@ -91,6 +91,84 @@ impl InitialWorld {
             .saturating_sub(subsistence).max(0)
     }
 
+    fn field_fiscal_reserve(&self, owner: &str) -> i64 {
+        self.upcoming_debt(owner, 1)
+            .saturating_add(self.official_support_reserve(owner, 1))
+            .min(MAX_AMOUNT)
+    }
+
+    // The clearing price and stock limit come from the current market quote.
+    // A wartime funding gap may be covered by one actually subscribed bond;
+    // it does not authorize a negative treasury or the sale of issuer specie.
+    pub(in crate::formal_bootstrap) fn field_purchase_cash(
+        &mut self, owner: &str, market_unit: &str, invoice: i64, purpose: &str,
+    ) -> io::Result<i64> {
+        let now = self.clock.snapshot().total_minutes;
+        let available = |world: &Self| world.ledger.default_account(owner).map_or(0, |a| a.available);
+        if self.active_opponent(owner).is_none() {
+            self.finance_shortfall(owner, invoice, now, purpose, false)?;
+            return Ok(available(self));
+        }
+        let protected = self.field_fiscal_reserve(owner);
+        let free = available(self).saturating_sub(protected).max(0);
+        let gap = invoice.saturating_sub(free);
+        if gap < 100 || available(self) < protected || self.player_directs(owner)
+            || self.war_exhaustion(owner).is_some_and(|w| w.war_exhaustion >= 6000)
+            || !self.fiscal_standing(owner).is_some_and(|s| !s.under_pressure && s.credit_bp >= 9500)
+            || self.government_bonds(owner).any(|b| self.bond_payments(&b.id)
+                .is_none_or(|paid| paid.principal < b.principal))
+        {
+            return Ok(free);
+        }
+
+        let since = now - REVIEW_DAYS * MINUTES_PER_DAY;
+        let prior = self.ledger.carried_fiscal(owner, since);
+        let mut income = prior.income;
+        let mut interest = prior.interest;
+        for row in self.ledger.personal_receipts(owner).take_while(|r| r.minute > since) {
+            if row.incoming && matches!(row.kind, "import_duty" | "market_levy") {
+                income = income.saturating_add(row.amount);
+            } else if !row.incoming && row.kind == "bond_interest" {
+                interest = interest.saturating_add(row.amount);
+            }
+        }
+        if income <= 0 || interest > income / 4 { return Ok(free); }
+        let home = self.political_organization(owner)
+            .and_then(|g| g.opening_polity_id.as_deref())
+            .and_then(|p| self.sources.polity_population_bindings().get(p.strip_prefix("state:").unwrap_or(p)))
+            .map_or(market_unit, String::as_str);
+        let opening = self.ai_calendar.jurisdictions.get(home)
+            .and_then(|a| a.opening.first().filter(|_| a.opening.len() == 1)).map(String::as_str);
+        let Some(treasury) = self.ledger.default_account(owner) else { return Ok(free); };
+        let investor = self.ai_calendar.investors.get(home).into_iter().flatten()
+            .filter_map(|id| {
+                if self.player_directs(id) || self.private_credit().sites.contains_key(id) {
+                    return None;
+                }
+                let org = self.organization(id)?;
+                if self.government_at(Some(&org.place), opening) != Some(owner) { return None; }
+                let firm = org.firm.as_deref()?;
+                let balance = self.ledger.bond_investor(firm)?;
+                if balance.denomination != treasury.denomination { return None; }
+                let funds = balance.available / 10;
+                Some((funds, firm))
+            }).max();
+        let Some((funds, investor)) = investor else { return Ok(free); };
+        let principal = gap.min(income / 2).min(funds).min(MAX_AMOUNT - treasury.cash);
+        if principal < 100 { return Ok(free); }
+        self.issue_government_bond(BondOrder {
+            id: format!("ai_war_{}_{}", owner.trim_start_matches("organization:"), self.clock.current_day()),
+            government: owner.into(),
+            investor: investor.into(),
+            purpose: BondPurpose::War,
+            principal,
+            coupon_bp: 100,
+            period_days: REVIEW_DAYS as u32,
+            periods: 4,
+        })?;
+        Ok(available(self).saturating_sub(protected).max(0))
+    }
+
     pub(super) fn review_government(&mut self, owner: &str, area: &Assessment, districts: &[AdminId]) -> io::Result<()> {
         let day = self.clock.current_day();
         let now = self.clock.snapshot().total_minutes;
@@ -190,50 +268,8 @@ impl InitialWorld {
         if next != rates {
             self.set_tax_rates(owner, next)?;
         }
-        if war
-            && expense > cash
-            && income > 0
-            && due == 0
-            && interest <= income / 4
-            && !tired
-            && self
-                .fiscal_standing(owner)
-                .is_some_and(|s| !s.under_pressure && s.credit_bp >= 9500)
-            && !self
-                .government_bonds(owner)
-                .any(|b| self.bond_payments(&b.id).is_some_and(|p| p.principal < b.principal))
-        {
-            let subscriptions = self
-                .ai_calendar
-                .investors
-                .get(&area.unit)
-                .into_iter()
-                .flatten()
-                .filter_map(|org| {
-                    if self.player_directs(org) || self.private_credit().sites.contains_key(org) {
-                        return None;
-                    }
-                    let firm = self.organization(org)?.firm.as_deref()?;
-                    let balance = self.ledger.bond_investor(firm)?;
-                    Some((balance.available / 10, firm.to_owned()))
-                })
-                .max();
-            if let Some((funds, investor)) = subscriptions {
-                let principal = (expense - cash).min(income / 2).min(funds);
-                if principal >= 100 {
-                    self.issue_government_bond(BondOrder {
-                        id: format!("ai_war_{}_{}", owner.trim_start_matches("organization:"), day),
-                        government: owner.into(),
-                        investor,
-                        purpose: BondPurpose::War,
-                        principal,
-                        coupon_bp: 100,
-                        period_days: REVIEW_DAYS as u32,
-                        periods: 4,
-                    })?;
-                }
-            }
-        }
+        // War borrowing follows an actual outstanding field quote rather than
+        // capitalizing yesterday's already settled expenditures.
         // A hungry catchment need not yet have unrest, and the district with
         // the highest unrest need not be the one whose residents lack food.
         // Keep one policy review, prioritizing an existing famine or the worst

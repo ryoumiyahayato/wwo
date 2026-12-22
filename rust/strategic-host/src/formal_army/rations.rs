@@ -142,6 +142,9 @@ impl InitialWorld {
             linked: !sources.is_empty(),
             lots: Vec::new(),
         };
+        if !self.ledger.default_account(&issue.payer).is_some_and(|a| a.account_id == payer) {
+            return Ok(issue);
+        }
         let minute = self.clock.snapshot().total_minutes;
         let day = self.clock.current_day();
         let mut remaining = required_milli;
@@ -167,25 +170,25 @@ impl InitialWorld {
             if remaining == 0 {
                 break;
             }
+            let (unit, center, _) = &sources[rank];
             let bill = (remaining.min(available) as u128 * ticks as u128)
                 .div_ceil(1000 * PRICE_SCALE as u128).min(MAX_AMOUNT as u128) as i64;
-            self.finance_shortfall(&issue.payer, bill, minute, &format!("rations:{id}:{day}:{rank}:{good}"), false)?;
-            let Some(account) = self
-                .ledger
-                .default_account(&issue.payer)
-                .filter(|a| a.account_id == payer && a.available > 0)
-            else {
+            let cash = self.field_purchase_cash(&issue.payer, unit, bill,
+                &format!("rations:{id}:{day}:{rank}:{good}"))?;
+            if cash < bill && self.active_opponent(&issue.payer).is_some() {
+                self.armies.war.countries.entry(issue.payer.clone()).or_default().fiscal_pressure = true;
+            }
+            if cash <= 0 {
                 break;
-            };
+            }
             let affordable =
-                i128::from(account.available) * 1000 * i128::from(PRICE_SCALE) / i128::from(ticks);
+                i128::from(cash) * 1000 * i128::from(PRICE_SCALE) / i128::from(ticks);
             let quantity = remaining
                 .min(available)
                 .min(affordable.min(i128::from(MAX_AMOUNT)) as i64);
             if quantity == 0 {
                 continue;
             }
-            let (unit, center, _) = &sources[rank];
             let quote = self
                 .macro_economy
                 .retail_quote(unit, center, good, quantity, price)?;
