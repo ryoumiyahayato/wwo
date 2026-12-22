@@ -141,7 +141,8 @@ impl Host {
             && !self.hud.market_map && self.population_debug.is_none()
     }
     pub(super) fn gameplay_modal(&self) -> bool {
-        !self.observing() && self.written_world().is_some_and(|w| self.hud.desk.pending(w).is_some())
+        !self.observing() && self.written_world().map_or_else(
+            || self.native_session_active() && self.hud.desk.modal.get(), |w| self.hud.desk.pending(w).is_some())
     }
     pub(super) fn hud_clock_hit(&self) -> bool {
         !(self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != Drawer::Closed
@@ -158,9 +159,7 @@ impl Host {
     }
     pub(super) fn dismiss_gameplay(&mut self) {
         if self.hud.desk.drawer == Drawer::Commerce {
-            let back = if self.written_world().is_some_and(|w| w.can_read_translated_records()) {
-                self.hud.desk.commerce_back()
-            } else { Control::Open(Drawer::Closed) };
+            let back = self.hud.desk.commerce_back();
             self.gameplay_action(back);
             return;
         }
@@ -192,7 +191,7 @@ impl Host {
     #[cfg(windows)]
     pub(super) fn open_commerce_lot(&mut self, id: u64) {
         if self.observing() || self.gameplay_modal()
-            || !self.written_world().is_some_and(|w| w.can_read_translated_records()) { return; }
+            || self.written_world().is_none() { return; }
         if self.hud.desk.drawer != Drawer::Commerce {
             self.gameplay_action(Control::Open(Drawer::Commerce));
         }
@@ -224,10 +223,25 @@ impl Host {
         let Some(native) = self.config.native.as_mut() else {
             return Ok(());
         };
-        let Some(w) = native.active_world_mut() else {
-            return Ok(());
-        };
         let desk = &mut self.hud.desk;
+        // Navigation never mutates the world. Accept it even while a step owns the simulation.
+        if let Control::Open(d) = control {
+            if !self.state.session.as_ref().is_some_and(|session| !session.observer) { return Ok(()); }
+            self.country = None;
+            self.country_click = None;
+            self.details = false;
+            self.hud.messages = false;
+            self.search = None;
+            self.hud.market_map = false;
+            self.transport_detail = None;
+            desk.open(if desk.drawer == d { Drawer::Closed } else { d });
+            return Ok(());
+        }
+        if native.settling_day() {
+            self.feedback = self.skin.choose("正在更新资料，请稍后重试。", "Updating records. Please try again.").into();
+            return Err(std::io::Error::new(std::io::ErrorKind::WouldBlock, self.feedback.clone()));
+        }
+        let Some(w) = native.active_world_mut() else { return Ok(()); };
         let gov = gameplay::owner(w);
         let invalid = |s| std::io::Error::other(s);
         // Personal orders never pass through diplomatic credentials or treaty
@@ -242,7 +256,7 @@ impl Host {
         let mut locate=None;
         match control {
             Control::Commerce(order) => {
-                if desk.drawer != Drawer::Commerce || !w.can_read_translated_records() { return Ok(()); }
+                if desk.drawer != Drawer::Commerce { return Ok(()); }
                 if let gameplay::commerce::Order::Reroute(id) = order {
                     self.start_logistics_reroute(id);
                     return Ok(());
@@ -256,7 +270,8 @@ impl Host {
                 }
             }
             Control::Briefings(c) => locate=gameplay::briefings::apply(c,desk,w,&self.world)?,
-            Control::Open(_) | Control::FocusCrisis => {
+            Control::Open(_) => unreachable!(),
+            Control::FocusCrisis => {
                 self.country = None;
                 self.country_click = None;
                 self.details = false;
@@ -264,11 +279,7 @@ impl Host {
                 self.search = None;
                 self.hud.market_map = false;
                 self.transport_detail = None;
-                if let Control::Open(d) = control {
-                    desk.open(if desk.drawer == d { Drawer::Closed } else { d });
-                } else {
-                    locate = gameplay::briefings::focus_active(desk, w, &self.world);
-                }
+                locate = gameplay::briefings::focus_active(desk, w, &self.world);
             }
             Control::Category(i) => {
                 desk.category = i;

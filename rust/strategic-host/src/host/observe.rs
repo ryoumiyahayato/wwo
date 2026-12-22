@@ -307,7 +307,6 @@ impl Host {
         let session=self.state.session.as_ref().map(|s|{
             let market=s.market.as_ref().map(market_ui::Market::status);
             serde_json::json!({"player":s.player,"time":[s.hour,s.minute],"total_minutes":s.total_minutes,"paused":s.paused,"speed":s.speed,
-                "written_access":s.written_access,
                 "subminute_millis":world.map(|world|world.clock().snapshot().subminute_millis),
                 "finance":s.finance.summary,"message_count":s.messages.len(),"slots":s.slots.len(),"market":market,"training":s.training,
                 "character":s.character,

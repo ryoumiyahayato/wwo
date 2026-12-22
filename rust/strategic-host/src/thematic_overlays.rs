@@ -256,6 +256,16 @@ impl ThematicOverlayCache {
     pub fn invalidate(&mut self) { self.generation = self.generation.wrapping_add(1); }
     pub fn snapshot(&self) -> Option<&ThematicSnapshot> { self.snapshot.as_ref() }
     pub fn stats(&self) -> CacheStats { self.stats }
+    /// A worker temporarily boxes the world. Stamp the returned projection
+    /// with the stable host address after ownership has moved back.
+    pub fn publish(&mut self, world: &InitialWorld, mut prepared: Self) {
+        self.stats.builds = self.stats.builds.saturating_add(prepared.stats.builds);
+        self.stats.last_build_micros = prepared.stats.last_build_micros;
+        self.stats.last_district_count = prepared.stats.last_district_count;
+        self.snapshot = prepared.snapshot.take();
+        self.stamp = Some((world.clock().current_day(), world as *const InitialWorld as usize, self.generation));
+    }
+
     pub fn update(&mut self, world: &InitialWorld) -> bool {
         let stamp = (world.clock().current_day(), world as *const InitialWorld as usize, self.generation);
         if self.stamp == Some(stamp) {

@@ -276,6 +276,7 @@ pub(crate) struct MarketRegion {
     pub(crate) name: String,
     pub(crate) level: u8,
     pub(crate) bounds: Option<[f64; 4]>,
+    dated_fallback: bool,
     registration: RegionRegistration,
 }
 
@@ -343,6 +344,7 @@ impl AdministrativeOpening {
             #[serde(default)]
             level: u8,
             bounds: Option<[f64; 4]>,
+            coverage: Option<String>,
             #[serde(default)]
             registration: RegionRegistration,
         }
@@ -372,6 +374,7 @@ impl AdministrativeOpening {
             { return Err(invalid_state(id)); }
             market_regions.insert(id, MarketRegion {
                 name: if row.name_zh.is_empty() { row.name } else { row.name_zh },
+                dated_fallback: row.coverage.as_deref() == Some("historical_reference_fallback"),
                 level: row.level, bounds: row.bounds, registration: row.registration,
             });
         }
@@ -550,10 +553,22 @@ impl AdministrativeOpening {
         }
         if report.has_errors() { return Err(report.into_io()); }
         let table = Arc::make_mut(&mut self.initial);
-        for row in &mut table.rows {
+        for (index, row) in table.rows.iter_mut().enumerate() {
             let Some(row) = row else { continue };
             if row.controlling_government_org_id.is_some() { continue; }
-            if let Some(controller) = row.legal_polity_id.as_deref().and_then(&government) {
+            // A dated boundary can identify the opening administration without
+            // establishing legal title. Never infer control from a market alias.
+            let controller = row.legal_polity_id.as_deref().and_then(&government).or_else(|| {
+                if row.legal_polity_id.is_some() || row.contested || row.occupation == Occupation::Occupied {
+                    return None;
+                }
+                let region = self.market_regions.get(&AdminId::from_pixel(index as u16)?)?;
+                if !region.dated_fallback { return None; }
+                let polity = region.polity()?;
+                government(polity).or_else(|| government(&format!("state:{polity}")))
+                    .filter(|org| is_registered(org))
+            });
+            if let Some(controller) = controller {
                 let row = Arc::make_mut(row);
                 row.controlling_government_org_id = Some(controller.to_owned());
                 if row.occupation == Occupation::Unknown {

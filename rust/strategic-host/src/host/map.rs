@@ -232,6 +232,11 @@ impl Host {
             Action::Logistics(cmd)=>{
                 #[cfg(windows)]
                 if self.logistics_active() {
+                    if self.written_world().is_none() {
+                        self.feedback=self.skin.choose("正在更新货运资料，请稍后重试。", "Updating freight. Please try again.").into();
+                        self.dirty=true;
+                        return;
+                    }
                     let observer=self.observing();
                     use crate::logistics_ui::Command;
                     let cmd=match cmd {
@@ -289,29 +294,15 @@ impl Host {
         }
         self.dirty=true;
     }
-    pub(super) fn home_map_object(&self,home:Option<usize>,object:Object)->bool {
-        let Some(home)=home else {return false;};
-        match object {
-            Object::Polity(i)=>i==home,
-            Object::Administration(i)=>self.world.admin.get(i).is_some_and(|r|r.belongs_to(&self.world.polities[home])),
-            Object::Place(i)=>self.world.places.get(i).is_some_and(|place|{
-                if let Some(owner)=self.object_at(place.coordinates).0 {return owner==home;}
-                self.written_world().and_then(|w|w.sources().place_polity(&place.id))
-                    .is_some_and(|p|p.id.strip_prefix("state:").unwrap_or(&p.id)==self.world.polities[home].id)
-            }),
-        }
-    }
     pub(super) fn search_results(&self)->Vec<Object> {
         let q=self.search.as_deref().unwrap_or("").trim().to_lowercase();
         if q.is_empty(){return Vec::new();}
         let items=self.world.places.iter().enumerate().map(|(i,p)|(Object::Place(i),p.rank,&p.name,&p.id))
             .chain(self.world.polities.iter().enumerate().map(|(i,p)|(Object::Polity(i),p.rank,&p.name,&p.id)));
-        let home=self.player_polity();
-        let may_read=formal_ui::record_readable(self.written_world(),self.state.session.as_ref());
         let mut rows:Vec<_>=items.filter_map(|(o,rank,name,id)| {
             let localized=ui::object_name(&self.world,&self.skin,o).to_lowercase();
             let name=name.to_lowercase();
-            ((name.contains(&q)||localized.contains(&q)||id.contains(&q)||q.strip_prefix("state:")==Some(id))&&self.available(o) && (may_read || self.home_map_object(home,o)))
+            ((name.contains(&q)||localized.contains(&q)||id.contains(&q)||q.strip_prefix("state:")==Some(id))&&self.available(o))
                 .then(||(localized!=q&&name!=q,!localized.starts_with(&q)&&!name.starts_with(&q),rank,localized,o))
         }).collect();
         rows.sort_by(|a,b|(&a.0,&a.1,&a.2,&a.3).cmp(&(&b.0,&b.1,&b.2,&b.3)));
@@ -442,7 +433,7 @@ impl Host {
         agrees.then_some(owner)
     }
     fn logistics_active(&self)->bool {
-        self.mode==Mode::Economic && self.resources_available() && self.written_world().is_some()
+        self.mode==Mode::Economic && self.resources_available() && self.native_session_active()
     }
 
     fn logistics_legend_at(&self,p:[f64;2])->bool {

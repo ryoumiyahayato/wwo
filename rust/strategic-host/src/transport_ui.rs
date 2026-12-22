@@ -110,8 +110,7 @@ impl Context<'_> {
         let polity = sources.place_polity(id).or_else(|| {
             sources.polities().get(self.world.transport().unit_at(id)?)
         })?;
-        if self.date < polity.valid_from.as_str() || self.date >= polity.valid_to.as_str()
-            || !self.world.can_read_polity_record(&polity.id) {
+        if self.date < polity.valid_from.as_str() || self.date >= polity.valid_to.as_str() {
             return None;
         }
         Some(self.map.polities.iter().find(|row| row.id == polity.id && row.active(self.date))
@@ -128,19 +127,9 @@ impl Context<'_> {
 
     fn node(&self, id: &str, d: &mut Detail) -> Option<()> {
         let network = self.world.transport();
-        let node = network.node(id)?;
-        d.title = if node.kind == wwo_map_lab::transport::NodeKind::Port {
-            self.skin.choose("港口", "Port")
-        } else { self.skin.choose("运输节点", "Transport node") }.into();
+        network.node(id)?;
         if self.mode == Mode::Political {
             d.links.push((self.skin.choose("在经济地图显示", "Show in economic map").into(), Link::MapMode(Mode::Economic)));
-        }
-        if !self.world.can_read_place_record(id) {
-            if self.world.can_book_transport_to(id) {
-                d.title = self.place(id).into();
-                self.destination(id, "运往此处".into(), d);
-            }
-            return Some(());
         }
         d.title = self.place(id).into();
         d.summary.push(match network.coverage(id) {
@@ -153,7 +142,7 @@ impl Context<'_> {
         }
         self.destination(id, "运往此处".into(), d);
         if self.mode == Mode::Economic {
-            if let Some(unit) = self.world.market_unit_at(id).filter(|unit| self.world.can_read_polity_record(unit)) {
+            if let Some(unit) = self.world.market_unit_at(id) {
                 d.links.push(("查看商品供需".into(), Link::Market(unit.into())));
             }
         }
@@ -169,10 +158,6 @@ impl Context<'_> {
 
     fn segment(&self, id: &str, d: &mut Detail) -> Option<()> {
         let edge = self.edge(id)?;
-        d.title = "交通线路".into();
-        if !self.world.can_read_place_record(&edge.from) && !self.world.can_read_place_record(&edge.to) {
-            return Some(());
-        }
         let network = self.world.transport();
         let direction = if edge.bidirectional { "往返" } else { "至" };
         d.title = format!("{} {direction} {}", self.place(&edge.from), self.place(&edge.to));

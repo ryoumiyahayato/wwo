@@ -58,6 +58,7 @@ impl InitialWorld {
             .or((!(1..=10_000).contains(&share_bp)).then_some("调拨份额必须大于零且不超过全部可用资源"));
         let share = i64::from(share_bp.clamp(1, 10_000));
         let fraction = |amount: i64| (i128::from(amount.max(0)) * i128::from(share) / 10_000) as i64;
+        let money = self.organization_currency(owner);
         let treasury = self.ledger.default_account(owner)
             .filter(|a| a.account_id == format!("account:treasury:{owner}"))
             .map_or(0, |a| a.available);
@@ -86,8 +87,8 @@ impl InitialWorld {
                     let milli = fraction(available_milli);
                     if let Ok((_, amount)) = self.macro_economy.credit_spot_quote(&node.unit, center, good, milli) {
                         let (label, _, unit) = self.macro_economy.commodity_info(good).unwrap_or(("粮食", "", "单位"));
-                        food_detail = format!("{label}现有 {:.3} {unit}；按单次可调拨现粮 {:.3} {unit} 的 {:.2}% 调拨 {:.3} {unit}，现价估值 {amount} 生丁。",
-                            stock.inventory, available_milli as f64 / 1000., share as f64 / 100., milli as f64 / 1000.);
+                        food_detail = format!("{label}现有 {:.3} {unit}；按单次可调拨现粮 {:.3} {unit} 的 {:.2}% 调拨 {:.3} {unit}，现价估值 {}。",
+                            stock.inventory, available_milli as f64 / 1000., share as f64 / 100., milli as f64 / 1000., money.amount(amount));
                         let stored = node.relief_food.get(good).copied().unwrap_or(0.);
                         let capacity = stored + milli as f64 / 1000. <= crate::formal_ledger::MAX_AMOUNT as f64 / 1000.;
                         requisition_reason = (!capacity).then_some("公共配给储备已满");
@@ -96,7 +97,7 @@ impl InitialWorld {
                         requisition = Some(Decision::Requisition { good: good.clone(), quantity_milli: milli });
                     }
                 }
-                add("开仓赈灾", format!("{food_detail} 国库可用 {treasury} 生丁，购得实粮转入公共配给储备。"), paid, paid_reason);
+                add("开仓赈灾", format!("{food_detail} 国库可用 {}，购得实粮转入公共配给储备。", money.amount(treasury)), paid, paid_reason);
                 add("紧急免税进口", "持续30日免税；须有实际贸易供给，不能立即增加粮食。".into(), Some(Decision::DutyHoliday), None);
                 add("强力征粮", format!("{food_detail} 无偿征入公共配给储备；将增加激进倾向。"), requisition, requisition_reason);
             }
@@ -104,14 +105,14 @@ impl InitialWorld {
                 add("劳资调解", "工资提高20%，缓解停工；企业承担增加的工资支出。".into(), Some(Decision::MediateWages), None);
                 add("有限妥协", "工资提高10%，缓解停工；企业承担增加的工资支出。".into(), Some(Decision::LimitedConcession), None);
                 let reason = self.crisis_enforcement_reason(row, owner, treasury);
-                add("军警镇压", format!("国库可用 {treasury} 生丁，支出500生丁；须有已部署且补给正常的驻军，将增加激进倾向。"), Some(Decision::Suppress), reason);
+                add("军警镇压", format!("国库可用 {}，支出{}；须有已部署且补给正常的驻军，将增加激进倾向。", money.amount(treasury), money.amount(500)), Some(Decision::Suppress), reason);
             }
             BankingPanic => {
                 let bank = match &row.signal.scope { Scope::Bank(id) => self.private_credit().banks().find(|b| &b.organization == id), _ => None };
                 let unavailable = bank.is_none_or(|b| matches!(b.status, crate::formal_bootstrap::finance::private_credit::BankStatus::Closed));
                 let retiring = bank.is_some_and(|b| matches!(b.status, crate::formal_bootstrap::finance::private_credit::BankStatus::WindingDown));
                 let amount = fraction(treasury);
-                add("国库注资救助", format!("国库可用现金 {treasury} 生丁，拨付其中的 {:.2}%，共 {amount} 生丁。", share as f64 / 100.),
+                add("国库注资救助", format!("国库可用现金 {}，拨付其中的 {:.2}%，共 {}。", money.amount(treasury), share as f64 / 100., money.amount(amount)),
                     (amount > 0).then_some(Decision::Rescue { centimes: amount }),
                     unavailable.then_some("银行已经关闭或不再登记").or(retiring.then_some("银行已经进入清退，不再接收注资"))
                         .or((amount <= 0).then_some("国库没有足够可用现金"))
@@ -125,7 +126,7 @@ impl InitialWorld {
                         .filter(|a| o.account.as_deref() == Some(a.account_id)))
                     .map_or(0, |a| a.available);
                 let amount = fraction(available);
-                add("特许保护换税收", format!("经营者可用现金 {available} 生丁，收取其中的 {:.2}%，共 {amount} 生丁，转入国库。", share as f64 / 100.),
+                add("特许保护换税收", format!("经营者可用现金 {}，收取其中的 {:.2}%，共 {}，转入国库。", money.amount(available), share as f64 / 100., money.amount(amount)),
                     (amount > 0).then_some(Decision::Charter { centimes: amount }),
                     (amount <= 0).then_some("经营者没有足够可用现金"));
             }
@@ -140,7 +141,7 @@ impl InitialWorld {
                 };
                 add("立宪／议会改革", "进入已有修正案程序；须获法定通过后才产生改革效果。".into(), Some(Decision::ParliamentaryReform), reason);
                 let reason = self.crisis_enforcement_reason(row, owner, treasury);
-                add("军事戒严", format!("国库可用 {treasury} 生丁，支出500生丁；须有管辖区内可用驻军，将增加激进倾向。"), Some(Decision::MartialLaw), reason);
+                add("军事戒严", format!("国库可用 {}，支出{}；须有管辖区内可用驻军，将增加激进倾向。", money.amount(treasury), money.amount(500)), Some(Decision::MartialLaw), reason);
             }
             TechFirstBreakthrough => (),
         }
@@ -174,7 +175,7 @@ impl InitialWorld {
             .is_some_and(|unit| self.macro_economy.markets().contains_key(unit));
         (!deployed).then_some("管辖区内没有补给正常的可用驻军")
             .or((!supplier).then_some("尚无可支付的军警补给市场"))
-            .or((treasury < 500).then_some("国库可用余额不足500生丁"))
+            .or((treasury < 500).then_some("国库可用余额不足以支付本次军警开支"))
     }
 }
 

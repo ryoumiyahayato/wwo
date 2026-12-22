@@ -893,6 +893,27 @@ fn geographic_water_weight() -> f32 {
     return 1.-smoothstep(2600.,4200.,view.viewport.z*EARTH);
 }
 
+// The final directory in the QWG buffer survives detail-page eviction.
+// Its rows point north, like the exact QWG page. Zero bits are unknown,
+// never evidence of dry ground. A current detailed sample always wins.
+fn overview_lake(ll:vec2f) -> bool {
+    if view.water_clock==0u || view.chart_origin.w>.5 || view.viewport.z*EARTH<625. {return false;}
+    let grid=natural_uv(ll)*vec2f(256.,128.);
+    let key=u32(grid.y)*256u+u32(grid.x);
+    let page=water_geometry[key];
+    if page>0u && page<=3u {return page==3u;}
+    let q=vec2f(fract(grid.x),min(1.-fract(grid.y),.99999994));
+    if page>3u {return water_page_area(page+1u,q)==3u;}
+    let offset=water_geometry[arrayLength(&water_geometry)-32768u+key];
+    let cell=vec2u(q*32.);
+    return offset!=0u && (water_geometry[offset+cell.y]&(1u<<cell.x))!=0u;
+}
+
+fn lake_ground(base:vec4f) -> vec4f {
+    // An overview terrain texel can contain dry pigment even inside a lake.
+    return vec4f(mix(vec3f(.20,.38,.45),base.rgb,smoothstep(.78,.94,base.a)),1.);
+}
+
 fn water_sample(at:vec2u,stride:u32) -> u32 {
     let packed=water_pixels[1u+at.y*stride+at.x/4u];
     // Five bits of age (at most 20 ticks) and two bits of class.
@@ -1222,6 +1243,7 @@ fn sample_water_metrics(pixel: vec2f, shore: Shore) -> WaterMetrics {
 fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pixel:vec2f) -> vec4f {
     if view.water_clock==0u || view.chart_origin.w>.5 {return base;}
     let zoom=geographic_water_weight();
+    if shore.sample==0u && overview_lake(ll) {return lake_ground(base);}
     if zoom<=0. {return base;}
     let area=shore.basin;
     let w=water_weight(shore.sample);
@@ -1258,6 +1280,9 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
     }
     if w>=1. {return resolved;}
 
+    if (shore.sample&3u)==3u && view.viewport.z*EARTH>=625. {
+        return mix(lake_ground(base),resolved,w);
+    }
     return mix(vec4f(fallback,base.a),resolved,w);
 }
 
@@ -1823,6 +1848,22 @@ fn military_point(ll:vec2f)->vec4f {
     let point=earth*vec2f(asin(cos_lat*sin(delta)),atan2(sin(lat),cos_lat*cos(delta)));
     let band_edge=asin(cos_lat*sin(radians(min(lon-west,east-lon))));
     return vec4f(point,f32(band),earth*band_edge);
+}
+
+// Differentiate both transverse coordinates in the current band, never
+// across a discontinuous easting reset. X is the normal arc to the central
+// meridian. Y is the angle along that meridian (MilitaryBand::project).
+fn military_pixel_scale(world:vec3f,band:f32,dx:vec3f,dy:vec3f)->vec2f {
+    let central=radians((band+.5)*view.military_chart.x-180.);
+    let east=vec3f(cos(central),0.,-sin(central));
+    let forward=vec3f(sin(central),0.,cos(central));
+    let z=dot(world,forward);
+    let cos2=max(.0001,z*z+world.y*world.y);
+    let across=east*inverseSqrt(cos2);
+    let along=(vec3f(0.,z,0.)-world.y*forward)/cos2;
+    return max(vec2f(.01),view.military_chart.y*vec2f(
+        length(vec2f(dot(dx,across),dot(dy,across))),
+        length(vec2f(dot(dx,along),dot(dy,along)))));
 }
 
 fn legacy_military_point(ll:vec2f)->vec2f {
@@ -2592,10 +2633,10 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             point=select(point,old_point,legacy);
             step=select(step,max(step,25000.),legacy);
         }
-        // Differentiate the continuous globe. Neighbouring transverse charts
-        // have opposite easting signs at their common meridian.
-        let world_pixel=max(.01,view.military_chart.y*max(length(dpdx(normal_world)),length(dpdy(normal_world))));
-        let pixel_m=vec2f(world_pixel);
+        let world_dx=dpdx(normal_world);
+        let world_dy=dpdy(normal_world);
+        let world_pixel=max(.01,view.military_chart.y*max(length(world_dx),length(world_dy)));
+        let pixel_m=select(military_pixel_scale(normal_world,chart.z,world_dx,world_dy),vec2f(world_pixel),legacy);
         // QWG class 1 is confirmed dry ground. Unloaded pages, subpixel
         // shores and fallback water must also clip the entire selection.
         var mask=shore.sample;
@@ -2611,24 +2652,18 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         if !grid_land || shore.wet>0. || surface_water>0. {return color;}
         let gap=abs(fract(point/step+vec2f(.5))-.5)*step/pixel_m;
         let polar_m=view.military_chart.y*radians(view.military_chart.z-abs(ll.y));
-        let clip_px=select(min(chart.w,polar_m)/world_pixel,1.e6,legacy);
+        let clip_px=select(min(chart.w/pixel_m.x,polar_m/pixel_m.y),1.e6,legacy);
         let fade=(1.-smoothstep(3200.,5000.,base_mpp))*select(0.,1.,clip_px>=0.);
         let lines=vec2f(1.)-smoothstep(vec2f(.22),vec2f(.95),gap);
         var stroke=max(lines.x,lines.y);
         if !legacy {
-            // The two partial outer columns face each other symmetrically.
-            // Where their lines converge, blend them into one stroke.
-            // Elsewhere leave the joint uninked unless the pair is wider
-            // than a full column. Marks retain the exact clipped cell.
-            let half_band=view.military_chart.y*asin(cos(lat)*sin(radians(view.military_chart.x*.5)));
-            let rim=fract(half_band/step);
-            let seam_px=chart.w/world_pixel;
-            let spread=min(.30*step/world_pixel,7.);
-            let separate=smoothstep(.25*spread,spread,seam_px);
-            let merge=1.-smoothstep(.25*spread,spread,rim*step/world_pixel);
-            let seam=max(merge,smoothstep(.55,.85,rim))*(1.-smoothstep(.22,.95,seam_px));
-            let polar_fade=smoothstep(0.,min(.6*step,8.*world_pixel),polar_m);
-            stroke=max(lines.y,max(lines.x*separate,seam))*polar_fade;
+            // At high latitudes the partial columns narrow rapidly. Clip at
+            // the actual meridian instead of stitching two opposing columns
+            // into a single stretched cell. Merge only subpixel overlaps.
+            let seam_px=chart.w/pixel_m.x;
+            let seam=1.-smoothstep(.22,.95,seam_px);
+            let polar_fade=smoothstep(0.,min(.6*step,8.*pixel_m.y),polar_m);
+            stroke=max(lines.y,max(lines.x,seam))*polar_fade;
         }
         let selected=military_mark(view.military_selected,point,u32(chart.z),legacy,pixel_m,clip_px);
         let hover=military_mark(view.military_hover,point,u32(chart.z),legacy,pixel_m,clip_px);
@@ -3358,6 +3393,7 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
     if area>=2u {discard;}
     let v=near_world(input.pos.xy);
     let ll=degrees(vec2f(atan2(v.x,v.z),atan2(v.y,length(v.xz))));
+    if area==0u && overview_lake(ll) {discard;}
     let core=bitcast<vec4f>(run_word(input.layer+1u));
     if any(ll<core.xy) || any(ll>=core.zw) {discard;}
     let bounds=bitcast<vec4f>(run_word(input.layer));
@@ -3485,7 +3521,8 @@ fn finish_ground(p:vec4f,world:vec3f,sample:vec4f) -> vec4f {
     let v=chart_normal(xy,r,0.);
     let ll=degrees(vec2f(atan2(v.x,v.z),atan2(v.y,length(v.xz))));
     let mpp=view.viewport.z*EARTH;
-    let terrain=natural_surface(ll);
+    var terrain=natural_surface(ll);
+    if overview_lake(ll) {terrain=lake_ground(terrain);}
     let theme=map_theme();
     var rgb=terrain.rgb;
     if theme.realistic<.5 && terrain.a<=.65 && !all(rgb==vec3f(1.,0.,1.)) {

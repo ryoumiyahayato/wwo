@@ -46,6 +46,7 @@ fn person_name(world: &InitialWorld, person: &str) -> String {
 }
 
 pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
+    let money = world.organization_currency(&org.id);
     let role = world.player_organization_role(&org.id);
     let local = world.player_current_place() == Some(org.place.as_str());
     let manager = world.organization_can_manage(&org.id, &world.player().id);
@@ -64,7 +65,7 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
             vec![
                 format!(
                     "每班 {} 小时 · 时薪 {} · 日结后 {} 日发薪",
-                    job.hours, job.wage_per_hour, job.wage_delay
+                    job.hours, money.amount(job.wage_per_hour), job.wage_delay
                 ),
                 if booked {
                     "本日已登记工作"
@@ -84,7 +85,7 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
                 "招聘岗位",
                 vec![format!(
                     "空缺 {vacancies} · 每班 {} 小时 · 时薪 {} · 日结后 {} 日发薪",
-                    job.hours, job.wage_per_hour, job.wage_delay
+                    job.hours, money.amount(job.wage_per_hour), job.wage_delay
                 )],
                 vec![work_action(
                     "申请岗位",
@@ -98,9 +99,9 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
     if let Some(amount) = world.organization_partnership_offer(&org.id) {
         rows.push(section(
             "经营合伙",
-            vec![format!("向企业账户实缴 {amount}，成为经营合伙人。")],
+            vec![format!("向企业账户实缴 {}，成为经营合伙人。", money.amount(amount))],
             vec![work_action(
-                &format!("出资 {amount} 并签约"),
+                &format!("出资 {} 并签约", money.amount(amount)),
                 "organization:invest",
                 true,
             )],
@@ -143,7 +144,7 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
                 .filter(|amount| world.can_contribute_to_business(&org.id, *amount))
                 .map(|amount| {
                     work_action(
-                        &format!("追加 {amount} 生丁"),
+                        &format!("追加 {}", money.amount(amount)),
                         &format!("organization:capital|{amount}"),
                         true,
                     )
@@ -159,7 +160,7 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
                 "企业账户",
                 vec![format!(
                     "现金 {} · 可用 {} · 预留 {}",
-                    balance.cash, balance.available, balance.reserved
+                    money.amount(balance.cash), money.amount(balance.available), money.amount(balance.reserved)
                 )],
                 actions,
             ));
@@ -201,8 +202,8 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
                 }
                 previous = Some(amount);
                 terms.push(format!(
-                    "{label} · {} {unit} · {total} 生丁",
-                    amount as f64 / 1000.
+                    "{label} · {} {unit} · {}",
+                    amount as f64 / 1000., money.amount(total)
                 ));
                 actions.push(work_action(
                     &format!("购入{label}"),
@@ -253,11 +254,11 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
                     rows.push(section(
                         &name,
                         vec![format!(
-                            "{quantity} {unit} · 货款 {} 生丁 · 代办费 {} 生丁",
-                            offer.goods_centimes, offer.service_centimes
+                            "{quantity} {unit} · 货款 {} · 代办费 {}",
+                            money.amount(offer.goods_centimes), money.amount(offer.service_centimes)
                         )],
                         vec![work_action(
-                            &format!("预约 · {total} 生丁"),
+                            &format!("预约 · {}", money.amount(total)),
                             &format!("organization:order|{good}|{total}"),
                             true,
                         )],
@@ -332,7 +333,7 @@ pub(super) fn act(world: &mut InitialWorld, id: &str, action: &str) -> io::Resul
                     .parse()
                     .map_err(|_| io::Error::other("出资额无效。"))?;
                 world.contribute_to_business(id, amount)?;
-                return Ok(format!("已从本人账户向企业追加 {amount} 生丁。"));
+                return Ok(format!("已从本人账户向企业追加 {}。", world.organization_currency(id).amount(amount)));
             }
             let (good, total) = action
                 .strip_prefix("organization:order|")
@@ -340,7 +341,7 @@ pub(super) fn act(world: &mut InitialWorld, id: &str, action: &str) -> io::Resul
                 .ok_or_else(|| io::Error::other("无法识别组织操作。"))?;
             let total = total.parse().map_err(|_| io::Error::other("报价无效。"))?;
             let reserved = world.order_at_counter(id, good, total)?;
-            Ok(format!("已预约代购，预留 {reserved} 生丁。"))
+            Ok(format!("已预约代购，预留 {}。", world.organization_currency(id).amount(reserved)))
         }
     }
 }

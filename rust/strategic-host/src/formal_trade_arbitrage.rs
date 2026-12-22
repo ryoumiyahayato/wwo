@@ -776,8 +776,7 @@ impl InitialWorld {
         if shops.is_empty() { Err(DenyReason::Unauthorized) } else { Ok(shops) }
     }
 
-    // A merchant can operate on its own telegrams. A manual instruction must
-    // also be readable at the player's location, including on confirmation.
+    // A manual order requires the telegram to have reached the player, including on confirmation.
     fn manual_shipment_quote(&mut self, actor_id: &str, request: &ShipmentRequest)
         -> Result<(Merchant, Order, ShipmentPreview), DenyReason> {
         if actor_id != self.player || !self.player_alive()
@@ -1171,17 +1170,15 @@ mod tests {
     }
 
     #[test]
-    fn logistics_backend_unreadable_telegram_cannot_quote_or_confirm() {
+    fn logistics_backend_received_telegram_does_not_require_literacy() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut w = manual_london_market(&bootstrap, wwo_character_core::Education::HomeWork);
         let actor = w.player.clone();
         assert!(w.organization_can_manage(SHOP, &actor));
         assert!(!w.can_read_translated_records());
         let request = standing_request();
-        let (_, _, internal) = w.standing_order_quote(&actor, &request, &mut None).unwrap();
-        assert_eq!(w.preview_shipment(&actor, &request), Err(DenyReason::Unauthorized));
-        assert_eq!(w.submit_shipment(&actor, &internal).unwrap(), Err(DenyReason::Unauthorized));
-        assert!(w.freight.lots.is_empty());
+        let preview = w.preview_shipment(&actor, &request).unwrap();
+        assert!(w.submit_shipment(&actor, &preview).unwrap().is_ok());
     }
 
     fn manual_london_market(b: &WorldBootstrap, education: wwo_character_core::Education) -> InitialWorld {

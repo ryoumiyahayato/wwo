@@ -100,6 +100,12 @@ impl State {
         self.projection = None;
     }
 
+    #[cfg(windows)]
+    pub fn publish(&mut self, world: &InitialWorld, prepared: ThematicOverlayCache) {
+        self.cache.publish(world, prepared);
+        self.projection = None;
+    }
+
     pub fn update(&mut self, world: &InitialWorld) -> bool {
         let changed = self.cache.update(world);
         if changed { self.projection = None; }

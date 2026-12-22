@@ -112,7 +112,7 @@ fn ground(terrain: &BattlefieldTerrain, point: Vec2) -> Option<f32> {
 }
 
 #[derive(Clone, Copy)]
-pub enum Command { View(Scale), Back, End, Next, Pause, SpeedUp, SpeedDown }
+pub enum Command { View(Scale), Back, End, Next, Order([f32; 2]), Pause, SpeedUp, SpeedDown }
 
 #[derive(Default)]
 struct Held {
@@ -128,6 +128,7 @@ struct Held {
 pub struct View {
     pub camera: Camera,
     pub battle_id: u64,
+    pub pending: Vec<Command>,
     can_command: bool,
     held: Held,
     aim: Option<[f32; 2]>,
@@ -137,7 +138,7 @@ pub struct View {
 
 impl View {
     pub fn new(terrain: &BattlefieldTerrain, cell: MilitaryCell, center: [f32; 2], battle_id: u64, can_command: bool) -> Self {
-        Self { camera: Camera::new(cell, center, terrain), battle_id, can_command,
+        Self { camera: Camera::new(cell, center, terrain), battle_id, can_command, pending: Vec::new(),
             held: Held::default(), aim: None, pointer_fire: false, queued_fire: false }
     }
 
@@ -226,6 +227,9 @@ impl View {
     pub fn command(&mut self, command: Command, battle: &mut LandBattle, terrain: &BattlefieldTerrain) {
         match command {
             Command::View(scale) => self.camera.set_scale(scale, battle, terrain),
+            Command::Order(point) if self.can_command && battle.outcome.is_none() => {
+                battle.order_selected_formation(point);
+            }
             Command::Next if self.can_command && battle.outcome.is_none() => {
                 battle.select_next();
                 self.aim = None;
@@ -266,12 +270,9 @@ impl View {
         }
     }
 
-    pub fn order(&self, pixel: [f64; 2], size: [u32; 2], battle: &mut LandBattle, terrain: &BattlefieldTerrain) {
-        if self.can_command && battlefield_at(pixel, size) {
-            if let Some(point) = self.camera.point_at(pixel, size, terrain) {
-                battle.order_selected_formation(point);
-            }
-        }
+    pub fn order(&self, pixel: [f64; 2], size: [u32; 2], terrain: &BattlefieldTerrain) -> Option<Command> {
+        if !self.can_command || !battlefield_at(pixel, size) { return None; }
+        self.camera.point_at(pixel, size, terrain).map(Command::Order)
     }
 }
 
@@ -291,18 +292,39 @@ fn buttons([width, _]: [u32; 2]) -> [([f32; 4], &'static str, Command); 7] {
     ]
 }
 
+// Keep the last visible battle while its fixed step crosses a world boundary.
+pub struct PublishedBattle {
+    pub id: u64,
+    pub battle: LandBattle,
+    exercise: bool,
+    sides: [Option<StrategicArmy>; 2],
+}
+
+impl PublishedBattle {
+    pub fn capture(world: &InitialWorld) -> Option<Self> {
+        let record = world.land_battle_record()?;
+        let roster = Roster::read(world, record, None);
+        Some(Self {
+            id: record.id, battle: record.battle.clone(), exercise: roster.exercise,
+            sides: roster.sides.map(|army| army.cloned()),
+        })
+    }
+
+    pub fn roster(&self) -> Roster<'_> {
+        Roster { exercise: self.exercise, sides: self.sides.each_ref().map(Option::as_ref) }
+    }
+}
+
 pub struct Roster<'a> {
     pub exercise: bool,
     sides: [Option<&'a StrategicArmy>; 2],
 }
 
 impl<'a> Roster<'a> {
-    pub fn read(world: &'a InitialWorld, record: &WorldLandBattle, session: Option<&crate::formal_ui::Session>) -> Self {
-        let readable = crate::formal_ui::record_readable(Some(world), session);
+    pub fn read(world: &'a InitialWorld, record: &WorldLandBattle, _session: Option<&crate::formal_ui::Session>) -> Self {
         let sides = [LandTeam::Friendly, LandTeam::Opposing].map(|team| {
             world.staff_contact().filter(|b| b.id == record.id)?;
             world.armies().get(world.staff_force(team)?)
-                .filter(|a| readable || world.player_commands_government(&a.government))
         });
         Self { exercise: record.battle.outcome.is_none() && world.staff_contact().is_none(), sides }
     }
@@ -333,10 +355,9 @@ fn composition(a: &StrategicArmy, english: bool) -> String {
 }
 
 pub fn hud(
-    size: [u32; 2], skin: &Skin, view: &View, fixture: &WorldLandBattle, roster: &Roster<'_>,
+    size: [u32; 2], skin: &Skin, view: &View, id: u64, battle: &LandBattle, roster: &Roster<'_>,
     terrain: &BattlefieldTerrain, original_model: bool, fps: Option<f64>, clock: Option<&crate::formal_ui::Session>,
 ) -> Layers {
-    let battle = &fixture.battle;
     let [width, height] = size.map(|value| value as f32);
     let mut layers = std::array::from_fn(|_| (Mesh::default(), Ink::Solid));
     layers[12].1 = Ink::HudText;
@@ -355,7 +376,7 @@ pub fn hud(
     let title = if roster.exercise { skin.choose("演习标记", "Exercise markers") }
         else { skin.choose("陆战 · 现役人数", "Battle · personnel") };
     let headline = format!("{title} #{}    {:02}:{:02}{time}    {} {}   {} {}",
-        fixture.id, tactical / 60, tactical % 60, skin.choose("甲方", "A"), label(LandTeam::Friendly),
+        id, tactical / 60, tactical % 60, skin.choose("甲方", "A"), label(LandTeam::Friendly),
         skin.choose("乙方", "B"), label(LandTeam::Opposing));
     let heading = if let Some(fps) = fps { format!("{headline}   {fps:.1} FPS") } else { headline };
     skin.text(text, &heading, 0, [16., 13.], width - 32., theme.gold);

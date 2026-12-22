@@ -26,10 +26,10 @@ fn effect_label(w: &InitialWorld, e: &Effect, english: bool) -> String {
             centimes,
             days,
         } => format!(
-            "{}市场预留 {} 生丁，{} 天",
+            "{}市场预留 {}，{} 天",
             names::entity_or("political_units", unit,
                 w.sources().polities().get(unit).map_or("", |p| p.name_zh.as_str()), english),
-            centimes,
+            wwo_map_lab::display_currency::currency(unit).amount(*centimes),
             days
         ),
         Effect::Territory { change, .. } => match change {

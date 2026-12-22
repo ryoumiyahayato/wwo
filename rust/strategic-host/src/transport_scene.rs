@@ -168,6 +168,7 @@ pub struct TransportScene {
     incident: BTreeMap<String, Vec<String>>,
     terminals: Vec<Terminal>,
     terminal_cells: Vec<Vec<usize>>,
+    opening_dates: Vec<String>,
     previous_view: Option<MapView>,
     previous_legs: Vec<String>,
     previous_selection: Option<ObjectId>,
@@ -530,7 +531,11 @@ impl TransportScene {
         let mut summary_access = BTreeMap::new();
         let mut incident: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut rail_pairs: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        let mut opening_dates = BTreeSet::new();
         for edge in network.segments() {
+            if let Some(record) = network.evidence(&edge.id) {
+                opening_dates.insert(record.opened_on.as_deref().unwrap_or(record.as_of));
+            }
             for id in [&edge.from, &edge.to] {
                 incident.entry(id.clone()).or_default().push(edge.id.clone());
             }
@@ -613,6 +618,7 @@ impl TransportScene {
                     active: false,
                 })
                 .collect(),
+            opening_dates: opening_dates.into_iter().map(str::to_owned).collect(),
             previous_view: None,
             previous_legs: Vec::new(),
             previous_selection: None,
@@ -660,6 +666,21 @@ impl TransportScene {
             availability: network.availability_revision(),
             vehicle_segment: vehicle.as_ref().map(|vehicle| vehicle.segment_id.to_owned()),
         };
+        // Keep the projected routes on ordinary midnights. Rebuild on a
+        // dated service, regional chart or jurisdiction transition.
+        if let Some(previous) = &mut self.previous_view {
+            let old = previous.date.as_str();
+            let epoch = |day: &str| self.opening_dates.partition_point(|start| start.as_str() <= day);
+            if old != date && epoch(old) == epoch(date)
+                && self.regions.iter().filter_map(|region| region.geometry.as_ref().ok())
+                    .all(|g| g.period.contains(old) == g.period.contains(date))
+                && world.sources().polities().values().all(|p| {
+                    let active = |day: &str| p.valid_from.as_str() <= day && day < p.valid_to.as_str();
+                    active(old) == active(date)
+                }) {
+                previous.date.clone_from(&view.date);
+            }
+        }
         if self.previous_view.as_ref() == Some(&view)
             && self.previous_selection.as_ref() == selection
             && self.previous_legs.iter().map(String::as_str).eq(selected_leg_ids())
@@ -1032,7 +1053,7 @@ impl TransportScene {
             else { return; };
         let mut lines = Vec::new();
         let nearby = self.nearest_terminal(cursor);
-        if let Some(idx) = nearby.filter(|&i| world.can_read_place_record(&self.terminals[i].id)) {
+        if let Some(idx) = nearby {
             let terminal = &self.terminals[idx];
             lines.push(format!(
                 "{} · {}",
@@ -1095,8 +1116,6 @@ impl TransportScene {
                         skin.choose("客座","seats"), c.seats_used, c.seat_limit));
                 }
             }
-        } else if nearby.is_some() {
-            lines.push(skin.choose("尚不能阅读当地交通记录", "Cannot read the local transport record").to_owned());
         } else {
             return;
         }

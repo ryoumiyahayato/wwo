@@ -451,6 +451,7 @@ impl Host {
         let connected=self.state.session.is_some();
         // Ordinary ticks use the day and administration revision as the palette key.
         if loaded || had_session!=connected {
+            self.published_desk=None;
             self.logistics=Default::default();
             self.logistics_ui=Default::default();
             self.last_palette=None;
@@ -489,7 +490,10 @@ impl Host {
             self.camera.local_models=self.landmarks.is_some();
             if let Some(point)=self.state.session.as_ref().and_then(|s| <[f64;2]>::try_from(s.coordinates.as_slice()).ok()) {
                 #[cfg(windows)]
-                if self.config.native.is_some() {self.camera.focus(point,1400.,self.size);}
+                if self.config.native.is_some() {
+                    // Start the session in the local north-up frame at the same location and scale.
+                    self.camera.focus_at(point,1400.,[0.;2],self.size);
+                }
                 #[cfg(not(windows))]
                 let _=point;
             }
@@ -659,16 +663,27 @@ impl Host {
                 self.sim_deferred_since = None;
                 let profile=self.trial.timing && self.trial.profile_frames;
                 let tick_start=profile.then(Instant::now);
-                let (same_battle, can_command, before) = native.active_world().map_or((false, false, None), |world| {
+                let (same_battle, can_command, before) = native.active_world().map_or_else(|| {
+                    (false, false, native.published_battle.as_ref().and_then(|frame| frame.battle.selected_ammunition()))
+                }, |world| {
                     let same = world.land_battle_record().is_some_and(|record|
                         self.battle_view.as_ref().is_some_and(|view| view.battle_id == record.id));
                     (same, same && world.player_commands_land_battle(), world.land_battle().and_then(|battle| battle.selected_ammunition()))
                 });
-                if let Some(view) = &mut self.battle_view { view.set_commandable(can_command); }
+                if native.active_world().is_some() {
+                    if let Some(view) = &mut self.battle_view { view.set_commandable(can_command); }
+                }
                 let controls = self.battle_view.as_ref().filter(|_| same_battle).map_or_else(Default::default, |view| view.controls());
-                let terrain = self.battle_terrain.as_ref().filter(|_| same_battle).map(|(cell, terrain)| (*cell, terrain.as_ref()));
+                let terrain = self.battle_terrain.as_ref().filter(|_| same_battle).cloned();
                 let wait = wwo_map_lab::runtime_perf::span("sim_wait");
-                let advanced=native.tick(now,terrain,controls);
+                let panels = native_start::TickPanels {
+                    full: need_full_view,
+                    thematic: self.thematic.layer(self.mode).is_some().then_some(&mut self.thematic),
+                    logistics: (self.mode == Mode::Economic && !self.hud.market_map)
+                        .then_some((&mut self.logistics, &mut self.logistics_ui)),
+                    palette: Some(&mut self.last_palette),
+                };
+                let advanced=native.tick(now,terrain,controls,&mut self.state,panels);
                 drop(wait);
                 if let Some(start)=tick_start { self.trial.tick_time+=start.elapsed(); }
                 let result=advanced.and_then(|changed| {
@@ -690,6 +705,7 @@ impl Host {
                 });
                 self.exit_requested |= native.exit;
                 let left = self.state.session.is_none() && self.hud.menu == HudMenu::Departure;
+                let flush_battle = matches!(result, Ok(true));
                 match result {
                     Ok(changed)=>self.dirty|=changed,
                     Err(error)=>{
@@ -699,13 +715,20 @@ impl Host {
                     }
                 }
                 if left { self.world_view_changed(true, false, now); }
+                if flush_battle {
+                    if let Some(view) = &mut self.battle_view {
+                        let pending = std::mem::take(&mut view.pending);
+                        for command in pending { self.battle_command(command); }
+                    }
+                }
             }
         }
         self.resolve_army_selection();
         wwo_map_lab::runtime_perf::clock(self.state.session.as_ref()
             .map(|s| (s.total_minutes, if s.paused { 0 } else { s.speed })));
         if self.battle_view.as_ref().is_some_and(|view|
-            self.written_world().and_then(|world| world.land_battle_record()).is_none_or(|record| record.id != view.battle_id)) {
+            self.written_world().map_or(!self.native_session_active(), |world|
+                world.land_battle_record().is_none_or(|record| record.id != view.battle_id))) {
             self.leave_battle_view();
         }
         if self.battle_view.is_none() { self.refresh_population_debug(); }
@@ -1234,12 +1257,8 @@ impl ApplicationHandler<HostEvent> for Host {
                             self.battle_command(command);
                         }
                     } else if down {
-                        #[cfg(windows)]
-                        if let Some(world) = self.config.native.as_mut().and_then(native_start::NativeSession::active_world_mut)
-                        {
-                            view.set_commandable(world.player_commands_land_battle()
-                                && world.land_battle_record().is_some_and(|record| record.id == view.battle_id));
-                            if let Some(battle) = world.land_battle_mut() { view.order(self.cursor, self.size, battle, terrain); }
+                        if let Some(command) = view.order(self.cursor, self.size, terrain) {
+                            self.battle_command(command);
                         }
                     }
                     return;

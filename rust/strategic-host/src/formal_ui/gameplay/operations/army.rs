@@ -253,7 +253,7 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
             return;
         }
     }
-    details(list, unit);
+    details(list, unit, w);
 }
 
 fn command(list: &mut List, state: &State, w: &InitialWorld, id: &str) {
@@ -346,7 +346,7 @@ fn service(list: &mut List, state: &State, w: &InitialWorld, id: &str) {
         let cash = available(w);
         let bid = state.army_cash.min(cash);
         list.note(format!(
-            "可用 {cash} 生丁 · 筹码 {bid} 生丁。放入左盘且成交才会支付。"
+            "可用 {} · 筹码 {}。放入左盘且成交才会支付。", w.local_currency().amount(cash), w.local_currency().amount(bid)
         ));
         let mut prior = None;
         for delta in [-25_i64, -5, 5, 25] {
@@ -356,7 +356,7 @@ fn service(list: &mut List, state: &State, w: &InitialWorld, id: &str) {
                 offer(
                     list,
                     state,
-                    format!("调整至 {amount} 生丁"),
+                    format!("调整至 {}", w.local_currency().amount(amount)),
                     "",
                     request(Order::Amount(amount)),
                     false,
@@ -429,7 +429,7 @@ fn service(list: &mut List, state: &State, w: &InitialWorld, id: &str) {
     }
 }
 
-fn details(list: &mut List, unit: &StrategicArmy) {
+fn details(list: &mut List, unit: &StrategicArmy, w: &InitialWorld) {
     let c = unit.effective_composition();
     list.text(format!(
         "四兵种编制：步 {} · 骑 {} · 炮 {} · 装甲 {}",
@@ -466,8 +466,8 @@ fn details(list: &mut List, unit: &StrategicArmy) {
         unit.condition.wounded
     ));
     list.text(format!(
-        "最近军需支出 {} 生丁 · {}",
-        unit.ordnance.last_spending,
+        "最近军需支出 {} · {}",
+        w.organization_currency(&unit.government).amount(unit.ordnance.last_spending),
         if unit.destination.is_some() {
             "正在行军"
         } else {
@@ -573,7 +573,7 @@ impl MilitaryMeeting {
         let chips = ChipKind::ALL.map(|kind| {
             let value = scores[kind.index()];
             let label = match (kind, value) {
-                (ChipKind::Material, Some(_)) => format!("左 · {} 生丁", terms.cash),
+                (ChipKind::Material, Some(_)) => format!("左 · {}", w.local_currency().amount(terms.cash)),
                 (ChipKind::Material, None) => "未设置现金".into(),
                 (ChipKind::PowerPromissory, Some(_)) => "右 · 任命主将".into(),
                 (ChipKind::PowerPromissory, None) => "行军不含任命".into(),
@@ -648,8 +648,8 @@ impl MilitaryMeeting {
         let verdict = w.negotiate_army_command(id, terms)?;
         Ok(match verdict.decision {
             Decision::Accepted => match terms.mandate {
-                ArmyMandate::Appoint => format!("接任主将，已支付 {} 生丁", terms.cash),
-                ArmyMandate::March(_) => format!("行军获准，已支付 {} 生丁", terms.cash),
+                ArmyMandate::Appoint => format!("接任主将，已支付 {}", w.local_currency().amount(terms.cash)),
+                ArmyMandate::March(_) => format!("行军获准，已支付 {}", w.local_currency().amount(terms.cash)),
             },
             Decision::Counteroffer { additional_points } => {
                 format!("对方要求加码 {additional_points} 点，未付款")

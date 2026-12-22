@@ -82,7 +82,7 @@ fn colors(style: Style) -> Palette {
             face: [8, 19, 74, 255],
             shade: [4, 9, 46, 255],
             raised: [28, 54, 105, 255],
-            accent: [127, 30, 53, 255],
+            accent: [38, 100, 169, 255],
             gold: [249, 213, 135, 255],
             edge: [192, 150, 78, 255],
             ivory: [252, 243, 221, 255],
@@ -248,11 +248,11 @@ pub fn themed_button(
     };
     let (rim, light, dark) = if !enabled {
         (p.line, p.face, p.shade)
-    } else if active {
+    } else if active || (hover && style == Style::Enamel) {
         match style {
             Style::Staff => (p.gold, p.accent, [56, 43, 29, 255]),
             Style::Walnut => (p.gold, [166, 59, 36, 255], [83, 18, 11, 255]),
-            Style::Enamel => (p.gold, p.accent, [62, 12, 35, 255]),
+            Style::Enamel => (p.gold, p.accent, p.raised),
         }
     } else {
         (p.edge, p.raised, p.shade)
@@ -329,7 +329,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn interface_theme_enamel_draws_gilt_frame_and_wine_selection() {
+    fn interface_theme_enamel_draws_gilt_frame_and_blue_selection() {
         let original = current();
         for style in [Style::Staff, Style::Walnut, Style::Enamel] {
             assert_eq!(Style::from_id(style.id()), style);
@@ -341,7 +341,7 @@ mod tests {
             let p = palette();
             assert_eq!(p.style, style);
             if style == Style::Enamel {
-                assert!(p.face[2] > p.face[0] && p.accent[0] > p.accent[2]);
+                assert!(p.face[2] > p.face[0] && p.accent[2] > p.accent[0]);
                 for color in [p.gold, p.face, p.shade] {
                     assert!(frame.vertices.iter().any(|v| v.color == color));
                 }

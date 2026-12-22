@@ -442,7 +442,7 @@ impl Host {
                 self.dirty = true;
                 return;
             }
-            self.transport_detail=None;
+            if !native.settling_day() { self.transport_detail=None; }
             let had_session=self.state.session.is_some();
             let revision=native.revision;
             self.feedback.clear();
@@ -987,6 +987,13 @@ impl Host {
 
     fn battle_command(&mut self, command: battle_view::Command) {
         use battle_view::Command;
+        // Resolve tactical orders against the same battle after its minute
+        // boundary. A closed/replaced view drops its own pending commands.
+        if matches!(command, Command::End | Command::Next | Command::Order(_) | Command::View(_))
+            && self.native_session_active() && self.written_world().is_none() {
+            if let Some(view) = &mut self.battle_view { view.pending.push(command); }
+            return;
+        }
         match command {
             Command::Back => self.leave_battle_view(),
             Command::Pause | Command::SpeedUp | Command::SpeedDown => {
@@ -1381,15 +1388,12 @@ impl Host {
         let feedback = military_feedback.as_deref().unwrap_or(self.feedback.as_str());
         let saved_battle_feedback = self.saved_battle_feedback();
         let mut shown_markers=std::mem::take(&mut self.shown_markers);
-        let home=self.player_polity();
-        let may_read=formal_ui::record_readable(written_world,self.state.session.as_ref());
-        let map_name_visible=|object| may_read || self.home_map_object(home,object);
         let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,native_session:self.native_session_active(),session:self.state.session.as_ref(),date:season,country,
             camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
             military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
             written_world, modern_terrain:view.map_style[1]>0.,
             surveyed_terrain:view.close_sample[0]>0. && view.close_sample[2]>0.5,
-            sea_relation_visible: routes.is_some() && self.transport_scene.as_ref()
+            sea_relation_visible: on_map && (self.mode==Mode::Political || planning_transport) && self.transport_scene.as_ref()
                 .is_some_and(transport_scene::TransportScene::sea_relation_visible),
             resource_root:&self.config.root,resource_warnings:&self.resource_warnings,
             city_sources:self.city_models.as_ref().map_or(&[],|catalogue|catalogue.sources.as_slice()),
@@ -1404,7 +1408,7 @@ impl Host {
                 lobby::SelectionView { navigation: &self.opening_nav, camera: &self.camera, visuals: &self.visuals, world: &self.world },
                 &self.menu_themes)
         }else{ui::compose(&self.world,&self.atlas,Ui{
-            mode:self.mode,date:&date,camera:&self.camera,size:self.size,selected:self.selected,gameplay_visible:self.gameplay_visible(),admin:&admin,map_name_visible:&map_name_visible,
+            mode:self.mode,date:&date,camera:&self.camera,size:self.size,selected:self.selected,gameplay_visible:self.gameplay_visible(),admin:&admin,
             details:self.details,country:self.country,
             search:self.search.as_deref(),search_results:&search,econ_label:&econ_label,econ_legend:&econ_legend,
             resources:&self.resources,resource_controls:self.resources_available(),year:self.state.date.year,
@@ -1423,9 +1427,14 @@ impl Host {
             crate::overlay::canal_reaches(&self.camera,self.size,self.state.date,&mut meshes[0].0);
         }
         // Resolve control changes before tracing lines for the same frame.
-        let palette_version=(self.state.date,self.state.administration_revision);
-        let palette = (self.last_palette != Some(palette_version)).then(|| {
-            self.last_palette = Some(palette_version);
+        // Political slots use the opening roster. A new date alone cannot
+        // change their colours while the roster is active and no dated series is loaded.
+        let refresh_palette = self.last_palette.is_none_or(|(day, revision)| {
+            revision != self.state.administration_revision || (day != self.state.date &&
+                (self.state.economy.is_some() || World::active_politics(&day.to_string()) != active))
+        });
+        self.last_palette = Some((self.state.date, self.state.administration_revision));
+        let palette = refresh_palette.then(|| {
             let mut palette=self.state.palette(&self.world,&date,&self.visuals,&self.employment,&mut self.flag_frames);
             if fixed_administrative {
                 if economic {self.logistics.apply_prices(&self.state,&mut palette);}
@@ -1466,7 +1475,7 @@ impl Host {
         let mut journal = Vec::new();
         if let Some(world)=transport_world.filter(|_| self.staff_visible()) {
             let staff=crate::staff_map::View{world,places:&self.world.places,date:&date,camera:&self.camera,size:self.size,skin:&self.skin,
-                phase:self.water_phase as f32,readable:may_read};
+                phase:self.water_phase as f32};
             let mut under=overlay::Mesh::default();
             self.staff_map.draw(staff,&hits,&mut under,&mut journal,|id|{
                 let i=self.world.polities.iter().position(|p|p.id==id)?;
@@ -1482,11 +1491,15 @@ impl Host {
                 meshes[0].0.append(under);
                 journal=std::mem::take(layers);
             }
+        } else if self.staff_visible() && on_map {
+            // A new camera invalidates map picks but not the selected unit's screen-space report.
+            self.staff_map.detach_projection();
         } else {
             self.staff_map.hide();
             if let Some(map)=&mut self.published_map { map.staff=None; }
         }
         let staff_layers=journal.len();
+        self.staff_map.append_panel(&mut journal);
         // Batch the floating panel after underlying labels, flags and clock art.
         // Modal pages already have an exclusive pass in ui::compose.
         if !loading && !self.in_lobby() && !self.hud.menu.modal()
@@ -1497,21 +1510,32 @@ impl Host {
         }
         if !loading && !self.in_lobby() && self.gameplay_visible() {
             let drawer = self.hud.desk.drawer;
-            let current = self.published_desk.as_ref().is_some_and(|(page, size, ..)| *page == drawer && *size == self.size);
-            if written_world.is_some() || !current {
+            use formal_ui::gameplay::Drawer;
+            let previous = self.published_desk.as_ref();
+            let same = previous.is_some_and(|(page, size, ..)| *page == drawer && *size == self.size);
+            let switching = previous.is_some_and(|(page, ..)| *page != drawer && *page != Drawer::Closed)
+                && !matches!(drawer, Drawer::Closed | Drawer::Region(_));
+            if written_world.is_none() && (same || switching || self.hud.desk.modal.get()) {
+                if let Some((.., published)) = previous {
+                    if same || self.hud.desk.modal.get() {
+                        hits.extend_from_slice(published);
+                    } else {
+                        // The visible rows still describe the previous selection.
+                        hits.push(ui::Hit { area: [-1., -1., 0., 0.], action: ui::Action::DeskSurface });
+                    }
+                }
+            } else if written_world.is_none() && drawer == Drawer::Closed {
+                self.published_desk = None;
+            } else {
                 let start = hits.len();
                 let (mut surface,mut text)=(crate::overlay::Mesh::default(),crate::overlay::Mesh::default());
                 if let Some(world) = written_world {
                     formal.gameplay(&self.world,world,&self.thematic,&mut surface,&mut text,&mut hits);
-                } else if let formal_ui::gameplay::Drawer::Region(i) = drawer {
-                    let name = self.world.admin.get(i).filter(|_| may_read || self.home_map_object(home, Object::Administration(i)))
-                        .map(|r| self.skin.division_name(r));
-                    formal.pending_region(name, &mut surface, &mut text, &mut hits);
+                } else {
+                    formal.pending_drawer(&self.world, &mut surface, &mut text, &mut hits);
                 }
                 self.published_desk = Some((drawer, self.size,
                     vec![(surface,ui::Ink::Solid),(text,ui::Ink::HudText)], hits[start..].to_vec()));
-            } else if let Some((.., published)) = &self.published_desk {
-                hits.extend_from_slice(published);
             }
         } else {
             self.published_desk = None;
@@ -1754,27 +1778,29 @@ impl Host {
         let world = self.config.native.as_ref().and_then(native_start::NativeSession::active_world);
         #[cfg(not(windows))]
         let world: Option<&wwo_map_lab::formal_bootstrap::InitialWorld> = None;
-        let Some(world) = world else {
-            self.leave_battle_view();
-            return Ok(());
-        };
-        let fixture = world.land_battle_record();
-        let (Some(view), Some(terrain), Some(fixture)) = (
+        #[cfg(windows)]
+        let published = self.config.native.as_ref().and_then(|native| native.published_battle.as_ref());
+        #[cfg(not(windows))]
+        let published: Option<&battle_view::PublishedBattle> = None;
+        let fixture = world.and_then(|world| {
+            let record = world.land_battle_record()?;
+            Some((record.id, &record.battle, battle_view::Roster::read(world, record, self.state.session.as_ref())))
+        }).or_else(|| published.map(|frame| (frame.id, &frame.battle, frame.roster())));
+        let (Some(view), Some(terrain), Some((id, battle, roster))) = (
             self.battle_view.as_ref(), self.battle_terrain.as_ref().map(|(_,terrain)|terrain.as_ref()), fixture,
         ) else {
             self.leave_battle_view();
             return Ok(());
         };
-        if view.battle_id != fixture.id {
+        if view.battle_id != id {
             self.leave_battle_view();
             return Ok(());
         }
         let renderer = self.renderer.as_mut().unwrap();
-        let roster = battle_view::Roster::read(world, fixture, self.state.session.as_ref());
-        let meshes = battle_view::hud(self.size, &self.skin, view, fixture, &roster, terrain, renderer.battle_uses_original_model(),
+        let meshes = battle_view::hud(self.size, &self.skin, view, id, battle, &roster, terrain, renderer.battle_uses_original_model(),
             self.debug.then_some(self.perf.rate), self.state.session.as_ref());
         let map_view = View::new(&self.camera, self.size);
-        let battle_frame = render::BattleFrame { view: &view.camera, state: &fixture.battle, terrain, exercise: roster.exercise };
+        let battle_frame = render::BattleFrame { view: &view.camera, state: battle, terrain, exercise: roster.exercise };
         let capture=self.screenshot.as_ref().or_else(||self.trial.captures.front().map(|request|&request.png))
             .map(PathBuf::as_path);
         let has_capture=capture.is_some();

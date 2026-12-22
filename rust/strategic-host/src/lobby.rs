@@ -572,6 +572,9 @@ impl Display<'_> {
         -> (crate::ui::Layers,Vec<Hit>)
     {
         use crate::ui::Ink;
+        if waiting || state.is_some_and(|s| s.loading || s.busy) {
+            return (cloud_cover(self.size, 1., CLOUD_HOLD), Vec::new());
+        }
         let [w,h]=self.size.map(|n|n as f32);
         let mut background=Mesh::default();
         let mut panels=Mesh::default();
@@ -580,7 +583,7 @@ impl Display<'_> {
         let mut text=Mesh::default();
         let mut flags=Mesh::default();
         let mut hits=Vec::new();
-        if !matches!(page, Page::Home | Page::Selection | Page::Cloud | Page::Prologue) {
+        if matches!(page, Page::Load | Page::Settings | Page::Themes) {
             self.painting(&mut background,themes.aspect,1.,[0.;2]);
             panels.rect(0.,0.,w,h,[3,5,5,75]);
         }

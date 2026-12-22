@@ -36,10 +36,15 @@ pub fn valid_water_page(words: &[u32]) -> bool {
 
 /// QWG page coordinates run east and north from zero to one.
 pub fn page_point_is_water(words: &[u32], [qx, qy]: [f64; 2]) -> Option<bool> {
+    page_point_class(words, [qx, qy]).map(|class| class > 1)
+}
+
+/// Same area classes as the QWG directory and globe shader (dry, sea, inland).
+pub fn page_point_class(words: &[u32], [qx, qy]: [f64; 2]) -> Option<u32> {
     if !(0. ..=1.).contains(&qx) || !(0. ..=1.).contains(&qy) { return None; }
     let cell = ((qy * 8.) as usize).min(7) * 8 + ((qx * 8.) as usize).min(7);
     let start = *words.get(cell)? as usize;
-    if start <= 3 { return (start != 0).then_some(start > 1); }
+    if start <= 3 { return (start != 0).then_some(start as u32); }
     let at = start - 4;
     let band = ((qy * 64.) as usize).min(63) % 8;
     let mut bits = *words.get(at)?;
@@ -53,7 +58,11 @@ pub fn page_point_is_water(words: &[u32], [qx, qy]: [f64; 2]) -> Option<bool> {
             if px < ax + (bx - ax) * (py - ay) / (by - ay) { bits ^= edge[2]; }
         }
     }
-    Some(bits >> 4 != 0 || bits & 8 != 0 || bits & 4 == 0 && (bits & 2 != 0 || bits & 1 == 0))
+    Some(if bits >> 4 != 0 { 2 + (bits & 1) }
+        else if bits & 8 != 0 { 3 }
+        else if bits & 4 != 0 { 1 }
+        else if bits & 2 != 0 { 3 }
+        else { 2 - (bits & 1) })
 }
 
 struct Source {

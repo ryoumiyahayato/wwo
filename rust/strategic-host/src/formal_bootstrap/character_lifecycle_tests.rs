@@ -187,7 +187,7 @@ fn no_language_prologue_can_book_rest_and_resume_the_booking() {
 }
 
 #[test]
-fn inherited_unknown_literacy_denies_all_reading_gates_but_allows_rest() {
+fn inherited_unknown_literacy_preserves_records_and_allows_rest() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let world = bootstrap.create("country_fra").unwrap();
     let predecessor = world.player.clone();
@@ -204,10 +204,10 @@ fn inherited_unknown_literacy_denies_all_reading_gates_but_allows_rest() {
         assert!(!world.can_read_language(language));
     }
     for polity in ["country_fra", "british_isles_1900", "empire_of_japan", "unknown_polity"] {
-        assert!(!world.can_read_polity_record(polity));
+        assert_eq!(world.can_read_polity_record(polity), polity != "unknown_polity");
     }
     for place in ["place:paris", "place:tokyo", "place:unknown"] {
-        assert!(!world.can_read_place_record(place));
+        assert_eq!(world.can_read_place_record(place), place != "place:unknown");
     }
     assert!(world.can_schedule_personal_activity(PersonalActivity::Rest));
     world.schedule_personal_activity(PersonalActivity::Rest).unwrap();
@@ -271,8 +271,8 @@ fn legacy_unrestricted_header_migrates_without_granting_runtime_literacy() {
     ).unwrap();
     assert!(!restored.can_read_opening_language());
     assert!(!restored.can_read_language(Language::French));
-    assert!(!restored.can_read_polity_record("country_fra"));
-    assert!(!restored.can_read_place_record("place:paris"));
+    assert!(restored.can_read_polity_record("country_fra"));
+    assert!(restored.can_read_place_record("place:paris"));
     let current = restored.snapshot();
     assert_eq!(character_file(&current)["schema"], "formal_character_state_v2");
     assert!(bootstrap.restore_native_with_access(

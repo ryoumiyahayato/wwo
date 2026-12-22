@@ -3,6 +3,9 @@ use std::{env, ffi::c_void, fs::{self, File, OpenOptions}, io,
     sync::{Mutex, OnceLock, atomic::{AtomicBool, AtomicIsize, Ordering}},
     thread::{self, JoinHandle}, time::Duration};
 
+#[path = "loading1900.rs"]
+mod loading1900;
+
 pub(crate) const TICK_INTERVAL: Duration = Duration::from_millis(250);
 
 pub(crate) fn runtime_directory() -> io::Result<PathBuf> {
@@ -339,7 +342,6 @@ fn splash_background() -> Vec<u8> {
 }
 
 fn splash_animation(pixels: &mut [u8], seconds: f32) {
-    use crate::loading1900;
     let mut blend = |x: i32, y: i32, [r,g,b,a]: [u8; 4]| {
         if !(0..SPLASH_W).contains(&x) || !(0..SPLASH_H).contains(&y) { return; }
         let i = ((y*SPLASH_W + x)*4) as usize;

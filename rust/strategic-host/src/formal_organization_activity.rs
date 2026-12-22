@@ -129,8 +129,8 @@ impl InitialWorld {
                     let title = job.label.as_deref().filter(|label| !label.contains('_') && !label.contains(':')
                         && (english || label.chars().any(|c| ('\u{3400}'..='\u{9fff}').contains(&c))));
                     let title = title.unwrap_or(if english { "Vacant position" } else { "招聘岗位" });
-                    if english { format!("{employer} · {title} · {} hours · {} centimes/hour", job.hours, job.wage_per_hour) }
-                    else { format!("{employer} · {title} · {} 小时 · 每小时 {} 生丁", job.hours, job.wage_per_hour) }
+                    if english { format!("{employer} · {title} · {} hours · {}/hour", job.hours, self.currency_at(&job.place).localized(job.wage_per_hour, true)) }
+                    else { format!("{employer} · {title} · {} 小时 · 每小时 {}", job.hours, self.currency_at(&job.place).amount(job.wage_per_hour)) }
                 }).unwrap_or_else(|| if english { "Referred position unavailable" } else { "所介绍岗位暂无展示资料" }.into());
             }
             OrganizationAction::CharacterInitiative => {
@@ -139,9 +139,9 @@ impl InitialWorld {
                 if let Some(record) = record {
                     display.reason = display_names::label("character_action_kinds", &format!("{:?}", record.order.kind()), english);
                     display.resources = if english {
-                        format!("Fee {} · reserved capital {} · contacts {}", record.quote.fee, record.quote.capital, record.quote.contacts)
+                        format!("Fee {} · reserved capital {} · contacts {}", self.organization_currency(&event.organization).localized(record.quote.fee, english), self.organization_currency(&event.organization).localized(record.quote.capital, english), record.quote.contacts)
                     } else {
-                        format!("费用 {}；资本预留 {}；人脉 {}", record.quote.fee, record.quote.capital, record.quote.contacts)
+                        format!("费用 {}；资本预留 {}；人脉 {}", self.organization_currency(&event.organization).localized(record.quote.fee, english), self.organization_currency(&event.organization).localized(record.quote.capital, english), record.quote.contacts)
                     };
                     let outcome = display_names::label("character_action_outcomes", &format!("{:?}", record.outcome), english);
                     display.consequence = if english { format!("Exposure +{} basis points · {outcome}", record.quote.exposure) }

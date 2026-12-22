@@ -1,11 +1,10 @@
 use super::*;
 use wwo_map_lab::formal_bootstrap::{character_actions::{ActionOutcome, TRAITS}, regime::{ChallengeKind, ChallengeOutcome}};
 
-pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld, can_read: bool) {
+pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
     tabs(list, state, Panel::Actions, &["行动与特质", "组织与舆论", "经商办厂", "秘密斗争"]);
     match state.tabs[Panel::Actions.index()] {
         0 => overview(list, state, w),
-        _ if !can_read => list.note("此分栏须能阅读当地书面语，可在人物页学习。"),
         1 => organizations(list, state, map, w),
         2 => business(list, state, w),
         3 => intrigue(list, state, map, w),
@@ -81,9 +80,9 @@ fn business(list: &mut List, state: &State, w: &InitialWorld) {
     let title = names::entity("recipes", id, false);
     list.heading(&title);
     button(list, "切换作坊行业", Control::Picker(Picker::Recipes));
-    list.text(format!("投入资本 {} 生丁", state.amount));
-    list.tabs(vec![("资本 −100".into(), super::super::Control::Operations(Control::Amount(-100)), false),
-        ("资本 +100".into(), super::super::Control::Operations(Control::Amount(100)), false)]);
+    list.text(format!("投入资本 {}", w.local_currency().amount(state.amount)));
+    list.tabs(vec![(format!("资本 {}", w.local_currency().signed(-100)), super::super::Control::Operations(Control::Amount(-100)), false),
+        (format!("资本 {}", w.local_currency().signed(100)), super::super::Control::Operations(Control::Amount(100)), false)]);
     character_offer(list, state, w, "开设作坊", CharacterAction::FoundWorkshop { name: format!("{title}作坊"), recipe: id.into(), capital: state.amount });
     list.note("资本来自人物现金；费用另计。完成后按现有作坊工艺消耗原料生产。");
     list.text(format!("原料：{}", recipe.inputs.iter().map(|r| names::entity("commodities", &r.commodity_id, false)).collect::<Vec<_>>().join("、")));
@@ -152,9 +151,9 @@ fn character_offer(list: &mut List, state: &State, w: &InitialWorld, label: impl
     let label = label.into();
     match w.quote_character_action(actor(w), &order) {
         Ok(quote) => {
-            let title = format!("{label} · {} 生丁 / {} 天", quote.fee + quote.capital, (quote.duration_minutes + 1439) / 1440);
+            let title = format!("{label} · {} / {} 天", w.local_currency().amount(quote.fee + quote.capital), (quote.duration_minutes + 1439) / 1440);
             let secret=matches!(order,CharacterAction::GatherLeverage{..}|CharacterAction::SubvertTroops{..});
-            let detail=if secret {format!("联络费 {} 生丁立即扣除；预留资金 {} 生丁，仅成功时支付。成功率 {:.1}%，报名时暴露度增加 {:.1} 个百分点。失败或取消释放预留资金。",quote.fee,quote.capital,quote.success_bps as f32/100.,quote.exposure as f32/100.)}else{String::new()};
+            let detail=if secret {format!("联络费 {}立即扣除；预留资金 {}，仅成功时支付。成功率 {:.1}%，报名时暴露度增加 {:.1} 个百分点。失败或取消释放预留资金。",w.local_currency().amount(quote.fee),w.local_currency().amount(quote.capital),quote.success_bps as f32/100.,quote.exposure as f32/100.)}else{String::new()};
             offer(list, state, title, detail, Request::Character(order), secret);
         }
         Err(error) => list.disabled(label, reason(&error)),

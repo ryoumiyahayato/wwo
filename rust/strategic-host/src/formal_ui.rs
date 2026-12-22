@@ -17,7 +17,6 @@ pub struct Session {
     #[serde(default)] pub total_minutes:u64,
     #[serde(default)] pub rust_clock: Option<RustClock>,
     pub finance:Finance, pub technology:Technology, pub messages:Vec<Message>,
-    #[serde(default = "written_access_default")] pub written_access: bool,
     #[serde(default)] pub activities: Option<Activities>,
     pub slots:Vec<Slot>, pub slot_open:bool, pub slot_error:String,
     #[serde(default)] pub market:Option<crate::market_ui::Market>,
@@ -30,11 +29,10 @@ pub struct Session {
     #[serde(default)] pub departure:String,
     #[serde(default)] pub saving:bool,
 }
-fn written_access_default() -> bool { true }
+fn slot_readable_default() -> bool { true }
 
 #[derive(Deserialize)]
 pub struct Activities {
-    language: wwo_character_core::Language,
     scheduled: Option<PersonalActivity>,
     pub lesson: bool,
     pub rest: bool,
@@ -51,6 +49,7 @@ struct OralWork {
     #[serde(default)] referred: bool,
     hours: i64,
     wage_per_hour: i64,
+    #[serde(default)] wage_polity: Option<String>,
     wage_delay: i64,
     action: String,
     revision: u64,
@@ -112,7 +111,7 @@ pub struct Slot {
     pub slot: u8,
     pub name: String,
     pub empty: bool,
-    #[serde(default = "written_access_default")]
+    #[serde(default = "slot_readable_default")]
     pub can_read: bool,
     pub description: String,
     #[serde(default)]
@@ -473,9 +472,7 @@ impl Skin {
             return glyph;
         }
         let target = HUD_FONT_EMS[font];
-        let small_override = font == 0 && ch == '日';
         let packed = std::iter::once(font).chain([0, 1, 2].into_iter().filter(|&f| f != font))
-            .filter(|_| !small_override)
             .find_map(|source| {
                 self.glyphs.get(&(source, ch))
                     .map(|&entry| HudGlyph::at_em(entry, HUD_FONT_EMS[source], target))
@@ -638,6 +635,8 @@ pub struct Hud {
     pub mechanical:crate::mechanical::Mechanical,
     pub waiting_slot:bool,pub fullscreen:bool,pub clock_drag:Option<f32>,pub military_grid:bool,
     pub market_offset:usize,pub market_chooser:Option<&'static str>,pub quantity:Option<String>,pub purchase_token:Option<u64>,
+    pub contacts_open: bool,
+    pub(crate) crisis_badge: std::cell::Cell<bool>,
     pub transport_detail_expanded: bool,
     pub transport_steps: bool,
     pub market_map: bool,
@@ -670,7 +669,7 @@ pub enum Command {
     TransportDirectory,TransportCategory(usize),TransportSteps,TransportLots,
     Training(&'static str),
     PortraitAction(usize),Relation(Option<usize>),RelationDrawer(&'static str),
-    WorkAction(usize,usize,u64),OralWorkAction(u64),OralReferral,WorkConfirm(bool),
+    WorkAction(usize,usize,u64),OralWorkAction(u64),Contacts,OralReferral,WorkConfirm(bool),
     Consume(usize),
     PersonalActivity(PersonalActivity),
     Lobby(crate::lobby::Command),Departure(&'static str),
@@ -720,9 +719,9 @@ pub(crate) fn back_button(m: &mut Mesh, hits: &mut Vec<Hit>, area: [f32; 4], act
     hits.push(Hit { area, action });
 }
 pub(crate) fn status_plaque(size:[u32;2])->[f32;4] {
-    let [x,top,_,_]=gameplay::drawer_rect(size);
+    let [_,top,_,_]=gameplay::drawer_rect(size);
     let height=top-18.;
-    [x,10.,height*2.,height]
+    [10.,10.,height*2.,height]
 }
 fn clock_readings(date:crate::timeline::Date,session:&Session,english:bool)->[String;3] {
     let day=if english {format!("{:02}/{:02}",date.month,date.day)}
@@ -770,19 +769,7 @@ pub struct Display<'a> {
     pub population_debug:bool,
     pub search_open:bool,
 }
-pub(crate) fn record_readable(written:Option<&wwo_map_lab::formal_bootstrap::InitialWorld>,session:Option<&Session>)->bool {
-    session.is_some_and(|s| s.observer)
-        || written.map_or_else(||session.is_none_or(|s|s.written_access),|world|world.can_read_translated_records())
-}
 impl Display<'_> {
-    pub(crate) fn can_read_world(&self) -> bool {
-        record_readable(self.written_world,self.session)
-    }
-
-    pub(crate) fn ink_block(&self, mesh: &mut Mesh, [x,y,w,h]: [f32;4]) {
-        mesh.rect(x,y,w,h,[0,0,0,255]);
-    }
-
     fn history_rect(&self)->[f32;4] {
         let w=self.size[0] as f32;
         let left = if self.session.is_some_and(|s| !s.observer) {
@@ -790,8 +777,11 @@ impl Display<'_> {
             x+width+18.
         } else {148.};
         let mut right = w - clock_radius(w) - 36.;
-        if self.hud.page == Page::Map && self.hud.menu == Menu::None
-            && self.written_world.is_some_and(|world| world.player_active_crises().next().is_some()) {
+        if let Some(world) = self.written_world {
+            self.hud.crisis_badge.set(world.player_active_crises().next().is_some());
+        }
+        if self.native_session && self.hud.page == Page::Map && self.hud.menu == Menu::None
+            && self.hud.crisis_badge.get() {
             right = right.min(gameplay::crisis_badge_bounds(w)[0] - 12.);
         }
         let right = right.max(left + 80.);
@@ -877,14 +867,12 @@ impl Display<'_> {
         let Some(slot)=self.flags else {return;};
         let area=status_plaque(self.size);
         flags.flag_wave(area,slot,1.,255.);
-        let command=if self.written_world.is_some() {
+        let command=if self.native_session {
             Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Register))
         } else {
             Command::PlayerCountry
         };
-        // A settling native day has temporarily loaned the world to a worker.
-        // Never bind the compatibility country command during that interval.
-        if !self.native_session || self.written_world.is_some() {Self::hit(hits,area,command);}
+        Self::hit(hits,area,command);
     }
     pub fn draw(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, clock:&mut Mesh, flags:&mut Mesh, instrument:&mut Mesh, hits:&mut Vec<Hit>){
         let [w,h]=self.size.map(|v|v as f32);
@@ -1020,7 +1008,7 @@ impl Display<'_> {
                 self.compass_plaque(panels,text,hits,[cx-radius-152.,h-47.,128.,36.],label,command,active);
             }
         }
-        if let Some(s)=self.session.filter(|_|self.written_world.is_none()&&self.debug.is_some()&&self.hud.page==Page::Map&&self.hud.menu==Menu::None){
+        if let Some(s)=self.session.filter(|_|!self.native_session&&self.debug.is_some()&&self.hud.page==Page::Map&&self.hud.menu==Menu::None){
             let caption=match s.training.as_str(){
                 "paused"=>"恢复隔离训练（R68）",
                 "active"|"preparing"=>"训练在 R68 窗口",
@@ -1032,12 +1020,6 @@ impl Display<'_> {
                 self.row(panels,text,hits,[w-280.,h-114.,87.,25.],"结束训练",Some(Action::Hud(Command::Training("end"))),false);
             }
         }
-        if !self.can_read_world() && !matches!(self.hud.page, Page::Map | Page::Character | Page::Travel) {
-            if let Some(area) = self.page_rect() {
-                self.folio(panels,art,text,hits,area,visual.choose("书面资料","Written record"));
-                self.mask_record(panels,text,area);
-            }
-        } else {
         match self.hud.page {
             Page::Map=>(),
             Page::Finance=>self.finance(panels,art,text,hits),
@@ -1048,22 +1030,8 @@ impl Display<'_> {
             Page::Relations=>self.relations(panels,text,hits),
             Page::Property=>self.property(panels,art,text,hits),
         }
-        }
         if let Some((world,country,flag))=self.country {
-            if self.can_read_world() {
-                self.country(world,country,flag,panels,art,text,flags,hits);
-            } else {
-                let [x,y,w,h] = self.hud.country_bounds(country,self.size);
-                skin1900::panel(panels,[x,y,w,h]);
-                if let Some(slot) = flag { flags.flag_wave([x+18.,y+18.,44.,22.],slot,1.,255.); }
-                if let Some(home)=self.session.map(|s|s.polity.strip_prefix("state:").unwrap_or(&s.polity)) {
-                    if let Some(polity)=world.polities.get(country.polity).filter(|p|p.id==home) {
-                        self.skin.text(text,self.skin.country_name(polity),1,[x+74.,y+15.],w-128.,palette().ivory);
-                    }
-                }
-                close_button(panels, hits, [x + w - 15., y + 8.], Action::Country(CountryAction::Close));
-                self.mask_record(panels,text,[x,y,w,h]);
-            }
+            self.country(world,country,flag,panels,art,text,flags,hits);
         }
     }
 
@@ -1114,7 +1082,7 @@ impl Display<'_> {
         }
         right_rows.extend(self.city_sources.iter().cloned());
         let right_x = w - width - 43.;
-        let (left_x, left_width) = if self.written_world.is_some() && self.hud.desk.drawer != gameplay::Drawer::Closed {
+        let (left_x, left_width) = if self.native_session && self.hud.desk.drawer != gameplay::Drawer::Closed {
             let [x, _, drawer_width, _] = self.hud.drawer_bounds(self.size);
             let start = x + drawer_width + 16.;
             (start, (right_x - start - 12.).clamp(24., width))
@@ -1179,9 +1147,7 @@ impl Display<'_> {
                 if !summary {
                     rows.push(format!("{} · {} — {}",say("资料有效期","Record dates"),p.from_date,p.to_date));
                     if let Some(controller)=world.polities.iter().find(|state|state.id==p.controller_id) {
-                        let text = if self.can_read_world() {
-                            skin.country_name(controller)
-                        } else { "■■■■" };
+                        let text = skin.country_name(controller);
                         rows.push(format!("{} · {text}",say("历史管辖","Historical authority")));
                     }
                     rows.push(format!("{} · {}",say("资料来源","Source"),if p.display_only && !p.authority_id.is_empty(){&p.authority_id}else{"WWO / CShapes 2.0"}));
@@ -1252,14 +1218,6 @@ impl Display<'_> {
             }
         }
     }
-    fn mask_record(&self, m: &mut Mesh, t: &mut Mesh, [x,y,w,h]: [f32;4]) {
-        self.skin.text(t,self.skin.choose("无法阅读此语言。","You cannot read this language."),
-            0,[x+22.,y+58.],w-44.,palette().muted);
-        for index in 0..((h-104.)/29.).clamp(0.,4.) as usize {
-            self.ink_block(m,[x+22.,y+90.+29.*index as f32,(w-44.)*(0.8-0.11*index as f32),13.]);
-        }
-    }
-
     fn center(&self,t:&mut Mesh,label:&str,font:usize,[x,y]:[f32;2],limit:f32,color:[u8;4]){
         self.skin.text(t,label,font,[x-self.skin.width(label,font).min(limit)*0.5,y],limit,color);
     }
@@ -1484,10 +1442,12 @@ impl Display<'_> {
                 Some(Action::Hud(Command::Page(Page::Travel))),false);
         }
         let Some(character) = self.session.and_then(|s| s.character.as_ref()) else { return; };
-        if !self.can_read_world() {
-            let has_contacts=!character.oral_contacts.is_empty();
-            let has_referral=character.oral_referral.is_some();
-            self.mask_record(m,t,[x,y,w,if has_contacts || has_referral {90.} else {157.}]);
+        let has_contacts=!character.oral_contacts.is_empty();
+        if has_contacts || character.oral_referral.is_some() {
+            let caption=if self.hud.contacts_open {say("人物资料","Profile")} else {say("工作介绍","Referrals")};
+            self.row(m,t,hits,[x+w-335.,y+14.,125.,26.],caption,Some(Action::Hud(Command::Contacts)),false);
+        }
+        if self.hud.contacts_open && (has_contacts || character.oral_referral.is_some()) {
             if has_contacts {
                 let offset=self.hud.market_offset.min(character.oral_contacts.len()-1);
                 self.skin.paragraph(t,&character.oral_contacts[offset],0,[x+22.,y+87.,w-44.,53.],palette().ivory,1.);
@@ -1507,7 +1467,6 @@ impl Display<'_> {
                 self.row(m,t,hits,[x+22.,y+top,(w-44.).min(410.),27.],&label,
                     Some(Action::Hud(Command::OralReferral)),false);
             }
-            self.personal_activities(m,t,hits,[x,y+149.,w,h-149.]);
             return;
         }
         let profile = &character.profile;
@@ -1579,19 +1538,19 @@ impl Display<'_> {
             Some(PersonalActivity::Lesson) => say("已安排课程，推进时间以完成。","Lesson scheduled. Advance time to attend.").to_owned(),
             Some(PersonalActivity::ReadNotice) => say("已约教师，推进时间以听取公告。","Teacher arranged. Advance time to hear the notice.").to_owned(),
             Some(PersonalActivity::Rest) => say("已安排休息。已食用的食物有助于恢复。","Rest scheduled. Food already eaten aids recovery.").to_owned(),
-            None => activities.oral_notice.clone().unwrap_or_else(|| {
-                if self.can_read_world() { say("休息与进食有助于恢复。","Rest and food aid recovery.").into() }
-                else { format!("{} · {}", say("本地语言","Local language"), activities.language.label()) }
-            }),
+            None => activities.oral_notice.clone().unwrap_or_else(||
+                say("休息与进食有助于恢复。","Rest and food aid recovery.").into()),
         };
-        let offset = if self.can_read_world() { 48. } else { 0. };
+        let offset = 48.;
         let top = y+h-91.-offset;
         if let Some(work) = &activities.oral_work {
             let employer = say(&work.employer, &work.employer_english);
+            let polity = work.wage_polity.as_deref().or_else(|| self.session.map(|s| s.polity.as_str()));
+            let wage = wwo_map_lab::display_currency::currency(polity.unwrap_or("")).localized(work.wage_per_hour, self.skin.english());
             let terms = if self.skin.english() {
-                format!("{} h/shift · {} per hour · Pay in {} days", work.hours, work.wage_per_hour, work.wage_delay)
+                format!("{} h/shift · {} per hour · Pay in {} days", work.hours, wage, work.wage_delay)
             } else {
-                format!("每班 {} 小时 · 时薪 {} · {} 日后发薪", work.hours, work.wage_per_hour, work.wage_delay)
+                format!("每班 {} 小时 · 时薪 {} · {} 日后发薪", work.hours, wage, work.wage_delay)
             };
             let (title, details, confirming, button) = match work.state {
                 OralWorkState::Offer { vacancies, confirming } => {
@@ -1703,7 +1662,7 @@ impl Display<'_> {
             self.skin.text(t,&names::entity_or("technologies", &entry.title, &entry.title, self.skin.english()),0,[left+9.,start+99.],width-18.,palette().ivory);
             self.skin.text(t,&entry.description,0,[left+9.,start+123.],width-18.,palette().muted);
         }
-        if !public && self.written_world.is_some() {
+        if !public && self.native_session {
             self.row(m,t,hits,[x+22.,y+h-48.,156.,28.],self.skin.choose("打开科技研发","Research"),
                 Some(Action::Hud(Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Research)))),false);
         } else if !public {
@@ -1741,10 +1700,6 @@ impl Display<'_> {
         close_button(m,hits,[x+width-21.,y+17.],Action::Hud(Command::Messages));
         skin1900::rule(m,left,y+51.,span);
         let Some(s)=self.session else {self.skin.text(t,self.skin.choose("暂无消息。","No messages."),0,[left,y+69.],span,p.muted);return;};
-        if !self.can_read_world() {
-            self.mask_record(m,t,a);
-            return;
-        }
         if s.messages.is_empty() {
             self.center(t,self.skin.choose("暂无消息。","No messages."),0,[x+width*0.5,y+height*0.5],span,p.muted);
             return;
@@ -1858,13 +1813,10 @@ impl Display<'_> {
                             self.row(m,t,hits,[x+width-87.,top,73.,28.],"诊断",
                                 (!self.hud.waiting_slot).then_some(Action::Hud(Command::SlotDiagnostic(row.slot))),false);
                         }
-                        if self.can_read_world() || row.empty || row.diagnostic.is_some() {
-                            self.skin.text(t,&row.description,0,[x+18.,top+27.],width-36.,palette().muted);
-                        } else { self.ink_block(m,[x+18.,top+31.,88.,11.]); }
+                        self.skin.text(t,&row.description,0,[x+18.,top+27.],width-36.,palette().muted);
                         top+=55.;
                     }
-                    let error = if self.can_read_world() || session.slot_error.is_empty() { &session.slot_error }
-                        else { "存档操作失败" };
+                    let error = &session.slot_error;
                     self.skin.text(t,error,0,[x+14.,y+height-50.],width-140.,palette().ivory);
                 }else{self.skin.text(t,self.skin.choose("当前无法读取存档。","Saved games unavailable."),0,[x+24.,y+61.],width-48.,palette().muted);}
                 back_button(m,hits,[x+width-77.,y+height-49.,49.,29.],Action::Hud(Command::Menu(Menu::None)));
@@ -1879,7 +1831,7 @@ impl Display<'_> {
                     self.row(m,t,hits,[x+14.+i as f32*137.,y+67.,128.,29.],label,(!pending).then_some(Action::Hud(Command::Departure(verb))),false);
                 }
                 if let Some(s)=self.session {
-                    let error = if self.can_read_world() || s.slot_error.is_empty() { &s.slot_error } else { "存档操作失败" };
+                    let error = &s.slot_error;
                     self.skin.text(t,error,0,[x+16.,y+107.],width-32.,palette().ivory);
                 }
             },
@@ -1981,13 +1933,12 @@ pub fn menu_rect(hud:&Hud,size:[u32;2])->[f32;4]{
 mod centered_system_test {
     use super::*;
     #[test]
-    fn flag_and_clock_keep_controls_without_written_access() {
+    fn flag_and_clock_keep_controls() {
         let size=[1920,1080];
         let [_,y,w,h]=status_plaque(size);
         assert_eq!(w,2.*h);
         assert!(w>62. && y+h<gameplay::drawer_rect(size)[1]);
-        let mut session=Session{hour:6,minute:9,paused:true,speed:2,written_access:false,..Session::default()};
-        assert!(!record_readable(None,Some(&session)));
+        let mut session=Session{hour:6,minute:9,paused:true,speed:2,..Session::default()};
         let date=crate::timeline::Date::new(1900,2,3);
         assert_eq!(clock_readings(date,&session,false),["1900","02月03日","06:09"]);
         assert_eq!(clock_index(Some(&session)),0);

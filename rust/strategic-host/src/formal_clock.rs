@@ -65,7 +65,7 @@ impl GameClock {
                 / i128::from(FIXED_STEP_MILLIS)
     }
 
-    pub(crate) fn after_fixed_steps(mut self, steps: u64) -> io::Result<Self> {
+    pub fn after_fixed_steps(mut self, steps: u64) -> io::Result<Self> {
         let partial = steps % STEPS_PER_MINUTE + u64::from(self.subminute_millis) / FIXED_STEP_MILLIS;
         self.advance_minutes((steps / STEPS_PER_MINUTE + partial / STEPS_PER_MINUTE) as i64)?;
         self.subminute_millis = (partial % STEPS_PER_MINUTE * FIXED_STEP_MILLIS) as u16;

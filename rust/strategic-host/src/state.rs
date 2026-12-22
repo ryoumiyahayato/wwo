@@ -99,6 +99,26 @@ pub struct State {
     pub administration_revision: u64,
     government_display: BTreeMap<String, String>,
 }
+#[cfg(windows)]
+pub(crate) struct AdministrationUpdate {
+    table: Arc<AdminStateTable>,
+    governments: Option<BTreeMap<String, String>>,
+}
+
+#[cfg(windows)]
+impl AdministrationUpdate {
+    pub fn prepare(previous: &Arc<AdminStateTable>, world: &wwo_map_lab::formal_bootstrap::InitialWorld) -> Self {
+        let table = world.administration();
+        let changed = !Arc::ptr_eq(previous, table)
+            && previous.map_colors_changed(table, administrative_market_color);
+        Self { table: Arc::clone(table), governments: changed.then(|| world.controlling_polities()) }
+    }
+
+    pub fn revision(&self, previous: u64) -> u64 {
+        previous.wrapping_add(u64::from(self.governments.is_some()))
+    }
+}
+
 pub(crate) fn flag_polity(registered: u32, opening: u32, controller: u32, government: u32, occupation: u32, legal: u32) -> u32 {
     if occupation == 2 || (government != 0 && controller == 0) { return controller; }
     if registered != 0 && (controller == 0 || controller == opening || controller == registered) {
@@ -157,14 +177,21 @@ impl State {
 
     #[cfg(windows)]
     pub fn install_native_administration(&mut self, world: &wwo_map_lab::formal_bootstrap::InitialWorld) {
-        let table = world.administration();
-        if !Arc::ptr_eq(&self.admin_state, table) {
-            if self.admin_state.map_colors_changed(table, administrative_market_color) {
-                self.government_display = world.controlling_polities();
-                self.administration_revision = self.administration_revision.wrapping_add(1);
-            }
-            self.admin_state = Arc::clone(table);
+        self.publish_administration(AdministrationUpdate::prepare(&self.admin_state, world));
+    }
+
+    #[cfg(windows)]
+    pub fn current_administration(&self) -> Arc<AdminStateTable> {
+        Arc::clone(&self.admin_state)
+    }
+
+    #[cfg(windows)]
+    pub fn publish_administration(&mut self, update: AdministrationUpdate) {
+        self.administration_revision = update.revision(self.administration_revision);
+        if let Some(governments) = update.governments {
+            self.government_display = governments;
         }
+        self.admin_state = update.table;
     }
 
     pub fn administration(&self, id: AdminId) -> Option<&AdminState> { self.admin_state.get(id) }
@@ -225,7 +252,10 @@ impl State {
                 // Dependencies can have a documented opening controller and no administrative government row.
                 let fallback_slot = if legal != 0 { legal } else { registered };
                 let slot = area.registered_polity_id().and_then(|id| historical_controller.get(id)).copied()
-                    .or_else(|| (self.session.is_none() && fallback_slot != 0).then_some(fallback_slot)).unwrap_or(0);
+                    .or_else(|| {
+                        let dated = matches!(area.coverage, Some(crate::world::AdministrativeCoverage::HistoricalReferenceFallback));
+                        ((self.session.is_none() || dated) && fallback_slot != 0).then_some(fallback_slot)
+                    }).unwrap_or(0);
                 let group = opening_governments.get(&slot).copied().unwrap_or_else(|| if slot == 0 { 0 } else { (1<<31) | slot });
                 (slot, group)
             };
@@ -269,14 +299,15 @@ impl State {
             let title = self.admin_state.commodity_id().map_or_else(|| title.to_owned(), |id| format!("{title} · {}", names::entity("commodities", id, english)));
             let mut entries = Vec::new();
             if let Some(range) = range {
-                let currency = if english { "centimes" } else { "生丁" };
+                let money = wwo_map_lab::display_currency::currency(self.session.as_ref().map_or("", |s| s.polity.as_str()));
+                let currency = if english { money.symbol } else { money.name };
                 for (i, color) in MARKET_HEAT.into_iter().enumerate() {
                     if range.lowest == range.highest && i != 2 { continue; }
                     let lower = price_band_start(range, i);
                     let upper = if i + 1 == MARKET_HEAT.len() || range.lowest == range.highest { i128::from(range.highest) }
                         else { price_band_start(range, i + 1) - 1 };
                     if upper < lower { continue; }
-                    let label = if lower == upper { lower.to_string() } else { format!("{lower}–{upper}") };
+                    let label = if lower == upper { money.number(lower) } else { format!("{}–{}", money.number(lower), money.number(upper)) };
                     entries.push((format!("{label} {currency}/{}", range.unit), color));
                 }
             }

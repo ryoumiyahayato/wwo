@@ -74,8 +74,7 @@ fn layers(active: bool, hover: bool) -> [(f32, [u8;3], [u8;3]); 5] {
     let p=palette();
     let rgb=|[r,g,b,_]:[u8;4]| [r,g,b];
     let (bright,dark) = if active && p.style==crate::skin1900::Style::Staff { (p.gold,p.edge) }
-        else if active && p.style==crate::skin1900::Style::Enamel { (p.accent,[62,12,35,255]) }
-        else if active { (p.accent,p.raised) }
+        else if active || (hover && p.style==crate::skin1900::Style::Enamel) { (p.accent,p.raised) }
         else if hover { (p.raised,p.face) }
         else { (p.raised,p.shade) };
     [

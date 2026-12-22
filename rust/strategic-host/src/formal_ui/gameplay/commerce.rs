@@ -58,8 +58,8 @@ fn details(list: &mut List, w: &InitialWorld, req: &ShipmentRequest) {
     if let Some(org) = w.organization(&req.organization) {
         list.text(format!("{} → {}", w.place_name(&org.place), w.place_name(&req.destination)));
     }
-    list.text(format!("每批 {} · 净利下限 {} 生丁",
-        goods(w, &req.good, req.quantity_milli), req.minimum_margin_centimes));
+    list.text(format!("每批 {} · 净利下限 {}",
+        goods(w, &req.good, req.quantity_milli), w.organization_currency(&req.organization).amount(req.minimum_margin_centimes)));
 }
 
 const PAGE: usize = 16;
@@ -133,7 +133,7 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
         }
         for delta in [-100,-1,1,100] {
             if req.minimum_margin_centimes + delta >= 0 {
-                list.button(format!("净利下限 {delta:+} 生丁"), Control::Commerce(Margin(delta)));
+                list.button(format!("净利下限 {}", w.organization_currency(&req.organization).signed(delta)), Control::Commerce(Margin(delta)));
             }
         }
         list.button("询价", Control::Commerce(Preview));
@@ -214,7 +214,7 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
             if let Some((id, q)) = state.quote.filter(|q| q.0==lot.id) {
                 let unit = w.macro_economy().commodity_info(&lot.good).map_or("", |v| v.2);
                 list.text(format!("确认后 · {}", sale_volume(q, unit)));
-                list.text(format!("每单位 {} 生丁 · 本次货款 {} 生丁", q.unit_centimes, q.amount_centimes));
+                list.text(format!("每单位 {} · 本次货款 {}", w.currency_at(place).amount(q.unit_centimes), w.currency_at(place).amount(q.amount_centimes)));
                 list.button("确认就地出售", Control::Commerce(Sell(id,q)));
             } else {
                 list.button("询当地收购价", Control::Commerce(Quote(lot.id)));
@@ -253,7 +253,7 @@ pub(crate) fn apply(order: Order, desk: &mut Desk, w: &mut InitialWorld) -> io::
             let mut destinations: Vec<_> = net.nodes().filter(|node| {
                 let id = node.id.as_str();
                 Some(id) != origin && net.routing_node(id) == Some(id)
-                    && w.can_read_place_record(id) && w.market_unit_at(id).is_some()
+                    && w.market_unit_at(id).is_some()
             }).map(|node| node.id.clone()).collect();
             destinations.sort_by_cached_key(|id| w.place_name(id).to_owned());
             if destinations.is_empty() { return Err(io::Error::other("暂无可查的收货地")); }
@@ -282,9 +282,10 @@ pub(crate) fn apply(order: Order, desk: &mut Desk, w: &mut InitialWorld) -> io::
         }
         Preview => {
             let req = state.draft.as_ref().ok_or_else(stale)?;
+            let money = w.organization_currency(&req.organization);
             desk.message = match w.preview_shipment(&actor, req) {
-                Ok(q) => format!("进货 {} · 运费 {} · 税 {} · 预计净利 {} 生丁",
-                    q.purchase_centimes, q.fare_centimes, q.duty_centimes, q.expected_margin_centimes),
+                Ok(q) => format!("进货 {} · 运费 {} · 税 {} · 预计净利 {}",
+                    money.amount(q.purchase_centimes), money.amount(q.fare_centimes), money.amount(q.duty_centimes), money.amount(q.expected_margin_centimes)),
                 Err(r) => reason(r).into(),
             };
             return Ok(());
@@ -325,8 +326,13 @@ pub(crate) fn apply(order: Order, desk: &mut Desk, w: &mut InitialWorld) -> io::
             let lot = w.freight_lots().find(|lot| lot.id==id).ok_or_else(stale)?;
             let unit = w.macro_economy().commodity_info(&lot.good).map_or("", |v| v.2);
             let volume = sale_volume(q, unit);
+            let money = match &lot.state {
+                FreightState::Delivered { destination } => w.currency_at(destination),
+                FreightState::Interrupted { place } => w.currency_at(place),
+                _ => w.local_currency(),
+            };
             w.sell_freight(id, q.unit_centimes)?;
-            desk.message = format!("第 {id} 批 · {volume} · 货款 {} 生丁", q.amount_centimes);
+            desk.message = format!("第 {id} 批 · {volume} · 货款 {}", money.amount(q.amount_centimes));
             desk.offset = 0;
             return Ok(());
         }

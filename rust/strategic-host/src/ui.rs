@@ -62,7 +62,6 @@ pub struct Ui<'a> {
     pub selected:Option<Object>,
     pub gameplay_visible:bool,
     pub admin:&'a str,
-    pub map_name_visible:&'a dyn Fn(Object)->bool,
     pub details:bool,
     pub country:Option<CountryPanel>,
     pub search:Option<&'a str>,
@@ -80,12 +79,6 @@ pub struct Ui<'a> {
     pub labels:bool,
     pub transport_detail:Option<&'a crate::transport_ui::Detail>,
     pub formal:crate::formal_ui::Display<'a>,
-}
-
-/// Navigation names use the current UI locale; documents retain their own literacy gate.
-pub(crate) fn readable_map_name<'a>(world:&'a World,skin:&'a crate::formal_ui::Skin,
-    visible:bool,object:Object)->Option<&'a str> {
-    visible.then(||object_name(world,skin,object))
 }
 
 pub fn active(date:&str,from:&str,to:&str)->bool {(from.is_empty() || date>=from) && (to.is_empty() || date<to)}
@@ -194,7 +187,6 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         if overview && city_nameplates::fade([255;4],opacity)[3]==0 {continue;}
         let no_icon=(name_only && !population_marker) || (sprite.is_none() && facility.is_none());
         if !population_marker && (no_icon || tier==Some(Tier::Town)) && opacity<=0. {continue;}
-        if no_icon && !city_nameplates::public_name(kind,facility) && !(ui.map_name_visible)(Object::Place(index)) {continue;}
         let px=if no_icon {0.} else {map_markers::PLACE_SIZE*if regional {1.} else {0.78}};
         let area=[x-px/2.,y-px/2.,px,px];
         if area[0]<0.||area[1]<0.||area[0]+px>w||area[1]+px>h {continue;}
@@ -277,10 +269,8 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         } else {opacity};
         if city_nameplates::fade([255;4],opacity)[3]==0 {continue;}
         let object=Object::Place(i);
-        // Only the navigation caption is public. Search, records and facility labels retain their own scope.
-        let public=city_nameplates::public_name(map_facilities::symbol(&place.symbol),Facility::at(place,ui.date));
-        let name=readable_map_name(world,skin,public || (ui.map_name_visible)(object),object);
-        if let (Some(tier), Some(name))=(tier,name) {
+        let name=object_name(world,skin,object);
+        if let Some(tier)=tier {
             let anchor=city_nameplates::caption_anchor(anchor,ui.terminal_bounds,ui.camera.mpp);
             let plate=Plate {tier,opacity,anchor,chosen};
             if let Some(area)=plate.draw(skin,name,[w,h],occupied,plates,text) {
@@ -292,16 +282,10 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         if anchor[2]==0. {continue;}
         let [x,y,px,ph]=city_nameplates::caption_anchor(anchor,ui.terminal_bounds,ui.camera.mpp);
         let [x,y]=[x+px+4.,y+ph*0.5-7.];
-        let width=name.map_or(36., |name|skin.width(name,0));
+        let width=skin.width(name,0);
         let area=[x-2.,y-2.,width+4.,19.];
         if x+width>w || occupied.iter().any(|&old|intersects(area,old)) {continue;}
         occupied.push(area);
-        let Some(name)=name else {
-            let first=plates.vertices.len();
-            ui.formal.ink_block(plates,[x,y+6.,width,9.]);
-            if overview {fade_new(plates,first,opacity);}
-            continue;
-        };
         for [dx,dy] in [[-1.,0.],[1.,0.],[0.,-1.],[0.,1.]] {
             skin.text(text,name,0,[x+dx,y+dy],width+1.,city_nameplates::fade([41,48,43,230],if overview {opacity} else {1.}));
         }
@@ -406,7 +390,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     if ui.gameplay_visible && ui.formal.hud.desk.drawer!=crate::formal_ui::gameplay::Drawer::Closed {occupied.push(ui.formal.hud.drawer_bounds(ui.size));}
     if let Some(rect)=ui.formal.page_rect(){occupied.push(rect);}
     let resource_detail=ui.resource_controls && ui.resources.open;
-    let logistics=ui.mode==Mode::Economic && ui.resource_controls && ui.formal.written_world.is_some();
+    let logistics=ui.mode==Mode::Economic && ui.resource_controls && ui.formal.native_session;
     // Search hides the controls while the map still draws the stations.
     let label_limit=95+ui.logistics_station_bounds.len();
     if logistics {occupied.push(ui.logistics_ui.bounds(ui.size));}
@@ -431,18 +415,16 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     if ui.details && matches!(ui.selected,Some(Object::Place(_))) {occupied.push(detail_bounds);}
     if let Some(country)=ui.country {occupied.push(ui.formal.hud.country_bounds(country,ui.size));}
     if let Some(detail)=ui.transport_detail {occupied.push(detail.floating_rect(ui.formal.hud,ui.size));}
-    let readable=ui.formal.can_read_world();
     let projection = ui.camera.point_projection(ui.size);
     for label in labels(world,&ui,&projection).into_iter().filter(|_|ui.labels) {
         if occupied.len()>label_limit {break;}
-        let readable=(ui.map_name_visible)(label.object);
         let [x,y]=label.xy;
         if x<8. || x>w-8. || y<55. || y>h-51. {continue;}
         let selected=Some(label.object)==ui.selected;
         let m=ui.camera.mpp;
         let alpha=(crate::camera::smooth(312.5,375.,m)
             * if label.rank>3 {1.-crate::camera::smooth(1025.,1250.,m)} else {1.}) as f32;
-        if readable {
+        {
             let Some(mut layout) = country_labels::layout(ui.formal.skin, label.name, label.xy, label.territory, &projection) else {continue;};
             if let Object::Polity(i)=label.object {
                 let polity=&world.polities[i];
@@ -463,18 +445,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
             fade_new(&mut marker_type,start.1,alpha);
             occupied.push(area);
             hits.push(Hit{area,action:Action::Select(label.object)});
-            continue;
         }
-        let length=42.;
-        let pad=-length*0.5;
-        let area=[x+pad-4.,y-10.,length+10.,22.];
-        if area[0]<4. || area[0]+area[2]>w-3.
-            || occupied.iter().any(|old|intersects(area,*old)) {continue;}
-        occupied.push(area);
-        let first=map.vertices.len();
-        ui.formal.ink_block(&mut map,[x+pad,y-3.,length,10.]);
-        fade_new(&mut map,first,alpha);
-        hits.push(Hit{area,action:Action::Select(label.object)});
     }
     // Reserve all market diamonds before placing city and market captions.
     let mut market_points=Vec::new();
@@ -507,17 +478,9 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         let desc=format!("{:.4} / {:.4}",p.coordinates[0],p.coordinates[1]);
         skin.text(&mut hud_type,label,0,[x+15.,y+9.],230.,theme.gold);
         crate::formal_ui::close_button(&mut panels, &mut hits, [x + width - 15., y + 8.], Action::Close);
-        if let Some(name)=readable_map_name(world,skin,(ui.map_name_visible)(object),object) {
-            skin.text(&mut hud_type,name,1,[x+15.,y+35.],270.,theme.ivory);
-        } else {
-            ui.formal.ink_block(&mut panels,[x+15.,y+42.,123.,12.]);
-        }
-        if readable {
-            let context=if ui.mode==Mode::Political {ui.admin} else {&desc};
-            skin.text(&mut hud_type,context,0,[x+15.,y+68.],270.,theme.muted);
-        } else {
-            ui.formal.ink_block(&mut panels,[x+15.,y+72.,217.,12.]);
-        }
+        skin.text(&mut hud_type,object_name(world,skin,object),1,[x+15.,y+35.],270.,theme.ivory);
+        let context=if ui.mode==Mode::Political {ui.admin} else {&desc};
+        skin.text(&mut hud_type,context,0,[x+15.,y+68.],270.,theme.muted);
         if has_debug { skin.text(&mut hud_type,skin.choose("地图记录已选中", "Map record selected"),0,[x+15.,y+151.+extra_row],270.,theme.muted); }
         if let Some(mode)=topic {
             let label=match mode {
@@ -542,10 +505,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
             let object=Object::Place(i);
             let [x,y,width,height]=detail_bounds;
             panel(&mut panels,x,y,width,height);
-            if let Some(name)=readable_map_name(world,skin,(ui.map_name_visible)(object),object) {
-                skin.text(&mut hud_type,name,1,[x+22.,y+16.],420.,theme.ivory);
-            }
-            else { ui.formal.ink_block(&mut panels,[x+22.,y+23.,174.,11.]); }
+            skin.text(&mut hud_type,object_name(world,skin,object),1,[x+22.,y+16.],420.,theme.ivory);
             crate::formal_ui::close_button(&mut panels, &mut hits, [x + width - 15., y + 8.], Action::Details);
             let p=&world.places[i];
             let mut lines=vec![format!("{}  {:.6}",skin.choose("经度","Longitude"),p.coordinates[0]),
@@ -561,10 +521,8 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
                 }
             }
             for (i,line) in lines.iter().enumerate(){
-                if readable {
+                {
                     skin.text(&mut hud_type,line,0,[x+22.,y+75.+i as f32*28.],460.,theme.ivory);
-                } else {
-                    ui.formal.ink_block(&mut panels,[x+22.,y+81.+i as f32*28.,184.,10.]);
                 }
             }
         }
@@ -578,7 +536,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         skin.text(&mut hud_type,&format!("{query}_"),1,[x+19.,y+33.],412.,theme.ivory);
         for (i,&object) in ui.search_results.iter().enumerate() {
             ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+15.,y+71.+i as f32*30.,420.,27.],
-                readable_map_name(world,skin,(ui.map_name_visible)(object),object).unwrap_or_default(),Some(Action::Select(object)),i==0);
+                object_name(world,skin,object),Some(Action::Select(object)),i==0);
         }
     }
     let mut debug_right=145.;

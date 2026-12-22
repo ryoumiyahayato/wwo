@@ -15,30 +15,7 @@ struct Cache {
     tiles: Vec<Tile>,
     uploaded: usize,
 }
-thread_local! { static CACHE: RefCell<Cache> = RefCell::new(Cache::with_small_glyphs()); }
-
-impl Cache {
-    fn with_small_glyphs() -> Self {
-        // Reserve a tile before system fallback can exhaust the atlas. The
-        // packed 15px 日 has a single low-alpha middle row which disappears
-        // when the event paragraph is scaled down. Keep the same advance.
-        let mut pixels = vec![0; (CELL * CELL * 4) as usize];
-        for y in 5..=26 {
-            for x in 6..=21 {
-                if x < 9 || x >= 19 || matches!(y, 5..=7 | 14..=16 | 23..=25) {
-                    let i = ((y * CELL + x) * 4) as usize;
-                    pixels[i..i + 4].fill(255);
-                }
-            }
-        }
-        let mut cache = Self::default();
-        cache.tiles.push(Tile { origin: [0, PACKED_TYPE_HEIGHT], pixels });
-        cache.metrics.insert('日', Some([
-            0., PACKED_TYPE_HEIGHT as f32, CELL as f32, (EM + 7) as f32, EM as f32,
-        ]));
-        cache
-    }
-}
+thread_local! { static CACHE: RefCell<Cache> = RefCell::new(Cache::default()); }
 
 pub(super) fn lookup(ch: char) -> Option<[f32; 5]> {
     CACHE.with_borrow_mut(|cache| {
@@ -83,21 +60,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn event_glyph_has_three_solid_horizontal_strokes() {
-        let [x, y, _, _, advance] = lookup('日').unwrap();
-        assert_eq!(advance, EM as f32);
-        reset_uploads();
-        let mut sampled = false;
-        upload(|origin, pixels| {
-            if origin != [x as u32, y as u32] { return; }
-            let alpha = |row: u32| pixels[((row * CELL + 14) * 4 + 3) as usize];
-            for row in [6, 15, 24] {
-                assert!((row - 1..=row + 1).all(|y| alpha(y) == 255));
-            }
-            assert_eq!([alpha(11), alpha(20)], [0, 0]);
-            sampled = true;
-        });
-        assert!(sampled);
+    fn event_glyph_uses_the_same_packed_font_as_its_neighbors() {
+        let skin = crate::formal_ui::Skin {
+            glyphs: "历史日志".chars().enumerate()
+                .map(|(i, ch)| ((0, ch), [i as f32 * 20., 0., 19., 22., 15.])).collect(),
+            art: Default::default(), resolved_glyphs: Default::default(),
+            map_symbols: Default::default(), english: false, messages: Default::default(),
+            fragments: Default::default(), geography: Default::default(),
+        };
+        for ch in "历史日志".chars() {
+            assert_eq!(skin.glyph(0, ch).rect, skin.glyphs[&(0, ch)][..4]);
+        }
     }
 
     #[test]
@@ -111,7 +84,7 @@ mod tests {
             assert_ne!(skin.glyph(0, ch).rect, skin.glyph(0, '?').rect);
         }
         let day = skin.glyph(0, '日');
-        assert_eq!(day.rect[1], PACKED_TYPE_HEIGHT as f32);
+        assert!(day.rect[1] < PACKED_TYPE_HEIGHT as f32);
         assert_eq!(day.advance, 15.);
         for scale in [1., 0.52] {
             let mut mesh = Mesh::default();

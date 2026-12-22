@@ -92,6 +92,33 @@ pub struct Mesh {
     pub indices: Vec<u32>,
 }
 
+// Drawing only touches the spare meshes. A missing world leaves both displayed
+// layers intact, including when the host repaints between simulation ticks.
+#[derive(Default)]
+pub(crate) struct PanelBuffer {
+    visible: [Mesh; 2],
+    spare: [Mesh; 2],
+}
+
+impl PanelBuffer {
+    pub fn update(&mut self, draw: impl FnOnce(&mut Mesh, &mut Mesh)) {
+        for mesh in &mut self.spare {
+            mesh.vertices.clear();
+            mesh.indices.clear();
+        }
+        let [fill, text] = &mut self.spare;
+        draw(fill, text);
+        if !fill.indices.is_empty() {
+            std::mem::swap(&mut self.visible, &mut self.spare);
+        }
+    }
+
+    pub fn append(&self, fill: &mut Mesh, text: &mut Mesh) {
+        fill.append(&self.visible[0]);
+        text.append(&self.visible[1]);
+    }
+}
+
 impl Mesh {
     /// Append a bounded overlay without changing its projected geometry.
     pub fn append(&mut self, other: &Self) {

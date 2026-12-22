@@ -1,5 +1,6 @@
 pub mod administrative;
 pub mod display_names;
+pub mod display_currency;
 pub mod diagnostics;
 pub mod runtime_perf;
 pub mod negotiation_balance;

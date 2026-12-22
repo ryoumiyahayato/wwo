@@ -20,12 +20,11 @@ const SURPLUS: [u8;4] = [76, 207, 167, 255];
 const DEFICIT: [u8;4] = [239, 115, 84, 255];
 const BALANCED: [u8;4] = [237, 218, 159, 255];
 
-#[derive(PartialEq)]
+#[derive(Clone, PartialEq)]
 struct Source {
     actor: String,
     place: Option<String>,
     alive: bool,
-    readable: bool,
     debug: bool,
     good: Option<String>,
     refresh_minute: i64,
@@ -93,13 +92,47 @@ impl Logistics {
         Ok(())
     }
 
+    // Only carry invalidation keys across a tick. Route geometry and the last
+    // complete projection stay on screen while the worker computes new facts.
+    #[cfg(windows)]
+    pub(crate) fn refresh_job(&self, debug: bool, good: Option<String>)
+        -> impl FnOnce(&InitialWorld, u64) -> Option<Self> + Send + 'static {
+        let source = self.source.clone();
+        let stale = self.stale;
+        move |world, administration| {
+            let mut next = Self { source, stale, ..Default::default() };
+            next.update(world, debug, good.as_deref(), administration).then_some(next)
+        }
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn publish(&mut self, mut next: Self, debug: bool, good: Option<&str>) -> bool {
+        if next.source.as_ref().is_none_or(|s| s.debug != debug || s.good.as_deref() != good) {
+            return false;
+        }
+        if self.data.as_ref().zip(next.data.as_ref()).is_some_and(|(old, new)| old.revision == new.revision)
+            && self.source.as_ref().zip(next.source.as_ref()).is_some_and(|(old, new)|
+                old.actor == new.actor && old.place == new.place && old.alive == new.alive
+                && old.debug == new.debug && old.good == new.good) {
+            let detail = self.stale || self.source.as_ref().zip(next.source.as_ref()).is_some_and(|(old, new)|
+                old.access != new.access || old.administration != new.administration);
+            self.stale = false;
+            self.source = next.source;
+            self.data = next.data;
+            return detail;
+        }
+        next.cargo = self.cargo.take();
+        next.registered = std::mem::take(&mut self.registered);
+        *self = next;
+        true
+    }
+
     pub(crate) fn invalidate(&mut self) { self.stale = true; }
 
     pub(crate) fn update(&mut self, world: &InitialWorld, debug: bool, good: Option<&str>, administration: u64) -> bool {
         let actor = world.player().id.as_str();
         let place = world.player_current_place();
         let alive = world.player_alive();
-        let readable = world.can_read_translated_records();
         let minute = world.clock().snapshot().total_minutes;
         let movement = world.freight_movement_revision();
         let booking = world.logistics_booking_revision();
@@ -107,20 +140,20 @@ impl Logistics {
         // The projection schedules its next relevant receipt or daily close.
         // Dispatch and other same-minute user mutations explicitly invalidate.
         if !self.stale && self.source.as_ref().is_some_and(|s| s.actor == actor && s.place.as_deref() == place
-            && s.alive == alive && s.readable == readable && s.debug == debug && s.good.as_deref() == good && minute < s.refresh_minute
+            && s.alive == alive && s.debug == debug && s.good.as_deref() == good && minute < s.refresh_minute
             && s.movement == movement && s.booking == booking && s.access == access && s.administration == administration)
         { return false; }
         // Directional rates and interruption causes are queried on demand.
         // A change can affect the detail without changing the projected mesh.
         let refresh_detail = self.stale || self.source.as_ref().is_none_or(|s|
-            s.administration != administration || s.access != access || s.alive != alive || s.readable != readable);
+            s.administration != administration || s.access != access || s.alive != alive);
         self.stale = false;
         let changed_scope = self.source.as_ref().is_none_or(|s|
             s.actor != actor || s.place.as_deref()!=place || s.debug != debug || s.good.as_deref() != good);
         let scope = if debug { ViewerScope::DebugGlobal } else { ViewerScope::Player { actor_id: actor } };
         let data = world.logistics_map_snapshot(scope, LogisticsQuery { good }).ok();
         let refresh_minute = data.as_ref().map_or(i64::MAX,|s|s.refresh_minute);
-        self.source = Some(Source { actor: actor.into(), place: place.map(str::to_owned), alive, readable, debug,
+        self.source = Some(Source { actor: actor.into(), place: place.map(str::to_owned), alive, debug,
             good: good.map(str::to_owned), refresh_minute, movement, booking, access, administration });
         if !changed_scope && self.data.as_ref().map(|s|s.revision) == data.as_ref().map(|s|s.revision) {
             if let Some(snapshot) = &mut self.data {snapshot.refresh_minute=refresh_minute;}
@@ -171,7 +204,9 @@ impl Logistics {
 
     pub(crate) fn prepare(&mut self, scene: &TransportScene, camera: &Camera, size: [u32;2],
         date: &str, preview: &[String]) {
-        if self.projection.as_ref().is_some_and(|(c,s,d,p)| c == camera && *s == size && d == date && p == preview) {
+        if self.projection.as_ref().is_some_and(|(c,s,d,p)| c == camera && *s == size && p == preview && (d == date ||
+            scene.regions.iter().filter_map(|region| region.geometry.as_ref().ok())
+                .all(|g| g.period.contains(d) == g.period.contains(date)))) {
             return;
         }
         self.projection = Some((camera.clone(), size, date.into(), preview.to_vec()));

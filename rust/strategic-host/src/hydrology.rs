@@ -14,7 +14,7 @@ use std::{
 use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 
 use wwo_map_lab::water_geometry::{
-    page_point_is_water, valid_water_page, WaterGeometry, MAX_PAGE_BYTES, WATER_COLUMNS, WATER_ROWS, WATER_PAGES,
+    page_point_class, page_point_is_water, valid_water_page, WaterGeometry, MAX_PAGE_BYTES, WATER_COLUMNS, WATER_ROWS, WATER_PAGES,
 };
 // Detailed water stays in a single bounded store. Backends with a smaller
 // storage binding limit retain the same page selection and fallback.
@@ -122,7 +122,49 @@ impl GridRequest {
     }
 }
 
-type WaterBatch = Vec<(usize, io::Result<Vec<u32>>)>;
+// One bit per 1/32 page (~4.9 km at the equator). Keep this independent of
+// evictable shoreline detail. A pan never needs to read an overview twice.
+type LakeMask = [u32; 32];
+type WaterBatch = Vec<(usize, io::Result<(Vec<u32>, Option<LakeMask>)>)>;
+
+struct WaterRead {
+    index: usize,
+    range: std::ops::Range<u64>,
+    detail: bool,
+    overview: bool,
+}
+
+fn lake_mask(page: &[u32]) -> io::Result<LakeMask> {
+    let mut mask = [0; 32];
+    for (y, row) in mask.iter_mut().enumerate() {
+        for x in 0..32 {
+            let q = [(x as f64 + 0.5) / 32., (y as f64 + 0.5) / 32.];
+            if page_point_class(page, q).ok_or_else(|| io::Error::other("无效的水域几何页"))? == 3 {
+                *row |= 1 << x;
+            }
+        }
+    }
+    Ok(mask)
+}
+
+// A large lake has uniform inland cells. Include adjacent mixed pages for
+// its banks, even if only a sliver of the lake crosses the page boundary.
+fn near_lake(file: &mut fs::File, index: usize, offsets: &[u64], known: &mut [Option<bool>]) -> io::Result<bool> {
+    let (x, y) = (index % WATER_COLUMNS, index / WATER_COLUMNS);
+    for row in y.saturating_sub(1)..=(y + 1).min(WATER_ROWS - 1) {
+        for col in [x, (x + 1) % WATER_COLUMNS, (x + WATER_COLUMNS - 1) % WATER_COLUMNS] {
+            let i = row * WATER_COLUMNS + col;
+            if known[i].is_none() {
+                let mut header = [0u32; 64];
+                file.seek(SeekFrom::Start(offsets[i]))?;
+                file.read_exact(bytemuck::cast_slice_mut(&mut header))?;
+                known[i] = Some(header.contains(&3u32.to_le()));
+            }
+            if known[i] == Some(true) { return Ok(true); }
+        }
+    }
+    Ok(false)
+}
 
 struct ResidentWaterPage {
     used: Instant,
@@ -189,6 +231,10 @@ impl WaterViewport {
 
 pub struct WaterPages {
     grid: GridCache,
+    lake_masks: HashMap<usize, Option<LakeMask>>,
+    lake_wanted: Vec<usize>,
+    lake_offsets: Vec<u32>,
+    lake_inflight: bool,
     classes: Vec<u32>,
     table: Vec<u32>,
     pages: Vec<WaterPage>,
@@ -197,7 +243,7 @@ pub struct WaterPages {
     resident: HashMap<usize, ResidentWaterPage>,
     used_words: usize,
     capacity_words: usize,
-    request: mpsc::Sender<Vec<(usize, std::ops::Range<u64>)>>,
+    request: mpsc::Sender<Vec<WaterRead>>,
     ready: mpsc::Receiver<WaterBatch>,
     unavailable: HashSet<usize>,
     inflight: bool,
@@ -326,7 +372,15 @@ impl WaterPages {
             .map(|m| m.dry.as_slice())
     }
 
-    pub fn point_is_water(&self, [lon, lat]: [f64; 2]) -> Option<bool> {
+    pub fn point_is_water(&self, point: [f64; 2]) -> Option<bool> {
+        self.sample_water(point, false)
+    }
+
+    pub fn political_water_at(&self, point: [f64; 2]) -> Option<bool> {
+        self.sample_water(point, true)
+    }
+
+    fn sample_water(&self, [lon, lat]: [f64; 2], overview: bool) -> Option<bool> {
         let x = ((lon as f32 / 360. + 0.5).rem_euclid(1.)).min(0.99999994) * WATER_COLUMNS as f32;
         let y = (0.5 - lat as f32 / 180.).clamp(0., 0.99999994) * WATER_ROWS as f32;
         let key = y as usize * WATER_COLUMNS + x as usize;
@@ -335,8 +389,16 @@ impl WaterPages {
             return Some(global > 1);
         }
 
-        let words = &self.resident.get(&key)?.words[1..];
-        page_point_is_water(words, [f64::from(x.fract()), f64::from((1. - y.fract()).min(0.99999994))])
+        let (u, v) = (x.fract(), (1. - y.fract()).min(0.99999994));
+        if let Some(page) = self.resident.get(&key) {
+            return page_point_is_water(&page.words[1..], [f64::from(u), f64::from(v)]);
+        }
+        // Never use a generalised political pixel for a military or transport query.
+        if !overview || self.selection.as_ref()?.mpp < crate::flag_territory::FLAG_START_MPP {
+            return None;
+        }
+        let mask = self.lake_masks.get(&key)?.as_ref()?;
+        (mask[(v * 32.) as usize] & (1 << (u * 32.) as usize) != 0).then_some(true)
     }
 
     pub fn open(path: &Path, queue: &wgpu::Queue, buffer: &wgpu::Buffer) -> io::Result<Self> {
@@ -365,7 +427,7 @@ impl WaterPages {
             return Err(io::Error::other("无效的 WGS84 水域几何页表"));
         }
         let step = 360. / WATER_COLUMNS as f64;
-        let pages = classes
+        let pages: Vec<_> = classes
             .iter()
             .enumerate()
             .filter_map(|(index, &class)| {
@@ -392,7 +454,19 @@ impl WaterPages {
             .collect();
         let classes: Vec<u32> = classes.into_iter().map(u32::from).collect();
         queue.write_buffer(buffer, 0, bytemuck::cast_slice(&classes));
-        let (request, work) = mpsc::channel::<Vec<(usize, std::ops::Range<u64>)>>();
+        // The last directory indexes one immutable mask per mixed page.
+        // The detail allocator can compact its own span without moving these.
+        let end = (buffer.size() / 4) as usize;
+        let capacity_words = end.checked_sub(WATER_PAGES + pages.len() * 32)
+            .filter(|&n| n > WATER_PAGES + MAX_PAGE_BYTES as usize / 4)
+            .ok_or_else(|| io::Error::other("水域几何缓冲区不足"))?;
+        let mut lake_offsets = vec![0u32; WATER_PAGES];
+        for (i, page) in pages.iter().enumerate() {
+            lake_offsets[page.index] = (capacity_words + i * 32) as u32;
+        }
+        queue.write_buffer(buffer, ((end - WATER_PAGES) * 4) as u64, bytemuck::cast_slice(&lake_offsets));
+        let mut known: Vec<_> = classes.iter().map(|&c| (c != 0).then_some(c == 3)).collect();
+        let (request, work) = mpsc::channel::<Vec<WaterRead>>();
         let (done, ready) = mpsc::channel();
         let source = path.to_owned();
         std::thread::Builder::new()
@@ -401,8 +475,11 @@ impl WaterPages {
                 while let Ok(pages) = work.recv() {
                     let result = pages
                         .into_iter()
-                        .map(|(index, range)| {
+                        .map(|WaterRead { index, range, detail, overview }| {
                             let result = (|| {
+                                if !detail && !near_lake(&mut file, index, &offsets, &mut known)? {
+                                    return Ok((Vec::new(), Some([0; 32])));
+                                }
                                 let mut words =
                                     vec![0u32; 1 + ((range.end - range.start) / 4) as usize];
                                 file.seek(SeekFrom::Start(range.start))?;
@@ -413,8 +490,11 @@ impl WaterPages {
                                 if !valid_water_page(&words[1..]) {
                                     return Err(io::Error::other("无效的水域几何页"));
                                 }
-                                order_water_edges(&mut words[1..])?;
-                                Ok(words)
+                                known[index] = Some(words[1..65].contains(&3));
+                                let mask = overview.then(|| lake_mask(&words[1..])).transpose()?;
+                                if detail { order_water_edges(&mut words[1..])?; }
+                                else { words = Vec::new(); }
+                                Ok((words, mask))
                             })();
                             let result = result.map_err(|error| {
                                 Diagnostic::error("QWG_PAGE_LOAD_FAILED", "hydrology", "runtime.load",
@@ -434,6 +514,10 @@ impl WaterPages {
         let epoch = Instant::now();
         Ok(Self {
             grid: GridCache { path: path.to_owned(), ..Default::default() },
+            lake_masks: HashMap::new(),
+            lake_wanted: Vec::new(),
+            lake_offsets,
+            lake_inflight: false,
             table: classes.clone(),
             classes,
             pages,
@@ -441,7 +525,7 @@ impl WaterPages {
             viewport: None,
             resident: HashMap::new(),
             used_words: WATER_PAGES,
-            capacity_words: (buffer.size() / 4) as usize,
+            capacity_words,
             request,
             ready,
             unavailable: HashSet::new(),
@@ -464,8 +548,8 @@ impl WaterPages {
         now: Instant,
     ) -> io::Result<()> {
         self.upload = WaterUpload::default();
+        self.select(camera, size, now);
         if camera.mpp < WATER_PREFETCH_MPP {
-            self.select(camera, size, now);
             // A page prefetched outside the viewport has stamp 0. Start its
             // normal handoff when it first enters the visible footprint,
             // rather than exposing a hard rectangular water/land transition.
@@ -493,22 +577,28 @@ impl WaterPages {
                 self.revision += 1;
                 self.handoff_until = now + HANDOFF;
             }
-        } else {
-            self.selection = None;
-            self.previous_view = None;
-            self.desired.clear();
-            self.viewport = None;
         }
 
         if let Ok(results) = self.ready.try_recv() {
             self.inflight = false;
+            self.lake_inflight = false;
             let stamp = self.tick(now);
             let mut touches_view = false;
             let mut failures = DiagnosticReport::new("hydrology.stream");
             let arrivals: Vec<_> = results
                 .into_iter()
                 .filter_map(|(key, result)| match result {
-                    Ok(mut words) => {
+                    Ok((mut words, mask)) => {
+                        if let Some(rows) = mask {
+                            let wet = rows.iter().any(|&row| row != 0);
+                            if wet {
+                                queue.write_buffer(buffer, u64::from(self.lake_offsets[key]) * 4, bytemuck::cast_slice(&rows));
+                                self.upload.bytes += std::mem::size_of::<LakeMask>();
+                                self.revision += 1;
+                            }
+                            self.lake_masks.insert(key, wet.then_some(rows));
+                        }
+                        if words.is_empty() { return None; }
                         let visible = self
                             .desired
                             .iter()
@@ -538,7 +628,7 @@ impl WaterPages {
                 }
             }
         }
-        if !self.inflight {
+        if !self.inflight && !self.lake_inflight {
             let pending: Vec<_> = self
                 .desired
                 .iter()
@@ -548,9 +638,21 @@ impl WaterPages {
                         && !self.unavailable.contains(&page.index)
                 })
                 .take(WATER_BATCH)
-                .map(|page| (page.index, page.range.clone()))
+                .map(|page| WaterRead { index: page.index, range: page.range.clone(),
+                    detail: true, overview: !self.lake_masks.contains_key(&page.index) })
                 .collect();
             self.inflight = !pending.is_empty() && self.request.send(pending).is_ok();
+            if !self.inflight && !self.lake_wanted.is_empty() {
+                // The camera may have reselected a page while its previous
+                // request was in flight. Skip that page before any disk I/O.
+                let pending: Vec<_> = std::iter::from_fn(|| self.lake_wanted.pop()).filter_map(|i| {
+                    let page = &self.pages[i];
+                    (!self.lake_masks.contains_key(&page.index)).then(|| WaterRead {
+                        index: page.index, range: page.range.clone(), detail: false, overview: true,
+                    })
+                }).take(WATER_BATCH * 4).collect();
+                self.lake_inflight = !pending.is_empty() && self.request.send(pending).is_ok();
+            }
         }
         Ok(())
     }
@@ -589,6 +691,8 @@ impl WaterPages {
         let roll_slack = (48. / center[0].hypot(center[1]).max(48.)).cos();
         if self.selection.as_ref().is_some_and(|previous| {
             previous.size == size
+                && (previous.mpp < WATER_PREFETCH_MPP) == (camera.mpp < WATER_PREFETCH_MPP)
+                && (previous.mpp < crate::flag_territory::FLAG_START_MPP) == (camera.mpp < crate::flag_territory::FLAG_START_MPP)
                 && dot(previous.center, axis) >= slack
                 && dot(previous.ahead, ahead) >= ahead_slack
                 && dot(previous.east, axes[0]) >= roll_slack
@@ -627,18 +731,23 @@ impl WaterPages {
         nearby.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| b.2.total_cmp(&a.2)));
         self.desired.clear();
         self.grid.overflow.clear();
+        self.lake_wanted.clear();
         let mut budget = self.capacity_words - WATER_PAGES;
         for (i, priority, _) in nearby {
             let visible = priority > 0;
             let page = &self.pages[i];
             let words = 1 + ((page.range.end - page.range.start) / 4) as usize;
-            if words <= budget {
+            if camera.mpp < WATER_PREFETCH_MPP && words <= budget {
                 budget -= words;
                 self.desired.push((i, visible));
             } else if visible {
-                self.grid.overflow.push(i);
+                if camera.mpp < WATER_PREFETCH_MPP { self.grid.overflow.push(i); }
+                if camera.mpp >= crate::flag_territory::FLAG_START_MPP && !self.lake_masks.contains_key(&page.index) {
+                    self.lake_wanted.push(i);
+                }
             }
         }
+        self.lake_wanted.reverse();
         self.viewport = Some(viewport);
     }
 
@@ -746,7 +855,7 @@ impl WaterPages {
     }
 
     pub fn pending(&self) -> bool {
-        self.jump_pending() || self.grid.deferred ||
+        self.jump_pending() || self.lake_inflight || self.grid.deferred ||
             (self.grid.active && self.grid.pending.is_some())
     }
 
@@ -848,6 +957,10 @@ mod water_page_tests {
         let now = Instant::now();
         let mut water = WaterPages {
             grid: GridCache::default(),
+            lake_masks: HashMap::new(),
+            lake_wanted: Vec::new(),
+            lake_offsets: Vec::new(),
+            lake_inflight: false,
             classes: Vec::new(),
             table: Vec::new(),
             pages,

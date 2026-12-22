@@ -127,10 +127,6 @@ pub(super) fn urban(kind: &str) -> bool {
     )
 }
 
-pub(super) fn public_name(kind: &str, facility: Option<Facility>) -> bool {
-    facility.is_none() && urban(kind)
-}
-
 impl Tier {
     pub(super) fn classify(
         world: &World,
@@ -462,13 +458,11 @@ mod tests {
     };
 
     #[test]
-    fn logistics_frontend_city_names_do_not_unmask_facilities() {
+    fn logistics_frontend_urban_symbols_include_ports() {
         for kind in ["capital", "admin_primary", "city", "town", "port"] {
-            assert!(public_name(kind, None));
-            assert!(!public_name(kind, Some(Facility::MilitaryBase)));
-            assert!(!public_name(kind, Some(Facility::Industrial)));
+            assert!(urban(kind));
         }
-        assert!(!public_name("station", None));
+        assert!(!urban("station"));
     }
 
     #[test]
@@ -693,7 +687,7 @@ mod tests {
             };
             for english in [false, true] {
                 skin.set_english(english);
-                for readable in [true, false] {
+                {
                     let mode = Mode::Political;
                     let formal = Display {
                         skin: &skin,
@@ -732,7 +726,6 @@ mod tests {
                         selected: None,
                         gameplay_visible: true,
                         admin: "",
-                        map_name_visible: &|_| readable,
                         details: false,
                         country: None,
                         search: None,

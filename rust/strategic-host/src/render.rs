@@ -2541,7 +2541,7 @@ impl Renderer {
     }
 
     pub fn political_water_at(&self, point: [f64; 2]) -> Option<bool> {
-        self.water_pages.as_ref()?.point_is_water(point)
+        self.water_pages.as_ref()?.political_water_at(point)
     }
 
     pub fn military_water_at(&self, camera: &Camera, size: [u32; 2], point: [f64; 2]) -> Option<bool> {

@@ -14,7 +14,8 @@ pub struct State {
     pub selected: Option<ObjectId>,
     pub hover: Option<ObjectId>,
     pub preview_edges: Vec<String>,
-    viewer: Option<(String,bool,bool,Option<String>)>,
+    published: std::cell::RefCell<crate::overlay::PanelBuffer>,
+    viewer: Option<(String,bool,Option<String>)>,
     recheck: bool,
     detail: Option<LogisticsEdgeDetail>,
     detail_key: Option<(String,Option<String>,bool,String,i64)>,
@@ -57,6 +58,7 @@ impl State {
     pub fn clear_scope(&mut self) {
         self.reset();
         self.viewer=None;
+        *self.published.get_mut() = Default::default();
         self.hover=None;
         self.invalidate_detail();
     }
@@ -69,13 +71,12 @@ impl State {
 
     pub fn sync_viewer(&mut self,w:&InitialWorld) {
         let actor=&w.player().id;
-        let readable=w.can_read_translated_records();
         let place=w.player_current_place();
-        if self.viewer.as_ref().is_some_and(|(id,alive,reading,location)|
-            id!=actor || *alive!=w.player_alive() || *reading!=readable || location.as_deref()!=place) {
+        if self.viewer.as_ref().is_some_and(|(id,alive,location)|
+            id!=actor || *alive!=w.player_alive() || location.as_deref()!=place) {
             self.clear_scope();
         }
-        self.viewer.get_or_insert_with(||(actor.clone(),w.player_alive(),readable,place.map(str::to_owned)));
+        self.viewer.get_or_insert_with(||(actor.clone(),w.player_alive(),place.map(str::to_owned)));
         let recheck=std::mem::take(&mut self.recheck);
         if recheck && (
             self.shops.iter().any(|org|!w.organization_can_manage(org,actor))
@@ -128,7 +129,6 @@ impl State {
     fn refresh_held(&mut self,w:&InitialWorld) {
         self.held.clear();
         let Some(from)=&self.origin else {return;};
-        if !w.can_read_translated_records(){return;}
         // Until a merchant is explicitly selected, include personal and visiting lots.
         let firm=if self.shop_filter {
             let Some(firm)=self.shops.first().and_then(|id|w.organization(id)).and_then(|o|o.firm.as_deref()) else{return;};
@@ -226,8 +226,6 @@ impl State {
                 self.preview_edges=preview.legs.iter().map(|leg|leg.0.clone()).collect();
                 self.preview=Some(preview);
             }
-            Err(DenyReason::Unauthorized) if !w.can_read_translated_records()=>
-                self.note="无法读懂异地行情电报".into(),
             Err(reason)=>self.note=denied(reason).into(),
         }
     }
@@ -330,8 +328,18 @@ impl State {
 
     pub fn draw(&self,d:&Display<'_>,logistics:&crate::thematic_map::Logistics,resources:bool,
         mesh:&mut Mesh,text:&mut Mesh,hits:&mut Vec<Hit>) {
+        let mut published = self.published.borrow_mut();
+        if let Some(world) = d.written_world {
+            published.update(|fill, text| self.draw_live(d, logistics, resources, world, fill, text, hits));
+        }
+        // The panel stays visible during a world step. Its old action targets
+        // must not authorize transactions at a new price or for a new owner.
+        published.append(mesh, text);
+    }
+
+    fn draw_live(&self,d:&Display<'_>,logistics:&crate::thematic_map::Logistics,resources:bool,
+        w:&InitialWorld,mesh:&mut Mesh,text:&mut Mesh,hits:&mut Vec<Hit>) {
         use Command::*;
-        let Some(w)=d.written_world else{return;};
         let skin=d.skin;
         let palette=crate::skin1900::palette();
         let bounds=self.bounds(d.size);
@@ -388,7 +396,7 @@ impl State {
             if self.shops.is_empty() && self.reroute.is_none() && self.destination.is_none(){
                 label(text,129.,"点选终点查验商号调度权",palette.muted);
             }
-            if let Some(&id)=self.held.first().filter(|_|self.destination.is_none() && w.can_read_translated_records()) {
+            if let Some(&id)=self.held.first().filter(|_|self.destination.is_none()) {
                 let caption=format!("滞留货批 #{id}");
                 if self.held.len()>1 {
                     d.row(mesh,text,hits,row(0.,241.,span),&format!("{caption} · 共 {} 批  >",self.held.len()),Some(Action::Logistics(NextLot)),false);
@@ -397,19 +405,20 @@ impl State {
                 d.row(mesh,text,hits,row(span*0.5+2.,273.,span*0.5-2.),"就地出售",Some(Action::Logistics(CommerceLot(id))),false);
             }
             if let Some(q)=&self.preview {
+                let money=w.currency_at(from);
                 let elapsed=q.arrival_minute-q.departure_minute;
-                label(text,210.,&format!("用时 {}时{}分 · 货本 {} 生丁",elapsed/60,elapsed%60,q.purchase_centimes),palette.ivory);
-                label(text,230.,&format!("运费 {} · 关税 {} 生丁",q.fare_centimes,q.duty_centimes),palette.ivory);
-                label(text,250.,&format!("电报货值 {} 生丁",q.telegraph_value_centimes),palette.ivory);
-                label(text,270.,&format!("电报参考毛利 {} 生丁",q.gross_margin_centimes),palette.ivory);
-                label(text,290.,&format!("预计损耗 {} · 净利 {} 生丁",q.expected_loss_centimes,q.expected_margin_centimes),palette.gold);
+                label(text,210.,&format!("用时 {}时{}分 · 货本 {}",elapsed/60,elapsed%60,money.amount(q.purchase_centimes)),palette.ivory);
+                label(text,230.,&format!("运费 {} · 关税 {}",money.amount(q.fare_centimes),money.amount(q.duty_centimes)),palette.ivory);
+                label(text,250.,&format!("电报货值 {}",money.amount(q.telegraph_value_centimes)),palette.ivory);
+                label(text,270.,&format!("电报参考毛利 {}",money.amount(q.gross_margin_centimes)),palette.ivory);
+                label(text,290.,&format!("预计损耗 {} · 净利 {}",money.amount(q.expected_loss_centimes),money.amount(q.expected_margin_centimes)),palette.gold);
                 if let Some(age)=telegram_age(w.clock().snapshot().total_minutes,q.quote_minute) {
                     label(text,310.,&format!("行情电报距今 {age}"),palette.muted);
                 }
             }
             if let Some(p)=&self.plan {
                 let elapsed=p.arrival_minute()-p.departure_minute();
-                label(text,159.,&format!("改道 {}时{}分 · 运费 {} 生丁",elapsed/60,elapsed%60,p.fare_centimes()),palette.ivory);
+                label(text,159.,&format!("改道 {}时{}分 · 运费 {}",elapsed/60,elapsed%60,w.currency_at(from).amount(p.fare_centimes())),palette.ivory);
             }
             if self.destination.is_some(){
                 let paused=d.session.is_some_and(|s|s.paused);
@@ -445,7 +454,7 @@ impl State {
                     if let Some(price)=node.quote_price_centimes {
                         let age=node.balance.as_ref().and_then(|b|telegram_age(w.clock().snapshot().total_minutes,b.observed_minute));
                         let suffix=age.map_or_else(String::new,|age|format!(" · 电报距今 {age}"));
-                        label(text,177.,&format!("报价 {price} 生丁{suffix}"),palette.muted);
+                        label(text,177.,&format!("报价 {}{suffix}",w.currency_at(id).amount(price)),palette.muted);
                     }
                     if self.debug && self.good.is_some() && node.held_trade_count>0 {
                         label(text,199.,&format!("滞留商运 {} 批",node.held_trade_count),palette.gold);
@@ -481,7 +490,7 @@ impl State {
             let scale=(span/(skin.width(&traffic,0)+1.)).min(1.);
             skin.text_scaled(text,&traffic,0,[x,top+y+22.,span],palette.gold,scale,false);
             let rate=|v:Option<i64>|v.map_or_else(||"—".into(),|bp|format!("{:.2}%",bp as f64/100.));
-            label(text,y+44.,&format!("基础运费 {} 生丁",detail.base_fare_centimes),palette.ivory);
+            label(text,y+44.,&format!("基础运费 {}",w.currency_at(&edge.from).amount(detail.base_fare_centimes)),palette.ivory);
             label(text,y+66.,&format!("去程关税 {} · 返程关税 {}",rate(detail.bilateral_tariff_bp),rate(detail.reverse_tariff_bp)),palette.muted);
             if !detail.interruptions.is_empty() {
                 use LogisticsRestriction::*;
@@ -524,7 +533,7 @@ mod tests {
         state.pick(&mut w,ObjectId::Segment(map.edges[0].id.clone()),false);
         state.set_hover(None,&w);
         assert_eq!(state.detail,hovered);
-        state.viewer=Some(("previous-player".into(),true,false,None));
+        state.viewer=Some(("previous-player".into(),true,None));
         state.sync_viewer(&w);
         assert!(state.detail.is_none() && state.hover.is_none() && !state.active());
         state.filter(&w,Command::Good(1));
@@ -543,7 +552,7 @@ mod tests {
         let id=w.buy_freight("potatoes",1000,price).unwrap();
         let origin=w.freight_lots().find(|lot|lot.id==id).unwrap().origin.clone();
         let mut state=State::default();
-        state.viewer=Some((w.player().id.clone(),w.player_alive(),w.can_read_translated_records(),Some("place:london".into())));
+        state.viewer=Some((w.player().id.clone(),w.player_alive(),Some("place:london".into())));
         state.reroute(&w,id);
         state.sync_viewer(&w);
         assert_eq!(state.reroute,Some(id));

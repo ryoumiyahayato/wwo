@@ -410,7 +410,8 @@ impl InitialWorld {
 
     pub fn administrative_price_index(&self, id: AdminId) -> Option<i64> {
         self.administrative_market_population(id)?;
-        self.player_price_index(&self.administrative_market_book()?.districts.get(&id)?.0)
+        let book = self.administrative_market_book()?;
+        self.district_price_index(book, &book.districts.get(&id)?.0)
     }
 
     /// Population of the district's market catchment, counting each resident once.
@@ -422,12 +423,34 @@ impl InitialWorld {
     }
 
     pub fn administrative_market_quote(&self, id: AdminId, good: &str) -> Option<DistrictMarketQuote> {
+        self.administrative_market_report(id, good).map(|(_, quote)| quote)
+    }
+
+    /// Reports preserve the publishing center and its delivery time. Never
+    /// substitute this reference price for a local offer or available stock.
+    pub fn administrative_market_report(&self, id: AdminId, good: &str) -> Option<(&str, DistrictMarketQuote)> {
         let book = self.administrative_market_book()?;
         let (market_id, _) = book.districts.get(&id)?;
         let node = &book.nodes[market_id];
         if !self.can_read_polity_record(&node.unit) { return None; }
-        let q = self.market_quote_snapshot(&self.player_quote_center()?, market_id, good)?;
-        Some(q.district(self.macro_economy.commodity_info(good)?.2))
+        let observer = self.player_quote_center()?;
+        let unit = self.macro_economy.commodity_info(good)?.2;
+        let (source, quote) = self.district_quote_snapshot(book, &observer, market_id, good)?;
+        Some((source, quote.district(unit)))
+    }
+
+    /// District details only. An aggregate has no trading floor. Its main
+    /// center's local bulletin is a price reference, never a stock report.
+    pub fn district_reference_price(&self, id: AdminId, good: &str) -> Option<(&str, i64, i64)> {
+        let book = self.administrative_market_book()?;
+        let (market, scope) = book.districts.get(&id)?;
+        if market != &scope.domestic_market_id || !self.can_read_polity_record(&book.nodes[market].unit) {
+            return None;
+        }
+        book.main_centers(market).find_map(|source| {
+            let quote = self.market_quote_snapshot(source, source, good)?;
+            Some((source, quote.unit_centimes, quote.observed_minute))
+        })
     }
 
     pub fn market_opportunities<'a>(&'a self, good: &str) -> Vec<MarketOpportunity<'a>> {
