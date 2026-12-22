@@ -17,6 +17,7 @@ fn move_group(
     to: usize,
     population: u64,
     held: f64,
+    training: bool,
 ) -> io::Result<()> {
     let moved = moves.iter().map(|(_, n)| n).sum::<u64>();
     if moved == 0 {
@@ -38,9 +39,16 @@ fn move_group(
     node.move_unpaid_claims(minute, from, to, moved, population)?;
     for (pool, n) in moves {
         let mut counts = pop.market_classes(pool, pop.resident_pool(pool).unwrap());
+        let technical = pop.workforce_technicians(pool, counts[2]);
+        let transfer = if from == 2 {
+            (u128::from(technical) * u128::from(*n) / u128::from(counts[2].max(1))) as u64
+        } else { 0 };
         counts[from] -= n;
         counts[to] += n;
         pop.set_market_classes(pool, counts);
+        if from == 2 || to == 2 {
+            pop.set_workforce_technicians(pool, technical - transfer + if training { *n } else { 0 }, counts[2]);
+        }
     }
     Ok(())
 }
@@ -87,6 +95,22 @@ impl InitialWorld {
                 }
             }
         }
+        let mut clerical = BTreeMap::<String, (u64, i64)>::new();
+        for (id, (paid, hours)) in self.wages.recent_paid_jobs(day) {
+            let Some(job) = self.work_opening.job(id) else { continue; };
+            let label = job.label.as_deref().unwrap_or_default().to_lowercase();
+            let office = ["clerk", "bookkeep", "accountant", "文员", "记账", "账房", "事务员"]
+                .iter().any(|key| id.contains(*key) || label.contains(*key));
+            if !office || hours <= 0 || job.hours <= 0 || job.wage_per_hour <= 0 { continue; }
+            let Some(unit) = self.transport.network().unit_at(&job.place) else { continue; };
+            let Some(cash) = self.ledger.default_account(&job.employer).map(|a| a.available) else { continue; };
+            let seats = self.work.vacancies(job).min((cash / (job.hours * job.wage_per_hour)) as usize);
+            if seats == 0 { continue; }
+            let center = self.stock_center(unit, &job.place);
+            let row = clerical.entry(center).or_default();
+            row.0 = row.0.saturating_add(seats as u64);
+            row.1 = row.1.max((paid / hours).min(i128::from(i64::MAX)) as i64);
+        }
         let book = self.administrative_market_book.as_ref().unwrap();
         let mut pools = BTreeMap::<&str, Vec<&str>>::new();
         for (pool, center) in &book.pool_markets {
@@ -104,7 +128,17 @@ impl InitialWorld {
                 std::array::from_fn::<_, 5, _>(|i| std::mem::take(&mut accounts[i].living.surplus));
             let paid = (node.paid_workshop_hours / 8.) as u64;
             let crew = (node.plant_hours / 8.) as u64;
-            let target = positions(paid, crew + hiring.get(center).copied().unwrap_or(0));
+            let [(farm_rate, farm_hours), (industry_rate, industry_hours)] = node.paid_sector_work(minute);
+            let (office_seats, office_rate) = clerical.get(center).copied().unwrap_or_default();
+            let mut target = positions((industry_hours / (7 * 8)).min(paid),
+                crew + hiring.get(center).copied().unwrap_or(0));
+            target[1] = farm_hours / (7 * 8);
+            target[2] = target[2].saturating_add(office_seats);
+            let unemployed = inputs.get(center).is_some_and(|i| i.hours.is_finite() && i.hours > 0.
+                && node.worked_hours.is_finite() && node.worked_hours < i.hours);
+            let industry_pulls = industry_rate.zip(farm_rate).is_some_and(|(i, f)| i > f);
+            let farm_pulls = farm_rate.zip(industry_rate).is_some_and(|(f, i)| f > i);
+            let office_pulls = industry_rate.is_some_and(|i| office_rate > i);
             let mut staffed = node.staffed_jobs.unwrap_or_else(|| positions(paid, crew));
             let mut jobs = std::array::from_fn::<_, 4, _>(|i| {
                 staffed[i] = staffed[i].min(target[i]);
@@ -119,23 +153,34 @@ impl InitialWorld {
             let mut entered = [false; 4];
             // Review higher qualifications first. One household cannot climb
             // twice or fill two different vacancies in this review.
-            for (from, to) in [(2, 3), (1, 2), (0, 2), (3, 0), (2, 0), (1, 0)] {
+            let mut office_open = office_seats.min(jobs[2]);
+            for (from, to, is_office, enabled) in [
+                (0, 2, true, office_pulls), (1, 2, true, office_pulls),
+                (0, 2, false, industry_pulls), (1, 2, false, industry_pulls),
+                (1, 0, false, industry_pulls), (0, 1, false, farm_pulls && unemployed),
+                (2, 0, false, unemployed && industry_rate.is_some()), (2, 1, false, unemployed && farm_pulls),
+                (3, 0, false, unemployed && industry_rate.is_some()),
+            ] {
+                if !enabled { continue; }
                 let a = node.class_accounts.unwrap()[from];
                 let basic = a.basic_cost_centimes.unwrap_or(0) as i64;
-                let up = to > from;
+                let up = to == 2;
                 if entered[from] || jobs[to] == 0 || people[from] < 500 || basic == 0 {
                     continue;
                 }
                 if up {
                     if surplus[from] <= 0
-                        || a.cash - reserved[from] < basic as f64 * if to == 3 { 14. } else { 3. }
+                        || a.cash - reserved[from] < basic as f64 * 3.
                     {
                         continue;
                     }
                 } else if surplus[from] >= 0 || a.cash - reserved[from] >= basic as f64 * 3. {
                     continue;
                 }
-                let mut remaining = jobs[to].min(people[from] / 500);
+                let open = if to == 2 {
+                    if is_office { office_open } else { jobs[to].saturating_sub(office_open) }
+                } else { jobs[to] };
+                let mut remaining = open.min(people[from] / 500);
                 let mut moves = Vec::new();
                 for &pool in candidates {
                     let n = self.population.resident_pool(pool).unwrap_or(0);
@@ -151,7 +196,10 @@ impl InitialWorld {
                         .sum::<u64>();
                     take =
                         take.min(n.saturating_sub(self.population.named_in_pool(pool) + serving));
-                    if up {
+                    if is_office {
+                        let [_, literate] = self.population.observed_literacy(pool);
+                        take = take.min(literate.saturating_sub(self.population.named_in_pool(pool)));
+                    } else if up {
                         let eligible = skills.entry(pool).or_insert_with(|| {
                             self.population
                                 .service_skills(pool, boundary)
@@ -180,7 +228,9 @@ impl InitialWorld {
                     to,
                     people[from],
                     reserved[from],
+                    to == 2 && !is_office,
                 )?;
+                if is_office { office_open -= moved; }
                 people[from] -= moved;
                 people[to] += moved;
                 jobs[to] -= moved;
@@ -222,6 +272,7 @@ fn p495c_class_assets_and_population() {
         2,
         3800,
         100.,
+        true,
     )
     .unwrap();
     let counts = pop.market_classes("town", 10000);
@@ -242,6 +293,7 @@ fn p495c_class_assets_and_population() {
         0,
         1380,
         0.,
+        false,
     )
     .unwrap();
     assert_eq!(pop.market_classes("town", 10000), before);
@@ -284,6 +336,7 @@ fn p495c_monthly_review_requires_surplus_and_open_posts() {
     ] {
         clock.advance_minutes(30 * MINUTES_PER_DAY).unwrap();
         for node in world.macro_economy.local.values_mut() {
+            node.fixture_occupational_wages(clock.snapshot().total_minutes).unwrap();
             node.paid_workshop_hours = 8000.;
             node.plant_hours = 0.;
             node.staffed_jobs = Some(if vacancies {

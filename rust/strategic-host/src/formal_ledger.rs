@@ -863,6 +863,15 @@ impl Ledger {
         result
     }
 
+    /// This fiscal signal uses actual debits from the sales collector,
+    /// not statutory rates, forecasts, or an inferred household tax receipt.
+    pub(crate) fn settled_market_levy(&self, market: &str, from: i64, to: i64) -> i64 {
+        let id = Self::market_account_id(market);
+        self.receipts_for_account(self.accounts.contains_key(&id).then_some(id.as_str()))
+            .take_while(|r| r.minute >= from).filter(|r| r.minute < to && !r.incoming && r.kind == "market_levy")
+            .fold(0_i64, |sum, r| sum.saturating_add(r.amount))
+    }
+
     pub(crate) fn market_cash(&self, market: &str) -> i64 {
         self.accounts.get(&Self::market_account_id(market))
             .filter(|a| a.owner == market && a.role == MARKET_ROLE)

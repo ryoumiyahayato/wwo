@@ -76,6 +76,8 @@ pub enum SocialTraitAxis {
     CivicMobilization,
     PrecautionarySaving,
     Mobility,
+    Radicalization,
+    InstitutionalTrust,
 }
 
 impl SocialTraitAxis {
@@ -89,6 +91,8 @@ impl SocialTraitAxis {
             CivicMobilization => 450,
             PrecautionarySaving => 425,
             Mobility => 650,
+            Radicalization => 450,
+            InstitutionalTrust => 500,
         };
         (Bp(Bp::NEUTRAL.get() - width), Bp(Bp::NEUTRAL.get() + width))
     }
@@ -108,12 +112,14 @@ impl SocialTraitAxis {
     }
 }
 
-const AXES: [SocialTraitAxis; 5] = [
+const AXES: [SocialTraitAxis; 7] = [
     SocialTraitAxis::CivicOrganization,
     SocialTraitAxis::MarketConsumption,
     SocialTraitAxis::CivicMobilization,
     SocialTraitAxis::PrecautionarySaving,
     SocialTraitAxis::Mobility,
+    SocialTraitAxis::Radicalization,
+    SocialTraitAxis::InstitutionalTrust,
 ];
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -159,6 +165,8 @@ impl EthosProfile {
 
     fn converge_with(&mut self, target: &Self, rate: impl Fn(SocialTraitAxis, Bp, Bp) -> Bp) {
         for axis in AXES {
+            if matches!(axis, SocialTraitAxis::Radicalization | SocialTraitAxis::InstitutionalTrust)
+                && !target.0.contains_key(&axis) { continue; }
             let current = self.axis(axis);
             let goal = target.axis(axis);
             let next = integer_converge_u16(current.get(), goal.get(), rate(axis, current, goal));
@@ -368,6 +376,13 @@ impl PopulationEthosState {
         (residents > 0).then(|| EthosProfile::from_axes(
             AXES.into_iter().zip(totals.map(|sum| Bp(((sum + residents / 2) / residents) as u16)))
         ))
+    }
+
+    pub(super) fn set_social_axis(&mut self, pool: &str, axis: SocialTraitAxis, value: Bp) {
+        if value == Bp::NEUTRAL && !self.profiles.contains_key(pool) { return; }
+        let profile = self.profiles.entry(pool.to_owned()).or_default();
+        profile.set(axis, value);
+        if profile.0.is_empty() { self.profiles.remove(pool); }
     }
 
     pub(super) fn forget_pool(&mut self, pool: &str) {

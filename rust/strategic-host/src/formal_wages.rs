@@ -125,6 +125,19 @@ impl WageClaims {
             .map(|c| c.due_day).min()
     }
 
+    /// Real, fully settled contracts used to observe local occupational rates.
+    pub(crate) fn recent_paid_jobs(&self, day: i64) -> BTreeMap<&str, (i128, i128)> {
+        let mut result = BTreeMap::new();
+        for claim in self.claims.values().filter(|c| c.work_day > day - 7
+            && c.work_day <= day && c.paid == c.amount && c.paid > 0)
+        {
+            let row = result.entry(claim.job.as_str()).or_insert((0_i128, 0_i128));
+            row.0 += i128::from(claim.paid);
+            row.1 += i128::from(claim.hours);
+        }
+        result
+    }
+
     pub(crate) fn completed_firm_work<'a>(
         &'a self, firm: &str, day: i64,
     ) -> Vec<CompletedFirmWork<'a>> {

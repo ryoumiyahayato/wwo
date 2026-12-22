@@ -177,6 +177,19 @@ impl Ledger {
         Ok(())
     }
 
+    /// Fully funded teaching labor in the regular salaried household account.
+    pub(crate) fn pay_public_instruction(
+        &mut self, government: &str, center: &str, pool: &str, minute: i64, amount: i64,
+    ) -> io::Result<()> {
+        let src = self.treasury_account(government)?;
+        let resident_owner = owner(center, 2);
+        let dest = format!("account:{resident_owner}");
+        self.validate_cohort(&resident_owner, &dest)?;
+        if !self.accounts.contains_key(&dest) { return Err(invalid("missing salaried household account")); }
+        let id = format!("public-instruction:{government}:{pool}:{minute}");
+        self.transfer(&id, &src, &dest, amount, minute, "wage", pool)
+    }
+
     pub(crate) fn pay_private_income(&mut self, account: &str, center: &str, site: &str,
         minute: i64, amount: i64, kind: &str) -> io::Result<()> {
         let class = match kind {

@@ -1,4 +1,5 @@
 mod demography;
+pub(crate) mod development;
 pub mod ethos;
 mod historical;
 pub mod historical_food;
@@ -336,7 +337,10 @@ impl Population {
     }
 
     fn change_total_inner(&mut self, pool: &str, members: u64, increase: bool, trim_social: bool) {
-        if !increase && trim_social { self.remove_mobile_social(pool, members); }
+        if !increase {
+            if trim_social { self.remove_mobile_social(pool, members); }
+            self.lose_instruction_attendance(pool, members);
+        }
         let root = self.parent_unit(pool).expect("known population pool").to_owned();
         let total = self.totals.get_mut(&root).or_else(|| self.standalone.get_mut(&root)).expect("population parent");
         let count = self.pools.get_mut(pool).expect("population pool");

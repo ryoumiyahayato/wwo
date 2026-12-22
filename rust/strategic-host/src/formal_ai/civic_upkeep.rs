@@ -80,13 +80,17 @@ impl InitialWorld {
                 let weight = u128::from(rural) + u128::from(urban);
                 let share = (remaining as u128 * weight / free_weight.max(1)) as i64;
                 free_weight -= weight;
+                // Instruction is a competing claim within, not an addition to,
+                // the settled fiscal appropriation. Missing evidence spends zero.
+                let instruction = self.purchase_public_instruction(&center, &owner, share / 8)?;
                 let demand = self.civic_housing_demand(rural, urban);
                 let (service_here, services_share) = if center == anchor {
                     (service, for_service)
                 } else { ([0; 9], 0) };
+                remaining -= instruction;
                 if demand.iter().chain(&service_here).all(|&n| n == 0) { continue; }
                 let [housing_paid, _] = self.macro_economy.settle_civic_upkeep(
-                    &mut self.ledger, &center, &owner, now, [share, services_share], demand, service_here,
+                    &mut self.ledger, &center, &owner, now, [share - instruction, services_share], demand, service_here,
                 )?;
                 // Unspent service appropriation cannot be reused by another housing market.
                 remaining -= housing_paid;
@@ -152,7 +156,9 @@ impl InitialWorld {
         // provides the precise civic spend in the appropriation window.
         let spent = self.macro_economy.local.values().filter_map(|market| market.civic_upkeep.get(owner))
             .filter(|review| review.day * MINUTES_PER_DAY > since)
-            .map(|review| review.paid_centimes).fold(0_i64, i64::saturating_add);
+            .map(|review| review.paid_centimes).fold(0_i64, i64::saturating_add)
+            .saturating_add(self.population.recent_instruction_spend(owner,
+                self.clock.current_day(), self.clock.current_day() - REVIEW_DAYS));
         for row in self.ledger.personal_receipts(owner).take_while(|r| r.minute > since) {
             if row.incoming && matches!(row.kind, "market_levy" | "import_duty") {
                 tax = tax.saturating_add(row.amount);

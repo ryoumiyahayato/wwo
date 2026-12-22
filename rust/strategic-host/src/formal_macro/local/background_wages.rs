@@ -98,6 +98,39 @@ fn row(source: Source, hours: f64, amounts: Shares) -> Accrual {
 }
 
 impl BackgroundWages {
+    /// Settled cents per worked hour in the recent observed farm/industry
+    /// books. Income draws, proposed job offers and unpaid claims are not wages.
+    pub(super) fn paid_sector_work(&self, minute: i64) -> [(Option<i64>, u64); 2] {
+        let since = minute - 7 * crate::formal_clock::MINUTES_PER_DAY;
+        let sector = |kind| match kind {
+            WorkKind::Farm => Some(0),
+            WorkKind::Mine | WorkKind::Workshop | WorkKind::Factory => Some(1),
+            _ => None,
+        };
+        let mut hours = [0_f64; 2];
+        let mut cents = [0_i128; 2];
+        for (_, row) in self.accruals.range((since + 1)..=minute) {
+            for work in row {
+                if let Some(i) = sector(work.source.kind) { hours[i] += work.worked_hours; }
+            }
+        }
+        for p in self.remittances.iter().rev().take_while(|p| p.minute > since) {
+            for a in p.allocations.iter().filter(|a| a.work_minute > since) {
+                if let Some(i) = self.accruals.get(&a.work_minute).and_then(|rs| rs.get(a.row))
+                    .and_then(|work| sector(work.source.kind))
+                {
+                    cents[i] += a.amount.iter().map(|&n| i128::from(n)).sum::<i128>();
+                }
+            }
+        }
+        std::array::from_fn(|i| {
+            let worked = hours[i].ceil() as u64;
+            if worked == 0 || cents[i] <= 0 { return (None, 0); }
+            let rate = (cents[i] / i128::from(worked)).min(i128::from(i64::MAX)) as i64;
+            ((rate > 0).then_some(rate), worked)
+        })
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         self.accruals.is_empty() && self.remittances.is_empty() && self.private_payments.is_empty()
             && self.fractional.is_empty()

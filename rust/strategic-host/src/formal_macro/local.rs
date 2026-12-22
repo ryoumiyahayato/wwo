@@ -281,6 +281,33 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
+    pub(crate) fn paid_sector_work(&self, minute: i64) -> [(Option<i64>, u64); 2] {
+        self.background_wages.paid_sector_work(minute)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fixture_occupational_wages(&mut self, minute: i64) -> io::Result<()> {
+        use background_wages::{Source, Window, WorkKind};
+        self.background_wages.accrue(minute, Source {
+            kind: WorkKind::Farm, operation: "fixture-farm".into(),
+        }, 56_000., [0., 56_000., 0., 0., 0.])?;
+        self.background_wages.accrue(minute, Source {
+            kind: WorkKind::Workshop, operation: "fixture-workshop".into(),
+        }, 56_000., [112_000., 0., 0., 0., 0.])?;
+        self.background_wages.settle(minute, Window::Producer, [112_000, 56_000, 0, 0, 0])
+    }
+
+    pub(crate) fn post_public_instruction(&mut self, amount: i64) -> io::Result<()> {
+        let a = &mut self.class_accounts.as_mut().ok_or_else(|| invalid("missing household accounts"))?[2];
+        let carry = a.closing_income.unwrap_or(0).checked_add(amount)
+            .filter(|n| (1..=MAX_AMOUNT).contains(n))
+            .ok_or_else(|| invalid("instruction income exceeds cash limit"))?;
+        a.cash += amount as f64;
+        a.closing_income = Some(carry);
+        self.household_cash += amount as f64;
+        Ok(())
+    }
+
     pub(crate) fn named_source(&mut self, district:crate::administrative::AdminId,good:&str,milli:i64) {
         if self.short_legs.started() && milli>0 {
             self.short_legs.add(district,good,milli as f64/1000.);
@@ -772,8 +799,7 @@ impl MacroEconomy {
             }
             if node.civic_upkeep.iter().any(|(owner, review)| owner.is_empty()
                 || !review.valid(self.last_settlement_hour() / 24))
-                || node.staffed_jobs.is_some_and(|jobs| jobs[1] != 0
-                || jobs.iter().any(|&n| n > crate::formal_population::MAX_POPULATION))
+                || node.staffed_jobs.is_some_and(|jobs| jobs.iter().any(|&n| n > crate::formal_population::MAX_POPULATION))
                 || !node.short_legs.valid(&self.inputs)
                 || !node.farm.valid() || !(0.0..=1.).contains(&node.disappointment)
                 || !node.seasonal.valid(&node.relief_food)

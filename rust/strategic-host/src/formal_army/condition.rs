@@ -342,6 +342,7 @@ impl InitialWorld {
         country.pending_deaths = country.pending_deaths.saturating_add(lost);
         let district = self.armies.war.districts.entry(army.district).or_default();
         district.pending_deaths = district.pending_deaths.saturating_add(lost);
+        self.population.record_military_social_loss(&army.pool, lost);
         if army.strength == 0 {
             army.destination = None;
             army.morale = 0;

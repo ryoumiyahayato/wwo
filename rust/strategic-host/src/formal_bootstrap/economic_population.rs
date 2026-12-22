@@ -1,5 +1,6 @@
 use super::{GameClock, InitialWorld};
 mod mobility;
+mod development;
 use rayon::prelude::*;
 use std::{collections::BTreeMap, io};
 
@@ -238,6 +239,7 @@ impl InitialWorld {
         if day % 30 == 0 && self.population.begin_ethos_month(day / 30) {
             self.review_regional_ethos(inputs);
         }
+        self.advance_population_development(boundary, inputs);
         Ok(())
     }
 

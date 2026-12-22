@@ -139,6 +139,42 @@ impl Population {
         })
     }
 
+    pub(crate) fn observed_literacy(&self, pool: &str) -> [u64; 2] {
+        let opening;
+        let profile = if let Some(p) = self.history.mobile_social.get(pool) { p } else {
+            opening = self.opening_mobile_social(pool);
+            &opening
+        };
+        let mut counts = [0_u64; 2];
+        for (label, &n) in profile["literacy"].values().flat_map(BTreeMap::iter) {
+            if let Some(yes) = literacy_category(label) { counts[usize::from(yes)] += n; }
+        }
+        counts
+    }
+
+    pub(super) fn grant_completed_literacy(&mut self, pool: &str, places: u64) {
+        if self.resident_pool(pool).is_none_or(|n| n == 0) { return; }
+        if !self.history.mobile_social.contains_key(pool) {
+            let profile = self.opening_mobile_social(pool);
+            self.history.mobile_social.insert(pool.to_owned(), profile);
+        }
+        let classes = self.history.mobile_social.get_mut(pool).unwrap().get_mut("literacy").unwrap();
+        let mut available = places;
+        for group in classes.values_mut() {
+            if available == 0 { break; }
+            let mut graduate = 0;
+            group.retain(|label, n| {
+                if literacy_category(label) != Some(false) { return true; }
+                let learned = available.min(*n);
+                *n -= learned;
+                available -= learned;
+                graduate += learned;
+                *n != 0
+            });
+            if graduate > 0 { *group.entry("Literate".to_owned()).or_default() += graduate; }
+        }
+    }
+
     pub(crate) fn migration_community_counts(&self, pool: &str) -> Option<(u64, BTreeMap<&'static str, BTreeMap<String, u64>>)> {
         let count = self.resident_pool(pool).filter(|n| *n > 0)?;
         let opening;

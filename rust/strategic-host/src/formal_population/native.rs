@@ -1,3 +1,4 @@
+use super::development::Development;
 use super::{social::MobileSocial, ethos::PopulationEthosState, CohortBirthYears, CohortDefinition, CohortId, CohortProvenance, Population, MAX_POPULATION};
 use crate::{formal_clock::{GameClock, MINUTES_PER_DAY}, formal_save::invalid};
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,8 @@ pub(crate) struct PopulationSnapshot {
     ethos: PopulationEthosState,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     mobile_social: BTreeMap<String, MobileSocial>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    development: BTreeMap<String, Development>,
     version: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) opening_version: Option<u32>,
@@ -39,6 +42,7 @@ pub(super) struct History {
     named_event_origins: BTreeMap<usize, String>,
     pub(super) social_outflow: BTreeMap<String, u64>,
     pub(super) mobile_social: BTreeMap<String, MobileSocial>,
+    pub(super) development: BTreeMap<String, Development>,
     pub(super) restoring_social: bool,
 }
 
@@ -236,6 +240,7 @@ impl Population {
             classes: self.history.classes.clone(),
             ethos: self.ethos.clone(),
             mobile_social: self.history.mobile_social.clone(),
+            development: self.history.development.clone(),
             version: VERSION,
             opening_version: self.opening_version(),
             migrated: self.history.migrated.clone(),
@@ -300,6 +305,12 @@ impl Population {
             return Err(invalid("invalid migration social distribution"));
         }
         self.history.mobile_social = snapshot.mobile_social;
+        if snapshot.development.iter().any(|(pool, row)| !self.pools.contains_key(pool)
+            || !row.valid(minute / MINUTES_PER_DAY))
+        {
+            return Err(invalid("invalid live population development snapshot"));
+        }
+        self.history.development = snapshot.development;
         self.history.restoring_social = false;
         if !snapshot.ethos.restore_month(minute / MINUTES_PER_DAY / 30)
             || !snapshot.ethos.valid_for(&self.pools) {
