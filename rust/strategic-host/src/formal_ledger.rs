@@ -1352,6 +1352,63 @@ impl Ledger {
             reserved: account.reserved, available: account.balance - account.reserved })
     }
 
+    pub fn org_account_id(org_id: &crate::formal_bootstrap::market_party::OrgId, is_government: bool) -> String {
+        if is_government {
+            format!("account:treasury:{}", org_id.as_str())
+        } else {
+            format!("account:org:{}", org_id.as_str())
+        }
+    }
+
+    pub fn org_account(&self, org_id: &crate::formal_bootstrap::market_party::OrgId) -> Option<Balance<'_>> {
+        for is_government in [false, true] {
+            let candidate = Self::org_account_id(org_id, is_government);
+            if let Some((key, account)) = self.accounts.get_key_value(&candidate) {
+                if account.owner == org_id.as_str() && account.denomination == CURRENCY {
+                    return Some(Balance {
+                        account_id: key.as_str(),
+                        denomination: &account.denomination,
+                        cash: account.balance,
+                        reserved: account.reserved,
+                        available: account.balance - account.reserved,
+                    });
+                }
+            }
+        }
+        None
+    }
+
+    pub fn open_org_account(
+        &mut self,
+        org_id: &crate::formal_bootstrap::market_party::OrgId,
+        is_government: bool,
+    ) -> io::Result<String> {
+        let owner = org_id.as_str();
+        if owner.trim().is_empty() || owner.starts_with("person:") {
+            return Err(invalid("invalid organization ID"));
+        }
+        let account_id = Self::org_account_id(org_id, is_government);
+        let role = if is_government { "public_treasury" } else { "r1_firm" };
+        if let Some(existing) = self.accounts.get(&account_id) {
+            if existing.owner != owner || existing.role != role || existing.denomination != CURRENCY {
+                return Err(invalid("organization account mismatch"));
+            }
+            return Ok(account_id);
+        }
+        if self.default_account(owner).is_some() {
+            return Err(invalid("organization already owns another default account"));
+        }
+        if !is_government {
+            self.regional.get_or_insert_with(|| RegionalLedger {
+                reservations: BTreeMap::new(),
+                currency_budgets: None,
+                payment_batches: BTreeMap::new(),
+            });
+        }
+        self.insert_account(account_id.clone(), Account::new(owner, role, 0));
+        Ok(account_id)
+    }
+
     pub(crate) fn validate_wage_history<'a>(
         &self, claims: impl Iterator<Item = (&'a str, &'a str, &'a str, i64, i64)>, through: i64,
     ) -> io::Result<()> {

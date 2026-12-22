@@ -3,11 +3,18 @@ use super::{InitialWorld, invalid};
 use serde::{Deserialize, Serialize};
 use std::io;
 
-#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Deserialize, Serialize)]
 #[serde(transparent)]
 pub struct OrgId(String);
 
 impl OrgId {
+    pub fn new(id: impl Into<String>) -> io::Result<Self> {
+        let id = id.into();
+        if id.trim().is_empty() || id.starts_with("person:") {
+            return Err(invalid("invalid organization ID"));
+        }
+        Ok(Self(id))
+    }
     pub(crate) fn military_unit(id: &str) -> Self { Self(id.to_owned()) }
     pub(crate) fn legacy_army() -> Self { Self(String::new()) }
     pub fn as_str(&self) -> &str { &self.0 }

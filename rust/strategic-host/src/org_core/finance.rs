@@ -65,21 +65,18 @@ impl Organizations {
             return Err(invalid("no superior"));
         };
         let recipient = self.live(org)?;
-        let source = if payer.kind == Kind::MilitaryUnit && matches!(payer.holdings, Holdings::Organization(_)) {
-            let owner = military_fund(child);
-            tx.ledger.default_account(&owner)
-                .filter(|balance| balance.account_id == format!("account:{owner}"))
-                .ok_or_else(|| invalid("unregistered military collection account"))?
-        } else {
-            payer.holdings.account(tx.ledger)?
-        };
+        let source = payer.holdings.resolve_account(payer.kind, tx.ledger)?;
         if source.available < due {
             return Err(invalid("unfunded remittance"));
         }
         let paid = due * i64::from(control.0) / 100;
         if paid > 0 {
             let from = source.account_id.to_owned();
-            let to = recipient.holdings.account(tx.ledger)?.account_id.to_owned();
+            let to = recipient
+                .holdings
+                .resolve_account(recipient.kind, tx.ledger)?
+                .account_id
+                .to_owned();
             let kind = if recipient.kind.government() {
                 "market_levy"
             } else {
@@ -108,13 +105,17 @@ impl Organizations {
             return Err(invalid("cannot enter reorganization"));
         }
         if let Some(gov) = &org.treasury {
-            let from = self
-                .live(gov)?
+            let parent = self.live(gov)?;
+            let from = parent
                 .holdings
-                .account(tx.ledger)?
+                .resolve_account(parent.kind, tx.ledger)?
                 .account_id
                 .to_owned();
-            let to = org.holdings.account(tx.ledger)?.account_id.to_owned();
+            let to = org
+                .holdings
+                .resolve_account(org.kind, tx.ledger)?
+                .account_id
+                .to_owned();
             tx.pay(&from, &to, shortfall, "production_subsidy", id)
         } else {
             if !(1..=MAX_AMOUNT).contains(&price) {
@@ -208,12 +209,16 @@ impl Organizations {
                         control: Percent(100),
                     },
                     company.treasury.clone(),
-                    company.holdings.account(tx.ledger)?.account_id,
+                    company.holdings.resolve_account(company.kind, tx.ledger)?.account_id,
                 )
             }
         };
         let from = source.to_owned();
-        let to = payee.holdings.account(tx.ledger)?.account_id.to_owned();
+        let to = payee
+            .holdings
+            .resolve_account(payee.kind, tx.ledger)?
+            .account_id
+            .to_owned();
         // Finish all fallible work before changing ownership or the sale window.
         tx.pay(&from, &to, price, "asset_trade", id)?;
         let row = self.row(id);

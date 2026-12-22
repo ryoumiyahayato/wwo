@@ -1,0 +1,247 @@
+//! Unified authorization checks for organization governance boundaries.
+use super::*;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Actor<'a> {
+    Player(&'a str),
+    Person(&'a str),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OrgAction {
+    Operate,
+    ManageStandingRoute,
+    BorrowOrTransferAsset,
+    WithdrawToPersonal,
+    AppointOrDismissExecutive,
+    ManageChildBudgetOrSale,
+    FactionActivity,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PermissionDeny {
+    OrganizationClosed,
+    OrganizationFrozen,
+    NotAuthorized,
+    OppositionCannotOperate,
+    CrossLayerMicroManagementForbidden,
+    CharterForbidsPersonalWithdrawal,
+    SuccessionForbidsManualDismissal,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PermissionDecision {
+    Allowed,
+    TriggersShowdown,
+    Denied(PermissionDeny),
+}
+
+fn occupies_seat(actor: Actor<'_>, leader: Option<&Leader>) -> bool {
+    match (actor, leader) {
+        (Actor::Player(_), Some(Leader::Player)) => true,
+        (Actor::Player(id) | Actor::Person(id), Some(Leader::Historical { person, .. })) => {
+            !id.is_empty() && person == id
+        }
+        _ => false,
+    }
+}
+
+fn is_personal_owner(actor: Actor<'_>, owner: &Owner) -> bool {
+    matches!(
+        (actor, owner),
+        (Actor::Player(id) | Actor::Person(id), Owner::Person(pid)) if !id.is_empty() && pid == id
+    )
+}
+
+fn is_executive(actor: Actor<'_>, org: &Org) -> bool {
+    occupies_seat(actor, org.executive()) || is_personal_owner(actor, org.owner())
+}
+
+fn is_opposition_leader(actor: Actor<'_>, org: &Org) -> bool {
+    org.factions()
+        .iter()
+        .enumerate()
+        .any(|(slot, _)| slot != org.ruling_faction() && occupies_seat(actor, org.leader(slot)))
+}
+
+/// Only sole proprietorships, patrimonial command lines, or sovereign-free
+/// command budgets allow direct withdrawals from an organization account into
+/// a personal wallet. Equity, parliamentary/budgeted, and public entities must
+/// keep corporate and personal cash strictly separated.
+pub fn allows_direct_personal_withdrawal(org: &Org) -> bool {
+    if matches!(org.owner(), Owner::Person(_)) {
+        return true;
+    }
+    let charter = org.charter();
+    match (charter.power, charter.succession, charter.distribution) {
+        (Power::Command, Succession::Inheritance, _) => true,
+        (Power::Command, Succession::Appointment, Distribution::Budget { law: None })
+            if matches!(org.owner(), Owner::Independent) =>
+        {
+            true
+        }
+        _ => false,
+    }
+}
+
+impl Organizations {
+    fn is_direct_parent_executive(&self, actor: Actor<'_>, org: &Org) -> bool {
+        org.parent()
+            .and_then(|parent| self.live(parent).ok())
+            .is_some_and(|parent| is_executive(actor, parent))
+    }
+
+    fn is_higher_ancestor_executive(&self, actor: Actor<'_>, org: &Org) -> bool {
+        let mut parent = org.parent().and_then(|id| self.live(id).ok());
+        let mut steps = 0u8;
+        while let Some(current) = parent {
+            if steps > 0 && is_executive(actor, current) {
+                return true;
+            }
+            steps = steps.saturating_add(1);
+            if steps > MAX_HIERARCHY_DEPTH {
+                break;
+            }
+            parent = current.parent().and_then(|id| self.live(id).ok());
+        }
+        false
+    }
+
+    /// Evaluates the five Phase 1 governance boundaries against the authoritative
+    /// organization tree without mutating state or reading shadow registries.
+    pub fn can_act_for(
+        &self,
+        actor: Actor<'_>,
+        org_id: &OrgId,
+        action: OrgAction,
+    ) -> io::Result<PermissionDecision> {
+        let org = self.get(org_id)?;
+        if org.status() == Status::Closed {
+            return Ok(PermissionDecision::Denied(PermissionDeny::OrganizationClosed));
+        }
+
+        let frozen = matches!(
+            org.status(),
+            Status::Reorganizing { .. } | Status::Listed { .. }
+        ) || org.paralyzed.is_some();
+        let exec = is_executive(actor, org);
+        let opposition = is_opposition_leader(actor, org);
+        let direct_parent_exec = self.is_direct_parent_executive(actor, org);
+        let higher_ancestor_exec = self.is_higher_ancestor_executive(actor, org);
+
+        match action {
+            OrgAction::FactionActivity => {
+                if exec || opposition {
+                    Ok(PermissionDecision::Allowed)
+                } else {
+                    Ok(PermissionDecision::Denied(PermissionDeny::NotAuthorized))
+                }
+            }
+            OrgAction::AppointOrDismissExecutive => match org.owner() {
+                Owner::Person(_) => {
+                    if is_personal_owner(actor, org.owner()) {
+                        Ok(PermissionDecision::Allowed)
+                    } else {
+                        Ok(PermissionDecision::Denied(PermissionDeny::NotAuthorized))
+                    }
+                }
+                Owner::Parent { control, .. } => {
+                    let charter = org.charter();
+                    if charter.succession == Succession::Election
+                        || charter.power == Power::Capital
+                        || charter.succession != Succession::Appointment
+                    {
+                        return Ok(PermissionDecision::Denied(
+                            PermissionDeny::SuccessionForbidsManualDismissal,
+                        ));
+                    }
+                    if direct_parent_exec {
+                        if control.get() < 50 {
+                            Ok(PermissionDecision::TriggersShowdown)
+                        } else {
+                            Ok(PermissionDecision::Allowed)
+                        }
+                    } else if higher_ancestor_exec {
+                        Ok(PermissionDecision::Denied(
+                            PermissionDeny::CrossLayerMicroManagementForbidden,
+                        ))
+                    } else if opposition {
+                        Ok(PermissionDecision::Denied(
+                            PermissionDeny::OppositionCannotOperate,
+                        ))
+                    } else {
+                        Ok(PermissionDecision::Denied(PermissionDeny::NotAuthorized))
+                    }
+                }
+                Owner::Independent => {
+                    let charter = org.charter();
+                    if charter.succession == Succession::Election || charter.power == Power::Capital
+                    {
+                        Ok(PermissionDecision::Denied(
+                            PermissionDeny::SuccessionForbidsManualDismissal,
+                        ))
+                    } else if exec {
+                        Ok(PermissionDecision::Allowed)
+                    } else if opposition {
+                        Ok(PermissionDecision::Denied(
+                            PermissionDeny::OppositionCannotOperate,
+                        ))
+                    } else {
+                        Ok(PermissionDecision::Denied(PermissionDeny::NotAuthorized))
+                    }
+                }
+            },
+            OrgAction::ManageChildBudgetOrSale => {
+                if direct_parent_exec {
+                    Ok(PermissionDecision::Allowed)
+                } else if higher_ancestor_exec {
+                    Ok(PermissionDecision::Denied(
+                        PermissionDeny::CrossLayerMicroManagementForbidden,
+                    ))
+                } else if opposition {
+                    Ok(PermissionDecision::Denied(
+                        PermissionDeny::OppositionCannotOperate,
+                    ))
+                } else {
+                    Ok(PermissionDecision::Denied(PermissionDeny::NotAuthorized))
+                }
+            }
+            OrgAction::Operate
+            | OrgAction::ManageStandingRoute
+            | OrgAction::BorrowOrTransferAsset
+            | OrgAction::WithdrawToPersonal => {
+                if frozen
+                    && matches!(
+                        action,
+                        OrgAction::ManageStandingRoute
+                            | OrgAction::BorrowOrTransferAsset
+                            | OrgAction::WithdrawToPersonal
+                    )
+                {
+                    return Ok(PermissionDecision::Denied(PermissionDeny::OrganizationFrozen));
+                }
+                if exec {
+                    if action == OrgAction::WithdrawToPersonal
+                        && !allows_direct_personal_withdrawal(org)
+                    {
+                        Ok(PermissionDecision::Denied(
+                            PermissionDeny::CharterForbidsPersonalWithdrawal,
+                        ))
+                    } else {
+                        Ok(PermissionDecision::Allowed)
+                    }
+                } else if direct_parent_exec || higher_ancestor_exec {
+                    Ok(PermissionDecision::Denied(
+                        PermissionDeny::CrossLayerMicroManagementForbidden,
+                    ))
+                } else if opposition {
+                    Ok(PermissionDecision::Denied(
+                        PermissionDeny::OppositionCannotOperate,
+                    ))
+                } else {
+                    Ok(PermissionDecision::Denied(PermissionDeny::NotAuthorized))
+                }
+            }
+        }
+    }
+}

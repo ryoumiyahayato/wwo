@@ -48,6 +48,7 @@ pub mod media_v2;
 pub mod org_v2;
 pub mod diplomacy_v2;
 pub mod culture_v2;
+#[allow(deprecated)]
 pub mod v2_bundle;
 
 // Expose the kernels without invoking them from the formal host loop.
