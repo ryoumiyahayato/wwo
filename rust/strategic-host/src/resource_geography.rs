@@ -68,7 +68,7 @@ resource_types! {
     Chromium: "chromium_ore", AlloyMetal, "铬矿", "Chromium ore", None;
     Sulfur: "sulfur", Chemical, "硫磺", "Sulfur", Some("sulfur");
     Salt: "industrial_salt", Chemical, "工业盐", "Industrial salt", Some("salt");
-    Phosphate: "phosphate_ore", Fertilizer, "磷矿", "Phosphate rock", None;
+    Phosphate: "phosphate_ore", Fertilizer, "磷矿", "Phosphate rock", Some("phosphate_guano");
     Nitrate: "nitrate", Fertilizer, "硝石", "Nitrate", Some("nitrates");
     Potash: "potash", Fertilizer, "钾盐", "Potash", None;
     Stone: "stone", Construction, "石料", "Stone", None;

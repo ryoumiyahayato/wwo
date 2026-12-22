@@ -801,6 +801,10 @@ impl MacroEconomy {
         self.freight_mass(good).ok().filter(|_| units >= 0.0 && units.is_finite()).map(|mass| mass.tonnes(units))
     }
 
+    pub(crate) fn resource_commodity(&self, index: usize) -> &str {
+        &self.inputs.commodities[index].commodity_id
+    }
+
     pub fn commodity_info(&self, good: &str) -> Option<(&str, &str, &str)> {
         let info = self.inputs.commodities.iter().find(|item| item.commodity_id == good)?;
         Some((&info.name_zh, &info.category, &info.unit_name_zh))

@@ -75,7 +75,11 @@ impl InitialWorld {
                 // Eight district hours yield 1 g gold or 20 g silver at opening grade.
                 let per_hour = if good == "gold" { 125. } else { 2500. };
                 let rate = per_hour / mine.hours_factor();
-                let lot = mine.daily_limit_milli().min((*hours * rate).floor() as u64);
+                let limit = mine.seam_allowance().min((*hours * rate).floor() as u64);
+                let depth = mine.working_depth();
+                let lot = self.finance.fund_bullion_lift(&mut self.macro_economy, &mut self.ledger,
+                    &centers[&district], &format!("bullion-lift:{id}:{good}:{day}"), self.clock.snapshot().total_minutes,
+                    depth, rate, limit)?;
                 if lot > 0 {
                     self.macro_economy.minerals.extract(id, good, day, lot)?;
                     *hours = (*hours - lot as f64 / rate).max(0.);

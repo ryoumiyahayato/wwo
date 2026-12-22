@@ -1,6 +1,49 @@
 use super::*;
 
 impl super::super::Finance {
+    /// The bullion dealer receives the metal and pays for the mine's lift kit.
+    /// Price both materials before committing either one. Mining hours, not a
+    /// speculative gold-to-ore yield, size the fuel and wear allowance.
+    pub(in crate::formal_bootstrap) fn fund_bullion_lift(
+        &mut self, economy: &mut crate::formal_macro::MacroEconomy, ledger: &mut Ledger,
+        center: &str, reference: &str, minute: i64, depth: u8, mg_per_hour: f64, wanted: u64,
+    ) -> io::Result<u64> {
+        if wanted == 0 || depth == 0 { return Ok(wanted); }
+        let book = self.currency.as_mut().ok_or_else(|| invalid("missing currency book"))?;
+        if book.cash != ledger.market_cash(DEALER) { return Err(invalid("specie counter cash mismatch")); }
+        if book.cash <= 0 || ledger.has_payment_batch(reference) { return Ok(0); }
+        let Some(node) = economy.local.get(center) else { return Ok(0) };
+        let unit = node.unit.clone();
+        let market = economy.markets()[&unit].id.clone();
+        let account = Ledger::market_account_id(&market);
+        let counter = Ledger::market_account_id(DEALER);
+        let cart = |n: u64| {
+            let shifts = n as f64 / (8. * mg_per_hour);
+            let scale = if depth == 1 { 1. } else { 3. };
+            [("coal", (shifts * scale * 4.).ceil() as i64),
+             ("machinery", (shifts * scale * 0.1).ceil() as i64)]
+        };
+        let (mut lo,mut hi) = (0,wanted);
+        while lo < hi {
+            let n = lo + (hi-lo).div_ceil(2);
+            let total = cart(n).iter().try_fold(0_i64,|a,&(id,q)|
+                a.checked_add(economy.construction_input_quote(&unit,center,id,q).ok()?));
+            if total.is_some_and(|v| v <= book.cash && v <= MAX_AMOUNT-node.receipts_due) { lo=n; }
+            else { hi=n-1; }
+        }
+        if lo == 0 { return Ok(0); }
+        let items=cart(lo);
+        let ids=items.map(|(id,_)| format!("{reference}:{id}"));
+        economy.purchase_construction_inputs(&unit,center,&items,|amounts| {
+            let legs:Vec<_>=(0..2).map(|i|crate::formal_ledger::PaymentLeg {
+                id:&ids[i],from:&counter,to:&account,amount:amounts[i],kind:"goods",reference:items[i].0
+            }).collect();
+            ledger.with_market_seller(&market,|l| l.batch_payment(reference,&legs,minute,&BTreeMap::new()))
+        })?;
+        book.cash=ledger.market_cash(DEALER);
+        Ok(lo)
+    }
+
     /// Freight invoices are denominated in posted base money. Bearer notes
     /// stay in their owners' wallets until an explicit trade or redemption.
     /// Reconcile the shared dealer account before granting ledger access.
