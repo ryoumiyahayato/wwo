@@ -1,7 +1,7 @@
 //! A jurisdiction and a cause share one named roster. Historic estimates are never signers.
 //! Only the live chapters are staged. The Ledger owns every balance, including subscriptions.
 use super::{
-    funds::{fund_account, fund_owner},
+    funds::fund_account,
     local_id,
     parties::{Mandate, Platform},
     CivicLegality, GovernmentAnchor, InitialWorld, Organization, OrganizationKind, OrganizationRole,
@@ -267,11 +267,12 @@ impl Settlement {
             })
             .collect();
         if let Some(id) = self.opened.as_deref().filter(|id| world.organization_fund(id).is_none()) {
-            world.ledger.open_firm_with_payment(&fund_owner(id), &fund_account(id), &self.batch, &legs, minute)?;
+            world.ledger.open_org_fund_with_payment(&crate::formal_bootstrap::market_party::OrgId::new(id)?, &self.batch, &legs, minute)?;
         } else if !legs.is_empty() || !self.retired.is_empty() || self.opened.is_some() {
             world.ledger.batch_payment(&self.batch, &legs, minute, &BTreeMap::new())?;
         }
         if let Some(org) = identity {
+            world.register_civil_org(&org)?;
             world.runtime_organizations.insert(org.id.clone(), org);
         }
         for id in self.retired.keys() {

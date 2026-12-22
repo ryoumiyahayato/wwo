@@ -66,7 +66,7 @@ fn leg(row:&Cashflow)->PaymentLeg<'_> {
 impl InitialWorld {
     pub fn institution_reserves(&self, id: &str) -> Option<ReservePosition> {
         let bank=self.finance.private_credit.banks.get(id)?;
-        let cash=self.ledger.default_account(&bank.owner())?;
+        let cash=bank.balance(&self.ledger)?;
         let guild=self.chamber(id).is_some_and(|c|c.charter==super::super::organization_registration::chambers::Charter::Guild);
         Some(ReservePosition{kind:if guild {InstitutionKind::Guild}else{InstitutionKind::Bank},
             minimum_ratio_bp:bank.policy.reserve_bp,deposits:bank.deposit_total(),cash:cash.cash,

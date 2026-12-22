@@ -264,7 +264,7 @@ impl InitialWorld {
             let Some(firm) = org.firm.as_deref() else { continue };
             let Some(account) = self.ledger.default_account(firm) else { continue };
             if self.player_directs(id) || self.enterprises.stopped.contains(firm)
-                || !org.principal().is_some_and(|actor| self.organization_can_manage(id, actor))
+                || !org.principal().is_some_and(|actor| self.org_can_operate(id, actor))
                 || self.ledger.operating_result(account.account_id, day - 6) < 0 { continue; }
             let book = reservations.get_or_insert_with(|| ReservedParcels::current(self));
             if let Some(order @ EnterpriseOrder::Build { .. }) = self.private_factory(org, account.available, book) {
@@ -276,7 +276,7 @@ impl InitialWorld {
             let Some(org) = self.organization(id) else { continue };
             #[cfg(test)]
             audit::record_site_review(self, org);
-            if self.player_directs(id) || !org.principal().is_some_and(|actor| self.organization_can_manage(id, actor)) {
+            if self.player_directs(id) || !org.principal().is_some_and(|actor| self.org_can_operate(id, actor)) {
                 continue;
             }
             let book = reservations.get_or_insert_with(|| ReservedParcels::current(self));
@@ -438,7 +438,7 @@ impl InitialWorld {
     fn execute_enterprise(&mut self, id: &str, order: EnterpriseOrder) -> io::Result<()> {
         let Some(org) = self.organization(id) else { return Ok(()) };
         let Some(actor) = org.principal().map(str::to_owned) else { return Ok(()) };
-        if self.player_directs(id) || !self.organization_can_manage(id, &actor) {
+        if self.player_directs(id) || !self.org_can_operate(id, &actor) {
             return Ok(());
         }
         let firm = org.firm.clone().expect("registered enterprise");

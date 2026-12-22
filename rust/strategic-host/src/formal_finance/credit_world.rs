@@ -552,7 +552,7 @@ pub(super) fn reconcile_funded_banks(world: &InitialWorld) {
         for loan in world.private_credit().loans().filter(|l| l.order.lender == bank.organization) {
             expected += loan.paid_principal + loan.paid_interest - loan.order.principal;
         }
-        let account = world.ledger.default_account(&bank.owner()).unwrap();
+        let account = bank.balance(&world.ledger).unwrap();
         assert_eq!(expected, account.cash, "{} day {day}", bank.organization);
         assert_eq!(account.reserved, bank.reserve_commitment());
     }

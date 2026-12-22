@@ -394,7 +394,7 @@ fn p492_war_requires_pressure_and_low_combined_reserves() -> io::Result<()> {
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn reserve_totals(&self) -> (i64,i64,i64,i64,i64,i64) {
-        self.finance.currency.as_ref().unwrap().reserve_totals()
+        self.finance.currency.as_ref().unwrap().reserve_totals(&self.ledger)
     }
 
     pub(in crate::formal_bootstrap) fn currency_balances(&self) -> serde_json::Value {

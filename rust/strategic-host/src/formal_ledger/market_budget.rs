@@ -15,7 +15,7 @@ impl Ledger {
     pub(super) fn checkout_invoice(&mut self, bill: &PlantInvoice, market: &str, now: i64, funded: i64) -> io::Result<()> {
         let payer = Self::market_account_id(market);
         if funded != bill.surplus || !bill.site.starts_with("site:")
-            || !self.accounts.get(&bill.account).is_some_and(|a| a.role == "r1_firm") {
+            || !self.accounts.get(&bill.account).is_some_and(|a| a.firm_role()) {
             return Err(invalid("invalid daily net invoice"));
         }
         let leg = PaymentLeg { id: &bill.reference, from: &payer, to: &bill.account, amount: funded, kind: "goods", reference: &bill.site };

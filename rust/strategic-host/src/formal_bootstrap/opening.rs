@@ -525,12 +525,14 @@ impl WorldBootstrap {
                 ..PlayerDay::default()
             },
             land_battle: None,
+            org_registry: Default::default(),
             armies: Default::default(),
             resource_hoards: Default::default(),
             navy: super::navy::NavyBook::opening()?,
             land_battle_history: Vec::new(),
             parcel_revision: super::next_parcel_revision(),
         };
+        world.seed_opening_org_registry()?;
         world.refresh_transport_technology();
         world.refresh_administrative_markets();
         self.open_market_industry(&mut world, saved_ledger)?;
@@ -566,6 +568,9 @@ impl WorldBootstrap {
                 // leave the component absent, including for runtime workshops.
                 let mut neutral = world.snapshot();
                 neutral.as_object_mut().unwrap().remove("production_methods");
+                // Preserve the absence of this field when overlaying a pre-registry
+                // slot; its ArmyBook column is migrated on the restore candidate.
+                neutral.as_object_mut().unwrap().remove("org_registry");
                 // Persist district and commodity IDs even when stock is unchanged.
                 neutral.as_object_mut().unwrap().remove("minerals");
                 neutral.as_object_mut().unwrap().remove("mineral_version");

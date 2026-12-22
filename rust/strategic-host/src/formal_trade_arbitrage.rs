@@ -125,6 +125,8 @@ pub(super) struct Consignment {
     // Keep the funding rule with the signed lot after cancellation or a later dispatch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) standing_route: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) standing_owner: Option<crate::org_core::StandingRouteOwner>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) fills: Vec<super::PartialSale>,
     /// The signed dispatch assessment. None is an older, unreserved lot.
@@ -595,7 +597,7 @@ impl InitialWorld {
             let risk = expected_loss(good, bid, &plan)?.max(1);
             Some(Order {
                 merchant: owner.party.org.clone(), good: good.into(), quantity,
-                terms: Consignment { ticks, bid, standing_route: None, duties: Some(dues), fills: Vec::new() },
+                terms: Consignment { ticks, bid, standing_route: None, standing_owner: None, duties: Some(dues), fills: Vec::new() },
                 ask, plan: plan.clone(), profit: bid - landed - risk,
                 funding: Funding {
                     supplier: BackgroundPool { stock: from_stock.clone(), unit: source.clone() },
@@ -674,12 +676,19 @@ impl InitialWorld {
         inbound: &mut Option<InboundBook>)
         -> Result<(Merchant, Order, ShipmentPreview), DenyReason> {
         if actor_id != self.player || !self.player_alive()
-            || !self.organization_can_manage(&request.organization, actor_id) {
+            || !self.org_can_act(&request.organization, actor_id, crate::org_core::OrgAction::ManageStandingRoute) {
             return Err(DenyReason::Unauthorized);
         }
+        self.quote_org_standing_order(request, inbound)
+    }
+
+    fn quote_org_standing_order(&mut self, request: &ShipmentRequest, inbound: &mut Option<InboundBook>)
+        -> Result<(Merchant, Order, ShipmentPreview), DenyReason> {
         self.validate_shipment_request(request)?;
         let org = self.organization(&request.organization).ok_or(DenyReason::Unauthorized)?;
-        if !self.counter_open(&org.id) || self.merchant_operator(org).is_none() {
+        let active_manager = self.merchant_operator(org).ok_or(DenyReason::Blocked)?;
+        if !self.counter_open(&org.id) || !self.org_can_act(&org.id, active_manager,
+            crate::org_core::OrgAction::ManageStandingRoute) {
             return Err(DenyReason::Blocked);
         }
         let place = org.place.clone();
@@ -749,7 +758,7 @@ impl InitialWorld {
         };
         let order = Order {
             merchant: owner.party.org.clone(), good: good.to_owned(), quantity,
-            terms: Consignment { ticks, bid, standing_route: None, duties: Some(dues), fills: Vec::new() },
+            terms: Consignment { ticks, bid, standing_route: None, standing_owner: None, duties: Some(dues), fills: Vec::new() },
             ask, plan, profit,
             funding: Funding {
                 supplier: BackgroundPool { stock: from_stock, unit: source },
@@ -769,13 +778,18 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn settle_standing_routes(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
         let due = self.freight.standing.values().filter(|r| r.last_attempt_day < day)
-            .map(|r| (r.id, r.actor_id.clone(), r.request.clone())).collect::<Vec<_>>();
+            .map(|r| (r.id, r.owner.clone(), r.request.clone())).collect::<Vec<_>>();
         let mut inbound = None;
-        for (id, actor, request) in due {
-            let outcome = match self.standing_order_quote(&actor, &request, &mut inbound) {
+        for (id, registered_owner, request) in due {
+            let quote = if registered_owner.as_str() == request.organization
+                && self.org_registry.live(registered_owner.org_id()).is_ok() {
+                self.quote_org_standing_order(&request, &mut inbound)
+            } else { Err(DenyReason::Unauthorized) };
+            let outcome = match quote {
                 Err(reason) => Err(reason),
                 Ok((owner, mut order, _)) => {
                     order.terms.standing_route = Some(id);
+                    order.terms.standing_owner = Some(registered_owner);
                     let key = (order.funding.customer.stock.clone(), order.good.clone());
                     let units = order.quantity as f64 / 1000.;
                     let soon = order.plan.arrival_minute() <= self.spot_cutoff();
@@ -1376,12 +1390,12 @@ mod tests {
         }
         assert_ne!(w.estate_owner(&founder), next);
         assert_eq!(w.current_place(next), Some(FROM));
-        assert!(w.organization_can_manage(SHOP, next));
+        assert!(w.org_can_operate(SHOP, next));
         assert!(w.arbitrage_lots().any(|lot| lot.owner == OWNER));
         let restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
         assert_eq!(restored.work.merchant_manager(OWNER), w.work.merchant_manager(OWNER));
         assert_eq!(restored.merchant_operator(restored.organization(SHOP).unwrap()), Some(next));
-        assert!(restored.organization_can_manage(SHOP, next));
+        assert!(restored.org_can_operate(SHOP, next));
         assert_eq!(restored.ledger.cash_conservation(), cash);
     }
 
@@ -1515,7 +1529,7 @@ mod tests {
         let bid=250;
         let order=|world:&mut InitialWorld| -> io::Result<Order> {
             Ok(Order{merchant:owner.party.org.clone(),good:good.into(),quantity:1000,
-                terms:Consignment{ticks:ask*PRICE_SCALE,bid,duties:Some(vec![]),fills:vec![]},
+                terms:Consignment{ticks:ask*PRICE_SCALE,bid,standing_route:None,standing_owner:None,duties:Some(vec![]),fills:vec![]},
                 ask:world.macro_economy.retail_quote(&unit,&stock,good,1000,ask)?,plan:plan.clone(),profit:1,
                 funding:Funding{supplier:BackgroundPool{stock:stock.clone(),unit:unit.clone()},
                     customer:BackgroundPool{stock:destination.clone(),unit:target.clone()},

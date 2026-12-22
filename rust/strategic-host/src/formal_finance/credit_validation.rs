@@ -75,13 +75,12 @@ impl InitialWorld {
         }
         for (id, bank) in &credit.banks {
             if id != &bank.organization || self.organization(id).is_none()
-                || bank.account != format!("account:private_bank:{id}")
                 || !(2_000..=10_000).contains(&bank.policy.reserve_bp) || !(1..=2_500).contains(&bank.policy.single_borrower_bp)
                 || !(1..=MAX_AMOUNT).contains(&bank.policy.minimum_cash)
                 || bank.deposits.values().any(|n| !(0..=MAX_AMOUNT).contains(n)) {
                 return Err(invalid("invalid saved commercial bank"));
             }
-            let cash = self.ledger.default_account(&bank.owner()).ok_or_else(|| invalid("bank account missing"))?;
+            let cash = bank.balance(&self.ledger).ok_or_else(|| invalid("bank account missing"))?;
             let inflow = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.to == bank.account && f.kind == kind).map(|f| i128::from(f.amount)).sum() };
             let outflow = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.from == bank.account && f.kind == kind).map(|f| i128::from(f.amount)).sum() };
             let net: i128 = credit.flows.values().map(|f| if f.to == bank.account { i128::from(f.amount) }

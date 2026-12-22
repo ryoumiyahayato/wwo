@@ -288,7 +288,7 @@ impl InitialWorld {
                 killed: casualties - wounded,
                 wounded, captured, equipment_removed_milli,
             };
-            self.armies.on_tactical_loss(event);
+            self.armies.on_tactical_loss(&mut self.org_registry, event);
             self.capture_battlefield_salvage(id, &equipment_before);
         }
         Ok(())
@@ -558,7 +558,7 @@ mod p75_grid {
         assert!(w.war_unrest_bp(district)>unrest);
         assert!(w.armies()["army:draft"].condition.conscripted);
         let org=w.military_organization(&w.armies()[id].organization).unwrap();
-        let parent=w.armies.military_organizations.get(org.parent().unwrap()).unwrap();
+        let parent=w.org_registry.get(org.parent().unwrap()).unwrap();
         assert!(parent.resident_faction().unwrap().discontent.get()>0);
         let restored=base.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
         assert_eq!(hours(&restored),hours(&w));

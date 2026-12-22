@@ -647,7 +647,7 @@ fn market_debug_snapshot_30_days() {
             let balance = i128::from(integer(field(row, "balance")?)?);
             *roles.entry(role).or_default() += balance;
             deposits += i128::from(world.ledger.derived_deposits(id));
-            if role == "r1_firm" && world.organizations().any(|org| {
+            if matches!(role, "r1_firm" | "organization_fund") && world.organizations().any(|org| {
                 org.account.as_deref() == Some(id) && (org.kind == OrganizationKind::Government
                     || world.enterprises.construction.sponsor(&org.id).and_then(|s| world.organization(s))
                         .is_some_and(|s| s.kind == OrganizationKind::Government))

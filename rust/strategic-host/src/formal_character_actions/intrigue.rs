@@ -228,7 +228,7 @@ impl InitialWorld {
                     &BTreeMap::from([(hold.as_str(), record.quote.capital)]))?;
                 // Service reservations and carried equipment stay with the same
                 // army ID. No residents, soldiers, supplies or treasury cash are minted.
-                self.armies.change_parent(&prepared.organization, &military_parent)?;
+                self.change_military_parent(&prepared.organization, &military_parent)?;
                 self.armies.units.insert(army.clone(), prepared);
                 self.armies.pending.retain(|id| id != army);
                 self.administrative_market_book = None;

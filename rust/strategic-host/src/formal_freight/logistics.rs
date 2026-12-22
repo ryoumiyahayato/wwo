@@ -1,5 +1,6 @@
 //! Read-only trade projection and recurring orders over the formal freight book.
 use super::*;
+use crate::org_core::{OrgAction, StandingRouteOwner};
 use crate::formal_bootstrap::bilateral_rules::CorridorTradeRules;
 use crate::transport::{TransportMode, TransportSegment};
 
@@ -148,15 +149,45 @@ impl From<DenyReason> for StandingRouteStatus {
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "StandingRouteWire")]
 pub struct StandingRoute {
     pub id: u64,
-    pub actor_id: String,
+    pub owner: StandingRouteOwner,
+    #[serde(rename = "actor_id")]
+    pub created_by: String,
     pub request: ShipmentRequest,
     pub status: StandingRouteStatus,
     pub reason: Option<DenyReason>,
     pub last_attempt_day: i64,
     pub latest_lot: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StandingRouteWire {
+    id: u64,
+    #[serde(default)]
+    owner: Option<StandingRouteOwner>,
+    actor_id: String,
+    request: ShipmentRequest,
+    status: StandingRouteStatus,
+    reason: Option<DenyReason>,
+    last_attempt_day: i64,
+    latest_lot: Option<u64>,
+}
+
+impl TryFrom<StandingRouteWire> for StandingRoute {
+    type Error = io::Error;
+
+    fn try_from(row: StandingRouteWire) -> io::Result<Self> {
+        let owner = if let Some(owner) = row.owner { owner }
+            else { StandingRouteOwner::from_legacy_string(&row.request.organization)? };
+        if owner.as_str() != row.request.organization {
+            return Err(invalid("长期货运路线与注册组织不符。"));
+        }
+        Ok(Self { id: row.id, owner, created_by: row.actor_id, request: row.request,
+            status: row.status, reason: row.reason, last_attempt_day: row.last_attempt_day, latest_lot: row.latest_lot })
+    }
 }
 
 impl InitialWorld {
@@ -376,24 +407,27 @@ impl InitialWorld {
 
     pub fn standing_routes(&self) -> impl Iterator<Item = &StandingRoute> {
         self.freight.standing.values().filter(|route| self.player_alive()
-            && self.organization_can_manage(&route.request.organization, &self.player))
+            && self.org_can_act(route.owner.as_str(), &self.player, OrgAction::ManageStandingRoute))
     }
 
     /// Registering an instruction does not buy or reserve anything. Its first
     /// attempt is at the next real daily settlement, even after a replacement.
     pub fn add_standing_route(&mut self, actor_id: &str, request: ShipmentRequest) -> Result<u64, DenyReason> {
         if actor_id != self.player || !self.player_alive() ||
-            !self.organization_can_manage(&request.organization, actor_id) {
+            !self.org_can_act(&request.organization, actor_id, OrgAction::ManageStandingRoute) {
             return Err(DenyReason::Unauthorized);
         }
         self.validate_shipment_request(&request)?;
+        let owner = StandingRouteOwner::from_org_id(self.market_org_id(&request.organization)
+            .map_err(|_| DenyReason::InvalidRoute)?);
+        self.market_firm(owner.org_id()).map_err(|_| DenyReason::InvalidRoute)?;
         if self.freight.standing.values().any(|r| r.request.organization == request.organization
             && r.request.destination == request.destination && r.request.good == request.good) {
             return Err(DenyReason::InvalidRoute);
         }
         let id = self.freight.standing_sequence.checked_add(1).ok_or(DenyReason::InvalidRoute)?;
         self.freight.standing_sequence = id;
-        self.freight.standing.insert(id, StandingRoute { id, actor_id: actor_id.to_owned(), request,
+        self.freight.standing.insert(id, StandingRoute { id, owner, created_by: actor_id.to_owned(), request,
             status: StandingRouteStatus::Ready, reason: None, last_attempt_day: self.clock.current_day(), latest_lot: None });
         Ok(id)
     }
@@ -401,7 +435,7 @@ impl InitialWorld {
     pub fn cancel_standing_route(&mut self, actor_id: &str, id: u64) -> bool {
         if actor_id != self.player || !self.player_alive() ||
             !self.freight.standing.get(&id).is_some_and(|r|
-                self.organization_can_manage(&r.request.organization, actor_id)) {
+                self.org_can_act(r.owner.as_str(), actor_id, OrgAction::ManageStandingRoute)) {
             return false;
         }
         self.freight.standing.remove(&id).is_some()
@@ -416,10 +450,11 @@ impl InitialWorld {
                 matches!(row.status, StandingRouteStatus::Ready | StandingRouteStatus::Dispatched),
                 |reason| row.status == StandingRouteStatus::from(reason));
             if id == 0 || id != row.id || id > self.freight.standing_sequence ||
-                !keys.insert((&row.request.organization, &row.request.destination, &row.request.good)) ||
-                !policy_valid || row.actor_id.is_empty() || row.last_attempt_day < 0 ||
-                (row.actor_id != self.player && !self.will_succession_history().iter()
-                    .any(|entry| entry.predecessor == row.actor_id)) ||
+                !keys.insert((row.owner.as_str(), &row.request.destination, &row.request.good)) ||
+                !policy_valid || !row.created_by.starts_with("person:") || row.created_by.len() <= "person:".len() ||
+                row.last_attempt_day < 0 || row.owner.as_str() != row.request.organization ||
+                self.org_registry.get(row.owner.org_id()).is_err() ||
+                self.market_firm(row.owner.org_id()).is_err() ||
                 row.last_attempt_day > self.clock.current_day() || self.validate_shipment_request(&row.request).is_err() ||
                 row.latest_lot.is_some_and(|last| last == 0 || last >= next || row.status == StandingRouteStatus::Ready) ||
                 row.status == StandingRouteStatus::Dispatched && row.latest_lot.is_none() {
@@ -430,7 +465,10 @@ impl InitialWorld {
             let Some(last) = row.latest_lot else { continue };
             let Some(lot) = self.freight.lots.get(&last) else { continue };
             let terms = lot.arbitrage.as_ref().ok_or_else(|| invalid("长期路线缺少采购合同。"))?;
-            if lot.id != last || terms.standing_route.is_some_and(|route| route != id) || !lot.spot_contract(&self.ledger) {
+            let party = self.market_firm(row.owner.org_id())?;
+            if lot.id != last || lot.owner != party.firm || lot.good != row.request.good
+                || lot.purchase_quantity() != row.request.quantity_milli
+                || terms.standing_route.is_some_and(|route| route != id) || !lot.spot_contract(&self.ledger) {
                 return Err(invalid("长期货运路线与原始货批不符。"));
             }
             if terms.standing_route.is_none() { legacy.push((last, id)); }

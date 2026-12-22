@@ -179,7 +179,7 @@ impl InitialWorld {
     }
 
     pub fn organization_events<'a>(&'a self, organization: &'a str) -> impl DoubleEndedIterator<Item = &'a OrganizationEvent> {
-        let manager = self.organization_can_manage(organization, &self.player);
+        let manager = self.org_can_operate(organization, &self.player);
         let firm = self.organization(organization).and_then(|org| org.firm.as_deref());
         self.activity.events.iter().filter(move |event| (event.organization == organization || event.target == organization)
             && (manager || event.initiator == self.player || event.target == self.player
@@ -197,8 +197,8 @@ impl InitialWorld {
                 && self.population_unit_at(&seller.place) != Some(unit)) {
                 return None;
             }
-            let can_manage = self.organization_can_manage(&buyer.id, &self.player)
-                || self.organization_can_manage(&seller.id, &self.player);
+            let can_manage = self.org_can_operate(&buyer.id, &self.player)
+                || self.org_can_operate(&seller.id, &self.player);
             if !can_manage && !(self.player_alive() && order.worker == self.player) { return None; }
             let reference = order.reference();
             let goods_payment = (can_manage && delivery_day.is_some())
@@ -220,14 +220,14 @@ impl InitialWorld {
     }
 
     pub fn organization_site_goods(&self, organization: &str) -> Option<(i64, i64)> {
-        if !self.organization_can_manage(organization, &self.player) { return None; }
+        if !self.org_can_operate(organization, &self.player) { return None; }
         let firm = self.organization(organization)?.firm.as_deref()?;
         self.enterprises.site_goods(&self.enterprise_opening, firm)
     }
 
     pub fn organization_relations(&self, organization: &str) -> Vec<String> {
         let Some(org) = self.organization(organization) else { return Vec::new() };
-        let manager = self.organization_can_manage(organization, &self.player);
+        let manager = self.org_can_operate(organization, &self.player);
         let local = self.player_current_place() == Some(&org.place);
         let mut relations = Vec::new();
         for other in self.organizations() {
@@ -323,7 +323,7 @@ impl InitialWorld {
     pub(crate) fn can_take_organization_job(&self, person: &str, job: &Job) -> bool {
         let Some(id) = self.work_opening.organization(&job.employer) else { return false };
         !self.enterprises.stopped.contains(&job.employer)
-            && !self.organization_can_manage(id, person)
+            && !self.org_can_operate(id, person)
             && (self.work_opening.market_employer(&job.employer) || self.enterprise_opening.has_firm(&job.employer)
                 || self.merchant_needs_worker(&job.employer))
             && !self.character_action_busy(person)
@@ -549,7 +549,7 @@ mod tests {
         assert_eq!(world.completed_firm_work("firm:opening_paris_workshop", 1).unwrap()[0].worker, world.player);
         assert!(world.organization_relations(office).iter().any(|line| line.contains("岗位介绍")));
         assert!(world.organization_site_goods(firm).is_none());
-        assert!(!world.organization_can_manage(firm, &world.player));
+        assert!(!world.org_can_operate(firm, &world.player));
         world.advance_migrated_domains(22 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         assert!(world.organization_events(firm).all(|e| e.action != OrganizationAction::MaterialDelivery));
         world.book_work().unwrap();

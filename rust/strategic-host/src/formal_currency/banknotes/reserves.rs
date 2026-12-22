@@ -56,7 +56,7 @@ impl Specie {
 
 impl Book {
     #[cfg(test)]
-    pub(in crate::formal_bootstrap) fn reserve_totals(&self) -> (i64, i64, i64, i64, i64, i64) {
+    pub(in crate::formal_bootstrap) fn reserve_totals(&self, ledger: &crate::formal_ledger::Ledger) -> (i64, i64, i64, i64, i64, i64) {
         let issued = self.issuers.values().map(|b| b.subscribed.total()).sum();
         let redeemed = self.issuers.values().map(|b| b.paid_out.total()).sum();
         let shipped = self
@@ -75,13 +75,13 @@ impl Book {
         let banks = self
             .holders
             .iter()
-            .filter(|(id, _)| id.starts_with("firm:private_bank:"))
+            .filter(|(id, _)| ledger.private_bank_owners().any(|bank| bank == id.as_str()))
             .map(|(_, w)| w.notes.values().sum::<i64>())
             .sum();
         let people = self
             .holders
             .iter()
-            .filter(|(id, _)| !id.starts_with("firm:private_bank:"))
+            .filter(|(id, _)| !ledger.private_bank_owners().any(|bank| bank == id.as_str()))
             .map(|(_, w)| w.notes.values().sum::<i64>())
             .sum();
         (issued, redeemed, shipped, drawn, banks, people)

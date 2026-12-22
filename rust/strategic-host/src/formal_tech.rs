@@ -328,7 +328,7 @@ impl InitialWorld {
             return Err(invalid("research organization has closed"));
         }
         if !self.player_alive() || !(self.serves_government(owner, &self.player)
-            || self.organization_can_manage(owner, &self.player)) {
+            || self.org_can_operate(owner, &self.player)) {
             return Err(invalid("research orders require a serving officer or the organization's manager"));
         }
         Ok(owner)

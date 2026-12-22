@@ -31,7 +31,7 @@ impl InitialWorld {
             PrivateFinanceOrder::WindDown { bank } => bank.as_str(),
             _ => return Err(super::invalid("此项业务须由相应账户持有人办理")),
         };
-        if !self.player_alive() || !self.organization_can_manage(organization, &self.character().id) {
+        if !self.player_alive() || !self.org_can_act(organization, &self.character().id, crate::org_core::OrgAction::BorrowOrTransferAsset) {
             return Err(super::invalid("仅企业当前所有人或经理可以办理此项业务"));
         }
         self.apply_private_finance_order(order)

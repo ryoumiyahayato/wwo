@@ -95,7 +95,7 @@ impl InitialWorld {
         if let Some(owner) = self.appointed_government() {
             owners.insert(owner);
         }
-        // organization_can_manage follows commissioned branches back to their
+        // org_can_operate follows commissioned branches back to their
         // sponsor and observes changes in equity, management and insolvency.
         for org in self.organizations().filter(|o| o.firm.is_some()) {
             let Some(operator) = self.finance.private_credit.active_operator(&org.id) else {

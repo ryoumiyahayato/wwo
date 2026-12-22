@@ -5,6 +5,14 @@ use super::*;
 pub enum Actor<'a> {
     Player(&'a str),
     Person(&'a str),
+    Mandate(OperatingMandate<'a>),
+}
+
+/// A currently verified formal operating appointment, scoped to the organization.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct OperatingMandate<'a> {
+    pub(crate) person: &'a str,
+    pub(crate) organization: &'a OrgId,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -124,7 +132,11 @@ impl Organizations {
             org.status(),
             Status::Reorganizing { .. } | Status::Listed { .. }
         ) || org.paralyzed.is_some();
-        let exec = is_executive(actor, org);
+        let delegated = matches!(actor, Actor::Mandate(m) if !m.person.is_empty()
+            && m.organization == org_id && matches!(action,
+                OrgAction::Operate | OrgAction::ManageStandingRoute | OrgAction::BorrowOrTransferAsset));
+        // The scoped mandate cannot confer a succession, withdrawal or parent right.
+        let exec = is_executive(actor, org) || delegated;
         let opposition = is_opposition_leader(actor, org);
         let direct_parent_exec = self.is_direct_parent_executive(actor, org);
         let higher_ancestor_exec = self.is_higher_ancestor_executive(actor, org);

@@ -444,7 +444,7 @@ impl InitialWorld {
 
     fn represents_event_party(&self, organization: &str, actor: &str) -> bool {
         self.serves_government(organization, actor)
-            || self.organization_can_manage(organization, actor)
+            || self.org_can_operate(organization, actor)
             || self.civic_leader(organization) == Some(actor)
             || self.active_coordinator(organization) == Some(actor)
     }
@@ -454,7 +454,7 @@ impl InitialWorld {
             Effect::Record => false,
             Effect::Procurement { organization, .. } => {
                 // The command spends the firm's account, not the observer's personal cash.
-                self.organization_can_manage(organization, actor)
+                self.org_can_operate(organization, actor)
                     && self.organization(organization).is_some_and(|org| {
                         org.firm.as_deref().and_then(|firm| self.ledger.default_account(firm))
                             .is_some_and(|account| Some(account.account_id) == org.account.as_deref())

@@ -202,7 +202,7 @@ impl PrivateCredit {
     pub(crate) fn withdrawal_capacity(&self, ledger: &Ledger, bank: &str, owner: &str) -> i64 {
         let row = &self.banks[bank];
         if matches!(row.status, BankStatus::Insolvent | BankStatus::Closed | BankStatus::WindingDown) { return 0; }
-        let cash = ledger.default_account(&row.owner()).unwrap().cash;
+        let cash = row.balance(ledger).unwrap().cash;
         let others = row.withdrawal_requests.values().sum::<i64>() - row.withdrawal_requests.get(owner).copied().unwrap_or(0);
         let mut lo = 0;
         let mut hi = row.deposits.get(owner).copied().unwrap_or(0);
@@ -252,7 +252,7 @@ impl PrivateCredit {
         let row = &self.banks[bank];
         if row.status == BankStatus::Closed {
             // Late estate recoveries belong first to depositors who suffered a haircut.
-            let cash = ledger.default_account(&row.owner()).unwrap().available;
+            let cash = row.balance(ledger).unwrap().available;
             let claims = row.deposit_haircut_claims.clone();
             let from = row.account.clone();
             for (owner, amount) in apportion(&claims, cash) {
@@ -273,7 +273,7 @@ impl PrivateCredit {
             self.banks.get_mut(bank).unwrap().status = BankStatus::WindingDown;
         }
         let row = &self.banks[bank];
-        let balance = ledger.default_account(&row.owner()).unwrap();
+        let balance = row.balance(ledger).unwrap();
         let cash = balance.cash;
         let winding = row.status == BankStatus::WindingDown;
         let outstanding = self.loans.values().any(|l| l.order.lender == bank && !l.closed)
@@ -317,7 +317,7 @@ impl PrivateCredit {
         let minute = ledger.last_minute().max(day * MINUTES_PER_DAY);
         let row = &self.banks[bank];
         if row.status != BankStatus::Closed || row.deposit_haircuts != 0 { return Ok(()); }
-        let cash = ledger.default_account(&row.owner()).unwrap().available;
+        let cash = row.balance(ledger).unwrap().available;
         if cash == 0 { return Ok(()); }
         let from = row.account.clone();
         let mut shares = BTreeMap::new();

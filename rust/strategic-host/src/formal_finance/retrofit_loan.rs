@@ -458,7 +458,7 @@ impl InitialWorld {
                 return None;
             }
             bank.check_reserve(&self.ledger).ok()?;
-            let balance = self.ledger.default_account(&bank.owner())?;
+            let balance = bank.balance(&self.ledger)?;
             let used: i64 = credit
                 .loans()
                 .filter(|l| !l.closed && l.order.lender == *id && l.order.borrower == org)

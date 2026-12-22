@@ -157,7 +157,8 @@ impl WageClaims {
             let mut cohort_unit = None;
             if let Some((unit, members)) = Job::volunteer_terms(&claim.job) {
                 let army = military.get(unit).ok_or_else(|| invalid("payroll for missing military unit"))?;
-                let is_fund = claim.employer == crate::org_core::military_fund(&army.organization);
+                let is_fund = claim.employer == army.organization.as_str()
+                    && ledger.org_account(&army.organization).is_some_and(|row| row.account_id == claim.from);
                 if army.organization.as_str() != unit || (!is_fund && !ledger.treasuries().any(|s| s == claim.employer)) {
                     return Err(invalid("unregistered military payroll employer"));
                 }

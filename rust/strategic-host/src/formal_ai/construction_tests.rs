@@ -97,7 +97,7 @@ fn ai_cross_district_construction_completes_and_produces_at_destination() {
     let plant = completed.economy.as_ref().unwrap().plant.clone();
     assert_eq!(world.industrial_plants().count(), starting_plants + 1);
     assert_eq!(world.organization(&plant.organization()).unwrap().place, DESTINATION);
-    assert!(world.organization_can_manage(&plant.organization(), &manager));
+    assert!(world.org_can_operate(&plant.organization(), &manager));
     assert_ne!(plant.district_id, world.administrative_opening.places[HOME]);
     assert_eq!(plant.labor_pool, world.residence_unit_at(DESTINATION).unwrap());
     assert_eq!(plant.daily_capacity, 2);
@@ -133,7 +133,7 @@ fn ai_cross_district_construction_completes_and_produces_at_destination() {
     let saved = world.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
     assert_eq!(restored.snapshot(), saved);
-    assert!(restored.organization_can_manage(&plant.organization(), &manager));
+    assert!(restored.org_can_operate(&plant.organization(), &manager));
 
     // A removed plant keeps its production history, but its current map capacity
     // must match an otherwise identical world where that plant is disabled.

@@ -213,7 +213,7 @@ impl InitialWorld {
             let economy = record.economy.as_ref().unwrap();
             if self.administration().get(economy.plant.district_id).is_some_and(|s| s.contested) { continue; }
             let sponsor = self.organization(&record.project.organization).expect("construction sponsor");
-            let Some(actor) = sponsor.principal().filter(|actor| self.organization_can_manage(&sponsor.id, actor))
+            let Some(actor) = sponsor.principal().filter(|actor| self.org_can_operate(&sponsor.id, actor))
                 .map(str::to_owned) else { continue };
             self.change_enterprise_construction(&actor, &id, ConstructionPhase::Building, ConstructionPhase::Completed)?;
         }
@@ -230,6 +230,7 @@ impl InitialWorld {
         }
         self.ledger.open_firm(&economy.plant.firm(), &economy.plant.account(), 0)?;
         crate::formal_enterprise::Line::register(&mut self.enterprises.lines, &economy.plant)?;
+        self.register_civil_org(&organization)?;
         self.runtime_organizations.insert(organization.id.clone(), organization);
         Ok(())
     }

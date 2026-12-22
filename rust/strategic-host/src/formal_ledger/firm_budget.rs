@@ -130,7 +130,7 @@ impl Ledger {
         let mut active = BTreeMap::<String, BTreeMap<String, String>>::new();
         for (firm, operator, owner) in roster {
             let Some(balance) = self.default_account(&owner) else { continue };
-            if self.accounts[balance.account_id].role != "r1_firm" { continue; }
+            if !self.accounts[balance.account_id].firm_role() { continue; }
             let sites = active.entry(balance.account_id.into()).or_default();
             if sites.insert(firm, operator).is_some() { return Err(invalid("duplicate operating site")); }
         }
@@ -349,7 +349,7 @@ impl Ledger {
         let mut date = None;
         for (payer, wallet) in &book.0 {
             let account = self.accounts.get(payer).ok_or_else(bad)?;
-            if account.role != "r1_firm" || account.denomination != CURRENCY
+            if !account.firm_role() || account.denomination != CURRENCY
                 || !(0..=MAX_AMOUNT).contains(&wallet.wages) || wallet.sites.is_empty()
                 || !(0..=MAX_AMOUNT / MINUTES_PER_DAY).contains(&wallet.day)
                 || *date.get_or_insert(wallet.day) != wallet.day {

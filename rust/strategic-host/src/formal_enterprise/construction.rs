@@ -178,7 +178,7 @@ impl InitialWorld {
 
     fn construction_mandate(&self, actor: &str, organization: &str) -> io::Result<(&str, &str)> {
         self.construction_enterprise(organization)
-            .filter(|_| self.organization_can_manage(organization, actor))
+            .filter(|_| self.org_can_operate(organization, actor))
             .ok_or_else(|| invalid("construction requires an authorized enterprise manager and site"))
     }
 

@@ -83,7 +83,7 @@ impl Ledger {
             return Err(invalid("freight sale exceeds or conflicts with destination order"));
         }
         let seller = self.default_account(seller).map(|balance| balance.account_id.to_owned())
-            .filter(|id| matches!(self.accounts[id].role.as_str(), PERSONAL_ROLE | "r1_firm"))
+            .filter(|id| self.accounts[id].role == PERSONAL_ROLE || self.accounts[id].firm_role())
             .ok_or_else(|| invalid("missing destination order payee"))?;
         let leg = PaymentLeg { id: &format!("sale:{reference}"), from: &payer, to: &seller,
             amount, kind: "freight_sale", reference };

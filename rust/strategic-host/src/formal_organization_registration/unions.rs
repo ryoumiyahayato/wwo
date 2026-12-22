@@ -230,7 +230,7 @@ impl InitialWorld {
                         .unit_for_person(p)
                         .is_some_and(|unit| self.population.pool_in_scope(unit, &plant.labor_pool))
                         && !self.work.has_contract(p)
-                        && !self.organization_can_manage(&org.id, p)
+                        && !self.org_can_operate(&org.id, p)
                         && self.eligible_for_civil_work(p)
                 });
         }
@@ -283,6 +283,7 @@ impl InitialWorld {
             return Err(invalid("invalid union petition or conflicting workforce"));
         }
         self.create_organization_fund(&id)?;
+        self.register_civil_org(&org)?;
         self.runtime_organizations.insert(id.clone(), org);
         self.organization_members.labor_unions.insert(id.clone(), union);
         Ok(id)

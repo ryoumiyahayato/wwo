@@ -190,7 +190,7 @@ impl Ledger {
             let mut roles = BTreeMap::new();
             for r in prefix {
                 for (id, incoming) in [(&*r.from, false), (&*r.to, true)] {
-                    let firm = *roles.entry(id).or_insert_with(|| self.accounts[id].role == "r1_firm");
+                    let firm = *roles.entry(id).or_insert_with(|| self.accounts[id].firm_role());
                     if firm {
                         firms.entry(id.into()).or_default().record(&r.receipt(), &r.kind, &r.reference, incoming);
                     }
@@ -384,7 +384,7 @@ impl Ledger {
             return Err(bad());
         }
         for (id, summary) in &c.firms {
-            let account = self.accounts.get_mut(id).filter(|a| a.role == "r1_firm").ok_or_else(bad)?;
+            let account = self.accounts.get_mut(id).filter(|a| a.firm_role()).ok_or_else(bad)?;
             if summary.last_dividend.is_some_and(|m| !(0..c.cutoff).contains(&m))
                 || [&summary.operating, &summary.subsidy].iter().any(|rows| {
                     rows.len() > (2 * REVIEW_DAYS) as usize
@@ -398,7 +398,7 @@ impl Ledger {
         for (org, (from, to, capital, minute)) in &c.partnerships {
             if org.is_empty() || !(0..c.cutoff).contains(minute) || !(1..=MAX_AMOUNT).contains(capital)
                 || !self.accounts.get(from).is_some_and(|a| a.role == PERSONAL_ROLE)
-                || !self.accounts.get(to).is_some_and(|a| a.role == "r1_firm") {
+                || !self.accounts.get(to).is_some_and(|a| a.firm_role()) {
                 return Err(bad());
             }
         }
@@ -467,7 +467,7 @@ impl Ledger {
         }
         let prepared = live.opening.take().filter(|p| p.previous == carry.cutoff && p.cutoff == cutoff
             && p.end == end && p.roles.iter().all(|(id, firm)| self.accounts.get(id)
-                .is_some_and(|a| (a.role == "r1_firm") == *firm)));
+                .is_some_and(|a| (a.firm_role()) == *firm)));
         let summarized = prepared.is_some();
         if let Some(prefix) = prepared {
             carry.firms = prefix.firms;
@@ -527,7 +527,7 @@ impl Ledger {
             }
             if !summarized && index < end && r.minute >= carry.cutoff {
                 for (id, incoming) in [(&*r.from, false), (&*r.to, true)] {
-                    if self.accounts[id].role == "r1_firm" {
+                    if self.accounts[id].firm_role() {
                         carry.firms.entry(id.into()).or_default().record(&r.receipt(), &r.kind, &r.reference, incoming);
                     }
                 }

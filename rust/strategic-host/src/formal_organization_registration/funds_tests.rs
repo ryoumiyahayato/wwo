@@ -166,7 +166,7 @@ fn capital_subscription_and_resale_move_real_cash_and_only_existing_units() {
     assert_eq!(world.ledger.default_account(&firm).unwrap().cash, initial + 12);
     assert_eq!(world.organization_fund(LONDON).unwrap().cash, 18);
     assert_eq!(world.organization_capital(LONDON, SHOP), 12);
-    assert!(!world.organization_can_manage(SHOP, &london));
+    assert!(!world.org_can_operate(SHOP, &london));
     conserved(&world, before);
 
     let sale = OrganizationCapitalTrade {

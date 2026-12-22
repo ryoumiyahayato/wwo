@@ -1,7 +1,7 @@
 //! Local, immediate delivery to a funded activity. There is no pending order,
 //! second cash balance or reusable stock after the lot has been issued.
 use super::{
-    funds::{fund_account, fund_owner, reference},
+    funds::{fund_account, reference},
     lifecycle::{network_key, CivicState},
     InitialWorld, OrganizationRole,
 };
@@ -227,7 +227,6 @@ impl InitialWorld {
         if self.organization_fund(id).is_none_or(|f| f.available < quote.amount_centimes) {
             return Err(invalid("insufficient available organization funds"));
         }
-        let owner = fund_owner(id);
         let unit = unit.to_owned();
         let minute = self.clock.snapshot().total_minutes;
         let receipt = OrganizationProcurement { minute, quote, usage, settled_amount: None };
@@ -238,7 +237,7 @@ impl InitialWorld {
         }
         let q = &receipt.quote;
         self.macro_economy.sell_existing_stock(&unit, &q.market, offer, q.unit_centimes, |amount| {
-            self.ledger.buy_from_market(&owner, &q.market, &reference, amount, minute)
+            self.ledger.buy_for_org_fund(&q.organization, &q.market, &reference, amount, minute)
         })?;
         Ok(self.organization_members.procurements.entry(order.into()).or_insert(receipt))
     }
@@ -310,7 +309,7 @@ impl InitialWorld {
         for id in self.ledger.organization_fund_ids() {
             if self
                 .ledger
-                .personal_receipts(&fund_owner(id))
+                .org_fund_receipts(&crate::formal_bootstrap::market_party::OrgId::new(id)?)
                 .any(|p| !p.incoming && p.kind == "purchase" && !recorded.contains(p.id))
             {
                 return Err(invalid("missing organization goods receipt"));

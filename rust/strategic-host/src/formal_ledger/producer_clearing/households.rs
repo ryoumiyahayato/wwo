@@ -184,7 +184,7 @@ impl Ledger {
             "wage" => WORKERS,
             _ => return Err(invalid("invalid household distribution")),
         };
-        if !self.accounts.get(account).is_some_and(|a| a.role == "r1_firm" && a.denomination == CURRENCY) {
+        if !self.accounts.get(account).is_some_and(|a| a.firm_role() && a.denomination == CURRENCY) {
             return Err(invalid("missing private operating account"));
         }
         let id = format!("private-{kind}:{site}:{minute}");

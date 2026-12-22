@@ -139,7 +139,7 @@ mod tests {
         let cash = world.balance().unwrap().cash;
         let before = world.macro_economy.markets()[LONDON].commodities["coal"].inventory;
         assert!(world.order_at_counter(SHOP, "coal", total + 1).is_err());
-        assert!(!world.organization_can_manage(SHOP, &world.player));
+        assert!(!world.org_can_operate(SHOP, &world.player));
         world.order_at_counter(SHOP, "coal", total).unwrap();
         assert_eq!(world.balance().unwrap().reserved, total);
         assert_eq!(world.macro_economy.markets()[LONDON].commodities["coal"].inventory, before);
@@ -373,7 +373,7 @@ impl InitialWorld {
     pub fn set_counter_open(&mut self, shop: &str, open: bool) -> io::Result<()> {
         let org = self.organization(shop).filter(|org| org.is_merchant())
             .ok_or_else(|| invalid("没有该门市。"))?;
-        if !self.organization_can_manage(shop, &self.player) || self.player_current_place() != Some(&org.place) {
+        if !self.org_can_operate(shop, &self.player) || self.player_current_place() != Some(&org.place) {
             return Err(invalid("须由在场经营人调整接单。"));
         }
         if open { self.counters.closed.remove(shop); } else { self.counters.closed.insert(shop.into()); }

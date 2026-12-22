@@ -55,7 +55,7 @@ impl InitialWorld {
                 let offer = self.character_actions.offers.get(offer).ok_or_else(|| invalid("unknown equity offer"))?;
                 let equity = self.enterprises.equity.get(&offer.organization);
                 if offer.investor != actor || offer.accepted_action.is_some() || !self.local_to_enterprise(actor, &offer.organization)
-                    || !self.organization_can_manage(&offer.organization, &offer.seller)
+                    || !self.org_can_operate(&offer.organization, &offer.seller)
                     || equity.is_some_and(|e| e.shares.get(&offer.seller).copied().unwrap_or(0) < offer.shares_bps) {
                     return Err(invalid("equity offer lacks live owner consent or sufficient shares"));
                 }
@@ -248,7 +248,9 @@ impl InitialWorld {
                     capital: r.quote.capital, plant };
                 self.enterprises.equity.insert(w.plant.organization(), EnterpriseEquity {
                     shares: BTreeMap::from([(r.actor.clone(), BP)]), manager: r.actor.clone() });
-                self.runtime_organizations.insert(w.plant.organization(), Organization::runtime_workshop(&w));
+                let identity = Organization::runtime_workshop(&w);
+                self.register_civil_org(&identity)?;
+                self.runtime_organizations.insert(w.plant.organization(), identity);
                 crate::formal_enterprise::Line::register(&mut self.enterprises.lines, &w.plant)?;
                 self.enterprises.workshops.insert(w.plant.firm(), w);
             }
@@ -339,7 +341,7 @@ impl InitialWorld {
         amount: i64, shares_bps: u16) -> io::Result<u64> {
         let org = self.organization(organization).ok_or_else(|| invalid("unknown enterprise"))?;
         let owned = self.enterprises.equity.get(organization).map_or(BP, |e| e.shares.get(seller).copied().unwrap_or(0));
-        if org.kind != OrganizationKind::Enterprise || !self.organization_can_manage(organization, seller)
+        if org.kind != OrganizationKind::Enterprise || !self.org_can_operate(organization, seller)
             || !self.local_to_enterprise(seller, organization) || !self.local_to_enterprise(investor, organization)
             || self.enterprises.equity.get(organization).is_none() && (org.principal().map(|p| self.estate_owner(p)) != Some(seller)
                 || self.ledger.payment_minute(&format!("partnership:{organization}")).is_some())
@@ -356,7 +358,7 @@ impl InitialWorld {
     }
     pub fn enterprise_equity(&self, organization: &str) -> Option<&EnterpriseEquity> { self.enterprises.equity.get(organization) }
     pub fn distribute_character_dividend(&mut self, actor: &str, organization: &str, amount: i64) -> io::Result<()> {
-        if !self.organization_can_manage(organization, actor) { return Err(invalid("dividend requires enterprise management")); }
+        if !self.org_can_operate(organization, actor) { return Err(invalid("dividend requires enterprise management")); }
         let org = self.organization(organization).unwrap();
         let firm = org.firm.as_deref().unwrap();
         let equity = self.enterprises.equity.get(organization).ok_or_else(|| invalid("enterprise has no share register"))?;

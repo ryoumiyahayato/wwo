@@ -167,7 +167,7 @@ impl Ledger {
         &mut self, leg: PaymentLeg<'_>, minute: i64,
         checkout: impl FnOnce(&mut Self) -> io::Result<()>,
     ) -> io::Result<()> {
-        if leg.kind != "loan_issue" || !leg.from.starts_with("account:private_bank:")
+        if leg.kind != "loan_issue" || !self.accounts.get(leg.from).is_some_and(|a| a.role == "commercial_bank")
             || !leg.reference.starts_with("pm-order:") || self.factory.tracks(leg.from) {
             return Err(invalid("invalid retrofit lender"));
         }
@@ -249,7 +249,7 @@ impl Ledger {
             if !(1..=MAX_AMOUNT - business).contains(&row.surplus)
                 || !(0..=row.surplus).contains(&row.premium)
                 || self.payment(&row.reference).is_some()
-                || !self.accounts.get(&row.account).is_some_and(|a| a.role == "r1_firm" && a.denomination == CURRENCY)
+                || !self.accounts.get(&row.account).is_some_and(|a| a.firm_role() && a.denomination == CURRENCY)
             {
                 return Err(invalid("invalid or already paid private plant invoice"));
             }

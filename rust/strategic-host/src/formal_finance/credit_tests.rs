@@ -15,14 +15,14 @@ fn private_credit_resolution_freezes_character_management_and_dividends() {
     world.enterprises.equity.insert(BORROWER.into(), crate::formal_enterprise::EnterpriseEquity {
         manager: owner.clone(), shares: BTreeMap::from([(owner.clone(), 10_000)]),
     });
-    assert!(world.organization_can_manage(BORROWER, &owner));
+    assert!(world.org_can_operate(BORROWER, &owner));
     world.request_enterprise_loan(terms("rights", BORROWER, 1_000)).unwrap();
     // Exercise authority at each state independently of the default timer.
     for status in [EnterpriseStatus::Administration, EnterpriseStatus::Acquired,
         EnterpriseStatus::Liquidating, EnterpriseStatus::Closed] {
         world.finance.private_credit.sites.get_mut(BORROWER).unwrap().status = status;
         let prior = world.ledger.snapshot();
-        assert!(!world.organization_can_manage(BORROWER, &owner));
+        assert!(!world.org_can_operate(BORROWER, &owner));
         assert!(world.distribute_character_dividend(&owner, BORROWER, 1).is_err());
         assert!(world.offer_character_equity(&owner, INVESTOR, BORROWER, 1, 1).is_err());
         assert_eq!(world.ledger.snapshot(), prior);

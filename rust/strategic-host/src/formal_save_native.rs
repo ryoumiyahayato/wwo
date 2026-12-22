@@ -12,8 +12,20 @@ use crate::{
 };
 
 #[derive(Deserialize)]
+#[serde(try_from = "Value")]
+pub(crate) struct WorldSnapshot(WorldSnapshotData);
+
+impl TryFrom<Value> for WorldSnapshot {
+    type Error = io::Error;
+    fn try_from(mut value: Value) -> io::Result<Self> {
+        crate::org_core::Holdings::restore_ledger_aliases(&mut value)?;
+        serde_json::from_value(value).map(Self).map_err(io::Error::other)
+    }
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct WorldSnapshot {
+struct WorldSnapshotData {
     #[serde(default)]
     regime: Option<regime::RegimeState>,
     #[serde(default)]
@@ -104,6 +116,10 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     armies: army::ArmyBook,
     #[serde(default)]
+    org_registry: Option<crate::org_core::Organizations>,
+    #[serde(default)]
+    mineral_labor_spent: BTreeMap<AdminId, f64>,
+    #[serde(default)]
     resource_hoards: Option<serde_json::Value>,
     #[serde(default)]
     navy: Option<navy::NavyBook>,
@@ -181,8 +197,12 @@ impl InitialWorld {
             "navy": self.navy,
             "land_battle_history": self.land_battle_history,
         });
+        snapshot["org_registry"] = serde_json::json!(&self.org_registry);
         snapshot["mineral_version"] = serde_json::json!(1);
         snapshot["minerals"] = serde_json::json!(self.minerals().snapshot());
+        if !self.intraday.mineral_labor_spent.is_empty() {
+            snapshot["mineral_labor_spent"] = serde_json::json!(&self.intraday.mineral_labor_spent);
+        }
         if !self.resource_hoards.is_empty() {
             snapshot["resource_hoards"] = serde_json::json!(&self.resource_hoards);
         }
@@ -222,6 +242,7 @@ impl WorldBootstrap {
 
     pub(crate) fn restore_using_opening(&self, saved: WorldSnapshot, written_access: Option<bool>,
         base: Option<(MarketLayout, Arc<Value>)>) -> io::Result<InitialWorld> {
+        let WorldSnapshot(saved) = saved;
         // Reconstruct firms and their subscription centers with the saved layout.
         // restore_local still validates the complete key set, units and stocks.
         let layout = MarketLayout::from_centers(|id| saved.local_markets.as_ref().is_some_and(|m| m.contains_key(id)));
@@ -382,6 +403,22 @@ impl WorldBootstrap {
             world.enterprises.industry_materials_milli = Some(stocks);
         }
         world.restore_registered_collectives()?;
+        world.armies = saved.armies;
+        let legacy_organizations = world.armies.legacy_organizations.take();
+        world.org_registry = match (saved.org_registry, legacy_organizations) {
+            (Some(_), Some(_)) => return Err(invalid("duplicate formal organization registries")),
+            (Some(rows), None) | (None, Some(rows)) => rows,
+            (None, None) => Default::default(),
+        };
+        world.org_registry.restore_holdings(&world.ledger)?;
+        world.org_registry.validate_registered_rows()?;
+        world.restore_civil_org_registry()?;
+        if saved.mineral_labor_spent.iter().any(|(&district, &hours)|
+            world.administration().get(district).is_none() || !hours.is_finite() ||
+            hours <= 0. || hours.fract() != 0. || hours > super::MAX_AMOUNT as f64) {
+            return Err(invalid("invalid booked mineral labor"));
+        }
+        world.intraday.mineral_labor_spent = saved.mineral_labor_spent;
         world.restore_research(saved.technology)?;
         world.validate_method_technology()?;
         let booked_technology = world.booked_transport_technology(battle_changes());
@@ -418,7 +455,6 @@ impl WorldBootstrap {
                 }
             }
         }
-        world.armies = saved.armies;
         if let Some(navy) = saved.navy { world.navy = navy; }
         world.service = ServiceRoster::restore(saved.service, &world.population, |target|
             world.armies.contains_target(target) || known_service_target(target))?;

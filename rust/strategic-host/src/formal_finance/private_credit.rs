@@ -1,7 +1,7 @@
 //! Funded private credit. All amounts are minor units; quantities use thousandths.
 //! Policy constants are bounded simulation assumptions, not historical bank ratios.
 use super::{fraction, invalid, BP, MINUTES_PER_DAY};
-use crate::formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT};
+use crate::{formal_bootstrap::market_party::OrgId, formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT}};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 
@@ -65,11 +65,15 @@ impl CommercialBank {
         let requests: i64 = self.withdrawal_requests.values().sum();
         requests + self.policy.minimum_cash.max(ceil_fraction(self.deposit_total() - requests, i64::from(self.policy.reserve_bp), BP))
     }
-    pub(crate) fn owner(&self) -> String { format!("firm:private_bank:{}", self.organization) }
+    pub(crate) fn owner(&self) -> String { self.organization.clone() }
+    pub(super) fn balance<'a>(&self, ledger: &'a Ledger) -> Option<crate::formal_ledger::Balance<'a>> {
+        ledger.org_account(&OrgId::new(self.organization.as_str()).ok()?)
+            .filter(|row| row.account_id == self.account)
+    }
     fn hold(&self) -> String { format!("private_credit:reserve:{}", self.organization) }
 
     pub(super) fn check_reserve(&self, ledger: &Ledger) -> io::Result<()> {
-        let balance = ledger.default_account(&self.owner()).ok_or_else(|| invalid("bank account missing"))?;
+        let balance = self.balance(ledger).ok_or_else(|| invalid("bank account missing"))?;
         if balance.account_id != self.account || !ledger.can_refresh_reserve(&self.hold(), &self.account) {
             return Err(invalid("inconsistent bank reserve hold"));
         }
@@ -471,8 +475,7 @@ impl PrivateCredit {
     }
     pub(crate) fn register_bank(&mut self, ledger: &mut Ledger, org: &str, policy: BankPolicy) -> io::Result<()> {
         if !policy.valid() || self.banks.contains_key(org) { return Err(invalid("invalid or duplicate commercial bank")); }
-        let account = format!("account:private_bank:{org}");
-        ledger.open_private_bank(org)?;
+        let account = ledger.open_private_bank(org)?;
         self.banks.insert(org.into(), CommercialBank { organization: org.into(), account, policy, capital_paid: 0,
             interest_received: 0, remittance_fees: 0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
             withdrawal_batch: 0,
@@ -484,7 +487,7 @@ impl PrivateCredit {
         let (portfolio, overdue) = self.portfolio(bank);
         let impaired = portfolio > 0 && overdue * 10_000 > portfolio * 2_500;
         let row = &self.banks[bank];
-        let balance = ledger.default_account(&row.owner()).ok_or_else(|| invalid("bank account missing"))?;
+        let balance = row.balance(ledger).ok_or_else(|| invalid("bank account missing"))?;
         let cash = balance.cash;
         let hold = row.hold();
         // Reserve is recomputed only inside bank operations; other buyers cannot spend it.
@@ -560,7 +563,7 @@ impl PrivateCredit {
         let own_exposure: i64 = self.loans.values().filter(|l| l.order.borrower == order.borrower && l.order.lender == order.lender && !l.closed)
             .map(|l| l.remaining_principal).sum();
         bank.check_reserve(ledger)?;
-        let balance = ledger.default_account(&bank.owner()).unwrap();
+        let balance = bank.balance(ledger).unwrap();
         let limit = bank.single_borrower_limit();
         if own_exposure + self.retrofit_exposure(&order.lender, &order.borrower) + order.principal > limit
             || collateral.is_some_and(|value| exposure + order.principal > fraction(value, COLLATERAL_LENDING_BP, BP))

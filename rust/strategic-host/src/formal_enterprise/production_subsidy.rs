@@ -11,7 +11,7 @@ impl Ledger {
         // the first transfer funds the second. Preflight its entire destination
         // and ID before paying, and reject replay before touching physical stock.
         if center.is_empty() || reference.is_empty() || !(1..=MAX_AMOUNT).contains(&loss)
-            || self.accounts.get(firm).is_none_or(|a| a.role != "r1_firm" || a.denomination != CURRENCY)
+            || self.accounts.get(firm).is_none_or(|a| !a.firm_role() || a.denomination != CURRENCY)
             || self.accounts.get(SOURCE).is_none_or(|a| a.denomination != CURRENCY || a.balance > MAX_AMOUNT - loss)
             || [&grant, &cost].iter().any(|id| self.transaction_indexes.contains_key(*id) || self.money.ids.contains(*id))
         {

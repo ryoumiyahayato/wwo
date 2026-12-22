@@ -111,7 +111,7 @@ fn failed_entry_payment_removes_the_new_account_and_does_not_consume_an_id() {
         .register_civic_network("wrong", CivicRegistration { kind: OrganizationKind::Government, ..reg }, signers)
         .is_err());
     assert!(world.organization(&id).is_none() && world.civic_registration(&key).is_none());
-    assert!(world.ledger.default_account(&fund_owner(&id)).is_none());
+    assert!(world.ledger.default_account(&id).is_none());
     assert!(world.ledger.snapshot() == before);
 }
 

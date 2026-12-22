@@ -165,8 +165,7 @@ impl InitialWorld {
             } else {
                 100
             };
-            self.armies
-                .military_organizations
+            self.org_registry
                 .amend(&unit, Amendment::Openness(Percent::new(open)?))?;
         }
         if order.posture == ArmyPosture::Defend {
@@ -199,7 +198,7 @@ impl InitialWorld {
         let Some(parent) = self.armies.units.get(id)
             .and_then(|army| self.military_organization(&army.organization))
             .and_then(|unit| unit.parent())
-            .and_then(|home| self.armies.military_organizations.live(home).ok())
+            .and_then(|home| self.org_registry.live(home).ok())
         else { return Vec::new() };
         (0..parent.factions().len())
             .filter(|&slot| slot != parent.ruling_faction())
@@ -305,7 +304,7 @@ impl InitialWorld {
 
     fn can_fill_ruling(&self, id: &str) -> io::Result<usize> {
         let unit = &self.armies.units[id].organization;
-        let org = self.armies.military_organizations.live(unit)?;
+        let org = self.org_registry.live(unit)?;
         if !matches!(org.executive(), None | Some(Leader::Temporary { .. })) {
             return Err(invalid("an occupied permanent seat may not be overwritten"));
         }
@@ -314,7 +313,7 @@ impl InitialWorld {
 
     fn assign_player_executive(&mut self, id: &str, slot: usize) -> io::Result<()> {
         let unit = &self.armies.units[id].organization;
-        self.armies.military_organizations.engage(
+        self.org_registry.engage(
             unit,
             slot,
             Engagement::Enter,
@@ -322,8 +321,7 @@ impl InitialWorld {
             &[],
             Default::default,
         )?;
-        self.armies
-            .military_organizations
+        self.org_registry
             .replace_with_player(unit, slot)?;
         self.service
             .duties
@@ -347,9 +345,7 @@ impl InitialWorld {
             || self
                 .player_field_duty()
                 .is_some_and(|d| d.condition != DutyCondition::Active)
-            || self
-                .armies
-                .military_organizations
+            || self.org_registry
                 .live(&unit)?
                 .charter()
                 .openness
@@ -422,7 +418,7 @@ impl InitialWorld {
             return Err(invalid("service day already claimed or not yet completed"));
         }
         let origin = &self.armies.units[id].organization;
-        let unit = self.armies.military_organizations.live(origin)?;
+        let unit = self.org_registry.live(origin)?;
         let parent = unit
             .parent()
             .cloned()
@@ -437,7 +433,7 @@ impl InitialWorld {
         // Scenario tuning: 5 points per credited day, 0..10 from the weighted
         // unit mood and 5 from an active wage breach. Calls cannot farm days.
         let increment = Percent::new(5 + (resentment / 10) as u8 + 5 * u8::from(arrears))?;
-        let demand = self.armies.military_organizations.advance(
+        let demand = self.org_registry.advance(
             &parent,
             slot,
             DemandKind::Power,
@@ -462,17 +458,13 @@ impl InitialWorld {
             return Err(invalid("active local service required"));
         }
         let unit = self.armies.units[id].organization.clone();
-        let home = self
-            .armies
-            .military_organizations
+        let home = self.org_registry
             .live(&unit)?
             .parent()
             .cloned()
             .ok_or_else(|| invalid("independent unit"))?;
         let ruling = self.can_fill_ruling(id)?;
-        let demand = self
-            .armies
-            .military_organizations
+        let demand = self.org_registry
             .live(&home)?
             .demand(slot)
             .ok_or_else(|| invalid("no power claim"))?;
@@ -505,7 +497,7 @@ impl InitialWorld {
             ideology: 0,
             economic_leverage,
         }];
-        let result = self.armies.military_organizations.showdown(
+        let result = self.org_registry.showdown(
             &home,
             slot,
             &alignment,
@@ -589,7 +581,7 @@ impl InitialWorld {
             point,
             destination: None,
         };
-        let parent = self.armies.military_organizations.live(&old.organization)?;
+        let parent = self.org_registry.live(&old.organization)?;
         let government = parent.parent().map_or(old.government.as_str(), |p| p.as_str());
         let signer = if let Some(Leader::Historical { person, .. }) = parent.executive() {
             DesertionSigner::Executive { person: person.clone() }
@@ -628,9 +620,8 @@ impl InitialWorld {
             parent.charter(),
             parent.factions().to_vec(),
         )?;
-        self.armies.military_organizations.insert(shell, None)?;
-        self.armies
-            .military_organizations
+        self.org_registry.insert(shell, None)?;
+        self.org_registry
             .amend(&org, Amendment::Openness(Percent::new(5)?))?;
         self.service.release_named(&actor);
         self.service.enlist_named(

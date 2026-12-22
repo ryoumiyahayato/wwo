@@ -82,6 +82,7 @@ pub mod navy;
 pub use battle::{tactical_2d, WorldLandBattle};
 #[path = "formal_organization_registration.rs"]
 pub mod organization_registration;
+mod organization_registry;
 #[path = "formal_regime.rs"]
 pub mod regime;
 #[path = "formal_organization_activity.rs"]
@@ -451,6 +452,7 @@ pub struct InitialWorld {
     migration: migration::MigrationState,
     freight: freight::FreightBook,
     land_battle: Option<WorldLandBattle>,
+    pub(crate) org_registry: crate::org_core::Organizations,
     armies: army::ArmyBook,
     resource_hoards: crate::resource_layers::hoards_treasures::HoardBook,
     navy: navy::NavyBook,

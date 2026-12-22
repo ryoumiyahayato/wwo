@@ -255,11 +255,16 @@ impl Organizations {
 }
 
 impl Organizations {
-    /// Validate serialized military rows before gameplay can index a seat,
-    /// subtract percentages, or follow a restored parent chain.
-    pub(crate) fn validate_military_rows(&self) -> io::Result<()> {
+    /// Validate restored organizations before gameplay indexes seats or follows
+    /// parent chains. Retain the stronger checks for actual military ownership.
+    pub(crate) fn validate_registered_rows(&self) -> io::Result<()> {
         for (key, row) in &self.rows {
-            if row.id().as_str() != key || key.is_empty()
+            if row.status == Status::Closed && row.id().as_str() == key && !key.is_empty()
+                && row.owner == Owner::Independent && row.factions.is_empty()
+                && row.demands.iter().all(Option::is_none) && row.seats.is_none() {
+                continue;
+            }
+            if row.id().as_str() != key || key.is_empty() || key.starts_with("person:")
                 || !(2..=4).contains(&row.factions.len()) || row.ruling >= row.factions.len()
                 || row.paralyzed.is_some_and(|slot| slot >= row.factions.len())
                 || row.charter.openness.0 > 100
@@ -278,8 +283,17 @@ impl Organizations {
                 (Kind::MilitaryUnit, Owner::Parent{org,control}) if control.0 <= 100
                     && self.live(org)?.kind == Kind::CentralGovernment && row.treasury.as_ref() == Some(org) => (),
                 (Kind::MilitaryUnit, Owner::Independent) if row.treasury.is_none() => (),
-                _ => return Err(invalid("invalid restored military parent")),
+                (Kind::CentralGovernment | Kind::MilitaryUnit, _) =>
+                    return Err(invalid("invalid restored military parent")),
+                (Kind::ProvincialGovernment, Owner::Parent { org, control }) if control.0 <= 100
+                    && self.live(org)?.kind == Kind::CentralGovernment && row.treasury.as_ref() == Some(row.id()) => (),
+                (Kind::ProvincialGovernment, _) => return Err(invalid("invalid restored province parent")),
+                (_, Owner::Parent { control, .. }) if control.0 <= 100 => (),
+                (_, Owner::Person(person)) if person.starts_with("person:") && person.len() > "person:".len() => (),
+                (_, Owner::Independent) => (),
+                _ => return Err(invalid("invalid restored organization owner")),
             }
+            self.validate_hierarchy(row.id())?;
         }
         Ok(())
     }

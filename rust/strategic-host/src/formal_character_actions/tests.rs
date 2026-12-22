@@ -88,7 +88,7 @@ fn character_actions_real_workshop_equity_and_dividend_rights() {
     let id = complete_eventually(&mut world, &owner, CharacterAction::FoundWorkshop { name: "Worker candle workshop".into(), recipe, capital: 100 });
     let org = format!("organization:character_workshop_{id}");
     let firm = format!("firm:character_workshop_{id}");
-    assert!(world.organization_can_manage(&org, &owner));
+    assert!(world.org_can_operate(&org, &owner));
     assert_eq!(world.ledger.default_account(&firm).unwrap().cash, 100);
     assert!(world.distribute_character_dividend(&owner, &org, 1).is_err(), "paid capital is not profit");
     let investor = "person:formal_generated_british_isles_1900_0001".to_owned();
@@ -98,8 +98,8 @@ fn character_actions_real_workshop_equity_and_dividend_rights() {
     let offer = world.offer_character_equity(&owner, &investor, &org, 100, 6000).unwrap();
     complete_eventually(&mut world, &investor, CharacterAction::Invest { offer });
     assert_eq!(world.enterprise_equity(&org).unwrap().shares, BTreeMap::from([(owner.clone(),4000), (investor.clone(),6000)]));
-    assert!(world.organization_can_manage(&org, &investor));
-    assert!(!world.organization_can_manage(&org, &owner));
+    assert!(world.org_can_operate(&org, &investor));
+    assert!(!world.org_can_operate(&org, &owner));
     advance(&mut world, 10 * MINUTES_PER_DAY);
     // Explicit market fixture: isolate commissioning from the global resource shortages.
     // The 180-day exported story below uses untouched opening markets instead.
@@ -351,8 +351,8 @@ fn character_actions_existing_enterprise_requires_owner_consent_and_restores_cap
     assert!(world.offer_character_equity(&investor, &owner, org, 100, 6000).is_err());
     let offer = world.offer_character_equity(&owner, &investor, org, 100, 6000).unwrap();
     let id = complete_eventually(&mut world, &investor, CharacterAction::Invest { offer });
-    assert!(world.organization_can_manage(org, &investor));
-    assert!(!world.organization_can_manage(org, &owner));
+    assert!(world.org_can_operate(org, &investor));
+    assert!(!world.org_can_operate(org, &owner));
     assert!(world.start_character_action(&investor, CharacterAction::Invest { offer }).is_err());
     assert_eq!(world.enterprise_equity(org).unwrap().shares, BTreeMap::from([(owner, 4000), (investor, 6000)]));
     assert_eq!(world.character_action(id).unwrap().quote.capital, 100);

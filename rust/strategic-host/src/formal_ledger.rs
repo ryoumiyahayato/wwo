@@ -31,6 +31,10 @@ pub(crate) const TRANSPORT_ACCOUNT: &str = "account:transport_receipts";
 const TRANSPORT_OWNER: &str = "service:formal_transport";
 const TRANSPORT_ROLE: &str = "transport_receipts";
 
+use crate::formal_bootstrap::market_party::OrgId;
+
+const CIVIC_FUND_ROLE: &str = "organization_fund";
+
 fn payment_batch_limit(id: &str) -> usize {
     // Each beneficiary owns at least one of the estate's 10,000 basis points.
     if id.starts_with("estate_equity:") { 10_000 }
@@ -381,36 +385,86 @@ impl Ledger {
         Ok(())
     }
     /// A new collective and its first settlement form a single operation.
-    pub(crate) fn open_firm_with_payment(
-        &mut self, owner: &str, account: &str, batch: &str, legs: &[PaymentLeg<'_>], minute: i64,
+    pub(crate) fn open_org_fund_with_payment(
+        &mut self, organization: &OrgId, batch: &str, legs: &[PaymentLeg<'_>], minute: i64,
     ) -> io::Result<()> {
         let had_regional = self.regional.is_some();
-        self.open_firm(owner, account, 0)?;
+        let account = self.open_org_fund(organization)?;
         if let Err(error) = self.batch_payment(batch, legs, minute, &BTreeMap::new()) {
-            self.remove_account(account);
+            self.remove_account(&account);
             if !had_regional { self.regional = None; }
             return Err(error);
         }
         Ok(())
     }
 
-    pub(crate) fn open_private_bank(&mut self, organization: &str) -> io::Result<()> {
-        let account = format!("account:private_bank:{organization}");
-        self.open_firm(&format!("firm:private_bank:{organization}"), &account, 0)?;
-        self.accounts.get_mut(&account).unwrap().role = "commercial_bank".into();
-        Ok(())
+    pub(crate) fn open_private_bank(&mut self, organization: &str) -> io::Result<String> {
+        let org = OrgId::new(organization)?;
+        if !organization.strip_prefix("organization:").is_some_and(|key| !key.is_empty()) {
+            return Err(invalid("invalid commercial bank organization"));
+        }
+        self.open_special_org_account(&org, "commercial_bank")
     }
+
     pub(crate) fn private_bank_owners(&self) -> impl Iterator<Item = &str> {
         self.accounts.values().filter(|a| a.role == "commercial_bank").map(|a| a.owner.as_str())
     }
 
+    pub(crate) fn open_org_fund(&mut self, org: &OrgId) -> io::Result<String> {
+        let id = Self::org_fund_account_id(org);
+        if self.accounts.contains_key(&id)
+            || self.default_account(org.as_str()).is_some_and(|a| self.accounts[a.account_id].role != "commercial_bank") {
+            return Err(invalid("organization civic fund already open or incompatible"));
+        }
+        self.regional.get_or_insert_with(|| RegionalLedger {
+            reservations: BTreeMap::new(), currency_budgets: None, payment_batches: BTreeMap::new(),
+        });
+        self.insert_account(id.clone(), Account::new(org.as_str(), CIVIC_FUND_ROLE, 0));
+        Ok(id)
+    }
+
+    pub(crate) fn org_fund_account_id(org: &OrgId) -> String {
+        format!("account:org_civic:{}", org.as_str())
+    }
+
+    pub(crate) fn buy_for_org_fund(&mut self, org: &OrgId, market: &str, reference: &str, amount: i64, minute: i64) -> io::Result<()> {
+        let from = self.org_fund(org).ok_or_else(|| invalid("missing civic fund"))?.account_id.to_owned();
+        self.buy_from_account(&from, market, reference, amount, minute)
+    }
+
+    fn open_special_org_account(&mut self, org: &OrgId, role: &str) -> io::Result<String> {
+        if self.default_account(org.as_str()).is_some_and(|a| self.accounts[a.account_id].role != CIVIC_FUND_ROLE) {
+            return Err(invalid("organization account already open"));
+        }
+        let id = Self::org_account_id(org, false);
+        if self.accounts.contains_key(&id) { return Err(invalid("organization account already open")); }
+        self.regional.get_or_insert_with(|| RegionalLedger {
+            reservations: BTreeMap::new(), currency_budgets: None, payment_batches: BTreeMap::new(),
+        });
+        self.insert_account(id.clone(), Account::new(org.as_str(), role, 0));
+        Ok(id)
+    }
+
+    pub(crate) fn org_fund(&self, org: &OrgId) -> Option<Balance<'_>> {
+        let (id, a) = self.accounts.get_key_value(&Self::org_fund_account_id(org))?;
+        (a.owner == org.as_str() && a.role == CIVIC_FUND_ROLE && a.denomination == CURRENCY)
+            .then_some(Balance { account_id: id, denomination: &a.denomination,
+                cash: a.balance, reserved: a.reserved, available: a.balance - a.reserved })
+    }
+
+    pub(crate) fn org_fund_receipts(&self, org: &OrgId) -> impl Iterator<Item = PersonalReceipt<'_>> {
+        self.receipts_for_account(self.org_fund(org).map(|a| a.account_id))
+    }
+
     pub(crate) fn organization_fund_ids(&self) -> impl Iterator<Item = &str> {
-        const PREFIX: &str = "firm:organization_fund:";
-        self.owner_accounts.range(PREFIX.to_owned()..).map_while(|(owner, _)| owner.strip_prefix(PREFIX))
+        self.accounts.values().filter(|a| a.role == CIVIC_FUND_ROLE).map(|a| a.owner.as_str())
     }
 
     pub fn personal_receipts(&self, owner: &str) -> impl Iterator<Item = PersonalReceipt<'_>> {
-        let account = self.default_account(owner).map(|balance| balance.account_id);
+        self.receipts_for_account(self.default_account(owner).map(|balance| balance.account_id))
+    }
+
+    fn receipts_for_account<'a>(&'a self, account: Option<&'a str>) -> impl Iterator<Item = PersonalReceipt<'a>> {
         let indices = account.map_or(&[][..], |id| self.accounts[id].receipts.as_slice());
         indices.iter().rev().map(move |&index| {
             let row = &self.transactions[index];
@@ -603,12 +657,18 @@ impl Ledger {
     ) -> io::Result<()> {
         let account = self.default_account(buyer).ok_or_else(|| invalid("missing personal cash account"))?;
         let from = account.account_id.to_owned();
-        if !matches!(self.accounts[&from].role.as_str(), PERSONAL_ROLE | "r1_firm") {
+        self.buy_from_account(&from, market, reference, amount, minute)
+    }
+
+    fn buy_from_account(
+        &mut self, from: &str, market: &str, reference: &str, amount: i64, minute: i64,
+    ) -> io::Result<()> {
+        if !matches!(self.accounts[from].role.as_str(), PERSONAL_ROLE | "r1_firm" | CIVIC_FUND_ROLE) {
             return Err(invalid("buyer lacks a spending account"));
         }
         let (to, created) = self.market_receipts_account(market)?;
         let id = format!("purchase:{reference}");
-        let result = self.transfer(&id, &from, &to, amount, minute, "purchase", reference);
+        let result = self.transfer(&id, from, &to, amount, minute, "purchase", reference);
         if result.is_err() && created {
             self.remove_account(&to);
         }
@@ -821,7 +881,7 @@ impl Ledger {
 
     pub(crate) fn bond_investor(&self, owner: &str) -> Option<Balance<'_>> {
         self.default_account(owner).filter(|a| matches!(self.accounts[a.account_id].role.as_str(),
-            PERSONAL_ROLE | "r1_firm" | "public_treasury"))
+            PERSONAL_ROLE | "r1_firm" | CIVIC_FUND_ROLE | "public_treasury"))
     }
 
     pub(crate) fn debt_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, &str, i64, i64)> {
@@ -864,7 +924,7 @@ impl Ledger {
 
     pub(crate) fn is_carrier_account(&self, id: &str) -> bool {
         self.accounts.get(id).is_some_and(|account| account.denomination == CURRENCY
-            && matches!(account.role.as_str(), "r1_carrier" | "r1_firm" | PERSONAL_ROLE))
+            && matches!(account.role.as_str(), "r1_carrier" | "r1_firm" | CIVIC_FUND_ROLE | PERSONAL_ROLE))
     }
 
     pub(crate) fn posted_amount(&self, id: &str, from: &str, to: &str, kind: &str, reference: &str) -> Option<i64> {
@@ -918,7 +978,7 @@ impl Ledger {
             return Err(invalid("目的地市场的可用实收资金不足。"));
         }
         let to = self.default_account(seller).map(|balance| balance.account_id.to_owned())
-            .filter(|id| matches!(self.accounts[id].role.as_str(), PERSONAL_ROLE | "r1_firm"))
+            .filter(|id| matches!(self.accounts[id].role.as_str(), PERSONAL_ROLE | "r1_firm" | CIVIC_FUND_ROLE))
             .ok_or_else(|| invalid("货主缺少个人现金账户。"))?;
         // Non-regional legacy ledgers have no reservation book.
         if self.regional.is_none() {
@@ -952,7 +1012,7 @@ impl Ledger {
         for (id, incoming) in [(receipt.from, false), (receipt.to, true)] {
             let account = self.accounts.get_mut(id).unwrap();
             account.receipts.push(index);
-            if account.role == "r1_firm" {
+            if account.firm_role() {
                 account.summary.record(receipt, kind, reference, incoming);
             }
         }
@@ -1197,7 +1257,7 @@ impl Ledger {
             let saved = amount(field(row, "balance")?)?;
             let (source, budget) = sources.get(currency).ok_or_else(|| invalid("unknown ledger denomination"))?;
             if row.len() != 5 || !id.starts_with("account:") || id.len() <= 8
-                || !owners.insert((owner, currency)) || saved_balances.insert(id, saved).is_some()
+                || !owners.insert((owner, currency, role == CIVIC_FUND_ROLE)) || saved_balances.insert(id, saved).is_some()
             {
                 return Err(invalid("invalid or duplicate account"));
             }
@@ -1209,8 +1269,11 @@ impl Ledger {
                     || role == TRANSPORT_ROLE && id == TRANSPORT_ACCOUNT && owner == TRANSPORT_OWNER && currency == CURRENCY
                     || native && role == "public_treasury" && currency == CURRENCY && id == format!("account:treasury:{owner}")
                     || native && role == "commercial_bank" && currency == CURRENCY
-                        && owner.strip_prefix("firm:private_bank:organization:")
-                            .is_some_and(|key| id == format!("account:private_bank:organization:{key}"))
+                        && owner.strip_prefix("organization:").is_some_and(|key| !key.is_empty())
+                        && id == Self::org_account_id(&OrgId::new(owner)?, false)
+                    || native && role == CIVIC_FUND_ROLE && currency == CURRENCY
+                        && owner.strip_prefix("organization:").is_some_and(|key| !key.is_empty())
+                        && id == Self::org_fund_account_id(&OrgId::new(owner)?)
                     || native && matches!(role, "r1_firm" | "r1_cohort" | "r1_carrier"))
                 {
                     return Err(invalid("unknown ledger account role"));
@@ -1220,6 +1283,12 @@ impl Ledger {
             accounts.insert(id.to_owned(), Account {
                 owner: owner.to_owned(), denomination: currency.to_owned(), role: role.to_owned(), balance, reserved: 0, receipts: Vec::new(), summary: FirmSummary::default(),
             });
+        }
+        if accounts.values().any(|a| a.role == CIVIC_FUND_ROLE
+            && owners.contains(&(a.owner.as_str(), CURRENCY, false))
+            && !accounts.get(&Self::org_account_id(&OrgId::new(a.owner.as_str()).expect("validated civic ID"), false))
+                .is_some_and(|bank| bank.role == "commercial_bank" && bank.owner == a.owner)) {
+            return Err(invalid("invalid civic and commercial account pairing"));
         }
         if sources.values().any(|(id, _)| !accounts.contains_key(id)) { return Err(invalid("missing scenario source account")); }
 
@@ -1407,7 +1476,7 @@ impl Ledger {
                 }
             }
         }
-        None
+        self.org_fund(org_id)
     }
 
     pub fn open_org_account(
@@ -1500,6 +1569,8 @@ impl Ledger {
 }
 
 impl Account {
+    fn firm_role(&self) -> bool { matches!(self.role.as_str(), "r1_firm" | CIVIC_FUND_ROLE) }
+
     fn new(owner: &str, role: &str, balance: i64) -> Self {
         Self { owner: owner.to_owned(), denomination: CURRENCY.to_owned(), role: role.to_owned(), balance, reserved: 0, receipts: Vec::new(), summary: FirmSummary::default() }
     }
@@ -1606,7 +1677,7 @@ mod tests {
 
 
     const HOLDER: &str = "account:personal:holder";
-    const BANK: &str = "account:private_bank:organization:test";
+    const BANK: &str = "account:org:organization:test";
 
     fn saved_field<'a>(value: &'a mut Value, key: &str) -> &'a mut Value {
         &mut value[1].as_array_mut().unwrap().iter_mut().find(|pair| pair[0] == key).unwrap()[1]

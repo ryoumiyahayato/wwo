@@ -139,8 +139,13 @@ pub enum Seizure {
     Warlord,
 }
 
-fn organization_owner(org: &OrgId) -> String {
-    format!("firm:organization_fund:{}", org.as_str())
+fn cache_account<'a>(ledger: &'a Ledger, owner: &str) -> Option<crate::formal_ledger::Balance<'a>> {
+    if owner.starts_with("organization:") {
+        // Civic property uses the delegated fund, not the bank's reserve wallet.
+        ledger.org_fund(&OrgId::new(owner).ok()?)
+    } else {
+        ledger.default_account(owner)
+    }
 }
 
 /// The formal evidence type currently describes a crisis, not a cache.
@@ -181,7 +186,7 @@ impl<'a> Evidence<'a> {
     }
 
     fn payee(&self) -> String {
-        self.acting_for.map(organization_owner).unwrap_or_else(|| self.dossier.owner.clone())
+        self.acting_for.map(|org| org.as_str().to_owned()).unwrap_or_else(|| self.dossier.owner.clone())
     }
 
     fn valid(&self) -> bool {
@@ -225,8 +230,7 @@ impl Cache {
         if minute < self.changed
             || minute < ledger.last_minute()
             || minute > MAX_AMOUNT
-            || ledger
-                .default_account(&self.owner)
+            || cache_account(ledger, &self.owner)
                 .is_none_or(|w| w.account_id != self.account || w.reserved < self.cash())
         {
             return Err(invalid("stale cache settlement"));
@@ -245,12 +249,12 @@ pub struct HoardBook {
 }
 
 fn reserve_new(ledger: &mut Ledger, key: &str, owner: &str, amount: i64) -> io::Result<()> {
-    let account = ledger.default_account(owner).ok_or_else(|| invalid("missing cache owner"))?;
+    let account = cache_account(ledger, owner).ok_or_else(|| invalid("missing cache owner"))?;
     let before = account.reserved;
     let id = account.account_id.to_owned();
     ledger.reserve(key, &id, amount)?;
     // reserve is idempotent on replay; a second cache must not count that hold.
-    if ledger.default_account(owner).unwrap().reserved == before {
+    if cache_account(ledger, owner).unwrap().reserved == before {
         return Err(invalid("cache reservation already exists"));
     }
     Ok(())
@@ -470,8 +474,7 @@ impl HoardBook {
             return Err(invalid("invalid or empty cache"));
         }
         let id = self.last_id.checked_add(1).ok_or_else(|| invalid("cache IDs exhausted"))?;
-        let account = ledger
-            .default_account(source.owner)
+        let account = cache_account(ledger, source.owner)
             .ok_or_else(|| invalid("missing cache source"))?
             .account_id
             .to_owned();
@@ -572,7 +575,7 @@ impl HoardBook {
         if home.owner != site.owner
             || credit.external_orders.contains_key(&order)
             || credit.flows.contains_key(&format!("private_credit:{order}"))
-            || ledger.default_account(&row.owner()).is_none_or(|b| b.account_id != row.account)
+            || ledger.org_account(&OrgId::new(&row.organization)?).is_none_or(|b| b.account_id != row.account)
             || !ledger.can_refresh_reserve(&hold, &row.account)
         {
             return Err(invalid("invalid cache depositor, bank reserve or order"));
@@ -628,7 +631,7 @@ impl HoardBook {
             return Err(invalid("no recoverable share"));
         }
         let shock = if mode == Seizure::Warlord { control_bp / 4 } else { 0 };
-        let available = ledger.default_account(&site.owner).unwrap().available;
+        let available = cache_account(ledger, &site.owner).unwrap().available;
         let flight = fraction(available as u64, shock) as i64;
         let key = format!("hoard:{id}:flight:{day}");
         if flight > 0 {
@@ -724,12 +727,8 @@ impl HoardBook {
                 let access = match (&site.link, site.state) {
                     (Some(link), _) => AccessRequirement::Intel(format!("hoard:{id}:dossier:{}", link.dossier.id)),
                     (None, State::Owned) => {
-                        if let Some(org) = site
-                            .owner
-                            .strip_prefix("firm:organization_fund:")
-                            .and_then(|s| serde_json::from_value::<OrgId>(serde_json::Value::String(s.to_owned())).ok())
-                        {
-                            AccessRequirement::Organization(org)
+                        if site.owner.starts_with("organization:") {
+                            AccessRequirement::Organization(OrgId::new(&site.owner).expect("validated cache owner"))
                         } else {
                             AccessRequirement::Intel(format!("hoard:{id}:unlinked"))
                         }
@@ -805,8 +804,7 @@ impl Cache {
         minute: i64,
         kind: &str,
     ) -> io::Result<()> {
-        let target = ledger
-            .default_account(recipient)
+        let target = cache_account(ledger, recipient)
             .filter(|a| a.account_id != self.account)
             .ok_or_else(|| invalid("unfunded or identical cache recipient"))?
             .account_id
@@ -862,7 +860,7 @@ mod tests {
 
     const HOME: &str = "cohort:producers:town:3";
     const PERSON: &str = "person:reader";
-    const FUND: &str = "firm:organization_fund:union";
+    const FUND: &str = "organization:union";
     const BANK: &str = "organization:bank";
     const POINT: [f64; 2] = [8., 50.];
 
@@ -874,7 +872,7 @@ mod tests {
     }
     fn ledger() -> Ledger {
         let mut book = Ledger::initialize_people([(PERSON, 3_000)]).unwrap();
-        book.open_firm(FUND, "account:organization_fund:union", 0).unwrap();
+        book.open_org_fund(&OrgId::new(FUND).unwrap()).unwrap();
         book.open_household_accounts("town", [400, 0, 0, 10_000, 0]).unwrap();
         book
     }

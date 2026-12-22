@@ -47,7 +47,7 @@ impl InitialWorld {
             let Ok(org_id) = self.market_org_id(&org.id) else { continue };
             let is_custodian = self.civic_leader(&org.id) == Some(self.player.as_str())
                 || self.player_directs(&org.id)
-                || self.organization_can_manage(&org.id, &self.player);
+                || self.org_can_operate(&org.id, &self.player);
             let role = if is_custodian {
                 OrganizationRole::Custodian
             } else if self.player_organization_role(&org.id).is_some_and(|r| {
@@ -310,13 +310,18 @@ impl InitialWorld {
 
     fn resolve_mineral_sponsor_account(&self, sponsor: &str, mine_founding: bool) -> io::Result<(String, i64, &'static str)> {
         if let Some(org) = self.organization(sponsor) {
+            if !self.player_alive() || !self.org_can_act(sponsor, &self.player,
+                crate::org_core::OrgAction::BorrowOrTransferAsset) {
+                return Err(invalid("矿务委托没有组织授权。"));
+            }
             if let Some(account) = org.account.as_deref() {
                 if account.starts_with("account:treasury:") {
                     let kind = if mine_founding { "public_construction" } else { "research" };
                     return Ok((account.to_owned(), self.discretionary_cash(sponsor), kind));
                 }
             }
-            if let Some(acc) = self.ledger.default_account(sponsor) {
+            let id = self.market_org_id(sponsor)?;
+            if let Some(acc) = self.ledger.org_fund(&id) {
                 let kind = if mine_founding { "capital_equipment" } else { "research" };
                 return Ok((acc.account_id.to_owned(), acc.available, kind));
             }
@@ -327,6 +332,9 @@ impl InitialWorld {
                 }
             }
             return Err(invalid("sponsor organization has no spendable ledger account"));
+        }
+        if sponsor != self.player || !self.player_alive() {
+            return Err(invalid("矿务委托没有付款人授权。"));
         }
         let acc = self
             .ledger

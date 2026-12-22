@@ -366,7 +366,7 @@ impl InitialWorld {
         let Some(org) = self.organization(enterprise).filter(|o| o.kind == OrganizationKind::Enterprise) else {
             return false;
         };
-        self.organization_can_manage(enterprise, actor) || (actor == enterprise && org.principal().is_none()
+        self.org_can_operate(enterprise, actor) || (actor == enterprise && org.principal().is_none()
             && org.firm.as_ref().is_some_and(|firm| self.enterprise_opening.industry.contains_key(firm))
             && !self.enterprises.equity.contains_key(enterprise)
             && !self.finance.private_credit.sites().any(|s| s.organization == enterprise))
@@ -707,7 +707,7 @@ impl InitialWorld {
 
     pub(super) fn merchant_operator<'a>(&'a self, org: &'a Organization) -> Option<&'a str> {
         let present = |person: &&str| self.current_place(person) == Some(org.place.as_str())
-            && self.organization_can_manage(&org.id, person);
+            && self.org_can_operate(&org.id, person);
         org.principal().filter(present)
             .or_else(|| self.work.merchant_manager(org.firm.as_deref()?).filter(present))
             .or_else(|| self.named_people().find(present))
@@ -736,7 +736,7 @@ impl InitialWorld {
             if let Some(person) = hire.filter(|p| p != &self.player && !self.work.has_contract(p)
                 && self.eligible_for_civil_work(p) && self.ledger.default_account(p).is_some()) {
                 self.work.appoint_manager(&self.work_opening, &firm, &person)?;
-                if !self.organization_can_manage(&id, &person) {
+                if !self.org_can_operate(&id, &person) {
                     self.work.release(&person)?;
                 }
             }
@@ -787,7 +787,7 @@ impl InitialWorld {
         // A commissioned branch is owned by its sponsoring enterprise. Its
         // manager need not move residence or acquire a fictitious local office.
         if !self.enterprises.equity.contains_key(&org.id) && self.enterprises.construction.sponsor(&org.id)
-            .is_some_and(|sponsor| self.organization_can_manage(sponsor, person)) {
+            .is_some_and(|sponsor| self.org_can_operate(sponsor, person)) {
             return Some(OrganizationRole::Manager);
         }
         if let Some(officer) = org.officer.as_ref().filter(|o| (o.person == person
@@ -838,11 +838,28 @@ impl InitialWorld {
         self.organization_role(self.organization(id)?, &self.player)
     }
 
-    pub fn organization_can_manage(&self, id: &str, person: &str) -> bool {
-        if self.finance.private_credit.sites().any(|s| s.organization == id
-            && s.status != super::finance::private_credit::EnterpriseStatus::Operating) { return false; }
-        self.organization(id).and_then(|org| self.organization_role(org, person))
-            .is_some_and(|role| matches!(role, OrganizationRole::Owner | OrganizationRole::Manager))
+    pub fn org_can_operate(&self, id: &str, person: &str) -> bool {
+        self.org_can_act(id, person, crate::org_core::OrgAction::Operate)
+    }
+
+    pub(crate) fn org_can_act(&self, id: &str, person: &str, action: crate::org_core::OrgAction) -> bool {
+        use crate::org_core::{Actor, OperatingMandate, PermissionDecision};
+        if self.population.unit_for_person(person).is_none()
+            || self.finance.private_credit.sites().any(|s| s.organization == id
+                && s.status != super::finance::private_credit::EnterpriseStatus::Operating)
+        { return false; }
+        let Some(org) = self.organization(id) else { return false };
+        let Ok(key) = super::market_party::OrgId::new(id) else { return false };
+        let delegated = self.organization_role(org, person).is_some_and(|role| matches!(role,
+            OrganizationRole::Owner | OrganizationRole::Manager | OrganizationRole::Officeholder));
+        let actor = if delegated {
+            Actor::Mandate(OperatingMandate { person, organization: &key })
+        } else if person == self.player {
+            Actor::Player(person)
+        } else {
+            Actor::Person(person)
+        };
+        self.org_registry.can_act_for(actor, &key, action).is_ok_and(|d| d == PermissionDecision::Allowed)
     }
 
     pub(super) fn apply_organization_profile(&self, profile: &mut wwo_character_core::PersonView) {
@@ -1019,7 +1036,7 @@ mod tests {
             world.join_local_association(id).unwrap();
             assert_eq!(world.player_organization_role(id), Some(OrganizationRole::Member));
             assert!(world.join_local_association(id).is_err());
-            assert!(!world.organization_can_manage(id, &world.player));
+            assert!(!world.org_can_operate(id, &world.player));
             assert!(world.regime_government(id).is_none());
         }
         assert!(!world.can_join_local_association("organization:civic_jp_mitsui"));
@@ -1156,7 +1173,7 @@ mod tests {
             assert_eq!((location.place, location.polity_id), (office.seat, Some(office.polity)));
             assert_eq!(restored.player_current_place(), Some(destination.as_str()));
             assert_eq!(restored.player_home(), origin);
-            assert!(!restored.organization_can_manage(&org.id, &restored.player));
+            assert!(!restored.org_can_operate(&org.id, &restored.player));
         }
     }
 
@@ -1309,7 +1326,7 @@ mod tests {
         let saved = world.snapshot();
         let resumed = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
         assert!(resumed.snapshot() == saved);
-        assert!(resumed.organization_can_manage(shop, &resumed.player));
+        assert!(resumed.org_can_operate(shop, &resumed.player));
     }
 }
 

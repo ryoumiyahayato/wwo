@@ -86,8 +86,7 @@ fn military_principals_keep_executives_and_only_live_promised_deputies() {
 fn one_real_assessment_is_shared_by_control_and_never_paid_twice() {
     let (_, mut w, unit) = setup();
     let district = w.armies()[ARMY].district;
-    w.armies
-        .military_organizations
+    w.org_registry
         .set_parent_control(&unit, pct(70))
         .unwrap();
     let center = w.market_unit_at(PLACE).unwrap().to_owned();
@@ -96,13 +95,13 @@ fn one_real_assessment_is_shared_by_control_and_never_paid_twice() {
     w.remit_garrison_levy(&center, &[district], GOV, 0, 101)
         .unwrap();
     assert_eq!(wallet(&w, GOV) - seed, 70);
-    assert_eq!(wallet(&w, &military_fund(&unit)), 31);
+    assert_eq!(wallet(&w, unit.as_str()), 31);
     let posts = w.ledger.cash_conservation();
     assert_eq!(posts.0 - posts.1, before.0 - before.1);
     w.remit_garrison_levy(&center, &[district], GOV, 0, 101)
         .unwrap();
     assert_eq!(
-        (wallet(&w, GOV) - seed, wallet(&w, &military_fund(&unit))),
+        (wallet(&w, GOV) - seed, wallet(&w, unit.as_str())),
         (70, 31)
     );
     assert_eq!(posts, w.ledger.cash_conservation());
@@ -243,8 +242,7 @@ fn power_showdown_splits_actual_stores_and_preserves_detached_ownership() {
     .unwrap();
     assert_eq!(w.military_parent_id(REBEL).unwrap().as_str(), REBEL);
     let gov = w.military_parent_id(GOV).unwrap();
-    w.armies
-        .military_organizations
+    w.org_registry
         .advance(&gov, 1, DemandKind::Power, pct(100))
         .unwrap();
     w.armies

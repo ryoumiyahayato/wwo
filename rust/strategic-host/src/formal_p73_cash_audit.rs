@@ -84,7 +84,7 @@ impl Audit {
         for (account, role, cash) in book.cash_accounts() {
             total += cash;
             if account == SOURCE { clearing += cash; }
-            if role == "r1_firm" && !merchants.contains(account) { firms += cash; }
+            if matches!(role, "r1_firm" | "organization_fund") && !merchants.contains(account) { firms += cash; }
             if account.starts_with("account:cohort:producers:") {
                 if account.ends_with(":0") { manual += cash; }
                 if account.ends_with(":3") { owners += cash; }

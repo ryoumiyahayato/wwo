@@ -143,7 +143,7 @@ impl Chamber {
 
     pub(super) fn representative_role(&self, world: &InitialWorld, person: &str) -> Option<OrganizationRole> {
         self.members.iter().find_map(|(firm, entry)| {
-            (entry.representative == person && world.organization_can_manage(firm, person))
+            (entry.representative == person && world.org_can_operate(firm, person))
                 .then_some(if firm == &self.founder { OrganizationRole::Coordinator } else { OrganizationRole::Member })
         })
     }
@@ -246,6 +246,7 @@ impl InitialWorld {
             complaints: BTreeSet::new(),
         };
         self.create_organization_fund(&id)?;
+        self.register_civil_org(&org)?;
         self.runtime_organizations.insert(id.clone(), org);
         self.organization_members.chambers.insert(id.clone(), chamber);
         Ok(id)

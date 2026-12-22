@@ -34,14 +34,14 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld) {
     let id = plant.organization();
     if matches!(state.picker, Picker::Loan | Picker::Banks) {
         list.heading(org_name(w, &id));
-        if state.picker==Picker::Banks && w.organization_can_manage(&id,actor(w)) {
+        if state.picker==Picker::Banks && w.org_can_operate(&id,actor(w)) {
             // Keep a direct shortcut to the firm as well as the one-level footer.
             list.entries.push(super::super::Entry::Parent("企业详情".into(),
                 super::super::act(super::super::Control::Operations(Control::Picker(Picker::None)))));
         } else {
             back(list, Control::Picker(Picker::None));
         }
-        if w.organization_can_manage(&id, actor(w)) { draw_loan_application(list, state, w, &id); }
+        if w.org_can_operate(&id, actor(w)) { draw_loan_application(list, state, w, &id); }
         else { list.disabled("申请扩产贷款", "须由当前企业所有人或经理办理"); }
         return;
     }
@@ -87,7 +87,7 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld) {
         list.text(format!("经营状态：{} · 设备账面值 {} 生丁", status(site.status), site.equipment_value));
         list.text(format!("就业 {} 人 · 流动性不足 {} 天", site.employed, site.illiquid_days));
     }
-    let management = w.organization_can_manage(&id, actor(w));
+    let management = w.org_can_operate(&id, actor(w));
     if management {
         button(list, "申请扩产贷款", Control::Picker(Picker::Loan));
     } else { list.disabled("申请扩产贷款", "须由当前企业所有人或经理办理"); }
@@ -141,7 +141,7 @@ fn loans(list: &mut List, state: &State, w: &InitialWorld) {
         list.note(if loan.closed { "贷款已结清或清算关闭" } else if loan.overdue(day) { "违约警示：已逾期，须补充企业偿债现金" }
             else if loan.maturity_day - day <= 7 { "到期警示：七天内到期" } else { "按约分期，日结从企业真实现金自动偿还" });
         if !loan.closed && loan.order.purpose == LoanPurpose::Expansion {
-            if w.organization_can_manage(&loan.order.borrower, actor(w)) {
+            if w.org_can_operate(&loan.order.borrower, actor(w)) {
                 offer(list, state, "购买并安装一单位机器", "按本地市场当前报价购买一单位机器。必须有可用库存与企业现金；交割后日产能增加一批。", Request::Invest(loan.order.id.clone()), true);
             } else { list.disabled("安装机器", "企业当前不可由本人经营"); }
         }
@@ -170,7 +170,7 @@ fn estates(list: &mut List, state: &State, w: &InitialWorld) {
         else if site.is_some_and(|s| s.status == EnterpriseStatus::Administration) {
             let recipe = w.industrial_plants().find(|(p, _)| p.organization() == case.organization).map(|(p, _)| &p.recipe);
             let mut candidates = 0;
-            for org in w.organizations().filter(|o| o.id != case.organization && w.organization_can_manage(&o.id, actor(w))) {
+            for org in w.organizations().filter(|o| o.id != case.organization && w.org_can_operate(&o.id, actor(w))) {
                 let peer = recipe.is_some_and(|recipe| w.industrial_plants().any(|(p, _)| p.organization() == org.id && &p.recipe == recipe));
                 let creditor = w.private_credit().creditor_of(&org.id, &case.organization);
                 if !(peer || creditor) { continue; }

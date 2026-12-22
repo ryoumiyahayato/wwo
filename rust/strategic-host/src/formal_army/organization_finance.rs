@@ -5,7 +5,7 @@ use crate::{
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::MAX_AMOUNT,
     formal_work::Job,
-    org_core::{military_fund, Alignment, DemandKind, Outcome, Owner, Payment, Showdown, Side},
+    org_core::{ Alignment, DemandKind, Outcome, Owner, Payment, Showdown, Side},
 };
 
 const SOLDIERS: usize = 1;
@@ -14,9 +14,8 @@ impl ArmyBook {
     /// The tactical event is not replayed by native restore. Store its effect
     /// on the faction while the loss itself is committed, before offering it
     /// to the short-lived map notification buffer.
-    pub(super) fn react_to_losses(&mut self, loss: &TacticalLoss) {
-        let Some(faction) = self
-            .military_organizations
+    pub(super) fn react_to_losses(organizations: &mut Organizations, loss: &TacticalLoss) {
+        let Some(faction) = organizations
             .get(&loss.unit)
             .ok()
             .and_then(|row| row.factions().get(SOLDIERS))
@@ -29,7 +28,7 @@ impl ArmyBook {
             .div_ceil(u128::from(loss.initial_strength.max(1)))
             .min(100) as u8;
         let value = faction.discontent.get().saturating_add(rate).min(100);
-        self.military_organizations
+        organizations
             .set_discontent(&loss.unit, SOLDIERS, Percent::new(value).unwrap())
             .expect("validated military faction");
     }
@@ -45,9 +44,8 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn validate_military_finance(&self) -> io::Result<()> {
-        self.armies
-            .military_organizations
-            .validate_military_rows()?;
+        self.org_registry
+            .validate_registered_rows()?;
         for army in self.armies.units.values() {
             let row = self
                 .military_organization(&army.organization)
@@ -56,12 +54,8 @@ impl InitialWorld {
                 .parent()
                 .is_some_and(|parent| parent.as_str() != army.government)
                 || army.condition.last_payroll_day.is_some_and(|day| day > self.clock.current_day())
-                || self
-                    .ledger
-                    .default_account(&military_fund(&army.organization))
-                    .is_some_and(|fund| {
-                        fund.account_id != format!("account:{}", military_fund(&army.organization))
-                    })
+                || self.ledger.default_account(army.organization.as_str()).is_some()
+                    && self.ledger.org_account(&army.organization).is_none()
             {
                 return Err(invalid(
                     "military affiliation or fund differs from its registry",
@@ -72,16 +66,7 @@ impl InitialWorld {
     }
 
     fn military_account(&mut self, unit: &OrgId) -> io::Result<String> {
-        let owner = military_fund(unit);
-        let account = format!("account:{owner}");
-        match self.ledger.default_account(&owner) {
-            None => self.ledger.open_firm(&owner, &account, 0)?,
-            Some(balance) if balance.account_id != account => {
-                return Err(invalid("military fund mismatch"))
-            }
-            Some(_) => (),
-        }
-        Ok(account)
+        self.ledger.open_org_account(unit, false)
     }
 
     /// Route an existing assessment, never levy a second tax. Each eligible
@@ -124,9 +109,7 @@ impl InitialWorld {
             else {
                 continue;
             };
-            let row = self
-                .armies
-                .military_organizations
+            let row = self.org_registry
                 .live(&army.organization)?;
             if row
                 .parent()
@@ -154,7 +137,7 @@ impl InitialWorld {
                 self.macro_economy
                     .remit_levy(market, &mut self.ledger, &account, day, due)?;
                 if self.ledger.payment_minute(&id).is_none() {
-                    self.armies.military_organizations.remit(
+                    self.org_registry.remit(
                         unit,
                         due,
                         Payment {
@@ -207,7 +190,7 @@ impl InitialWorld {
                 army.government.clone()
             } else {
                 detached.push(army.organization.clone());
-                military_fund(&army.organization)
+                army.organization.as_str().to_owned()
             };
             if active > 0 && player_assigned && player_eligible && self.player_alive() {
                 if self.work.booking(&self.player).is_some() {
@@ -292,12 +275,12 @@ impl InitialWorld {
                 continue;
             }
             let org = army.organization.clone();
-            let row = self.armies.military_organizations.live(&org)?;
+            let row = self.org_registry.live(&org)?;
             let parent = row.parent().cloned();
             let employer = parent
                 .as_ref()
                 .map(|p| p.as_str().to_owned())
-                .unwrap_or_else(|| military_fund(&org));
+                .unwrap_or_else(|| org.as_str().to_owned());
             let home = self.market_center_at(&army.recruiting_place);
             let anonymous = home.and_then(|center| {
                 self.wages.oldest_volunteer_arrears(
@@ -322,7 +305,7 @@ impl InitialWorld {
                 current.saturating_sub(1)
             };
             let request = row.demand(SOLDIERS);
-            let book = &mut self.armies.military_organizations;
+            let book = &mut self.org_registry;
             book.set_discontent(&org, SOLDIERS, Percent::new(mood)?)?;
             if request.is_none_or(|d| d.kind == DemandKind::Treatment) && mood > 50 {
                 let progress = book.advance(
@@ -372,7 +355,7 @@ impl InitialWorld {
 
     fn review_military_showdown(&mut self, government: &str) -> io::Result<()> {
         let gov = self.military_parent_id(government)?;
-        let row = self.armies.military_organizations.live(&gov)?;
+        let row = self.org_registry.live(&gov)?;
         if row.ruling_faction() == SOLDIERS
             || row
                 .demand(SOLDIERS)
@@ -380,9 +363,7 @@ impl InitialWorld {
         {
             return Ok(());
         }
-        if self
-            .armies
-            .military_organizations
+        if self.org_registry
             .advance(&gov, SOLDIERS, DemandKind::Power, Percent::new(10)?)?
             .progress
             .get()
@@ -392,9 +373,7 @@ impl InitialWorld {
         }
         let mut children = vec![];
         for (id, army) in self.armies() {
-            let row = self
-                .armies
-                .military_organizations
+            let row = self.org_registry
                 .live(&army.organization)?;
             let Owner::Parent { org, control } = row.owner() else {
                 continue;
@@ -433,9 +412,7 @@ impl InitialWorld {
                             if !record.rejected
                                 && from == government
                                 && self.political_successor(&founded.id).is_none()
-                                && self
-                                    .armies
-                                    .military_organizations
+                                && self.org_registry
                                     .get(&OrgId::military_unit(&founded.id))
                                     .is_err() =>
                         {
@@ -514,7 +491,7 @@ impl InitialWorld {
         for b in government.bytes() {
             roll = roll.wrapping_mul(31).wrapping_add(u64::from(b));
         }
-        let result = self.armies.military_organizations.showdown(
+        let result = self.org_registry.showdown(
             &gov,
             slot,
             alignments,

@@ -2,7 +2,8 @@
 //! No accounts, balances or payments are seeded by directory loading or a daily tick.
 use super::{local_id, GovernmentAnchor, InitialWorld, Organization, OrganizationKind, OrganizationRole};
 use crate::{
-    formal_ledger::{Balance, PaymentLeg, MAX_AMOUNT},
+    formal_bootstrap::market_party::OrgId,
+    formal_ledger::{Balance, Ledger, PaymentLeg, MAX_AMOUNT},
     formal_save::invalid,
 };
 use serde::{Deserialize, Serialize};
@@ -50,12 +51,8 @@ pub(super) fn reference(id: &str) -> io::Result<String> {
     Ok(format!("organization_fund:{id}"))
 }
 
-pub(super) fn fund_owner(organization: &str) -> String {
-    format!("firm:organization_fund:{organization}")
-}
-
 pub(super) fn fund_account(organization: &str) -> String {
-    format!("account:organization_fund:{organization}")
+    Ledger::org_fund_account_id(&OrgId::new(organization).expect("validated organization"))
 }
 
 fn reserve_id(organization: &str, order: &str) -> io::Result<String> {
@@ -93,13 +90,12 @@ impl InitialWorld {
     }
 
     pub(super) fn create_organization_fund(&mut self, organization: &str) -> io::Result<()> {
-        self.ledger.open_firm(&fund_owner(organization), &fund_account(organization), 0)
+        self.ledger.open_org_fund(&OrgId::new(organization)?).map(|_| ())
     }
 
     pub fn organization_fund(&self, organization: &str) -> Option<Balance<'_>> {
         if !self.civic_retired(organization) { self.association(organization).ok()?; }
-        self.ledger.default_account(&fund_owner(organization))
-            .filter(|account| account.account_id == fund_account(organization))
+        self.ledger.org_fund(&OrgId::new(organization).ok()?)
     }
 
     pub(super) fn fund_id(&self, organization: &str) -> io::Result<String> {
@@ -275,7 +271,7 @@ impl InitialWorld {
             if self.organization_capital(seller, &trade.enterprise) < trade.units {
                 return Err(invalid("organization does not own the offered capital"));
             }
-        } else if !self.organization_can_manage(&trade.enterprise, seller_agent)
+        } else if !self.org_can_operate(&trade.enterprise, seller_agent)
             || self.organization(&trade.enterprise).is_none_or(|org| org.is_merchant())
         {
             // Local partnerships already have their own consent and contribution path.
@@ -352,7 +348,7 @@ impl InitialWorld {
             return Err(invalid("retired organization still holds capital"));
         }
         for id in self.ledger.organization_fund_ids() {
-            if self.ledger.personal_receipts(&fund_owner(id)).any(|r| !r.incoming
+            if self.ledger.org_fund_receipts(&OrgId::new(id)?).any(|r| !r.incoming
                 && r.reference.starts_with("organization_capital:") && !recorded.contains(r.id)
                 && !(self.ledger.before_window(r.minute) && self.ledger.disputed(r.id)))
             {

@@ -143,7 +143,7 @@ impl InitialWorld {
         for lender in lenders.get(&plant.polity).into_iter().flatten() {
             let bank = &self.private_credit().banks[lender];
             if subscribers.contains(&(bank.account.clone(), plant.account())) { continue; }
-            let available = self.ledger.default_account(&bank.owner()).ok_or_else(|| invalid("bank account missing"))?.available;
+            let available = bank.balance(&self.ledger).ok_or_else(|| invalid("bank account missing"))?.available;
             let offer = limit.min(available).min(bank.single_borrower_limit());
             if offer > 0 && best.is_none_or(|(prior, _)| offer > prior) { best = Some((offer, lender)); }
         }

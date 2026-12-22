@@ -108,8 +108,8 @@ pub(super) struct Contact {
 #[serde(deny_unknown_fields)]
 pub(super) struct ArmyBook {
     pub(super) units: BTreeMap<String, StrategicArmy>,
-    #[serde(default)]
-    pub(super) military_organizations: Organizations,
+    #[serde(default, rename = "military_organizations", skip_serializing)]
+    pub(super) legacy_organizations: Option<Organizations>,
     #[serde(skip)]
     tactical_losses: VecDeque<TacticalLoss>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -416,7 +416,7 @@ impl InitialWorld {
             ));
         }
         let parent = self.military_parent_id(owner)?;
-        let organization = self.armies.register_unit(id, parent)?;
+        let organization = self.register_military_org(id, parent)?;
         let target = ServiceTarget::Strategic(id.into());
         for (cohort, take, committed) in assignments {
             self.service.enlist_cohort(

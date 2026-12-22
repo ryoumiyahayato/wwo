@@ -48,7 +48,7 @@ fn person_name(world: &InitialWorld, person: &str) -> String {
 pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
     let role = world.player_organization_role(&org.id);
     let local = world.player_current_place() == Some(org.place.as_str());
-    let manager = world.organization_can_manage(&org.id, &world.player().id);
+    let manager = world.org_can_operate(&org.id, &world.player().id);
     let mut rows = Vec::new();
     let seat = character_location_label(world, &world.character_location_at(&org.place));
     let public = format!("{} · {seat}", org.kind.label());

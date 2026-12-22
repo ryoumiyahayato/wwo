@@ -250,8 +250,97 @@ impl Organizations {
     }
 }
 
-/// Same zero-opening operating-account convention as organization funds.
-/// Never use a second treasury or create a fictitious political government.
-pub(crate) fn military_fund(unit: &OrgId) -> String {
-    format!("firm:military:{}", unit.as_str())
+impl Holdings {
+    /// Translate only exact account references attested by the incoming ledger's
+    /// account table. Do not alter opaque order keys, receipt references or money.
+    pub(crate) fn restore_ledger_aliases(snapshot: &mut serde_json::Value) -> io::Result<()> {
+        use serde_json::Value;
+        use std::collections::{BTreeMap, BTreeSet};
+
+        fn pairs_mut(value: &mut Value) -> io::Result<&mut Vec<Value>> {
+            value.as_array_mut().filter(|v| v.len() == 2 && v[0].as_str() == Some("map"))
+                .and_then(|v| v[1].as_array_mut()).ok_or_else(|| invalid("invalid ledger map"))
+        }
+        fn get_mut<'a>(pairs: &'a mut [Value], key: &str) -> io::Result<&'a mut Value> {
+            pairs.iter_mut().find_map(|v| {
+                let row = v.as_array_mut()?;
+                (row.len() == 2 && row[0].as_str() == Some(key)).then(|| &mut row[1])
+            }).ok_or_else(|| invalid("missing ledger alias field"))
+        }
+        fn rewrite(value: &mut Value, ids: &BTreeMap<String, String>) -> io::Result<()> {
+            match value {
+                Value::String(id) => {
+                    if let Some(new) = ids.get(id) { *id = new.clone(); }
+                }
+                Value::Array(rows) => rows.iter_mut().try_for_each(|v| rewrite(v, ids))?,
+                Value::Object(rows) => {
+                    if rows.keys().any(|k| ids.contains_key(k)) {
+                        for (key, mut row) in std::mem::take(rows) {
+                            rewrite(&mut row, ids)?;
+                            let key = ids.get(&key).cloned().unwrap_or(key);
+                            if rows.insert(key, row).is_some() {
+                                return Err(invalid("legacy organization alias collides in a saved index"));
+                            }
+                        }
+                    } else {
+                        rows.values_mut().try_for_each(|v| rewrite(v, ids))?;
+                    }
+                }
+                _ => (),
+            }
+            Ok(())
+        }
+
+        let ledger = snapshot.get_mut("ledger").ok_or_else(|| invalid("missing ledger"))?;
+        let raw_accounts = get_mut(pairs_mut(ledger)?, "accounts")?;
+        let accounts = raw_accounts.as_array_mut().filter(|v| v.len() == 2 && v[0].as_str() == Some("array"))
+            .and_then(|v| v[1].as_array_mut()).ok_or_else(|| invalid("invalid ledger accounts"))?;
+        let mut ids = BTreeMap::new();
+        let mut occupied = BTreeSet::new();
+        for row in accounts {
+            let pairs = pairs_mut(row)?;
+            let owner = get_mut(pairs, "owner_id")?.as_str().ok_or_else(|| invalid("missing ledger owner"))?.to_owned();
+            let id = get_mut(pairs, "account_id")?.as_str().ok_or_else(|| invalid("missing ledger id"))?.to_owned();
+            let legacy = [
+                ("firm:private_bank:", LegacyAccountPrefix::PrivateBank),
+                ("firm:military:", LegacyAccountPrefix::MilitaryFund),
+                ("firm:organization_fund:", LegacyAccountPrefix::OrganizationFund),
+            ].into_iter().find_map(|(prefix, role)| owner.strip_prefix(prefix).map(|org| (org, role)));
+            let id = if let Some((org, domain)) = legacy {
+                let org = OrgId::new(org)?;
+                let role = get_mut(pairs, "role")?;
+                let (expected, old_role, new_role, canonical) = match domain {
+                    LegacyAccountPrefix::PrivateBank => (format!("account:private_bank:{}", org.as_str()),
+                        "commercial_bank", "commercial_bank", Ledger::org_account_id(&org, false)),
+                    LegacyAccountPrefix::MilitaryFund => (format!("account:{owner}"),
+                        "r1_firm", "r1_firm", Ledger::org_account_id(&org, false)),
+                    LegacyAccountPrefix::OrganizationFund => (format!("account:organization_fund:{}", org.as_str()),
+                        "r1_firm", "organization_fund", Ledger::org_fund_account_id(&org)),
+                };
+                if role.as_str() != Some(old_role) || id != expected
+                    || get_mut(pairs, "denomination")?.as_str() != Some(crate::formal_ledger::CURRENCY)
+                    || domain == LegacyAccountPrefix::PrivateBank && !org.as_str().starts_with("organization:")
+                {
+                    return Err(invalid("invalid legacy organization account"));
+                }
+                *get_mut(pairs, "role")? = Value::String(new_role.into());
+                if ids.insert(owner, org.into_string()).is_some() || ids.insert(id, canonical.clone()).is_some() {
+                    return Err(invalid("duplicate legacy account alias"));
+                }
+                canonical
+            } else { id };
+            if !occupied.insert(id) { return Err(invalid("legacy organization accounts collide")); }
+        }
+        if !ids.is_empty() {
+            // These are persisted accounting domains; identities of unrelated
+            // map/character content are not inferred by substring or relabeled.
+            for key in ["ledger", "finance", "work", "wages", "organization_members", "armies",
+                "estates", "freight", "local_markets", "negotiations", "character_actions",
+                "dynamic_crises", "counters", "enterprises", "resource_hoards"]
+            {
+                if let Some(value) = snapshot.get_mut(key) { rewrite(value, &ids)?; }
+            }
+        }
+        Ok(())
+    }
 }

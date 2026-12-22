@@ -18,28 +18,30 @@ fn command_organization(id: OrgId, kind: Kind) -> io::Result<Org> {
 }
 
 impl ArmyBook {
-    pub(super) fn on_tactical_loss(&mut self, event: TacticalLoss) {
-        self.react_to_losses(&event);
+    pub(super) fn on_tactical_loss(&mut self, organizations: &mut Organizations, event: TacticalLoss) {
+        Self::react_to_losses(organizations, &event);
         const MAX_NOTICES: usize = 128;
         if self.tactical_losses.len() >= MAX_NOTICES { self.tactical_losses.pop_front(); }
         self.tactical_losses.push_back(event);
     }
+}
 
-    pub(in crate::formal_bootstrap) fn change_parent(&mut self, unit: &OrgId, government: &OrgId) -> io::Result<()> {
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn change_military_parent(&mut self, unit: &OrgId, government: &OrgId) -> io::Result<()> {
         self.ensure_military_parent(government)?;
-        self.military_organizations.reparent_military(unit, government)
+        self.org_registry.reparent_military(unit, government)
     }
     pub(super) fn ensure_military_parent(&mut self, parent: &OrgId) -> io::Result<()> {
-        if self.military_organizations.get(parent).is_err() {
-            self.military_organizations.insert(command_organization(parent.clone(), Kind::CentralGovernment)?, None)?;
+        if self.org_registry.get(parent).is_err() {
+            self.org_registry.insert(command_organization(parent.clone(), Kind::CentralGovernment)?, None)?;
         }
         Ok(())
     }
 
-    pub(super) fn register_unit(&mut self, id: &str, government: OrgId) -> io::Result<OrgId> {
+    pub(super) fn register_military_org(&mut self, id: &str, government: OrgId) -> io::Result<OrgId> {
         let unit = OrgId::military_unit(id);
         self.ensure_military_parent(&government)?;
-        self.military_organizations.insert(command_organization(unit.clone(), Kind::MilitaryUnit)?,
+        self.org_registry.insert(command_organization(unit.clone(), Kind::MilitaryUnit)?,
             Some((&government, Percent::new(100)?)))?;
         Ok(unit)
     }
@@ -47,7 +49,7 @@ impl ArmyBook {
 
 impl InitialWorld {
     pub fn military_organization(&self, id: &OrgId) -> Option<&Org> {
-        self.armies.military_organizations.live(id).ok().filter(|row| row.kind() == Kind::MilitaryUnit)
+        self.org_registry.live(id).ok().filter(|row| row.kind() == Kind::MilitaryUnit)
     }
 
     pub(in crate::formal_bootstrap) fn migrate_legacy_army_organizations(&mut self) -> io::Result<()> {
@@ -56,7 +58,7 @@ impl InitialWorld {
             .map(|(id, army)| (id.clone(), army.government.clone())).collect();
         for (id, government) in legacy {
             let owner = self.military_parent_id(&government)?;
-            let unit = self.armies.register_unit(&id, owner)?;
+            let unit = self.register_military_org(&id, owner)?;
             self.armies.units.get_mut(&id).expect("listed army").organization = unit;
         }
         Ok(())

@@ -301,7 +301,7 @@ impl InitialWorld {
 
     fn can_manage_lot(&self, lot: &FreightLot) -> bool {
         lot.equipment.is_none() && self.player_alive() && (lot.owner == self.player || self.work_opening.organization(&lot.owner)
-            .is_some_and(|org| self.organization_can_manage(org, &self.player)))
+            .is_some_and(|org| self.org_can_operate(org, &self.player)))
     }
 
     fn owned_lot(&self, id: u64) -> io::Result<&FreightLot> {
@@ -323,7 +323,7 @@ impl InitialWorld {
 
     pub fn organization_freight_offer(&self, shop: &str, good: &str, quantity_milli: Option<i64>) -> Option<(i64, i64, i64)> {
         let org = self.organization(shop)?;
-        if !org.is_merchant() || !self.organization_can_manage(shop, &self.player)
+        if !org.is_merchant() || !self.org_can_operate(shop, &self.player)
             || self.player_current_place()? != org.place || !org.goods.iter().any(|id| id == good) {
             return None;
         }
@@ -877,18 +877,31 @@ impl InitialWorld {
             if !titled { return Err(invalid("cargo ownership differs from purchase and estate title")); }
             let expected_purchase = match &lot.arbitrage {
                 Some(order) => {
+                    if order.standing_owner.is_some() && order.standing_route.is_none() {
+                        return Err(invalid("长期货批缺少组织路线编号。"));
+                    }
                     if let Some(route) = order.standing_route {
                         if route == 0 || route > self.freight.standing_sequence
                             || order.duties.is_none() || !lot.spot_contract(&self.ledger) {
                             return Err(invalid("长期货批的原始路线或付款合同无效。"));
                         }
-                        // A cancelled instruction leaves its contracts intact. For a live
-                        // instruction even older, partially sold loads retain the original terms.
+                        // Today's standing mandate binds the recorded operating account,
+                        // including after cancellation. Old lots keep their original
+                        // controller authorization at the time of purchase.
+                        if let Some(owner) = &order.standing_owner {
+                            let party = self.market_firm(owner.org_id())?;
+                            if self.org_registry.get(owner.org_id()).is_err() || party.firm != purchaser
+                                || party.account != purchase_account.account_id {
+                                return Err(invalid("长期货批与组织付款凭证不符。"));
+                            }
+                        }
+                        // Partially sold loads retain the original purchase quantity.
                         if let Some(row) = self.freight.standing.get(&route) {
                             if row.latest_lot.is_none_or(|last| last < id)
-                                || purchased_at.is_none_or(|minute| !self.was_controller_at(&row.actor_id, minute)
-                                    || minute / MINUTES_PER_DAY > row.last_attempt_day)
-                                || self.work_opening.organization(&lot.owner) != Some(row.request.organization.as_str())
+                                || purchased_at.is_none_or(|minute| minute / MINUTES_PER_DAY > row.last_attempt_day
+                                    || order.standing_owner.as_ref().map_or_else(
+                                        || !self.was_controller_at(&row.created_by, minute), |owner| owner != &row.owner))
+                                || self.work_opening.organization(&lot.owner) != Some(row.owner.as_str())
                                 || lot.good != row.request.good || lot.purchase_quantity() != row.request.quantity_milli
                                 || lot.dispatches.first().is_none_or(|leg| leg.to != row.request.destination) {
                                 return Err(invalid("长期货批与原始路线不符。"));
@@ -1648,7 +1661,7 @@ impl InitialWorld {
             .filter(|a| a.strength > 0 && self.player_commands_army(army))
             .ok_or_else(|| invalid("only a serving military commander can announce an uprising"))?;
         let org = unit.organization.clone();
-        self.armies.military_organizations.amend(&org, Amendment::Openness(Percent::new(100)?))
+        self.org_registry.amend(&org, Amendment::Openness(Percent::new(100)?))
     }
 
     pub fn dispatch_player_army_allocation(&mut self, army: &str, from: &str, to: &str,
@@ -1812,7 +1825,7 @@ impl InitialWorld {
         if !row.occupation_restricts_recruitment() { return 10_000; }
         let faction = row.controlling_government_org_id.as_deref()
             .and_then(|government| self.market_org_id(government).ok())
-            .and_then(|government| self.armies.military_organizations.live(&government).ok())
+            .and_then(|government| self.org_registry.live(&government).ok())
             .and_then(|government| government.resident_faction());
         row.collectible_share_bp(faction)
     }
@@ -1912,7 +1925,7 @@ mod p75_army_freight {
 
     fn openness(w: &mut InitialWorld, pct: u8) {
         let id = w.armies()[HIDDEN].organization.clone();
-        w.armies.military_organizations.amend(&id,Amendment::Openness(Percent::new(pct).unwrap())).unwrap();
+        w.org_registry.amend(&id,Amendment::Openness(Percent::new(pct).unwrap())).unwrap();
     }
 
     #[test]

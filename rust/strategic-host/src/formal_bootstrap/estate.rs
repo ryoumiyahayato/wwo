@@ -433,7 +433,7 @@ mod tests {
         assert!(!w.ledger.has_purchase(&former, &original_lot));
         assert!(w.ledger.has_purchase(&former, &lot));
         assert!(!w.ledger.has_purchase(&heir, &lot));
-        assert!(w.organization_can_manage(shop, &heir));
+        assert!(w.org_can_operate(shop, &heir));
         assert_eq!(w.freight_lots().find(|l| l.id == freight).unwrap().owner(), heir);
         let source = w.ledger.default_account(&heir).unwrap().account_id.to_owned();
         let target = w.ledger.default_account(&former).unwrap().account_id.to_owned();

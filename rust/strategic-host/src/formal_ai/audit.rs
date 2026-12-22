@@ -34,7 +34,7 @@ pub(super) fn record_site_review(w: &InitialWorld, org: &Organization) {
         json!({"place":place,"center":center,"installed_parcels":w.ai_calendar.sites.slots.get(city).map_or(0, |p| p.len()),"goods":goods})
     }).collect();
     record(Some(json!({"kind":"site_review","day":w.clock.current_day(),"unit":org.unit,"org":org.id,
-        "authorized":org.principal().is_some_and(|actor| w.organization_can_manage(&org.id, actor)),
+        "authorized":org.principal().is_some_and(|actor| w.org_can_operate(&org.id, actor)),
         "cash":org.firm.as_deref().and_then(|f| w.ledger.default_account(f)).map(|a| a.available),
         "candidates":candidates})));
 }

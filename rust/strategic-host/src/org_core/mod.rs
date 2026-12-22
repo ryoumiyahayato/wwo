@@ -73,24 +73,6 @@ pub enum LegacyAccountPrefix {
     OrganizationFund,
 }
 
-impl LegacyAccountPrefix {
-    fn ledger_owner(self, org: &OrgId) -> String {
-        match self {
-            Self::PrivateBank => format!("firm:private_bank:{}", org.as_str()),
-            Self::MilitaryFund => format!("firm:military:{}", org.as_str()),
-            Self::OrganizationFund => format!("firm:organization_fund:{}", org.as_str()),
-        }
-    }
-
-    fn matches_account_id(self, org: &OrgId, owner: &str, account_id: &str) -> bool {
-        match self {
-            Self::PrivateBank => account_id.starts_with("account:"),
-            Self::MilitaryFund => account_id == format!("account:{owner}"),
-            Self::OrganizationFund => account_id == format!("account:organization_fund:{}", org.as_str()),
-        }
-    }
-}
-
 /// The identity doubles as the asset reference. Only registered firms and
 /// legacy restore aliases carry non-standard ledger keys. Controlled districts
 /// (`AdminId`) belong exclusively to `admin_state` jurisdiction and must never
@@ -103,10 +85,6 @@ pub enum Holdings {
 }
 
 impl Holdings {
-    pub fn legacy_alias(org: OrgId, prefix: LegacyAccountPrefix) -> Self {
-        Self::LegacyAlias { org, prefix }
-    }
-
     pub fn id(&self) -> &OrgId {
         match self {
             Self::Organization(id) => id,
@@ -122,33 +100,16 @@ impl Holdings {
     ) -> io::Result<crate::formal_ledger::Balance<'a>> {
         match self {
             Self::Organization(id) => {
-                if let Some(balance) = ledger.org_account(id) {
-                    return Ok(balance);
+                if matches!(kind, Kind::Guild | Kind::Party) {
+                    if let Some(fund) = ledger.org_fund(id) { return Ok(fund); }
                 }
-                if kind == Kind::MilitaryUnit {
-                    let owner = LegacyAccountPrefix::MilitaryFund.ledger_owner(id);
-                    if let Some(balance) = ledger
-                        .default_account(&owner)
-                        .filter(|a| LegacyAccountPrefix::MilitaryFund.matches_account_id(id, &owner, a.account_id))
-                    {
-                        return Ok(balance);
-                    }
-                }
-                ledger
-                    .default_account(id.as_str())
-                    .ok_or_else(|| invalid("unresolved organization account"))
+                ledger.org_account(id).ok_or_else(|| invalid("unresolved organization account"))
             }
             Self::Firm(f) => ledger
                 .default_account(f.firm.as_str())
                 .filter(|a| a.account_id == f.account.as_str())
                 .ok_or_else(|| invalid("unresolved organization account")),
-            Self::LegacyAlias { org, prefix } => {
-                let owner = prefix.ledger_owner(org);
-                ledger
-                    .default_account(&owner)
-                    .filter(|a| prefix.matches_account_id(org, &owner, a.account_id))
-                    .ok_or_else(|| invalid("unresolved organization account"))
-            }
+            Self::LegacyAlias { .. } => Err(invalid("legacy holdings must be normalized before use")),
         }
     }
 }
@@ -305,6 +266,27 @@ pub struct Organizations {
 }
 
 impl Organizations {
+    pub(crate) fn restore_holdings(&mut self, ledger: &Ledger) -> io::Result<()> {
+        for row in self.rows.values_mut() {
+            let Holdings::LegacyAlias { org, prefix } = &row.holdings else { continue; };
+            let account = match prefix {
+                LegacyAccountPrefix::OrganizationFund => ledger.org_fund(org),
+                _ => ledger.org_account(org),
+            };
+            if account.is_none() { return Err(invalid("missing migrated organization account")); }
+            row.holdings = Holdings::Organization(org.clone());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn register_if_missing(&mut self, row: Org) -> io::Result<()> {
+        if let Ok(existing) = self.get(row.id()) {
+            if existing.kind != row.kind { return Err(invalid("organization kind differs from its registration")); }
+            return Ok(());
+        }
+        self.insert(row, None)
+    }
+
     pub fn get(&self, id: &OrgId) -> io::Result<&Org> {
         self.rows
             .get(id.as_str())

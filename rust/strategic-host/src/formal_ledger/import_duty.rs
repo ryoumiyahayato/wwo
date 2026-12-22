@@ -39,7 +39,7 @@ impl Ledger {
         }
         if self.has_settled_import_duty(id) || self.retired_order(&format!("{ARRIVAL}{id}"))
             || !self.accounts.get(payer).is_some_and(|a| a.denomination == CURRENCY
-                && matches!(a.role.as_str(), MARKET_ROLE | "r1_firm")) {
+                && (a.role == MARKET_ROLE || a.firm_role())) {
             return Err(invalid("invalid importer or settled duty"));
         }
         self.reserve_checked(&format!("{HOLD}{id}"), payer, amount)
@@ -79,7 +79,7 @@ impl Ledger {
         }
         if amount == 0 { return Ok(Vec::new()); }
         if !self.accounts.get(payer).is_some_and(|a| a.denomination == CURRENCY
-            && matches!(a.role.as_str(), MARKET_ROLE | "r1_firm")) {
+            && (a.role == MARKET_ROLE || a.firm_role())) {
             return Err(invalid("invalid importer account"));
         }
         let mut created = Vec::new();

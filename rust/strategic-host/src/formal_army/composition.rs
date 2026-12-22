@@ -160,13 +160,13 @@ impl InitialWorld {
         let burden = (u128::from(members)*10_000).div_ceil(u128::from(residents)).min(10_000) as u16;
         let effects = self.armies.war.districts.entry(district).or_default();
         effects.draft_pressure_bp = effects.draft_pressure_bp.saturating_add(burden).min(10_000);
-        let parent = self.armies.military_organizations.get(&a.organization).ok()
+        let parent = self.org_registry.get(&a.organization).ok()
             .and_then(|org|org.parent()).cloned();
         if let Some(parent) = parent {
-            if let Ok(org) = self.armies.military_organizations.get(&parent) {
+            if let Ok(org) = self.org_registry.get(&parent) {
                 if let Some(residents) = org.resident_faction() {
                     let pressure = (u16::from(residents.discontent.get()) + burden.div_ceil(100)).min(100) as u8;
-                    self.armies.military_organizations.set_discontent(&parent,0,
+                    self.org_registry.set_discontent(&parent,0,
                         crate::org_core::Percent::new(pressure).expect("bounded resident discontent"))
                         .expect("live military parent has a resident faction");
                 }
