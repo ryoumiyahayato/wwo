@@ -934,6 +934,7 @@ impl InitialWorld {
             purchase_centimes: ask.amount_centimes,
             freight_centimes: 0,
             carrier_account_id: None,
+            consignee_army: None,
             state: FreightState::Purchased,
             dispatches: Vec::new(),
         };

@@ -48,8 +48,14 @@ impl InitialWorld {
     }
     pub fn recruitment_response_bp(&self, owner: &str, district: AdminId) -> u16 {
         let country = self.war_exhaustion(owner).map_or(0, |w| w.war_exhaustion);
-        let district = self.district_war_effects(district).map_or(0, |w| w.war_exhaustion);
-        10_000 - country.max(district) * 3 / 4
+        use crate::formal_population::ethos::{Bp, SocialTraitAxis};
+        let weariness = self.district_war_effects(district).map_or(0, |w| w.war_exhaustion);
+        let willingness = self.district_ethos_profile(district)
+            .map_or(Bp::NEUTRAL, |profile| profile.axis(SocialTraitAxis::CivicMobilization));
+        // Ethos affects willingness to volunteer, not the number of residents.
+        let social = 10_000 + (i32::from(willingness.get()) - i32::from(Bp::NEUTRAL.get())) / 2;
+        let response = 10_000 - i32::from(country.max(weariness)) * 3 / 4;
+        (response * social / 10_000).min(10_000) as u16
     }
     /// Release survivors from their original service/cohort reservations. They
     /// already belong to Population: adding them again would duplicate residents.

@@ -21,7 +21,7 @@ impl InitialWorld {
         // the installed hull produced by a funded conversion can be booked.
         let hull = tech_pm::industrial::installed_hull(tech_pm::catalog().method(line.state.current_id())?)
             .ok_or_else(|| invalid("承运商尚未装妥可用于本航次的船舶机组。"))?;
-        let active = self.freight.lots.values().filter(|lot| lot.carrier_account_id.as_deref() == Some(account)
+        let active = self.freight.lots.values().chain(self.military_depot_freight()).filter(|lot| lot.carrier_account_id.as_deref() == Some(account)
             && matches!(lot.state, FreightState::InTransit { .. })).count();
         if active as i64 >= line.plant.daily_capacity { return Err(invalid("承运船舶尚未返航。")); }
         let network = self.transport.network();

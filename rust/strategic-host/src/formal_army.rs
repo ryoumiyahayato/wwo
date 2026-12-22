@@ -114,6 +114,8 @@ pub(super) struct ArmyBook {
     tactical_losses: VecDeque<TacticalLoss>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     directives: BTreeMap<String, ArmyDirective>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    troop_transits: BTreeMap<u64, composition::TroopTransit>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     desertions: Vec<Desertion>,
     #[serde(default)]
@@ -141,7 +143,8 @@ impl ArmyBook {
     }
 
     pub(super) fn contains_target(&self, target: &ServiceTarget) -> bool {
-        matches!(target, ServiceTarget::Strategic(id) if self.units.contains_key(id))
+        matches!(target, ServiceTarget::Strategic(id) if self.units.contains_key(id)
+            || composition::TroopTransit::target_booking(id).is_some_and(|n| self.troop_transits.contains_key(&n)))
     }
 
     pub(super) fn engaged(&self, id: &str) -> bool {
@@ -389,6 +392,7 @@ impl InitialWorld {
             .ok_or_else(|| invalid("invalid strategic scale"))?;
         let mut remaining = members;
         let mut assignments = Vec::new();
+        let response = u128::from(self.recruitment_response_bp(owner, district));
         for (cohort, definition, count) in self.population.cohorts_in(&pool) {
             if !definition
                 .age_bounds(self.clock)
@@ -400,7 +404,7 @@ impl InitialWorld {
             let take = self
                 .service
                 .civilian_available(&self.population, &pool, cohort, count, committed)?;
-            let responding = (u128::from(count) * u128::from(self.recruitment_response_bp(owner, district)) / 10_000) as u64;
+            let responding = (u128::from(count) * response / 10_000) as u64;
             let take = take.min(responding.saturating_sub(count - take)).min(remaining);
             if take > 0 {
                 assignments.push((cohort.clone(), take, committed));
@@ -939,6 +943,7 @@ impl InitialWorld {
 
     pub(super) fn validate_armies(&self) -> io::Result<()> {
         self.validate_war_state()?;
+        self.validate_troop_transits()?;
         self.validate_battlefield_salvage()?;
         let bad = || invalid("invalid strategic army, service assignment or contact");
         let mut counts = BTreeMap::new();

@@ -102,47 +102,210 @@ impl InitialWorld {
     }
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct TroopTransit {
+    army: String,
+    owner: String,
+    pool: String,
+    from: String,
+    to: String,
+    district: AdminId,
+    members: u32,
+}
+
+impl TroopTransit {
+    fn target(reservation: u64) -> ServiceTarget {
+        ServiceTarget::Strategic(format!("troop-transit:{reservation}"))
+    }
+
+    pub(super) fn target_booking(target: &str) -> Option<u64> {
+        let suffix = target.strip_prefix("troop-transit:")?;
+        let id = suffix.parse::<u64>().ok().filter(|n| *n > 0)?;
+        (suffix == id.to_string()).then_some(id)
+    }
+}
+
 impl InitialWorld {
     /// The existing citizen roster and migration reservations remain authoritative.
     /// New untrained replacements dilute current cohesion rather than granting
     /// the full formation's expertise to a fresh intake.
     pub fn reinforce_army(&mut self, owner:&str, id:&str, members:u64) -> io::Result<()> {
+        use crate::transport::{operations::Traffic, ModeSet};
         let a = self.armies.units.get(id).ok_or_else(||invalid("unknown reinforcement target"))?;
-        if !self.can_order_army_march(owner,id) || a.destination.is_some() ||
-            self.deployed_district(a) != Some(a.district) || members == 0 ||
-            self.administration().get(a.district).is_none_or(|state| state.contested ||
-                state.controlling_government_org_id.as_deref() != Some(owner) ||
-                state.occupation != crate::administrative::Occupation::Unoccupied) {
-            return Err(invalid("reinforcements require a controlled home district"));
+        let deployed = self.deployed_district(a).ok_or_else(|| invalid("unknown reinforcement destination"))?;
+        let controlled = |district| self.administration().get(district).is_some_and(|state|
+            !state.contested && state.controlling_government_org_id.as_deref() == Some(owner)
+                && state.occupation == crate::administrative::Occupation::Unoccupied);
+        if !self.can_order_army_march(owner,id) || a.destination.is_some() || members == 0
+            || !controlled(a.district) || !controlled(deployed)
+            || self.armies.troop_transits.values().any(|row| row.army == id) {
+            return Err(invalid("reinforcement needs controlled recruiting and receiving districts"));
         }
-        let combined = a.strength.checked_add(members).ok_or_else(||invalid("reinforcement overflow"))?;
-        let cohesion = (u128::from(a.condition.organization_bp) * u128::from(a.strength)
-            / u128::from(combined)) as u16;
-        let mut roster = a.effective_composition();
-        roster.infantry += members;
+        a.strength.checked_add(members).ok_or_else(||invalid("reinforcement overflow"))?;
+        let pool = a.pool.clone();
+        let response = u128::from(self.recruitment_response_bp(owner, a.district));
         let mut needed = members;
         let mut assignments = vec![];
         for (cohort,definition,n) in self.population.cohorts_in(&a.pool) {
             if !definition.age_bounds(self.clock).is_some_and(|(min,max)| min >= 18 && max <= 64) { continue; }
             let reserved = self.migration_reserved_cohort(&a.pool,Some(cohort));
             let free = self.service.civilian_available(&self.population,&a.pool,cohort,n,reserved)?;
-            let response = (u128::from(n) * u128::from(self.recruitment_response_bp(owner,a.district)) / 10_000) as u64;
+            let response = (u128::from(n) * response / 10_000) as u64;
             let take = needed.min(free).min(response.saturating_sub(n-free));
             if take > 0 { assignments.push((cohort.clone(),take,reserved)); needed -= take; }
             if needed == 0 { break; }
         }
         if needed != 0 { return Err(invalid("reinforcement exceeds available adult residents")); }
-        let target = ServiceTarget::Strategic(id.into());
-        for (cohort,take,reserved) in assignments {
-            self.service.enlist_cohort(&self.population, &a.pool, &cohort, target.clone(),take,reserved,true)?;
+        let origin = self.transport.network().routing_node(&a.recruiting_place);
+        let at_recruiting_place = deployed == a.district
+            && self.place_coordinates(&a.recruiting_place) == Some(a.point);
+        let terminal = if at_recruiting_place { origin }
+            else { self.controlled_logistics_station(owner, deployed, a.point) };
+        if at_recruiting_place || deployed == a.district && origin.is_some() && origin == terminal {
+            let target = ServiceTarget::Strategic(id.into());
+            for (cohort,take,reserved) in assignments {
+                self.service.enlist_cohort(&self.population, &pool, &cohort, target.clone(),take,reserved,true)?;
+            }
+            return self.join_reinforcements(id, members);
         }
-        let army = self.armies.units.get_mut(id).unwrap();
+
+        let seats = u32::try_from(members).map_err(|_| invalid("too many passengers in one reinforcement batch"))?;
+        let from = origin.ok_or_else(|| invalid("recruiting place has no passenger station"))?.to_owned();
+        let to = terminal.ok_or_else(|| invalid("receiving district has no passenger station"))?.to_owned();
+        if from == to || self.administrative_opening.station_district(self.transport.network(), &from) != Some(a.district) {
+            return Err(invalid("cross-district reinforcement requires a physical journey"));
+        }
+        let plan = self.transport.quote_service(&from, &to, ModeSet::ALL, seats,
+            self.clock.snapshot().total_minutes, Traffic::Passenger)?;
+        let fare = plan.fare_centimes();
+        if fare <= 0 || self.ledger.default_account(owner).is_none_or(|row| row.available < fare) {
+            return Err(invalid("insufficient treasury cash to buy reinforcement tickets"));
+        }
+
+        let reservation = self.transport.reserve(plan)?;
+        // A temporary strategic service target makes these cohorts unavailable
+        // to civilian migration, labour and another recruitment during the trip.
+        let target = TroopTransit::target(reservation);
+        let mut enlisted = 0;
+        let result = (|| {
+            for (cohort, take, reserved) in &assignments {
+                self.service.enlist_cohort(&self.population, &pool, cohort, target.clone(), *take, *reserved, true)?;
+                enlisted += 1;
+            }
+            self.pay_passage(owner, fare, reservation)
+        })();
+        if let Err(err) = result {
+            for (cohort, take, _) in &assignments[..enlisted] {
+                self.service.release_cohort(&pool, cohort, &target, *take)?;
+            }
+            self.transport.finish(reservation);
+            return Err(err);
+        }
+        self.armies.troop_transits.insert(reservation, TroopTransit {
+            army: id.into(), owner: owner.into(), pool, from, to, district: deployed, members: seats,
+        });
+        self.administrative_market_book = None;
+        Ok(())
+    }
+
+    fn join_reinforcements(&mut self, id: &str, members: u64) -> io::Result<()> {
+        let army = self.armies.units.get_mut(id).ok_or_else(|| invalid("missing reinforcement target"))?;
+        let combined = army.strength.checked_add(members).ok_or_else(|| invalid("reinforcement overflow"))?;
+        let cohesion = (u128::from(army.condition.organization_bp) * u128::from(army.strength)
+            / u128::from(combined)) as u16;
+        let mut roster = army.effective_composition();
+        roster.infantry += members;
         army.strength = combined;
         army.composition = Some(roster);
         army.condition.organization_bp = cohesion;
         army.ordnance.equipment_bp = army.equipment_coverage();
         if army.condition.conscripted { self.register_draft_pressure(id,members); }
         self.administrative_market_book = None;
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn troop_reservation_ids(&self) -> impl Iterator<Item = u64> + '_ {
+        self.armies.troop_transits.keys().copied()
+    }
+
+    pub(in crate::formal_bootstrap) fn settle_troop_transits(&mut self) -> io::Result<()> {
+        let finished: Vec<_> = self.armies.troop_transits.iter().filter_map(|(&id, row)| {
+            let arrived = self.transport.completed(id) == Some(row.to.as_str());
+            (arrived || self.transport.held(id).is_some()).then_some((id, row.clone(), arrived))
+        }).collect();
+        for (booking, row, arrived) in finished {
+            let target = TroopTransit::target(booking);
+            let assignments: Vec<_> = self.service.assigned_cohorts(&row.pool, &target)
+                .map(|(cohort, n)| (cohort.clone(), n)).collect();
+            if assignments.iter().map(|(_,n)| *n).sum::<u64>() != u64::from(row.members) {
+                return Err(invalid("reinforcement passenger roster does not match booked seats"));
+            }
+            let joins = arrived && self.armies.units.get(&row.army).is_some_and(|a| a.strength > 0
+                && a.government == row.owner && a.pool == row.pool && a.destination.is_none()
+                && !self.armies.engaged(&row.army) && !self.army_unavailable_for_land(&row.army)
+                && a.strength.checked_add(u64::from(row.members)).is_some()
+                && self.deployed_district(a) == Some(row.district)
+                && self.administration().get(row.district).is_some_and(|state| !state.contested
+                    && state.occupation == crate::administrative::Occupation::Unoccupied
+                    && state.controlling_government_org_id.as_deref() == Some(row.owner.as_str())));
+            let refund = self.transport.unused_fare(booking).unwrap_or(0);
+            self.refund_passage(&row.owner, refund, booking)?;
+            let receiver = ServiceTarget::Strategic(row.army.clone());
+            for (cohort, n) in assignments {
+                let committed = self.migration_reserved_cohort(&row.pool, Some(&cohort));
+                self.service.release_cohort(&row.pool, &cohort, &target, n)?;
+                if joins {
+                    // Same population pool and cohort: only the roster target
+                    // changes. A cancelled movement does not create residents.
+                    self.service.enlist_cohort(&self.population, &row.pool, &cohort,
+                        receiver.clone(), n, committed, true)?;
+                }
+            }
+            if joins { self.join_reinforcements(&row.army, u64::from(row.members))?; }
+            self.transport.finish(booking);
+            self.armies.troop_transits.remove(&booking);
+            self.administrative_market_book = None;
+        }
+        Ok(())
+    }
+
+    pub(super) fn validate_troop_transits(&self) -> io::Result<()> {
+        use crate::{formal_ledger::TRANSPORT_ACCOUNT, transport::operations::Traffic};
+        let bad = || invalid("invalid saved reinforcement passage or cohort roster");
+        let mut counts = BTreeMap::<u64, u64>::new();
+        for (pool, target, n) in self.service.strategic_assignments() {
+            let ServiceTarget::Strategic(target) = target else { continue; };
+            let Some(booking) = TroopTransit::target_booking(target) else { continue; };
+            if self.armies.troop_transits.get(&booking).is_none_or(|row| row.pool != pool) {
+                return Err(bad());
+            }
+            let count = counts.entry(booking).or_default();
+            *count = count.checked_add(n).ok_or_else(bad)?;
+        }
+        let mut receivers = BTreeSet::new();
+        for (&booking, row) in &self.armies.troop_transits {
+            let network = self.transport.network();
+            let route_valid = self.transport.plan(booking).zip(self.ledger.default_account(&row.owner))
+                .is_some_and(|(plan, payer)| plan.route().from == row.from && plan.route().to == row.to
+                    && plan.load_units() == row.members && row.from != row.to && plan.fare_centimes() > 0
+                    && self.ledger.has_payment(&format!("transport:fare:{booking}"),
+                        payer.account_id, TRANSPORT_ACCOUNT, plan.fare_centimes(), "transport_fare",
+                        &format!("transport:{booking}")));
+            if row.members == 0 || counts.get(&booking).copied() != Some(u64::from(row.members))
+                || !receivers.insert(row.army.as_str())
+                || self.armies.units.get(&row.army).is_none_or(|army| army.pool != row.pool
+                    || network.routing_node(&army.recruiting_place) != Some(row.from.as_str()))
+                || self.administrative_opening.station_district(network, &row.to) != Some(row.district)
+                || self.transport.traffic(booking) != Some(Traffic::Passenger)
+                || self.transport.held(booking).is_some() || self.transport.completed(booking).is_some()
+                || !route_valid
+            { return Err(bad()); }
+        }
+        if self.named_people().any(|person| matches!(self.service.named_target(person),
+            Some(ServiceTarget::Strategic(id)) if TroopTransit::target_booking(id).is_some())) {
+            return Err(bad());
+        }
         Ok(())
     }
 

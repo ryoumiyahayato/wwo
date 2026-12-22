@@ -113,6 +113,66 @@ impl StrategicArmy {
     }
 }
 impl InitialWorld {
+
+    // Legacy national stores are serviced only from the sovereign's mapped
+    // capital district. Missing/stale capital location does not create a road.
+    pub(in crate::formal_bootstrap) fn depot_service_station(&self, owner: &str) -> Option<&str> {
+        let polity = self.political_organization(owner)?.opening_polity_id.as_deref()?;
+        let capital = self.sources.polities().get(polity)?.capital.as_ref()?;
+        let point = [capital.lon, capital.lat];
+        let district = self.administrative_opening.district_at(point)?;
+        self.controlled_logistics_station(owner, district, point)
+    }
+
+    pub(in crate::formal_bootstrap) fn controlled_logistics_station(
+        &self, owner: &str, district: crate::administrative::AdminId, point: [f64; 2],
+    ) -> Option<&str> {
+        use crate::transport::{NodeCoverage, NodeKind};
+        let state = self.administration().get(district)?;
+        if state.contested || state.controlling_government_org_id.as_deref() != Some(owner) { return None; }
+        let network = self.transport.network();
+        network.nodes().filter(|node|
+            matches!(node.kind, NodeKind::City | NodeKind::Port)
+                && network.coverage(&node.id) == NodeCoverage::Connected
+                && network.routing_node(&node.id) == Some(node.id.as_str())
+                && self.administrative_opening.station_district(network, &node.id) == Some(district))
+            .filter_map(|node| {
+                let [lon, lat] = self.place_coordinates(&node.id)?;
+                let dx = (point[0] - lon).abs();
+                let distance = dx.min(360. - dx).powi(2) + (point[1] - lat).powi(2);
+                Some((node.id.as_str(), distance))
+            })
+            .min_by(|(a,x),(b,y)| x.total_cmp(y).then_with(|| a.cmp(b))).map(|(station,_)| station)
+    }
+
+    fn supply_from_military_depot(&mut self, id: &str, good: &str, limit: i64) -> io::Result<(i64, i64)> {
+        let army = &self.armies.units[id];
+        if !self.military_counter_public(army) || army.destination.is_some() {
+            return Ok((0, 0));
+        }
+        let Some(district) = self.deployed_district(army) else { return Ok((0, 0)); };
+        let owner = army.government.clone();
+        let existing = self.armies.depots.get(&owner).and_then(|m| m.get(good)).copied().unwrap_or(0);
+        let n = existing.min(limit);
+        if n <= 0 { return Ok((0, 0)); }
+        let Some(from) = self.depot_service_station(&owner).map(str::to_owned) else { return Ok((0, 0)); };
+        let Some(to) = self.controlled_logistics_station(&owner, district, army.point).map(str::to_owned)
+            else { return Ok((0, 0)); };
+        let local = self.administrative_opening.station_district(self.transport.network(), &from) == Some(district);
+        let dispatched = if local { 0 } else {
+            self.dispatch_depot_freight(&owner, id, &from, &to, good, n)?
+        };
+        let debit = if local { n } else { dispatched };
+        if debit > 0 {
+            let stores = self.armies.depots.get_mut(&owner).expect("validated depot inventory");
+            let quantity = stores.get_mut(good).expect("validated depot item");
+            *quantity -= debit;
+            if *quantity == 0 { stores.remove(good); }
+            if stores.is_empty() { self.armies.depots.remove(&owner); }
+        }
+        Ok((if local { n } else { 0 }, dispatched))
+    }
+
     // No stock is an ordinary shortage. A malformed local offer is not: reject
     // that lot, leave its stock/cash untouched and expose the reason via the
     // host's diagnostic report. Other suppliers and the daily close may proceed.
@@ -194,8 +254,8 @@ impl InitialWorld {
         let targets = self.armies.units[id].equipment_targets();
         let sources = self.local_army_supply_sources(id, sites);
         let rail = sources.iter().any(|(_,_,r)| *r);
-        // Unlocated national depot stores are not available for local issue.
-        // The stores remain owned and accounted for; they are not deleted.
+        // Depot stock is issued only at its recorded service district or after
+        // an addressed freight consignment actually arrives.
         for (good, required) in &targets {
             let current = self.armies.units[id].ordnance.equipment_milli.get(good).copied().unwrap_or(0);
             let missing = (*required - current).max(0);
@@ -219,6 +279,16 @@ impl InitialWorld {
             // interrupted route by purchasing the very same order again.
             let held = outstanding.min(n - delivered);
             if held > 0 { delayed.insert(good.clone(), held); }
+        }
+        if delivery.is_some() {
+            for (good, &n) in &demand {
+                let left = n - allocated.get(good).copied().unwrap_or(0)
+                    - delayed.get(good).copied().unwrap_or(0);
+                if left <= 0 { continue; }
+                let (issued, dispatched) = self.supply_from_military_depot(id, good, left)?;
+                if issued > 0 { *allocated.entry(good.clone()).or_default() += issued; }
+                if dispatched > 0 { *delayed.entry(good.clone()).or_default() += dispatched; }
+            }
         }
         let mut bought = BTreeMap::<String,i64>::new();
         let mut spending = 0i64;

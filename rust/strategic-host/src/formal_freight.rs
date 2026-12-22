@@ -41,6 +41,10 @@ pub struct FreightSaleQuote {
 #[serde(deny_unknown_fields)]
 pub(crate) struct FreightBook {
     lots: BTreeMap<u64, FreightLot>,
+    // These lots transfer depot-owned stock rather than buying market stock.
+    // Keep their invoices separate from commercial purchase/sale counts.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    depot_lots: BTreeMap<u64, FreightLot>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     standing: BTreeMap<u64, logistics::StandingRoute>,
     #[serde(default, skip_serializing_if = "freight_count_is_zero")]
@@ -76,6 +80,8 @@ pub struct FreightLot {
     /// Carrier of the latest dispatch. A forwarded lot can change carriers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carrier_account_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consignee_army: Option<String>,
     pub state: FreightState,
     owner: String,
     purchase_unit_price: i64,
@@ -259,6 +265,7 @@ impl InitialWorld {
         live.ids.extend(self.transport.fleet_receipts());
         live.references.extend(self.active_population_ticket_references());
         live.references.extend(self.transport.reservation_ids().map(|id| format!("transport:{id}")));
+        live.references.extend(self.freight.depot_lots.keys().map(|id| format!("transport:{id}")));
         let ledger = &self.ledger;
         let retired = &mut self.freight.settled;
         self.freight.lots.retain(|id, lot| {
@@ -399,6 +406,7 @@ impl InitialWorld {
             purchase_centimes: 0,
             freight_centimes: 0,
             carrier_account_id: None,
+            consignee_army: None,
             state: FreightState::Purchased,
             dispatches: Vec::new(),
         };
@@ -567,11 +575,22 @@ impl InitialWorld {
                 self.transport.stop(reservation)?;
             }
         }
+        for lot in self.freight.depot_lots.values() {
+            let FreightState::InTransit { reservation_id, .. } = lot.state else { continue; };
+            let dispatch = lot.dispatches.last().expect("dispatched depot lot");
+            if self.freight_trade_modes(lot, &dispatch.from, &dispatch.to, policy).is_none_or(|modes|
+                self.transport.remaining_modes(reservation_id).any(|mode| !modes.contains(mode)))
+            {
+                self.transport.stop(reservation_id)?;
+            }
+        }
         self.settle_freight()
     }
 
     pub(crate) fn settle_freight(&mut self) -> io::Result<()> {
         if !self.freight.army_orders.is_empty() { self.settle_army_allocations()?; }
+        if !self.freight.depot_lots.is_empty() { self.settle_depot_freight()?; }
+        self.settle_troop_transits()?;
         let policy = std::cell::OnceCell::new();
         // At midnight the market has posted the day's receipts. Give arrived
         // balances a chance to clear before new orders earmark the free cash.
@@ -870,7 +889,11 @@ impl InitialWorld {
     }
 
     pub(crate) fn freight_reservation_ids(&self) -> impl Iterator<Item = u64> + '_ {
-        self.freight.moving.keys().copied()
+        self.freight.moving.keys().copied().chain(self.troop_reservation_ids())
+            .chain(self.freight.depot_lots.values().filter_map(|lot| match lot.state {
+                FreightState::InTransit { reservation_id, .. } => Some(reservation_id),
+                _ => None,
+            }))
     }
 
     #[cfg(test)]
@@ -893,7 +916,9 @@ impl InitialWorld {
             let company = self.work_opening.organization(&lot.owner).and_then(|id| self.organization(id));
             if company.is_some() && lot.equipment.is_none() { self.market_firm_by_alias(&lot.owner)?; }
             let mass = self.macro_economy.freight_mass(&lot.good)?;
-            if !(1..=MAX_AMOUNT).contains(&lot.quantity_milli) { return Err(invalid("invalid saved freight quantity")); }
+            if lot.consignee_army.is_some() || !(1..=MAX_AMOUNT).contains(&lot.quantity_milli) {
+                return Err(invalid("invalid saved commercial freight target or quantity"));
+            }
             let unit = self.market_unit_at(&lot.origin)
                 .ok_or_else(|| invalid("存档购货地不存在。"))?;
             let market = self
@@ -1814,6 +1839,161 @@ impl InitialWorld {
         Ok(())
     }
 
+
+    /// On-hand stock in transit or resting at the actual terminal. This is not
+    /// public market inventory and cannot be sold by the ordinary cargo menu.
+    pub fn military_depot_freight(&self) -> impl Iterator<Item = &FreightLot> {
+        self.freight.depot_lots.values()
+    }
+
+    pub(crate) fn dispatch_depot_freight(&mut self, owner: &str, army: &str, from: &str, to: &str,
+        good: &str, milli: i64,
+    ) -> io::Result<i64> {
+        if self.freight.depot_lots.values().any(|lot| {
+            lot.owner == owner && lot.consignee_army.as_deref() == Some(army) && lot.good == good
+        }) { return Ok(0); }
+        if from == to || !MILITARY_GOODS.contains(&good) || !(1..=MAX_AMOUNT).contains(&milli) {
+            return Err(invalid("invalid addressed depot freight"));
+        }
+        let Some(modes) = self.trade_policy().modes_for_good(from, to, None, good) else { return Ok(0) };
+        let mass = self.macro_economy.freight_mass(good)?;
+        let slots = mass.slots_milli(milli)?;
+        let now = self.clock.snapshot().total_minutes;
+        let Ok(plan) = self.transport.quote_service(from, to, modes, slots, now, Traffic::PlayerFreight)
+            else { return Ok(0) };
+        let carrier = plan.route().carrier_account_id.clone();
+        let fare = plan.fare_centimes();
+        if fare <= 0 || carrier.as_deref().is_some_and(|id| !self.ledger.is_carrier_account(id))
+            || self.ledger.default_account(owner).is_none_or(|a| a.available < fare)
+        { return Ok(0); }
+        let fuel = match self.marine_manifest(&plan, good, milli) {
+            Ok(fuel) => fuel,
+            Err(_) => return Ok(0),
+        };
+        let from = plan.route().from.clone();
+        let to = plan.route().to.clone();
+        let id = self.transport.reserve_freight(plan)?;
+        let paid = if let Some(fuel) = fuel { self.settle_marine_passage(owner, fare, id, fuel) }
+            else { self.pay_passage(owner, fare, id) };
+        if let Err(err) = paid {
+            self.transport.finish(id);
+            // Rejected stock/fuel invoice leaves the actual depot untouched.
+            return Err(err);
+        }
+        let lot = FreightLot {
+            id, good: good.into(), quantity_milli: milli, origin: from.clone(), owner: owner.into(),
+            consignee_army: Some(army.into()), purchase_unit_price: 0, purchase_centimes: 0,
+            freight_centimes: fare, carrier_account_id: carrier.clone(), arbitrage: None,
+            equipment: None, state: FreightState::InTransit { reservation_id: id, destination: to.clone() },
+            dispatches: vec![Dispatch { reservation_id: id, carrier_account_id: carrier, from, to,
+                mass_slots: Some(slots), fare_centimes: fare, refund_centimes: 0, landed: None }],
+        };
+        self.freight.depot_lots.insert(id, lot);
+        Ok(milli)
+    }
+
+    fn settle_depot_freight(&mut self) -> io::Result<()> {
+        let stopped: Vec<_> = self.freight.depot_lots.iter().filter_map(|(&id, lot)| {
+            let FreightState::InTransit { reservation_id, .. } = &lot.state else { return None };
+            let completed = self.transport.completed(*reservation_id);
+            let station = completed.or_else(|| self.transport.held(*reservation_id))?.to_owned();
+            Some((id, *reservation_id, station, completed.is_some()))
+        }).collect();
+        for (id, reservation, station, arrived) in stopped {
+            let lot = &self.freight.depot_lots[&id];
+            let owner = lot.owner.clone();
+            let refund = self.transport.unused_fare(reservation).unwrap_or(0);
+            if arrived {
+                if let Some(carrier) = lot.carrier_account_id.as_deref() {
+                    let reference = format!("transport:{reservation}");
+                    let payment = format!("depot-freight:carrier:{reservation}");
+                    if !self.ledger.has_payment(&payment, TRANSPORT_ACCOUNT, carrier, lot.freight_centimes,
+                        "freight", &reference)
+                    {
+                        self.finance.trade_ledger(&mut self.ledger)?.transfer(&payment, TRANSPORT_ACCOUNT,
+                            carrier, lot.freight_centimes, self.clock.snapshot().total_minutes,
+                            "freight", &reference)?;
+                    }
+                }
+            } else { self.refund_passage(&owner, refund, reservation)?; }
+            let lot = self.freight.depot_lots.get_mut(&id).expect("indexed depot freight");
+            let leg = lot.dispatches.last_mut().expect("paid depot dispatch");
+            leg.landed = Some(station.clone());
+            leg.refund_centimes = refund;
+            lot.freight_centimes -= refund;
+            lot.state = if arrived { FreightState::Delivered { destination: station } }
+                else { FreightState::Interrupted { place: station } };
+            self.transport.finish(reservation);
+        }
+        let claimable: Vec<_> = self.freight.depot_lots.iter().filter_map(|(&id, lot)| {
+            let FreightState::Delivered { destination } = &lot.state else { return None };
+            let recipient = lot.consignee_army.as_ref()?;
+            let army = self.armies().get(recipient)?;
+            let district = self.administrative_opening.station_district(self.transport.network(), destination)?;
+            let local = self.administration().get(district)?;
+            (army.government == lot.owner && army.strength > 0 && army.destination.is_none()
+                && self.military_counter_public(army) && !self.army_unavailable_for_land(recipient)
+                && !local.contested && local.controlling_government_org_id.as_deref() == Some(lot.owner.as_str())
+                && self.deployed_district(army) == Some(district))
+                .then(|| (id, recipient.clone(), lot.good.clone(), lot.quantity_milli))
+        }).collect();
+        for (id, recipient, good, n) in claimable {
+            let stores = self.freight.delivered.entry(recipient).or_default();
+            let row = stores.entry(good).or_default();
+            if n <= MAX_AMOUNT - *row {
+                *row += n;
+                self.freight.depot_lots.remove(&id);
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_depot_freight(&self) -> io::Result<()> {
+        for (&id, lot) in &self.freight.depot_lots {
+            let unrouted = || invalid("invalid saved depot consignment");
+            let [leg] = lot.dispatches.as_slice() else { return Err(unrouted()); };
+            let network = self.transport.network();
+            let payer = self.ledger.default_account(&lot.owner).ok_or_else(unrouted)?;
+            let paid = leg.posted_fare(&self.ledger, payer.account_id)?;
+            let destination = network.routing_node(&leg.to);
+            let valid_state = match &lot.state {
+                FreightState::InTransit { reservation_id, destination: to } if *reservation_id == id => {
+                    self.transport.traffic(id) == Some(Traffic::PlayerFreight)
+                        && self.transport.plan(id).is_some_and(|p| Some(p.route().to.as_str()) == destination
+                            && p.route().from == leg.from && p.route().carrier_account_id == leg.carrier_account_id
+                            && p.fare_centimes() == paid && Some(p.load_units()) == leg.mass_slots)
+                        && *to == leg.to && leg.landed.is_none() && leg.refund_centimes == 0
+                }
+                FreightState::Delivered { destination: to } =>
+                    leg.landed.as_ref() == Some(to) && leg.to == *to && leg.refund_centimes == 0
+                        && leg.carrier_account_id.as_deref().is_none_or(|carrier| {
+                            self.ledger.has_payment(&format!("depot-freight:carrier:{id}"), TRANSPORT_ACCOUNT,
+                                carrier, paid, "freight", &format!("transport:{id}"))
+                        }),
+                FreightState::Interrupted { place } =>
+                    leg.landed.as_ref() == Some(place) && network.routing_node(place).is_some()
+                        && (leg.refund_centimes == 0 || self.ledger.has_payment(&format!("transport:refund:{id}"),
+                            TRANSPORT_ACCOUNT, payer.account_id, leg.refund_centimes, "transport_refund",
+                            &format!("transport:{id}"))),
+                _ => false,
+            };
+            if id == 0 || id != lot.id || id != leg.reservation_id || lot.origin != leg.from
+                || network.routing_node(&leg.from).is_none() || destination.is_none() || leg.from == leg.to
+                || lot.carrier_account_id != leg.carrier_account_id
+                || lot.carrier_account_id.as_deref().is_some_and(|id| !self.ledger.is_carrier_account(id))
+                || self.political_organization(&lot.owner).is_none()
+                || !lot.consignee_army.as_ref().is_some_and(|a| self.armies().contains_key(a))
+                || !MILITARY_GOODS.contains(&lot.good.as_str()) || !(1..=MAX_AMOUNT).contains(&lot.quantity_milli)
+                || lot.arbitrage.is_some() || lot.equipment.is_some()
+                || lot.purchase_centimes != 0 || lot.purchase_unit_price != 0
+                || paid <= 0 || !(0..=paid).contains(&leg.refund_centimes)
+                || lot.freight_centimes != paid - leg.refund_centimes || !valid_state
+                || self.macro_economy.freight_mass(&lot.good)?.slots_milli(lot.quantity_milli).ok() != leg.mass_slots
+            { return Err(unrouted()); }
+        }
+        Ok(())
+    }
+
     fn assigned_recipient(&self, order: &ArmyOrder) -> bool {
         self.armies().get(&order.receiver).is_some_and(|a| a.strength > 0 && a.government == order.government
             && self.military_counter_public(a) && !self.army_unavailable_for_land(&order.receiver)
@@ -1821,10 +2001,14 @@ impl InitialWorld {
     }
 
     pub(crate) fn in_transit_army_milli(&self, army: &str, good: &str) -> i64 {
+        let depot = self.freight.depot_lots.values().filter(|lot| lot.consignee_army.as_deref()==Some(army)
+            && lot.good == good && self.armies().get(army).is_some_and(|a| a.government == lot.owner)
+            && matches!(lot.state, FreightState::InTransit { .. }))
+            .fold(0i64, |sum, lot| sum.saturating_add(lot.quantity_milli));
         self.freight.army_orders.iter().filter(|(id, o)| o.receiver == army && o.good == good
             && self.assigned_recipient(o)
             && self.macro_economy.army_lot(id).is_some_and(|lot| lot.carriage.as_ref().is_some_and(|c| !c.returning)))
-            .fold(0i64, |sum, (_,o)| sum.saturating_add(o.milli))
+            .fold(depot, |sum, (_,o)| sum.saturating_add(o.milli))
     }
 
     pub(crate) fn take_army_allocation(&mut self, army: &str, good: &str, limit: i64) -> i64 {
@@ -1989,6 +2173,7 @@ impl InitialWorld {
     }
 
     pub(crate) fn validate_military_freight(&self) -> io::Result<()> {
+        self.validate_depot_freight()?;
         for (id, order) in &self.freight.army_orders {
             if !self.armies().contains_key(&order.receiver) || self.administration().get(order.district).is_none()
                 || !self.macro_economy.army_lot(id).is_some_and(|lot| order.matches(lot)

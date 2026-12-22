@@ -57,7 +57,7 @@ impl InitialWorld {
         let lot = FreightLot {
             id, good: "machinery".into(), quantity_milli: 1000,
             origin: quote.plan.route().from.clone(), owner: firm, purchase_unit_price: price, purchase_centimes: invoice,
-            freight_centimes: 0, carrier_account_id: None, state: FreightState::Purchased, dispatches: Vec::new(),
+            freight_centimes: 0, carrier_account_id: None, consignee_army: None, state: FreightState::Purchased, dispatches: Vec::new(),
             arbitrage: None, equipment: Some(OwnedEquipment { organization: organization.into(),
                 source_stock: quote.source.clone(), destination_stock: quote.destination.clone(), hold: hold.into(), duties, installed_minute: None }),
         };
