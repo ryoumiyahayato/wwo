@@ -552,10 +552,8 @@ impl InitialWorld {
         self.freight.network_geometry_revision
     }
 
-    /// Return existing capacity to service after infrastructure work, up to the
-    /// installed profile. As the full nominal value clears an existing override,
-    /// this never creates a native save field or an extra restriction record.
-    /// New installed capacity needs a transport-catalogue operation, not a larger quote.
+    /// Return temporarily unavailable capacity to the current *installed*
+    /// ceiling, including approved capacity beyond the opening catalogue.
     pub fn restore_logistics_capacity(&mut self, id: &str) -> io::Result<u64> {
         let nominal = self.transport.network().segment(id).ok_or_else(|| invalid("运输线路不存在。"))?
             .profile.capacity_units;
@@ -573,6 +571,55 @@ impl InitialWorld {
             }
         }
         Ok(self.network_geometry_revision())
+    }
+
+    /// Settlement boundary for a completed rail or port expansion. Its paid
+    /// bill of materials must be filled locally before newly installed
+    /// capacity is visible. The caller supplies the approved project scope and
+    /// material quantities. This is not an arbitrary availability override.
+    pub fn commission_logistics_capacity(&mut self, project: &str, segment: &str, sponsor: &str,
+        actor: &str, increase: u32, materials: &[(&str, i64)]) -> io::Result<()> {
+        use crate::formal_ledger::PaymentLeg;
+        if project.is_empty() || project.len() > 100
+            || !project.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+            || !self.org_can_act(sponsor, actor, crate::org_core::OrgAction::BorrowOrTransferAsset)
+        {
+            return Err(invalid("扩建项目编号或付款授权无效。"));
+        }
+        let capacity = self.transport.expanded_capacity(segment, increase)?;
+        let edge = self.transport.network().segment(segment).ok_or_else(|| invalid("扩建线路不存在。"))?;
+        let required = match edge.mode {
+            TransportMode::Rail => "railway_equipment",
+            TransportMode::PortTransfer => "cement",
+            _ => return Err(invalid("此线路不接受扩建。")),
+        };
+        if materials.is_empty() || materials.len() > 4
+            || !materials.iter().any(|&(good, quantity)| good == required && quantity > 0)
+        {
+            return Err(invalid("扩建缺少必需建筑材料。"));
+        }
+        let firm = self.organization(sponsor).and_then(|org| org.firm.as_deref())
+            .ok_or_else(|| invalid("扩建组织没有运营账户。"))?;
+        let payer = self.ledger.default_account(firm).ok_or_else(|| invalid("扩建付款账户不存在。"))?.account_id.to_owned();
+        let place = &edge.from;
+        let unit = self.market_unit_at(place).ok_or_else(|| invalid("扩建站没有本地市场。"))?.to_owned();
+        let center = self.stock_center(&unit, place);
+        let market = self.macro_economy.markets()[&unit].id.clone();
+        let seller = Ledger::market_account_id(&market);
+        let order = format!("transport-expansion:{project}");
+        if self.ledger.has_payment_batch(&order) { return Err(invalid("扩建项目已经结算。")); }
+        let minute = self.clock.snapshot().total_minutes;
+        let ledger = &mut self.ledger;
+        self.macro_economy.purchase_construction_inputs(&unit, &center, materials, |costs| {
+            let ids = materials.iter().map(|&(good, _)| format!("{order}:{good}")).collect::<Vec<_>>();
+            let legs = costs.iter().zip(materials).zip(&ids).map(|((&amount, &(good, _)), id)| PaymentLeg {
+                id, from: &payer, to: &seller, amount, kind: "goods", reference: good,
+            }).collect::<Vec<_>>();
+            ledger.with_market_seller(&market, |ledger| ledger.batch_payment(&order, &legs, minute, &BTreeMap::new()))
+        })?;
+        self.transport.install_expanded_capacity(segment, capacity);
+        self.refresh_administrative_markets();
+        Ok(())
     }
 
     fn logistics_cargo(&self, debug: bool, good: Option<&str>, edges: &[LogisticsEdge], flows: &[LogisticsFlow])

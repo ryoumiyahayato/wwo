@@ -14,6 +14,8 @@ pub struct Plan {
     route: Arc<Route>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     naval_origin: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    steam_vessel: Option<String>,
     load: u32,
     departure: i64,
     windows: Vec<Window>,
@@ -48,6 +50,15 @@ impl Plan {
         Arc::make_mut(&mut self.route).carrier_account_id = Some(account_id.into());
         self
     }
+
+    /// Explicit engineering reference for a named sea carrier; no profile is
+    /// inferred from a country, port or an unclassified freight service.
+    pub fn with_steam_vessel(mut self, vessel: impl Into<String>) -> Self {
+        self.steam_vessel = Some(vessel.into());
+        self
+    }
+
+    pub fn steam_vessel(&self) -> Option<&str> { self.steam_vessel.as_deref() }
 
     pub(crate) fn naval_origin(&self) -> &str { self.naval_origin.as_deref().unwrap_or(&self.route.from) }
     pub fn load_units(&self) -> u32 { self.load }
@@ -221,6 +232,10 @@ pub struct OperationsState {
     closed: BTreeSet<String>,
     #[serde(default)]
     restrictions: BTreeMap<String, SegmentAvailability>,
+    // Only upgraded lines need a record. Values are exact released capacity
+    // profiles, including the initial value needed by older paid contracts.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    installed_capacity: BTreeMap<String, Vec<u32>>,
     #[serde(default, skip_serializing_if = "fleet::Fleet::empty")]
     fleet: fleet::Fleet,
     reservations: BTreeMap<u64, Reservation>,
@@ -228,7 +243,7 @@ pub struct OperationsState {
 
 impl Default for OperationsState {
     fn default() -> Self {
-        Self { fleet: Default::default(), next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), reservations: BTreeMap::new() }
+        Self { fleet: Default::default(), next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), installed_capacity: BTreeMap::new(), reservations: BTreeMap::new() }
     }
 }
 
@@ -379,6 +394,80 @@ struct RateTree {
     edges: Vec<(usize, usize, usize)>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SteamFreightTable {
+    schema: String,
+    as_of: String,
+    fuel_good: String,
+    rail_service_batches: Vec<RailSteamBatch>,
+    rail_train_loads: Vec<RailTrainLoad>,
+    sea_passage_profiles: Vec<SteamPassageProfile>,
+    cargo_handling: Vec<SteamCargoHandling>,
+    berth_groups: Vec<SteamBerthGroup>,
+}
+
+#[derive(Deserialize)]
+struct RailSteamBatch { pm_id: String, revenue_tonne_km: u32, coal_kg: u32 }
+#[derive(Deserialize)]
+struct RailTrainLoad { service: String, mean_revenue_cargo_kg_per_train: u32 }
+#[derive(Deserialize)]
+struct SteamPassageProfile {
+    vessel: String, deadweight_kg: u32, passage_speed_milli_knots: u32, coal_kg_per_24h_underway: u32,
+}
+#[derive(Deserialize)]
+struct SteamCargoHandling {
+    port_id: String, vessel: String, operation: String, load: String, working_minutes: u32,
+}
+#[derive(Deserialize)]
+struct SteamBerthGroup {
+    polity_id: String, gateway: String, wharf: String, vessel_class: String, simultaneous_slots: u32,
+}
+
+struct BerthPool { slots: u32, bookings: CapacityCalendar }
+
+impl SteamFreightTable {
+    fn load() -> io::Result<Self> {
+        let table: Self = serde_json::from_str(include_str!("../../../../data/transport_v2/steam_freight_profiles_1900.json"))?;
+        let mut ships = BTreeSet::new();
+        let mut wharves = BTreeSet::new();
+        if table.schema != "wwo.transport_v2.steam_freight.v1" || table.as_of != "1900-01-01" || table.fuel_good != "coal"
+            || table.rail_service_batches.iter().any(|r| r.pm_id.is_empty() || r.revenue_tonne_km == 0 || r.coal_kg == 0)
+            || table.rail_train_loads.iter().any(|r| r.service.is_empty() || r.mean_revenue_cargo_kg_per_train == 0)
+            || table.sea_passage_profiles.iter().any(|r| r.vessel.is_empty() || !ships.insert(&r.vessel)
+                || r.deadweight_kg == 0 || r.passage_speed_milli_knots == 0 || r.coal_kg_per_24h_underway == 0)
+            || table.cargo_handling.iter().any(|r| r.port_id.is_empty() || r.vessel.is_empty()
+                || r.operation.is_empty() || r.load.is_empty() || r.working_minutes == 0)
+            || table.berth_groups.iter().any(|r| r.polity_id.is_empty() || r.gateway.is_empty() || r.wharf.is_empty()
+                || r.vessel_class != "ocean_steamer" || r.simultaneous_slots == 0
+                || !wharves.insert((&r.polity_id, &r.gateway, &r.wharf)))
+        {
+            return Err(invalid("无效的蒸汽货运资料表。"));
+        }
+        Ok(table)
+    }
+
+    fn bind_berths(&self, net: &TransportNetwork) -> io::Result<(BTreeMap<usize, (String, String)>, BTreeMap<(String, String), BerthPool>)> {
+        let mut edge_pools = BTreeMap::new();
+        let mut pools = BTreeMap::<_, BerthPool>::new();
+        for row in &self.berth_groups {
+            let key = (row.polity_id.clone(), row.gateway.clone());
+            let pool = pools.entry(key.clone()).or_insert(BerthPool { slots: 0, bookings: CapacityCalendar::default() });
+            pool.slots = pool.slots.checked_add(row.simultaneous_slots).ok_or_else(|| invalid("泊位总数超限。"))?;
+            for (i, edge) in net.segments.iter().enumerate().filter(|(_, e)| e.mode == TransportMode::PortTransfer) {
+                // Ownership and the historical gateway identity must both match.
+                // Catalogued wharves without a formal terminal do not fabricate one.
+                let matched = [&edge.from, &edge.to].into_iter().any(|id|
+                    net.node(id).is_some_and(|node| node.kind == super::NodeKind::Port)
+                    && net.unit_at(id) == Some(row.polity_id.as_str())
+                    && net.node_label(id) == Some(row.gateway.as_str()));
+                if matched { edge_pools.insert(i, key.clone()); }
+            }
+        }
+        Ok((edge_pools, pools))
+    }
+}
+
 pub struct Operations {
     network: TransportNetwork,
     freight_technology: Vec<u64>,
@@ -388,6 +477,9 @@ pub struct Operations {
     // in occupied/calendars until they actually board.
     aboard: Vec<[u64; 4]>,
     calendars: Vec<CapacityCalendar>,
+    steam: SteamFreightTable,
+    berth_edges: BTreeMap<usize, (String, String)>,
+    berth_pools: BTreeMap<(String, String), BerthPool>,
     bulk_routes: std::collections::HashMap<(usize, usize, u8, u32), Option<Arc<BulkRoute>>>,
     bulk_trees: BTreeMap<(usize, u32), BulkTree>,
     merchant_trees: BTreeMap<usize, BulkTree>,
@@ -437,13 +529,27 @@ impl Operations {
     }
 
     pub(crate) fn restore_with_freight_technology(sources: &WorldSources, now: i64, state: OperationsState, freight_technology: Vec<u64>) -> io::Result<Self> {
-        let network = map_data::load_world_network(sources, 64)?;
+        let mut network = map_data::load_world_network(sources, 64)?;
+        for (id, history) in &state.installed_capacity {
+            let edge = network.segment(id).ok_or_else(|| invalid("存档扩建线路不存在。"))?;
+            if !Self::expandable(edge) || history.len() < 2 || history[0] != edge.profile.capacity_units
+                || history.windows(2).any(|w| w[0] >= w[1])
+                || history.last().copied().unwrap_or_default() > i32::MAX as u32 {
+                return Err(invalid("存档扩建容量记录无效。"));
+            }
+            let index = network.segment_ids[id];
+            let capacity = *history.last().unwrap();
+            network.segments[index].profile.capacity_units = capacity;
+            network.set_availability(id, true, capacity).map_err(io::Error::other)?;
+        }
         let mut incoming = vec![Vec::new(); network.nodes.len()];
         for (from, arcs) in network.outgoing.iter().enumerate() {
             for arc in arcs { incoming[arc.to].push((from, arc.segment)); }
         }
         let freight_catchments = Self::freight_catchments(sources, &network);
-        let mut operations = Self { aboard: vec![[0; 4]; network.segments.len()], calendars: (0..network.segments.len()).map(|_| CapacityCalendar::default()).collect(), network, freight_technology, state, incoming, trade_events: BTreeSet::new(), bulk_routes: Default::default(), bulk_trees: BTreeMap::new(), merchant_trees: BTreeMap::new(), fleet_limits: Vec::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, freight_booking_revision: 0, now };
+        let steam = SteamFreightTable::load()?;
+        let (berth_edges, berth_pools) = steam.bind_berths(&network)?;
+        let mut operations = Self { steam, berth_edges, berth_pools, aboard: vec![[0; 4]; network.segments.len()], calendars: (0..network.segments.len()).map(|_| CapacityCalendar::default()).collect(), network, freight_technology, state, incoming, trade_events: BTreeSet::new(), bulk_routes: Default::default(), bulk_trees: BTreeMap::new(), merchant_trees: BTreeMap::new(), fleet_limits: Vec::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, freight_booking_revision: 0, now };
         operations.restore_fleet(now)?;
         if operations.state.next_id == 0 {
             return Err(invalid("运输预约编号无效。"));
@@ -459,7 +565,8 @@ impl Operations {
             // New quotes use today's nominal limit. Retain the recorded limit in
             // the save: it may be a real cut below an older reservation's profile.
             if let Some(former) = operations.network.catalogue.former_profiles.get(id) {
-                if former.iter().any(|old| access.capacity_units <= old.profile.capacity_units) {
+                if !operations.state.installed_capacity.contains_key(id)
+                    && former.iter().any(|old| access.capacity_units <= old.profile.capacity_units) {
                     access.capacity_units = access.capacity_units.min(current_capacity);
                 }
             }
@@ -508,7 +615,13 @@ impl Operations {
                     }
                     operations.occupied.entry(leg.segment_id.clone()).or_default().push((id, index));
                     let class = operations.booking_class(&leg.segment_id, &leg.from, reservation.traffic);
-                    operations.calendars[operations.network.segment_ids[&leg.segment_id]].adjust(*window, class, i64::from(reservation.plan.load));
+                    let line = operations.network.segment_ids[&leg.segment_id];
+                    operations.calendars[line].adjust(*window, class, i64::from(reservation.plan.load));
+                    if !reservation.traffic.seats() {
+                        if let Some(key) = operations.berth_edges.get(&line) {
+                            operations.berth_pools.get_mut(key).expect("known berth pool").bookings.adjust(*window, 0, 1);
+                        }
+                    }
                 }
             }
         }
@@ -523,6 +636,26 @@ impl Operations {
     }
 
     pub fn state(&self) -> &OperationsState { &self.state }
+
+    /// An explicitly selected steam reference imposes its own fuel and
+    /// deadweight constraint; the installed hull still governs commissioning.
+    pub fn catalogued_passage(&self, plan: &Plan, km: u32) -> io::Result<Option<(u32, u32)>> {
+        let Some(vessel) = plan.steam_vessel.as_deref() else { return Ok(None) };
+        let profile = self.steam.sea_passage_profiles.iter().find(|r| r.vessel == vessel)
+            .ok_or_else(|| invalid("未知的蒸汽船型。"))?;
+        // 1 knot = 1.852 km/h. Round coal up to the physical kilogram.
+        let burn = (u128::from(km) * u128::from(profile.coal_kg_per_24h_underway) * 1_000_000)
+            .div_ceil(u128::from(profile.passage_speed_milli_knots) * 1_852 * 24);
+        let coal = u32::try_from(burn).map_err(|_| invalid("燃煤重量超限。"))?;
+        let payload = profile.deadweight_kg.checked_sub(coal).ok_or_else(|| invalid("燃煤超出船型载重。"))?;
+        if km == 0 || payload == 0 { return Err(invalid("船型没有本航程可用载重。")); }
+        Ok(Some((coal, payload)))
+    }
+
+    /// Report the catalogued number of simultaneous ocean-steamer berth slots.
+    pub fn berth_slots_at(&self, polity: &str, gateway: &str) -> Option<u32> {
+        self.berth_pools.get(&(polity.into(), gateway.into())).map(|p| p.slots)
+    }
     pub fn network(&self) -> &TransportNetwork { &self.network }
     pub fn contains_node(&self, place: &str) -> bool { self.network.node(place).is_some() }
 
@@ -546,6 +679,49 @@ impl Operations {
             self.freight_technology = modifiers;
             self.refresh_cargo_limits(changed);
         }
+    }
+
+    fn expandable(edge: &super::TransportSegment) -> bool {
+        matches!(edge.mode, TransportMode::Rail | TransportMode::PortTransfer)
+    }
+
+    fn accepts_installed_profile(&self, edge: &super::TransportSegment, leg: &RouteLeg) -> bool {
+        leg.prototype_only == edge.prototype_only
+            && super::SegmentProfile { capacity_units: leg.profile.capacity_units, ..edge.profile } == leg.profile
+            && self.state.installed_capacity.get(&edge.id)
+                .is_some_and(|rows| rows.binary_search(&leg.profile.capacity_units).is_ok())
+    }
+
+    /// Check the completed works before the economic caller pays for them.
+    pub(crate) fn expanded_capacity(&self, id: &str, increase: u32) -> io::Result<u32> {
+        let edge = self.network.segment(id).ok_or_else(|| invalid("扩建线路不存在。"))?;
+        if !Self::expandable(edge) || self.network.catalogue.retired_access.contains(&edge.id) || increase == 0 {
+            return Err(invalid("只有在用铁路线和港口装卸线可增加安装运力。"));
+        }
+        edge.profile.capacity_units.checked_add(increase).filter(|&n| n <= i32::MAX as u32)
+            .ok_or_else(|| invalid("扩建后的安装运力超限。"))
+    }
+
+    /// Commit prevalidated, funded works without changing endpoints, route
+    /// geometry or already booked profiles. An active explicit cut remains.
+    pub(crate) fn install_expanded_capacity(&mut self, id: &str, capacity: u32) {
+        let index = self.network.segment_ids[id];
+        let segment = &mut self.network.segments[index];
+        let previous = segment.profile.capacity_units;
+        segment.profile.capacity_units = capacity;
+        let id = segment.id.clone();
+        self.state.installed_capacity.entry(id.clone()).or_insert_with(|| vec![previous]).push(capacity);
+        let access = self.state.restrictions.get(&id).copied().unwrap_or(SegmentAvailability {
+            open: !self.state.closed.contains(&id), capacity_units: capacity, cause: None,
+        });
+        // The previous explicit ceiling was valid under the smaller capacity.
+        self.network.apply_availability(&id, access).expect("prevalidated installation");
+        self.network.update_waterways(self.now / MINUTES_PER_DAY);
+        self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
+        self.network.cache.clear();
+        self.invalidate_freight_access();
+        self.freight_rates.get_mut().unwrap().clear();
+        self.freight_booking_revision = self.freight_booking_revision.wrapping_add(1);
     }
 
     fn directional_limits(&self, segment: &str, from: &str, nominal: u32) -> ServiceCapacity {
@@ -761,7 +937,7 @@ impl Operations {
 
     pub(crate) fn import_journey(&mut self, segment: &str, from: &str, to: &str, starts: i64, ends: i64) -> io::Result<u64> {
         let route = self.direct_route(segment, from, to)?;
-        let plan = Plan { route: Arc::new(route), naval_origin: None, load: 1, departure: starts, windows: vec![Window { starts, ends }], congestion_tariff: false, service_limits: false };
+        let plan = Plan { route: Arc::new(route), naval_origin: None, steam_vessel: None, load: 1, departure: starts, windows: vec![Window { starts, ends }], congestion_tariff: false, service_limits: false };
         self.validate_plan(&plan)?;
         let limits = self.directional_limits(segment, from, plan.route.legs[0].profile.capacity_units);
         if !(starts <= self.now && self.now < ends)
@@ -821,7 +997,7 @@ impl Operations {
             }
             windows.push(window);
         }
-        let plan = Plan { route, naval_origin: naval_origin.map(str::to_owned), load, departure, windows, congestion_tariff: true, service_limits: true };
+        let plan = Plan { route, naval_origin: naval_origin.map(str::to_owned), steam_vessel: None, load, departure, windows, congestion_tariff: true, service_limits: true };
         self.validate_plan_profiles(&plan, false, path)?;
         Ok(plan)
     }
@@ -860,6 +1036,9 @@ impl Operations {
 
     fn prepare(&mut self, plan: Plan, traffic: Traffic) -> io::Result<PendingBooking<'_>> {
         self.validate_plan(&plan)?;
+        if plan.steam_vessel.is_some() && traffic.seats() {
+            return Err(invalid("该船型货运预约不能用作客运。"));
+        }
         if self.network.has_naval_restrictions() {
             let blocked = self.network.blocked_for_trip(plan.naval_origin(), &plan.route.to);
             if plan.route.legs.iter().any(|l| blocked.contains(&l.segment_id)) { return Err(invalid("naval access changed since quote")); }
@@ -885,7 +1064,13 @@ impl Operations {
         for (index, leg) in plan.route.legs.iter().enumerate() {
             self.occupied.entry(leg.segment_id.clone()).or_default().push((id, index));
             let class = self.booking_class(&leg.segment_id, &leg.from, traffic);
-            self.calendars[self.network.segment_ids[&leg.segment_id]].adjust(plan.windows[index], class, i64::from(plan.load));
+            let line = self.network.segment_ids[&leg.segment_id];
+            self.calendars[line].adjust(plan.windows[index], class, i64::from(plan.load));
+            if !traffic.seats() {
+                if let Some(key) = self.berth_edges.get(&line) {
+                    self.berth_pools.get_mut(key).expect("known berth pool").bookings.adjust(plan.windows[index], 0, 1);
+                }
+            }
         }
         if traffic.visible() { self.visible.insert(id); }
         let reservation = Reservation { plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false, intercepted_at: None };
@@ -1345,7 +1530,8 @@ impl Operations {
         let Some(mut capacity) = self.service_capacity(&leg.segment_id, &leg.from) else { return false };
         let segment = self.network.segment(&leg.segment_id).expect("known service");
         if leg.profile != segment.profile || leg.prototype_only != segment.prototype_only {
-            if !self.network.catalogue.has_historical_profile(&segment.id, leg.profile, leg.prototype_only) {
+            if !self.accepts_installed_profile(segment, leg)
+                && !self.network.catalogue.has_historical_profile(&segment.id, leg.profile, leg.prototype_only) {
                 return false;
             }
             // Reallocation changes new quotes, not the service mix already booked.
@@ -1474,6 +1660,13 @@ impl Operations {
             self.freight_booking_revision = self.freight_booking_revision.wrapping_add(1);
         }
         entries.remove(i);
+        let line = self.network.segment_ids[edge];
+        let reservation = &self.state.reservations[&id];
+        if !reservation.traffic.seats() {
+            if let Some(key) = self.berth_edges.get(&line) {
+                self.berth_pools.get_mut(key).expect("known berth pool").bookings.adjust(reservation.occupied_window(index), 0, -1);
+            }
+        }
         if entries.is_empty() {
             self.occupied.remove(edge);
             self.calendars[self.network.segment_ids[edge]].changes.clear();
@@ -1493,14 +1686,25 @@ impl Operations {
         service_limits: bool, starts: i64, duration: i64, latest: i64) -> Option<i64> {
         if !limits.admits(load, traffic, service_limits) { return None; }
         let calendar = &self.calendars[edge];
-        if calendar.changes.is_empty() { return Some(starts); }
+        let berth = (!traffic.seats() && service_limits).then(|| self.berth_edges.get(&edge))
+            .flatten().map(|key| &self.berth_pools[key]);
         let class = 2 * usize::from(self.network.segments[edge].from != from) + usize::from(traffic.seats());
         let total = i64::from(load);
-        calendar.earliest(starts, duration, latest, |used| {
+        let fits_line = |used: [i64; 4]| {
             total + used.iter().sum::<i64>() <= i64::from(limits.line_limit)
                 && (!service_limits || (total + used[class] + used[class ^ 1] <= i64::from(limits.service_limit)
                     && total + used[class] <= i64::from(limits.class_limit(traffic))))
-        })
+        };
+        let mut candidate = starts;
+        while candidate <= latest {
+            let line = if calendar.changes.is_empty() { candidate }
+                else { calendar.earliest(candidate, duration, latest, fits_line)? };
+            let Some(berth) = berth else { return Some(line) };
+            let quay = berth.bookings.earliest(line, duration, latest, |used| used[0] < i64::from(berth.slots))?;
+            if line == quay { return Some(line); }
+            candidate = quay;
+        }
+        None
     }
     fn fits_reserved(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic, service_limits: bool) -> bool {
         // validate_plan_profiles has already required an exact released profile.
@@ -1574,6 +1778,9 @@ impl Operations {
         if plan.load == 0 || plan.departure < 0 || route.from == route.to || route.legs.is_empty()
             || plan.naval_origin.as_ref().is_some_and(|p|self.network.routing_node(p).is_none())
             || route.legs.len() != plan.windows.len()
+            || plan.steam_vessel.as_ref().is_some_and(|name|
+                route.carrier_account_id.is_none() || !route.legs.iter().any(|leg| leg.mode == TransportMode::Shipping)
+                || !self.steam.sea_passage_profiles.iter().any(|row| &row.vessel == name))
         {
             return Err(invalid("运输路线数据无效。"));
         }
@@ -1589,8 +1796,8 @@ impl Operations {
             let direction = segment.from == leg.from && segment.to == leg.to
                 || segment.bidirectional && segment.to == leg.from && segment.from == leg.to;
             let current = leg.profile == segment.profile && leg.prototype_only == segment.prototype_only;
-            let former = restoring && self.network.catalogue
-                .has_historical_profile(&segment.id, leg.profile, leg.prototype_only);
+            let former = restoring && (self.accepts_installed_profile(segment, leg) || self.network.catalogue
+                .has_historical_profile(&segment.id, leg.profile, leg.prototype_only));
             if !direction || leg.from != from || leg.mode != segment.mode || !(current || former) || window.starts < at
                 || window.ends.checked_sub(window.starts) != Some(i64::from(leg.profile.travel_minutes))
                 || plan.load > leg.profile.capacity_units
@@ -1678,7 +1885,7 @@ mod tests {
             route.cost_units = u64::from(profile.cost_units);
             route.risk_points = u64::from(profile.risk_points);
             route.capacity_units = Some(profile.capacity_units);
-            let plan = Plan { route: Arc::new(route), naval_origin: None, load, departure,
+            let plan = Plan { route: Arc::new(route), naval_origin: None, steam_vessel: None, load, departure,
                 windows: vec![Window { starts: departure, ends: departure + i64::from(profile.travel_minutes) }],
                 congestion_tariff: true, service_limits: true };
             state.reservations.insert(state.next_id, Reservation { plan, freight: !traffic.seats(), traffic, leg: 0,

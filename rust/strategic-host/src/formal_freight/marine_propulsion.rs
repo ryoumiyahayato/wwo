@@ -9,11 +9,18 @@ pub(super) struct Bunker {
 impl InitialWorld {
     pub(super) fn marine_manifest(&self, plan: &Plan, good: &str, milli: i64) -> io::Result<Option<Bunker>> {
         let route = plan.route();
-        let Some(account) = route.carrier_account_id.as_deref() else { return Ok(None); };
-        if !route.legs.iter().any(|l| l.mode == TransportMode::Shipping) { return Ok(None); }
+        let named_vessel = plan.steam_vessel().is_some();
+        if !route.legs.iter().any(|l| l.mode == TransportMode::Shipping) {
+            return if named_vessel { Err(invalid("该托运单没有蒸汽船海运航段。")) } else { Ok(None) };
+        }
+        let Some(account) = route.carrier_account_id.as_deref() else {
+            return if named_vessel { Err(invalid("蒸汽船托运需要已登记的承运商。")) } else { Ok(None) };
+        };
         let Some(line) = self.enterprises.lines.values().find(|line| line.plant.recipe == "freight_network"
             && tech_pm::industrial::site_allows(line.plant.registered_key(), "freight_network.marine_compound")
-            && line.plant.account() == account) else { return Ok(None); };
+            && line.plant.account() == account) else {
+            return if named_vessel { Err(invalid("该承运商未登记海运船舶。")) } else { Ok(None) };
+        };
         if line.state.retrofit().is_some() || self.enterprises.stopped.contains(&line.plant.firm()) {
             return Err(invalid("船厂停航，无法承运。"));
         }
@@ -36,8 +43,19 @@ impl InitialWorld {
             for next in points { km += crate::transport::map_data::distance_km(prev,next); prev = next; }
         }
         if !(0.0..=f64::from(u32::MAX)).contains(&km) { return Err(invalid("无有效航路里程。")); }
-        let p = hull.passage(km.ceil() as u32, u32::MAX).ok_or_else(|| invalid("燃煤舱不足以走完本航程。"))?;
-        if !self.macro_economy.freight_mass(good)?.fits_payload_kg(milli, p.payload_kg) { return Err(invalid("货物与航程燃煤合重超出船舶载重。")); }
+        let km = km.ceil() as u32;
+        let mut p = hull.passage(km, u32::MAX).ok_or_else(|| invalid("燃煤舱不足以走完本航程。"))?;
+        if let Some((profile_coal, profile_payload)) = self.transport.catalogued_passage(plan, km)? {
+            // These are two bounds on one fuel bill. The installed bunker
+            // still limits real paid coal; extra fuel displaces cargo.
+            p.coal_kg = p.coal_kg.max(profile_coal);
+            p.payload_kg = hull.payload_with_coal(p.coal_kg)
+                .ok_or_else(|| invalid("燃煤舱不足以走完本航程。"))?
+                .min(profile_payload.saturating_sub(p.coal_kg - profile_coal));
+        }
+        if !self.macro_economy.freight_mass(good)?.fits_payload_kg(milli, p.payload_kg) {
+            return Err(invalid("货物与航程燃煤合重超出船舶载重。"));
+        }
         let port = &route.legs.iter().find(|l| l.mode == TransportMode::Shipping).unwrap().from;
         let unit = self.market_unit_at(port).ok_or_else(|| invalid("装煤港无市场。"))?.to_owned();
         let center = self.stock_center(&unit,port);

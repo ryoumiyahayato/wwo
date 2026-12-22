@@ -1044,11 +1044,13 @@ mod tests {
             assert!(base(wheat) > 0.);
             for day in 0..365 {
                 let mut shift = ResourceDay::new(day, &slots, 1_000_000, 1., &BTreeMap::new(), |_| true);
-                let factor = f64::from(crop_day(day, slot.point).output_bp) / 10_000.;
-                let expected = base(wheat) * factor;
-                assert_eq!(shift.opening_capacity(wheat, 1., slot.id), base(wheat));
+                let factor = slot.crop_day(day).map_or(1., |crop| f64::from(crop.output_bp) / 10_000.);
+                let expected = (base(wheat) * (factor * slot.natural_crop_factor)).min(1_000_000.);
+                let timber_limit = slot.limits.iter().find(|&&(i, _)| i == timber)
+                    .map_or(0., |(_, cap)| cap.base * RenewableDay::new(day, slot.point[1]).factor(cap.renewable));
+                assert_eq!(shift.opening_capacity(wheat, 1., slot.id), base(wheat).min(1_000_000.));
                 assert_eq!(shift.capacity(wheat, 1., Some(slot.id)), expected);
-                assert_eq!(shift.capacity(timber, 1., None), base(timber));
+                assert_eq!(shift.capacity(timber, 1., None), timber_limit.min(1_000_000.));
                 let input = inputs.get_mut("local").unwrap();
                 input.hours = shift.available_labor_hours();
                 input.resources = shift.clone();

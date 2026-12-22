@@ -64,6 +64,24 @@ fn leg(row:&Cashflow)->PaymentLeg<'_> {
     PaymentLeg{id:&row.id,from:&row.from,to:&row.to,amount:row.amount,kind:&row.kind,reference:&row.reference}
 }
 impl InitialWorld {
+    /// Merchant and AI command entry. A holder cannot debit someone else's
+    /// acceptance without its mandate, or write an order for an unrelated bank.
+    pub fn submit_merchant_clearing(&mut self, order: super::PrivateFinanceOrder,
+        merchant_actor: &str, bank_actor: &str, acceptor_actor: Option<&str>) -> io::Result<()> {
+        use crate::org_core::OrgAction::BorrowOrTransferAsset;
+        use super::PrivateFinanceOrder::{DiscountCoveredBill, RemitAcrossRegions};
+        let permitted = |org: &str, actor: &str| self.org_can_act(org, actor, BorrowOrTransferAsset);
+        let allowed = match &order {
+            DiscountCoveredBill { bank, acceptor, holder, .. } =>
+                permitted(holder, merchant_actor) && permitted(bank, bank_actor)
+                && acceptor_actor.is_some_and(|actor| permitted(acceptor, actor)),
+            RemitAcrossRegions { bank, payer, .. } =>
+                acceptor_actor.is_none() && permitted(payer, merchant_actor) && permitted(bank, bank_actor),
+            _ => false,
+        };
+        if !allowed { return Err(invalid("票据或汇款缺少相应主体的经办授权")); }
+        self.apply_private_finance_order(order)
+    }
     pub fn institution_reserves(&self, id: &str) -> Option<ReservePosition> {
         let bank=self.finance.private_credit.banks.get(id)?;
         let cash=bank.balance(&self.ledger)?;

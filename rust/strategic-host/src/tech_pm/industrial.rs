@@ -43,6 +43,11 @@ impl Hull {
         Some(Passage { coal_kg: coal, payload_kg: space - coal,
             maximum_km: available / self.coal_kg_per_km })
     }
+
+    pub(crate) fn payload_with_coal(&self, coal_kg: u32) -> Option<u32> {
+        if coal_kg > self.bunker_kg { return None; }
+        self.deadweight_kg.checked_sub(self.stores_kg)?.checked_sub(coal_kg)
+    }
 }
 pub fn installed_hull(method: &ProductionMethod) -> Option<&'static Hull> {
     definitions().ok()?.hulls.get(&method.id)
