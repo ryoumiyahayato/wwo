@@ -59,6 +59,8 @@ pub struct DailyLivelihood {
     pub consecutive_shortfall_days: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub automatic_food_offers: Option<Vec<FoodOfferAttempt>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub basic_upkeep: Option<crate::formal_character::upkeep::DailyBasicUpkeep>,
 }
 
 impl DailyLivelihood {
@@ -179,11 +181,15 @@ struct PersonNeeds {
     retail_shortfalls: BTreeMap<String, i64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     retail_accrual: BTreeMap<String, RetailAccrual>,
+    #[serde(default, skip_serializing_if = "fuel_carry_is_zero")]
+    player_fuel_carry_grams: u16,
 }
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct RetailAccrual { day: i64, remainder_bp: u16 }
+
+fn fuel_carry_is_zero(grams: &u16) -> bool { *grams == 0 }
 
 impl Livelihood {
     /// Preserve sub-milli demand across changing daily rates and native resumes.
@@ -332,12 +338,16 @@ impl InitialWorld {
             if !needs.today.is_empty() && died.is_none() && self.population.unit_for_person(person).is_none() {
                 errors.push(error(person, "today", "当日消费人物没有存活人口或死亡登记").with_dependency(person));
             }
+            if needs.player_fuel_carry_grams >= 1000 {
+                errors.push(error(person, "player_fuel_carry_grams", "生活燃料余量超出范围"));
+            }
             if let Some(last) = &needs.last_day {
                 for (field, valid, cause) in [
                     ("last_day.day", (1..=current_day).contains(&last.day), "生活结算日期超出存档时间"),
                     ("last_day.food_required_milli", last.food_required_milli == target, "食物需求与正式配置不一致"),
                     ("last_day.food_received_milli", (0..=target).contains(&last.food_received_milli), "食物收到量超出需求范围"),
                     ("last_day.automatic_food_expense", (0..=MAX_AMOUNT).contains(&last.automatic_food_expense), "自动购粮支出超出范围"),
+                    ("last_day.basic_upkeep", last.basic_upkeep.as_ref().is_none_or(|upkeep| upkeep.valid()), "生活燃料购置或消耗记录无效"),
                     ("last_day.food_shortfall", (last.food_received_milli < target) == last.food_shortfall.is_some(), "食物缺口标记与收到量不一致"),
                     ("last_day.consecutive_shortfall_days", (last.consecutive_shortfall_days > 0) == last.food_shortfall.is_some()
                         && last.consecutive_shortfall_days <= last.day, "连续缺粮日数与日期或缺口标记不一致"),
@@ -396,10 +406,13 @@ impl InitialWorld {
                 None
             } else if holdings_result.is_err() {
                 Some(FoodShortfall::TransactionUnavailable)
-            } else if person == self.player {
-                Some(FoodShortfall::PlayerChoice)
             } else {
                 self.obtain_staples(&person, minute, &mut remaining, &mut offers, &mut portions)
+            };
+            let basic_upkeep = if person == self.player {
+                self.settle_player_fuel(&person, minute, &mut needs.player_fuel_carry_grams)
+            } else {
+                None
             };
             let expense = offers.iter().map(|offer| offer.paid_centimes).sum();
             let consecutive_shortfall_days = failure.map_or(0, |_| {
@@ -419,6 +432,7 @@ impl InitialWorld {
                 food_shortfall: failure,
                 consecutive_shortfall_days,
                 automatic_food_offers: Some(offers),
+                basic_upkeep,
             };
             nutrition.insert(person.clone(), outcome.nutrition());
             if expense > 0 { paid.insert(person.clone()); }
@@ -492,16 +506,23 @@ impl InitialWorld {
         };
         let mut available = account.available;
         let mut cash_short = false;
-        let purchase = self.buy_local_firm_meal(person, *remaining, minute, |offer| {
-            let affordable = available / offer.price;
-            cash_short = affordable < *remaining;
-            attempts.push(FoodOfferAttempt {
-                seller_or_market: offer.site.to_owned(), commodity: "bread".to_owned(),
-                price_centimes: offer.price, price_basis_kg: 1, desired_kg: *remaining,
-                offered_kg: offer.quantity, affordable_kg_at_quote: affordable,
-                purchased_kg: 0, paid_centimes: 0,
-            });
-        });
+        // The protagonist's automatic purchase uses the local market's
+        // inventory, tariff-aware quote and seller account, never a remote
+        // catalogue or an unsolicited standing order.
+        let purchase = if person == self.player {
+            Ok(None)
+        } else {
+            self.buy_local_firm_meal(person, *remaining, minute, |offer| {
+                let affordable = available / offer.price;
+                cash_short = affordable < *remaining;
+                attempts.push(FoodOfferAttempt {
+                    seller_or_market: offer.site.to_owned(), commodity: "bread".to_owned(),
+                    price_centimes: offer.price, price_basis_kg: 1, desired_kg: *remaining,
+                    offered_kg: offer.quantity, affordable_kg_at_quote: affordable,
+                    purchased_kg: 0, paid_centimes: 0,
+                });
+            })
+        };
 
         let firm_unavailable = match purchase {
             Ok(Some(amount)) => {

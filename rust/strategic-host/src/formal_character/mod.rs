@@ -6,6 +6,7 @@ pub mod growth;
 pub mod levers;
 pub mod pool;
 pub mod traits;
+pub(crate) mod upkeep;
 
 pub use growth::{BehaviorCounters, TraitNotice};
 pub use levers::{

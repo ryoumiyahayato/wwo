@@ -1,10 +1,26 @@
 use super::*;
 use crate::transport::{ModeSet, NodeCoverage, operations::Traffic};
 
-// Generated simulation assumption. Historical population inputs do not include
-// migration rates. Income per head selects candidates, not individual decisions.
+// Reviews rank aggregate candidate pools, not individual intentions. No
+// source is moved unless the existing household fare and seat booking succeeds.
 const REVIEW_DAYS: i64 = 30;
 const MAX_BATCH_MEMBERS: u32 = 8;
+const FOOD_BURDEN_LIMIT: f64 = 0.5;
+const COMMUNITY_PRESSURE_TRIGGER: i32 = 200;
+
+type CommunityPressure = BTreeMap<String, BTreeMap<String, u16>>;
+
+struct MigrationConditions {
+    nutrition: f64,
+    wage: f64,
+    food_burden: Option<f64>,
+    contested: bool,
+    government: Option<String>,
+}
+
+fn relative_improvement(from: f64, to: f64) -> f64 {
+    (to - from) / to.abs().max(from.abs()).max(f64::EPSILON)
+}
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -12,6 +28,8 @@ pub(super) struct MigrationState {
     #[serde(skip)]
     pub(super) revision: u64,
     pending: BTreeMap<String, Migration>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    community_pressure: BTreeMap<String, CommunityPressure>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -554,6 +572,82 @@ impl InitialWorld {
         Ok(())
     }
 
+    /// Set the current attendance/residence burden for a community under an
+    /// actual government. Classification labels are the same opening/live
+    /// culture and faith labels used by population, not passports or guesses.
+    /// Calm is the default; no government starts with an invented restriction.
+    pub fn set_migration_community_pressure(
+        &mut self, government: &str, officer: &str, dimension: &str, label: &str, bp: u16,
+    ) -> io::Result<()> {
+        let label = label.trim().to_lowercase();
+        if !self.diplomatic_actor(government) || !self.serves_government(government, officer)
+            || !valid_community_pressure(dimension, &label, bp)
+        {
+            return Err(invalid("迁徙政策需要在任政府人员及有效群体与压力值。"));
+        }
+        let book = &mut self.migration.community_pressure;
+        if bp == 0 {
+            if let Some(dimensions) = book.get_mut(government) {
+                if let Some(rules) = dimensions.get_mut(dimension) {
+                    rules.remove(&label);
+                    if rules.is_empty() { dimensions.remove(dimension); }
+                }
+                if dimensions.is_empty() { book.remove(government); }
+            }
+        } else {
+            book.entry(government.to_owned()).or_default()
+                .entry(dimension.to_owned()).or_default().insert(label, bp);
+        }
+        Ok(())
+    }
+
+    fn migration_conditions(&self, pool: &str) -> Option<MigrationConditions> {
+        let book = self.administrative_market_book.as_ref()?;
+        let center = book.pool_markets.get(pool)?;
+        let market = self.macro_economy.local.get(center)?;
+        let population = &book.nodes.get(center)?.population;
+        // The manual/service household bucket tracks earned wages; do not
+        // give a destination a pull signal because a few proprietors got rich.
+        let wage = market.class_accounts.zip((population.classes[0] > 0).then_some(population.classes[0]))
+            .map_or_else(|| market.income / population.residents.max(1) as f64,
+                |(accounts, workers)| accounts[0].income / workers as f64)
+            .max(0.);
+        // Convert the cheapest available staple price per tonne to a real
+        // one-kg daily benchmark. Unavailable food is a nutrition signal,
+        // not an invented nominal price; a zero wage cannot buy a staple.
+        let food_cost = crate::formal_livelihood::STAPLES.iter().filter_map(|good| {
+            let row = market.goods.get(*good)?;
+            (row.inventory >= 0.001).then_some(row.unit_price() / 1000.)
+        }).min_by(f64::total_cmp);
+        let food_burden = food_cost.filter(|_| wage > 0.).map(|cost| cost / wage);
+        let portions = book.district_resident_portions(pool, center,
+            self.population.resident_pool(pool)?, self.population.named_in_pool(pool));
+        let mut government_residents = BTreeMap::<String, u64>::new();
+        let mut contested = false;
+        for (district, residents) in &portions {
+            if let Some(row) = self.administration().get(*district) {
+                contested |= row.contested;
+                if let Some(owner) = &row.controlling_government_org_id {
+                    *government_residents.entry(owner.clone()).or_default() += residents;
+                }
+            }
+        }
+        if portions.is_empty() {
+            if let Some(row) = self.migration_node(pool)
+                .and_then(|place| self.administrative_opening.station_district(self.transport.network(), place))
+                .and_then(|district| self.administration().get(district)) {
+                contested = row.contested;
+                if let Some(owner) = &row.controlling_government_org_id {
+                    government_residents.insert(owner.clone(), self.population.resident_pool(pool)?);
+                }
+            }
+        }
+        let government = government_residents.into_iter()
+            .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0))).map(|(owner, _)| owner);
+        Some(MigrationConditions { nutrition: market.nutrition.clamp(0., 1.), wage,
+            food_burden, contested, government })
+    }
+
     fn migration_links(&self) -> BTreeMap<String, BTreeSet<String>> {
         let mut destinations: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let network = self.transport.network();
@@ -614,8 +708,12 @@ impl InitialWorld {
         let units: BTreeMap<_, _> = roots.into_par_iter().map(|root| {
             (root.clone(), self.connected_migration_units(root))
         }).collect();
-        // Booking changes cash and seats, but not the settled income,
-        // nutrition or station topology used to rank destinations.
+        // Booking changes cash and seats, but not these local conditions.
+        // Compute once per pool instead of scanning stock and sovereignty for
+        // each source/destination pair.
+        let conditions: BTreeMap<_, _> = units.values().flatten().filter_map(|pool| {
+            self.migration_conditions(pool).map(|current| (pool.as_str(), current))
+        }).collect();
         let groups = destinations.into_iter().collect::<Vec<_>>();
         let ranked = groups.par_iter().map(|(source_root, neighbors)| {
             let mut targets = neighbors.clone();
@@ -623,28 +721,55 @@ impl InitialWorld {
             let destinations: Vec<_> = targets.iter().filter_map(|root| units.get(root)).flatten().collect();
             units.get(source_root).into_iter().flatten().filter_map(|source| {
                 if self.migration.pending.contains_key(source) { return None; }
-                let conditions = |pool: &str| {
-                    let book = self.administrative_market_book.as_ref()?;
-                    let center = book.pool_markets.get(pool)?;
-                    let market = &self.macro_economy.local[center];
-                    let residents = book.nodes[center].population.residents.max(1);
-                    Some((market.income / residents as f64, market.nutrition))
+                let origin = conditions.get(source.as_str())?;
+                let hungry = displacement_review(origin.nutrition);
+                let expensive = origin.food_burden.is_some_and(|burden| burden >= FOOD_BURDEN_LIMIT);
+                let composition = if self.migration.community_pressure.is_empty() { None }
+                    else { self.population.migration_community_counts(source) };
+                let pressure = |market: &MigrationConditions| -> i32 {
+                    let Some((count, groups)) = composition.as_ref() else { return 0; };
+                    let Some(policy) = market.government.as_ref()
+                        .and_then(|gov| self.migration.community_pressure.get(gov)) else { return 0; };
+                    // Separate marginals cannot establish who belongs to both
+                    // affected categories; use the greater pressure, not their sum.
+                    ["culture", "religion"].into_iter().map(|key| {
+                        let affected: u128 = policy.get(key).into_iter().flat_map(BTreeMap::iter)
+                            .map(|(label, bp)| u128::from(groups[key].get(label).copied().unwrap_or(0)) * u128::from(*bp))
+                            .sum();
+                        (affected / u128::from(*count)).min(10_000) as i32
+                    }).max().unwrap_or(0)
                 };
-                let (income, nutrition) = conditions(source)?;
-                let hungry = displacement_review(nutrition);
-                if !regular && !hungry { return None; }
+                let local_pressure = pressure(origin);
+                let displaced = origin.contested || hungry || expensive || local_pressure >= COMMUNITY_PRESSURE_TRIGGER;
+                if !regular && !displaced { return None; }
                 let source_station = self.migration_node(source);
                 let mut targets: Vec<_> = destinations.iter().copied().filter_map(|target| {
-                    if self.migration_node(target) == source_station || (!hungry && self.population.parent_unit(target) == Some(source_root.as_str())) { return None; }
-                    let (pay,food) = conditions(target)?;
-                    ((pay > income*1.25 && food>=nutrition-0.05) || (hungry && food>nutrition+0.1))
-                        .then_some((food*pay, target))
+                    if self.migration_node(target) == source_station
+                        || (!displaced && self.population.parent_unit(target) == Some(source_root.as_str())) { return None; }
+                    let current = conditions.get(target.as_str())?;
+                    if current.contested { return None; }
+                    let wage_pull = current.wage > origin.wage * 1.25
+                        && current.nutrition >= origin.nutrition - 0.05;
+                    let hunger_pull = hungry && current.nutrition > origin.nutrition + 0.1;
+                    let food_savings = origin.food_burden.zip(current.food_burden).map_or(0., |(before, after)|
+                        relative_improvement(after, before));
+                    let prices_pull = expensive && food_savings >= 0.2
+                        && current.nutrition >= origin.nutrition - 0.05;
+                    let policy_change = local_pressure - pressure(current);
+                    let policy_pull = policy_change >= COMMUNITY_PRESSURE_TRIGGER;
+                    if !(origin.contested || hunger_pull || prices_pull || policy_pull || regular && wage_pull) {
+                        return None;
+                    }
+                    let score = current.nutrition - origin.nutrition
+                        + 0.5 * relative_improvement(origin.wage, current.wage)
+                        + 0.5 * food_savings + f64::from(policy_change) / 10_000.;
+                    Some((score, target))
                 }).collect();
                 targets.sort_by(|a,b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
                 let mut stations = BTreeSet::new();
                 let targets: Vec<_> = targets.into_iter().map(|(_,target)| target).filter(|t| stations.insert(self.migration_node(t))).collect();
                 if targets.is_empty() { return None; }
-                Some((source, targets, nutrition, hungry))
+                Some((source, targets, origin.nutrition, displaced))
             }).collect::<Vec<_>>()
         }).collect::<Vec<_>>();
         // A whole review shares the same settled population. Index it once so
@@ -665,7 +790,7 @@ impl InitialWorld {
             }
         }
         for ((source_root, _), rows) in groups.into_iter().zip(ranked) {
-            for (source, targets, nutrition, hungry) in rows {
+            for (source, targets, nutrition, displaced) in rows {
                 let Ok(market) = self.migration_market(source) else {continue;};
                 let Some(counts) = headcounts.get_mut(&market) else {continue;};
                 let Ok(wallets) = self.ledger.household_wallets(&market, now) else {continue;};
@@ -675,7 +800,9 @@ impl InitialWorld {
                 let pool_classes = self.migration_pool_classes(source);
                 if (0..5).all(|c| pool_classes[c]==0 || counts[c]==0
                     || i128::from(wallets[c].available.saturating_sub(reserved[c].ceil() as i64)) < i128::from(counts[c])) { continue; }
-                let batch_limit = u64::from(MAX_BATCH_MEMBERS) + ((0.8-nutrition).max(0.)*32.).round() as u64;
+                let batch_limit = u64::from(MAX_BATCH_MEMBERS)
+                    + u64::from(displaced) * u64::from(MAX_BATCH_MEMBERS)
+                    + ((0.8-nutrition).max(0.)*32.).round() as u64;
                 // A root-level external responsibility has no leaf breakdown. Preserve it in
                 // each candidate pool so a dispatch cannot draw residents assigned to it.
                 let managed = externally_managed.get(&source_root).copied().unwrap_or(0)
@@ -686,7 +813,7 @@ impl InitialWorld {
                     let now = self.clock;
                     let candidates: Vec<_> = self.population.cohorts_in(source).filter_map(|(id, definition, _)| {
                         let available = self.migration_available(source, Some(id));
-                        ((hungry || definition.provenance == crate::formal_population::CohortProvenance::ModelAllocation
+                        ((displaced || definition.provenance == crate::formal_population::CohortProvenance::ModelAllocation
                             && definition.age_bounds(now).is_some_and(|(min, _)| min >= 18))
                             && available > 0).then_some((id.clone(), available))
                     }).collect();
@@ -730,7 +857,11 @@ impl InitialWorld {
     pub(super) fn validate_migrations(&self, reservations: &mut BTreeSet<u64>) -> bool {
         let network = self.transport.network();
         let mut ticket_ids = BTreeSet::new();
-        self.migration.pending.iter().all(|(source, row)| {
+        self.migration.community_pressure.iter().all(|(government, rule)| {
+            self.political_organization(government).is_some() && !rule.is_empty() &&
+                rule.iter().all(|(dimension, labels)| !labels.is_empty() && labels.iter().all(|(label, &bp)|
+                    bp > 0 && valid_community_pressure(dimension, label, bp)))
+        }) && self.migration.pending.iter().all(|(source, row)| {
             let traversed = self.migration_node(source).and_then(|origin| {
                 row.traversed.iter().try_fold(origin, |station, id| {
                     let segment = network.segment(id)?;
@@ -1185,6 +1316,12 @@ mod tests {
 
 /// Keep the established weekly hunger rule independent of the ordinary review,
 /// without bypassing the ticket, free-seat, person or household-cash checks.
+fn valid_community_pressure(dimension: &str, label: &str, bp: u16) -> bool {
+    matches!(dimension, "culture" | "religion") && !label.is_empty() && label.len() <= 160
+        && label.trim() == label && label.to_lowercase() == label
+        && !label.chars().any(char::is_control) && bp <= 10_000
+}
+
 fn displacement_review(nutrition: f64) -> bool {
     nutrition < 0.8
 }

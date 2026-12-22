@@ -485,14 +485,19 @@ impl InitialWorld {
         self.prepare_will_circle()?;
         self.settle_official_support(minute)?;
         mark("support");
-        let (mut nutrition_by_person, settled_meal_purchases) =
+        let player_shortfall = |world: &Self| world.person_livelihood(&world.player)
+            .and_then(|life| life.last_day).and_then(|record| record.food_shortfall);
+        let previous = player_shortfall(self);
+        let (nutrition_by_person, settled_meal_purchases) =
             self.settle_named_livelihood(day, minute, self.activities.meal_milli_for_recovery);
+        if let Some(message) = formal_character::upkeep::food_shortfall_notice(previous, player_shortfall(self)) {
+            formal_character::growth::push_short_notice(&mut self.character_engine.notices, day, message);
+        }
         mark("livelihood");
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 2);
-        if self.player_day.food_milli > 0 {
-            nutrition_by_person.insert(self.player.clone(), 1000);
-        }
+        // Character health uses the nutrition from meals actually consumed,
+        // including shortfalls after an unaffordable local purchase.
         // A completed or cancelled action still occupied part of this day.
         // Aggregate once for the roster rather than scanning history per person.
         let mut action_minutes = BTreeMap::<String, i64>::new();

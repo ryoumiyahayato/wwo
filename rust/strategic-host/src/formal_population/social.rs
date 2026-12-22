@@ -8,6 +8,155 @@ const DIMENSIONS: &[&str] = &[
     "residence", "marital_status", "household", "housing", "property_declaration",
 ];
 
+/// The model transports independent marginals, never inferred joint
+/// ethnicity, religion, language or literacy assignments for individuals.
+const MOBILE_DIMENSIONS: [&str; 4] = ["culture", "language", "religion", "literacy"];
+type MobileClasses = BTreeMap<String, BTreeMap<String, u64>>;
+pub(super) type MobileSocial = BTreeMap<String, MobileClasses>;
+
+fn take_mobile_classes(classes: &mut MobileClasses, total: u64, members: u64) -> MobileClasses {
+    if classes.is_empty() || members == 0 || total == 0 { return MobileClasses::new(); }
+    let known: u64 = classes.values().flat_map(BTreeMap::values).sum();
+    let mut weights: Vec<_> = classes.values().flat_map(BTreeMap::values).copied().collect();
+    // Unknowns move too. Integer apportionment transfers exactly the group
+    // headcount and never removes more residents than an existing bucket owns.
+    weights.push(total - known);
+    let mut moved = super::opening::apportion(members, &weights).into_iter();
+    let mut result = MobileClasses::new();
+    classes.retain(|classification, entries| {
+        entries.retain(|label, count| {
+            let n = moved.next().expect("one allocation per category");
+            if n > 0 {
+                result.entry(classification.clone()).or_default().insert(label.clone(), n);
+                *count -= n;
+            }
+            *count != 0
+        });
+        !entries.is_empty()
+    });
+    result
+}
+
+impl Population {
+    fn opening_mobile_social(&self, pool: &str) -> MobileSocial {
+        let residents = self.resident_pool(pool).unwrap_or(0);
+        let departed = self.history.social_outflow.get(pool).copied().unwrap_or(0);
+        let root = self.parent_unit(pool).unwrap_or(pool);
+        let (language, culture, religion) = cultural_scenario(root, pool);
+        let opening = self.opening.as_ref();
+        let direct = opening.and_then(|o| o.social.regions.get(pool));
+        let parent = opening.and_then(|o| self.statistical_parent(pool)
+            .and_then(|id| o.social.regions.get(id)));
+        let mut output = MobileSocial::new();
+        for (key, scenario, classification) in [
+            ("culture", culture, "historical_cultural_affiliation_scenario_v44"),
+            ("language", language, "historical_language_dominant_lower_scenario_v44"),
+            ("religion", religion, "historical_religious_affiliation_scenario_v44"),
+            ("literacy", &[][..], ""),
+        ] {
+            let row = direct.and_then(|region| region.marginal_distributions.get(key))
+                .map(|row| (row, None))
+                .or_else(|| parent.and_then(|region| region.marginal_distributions.get(key)
+                    .map(|row| (row, Some(region.opening_total)))));
+            let mut classes = MobileClasses::new();
+            if let Some((row, aggregate)) = row {
+                let share = aggregate.zip(opening.and_then(|o| o.estimate(pool).map(|e| e.population_value)));
+                // An aggregate observation supplies only a proportional
+                // model share where no distinct leaf observation exists.
+                let mut counts: BTreeMap<_, _> = row.counts.iter().map(|(label, &n)| {
+                    let n = share.map_or(n, |(whole, part)| {
+                        (u128::from(n) * u128::from(part) / u128::from(whole.max(1))) as u64
+                    });
+                    (label.clone(), n.saturating_sub(departed))
+                }).filter(|(_, n)| *n > 0).collect();
+                let assigned: u64 = counts.values().sum();
+                if assigned > residents {
+                    let weights: Vec<_> = counts.values().copied().collect();
+                    for (n, capped) in counts.values_mut().zip(super::opening::apportion(residents, &weights)) {
+                        *n = capped;
+                    }
+                    counts.retain(|_, n| *n > 0);
+                }
+                if !counts.is_empty() { classes.insert(row.classification_id.clone(), counts); }
+            } else if self.opening_version().is_some_and(|v| v >= 44) {
+                let mut cumulative = 0;
+                let mut assigned = 0;
+                for &(label, bp) in scenario {
+                    cumulative += bp;
+                    let n = residents * cumulative / 10_000 - assigned;
+                    assigned += n;
+                    if n > 0 {
+                        classes.entry(classification.to_owned()).or_default().insert(label.to_owned(), n);
+                    }
+                }
+            }
+            output.insert(key.to_owned(), classes);
+        }
+        output
+    }
+
+    pub(super) fn transfer_mobile_social(&mut self, source: &str, destination: &str, members: u64) {
+        if self.history.restoring_social { return; }
+        for pool in [source, destination] {
+            if !self.history.mobile_social.contains_key(pool) {
+                let profile = self.opening_mobile_social(pool);
+                self.history.mobile_social.insert(pool.to_owned(), profile);
+            }
+        }
+        let total = self.pools[source];
+        let moved: Vec<_> = self.history.mobile_social.get_mut(source).unwrap().iter_mut()
+            .map(|(key, classes)| (key.clone(), take_mobile_classes(classes, total, members)))
+            .collect();
+        let destination = self.history.mobile_social.get_mut(destination).unwrap();
+        for (key, classes) in moved {
+            let row = destination.get_mut(&key).unwrap();
+            for (classification, counts) in classes {
+                let bucket = row.entry(classification).or_default();
+                for (label, n) in counts { *bucket.entry(label).or_default() += n; }
+            }
+        }
+    }
+
+    pub(super) fn remove_mobile_social(&mut self, pool: &str, members: u64) {
+        let total = self.pools[pool];
+        if total == members {
+            self.history.mobile_social.remove(pool);
+        } else if let Some(profile) = self.history.mobile_social.get_mut(pool) {
+            for classes in profile.values_mut() { take_mobile_classes(classes, total, members); }
+        }
+    }
+
+    pub(super) fn valid_mobile_social(&self, snapshot: &BTreeMap<String, MobileSocial>) -> bool {
+        snapshot.iter().all(|(pool, profile)| {
+            let Some(total) = self.resident_pool(pool).filter(|n| *n > 0) else { return false; };
+            profile.len() == MOBILE_DIMENSIONS.len() && MOBILE_DIMENSIONS.iter().all(|&key| {
+                profile.get(key).is_some_and(|classes| {
+                    classes.values().flat_map(BTreeMap::values).map(|&n| u128::from(n)).sum::<u128>() <= u128::from(total)
+                        && classes.iter().all(|(classification, counts)| !classification.is_empty() && !counts.is_empty()
+                            && counts.iter().all(|(label, &n)| !label.is_empty() && n > 0))
+                })
+            })
+        })
+    }
+
+    pub(crate) fn migration_community_counts(&self, pool: &str) -> Option<(u64, BTreeMap<&'static str, BTreeMap<String, u64>>)> {
+        let count = self.resident_pool(pool).filter(|n| *n > 0)?;
+        let opening;
+        let profile = if let Some(profile) = self.history.mobile_social.get(pool) { profile } else {
+            opening = self.opening_mobile_social(pool);
+            &opening
+        };
+        let communities = ["culture", "religion"].into_iter().map(|key| {
+            let mut groups = BTreeMap::new();
+            for (label, n) in profile[key].values().flat_map(BTreeMap::iter) {
+                *groups.entry(label.to_lowercase()).or_default() += n;
+            }
+            (key, groups)
+        }).collect();
+        Some((count, communities))
+    }
+}
+
 #[derive(Default)]
 pub(super) struct OpeningSocial {
     pub(super) regions: BTreeMap<String, OpeningSocialRegion>,
@@ -188,9 +337,26 @@ impl Population {
                     dimension.direct_opening_distribution = Some(distribution);
                 }
                 let classes = dimension.by_classification.entry(&distribution.classification_id).or_default();
+                let changed = MOBILE_DIMENSIONS.contains(&key.as_str()) &&
+                    members.iter().any(|member| self.history.mobile_social.contains_key(member));
                 let mut assigned = 0;
                 for (category, &opening_members) in &distribution.counts {
-                    let retained = opening_members.saturating_sub(outflow);
+                    let mut retained = if !changed {
+                        opening_members.saturating_sub(outflow)
+                    } else {
+                        // A live override owns the moved pool's share. Keep
+                        // unrelated leaves on their original census basis.
+                        members.iter().filter(|member| !self.history.mobile_social.contains_key(*member))
+                            .map(|member| {
+                                let initial = opening.estimate(member).expect("observed member").population_value;
+                                let share = (u128::from(opening_members) * u128::from(initial)
+                                    / u128::from(region.opening_total.max(1))) as u64;
+                                share.saturating_sub(self.history.social_outflow.get(member).copied().unwrap_or(0))
+                            }).sum()
+                    };
+                    // Different census scopes may disagree about coverage.
+                    // Never allocate more known residents than are in scope.
+                    retained = retained.min(dimension.unknown_residents.saturating_sub(assigned));
                     if retained > 0 {
                         *classes.entry(category).or_default() += retained;
                         assigned += retained;
@@ -240,7 +406,8 @@ impl Population {
                     ("culture", culture, "historical_cultural_affiliation_scenario_v44"),
                     ("religion", religion, "historical_religious_affiliation_scenario_v44"),
                 ] {
-                    if rows.is_empty() || observed.contains(&(pool.as_str(), key)) {
+                    if rows.is_empty() || observed.contains(&(pool.as_str(), key))
+                        || self.history.mobile_social.get(pool).is_some_and(|profile| profile.contains_key(key)) {
                         continue;
                     }
                     let dimension = dimensions.get_mut(key).expect("scenario dimension");
@@ -264,6 +431,31 @@ impl Population {
                 modelled_any += most;
             }
         }
+        let mut live_any = 0u64;
+        for (pool, profile) in &self.history.mobile_social {
+            if unit.is_some_and(|scope| !self.pool_in_scope(pool, scope)) { continue; }
+            affected_resident_pools.insert(pool);
+            let mut most = 0;
+            for (key, classes) in profile {
+                let dimension = dimensions.get_mut(key.as_str()).expect("mobile dimension");
+                let mut known = 0;
+                for (classification, counts) in classes {
+                    let bucket = dimension.by_classification.entry(classification).or_default();
+                    for (label, &n) in counts {
+                        let n = n.min(dimension.unknown_residents);
+                        if n == 0 { continue; }
+                        *bucket.entry(label).or_default() += n;
+                        dimension.unknown_residents -= n;
+                        dimension.assigned_residents += n;
+                        dimension.modelled_residents += n;
+                        known += n;
+                    }
+                }
+                most = most.max(known);
+            }
+            live_any += most;
+        }
+        let modelled_any = modelled_any.max(live_any);
         Some(SocialDistribution {
             population_total, dimensions, residents_with_any_attribute_minimum: minimum.max(modelled_any),
             residents_with_any_attribute_maximum: population_total.min(maximum + modelled_any),
@@ -351,7 +543,11 @@ impl Population {
             let mut add = |name: &str, share: f64| {
                 for (v, w) in premium.iter_mut().zip(habit(name)) { *v += share * (w - 1.); }
             };
-            if let Some(row) = self.opening.as_ref().and_then(|o| o.social.regions.get(pool))
+            if let Some(classes) = self.history.mobile_social.get(pool).and_then(|profile| profile.get(key)) {
+                for (label, &n) in classes.values().flat_map(BTreeMap::iter) {
+                    add(label, n as f64 / residents.max(1) as f64);
+                }
+            } else if let Some(row) = self.opening.as_ref().and_then(|o| o.social.regions.get(pool))
                 .and_then(|r| r.marginal_distributions.get(key)) {
                 let left = self.history.social_outflow.get(pool).copied().unwrap_or(0);
                 for (label, count) in &row.counts {
@@ -411,12 +607,23 @@ impl Population {
     pub(crate) fn ethos_social_shares(&self, pool: &str) -> [Option<super::ethos::Bp>; 2] {
         use super::ethos::Bp;
         let mut shares = [self.household_profile(pool).1.then_some(Bp::FULL), None];
+        let live = self.history.mobile_social.get(pool);
+        if let Some(profile) = live {
+            let (positive, known) = profile["literacy"].values().flat_map(BTreeMap::iter)
+                .filter_map(|(label, &n)| Some((u64::from(literacy_category(label)?) * n, n)))
+                .fold((0, 0), |(a, b), (yes, n)| (a + yes, b + n));
+            let residents = self.resident_pool(pool).unwrap_or(0);
+            if known > 0 && known <= residents {
+                shares[1] = Bp::share(positive + (residents - known) / 2, residents);
+            }
+        }
         let Some(opening) = &self.opening else { return shares; };
         if opening.statistical_aggregates.contains_key(pool) { return shares; }
         let Some(region) = opening.social.regions.get(pool) else { return shares; };
         let residents = self.resident_pool(pool).unwrap_or(0);
         let departures = self.history.social_outflow.get(pool).copied().unwrap_or(0);
         for (i, key) in ["residence", "literacy"].into_iter().enumerate() {
+            if i == 1 && live.is_some() { continue; }
             let Some(dimension) = region.marginal_distributions.get(key) else { continue; };
             let mut known = 0_u64;
             let mut positive = 0_u64;

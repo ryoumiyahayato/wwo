@@ -1,4 +1,4 @@
-use super::{ethos::PopulationEthosState, CohortBirthYears, CohortDefinition, CohortId, CohortProvenance, Population, MAX_POPULATION};
+use super::{social::MobileSocial, ethos::PopulationEthosState, CohortBirthYears, CohortDefinition, CohortId, CohortProvenance, Population, MAX_POPULATION};
 use crate::{formal_clock::{GameClock, MINUTES_PER_DAY}, formal_save::invalid};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io};
@@ -15,6 +15,8 @@ pub(crate) struct PopulationSnapshot {
     classes: BTreeMap<String, [u64; 5]>,
     #[serde(default, skip_serializing_if = "PopulationEthosState::is_empty")]
     ethos: PopulationEthosState,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    mobile_social: BTreeMap<String, MobileSocial>,
     version: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) opening_version: Option<u32>,
@@ -36,6 +38,8 @@ pub(super) struct History {
     // Derived during application and save replay. Old journals need no new fields.
     named_event_origins: BTreeMap<usize, String>,
     pub(super) social_outflow: BTreeMap<String, u64>,
+    pub(super) mobile_social: BTreeMap<String, MobileSocial>,
+    pub(super) restoring_social: bool,
 }
 
 /// Flat native saves recorded final counts and character deaths. Transfers
@@ -231,6 +235,7 @@ impl Population {
         PopulationSnapshot {
             classes: self.history.classes.clone(),
             ethos: self.ethos.clone(),
+            mobile_social: self.history.mobile_social.clone(),
             version: VERSION,
             opening_version: self.opening_version(),
             migrated: self.history.migrated.clone(),
@@ -278,6 +283,8 @@ impl Population {
         if let Some(roll) = snapshot.rollup {
             self.restore_rollup(roll, minute)?;
         }
+        // Profile state is already a compact snapshot, not a second journal.
+        self.history.restoring_social = true;
         for event in snapshot.journal {
             if event.minute > minute { return Err(invalid("population event is beyond the save clock")); }
             self.apply_event(event)?;
@@ -289,6 +296,11 @@ impl Population {
             }
         }
         self.history.classes = snapshot.classes;
+        if !self.valid_mobile_social(&snapshot.mobile_social) {
+            return Err(invalid("invalid migration social distribution"));
+        }
+        self.history.mobile_social = snapshot.mobile_social;
+        self.history.restoring_social = false;
         if !snapshot.ethos.restore_month(minute / MINUTES_PER_DAY / 30)
             || !snapshot.ethos.valid_for(&self.pools) {
 
@@ -463,7 +475,7 @@ impl Population {
             Change::Transfer { source, destination, cohort, members } => {
                 self.check_background(source, cohort.as_ref(), *members)?;
                 self.check_destination(source, destination)?;
-                self.apply_transfer(source, destination, *members);
+                self.apply_transfer(source, destination, *members, true);
                 if let Some(id) = cohort {
                     self.remove_cohort_members(source, id, *members);
                     self.add_cohort_members(destination, id, *members);
@@ -482,7 +494,9 @@ impl Population {
                 let source = self.unit_for_person(person).ok_or_else(|| invalid("moving person has no active claim"))?;
                 self.check_destination(source, destination)?;
                 let source = self.named.insert(person.clone(), destination.clone()).expect("active claim");
-                self.apply_transfer(&source, destination, 1);
+                // Named characters have their own identity and literacy;
+                // never assign them an anonymous census label in transit.
+                self.apply_transfer(&source, destination, 1, false);
                 self.subtract_named(&source);
                 self.add_named(destination);
                 named_origin = Some(source);
@@ -547,11 +561,13 @@ impl Population {
         Ok(())
     }
 
-    fn apply_transfer(&mut self, source: &str, destination: &str, members: u64) {
+    fn apply_transfer(&mut self, source: &str, destination: &str, members: u64, anonymous: bool) {
         // Blend before reducing the origin: its profile disappears if the
         // last resident leaves, and a previously empty destination inherits.
         self.ethos.arrive(Some(source), destination, self.pools[destination], members);
-        self.change_total(source, members, false);
+        if anonymous { self.transfer_mobile_social(source, destination, members); }
+        self.change_total_inner(source, members, false, !anonymous);
+        if self.pools[source] == 0 { self.history.mobile_social.remove(source); }
         self.change_total(destination, members, true);
     }
 
