@@ -1,0 +1,108 @@
+//! A booking explicitly naming an identified ship operator tenders coal
+//! at the departure market. Unknown carriers keep the existing transport book.
+use super::*;
+use crate::{formal_ledger::PaymentLeg, tech_pm, transport::TransportMode};
+
+pub(super) struct Bunker {
+    pub(super) carrier: String, pub(super) owner: String, pub(super) unit: String, pub(super) center: String, pub(super) coal_kg: i64,
+}
+impl InitialWorld {
+    pub(super) fn marine_manifest(&self, plan: &Plan, good: &str, milli: i64) -> io::Result<Option<Bunker>> {
+        let route = plan.route();
+        let Some(account) = route.carrier_account_id.as_deref() else { return Ok(None); };
+        if !route.legs.iter().any(|l| l.mode == TransportMode::Shipping) { return Ok(None); }
+        let Some(line) = self.enterprises.lines.values().find(|line| line.plant.recipe == "freight_network"
+            && tech_pm::industrial::site_allows(line.plant.registered_key(), "freight_network.marine_compound")
+            && line.plant.account() == account) else { return Ok(None); };
+        if line.state.retrofit().is_some() || self.enterprises.stopped.contains(&line.plant.firm()) {
+            return Err(invalid("船厂停航，无法承运。"));
+        }
+        let id = line.state.current_id();
+        let id = if id == "freight_network" { "freight_network.marine_compound" } else { id };
+        let hull = tech_pm::industrial::installed_hull(tech_pm::catalog().method(id)?)
+            .ok_or_else(|| invalid("该机组不适用于海运。"))?;
+        let active = self.freight.lots.values().filter(|lot| lot.carrier_account_id.as_deref() == Some(account)
+            && matches!(lot.state, FreightState::InTransit { .. })).count();
+        if active as i64 >= line.plant.daily_capacity { return Err(invalid("承运船舶尚未返航。")); }
+        let network = self.transport.network();
+        let shape = network.map_geometry()?;
+        let mut km = 0.0;
+        // Without a separate coaling receipt there is no free refuelling
+        // between legs; a through bill must cover the entire sea passage.
+        for leg in route.legs.iter().filter(|l| l.mode == TransportMode::Shipping) {
+            let track = shape.tracks.get(&leg.segment_id).ok_or_else(|| invalid("缺少实测航路。"))?;
+            let mut points = track.globe_points();
+            let mut prev = points.next().ok_or_else(|| invalid("缺少航路里程。"))?;
+            for next in points { km += crate::transport::map_data::distance_km(prev,next); prev = next; }
+        }
+        if !(0.0..=f64::from(u32::MAX)).contains(&km) { return Err(invalid("无有效航路里程。")); }
+        let p = hull.passage(km.ceil() as u32, u32::MAX).ok_or_else(|| invalid("燃煤舱不足以走完本航程。"))?;
+        if !self.macro_economy.freight_mass(good)?.fits_payload_kg(milli, p.payload_kg) { return Err(invalid("货物与航程燃煤合重超出船舶载重。")); }
+        let port = &route.legs.iter().find(|l| l.mode == TransportMode::Shipping).unwrap().from;
+        let unit = self.market_unit_at(port).ok_or_else(|| invalid("装煤港无市场。"))?.to_owned();
+        let center = self.stock_center(&unit,port);
+        Ok(Some(Bunker { carrier:account.into(), owner:line.plant.firm(), unit, center, coal_kg:i64::from(p.coal_kg) }))
+    }
+
+    pub(super) fn settle_marine_passage(&mut self, owner: &str, fare: i64, ticket: u64, fuel: Bunker) -> io::Result<()> {
+        let payer = self.ledger.default_account(owner).ok_or_else(|| invalid("托运账户缺失。"))?.account_id.to_owned();
+        let market = self.macro_economy.markets()[&fuel.unit].id.clone();
+        let seller = Ledger::market_account_id(&market);
+        let minute = self.clock.snapshot().total_minutes;
+        let l = &mut self.ledger;
+        self.macro_economy.purchase_construction_inputs(&fuel.unit, &fuel.center, &[("coal",fuel.coal_kg)], |costs| {
+            l.with_market_seller(&market, |b| b.batch_payment(&format!("marine_passage:{ticket}"), &[
+                PaymentLeg{id:&format!("transport:fare:{ticket}"),from:&payer,to:TRANSPORT_ACCOUNT,
+                    amount:fare,kind:"transport_fare",reference:&format!("transport:{ticket}")},
+                PaymentLeg{id:&format!("marine_bunker:{ticket}"),from:&fuel.carrier,to:&seller,
+                    amount:costs[0],kind:"goods",reference:"coal"}
+            ], minute, &BTreeMap::new()))
+        })
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn batch2_named_voyage_refuses_missing_bunker_then_debits_real_shipowner_and_books_only_once() -> io::Result<()> {
+    use crate::formal_bootstrap::WorldBootstrap;
+    let mut b=WorldBootstrap::load()?;
+    let investor="person:formal_generated_country_fra_0001";
+    *b.residents.get_mut(investor).unwrap()=1_000_000;
+    let mut w=b.create("empire_of_japan")?;
+    let minute=w.clock.snapshot().total_minutes;
+    let source=w.ledger.default_account(investor).unwrap().account_id.to_owned();
+    let firm="firm:nippon_yusen";
+    let carrier=w.ledger.default_account(firm).unwrap().account_id.to_owned();
+    w.ledger.transfer("test:marine:cash",&source,&carrier,100_000,minute,"capital_equipment",firm)?;
+    let good="tea";
+    let ask=w.quote_stock(good,1000)?.unit_centimes;
+    let lot=w.buy_freight(good,1000,ask)?;
+    let plan=w.quote_freight(lot,"area:qing_empire",ModeSet::ALL)?.with_carrier_account(carrier.clone());
+    let expected=w.marine_manifest(&plan,good,1000)?.expect("named coastal passage");
+    assert!(expected.coal_kg>0);
+    let Bunker{unit,center,coal_kg,..}=expected;
+    let market=w.macro_economy.markets()[&unit].id.clone();
+    let budget=w.ledger.cash_conservation();
+    w.macro_economy.set_test_local_inventory(&center,"coal",0.);
+    let before=w.ledger.default_account(firm).unwrap().cash;
+    let owner=w.balance().unwrap().cash;
+    assert!(w.dispatch_quoted_freight(lot,plan.clone()).is_err());
+    assert_eq!(w.ledger.default_account(firm).unwrap().cash,before);
+    assert_eq!(w.balance().unwrap().cash,owner);
+    assert!(matches!(w.freight.lots[&lot].state,FreightState::Purchased));
+    let available=coal_kg as f64/1000.+1.;
+    w.macro_economy.set_test_local_inventory(&center,"coal",available);
+    let cost=w.macro_economy.construction_input_quote(&unit,&center,"coal",coal_kg)?;
+    let seller=w.ledger.market_cash(&market);
+    let fare=plan.fare_centimes();
+    let id=w.dispatch_quoted_freight(lot,plan.clone())?;
+    assert_eq!(w.ledger.market_cash(&market),seller+cost);
+    assert_eq!(w.ledger.default_account(firm).unwrap().cash,before-cost);
+    assert_eq!(w.balance().unwrap().cash,owner-fare);
+    assert_eq!(w.ledger.cash_conservation(),budget);
+    assert!((w.macro_economy.local[&center].goods["coal"].inventory-1.).abs()<=1e-12);
+    assert!(w.ledger.has_payment(&format!("marine_bunker:{id}"),&carrier,&Ledger::market_account_id(&market),cost,"goods","coal"));
+    assert!(w.dispatch_quoted_freight(lot,plan).is_err());
+    assert_eq!(w.ledger.default_account(firm).unwrap().cash,before-cost);
+    Ok(())
+}

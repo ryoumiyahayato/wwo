@@ -285,6 +285,7 @@ struct MineShift {
     slot: usize,
     sea_salt: u64,
     available: u64,
+    shallow: u64,
     mined: u64,
     factor: f64,
 }
@@ -298,8 +299,9 @@ impl MineShift {
         sea.saturating_add(milli(rest / (rate * self.factor)))
     }
 
-    fn capacity(&self, hours: f64, rate: f64) -> u64 {
-        self.labor_limit(hours, rate).min(self.sea_salt + self.available - self.mined)
+    fn capacity(&self, hours: f64, rate: f64, pumped: bool) -> u64 {
+        let rock = if pumped { self.available } else { self.shallow };
+        self.labor_limit(hours, rate).min(self.sea_salt + rock.saturating_sub(self.mined))
     }
 
     fn hours(&self, quantity: u64, rate: f64) -> f64 {
@@ -426,18 +428,22 @@ impl ResourceDay {
 
     pub(crate) fn bind_mine(&mut self, id: AdminId, good: usize, name: &str, deposit: &crate::mineral_lifecycle::Deposit) {
         let Some(slot) = self.slots.districts.iter().position(|s| s.id == id) else { return };
+        // Only coal pits have a separately installed and metered steam pump in
+        // this catalogue. Other minerals retain their existing extraction rules.
+        let shallow = if name == "coal" { deposit.shallow_limit_milli() } else { deposit.daily_limit_milli() };
         let sites = self.mines.entry(good).or_insert_with(|| {
             if name != "salt" { return Vec::new(); }
             self.slots.districts.iter().enumerate().filter(|(_, d)| d.sea_salt_milli > 0)
-                .map(|(slot, d)| MineShift { slot, sea_salt: d.sea_salt_milli, available: 0, mined: 0, factor: 1. })
+                .map(|(slot, d)| MineShift { slot, sea_salt: d.sea_salt_milli, available: 0, shallow: 0, mined: 0, factor: 1. })
                 .collect()
         });
         if let Some(site) = sites.iter_mut().find(|s| s.slot == slot) {
             site.available = deposit.daily_limit_milli();
+            site.shallow = shallow;
             site.factor = deposit.hours_factor();
         } else {
             sites.push(MineShift {
-                slot, sea_salt: 0, available: deposit.daily_limit_milli(), mined: 0, factor: deposit.hours_factor(),
+                slot, sea_salt: 0, available: deposit.daily_limit_milli(), shallow, mined: 0, factor: deposit.hours_factor(),
             });
         }
     }
@@ -492,6 +498,10 @@ impl ResourceDay {
     }
 
     pub fn capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
+        self.shift_capacity(good, hours_per_unit, district, false)
+    }
+
+    pub(crate) fn shift_capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>, pumped: bool) -> f64 {
         if let Some(sites) = self.mines.get(&good) {
             if !hours_per_unit.is_finite() || hours_per_unit <= 0. {
                 return 0.;
@@ -501,7 +511,7 @@ impl ResourceDay {
             for site in sites {
                 if district.is_some_and(|id| self.slots.districts[site.slot].id != id) { continue; }
                 let hours = self.district_hours[site.slot];
-                let lot = site.capacity(hours.unwrap_or(shared), hours_per_unit);
+                let lot = site.capacity(hours.unwrap_or(shared), hours_per_unit, pumped);
                 if hours.is_none() { shared = (shared - site.hours(lot, hours_per_unit)).max(0.); }
                 total += lot;
             }
@@ -560,6 +570,13 @@ impl ResourceDay {
         &mut self, good: usize, requested: f64, hours_per_unit: f64,
         district: Option<AdminId>, budget: f64,
     ) -> (f64, f64) {
+        self.extract_shift(good, requested, hours_per_unit, district, budget, false)
+    }
+
+    pub(crate) fn extract_shift(
+        &mut self, good: usize, requested: f64, hours_per_unit: f64,
+        district: Option<AdminId>, budget: f64, pumped: bool,
+    ) -> (f64, f64) {
         self.last_draw.clear();
         // LocalMarket::produce has already weighted the request by orders,
         // inventory coverage and spot margin, then capped labor and payroll.
@@ -573,7 +590,7 @@ impl ResourceDay {
             for site in sites {
                 if district.is_some_and(|id| self.slots.districts[site.slot].id != id) { continue; }
                 let hours = self.district_hours[site.slot].as_mut().unwrap_or(&mut self.unlocated_hours);
-                let lot = (wanted - taken).min(site.capacity(hours.min(budget - worked), hours_per_unit));
+                let lot = (wanted - taken).min(site.capacity(hours.min(budget - worked), hours_per_unit, pumped));
                 let cost = site.hours(lot, hours_per_unit);
                 let sea = lot.min(site.sea_salt);
                 site.sea_salt -= sea;
@@ -1227,4 +1244,18 @@ mod tests {
         }
     }
 
+}
+
+#[cfg(test)]
+#[test]
+fn batch2_surveyed_deep_coal_requires_a_pumped_shift() {
+    let mut site=MineShift{slot:0,sea_salt:0,available:25000,shallow:1000,mined:0,factor:1.0};
+    assert_eq!(site.capacity(500.,1.,false),1000);
+    site.mined=1000;
+    assert_eq!(site.capacity(500.,1.,false),0);
+    assert_eq!(site.capacity(500.,1.,true),24000);
+    assert_eq!(site.capacity(0.,1.,true),0);
+    site.mined=25000;
+    assert_eq!(site.capacity(500.,1.,false),0);
+    assert_eq!(site.capacity(500.,1.,true),0);
 }

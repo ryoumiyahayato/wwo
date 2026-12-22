@@ -61,8 +61,13 @@ impl InitialWorld {
             let mine = self.minerals().get(id, good).unwrap();
             if mine.survey_due() {
                 let tech = self.survey_technology(district);
-                if mine.can_survey(tech, *hours) {
-                    self.macro_economy.minerals.survey(id, good, day, tech, hours)?;
+                // A completed and fuelled steam shift can drain the survey face.
+                // A blueprint, idle pump, or machinery at another pit cannot.
+                let pumped = good == "coal" && self.enterprises.lines.iter().any(|(firm, line)|
+                    line.plant.district_id == district && line.state.operating_id() == Some("coal_mine.steam_drainage")
+                    && self.enterprises.industry_daily_batches.get(firm).is_some_and(|&n| n > 0));
+                if mine.can_survey(tech, *hours, pumped) {
+                    self.macro_economy.minerals.survey_at_working_pit(id, good, day, tech, hours, pumped)?;
                 }
             }
             let mine = self.minerals().get(id, good).unwrap();

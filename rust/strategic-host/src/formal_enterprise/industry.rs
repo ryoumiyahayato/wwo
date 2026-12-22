@@ -67,13 +67,17 @@ impl Line {
 
     pub(crate) fn project(base: &IndustrialPlant, state: &crate::tech_pm::FacilityPmState) -> io::Result<IndustrialPlant> {
         let method = crate::tech_pm::catalog().method(state.current_id())?;
-        if method.recipe != base.recipe || state.key() != base.site() {
+        if method.recipe != base.recipe || state.key() != base.site()
+            || !crate::tech_pm::industrial::installation_valid(&base.key, &method.id) {
             return Err(invalid("PM belongs to another site or recipe"));
         }
         let mut plant = base.with_method(method);
         // Conversion is authorized only after all old lots have been exhausted.
         let mut previous = base.recipe.as_str();
         for job in state.contracts().filter(|job| job.remaining_days == 0) {
+            if !crate::tech_pm::industrial::installation_valid(&base.key, &job.target_id) {
+                return Err(invalid("incompatible site machinery"));
+            }
             plant.opening_stock_milli.clear();
             if job.uses_freight() {
                 let options = crate::tech_pm::catalog().site_options(&base.recipe, job.lines, job.scale);
@@ -173,6 +177,8 @@ impl IndustrialPlant {
         } else { 1. };
         Some((&first.commodity_id, first.units * ratio / f64::from(self.batch_scale())))
     }
+
+    pub(crate) fn registered_key(&self) -> &str { &self.key }
 
     pub fn organization(&self) -> String {
         format!("organization:{}", self.key)

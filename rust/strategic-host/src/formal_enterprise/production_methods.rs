@@ -156,7 +156,8 @@ impl InitialWorld {
                 let mut start = crate::formal_clock::GameClock::default();
                 start.advance_minutes(job.started_minute)?;
                 let org = line.plant.organization();
-                if !catalog().method(&job.target_id)?.unlocked(start, |id| {
+                if !crate::tech_pm::industrial::installation_valid(line.plant.registered_key(), &job.target_id)
+                    || !catalog().method(&job.target_id)?.unlocked(start, |id| {
                     self.technology_known_by(&org, id, start.current_day())
                 }) {
                     return Err(invalid("method not unlocked when conversion began"));
@@ -346,6 +347,7 @@ impl InitialWorld {
             &terms,
             HORIZON,
             |m| {
+                if m.id != line.state.current_id() && !crate::tech_pm::industrial::site_allows(plant.registered_key(), &m.id) { return None; }
                 if m.id == line.state.current_id() {
                     return m
                         .inputs_milli
@@ -565,6 +567,8 @@ mod tests {
     fn funded() -> io::Result<(WorldBootstrap, InitialWorld)> {
         funded_by(1_000_000)
     }
+
+    mod batch2_tests { include!("batch2_production_tests.rs"); }
 
     mod p493 {
         include!("retrofit_loan_tests.rs");

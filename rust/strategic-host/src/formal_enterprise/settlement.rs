@@ -268,6 +268,7 @@ impl InitialWorld {
                 if !measuring { self.enterprises.industry_daily_stops.insert(firm, excluded(StopReason::Contested)); }
                 continue;
             }
+            let pumped = plant.method.as_ref().is_some_and(|m| matches!(m.id.as_str(), "coal_mine.steam_drainage" | "coal_mine.electric"));
             let resource = plant.resource_lot();
             let remaining = hours
                 .get_mut(center.as_str())
@@ -341,10 +342,10 @@ impl InitialWorld {
             }
             if let Some((good, units)) = primary {
                 shift.limit(
-                    (inputs.resources.capacity(
+                    (inputs.resources.shift_capacity(
                         good,
                         nominal_hours / units,
-                        Some(plant.district_id),
+                        Some(plant.district_id), pumped,
                     ) / units)
                         .floor() as i64,
                     StopReason::ResourceLimit,
@@ -433,12 +434,12 @@ impl InitialWorld {
                 self.enterprises.industry_staffed_positions.insert(firm.clone(), completed * crew);
                 let mut worked = completed as f64 * nominal_hours;
                 if let Some((good, units)) = primary {
-                    let (taken, cost) = inputs.resources.extract_with_budget(
+                    let (taken, cost) = inputs.resources.extract_shift(
                         good,
                         completed as f64 * units,
                         nominal_hours / units,
                         Some(plant.district_id),
-                        *remaining,
+                        *remaining, pumped,
                     );
                     if inputs.resources.is_mineral(good) { worked = cost; }
                     if inputs.resources.is_mineral(good) && taken + 1e-8 < completed as f64 * units {

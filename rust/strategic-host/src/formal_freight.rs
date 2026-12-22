@@ -8,6 +8,8 @@ mod retrofit;
 #[path = "formal_freight/logistics.rs"]
 pub mod logistics;
 use equipment::OwnedEquipment;
+#[path = "formal_freight/marine_propulsion.rs"]
+mod marine_propulsion;
 
 use super::{InitialWorld, market_party::FreightOwner};
 use crate::{
@@ -479,9 +481,13 @@ impl InitialWorld {
             }
             Some((duty_id, hold, account, bid))
         } else { None };
+        let fuel = self.marine_manifest(&plan, &lot.good, lot.quantity_milli)?;
         let reservation_id = self.transport.reserve_freight(plan)?;
         let payer = self.freight.lots[&id].owner.clone();
-        if let Err(error) = self.pay_passage(&payer, fare, reservation_id) {
+        let paid = if let Some(fuel) = fuel {
+            self.settle_marine_passage(&payer, fare, reservation_id, fuel)
+        } else { self.pay_passage(&payer, fare, reservation_id) };
+        if let Err(error) = paid {
             self.transport.finish(reservation_id);
             return Err(error);
         }
