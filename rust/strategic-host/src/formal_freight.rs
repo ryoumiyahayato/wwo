@@ -35,7 +35,7 @@ pub(crate) struct FreightBook {
     lots: BTreeMap<u64, FreightLot>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     standing: BTreeMap<u64, logistics::StandingRoute>,
-    #[serde(default, skip_serializing_if = "standing_sequence_is_zero")]
+    #[serde(default, skip_serializing_if = "freight_count_is_zero")]
     standing_sequence: u64,
     // Only explicitly addressed allocations. Untagged direct transfers,
     // personal consignments and commercial lots never enter this book.
@@ -45,7 +45,7 @@ pub(crate) struct FreightBook {
     delivered: BTreeMap<String, BTreeMap<String, i64>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     missed: BTreeMap<String, BTreeMap<String, (i64, i64)>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "freight_count_is_zero")]
     settled: u64,
     #[serde(skip)]
     moving: BTreeMap<u64, u64>, // reservation -> lot; rebuilt on restore
@@ -91,6 +91,7 @@ struct Dispatch {
     to: String,
     fare_centimes: i64,
     refund_centimes: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     landed: Option<String>,
 }
 
@@ -184,7 +185,7 @@ impl FreightLot {
     }
 }
 
-fn standing_sequence_is_zero(id: &u64) -> bool { *id == 0 }
+fn freight_count_is_zero(id: &u64) -> bool { *id == 0 }
 
 impl FreightBook {
     fn next_id(&self) -> io::Result<u64> {

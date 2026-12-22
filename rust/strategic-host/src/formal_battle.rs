@@ -67,17 +67,17 @@ pub struct WorldLandBattle {
     #[serde(default)]
     pub id: u64,
     pub region: MilitaryCell,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     deployment_cell: Option<MilitaryCell>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_minute: Option<i64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended_minute: Option<i64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_zero_millis")]
     pub ended_subminute_millis: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     timing: Option<BattleTiming>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_zero_minutes")]
     pending_minutes: i64,
     pub battle: LandBattle,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -89,6 +89,9 @@ pub struct WorldLandBattle {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     parcel_events: Vec<CityParcelBattleEvent>,
 }
+
+fn is_zero_millis(n: &u16) -> bool { *n == 0 }
+fn is_zero_minutes(n: &i64) -> bool { *n == 0 }
 
 impl WorldLandBattle {
     pub(super) fn active_parties(&self) -> Option<(&str, &str, LandTeam, MilitaryCell, AdminId)> {
