@@ -1,0 +1,62 @@
+{
+  "schema": "wwo.transport_v2.steam_freight.v1",
+  "as_of": "1900-01-01",
+  "fuel_good": "coal",
+  "rail_service_batches": [
+    {
+      "pm_id": "freight_network",
+      "revenue_tonne_km": 3000,
+      "coal_kg": 489
+    },
+    {
+      "pm_id": "freight_network.compound",
+      "revenue_tonne_km": 3000,
+      "coal_kg": 374
+    }
+  ],
+  "rail_train_loads": [
+    {
+      "service": "lehigh_valley_freight",
+      "mean_revenue_cargo_kg_per_train": 406800
+    }
+  ],
+  "sea_passage_profiles": [
+    {
+      "vessel": "kweiyang",
+      "deadweight_kg": 2438513,
+      "passage_speed_milli_knots": 10000,
+      "coal_kg_per_24h_underway": 20321
+    },
+    {
+      "vessel": "monarch",
+      "deadweight_kg": 11786144,
+      "passage_speed_milli_knots": 11350,
+      "coal_kg_per_24h_underway": 49075
+    }
+  ],
+  "cargo_handling": [
+    {
+      "port_id": "port_london",
+      "vessel": "milwaukee",
+      "operation": "discharge",
+      "load": "full_mixed_cargo",
+      "working_minutes": 3960
+    }
+  ],
+  "berth_groups": [
+    {
+      "polity_id": "cshapes_gw_920",
+      "gateway": "Wellington",
+      "wharf": "queens_wharf",
+      "vessel_class": "ocean_steamer",
+      "simultaneous_slots": 6
+    },
+    {
+      "polity_id": "cshapes_gw_920",
+      "gateway": "Wellington",
+      "wharf": "railway_wharf",
+      "vessel_class": "ocean_steamer",
+      "simultaneous_slots": 1
+    }
+  ]
+}
