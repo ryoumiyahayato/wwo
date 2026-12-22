@@ -168,6 +168,8 @@ impl Organizations {
 
     pub fn buy(&mut self, id: &OrgId, buyer: Buyer<'_>, tx: Payment<'_>) -> io::Result<()> {
         let target = self.live(id)?;
+        let previously_public = target.treasury.is_some();
+        let settlement_day = tx.minute / MINUTES_PER_DAY;
         let (price, payee) = match target.status {
             Status::Reorganizing { since, price }
                 if target.treasury.is_none()
@@ -225,6 +227,7 @@ impl Organizations {
         row.owner = owner;
         row.status = Status::Active;
         self.change_treasury(id, treasury.as_ref());
+        self.align_transferred_charter(id, previously_public, settlement_day);
         Ok(())
     }
 
@@ -246,6 +249,7 @@ impl Organizations {
         row.factions.clear();
         row.demands.fill(None);
         row.seats = None;
+        self.charter_movements.remove(id.as_str());
         Ok(true)
     }
 }

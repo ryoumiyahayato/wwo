@@ -204,6 +204,9 @@ impl InitialWorld {
                 return Err(error);
             }
         }
+        if resulting_clauses.central != clauses.central || resulting_clauses.head != clauses.head {
+            self.sync_ratified_organization_charter(id, resulting_clauses)?;
+        }
         self.remember_player_office();
         self.refresh_crisis_reform_choices();
         Ok(())

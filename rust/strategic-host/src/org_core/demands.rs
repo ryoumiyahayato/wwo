@@ -128,7 +128,7 @@ impl Organizations {
         Ok(())
     }
 
-    fn armed(&self, org: &Org) -> bool {
+    pub(super) fn armed(&self, org: &Org) -> bool {
         org.kind == Kind::MilitaryUnit || self.children(org.id()).any(|o| self.armed(o))
     }
 
@@ -176,7 +176,7 @@ impl Organizations {
         }
         let mut seceded = BTreeMap::new();
         let outcome = match (loyal, rebel) {
-            (false, false) => Outcome::Paralysis,
+            (false, false) => self.civil_reform_outcome(id, slot).unwrap_or(Outcome::Paralysis),
             (true, false) => Outcome::Suppression {
                 winner: Side::Incumbent,
             },
@@ -246,6 +246,7 @@ impl Organizations {
                 row.ruling = slot;
             }
         }
+        self.record_reform_showdown(id, slot, &outcome);
         Ok(Showdown {
             outcome,
             allegiance,
@@ -258,6 +259,7 @@ impl Organizations {
     /// Validate restored organizations before gameplay indexes seats or follows
     /// parent chains. Retain the stronger checks for actual military ownership.
     pub(crate) fn validate_registered_rows(&self) -> io::Result<()> {
+        self.validate_reform_snapshot()?;
         for (key, row) in &self.rows {
             if row.status == Status::Closed && row.id().as_str() == key && !key.is_empty()
                 && row.owner == Owner::Independent && row.factions.is_empty()

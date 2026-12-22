@@ -1,5 +1,5 @@
 use super::{invalid, market_party::{MarketFirm, OrgId}, organization_registration::{Organization, OrganizationKind}, InitialWorld};
-use crate::org_core::{Charter, Distribution, EthosBridgeInput, Faction, Holdings, Kind, Org, Percent, Power, Succession};
+use crate::org_core::{Charter, Distribution, EthosBridgeInput, Holdings, Kind, Org, Percent, Power, Succession, OPENING_BANKS, government_charter, opening_factions, opening_organization_charter};
 use std::io;
 
 impl InitialWorld {
@@ -8,6 +8,21 @@ impl InitialWorld {
     pub fn organization_registry(&self) -> &crate::org_core::Organizations { &self.org_registry }
 
     pub(super) fn seed_opening_org_registry(&mut self) -> io::Result<()> {
+        let governments: Vec<_> = self.government_roster().filter_map(|government| {
+            let polity = government.opening_polity_id.as_deref()?.strip_prefix("state:")?;
+            Some((government.identity.id.clone(), super::regime::GovernanceClauses::opening(polity)))
+        }).collect();
+        for (id, clauses) in governments {
+            let charter = government_charter(clauses, Percent::new(100)?);
+            let row = Org::new(Holdings::Organization(OrgId::new(id)?), Kind::CentralGovernment, charter, opening_factions())?;
+            self.org_registry.register_if_missing(row)?;
+        }
+        for (id, charter) in OPENING_BANKS {
+            // Governance identities only. The existing sovereign issuance and
+            // commercial-account opening rules remain the sole creators of balances.
+            let row = Org::new(Holdings::Organization(OrgId::new(id)?), Kind::Bank, charter, opening_factions())?;
+            self.org_registry.register_if_missing(row)?;
+        }
         let directory = std::sync::Arc::clone(&self.organization_directory);
         for org in directory.rows.values() { self.register_civil_org(org)?; }
         if let Some(org) = self.avatar_office.as_ref() {
@@ -18,6 +33,7 @@ impl InitialWorld {
     }
 
     pub(super) fn restore_civil_org_registry(&mut self) -> io::Result<()> {
+        self.org_registry.validate_reform_clock(self.clock.current_day())?;
         self.seed_opening_org_registry()?;
         let rows: Vec<_> = self.runtime_organizations.values()
             .map(|org| self.civil_org_row(org)).collect::<io::Result<_>>()?;
@@ -27,6 +43,10 @@ impl InitialWorld {
 
     pub(super) fn register_civil_org(&mut self, org: &Organization) -> io::Result<()> {
         let row = self.civil_org_row(org)?;
+        if org.id == "organization:chilean_state_railways" && self.org_registry.get(row.id()).is_err() {
+            let parent = OrgId::new("organization:gov_chile_1900")?;
+            return self.org_registry.insert(row, Some((&parent, Percent::new(100)?)));
+        }
         self.org_registry.register_if_missing(row)
     }
 
@@ -46,13 +66,13 @@ impl InitialWorld {
             _ => (Power::Command, Succession::Appointment, Distribution::Budget { law: None }),
         };
         let openness = if matches!(org.kind, Existing::SecretSociety | Existing::Underground) { 0 } else { 100 };
-        let faction = Faction { control: Percent::new(50)?, discontent: Percent::default(), traits: Default::default() };
         let id = OrgId::new(&org.id)?;
         let holdings = if !kind.is_government() { org.firm.as_ref().zip(org.account.as_ref()).map(|(firm, account)|
             Holdings::Firm(MarketFirm { org: id.clone(), firm: firm.clone(), account: account.clone() })) } else { None };
-        Org::new(holdings.unwrap_or(Holdings::Organization(id)), kind, Charter {
-            power, succession, distribution, openness: Percent::new(openness)?,
-        }, vec![faction; 2]).map_err(|_| invalid("invalid formal organization charter"))
+        let fallback = Charter { power, succession, distribution, openness: Percent::new(openness)? };
+        let charter = opening_organization_charter(&org.id, kind).unwrap_or(fallback);
+        Org::new(holdings.unwrap_or(Holdings::Organization(id)), kind, charter, opening_factions())
+            .map_err(|_| invalid("invalid formal organization charter"))
     }
 
     /// The constituency's read-only social profile, never a production bonus.
@@ -65,5 +85,71 @@ impl InitialWorld {
             .and_then(|pool| self.population.ethos().profile(pool));
         Some(profile.map_or_else(EthosBridgeInput::default, |profile|
             EthosBridgeInput::from_profile(profile, Percent::default())))
+    }
+}
+
+impl InitialWorld {
+    /// Start a persistent organizational motion on behalf of the actor's own
+    /// registered faction. A political vote or an asset purchase is still a
+    /// separate formal transaction under its respective domain.
+    pub fn propose_charter_reform(
+        &mut self, organization: &str, person: &str, slot: usize, goal: crate::org_core::ReformGoal,
+    ) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
+        let id = OrgId::new(organization)?;
+        self.org_registry.check_reform_proposal(&id, slot, goal, self.clock.current_day())?;
+        if !self.authorize_charter_faction(&id, person, slot)? {
+            return Err(invalid("charter motion requires a living faction representative"));
+        }
+        self.org_registry.propose_reform(&id, slot, goal, self.clock.current_day())
+    }
+
+    pub fn pledge_charter_reform(&mut self, organization: &str, person: &str, slot: usize, supports: bool) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
+        let id = OrgId::new(organization)?;
+        self.org_registry.check_reform_pledge(&id, slot, supports)?;
+        if !self.authorize_charter_faction(&id, person, slot)? {
+            return Err(invalid("charter endorsement requires a living faction representative"));
+        }
+        self.org_registry.pledge_reform(&id, slot, supports)
+    }
+
+    fn authorize_charter_faction(&mut self, id: &OrgId, person: &str, slot: usize) -> io::Result<bool> {
+        use crate::org_core::Actor;
+        use super::organization_registration::OrganizationRole;
+        if self.population.unit_for_person(person).is_none() || self.political_successor(id.as_str()).is_some() {
+            return Ok(false);
+        }
+        let actor = if self.player == person { Actor::Player(person) } else { Actor::Person(person) };
+        if self.org_registry.represented_reform_faction(id, actor, slot)? { return Ok(true); }
+        let row = self.org_registry.live(id)?;
+        if slot >= row.factions().len() || row.leader(slot).is_some() { return Ok(false); }
+        let ruling = row.ruling_faction() == slot;
+        let qualified = if row.kind().is_government() {
+            self.serves_government(id.as_str(), person)
+                && (!ruling || self.government_cabinet(id.as_str())
+                    .and_then(|cabinet| cabinet.leader.as_deref()) == Some(person))
+        } else {
+            self.organization_members(id.as_str()).into_iter().any(|member| member.person == person
+                && (!ruling || matches!(member.role, OrganizationRole::Owner | OrganizationRole::Manager
+                    | OrganizationRole::Coordinator | OrganizationRole::Officeholder)))
+        };
+        if !qualified { return Ok(false); }
+        self.org_registry.seat_reform_member(id, person, slot)
+    }
+
+    pub(in crate::formal_bootstrap) fn sync_ratified_organization_charter(
+        &mut self, id: &str, clauses: super::regime::GovernanceClauses,
+    ) -> io::Result<()> {
+        let id = OrgId::new(id)?;
+        // A territorially founded government need not yet have an army or a
+        // directory row. The recorded political identity still owns its charter.
+        self.org_registry.register_if_missing(Org::new(Holdings::Organization(id.clone()),
+            Kind::CentralGovernment, government_charter(clauses, Percent::new(100)?), opening_factions())?)?;
+        self.org_registry.ratified_charter(&id, clauses, self.clock.current_day())
+    }
+
+    pub(super) fn advance_charter_reforms(&mut self) -> io::Result<Vec<crate::org_core::CharterReformReceipt>> {
+        self.org_registry.advance_reform_day(self.clock.current_day())
     }
 }

@@ -34,7 +34,7 @@ pub enum Leader {
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
-pub(super) struct Seats([Option<Leader>; 4]);
+pub(super) struct Seats(pub(super) [Option<Leader>; 4]);
 
 pub struct HistoricalCandidate<'a> {
     pub person: &'a str,

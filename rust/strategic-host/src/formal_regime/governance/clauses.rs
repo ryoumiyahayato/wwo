@@ -51,7 +51,7 @@ pub enum PowerTransfer { RoyalAppointment, NoConfidence, Election, CommitteeSele
 impl GovernanceClauses {
     // Opening approximations within the four institutional axes of the simulation.
     // Elected councils can coexist with a cabinet appointed by the crown.
-    pub(super) fn opening(polity: &str) -> Self {
+    pub(in crate::formal_bootstrap) fn opening(polity: &str) -> Self {
         use CentralDecision::*;
         use HeadOfState::*;
         use LocalGovernance::*;

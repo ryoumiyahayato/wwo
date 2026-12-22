@@ -13,6 +13,8 @@ pub mod ethos_bridge;
 mod finance;
 mod leaders;
 mod permissions;
+mod presets;
+mod reform;
 mod standing_route;
 pub use charter::*;
 pub use demands::*;
@@ -20,6 +22,8 @@ pub use ethos_bridge::*;
 pub use finance::*;
 pub use leaders::*;
 pub use permissions::*;
+pub(crate) use presets::*;
+pub use reform::*;
 pub use standing_route::*;
 
 pub const MAX_HIERARCHY_DEPTH: u8 = 3;
@@ -142,6 +146,8 @@ pub struct Org {
     ruling: usize,
     paralyzed: Option<usize>,
     seats: Option<Box<Seats>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_charter_reform: Option<CharterReformReceipt>,
 }
 
 impl Org {
@@ -178,6 +184,7 @@ impl Org {
             ruling: 0,
             paralyzed: None,
             seats: None,
+            last_charter_reform: None,
         })
     }
 
@@ -263,6 +270,10 @@ impl Org {
 pub struct Organizations {
     serial: u64,
     rows: BTreeMap<String, Org>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    charter_movements: BTreeMap<String, CharterMovement>,
+    #[serde(default)]
+    charter_reform_day: i64,
 }
 
 impl Organizations {

@@ -365,6 +365,8 @@ impl InitialWorld {
                 mark("settle_organization_employment");
                 self.settle_civic_closes()?;
                 mark("settle_civic_closes");
+                self.advance_charter_reforms()?;
+                mark("charter_reforms");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 3);
                 self.advance_army_day()?;
