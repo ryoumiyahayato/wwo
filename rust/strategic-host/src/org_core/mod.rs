@@ -12,10 +12,17 @@ mod demands;
 pub mod ethos_bridge;
 mod finance;
 mod leaders;
+mod permissions;
+mod standing_route;
 pub use charter::*;
 pub use demands::*;
+pub use ethos_bridge::*;
 pub use finance::*;
 pub use leaders::*;
+pub use permissions::*;
+pub use standing_route::*;
+
+pub const MAX_HIERARCHY_DEPTH: u8 = 3;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Percent(u8);
@@ -40,41 +47,109 @@ pub enum Kind {
     Party,
     Department,
     Enterprise,
+    Bank,
+    Guild,
     MilitaryUnit,
     TaxOffice,
     Exchange,
 }
 
 impl Kind {
-    fn government(self) -> bool {
+    pub fn is_government(self) -> bool {
         matches!(self, Self::CentralGovernment | Self::ProvincialGovernment)
+    }
+
+    fn government(self) -> bool {
+        self.is_government()
     }
 }
 
-/// The identity doubles as the asset reference. Only registered firms need
-/// a legacy ledger alias. No inventories, personal records or balances here.
+/// Legacy save-restore ledger aliases isolated inside `Holdings`.
+/// Business modules must not construct prefixed account strings directly.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum LegacyAccountPrefix {
+    PrivateBank,
+    MilitaryFund,
+    OrganizationFund,
+}
+
+impl LegacyAccountPrefix {
+    fn ledger_owner(self, org: &OrgId) -> String {
+        match self {
+            Self::PrivateBank => format!("firm:private_bank:{}", org.as_str()),
+            Self::MilitaryFund => format!("firm:military:{}", org.as_str()),
+            Self::OrganizationFund => format!("firm:organization_fund:{}", org.as_str()),
+        }
+    }
+
+    fn matches_account_id(self, org: &OrgId, owner: &str, account_id: &str) -> bool {
+        match self {
+            Self::PrivateBank => account_id.starts_with("account:"),
+            Self::MilitaryFund => account_id == format!("account:{owner}"),
+            Self::OrganizationFund => account_id == format!("account:organization_fund:{}", org.as_str()),
+        }
+    }
+}
+
+/// The identity doubles as the asset reference. Only registered firms and
+/// legacy restore aliases carry non-standard ledger keys. Controlled districts
+/// (`AdminId`) belong exclusively to `admin_state` jurisdiction and must never
+/// be placed in `Holdings`. No inventories, personal records or balances here.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Holdings {
     Organization(OrgId),
     Firm(MarketFirm),
+    LegacyAlias { org: OrgId, prefix: LegacyAccountPrefix },
 }
 
 impl Holdings {
+    pub fn legacy_alias(org: OrgId, prefix: LegacyAccountPrefix) -> Self {
+        Self::LegacyAlias { org, prefix }
+    }
+
     pub fn id(&self) -> &OrgId {
         match self {
             Self::Organization(id) => id,
             Self::Firm(f) => f.organization(),
+            Self::LegacyAlias { org, .. } => org,
         }
     }
-    fn account<'a>(&self, ledger: &'a Ledger) -> io::Result<crate::formal_ledger::Balance<'a>> {
-        let (owner, account) = match self {
-            Self::Organization(id) => (id.as_str(), None),
-            Self::Firm(f) => (f.firm.as_str(), Some(f.account.as_str())),
-        };
-        ledger
-            .default_account(owner)
-            .filter(|a| account.is_none_or(|id| id == a.account_id))
-            .ok_or_else(|| invalid("unresolved organization account"))
+
+    pub(crate) fn resolve_account<'a>(
+        &self,
+        kind: Kind,
+        ledger: &'a Ledger,
+    ) -> io::Result<crate::formal_ledger::Balance<'a>> {
+        match self {
+            Self::Organization(id) => {
+                if let Some(balance) = ledger.org_account(id) {
+                    return Ok(balance);
+                }
+                if kind == Kind::MilitaryUnit {
+                    let owner = LegacyAccountPrefix::MilitaryFund.ledger_owner(id);
+                    if let Some(balance) = ledger
+                        .default_account(&owner)
+                        .filter(|a| LegacyAccountPrefix::MilitaryFund.matches_account_id(id, &owner, a.account_id))
+                    {
+                        return Ok(balance);
+                    }
+                }
+                ledger
+                    .default_account(id.as_str())
+                    .ok_or_else(|| invalid("unresolved organization account"))
+            }
+            Self::Firm(f) => ledger
+                .default_account(f.firm.as_str())
+                .filter(|a| a.account_id == f.account.as_str())
+                .ok_or_else(|| invalid("unresolved organization account")),
+            Self::LegacyAlias { org, prefix } => {
+                let owner = prefix.ledger_owner(org);
+                ledger
+                    .default_account(&owner)
+                    .filter(|a| prefix.matches_account_id(org, &owner, a.account_id))
+                    .ok_or_else(|| invalid("unresolved organization account"))
+            }
+        }
     }
 }
 
@@ -159,6 +234,22 @@ impl Org {
     }
     pub fn treasury(&self) -> Option<&OrgId> {
         self.treasury.as_ref()
+    }
+    pub fn with_treasury(mut self, gov: Option<OrgId>) -> io::Result<Self> {
+        if self.kind.government() && gov.as_ref() != Some(self.id()) {
+            return Err(invalid("government must reference its own treasury"));
+        }
+        if gov.as_ref().is_some_and(|id| id.as_str().trim().is_empty() || id.as_str().starts_with("person:")) {
+            return Err(invalid("invalid treasury organization"));
+        }
+        self.treasury = gov;
+        Ok(self)
+    }
+    pub fn account_balance<'a>(
+        &self,
+        ledger: &'a Ledger,
+    ) -> io::Result<crate::formal_ledger::Balance<'a>> {
+        self.holdings.resolve_account(self.kind, ledger)
     }
     pub fn factions(&self) -> &[Faction] {
         &self.factions
@@ -254,6 +345,37 @@ impl Organizations {
             .unwrap_or(0)
     }
 
+    pub fn validate_hierarchy(&self, id: &OrgId) -> io::Result<u8> {
+        let mut depth = 0u8;
+        let mut seen = std::collections::BTreeSet::new();
+        let mut cursor = Some(id);
+        while let Some(current) = cursor {
+            if !seen.insert(current.as_str()) {
+                return Err(invalid("organization cycle"));
+            }
+            depth += 1;
+            if depth > MAX_HIERARCHY_DEPTH {
+                return Err(invalid("organization depth exceeds three"));
+            }
+            cursor = self.live(current)?.parent();
+        }
+        Ok(depth)
+    }
+
+    pub fn set_treasury(&mut self, id: &OrgId, gov: Option<&OrgId>) -> io::Result<()> {
+        let kind = self.live(id)?.kind;
+        if kind.government() && gov != Some(id) {
+            return Err(invalid("government must reference its own treasury"));
+        }
+        if let Some(treasury) = gov {
+            if !kind.government() && self.live(treasury)?.kind != Kind::CentralGovernment {
+                return Err(invalid("treasury must be a live central government"));
+            }
+        }
+        self.change_treasury(id, gov);
+        Ok(())
+    }
+
     fn check_link(&self, child: &OrgId, parent: &OrgId) -> io::Result<()> {
         let mut ancestor = Some(parent);
         while let Some(id) = ancestor {
@@ -262,7 +384,7 @@ impl Organizations {
             }
             ancestor = self.live(id)?.parent();
         }
-        if self.depth(parent)? + self.height(child) > 3 {
+        if self.depth(parent)? + self.height(child) > MAX_HIERARCHY_DEPTH {
             return Err(invalid("organization depth exceeds three"));
         }
         Ok(())
@@ -281,7 +403,7 @@ impl Organizations {
             if org.kind == Kind::CentralGovernment {
                 return Err(invalid("central government must be a root"));
             }
-            if self.depth(id)? >= 3 {
+            if self.depth(id)? >= MAX_HIERARCHY_DEPTH {
                 return Err(invalid("organization depth exceeds three"));
             }
             org.owner = Owner::Parent {
