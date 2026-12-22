@@ -14,6 +14,8 @@ pub(super) struct Clearing {
     transfers: Vec<Delivery>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     fiscal: Vec<Advance>,
+    #[serde(default, skip_serializing_if = "FiscalPosition::is_empty")]
+    fiscal_position: FiscalPosition,
 }
 
 /// Closing principal and physically dispatched metal, both zero-sum across
@@ -58,6 +60,46 @@ struct Advance {
     receipt: String,
     repaid: bool,
     metal: Specie,
+}
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+struct FiscalPosition {
+    // Each retired receipt already has both entries in the ledger's carried cash.
+    rows: u64,
+    #[serde(skip_serializing_if = "is_zero")]
+    drawn: i64,
+    metal: BTreeMap<String, Specie>,
+}
+
+impl FiscalPosition {
+    fn is_empty(&self) -> bool { self.rows == 0 && self.drawn == 0 && self.metal.is_empty() }
+
+    fn incorporate(&mut self, row: &Advance) -> io::Result<()> {
+        if !row.metal.valid() || row.metal.total() == 0 { return Err(invalid("invalid fiscal metal receipt")); }
+        self.rows = self.rows.checked_add(1).ok_or_else(|| invalid("fiscal receipt count overflow"))?;
+        if !row.repaid { self.drawn = self.drawn.saturating_add(row.metal.total()); }
+        let v = self.metal.entry(row.issuer.clone()).or_default();
+        let sign = if row.repaid { 1 } else { -1 };
+        v.gold = v.gold.checked_add(sign * row.metal.gold).ok_or_else(|| invalid("fiscal gold movement overflow"))?;
+        v.silver = v.silver.checked_add(sign * row.metal.silver).ok_or_else(|| invalid("fiscal silver movement overflow"))?;
+        Ok(())
+    }
+
+    fn validate_cash(&self, ledger: &Ledger) -> io::Result<()> {
+        let (rows, cash) = ledger.final_reserve_cash();
+        let outstanding = self.metal.values().map(|v| i128::from(v.gold) + i128::from(v.silver))
+            .filter(|&n| n < 0).map(|n| -n).sum::<i128>();
+        if self.rows != rows || (self.drawn != i64::MAX && i128::from(self.drawn) < outstanding)
+            || self.metal.iter().any(|(id, metal)| {
+            *metal == Specie::default() || [metal.gold, metal.silver].into_iter()
+                .any(|n| !(-(4 * MAX_AMOUNT)..=4 * MAX_AMOUNT).contains(&n))
+                || i128::from(metal.gold) + i128::from(metal.silver) != cash.map_or(0, |c| c.get(id).copied().unwrap_or(0))
+        }) || cash.is_some_and(|c| c.keys().any(|id| !self.metal.contains_key(id))) {
+            return Err(invalid("fiscal metal checkpoint disagrees with finalized cash postings"));
+        }
+        Ok(())
+    }
 }
 
 impl Specie {
@@ -108,8 +150,9 @@ impl Book {
     }
 
     fn settle_delivery(position: &mut TradePosition, payer: &str, receiver: &str, metal: Specie) -> io::Result<()> {
+        if !metal.valid() { return Err(invalid("invalid reserve delivery metal")); }
         let amount = metal.total();
-        if !metal.valid() || amount == 0
+        if amount == 0
             || position.principal.get(payer).copied().unwrap_or(0) > -amount
             || position.principal.get(receiver).copied().unwrap_or(0) < amount
         { return Err(invalid("unmatched reserve delivery")); }
@@ -168,13 +211,8 @@ impl Book {
             || self.clearing.transfers.iter().map(|t| t.metal.total()).fold(0_i64, i64::saturating_add),
             |t| t.shipped,
         );
-        let drawn = self
-            .clearing
-            .fiscal
-            .iter()
-            .filter(|v| !v.repaid)
-            .map(|v| v.metal.total())
-            .sum();
+        let drawn = self.clearing.fiscal_position.drawn.saturating_add(self.clearing.fiscal.iter()
+            .filter(|v| !v.repaid).map(|v| v.metal.total()).fold(0_i64, i64::saturating_add));
         let banks = self
             .holders
             .iter()
@@ -194,12 +232,32 @@ impl Book {
         self.clearing.day < day
     }
 
-    pub(in crate::formal_bootstrap::finance) fn keep_fiscal_receipts(
-        &self,
-        live: &mut crate::formal_ledger::Retention,
-    ) {
-        live.ids
-            .extend(self.clearing.fiscal.iter().map(|v| v.receipt.clone()));
+    pub(in crate::formal_bootstrap::finance) fn finalize_fiscal_receipts(&mut self, ledger: &Ledger) -> io::Result<()> {
+        let mut position = self.clearing.fiscal_position.clone();
+        for row in self.clearing.fiscal.iter().filter(|r| ledger.payment(&r.receipt).is_none()) {
+            position.incorporate(row)?;
+        }
+        if position.rows == self.clearing.fiscal_position.rows { return Ok(()); }
+        position.metal.retain(|_, v| *v != Specie::default());
+        position.validate_cash(ledger)?;
+        self.clearing.fiscal.retain(|r| ledger.payment(&r.receipt).is_some());
+        self.clearing.fiscal_position = position;
+        Ok(())
+    }
+
+    fn fiscal_movements(&self) -> io::Result<BTreeMap<String, Specie>> {
+        let mut position = self.clearing.fiscal_position.clone();
+        for row in &self.clearing.fiscal {
+            position.incorporate(row)?;
+            if self.clearing.fiscal_position.is_empty() {
+                let m = position.metal[&row.issuer];
+                if m.gold > 0 || m.silver > 0 { return Err(invalid("excess reserve repayment")); }
+            }
+        }
+        if position.metal.values().any(|v| v.gold > 0 || v.silver > 0) {
+            return Err(invalid("excess reserve repayment"));
+        }
+        Ok(position.metal)
     }
 
     fn validate_trade_position(&self, position: &TradePosition) -> io::Result<()> {
@@ -371,13 +429,8 @@ impl InitialWorld {
         position.sparsify();
         book.clearing.trade = Some(position);
         book.clearing.day = day;
-        let mut due = BTreeMap::<String, Specie>::new();
-        for v in &book.clearing.fiscal {
-            due.entry(v.issuer.clone())
-                .or_default()
-                .add(v.metal, if v.repaid { -1 } else { 1 });
-        }
-        for (id, owed) in due {
+        for (id, balance) in book.fiscal_movements()? {
+            let owed = Specie { gold: -balance.gold, silver: -balance.silver };
             let cash = self.ledger.default_account(&id).map_or(0, |a| a.available);
             let free = cash.saturating_sub(self.upcoming_debt(&id, 1)).max(0);
             let available = self.finance.currency.as_ref().unwrap().dealer.specie;
@@ -489,36 +542,24 @@ impl InitialWorld {
             .keys()
             .map(|k| (k.clone(), Specie::default()))
             .collect();
-        let mut receipts = std::collections::BTreeSet::new();
+        book.clearing.fiscal_position.validate_cash(&self.ledger)?;
         let counter = Ledger::market_account_id(DEALER);
+        let mut previous = 0;
         for v in &book.clearing.fiscal {
+            let sequence = v.receipt.strip_prefix("reserve:").and_then(|n| n.parse::<u64>().ok())
+                .filter(|n| *n > previous && *n <= book.cash_sequence)
+                .ok_or_else(|| invalid("invalid fiscal reserve receipt sequence"))?;
+            previous = sequence;
             let treasury = format!("account:treasury:{}", v.issuer);
-            let (from, to, sign) = if v.repaid {
-                (&treasury, &counter, 1)
-            } else {
-                (&counter, &treasury, -1)
-            };
-            if !v.metal.valid()
-                || !receipts.insert(&v.receipt)
-                || !v.receipt.starts_with("reserve:")
-                || !self.ledger.has_payment(
-                    &v.receipt,
-                    from,
-                    to,
-                    v.metal.total(),
-                    "asset_trade",
-                    &v.purpose,
-                )
-            {
-                return Err(invalid("unfunded reserve advance"));
-            }
-            let movement = net
-                .get_mut(&v.issuer)
-                .ok_or_else(|| invalid("unknown fiscal issuer"))?;
-            movement.add(v.metal, sign);
-            if movement.gold > 0 || movement.silver > 0 {
-                return Err(invalid("excess reserve repayment"));
-            }
+            let (from, to) = if v.repaid { (&treasury, &counter) } else { (&counter, &treasury) };
+            if !v.metal.valid() || !self.ledger.has_payment(
+                &v.receipt, from, to, v.metal.total(), "asset_trade", &v.purpose,
+            ) { return Err(invalid("unfunded reserve advance")); }
+        }
+        let count = book.clearing.fiscal_position.rows.saturating_add(book.clearing.fiscal.len() as u64);
+        if count > book.cash_sequence { return Err(invalid("fiscal receipts exceed issued currency sequence")); }
+        for (issuer, movement) in book.fiscal_movements()? {
+            *net.get_mut(&issuer).ok_or_else(|| invalid("unknown fiscal issuer"))? = movement;
         }
         if !(0..=self.clock.current_day()).contains(&book.clearing.day) {
             return Err(invalid("invalid clearing date"));

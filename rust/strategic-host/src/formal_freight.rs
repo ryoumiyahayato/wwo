@@ -307,7 +307,8 @@ impl InitialWorld {
         for line in self.enterprises.lines.values() {
             live.ids.extend(line.state.contracts().map(|job| job.receipt(line.state.key())));
         }
-        self.ledger.close_history(now, live)
+        self.ledger.close_history(now, live)?;
+        self.finance.finalize_reserve_history(&self.ledger)
     }
 
     // Personal cargo changes title, not its purchase or the payer of a

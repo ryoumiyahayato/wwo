@@ -418,10 +418,12 @@ impl BondOrder {
 }
 
 impl Finance {
+    pub(super) fn finalize_reserve_history(&mut self, ledger: &Ledger) -> io::Result<()> {
+        if let Some(book) = &mut self.currency { book.finalize_fiscal_receipts(ledger)?; }
+        Ok(())
+    }
+
     pub(super) fn close_debts(&mut self, ledger: &Ledger, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
-        if let Some(book) = &self.currency {
-            book.keep_fiscal_receipts(live);
-        }
         for (reference, _, id, _, _, minute, _) in ledger.debt_receipts() {
             if minute >= cutoff || ledger.disputed(id) {
                 live.references.insert(reference.to_owned());
