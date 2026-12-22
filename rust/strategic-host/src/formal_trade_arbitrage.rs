@@ -835,18 +835,18 @@ impl InitialWorld {
         // A named ship is not exempt from bunker, payload or range when the
         // order was placed by a merchant rather than by the direct freight desk.
         let bunker = match self.marine_manifest(&plan, &good, quantity) {
-            Err(_) => return Ok(false),
+            Err(_) => return Ok(None),
             Ok(None) => None,
             Ok(Some(fuel)) => {
                 let Some(cost) = self.macro_economy.consignment_bunker_quote(&fuel.unit, &fuel.center,
                     fuel.coal_kg, &unit, &funding.supplier.stock, &good, quantity, ask.amount_centimes)
-                else { return Ok(false); };
+                else { return Ok(None); };
                 let spendable = self.ledger.default_account(&fuel.owner).map_or(0, |b| b.available);
                 let other = if fuel.carrier == owner.party.account {
                     ask.amount_centimes.checked_add(plan.fare_centimes()).and_then(|x| x.checked_add(duty))
                         .ok_or_else(|| invalid("货款与运费超额。"))?.saturating_sub(funding.capital).max(0)
                 } else {0};
-                if spendable < cost || spendable-cost < other { return Ok(false); }
+                if spendable < cost || spendable-cost < other { return Ok(None); }
                 let fuel_market = self.macro_economy.markets()[&fuel.unit].id.clone();
                 self.ledger.ensure_market_seller(&fuel_market)?;
                 Some((fuel, cost, Ledger::market_account_id(&fuel_market)))
