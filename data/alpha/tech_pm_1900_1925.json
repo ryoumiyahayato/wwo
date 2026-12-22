@@ -330,7 +330,7 @@
       "primary_output": "wheat", "outputs_milli": {"wheat": 21700},
       "losses_milli": {}, "source_kg": {"field": 23000}, "residue_kg": 3050,
       "retrofit_centimes": 6700, "retrofit_days": 11,
-      "equipment_zh": "畜力收割机与脱粒机", "equipment_milli": {"machinery": 1200}
+      "equipment_zh": "畜力收割机与脱粒机", "equipment_milli": {"machinery": 1200, "steel": 30, "lumber": 20}
     },
     {
       "id": "farm_wheat.tractor", "recipe": "farm_wheat", "name_zh": "拖拉机耕作与合成氮肥",
@@ -346,7 +346,7 @@
       "primary_output": "wheat", "outputs_milli": {"wheat": 21000},
       "losses_milli": {}, "source_kg": {"field": 23000}, "residue_kg": 4085,
       "retrofit_centimes": 16000, "retrofit_days": 18,
-      "equipment_zh": "拖拉机、播种机与施肥机", "equipment_milli": {"machinery": 2800}
+      "equipment_zh": "拖拉机、播种机与施肥机", "equipment_milli": {"machinery": 2800, "steel": 45}
     },
     {
       "id": "farm_wheat.precision", "recipe": "farm_wheat", "name_zh": "田间试验分区施肥",
@@ -362,7 +362,7 @@
       "primary_output": "wheat", "outputs_milli": {"wheat": 21000},
       "losses_milli": {}, "source_kg": {"field": 23000}, "residue_kg": 3805,
       "retrofit_centimes": 17200, "retrofit_days": 14,
-      "equipment_zh": "分区施肥机与拖拉机", "equipment_milli": {"machinery": 2900}
+      "equipment_zh": "分区施肥机与拖拉机", "equipment_milli": {"machinery": 2900, "steel": 60}
     },
     {
       "id": "farm_livestock", "recipe": "farm_livestock", "name_zh": "牧场常温集乳",
@@ -410,7 +410,7 @@
       "primary_output": "milk", "outputs_milli": {"milk": 5880},
       "losses_milli": {"milk": 120}, "source_kg": {"pasture": 6000}, "residue_kg": 864,
       "retrofit_centimes": 12800, "retrofit_days": 18,
-      "equipment_zh": "离心冷水机与保温乳罐", "equipment_milli": {"machinery": 1800}
+      "equipment_zh": "离心冷水机与保温乳罐", "equipment_milli": {"machinery": 1800, "cement": 100, "steel": 40}
     },
     {
       "id": "farm_livestock.beef", "recipe": "farm_livestock", "name_zh": "肉用牧场与剥皮",
@@ -516,7 +516,7 @@
       "primary_output": "wool_cloth", "outputs_milli": {"wool_cloth": 4280},
       "losses_milli": {}, "source_kg": {}, "residue_kg": 755,
       "retrofit_centimes": 24500, "retrofit_days": 28,
-      "equipment_zh": "电动精梳机与纺机", "equipment_milli": {"machinery": 3600}
+      "equipment_zh": "电动精梳机与纺机", "equipment_milli": {"machinery": 3600, "steel": 50, "lumber": 90}
     },
     {
       "id": "cement_works", "recipe": "cement_works", "name_zh": "水泥与周转麻袋补充",
@@ -669,7 +669,7 @@
       "primary_output": "maize", "outputs_milli": {"maize": 20400},
       "losses_milli": {}, "source_kg": {"field": 23000}, "residue_kg": 4119,
       "retrofit_centimes": 21500, "retrofit_days": 27,
-      "equipment_zh": "中耕拖拉机与条播机", "equipment_milli": {"machinery": 3500}
+      "equipment_zh": "中耕拖拉机与条播机", "equipment_milli": {"machinery": 3500, "steel": 55}
     },
     {
       "id": "farm_wheat.screened", "recipe": "farm_wheat", "name_zh": "种麦净选与发芽试验",
@@ -749,7 +749,7 @@
       "primary_output": "milk", "outputs_milli": {"milk": 5500, "butter": 240},
       "losses_milli": {"milk": 260}, "source_kg": {"pasture": 6000}, "residue_kg": 864,
       "retrofit_centimes": 8500, "retrofit_days": 14,
-      "equipment_zh": "离心分离机与搅乳机", "equipment_milli": {"machinery": 950}
+      "equipment_zh": "离心分离机与搅乳机", "equipment_milli": {"machinery": 950, "lumber": 30, "steel": 15}
     },
     {
       "id": "copper_mine.flotation", "recipe": "copper_mine", "name_zh": "铜矿破碎与泡沫浮选",
@@ -847,7 +847,7 @@
       "retrofit_centimes": 1200,
       "retrofit_days": 5,
       "equipment_zh": "蒸汽轧棉机",
-      "equipment_milli": {"machinery": 250}
+      "equipment_milli": {"machinery": 250, "lumber": 50, "steel": 20}
     },
     {
       "id": "oil_press",
@@ -885,7 +885,7 @@
       "retrofit_centimes": 4500,
       "retrofit_days": 12,
       "equipment_zh": "液压油榨与滤油机",
-      "equipment_milli": {"machinery": 850}
+      "equipment_milli": {"machinery": 850, "cement": 130, "limestone": 260, "steel": 45}
     },
     {
       "id": "flour_mill",
@@ -923,7 +923,7 @@
       "retrofit_centimes": 5200,
       "retrofit_days": 14,
       "equipment_zh": "复式磨辊和平筛",
-      "equipment_milli": {"machinery": 1000}
+      "equipment_milli": {"machinery": 1000, "cement": 120, "limestone": 240, "steel": 40}
     },
     {
       "id": "freight_network",
@@ -1189,7 +1189,7 @@
       "retrofit_centimes": 6000,
       "retrofit_days": 14,
       "equipment_zh": "高架滑轨与绞盘",
-      "equipment_milli": {"machinery": 1100}
+      "equipment_milli": {"machinery": 1100, "steel": 80, "lumber": 70}
     },
     {
       "id": "oil_well",
@@ -1265,7 +1265,7 @@
       "retrofit_centimes": 3900,
       "retrofit_days": 10,
       "equipment_zh": "夹套锅与搅拌机",
-      "equipment_milli": {"machinery": 700}
+      "equipment_milli": {"machinery": 700, "cement": 75, "limestone": 150, "steel": 30}
     },
     {
       "id": "sawmill",
@@ -1360,7 +1360,7 @@
       "retrofit_centimes": 5100,
       "retrofit_days": 12,
       "equipment_zh": "蒸汽杀菌釜和封罐机",
-      "equipment_milli": {"machinery": 900}
+      "equipment_milli": {"machinery": 900, "cement": 70, "steel": 45}
     }
   ]
 }
