@@ -19,6 +19,61 @@ struct Opening {
 struct DailyLimit {
     base: f64,
     crop: bool,
+    renewable: RenewableSeason,
+}
+
+#[derive(Clone, Copy)]
+enum RenewableSeason {
+    Steady,
+    Shearing,
+    Woodland,
+    CoastalLanding,
+}
+
+#[derive(Clone, Copy)]
+struct RenewableDay {
+    shearing: f64,
+    woodland: f64,
+    coastal_landing: f64,
+}
+
+impl RenewableDay {
+    fn new(day: i64, latitude: f64) -> Self {
+        use crate::calendar::{date_at_day, month_length};
+        use crate::l0_seasons::{navigation, Waterway};
+        let (year, month, _) = date_at_day(day);
+        let local = |m: u32| if latitude < 0. { (m + 5) % 12 + 1 } else { m };
+        let local_month = local(month);
+        let year = year.rem_euclid(400) as i32;
+        let days_in = |set: &[u32]| -> f64 {
+            (1..=12).filter(|&m| set.contains(&local(m)))
+                .map(|m| f64::from(month_length(year, m))).sum()
+        };
+        let shearing = if latitude.abs() < 23.5 { 1. }
+            else if (3..=6).contains(&local_month) {
+                f64::from(337 + month_length(year, 2)) / days_in(&[3, 4, 5, 6])
+            } else { 0. };
+        // Cold sites can haul part of their spring timber on winter roads.
+        // Move the same calendar-weighted allowance; do not create an annual bonus.
+        let woodland = if latitude.abs() < 45. { 1. } else {
+            match local_month {
+                3..=5 => 0.75,
+                12 | 1 | 2 => 1. + 0.25 * days_in(&[3, 4, 5]) / days_in(&[12, 1, 2]),
+                _ => 1.,
+            }
+        };
+        let coastal_landing = f64::from(navigation(day, latitude, Waterway::Port).capacity_bp) / 10_000.;
+        Self { shearing, woodland, coastal_landing }
+    }
+
+    fn factor(self, resource: RenewableSeason) -> f64 {
+        match resource {
+            RenewableSeason::Steady => 1.,
+            RenewableSeason::Shearing => self.shearing,
+            RenewableSeason::Woodland => self.woodland,
+            RenewableSeason::CoastalLanding => self.coastal_landing,
+        }
+    }
 }
 
 pub(crate) struct DistrictSlots {
@@ -182,16 +237,21 @@ impl ResourceOpening {
                 .into_iter()
                 .filter(|(_, cap)| *cap > 0.)
                 .map(|(good, cap)| {
-                    // Only cropland yields from renewable_limits follow the harvest calendar.
-                    // Pasture, forests and fisheries draw on different endowments.
+                    // Keep cereal dormancy off plantation perennials.
                     let crop = matches!(good, "wheat" | "rye" | "potatoes" | "maize" | "rice"
                         | "pulses" | "oilseeds" | "sugar" | "raw_cotton" | "tobacco" | "raw_silk"
-                        | "jute" | "tea" | "coffee" | "cocoa");
+                        | "jute");
+                    let renewable = match good {
+                        "wool" => RenewableSeason::Shearing,
+                        "timber" => RenewableSeason::Woodland,
+                        "fish" => RenewableSeason::CoastalLanding,
+                        _ => RenewableSeason::Steady,
+                    };
                     catalog
                         .indexes
                         .get(good)
                         .copied()
-                        .map(|index| (index, DailyLimit { base: cap, crop }))
+                        .map(|index| (index, DailyLimit { base: cap, crop, renewable }))
                         .ok_or_else(|| invalid(format!("unknown resource {good}")))
                 })
                 .collect::<io::Result<Vec<_>>>()?;
@@ -215,6 +275,7 @@ impl ResourceOpening {
                                 (lat * 1000.).round() as i32, crops,
                             ),
                             crop: true,
+                            renewable: RenewableSeason::Steady,
                         },
                         natural_crop_factor: natural_crop_factor(
                             crate::resource_geography::district_natural_traits(id),
@@ -303,6 +364,7 @@ pub(crate) struct ResourceDay {
     slots: CatchmentSlots,
     pub(super) last_draw: Vec<(AdminId,f64)>,
     harvest: Arc<[f64]>,
+    renewable: Arc<[RenewableDay]>,
     crop_windows: [crate::l0_seasons::reserve::Horizon; 3],
     pub(crate) ice_window: crate::l0_seasons::reserve::Horizon,
     // Some(h) pins h hours to the district (zero if closed). None draws
@@ -424,6 +486,7 @@ impl ResourceDay {
                 let seasonal = slot.crop_day(day).map_or(1., |crop| f64::from(crop.output_bp) / 10_000.);
                 seasonal * slot.natural_crop_factor
             }).collect(),
+            renewable: slots.districts.iter().map(|slot| RenewableDay::new(day, slot.point[1])).collect(),
             district_hours,
             unlocated_hours,
             // Missing extraction rights do not close ordinary workshops, but
@@ -541,18 +604,22 @@ impl ResourceDay {
         let mut base = 0.;
         let mut harvest = 0.;
         for &(i, limit) in sites {
-            if !limit.crop { return 1.; }
+            if !limit.crop && matches!(limit.renewable, RenewableSeason::Steady) { return 1.; }
             if self.district_hours[i].unwrap_or(self.unlocated_hours) > 0. {
                 base += limit.base;
-                harvest += limit.base * self.harvest[i];
+                harvest += limit.base * self.season_factor(i, limit);
             }
         }
         if base > 0. { harvest / base } else { 0. }
     }
 
+    fn season_factor(&self, i: usize, limit: DailyLimit) -> f64 {
+        if limit.crop { self.harvest[i] } else { self.renewable[i].factor(limit.renewable) }
+    }
+
     fn remaining_limit(&self, i: usize, good: ResourceKey, limit: DailyLimit) -> f64 {
         let id = self.slots.districts[i].id;
-        let cap = if limit.crop { limit.base * self.harvest[i] } else { limit.base };
+        let cap = limit.base * self.season_factor(i, limit);
         (cap - self.used.get(&(id, good)).copied().unwrap_or_default()).max(0.)
     }
 
@@ -739,8 +806,8 @@ mod tests {
     fn district(id: u16, land: f64, limits: &[(usize, f64)]) -> Arc<DistrictSlots> {
         Arc::new(DistrictSlots {
             id: AdminId::from_pixel(id).unwrap(), polity: "fixture".into(), parent: None,
-            point: [0., 0.], land, limits: limits.iter().map(|&(i, base)| (i, DailyLimit { base, crop: false })).collect(),
-            sugar_crop: DailyLimit { base: 0., crop: false }, sea_salt_milli: 0, natural_crop_factor: 1.0, eligible_limits_milli: BTreeMap::new(),
+            point: [0., 0.], land, limits: limits.iter().map(|&(i, base)| (i, DailyLimit { base, crop: false, renewable: RenewableSeason::Steady })).collect(),
+            sugar_crop: DailyLimit { base: 0., crop: false, renewable: RenewableSeason::Steady }, sea_salt_milli: 0, natural_crop_factor: 1.0, eligible_limits_milli: BTreeMap::new(),
         })
     }
 
@@ -1264,8 +1331,8 @@ mod tests {
         let external = AdminId::from_pixel(2).unwrap();
         let slots = Arc::new(Catchment::from(vec![Arc::new(DistrictSlots {
             id: extraction, polity: "fixture".into(), parent: None, point: [0., 0.],
-            land: 1., limits: vec![(0, DailyLimit { base: 1_000., crop: false })],
-            sugar_crop: DailyLimit { base: 0., crop: false }, sea_salt_milli: 0, natural_crop_factor: 1.0, eligible_limits_milli: BTreeMap::new(),
+            land: 1., limits: vec![(0, DailyLimit { base: 1_000., crop: false, renewable: RenewableSeason::Steady })],
+            sugar_crop: DailyLimit { base: 0., crop: false, renewable: RenewableSeason::Steady }, sea_salt_milli: 0, natural_crop_factor: 1.0, eligible_limits_milli: BTreeMap::new(),
         })]));
 
         // Ten located extraction hours, twenty located workshop hours, and

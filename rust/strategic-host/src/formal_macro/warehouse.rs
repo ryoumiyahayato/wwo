@@ -26,7 +26,7 @@ pub fn base_loss_bp(id: &str) -> Option<u16> {
         "pulses" | "flour" | "fine_wine_spirits" => 12,
         "potatoes" => 80,
         "milk" => 1200,
-        "fish" => 800,
+        "fish" => 550,
         "meat" => 650,
         "bread" => 850,
         "butter" => 120,

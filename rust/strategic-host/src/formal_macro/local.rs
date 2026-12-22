@@ -1414,6 +1414,21 @@ impl LocalMarket {
                 }
             }
         }
+        for process in processes.iter_mut().filter(|p| p.recipe == Some("preserving")) {
+            let meat = catalog.indexes["meat"];
+            let fish = catalog.indexes["fish"];
+            let quantity = |index| process.inputs.iter().find(|(i, _)| *i == index).map(|(_, q)| *q);
+            let (Some(m), Some(f)) = (quantity(meat), quantity(fish)) else { continue };
+            // The named-plant holdback has already been taken from these rows.
+            let stock = |i: usize| (rows[i].inventory - household[i]).max(0.);
+            if let Some(feed) = super::single_preserving_feed(m, f, m + f, stock(meat), stock(fish)) {
+                let (keep, omit) = if feed == "fish" { (fish, meat) } else { (meat, fish) };
+                process.inputs.retain(|(id, _)| *id != omit);
+                if let Some((_, qty)) = process.inputs.iter_mut().find(|(id, _)| *id == keep) {
+                    *qty = m + f;
+                }
+            }
+        }
         for process in &mut processes {
             let [(out, _)] = process.outputs.as_slice() else { continue };
             if goods[*out].category != "processed_food" { continue; }

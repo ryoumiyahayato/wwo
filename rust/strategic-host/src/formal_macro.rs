@@ -47,6 +47,19 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, io, sync::Arc};
 
+// Prefer the mixed batch when both proteins are available.
+fn single_preserving_feed<T: PartialOrd>(
+    meat: T, fish: T, total: T, available_meat: T, available_fish: T,
+) -> Option<&'static str> {
+    if available_meat < meat && available_fish >= total {
+        Some("fish")
+    } else if available_fish < fish && available_meat >= total {
+        Some("meat")
+    } else {
+        None
+    }
+}
+
 const HOURS_PER_DAY: i64 = MINUTES_PER_DAY / MINUTES_PER_HOUR;
 const BASIS_POINTS: i64 = 10_000;
 pub(crate) const PRICE_SCALE: i64 = 1_000_000;

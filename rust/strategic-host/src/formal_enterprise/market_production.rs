@@ -213,6 +213,23 @@ impl MacroEconomy {
                 return Some(line);
             }
         }
+        if plant.recipe == "preserving" && plant.outputs.contains_key("preserved_food") {
+            let node = self.local.get(center)?;
+            let meat = *plant.inputs.get("meat")?;
+            let fish = *plant.inputs.get("fish")?;
+            let total = meat.checked_add(fish)?;
+            let stock = |good: &str| -> Option<i64> {
+                let shelf = (node.goods.get(good)?.inventory.max(0.) * 1000.).floor() as i64;
+                Some(shelf.saturating_add(plant.remaining_material_milli(good)))
+            };
+            let feed = super::single_preserving_feed(meat, fish, total, stock("meat")?, stock("fish")?)?;
+            let omitted = if feed == "fish" { "meat" } else { "fish" };
+            if plant.remaining_material_milli(omitted) > 0 { return None; }
+            let mut line = plant.clone();
+            line.inputs.remove(omitted);
+            line.inputs.insert(feed.into(), total);
+            return Some(line);
+        }
         // Base steam mills can fire the same boiler with purchased wood.
         // Upgraded methods retain their own specified fuel and equipment.
         if plant.method.as_ref().is_some_and(|m| !matches!(m.id.as_str(),
