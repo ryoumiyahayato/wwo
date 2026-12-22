@@ -60,6 +60,14 @@ pub enum Control {
     Later(usize),
     Reopen(usize),
     Choose(usize, usize),
+    ContactOrg(usize),
+    RegionRefreshFulcrum,
+    RegionLeverAmplify,
+    RegionLeverReduce,
+    RegionLeverCash,
+    RegionLeverReferral,
+    RegionLeverLeverage,
+    RegionLeverBroker,
 }
 #[derive(Clone, Copy)]
 pub enum Terms {
@@ -83,6 +91,8 @@ pub struct Desk {
     pub offset: usize,
     pub category: usize,
     pub research_orders: std::cell::RefCell<Vec<wwo_map_lab::formal_bootstrap::tech::ResearchOrder>>,
+    pub region_orgs: std::cell::RefCell<Vec<String>>,
+    pub selected_region_org: Option<String>,
     pub partner: Option<usize>,
     pub select_cession: bool,
     pub proposal: Option<(DiplomaticOrder, ProposalAssessment)>,
@@ -96,6 +106,7 @@ impl Desk {
             self.commerce = commerce::State::default();
             while self.operations.dismiss() {}
             while self.briefings.dismiss() {}
+            self.selected_region_org = None;
         }
         self.research_orders.get_mut().clear();
         self.drawer = drawer;

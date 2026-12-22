@@ -1,6 +1,8 @@
 use crate::{skin1900::{self, palette}, overlay::Mesh, ui::{Action,CountryAction,CountryPanel,CountryView,Hit,Mode}, camera::Camera,
     world::{Admin,Polity,World}};
 pub(crate) mod compass;
+mod character_card;
+pub(crate) use character_card::CharacterCard;
 pub(crate) mod gameplay;
 pub(crate) mod system_glyphs;
 use serde::Deserialize;
@@ -162,6 +164,7 @@ pub struct WorkConfirmation {title:String,body:String}
 #[derive(Deserialize, serde::Serialize)]
 pub struct Character {
     #[serde(flatten)] profile: wwo_character_core::PersonView,
+    #[serde(default)] card: CharacterCard,
     settled_day: u32,
     #[serde(default)] location: Option<String>,
     #[serde(default)] in_transit: bool,
@@ -909,11 +912,8 @@ impl Display<'_> {
         } else {
             Self::hit(hits,[left-8.,top-17.,width+16.,51.],Command::Page(Page::Technology));
         }
+        self.draw_character_card(panels,art,text,hits);
         if !observer && self.page_rect().is_none_or(|[_,y,_,height]| y+height<h-168. || self.hud.page!=Page::Market) {
-          let tint=if self.cursor[0]>=34. && self.cursor[0]<=122. &&
-              self.cursor[1]>=f64::from(h-168.) && self.cursor[1]<=f64::from(h-44.) {[255;4]}else{[242,236,224,255]};
-          visual.tinted_sprite(art,"portrait",[34.,h-168.,88.,124.],tint);
-          Self::hit(hits,[34.,h-168.,88.,124.],Command::Player);
           for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
             let [cx,cy]=portrait_action_center(i,h);
             let hover=portrait_action_hit(i,h,self.cursor);

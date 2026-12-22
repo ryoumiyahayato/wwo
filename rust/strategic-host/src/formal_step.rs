@@ -592,6 +592,7 @@ impl InitialWorld {
         self.service_retrofits()?;
         self.settle_production_methods()?;
         self.recover_character_exposure();
+        self.settle_character_engine_day();
         self.settle_will_succession()?;
         self.expire_diplomacy_day();
         mark("research_succession");
@@ -624,6 +625,7 @@ impl InitialWorld {
         self.households.leave(person);
         self.remove_deceased_from_ranks(person)?;
         self.service.release_named(person);
+        self.on_person_death_update_leaders(person);
         self.settle_estate(person, title)
     }
 

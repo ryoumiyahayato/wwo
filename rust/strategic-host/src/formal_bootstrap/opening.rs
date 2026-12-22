@@ -270,6 +270,65 @@ impl WorldBootstrap {
         Self::finish_opening(world)
     }
 
+    pub fn create_at_with_quick_opening(&self, config: &formal_character::QuickOpeningConfig) -> io::Result<InitialWorld> {
+        let source = config.polity.strip_prefix("state:").unwrap_or(&config.polity);
+        let place = config.place.as_str();
+        if !self.opening_sites(source).iter().any(|site| site.id == place && site.unavailable.is_none()) {
+            return Err(invalid("出生地当前不可开局。"));
+        }
+        let (prologue, health) = config.to_prologue_and_health(self.opening_language(source));
+        let bonus = config.opening_cash_bonus();
+        let world = self.opening_with_controller_and_bonus(
+            source,
+            Some(place),
+            Some(prologue),
+            health,
+            Some(self.historical_population.version()),
+            false,
+            None,
+            MarketLayout::Wave1,
+            bonus,
+        )?;
+        let mut world = Self::finish_opening(world)?;
+        let equity_org = (config.starter == formal_character::StarterItem::Equity)
+            .then(|| {
+                let has_ledger = |org: &super::organization_registration::Organization| {
+                    org.firm.as_deref().is_some_and(|f| world.ledger.default_account(f).is_some())
+                        || world.ledger.default_account(&org.id).is_some()
+                };
+                world.organizations()
+                    .find(|org| {
+                        org.kind == super::organization_registration::OrganizationKind::Enterprise
+                            && org.place == place
+                            && has_ledger(org)
+                    })
+                    .or_else(|| {
+                        world.organizations().find(|org| {
+                            org.kind == super::organization_registration::OrganizationKind::Enterprise
+                                && has_ledger(org)
+                        })
+                    })
+                    .or_else(|| {
+                        world.organizations().find(|org| {
+                            org.kind == super::organization_registration::OrganizationKind::Enterprise
+                        })
+                    })
+                    .map(|org| org.id.clone())
+            })
+            .flatten();
+        let leverage_target = (config.starter == formal_character::StarterItem::Leverage)
+            .then(|| {
+                world.organization_directory.governments
+                    .for_polity(&format!("state:{source}"))
+                    .map(str::to_owned)
+            })
+            .flatten();
+        world.character_engine.initialize_from_opening(config, equity_org, leverage_target);
+        world.character_engine.last_cash = world.balance().map(|b| b.cash);
+        world.character_engine.last_negotiation_credit = Some(world.negotiation_credit(&world.player));
+        Ok(world)
+    }
+
     pub fn create(&self, source_id: &str) -> io::Result<InitialWorld> {
         self.create_opening(source_id, None, true)
     }
@@ -340,6 +399,13 @@ impl WorldBootstrap {
     pub(super) fn opening_with_controller(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
         saved_ledger: Option<&Ledger>, market_layout: MarketLayout) -> io::Result<InitialWorld> {
+        self.opening_with_controller_and_bonus(source_id, place, prologue, health, version, office, saved_ledger, market_layout, 0)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn opening_with_controller_and_bonus(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
+        health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
+        saved_ledger: Option<&Ledger>, market_layout: MarketLayout, player_cash_bonus: i64) -> io::Result<InitialWorld> {
         let requested = version.unwrap_or(1);
         let sources = if requested == self.historical_population.version() {
             &self.world
@@ -396,7 +462,8 @@ impl WorldBootstrap {
         let extra = (!self.world.people.contains_key(&player)).then_some(player_origin.as_ref());
         let mut ledger = Ledger::initialize_people(self.residents.iter().map(|(person, &cash)| (person.as_str(), cash))
             .chain(extra.into_iter().map(|person| (person.id.as_str(), self.opening_cash))).map(|(person, cash)| {
-            let cash = prologue.filter(|_| person == player).map_or(cash, |opening| opening.family.opening_cash(cash));
+            let cash = prologue.filter(|_| person == player)
+                .map_or(cash, |opening| opening.family.opening_cash(cash).saturating_add(player_cash_bonus));
             (person, cash)
         }))?;
         self.work.open_accounts(&mut ledger)?;
@@ -501,6 +568,7 @@ impl WorldBootstrap {
             population,
             macro_economy,
             character,
+            character_engine: Default::default(),
             ledger,
             estates: Default::default(),
             holdings: BTreeMap::new(),

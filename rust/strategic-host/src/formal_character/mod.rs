@@ -1,6 +1,23 @@
 use crate::calendar::year_start_day;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, fs, io, path::Path};
+
+pub mod growth;
+pub mod levers;
+pub mod pool;
+pub mod traits;
+
+pub use growth::{BehaviorCounters, TraitNotice};
+pub use levers::{
+    active_leader_summary, rough_bar_fraction, rough_tier_zh, AmplifierPlan,
+    CharacterEngineState, FulcrumReport, GoldenFinger, QuickOpeningConfig, ReducerPlan,
+    StarterItem,
+};
+pub use pool::{ActiveLeader, LeaderPool, OrgTagProfile};
+pub use traits::{
+    ActionCoeff4, MinimalTraitCatalog, MinimalTraitDef, PolityTraitDefault, PreferenceVec4,
+    ResonanceReport, TraitLayer,
+};
 use wwo_character_core::{
     ActionSpec, CharacterHost, CharacterSystem, ConditionEvidence, ConditionStatus, Error,
     Capability, CharacterSnapshot, Experience, Health, LifeEvent, LifeRules, LivingConditions,

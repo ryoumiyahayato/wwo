@@ -392,11 +392,63 @@ impl PopulationEthosState {
         if profile.0.is_empty() { self.profiles.remove(destination); }
     }
 
+    pub(crate) fn nudge_axis(&mut self, pool: &str, axis: SocialTraitAxis, delta_bp: i16) {
+        if delta_bp == 0 {
+            return;
+        }
+        let current = self.profiles.get(pool).map_or(Bp::NEUTRAL.get(), |p| p.axis(axis).get());
+        let next = (i32::from(current) + i32::from(delta_bp)).clamp(0, i32::from(SCALE)) as u16;
+        if next == current {
+            return;
+        }
+        let profile = self.profiles.entry(pool.to_owned()).or_default();
+        profile.set(axis, Bp(next));
+        if profile.0.is_empty() {
+            self.profiles.remove(pool);
+        }
+    }
+
+    pub(crate) fn relax_axis_toward_neutral(&mut self, pool: &str, axis: SocialTraitAxis, step_bp: u16) {
+        if step_bp == 0 {
+            return;
+        }
+        let Some(profile) = self.profiles.get_mut(pool) else {
+            return;
+        };
+        let current = profile.axis(axis).get();
+        let neutral = Bp::NEUTRAL.get();
+        let next = if current > neutral {
+            current.saturating_sub(step_bp).max(neutral)
+        } else if current < neutral {
+            current.saturating_add(step_bp).min(neutral)
+        } else {
+            return;
+        };
+        profile.set(axis, Bp(next));
+        if profile.0.is_empty() {
+            self.profiles.remove(pool);
+        }
+    }
+
     pub(super) fn valid_for(&self, pools: &BTreeMap<String, u64>) -> bool {
         self.profiles.iter().all(|(pool, profile)|
             pools.get(pool).is_some_and(|&residents| residents > 0)
                 && !profile.0.is_empty()
                 && profile.0.values().all(|&value| value != Bp::NEUTRAL))
+    }
+}
+
+impl super::Population {
+    pub(crate) fn nudge_ethos_axis(&mut self, pool: &str, axis: SocialTraitAxis, delta_bp: i16) {
+        if self.pools.get(pool).copied().unwrap_or(0) > 0 {
+            self.ethos.nudge_axis(pool, axis, delta_bp);
+        }
+    }
+
+    pub(crate) fn relax_ethos_axis(&mut self, pool: &str, axis: SocialTraitAxis, step_bp: u16) {
+        if self.pools.get(pool).copied().unwrap_or(0) > 0 {
+            self.ethos.relax_axis_toward_neutral(pool, axis, step_bp);
+        }
     }
 }
 

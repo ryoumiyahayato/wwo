@@ -398,10 +398,13 @@ impl NativeSession {
                     let sovereign=matches!(request, Request::Lobby {verb:"officeholder",..});
                     Box::new(move || if sovereign {bootstrap.create_sovereign(&id)} else {bootstrap.create(&id)})
                 }
-                Request::NewPlayer {polity,place,prologue,health} => {
+                Request::NewPlayer {polity,place,prologue,health,quick} => {
                     let id=polity.trim_start_matches("state:").to_owned();
-                    let (place,prologue,health)=(place.to_string(),*prologue,*health);
-                    Box::new(move || bootstrap.create_at_with_prologue(&id,&place,prologue,health))
+                    let (place,prologue,health,quick)=(place.to_string(),*prologue,*health,quick.cloned());
+                    Box::new(move || match quick {
+                        Some(cfg) => bootstrap.create_at_with_quick_opening(&cfg),
+                        None => bootstrap.create_at_with_prologue(&id,&place,prologue,health),
+                    })
                 }
                 _=>return Ok(None),
             }
@@ -523,10 +526,14 @@ impl NativeSession {
                 };
                 if let Err(error) = result { self.lobby_status = format!("无法进入世界：{error}"); }
             }
-            Request::NewPlayer { polity, place, prologue, health } if self.world.is_none() => {
+            Request::NewPlayer { polity, place, prologue, health, quick } if self.world.is_none() => {
                 self.lobby_status.clear();
-                if let Err(error) = self.install(self.bootstrap.create_at_with_prologue(
-                    polity.strip_prefix("state:").unwrap_or(polity), place, prologue, health)) {
+                let created = match quick {
+                    Some(cfg) => self.bootstrap.create_at_with_quick_opening(cfg),
+                    None => self.bootstrap.create_at_with_prologue(
+                        polity.strip_prefix("state:").unwrap_or(polity), place, prologue, health),
+                };
+                if let Err(error) = self.install(created) {
                     self.lobby_status = format!("无法进入世界：{error}");
                 }
             }
@@ -1189,6 +1196,7 @@ impl ViewInput {
                         "consume_quantity":if consumable {Some(quantity.min(1000))} else {None}}))
         }).collect();
         let mut character = serde_json::to_value(world.character_for_player())?;
+        character["card"] = serde_json::to_value(crate::formal_ui::CharacterCard::read(world))?;
         character["settled_day"] = json!(clock.current_day());
         character["location"] = json!(world.character_location(&world.player().id).map(|location| {
             character_location_label(world, &location)
