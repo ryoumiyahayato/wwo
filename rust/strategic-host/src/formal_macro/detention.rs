@@ -20,6 +20,8 @@ impl TradeCarriage {
 impl MacroEconomy {
     pub(super) fn close_detention(&mut self, position: u64, transport: &mut Operations) {
         let row = self.shipments.remove(&position).unwrap();
+        #[cfg(test)]
+        l1_split_ledger::transit(self, &row, "closed_gross", row.units);
         let id = row.carriage.unwrap().reservation;
         transport.finish(id);
         self.trade_positions.remove(&id);
@@ -33,6 +35,8 @@ impl MacroEconomy {
         let loss = self.local.get_mut(&buyer).unwrap().cargo_losses.entry(row.commodity.clone()).or_default();
         if damaged { loss.units += row.units; }
         loss.centimes += i128::from(row.value_centimes - recovered);
+        #[cfg(test)]
+        if damaged { l1_split_ledger::transit(self, row, "loss", row.units); }
     }
 
     // A cancelled wholesale load may wait at its origin or be sold at a
@@ -43,6 +47,14 @@ impl MacroEconomy {
             let buyer = self.receiving_market(row);
             self.local.get_mut(&buyer).unwrap().cargo_losses
                 .entry(row.commodity.clone()).or_default().units += row.units - net;
+        }
+        #[cfg(test)]
+        {
+            l1_split_ledger::transit(self, row, "arrival", net);
+            l1_split_ledger::transit(self, row, "loss", row.units - net);
+            if !row.settlement().public() {
+                l1_split_ledger::transit(self, row, "explicit_org_arrival", net);
+            }
         }
         self.receive_stock(key, &row.commodity, unit, net);
     }
@@ -135,6 +147,8 @@ impl MacroEconomy {
             }
             *receiver = receiver.checked_add(milli).filter(|n| *n <= crate::formal_ledger::MAX_AMOUNT)
                 .ok_or_else(|| invalid("allotment store overflow"))?;
+            #[cfg(test)]
+            l1_split_ledger::transit(self, row, "recipient_inventory", row.units);
             return Ok(());
         }
         let Some(unit) = transport.freight_unit(station).filter(|u| self.markets.contains_key(*u)) else {

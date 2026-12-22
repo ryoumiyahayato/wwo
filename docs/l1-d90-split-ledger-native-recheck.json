@@ -1,0 +1,163 @@
+{
+  "role": "offline acceptance receipt, not runtime data",
+  "interim": {
+    "status": "continuous_D90_and_D45_immediate_verified; interim_duplicate_replay_deliberately_stopped",
+    "continuous_cash_zero_days": 90,
+    "D90": {
+      "markets": "333",
+      "goods": "65",
+      "cumulative_rows": "1948050",
+      "rows_over_1e_minus_12": "0",
+      "raw_rows_over_1e_minus_12": "17494",
+      "max_abs": "1.77635683940025046e-15",
+      "raw_max_abs": "1.89345428225351498e-10",
+      "transit_max_abs": "0.00000000000000000e0",
+      "machine_clamp_max_abs": "4.54747350886464119e-13",
+      "unexplained_clamp_rows": "0"
+    },
+    "global_max_relative": 2.3152093049803883e-15,
+    "global_max_raw": 6.51925802230835e-09,
+    "production_files_identical_to_old_except": [
+      "oilseeds",
+      "wool"
+    ],
+    "mass": {
+      "basis": "catalogue_mass",
+      "recipe_tonnes": "3.08870023158777058e7",
+      "primary_tonnes": "1.05963619471334338e8",
+      "generic_tonnes": "4.92758663096957952e7",
+      "recipe_share": "1.65946301526928325e-1",
+      "primary_share": "5.69309723483117369e-1",
+      "generic_share": "2.64743974989954278e-1"
+    },
+    "native": {
+      "d45.wwob": {
+        "len": 23070823,
+        "sha256": "b34a870490a36838d61918498bb570a0220819081ee2790d89d99785d3a34863"
+      },
+      "d45-reencoded.wwob": {
+        "len": 23070823,
+        "sha256": "b34a870490a36838d61918498bb570a0220819081ee2790d89d99785d3a34863"
+      },
+      "continuous-d90.wwob": {
+        "len": 29685658,
+        "sha256": "47b767256e0ce610fbf35671cda9ff52f9db8fee7879b76ec478856dd180fdaf"
+      }
+    },
+    "tested_remote_source": "d90066627fefc24d75095e7b22728d754c0e1641",
+    "records": {
+      "production_lines": 733568,
+      "transit_rows": 123451
+    },
+    "unrepaired_origin_error_in_interim": {
+      "oilseeds": 369.906,
+      "wool": 26.163,
+      "unit": "catalogue units",
+      "from": "generic",
+      "misclassified_as": "explicit_primary"
+    }
+  },
+  "final_verification": {
+    "status": "passed",
+    "tested_source": "8796f019cf72290d74793cfe6be4639b07192e34",
+    "source_tree_at_build": "07cb7fb8355d8d4a27e9eac2bd5edaa1b01b1484",
+    "test_bin_sha256": "ba1bf13d8e862bab4c3729a9810410ac8c3e250bd1320b33325ddec31ca30e81",
+    "host_check_warnings": {
+      "baseline": 21,
+      "final": 21,
+      "added": 0,
+      "removed": 0
+    },
+    "tests": {
+      "unchanged_standalone_ledger": 5,
+      "formal_recorder": 4,
+      "native_continuous_and_replay": 1,
+      "failed": 0,
+      "ignored_among_executed": 0
+    },
+    "days": 90,
+    "markets": 333,
+    "goods": 65,
+    "ledger_rows_compared_across_harnesses": 1948050,
+    "rows_changed_only_in_origin": {
+      "wool": 9,
+      "oilseeds": 391
+    },
+    "new_minus_interim_by_origin": {
+      "oilseeds": [
+        0.0,
+        -369.906,
+        369.90599999949336
+      ],
+      "wool": [
+        0.0,
+        -26.163,
+        26.163000000000466
+      ]
+    },
+    "new_vs_archived_production_csv_exact": true,
+    "old_published_canonical_shares": [
+      0.16594630152692835,
+      0.5693075955269944,
+      0.2647461029460773
+    ],
+    "interim_shares": {
+      "basis": "catalogue_mass",
+      "recipe_tonnes": "3.08870023158777058e7",
+      "primary_tonnes": "1.05963619471334338e8",
+      "generic_tonnes": "4.92758663096957952e7",
+      "recipe_share": "1.65946301526928325e-1",
+      "primary_share": "5.69309723483117369e-1",
+      "generic_share": "2.64743974989954278e-1"
+    },
+    "final_shares": {
+      "basis": "catalogue_mass",
+      "recipe_tonnes": "3.08870023158777058e7",
+      "primary_tonnes": "1.05963223402334332e8",
+      "generic_tonnes": "4.92762623786957934e7",
+      "recipe_share": "1.65946301526928353e-1",
+      "primary_share": "5.69307595526994392e-1",
+      "generic_share": "2.64746102946077311e-1"
+    },
+    "native": {
+      "d45.wwob": {
+        "bytes": 23070823,
+        "sha256": "b34a870490a36838d61918498bb570a0220819081ee2790d89d99785d3a34863",
+        "literal_cmp": 0
+      },
+      "continuous-d90.wwob": {
+        "bytes": 29685658,
+        "sha256": "47b767256e0ce610fbf35671cda9ff52f9db8fee7879b76ec478856dd180fdaf",
+        "literal_cmp": 0
+      }
+    },
+    "direct_daily_cash_zero": 90,
+    "restored_daily_cash_zero": 45,
+    "global_max_abs": 6.51925802230835e-09,
+    "global_max_relative": 2.3152093049803883e-15,
+    "final_daily": {
+      "day": "90",
+      "markets": "333",
+      "goods": "65",
+      "cumulative_rows": "1948050",
+      "rows_over_1e_minus_12": "0",
+      "raw_rows_over_1e_minus_12": "17494",
+      "transit_rows_over_1e_minus_12": "0",
+      "max_abs": "1.77635683940025046e-15",
+      "raw_max_abs": "1.89345428225351498e-10",
+      "transit_max_abs": "0.00000000000000000e0",
+      "machine_clamp_max_abs": "4.54747350886464119e-13",
+      "unexplained_clamp_rows": "0",
+      "cash_delta": "0",
+      "global_raw_max": "1.86264514923095703e-9",
+      "global_relative_max": "1.44991096381049888e-15"
+    },
+    "uncompressed_sha256": {
+      "market-goods.csv": "8a026bc2e2b68c521490ad7491ed7d47084897b324817264fbcb93352ad87df0",
+      "production-lines.ndjson": "f20006a46fb2760db7bf6c41703ee989fcd1c4802c6c6dd795c0da0a81ed1569",
+      "transit.csv": "bd9183b1cea9f40e9ad47296bb8c95216305a74e09ec6a84295a150c4e7322cf"
+    },
+    "production_csv_bytes_identical_to_archive": true,
+    "world_build_mode": "Linux Rust formal host, winit/x11, test profile host opt-level=1, 128 CGUs, Rayon=4; 333 stock centers; branch-matched released atlas"
+  }
+}

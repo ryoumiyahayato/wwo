@@ -1,5 +1,7 @@
 //! Physical stocks are owned by catchments. The domestic book is their consolidated report.
 use super::*;
+#[cfg(test)]
+use super::l1_split_ledger::{self as split, Kind};
 use rayon::prelude::*;
 use std::collections::BTreeSet;
 use crate::formal_population::workforce::production_recipes;
@@ -418,6 +420,15 @@ impl Process {
     pub(super) fn primary_hours(&self, index: usize) -> Option<f64> {
         let [(product, units)] = self.outputs.as_slice() else { return None };
         (self.inputs.is_empty() && *product == index).then(|| self.hours / units)
+    }
+}
+
+#[cfg(test)]
+impl MarketInputs {
+    pub(super) fn direct_primary_posting(&self, index: usize) -> Option<Kind> {
+        // The same first eligible catalog entry as MarketInputs::primary_labor.
+        self.processes.iter().find(|p| p.primary_hours(index).is_some())
+            .map(|p| if p.recipe.is_some() { Kind::Primary } else { Kind::Fallback })
     }
 }
 
@@ -959,9 +970,13 @@ impl MacroEconomy {
         }).collect();
         #[cfg(test)]
         let recording = soak::recording();
+        #[cfg(test)]
+        let recording_split = split::recording();
         let results: Vec<_> = jobs.into_par_iter().map(|(id, node, plant, crew, wages, orders)| {
             #[cfg(test)]
             let audit = recording.then(soak::LocalTape::begin);
+            #[cfg(test)]
+            let split_parent = recording_split.then(|| split::enter_worker(id));
             let mut rows: Vec<_> = catalog.commodities.iter()
                 .map(|g| node.goods[&g.commodity_id]).collect();
             let transfers = private.get(id);
@@ -983,7 +998,7 @@ impl MacroEconomy {
                 }),
             );
             #[cfg(test)]
-            let result = (result, audit.map(soak::LocalTape::finish));
+            let result = (result, audit.map(soak::LocalTape::finish), split_parent.map(split::leave_worker));
             if let Some(lots) = transfers {
                 for &(i, _) in lots {
                     rows[i].imports = node.goods[&catalog.commodities[i].commodity_id].imports;
@@ -997,7 +1012,8 @@ impl MacroEconomy {
         for (id, node, rows, fills, spent, result) in results {
             #[cfg(test)]
             let result = {
-                let (result, audit) = result;
+                let (result, audit, split) = result;
+                if let Some(tape) = split { tape.publish(); }
                 if let Some(tape) = audit { tape.publish(); }
                 result
             };
@@ -1312,11 +1328,15 @@ impl LocalMarket {
                 .unwrap_or(0.);
             let store=self.relief_food.entry(g.commodity_id.clone()).or_default();
             let ration=quantity.min(*store);
+            #[cfg(test)]
+            split::mutation(None, &g.commodity_id, Kind::Household, ration, *store);
             *store-=ration;
             free_meals.push(ration);
             household.push(quantity-ration);
             row.produced = plant.get(&g.commodity_id).copied().unwrap_or(0) as f64 / 1000.;
             if g.category == "local_service" { row.inventory = 0.; }
+            #[cfg(test)]
+            split::rounding(None, &g.commodity_id, row.inventory, row.produced, 0.);
             row.add_local_output(row.produced);
         }
         // Yesterday's funded discretionary orders guide the next shift and its upstream purchases.
@@ -1329,6 +1349,8 @@ impl LocalMarket {
             let i = catalog.indexes[id];
             let units = book.next_batch.min(rows[i].inventory).max(0.);
             if units > 0. {
+                #[cfg(test)]
+                split::rounding(None, id, rows[i].inventory, -units, 0.);
                 rows[i].inventory -= units;
                 held.push((i, units));
             }
@@ -1488,6 +1510,13 @@ impl LocalMarket {
             other_sales[i] += book.taken;
             // Direct primary lots were extracted and consumed at source.
             // Count the output once without adding it to the shelf.
+            #[cfg(test)]
+            if book.direct > 0. && split::recording() {
+                // A direct delivery changes the route, not its production method.
+                let kind = catalog.direct_primary_posting(i).expect("settled direct source");
+                split::post(None, &id, kind, book.direct);
+                split::post(None, &id, Kind::Industry, book.direct);
+            }
             rows[i].produced += book.direct;
         }
         // A wage share of realized work plus smallholders' draw on yesterday's sales.
@@ -1557,7 +1586,11 @@ impl LocalMarket {
             account.income -= credit as f64;
             self.income -= credit as f64;
         }
-        for (i, units) in held { rows[i].inventory += units; }
+        for (i, units) in held {
+            #[cfg(test)]
+            split::rounding(None, &goods[i].commodity_id, rows[i].inventory, units, 0.);
+            rows[i].inventory += units;
+        }
         self.relief_food.retain(|_,q|*q>0.);
         self.input_orders.clear();
         self.material_turnover.clear();
@@ -2002,15 +2035,37 @@ impl LocalMarket {
                     // The second pass posts only extra material actually withdrawn.
                     if retry { input_orders[i] += (*completed + actual - batches * share).max(0.) * q; }
                     inputs_used[i] += actual * q;
+                    #[cfg(test)]
+                    {
+                        let stock = rows[i].inventory;
+                        split::mutation(None, &goods[i].commodity_id, Kind::Industry, actual * q, stock);
+                        split::clamp(&goods[i].commodity_id, stock, actual * q,
+                            (actual * q - stock).max(0.));
+                    }
                     rows[i].inventory = (rows[i].inventory - actual * q).max(0.);
                     materials += actual * q * rows[i].unit_price();
                 }
                 for &(i, q) in &process.outputs {
                     let output = actual * q;
+                    #[cfg(test)]
+                    let retained = if process.inputs.is_empty()
+                        && goods[i].category == "agricultural_food" && staple(&goods[i].commodity_id)
+                    { output.min(rations.needs[i]) } else { 0. };
                     let saleable = if process.inputs.is_empty()
                         && goods[i].category == "agricultural_food" && staple(&goods[i].commodity_id) {
                         rations.harvest(i, output)
                     } else { output };
+                    #[cfg(test)]
+                    if split::recording() && output > 0. {
+                        let good = &goods[i].commodity_id;
+                        split::line(None, process.recipe.unwrap_or("generic"), good, output,
+                            hours * actual / batches,
+                            process.inputs.iter().map(|&(j, n)| (goods[j].commodity_id.clone(), actual * n)),
+                            process.recipe.is_none());
+                        split::post(None, good, Kind::Household, retained);
+                        split::rounding(None, good, output, -retained, 0.);
+                        split::rounding(None, good, rows[i].inventory, saleable, 0.);
+                    }
                     rows[i].add_local_output(saleable);
                     rows[i].produced += output;
                     added_value += saleable * rows[i].unit_price();
@@ -2194,8 +2249,12 @@ impl LocalMarket {
             // Purchases cannot exceed the integer shelf. Multiplying by 1000
             // can round a balance just below a milli-unit boundary up to it.
             // Keep positive residues and discard only round-off at sellout.
+            #[cfg(test)]
+            split::mutation(None, id, Kind::Household, filled, row.inventory);
             row.inventory -= filled;
             if stock[i] == 0 && filled > 0. && row.inventory < 0. {
+                #[cfg(test)]
+                split::clamp(id, row.inventory + filled, filled, -row.inventory);
                 debug_assert!(-row.inventory <= 2. * f64::EPSILON * filled);
                 row.inventory = 0.;
             }
@@ -2601,6 +2660,11 @@ impl MacroEconomy {
         }
         let bill = self.credit_purchase(unit, center, good, milli, pay)?;
         let delivered = milli as f64 / 1000.;
+        #[cfg(test)]
+        {
+            split::reclassify_spot(center, good, delivered);
+            split::post(Some(center), good, Kind::Household, delivered);
+        }
         let node = self.local.get_mut(center).unwrap();
         let item = &self.inputs.commodities[self.inputs.indexes[good]];
         let mut food_target = 0.;

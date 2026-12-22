@@ -5,6 +5,8 @@ pub(crate) use market_production::{IndustrialRun, ShiftCapacity, CARRIAGE};
 pub(crate) use market_production::{allocate_shift_funding, ShiftBid, ShiftFunding};
 #[cfg(test)]
 use crate::formal_bootstrap::market_stability_soak as soak;
+#[cfg(test)]
+pub(crate) mod l1_split_ledger;
 mod catalog;
 pub mod warehouse;
 mod settlement;
@@ -854,6 +856,9 @@ impl MacroEconomy {
         let ticks = node.goods[&commodity_id].ask_ticks_at(unit_centimes);
         node.history.fill(&mut self.trade_sequence, self.inputs.indexes[&commodity_id],
             ticks as f64 / PRICE_SCALE as f64, quantity);
+        #[cfg(test)]
+        l1_split_ledger::mutation(Some(&stock_center), &commodity_id, l1_split_ledger::Kind::SpotOut,
+            quantity, node.goods[&commodity_id].inventory);
         node.goods.get_mut(&commodity_id).unwrap().inventory -= quantity;
         #[cfg(test)]
         soak::spot(&commodity_id, quantity, ticks, amount_centimes);
@@ -939,6 +944,9 @@ impl MacroEconomy {
         }
         #[cfg(test)]
         soak::resale(&good, quantity_milli, amount);
+        #[cfg(test)]
+        l1_split_ledger::mutation(Some(&stock_center), &good, l1_split_ledger::Kind::TradeIn,
+            quantity_milli as f64 / 1000., stock.inventory);
         stock.inventory += quantity_milli as f64 / 1000.;
         market.commodities.get_mut(&good).unwrap().inventory = inventory;
         let units = quantity_milli as f64 / 1000.;
@@ -1241,11 +1249,21 @@ impl MacroEconomy {
         let stock = node.goods.get_mut(&shipment.commodity).unwrap();
         #[cfg(test)]
         soak::stock_transfer(&shipment.commodity, -units);
+        #[cfg(test)]
+        l1_split_ledger::mutation(Some(source), &shipment.commodity, l1_split_ledger::Kind::Dispatch,
+            units, stock.inventory);
         stock.inventory -= units;
         stock.exports += units;
         let good = self.markets.get_mut(&shipment.origin).unwrap().commodities.get_mut(&shipment.commodity).unwrap();
         good.inventory = (good.inventory - units).max(0.);
         good.exports += units;
+        #[cfg(test)]
+        {
+            l1_split_ledger::transit(self, &shipment, "dispatch", units);
+            if !shipment.settlement().public() {
+                l1_split_ledger::transit(self, &shipment, "explicit_org_dispatch", units);
+            }
+        }
         self.insert_shipment(self.next_shipment, shipment);
         self.next_shipment += 1;
         self.stock_revision += 1;
@@ -1261,6 +1279,15 @@ impl MacroEconomy {
             loss.centimes += (shipment.value_centimes as f64 * (1. - net / shipment.units)).round() as i128;
         }
         self.record_arrival_cost(&shipment, &key);
+        #[cfg(test)]
+        {
+            l1_split_ledger::transit(self, &shipment, "arrival", net);
+            l1_split_ledger::transit(self, &shipment, "loss", shipment.units - net);
+            l1_split_ledger::transit(self, &shipment, "closed_gross", shipment.units);
+            if !shipment.settlement().public() {
+                l1_split_ledger::transit(self, &shipment, "explicit_org_arrival", net);
+            }
+        }
         self.receive_stock(&key, &shipment.commodity, &shipment.destination, net);
         self.last_arrivals.push(shipment);
         self.stock_revision += 1;
@@ -1270,6 +1297,9 @@ impl MacroEconomy {
         let stock = self.local.get_mut(key).unwrap().goods.get_mut(commodity).unwrap();
         #[cfg(test)]
         soak::stock_transfer(commodity, units);
+        #[cfg(test)]
+        l1_split_ledger::mutation(Some(key), commodity, l1_split_ledger::Kind::Arrival,
+            units, stock.inventory);
         stock.inventory += units;
         stock.imports += units;
         let good = self.markets.get_mut(destination).unwrap().commodities.get_mut(commodity).unwrap();

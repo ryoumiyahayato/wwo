@@ -298,6 +298,16 @@ fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<f64> {
     advance_observed(world, day, path, None)
 }
 
+// Expose the existing per-good host oracle to the test-only split observer.
+// Keep its cash, physical stock, and per-day clock assertions in one place.
+impl InitialWorld {
+    pub(crate) fn split_ledger_observed_day(&mut self, day: i64, label: &str) -> io::Result<(f64, f64)> {
+        let mut book = year::YearBook::default();
+        let raw = advance_observed(self, day, label, Some(&mut book))?;
+        Ok((raw, book.max_relative))
+    }
+}
+
 fn advance_observed(world: &mut InitialWorld, day: i64, path: &str, mut book: Option<&mut year::YearBook>) -> io::Result<f64> {
     use crate::formal_bootstrap::market_stability_soak;
     let opening = physical_stocks(world);

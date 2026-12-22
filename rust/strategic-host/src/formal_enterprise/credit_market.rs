@@ -116,6 +116,9 @@ impl MacroEconomy {
         let ticks = local.goods[good].ask_ticks();
         local.history.fill(&mut self.trade_sequence, self.inputs.indexes[good],
             ticks as f64 / super::PRICE_SCALE as f64, quantity);
+        #[cfg(test)]
+        crate::formal_macro::l1_split_ledger::mutation(Some(center), good,
+            crate::formal_macro::l1_split_ledger::Kind::SpotOut, quantity, local.goods[good].inventory);
         local.goods.get_mut(good).unwrap().inventory -= quantity;
         #[cfg(test)]
         super::soak::spot(good, quantity, ticks, amount);
@@ -165,6 +168,10 @@ impl MacroEconomy {
             local.history.fill(&mut self.trade_sequence, self.inputs.indexes[good],
                 amount as f64 / units, units);
         }
+        #[cfg(test)]
+        crate::formal_macro::l1_split_ledger::mutation(Some(center), good,
+            crate::formal_macro::l1_split_ledger::Kind::TradeIn, quantity as f64 / 1000.,
+            local.goods[good].inventory);
         local.goods.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
         self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
         self.stock_revision += 1;
