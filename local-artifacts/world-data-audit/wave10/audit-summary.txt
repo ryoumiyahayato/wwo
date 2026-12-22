@@ -1,10 +1,10 @@
 PNG  STATUS  DIMENSIONS  NON-BLACK VISIBLE PIXELS
 01-main.png  OK  1280x720  100.00%
-02-register.png  OK  1280x720  99.99%
-03-actions.png  OK  1280x720  99.99%
-04-government.png  OK  1280x720  99.99%
-05-forces.png  OK  1280x720  99.99%
-06-finance.png  OK  1280x720  99.99%
-07-telegraph.png  OK  1280x720  99.99%
-08-crises.png  OK  1280x720  99.99%
+02-register.png  OK  1280x720  100.00%
+03-actions.png  OK  1280x720  100.00%
+04-government.png  OK  1280x720  100.00%
+05-forces.png  OK  1280x720  100.00%
+06-finance.png  OK  1280x720  100.00%
+07-telegraph.png  OK  1280x720  100.00%
+08-crises.png  OK  1280x720  100.00%
 09-bargaining-balance.png  OK  1280x720  100.00%

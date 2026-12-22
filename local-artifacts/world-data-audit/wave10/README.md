@@ -5,16 +5,16 @@
 | 截图 | 状态 | 尺寸 | 非黑可见像素 |
 | --- | --- | --- | --- |
 | [01 主界面](01-main.png) | OK | 1280 × 720 | 100.00% |
-| [02 政务簿](02-register.png) | OK | 1280 × 720 | 99.99% |
-| [03 个人行动](03-actions.png) | OK | 1280 × 720 | 99.99% |
-| [04 政务与继承](04-government.png) | OK | 1280 × 720 | 99.99% |
-| [05 陆海军指挥](05-forces.png) | OK | 1280 × 720 | 99.99% |
-| [06 银行与企业](06-finance.png) | OK | 1280 × 720 | 99.99% |
-| [07 世界电讯报](07-telegraph.png) | OK | 1280 × 720 | 99.99% |
-| [08 动荡与危机](08-crises.png) | OK | 1280 × 720 | 99.99% |
+| [02 政务簿](02-register.png) | OK | 1280 × 720 | 100.00% |
+| [03 个人行动](03-actions.png) | OK | 1280 × 720 | 100.00% |
+| [04 政务与继承](04-government.png) | OK | 1280 × 720 | 100.00% |
+| [05 陆海军指挥](05-forces.png) | OK | 1280 × 720 | 100.00% |
+| [06 银行与企业](06-finance.png) | OK | 1280 × 720 | 100.00% |
+| [07 世界电讯报](07-telegraph.png) | OK | 1280 × 720 | 100.00% |
+| [08 动荡与危机](08-crises.png) | OK | 1280 × 720 | 100.00% |
 | [09 英法谈判天平](09-bargaining-balance.png) | OK | 1280 × 720 | 100.00% |
 
-[GitHub Actions 运行 #22](https://github.com/ryoumiyahayato/wwo/actions/runs/51006104908) · [截图对应提交](https://github.com/ryoumiyahayato/wwo/commit/85e93ac25220d86aca35eb7bfb18d1e49d785faf)
+[GitHub Actions 运行 #23](https://github.com/ryoumiyahayato/wwo/actions/runs/51070791636) · [截图对应提交](https://github.com/ryoumiyahayato/wwo/commit/f49231fc9b7448c20ac9a464d65d0bbc93901c2d)
 
 ## 01 主界面
 
