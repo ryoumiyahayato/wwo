@@ -13,11 +13,12 @@ use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
 #[serde(rename_all = "snake_case")]
 pub enum Category { Industry, AgriculturePopulation, Transport, Military }
 
-/// Additive bonus targets. 100 basis points represent one percent of the base value.
+/// Retired bonus categories. Kept for neutral compatibility queries, not gameplay.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd)]
 #[serde(rename_all = "snake_case")]
 pub enum Modifier {
-    TransportCapacity, CensusEfficiency,
+    TransportCapacity,
+    CensusEfficiency,
     PopulationHealth, MilitaryCommunications, MilitaryObservation, MilitaryMedicalSupport,
     MilitaryProtection,
 }
@@ -59,6 +60,7 @@ impl TechnologyCatalog {
         let rows = &catalog.technologies;
         for (id, row) in rows {
             if !local_id(id) || row.name.is_empty() || row.research_days == 0
+                || !row.modifiers.is_empty()
                 || row.prerequisites.iter().any(|p| !rows.contains_key(p))
             {
                 return Err(invalid(format!("invalid technology definition: {id}")));
@@ -111,6 +113,39 @@ impl TechnologyCatalog {
             && self.prerequisites_met(owner, state, row, day))
     }
 }
+
+
+/// Pre-change booking limits are kept only for restoring already committed
+/// freight. New quotes are always based on the physical network.
+const LEGACY_BOOKED_TRANSPORT_BP: &[(&str, u64)] = &[
+    ("ac_mainline", 190),
+    ("aerodrome_control", 60),
+    ("automatic_exchange", 45),
+    ("civil_air_navigation", 45),
+    ("civil_telegraph", 35),
+    ("civil_telephone", 35),
+    ("coastal_lights", 55),
+    ("electric_canal_locks", 125),
+    ("electric_metro", 140),
+    ("electric_tramway", 100),
+    ("flying_boat_service", 55),
+    ("interregional_highways", 100),
+    ("lighted_airways", 75),
+    ("marine_gyrocompass", 65),
+    ("maritime_radio", 75),
+    ("ocean_diesel", 155),
+    ("powered_flight", 15),
+    ("rail_air_brakes", 80),
+    ("rail_block_signalling", 60),
+    ("rail_dispatch", 55),
+    ("rail_standard_time", 55),
+    ("railway_post", 50),
+    ("refrigerated_shipping", 80),
+    ("road_inventory", 55),
+    ("scheduled_airmail", 65),
+    ("steam_railway", 240),
+    ("uniform_road_signs", 50),
+];
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -192,24 +227,26 @@ impl InitialWorld {
         Some(self.technology_known_by(owner, id, self.clock.current_day()))
     }
 
-    pub(crate) fn technology_modifier_basis_points(&self, owner: &str, target: Modifier) -> Option<u64> {
-        self.modifier_at_day(owner, target, i64::MAX)
+    pub(crate) fn technology_modifier_basis_points(&self, owner: &str, _target: Modifier) -> Option<u64> {
+        self.research_owner(owner).map(|_| 0)
     }
 
-    fn modifier_at_day(&self, owner: &str, target: Modifier, day: i64) -> Option<u64> {
-        let owner = self.research_owner(owner)?;
+    fn legacy_booked_transport_bp(&self, owner: &str, day: i64) -> u64 {
+        let Some(owner) = self.research_owner(owner) else { return 0; };
         let catalog = &self.technology.catalog;
         let opening = catalog.opening.get(owner).into_iter().flat_map(|seed| &seed.unlocked);
         let additions = self.technology.research.get(owner).into_iter().flat_map(|state| &state.completed)
             .filter_map(|(id, &completed)| (completed <= day).then_some(id));
-        Some(opening.chain(additions).filter_map(|id| catalog.technologies[id].modifiers.get(&target))
-            .map(|&bonus| u64::from(bonus)).sum())
+        opening.chain(additions).filter_map(|id| {
+            let i = LEGACY_BOOKED_TRANSPORT_BP.binary_search_by_key(&id.as_str(), |&(tech, _)| tech).ok()?;
+            Some(LEGACY_BOOKED_TRANSPORT_BP[i].1)
+        }).sum()
     }
 
-    fn transport_departure_technology(&self, former: Option<&BTreeMap<crate::administrative::AdminId, u64>>) -> Vec<u64> {
+    fn legacy_transport_departure_limits(&self, former: &BTreeMap<crate::administrative::AdminId, u64>) -> Vec<u64> {
         let bonuses: BTreeMap<_, _> = self.government_roster().map(|government| {
             let owner = government.identity.id.as_str();
-            (owner, self.technology_modifier_basis_points(owner, Modifier::TransportCapacity).unwrap_or(0))
+            (owner, self.legacy_booked_transport_bp(owner, i64::MAX))
         }).collect();
         self.transport.departure_technology(|node| {
             let network = self.transport.network();
@@ -226,7 +263,7 @@ impl InitialWorld {
             if let Some(id) = district {
                 let current = self.administration().get(id).and_then(|row| row.controlling_government_org_id.as_deref())
                     .and_then(|owner| bonuses.get(owner)).copied().unwrap_or(0);
-                return current.max(former.and_then(|past| past.get(&id)).copied().unwrap_or(0));
+                return current.max(former.get(&id).copied().unwrap_or(0));
             }
             // For a carrier without a district-level station, use the registered
             // transport-market jurisdiction and its political successor.
@@ -238,7 +275,7 @@ impl InitialWorld {
             ) else { return 0 };
             let mut peak = 0;
             while let Some(successor) = self.political_successor(owner) {
-                if former.is_some() { peak = peak.max(bonuses.get(owner).copied().unwrap_or(0)); }
+                peak = peak.max(bonuses.get(owner).copied().unwrap_or(0));
                 owner = successor;
             }
             peak.max(bonuses.get(owner).copied().unwrap_or(0))
@@ -246,7 +283,7 @@ impl InitialWorld {
     }
 
     pub(super) fn refresh_transport_technology(&mut self) {
-        self.transport.set_freight_technology(self.transport_departure_technology(None));
+        self.transport.set_freight_technology(Vec::new());
     }
 
     // Committed bookings can outlive a change of carrier. Recover the largest
@@ -254,7 +291,7 @@ impl InitialWorld {
     pub(super) fn booked_transport_technology<'a>(&self, battles: impl Iterator<Item = &'a crate::administrative::BattleControlChange>) -> Vec<u64> {
         let mut former = BTreeMap::<_, u64>::new();
         let mut record = |district, owner: &str, minute| {
-            let bp = self.modifier_at_day(owner, Modifier::TransportCapacity, minute / MINUTES_PER_DAY).unwrap_or(0);
+            let bp = self.legacy_booked_transport_bp(owner, minute / MINUTES_PER_DAY);
             let peak = former.entry(district).or_default();
             *peak = (*peak).max(bp);
         };
@@ -264,7 +301,7 @@ impl InitialWorld {
             }
         }
         for change in battles { record(change.admin_id, &change.previous_government_org_id, change.at.total_minutes); }
-        self.transport_departure_technology(Some(&former))
+        self.legacy_transport_departure_limits(&former)
     }
 
     pub(super) fn research_progress(&self, owner: &str) -> Option<ResearchProgress<'_>> {
@@ -414,7 +451,6 @@ impl InitialWorld {
         let retired: BTreeSet<_> = self.technology.research.keys()
             .filter(|owner| self.political_successor(owner).is_some()).cloned().collect();
         let catalog = &self.technology.catalog;
-        let mut transport_changed = false;
         for (owner, state) in &mut self.technology.research {
             if retired.contains(owner) {
                 state.active = None;
@@ -424,11 +460,9 @@ impl InitialWorld {
                 let duration = i64::from(catalog.technologies[&project.technology].research_days);
                 if day - project.start_day < duration { continue; }
                 let project = state.active.take().expect("active research");
-                transport_changed |= catalog.technologies[&project.technology].modifiers.contains_key(&Modifier::TransportCapacity);
                 state.completed.insert(project.technology, day);
             }
         }
-        if transport_changed { self.refresh_transport_technology(); }
     }
 
     pub(super) fn restore_research(&mut self, saved: ResearchBook) -> io::Result<()> {
@@ -645,7 +679,11 @@ mod tests {
         let to = "place:port_london";
         let modes = ModeSet::only(TransportMode::PortTransfer);
         let leg = world.transport().segments().find(|s| s.from == from && s.to == to && s.mode == TransportMode::PortTransfer).unwrap().clone();
+        let physical_limit = world.transport_service_capacity(&leg.id, from).unwrap().cargo_limit;
+        let legacy = world.booked_transport_technology(std::iter::empty());
+        world.transport.set_freight_technology(legacy);
         let booked = world.transport_service_capacity(&leg.id, from).unwrap().cargo_limit;
+        assert!(booked > physical_limit);
         let good = "railway_equipment";
         let mass = world.macro_economy.freight_mass(good).unwrap();
         let quantity = (mass.units_fitting(booked - 1) * 1000.).floor() as i64 + 1;
@@ -671,7 +709,7 @@ mod tests {
     }
 
     #[test]
-    fn three_continents_transport_technology_boards_larger_freight() {
+    fn three_continents_research_does_not_expand_freight_capacity() {
         use crate::transport::{operations::Traffic, ModeSet};
         let mut bootstrap = WorldBootstrap::load().unwrap();
         Arc::get_mut(&mut bootstrap.technology_catalog).unwrap().technologies
@@ -700,15 +738,11 @@ mod tests {
         for (leg, owner, before, reverse, demand) in &services {
             let after = world.transport_service_capacity(&leg.id, &leg.from).unwrap();
             assert_eq!(world.technology_unlocked(owner, "electric_metro"), Some(true));
-            assert!(after.cargo_limit > before.cargo_limit, "{} {}", leg.id, leg.from);
+            assert_eq!(after.cargo_limit, before.cargo_limit, "{} {}", leg.id, leg.from);
             assert_eq!((after.line_limit, after.seat_limit), (before.line_limit, before.seat_limit));
             assert_eq!(world.transport_service_capacity(&leg.id, &leg.to).unwrap().cargo_limit, reverse.cargo_limit);
-            let plan = world.transport.quote_service(&leg.from, &leg.to, ModeSet::only(leg.mode), *demand, MINUTES_PER_DAY, Traffic::Trade).unwrap();
-            assert_eq!(plan.route().legs.len(), 1);
-            assert_eq!(plan.route().legs[0].segment_id, leg.id);
-            let id = world.transport.reserve_trade(plan).unwrap();
-            assert_eq!(world.transport.plan(id).unwrap().load_units(), *demand);
-            world.transport.finish(id);
+            assert!(world.transport.quote_service(&leg.from, &leg.to, ModeSet::only(leg.mode),
+                *demand, MINUTES_PER_DAY, Traffic::Trade).is_err(), "{}", leg.id);
         }
         let loaded = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
         for (leg, _, _, _, _) in &services {

@@ -17,10 +17,10 @@ impl InitialWorld {
         if line.state.retrofit().is_some() || self.enterprises.stopped.contains(&line.plant.firm()) {
             return Err(invalid("船厂停航，无法承运。"));
         }
-        let id = line.state.current_id();
-        let id = if id == "freight_network" { "freight_network.marine_compound" } else { id };
-        let hull = tech_pm::industrial::installed_hull(tech_pm::catalog().method(id)?)
-            .ok_or_else(|| invalid("该机组不适用于海运。"))?;
+        // A general freight bill is not a commissioned marine engine. Only
+        // the installed hull produced by a funded conversion can be booked.
+        let hull = tech_pm::industrial::installed_hull(tech_pm::catalog().method(line.state.current_id())?)
+            .ok_or_else(|| invalid("承运商尚未装妥可用于本航次的船舶机组。"))?;
         let active = self.freight.lots.values().filter(|lot| lot.carrier_account_id.as_deref() == Some(account)
             && matches!(lot.state, FreightState::InTransit { .. })).count();
         if active as i64 >= line.plant.daily_capacity { return Err(invalid("承运船舶尚未返航。")); }
@@ -77,6 +77,51 @@ fn batch2_named_voyage_refuses_missing_bunker_then_debits_real_shipowner_and_boo
     let good="tea";
     let ask=w.quote_stock(good,1000)?.unit_centimes;
     let lot=w.buy_freight(good,1000,ask)?;
+    let uncommissioned=w.quote_freight(lot,"area:qing_empire",ModeSet::ALL)?
+        .with_carrier_account(carrier.clone());
+    assert!(w.marine_manifest(&uncommissioned,good,1000).is_err());
+    let uncommissioned_cash=w.ledger.cash_conservation();
+    assert!(w.dispatch_quoted_freight(lot,uncommissioned).is_err());
+    assert_eq!(w.ledger.cash_conservation(),uncommissioned_cash);
+    assert!(matches!(w.freight.lots[&lot].state,FreightState::Purchased));
+
+    // Commission the actual engine through the paid PM path before exercising
+    // the existing fuel, freight and replay checks.
+    let target="freight_network.marine_compound";
+    let catalog=tech_pm::catalog();
+    let method=catalog.method(target)?;
+    let market=w.macro_economy.markets()[&w.enterprises.lines[firm].plant.polity].id.clone();
+    w.ledger.ensure_market_seller(&market)?;
+    let contractor=Ledger::market_account_id(&market);
+    let opening_cash=w.ledger.default_account(firm).unwrap().cash;
+    let line=w.enterprises.lines.get_mut(firm).unwrap();
+    let terms=tech_pm::LocalTerms {
+        unit_centimes:&|_| Some(1), hourly_wage_milli:&|_,_| Some(1),
+        available_electricity_milli:0,
+    };
+    let current=line.state.current_id().to_owned();
+    let decision=catalog.evaluate_supplied(&line.state,w.clock,|_|true,&terms,365,
+        |m| (m.id==target || m.id==current).then_some(0),
+        |m| Ok(tech_pm::DailyAccount {
+            revenue_milli: if m.id==target {1_000_000} else {0},
+            ..Default::default()
+        }))?;
+    let mut equipment=i64::from(method.equipment_milli["machinery"]);
+    let site=line.state.key().to_owned();
+    line.state.begin_retrofit(catalog,target,&decision,w.clock,|_|true,
+        tech_pm::OldMethodClose {
+            site_key:&site,method_id:&current,through_minute:minute,open_batches:0,
+            reserved_input_milli:0,undelivered_output_milli:0,unpaid_centimes:0,
+        },
+        tech_pm::RetrofitResources {
+            ledger:&mut w.ledger,payer:&carrier,contractor:&contractor,
+            free_machinery_milli:&mut equipment,
+        })?;
+    assert_eq!(equipment,0);
+    assert_eq!(w.ledger.default_account(firm).unwrap().cash,opening_cash-i64::from(method.retrofit_centimes));
+    w.clock.advance_minutes(i64::from(method.retrofit_days)*crate::formal_clock::MINUTES_PER_DAY)?;
+    line.state.advance(catalog,w.clock,|_|true)?;
+    w.transport.advance(w.clock.snapshot().total_minutes);
     let plan=w.quote_freight(lot,"area:qing_empire",ModeSet::ALL)?.with_carrier_account(carrier.clone());
     let expected=w.marine_manifest(&plan,good,1000)?.expect("named coastal passage");
     assert!(expected.coal_kg>0);

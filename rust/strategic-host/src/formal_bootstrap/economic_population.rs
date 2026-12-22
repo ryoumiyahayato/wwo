@@ -83,7 +83,6 @@ impl InitialWorld {
         &mut self,
         managed: &BTreeMap<String, u64>,
     ) -> BTreeMap<String, crate::formal_macro::LocalInputs> {
-        use super::tech::Modifier::*;
         use crate::formal_macro::{LocalInputs, Productivity};
         let mut book = self
             .administrative_market_book
@@ -95,7 +94,6 @@ impl InitialWorld {
             *market_open.entry(center.as_str()).or_default() |= self.administration()
                 .get(district).is_none_or(|state| !state.contested);
         }
-        let crisis = self.dynamic_crises.industry_effects(self.clock.current_day());
         let inputs = book
             .nodes
             .par_iter()
@@ -106,13 +104,6 @@ impl InitialWorld {
                 for (owner, n) in shares {
                     let Some(owner) = owner else { continue };
                     let weight = n as f64 / count / 10_000.;
-                    let bonus = |kind| {
-                        self.technology_modifier_basis_points(&owner, kind)
-                            .unwrap_or(0) as f64
-                            * weight
-                    };
-                    tech.industry_crisis += crisis.industry_bonus(&owner) * n as f64 / count;
-                    tech.health += bonus(PopulationHealth);
                     tech.tax += self.tax_rates(&owner).map_or(0., |r| {
                         f64::from(r.domestic_bp) * weight / super::ai::REVIEW_DAYS as f64
                     });

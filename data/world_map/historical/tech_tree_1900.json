@@ -1,5 +1,5 @@
 {
-  "basis": "1900年1月1日情景。available_from 为可开始采用的游戏年份，1900 包含此前已出现的技术。开局列表选取已有实践，未收录的能力可在局中研究。前置关系、国家议程、研发天数和可相加的基点均为游戏设定。100 基点等于 1%。 第1-E波：覆盖开局日53个独立政体（independent_state）和南非共和国、奥兰治自由邦两个交战政府（belligerent_state）。分层是历史能力的游戏抽象，并非人均工业化指数；采用可包含进口设备或特定城市实践，不代表全国普及。财政行政统一使用agriculture_population及census_efficiency，不增加引擎字段。1900年内稍晚的首次应用不计入1月1日开局；传统知识未被目录收录不等于不存在。分层依据和逐国取舍见tools/world_data/wave1_e_opening_profiles.json。",
+  "basis": "1900年1月1日情景。available_from 为可开始采用的游戏年份，1900 包含此前已出现的技术。开局列表选取已有实践，未收录的能力可在局中研究。前置关系、国家议程和研发天数为游戏设定。 第1-E波：覆盖开局日53个独立政体（independent_state）和南非共和国、奥兰治自由邦两个交战政府（belligerent_state）。分层是历史能力的游戏抽象，并非人均工业化指数；采用可包含进口设备或特定城市实践，不代表全国普及。财政行政技术在农业与人口类别登记。1900年内稍晚的首次应用不计入1月1日开局；传统知识未被目录收录不等于不存在。分层依据和逐国取舍见tools/world_data/wave1_e_opening_profiles.json。",
   "technologies": {
     "ironworks": {
       "name": "近代高炉炼铁", "category": "industry", "available_from": 1900, "research_days": 120,
@@ -141,7 +141,7 @@
     },
     "census_tabulation": {
       "name": "穿孔卡人口制表", "category": "agriculture_population", "available_from": 1900, "research_days": 90,
-      "prerequisites": [], "modifiers": {"census_efficiency":180},
+      "prerequisites": [], "modifiers": {},
       "history": "美国1890年人口普查使用霍列瑞斯制表系统。",
       "source": "https://www.census.gov/programs-surveys/decennial-census/decade/1890/about-1890.html"
     },
@@ -165,13 +165,13 @@
     },
     "crop_reporting": {
       "name": "农情通讯员月报", "category": "agriculture_population", "available_from": 1900, "research_days": 80,
-      "prerequisites": [], "modifiers": {"census_efficiency":60},
+      "prerequisites": [], "modifiers": {},
       "history": "美国农业部于1863年开始通过各地通讯员按月汇总作物长势。",
       "source": "https://www.nass.usda.gov/About_NASS/pdf/The%20Story%20of%20U.S.%20Agricultural%20Estimates.pdf"
     },
     "vital_registers": {
       "name": "死亡登记与人口统计", "category": "agriculture_population", "available_from": 1900, "research_days": 85,
-      "prerequisites": [], "modifiers": {"census_efficiency":85},
+      "prerequisites": [], "modifiers": {},
       "history": "美国人口普查局在19世纪已汇集部分州和城市的死亡登记，计算死亡率。",
       "source": "https://www2.census.gov/library/publications/1928/compendia/statab/50ed/1928-03.pdf"
     },
@@ -201,13 +201,13 @@
     },
     "meat_inspection": {
       "name": "屠宰与肉品卫生检验", "category": "agriculture_population", "available_from": 1906, "research_days": 100,
-      "prerequisites": [], "modifiers": {"population_health":80},
+      "prerequisites": [], "modifiers": {},
       "history": "美国1906年通过《肉品检验法》，将屠宰与肉品加工纳入联邦卫生检查。",
       "source": "https://www.fda.gov/about-fda/fda-history/milestones-us-food-and-drug-law"
     },
     "municipal_disinfection": {
       "name": "城市供水常规消毒", "category": "agriculture_population", "available_from": 1908, "research_days": 120,
-      "prerequisites": ["chemical_processing"], "modifiers": {"population_health":130},
+      "prerequisites": ["chemical_processing"], "modifiers": {},
       "history": "1908年泽西城开始常规消毒公共供水。",
       "source": "https://archive.cdc.gov/www_cdc_gov/healthywater/drinking/history.html"
     },
@@ -225,7 +225,7 @@
     },
     "birth_statistics": {
       "name": "跨地区出生登记汇编", "category": "agriculture_population", "available_from": 1915, "research_days": 110,
-      "prerequisites": ["vital_registers"], "modifiers": {"census_efficiency":90},
+      "prerequisites": ["vital_registers"], "modifiers": {},
       "history": "1915年美国十个州与哥伦比亚特区组成出生登记统计区。",
       "source": "https://www2.census.gov/prod2/decennial/documents/11522832p1881-1921ch7.pdf"
     },
@@ -255,7 +255,7 @@
     },
     "milk_hygiene": {
       "name": "市售乳品卫生规程", "category": "agriculture_population", "available_from": 1924, "research_days": 105,
-      "prerequisites": ["meat_inspection","butterfat_testing"], "modifiers": {"population_health":85},
+      "prerequisites": ["meat_inspection","butterfat_testing"], "modifiers": {},
       "history": "美国公共卫生署于1924年制定示范乳品条例，供地方监管乳品生产和流通。",
       "source": "https://www.fda.gov/inspections-compliance-enforcement-and-criminal-investigations/inspection-guides/dairy-product-manufacturers-495"
     },
@@ -267,265 +267,265 @@
     },
     "steam_railway": {
       "name": "蒸汽铁路运营", "category": "transport", "available_from": 1900, "research_days": 150,
-      "prerequisites": [], "modifiers": {"transport_capacity":240},
+      "prerequisites": [], "modifiers": {},
       "history": "19世纪已有蒸汽铁路定班客运，中后期路网扩张。",
       "source": "https://www.loc.gov/item/today-in-history/december-25"
     },
     "electric_tramway": {
       "name": "城市有轨电车", "category": "transport", "available_from": 1900, "research_days": 120,
-      "prerequisites": ["electric_generators"], "modifiers": {"transport_capacity":100},
+      "prerequisites": ["electric_generators"], "modifiers": {},
       "history": "京都电气铁道于1895年开始营业。",
       "source": "https://dl.ndl.go.jp/view/prepareDownload?contentNo=1&itemId=info%3Andljp%2Fpid%2F10403497"
     },
     "electric_metro": {
       "name": "电力地下铁路", "category": "transport", "available_from": 1900, "research_days": 240,
-      "prerequisites": ["steam_railway","electric_generators"], "modifiers": {"transport_capacity":140},
+      "prerequisites": ["steam_railway","electric_generators"], "modifiers": {},
       "history": "巴黎地铁首线于1900年开通。伦敦开局已有电力地下铁路。",
       "source": "https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/20/71/78/76/2020717876/2020717876.pdf"
     },
     "rail_air_brakes": {
       "name": "列车自动空气制动", "category": "transport", "available_from": 1900, "research_days": 115,
-      "prerequisites": ["steam_railway"], "modifiers": {"transport_capacity":80},
+      "prerequisites": ["steam_railway"], "modifiers": {},
       "history": "威斯汀豪斯的自动空气制动系统于1872年装上宾夕法尼亚铁路的列车。",
       "source": "https://www.asme.org/about-asme/engineering-history/landmarks/273-westinghouse-automatic-air-brake"
     },
     "rail_standard_time": {
       "name": "铁路标准时刻制", "category": "transport", "available_from": 1900, "research_days": 75,
-      "prerequisites": ["steam_railway"], "modifiers": {"transport_capacity":55},
+      "prerequisites": ["steam_railway"], "modifiers": {},
       "history": "1883年北美铁路按时区统一车站钟表，使跨线时刻表可以衔接。",
       "source": "https://guides.loc.gov/this-month-in-business-history/november/day-of-two-noons"
     },
     "railway_post": {
       "name": "铁路邮车途中分拣", "category": "transport", "available_from": 1900, "research_days": 85,
-      "prerequisites": ["steam_railway"], "modifiers": {"transport_capacity":50},
+      "prerequisites": ["steam_railway"], "modifiers": {},
       "history": "美国在19世纪60年代使用铁路邮车，邮务员在两站之间分拣邮件。",
       "source": "https://about.usps.com/who/profile/history/universal-service-postal-monopoly-history.htm"
     },
     "refrigerated_shipping": {
       "name": "冷藏船舱运输", "category": "transport", "available_from": 1900, "research_days": 145,
-      "prerequisites": [], "modifiers": {"transport_capacity":80},
+      "prerequisites": [], "modifiers": {},
       "history": "1882年但尼丁号把新西兰冻肉运至英国，验证了远洋冷藏运输。",
       "source": "https://nzhistory.govt.nz/first-shipment-of-frozen-meat-leaves-nz"
     },
     "coastal_lights": {
       "name": "沿岸透镜灯塔", "category": "transport", "available_from": 1900, "research_days": 95,
-      "prerequisites": [], "modifiers": {"transport_capacity":55},
+      "prerequisites": [], "modifiers": {},
       "history": "1823年法国科尔杜昂灯塔点亮菲涅耳透镜灯，为船舶提供远距离航标。",
       "source": "https://www.trinityhouse.co.uk/asset/5135/download?1696411434="
     },
     "powered_flight": {
       "name": "可控动力飞行", "category": "transport", "available_from": 1903, "research_days": 180,
-      "prerequisites": ["internal_combustion"], "modifiers": {"transport_capacity":15},
+      "prerequisites": ["internal_combustion"], "modifiers": {},
       "history": "莱特兄弟1903年完成有动力、可控的载人飞行。",
       "source": "https://www.si.edu/object/1903-wright-flyer%3Anasm_A19610048000"
     },
     "maritime_radio": {
       "name": "船岸无线电互通", "category": "transport", "available_from": 1906, "research_days": 125,
-      "prerequisites": ["civil_telegraph"], "modifiers": {"transport_capacity":75},
+      "prerequisites": ["civil_telegraph"], "modifiers": {},
       "history": "1906年柏林国际无线电报会议规定编制海岸台和船台名录，统一海上遇险信号。",
       "source": "https://www.itu.int/hub/2022/06/seafarer-day-itu-maritime-publications/"
     },
     "ac_mainline": {
       "name": "交流干线铁路电气化", "category": "transport", "available_from": 1907, "research_days": 210,
-      "prerequisites": ["steam_railway","electric_tramway","ac_distribution"], "modifiers": {"transport_capacity":190},
+      "prerequisites": ["steam_railway","electric_tramway","ac_distribution"], "modifiers": {},
       "history": "纽约至纽罗谢尔的交流电力列车于1907年投入定班服务。",
       "source": "https://www.asme.org/about-asme/engineering-history/landmarks/76-ac-electrification-new-york-new-haven-hartford"
     },
     "road_inventory": {
       "name": "公路里程与路面调查", "category": "transport", "available_from": 1907, "research_days": 100,
-      "prerequisites": ["triangulation_mapping"], "modifiers": {"transport_capacity":55},
+      "prerequisites": ["triangulation_mapping"], "modifiers": {},
       "history": "美国公路部门于1907年公布全国道路调查，记录1904年的路网状况。",
       "source": "https://www.fhwa.dot.gov/candc/candc2016.pdf"
     },
     "marine_gyrocompass": {
       "name": "船用陀螺罗盘", "category": "transport", "available_from": 1908, "research_days": 150,
-      "prerequisites": ["gauge_blocks"], "modifiers": {"transport_capacity":65},
+      "prerequisites": ["gauge_blocks"], "modifiers": {},
       "history": "安许茨的陀螺罗盘于1908年通过船上试验，随后用于导航。",
       "source": "https://repository.si.edu/bitstream/handle/10088/2411/SSHT-0012_Lo_res.pdf?isAllowed=y&sequence=2"
     },
     "ocean_diesel": {
       "name": "远洋柴油机货轮", "category": "transport", "available_from": 1912, "research_days": 210,
-      "prerequisites": ["compression_ignition"], "modifiers": {"transport_capacity":155},
+      "prerequisites": ["compression_ignition"], "modifiers": {},
       "history": "远洋柴油机船西兰迪亚号于1912年首航。",
       "source": "https://dieselhouse.dk/en/videnom/"
     },
     "electric_canal_locks": {
       "name": "大型运河电动船闸", "category": "transport", "available_from": 1913, "research_days": 220,
-      "prerequisites": ["turbine_generation"], "modifiers": {"transport_capacity":125},
+      "prerequisites": ["turbine_generation"], "modifiers": {},
       "history": "巴拿马运河加通船闸于1913年试航，闸门、阀门和岸上牵引机车使用电力。",
       "source": "https://pancanal.com/en/design-of-the-locks/"
     },
     "flying_boat_service": {
       "name": "水上飞机定期客运", "category": "transport", "available_from": 1914, "research_days": 145,
-      "prerequisites": ["powered_flight"], "modifiers": {"transport_capacity":55},
+      "prerequisites": ["powered_flight"], "modifiers": {},
       "history": "1914年圣彼得斯堡至坦帕的水上飞机开始按班次载客。",
       "source": "https://airandspace.si.edu/stories/editorial/early-airlines-you-might-not-have-heard"
     },
     "scheduled_airmail": {
       "name": "定班航空邮运", "category": "transport", "available_from": 1918, "research_days": 125,
-      "prerequisites": ["powered_flight","railway_post"], "modifiers": {"transport_capacity":65},
+      "prerequisites": ["powered_flight","railway_post"], "modifiers": {},
       "history": "1918年美国开办定班航空邮运，后来以昼间飞行和夜间铁路接力运送邮件。",
       "source": "https://about.usps.com/who/profile/history/universal-service-postal-monopoly-history.htm"
     },
     "civil_air_navigation": {
       "name": "国际民航技术标准", "category": "transport", "available_from": 1919, "research_days": 110,
-      "prerequisites": ["powered_flight","triangulation_mapping"], "modifiers": {"transport_capacity":45},
+      "prerequisites": ["powered_flight","triangulation_mapping"], "modifiers": {},
       "history": "1919年巴黎《空中航行公约》为国际民航制定初步技术标准。",
       "source": "https://www.icao.int/milestones-international-civil-aviation"
     },
     "aerodrome_control": {
       "name": "机场塔台调度", "category": "transport", "available_from": 1920, "research_days": 120,
-      "prerequisites": ["civil_air_navigation"], "modifiers": {"transport_capacity":60},
+      "prerequisites": ["civil_air_navigation"], "modifiers": {},
       "history": "英国航空部于1920年批准在克罗伊登机场兴建专用塔台，集中指挥进出港航班。",
       "source": "https://www.historiccroydonairport.org.uk/interesting-topics/air-traffic-control/"
     },
     "interregional_highways": {
       "name": "跨区干线公路衔接", "category": "transport", "available_from": 1921, "research_days": 185,
-      "prerequisites": ["road_inventory"], "modifiers": {"transport_capacity":100},
+      "prerequisites": ["road_inventory"], "modifiers": {},
       "history": "美国1921年联邦公路法要求受资助路网中一定比例的道路跨州衔接。",
       "source": "https://www.fhwa.dot.gov/candc/timeline.cfm"
     },
     "lighted_airways": {
       "name": "灯标航路与夜间邮航", "category": "transport", "available_from": 1924, "research_days": 150,
-      "prerequisites": ["scheduled_airmail"], "modifiers": {"transport_capacity":75},
+      "prerequisites": ["scheduled_airmail"], "modifiers": {},
       "history": "美国邮政于1923年开始建设灯标航路，1924年开办昼夜连续的跨大陆邮航。",
       "source": "https://about.usps.com/who-we-are/postal-history/airmail.pdf"
     },
     "uniform_road_signs": {
       "name": "干线公路编号与标志", "category": "transport", "available_from": 1925, "research_days": 95,
-      "prerequisites": ["interregional_highways"], "modifiers": {"transport_capacity":50},
+      "prerequisites": ["interregional_highways"], "modifiers": {},
       "history": "美国公路联席委员会于1925年确定干线编号方案及停车、弯道和道口标志。",
       "source": "https://highways.fhwa.dot.gov/sites/fhwa.dot.gov/files/vast.pdf"
     },
     "field_telegraph": {
       "name": "军用有线电报", "category": "military", "available_from": 1900, "research_days": 60,
-      "prerequisites": ["civil_telegraph"], "modifiers": {"military_communications":150},
+      "prerequisites": ["civil_telegraph"], "modifiers": {},
       "history": "19世纪军队已用有线电报联系野外部队与指挥机构。",
       "source": "https://www.ikn.army.mil/apps/MIPBW/MIPB_Issues/MIPB%20Jul_Sep12%20smallest.pdf"
     },
     "field_hospital": {
       "name": "野战医院与伤员收治", "category": "military", "available_from": 1900, "research_days": 90,
-      "prerequisites": [], "modifiers": {"military_medical_support":160},
+      "prerequisites": [], "modifiers": {},
       "history": "1896年阿杜瓦战役后，埃塞俄比亚接受俄国红十字医疗队协助收治伤员。",
       "source": "https://ephi.gov.et/history-of-ephi/2/"
     },
     "observation_balloon": {
       "name": "系留观测气球", "category": "military", "available_from": 1900, "research_days": 90,
-      "prerequisites": [], "modifiers": {"military_observation":90},
+      "prerequisites": [], "modifiers": {},
       "history": "美国军方在1899年建设气球库。",
       "source": "https://www.army.mil/article/241308/joint_base_vital_part_of_aviation_history"
     },
     "triangulation_mapping": {
       "name": "军用三角测绘", "category": "military", "available_from": 1900, "research_days": 125,
-      "prerequisites": [], "modifiers": {"military_observation":65},
+      "prerequisites": [], "modifiers": {},
       "history": "英国军械测量局采用三角网编制地形图，19世纪已出版全国主要三角测量成果。",
       "source": "https://www.ordnancesurvey.co.uk/about/history"
     },
     "hospital_ships": {
       "name": "海上医院船", "category": "military", "available_from": 1900, "research_days": 130,
-      "prerequisites": ["field_hospital"], "modifiers": {"military_medical_support":80},
+      "prerequisites": ["field_hospital"], "modifiers": {},
       "history": "美国海军于1898年将商船改装为慰藉号医院船。",
       "source": "https://www.history.navy.mil/research/histories/ship-histories/danfs/s/solace-i.html"
     },
     "field_telephone": {
       "name": "军用有线电话", "category": "military", "available_from": 1900, "research_days": 80,
-      "prerequisites": ["field_telegraph","civil_telephone"], "modifiers": {"military_communications":65},
+      "prerequisites": ["field_telegraph","civil_telephone"], "modifiers": {},
       "history": "美西战争期间，美国陆军通信兵已使用有线电话联系部队。",
       "source": "https://www.army.mil/article/286427/transforming_during_transition_the_signal_corps_in_the_spanish_american_war"
     },
     "military_nursing": {
       "name": "常设军队护理队", "category": "military", "available_from": 1901, "research_days": 95,
-      "prerequisites": ["field_hospital"], "modifiers": {"military_medical_support":65},
+      "prerequisites": ["field_hospital"], "modifiers": {},
       "history": "1901年美国陆军将护士队列为军医部门的常设编制。",
       "source": "https://achh.army.mil/history/highlights/"
     },
     "naval_wireless": {
       "name": "海军舰岸无线电报", "category": "military", "available_from": 1903, "research_days": 125,
-      "prerequisites": ["field_telegraph"], "modifiers": {"military_communications":75},
+      "prerequisites": ["field_telegraph"], "modifiers": {},
       "history": "日本于1903年研制成三六式无线电信机，随后装备舰艇和岸上设施。",
       "source": "https://www.jacar.go.jp/wp/newsletter/newsletter_047j/newsletter_etc2_047j/"
     },
     "military_aviation": {
       "name": "军用飞机与飞行员训练", "category": "military", "available_from": 1909, "research_days": 180,
-      "prerequisites": ["powered_flight"], "modifiers": {"military_observation":145},
+      "prerequisites": ["powered_flight"], "modifiers": {},
       "history": "美国陆军1909年购入莱特军用飞机。",
       "source": "https://www.army.mil/article/35655/flying_down_mexico_way"
     },
     "motor_ambulance": {
       "name": "汽车救护车队", "category": "military", "available_from": 1914, "research_days": 90,
-      "prerequisites": ["field_hospital","internal_combustion"], "modifiers": {"military_medical_support":110},
+      "prerequisites": ["field_hospital","internal_combustion"], "modifiers": {},
       "history": "英国红十字会在1914年组织汽车救护运输。",
       "source": "https://vad.redcross.org.uk/medical-care-during-ww1/british-red-cross-transport-during-the-first-world-war"
     },
     "mobile_radiology": {
       "name": "流动放射诊断车", "category": "military", "available_from": 1914, "research_days": 120,
-      "prerequisites": ["field_hospital","electric_generators"], "modifiers": {"military_medical_support":80},
+      "prerequisites": ["field_hospital","electric_generators"], "modifiers": {},
       "history": "居里夫人于1914年组织流动X射线诊断。",
       "source": "https://www.mariecurie.org.uk/about-us/our-history/marie-curie-the-scientist"
     },
     "ambulance_trains": {
       "name": "铁路伤员后送", "category": "military", "available_from": 1914, "research_days": 120,
-      "prerequisites": ["steam_railway","field_hospital"], "modifiers": {"military_medical_support":85},
+      "prerequisites": ["steam_railway","field_hospital"], "modifiers": {},
       "history": "第一次世界大战中，救护列车将伤员从救护站送往后方基地医院。",
       "source": "https://www.iwm.org.uk/sites/default/files/fwwc/2021-02/Harleston%20WW1%20Tablecloth%20%28updated%2014th%20May%2020%29.pdf"
     },
     "steel_helmet": {
       "name": "制式钢盔", "category": "military", "available_from": 1915, "research_days": 90,
-      "prerequisites": ["ironworks"], "modifiers": {"military_protection":115},
+      "prerequisites": ["ironworks"], "modifiers": {},
       "history": "英军于1915年末开始配发布罗迪钢盔。",
       "source": "https://www.iwm.org.uk/sites/default/files/files/2023-10/first_world_war_large_print_guide.pdf"
     },
     "aerial_survey_photography": {
       "name": "航空摄影测图", "category": "military", "available_from": 1915, "research_days": 145,
-      "prerequisites": ["triangulation_mapping","military_aviation"], "modifiers": {"military_observation":90},
+      "prerequisites": ["triangulation_mapping","military_aviation"], "modifiers": {},
       "history": "第一次世界大战中，测绘人员用航空照片更新战前地形图。",
       "source": "https://www.iwm.org.uk/sites/default/files/fwwc/2020-07/EC4600%20Messines%20Model%20-%20FINAL%20REPORT.pdf"
     },
     "fracture_splints": {
       "name": "伤员转运骨折固定", "category": "military", "available_from": 1915, "research_days": 80,
-      "prerequisites": ["field_hospital"], "modifiers": {"military_medical_support":60},
+      "prerequisites": ["field_hospital"], "modifiers": {},
       "history": "一战军医于1915年引入托马斯夹板，用于骨折伤员转运。",
       "source": "https://www.nam.ac.uk/press/100-years-first-front-line-blood-transfusion"
     },
     "service_weather": {
       "name": "军用气象观测勤务", "category": "military", "available_from": 1917, "research_days": 130,
-      "prerequisites": ["field_telegraph"], "modifiers": {"military_observation":70},
+      "prerequisites": ["field_telegraph"], "modifiers": {},
       "history": "美国陆军通信兵于1917年设立气象部门，为远征军提供气象服务。",
       "source": "https://www.army.mil/article-amp/275596/signal_corps_predicts_the_weather"
     },
     "military_switchboards": {
       "name": "军用交换台与接线勤务", "category": "military", "available_from": 1918, "research_days": 100,
-      "prerequisites": ["field_telephone"], "modifiers": {"military_communications":85},
+      "prerequisites": ["field_telephone"], "modifiers": {},
       "history": "1918年美国陆军电话接线员抵达法国，在英法双语电话网值勤。",
       "source": "https://www.army.mil/article/234046/hello_girls_of_world_war_i"
     },
     "military_rehabilitation": {
       "name": "军医院伤后功能康复", "category": "military", "available_from": 1918, "research_days": 115,
-      "prerequisites": ["military_nursing"], "modifiers": {"military_medical_support":75},
+      "prerequisites": ["military_nursing"], "modifiers": {},
       "history": "1918年美国陆军医院组织康复人员，为伤员提供物理治疗和作业训练。",
       "source": "https://history.army.mil/Portals/143/Images/Publications/Publication%20By%20Title%20Images/A%20Titles%20PDF/CMH_30-10-1.pdf"
     },
     "aircrew_parachutes": {
       "name": "飞行员背负式救生伞", "category": "military", "available_from": 1919, "research_days": 130,
-      "prerequisites": ["military_aviation"], "modifiers": {"military_protection":85},
+      "prerequisites": ["military_aviation"], "modifiers": {},
       "history": "1919年麦库克机场完成了背负式自由降落伞的飞机跳伞试验。",
       "source": "https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196345/1919-back-parachute/"
     },
     "aviation_medicine": {
       "name": "航空军医与飞行体检", "category": "military", "available_from": 1921, "research_days": 155,
-      "prerequisites": ["military_aviation","field_hospital"], "modifiers": {"military_medical_support":70},
+      "prerequisites": ["military_aviation","field_hospital"], "modifiers": {},
       "history": "美国陆军设立航空医学校，培训飞行军医和负责飞行体检的医务人员。",
       "source": "https://achh.army.mil/history/book-wwii-medtrain-ch1/"
     },
     "air_medical_transport": {
       "name": "航空医疗后送", "category": "military", "available_from": 1923, "research_days": 160,
-      "prerequisites": ["aviation_medicine","motor_ambulance"], "modifiers": {"military_medical_support":95},
+      "prerequisites": ["aviation_medicine","motor_ambulance"], "modifiers": {},
       "history": "1923年英国皇家空军用运输机将伊拉克北部的病员送往巴格达。",
       "source": "https://www.rafmuseum.org.uk/documents/Research/RAF-Historical-Society-Journals/Journal_43_Seminar_Aviation_Medicine.pdf"
     },
     "naval_echo_survey": {
       "name": "海军水道回声测深", "category": "military", "available_from": 1925, "research_days": 165,
-      "prerequisites": ["marine_gyrocompass","thermionic_triode"], "modifiers": {"military_observation":80},
+      "prerequisites": ["marine_gyrocompass","thermionic_triode"], "modifiers": {},
       "history": "德国流星号在1925年开始的大西洋考察中使用回声测深仪，系统测绘南大西洋海底地形。",
       "source": "https://oceanexplorer.noaa.gov/history/timeline-the-age-or-electronics-1-1923-1945/"
     },
@@ -597,61 +597,61 @@
     },
     "cadastral_survey": {
       "name": "近代地籍测绘", "category": "agriculture_population", "available_from": 1900, "research_days": 120,
-      "prerequisites": ["triangulation_mapping"], "modifiers": {"census_efficiency":45},
+      "prerequisites": ["triangulation_mapping"], "modifiers": {},
       "history": "法国1807年地籍制度是近代地块测绘用于财税管理的代表。节点不是土地私有制或一般传统田赋的同义词。",
       "source": "https://www.data.gouv.fr/datasets/cadastre-napoleonien"
     },
     "professional_civil_service": {
       "name": "专业文官与行政文书", "category": "agriculture_population", "available_from": 1900, "research_days": 120,
-      "prerequisites": [], "modifiers": {"census_efficiency":40},
+      "prerequisites": [], "modifiers": {},
       "history": "19世纪专业文官、考试任用与常设行政文书制度扩展；美国1883年彭德尔顿法提供一例。不同国家制度并不相同。",
       "source": "https://www.archives.gov/milestone-documents/pendleton-act"
     },
     "budget_audit": {
       "name": "年度决算与财政审计", "category": "agriculture_population", "available_from": 1900, "research_days": 130,
-      "prerequisites": ["professional_civil_service"], "modifiers": {"census_efficiency":50},
+      "prerequisites": ["professional_civil_service"], "modifiers": {},
       "history": "英国1866年改革要求部门编制年度拨款账目并强化公共审计；游戏仅映射到现有统计效率，不创设税率或财政收入加成。",
       "source": "https://www.nao.org.uk/about-us/our-history/"
     },
     "tax_assessment": {
       "name": "近代税籍与征收记录", "category": "agriculture_population", "available_from": 1900, "research_days": 120,
-      "prerequisites": ["professional_civil_service"], "modifiers": {"census_efficiency":45},
+      "prerequisites": ["professional_civil_service"], "modifiers": {},
       "history": "美国1862年建立常设国内税征收机构和分区记录体系。此处抽象税籍管理，不等同于1900年已有联邦所得税。",
       "source": "https://www.archives.gov/chicago/finding-aids/irs"
     },
     "executive_budget": {
       "name": "统一行政预算编制", "category": "agriculture_population", "available_from": 1921, "research_days": 160,
-      "prerequisites": ["budget_audit","tax_assessment","census_tabulation"], "modifiers": {"census_efficiency":65},
+      "prerequisites": ["budget_audit","tax_assessment","census_tabulation"], "modifiers": {},
       "history": "美国1921年预算与会计法要求统一年度预算并设预算机构。1921为本节点的游戏采用窗口，并非所有国家预算制度的发明年份。",
       "source": "https://www.cbo.gov/about/history"
     },
     "civil_telegraph": {
       "name": "有线电报网络", "category": "transport", "available_from": 1900, "research_days": 90,
-      "prerequisites": [], "modifiers": {"transport_capacity":35},
+      "prerequisites": [], "modifiers": {},
       "history": "19世纪电报沿铁路和跨地区干线扩展，为调度、行政与军用电报提供人员和线路基础。",
       "source": "https://www.nps.gov/articles/000/the-transcontinental-telegraph.htm"
     },
     "rail_block_signalling": {
       "name": "铁路闭塞与联锁", "category": "transport", "available_from": 1900, "research_days": 120,
-      "prerequisites": ["steam_railway","civil_telegraph"], "modifiers": {"transport_capacity":60},
+      "prerequisites": ["steam_railway","civil_telegraph"], "modifiers": {},
       "history": "19世纪铁路采用电报闭塞设备；英国铁路博物馆保存了1854年的克拉克闭塞电报仪。",
       "source": "https://collection.sciencemuseumgroup.org.uk/objects/co27011/clarks-block-signalling-telegraph-instrument-1854-block-instrument"
     },
     "rail_dispatch": {
       "name": "铁路时刻表与电报调度", "category": "transport", "available_from": 1900, "research_days": 110,
-      "prerequisites": ["rail_standard_time","civil_telegraph"], "modifiers": {"transport_capacity":55},
+      "prerequisites": ["rail_standard_time","civil_telegraph"], "modifiers": {},
       "history": "19世纪铁路时刻和电报网络使跨站行车协调成为可能。它与闭塞安全设备并列，不以现代集中调度冒充早期电报调度。",
       "source": "https://www.nps.gov/articles/000/the-transcontinental-telegraph.htm"
     },
     "civil_telephone": {
       "name": "人工交换电话网", "category": "transport", "available_from": 1900, "research_days": 100,
-      "prerequisites": ["civil_telegraph"], "modifiers": {"transport_capacity":35},
+      "prerequisites": ["civil_telegraph"], "modifiers": {},
       "history": "19世纪末人工交换电话网已在欧美及部分亚洲城市使用；本树将共同的有线通信基础设置为采用前置。",
       "source": "https://www.ericsson.com/en/about-us/history/shaping-history"
     },
     "automatic_exchange": {
       "name": "步进式自动电话交换", "category": "transport", "available_from": 1900, "research_days": 120,
-      "prerequisites": ["civil_telephone"], "modifiers": {"transport_capacity":45},
+      "prerequisites": ["civil_telephone"], "modifiers": {},
       "history": "1892年美国拉波特投入斯特罗杰自动交换系统；早期局部采用与全国自动化分开处理。",
       "source": "https://www.hnf.de/en/permanent-exhibition/exhibition-areas/the-mechanization-of-information-technology/automatic-telephone-exchange-electromechanical-switching-replaces-the-operator.html"
     }

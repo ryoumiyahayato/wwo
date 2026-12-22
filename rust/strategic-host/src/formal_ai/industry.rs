@@ -71,7 +71,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn industrial_opportunity(
-        &self, plant: &IndustrialPlant, crisis: &super::super::dynamic_crises::IndustryEffects<'_>,
+        &self, plant: &IndustrialPlant, crisis: &super::super::dynamic_crises::IndustryEffects,
     ) -> Option<Opportunity> {
         let line = self.enterprises.lines.get(&plant.firm());
         if line.is_some_and(|l| l.state.retrofit().is_some()) { return None; }

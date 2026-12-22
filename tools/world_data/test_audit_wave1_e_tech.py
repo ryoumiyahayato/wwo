@@ -40,12 +40,12 @@ class TechAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'invalid category|invalid modifier'):
                 self.check(data)
 
-    def test_rejects_unretired_empty_and_invalid_amounts(self):
-        for value in ({}, {'population_health': -1}, {'population_health': 65536},
-                      {'population_health': True}):
+    def test_rejects_even_well_formed_live_modifiers(self):
+        for value in ({'population_health': 1}, {'population_health': -1},
+                      {'population_health': 65536}, {'population_health': True}):
             data = copy.deepcopy(self.data)
             data['technologies']['meat_inspection']['modifiers'] = value
-            with self.assertRaisesRegex(ValueError, 'invalid modifier|modifier is not a u16'):
+            with self.assertRaisesRegex(ValueError, 'invalid modifier|live technology modifiers are retired'):
                 self.check(data)
 
     def test_rejects_cycle_and_unknown_prerequisite(self):

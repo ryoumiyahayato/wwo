@@ -283,7 +283,7 @@ impl InitialWorld {
             let mut crew = plant.workers_per_batch;
             let primary = resource.map(|(id, units)| (self.macro_economy.commodity_index(id).unwrap(), units));
             if resource.is_none() {
-                let factor = (1. + inputs.technology.industry_crisis + crisis.industry_bonus(&operator)).max(0.);
+                let factor = (1. + inputs.technology.industry_crisis).max(0.);
                 if plant.method.is_some() {
                     // An organizational disruption limits shifts, never individual PM posts.
                     capacity = (capacity as f64 * factor.min(1.)).floor() as i64;

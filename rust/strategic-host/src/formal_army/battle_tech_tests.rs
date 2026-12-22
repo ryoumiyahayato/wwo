@@ -53,7 +53,7 @@ fn bootstrap() -> WorldBootstrap {
     )
     .unwrap());
     // Run five daily research settlements instead of simulating up to 1915.
-    // The catalog's requirements and modifier magnitudes remain in effect.
+    // The catalog's research requirements remain in effect.
     let mut catalog: serde_json::Value = serde_json::from_slice(include_bytes!(
         "../../../../data/world_map/historical/tech_tree_1900.json"
     ))
@@ -145,7 +145,7 @@ fn equal_duel(
 }
 
 #[test]
-fn three_continents_completed_military_research_changes_equal_battle_and_resumes() {
+fn three_continents_completed_military_research_leaves_equal_battle_neutral_and_resumes() {
     let bootstrap = bootstrap();
     let mut trained = bootstrap.create("empire_of_japan").unwrap();
     for (owner, _, _) in CASES { trained.fund_research_fixture(owner, 1000); }
@@ -181,12 +181,12 @@ fn three_continents_completed_military_research_changes_equal_battle_and_resumes
     let mut control = bootstrap
         .restore_native(serde_json::from_value(control).unwrap())
         .unwrap();
-    for (i, (owner, _, team)) in CASES.into_iter().enumerate() {
-        for (target, bonus) in [
-            (Modifier::MilitaryCommunications, 150),
-            (Modifier::MilitaryObservation, 90),
-            (Modifier::MilitaryMedicalSupport, 160),
-            (Modifier::MilitaryProtection, 115),
+    for (i, (owner, _, _)) in CASES.into_iter().enumerate() {
+        for target in [
+            Modifier::MilitaryCommunications,
+            Modifier::MilitaryObservation,
+            Modifier::MilitaryMedicalSupport,
+            Modifier::MilitaryProtection,
         ] {
             assert_eq!(
                 control.technology_modifier_basis_points(owner, target),
@@ -194,17 +194,16 @@ fn three_continents_completed_military_research_changes_equal_battle_and_resumes
             );
             assert_eq!(
                 trained.technology_modifier_basis_points(owner, target),
-                Some(bonus)
+                Some(0)
             );
         }
         assert_eq!(
             equal_duel(&mut control, i, None),
             (LandBattleOutcome::Draw, 0, 0)
         );
-        let result = equal_duel(&mut trained, i, Some(&bootstrap));
-        match team {
-            LandTeam::Friendly => assert_eq!(result, (LandBattleOutcome::FriendlyVictory, 1, 0)),
-            LandTeam::Opposing => assert_eq!(result, (LandBattleOutcome::OpposingVictory, 0, 1)),
-        }
+        assert_eq!(
+            equal_duel(&mut trained, i, Some(&bootstrap)),
+            (LandBattleOutcome::Draw, 0, 0)
+        );
     }
 }

@@ -144,8 +144,7 @@ def audit(data, political, rust_source, profiles, root=ROOT):
         require(row['source'].startswith('https://'), f'{key}: missing HTTPS source')
         require(isinstance(row['modifiers'], dict) and
                 set(row['modifiers']) <= modifiers, f'{key}: invalid modifier')
-        require(all(type(v) is int and 0 <= v <= 65535 for v in row['modifiers'].values()),
-                f'{key}: modifier is not a u16')
+        require(not row['modifiers'], f'{key}: live technology modifiers are retired')
         pre = row['prerequisites']
         require(isinstance(pre, list) and len(pre) == len(set(pre)), f'{key}: repeated prerequisite')
         require(set(pre) <= set(techs), f'{key}: unknown prerequisite')
@@ -157,9 +156,9 @@ def audit(data, political, rust_source, profiles, root=ROOT):
     for key, row in techs.items():
         require(all(techs[p]['available_from'] <= row['available_from'] for p in graph[key]),
                 f'{key}: prerequisite dated after child')
-    retired = retired_production_modifiers(root, techs)
-    for key, row in techs.items():
-        require(row['modifiers'] or key in retired, f'{key}: invalid modifier')
+    # Preserve the historical PM migration references without demanding a
+    # numerical modifier on non-PM research.
+    retired_production_modifiers(root, techs)
     counts, tier_stats, bonuses = [], {}, {}
     for owner, seed in opening.items():
         require(set(seed) == {'unlocked', 'agenda'}, f'{owner}: invalid opening schema')

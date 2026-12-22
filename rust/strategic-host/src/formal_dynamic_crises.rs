@@ -226,19 +226,9 @@ impl CrisisBook {
         });
     }
 
-    pub(super) fn industry_effects(&self, day: i64) -> IndustryEffects<'_> {
+    pub(super) fn industry_effects(&self, day: i64) -> IndustryEffects {
         let mut effects = IndustryEffects::default();
         for row in &self.log {
-            // PM research only unlocks bills. A first report must not grant
-            // an extra industry multiplier through the crisis system.
-            if row.active() && row.signal.kind == CrisisKind::TechFirstBreakthrough
-                && !matches!(&row.signal.scope, Scope::Technology(id)
-                    if crate::tech_pm::catalog().methods().any(|m| m.requires.contains(id)))
-            {
-                if let Some(leader) = &row.signal.leader {
-                    effects.innovators.extend(leader.split('|'));
-                }
-            }
             let Scope::District(district) = row.signal.scope else { continue; };
             let policy = row.policy(day);
             if row.active() && row.signal.kind == CrisisKind::GeneralStrike
@@ -327,23 +317,19 @@ impl CrisisBook {
 }
 
 #[derive(Default)]
-pub(super) struct IndustryEffects<'a> {
-    innovators: BTreeSet<&'a str>,
+#[cfg_attr(test, derive(Debug, PartialEq, Eq))]
+pub(super) struct IndustryEffects {
     strikes: BTreeSet<AdminId>,
     wages: BTreeMap<AdminId, u16>,
 }
 
-impl IndustryEffects<'_> {
+impl IndustryEffects {
     pub(super) fn strikes(&self, district: AdminId) -> bool {
         self.strikes.contains(&district)
     }
 
     pub(super) fn wage_bp(&self, district: AdminId) -> u16 {
         self.wages.get(&district).copied().unwrap_or(10_000)
-    }
-
-    pub(super) fn industry_bonus(&self, owner: &str) -> f64 {
-        if self.innovators.contains(owner) { 0.05 } else { 0. }
     }
 }
 

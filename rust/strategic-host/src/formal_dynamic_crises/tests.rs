@@ -452,7 +452,9 @@ fn dynamic_crises_180_day_native_multiscenario() {
     assert_eq!(tech[0].resolved_day, Some(210));
     assert_eq!(w.scientific_prestige(DE), 100);
     assert_eq!(w.scientific_prestige(US), 100);
-    assert_eq!(w.dynamic_crises.industry_effects(w.clock().current_day()).industry_bonus(DE), 0.);
+    let mut discovery_only = CrisisBook::default();
+    discovery_only.log.push((*tech[0]).clone());
+    assert_eq!(discovery_only.industry_effects(180), IndustryEffects::default());
     // The same native slot resumes without duplicate crises or research awards.
     let count = w.dynamic_crisis_log().len();
     let mut restored = reload(&b, &w);
@@ -676,11 +678,15 @@ fn personal_tech_first_report_grants_no_pm_bonus_and_hides_joint_discoveries() {
     let mut w = WorldBootstrap::load().unwrap().create_sovereign("german_empire").unwrap();
     let mut signal = detector_signal(CrisisKind::TechFirstBreakthrough);
     signal.leader = Some(DE.into());
-    for id in crate::tech_pm::catalog().methods().flat_map(|m| &m.requires).collect::<BTreeSet<_>>() {
-        signal.scope = Scope::Technology(id.clone());
+    let mut discoveries = crate::tech_pm::catalog().methods()
+        .flat_map(|m| &m.requires).map(String::as_str).collect::<BTreeSet<_>>();
+    // These legacy first reports do not gate a PM and used to award the broad buff.
+    discoveries.insert("mendelian_breeding");
+    for id in discoveries {
+        signal.scope = Scope::Technology(id.to_owned());
         let mut book = CrisisBook::default();
         assert!(book.observe(1, signal.clone()).is_some());
-        assert_eq!(book.industry_effects(1).industry_bonus(DE), 0., "{id}");
+        assert_eq!(book.industry_effects(1), IndustryEffects::default(), "{id}");
     }
     let visible = |w: &InitialWorld| w.player_telegraph(DispatchQuery {
         section: Some(Section::Science), ..Default::default()
