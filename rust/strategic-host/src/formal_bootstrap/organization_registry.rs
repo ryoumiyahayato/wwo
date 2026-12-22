@@ -1,6 +1,7 @@
 use super::{invalid, market_party::{MarketFirm, OrgId}, organization_registration::{Organization, OrganizationKind}, InitialWorld};
 use crate::org_core::{Charter, Distribution, EthosBridgeInput, Holdings, Kind, Org, Percent, Power, Succession, OPENING_BANKS, government_charter, opening_factions, opening_organization_charter};
-use std::io;
+use crate::formal_character::{OrgTagProfile, decisions::DecisionProfile};
+use std::{collections::BTreeMap, io};
 
 impl InitialWorld {
     /// Authoritative governance rows. The opening directory and specialized
@@ -73,6 +74,39 @@ impl InitialWorld {
         let charter = opening_organization_charter(&org.id, kind).unwrap_or(fallback);
         Org::new(holdings.unwrap_or(Holdings::Organization(id)), kind, charter, opening_factions())
             .map_err(|_| invalid("invalid formal organization charter"))
+    }
+
+    /// Read the traits of a living, already-authorized decision-maker. No query
+    /// draws an NPC, changes a cabinet or exposes hidden tags to a caller.
+    fn character_decision_profile(&self, organization: &str, person: &str) -> Option<DecisionProfile> {
+        let actor_pool = self.population.unit_for_person(person)?;
+        let constituency = self.organization(organization)
+            .and_then(|org| self.residence_unit_at(&org.place))
+            .unwrap_or(actor_pool);
+        let climate = self.population.ethos().profile(constituency)
+            .map_or_else(Default::default, |p| p.civic_climate());
+        let (tags, has_personal_traits) = if person == self.player && !self.character_engine.player_tags.is_empty() {
+            (self.character_engine.player_tags.clone(), true)
+        } else if let Some(leader) = self.character_engine.pool.active.get(organization)
+            .filter(|leader| leader.alive && leader.bound_person_id.as_deref() == Some(person)) {
+            (leader.all_tags(), true)
+        } else {
+            // Without a known personal tag, use the role's existing catalog
+            // affiliations rather than creating or assigning a new persona.
+            let (polity, kind, ideology) = self.org_leader_meta(organization)
+                .map(|(polity, kind, ideology, _)| (polity, kind, ideology))
+                .or_else(|| {
+                    let polity = self.political_organization(organization)?.opening_polity_id.clone()?;
+                    Some((polity, "government", 0))
+                })?;
+            (OrgTagProfile::for_org(&polity, kind, ideology).merged(), false)
+        };
+        Some(DecisionProfile::from_tags(&tags, climate, has_personal_traits))
+    }
+
+    pub(in crate::formal_bootstrap) fn government_decision_profile(&self, government: &str) -> Option<DecisionProfile> {
+        let officer = self.negotiating_officer(government)?;
+        self.character_decision_profile(government, officer.person)
     }
 
     /// The constituency's read-only social profile, never a production bonus.
@@ -150,6 +184,17 @@ impl InitialWorld {
     }
 
     pub(super) fn advance_charter_reforms(&mut self) -> io::Result<Vec<crate::org_core::CharterReformReceipt>> {
-        self.org_registry.advance_reform_day(self.clock.current_day())
+        let pressures = self.org_registry.reform_sponsors().filter_map(|(org, representative, goal)| {
+            let person = match representative {
+                crate::org_core::Leader::Player => self.player.as_str(),
+                crate::org_core::Leader::Historical { person, .. } => person,
+                crate::org_core::Leader::Temporary { .. } => return None,
+            };
+            let profile = self.character_decision_profile(org, person)?;
+            Some((org.to_owned(), profile.reform_agenda(goal)))
+        }).collect::<BTreeMap<_, _>>();
+        self.org_registry.advance_reform_day(self.clock.current_day(), |org| {
+            pressures.get(org).copied().unwrap_or_default()
+        })
     }
 }

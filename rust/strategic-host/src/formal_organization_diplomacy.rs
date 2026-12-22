@@ -458,6 +458,11 @@ impl InitialWorld {
         use super::organization_registration::{
             opening_office_for, OrganizationMember, OrganizationRole,
         };
+        if let Some(cabinet) = self.government_cabinet(government) {
+            let person = cabinet.members().find(|person| self.serves_government(government, person))?;
+            return Some(OrganizationMember { person, role: OrganizationRole::Officeholder,
+                title: self.government_title(government, person) });
+        }
         if let Some(member) = self
             .organization_members(government)
             .into_iter()
