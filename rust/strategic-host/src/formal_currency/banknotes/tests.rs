@@ -374,7 +374,7 @@ fn p492_war_requires_pressure_and_low_combined_reserves() -> io::Result<()> {
     w.finance.debts.insert("test:arrears".into(), super::super::Debt {
         government: UK.into(), creditor_account: String::new(), start_day: -1,
         interval: 1, periods: 2, interest_per_period: 1, principal_per_period: 0,
-        maturity_principal: 0, paid: Default::default(), defaulted: false,
+        maturity_principal: 0, paid: Default::default(), defaulted: false, workout: None,
     });
     assert_eq!(w.currency_emergency(UK, &bank), Some(Suspension::War));
     bank.reserves.silver = 500;
