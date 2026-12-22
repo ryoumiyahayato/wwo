@@ -385,7 +385,7 @@ fn ranked_goods(global: &BTreeMap<String, MarketDebugQuote>, name: impl Fn(&str)
         rows.push(RankedGood {
             id: id.into(),
             group, name: name(id),
-            price: format!("{:.2}", quote.price_centimes),
+            price: format!("{:.4}", quote.price_centimes / 100.),
             change: format!("{:+.2}%", quote.change_bp as f64 / 100.),
             days: quote.stock_days.map_or_else(|| "—".into(), |days| format!("{days:.1}")),
             gap: unfilled_share(quote).map_or_else(|| "—".into(), |v| format!("{:.2}%", v * 100.)),
@@ -487,7 +487,8 @@ fn cash_values(pools: MarketCashPools) -> [i128; 7] {
 
 fn cash_number(value: i128, signed: bool) -> String {
     let sign = if value < 0 { "-" } else if signed && value > 0 { "+" } else { "" };
-    format!("{sign}{}", grouped_digits(&value.unsigned_abs().to_string()))
+    let magnitude = value.unsigned_abs();
+    format!("{sign}{}.{:02}", grouped_digits(&(magnitude / 100).to_string()), magnitude % 100)
 }
 
 fn sample_time(minute: i64) -> String {
@@ -520,19 +521,13 @@ fn observer_rows(world: &InitialWorld, local: bool) -> Box<dyn ExactSizeIterator
     }
 }
 
-#[derive(Default)]
-struct PanelFrame {
-    fill: Mesh,
-    text: Mesh,
-}
-
 type PanelUpdate = Box<dyn FnOnce(&mut Panel) + Send>;
 
 pub struct Panel {
     pending: Option<std::sync::mpsc::Receiver<PanelUpdate>>,
     observer: bool,
     pub observer_polity: Option<usize>,
-    frame: RefCell<PanelFrame>,
+    frame: RefCell<crate::overlay::PanelBuffer>,
     pub input: String,
     pub query: String,
     pub scroll: usize,
@@ -824,15 +819,9 @@ impl Panel {
         // or cache the map, clock, other HUD layers or the global market matrix.
         let mut frame = self.frame.borrow_mut();
         if let Some(world) = world {
-            let PanelFrame { fill, text } = &mut *frame;
-            fill.vertices.clear();
-            fill.indices.clear();
-            text.vertices.clear();
-            text.indices.clear();
-            self.draw_live(size, skin, fill, text, world);
+            frame.update(|fill, text| self.draw_live(size, skin, fill, text, world));
         }
-        background.append(&frame.fill);
-        text.append(&frame.text);
+        frame.append(background, text);
     }
 
     fn draw_live(&self, size: [u32; 2], skin: &Skin, background: &mut Mesh, text: &mut Mesh,
@@ -920,7 +909,7 @@ impl Panel {
         };
         let diff = data.cash.conservation_difference;
         let scope = format!("{} {}  ·  {}", data.markets, ui.word(("国内市场", "domestic")), sample_time(data.cash.minute));
-        let balance = format!("{} {diff}", ui.word(("现金守恒差额", "Cash difference")));
+        let balance = format!("{} {}", ui.word(("现金守恒差额（法郎）", "Cash difference (Fr)")), cash_number(diff, false));
         ui.fill.rect(x, y + 30., w, 26., palette().shade);
         ui.text(&balance, [x + 5., y + 34., w * 0.52, 20.], if diff == 0 { BALANCED } else { ALERT });
         ui.right(&scope, [x + w * 0.52, y + 34., w * 0.48 - 7., 20.], palette().muted);
@@ -956,17 +945,17 @@ impl Panel {
                     } else { country };
                     let name = format!("{} {name}", index + 1);
                     match goods.get(good) {
-                        Some(q) => vec![name, q.price_centimes.to_string(), format!("{:.2}", q.inventory),
+                        Some(q) => vec![name, wwo_map_lab::display_currency::currency(polity).localized(q.price_centimes, skin.english()), format!("{:.2}", q.inventory),
                             format!("{:.2}", q.produced), format!("{:.2}", q.demanded)],
                         None => vec![name, "—".into(), "—".into(), "—".into(), "—".into()],
                     }
                 });
-                self.table(ui, table, &[area, ("生丁", "Price (c)"), ("库存", "Stock"), ("产量", "Output"), ("需求", "Demand")],
-                    &[0.36, 0.14, 0.17, 0.16, 0.17], count, rows);
+                self.table(ui, table, &[area, ("本币报价", "Price"), ("库存", "Stock"), ("产量", "Output"), ("需求", "Demand")],
+                    &[0.32, 0.20, 0.16, 0.16, 0.16], count, rows);
             }
             MarketSection::Cash => {
                 if let Some(baseline) = self.market.baseline {
-                    let origin = ui.word(("单位为生丁 · 净变化基准", "Centimes · Net change since"));
+                    let origin = ui.word(("全球法郎合计 · 净变化基准", "World francs · Net change since"));
                     ui.text(&format!("{origin}  {}", sample_time(baseline.minute)), note, palette().muted);
                 }
                 let labels = [
@@ -980,7 +969,7 @@ impl Panel {
                     skin.choose(zh, en).into(), cash_number(values[i], false),
                     changes.map_or_else(|| "—".into(), |delta| cash_number(delta[i], true)),
                 ]);
-                self.table(ui, table, &[("账户池", "Pool"), ("现金", "Cash"), ("净变化", "Net change")],
+                self.table(ui, table, &[("账户池", "Pool"), ("合计（法郎）", "Total (Fr)"), ("净变化（法郎）", "Change (Fr)")],
                     &[0.32, 0.35, 0.33], labels.len(), rows);
             }
             MarketSection::Industry => {
@@ -1007,7 +996,7 @@ impl Panel {
                     format!("{}  {}", skin.choose(good.group.0, good.group.1), good.name),
                     good.price.clone(), good.change.clone(), good.days.clone(), good.gap.clone(),
                 ]);
-                let headers = [("商品", "Good"), ("现价/生丁", "Price (c)"), ("涨跌", "Change"),
+                let headers = [("商品", "Good"), ("现价/法郎", "Price (Fr)"), ("涨跌", "Change"),
                     ("库存天数", "Days left"), ("未成交", "Unfilled")];
                 self.table(ui, table, &headers, &[0.31, 0.19, 0.17, 0.17, 0.16], data.goods.len(), rows);
             }
@@ -1021,7 +1010,7 @@ impl Panel {
                 let rows = credit.rows.iter().map(|(label, value)| vec![
                     skin.choose(label.0, label.1).into(), value.clone(),
                 ]);
-                self.table(ui, table, &[("信贷核对", "Credit reconciliation"), ("金额（生丁）", "Centimes")],
+                self.table(ui, table, &[("信贷核对", "Credit reconciliation"), ("合计（法郎）", "Total (Fr)")],
                     &[0.52, 0.48], credit.rows.len(), rows);
             }
         }
@@ -1597,13 +1586,13 @@ mod market_debug_tests {
         assert_eq!(report.banks, 12);
         assert!(report.balanced);
         assert_eq!(report.rows.each_ref().map(|(_, value)| value.as_str()),
-            ["10,000", "4,000", "750", "30", "6,780", "6,780", "0"]);
+            ["100.00", "40.00", "7.50", "0.30", "67.80", "67.80", "0.00"]);
 
         let other = MarketCashPools { banks_and_credit: 6_781, ..pools };
         let mismatch = CreditReport::new(&credit, &other);
         assert!(!mismatch.balanced);
-        assert_eq!(mismatch.rows[5].1, "6,781");
-        assert_eq!(mismatch.rows[6].1, "-1");
+        assert_eq!(mismatch.rows[5].1, "67.81");
+        assert_eq!(mismatch.rows[6].1, "-0.01");
     }
 
     #[test]

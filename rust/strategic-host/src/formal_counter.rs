@@ -454,10 +454,11 @@ impl InitialWorld {
         if !insider && self.player_current_place() != Some(&org.place) { return None; }
         let open = if self.counter_open(shop) { "接单中" } else { "暂停新订单" };
         let waiting = self.counters.orders.values().filter(|o| o.shop.as_str() == shop && (insider || o.customer == self.player)).count();
+        let money = self.organization_currency(shop);
         let mut status = format!("{open} · 待交付 {waiting}");
         if let Some(order) = self.counters.orders.values().find(|o| o.shop.as_str() == shop && o.customer == self.player) {
             let good = self.macro_economy.commodity_info(&order.good)?.0;
-            status.push_str(&format!(" · 已订{good}，预留 {}，第 {} 天前交付", order.maximum_goods + order.service_fee,
+            status.push_str(&format!(" · 已订{good}，预留 {}，第 {} 天前交付", money.amount(order.maximum_goods + order.service_fee),
                 order.placed / MINUTES_PER_DAY + 2));
         }
         let recent = self.counters.recent.get(shop);
@@ -465,8 +466,8 @@ impl InitialWorld {
         if let Some(last) = last {
             let good = self.macro_economy.commodity_info(&last.good).map_or(last.good.as_str(), |g| g.0);
             let result = match &last.settlement {
-                CounterSettlement::Delivered { goods_paid } => format!("已交货，货款 {goods_paid}，代办费 {}", last.service_fee),
-                CounterSettlement::Released { reason } => format!("未交货，已解除 {} 准备金。{reason}", last.maximum_goods + last.service_fee),
+                CounterSettlement::Delivered { goods_paid } => format!("已交货，货款 {}，代办费 {}", money.amount(*goods_paid), money.amount(last.service_fee)),
+                CounterSettlement::Released { reason } => format!("未交货，已解除 {} 准备金。{reason}", money.amount(last.maximum_goods + last.service_fee)),
             };
             status.push_str(&format!(" · 第 {} 天，订单 {}，{good}。{result}", last.minute / MINUTES_PER_DAY, last.order_id));
         }

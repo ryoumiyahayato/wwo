@@ -24,7 +24,10 @@ impl Flow {
                 ..Default::default()
             };
         };
-        let closed = !access.open || access.capacity_units == 0;
+        Self::from_slots(load, !access.open || access.capacity_units == 0)
+    }
+
+    fn from_slots(load: CorridorLoad, closed: bool) -> Self {
         // An embargo may affect only one owner. Never suppress another
         // owner's cargo still authorized and actually moving on this edge.
         let interrupted = closed || load.detained_units != 0;
@@ -70,6 +73,13 @@ impl CorridorState for LiveTraffic<'_> {
             self.loads.get(edge).copied().unwrap_or_default(),
             self.network.availability(edge),
         )
+    }
+}
+
+impl CorridorState for crate::thematic_map::Logistics {
+    fn flow(&self, edge: &str) -> Flow {
+        let Some((open, moving_units)) = self.traffic(edge) else {return Flow::default();};
+        Flow::from_slots(CorridorLoad { moving_units, detained_units: 0 }, !open)
     }
 }
 

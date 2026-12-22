@@ -73,8 +73,8 @@ fn metal(mesh: &mut Mesh, points: &[[f32;2]], y: f32, r: f32, top: [u8;3], base:
 fn layers(active: bool, hover: bool) -> [(f32, [u8;3], [u8;3]); 5] {
     let p=palette();
     let rgb=|[r,g,b,_]:[u8;4]| [r,g,b];
-    let (bright,dark) = if active && !p.walnut { (p.gold,p.edge) }
-        else if active { (p.accent,p.raised) }
+    let (bright,dark) = if active && p.style==crate::skin1900::Style::Staff { (p.gold,p.edge) }
+        else if active || (hover && p.style==crate::skin1900::Style::Enamel) { (p.accent,p.raised) }
         else if hover { (p.raised,p.face) }
         else { (p.raised,p.shade) };
     [
@@ -88,7 +88,7 @@ fn layers(active: bool, hover: bool) -> [(f32, [u8;3], [u8;3]); 5] {
 
 pub(super) fn ink(active:bool,hover:bool)->[u8;4] {
     let p=palette();
-    if active && !p.walnut {p.shade} else if active || hover {p.ivory} else {p.gold}
+    if active && p.style==crate::skin1900::Style::Staff {p.shade} else if active || hover {p.ivory} else {p.gold}
 }
 
 pub(super) fn roundel(mesh: &mut Mesh, center @ [x,y]: [f32;2], r: f32, active: bool, hover: bool) {

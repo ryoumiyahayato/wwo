@@ -143,10 +143,6 @@ fn crisis_summary(row: &Occurrence) -> String {
 }
 
 pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, world: &InitialWorld, crises: bool) {
-    if !display.can_read_world() {
-        list.note("当前人物尚不能阅读本国书面公报，可在人物页学习语言。");
-        return;
-    }
     let state = &display.hud.desk.briefings;
     if !crises {
         draw_telegraph(state, list, map, world);
@@ -190,7 +186,7 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, world: &
     if crisis_point(world, map, row).is_some() { button(list, "定位受影响地区", Control::LocateCrisis(id)); }
     if let Some(choice) = &row.choice {
         list.heading(format!("已提交：{}", decision_name(&choice.decision)));
-        list.text(format!("实际记账金额：{} 生丁", choice.paid_centimes));
+        list.text(format!("实际记账金额：{}", world.organization_currency(&row.signal.government).amount(choice.paid_centimes)));
         list.note(if choice.decision == Decision::ParliamentaryReform && choice.reform_enacted_day.is_none() {
             "改革仍在法定表决程序中，尚未生效。"
         } else { "决定已经执行；危机是否解除由后续世界指标判定。" });
@@ -242,7 +238,6 @@ fn draw_telegraph(state: &State, list: &mut List, map: &World, world: &InitialWo
 }
 
 pub(crate) fn apply(control: Control, desk: &mut Desk, world: &mut InitialWorld, map: &World) -> io::Result<Option<[f64; 2]>> {
-    if !world.can_read_translated_records() { return Err(io::Error::other("当前人物尚不能阅读本国书面公报")); }
     let invalid = || io::Error::other("电讯或危机已经变化，请重新选择");
     desk.offset = 0;
     desk.message.clear();

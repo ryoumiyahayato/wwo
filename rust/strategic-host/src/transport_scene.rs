@@ -1,3 +1,4 @@
+pub(crate) mod logistics;
 use crate::{
     camera::{self, Camera, EARTH},
     formal_ui::Skin,
@@ -159,11 +160,15 @@ pub(crate) struct GroundRails(Vec<(String, Arc<Path>)>);
 pub struct TransportScene {
     backbone: BTreeMap<String, Arc<Path>>,
     schematic: BTreeMap<String, Path>,
+    // Access to a statistical area is a relation, never a physical course.
+    // Only an explicit freight preview may draw these reference points.
+    summary_access: BTreeMap<String, Path>,
     sea: BTreeMap<String, SeaGeometry>,
     regions: Vec<Region>,
     incident: BTreeMap<String, Vec<String>>,
     terminals: Vec<Terminal>,
     terminal_cells: Vec<Vec<usize>>,
+    opening_dates: Vec<String>,
     previous_view: Option<MapView>,
     previous_legs: Vec<String>,
     previous_selection: Option<ObjectId>,
@@ -172,16 +177,8 @@ pub struct TransportScene {
     overlay: Mesh,
     revision: u64,
     visible: Vec<VisibleNode>,
+    pub(crate) terminal_bounds: Vec<[f32; 4]>,
     paths: Vec<VisiblePath>,
-    flow_by_segment: BTreeMap<String, [u32; 2]>,
-    flow_by_terminal: BTreeMap<String, [u32; 2]>,
-    flow_nodes: BTreeSet<String>,
-    flow_overlay: Mesh,
-    flow_movement_revision: Option<u64>,
-    flow_commodity: Option<String>,
-    flow_filter_minute: Option<i64>,
-    flow_view: Option<u64>,
-    flow_revision: u64,
     corridor_page: Option<(usize, usize)>,
 }
 
@@ -197,7 +194,6 @@ struct VisibleNode {
     terminal: usize,
     radius: f32,
     port: bool,
-    direct: bool,
     drawn: bool,
 }
 
@@ -532,11 +528,28 @@ impl TransportScene {
         let opening = network.map_geometry()?;
         let mut backbone = BTreeMap::new();
         let mut schematic = BTreeMap::new();
+        let mut summary_access = BTreeMap::new();
         let mut incident: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut rail_pairs: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        let mut opening_dates = BTreeSet::new();
         for edge in network.segments() {
+            if let Some(record) = network.evidence(&edge.id) {
+                opening_dates.insert(record.opened_on.as_deref().unwrap_or(record.as_of));
+            }
             for id in [&edge.from, &edge.to] {
                 incident.entry(id.clone()).or_default().push(edge.id.clone());
+            }
+            if edge.mode == TransportMode::Domestic && edge.id.starts_with("access:")
+                && network.evidence(&edge.id).is_some_and(|e| e.layer == NetworkLayer::Domestic)
+                && network.node(&edge.from).is_some_and(|n| n.kind == NodeKind::Area)
+            {
+                // NetworkGeometry resolves area_reference_points and the
+                // existing external gateway mapping without creating stops.
+                if let (Some((_, area)), Some((_, city))) =
+                    (opening.station(&edge.from), opening.station(&edge.to))
+                {
+                    summary_access.insert(edge.id.clone(), Path::new([area, city]));
+                }
             }
             if let Some(track) = opening.tracks.get(&edge.id) {
                 if edge.mode != TransportMode::Shipping {
@@ -589,6 +602,7 @@ impl TransportScene {
         Ok(Self {
             backbone,
             schematic,
+            summary_access,
             sea: SeaGeometry::load(network, opening)?,
             terminals,
             terminal_cells,
@@ -604,6 +618,7 @@ impl TransportScene {
                     active: false,
                 })
                 .collect(),
+            opening_dates: opening_dates.into_iter().map(str::to_owned).collect(),
             previous_view: None,
             previous_legs: Vec::new(),
             previous_selection: None,
@@ -612,16 +627,8 @@ impl TransportScene {
             overlay: Mesh::default(),
             revision: 0,
             visible: Vec::new(),
+            terminal_bounds: Vec::new(),
             paths: Vec::new(),
-            flow_by_segment: BTreeMap::new(),
-            flow_by_terminal: BTreeMap::new(),
-            flow_nodes: BTreeSet::new(),
-            flow_overlay: Mesh::default(),
-            flow_movement_revision: None,
-            flow_commodity: None,
-            flow_filter_minute: None,
-            flow_view: None,
-            flow_revision: 0,
             corridor_page: None,
         })
     }
@@ -659,11 +666,25 @@ impl TransportScene {
             availability: network.availability_revision(),
             vehicle_segment: vehicle.as_ref().map(|vehicle| vehicle.segment_id.to_owned()),
         };
+        // Keep the projected routes on ordinary midnights. Rebuild on a
+        // dated service, regional chart or jurisdiction transition.
+        if let Some(previous) = &mut self.previous_view {
+            let old = previous.date.as_str();
+            let epoch = |day: &str| self.opening_dates.partition_point(|start| start.as_str() <= day);
+            if old != date && epoch(old) == epoch(date)
+                && self.regions.iter().filter_map(|region| region.geometry.as_ref().ok())
+                    .all(|g| g.period.contains(old) == g.period.contains(date))
+                && world.sources().polities().values().all(|p| {
+                    let active = |day: &str| p.valid_from.as_str() <= day && day < p.valid_to.as_str();
+                    active(old) == active(date)
+                }) {
+                previous.date.clone_from(&view.date);
+            }
+        }
         if self.previous_view.as_ref() == Some(&view)
             && self.previous_selection.as_ref() == selection
             && self.previous_legs.iter().map(String::as_str).eq(selected_leg_ids())
         {
-            self.update_flows(world, mode);
             return Ok(());
         }
 
@@ -701,6 +722,7 @@ impl TransportScene {
         self.overlay.vertices.clear();
         self.overlay.indices.clear();
         self.visible.clear();
+        self.terminal_bounds.clear();
         self.paths.clear();
         self.vehicle_segments.clear();
         let current = self.regions.iter()
@@ -889,6 +911,9 @@ impl TransportScene {
                         };
                         let radius = map_markers::DIAMOND_RADIUS;
                         if context || highlighted_terminal {
+                            // Include the selection brackets and their half-stroke on hover.
+                            let extent = radius + 3. + 0.7;
+                            self.terminal_bounds.push([position.x-extent, position.y-extent, extent*2., extent*2.]);
                             terminal_marker(&mut self.overlay, position, radius, port, has_direct_link);
                             if let Some(ink) = status {
                                 self.overlay.rect(position.x + radius - 1., position.y - radius - 1., 2.7, 2.7, ink);
@@ -900,7 +925,6 @@ impl TransportScene {
                         if context || highlighted_terminal || mode == Mode::Economic {
                             self.visible.push(VisibleNode {
                                 position, id: terminal.id.clone(), terminal: index, radius: radius + 2., port,
-                                direct: has_direct_link,
                                 drawn: context || highlighted_terminal,
                             });
                         }
@@ -923,7 +947,6 @@ impl TransportScene {
         self.previous_legs = selected_leg_ids().map(str::to_owned).collect();
         self.previous_selection = selection.cloned();
         self.revision = next_revision();
-        self.update_flows(world, mode);
         Ok(())
     }
 
@@ -993,7 +1016,7 @@ impl TransportScene {
 
     fn nearest_node_where(&self, pointer: Vec2, eligible: impl Fn(&VisibleNode) -> bool) -> Option<&VisibleNode> {
         self.visible.iter().filter(|node| {
-            (node.drawn || self.flow_nodes.contains(&node.id))
+            node.drawn
                 && node.position.distance_squared(pointer) <= node.radius.powi(2)
                 && eligible(node)
         }).min_by(|a, b| {
@@ -1004,92 +1027,6 @@ impl TransportScene {
 
     fn nearest_terminal(&self, cursor: [f64; 2]) -> Option<usize> {
         self.nearest_node(Vec2::new(cursor[0] as f32, cursor[1] as f32)).map(|node| node.terminal)
-    }
-
-    fn update_flows(&mut self, world: &InitialWorld, mode: Mode) {
-        if mode != Mode::Economic {
-            self.flow_view = None;
-            self.flow_nodes.clear();
-            self.flow_overlay.vertices.clear();
-            self.flow_overlay.indices.clear();
-            return;
-        }
-        let movement = world.freight_movement_revision();
-        let good = world.administration().commodity_id();
-        let minute = good.map(|_| world.clock().snapshot().total_minutes);
-        let refresh = self.flow_movement_revision != Some(movement)
-            || self.flow_commodity.as_deref() != good || self.flow_filter_minute != minute;
-        let changed = refresh && self.update_freight(world, movement, good, minute);
-        if !changed && self.flow_view == Some(self.revision) {
-            return;
-        }
-        self.flow_view = Some(self.revision);
-        self.flow_nodes.clear();
-        self.flow_overlay.vertices.clear();
-        self.flow_overlay.indices.clear();
-        if self.flow_by_segment.is_empty() {
-            return;
-        }
-        for path in &self.paths {
-            if self.sea.get(&path.id).is_some_and(|sea| sea.navigation_path().is_none()) { continue; }
-            if let Some(&directed) = self.flow_by_segment.get(&path.id) {
-                draw_flow(&mut self.flow_overlay, &path.fragments, directed);
-            }
-        }
-        for node in &self.visible {
-            if let Some(&[out, incoming]) = self.flow_by_terminal.get(&node.id) {
-                self.flow_nodes.insert(node.id.clone());
-                if !node.drawn {
-                    terminal_marker(&mut self.flow_overlay, node.position, node.radius - 2., node.port, node.direct);
-                }
-                let r = 4.5 + node.radius;
-                if out > 0 {
-                    arrow(&mut self.flow_overlay, node.position + Vec2::new(r, -r), Vec2::X, flow_radius(out));
-                }
-                if incoming > 0 {
-                    arrow(&mut self.flow_overlay, node.position + Vec2::new(-r, -r), Vec2::X, flow_radius(incoming));
-                }
-            }
-        }
-        if !self.flow_overlay.indices.is_empty() {
-            self.flow_revision = next_revision();
-        }
-    }
-
-    fn update_freight(&mut self, world: &InitialWorld, revision: u64, good: Option<&str>, minute: Option<i64>) -> bool {
-        self.flow_movement_revision = Some(revision);
-        self.flow_commodity = good.map(str::to_owned);
-        self.flow_filter_minute = minute;
-        let carriages = good.map(|id| world.commodity_carriages(id));
-        let mut segments = BTreeMap::new();
-        let mut terminals = BTreeMap::<String, [u32; 2]>::new();
-        for id in world.moving_transport_segments() {
-            let Some(edge) = world.transport().segment(id) else { continue; };
-            let mut directed = [0_u32; 2];
-            for flow in world.economic_transport_on(id) {
-                if carriages.as_ref().is_some_and(|ids| !ids.contains(&flow.reservation_id)) { continue; }
-                let direction = usize::from(edge.from != flow.from);
-                directed[direction] = directed[direction].saturating_add(flow.load_units);
-            }
-            if directed != [0; 2] {
-                segments.insert(id.to_owned(), directed);
-                for (node, [out, incoming]) in [(&edge.from, directed), (&edge.to, [directed[1], directed[0]])] {
-                    let totals = terminals.entry(node.clone()).or_default();
-                    totals[0] = totals[0].saturating_add(out);
-                    totals[1] = totals[1].saturating_add(incoming);
-                }
-            }
-        }
-        if self.flow_by_segment == segments {
-            return false;
-        }
-        self.flow_by_segment = segments;
-        self.flow_by_terminal = terminals;
-        true
-    }
-
-    pub fn segment_freight_load(&self, id: &str) -> u64 {
-        self.flow_by_segment.get(id).map_or(0, |[forward, reverse]| u64::from(*forward) + u64::from(*reverse))
     }
 
     pub fn next_corridors(&mut self, cursor: [f64; 2]) -> bool {
@@ -1112,11 +1049,11 @@ impl TransportScene {
             return;
         }
         // Map panels use a solid surface; text uses the HUD glyph atlas.
-        let [_, _, _, _, _, _, (panel, crate::ui::Ink::Solid), _, _, _, _, _, (text, crate::ui::Ink::HudText)] = meshes
+        let [(marks, crate::ui::Ink::Solid), _, _, _, _, _, _, (panel, crate::ui::Ink::Solid), _, _, _, _, (text, crate::ui::Ink::HudText)] = meshes
             else { return; };
         let mut lines = Vec::new();
         let nearby = self.nearest_terminal(cursor);
-        if let Some(idx) = nearby.filter(|&i| world.can_read_place_record(&self.terminals[i].id)) {
+        if let Some(idx) = nearby {
             let terminal = &self.terminals[idx];
             lines.push(format!(
                 "{} · {}",
@@ -1155,8 +1092,8 @@ impl TransportScene {
                     };
                     for (dx, dy) in [(-1., -1.), (-1., 1.), (1., -1.), (1., 1.)] {
                         let at = [xy.x + dx * r, xy.y + dy * r];
-                        panel.line(at, [at[0] - dx * 4., at[1]], 1.4, c);
-                        panel.line(at, [at[0], at[1] - dy * 4.], 1.4, c);
+                        marks.line(at, [at[0] - dx * 4., at[1]], 1.4, c);
+                        marks.line(at, [at[0], at[1] - dy * 4.], 1.4, c);
                     }
                 }
                 let mode = match edge.mode {
@@ -1179,8 +1116,6 @@ impl TransportScene {
                         skin.choose("客座","seats"), c.seats_used, c.seat_limit));
                 }
             }
-        } else if nearby.is_some() {
-            lines.push(skin.choose("尚不能阅读当地交通记录", "Cannot read the local transport record").to_owned());
         } else {
             return;
         }
@@ -1203,10 +1138,6 @@ impl TransportScene {
     }
     pub fn map_overlay(&self) -> Option<(u64, &Mesh)> {
         (!self.overlay.indices.is_empty()).then_some((self.revision, &self.overlay))
-    }
-
-    pub fn economic_overlay(&self) -> Option<(u64, &Mesh)> {
-        (!self.flow_overlay.indices.is_empty()).then_some((self.flow_revision, &self.flow_overlay))
     }
 
     pub fn draw_vehicles(
@@ -1348,7 +1279,7 @@ impl TransportScene {
     }
 }
 
-fn next_revision() -> u64 {
+pub(crate) fn next_revision() -> u64 {
     DRAW_REVISION.fetch_add(1, Ordering::Relaxed).wrapping_add(1)
 }
 
@@ -1572,38 +1503,6 @@ fn draw_interruption(mesh: &mut Mesh, path: &VisiblePath, cause: Option<Interrup
             InterruptionCause::BrokenBridge => along * -offset,
         };
         bar(base - cross - skew, base + cross + skew);
-    }
-}
-
-fn draw_flow(mesh: &mut Mesh, fragments: &[(Vec2, Vec2)], directed: [u32; 2]) {
-    if directed == [0; 2] {
-        return;
-    }
-    let spacing = 86.;
-    let length: f32 = fragments.iter().map(|(a, b)| a.distance(*b)).sum();
-    if length < 12. {
-        return;
-    }
-    let mut remaining = length.min(spacing) * 0.5;
-    for &(a, b) in fragments {
-        let delta = b - a;
-        let length = delta.length();
-        if length < 0.02 {
-            continue;
-        }
-        let direction = delta / length;
-        while remaining < length {
-            let at = a + delta * (remaining / length);
-            let sidestep = if directed.iter().all(|&load| load > 0) { 4. } else { 0. };
-            for (sign, load) in [1., -1.].into_iter().zip(directed) {
-                if load > 0 {
-                    let forward = direction * sign;
-                    arrow(mesh, at + forward.perp() * sidestep, forward, flow_radius(load));
-                }
-            }
-            remaining += spacing;
-        }
-        remaining -= length;
     }
 }
 

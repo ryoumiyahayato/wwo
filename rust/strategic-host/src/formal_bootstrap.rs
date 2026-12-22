@@ -823,8 +823,7 @@ impl InitialWorld {
         self.character.system.can_read(&self.player, language)
     }
 
-    /// Display-language summaries may be read in translation. Real source-language
-    /// reading, lessons, and native-slot integrity checks use their own predicates.
+    /// Actual literacy stays with the character, independent of the interface locale.
     pub fn can_read_translated_records(&self) -> bool {
         self.player_literacy().is_some_and(|l| l.readable_languages().next().is_some())
     }
@@ -834,13 +833,13 @@ impl InitialWorld {
     }
 
     pub fn can_read_polity_record(&self, id: &str) -> bool {
-        self.can_read_translated_records()
-            && (self.activities.openings.contains_key(id) || self.macro_economy.markets().contains_key(id))
+        self.sources.polities().contains_key(id) || self.activities.openings.contains_key(id)
+            || self.macro_economy.markets().contains_key(id)
     }
 
     pub fn can_read_place_record(&self, id: &str) -> bool {
-        self.can_read_translated_records() && (self.sources.places.contains_key(id)
-            || self.transport.network().node(id).is_some() || self.population_unit_at(id).is_some())
+        self.sources.places.contains_key(id)
+            || self.transport.network().node(id).is_some() || self.population_unit_at(id).is_some()
     }
 
     pub fn regimental_opening_stations(&self, place_id: &str) -> &[RegimentalOpeningStation] {
@@ -964,7 +963,7 @@ impl InitialWorld {
         profile.social.nationality = self.sources.polities.get(&self.player().opening_source_id).map(|row| row.name_zh.clone());
         self.apply_organization_profile(&mut profile);
         profile.history.splice(..0, self.player_referral_contacts());
-        profile.social.economic_situation = self.balance().map(|account| format!("现金 {}", account.cash));
+        profile.social.economic_situation = self.balance().map(|account| format!("现金 {}", self.local_currency().amount(account.cash)));
         profile
     }
 

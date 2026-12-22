@@ -261,7 +261,7 @@ pub(super) fn draw(
                     force(&mut rows, v, army, Some(team), cache);
                 }
             }
-            if rows.is_empty() && v.readable {
+            if rows.is_empty() {
                 rows.push((
                     l("本次交战未关联军团编制", "No linked army roster").into(),
                     theme.ivory,

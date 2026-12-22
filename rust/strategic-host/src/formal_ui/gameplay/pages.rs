@@ -93,13 +93,22 @@ impl Display<'_> {
         }
         let mut count = 0;
         for good in [
-            "grain", "coal", "steel", "cotton", "bread", "iron_ore", "timber",
+            "wheat", "coal", "steel", "raw_cotton", "bread", "iron_ore", "timber",
         ] {
-            if let Some(q) = world.administrative_market_quote(id, good) {
+            let report = world.administrative_market_report(id, good)
+                .map(|(source, q)| (source, q.unit_centimes, q.observed_minute, "采集于"))
+                .or_else(|| world.district_reference_price(id, good)
+                    .map(|(source, price, minute)| (source, price, minute, "当地发布于")));
+            if let Some((source, price, minute, published)) = report {
+                let unit = world.macro_economy().commodity_info(good).map_or("", |v| v.2);
                 let name = names::entity_or("commodities", good,
                     world.macro_economy().commodity_info(good).map_or("", |v| v.0), self.skin.english());
-                list.text(format!("{name}   {} 生丁/{}", q.unit_centimes, q.unit));
-                list.note(format!("采集于 {}", instant(q.observed_minute)));
+                list.text(format!("{name}   {}/{unit}", world.district_currency(id).amount(price)));
+                let publication = source.strip_prefix("market:center:")
+                    .filter(|_| state.market_id.as_deref() != Some(source))
+                    .map(|p| format!("{}参考价 · ", world.place_display_name(p, self.skin.english())))
+                    .unwrap_or_default();
+                list.note(format!("{publication}{published} {}", instant(minute)));
                 count += 1;
                 if count == 3 {
                     break;
@@ -172,7 +181,7 @@ impl Display<'_> {
         list.heading(names::entity_or("political_units", w.opening_source(),
             &w.sources().polities()[w.opening_source()].name_zh, self.skin.english()));
         if let Some(a) = w.ledger().default_account(&gov) {
-            list.text(format!("国库可用余额   {} 生丁", a.available));
+            list.text(format!("国库可用余额   {}", w.organization_currency(&gov).amount(a.available)));
         }
         if let Some(r) = w.tax_rates(&gov) {
             list.text(format!(
@@ -190,13 +199,14 @@ impl Display<'_> {
             list.note("没有国内市场账户");
             return;
         };
-        list.text(format!("贸易差额   {:+} 生丁", m.trade_balance_centimes));
-        list.text(format!("关税收入   {} 生丁", m.tariff_revenue_centimes));
+        let money = wwo_map_lab::display_currency::currency(market_unit);
+        list.text(format!("贸易差额   {}", money.signed(m.trade_balance_centimes)));
+        list.text(format!("关税收入   {}", money.amount(m.tariff_revenue_centimes)));
         list.heading("国内市场报价");
         for id in m.commodities.keys() {
             let Some(q) = w.player_market_quote(market_unit, id) else { continue; };
             if let Some((name, _, unit)) = w.macro_economy().commodity_info(id) {
-                list.text(format!("{}   {} 生丁/{unit}", names::entity_or("commodities", id, name, self.skin.english()), q.unit_centimes));
+                list.text(format!("{}   {}/{unit}", names::entity_or("commodities", id, name, self.skin.english()), money.amount(q.unit_centimes)));
             }
         }
     }
@@ -205,10 +215,6 @@ impl Display<'_> {
         let desk = &self.hud.desk;
         let mut orders = desk.research_orders.borrow_mut();
         orders.clear();
-        if !self.can_read_world() {
-            list.note("当前无法阅读研发记录。");
-            return;
-        }
         for (i, (_, name)) in CATEGORIES.iter().enumerate() {
             list.entries.push(Entry::Category((*name).into(), i));
         }
@@ -231,7 +237,7 @@ impl Display<'_> {
                 let label = if order.days == 0 {
                     "取消研究并放弃未完成进度".to_string()
                 } else {
-                    format!("委托{field}研究 · {} 天 · {} 生丁", order.days, order.days)
+                    format!("委托{field}研究 · {} 天 · {}", order.days, w.organization_currency(record.owner).amount(i64::from(order.days)))
                 };
                 list.button(label, Control::Research(orders.len()));
                 orders.push(order);

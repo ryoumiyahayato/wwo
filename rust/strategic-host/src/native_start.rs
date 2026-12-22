@@ -37,6 +37,8 @@ pub struct NativeSession {
     bootstrap: std::sync::Arc<WorldBootstrap>,
     world: Option<InitialWorld>,
     closing: Option<DaySettlement>,
+    pending_view: Option<std::sync::mpsc::Receiver<TickView>>,
+    pub(crate) published_battle: Option<crate::battle_view::PublishedBattle>,
     save_after_step: bool,
     // Session capability, not part of the world or of any save/bridge format.
     observer: bool,
@@ -67,7 +69,42 @@ pub struct NativeSession {
     session_view_dirty: bool,
 }
 
+// These are selection and display inputs. The world is never cloned.
+struct ViewInput {
+    clock_ack: u64,
+    control: TimeControl,
+    finance_page: usize,
+    slot_open: bool,
+    slot_error: String,
+    slots: Vec<Slot>,
+    property_feedback: String,
+    market: Option<MarketPage>,
+    relations: Option<String>,
+    pending_job: Option<String>,
+    selected_organization: String,
+    transport: TransportPage,
+    work_feedback: String,
+    oral_work_feedback: Option<OralWorkFeedback>,
+    work_revision: u64,
+    departure: Option<bool>,
+}
+
+struct TickView {
+    administration: crate::state::AdministrationUpdate,
+    session: io::Result<Option<Session>>,
+    thematic: Option<wwo_map_lab::thematic_overlays::ThematicOverlayCache>,
+    logistics: Option<crate::thematic_map::Logistics>,
+}
+
 #[derive(Default)]
+pub(crate) struct TickPanels<'a> {
+    pub full: bool,
+    pub thematic: Option<&'a mut crate::thematic_map::State>,
+    pub logistics: Option<(&'a mut crate::thematic_map::Logistics, &'a mut crate::logistics_ui::State)>,
+    pub palette: Option<&'a mut Option<(Date, u64)>>,
+}
+
+#[derive(Clone, Default)]
 struct TransportPage {
     destination: String,
     cargo: bool,
@@ -82,6 +119,7 @@ struct TransportPage {
     freight_feedback: String,
 }
 
+#[derive(Clone)]
 struct MarketPage {
     scope: &'static str,
     content: &'static str,
@@ -95,6 +133,7 @@ struct MarketPage {
     result: String,
 }
 
+#[derive(Clone)]
 struct Quote {
     token: u64,
     price: i64,
@@ -172,7 +211,7 @@ impl NativeSession {
     fn from_bootstrap(bootstrap: impl Into<std::sync::Arc<WorldBootstrap>>, save_dir: PathBuf,
                       preferences: PathBuf, lock: impl Into<std::sync::Arc<File>>) -> Self {
         Self {
-            bootstrap: bootstrap.into(), world: None, closing: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
+            bootstrap: bootstrap.into(), world: None, closing: None, pending_view: None, published_battle: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
             clock_ack: 0, finance_page: 0, slot_open: false, slot_error: String::new(),
             lobby_status: String::new(), departure: None, exit: false, market: None, market_serial: 0,
@@ -199,6 +238,8 @@ impl NativeSession {
         if !world.administrative_markets_cached() {
             world.refresh_administrative_markets();
         }
+        self.pending_view = None;
+        self.published_battle = None;
         self.world = Some(world);
         self.observer = false;
         self.revision += 1;
@@ -240,7 +281,7 @@ impl NativeSession {
         let date = clock.current_date();
         // No personal metadata, map ownership, save slots or player marker.
         Session {
-            observer: true, written_access: true, clock_ack: self.clock_ack,
+            observer: true, clock_ack: self.clock_ack,
             hour: date.hour as u32, minute: date.minute as u32, paused: self.control.paused,
             speed: self.control.speed as u32, total_minutes: clock.snapshot().total_minutes as u64,
             ..Session::default()
@@ -274,13 +315,9 @@ impl NativeSession {
                 let date = GameClock::restore(row.clock).map_err(|error| Diagnostic::error(
                     "save.slot.clock", "save.native", "save.slot", "无法读取该槽位的时间", error,
                 ).with_path(&path).with_record(row.opening.clone()).with_actual(format).into_io())?.current_date();
-                Ok(if row.written_access == Some(false) {
-                    "已保存".into()
-                } else {
-                    let country = names::entity_or("political_units", &row.opening, &polity.name_zh, false);
-                    format!("{country} · {}-{:02}-{:02} {:02}:{:02}",
-                        date.year, date.month, date.day, date.hour, date.minute)
-                })
+                let country = names::entity_or("political_units", &row.opening, &polity.name_zh, false);
+                Ok(format!("{country} · {}-{:02}-{:02} {:02}:{:02}",
+                    date.year, date.month, date.day, date.hour, date.minute))
             });
             let (empty, can_read, description, diagnostic) = match preview {
                 Ok(description) => (false, true, description, None),
@@ -421,7 +458,8 @@ impl NativeSession {
         if let Some(job) = &self.closing { job.cancel(); }
         // A completed reply may already own an entire world. Destructors
         // for the map and ledger must not run inside the close callback.
-        let retired = (self.world.take().map(Box::new), self.closing.take());
+        self.published_battle = None;
+        let retired = (self.world.take().map(Box::new), self.closing.take(), self.pending_view.take());
         let _ = std::thread::Builder::new().name("wwo-retire".into()).spawn(move || drop(retired));
         self.save_after_step = false;
         self.observer = false;
@@ -550,12 +588,13 @@ impl NativeSession {
     }
 
     pub fn reset_world_tick(&mut self) {
-        let battle = self.world.as_ref().is_some_and(InitialWorld::land_battle_in_progress);
+        let battle = self.published_battle.is_some() || self.world.as_ref().is_some_and(InitialWorld::land_battle_in_progress);
         self.next_tick = Instant::now() + if battle { land_battle::TICK_INTERVAL } else { TICK_INTERVAL };
     }
 
     pub fn tick(
-        &mut self, now: Instant, terrain: Option<(MilitaryCell, &BattlefieldTerrain)>, controls: LandBattleControls,
+        &mut self, now: Instant, terrain: Option<(MilitaryCell, std::sync::Arc<BattlefieldTerrain>)>, controls: LandBattleControls,
+        state: &mut State, panels: TickPanels<'_>,
     ) -> io::Result<bool> {
         // Finish an already-started day even if the user pressed pause.
         if let Some(job) = &self.closing {
@@ -565,6 +604,8 @@ impl NativeSession {
             let ready = job.poll(&mut self.world);
             if matches!(ready, Ok(false)) { return Ok(false); }
             self.closing = None;
+            self.published_battle = None;
+            let pending = self.pending_view.take();
             let save = std::mem::take(&mut self.save_after_step);
             if let Err(error) = ready {
                 self.control.paused = true;
@@ -573,6 +614,37 @@ impl NativeSession {
             if !reading {
                 let day_changed = self.world.as_ref().unwrap().clock().current_day() != previous_day;
                 self.finish_tick(was_traveling, day_changed)?;
+                // The worker sends this packet before the world. Never wait on a frame.
+                let frame = pending.and_then(|rx| rx.try_recv().ok())
+                    .ok_or_else(|| io::Error::other("结算视图未送达"))?;
+                let world = self.world.as_ref().unwrap();
+                let session = frame.session?;
+                state.publish_administration(frame.administration);
+                if let Some(mut session) = session {
+                    // Local controls can change while the worker owns the world.
+                    session.clock_ack = self.clock_ack;
+                    session.speed = self.control.speed as u32;
+                    session.paused = self.control.paused;
+                    if self.market.is_none() { session.market = None; }
+                    let date = world.clock().current_date();
+                    state.date = Date::new(i32::try_from(date.year).map_err(io::Error::other)?, date.month, date.day);
+                    state.session = Some(session);
+                    self.session_view_dirty = false;
+                }
+                let mut recolor = false;
+                if let (Some(theme), Some(prepared)) = (panels.thematic, frame.thematic) {
+                    theme.publish(world, prepared);
+                    recolor = true;
+                }
+                if let (Some((logistics, ui)), Some(prepared)) = (panels.logistics, frame.logistics) {
+                    if logistics.publish(prepared, self.observer, ui.good.as_deref()) {
+                        ui.invalidate_detail();
+                        recolor = true;
+                    }
+                }
+                if recolor {
+                    if let Some(palette) = panels.palette { *palette = None; }
+                }
             }
             if save { self.host_action("departure:save"); }
             return Ok(true);
@@ -581,11 +653,59 @@ impl NativeSession {
         if self.departure.is_some() || self.slot_open || now < self.next_tick { return Ok(false); }
         let Some(minutes) = self.control.tick() else { return Ok(false); };
         let battle = world.land_battle_in_progress();
-        if !battle {
-            // Charge a step from submission. Completion costs no extra clock interval.
-            self.next_tick = now + TICK_INTERVAL;
-            match DaySettlement::start(&mut self.world, minutes) {
-                Ok(job) => self.closing = Some(job),
+        let steps = self.control.speed as u64;
+        let before = world.clock();
+        let mut target = before;
+        if battle { target = before.after_fixed_steps(steps)?; } else { target.advance_minutes(minutes)?; }
+        if !battle || target.snapshot().total_minutes != before.snapshot().total_minutes {
+            // At whole minutes the tactical clock also runs world events and daily settlement.
+            self.next_tick = if battle {
+                (self.next_tick + land_battle::TICK_INTERVAL).max(now)
+            } else { now + TICK_INTERVAL };
+            let traveling = world.passenger_in_transit();
+            let closes = target.current_day() != before.current_day();
+            let published = if battle && terrain.is_some() {
+                crate::battle_view::PublishedBattle::capture(world)
+            } else { None };
+            let advance = move |world: &mut InitialWorld| {
+                if battle {
+                    world.advance_active_land_battle(steps, terrain.as_ref().map(|(cell, t)| (*cell, t.as_ref())), controls)
+                } else {
+                    world.advance_migrated_domains(minutes, &Default::default())
+                }
+            };
+            let admin = state.current_administration();
+            let revision = state.administration_revision;
+            let thematic = panels.thematic.is_some() && closes;
+            let logistics = panels.logistics.map(|(map, ui)| map.refresh_job(self.observer, ui.good.clone()));
+            let input = (!self.observer && (closes || traveling || panels.full)).then(|| self.view_input());
+            let (tx, rx) = std::sync::mpsc::channel();
+            let publish = move |world: &InitialWorld| {
+                let administration = crate::state::AdministrationUpdate::prepare(&admin, world);
+                let day_changed = before.current_day() != world.clock().current_day();
+                let session = input.map(|mut input| {
+                    if day_changed || traveling != world.passenger_in_transit() {
+                        input.work_revision += 1;
+                    }
+                    if let Some(place) = world.player_current_place().filter(|_| traveling) {
+                        input.work_feedback = format!("已抵达{}。", place_label(world, place));
+                    }
+                    input.build(world)
+                }).transpose();
+                let thematic = (thematic && day_changed).then(|| {
+                    let mut cache = wwo_map_lab::thematic_overlays::ThematicOverlayCache::default();
+                    cache.update(world);
+                    cache
+                });
+                let logistics = logistics.and_then(|build| build(world, administration.revision(revision)));
+                let _ = tx.send(TickView { administration, session, thematic, logistics });
+            };
+            match DaySettlement::start_with_view(&mut self.world, advance, publish) {
+                Ok(job) => {
+                    self.closing = Some(job);
+                    self.pending_view = Some(rx);
+                    self.published_battle = published;
+                }
                 Err(error) => {
                     self.control.paused = true;
                     return Err(error);
@@ -595,7 +715,7 @@ impl NativeSession {
         }
         let was_traveling = world.passenger_in_transit();
         let previous_day = world.clock().current_day();
-        let advanced = world.advance_active_land_battle(self.control.speed as u64, terrain, controls);
+        let advanced = world.advance_active_land_battle(steps, terrain.as_ref().map(|(cell, t)| (*cell, t.as_ref())), controls);
         self.next_tick = if battle && world.land_battle_in_progress() {
             (self.next_tick + land_battle::TICK_INTERVAL).max(now)
         } else {
@@ -606,14 +726,12 @@ impl NativeSession {
             return Err(error);
         }
         let day_changed = previous_day != world.clock().current_day();
+        if !world.administrative_markets_cached() { world.refresh_administrative_markets(); }
         self.finish_tick(was_traveling, day_changed)
     }
 
     fn finish_tick(&mut self, was_traveling: bool, day_changed: bool) -> io::Result<bool> {
         let world = self.world.as_mut().expect("completed tick");
-        if !world.administrative_markets_cached() {
-            world.refresh_administrative_markets();
-        }
         if let Some(place) = world.player_current_place().filter(|_| was_traveling) {
             self.work_feedback = format!("已抵达{}。", place_label(world, place));
         }
@@ -644,7 +762,7 @@ impl NativeSession {
                 self.work_feedback.clear();
             }
             "back" => { self.selected_organization.clear(); self.pending_job = None; self.work_feedback.clear(); }
-            "oral_referral" if oral_panel && !world.can_read_opening_language() => {
+            "oral_referral" if oral_panel => {
                 self.oral_work_feedback = world.request_job_referral(id).err().map(|_| OralWorkFeedback::Unavailable);
                 self.pending_job = None;
             }
@@ -847,7 +965,7 @@ impl NativeSession {
             }
             "local_bread" if page.good == "bread" && world.local_bread_offer().is_some() => {
                 page.result = match world.buy_local_bread(1) {
-                    Ok(amount) => format!("已支付 {amount} 生丁 · 面包已交付"),
+                    Ok(amount) => format!("已支付 {} · 面包已交付", world.local_currency().amount(amount)),
                     Err(error) => error.to_string(),
                 };
             }
@@ -884,7 +1002,7 @@ impl NativeSession {
                 let quote = page.quote.take().unwrap();
                 let id = market.id.clone();
                 page.result = match world.buy_quoted_stock(&id, &page.good, quote.quantity, quote.price) {
-                    Ok(amount) => format!("现场交付。已支付 {amount}，货物已入个人持有物。"),
+                    Ok(amount) => format!("现场交付。已支付 {}，货物已入个人持有物。", world.local_currency().amount(amount)),
                     Err(error) => format!("下单失败：{error}"),
                 };
             }
@@ -951,98 +1069,25 @@ impl NativeSession {
             state.session = Some(self.observer_view(clock));
             return Ok(());
         }
-        let player = world.player();
-        let place = world.player_current_place();
-        let coordinates = place.and_then(|place| world.place_coordinates(place));
-        let country = names::entity_or("political_units", &player.opening_source_id, &world.sources().polities()[&player.opening_source_id].name_zh, false);
-        let cash = world.balance().ok_or_else(|| io::Error::other("正式人物账号缺失。"))?;
-        let mut receipts = world.ledger().personal_receipts(&player.id).skip(self.finance_page * 6);
-        let rows: Vec<_> = receipts.by_ref().take(6).map(|receipt| {
-            let kind = match receipt.kind {
-                "opening_cash" => "开局现金", "purchase" => "购买", "wage" => "工资",
-                "transport_fare" => "运输费用", "transport_refund" => "运输退款", "freight_sale" => "出售货批",
-                "equity_issue" => "企业出资", "service_fee" => "服务费",
-                "goods" => "货款", "freight" => "货运费", "dividend" => "分红",
-                "estate_equity_return" => "清算股权返还", "research" => "研发支出",
-                _ => "其他收支"
-            };
-            json!({"description":format!("{} · {kind}", minute_text(receipt.minute)),
-                   "amount":format!("{}{}", if receipt.incoming { "+" } else { "−" },receipt.amount)})
-        }).collect();
-        let property: Vec<_> = world.goods_held().filter_map(|(good, quantity, consumable)| {
-            let (label, _, unit) = world.macro_economy().commodity_info(good)?;
-            Some(json!({"id":good,"label":names::entity_or("commodities", good, label, false),"quantity":quantity,"unit":unit,"scale":1000,
-                        "consume_quantity":if consumable {Some(quantity.min(1000))} else {None}}))
-        }).collect();
-        let mut character = serde_json::to_value(world.character_for_player())?;
-        character["settled_day"] = json!(clock.current_day());
-        character["location"] = json!(world.character_location(&world.player().id).map(|location| {
-            character_location_label(world, &location)
-        }));
-        character["in_transit"] = json!(world.passenger_in_transit());
-        if !world.can_read_opening_language() {
-            character["oral_contacts"] = json!(world.player_referral_contacts());
-            let office = world.organizations().find(|org| Some(org.place.as_str()) == place
-                && world.available_job_referral(&org.id).is_some());
-            character["oral_referral"] = json!(office.map(|org| json!({"id":org.id,"label":names::entity_or("civic_organizations", &org.id, &org.name, false)})));
-        }
-        let oral_work = world.oral_work_employment().map(|(job, booked)| {
-            (job, "native:work".to_owned(), json!({
-                "kind":"contract", "booked":booked, "can_book":world.can_book_work(),
-                "present":place == Some(job.place.as_str()),
-            }))
-        }).or_else(|| world.oral_work_offer().map(|(job, vacancies)| {
-            (job, format!("person:job_request:{}",job.id), json!({
-                "kind":"offer", "vacancies":vacancies,
-                "confirming":self.relations.is_none() && self.pending_job.as_deref() == Some(job.id.as_str()),
-            }))
-        }));
-        let oral_work = oral_work.map(|(job, action, state)| json!({
-            "employer":employer_label(world, &job.employer),
-            "referred":world.player_knows_job_by_referral(&job.id),
-            "employer_english":match job.employer.as_str() {
-                "firm:opening_paris_workshop" => "Paris workshop",
-                "firm:opening_paris_bakery" => "Paris bakery",
-                id => employer_label(world,id),
-            },
-            "hours":job.hours,"wage_per_hour":job.wage_per_hour,"wage_delay":job.wage_delay,
-            "action":action,"revision":self.work_revision,"state":state,
-        }));
-        let activities = world.opening_language().map(|language| json!({
-            "language": language, "scheduled": world.scheduled_activity(),
-            "lesson":world.can_schedule_personal_activity(PersonalActivity::Lesson),
-            "rest":world.can_schedule_personal_activity(PersonalActivity::Rest),
-            "read_notice":world.can_schedule_personal_activity(PersonalActivity::ReadNotice),
-            "oral_notice":world.last_read_notice().map(|_| format!("课堂教师口述 · {}", world.lesson_notice())),
-            "oral_work":oral_work,
-            "oral_work_feedback":self.oral_work_feedback,
-        }));
-        let messages = world.opening_language().map(|_| json!([{
-            "source":"本地识字课堂", "received_at":"", "text":world.lesson_notice(), "action":""
-        }])).unwrap_or_else(|| json!([]));
-        let session: Session = serde_json::from_value(json!({
-            "player":player.id,"polity":player.polity_id,
-            "coordinates":coordinates.map(Vec::from).unwrap_or_default(),"place":place.unwrap_or_default(),
-            "clock_ack":self.clock_ack,"hour":date.hour,"minute":date.minute,"paused":self.control.paused,
-            "speed":self.control.speed,"total_minutes":clock.snapshot().total_minutes,
-            "finance":{"summary":format!("现金 {} · 可用 {} · 预留 {}", cash.cash, cash.available, cash.reserved),
-                       "page":self.finance_page,"more":receipts.next().is_some(),"rows":rows},
-            "technology":{"country":country,"public_country":"","foundation":[],
-                          "public_foundation":[],"project_active":false,"milestones":[]},
-            "messages":messages, "written_access":world.can_read_translated_records(), "activities":activities,
-            "slots":self.slots,"slot_open":self.slot_open,"slot_error":self.slot_error,
-            "property":property,"property_feedback":self.property_feedback,
-            "market":self.market.as_ref().map(|page| page.view(world)),
-            "relations":self.relations.as_ref().map(|drawer| self.work_view(world, drawer)),
-            "transport":self.transport.view(world),
-            "character":character,
-            "departure":self.departure.map_or("", |quit| if quit {"quit"} else {"main_menu"})
-        }))?;
+        let session = self.view_input().build(world)?;
         state.date = Date::new(i32::try_from(date.year).map_err(io::Error::other)?, date.month, date.day);
         state.install_native_administration(world);
         state.lobby = None;
         state.session = Some(session);
         Ok(())
+    }
+
+    fn view_input(&self) -> ViewInput {
+        ViewInput {
+            clock_ack: self.clock_ack,
+            control: TimeControl { paused: self.control.paused, speed: self.control.speed },
+            finance_page: self.finance_page, slots: self.slots.clone(), slot_open: self.slot_open,
+            slot_error: self.slot_error.clone(), property_feedback: self.property_feedback.clone(),
+            market: self.market.clone(), relations: self.relations.clone(), pending_job: self.pending_job.clone(),
+            selected_organization: self.selected_organization.clone(), transport: self.transport.clone(),
+            work_feedback: self.work_feedback.clone(), oral_work_feedback: self.oral_work_feedback,
+            work_revision: self.work_revision, departure: self.departure,
+        }
     }
 
     pub fn clear_view_dirty(&mut self) {
@@ -1102,7 +1147,7 @@ impl NativeSession {
                         market.minute = view.total_minutes;
                     }
                     if let Some(relations) = view.relations.as_mut().filter(|relations| relations.drawer == "work") {
-                        *relations = serde_json::from_value(self.work_view(world, "work"))?;
+                        *relations = serde_json::from_value(self.view_input().work_view(world, "work"))?;
                     }
                     return Ok(());
                 }
@@ -1111,6 +1156,101 @@ impl NativeSession {
         self.update_view(state)?;
         self.session_view_dirty = false;
         Ok(())
+    }
+
+}
+
+impl ViewInput {
+    fn build(&self, world: &InitialWorld) -> io::Result<Session> {
+        let clock = world.clock();
+        let date = clock.current_date();
+        let player = world.player();
+        let place = world.player_current_place();
+        let coordinates = place.and_then(|place| world.place_coordinates(place));
+        let country = names::entity_or("political_units", &player.opening_source_id, &world.sources().polities()[&player.opening_source_id].name_zh, false);
+        let cash = world.balance().ok_or_else(|| io::Error::other("正式人物账号缺失。"))?;
+        let money = world.local_currency();
+        let mut receipts = world.ledger().personal_receipts(&player.id).skip(self.finance_page * 6);
+        let rows: Vec<_> = receipts.by_ref().take(6).map(|receipt| {
+            let kind = match receipt.kind {
+                "opening_cash" => "开局现金", "purchase" => "购买", "wage" => "工资",
+                "transport_fare" => "运输费用", "transport_refund" => "运输退款", "freight_sale" => "出售货批",
+                "equity_issue" => "企业出资", "service_fee" => "服务费",
+                "goods" => "货款", "freight" => "货运费", "dividend" => "分红",
+                "estate_equity_return" => "清算股权返还", "research" => "研发支出",
+                _ => "其他收支"
+            };
+            json!({"description":format!("{} · {kind}", minute_text(receipt.minute)),
+                   "amount":format!("{}{}", if receipt.incoming { "+" } else { "−" },money.amount(receipt.amount))})
+        }).collect();
+        let property: Vec<_> = world.goods_held().filter_map(|(good, quantity, consumable)| {
+            let (label, _, unit) = world.macro_economy().commodity_info(good)?;
+            Some(json!({"id":good,"label":names::entity_or("commodities", good, label, false),"quantity":quantity,"unit":unit,"scale":1000,
+                        "consume_quantity":if consumable {Some(quantity.min(1000))} else {None}}))
+        }).collect();
+        let mut character = serde_json::to_value(world.character_for_player())?;
+        character["settled_day"] = json!(clock.current_day());
+        character["location"] = json!(world.character_location(&world.player().id).map(|location| {
+            character_location_label(world, &location)
+        }));
+        character["in_transit"] = json!(world.passenger_in_transit());
+        character["oral_contacts"] = json!(world.player_referral_contacts());
+        let office = world.organizations().find(|org| Some(org.place.as_str()) == place
+            && world.available_job_referral(&org.id).is_some());
+        character["oral_referral"] = json!(office.map(|org| json!({"id":org.id,"label":names::entity_or("civic_organizations", &org.id, &org.name, false)})));
+        let oral_work = world.oral_work_employment().map(|(job, booked)| {
+            (job, "native:work".to_owned(), json!({
+                "kind":"contract", "booked":booked, "can_book":world.can_book_work(),
+                "present":place == Some(job.place.as_str()),
+            }))
+        }).or_else(|| world.oral_work_offer().map(|(job, vacancies)| {
+            (job, format!("person:job_request:{}",job.id), json!({
+                "kind":"offer", "vacancies":vacancies,
+                "confirming":self.relations.is_none() && self.pending_job.as_deref() == Some(job.id.as_str()),
+            }))
+        }));
+        let oral_work = oral_work.map(|(job, action, state)| json!({
+            "employer":employer_label(world, &job.employer),
+            "referred":world.player_knows_job_by_referral(&job.id),
+            "employer_english":match job.employer.as_str() {
+                "firm:opening_paris_workshop" => "Paris workshop",
+                "firm:opening_paris_bakery" => "Paris bakery",
+                id => employer_label(world,id),
+            },
+            "hours":job.hours,"wage_per_hour":job.wage_per_hour,"wage_polity":world.market_unit_at(&job.place),"wage_delay":job.wage_delay,
+            "action":action,"revision":self.work_revision,"state":state,
+        }));
+        let activities = json!({
+            "scheduled": world.scheduled_activity(),
+            "lesson":world.can_schedule_personal_activity(PersonalActivity::Lesson),
+            "rest":world.can_schedule_personal_activity(PersonalActivity::Rest),
+            "read_notice":world.can_schedule_personal_activity(PersonalActivity::ReadNotice),
+            "oral_notice":world.last_read_notice().map(|_| format!("课堂教师口述 · {}", world.lesson_notice())),
+            "oral_work":oral_work,
+            "oral_work_feedback":self.oral_work_feedback,
+        });
+        let messages = json!([{
+            "source":"本地识字课堂", "received_at":"", "text":world.lesson_notice(), "action":""
+        }]);
+        let session: Session = serde_json::from_value(json!({
+            "player":player.id,"polity":player.polity_id,
+            "coordinates":coordinates.map(Vec::from).unwrap_or_default(),"place":place.unwrap_or_default(),
+            "clock_ack":self.clock_ack,"hour":date.hour,"minute":date.minute,"paused":self.control.paused,
+            "speed":self.control.speed,"total_minutes":clock.snapshot().total_minutes,
+            "finance":{"summary":format!("现金 {} · 可用 {} · 预留 {}", money.amount(cash.cash), money.amount(cash.available), money.amount(cash.reserved)),
+                       "page":self.finance_page,"more":receipts.next().is_some(),"rows":rows},
+            "technology":{"country":country,"public_country":"","foundation":[],
+                          "public_foundation":[],"project_active":false,"milestones":[]},
+            "messages":messages, "activities":activities,
+            "slots":self.slots,"slot_open":self.slot_open,"slot_error":self.slot_error,
+            "property":property,"property_feedback":self.property_feedback,
+            "market":self.market.as_ref().map(|page| page.view(world)),
+            "relations":self.relations.as_ref().map(|drawer| self.work_view(world, drawer)),
+            "transport":self.transport.view(world),
+            "character":character,
+            "departure":self.departure.map_or("", |quit| if quit {"quit"} else {"main_menu"})
+        }))?;
+        Ok(session)
     }
 
     fn work_view(&self, world: &InitialWorld, drawer: &str) -> Value {
@@ -1140,7 +1280,7 @@ impl NativeSession {
             } else { Vec::new() }}));
 
         if let Some(livelihood) = world.person_livelihood(&world.player().id) {
-            let available = livelihood.budget.map_or_else(|| "—".into(), |budget| budget.available.to_string());
+            let available = livelihood.budget.map_or_else(|| "—".into(), |budget| world.local_currency().amount(budget.available));
             let today = format!("可用现金 {available} · 主食持有 {} 千克 · 今日已食用 {} 千克",
                 livelihood.food_held_milli, livelihood.food_received_today_milli);
             let last = livelihood.last_day.map_or_else(|| "暂无已结算日".into(), |day| {
@@ -1158,7 +1298,7 @@ impl NativeSession {
 
         if let Some(offer) = world.local_bread_offer() {
             let affordable = world.balance().is_some_and(|cash| cash.available >= offer.price);
-            let detail = format!("{} · 可交付 {} 千克 · {} / 千克", employer_label(world, offer.firm), offer.quantity, offer.price);
+            let detail = format!("{} · 可交付 {} 千克 · {} / 千克", employer_label(world, offer.firm), offer.quantity, world.local_currency().amount(offer.price));
             let label = if affordable { "买 1 千克" } else { "现金不足" };
             work.push(json!({"label":"本地面包", "details":[detail],
                 "actions":[work_action(label, &format!("native:buy_bread|{}|{}", offer.site, offer.price), affordable)]}));
@@ -1173,7 +1313,7 @@ impl NativeSession {
                 else if can_book { "可登记本日工作" }
                 else { "劳动合同有效 · 本日无法登记" };
             work.push(json!({"label":job.label.as_deref().unwrap_or_else(|| employer_label(world, &job.employer)),
-                "details":[format!("每班 {} 小时 · 时薪 {} · 日结后 {} 日发薪",job.hours,job.wage_per_hour,job.wage_delay),
+                "details":[format!("每班 {} 小时 · 时薪 {} · 日结后 {} 日发薪",job.hours,world.currency_at(&job.place).amount(job.wage_per_hour),job.wage_delay),
                            format!("工作地点 {}", place_label(world, &job.place)),
                            status],
                 "actions":[work_action("登记工作", "native:work", can_book),
@@ -1187,7 +1327,7 @@ impl NativeSession {
             }
             for (job, vacancies) in jobs {
                 work.push(json!({"label":job.label.as_deref().unwrap_or_else(|| employer_label(world, &job.employer)),
-                    "details":[format!("空缺 {vacancies} · 每班 {} 小时 · 时薪 {}",job.hours,job.wage_per_hour)],
+                    "details":[format!("空缺 {vacancies} · 每班 {} 小时 · 时薪 {}",job.hours,world.currency_at(&job.place).amount(job.wage_per_hour))],
                     "actions":[work_action("申请", &format!("person:job_request:{}",job.id), vacancies > 0)]}));
             }
         }
@@ -1349,6 +1489,11 @@ impl TransportPage {
 
     fn act_on_freight(&mut self, world: &mut InitialWorld, verb: &str) -> io::Result<String> {
         let id = self.lot.ok_or_else(|| io::Error::other("请选择货批。"))?;
+        let money = world.freight_lots().find(|lot| lot.id == id).and_then(|lot| match &lot.state {
+            FreightState::Delivered { destination } => Some(world.currency_at(destination)),
+            FreightState::Interrupted { place } => Some(world.currency_at(place)),
+            _ => None,
+        }).unwrap_or_else(|| world.local_currency());
         match verb {
             "freight_quote" => {
                 self.freight_quote = None;
@@ -1374,13 +1519,13 @@ impl TransportPage {
                 self.sale_quote = None;
                 let (unit_price, total) = world.freight_sale_quote(id)?;
                 self.sale_quote = Some((id, unit_price, total));
-                Ok(format!("交割地市场从实收账户付款。全批收入 {total} 生丁。"))
+                Ok(format!("交割地市场从实收账户付款。全批收入 {}。", money.amount(total)))
             }
             "sale_confirm" => {
                 let (_, unit_price, _) = self.sale_quote.take().filter(|(lot, _, _)| *lot == id)
                     .ok_or_else(|| io::Error::other("请获取交割地市场报价。"))?;
                 let net = world.sell_freight(id, unit_price)?;
-                Ok(format!("已委托出售，货款到账。净收益 {net:+} 生丁。"))
+                Ok(format!("已委托出售，货款到账。净收益 {}。", money.signed(net)))
             }
             _ => Err(io::Error::other("未知货运操作。")),
         }
@@ -1394,7 +1539,7 @@ impl TransportPage {
         if let Some(plan) = world.travel_plan().or(preview) {
             if let Some((port, arrival)) = world.passenger_return_progress() {
                 passenger_lines.push(format!("返航 · {} · 预计 {} 返港", world.place_name(port), minute_text(arrival)));
-                passenger_lines.push(format!("原约目的地 {} · 运费 {} 生丁", world.place_name(&plan.route().to), plan.fare_centimes()));
+                passenger_lines.push(format!("原约目的地 {} · 运费 {}", world.place_name(&plan.route().to), world.currency_at(&plan.route().from).amount(plan.fare_centimes())));
             } else {
                 let status = if world.passenger_moving() { "在途" } else if world.passenger_in_transit() { "等候发车或换乘" } else { "报价" };
                 passenger_lines.push(format!("{status} · {}", world.place_name(&plan.route().to)));
@@ -1447,7 +1592,7 @@ impl TransportPage {
                     }
                 }
                 FreightState::Sold { destination, revenue_centimes, net_centimes } => {
-                    freight_lines.push(format!("{} · 售价合计 {revenue_centimes} · 净收益 {net_centimes:+}",world.place_name(destination)));
+                    freight_lines.push(format!("{} · 售价合计 {} · 净收益 {}",world.place_name(destination), world.currency_at(destination).amount(*revenue_centimes), world.currency_at(destination).signed(*net_centimes)));
                 }
                 state => {
                     let (place, delivery) = match state {
@@ -1469,7 +1614,7 @@ impl TransportPage {
                     if delivery {
                         freight_actions.push(json!({"id":"sale_quote","label":"委托销售报价"}));
                         if let Some((_, _, revenue)) = self.sale_quote.filter(|(id, _, _)| *id == lot.id) {
-                            freight_lines.push(format!("报价收入 {revenue} · 预计净收益 {:+}", revenue-lot.purchase_centimes-lot.freight_centimes));
+                            freight_lines.push(format!("报价收入 {} · 预计净收益 {}", world.currency_at(place).amount(revenue), world.currency_at(place).signed(revenue-lot.purchase_centimes-lot.freight_centimes)));
                             freight_actions.push(json!({"id":"sale_confirm","label":"确认出售"}));
                         }
                     }
@@ -1486,7 +1631,7 @@ impl TransportPage {
             "can_move_home":world.can_move_player_home(),
             "can_commute":world.commute_base().is_some() || (world.employment().is_some() && world.player_current_place().is_some()),
             "active":world.passenger_in_transit(), "passenger_lines":passenger_lines,
-            "passenger_notice":if self.passenger_feedback.is_empty() {world.travel_notice()}else{&self.passenger_feedback},
+            "passenger_notice":if self.passenger_feedback.is_empty() {passenger_notice(world)}else{self.passenger_feedback.clone()},
             "travel_confirm":preview.is_some() && !world.passenger_in_transit(),
             "report_for_work":preview.is_some_and(|plan| world.can_report_for_work(&plan.route().to)),
             "freight_can_plan":lot.is_some_and(|lot| matches!(lot.state,
@@ -1503,10 +1648,23 @@ fn same_service(previous: &Plan, current: &Plan) -> bool {
             .eq(current.route().legs.iter().map(|leg| &leg.segment_id))
 }
 
+// Saved travel notices retain their original text, including in older slots.
+fn passenger_notice(world: &InitialWorld) -> String {
+    let notice = world.travel_notice();
+    for prefix in ["已支付 ", "行程在本站停止，已退还 "] {
+        if let Some((raw, tail)) = notice.strip_prefix(prefix).and_then(|s| s.split_once(" 生丁")) {
+            if let Ok(amount) = raw.parse::<i64>() {
+                return format!("{prefix}{}{tail}", world.currency_at(world.last_station()).amount(amount));
+            }
+        }
+    }
+    notice.to_owned()
+}
+
 fn describe_plan(world: &InitialWorld, plan: &Plan) -> Vec<String> {
     let route = plan.route();
     let mut lines = vec![
-        format!("{} 生丁 · 预计 {} 到达", plan.fare_centimes(), minute_text(plan.arrival_minute())),
+        format!("{} · 预计 {} 到达", world.currency_at(&plan.route().from).amount(plan.fare_centimes()), minute_text(plan.arrival_minute())),
     ];
     let mut modes = Vec::new();
     for leg in &route.legs {
@@ -1534,6 +1692,7 @@ impl MarketPage {
         let label = |unit: &str| names::entity_or("political_units", unit,
             world.sources().polities().get(unit).map_or("", |polity| polity.name_zh.as_str()), false);
         let country = label(&self.unit);
+        let money = wwo_map_lab::display_currency::currency(&self.unit);
         let minute = world.clock().snapshot().total_minutes;
         let mut book = Vec::new();
         let mut catalog = Vec::new();
@@ -1541,7 +1700,7 @@ impl MarketPage {
             let (name, category, unit) = economy.commodity_info(id).unwrap();
             let quote = world.player_market_quote(&self.unit, id);
             let item = json!({"id":id,"label":names::entity_or("commodities", id, name, false),
-                "price":quote.map_or_else(|| "—".into(), |q| q.unit_centimes.to_string()),
+                "price":quote.map_or_else(|| "—".into(), |q| money.number(q.unit_centimes)),
                 "quantity":quote.map_or_else(|| "—".into(), |q| format!("{} {unit}", crate::market_ui::format_quantity(q.stock_milli(), 1000)))});
             if economy.purchasable(id) && quote.is_some_and(|q| !q.out_of_stock()) { book.push(item.clone()); }
             let matches_group = match self.group.as_str() {
@@ -1579,14 +1738,14 @@ impl MarketPage {
         let offers = published.filter(|_| local && shown.is_some_and(|r| r.ask.is_some())).map(|row| {
             let (_, _, unit) = info.unwrap();
             json!([{"good":self.good,"commodity":self.good,"site":market.id,"place":place,
-                    "seller":"当地市场","price":row.unit_centimes.to_string(),
-                    "currency":"模拟货币","unit":unit,"available":row.stock_milli()}])
+                    "seller":"当地市场","price":money.number(row.unit_centimes),
+                    "currency":money.name,"unit":unit,"available":row.stock_milli()}])
         }).unwrap_or_else(|| json!([]));
         let quote = self.quote.as_ref().map(|row| json!({
             "token":row.token,"accepted":row.amount.is_ok(),"commodity":self.good,"site":market.id,
             "name":names::entity_or("commodities", &self.good, info.map_or("", |(name, _, _)| name), false),"quantity":row.quantity,"scale":1000,"quoted_quantity":row.quantity,
             "amount":row.amount.as_ref().ok(),
-            "currency":"formal_simulation_minor_v1","currency_name":"生丁",
+            "currency":"formal_simulation_minor_v1","currency_name":money.name,
             "unit":info.map_or("", |(_,_,unit)|unit),
             "error":row.amount.as_ref().err().map(String::as_str).unwrap_or(""),"onsite":true
         }));
@@ -1609,10 +1768,10 @@ impl MarketPage {
                 format!("{} {}", if arrived {"已交付"} else {"旧约到达"}, minute_text(shipment.arrival_hour * 60))
             };
             let unit = economy.commodity_info(&shipment.commodity).map_or("", |(_,_,unit)|unit);
-            let mut details = format!("{:.3} {unit} · {timing}\n货值 {} 生丁", shipment.units, shipment.value_centimes);
+            let mut details = format!("{:.3} {unit} · {timing}\n货值 {}", shipment.units, wwo_map_lab::display_currency::currency(&shipment.origin).amount(shipment.value_centimes));
             if let Some(c) = &shipment.carriage {
                 if let Some(slots) = c.mass_slots { details.push_str(&format!(" · {slots} 货位")); }
-                details.push_str(&format!(" · 本次预约运费 {} 生丁", c.fare_centimes));
+                details.push_str(&format!(" · 本次预约运费 {}", wwo_map_lab::display_currency::currency(&shipment.origin).amount(c.fare_centimes)));
             }
             json!({"name":format!("{} → {} · {}",label(&shipment.origin),label(&shipment.destination),
                 names::entity_or("commodities", &shipment.commodity,
@@ -1628,7 +1787,7 @@ impl MarketPage {
                     "from":world.place_name(row.from),"to":world.place_name(row.to),
                     "pending":row.pending,"transit":0,"arrived":0,"delivered":row.delivered,"cancelled":0,
                     "goods_amount":paid.map(|payment| payment.amount),"freight_amount":0,
-                    "currency":paid.map_or("", |_| "模拟货币最小单位"),"onsite":true})
+                    "currency":world.market_unit_at(row.from).unwrap_or(&self.unit),"onsite":true})
             }).collect();
         json!({"scope":self.scope,"content":self.content,"polity":format!("state:{}",self.unit),"country":country,
             "market_id":market.id,"region":"","good":self.good,"site":market.id,"window_days":self.window,
@@ -1659,7 +1818,7 @@ mod observer_tests {
         native.dispatch(Request::Clock { speed: 1, serial: 1 })?;
         native.update_view(&mut state)?;
         let start = Instant::now();
-        assert!(!native.tick(native.next_tick, None, Default::default())?);
+        assert!(!native.tick(native.next_tick, None, Default::default(), &mut state, TickPanels::default())?);
         eprintln!("23:45 native tick returned after {:.3} ms", start.elapsed().as_secs_f64() * 1000.);
         assert!(native.settling_day() && native.active_world().is_none());
         native.dispatch(Request::Clock { speed: 0, serial: 2 })?;
@@ -1667,14 +1826,14 @@ mod observer_tests {
         let view = state.session.as_ref().unwrap();
         assert!(view.paused && view.observer && view.clock_ack == 2);
         assert_eq!((view.hour, view.minute), (23, 45));
-        while !native.tick(Instant::now(), None, Default::default())? {
+        while !native.tick(Instant::now(), None, Default::default(), &mut state, TickPanels::default())? {
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
         native.update_after_tick(&mut state, true)?;
         assert!(!native.settling_day() && native.active_world().is_some());
         assert_eq!(state.date.to_string(), "1900-01-02");
         assert_eq!(state.session.as_ref().unwrap().total_minutes, MINUTES_PER_DAY as u64);
-        assert!(!native.tick(native.next_tick, None, Default::default())?);
+        assert!(!native.tick(native.next_tick, None, Default::default(), &mut state, TickPanels::default())?);
         Ok(())
     }
 
@@ -1697,12 +1856,11 @@ mod observer_tests {
         native.update_view(&mut state)?;
         assert_eq!(state.date.to_string(), "1900-01-01");
         let session = state.session.as_ref().unwrap();
-        assert!(session.valid() && session.observer && session.paused && session.written_access);
+        assert!(session.valid() && session.observer && session.paused);
         assert!(session.character.is_none() && session.activities.is_none() && session.slots.is_empty());
         assert!(native.active_world_mut().is_none());
         let world = native.active_world().unwrap();
         assert!(world.appointed_government().is_none());
-        assert!(formal_ui::record_readable(Some(world), Some(session)));
         let origin = world.opening_source().to_owned();
         let foreign = world.macro_economy().markets().keys().find(|p| **p != origin).unwrap();
         let global = world.inspect_population_brief("world")?;

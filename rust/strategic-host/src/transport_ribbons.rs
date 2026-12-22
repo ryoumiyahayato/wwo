@@ -1,4 +1,4 @@
-//! Standalone 1900 transport visuals; no changes to routing, settlement or the live map pass.
+//! Transport visuals and the screen-space logistics ribbon handoff.
 #![allow(dead_code)]
 
 use crate::{camera, cargo_ship_instances};
@@ -10,6 +10,22 @@ use wwo_map_lab::transport::{TransportMode, TransportNetwork};
 pub const SHADER: &str = include_str!("transport_ribbons.wgsl");
 const EARTH: f64 = camera::EARTH;
 pub const MAX_RIBBON_QUADS: usize = 48_000;
+
+/// Same 80 px scale as the HUD. Fade the abstract net into the resident
+/// infrastructure without changing terrain, roadbed or camera settings.
+pub(crate) fn logistics_opacity(mpp: f64) -> f64 {
+    if !mpp.is_finite() || mpp <= camera::MIN_MPP { return 0.; }
+    camera::smooth(2_000., 5_000., mpp * camera::SCALE_TARGET_PIXELS)
+}
+
+pub(crate) fn logistics_width(mode: TransportMode, load: u64, far: bool) -> f32 {
+    let base = match mode {
+        TransportMode::Rail | TransportMode::Shipping => 2.6,
+        TransportMode::InlandWaterway => 2.0,
+        _ => 1.65,
+    };
+    base + (load as f32).ln_1p().min(10.) * if far { 0.17 } else { 0.26 }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]

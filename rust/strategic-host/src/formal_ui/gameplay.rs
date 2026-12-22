@@ -14,6 +14,7 @@ use wwo_map_lab::{
 };
 
 mod decisions;
+pub(crate) mod commerce;
 mod pages;
 pub(crate) mod operations;
 pub(crate) mod briefings;
@@ -22,6 +23,7 @@ pub(crate) mod briefings;
 pub enum Drawer {
     #[default]
     Closed,
+    Commerce,
     Region(usize),
     Economy,
     Research,
@@ -38,6 +40,7 @@ pub enum Drawer {
 
 #[derive(Clone, Copy)]
 pub enum Control {
+    Commerce(commerce::Order),
     Operations(operations::Control),
     Briefings(briefings::Control),
     Open(Drawer),
@@ -69,6 +72,9 @@ pub enum Terms {
 
 #[derive(Default)]
 pub struct Desk {
+    commerce: commerce::State,
+    published_list: std::cell::RefCell<Option<(Drawer, String, List)>>,
+    pub(crate) modal: std::cell::Cell<bool>,
     pub operations: operations::State,
     pub briefings: briefings::State,
     pub row_count: std::cell::Cell<usize>,
@@ -87,6 +93,7 @@ pub struct Desk {
 impl Desk {
     pub fn open(&mut self, drawer: Drawer) {
         if self.drawer != drawer {
+            self.commerce = commerce::State::default();
             while self.operations.dismiss() {}
             while self.briefings.dismiss() {}
         }
@@ -162,6 +169,7 @@ fn medallion_disc(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32, color: [u8; 4]
     mesh.shape(&points, color);
 }
 
+#[derive(Clone)]
 enum Entry {
     Text(String, [u8; 4]),
     Person(String, [u8; 4]),
@@ -229,9 +237,18 @@ impl Display<'_> {
         self.skin.text_scaled(t,label,0,[x+margin,y+(h-21.*scale)*0.5,width+0.1],palette().ivory,scale,false);
     }
 
-    pub(crate) fn pending_region(&self, name: Option<&str>, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
-        let label = self.skin.choose("政区与经济", "District and economy");
-        let title = name.map_or_else(|| label.to_owned(), |name| format!("{label} · {name}"));
+    pub(crate) fn pending_drawer(&self, map: &World, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
+        let desk = &self.hud.desk;
+        if desk.drawer == Drawer::Closed { return; }
+        let published = desk.published_list.borrow();
+        if let Some((_, title, list)) = published.as_ref().filter(|(drawer, ..)| *drawer == desk.drawer) {
+            self.desk_list(title, Some(list), m, t, hits);
+            return;
+        }
+        let title = if let Drawer::Region(i) = desk.drawer {
+            let label = self.skin.choose("政区与经济", "District and economy");
+            map.admin.get(i).map_or_else(|| label.to_owned(), |r| format!("{label} · {}", self.skin.division_name(r)))
+        } else { self.skin.choose("资料", "Records").to_owned() };
         self.desk_list(&title, None, m, t, hits);
     }
 
@@ -246,31 +263,22 @@ impl Display<'_> {
     ) {
         let desk = &self.hud.desk;
         desk.row_count.set(0);
-        if let Some(event) = desk.pending(world) {
+        let event = desk.pending(world);
+        desk.modal.set(event.is_some());
+        if let Some(event) = event {
             hits.push(Hit { area:[-1.,-1.,0.,0.], action: Action::DeskSurface });
             self.event_dialog(world,event,m,t,hits);
             return;
         }
         self.crisis_badge(world.player_active_crises().count(), m, t, hits);
         if desk.drawer == Drawer::Closed { return; }
-        if let Drawer::Region(i)=desk.drawer {
-            if !self.can_read_world() {
-                // The local navigation title is not the economic record beneath it.
-                let title=self.skin.choose("政区与经济","District and economy");
-                let home=self.session.map(|s|s.polity.strip_prefix("state:").unwrap_or(&s.polity));
-                let region=map.admin.get(i).filter(|r|home.is_some_and(|id|{
-                    r.admin_id.and_then(|key|world.administration().get(key))
-                        .and_then(|state|state.legal_polity_id.as_deref())
-                        .map(|value|value.strip_prefix("state:").unwrap_or(value)).or_else(||r.registered_polity_id())==Some(id)
-                }));
-                let title=region.map_or_else(||title.to_owned(),|r|format!("{title} · {}",self.skin.division_name(r)));
-                self.desk_list(&title,None,m,t,hits);
-                return;
-            }
-        }
         let mut list = List::default();
         let title = match desk.drawer {
             Drawer::Closed => return,
+            Drawer::Commerce => {
+                commerce::draw(&mut list, &desk.commerce, world);
+                self.skin.choose("商簿", "Trade ledger")
+            }
             Drawer::Region(i) => {
                 self.district(&mut list, map, world, i);
                 self.skin.choose("政区与经济","District and economy")
@@ -327,7 +335,8 @@ impl Display<'_> {
                 "动荡与危机"
             }
         };
-        self.desk_list(title, Some(list), m, t, hits);
+        self.desk_list(title, Some(&list), m, t, hits);
+        *desk.published_list.borrow_mut() = Some((desk.drawer, title.to_owned(), list));
     }
 
     fn crisis_badge(&self, active: usize, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
@@ -395,7 +404,7 @@ impl Display<'_> {
         hits.push(Hit {area,action});
     }
 
-    fn desk_list(&self, title: &str, list: Option<List>, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
+    fn desk_list(&self, title: &str, list: Option<&List>, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
         let area @ [x, y, w, h] = self.hud.drawer_bounds(self.size);
         let desk=&self.hud.desk;
         let p=palette();
@@ -410,13 +419,13 @@ impl Display<'_> {
         close_button(m,hits,[x+w-23.,y+21.],act(Control::Open(Drawer::Closed)));
         skin1900::rule(m,left,y+56.,width);
         let Some(list)=list else {
-            self.mask_record(m,t,area);
+            self.skin.text(t,self.skin.choose("正在更新资料","Updating records"),0,[left,y+68.],width,p.muted);
             return;
         };
         let msg=&desk.message;
         let bottom=y+h-if msg.is_empty(){51.}else{94.};
         let mut entries=Vec::new();
-        for row in list.entries {
+        for row in list.entries.iter().cloned() {
             match row {
                 Entry::Text(s,color) => {
                     for line in self.skin.wrapped_lines(&s,0,width,1.) {

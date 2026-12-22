@@ -8,7 +8,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use wwo_map_lab::{
     display_names as names,
-    formal_bootstrap::{economy_read::ShipmentStatus, mode_name, InitialWorld},
+    formal_bootstrap::{mode_name, InitialWorld},
     transport::{NodeCoverage, TransportMode, TransportSegment},
 };
 
@@ -62,9 +62,9 @@ impl Detail {
         };
         match selected {
             ObjectId::Node(id) => { c.node(id, &mut d)?; }
-            ObjectId::Segment(id) => { c.segment(id, None, &mut d)?; }
+            ObjectId::Segment(id) => { c.segment(id, &mut d)?; }
             ObjectId::Vehicle { segment, reservation } => {
-                c.segment(segment, Some(*reservation), &mut d)?;
+                c.segment(segment, &mut d)?;
                 if c.world.is_player_transport_reservation(*reservation) {
                     d.links.push(("查看本人行程".into(), Link::CurrentTravel));
                 }
@@ -110,8 +110,7 @@ impl Context<'_> {
         let polity = sources.place_polity(id).or_else(|| {
             sources.polities().get(self.world.transport().unit_at(id)?)
         })?;
-        if self.date < polity.valid_from.as_str() || self.date >= polity.valid_to.as_str()
-            || !self.world.can_read_polity_record(&polity.id) {
+        if self.date < polity.valid_from.as_str() || self.date >= polity.valid_to.as_str() {
             return None;
         }
         Some(self.map.polities.iter().find(|row| row.id == polity.id && row.active(self.date))
@@ -128,19 +127,9 @@ impl Context<'_> {
 
     fn node(&self, id: &str, d: &mut Detail) -> Option<()> {
         let network = self.world.transport();
-        let node = network.node(id)?;
-        d.title = if node.kind == wwo_map_lab::transport::NodeKind::Port {
-            self.skin.choose("港口", "Port")
-        } else { self.skin.choose("运输节点", "Transport node") }.into();
+        network.node(id)?;
         if self.mode == Mode::Political {
             d.links.push((self.skin.choose("在经济地图显示", "Show in economic map").into(), Link::MapMode(Mode::Economic)));
-        }
-        if !self.world.can_read_place_record(id) {
-            if self.world.can_book_transport_to(id) {
-                d.title = self.place(id).into();
-                self.destination(id, "运往此处".into(), d);
-            }
-            return Some(());
         }
         d.title = self.place(id).into();
         d.summary.push(match network.coverage(id) {
@@ -153,7 +142,7 @@ impl Context<'_> {
         }
         self.destination(id, "运往此处".into(), d);
         if self.mode == Mode::Economic {
-            if let Some(unit) = self.world.market_unit_at(id).filter(|unit| self.world.can_read_polity_record(unit)) {
+            if let Some(unit) = self.world.market_unit_at(id) {
                 d.links.push(("查看商品供需".into(), Link::Market(unit.into())));
             }
         }
@@ -167,12 +156,8 @@ impl Context<'_> {
         Some(())
     }
 
-    fn segment(&self, id: &str, vehicle: Option<u64>, d: &mut Detail) -> Option<()> {
+    fn segment(&self, id: &str, d: &mut Detail) -> Option<()> {
         let edge = self.edge(id)?;
-        d.title = "交通线路".into();
-        if !self.world.can_read_place_record(&edge.from) && !self.world.can_read_place_record(&edge.to) {
-            return Some(());
-        }
         let network = self.world.transport();
         let direction = if edge.bidirectional { "往返" } else { "至" };
         d.title = format!("{} {direction} {}", self.place(&edge.from), self.place(&edge.to));
@@ -194,16 +179,6 @@ impl Context<'_> {
             let mut names: Vec<_> = [&edge.from, &edge.to].into_iter().filter_map(|id| self.jurisdiction(id)).collect();
             names.dedup();
             if !names.is_empty() { d.summary.push(names.join(" / ")); }
-        }
-        if self.mode == Mode::Economic {
-            let load = self.scene.segment_freight_load(id);
-            if let Some(good) = self.world.administration().commodity_id() {
-                d.summary.push(format!("{} · {load} {}", names::entity("commodities", good, self.skin.english()),
-                    self.skin.choose("在途货位", "freight slots in transit")));
-                self.cargo_records(id, vehicle, good, d);
-            } else if load > 0 {
-                d.summary.push(format!("{} {load}", self.skin.choose("在途货位", "Freight slots in transit")));
-            }
         }
         for endpoint in [&edge.from, &edge.to] {
             self.destination(endpoint, format!("运往 {}", self.place(endpoint)), d);
@@ -234,43 +209,6 @@ impl Context<'_> {
         Some(())
     }
 
-    fn cargo_records(&self, segment: &str, vehicle: Option<u64>, good: &str, d: &mut Detail) {
-        let Some(records) = self.world.transport_economy(segment) else { return; };
-        let unit = self.world.macro_economy().commodity_info(good).map_or("", |(_, _, unit)| unit);
-        let commodity = names::entity("commodities", good, self.skin.english());
-        for row in records.trade.iter().chain(&records.interrupted_trade).chain(&records.last_arrivals) {
-            let shipment = row.shipment;
-            if shipment.commodity != good || !self.world.can_read_polity_record(&shipment.origin)
-                && !self.world.can_read_polity_record(&shipment.destination) { continue; }
-            if vehicle.is_some_and(|id| shipment.carriage.as_ref().is_none_or(|leg| leg.reservation != id)) { continue; }
-            let status = match row.status {
-                ShipmentStatus::InTransit if shipment.carriage.as_ref().is_some_and(|leg|
-                    !records.reservations.iter().any(|r| r.reservation_id == leg.reservation && r.moving)) =>
-                    self.skin.choose("本段待运", "Awaiting this leg"),
-                ShipmentStatus::Scheduled => self.skin.choose("待运", "Awaiting departure"),
-                ShipmentStatus::Returning => self.skin.choose("返航", "Returning"),
-                ShipmentStatus::InTransit | ShipmentStatus::LegacyInTransit => self.skin.choose("在途", "In transit"),
-                ShipmentStatus::Held => self.skin.choose("中断待运", "Held"),
-                ShipmentStatus::Delivered => self.skin.choose("已送达", "Delivered"),
-            };
-            // Numeric public references remain useful; internal shipment keys are not display labels.
-            let reference = shipment.id.parse::<u64>().map(|number|
-                format!("{} {number} · ", self.skin.choose("货运编号", "Shipment no."))).unwrap_or_default();
-            d.details.push(format!("{status} · {reference}{commodity} × {:.3} {unit}", shipment.units));
-        }
-        for row in &records.reservations {
-            if vehicle.is_some_and(|id| id != row.reservation_id) { continue; }
-            let Some(lot) = self.world.freight_for_reservation(row.reservation_id).filter(|lot| lot.good == good) else { continue; };
-            let label = self.skin.choose("货批", "Lot");
-            let status = if self.world.transport_return_arrival_minute(row.reservation_id).is_some() {
-                self.skin.choose("返航", "Returning")
-            } else if row.moving { self.skin.choose("在途", "In transit") } else { self.skin.choose("待运", "Awaiting departure") };
-            d.details.push(format!("{status} · {label} {} · {commodity} × {:.3} {unit}", lot.id, lot.quantity_milli as f64 / 1000.));
-            if vehicle.is_none() && !d.links.iter().any(|(_, link)| matches!(link, Link::Freight(_))) {
-                d.links.push((format!("{label} {}", lot.id), Link::Freight(lot.id)));
-            }
-        }
-    }
 }
 
 impl Display<'_> {

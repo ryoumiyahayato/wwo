@@ -29,6 +29,14 @@ use std::{
     io,
 };
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FreightSaleQuote {
+    pub unit_centimes: i64,
+    pub amount_centimes: i64,
+    pub quantity_milli: i64,
+    pub remaining_milli: i64,
+}
+
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct FreightBook {
@@ -166,6 +174,25 @@ impl FreightLot {
         }
     }
 
+    // A held lot may be sold where custody actually ended. The original
+    // dispatch never becomes a delivery or earns a carrier supplement.
+    fn sale_place(&self) -> io::Result<&str> {
+        match &self.state {
+            FreightState::Interrupted { place } => Ok(place),
+            _ => self.delivery(),
+        }
+    }
+
+    fn sale_reference(&self, destination: &str, network: &crate::transport::TransportNetwork) -> String {
+        let mut reference = format!("freight-lot:{}:{destination}", self.id);
+        if let Some(leg) = self.dispatches.last() {
+            if network.routing_node(&leg.to) != network.routing_node(destination) {
+                reference.push_str(&format!(":held:{}:{}", leg.reservation_id, leg.to));
+            }
+        }
+        reference
+    }
+
     fn delivery(&self) -> io::Result<&str> {
         match &self.state {
             FreightState::Delivered { destination } => Ok(destination),
@@ -257,7 +284,7 @@ impl InitialWorld {
                 }
             }
             if let FreightState::Sold { destination, .. } = &lot.state {
-                let sale = format!("sale:freight-lot:{id}:{destination}");
+                let sale = format!("sale:{}", lot.sale_reference(destination, self.transport.network()));
                 ids.push(sale.clone());
                 if !lot.fills().is_empty() { ids.push(format!("arbitrage-funding:freight-lot:{id}:{destination}")); }
                 if ledger.payment_minute(&sale).is_some_and(|m| m < now - WINDOW)
@@ -676,7 +703,14 @@ impl InitialWorld {
 
     /// A market can draw on its finite reserve for goods it needs to restock.
     pub fn freight_sale_quote(&self, id: u64) -> io::Result<(i64, i64)> {
-        self.lot_sale_quote(self.owned_lot(id)?, &self.trade_policy()).map(|(price, amount, _)| (price, amount))
+        self.freight_sale_details(id).map(|q| (q.unit_centimes, q.amount_centimes))
+    }
+
+    pub fn freight_sale_details(&self, id: u64) -> io::Result<FreightSaleQuote> {
+        let lot = self.owned_lot(id)?;
+        let (unit_centimes, amount_centimes, quantity_milli) = self.lot_sale_quote(lot, &self.trade_policy())?;
+        Ok(FreightSaleQuote { unit_centimes, amount_centimes, quantity_milli,
+            remaining_milli: lot.quantity_milli - quantity_milli })
     }
 
     // A new replenishment authorization is possible only on a later day.
@@ -697,7 +731,7 @@ impl InitialWorld {
     }
 
     fn lot_sale_quote(&self, lot: &FreightLot, policy: &TradePolicy) -> io::Result<(i64, i64, i64)> {
-        let destination = lot.delivery()?;
+        let destination = lot.sale_place()?;
         let from = &lot.dispatches.last().expect("delivered freight lot").from;
         // No transport remains after permitted delivery; an embargo still bars
         // sale of the original source's goods even when a previous leg forwarded them.
@@ -743,17 +777,21 @@ impl InitialWorld {
 
     pub fn sell_freight(&mut self, id: u64, quoted_unit_price: i64) -> io::Result<i64> {
         let (_, value, quantity) = self.lot_sale_quote(self.owned_lot(id)?, &self.trade_policy())?;
-        let extra = self.freight_supplement(id, &self.trade_policy());
+        let extra = if matches!(self.freight.lots[&id].state, FreightState::Interrupted { .. }) {
+            0
+        } else {
+            self.freight_supplement(id, &self.trade_policy())
+        };
         self.settle_lot_sale(id, quoted_unit_price, value, quantity, extra)
     }
 
     fn settle_lot_sale(&mut self, id: u64, quoted_unit_price: i64, value: i64, quantity: i64, extra: i64) -> io::Result<i64> {
         let lot = &self.freight.lots[&id];
-        let destination = lot.delivery()?.to_owned();
+        let destination = lot.sale_place()?.to_owned();
         let unit = self.market_unit_at(&destination)
             .expect("quoted destination market").to_owned();
         let fill = (quantity < lot.quantity_milli).then_some(PartialSale { quantity, revenue: value });
-        let reference = fill.as_ref().map_or_else(|| format!("freight-lot:{id}:{destination}"),
+        let reference = fill.as_ref().map_or_else(|| lot.sale_reference(&destination, self.transport.network()),
             |part| part.reference(id, &destination, lot.fills().len()));
         let cumulative = lot.fills().iter().try_fold(value, |sum, part| sum.checked_add(part.revenue))
             .filter(|n| *n <= MAX_AMOUNT).ok_or_else(|| invalid("累计货款超限。"))?;
@@ -871,7 +909,7 @@ impl InitialWorld {
             let personal_owner = purchased_at
                 .is_some_and(|minute| self.was_controller_at(purchaser, minute));
             let titled = if let FreightState::Sold { destination, .. } = &lot.state {
-                self.ledger.payment_minute(&format!("sale:freight-lot:{id}:{destination}"))
+                self.ledger.payment_minute(&format!("sale:{}", lot.sale_reference(destination, self.transport.network())))
                     .is_some_and(|at| self.estates.entitled_at(purchaser, &lot.owner, at))
             } else { self.estates.stock_custodian(purchaser) == lot.owner };
             if !titled { return Err(invalid("cargo ownership differs from purchase and estate title")); }
@@ -1037,7 +1075,7 @@ impl InitialWorld {
             let supplement = format!("spot-freight:{id}");
             if let Some(payment) = self.ledger.payment(&supplement) {
                 let reference = first_sale.or_else(|| match &lot.state {
-                    FreightState::Sold { destination, .. } if lot.dispatches.len() == 1 =>
+                    FreightState::Sold { destination, .. } if lot.dispatches.len() == 1 && node(destination) == node(&lot.dispatches[0].to) =>
                         Some(format!("freight-lot:{id}:{destination}")),
                     _ => None,
                 }).ok_or_else(|| invalid("freight supplement without sale"))?;
@@ -1084,9 +1122,10 @@ impl InitialWorld {
                     sales += 1;
                     let buyer = self.market_unit_at(destination)
                         .and_then(|unit| self.macro_economy.markets().get(unit));
-                    let sale_ref = format!("freight-lot:{id}:{destination}");
+                    let interrupted = last.is_some_and(|d| node(&d.to) != place);
+                    let sale_ref = lot.sale_reference(destination, self.transport.network());
                     place == node(destination) && place.is_some()
-                        && last.is_some_and(|d| node(&d.to) == place)
+                        && last.is_some_and(|d| !interrupted || d.landed.as_ref() == Some(destination))
                         && (1..=MAX_AMOUNT).contains(revenue_centimes)
                         && *net_centimes == *revenue_centimes - lot.purchase_centimes - total - lot.merchant_tax(&self.ledger)?
                         && buyer.is_some_and(|market| {
@@ -1128,7 +1167,8 @@ impl InitialWorld {
                 if live_bid > 0 { bid_holds.insert(duty_id.clone()); }
                 let live = if live_bid > 0 && matches!(lot.state, FreightState::InTransit { .. }) { due } else { 0 };
                 if let FreightState::Sold { destination, revenue_centimes, .. } = &lot.state {
-                    if order.fills.is_empty() && lot.dispatches.len() == 1 && ((!spot && *revenue_centimes > order.bid)
+                    if order.fills.is_empty() && lot.dispatches.len() == 1 && node(destination) == node(&first.to)
+                        && ((!spot && *revenue_centimes > order.bid)
                         || !self.ledger.matches_settled_destination_order(&duty_id, order.bid, &format!("{duty_id}:{destination}"))) {
                         return Err(invalid("saved freight sale did not use its destination voucher"));
                     }
@@ -1243,23 +1283,108 @@ mod tests {
     }
 
     #[test]
+    fn logistics_backend_interrupted_local_sale_preserves_refund_and_actual_station() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let (mut world, id, plan) = rail_lot(&bootstrap, "place:le_havre");
+        // The historical railway resolves map place IDs to physical stations.
+        let rouen = world.transport().routing_node("place:rouen").unwrap().to_owned();
+        let havre = world.transport().routing_node("place:le_havre").unwrap().to_owned();
+        let mut legs = plan.route().legs.iter();
+        let approach = legs.find(|leg| leg.to == rouen).expect("train must call at Rouen").segment_id.clone();
+        let next = legs.next().expect("train must continue beyond Rouen");
+        assert_eq!(next.from, rouen);
+        assert_eq!(next.to, havre);
+        let onward = next.segment_id.clone();
+        let account = world.ledger.default_account(CARRIER).unwrap().account_id;
+        let reservation = world.dispatch_quoted_freight(id, plan.with_carrier_account(account)).unwrap();
+        // The booked path can include Mantes before Rouen. Close the onward
+        // segment only once this reservation is aboard the approach to Rouen.
+        let depart = world.transport.reserved_legs(&approach)
+            .find(|r| r.id == reservation && r.leg.to == rouen).unwrap().starts;
+        let boarding = world.transport.reserved_legs(&onward)
+            .find(|r| r.id == reservation && r.leg.from == rouen).unwrap().starts;
+        world.advance_migrated_domains(depart - world.clock().snapshot().total_minutes, &BTreeMap::new()).unwrap();
+        assert!(world.transport.reserved_legs(&approach)
+            .any(|r| r.id == reservation && r.moving && r.leg.to == rouen));
+        world.transport.set_closed(&onward, true).unwrap();
+        world.advance_migrated_domains(boarding - world.clock().snapshot().total_minutes, &BTreeMap::new()).unwrap();
+        let mut world = restore(&bootstrap, &world);
+        let lot = &world.freight.lots[&id];
+        assert_eq!(lot.state, FreightState::Interrupted { place: rouen.clone() });
+        assert!(lot.delivery().is_err());
+        let cost = lot.purchase_centimes + lot.freight_centimes;
+        let unit = world.market_unit_at(&rouen).unwrap().to_owned();
+        let center = world.stock_center(&unit, &rouen);
+        let bid = world.freight_bid_at(&unit, &center, GOOD, 1000).unwrap();
+        let missing = bid.amount_centimes - world.macro_economy.bid_budget(&unit, GOOD, &world.ledger);
+        if missing > 0 {
+            assert!(world.freight_sale_quote(id).is_err());
+            let market = world.macro_economy.markets()[&unit].id.clone();
+            let payer = world.balance().unwrap().account_id.to_owned();
+            let minute = world.clock().snapshot().total_minutes;
+            world.ledger.ensure_market_seller(&market).unwrap();
+            world.ledger.transfer("freight-fixture:held-bid", &payer, &format!("account:market_receipts:{market}"),
+                missing, minute, "service_fee", &market).unwrap();
+        }
+        let (price, value) = world.freight_sale_quote(id).unwrap();
+        assert_eq!(world.freight_sale_details(id).unwrap(), FreightSaleQuote {
+            unit_centimes: price, amount_centimes: value, quantity_milli: 1000, remaining_milli: 0,
+        });
+        let before = world.balance().unwrap().cash;
+        assert!(world.sell_freight(id, price + 1).is_err());
+        assert_eq!(world.sell_freight(id, price).unwrap(), value - cost);
+        assert!(world.sell_freight(id, price).is_err());
+        let world = restore(&bootstrap, &world);
+        assert_eq!(world.balance().unwrap().cash, before + value);
+        assert!(world.ledger.payment(&format!("transport:refund:{reservation}")).is_some());
+        assert!(world.ledger.payment(&format!("transport:carrier:{reservation}")).is_none());
+        assert_eq!(world.freight.lots[&id].state, FreightState::Sold {
+            destination: rouen, revenue_centimes: value, net_centimes: value - cost,
+        });
+        assert_eq!(world.freight.lots[&id].dispatches[0].to, havre);
+    }
+
+    // Paris–Le Havre now calls at Mantes before Rouen. Close the onward
+    // segment during the actual booked approach, not at the first stop.
+    fn interrupt_rail_at_rouen(world: &mut InitialWorld, reservation: u64) -> String {
+        let rouen = world.transport().routing_node("place:rouen").unwrap().to_owned();
+        let havre = world.transport().routing_node("place:le_havre").unwrap();
+        let plan = world.transport.plan(reservation).unwrap();
+        let mut legs = plan.route().legs.iter();
+        let approach = legs.find(|leg| leg.to == rouen).expect("train must call at Rouen");
+        let next = legs.next().expect("train must continue beyond Rouen");
+        assert_eq!(next.from, rouen);
+        assert_eq!(next.to, havre);
+        let approach = approach.segment_id.clone();
+        let onward = next.segment_id.clone();
+        let depart = world.transport.reserved_legs(&approach)
+            .find(|r| r.id == reservation && r.leg.to == rouen).unwrap().starts;
+        let boarding = world.transport.reserved_legs(&onward)
+            .find(|r| r.id == reservation && r.leg.from == rouen).unwrap().starts;
+        world.advance_migrated_domains(depart - world.clock().snapshot().total_minutes, &BTreeMap::new()).unwrap();
+        assert!(world.transport.reserved_legs(&approach)
+            .any(|r| r.id == reservation && r.moving && r.leg.to == rouen));
+        world.transport.set_closed(&onward, true).unwrap();
+        world.advance_migrated_domains(boarding - world.clock().snapshot().total_minutes, &BTreeMap::new()).unwrap();
+        onward
+    }
+
+    #[test]
     fn carrier_settlement_skips_interrupted_dispatch_and_pays_only_the_onward_fare() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let (mut world, id, plan) = rail_lot(&bootstrap, "place:le_havre");
-        let first_stop = i64::from(plan.route().legs[0].profile.travel_minutes);
         let account = world.ledger.default_account(CARRIER).unwrap().account_id;
         let before = cash(&world, CARRIER);
         let first = world.dispatch_quoted_freight(id, plan.with_carrier_account(account)).unwrap();
-        world.transport.set_closed("rail_rouen_le_havre", true).unwrap();
-        world.advance_migrated_domains(first_stop, &BTreeMap::new()).unwrap();
-        assert!(matches!(world.freight.lots[&id].state, FreightState::Interrupted { .. }));
+        let closed = interrupt_rail_at_rouen(&mut world, first);
+        assert_eq!(world.freight.lots[&id].state, FreightState::Interrupted { place: "place:rouen".into() });
         assert!(world.freight.lots[&id].freight_centimes > 0);
         assert!(world.ledger.payment(&format!("transport:refund:{first}")).is_some());
         assert!(world.ledger.payment(&format!("transport:carrier:{first}")).is_none());
         assert_eq!(cash(&world, CARRIER), before);
 
         let mut world = restore(&bootstrap, &world);
-        world.transport.set_closed("rail_rouen_le_havre", false).unwrap();
+        world.transport.set_closed(&closed, false).unwrap();
         let onward = world.quote_freight(id, "place:le_havre", ModeSet::only(TransportMode::Rail)).unwrap();
         let arrival = onward.arrival_minute();
         let next = "firm:opening_paris_bakery";
@@ -1267,7 +1392,7 @@ mod tests {
         let account = world.ledger.default_account(next).unwrap().account_id;
         let second = world.dispatch_quoted_freight(id, onward.with_carrier_account(account)).unwrap();
         let paid = world.ledger.payment(&format!("transport:fare:{second}")).unwrap().amount;
-        world.advance_migrated_domains(arrival - first_stop, &BTreeMap::new()).unwrap();
+        world.advance_migrated_domains(arrival - world.clock().snapshot().total_minutes, &BTreeMap::new()).unwrap();
         let world = restore(&bootstrap, &world);
         assert_eq!(cash(&world, CARRIER), before);
         assert_eq!(cash(&world, next), next_before + paid);
@@ -1422,20 +1547,13 @@ mod tests {
     #[test]
     fn transport_freight_interruption_returns_untraveled_fare_and_one_lot_resumes_at_the_stop() {
         let bootstrap = WorldBootstrap::load().unwrap();
-        let mut world = bootstrap.create(FRANCE).unwrap();
-        let price = world.quote_stock(GOOD, 1000).unwrap().unit_centimes;
-        let id = world.buy_freight(GOOD, 1000, price).unwrap();
+        let (mut world, id, plan) = rail_lot(&bootstrap, "place:le_havre");
         let rail = ModeSet::only(TransportMode::Rail);
-        let plan = world.quote_freight(id, "place:le_havre", rail).unwrap();
-        let first = plan.route().legs[0].profile;
-        world.dispatch_freight(id, "place:le_havre", rail).unwrap();
-        world
-            .transport
-            .set_closed("rail_rouen_le_havre", true)
-            .unwrap();
-        world
-            .advance_migrated_domains(i64::from(first.travel_minutes), &BTreeMap::new())
-            .unwrap();
+        let traveled = world.quote_freight(id, "place:rouen", rail).unwrap();
+        assert!(traveled.route().legs.iter().map(|l| &l.segment_id).eq(
+            plan.route().legs.iter().take_while(|l| l.from != "place:rouen").map(|l| &l.segment_id)));
+        let reservation = world.dispatch_freight(id, "place:le_havre", rail).unwrap();
+        let closed = interrupt_rail_at_rouen(&mut world, reservation);
         let mut world = restore(&bootstrap, &world);
         let lot = &world.freight.lots[&id];
         assert_eq!(
@@ -1444,12 +1562,11 @@ mod tests {
                 place: "place:rouen".into()
             }
         );
-        assert_eq!(lot.freight_centimes, i64::from(first.cost_units));
+        assert_eq!(lot.freight_centimes, traveled.fare_centimes());
+        assert_eq!(world.ledger.payment(&format!("transport:refund:{reservation}")).unwrap().amount,
+            plan.fare_centimes() - traveled.fare_centimes());
         assert!(world.quote_freight(id, "place:le_havre", rail).is_err());
-        world
-            .transport
-            .set_closed("rail_rouen_le_havre", false)
-            .unwrap();
+        world.transport.set_closed(&closed, false).unwrap();
         let onward = world.quote_freight(id, "place:le_havre", rail).unwrap();
         assert_eq!(onward.route().from, "place:rouen");
         world.dispatch_freight(id, "place:le_havre", rail).unwrap();

@@ -34,7 +34,6 @@ pub(crate) struct View<'a> {
     pub size: [u32; 2],
     pub skin: &'a Skin,
     pub phase: f32,
-    pub readable: bool,
 }
 impl View<'_> {
     fn project(&self, ll: [f64; 2]) -> Option<[f32; 2]> {
@@ -44,7 +43,6 @@ impl View<'_> {
     }
     fn permitted(&self, a: &StrategicArmy) -> bool {
         self.world.military_counter_public(a)
-            && (self.readable || self.world.player_commands_government(&a.government))
     }
 }
 
@@ -60,6 +58,7 @@ pub(crate) struct Layer {
     hits: Vec<(Rect, Target)>,
     selected: Option<Target>,
     panel: Option<Rect>,
+    panel_layers: Vec<(Mesh, Ink)>,
     readings: report::Cache,
 }
 
@@ -137,6 +136,19 @@ fn place([x, y]: [f32; 2], lod: Lod, size: [u32; 2], blocked: &[Rect]) -> Option
 }
 
 impl Layer {
+    pub fn detach_projection(&mut self) {
+        self.hits.clear();
+    }
+
+    pub fn append_panel(&self, journal: &mut Vec<(Mesh, Ink)>) {
+        if self.panel.is_none() { return; }
+        for (layer, ink) in &self.panel_layers {
+            let mut mesh = Mesh::default();
+            mesh.append(layer);
+            journal.push((mesh, *ink));
+        }
+    }
+
     pub fn hide(&mut self) {
         self.hits.clear();
         self.readings.clear();
@@ -191,9 +203,7 @@ impl Layer {
             self.hide();
             return;
         };
-        if v.readable {
-            lines::draw(&v, &mut self.contours, under, water);
-        }
+        lines::draw(&v, &mut self.contours, under, water);
         let mut base = Mesh::default();
         let mut flags = Mesh::default();
         let mut blocked: Vec<_> = hud
@@ -204,7 +214,6 @@ impl Layer {
         let contact = v
             .world
             .staff_contact()
-            .filter(|_| v.readable || v.world.player_commands_land_battle())
             .filter(|_| SIDE.into_iter().all(|side| {
                 v.world.staff_force(side).is_none_or(|id| v.world.armies().get(id)
                     .is_some_and(|a| v.world.military_counter_public(a)))
@@ -273,7 +282,8 @@ impl Layer {
             .as_ref()
             .filter(|t| self.hits.iter().any(|(_, found)| found == *t))
         {
-            self.panel = report::draw(&v, target, journal, &mut self.readings);
+            self.panel_layers.clear();
+            self.panel = report::draw(&v, target, &mut self.panel_layers, &mut self.readings);
         } else {
             self.readings.clear();
             self.selected = None;

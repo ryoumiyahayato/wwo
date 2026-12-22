@@ -104,6 +104,7 @@ impl Host {
                 }else if page==HudPage::Relations&&self.hud.page!=HudPage::Relations{
                     self.emit(Request::Relations{verb:"open",id:""});
                 }
+                self.hud.contacts_open=false;
                 self.hud.page=page;self.hud.menu=HudMenu::None;
                 self.hud.market_map=false;
                 self.hud.market_search=None;
@@ -112,7 +113,7 @@ impl Host {
                 self.hud.market_offset=0;
                 self.details=false;self.country=None;self.search=None;
             }
-            HudCommand::PortraitAction(_,page)=>self.hud_action(HudCommand::Page(page)),
+            HudCommand::PortraitAction(i)=>self.hud_action(formal_ui::portrait_actions(self.native_session_active())[i].2),
             HudCommand::RelationDrawer(id)=>{
                 self.hud.market_offset=0;
                 self.emit(Request::Relations{verb:"drawer",id});
@@ -133,6 +134,10 @@ impl Host {
                 let id=self.state.session.as_ref().and_then(|s|s.activities.as_ref())
                     .and_then(|a|a.oral_work_action(revision)).map(str::to_owned);
                 if let Some(id)=id{self.emit(Request::Relations{verb:"work_action",id:&id});}
+            }
+            HudCommand::Contacts=>{
+                self.hud.contacts_open=!self.hud.contacts_open;
+                self.hud.market_offset=0;
             }
             HudCommand::OralReferral=>{
                 let id=self.state.session.as_ref().and_then(|s|s.character.as_ref())
@@ -461,7 +466,8 @@ impl Host {
         self.velocity = [0.; 2];
         if self.hud.reduce_opening_motion {
             self.focus = None;
-            self.camera.focus(target, mpp, self.size);
+            // Match the north-up endpoint of the animated opening flight.
+            self.camera.focus_at(target, mpp, [0.; 2], self.size);
         } else {
             self.focus = Some(Focus { start: Instant::now(), elapsed:Duration::ZERO, camera: self.camera.clone(), target, mpp });
         }

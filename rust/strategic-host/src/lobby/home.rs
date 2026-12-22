@@ -72,9 +72,9 @@ pub(super) fn draw(
     let p=skin1900::palette();
     skin1900::cover(panels,[0.,0.,rail,h]);
     let lip=layout.button(0)[1]-2.;
-    let size=(rail*0.64).min((lip-0.06*h)/0.8);
-    skin1900::emblem(panels,skin1900::current(),center,lip,size,0.8);
     let [x,_,width,_]=layout.button(0);
+    let size=(rail*0.64).min((lip-0.06*h)/0.8);
+    skin1900::emblem(panels,p.style,center,lip,size,0.8);
     panels.rect(x-5.,lip,width+10.,2.,p.gold);
     for end in [x-5.,x+width+5.] {diamond(panels,end,lip,3.*u,p.gold);}
     let [_,last,_,height]=layout.button(4);
@@ -84,12 +84,14 @@ pub(super) fn draw(
         let hover = command.is_some() && contains(area, cursor);
         let primary = index == 0 && ready;
         skin1900::button(panels,area,primary || hover,command.is_some());
-        let ink=if primary && !p.walnut {
+        let ink=if primary && p.style==skin1900::Style::Staff {
             wash(panels,[x+2.,y+2.,width-4.,height-4.],[235,211,160,255],[174,148,102,255]);
             p.shade
         }else if command.is_none() {p.muted} else {p.ivory};
         for end in [x + 23. * u, x + width - 23. * u] {
-            if p.walnut { diamond(panels,end,y+height*0.5,2.6*u,p.gold); }
+            if p.style==skin1900::Style::Walnut || (p.style==skin1900::Style::Enamel && primary) {
+                diamond(panels,end,y+height*0.5,2.6*u,p.gold);
+            }
             if hover { diamond(panels,end,y+height*0.5,5.*u,ink); }
         }
         let natural = skin.width(label, 1);

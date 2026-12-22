@@ -558,26 +558,6 @@ impl Directory {
 }
 
 impl Display<'_> {
-    pub fn loading(&self, status:&str, seconds:f32, aspect:f32) -> crate::ui::Layers {
-        use crate::ui::Ink;
-        let [w,h]=self.size.map(|n|n as f32);
-        let mut painting=Mesh::default();let mut shade=Mesh::default();let mut label=Mesh::default();let strip=Mesh::default();
-        let phase=seconds*std::f32::consts::TAU/36.;
-        self.painting(&mut painting,aspect,0.964+0.014*phase.cos(),[0.0096*phase.sin(),0.00456*(2.*phase).sin()]);
-        let p=palette();
-        shade.rect(0.,0.,w,h,[8,6,4,45]);
-        let n=shade.vertices.len();
-        shade.rect(0.,h-230.,w,230.,[p.shade[0],p.shade[1],p.shade[2],0]);
-        for v in &mut shade.vertices[n+2..] { v.color=p.shade; }
-        skin1900::loading_train(&mut shade,[40.,h-154.,111.,111.]);
-        self.skin.text(&mut label,"WWO · 1900",2,[178.,h-135.],w-295.,p.gold);
-        self.skin.text(&mut label,status,0,[178.,h-92.],w-295.,p.ivory);
-        crate::loading1900::draw(&mut shade,seconds,[w-63.,h-73.],1.36,[178.,h-50.,w-298.,3.]);
-        [(Mesh::default(),Ink::Solid),(Mesh::default(),Ink::Text),(Mesh::default(),Ink::Instrument),(Mesh::default(),Ink::ClockGears),
-         (Mesh::default(),Ink::HudArt),(Mesh::default(),Ink::HudText),
-         (painting,Ink::MenuArt),(shade,Ink::Solid),(strip,Ink::Loading),(Mesh::default(),Ink::Flag),
-         (Mesh::default(),Ink::HudArt),(Mesh::default(),Ink::Solid),(label,Ink::HudText)]
-    }
 
     fn painting(&self, mesh:&mut Mesh, aspect:f32, scale:f32, drift:[f32;2]) {
         let [w,h]=self.size.map(|n|n as f32);
@@ -592,6 +572,9 @@ impl Display<'_> {
         -> (crate::ui::Layers,Vec<Hit>)
     {
         use crate::ui::Ink;
+        if waiting || state.is_some_and(|s| s.loading || s.busy) {
+            return (cloud_cover(self.size, 1., CLOUD_HOLD), Vec::new());
+        }
         let [w,h]=self.size.map(|n|n as f32);
         let mut background=Mesh::default();
         let mut panels=Mesh::default();
@@ -600,7 +583,7 @@ impl Display<'_> {
         let mut text=Mesh::default();
         let mut flags=Mesh::default();
         let mut hits=Vec::new();
-        if !matches!(page, Page::Home | Page::Selection | Page::Cloud | Page::Prologue) {
+        if matches!(page, Page::Load | Page::Settings | Page::Themes) {
             self.painting(&mut background,themes.aspect,1.,[0.;2]);
             panels.rect(0.,0.,w,h,[3,5,5,75]);
         }
@@ -708,15 +691,18 @@ impl Display<'_> {
                 let heading=say("主题管理","Themes");
                 self.skin.text(&mut text,heading,1,[x+270.-self.skin.width(heading,1)*0.5,y+22.],300.,p.ivory);
                 for (i,(style,label)) in [(Style::Staff,say("A · 总参谋部","A · General Staff")),
-                    (Style::Walnut,say("B · 条约火漆","B · Treaty Seal"))].into_iter().enumerate(){
-                    let left=x+28.+i as f32*248.;
-                    let card=[left,y+68.,236.,167.];
+                    (Style::Walnut,say("B · 条约火漆","B · Treaty Seal")),
+                    (Style::Enamel,say("C · 皇家珐琅","C · Royal Enamel"))].into_iter().enumerate(){
+                    let left=x+28.+i as f32*165.;
+                    let card=[left,y+68.,154.,167.];
                     let chosen=style==skin1900::current();
-                    skin1900::button_state(&mut panels,card,chosen,true,contains(card,self.cursor));
-                    skin1900::emblem(&mut panels,style,left+118.,y+197.,118.,1.);
+                    skin1900::themed_button(&mut panels,card,style,false,true,contains(card,self.cursor));
+                    skin1900::emblem(&mut panels,style,left+77.,y+197.,118.,1.);
                     let color=if chosen{p.gold}else{p.ivory};
-                    self.skin.text(&mut text,label,0,[left+118.-self.skin.width(label,0)*0.5,y+201.],223.,color);
-                    if chosen {panels.rect(left+59.,y+231.,118.,3.,p.gold);}
+                    let scale=(144./self.skin.width(label,0)).min(1.);
+                    let span=self.skin.width(label,0)*scale;
+                    self.skin.text_scaled(&mut text,label,0,[left+77.-span*0.5,y+201.,span+1.],color,scale,false);
+                    if chosen {panels.rect(left+18.,y+231.,118.,3.,p.gold);}
                     hits.push(Hit{area:card,action:action(Command::InterfaceTheme(style))});
                 }
                 skin1900::rule(&mut panels,x+28.,y+254.,484.);
@@ -958,13 +944,14 @@ pub const CLOUD_OPEN_TIME: f32 = 2.75;
 pub const CLOUD_SCENE_CUT: f32 = 1.16;
 pub const CLOUD_DEPART_TIME: f32 = 0.81;
 pub const CLOUD_ARRIVE_TIME: f32 = 1.24;
+pub const CLOUD_HOLD: f32 = 0.45;
 
 pub fn ease_cloud(t: f32) -> f32 {
     let t = t.clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
 
-pub fn cloud_cover(size: [u32; 2], coverage: f32, travel: f32, _skin: &crate::formal_ui::Skin) -> crate::ui::Layers {
+pub fn cloud_cover(size: [u32; 2], coverage: f32, travel: f32) -> crate::ui::Layers {
     use crate::ui::Ink;
     let mut layers = std::array::from_fn(|_| (Mesh::default(), Ink::Solid));
     let [w, h] = size.map(|value| value as f32);
@@ -983,6 +970,19 @@ pub fn cloud_cover(size: [u32; 2], coverage: f32, travel: f32, _skin: &crate::fo
         layers[1].0.image([x, y, span.0, span.1], uv, [tint[0], tint[1], tint[2], alpha]);
     }
     layers
+}
+
+#[test]
+fn opening_cloud_holds_without_menu_art_then_clears() {
+    use crate::ui::Ink;
+    let hold = cloud_cover([1920, 1080], 1., CLOUD_HOLD);
+    assert!(matches!(hold[0].1, Ink::Solid));
+    assert!(hold[0].0.vertices.iter().all(|v| v.color[3] == 255));
+    assert!(matches!(hold[1].1, Ink::OpeningCloud));
+    assert_eq!(hold[1].0.vertices.len(), 12);
+    assert!(!hold.iter().any(|(_, ink)| matches!(ink, Ink::MenuArt)));
+    let clear = cloud_cover([1920, 1080], 0., 1.);
+    assert!(clear.iter().flat_map(|(m,_)| &m.vertices).all(|v| v.color[3] == 0));
 }
 
 pub(crate) fn action(command:Command)->Action {Action::Hud(formal_ui::Command::Lobby(command))}

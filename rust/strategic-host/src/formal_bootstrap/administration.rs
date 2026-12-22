@@ -85,7 +85,7 @@ impl InitialWorld {
     }
 
     pub(super) fn publish_market_status(&mut self, selected: Option<&str>, capture: bool) {
-        let view = selected.filter(|_| self.can_read_translated_records()).and_then(|_| self.player_quote_center())
+        let view = selected.and_then(|_| self.player_quote_center())
             .map(|observer| (observer, self.clock.snapshot().total_minutes / super::MINUTES_PER_HOUR));
         let mut book = self
             .administrative_market_book
@@ -141,8 +141,8 @@ impl InitialWorld {
             if let Some((_, _, unit)) = self.macro_economy.commodity_info(good) {
                 for (center, node) in &book.nodes {
                     if !book.readable.contains(&node.unit) { continue; }
-                    if let Some(q) = self.market_quote_snapshot(observer, center, good) {
-                        quotes.insert(center, Arc::new(q.district(unit)));
+                    if let Some((source, q)) = self.district_quote_snapshot(book, observer, center, good) {
+                        quotes.insert(center, (source, Arc::new(q.district(unit))));
                     }
                 }
             }
@@ -154,17 +154,17 @@ impl InitialWorld {
             .par_iter()
             .map(|(&id, (market_id, scope))| {
                 let node = &book.nodes[market_id];
-                let quote = quotes.get(market_id).cloned();
-                let commodity = match selected {
-                    None => CommodityState::Unselected,
-                    Some(good) if quote.is_some() => CommodityState::Quoted {
+                let report = quotes.get(market_id);
+                let commodity = match (selected, report) {
+                    (None, _) => CommodityState::Unselected,
+                    (Some(good), Some((source, _))) => CommodityState::Quoted {
                         commodity_id: good.into(),
-                        quote_ref: format!("{market_id}:{good}"),
+                        quote_ref: format!("{source}:{good}"),
                     },
-                    Some(good) if book.readable.contains(&node.unit) => CommodityState::NoQuote {
+                    (Some(good), None) if book.readable.contains(&node.unit) => CommodityState::NoQuote {
                         commodity_id: good.into(),
                     },
-                    Some(good) => CommodityState::NoCoverage {
+                    (Some(good), None) => CommodityState::NoCoverage {
                         commodity_id: good.into(),
                     },
                 };
@@ -176,7 +176,7 @@ impl InitialWorld {
                         market_id: market_id.clone(),
                         commodity,
                         observation: None,
-                        quote,
+                        quote: report.map(|(_, quote)| Arc::clone(quote)),
                         scope: Some(Arc::clone(scope)),
                         price_index_bp: node
                             .index

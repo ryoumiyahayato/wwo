@@ -399,6 +399,7 @@ pub struct Operations {
     visible: BTreeSet<u64>,
     events: BTreeSet<(i64, u64)>,
     freight_movement_revision: u64,
+    freight_booking_revision: u64,
     now: i64,
 }
 
@@ -442,7 +443,7 @@ impl Operations {
             for arc in arcs { incoming[arc.to].push((from, arc.segment)); }
         }
         let freight_catchments = Self::freight_catchments(sources, &network);
-        let mut operations = Self { aboard: vec![[0; 4]; network.segments.len()], calendars: (0..network.segments.len()).map(|_| CapacityCalendar::default()).collect(), network, freight_technology, state, incoming, trade_events: BTreeSet::new(), bulk_routes: Default::default(), bulk_trees: BTreeMap::new(), merchant_trees: BTreeMap::new(), fleet_limits: Vec::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
+        let mut operations = Self { aboard: vec![[0; 4]; network.segments.len()], calendars: (0..network.segments.len()).map(|_| CapacityCalendar::default()).collect(), network, freight_technology, state, incoming, trade_events: BTreeSet::new(), bulk_routes: Default::default(), bulk_trees: BTreeMap::new(), merchant_trees: BTreeMap::new(), fleet_limits: Vec::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, freight_booking_revision: 0, now };
         operations.restore_fleet(now)?;
         if operations.state.next_id == 0 {
             return Err(invalid("运输预约编号无效。"));
@@ -888,6 +889,9 @@ impl Operations {
         }
         if traffic.visible() { self.visible.insert(id); }
         let reservation = Reservation { plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false, intercepted_at: None };
+        if reservation.freight {
+            self.freight_booking_revision = self.freight_booking_revision.wrapping_add(1);
+        }
         if reservation.freight && status == Status::Moving {
             self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1);
         }
@@ -1260,6 +1264,15 @@ impl Operations {
     }
 
     pub(crate) fn freight_movement_revision(&self) -> u64 { self.freight_movement_revision }
+    pub(crate) fn freight_booking_revision(&self) -> u64 { self.freight_booking_revision }
+
+    /// The original leg duration survives interception. Capacity occupancy
+    /// may extend to the return event and cannot time a reversed animation.
+    pub(crate) fn active_freight_minutes(&self, id: u64) -> Option<i64> {
+        let r = self.state.reservations.get(&id)?;
+        let window = r.plan.windows.get(r.leg)?;
+        (r.freight && r.status.aboard()).then_some(window.ends - window.starts)
+    }
 
     pub(crate) fn reserved_legs(&self, segment: &str) -> impl Iterator<Item = ReservedLeg<'_>> {
         self.occupied.get(segment).into_iter().flatten().map(|&(id, index)| {
@@ -1412,6 +1425,7 @@ impl Operations {
         let window = r.plan.windows[r.leg];
         let returns = r.return_minute().expect("validated return event");
         if returns <= window.ends { return; }
+        if r.freight { self.freight_booking_revision = self.freight_booking_revision.wrapping_add(1); }
         let leg = &r.plan.route.legs[r.leg];
         let class = self.booking_class(&leg.segment_id, &leg.from, r.traffic);
         self.calendars[self.network.segment_ids[&leg.segment_id]]
@@ -1456,6 +1470,9 @@ impl Operations {
     fn release_edge(&mut self, edge: &str, id: u64, index: usize) {
         let Some(entries) = self.occupied.get_mut(edge) else { return };
         let Some(i) = entries.iter().position(|row| *row == (id, index)) else { return };
+        if self.state.reservations[&id].freight {
+            self.freight_booking_revision = self.freight_booking_revision.wrapping_add(1);
+        }
         entries.remove(i);
         if entries.is_empty() {
             self.occupied.remove(edge);
@@ -1784,6 +1801,27 @@ mod tests {
         assert_eq!(ops.quote(to, from, rail, 1, 0).unwrap().first_departure_minute(), clears);
         ops.advance(clears);
         assert_eq!(ops.occupied_units(edge), 0);
+    }
+
+    #[test]
+    fn logistics_backend_scheduled_freight_revision_tracks_only_committed_changes() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut ops = Operations::restore(bootstrap.sources(), 0, OperationsState::default()).unwrap();
+        let rail = ModeSet::only(TransportMode::Rail);
+        let plan = ops.quote_service("place:paris", "place:rouen", rail, 2, 1, Traffic::Trade).unwrap();
+        let start = ops.freight_booking_revision();
+        let id = ops.reserve_trade(plan.clone()).unwrap();
+        let reserved = ops.freight_booking_revision();
+        assert_ne!(start, reserved);
+        assert_eq!(ops.freight_movement_revision(), 0);
+        ops.stop(id).unwrap();
+        let stopped = ops.freight_booking_revision();
+        assert_ne!(reserved, stopped);
+        ops.finish(id);
+        assert!(ops.stop(id).is_err());
+        ops.advance(2);
+        assert!(ops.reserve_trade(plan).is_err());
+        assert_eq!(ops.freight_booking_revision(), stopped);
     }
 
     #[test]

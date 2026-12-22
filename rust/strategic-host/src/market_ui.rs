@@ -1,6 +1,6 @@
 use crate::{formal_ui::{Command,Display},overlay::Mesh,ui::{Action,Hit}};
 use serde::Deserialize;
-use wwo_map_lab::display_names as names;
+use wwo_map_lab::{display_currency::currency, display_names as names};
 
 pub(crate) const GOODS_GROUPS: [(&str, &str); 4] = [
     ("all", "全部"),
@@ -221,8 +221,8 @@ impl Display<'_> {
                         names::entity_or("places", &row.from, &row.from, self.skin.english()),
                         names::entity_or("places", &row.to, &row.to, self.skin.english())),0,[bx,yy],bw,theme.ivory);
                     self.skin.text(t,&format!("待发 {} · 在途 {} · 待领 {} · 已交付 {} · 已取消 {}",row.pending,row.transit,row.arrived,row.delivered,row.cancelled),0,[bx,yy+19.],bw,theme.muted);
-                    let paid=row.goods_amount.map_or_else(|| "货款未公开或未结算".into(),|amount|format!("已付货款 {amount} {}",row.currency));
-                    let delivery=if row.onsite {"现场交割".into()}else{format!("运费 {}",row.freight_amount)};
+                    let paid=row.goods_amount.map_or_else(|| "货款未公开或未结算".into(),|amount|format!("已付货款 {}",currency(&row.currency).amount(amount)));
+                    let delivery=if row.onsite {"现场交割".into()}else{format!("运费 {}",currency(&row.currency).amount(row.freight_amount))};
                     self.skin.text(t,&format!("{paid} · {delivery}"),0,[bx,yy+37.],bw-96.,theme.muted);
                     if let Some((index,collection))=v.collections.iter().enumerate().find(|(_,c)|c.order==row.id){
                         self.row(m,t,hits,[bx+bw-93.,yy+30.,93.,24.],&format!("提货 {}",collection.quantity),command("collect",index),false);
@@ -254,7 +254,8 @@ impl Display<'_> {
                     self.skin.text(t,&format!("{} 种报价商品 · {} 笔可见订单",list.len(),v.orders.len()),0,[bx,top],bw,theme.ivory);
                     top + 23.
                 };
-                for (i,label) in ["商品","生丁 / 单位","现有库存"].into_iter().enumerate(){
+                let price_label = format!("{} / 单位", currency(&v.polity).name);
+                for (i,label) in ["商品",price_label.as_str(),"现有库存"].into_iter().enumerate(){
                     self.skin.text(t,label,0,[bx+bw*[0.,0.41,0.73][i],header],bw*0.27,theme.muted);
                 }
                 let start = header + 24.;
@@ -311,7 +312,7 @@ impl Display<'_> {
             yy+=36.;
         }
         if let Some(offer)=&v.enterprise_offer {
-            self.skin.text(t,&format!("{} · {} 千克 · {} 生丁 / 千克",names::text(&offer.name, self.skin.english()),offer.stock,offer.price),
+            self.skin.text(t,&format!("{} · {} 千克 · {} / 千克",names::text(&offer.name, self.skin.english()),offer.stock,currency(&v.polity).amount(offer.price)),
                 0,[x,yy+4.],w-124.,theme.ivory);
             self.row(m,t,hits,[x+w-114.,yy,114.,29.],"购买 1 千克",
                 offer.affordable.then(||command("local_bread",0)).flatten(),false);
@@ -358,7 +359,8 @@ impl Display<'_> {
             self.row(m,t,hits,[left,y+342.,130.,30.],"采购货批",if ready{command("freight_buy",0)}else{None},false);
         }
         if let Some(amount)=q.amount {
-            self.skin.text(t,&format!("应付 {amount} {}",q.currency_name),1,[left+150.,y+238.],width-150.,theme.ivory);
+            let market = self.session.and_then(|s| s.market.as_ref()).map_or("", |m| m.polity.as_str());
+            self.skin.text(t,&format!("应付 {} {}",currency(market).number(amount),q.currency_name),1,[left+150.,y+238.],width-150.,theme.ivory);
             self.skin.text(t,&format!("交付 {} {}",format_quantity(q.quoted_quantity as i64,q.scale as i64),q.unit),0,[left,y+280.],width,theme.ivory);
             self.skin.text(t,if q.onsite{"现场交付后取得。"}else{"接受后预留资金；实际到货后取得物品。"},0,[left,y+307.],width,theme.muted);
         }else{self.skin.text(t,&names::text(&q.error, self.skin.english()),0,[left,y+280.],width,theme.muted);}
@@ -374,10 +376,11 @@ fn compact_amount(amount:f64)->String {
 
 fn location_prices(site:&MarketSite,unit:&str)->String {
     if site.pending_order > 0 { return format!("企业待交 {} 千克",site.pending_order); }
+    let money = currency(&site.unit);
     match (site.ask,site.bid) {
-        (Some(ask),Some(bid))=>format!("卖 {ask} · 收 {bid} 生丁 / {unit}"),
-        (Some(ask),None)=>format!("卖 {ask} 生丁 / {unit}"),
-        (None,Some(bid))=>format!("收 {bid} 生丁 / {unit}"),
+        (Some(ask),Some(bid))=>format!("卖 {} · 收 {} {} / {unit}",money.number(ask),money.number(bid),money.name),
+        (Some(ask),None)=>format!("卖 {} / {unit}",money.amount(ask)),
+        (None,Some(bid))=>format!("收 {} / {unit}",money.amount(bid)),
         _=>String::new(),
     }
 }

@@ -6,9 +6,9 @@ use glam::DVec3;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 use wwo_map_lab::{
-    formal_bootstrap::{economy_read::ShipmentStatus, freight::FreightState, InitialWorld},
+    formal_bootstrap::{freight::logistics::LogisticsMapSnapshot, InitialWorld},
     formal_clock::{ClockSnapshot, GameClock, MINUTES_PER_HOUR},
-    transport::{InterruptionCause, NodeKind, TransportMode, TransportNetwork},
+    transport::{NodeKind, TransportMode, TransportNetwork},
 };
 
 pub const MAX_VERTICES: usize = 24_576;
@@ -25,11 +25,46 @@ const EDGE: [u8; 4] = [27, 42, 48, 242];
 #[serde(rename_all = "snake_case")]
 pub enum Lod { Far, Middle, Near }
 impl Lod {
+    pub(crate) fn logistics(camera: &Camera) -> Self {
+        let metres = camera.mpp * camera::SCALE_TARGET_PIXELS;
+        if metres > 25_000. { Self::Far } else if metres >= 5_000. { Self::Middle } else { Self::Near }
+    }
     pub fn for_camera(camera: &Camera) -> Self {
         if camera.mpp >= 9_000. { Self::Far } else if camera.mpp >= 900. { Self::Middle } else { Self::Near }
     }
     pub fn marker_limit(self) -> usize { match self { Self::Far => 96, Self::Middle => 192, Self::Near => 384 } }
     pub fn cell_pixels(self) -> f64 { match self { Self::Far => 56., Self::Middle => 36., Self::Near => 22. } }
+}
+
+/// Moving and booked slots have different time horizons. Later legs in a
+/// booking must never inflate the present load or generate moving vehicles.
+#[derive(Default, Clone, Copy)]
+pub(crate) struct DirectionalLoad {
+    pub moving: [u64; 2],
+    pub booked: [u64; 2],
+}
+
+impl DirectionalLoad {
+    pub fn total(self) -> u64 { self.moving[0].saturating_add(self.moving[1]) }
+    pub fn add(&mut self, reverse: bool, moving: u64, booked: u64) {
+        let i = usize::from(reverse);
+        self.moving[i] = self.moving[i].saturating_add(moving);
+        self.booked[i] = self.booked[i].saturating_add(booked);
+    }
+}
+
+/// The snapshot is already scoped by actor and commodity. Never expand a
+/// visible segment back into all its underlying reservations here.
+pub(crate) fn logistics_loads(snapshot: &LogisticsMapSnapshot) -> BTreeMap<String, DirectionalLoad> {
+    let mut edges = BTreeMap::<String, DirectionalLoad>::new();
+    for flow in &snapshot.flows {
+        let Ok(i) = snapshot.edges.binary_search_by(|e| e.id.cmp(&flow.edge_id)) else { continue; };
+        let edge = &snapshot.edges[i];
+        let reverse = flow.from == edge.to && flow.to == edge.from;
+        if !reverse && (flow.from != edge.from || flow.to != edge.to) { continue; }
+        edges.entry(flow.edge_id.clone()).or_default().add(reverse, flow.moving_slots, flow.booked_slots);
+    }
+    edges
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize)]
@@ -207,20 +242,13 @@ struct Snapshot {
     warnings: BTreeMap<(String, WarningReason), Vec<String>>,
 }
 
-#[derive(PartialEq)]
-struct SnapshotKey {
-    minute: i64,
-    movement: u64,
-    access: u64,
-    good: Option<String>,
-}
-
 pub struct State {
     geometry: BTreeMap<String, RouteGeometry>,
     geometry_day: i64,
     place_names: PlaceNames,
     snapshot: Snapshot,
-    key: Option<SnapshotKey>,
+    revision: Option<u64>,
+    mesh_revision: u64,
     view: Option<(Camera, [u32; 2])>,
     frame: Frame,
     mesh: Mesh,
@@ -232,39 +260,62 @@ impl State {
         let date = arrival_date(world.clock().snapshot().total_minutes).expect("valid world clock");
         for path in geometry.values_mut() { path.select_date(&date); }
         Ok(Self { geometry, geometry_day: world.clock().current_day(), place_names: PlaceNames::new(world)?, snapshot: Snapshot::default(),
-            key: None, view: None, frame: Frame::default(), mesh: Mesh::default() })
+            revision: None, mesh_revision: 0, view: None, frame: Frame::default(), mesh: Mesh::default() })
     }
 
     #[cfg(test)]
     pub fn update(&mut self, world: &InitialWorld, camera: &Camera, size: [u32; 2]) {
-        self.update_map(world,camera,size,None);
+        use wwo_map_lab::formal_bootstrap::freight::logistics::*;
+        let data = world.logistics_map_snapshot(ViewerScope::DebugGlobal, LogisticsQuery {good:world.administration().commodity_id()}).unwrap();
+        self.update_map(world,&data,camera,size,None);
     }
 
-    /// No simulation mutation, booking, route search or full-world serialization.
-    /// Lot metadata is refreshed only at a world-minute/access change.
-    pub fn update_map(&mut self, world: &InitialWorld, camera: &Camera, size: [u32; 2], scene: Option<&crate::transport_scene::TransportScene>) {
-        if self.geometry_day != world.clock().current_day() {
-            let date = arrival_date(world.clock().snapshot().total_minutes).expect("valid world clock");
-            for path in self.geometry.values_mut() { path.select_date(&date); }
-            self.geometry_day = world.clock().current_day();
-        }
+    pub fn update_map(&mut self, world: &InitialWorld, data: &LogisticsMapSnapshot,
+        camera: &Camera, size: [u32; 2], scene: Option<&crate::transport_scene::TransportScene>) {
         let minute = world.clock().snapshot().total_minutes;
-        let movement = world.freight_movement_revision();
-        let access = world.transport().availability_revision();
-        let good = world.administration().commodity_id();
-        let changed = self.key.as_ref().is_none_or(|key|
-            key.minute != minute || key.movement != movement || key.access != access || key.good.as_deref() != good);
-        if changed {
-            self.snapshot = capture(world, &self.geometry, &self.place_names, good);
-            self.key = Some(SnapshotKey { minute, movement, access, good: good.map(str::to_owned) });
+        let day = world.clock().current_day();
+        if self.geometry_day != day {
+            let date = arrival_date(minute).expect("valid world clock");
+            for path in self.geometry.values_mut() { path.select_date(&date); }
+            self.geometry_day = day;
+            self.view = None;
         }
-        if !changed && self.view.as_ref().is_some_and(|(view, viewport)| view == camera && *viewport == size) { return; }
+        if self.revision != Some(data.revision) {
+            self.snapshot = capture(world, data, &self.geometry, &self.place_names);
+            self.revision = Some(data.revision);
+            self.view = None;
+        }
+        if self.snapshot.minute == minute && self.view.as_ref().is_some_and(|(c,s)| c == camera && *s == size) {return;}
+        self.mesh_revision = self.mesh_revision.wrapping_add(1);
+        self.snapshot.minute = minute;
         self.view = Some((camera.clone(), size));
+        let alpha = crate::transport_ribbons::logistics_opacity(camera.mpp);
+        if alpha <= 0.01 {
+            self.mesh = Mesh::default();
+            self.frame = Frame::default();
+            return;
+        }
         (self.mesh, self.frame) = project_map(&self.snapshot, &self.geometry, camera, size, scene);
+        for v in &mut self.mesh.vertices {v.color[3] = (f64::from(v.color[3])*alpha).round() as u8;}
     }
 
     pub fn mesh(&self) -> &Mesh { &self.mesh }
+    pub(crate) fn mesh_revision(&self) -> u64 { self.mesh_revision }
     pub fn frame(&self) -> &Frame { &self.frame }
+    /// The static fallback belongs to one registered segment, even when a
+    /// dated corridor currently supersedes its endpoint record.
+    pub(crate) fn registered_links(&self) -> impl Iterator<Item = (&str, [[f64; 2]; 2])> {
+        self.geometry.values().filter_map(|g| {
+            if g.mode == TransportMode::Shipping { return None; }
+            let points = if g.evidence == GeometryEvidence::RegisteredEndpoints {
+                &g.points
+            } else {
+                &g.historical.as_ref().filter(|h|h.evidence == GeometryEvidence::RegisteredEndpoints)?.points
+            };
+            Some((g.segment_id.as_str(), points.as_slice().try_into().ok()?))
+        })
+    }
+    #[cfg(test)]
     pub fn geometry(&self) -> impl Iterator<Item = &RouteGeometry> { self.geometry.values() }
     pub fn hit_test(&self, cursor: [f64; 2]) -> Option<&Marker> {
         if cursor.iter().any(|x| !x.is_finite()) { return None; }
@@ -340,109 +391,37 @@ fn arrival_date(minute: i64) -> Option<String> {
     Some(format!("{:04}-{:02}-{:02}", date.year, date.month, date.day))
 }
 
-fn endpoint_pair<'a>(from: &'a str, to: &'a str) -> (&'a str, &'a str) {
-    if from <= to { (from, to) } else { (to, from) }
-}
-
-fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, names: &PlaceNames, good: Option<&str>) -> Snapshot {
-    let network = world.transport();
-    let economy = world.macro_economy();
-    let mut metadata = BTreeMap::new();
-    for row in world.trade_shipments().filter(|row| matches!(row.status, ShipmentStatus::InTransit | ShipmentStatus::Returning)) {
-        let lot = row.shipment;
-        let Some(carriage) = &lot.carriage else { continue; };
-        if good.is_some_and(|good| good != lot.commodity) { continue; }
-        let (origin, destination) = carriage.centers.as_ref().map(|[a,b]| (a.as_str(),b.as_str()))
-            .unwrap_or_else(|| (network.area_node(&lot.origin).unwrap_or(&lot.origin), network.area_node(&lot.destination).unwrap_or(&lot.destination)));
-        let (label, _, unit) = economy.commodity_info(&lot.commodity).unwrap_or(("货物（品名未登记）", "", ""));
-        let rerouted = network.routing_node(origin).zip(network.routing_node(&carriage.from)).is_some_and(|(a,b)| a != b);
-        metadata.insert(carriage.reservation, CargoInfo { reservation_id: carriage.reservation,
-            lot_id: Some(lot.id.clone()), commodity_id: Some(lot.commodity.clone()),
-            goods_name_zh: chinese_name(label, "货物（品名未登记）"),
-            origin_name_zh: names.label(world, origin, "出发地点（资料未覆盖）"),
-            destination_name_zh: names.label(world, destination, "到达地点（资料未覆盖）"),
-            quantity: lot.units.is_finite().then_some(lot.units), quantity_unit_zh: Some(unit.to_owned()),
-            arrival_minute: row.arrival_minute, arrival_date: row.arrival_minute.and_then(arrival_date),
-            returning: row.status == ShipmentStatus::Returning,
-            rerouted, blocked_alternative_segments: Vec::new(), endpoints_are_leg_only: false });
+fn capture(world: &InitialWorld, data: &LogisticsMapSnapshot,
+    geometry: &BTreeMap<String, RouteGeometry>, names: &PlaceNames) -> Snapshot {
+    let mut snapshot = Snapshot {minute:world.clock().snapshot().total_minutes,
+        moving_count:data.cargo.len(), ..Default::default()};
+    for (id,targets) in &data.naval_blocks {
+        snapshot.warnings.insert((id.clone(),WarningReason::NavalBlockade),targets.clone());
     }
-    for lot in world.freight_lots() {
-        let FreightState::InTransit { reservation_id, destination } = &lot.state else { continue; };
-        if good.is_some_and(|good| good != lot.good) { continue; }
-        let (label, _, unit) = economy.commodity_info(&lot.good).unwrap_or(("货物（品名未登记）", "", ""));
-        metadata.insert(*reservation_id, CargoInfo { reservation_id: *reservation_id,
-            lot_id: Some(format!("owned:{}", lot.id)), commodity_id: Some(lot.good.clone()),
-            goods_name_zh: chinese_name(label, "货物（品名未登记）"),
-            origin_name_zh: names.label(world, &lot.origin, "出发地点（资料未覆盖）"),
-            destination_name_zh: names.label(world, destination, "到达地点（资料未覆盖）"),
-            quantity: Some(lot.quantity_milli as f64 / 1000.), quantity_unit_zh: Some(unit.to_owned()),
-            arrival_minute: None, arrival_date: None, returning: false, rerouted: false,
-            blocked_alternative_segments: Vec::new(), endpoints_are_leg_only: false });
+    for id in &data.blocked {
+        snapshot.warnings.insert((id.clone(),WarningReason::TransportBlockade),Vec::new());
     }
-    let mut snapshot = Snapshot { minute: world.clock().snapshot().total_minutes, ..Snapshot::default() };
-    // Read derived authoritative naval access, even when no cargo can enter a lane.
-    // Neutral cargo may still use a lane blocked for another government.
-    let targets: BTreeSet<_> = world.naval_fleets().values().filter_map(|fleet| fleet.blockade_target.as_deref()).collect();
-    for path in geometry.values() {
-        if path.mode == TransportMode::Shipping {
-            let targets: Vec<_> = targets.iter().filter(|target| !network.sea_access_for(target, &path.segment_id)).map(|target| (*target).to_owned()).collect();
-            if !targets.is_empty() { snapshot.warnings.insert((path.segment_id.clone(), WarningReason::NavalBlockade), targets); }
+    for row in &data.cargo {
+        if !geometry.get(&row.edge).is_some_and(|g|VehicleKind::for_mode(g.mode).is_some()) {
+            snapshot.unsupported += 1;
+            continue;
         }
-        if network.availability(&path.segment_id).is_some_and(|access| access.cause == Some(InterruptionCause::Blockade)) {
-            snapshot.warnings.entry((path.segment_id.clone(), WarningReason::TransportBlockade)).or_default();
+        let (label,_,unit) = world.macro_economy().commodity_info(&row.good).unwrap_or(("货物","",""));
+        let mut destination = names.label(world,&row.destination,"到达站");
+        if row.returning {destination.push_str("（返航）");}
+        let info = CargoInfo { reservation_id:row.reservation, lot_id:Some(row.lot.clone()),
+            commodity_id:Some(row.good.clone()), goods_name_zh:chinese_name(label,"货物"),
+            origin_name_zh:names.label(world,&row.origin,"出发站"),destination_name_zh:destination,
+            quantity:Some(row.quantity),quantity_unit_zh:Some(unit.into()),arrival_minute:Some(row.arrival),
+            arrival_date:arrival_date(row.arrival),returning:row.returning,rerouted:row.rerouted,
+            blocked_alternative_segments:row.detours.clone(),endpoints_are_leg_only:false };
+        if row.rerouted {
+            let reason = if row.detours.is_empty() { WarningReason::RebookedAfterInterruption } else { WarningReason::DetourAroundBlockade };
+            snapshot.warnings.entry((row.edge.clone(),reason)).or_default();
         }
+        snapshot.cargo.push(MovingCargo { segment_id:row.edge.clone(), reversed:row.reversed, starts:row.starts, ends:row.ends,
+            return_progress:None, load_units:row.load, info });
     }
-    let mut blocked = BTreeMap::<_, Vec<_>>::new();
-    for edge in snapshot.warnings.keys().filter(|(_,reason)| *reason == WarningReason::NavalBlockade)
-        .filter_map(|(id,_)| network.segment(id)) {
-        blocked.entry(endpoint_pair(&edge.from, &edge.to)).or_default().push(edge);
-    }
-    let mut seen = BTreeSet::new();
-    for id in world.moving_transport_segments() {
-        let Some(edge) = network.segment(id) else { continue; };
-        // Only current moving freight legs: no future-leg copies or nested scans
-        // over the entire shipment list for every transport segment.
-        for row in world.economic_transport_on(id) {
-            let id = edge.id.as_str();
-            if !seen.insert(row.reservation_id) { continue; }
-            if good.is_some() && !metadata.contains_key(&row.reservation_id) { continue; }
-            snapshot.moving_count += 1;
-            if VehicleKind::for_mode(edge.mode).is_none() || !geometry.contains_key(id) {
-                snapshot.unsupported += 1;
-                continue;
-            }
-            let mut info = metadata.remove(&row.reservation_id).unwrap_or_else(|| CargoInfo {
-                reservation_id: row.reservation_id, lot_id: None, commodity_id: None,
-                goods_name_zh: "货物（品名未公开）".into(),
-                origin_name_zh: names.label(world, row.from, "出发站（资料未覆盖）"),
-                destination_name_zh: names.label(world, row.to, "到达站（资料未覆盖）"),
-                quantity: None, quantity_unit_zh: None, arrival_minute: None, arrival_date: None, returning: false,
-                rerouted: false, blocked_alternative_segments: Vec::new(), endpoints_are_leg_only: true,
-            });
-            info.arrival_minute = Some(row.arrival_minute);
-            info.arrival_date = arrival_date(row.arrival_minute);
-            info.returning = row.return_progress.is_some();
-            if info.returning {
-                info.destination_name_zh = format!("{}（返航）", names.label(world, row.to, "返航港"));
-            }
-            if edge.mode == TransportMode::Shipping {
-                info.blocked_alternative_segments = blocked.get(&endpoint_pair(&edge.from, &edge.to))
-                    .into_iter().flatten()
-                    .filter(|other| other.profile.travel_minutes < edge.profile.travel_minutes
-                        && world.freight_naval_route_blocked(row.reservation_id, &other.id))
-                    .map(|other| other.id.clone()).collect();
-            }
-            if !info.blocked_alternative_segments.is_empty() {
-                info.rerouted = true;
-                snapshot.warnings.entry((id.into(), WarningReason::DetourAroundBlockade)).or_default();
-            } else if info.rerouted {
-                snapshot.warnings.entry((id.into(), WarningReason::RebookedAfterInterruption)).or_default();
-            }
-            snapshot.cargo.push(MovingCargo { segment_id: id.into(), reversed: edge.from != row.from,
-                starts: row.starts, ends: row.ends, return_progress: row.return_progress, load_units: row.load_units, info });
-        }
-    }
-    snapshot.cargo.sort_by_key(|cargo| cargo.info.reservation_id);
     snapshot
 }
 
@@ -453,7 +432,10 @@ pub(crate) fn load_geometry(network: &TransportNetwork) -> io::Result<BTreeMap<S
     let opening = network.map_geometry()?;
     let sea: Vec<SeaRecord> = serde_json::from_slice(include_bytes!("../../../data/world_map/shipping_geometry.json"))?;
     let mut geometries = BTreeMap::new();
-    for edge in network.segments().filter(|edge| VehicleKind::for_mode(edge.mode).is_some()) {
+    // Handling can join two separate registered sites. Polyline rejects
+    // coincident endpoints. VehicleKind still excludes all port transfers.
+    for edge in network.segments().filter(|edge| edge.mode == TransportMode::PortTransfer
+        || VehicleKind::for_mode(edge.mode).is_some()) {
         let (points, evidence) = if let Some(track) = opening.tracks.get(&edge.id) {
             let evidence = if edge.mode == TransportMode::Shipping { GeometryEvidence::EstimatedSeaTrack }
                 else { GeometryEvidence::EstimatedCorridor };
@@ -623,7 +605,7 @@ fn project(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, came
 
 fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, camera: &Camera, size: [u32;2],
     scene: Option<&crate::transport_scene::TransportScene>) -> (Mesh, Frame) {
-    let lod = Lod::for_camera(camera);
+    let lod = if scene.is_some() { Lod::logistics(camera) } else { Lod::for_camera(camera) };
     let mut frame = Frame { minute: snapshot.minute, lod,
         stats: Stats { moving_cargo: snapshot.moving_count, unsupported_or_unmapped: snapshot.unsupported,
             blocked_segments: snapshot.warnings.keys().filter(|(_,reason)| matches!(reason, WarningReason::NavalBlockade | WarningReason::TransportBlockade)).count(),
@@ -1020,20 +1002,35 @@ mod tests {
         let mut world=bootstrap.create("british_isles_1900").unwrap();
         let price=world.quote_stock("coal",1).unwrap().unit_centimes;
         let lot=world.buy_freight("coal",1,price).unwrap();
-        world.apply_diplomatic_order(DiplomaticOrder {id:"wave9_overlay_war".into(),issuer:FR.into(),counterparty:UK.into(),decision:DiplomaticAction::DeclareWar}).unwrap();
         world.deploy_naval_fleet(FR,"fleet:french_mediterranean","sea:018","suez").unwrap();
         let arrival=world.naval_fleets()["fleet:french_mediterranean"].voyage.as_ref().unwrap().arrival_day;
-        world.set_naval_blockade(FR,"fleet:french_mediterranean",Some(UK)).unwrap();
         for _ in 0..arrival {world.advance_migrated_domains(MINUTES_PER_DAY,&BTreeMap::new()).unwrap();}
-        // Exercise the sea diversion deliberately; an unrestricted quote may
-        // legitimately find an unrelated continental rail alternative.
+        // Hold third-port connections fixed for both quotes. The two parallel
+        // London–Bombay services stay physically open throughout the test.
+        let direct = world.transport().segment("sea:010").unwrap();
+        let cape = world.transport().segment("shipping_cape_bombay").unwrap();
+        assert_eq!((&direct.from, &direct.to), (&cape.from, &cape.to));
+        assert!(direct.profile.travel_minutes < cape.profile.travel_minutes);
+        let alternatives: Vec<_> = world.transport().segments().filter(|edge|
+            edge.mode == TransportMode::Shipping && edge.id != direct.id && edge.id != cape.id
+                && (edge.from == direct.from || edge.to == direct.from))
+            .map(|edge| (edge.id.clone(), edge.profile.capacity_units)).collect();
+        for (edge, capacity) in alternatives { world.set_segment_access(&edge, false, capacity).unwrap(); }
+        world.apply_diplomatic_order(DiplomaticOrder {id:"wave9_overlay_war".into(),issuer:FR.into(),counterparty:UK.into(),decision:DiplomaticAction::DeclareWar}).unwrap();
         let sea=ModeSet::only(TransportMode::Shipping).with(TransportMode::PortTransfer);
+        let original=world.quote_freight(lot,"water:cshapes_gw_750:bombay",sea).unwrap();
+        assert!(original.route().legs.iter().any(|leg|leg.segment_id=="sea:010"),"{:?}",original.route().legs);
+        world.set_naval_blockade(FR,"fleet:french_mediterranean",Some(UK)).unwrap();
+        assert_eq!(world.sea_control(UK,"suez"),wwo_map_lab::formal_bootstrap::navy::SeaControl::EnemyControl);
+        assert!(!world.transport().sea_access_for(UK,"sea:010"));
+        assert!(world.transport().sea_access_for(UK,"shipping_cape_bombay"));
         let plan=world.quote_freight(lot,"water:cshapes_gw_750:bombay",sea).unwrap();
-        assert!(plan.route().legs.iter().any(|leg|leg.segment_id=="shipping_cape_bombay"));
+        assert!(plan.route().legs.iter().any(|leg|leg.segment_id=="shipping_cape_bombay"),"{:?}",plan.route().legs);
         let reservation=world.dispatch_quoted_freight(lot,plan).unwrap();
         let starts=world.transport_economy("shipping_cape_bombay").unwrap().reservations.into_iter().find(|row|row.reservation_id==reservation).unwrap().starts;
         world.advance_migrated_domains(starts-world.clock().snapshot().total_minutes,&BTreeMap::new()).unwrap();
         assert!(world.freight_naval_route_blocked(reservation,"sea:010"));
+        world.select_administrative_commodity("coal");
         // The binary crate uses public observations; complete native snapshot
         // equality is separately asserted in the library's read-interface test.
         let observe=|world:&InitialWorld| serde_json::json!({

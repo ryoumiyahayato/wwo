@@ -141,7 +141,8 @@ impl Host {
             && !self.hud.market_map && self.population_debug.is_none()
     }
     pub(super) fn gameplay_modal(&self) -> bool {
-        !self.observing() && self.written_world().is_some_and(|w| self.hud.desk.pending(w).is_some())
+        !self.observing() && self.written_world().map_or_else(
+            || self.native_session_active() && self.hud.desk.modal.get(), |w| self.hud.desk.pending(w).is_some())
     }
     pub(super) fn hud_clock_hit(&self) -> bool {
         !(self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != Drawer::Closed
@@ -157,6 +158,11 @@ impl Host {
         self.velocity=[0.;2];
     }
     pub(super) fn dismiss_gameplay(&mut self) {
+        if self.hud.desk.drawer == Drawer::Commerce {
+            let back = self.hud.desk.commerce_back();
+            self.gameplay_action(back);
+            return;
+        }
         let desk = &mut self.hud.desk;
         if desk.operations.dismiss() || desk.briefings.dismiss()
             || desk.operations.dismiss_detail(desk.drawer) || std::mem::take(&mut desk.select_cession) {
@@ -182,6 +188,16 @@ impl Host {
         self.stop_map_drag();self.dirty=true;
         true
     }
+    #[cfg(windows)]
+    pub(super) fn open_commerce_lot(&mut self, id: u64) {
+        if self.observing() || self.gameplay_modal()
+            || self.written_world().is_none() { return; }
+        if self.hud.desk.drawer != Drawer::Commerce {
+            self.gameplay_action(Control::Open(Drawer::Commerce));
+        }
+        self.gameplay_action(Control::Commerce(gameplay::commerce::Order::Quote(id)));
+    }
+
     pub(super) fn gameplay_action(&mut self, control: Control) {
         self.stop_map_drag();
         if matches!(control, Control::Open(_) | Control::FocusCrisis) {
@@ -207,10 +223,25 @@ impl Host {
         let Some(native) = self.config.native.as_mut() else {
             return Ok(());
         };
-        let Some(w) = native.active_world_mut() else {
-            return Ok(());
-        };
         let desk = &mut self.hud.desk;
+        // Navigation never mutates the world. Accept it even while a step owns the simulation.
+        if let Control::Open(d) = control {
+            if !self.state.session.as_ref().is_some_and(|session| !session.observer) { return Ok(()); }
+            self.country = None;
+            self.country_click = None;
+            self.details = false;
+            self.hud.messages = false;
+            self.search = None;
+            self.hud.market_map = false;
+            self.transport_detail = None;
+            desk.open(if desk.drawer == d { Drawer::Closed } else { d });
+            return Ok(());
+        }
+        if native.settling_day() {
+            self.feedback = self.skin.choose("正在更新资料，请稍后重试。", "Updating records. Please try again.").into();
+            return Err(std::io::Error::new(std::io::ErrorKind::WouldBlock, self.feedback.clone()));
+        }
+        let Some(w) = native.active_world_mut() else { return Ok(()); };
         let gov = gameplay::owner(w);
         let invalid = |s| std::io::Error::other(s);
         // Personal orders never pass through diplomatic credentials or treaty
@@ -224,6 +255,14 @@ impl Host {
         }
         let mut locate=None;
         match control {
+            Control::Commerce(order) => {
+                if desk.drawer != Drawer::Commerce { return Ok(()); }
+                if let gameplay::commerce::Order::Reroute(id) = order {
+                    self.start_logistics_reroute(id);
+                    return Ok(());
+                }
+                gameplay::commerce::apply(order, desk, w)?;
+            }
             Control::Operations(c) => {
                 gameplay::operations::apply(c, desk, w, self.hud.reduce_opening_motion)?;
                 if desk.operations.military.is_some() {
@@ -231,7 +270,8 @@ impl Host {
                 }
             }
             Control::Briefings(c) => locate=gameplay::briefings::apply(c,desk,w,&self.world)?,
-            Control::Open(_) | Control::FocusCrisis => {
+            Control::Open(_) => unreachable!(),
+            Control::FocusCrisis => {
                 self.country = None;
                 self.country_click = None;
                 self.details = false;
@@ -239,11 +279,7 @@ impl Host {
                 self.search = None;
                 self.hud.market_map = false;
                 self.transport_detail = None;
-                if let Control::Open(d) = control {
-                    desk.open(if desk.drawer == d { Drawer::Closed } else { d });
-                } else {
-                    locate = gameplay::briefings::focus_active(desk, w, &self.world);
-                }
+                locate = gameplay::briefings::focus_active(desk, w, &self.world);
             }
             Control::Category(i) => {
                 desk.category = i;
@@ -368,10 +404,13 @@ impl Host {
                 | Control::Research(_)
                 | Control::Operations(_)
                 | Control::Briefings(_)
+                | Control::Commerce(gameplay::commerce::Order::Sell(..) | gameplay::commerce::Order::Register)
         ) {
             w.refresh_administrative_markets();
             native.update_view(&mut self.state)?;
             self.thematic.invalidate();
+            self.logistics.invalidate();
+            self.logistics_ui.invalidate_detail();
             self.last_palette=None;
         }
         if let Some(point)=locate {self.locate(point,self.camera.mpp.min(1500.));}

@@ -371,6 +371,11 @@ impl Panel {
         let layout = Layout::new(area);
         let market = &self.market;
         let chart = &market.chart;
+        let money = wwo_map_lab::display_currency::currency(match &chart.scope {
+            Scope::World => "country_fra",
+            Scope::Polity(unit) | Scope::Center(_, unit) => unit,
+        });
+        let denomination = if ui.skin.english() { money.symbol } else { money.name };
         let active_scope = match chart.scope { Scope::World => 0, Scope::Polity(_) => 1, Scope::Center(..) => 2 };
         for (i, label) in SCOPES.into_iter().enumerate() {
             ui.button(label, layout.tools[i], active_scope == i);
@@ -387,7 +392,7 @@ impl Panel {
         self.max_scroll.set(limit);
         let labels = [
             format!("{} {}", ui.word(("商品", "Name")), rows.len()),
-            ui.word(("报价", "Quote")).into(),
+            denomination.to_owned(),
             ui.word(("涨跌幅", "Move")).into(),
             ui.word(("缺口", "Gap")).into(),
         ];
@@ -399,7 +404,7 @@ impl Panel {
         ui.fill.shape(&[[arrow_x - 4., arrow_y - d], [arrow_x + 4., arrow_y - d], [arrow_x, arrow_y + d]], theme.gold);
         for (i, row) in rows.iter().skip(first).take(visible).enumerate() {
             let top = y + (i + 1) as f32 * ROW_H;
-            let cells = [row.name.clone(), format!("{:.2}", row.price),
+            let cells = [row.name.clone(), price(money.average(row.price)),
                 format!("{:+.2}%", row.change as f64 / 100.),
                 row.gap.map_or_else(|| "—".to_owned(), |gap| format!("{:.2}%", gap * 100.))];
             ui.row(&cells, &COLUMNS, [x, top, w - 7., ROW_H], false);
@@ -430,14 +435,14 @@ impl Panel {
             ui.word(("VWAP  ·  选「本地」看完整 K 线", "VWAP  ·  Local for full candles"))
         } else { "OHLC" };
         let title = format!("{basis}  ·  {}  ·  {}  ·  {} / {}    {} {}",
-            chart.scope.label(world, ui.skin.english()), row.name, ui.word(("生丁", "c")), unit,
-            ui.word(("目录基价", "Base")), row.base);
+            chart.scope.label(world, ui.skin.english()), row.name, denomination, unit,
+            ui.word(("目录基价", "Base")), money.number(row.base));
         ui.market_note(&title, [x, y + 3., w, 21.], theme.gold);
         if h < 220. {
             ui.label(("请放大窗口", "Enlarge window"), [x, y + 30., w, 20.], theme.muted);
             return;
         }
-        draw_candles(ui, layout.plot, &bars[window], chart.selected_day, unit, aggregate && chart.period == Period::Day);
+        draw_candles(ui, layout.plot, &bars[window], chart.selected_day, unit, aggregate && chart.period == Period::Day, money);
     }
 }
 
@@ -454,7 +459,8 @@ fn date_label(day: i64) -> String {
 }
 
 fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle],
-    selected: Option<i64>, unit: &str, vwap_line: bool) {
+    selected: Option<i64>, unit: &str, vwap_line: bool, money: wwo_map_lab::display_currency::Currency) {
+    let display_price = |v| price(money.average(v));
     let theme = palette();
     let left = x + 6.;
     let width = w - 90.;
@@ -474,11 +480,11 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
     let mut label = date_label(current.start);
     if current.end > current.start { label += &format!(" - {}", date_label(current.end)); }
     let detail = match (current.bar, current.vwap) {
-        (_, Some(vwap)) => format!("{label}   VWAP {}   {} {} {unit}", price(vwap),
+        (_, Some(vwap)) => format!("{label}   VWAP {}   {} {} {unit}", display_price(vwap),
             ui.word(("量", "V")), magnitude(current.volume, ui.skin)),
         (Some(bar), None) => format!("{label}   {} {}   {} {}   {} {}   {} {}   {} {} {unit}",
-            ui.word(("开", "O")), price(bar.open), ui.word(("高", "H")), price(bar.high),
-            ui.word(("低", "L")), price(bar.low), ui.word(("收", "C")), price(bar.close),
+            ui.word(("开", "O")), display_price(bar.open), ui.word(("高", "H")), display_price(bar.high),
+            ui.word(("低", "L")), display_price(bar.low), ui.word(("收", "C")), display_price(bar.close),
             ui.word(("量", "V")), magnitude(current.volume, ui.skin)),
         (None, None) if current.volume > 0. => format!("{label}   {}   {} {} {unit}",
             ui.word(("缺成交额", "Turnover unavailable")), ui.word(("量", "V")), magnitude(current.volume, ui.skin)),
@@ -524,7 +530,7 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
         ui.fill.rect(left, top + (split - top) * i as f32 / 4., width, 1., theme.line);
     }
     let axis_label = |ui: &mut Surface<'_>, label, value, at, color| {
-        ui.market_note(&format!("{} {}", ui.word(label), price(value)), [axis, at, 76., 18.], color);
+        ui.market_note(&format!("{} {}", ui.word(label), display_price(value)), [axis, at, 76., 18.], color);
     };
     axis_label(ui, ("高", "H"), high, top + 1., theme.ivory);
     axis_label(ui, if first_vwap.is_some() { ("首期", "First") } else { ("首开", "O") }, reference, (top + split) * 0.5 - 9., theme.gold);

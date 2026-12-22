@@ -208,6 +208,9 @@ impl Node {
 pub(in crate::formal_bootstrap) struct MarketBook {
     pub(in crate::formal_bootstrap) districts: BTreeMap<AdminId, (String, Arc<MarketScope>)>,
     pub(in crate::formal_bootstrap) nodes: BTreeMap<String, Node>,
+    // Read-only sources for districts with no published local quote.
+    // A commercial center is never substituted for a local stock owner.
+    main_centers: BTreeMap<String, Vec<String>>,
     pub(in crate::formal_bootstrap) resource_centers: BTreeMap<AdminId,String>,
     pub(super) readable: BTreeSet<String>,
     pub(super) domestic_prices: BTreeMap<String, i64>,
@@ -334,6 +337,13 @@ impl InitialWorld {
 }
 
 impl MarketBook {
+    pub(in crate::formal_bootstrap) fn main_centers<'a>(&'a self, market: &'a str)
+        -> impl Iterator<Item = &'a str> + 'a
+    {
+        self.nodes.get(market).and_then(|node| self.main_centers.get(&node.unit))
+            .into_iter().flatten().map(String::as_str).filter(move |&id| id != market)
+    }
+
     pub(in crate::formal_bootstrap) fn plant_market(
         &self, plant: &crate::formal_enterprise::IndustrialPlant, domestic: &str,
     ) -> Option<&str> {
@@ -618,8 +628,19 @@ impl MarketBook {
                 |from,to| opening.land_segment(from,to).unwrap_or(false));
             node.resources=Arc::new(catchment);
         }
+        let mut main_centers = BTreeMap::<String, Vec<String>>::new();
+        for (id, node) in &nodes {
+            let Some(place) = id.strip_prefix("market:center:") else { continue; };
+            let capital = network.market_capital(&node.unit);
+            let seat = capital.is_some_and(|p| p == place || market_center(world, p, &node.unit) == place
+                || network.routing_node(p).is_some_and(|route| network.routing_node(place) == Some(route)));
+            if !seat && market_tier(id) != Some(1) { continue; }
+            let centers = main_centers.entry(node.unit.clone()).or_default();
+            if seat { centers.insert(0, id.clone()); } else { centers.push(id.clone()); }
+        }
         Self {
             districts,
+            main_centers,
             resource_centers,
             nodes,
             pool_markets,

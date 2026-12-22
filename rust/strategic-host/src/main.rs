@@ -17,7 +17,6 @@ mod compact;
 mod formal_ui;
 mod market_ui;
 mod lobby;
-mod loading1900;
 mod skin1900;
 mod prologue_ui;
 mod landmarks;
@@ -28,6 +27,7 @@ mod menu_theme;
 mod interface;
 mod overlay;
 mod thematic_map;
+mod logistics_ui;
 mod pop_debug_ui;
 mod politics;
 mod flag_territory;
@@ -136,7 +136,9 @@ fn main() {
             if desktop_start::focus_existing_or_prelock() {
                 return Ok(());
             }
-            (!std::env::args_os().any(|arg|arg=="--world"||arg=="--observe")).then(desktop_start::StartupSplash::show)
+            (!std::env::args_os().any(|arg| matches!(arg.to_str(),
+                Some("--world" | "--world-state" | "--observe" | "--resume" | "--formal-menu" |
+                    "--land-test" | "--map-comparison" | "--visual-audit")))).then(desktop_start::StartupSplash::show)
         } else {
             None
         };

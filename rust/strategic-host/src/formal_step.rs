@@ -69,11 +69,19 @@ pub struct DaySettlement {
 
 impl DaySettlement {
     pub fn start(slot: &mut Option<InitialWorld>, minutes: i64) -> io::Result<Self> {
-        Self::launch(slot, minutes, None)
+        Self::launch(slot, move |world| world.advance_migrated_domains(minutes, &BTreeMap::new()), None, None)
+    }
+
+    /// Finish the visible snapshot before publishing ownership back to the host.
+    pub fn start_with_view(slot: &mut Option<InitialWorld>,
+        advance: impl FnOnce(&mut InitialWorld) -> io::Result<()> + Send + 'static,
+        publish: impl FnOnce(&InitialWorld) + Send + 'static,
+    ) -> io::Result<Self> {
+        Self::launch(slot, advance, None, Some(Box::new(publish)))
     }
 
     pub fn read(slot: &mut Option<InitialWorld>, read: impl FnOnce(&InitialWorld) + Send + 'static) -> io::Result<Self> {
-        Self::launch(slot, 0, Some(Box::new(read)))
+        Self::launch(slot, |_| Ok(()), Some(Box::new(read)), None)
     }
 
     pub fn request_close(&self) {
@@ -91,8 +99,10 @@ impl DaySettlement {
         self.worker.unpark();
     }
 
-    fn launch(slot: &mut Option<InitialWorld>, minutes: i64,
+    fn launch(slot: &mut Option<InitialWorld>,
+        advance: impl FnOnce(&mut InitialWorld) -> io::Result<()> + Send + 'static,
         read: Option<Box<dyn FnOnce(&InitialWorld) + Send>>,
+        publish: Option<Box<dyn FnOnce(&InitialWorld) + Send>>,
     ) -> io::Result<Self> {
         let world = slot.as_ref().ok_or_else(|| invalid("missing settlement world"))?;
         world.ensure_no_incomplete_day()?;
@@ -118,7 +128,15 @@ impl DaySettlement {
                     crate::runtime_perf::stage(minute, "read_panel", start.elapsed());
                     return Ok(());
                 }
-                world.advance_migrated_domains(minutes, &BTreeMap::new())
+                advance(&mut world)?;
+                if let Some(publish) = publish {
+                    checkpoint()?;
+                    if !world.administrative_markets_cached() {
+                        world.refresh_administrative_markets();
+                    }
+                    publish(&world);
+                }
+                Ok(())
             })).unwrap_or_else(|_| {
                 world.pending_day_start = Some(before);
                 world.clock = before;

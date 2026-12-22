@@ -186,12 +186,20 @@ impl InitialWorld {
     }
 
     pub fn market_quote_delay_minutes(&self, observer: &str, source: &str) -> Option<i64> {
+        self.quote_delay(observer, source, None)
+    }
+
+    fn quote_delay(&self, observer: &str, source: &str, district_book: Option<&MarketBook>) -> Option<i64> {
         let point = |center: &str| {
             let market = self.macro_economy.local.get(center)?;
-            let place = center
-                .strip_prefix("market:center:")
-                .or_else(|| self.transport.network().area_node(&market.unit))?;
-            self.place_coordinates(place)
+            if let Some(place) = center.strip_prefix("market:center:") {
+                return self.place_coordinates(place);
+            }
+            // The virtual area station often has no coordinates. Only the
+            // administrative reader may route its mail via a domestic center.
+            self.transport.network().area_node(&market.unit).and_then(|p| self.place_coordinates(p))
+                .or_else(|| district_book?.main_centers(center)
+                    .find_map(|id| self.place_coordinates(id.strip_prefix("market:center:")?)))
         };
         if observer == source {
             return self.macro_economy.local.get(source).map(|_| 0);
@@ -205,6 +213,18 @@ impl InitialWorld {
         self.market_quotes.at(self.clock.snapshot().total_minutes - delay, source)
     }
 
+    pub(super) fn delivered_shortage(&self, observer: &str, source: &str) -> Option<bool> {
+        let mut quotes = self.delivered(observer, source)?.goods.iter().flatten().peekable();
+        quotes.peek()?;
+        Some(quotes.any(|q| q.unmet > 0.))
+    }
+
+    /// Only already-published sessions can change this reading before the next close.
+    pub(super) fn next_quote_receipt(&self, delay: i64) -> Option<i64> {
+        let now = self.clock.snapshot().total_minutes;
+        self.market_quotes.0.iter().map(|frame| frame.minute + delay).find(|&at| at > now)
+    }
+
     /// For an exchange or other authorized observer. Both arguments are market IDs.
     pub fn market_quote_snapshot(&self, observer: &str, source: &str, good: &str) -> Option<&MarketQuoteSnapshot> {
         let i = self.macro_economy.trade_index(good)?;
@@ -215,8 +235,35 @@ impl InitialWorld {
         self.market_center_at(self.player_current_place()?)
     }
 
-    pub(super) fn player_price_index(&self, source: &str) -> Option<i64> {
-        self.delivered(&self.player_quote_center()?, source)?.index_bp
+    pub(super) fn district_price_index(&self, book: &MarketBook, market: &str) -> Option<i64> {
+        let observer = self.player_quote_center()?;
+        let now = self.clock.snapshot().total_minutes;
+        let delivered = |id: &str| {
+            let delay = self.quote_delay(&observer, id, Some(book))?;
+            self.market_quotes.at(now - delay, id)?.index_bp
+        };
+        delivered(market).or_else(|| {
+            if self.market_quotes.at(now, market)?.index_bp.is_some() { return None; }
+            book.main_centers(market).find_map(delivered)
+        })
+    }
+
+    pub(super) fn district_quote_snapshot<'a>(
+        &'a self, book: &'a MarketBook, observer: &str, market: &'a str, good: &str,
+    ) -> Option<(&'a str, &'a MarketQuoteSnapshot)> {
+        let i = self.macro_economy.trade_index(good)?;
+        let now = self.clock.snapshot().total_minutes;
+        let delivered = |id: &'a str| {
+            let delay = self.quote_delay(observer, id, Some(book))?;
+            Some((id, self.market_quotes.at(now - delay, id)?.goods[i].as_ref()?))
+        };
+        delivered(market).or_else(|| {
+            // A genuine city report may still be in transit.
+            if market.starts_with("market:center:") && self.market_quotes.at(now, market)?.goods[i].is_some() {
+                return None;
+            }
+            book.main_centers(market).find_map(delivered)
+        })
     }
 
     /// The same source selection as the trading opportunities list.

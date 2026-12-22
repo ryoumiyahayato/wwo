@@ -842,6 +842,14 @@ impl InitialWorld {
         self.org_can_act(id, person, crate::org_core::OrgAction::Operate)
     }
 
+    pub fn org_can_manage_standing_route(&self, id: &str, person: &str) -> bool {
+        self.org_can_act(id, person, crate::org_core::OrgAction::ManageStandingRoute)
+    }
+
+    pub fn org_can_borrow_or_transfer_asset(&self, id: &str, person: &str) -> bool {
+        self.org_can_act(id, person, crate::org_core::OrgAction::BorrowOrTransferAsset)
+    }
+
     pub(crate) fn org_can_act(&self, id: &str, person: &str, action: crate::org_core::OrgAction) -> bool {
         use crate::org_core::{Actor, OperatingMandate, PermissionDecision};
         if self.population.unit_for_person(person).is_none()

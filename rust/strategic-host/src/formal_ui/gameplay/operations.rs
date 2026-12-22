@@ -149,8 +149,6 @@ fn ideology(index: usize) -> Ideology {
 const IDEOLOGY_LABELS: [&str; 5] = ["保守", "自由", "民族", "社会主义", "军国主义"];
 
 pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, w: &InitialWorld, kind: Panel) {
-    let can_read = display.can_read_world();
-    if kind != Panel::Actions && !can_read { list.note("当前人物无法阅读此语言，可先学习当地语言。"); return; }
     let state = &display.hud.desk.operations;
     state.offers.borrow_mut().clear();
     if let Some(pending) = &state.pending {
@@ -162,7 +160,7 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, w: &Init
         return;
     }
     match kind {
-        Panel::Actions => actions::draw(list, state, map, w, can_read),
+        Panel::Actions => actions::draw(list, state, map, w),
         Panel::Government => government::draw(list, state, map, w),
         Panel::Forces => forces::draw(list, state, map, w),
         Panel::Finance => finance::draw(list, state, w),

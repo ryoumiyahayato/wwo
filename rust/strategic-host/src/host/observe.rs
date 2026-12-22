@@ -307,7 +307,6 @@ impl Host {
         let session=self.state.session.as_ref().map(|s|{
             let market=s.market.as_ref().map(market_ui::Market::status);
             serde_json::json!({"player":s.player,"time":[s.hour,s.minute],"total_minutes":s.total_minutes,"paused":s.paused,"speed":s.speed,
-                "written_access":s.written_access,
                 "subminute_millis":world.map(|world|world.clock().snapshot().subminute_millis),
                 "finance":s.finance.summary,"message_count":s.messages.len(),"slots":s.slots.len(),"market":market,"training":s.training,
                 "character":s.character,
@@ -355,7 +354,7 @@ impl Host {
                 "jump":self.jump_started.is_some(),
                 "dirty":self.dirty,
                 "loading":self.loading(),
-                "transition":self.opening_transition_active() || self.loading_fade.is_some_and(|t| t.elapsed().as_millis()<320),
+                "transition":self.opening_transition_active(),
                 "pending":self.renderer.as_ref().is_some_and(|r| r.terrain_fading() || r.upload_pending()),
                 "acquiring":self.renderer.as_ref().is_some_and(Renderer::frame_pending),
                 "timed_frames":self.trial.frames.len(),

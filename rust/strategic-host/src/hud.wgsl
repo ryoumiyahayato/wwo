@@ -109,11 +109,6 @@ fn solid_color(o: Output) -> vec4f {
     let tone=mix(vec3f(neutral),sample.rgb,0.83)*light;
     return vec4f(tone,sample.a*cloth*o.color.a);
 }
-@fragment fn loading(o: Output) -> @location(0) vec4f {
-    let sweep=fract(camera.seconds*0.24)*1.45-0.25;
-    let light=smoothstep(sweep-0.20,sweep,o.uv.x)*(1.-smoothstep(sweep,sweep+0.20,o.uv.x));
-    return vec4f(mix(vec3f(.21,.24,.21),vec3f(.72,.61,.38),light),.82*o.color.a);
-}
 fn halo(r: f32) -> f32 {
     if r<.22 {return mix(1.,.68,r/.22);}
     if r<.50 {return mix(.68,.30,(r-.22)/.28);}

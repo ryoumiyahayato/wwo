@@ -284,6 +284,24 @@ impl Run {
     }
 }
 
+pub(super) fn station_anchor([x, y]: [f32; 2], stations: &[Rect]) -> Option<Rect> {
+    stations.iter().copied().find(|&area| intersects([x - 3., y - 3., 6., 6.], area))
+}
+
+// Use the projected symbol, not an assumed map distance. A terminal may be
+// offset from its city or be the only visible mark at a sprite-free place.
+pub(super) fn caption_anchor([x, y, w, h]: Rect, terminals: &[Rect], mpp: f64) -> Rect {
+    let mut bounds = [x, y, x + w, y + h];
+    if let Some([u, v, a, b]) = station_anchor([x + w * 0.5, y + h * 0.5], terminals) {
+        bounds = [x.min(u), y.min(v), bounds[2].max(u + a), bounds[3].max(v + b)];
+    }
+    let [left, top, right, bottom] = bounds;
+    let radius = (right - left).max(bottom - top) * 0.5;
+    let near = 1. - crate::camera::smooth(125., crate::camera::ENTER, mpp) as f32;
+    let pad = (radius * (0.12 + near * 0.18)).min(5.);
+    [left - pad, top - pad, right - left + 2. * pad, bottom - top + 2. * pad]
+}
+
 fn locate([x, y, w, h]: Rect, [width, height]: [f32; 2], screen: [f32; 2], occupied: &[Rect]) -> Option<Rect> {
     const GAP: f32 = 5.;
     let [cx, cy] = [x + (w - width) * 0.5, y + (h - height) * 0.5];
@@ -440,6 +458,14 @@ mod tests {
     };
 
     #[test]
+    fn logistics_frontend_urban_symbols_include_ports() {
+        for kind in ["capital", "admin_primary", "city", "town", "port"] {
+            assert!(urban(kind));
+        }
+        assert!(!urban("station"));
+    }
+
+    #[test]
     fn political_world_markers_use_city_counts_and_capital_status() {
         let overview = Camera::overview([1280, 720]);
         let city = |population| WorldCity::classify("city", population, 18_000., overview);
@@ -491,6 +517,15 @@ mod tests {
         assert!(a > 0. && a < 1.);
         assert!(tiers.windows(2).all(|pair| pair[0].scale() < pair[1].scale()));
         println!("town opacity 125/300/600 m per px: 1/{a:.3}/0");
+    }
+
+    #[test]
+    fn logistics_frontend_city_title_clears_station_and_badge() {
+        let stations = [[90., 88., 29., 22.], [120., 88., 22., 22.]];
+        let anchor = station_anchor([100., 100.], &stations).unwrap();
+        let title = locate(anchor, [60., 20.], [300., 200.], &stations).unwrap();
+        assert!(stations.iter().all(|&s| !intersects(title, s)));
+        assert!(station_anchor([100., 100.], &[]).is_none());
     }
 
     #[test]
@@ -652,7 +687,7 @@ mod tests {
             };
             for english in [false, true] {
                 skin.set_english(english);
-                for readable in [true, false] {
+                {
                     let mode = Mode::Political;
                     let formal = Display {
                         skin: &skin,
@@ -691,7 +726,6 @@ mod tests {
                         selected: None,
                         gameplay_visible: true,
                         admin: "",
-                        map_name_visible: &|_| readable,
                         details: false,
                         country: None,
                         search: None,
@@ -700,9 +734,11 @@ mod tests {
                         econ_legend: &[],
                         resources: &crate::resource_map::State::default(),
                         resource_controls: false,
+                        logistics: &crate::thematic_map::Logistics::default(),
+                        logistics_ui: &crate::logistics_ui::State::default(),
+                        logistics_station_bounds: &[],
+                        terminal_bounds: &[],
                         thematic: &crate::thematic_map::State::default(),
-                        thematic_controls: false,
-                        thematic_hover: None,
                         year: 1900,
                         labels: true,
                         transport_detail: None,
@@ -743,6 +779,7 @@ mod tests {
                         &mut art,
                         &mut text,
                         &mut Mesh::default(),
+                        &mut Mesh::default(),
                         &mut hits,
                     );
                     if mpp >= crate::camera::ENTER {
@@ -763,10 +800,7 @@ mod tests {
                         ).unwrap();
                         assert!(visible_sprite(&art, marker.area), "{id}: invisible sprite");
                     }
-                    if !readable {
-                        assert!(text.vertices.is_empty());
-                        continue;
-                    }
+                    // Urban navigation labels remain visible outside the home polity.
                     let name_hit = hits.iter().find(|hit| {
                         matches!(hit.action,Action::Select(Object::Place(i)) if i==index)
                             && occupied.contains(&hit.area)
@@ -791,6 +825,7 @@ mod tests {
                             &mut HashSet::new(),
                             &mut Mesh::default(),
                             &mut debug_text,
+                            &mut Mesh::default(),
                             &mut Mesh::default(),
                             &mut debug_hits,
                         );

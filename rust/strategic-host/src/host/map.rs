@@ -164,7 +164,6 @@ impl Host {
     }
     pub(super) fn thematic_available(&self) -> bool {
         !self.in_lobby() && self.population_debug.is_none() && self.search.is_none() && self.country.is_none() && !self.details
-            && !(self.mode==Mode::Economic && self.resources.open)
             && crate::thematic_map::available(self.mode,self.hud.page,self.hud.menu,self.hud.market_map,self.transport_detail.is_some())
     }
     pub(super) fn resources_available(&self) -> bool {
@@ -191,9 +190,6 @@ impl Host {
                     self.transport_detail=None;
                 }
                 self.mode=mode;
-                if mode==Mode::Economic && self.resources.open {
-                    self.thematic.command(mode,crate::thematic_map::Command::Overview);
-                }
                 self.last_palette=None;
                 if self.hud.page!=HudPage::Travel || !mode.transport_overlay() {self.hud.page=HudPage::Map;}
                 self.hud.menu=HudMenu::None;
@@ -233,6 +229,52 @@ impl Host {
                 }
             },
             Action::Hud(command)=>self.hud_action(command),
+            Action::Logistics(cmd)=>{
+                #[cfg(windows)]
+                if self.logistics_active() {
+                    if self.written_world().is_none() {
+                        self.feedback=self.skin.choose("正在更新货运资料，请稍后重试。", "Updating freight. Please try again.").into();
+                        self.dirty=true;
+                        return;
+                    }
+                    let observer=self.observing();
+                    use crate::logistics_ui::Command;
+                    let cmd=match cmd {
+                        Command::PauseQuote if !observer=>{
+                            self.hud_action(HudCommand::Clock(0));
+                            if !self.state.session.as_ref().is_some_and(|s|s.paused) {return;}
+                            Command::Preview
+                        }
+                        Command::Dispatch if !self.state.session.as_ref().is_some_and(|s|s.paused)=>return,
+                        _=>cmd,
+                    };
+                    if let crate::logistics_ui::Command::CommerceLot(id)=cmd {
+                        if !observer && self.config.native.as_ref().and_then(crate::native_start::NativeSession::active_world)
+                            .is_some_and(|w|self.logistics_ui.current_held(w,id)) {
+                            self.logistics_ui.reset();
+                            self.open_commerce_lot(id);
+                            self.dirty=true;
+                        }
+                        return;
+                    }
+                    if let Some(native)=self.config.native.as_mut() {
+                        if observer {
+                            if let Some(world)=native.active_world() {
+                                self.logistics_ui.filter(world,cmd);
+                                self.last_palette=None;
+                            }
+                        } else if let Some(world)=native.active_world_mut() {
+                            if self.logistics_ui.command(world,cmd,observer) {
+                                self.logistics.invalidate();
+                                if let Err(e)=native.update_view(&mut self.state){self.feedback=e.to_string();}
+                            }
+                            self.last_palette=None;
+                        }
+                    }
+                }
+                #[cfg(not(windows))]
+                let _=cmd;
+            }
             Action::Thematic(command)=>{
                 if self.thematic_available() {
                     self.thematic.command(self.mode,command);
@@ -245,8 +287,6 @@ impl Host {
                         .and_then(|site| self.resource_owner(site));
                     if matches!(command,crate::resource_map::Command::Toggle) && !self.resources.open {
                         self.select(None);
-                        self.thematic.command(self.mode,crate::thematic_map::Command::Overview);
-                        self.last_palette=None;
                     }
                     self.resources.command(command,polity);
                 }
@@ -254,29 +294,15 @@ impl Host {
         }
         self.dirty=true;
     }
-    pub(super) fn home_map_object(&self,home:Option<usize>,object:Object)->bool {
-        let Some(home)=home else {return false;};
-        match object {
-            Object::Polity(i)=>i==home,
-            Object::Administration(i)=>self.world.admin.get(i).is_some_and(|r|r.belongs_to(&self.world.polities[home])),
-            Object::Place(i)=>self.world.places.get(i).is_some_and(|place|{
-                if let Some(owner)=self.object_at(place.coordinates).0 {return owner==home;}
-                self.written_world().and_then(|w|w.sources().place_polity(&place.id))
-                    .is_some_and(|p|p.id.strip_prefix("state:").unwrap_or(&p.id)==self.world.polities[home].id)
-            }),
-        }
-    }
     pub(super) fn search_results(&self)->Vec<Object> {
         let q=self.search.as_deref().unwrap_or("").trim().to_lowercase();
         if q.is_empty(){return Vec::new();}
         let items=self.world.places.iter().enumerate().map(|(i,p)|(Object::Place(i),p.rank,&p.name,&p.id))
             .chain(self.world.polities.iter().enumerate().map(|(i,p)|(Object::Polity(i),p.rank,&p.name,&p.id)));
-        let home=self.player_polity();
-        let may_read=formal_ui::record_readable(self.written_world(),self.state.session.as_ref());
         let mut rows:Vec<_>=items.filter_map(|(o,rank,name,id)| {
             let localized=ui::object_name(&self.world,&self.skin,o).to_lowercase();
             let name=name.to_lowercase();
-            ((name.contains(&q)||localized.contains(&q)||id.contains(&q)||q.strip_prefix("state:")==Some(id))&&self.available(o) && (may_read || self.home_map_object(home,o)))
+            ((name.contains(&q)||localized.contains(&q)||id.contains(&q)||q.strip_prefix("state:")==Some(id))&&self.available(o))
                 .then(||(localized!=q&&name!=q,!localized.starts_with(&q)&&!name.starts_with(&q),rank,localized,o))
         }).collect();
         rows.sort_by(|a,b|(&a.0,&a.1,&a.2,&a.3).cmp(&(&b.0,&b.1,&b.2,&b.3)));
@@ -378,9 +404,9 @@ impl Host {
                 MarketDisplay::NoCommodity => self.skin.choose("缺商品记录", "Commodity record missing"),
                 MarketDisplay::NoQuote => self.skin.choose("无可用报价", "No quote"),
                 MarketDisplay::Expired => self.skin.choose("报价已过期", "Expired quote"),
-                MarketDisplay::ReferenceOnly => self.skin.choose("存档报价引用 · 时效未知", "Saved quote ref. / age unknown"),
+                MarketDisplay::ReferenceOnly => self.skin.choose("旧报未注明日期", "Undated quotation"),
                 MarketDisplay::BidOnly => self.skin.choose("仅有收购价", "Bid only"),
-                MarketDisplay::Modeled(_) => self.skin.choose("有市场估价", "Market estimate available"),
+                MarketDisplay::Modeled(_) => self.skin.choose("有估价行情", "Indicative price"),
                 MarketDisplay::Ask(_) => self.skin.choose("有卖价", "Ask available"),
             },
             (Mode::Political | Mode::Economic, None) => self.skin.choose("无状态资料", "Status unavailable"),
@@ -406,6 +432,30 @@ impl Host {
         });
         agrees.then_some(owner)
     }
+    fn logistics_active(&self)->bool {
+        self.mode==Mode::Economic && self.resources_available() && self.native_session_active()
+    }
+
+    fn logistics_legend_at(&self,p:[f64;2])->bool {
+        !self.resources.open && self.logistics.snapshot().is_some()
+            && crate::transport_ribbons::logistics_opacity(self.camera.mpp)>0.01
+            && lobby::contains([15.,116.,240.,96.],p)
+    }
+
+    #[cfg(windows)]
+    pub(super) fn start_logistics_reroute(&mut self,id:u64) {
+        if self.observing(){return;}
+        self.hud.desk.open(formal_ui::gameplay::Drawer::Closed);
+        self.select(None);
+        self.select_transport(None);
+        self.transport_detail=None;
+        self.hud.market_map=false;
+        self.action(Action::Mode(Mode::Economic));
+        if let Some(w)=self.config.native.as_ref().and_then(crate::native_start::NativeSession::active_world) {
+            self.logistics_ui.reroute(w,id);
+        }
+    }
+
     pub(super) fn click(&mut self,p:[f64;2]) {
         if self.meeting_active() {return;}
         self.wheel_zoom=None;
@@ -476,12 +526,38 @@ impl Host {
             }
         }
         let resource_map=self.resources_available()&&self.resources.open;
-        let in_thematic=self.thematic_available()&&self.thematic.interaction_bounds(self.size,self.mode).is_some_and(contains);
         let in_menu=self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size));
         let in_clock=!self.hud.mechanical.hidden&&formal_ui::clock_sector_hit(p,self.size[0],self.state.session.as_ref());
         let in_country=!self.hud.menu.modal()&&self.country.is_some_and(|panel|contains(self.hud.country_bounds(panel,self.size)));
         let in_report = self.staff_map.panel_at(p);
-        if self.staff_visible() && !in_clock && !in_thematic
+        if self.logistics_active() && !in_clock {
+            if contains(self.logistics_ui.bounds(self.size)) {
+                if let Some(hit)=self.hits.iter().rev().find(|h|contains(h.area)
+                    && matches!(h.action,Action::Logistics(_)|Action::Resources(crate::resource_map::Command::Toggle))) {
+                    self.action(hit.action);
+                }
+                return;
+            }
+            if self.logistics_legend_at(p){
+                return;
+            }
+            #[cfg(windows)]
+            if !self.is_panel(p) && self.published_projection_matches(false) {
+                if let Some(hit)=self.logistics.pick(p) {
+                    let observer=self.observing();
+                    self.select(None);
+                    if observer {
+                        self.logistics_ui.selected=Some(hit);
+                        self.dirty=true;
+                    } else if let Some(w)=self.config.native.as_mut().and_then(crate::native_start::NativeSession::active_world_mut) {
+                        self.logistics_ui.pick(w,hit,observer);
+                        self.dirty=true;
+                    }
+                    return;
+                }
+            }
+        }
+        if self.staff_visible() && !in_clock
             && (in_report || !self.is_panel(p)) && self.staff_map.click(p) {
             if !in_report && self.gameplay_visible() {
                 // Never let a foreign counter or a battle marker leave another
@@ -495,10 +571,10 @@ impl Host {
         }
         if let Some(hit)=self.hits.iter().rev().find(|h|{
             let gear=matches!(h.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&h.area[1]==0.;
-            let portrait=match h.action{Action::Hud(HudCommand::PortraitAction(i,_))=>formal_ui::portrait_action_hit(i,self.size[1] as f32,p),_=>true};
+            let portrait=match h.action{Action::Hud(HudCommand::PortraitAction(i))=>formal_ui::portrait_action_hit(i,self.size[1] as f32,p),
+                _=>true};
             contains(h.area)&&formal_ui::compass::contains(h,p)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
                 &&portrait
-                &&(!in_thematic||matches!(h.action,Action::Thematic(_)))
                 &&(!in_clock||!matches!(h.action,Action::Country(_)|Action::Select(_)))
                 &&(!in_menu||!matches!(h.action,Action::Country(_)|Action::Select(_)))
                 &&(!self.transport_panel_at(p)||!matches!(h.action,Action::Select(_)))
@@ -733,7 +809,7 @@ impl Host {
             else if let Some(r)=self.country.map(|c|self.hud.country_bounds(c,self.size)).filter(|r|lobby::contains(*r,at)) { Some((Kind::Country,r)) }
             else if let Some(r)=transport.filter(|r|lobby::contains(*r,at)) {Some((Kind::Transport,r))}
             else if self.resources_available() && self.resources.open && lobby::contains(crate::resource_map::bounds(self.size),at)
-                || self.thematic_available() && self.thematic.interaction_bounds(self.size,self.mode).is_some_and(|r|lobby::contains(r,at)) { None }
+                || self.logistics_active() && lobby::contains(self.logistics_ui.bounds(self.size),at) { None }
             else if let Some(r)=place_details.filter(|r|lobby::contains(*r,at)) {Some((Kind::PlaceDetails,r))}
             else if self.details {None}
             else {self.place_card_bounds().filter(|r|lobby::contains(*r,at)).map(|r|(Kind::Selection,r))};
@@ -773,12 +849,16 @@ impl Host {
         modal||self.search.is_some()||self.details||self.transport_panel_at(p)||
             (!self.hud.mechanical.hidden&&formal_ui::clock_sector_hit(p,self.size[0],self.state.session.as_ref()))||
             (self.resources_available()&&self.resources.open&&contains(crate::resource_map::bounds(self.size)))||
-            (self.thematic_available()&&self.thematic.interaction_bounds(self.size,self.mode).is_some_and(contains))||
+            (self.logistics_active()&&(contains(self.logistics_ui.bounds(self.size))||self.logistics_legend_at(p)))||
             self.country.is_some_and(|country|contains(self.hud.country_bounds(country,self.size)))||
             formal_ui::page_rect(&self.hud,self.size).is_some_and(contains)||
             (self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size)))||
             (self.hud.messages&&contains(formal_ui::message_rect([w,h],((h+16.)*0.5).max(190.))))||
             self.hits.iter().any(|hit|{
+                // The pin tip sits on the player's station. Keep the rest of the pin
+                // interactive, even when a freight line passes under its head.
+                if matches!(hit.action,Action::Hud(HudCommand::PlayerMarker)) && contains(hit.area)
+                    && self.logistics_active() && self.logistics.node_at(p).is_some() {return false;}
                 let gear=matches!(hit.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&hit.area[1]==0.;
                 !matches!(hit.action,Action::Select(_)|Action::Resources(crate::resource_map::Command::Site(_)))&&contains(hit.area)&&formal_ui::compass::contains(hit,p)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
             })||

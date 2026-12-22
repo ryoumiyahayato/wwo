@@ -1,6 +1,6 @@
 //! Read-only trade projection and recurring orders over the formal freight book.
 use super::*;
-use crate::org_core::{OrgAction, StandingRouteOwner};
+use crate::org_core::StandingRouteOwner;
 use crate::formal_bootstrap::bilateral_rules::CorridorTradeRules;
 use crate::transport::{TransportMode, TransportSegment};
 
@@ -24,17 +24,65 @@ pub struct LogisticsMapSnapshot {
     /// Trusted cache invalidation for an operation change, without editing coordinates.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub network_geometry_revision: Option<u64>,
+    /// Next delivered report or close. Scheduling is independent of visible data.
+    pub refresh_minute: i64,
     pub nodes: Vec<LogisticsNode>,
     pub edges: Vec<LogisticsEdge>,
     pub flows: Vec<LogisticsFlow>,
+    /// Market centre -> last delivered, traded unit price. A catchment
+    /// may include several districts and no named transport station.
+    pub market_prices: BTreeMap<String, i64>,
+    pub cargo: Vec<LogisticsCargo>,
+    pub naval_blocks: BTreeMap<String, Vec<String>>,
+    pub blocked: BTreeSet<String>,
 }
+
+/// Authorised moving legs only. The renderer interpolates the recorded
+/// window and never expands a visible corridor into other parties' lots.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct LogisticsCargo {
+    pub reservation: u64,
+    pub lot: String,
+    pub good: String,
+    pub origin: String,
+    pub destination: String,
+    pub quantity: f64,
+    pub edge: String,
+    pub reversed: bool,
+    pub starts: i64,
+    pub ends: i64,
+    pub arrival: i64,
+    pub returning: bool,
+    pub rerouted: bool,
+    pub load: u32,
+    pub detours: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum NodeStatus { Normal, Shortage, Congested, NoData }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct LogisticsNode {
     pub id: String,
     pub coordinates: Option<[f64; 2]>,
+    pub throughput_slots: u64,
+    pub status: NodeStatus,
+    pub quote_price_centimes: Option<i64>,
+    pub quote_delay_minutes: Option<i64>,
+    pub interrupted_lots: Vec<u64>,
+    /// Debug single-commodity totals, never actionable FreightBook identifiers.
+    #[serde(skip_serializing_if = "no_held_trade")]
+    pub held_trade_count: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub balance: Option<CommodityBalance>,
+}
+
+fn no_held_trade(count: &usize) -> bool { *count == 0 }
+
+impl LogisticsNode {
+    pub fn has_interruption(&self) -> bool {
+        !self.interrupted_lots.is_empty() || self.held_trade_count > 0
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -53,6 +101,8 @@ pub struct LogisticsEdge {
     pub mode: TransportMode,
     pub open: bool,
     pub capacity_slots: u32,
+    pub restricted: bool,
+    pub load_bp: Option<u16>,
     /// Available for a local observer or trusted diagnostics, never remote third-party traffic.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub capacity: Option<LogisticsServiceCapacity>,
@@ -88,6 +138,17 @@ pub struct LogisticsEdgeDetail {
     pub flows: Vec<LogisticsFlow>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub bilateral: Vec<CorridorTradeRules>,
+    pub base_fare_centimes: i64,
+    pub bilateral_tariff_bp: Option<i64>,
+    pub reverse_tariff_bp: Option<i64>,
+    pub interruptions: Vec<LogisticsRestriction>,
+}
+
+/// Conditions visible on a corridor, excluding affected third parties or their cargo.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub enum LogisticsRestriction {
+    BrokenBridge, Blockade, Closed, NoCapacity, ReducedCapacity,
+    Embargo, ForwardEmbargo, ReverseEmbargo, NavalRestriction,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -115,12 +176,21 @@ pub struct ShipmentRequest {
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct ShipmentPreview {
+    pub request: ShipmentRequest,
+    /// Ordered, directed segments of the quoted service. No transport profile is exposed.
+    pub legs: Vec<(String, String, String)>,
+    #[serde(skip)]
+    pub(super) next_lot: u64,
     pub origin: String,
     pub destination: String,
     pub quantity_milli: i64,
     pub purchase_centimes: i64,
     pub fare_centimes: i64,
     pub duty_centimes: i64,
+    pub telegraph_value_centimes: i64,
+    pub gross_margin_centimes: i64,
+    pub expected_loss_centimes: i64,
+    /// Expected net return used for the existing minimum-margin check.
     pub expected_margin_centimes: i64,
     pub departure_minute: i64,
     pub arrival_minute: i64,
@@ -160,6 +230,9 @@ pub struct StandingRoute {
     pub reason: Option<DenyReason>,
     pub last_attempt_day: i64,
     pub latest_lot: Option<u64>,
+    /// A manual stop preserves the result of the most recent settlement.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub manually_paused: bool,
 }
 
 #[derive(Deserialize)]
@@ -174,6 +247,8 @@ struct StandingRouteWire {
     reason: Option<DenyReason>,
     last_attempt_day: i64,
     latest_lot: Option<u64>,
+    #[serde(default)]
+    manually_paused: bool,
 }
 
 impl TryFrom<StandingRouteWire> for StandingRoute {
@@ -186,7 +261,8 @@ impl TryFrom<StandingRouteWire> for StandingRoute {
             return Err(invalid("长期货运路线与注册组织不符。"));
         }
         Ok(Self { id: row.id, owner, created_by: row.actor_id, request: row.request,
-            status: row.status, reason: row.reason, last_attempt_day: row.last_attempt_day, latest_lot: row.latest_lot })
+            status: row.status, reason: row.reason, last_attempt_day: row.last_attempt_day,
+            latest_lot: row.latest_lot, manually_paused: row.manually_paused })
     }
 }
 
@@ -228,7 +304,9 @@ impl InitialWorld {
                 self.freight_for_reservation(row.id).is_some_and(|lot| query.good.is_none_or(|g| lot.good == g))
             };
             if visible {
-                let (moving, booked) = directions.entry((&row.leg.from, &row.leg.to)).or_default();
+                let reverse = row.moving && self.transport.return_arrival_minute(row.id).is_some();
+                let (moving, booked) = directions.entry(if reverse { (&row.leg.to, &row.leg.from) }
+                    else { (&row.leg.from, &row.leg.to) }).or_default();
                 if row.moving { *moving += u64::from(row.load_units); }
                 else { *booked += u64::from(row.load_units); }
             }
@@ -280,7 +358,7 @@ impl InitialWorld {
     }
 
     fn logistics_edge(&self, scope: ViewerScope<'_>, query: LogisticsQuery<'_>, observer: Option<&str>,
-        segment: &TransportSegment, policy: &TradePolicy, bulk: Option<&BTreeSet<u64>>) -> Option<LogisticsEdgeDetail> {
+        segment: &TransportSegment, policy: &TradePolicy, bulk: Option<&BTreeSet<u64>>) -> Option<(LogisticsEdge, Vec<LogisticsFlow>)> {
         let flows = self.logistics_edge_activity(scope, query, segment, bulk);
         // The current catchment and actual owned bookings can observe operations.
         // Remote quote readership alone must not expose live edge capacity.
@@ -302,27 +380,71 @@ impl InitialWorld {
         let reverse = physically_open && segment.bidirectional && allowed(&segment.to, &segment.from);
         let open = forward || reverse;
         let capacity = observes_operations.then(|| self.logistics_service_capacity(segment, forward, reverse));
-        Some(LogisticsEdgeDetail {
-            edge: LogisticsEdge { id: segment.id.clone(), from: segment.from.clone(), to: segment.to.clone(),
-                mode: segment.mode, open, capacity_slots: if open { state.capacity_units } else { 0 }, capacity },
-            flows,
-            bilateral: Vec::new(),
-        })
+        let restricted = open && (state.capacity_units < segment.profile.capacity_units ||
+            segment.bidirectional && forward != reverse);
+        let used = flows.iter().map(|f|f.moving_slots).sum::<u64>();
+        let load_bp = open.then(|| (used.saturating_mul(10_000) / u64::from(state.capacity_units)).min(10_000) as u16);
+        Some((LogisticsEdge { id: segment.id.clone(), from: segment.from.clone(), to: segment.to.clone(),
+            mode: segment.mode, open, capacity_slots: if open { state.capacity_units } else { 0 },
+            restricted, load_bp, capacity }, flows))
     }
 
     pub fn query_edge_detail(&self, scope: ViewerScope<'_>, query: LogisticsQuery<'_>,
         id: &str) -> Result<Option<LogisticsEdgeDetail>, DenyReason> {
         let observer = self.logistics_viewer(scope)?;
         self.validate_logistics_query(query)?;
-        let Some(segment) = self.transport.network().segments().find(|s| s.id == id) else { return Ok(None) };
-        let rules = self.bilateral_trade_rules();
-        let Some(mut detail) = self.logistics_edge(scope, query, observer.as_deref(), segment, &rules,
-            self.logistics_bulk_filter(scope, query).as_ref()) else { return Ok(None) };
-        detail.bilateral = rules.corridor(self, segment);
-        detail.edge.open = detail.bilateral.iter().any(|direction| direction.open);
-        if !detail.edge.open { detail.edge.capacity_slots = 0; }
-        Ok(Some(detail))
+        let Some(s) = self.transport.network().segment(id) else { return Ok(None); };
+        let policy = self.bilateral_trade_rules();
+        let Some((mut edge, flows)) = self.logistics_edge(scope, query, observer.as_deref(), s, &policy,
+            self.logistics_bulk_filter(scope, query).as_ref()) else { return Ok(None); };
+        let bilateral = policy.corridor(self, s);
+        edge.open = bilateral.iter().any(|direction| direction.open);
+        if !edge.open {
+            edge.capacity_slots = 0;
+            edge.restricted = false;
+            edge.load_bp = None;
+        }
+        let tariff = |from: &str, to: &str| {
+            bilateral.iter().find(|r| r.from == from && r.to == to && r.open)?
+                .uniform_import_bp.map(i64::from)
+        };
+        let bilateral_tariff_bp = tariff(&edge.from,&edge.to);
+        let reverse_tariff_bp = if s.bidirectional { tariff(&edge.to,&edge.from) } else { None };
+        use LogisticsRestriction as Restriction;
+        let mut interruptions = Vec::new();
+        let net = self.transport.network();
+        if let Some(state) = net.availability(id) {
+            use crate::transport::InterruptionCause;
+            match state.cause {
+                Some(InterruptionCause::BrokenBridge) => interruptions.push(Restriction::BrokenBridge),
+                Some(InterruptionCause::Blockade) => interruptions.push(Restriction::Blockade),
+                None if !state.open => interruptions.push(Restriction::Closed),
+                None if state.capacity_units == 0 => interruptions.push(Restriction::NoCapacity),
+                None if state.capacity_units < s.profile.capacity_units => interruptions.push(Restriction::ReducedCapacity),
+                None => {}
+            }
+        }
+        if bilateral.iter().any(|r| r.blockaded) && !interruptions.contains(&Restriction::Blockade) {
+            interruptions.push(Restriction::Blockade);
+        }
+        let embargo = |a:&str,b:&str| bilateral.iter().any(|r| r.from == a && r.to == b && r.embargoed);
+        match (embargo(&s.from,&s.to), s.bidirectional && embargo(&s.to,&s.from)) {
+            (true,true) => interruptions.push(Restriction::Embargo),
+            (true,false) => interruptions.push(Restriction::ForwardEmbargo),
+            (false,true) => interruptions.push(Restriction::ReverseEmbargo),
+            _ => {}
+        }
+        // Same visible indication as logistics_cargo. Never expose the targeted governments here.
+        if edge.mode == TransportMode::Shipping && self.naval_fleets().values()
+            .filter_map(|fleet|fleet.blockade_target.as_deref()).any(|g|!net.sea_access_for(g,id)) {
+            interruptions.push(Restriction::NavalRestriction);
+        }
+        Ok(Some(LogisticsEdgeDetail { edge, flows, base_fare_centimes:i64::from(s.profile.cost_units),
+            bilateral, bilateral_tariff_bp, reverse_tariff_bp, interruptions }))
     }
+
+    /// Internal invalidation only. The public snapshot revision covers visible facts alone.
+    pub fn logistics_booking_revision(&self) -> u64 { self.transport.freight_booking_revision() }
 
     fn validate_logistics_query(&self, query: LogisticsQuery<'_>) -> Result<(), DenyReason> {
         if query.good.is_some_and(|id| self.macro_economy.freight_mass(id).is_err()) {
@@ -339,43 +461,91 @@ impl InitialWorld {
         let bulk = self.logistics_bulk_filter(scope, query);
         let mut details = self.transport.network().segments().filter_map(|s|
             self.logistics_edge(scope, query, observer.as_deref(), s, &policy, bulk.as_ref())).collect::<Vec<_>>();
-        details.sort_by(|a, b| a.edge.id.cmp(&b.edge.id));
+        details.sort_by(|a, b| a.0.id.cmp(&b.0.id));
+        let debug = scope == ViewerScope::DebugGlobal;
         let mut nodes = BTreeSet::new();
-        for detail in &details {
-            nodes.insert(detail.edge.from.as_str());
-            nodes.insert(detail.edge.to.as_str());
+        let mut throughput = BTreeMap::<&str,u64>::new();
+        let mut congested = BTreeSet::new();
+        for (edge, flows) in &details {
+            let moving = flows.iter().map(|f| f.moving_slots).sum::<u64>();
+            for id in [edge.from.as_str(),edge.to.as_str()] {
+                nodes.insert(id);
+                *throughput.entry(id).or_default() += moving;
+                if edge.load_bp == Some(10_000) && flows.iter().any(|f|f.booked_slots>0) {
+                    congested.insert(id);
+                }
+            }
         }
-        if scope == ViewerScope::DebugGlobal {
-            nodes.extend(self.transport.network().nodes().map(|p| p.id.as_str()));
+        // Public geography lets the user select a distant destination. It
+        // confers neither access to adjacent lanes nor a remote stock feed.
+        nodes.extend(self.transport.network().nodes().filter(|p| debug || matches!(p.kind,
+            crate::transport::NodeKind::City | crate::transport::NodeKind::Port)).map(|p|p.id.as_str()));
+        let mut interrupted = BTreeMap::<&str,Vec<u64>>::new();
+        for lot in self.freight.lots.values().filter(|l| (debug || self.can_manage_lot(l))
+            && query.good.is_none_or(|g|g==l.good)) {
+            if let FreightState::Interrupted {place} = &lot.state {
+                nodes.insert(place.as_str());
+                interrupted.entry(place).or_default().push(lot.id);
+            }
         }
-        let nodes = nodes.into_iter().map(|id| {
-            let balance = query.good.and_then(|good| {
-                let unit = self.market_unit_at(id)?;
-                let center = self.stock_center(unit, id);
-                if scope != ViewerScope::DebugGlobal && observer.as_deref() != Some(center.as_str())
-                    && !self.can_read_polity_record(unit) { return None; }
-                let observed = if scope == ViewerScope::DebugGlobal { center.as_str() } else { observer.as_deref()? };
-                let q = self.market_quote_snapshot(observed, &center, good)?;
+        // A held bulk carriage has released its future reservations. Its
+        // current station is authoritative even after a previous reroute.
+        let mut held_trade = BTreeMap::<&str, usize>::new();
+        if let Some(good) = query.good.filter(|_| debug) {
+            for shipment in self.macro_economy.shipments().iter().filter(|s| s.commodity == good) {
+                let Some(carriage) = shipment.carriage.as_ref().filter(|c| c.held) else { continue; };
+                let Some(station) = self.transport.held(carriage.reservation) else { continue; };
+                nodes.insert(station);
+                *held_trade.entry(station).or_default() += 1;
+            }
+        }
+        let mut market_prices = BTreeMap::new();
+        let mut readings = BTreeMap::new();
+        let mut refresh_minute = (self.clock.current_day()+1) * crate::formal_clock::MINUTES_PER_DAY;
+        for (center,unit,_) in self.observer_local_markets() {
+            if !debug && observer.as_deref()!=Some(center) && !self.can_read_polity_record(unit) {continue;}
+            let Some(viewer) = (if debug {Some(center)} else {observer.as_deref()}) else {continue;};
+            let q = query.good.and_then(|good|self.market_quote_snapshot(viewer,center,good));
+            let shortage = if query.good.is_some() {q.map(|q|q.unmet>0.)} else {self.delivered_shortage(viewer,center)};
+            let price = q.filter(|q|q.volume.is_some_and(|v|v>0.)).map(|q|q.unit_centimes);
+            if let Some(price)=price {market_prices.insert(center.to_owned(),price);}
+            let balance = q.and_then(|q| {
                 let net = q.production - q.demand;
                 if !net.is_finite() || !q.unmet.is_finite() { return None; }
-                Some(CommodityBalance { observed_minute: q.observed_minute,
-                    net_units_per_day: net, unmet_units_per_day: q.unmet })
+                Some(CommodityBalance { observed_minute:q.observed_minute,net_units_per_day:net,unmet_units_per_day:q.unmet })
             });
-            LogisticsNode { id: id.into(), coordinates: self.place_coordinates(id), balance }
+            let delay = self.market_quote_delay_minutes(viewer,center);
+            if let Some(receipt) = delay.and_then(|d|self.next_quote_receipt(d)) {
+                refresh_minute = refresh_minute.min(receipt);
+            }
+            readings.insert(center,(shortage,price,balance,price.and(delay)));
+        }
+        let nodes = nodes.into_iter().map(|id| {
+            let (shortage,quote_price_centimes,balance,quote_delay_minutes) = self.logistics_center(id)
+                .and_then(|c|readings.get(c.as_str())).cloned().unwrap_or_default();
+            let status = if congested.contains(id) { NodeStatus::Congested }
+                else { match shortage { Some(true)=>NodeStatus::Shortage, Some(false)=>NodeStatus::Normal, None=>NodeStatus::NoData } };
+            LogisticsNode { id:id.into(), coordinates:self.place_coordinates(id).or_else(||self.transport.network().node_coordinates(id)),
+                balance,throughput_slots:throughput.get(id).copied().unwrap_or(0),status,
+                held_trade_count: held_trade.remove(id).unwrap_or_default(),
+                quote_price_centimes,quote_delay_minutes,interrupted_lots:interrupted.remove(id).unwrap_or_default() }
         }).collect::<Vec<_>>();
         let mut edges = Vec::with_capacity(details.len());
         let mut flows = Vec::new();
-        for detail in details {
-            edges.push(detail.edge);
-            flows.extend(detail.flows);
+        for (edge, activity) in details {
+            edges.push(edge);
+            flows.extend(activity);
         }
+        let (cargo, naval_blocks, blocked) = self.logistics_cargo(debug, query.good, &edges, &flows);
         // Avoid exposing a global generation counter to a player's view.
-        let visible_bytes = serde_json::to_vec(&(&nodes, &edges, &flows)).map_err(|_| DenyReason::InvalidRoute)?;
+        let visible_bytes = serde_json::to_vec(&(&nodes, &edges, &flows, &market_prices, query.good, debug, &cargo, &naval_blocks, &blocked))
+            .map_err(|_| DenyReason::InvalidRoute)?;
         let revision = visible_bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64,
             |h, b| (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3));
         let network_geometry_revision =
             (scope == ViewerScope::DebugGlobal).then(|| self.network_geometry_revision());
-        Ok(LogisticsMapSnapshot { revision, network_geometry_revision, nodes, edges, flows })
+        Ok(LogisticsMapSnapshot { revision, network_geometry_revision, refresh_minute, nodes, edges, flows,
+            market_prices, cargo, naval_blocks, blocked })
     }
 
     pub fn network_geometry_revision(&self) -> u64 {
@@ -405,16 +575,78 @@ impl InitialWorld {
         Ok(self.network_geometry_revision())
     }
 
+    fn logistics_cargo(&self, debug: bool, good: Option<&str>, edges: &[LogisticsEdge], flows: &[LogisticsFlow])
+        -> (Vec<LogisticsCargo>, BTreeMap<String,Vec<String>>, BTreeSet<String>) {
+        let net = self.transport.network();
+        let mut metadata = BTreeMap::new();
+        if debug {
+            for lot in self.macro_economy.shipments().iter().filter(|l|good.is_none_or(|g|g==l.commodity)) {
+                let Some(c) = lot.carriage.as_ref().filter(|c| !c.held) else {continue;};
+                let (from,to) = c.centers.as_ref().map(|[a,b]|(a.as_str(),b.as_str())).unwrap_or_else(||
+                    (net.area_node(&lot.origin).unwrap_or(&lot.origin),net.area_node(&lot.destination).unwrap_or(&lot.destination)));
+                let rerouted = net.routing_node(from).zip(net.routing_node(&c.from)).is_some_and(|(a,b)|a!=b);
+                metadata.insert(c.reservation,(lot.id.clone(),lot.commodity.as_str(),from,to,lot.units,rerouted));
+            }
+        }
+        for (&reservation,id) in &self.freight.moving {
+            let Some(lot) = self.freight.lots.get(id).filter(|l|(debug || self.can_manage_lot(l)) && good.is_none_or(|g|g==l.good)) else {continue;};
+            let FreightState::InTransit {destination,..}=&lot.state else {continue;};
+            metadata.insert(reservation,(format!("owned:{id}"),lot.good.as_str(),lot.origin.as_str(),
+                destination.as_str(),lot.quantity_milli as f64 / 1000.,lot.dispatches.len()>1));
+        }
+        let mut naval = BTreeMap::new();
+        let mut blocked = BTreeSet::new();
+        let mut alternatives = BTreeMap::<_,Vec<_>>::new();
+        let targets = self.naval_fleets().values().filter_map(|fleet|fleet.blockade_target.as_deref()).collect::<BTreeSet<_>>();
+        for e in edges {
+            if net.availability(&e.id).is_some_and(|a|a.cause==Some(crate::transport::InterruptionCause::Blockade)) {
+                blocked.insert(e.id.clone());
+            }
+            if e.mode == TransportMode::Shipping {
+                let affected = targets.iter().filter(|g|!net.sea_access_for(g,&e.id)).map(|g|(*g).to_owned()).collect::<Vec<_>>();
+                if !affected.is_empty() {
+                    naval.insert(e.id.clone(), if debug {affected} else {Vec::new()});
+                    if let Some(s) = net.segment(&e.id) {
+                        alternatives.entry((&s.from,&s.to)).or_default().push(s);
+                        alternatives.entry((&s.to,&s.from)).or_default().push(s);
+                    }
+                }
+            }
+        }
+        let mut cargo = Vec::new();
+        for id in flows.iter().filter(|f|f.moving_slots>0).map(|f|f.edge_id.as_str()).collect::<BTreeSet<_>>() {
+            let Some(edge) = net.segment(id) else {continue;};
+            for row in self.economic_transport_on(id) {
+                let Some((lot,good,origin,destination,quantity,rerouted)) = metadata.remove(&row.reservation_id) else {continue;};
+                let detours = alternatives.get(&(&edge.from,&edge.to)).into_iter().flatten()
+                    .filter(|other|other.profile.travel_minutes<edge.profile.travel_minutes
+                        && self.freight_naval_route_blocked(row.reservation_id,&other.id))
+                    .map(|other|other.id.clone()).collect::<Vec<_>>();
+                let (starts,ends) = if row.return_progress.is_some() {
+                    let Some(minutes)=self.transport.active_freight_minutes(row.reservation_id) else {continue;};
+                    (row.arrival_minute-minutes,row.arrival_minute)
+                } else {(row.starts,row.ends)};
+                cargo.push(LogisticsCargo { reservation:row.reservation_id, lot, good:good.into(), origin:origin.into(),
+                    destination:if row.return_progress.is_some() {row.to.into()} else {destination.into()},
+                    quantity, edge:id.into(), reversed:edge.from!=row.from, starts, ends,
+                    arrival:row.arrival_minute, returning:row.return_progress.is_some(), rerouted:rerouted||!detours.is_empty(),
+                    load:row.load_units, detours });
+            }
+        }
+        cargo.sort_by_key(|c|c.reservation);
+        (cargo,naval,blocked)
+    }
+
     pub fn standing_routes(&self) -> impl Iterator<Item = &StandingRoute> {
         self.freight.standing.values().filter(|route| self.player_alive()
-            && self.org_can_act(route.owner.as_str(), &self.player, OrgAction::ManageStandingRoute))
+            && self.org_can_manage_standing_route(route.owner.as_str(), &self.player))
     }
 
     /// Registering an instruction does not buy or reserve anything. Its first
     /// attempt is at the next real daily settlement, even after a replacement.
     pub fn add_standing_route(&mut self, actor_id: &str, request: ShipmentRequest) -> Result<u64, DenyReason> {
         if actor_id != self.player || !self.player_alive() ||
-            !self.org_can_act(&request.organization, actor_id, OrgAction::ManageStandingRoute) {
+            !self.org_can_manage_standing_route(&request.organization, actor_id) {
             return Err(DenyReason::Unauthorized);
         }
         self.validate_shipment_request(&request)?;
@@ -428,14 +660,24 @@ impl InitialWorld {
         let id = self.freight.standing_sequence.checked_add(1).ok_or(DenyReason::InvalidRoute)?;
         self.freight.standing_sequence = id;
         self.freight.standing.insert(id, StandingRoute { id, owner, created_by: actor_id.to_owned(), request,
-            status: StandingRouteStatus::Ready, reason: None, last_attempt_day: self.clock.current_day(), latest_lot: None });
+            status: StandingRouteStatus::Ready, reason: None, last_attempt_day: self.clock.current_day(),
+            latest_lot: None, manually_paused: false });
         Ok(id)
+    }
+
+    pub fn set_standing_route_paused(&mut self, actor_id: &str, id: u64, paused: bool) -> Result<(), DenyReason> {
+        if actor_id != self.player || !self.player_alive() || !self.freight.standing.get(&id)
+            .is_some_and(|r| self.org_can_manage_standing_route(r.owner.as_str(), actor_id)) {
+            return Err(DenyReason::Unauthorized);
+        }
+        self.freight.standing.get_mut(&id).expect("authorized route").manually_paused = paused;
+        Ok(())
     }
 
     pub fn cancel_standing_route(&mut self, actor_id: &str, id: u64) -> bool {
         if actor_id != self.player || !self.player_alive() ||
             !self.freight.standing.get(&id).is_some_and(|r|
-                self.org_can_act(r.owner.as_str(), actor_id, OrgAction::ManageStandingRoute)) {
+                self.org_can_manage_standing_route(r.owner.as_str(), actor_id)) {
             return false;
         }
         self.freight.standing.remove(&id).is_some()
