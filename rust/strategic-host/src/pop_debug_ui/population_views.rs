@@ -42,7 +42,7 @@ impl Panel {
             }
             "age" if !self.details_open => self.draw_pyramid(ui,area,total),
             "age" => {
-                let rows = self.structure.age.iter().map(|(label,&[m,f])| vec![label.clone(),
+                let rows = self.structure.age.iter().map(|&(ref label,[m,f])| vec![label.clone(),
                     number(m),number(f),number(m+f),share(m+f,total)]);
                 self.table(ui, area, &[("年龄","Age"),("男","Male"),("女","Female"),("合计","Total"),("占比","Share")],
                     &[0.16,0.22,0.22,0.22,0.18], self.structure.age.len(), rows);
