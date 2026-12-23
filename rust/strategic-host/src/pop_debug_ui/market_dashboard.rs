@@ -204,12 +204,12 @@ impl Panel {
             }
             MarketSection::Credit=>{
                 let c=&data.credit;
-                ui.market_note(&format!("{} {}    ·    {} {} Fr",ui.word(("商业银行","Banks")),c.banks,
-                    ui.word(("信贷差额","Reconciliation")),c.rows[6].1),heading,if c.balanced {BALANCED}else{ALERT});
+                c.draw_summary(ui,heading);
                 let rows:Vec<_>=c.rows.iter().enumerate().map(|(i,(key,amount))| {
                     let name=ui.word(*key).to_string();
-                    Bar{name:name.clone(),metric:c.values[i] as f64,label:compact(c.values[i] as f64/100.,skin,2),
-                        color:if i==6 && !c.balanced {ALERT}else{INKS[i%6]},detail:vec![name,format!("{amount} Fr")]}
+                    let color=if i==CreditReport::DIFFERENCE {c.status_color()}else{INKS[i%INKS.len()]};
+                    Bar{name:name.clone(),metric:c.values[i] as f64,label:amount.clone(),
+                        color,detail:vec![name,format!("{amount} Fr")]}
                 }).collect();
                 let row_h=(chart[3]/rows.len() as f32).clamp(1.,ROW_H);
                 let start=chart[1]+(chart[3]-row_h*rows.len() as f32)*0.5;

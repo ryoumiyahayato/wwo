@@ -378,22 +378,35 @@ struct CreditReport {
 }
 
 impl CreditReport {
-    fn new(credit: &MarketDebugCredit, pools: &MarketCashPools) -> Self {
-        let balance = pools.banks_and_credit;
-        let calculated = credit.calculated_balance();
-        let difference = calculated - balance;
+    const DIFFERENCE: usize = 6;
+
+    fn new(loans: &MarketDebugCredit, pools: &MarketCashPools, calculated_credit_net: i128,
+        credit_reconciliation_difference: i128) -> Self {
+        // The four loan lines are memo items. Only the complete bank reconciliation
+        // includes non-loan settlements and the derived deposit liability.
         let rows = [
-            (("实缴资本", "Paid-in capital"), credit.capital_paid),
-            (("累计放款", "Total loans issued"), credit.principal_issued),
-            (("累计收回本金", "Principal repaid"), credit.principal_repaid),
-            (("累计已收利息", "Interest received"), credit.interest_received),
-            (("计算余额", "Calculated balance"), calculated),
-            (("银行与信贷净余额", "Banks & credit (net)"), balance),
-            (("差额（计算值 - 净余额）", "Difference (calc. - net)"), difference),
+            (("实缴资本", "Paid-in capital"), loans.capital_paid),
+            (("累计放款", "Total loans issued"), loans.principal_issued),
+            (("累计收回本金", "Principal repaid"), loans.principal_repaid),
+            (("累计已收利息", "Interest received"), loans.interest_received),
+            (("完整对账余额", "Reconciled balance"), calculated_credit_net),
+            (("银行账户净余额", "Net bank balance"), pools.banks_and_credit),
+            (("差额（对账余额 - 账户净额）", "Difference (reconciled - net)"), credit_reconciliation_difference),
         ];
         let values = rows.map(|(_, value)| value);
-        let rows = rows.map(|(label, value)| (label, cash_number(value, false)));
-        Self { banks: credit.banks, balanced: difference == 0, rows, values }
+        let rows = std::array::from_fn(|i| (rows[i].0, cash_number(values[i], i == Self::DIFFERENCE)));
+        Self { banks: loans.banks, balanced: credit_reconciliation_difference == 0, rows, values }
+    }
+
+    fn status_color(&self) -> Color {
+        if self.balanced { BALANCED } else { ALERT }
+    }
+
+    fn draw_summary(&self, ui: &mut Surface<'_>, area: [f32; 4]) {
+        let summary = format!("{} {}  ·  {} {} Fr  ·  {} {} Fr", ui.word(("商业银行", "Banks")), self.banks,
+            ui.word(self.rows[4].0), self.rows[4].1, ui.word(("信贷差额", "Credit difference")),
+            self.rows[Self::DIFFERENCE].1);
+        ui.market_note(&summary, area, self.status_color());
     }
 }
 
@@ -505,7 +518,8 @@ impl MarketReport {
             physical: market_dashboard::physical_goods(world, &sample.global, sample.day),
             freight: world.freight_industry_monitor(),
             markets: sample.markets.len(), cash: sample.cash, net_change: sample.net_change,
-            credit: CreditReport::new(&sample.credit, &sample.cash.pools),
+            credit: CreditReport::new(&sample.credit.loans, &sample.cash.pools,
+                sample.calculated_credit_net, sample.credit_reconciliation_difference),
             industry, stops, goods: ranked_goods(&sample.global, |id| {
                 market_name(id, economy.commodity_info(id).map_or(id, |(name, _, _)| name), false)
             }),
@@ -1175,11 +1189,7 @@ impl Panel {
             }
             MarketSection::Credit => {
                 let credit = &data.credit;
-                let (symbol, color) = if credit.balanced { ("=", BALANCED) } else { ("≠", ALERT) };
-                let summary = format!("{} {}  ·  {} {symbol} {}", ui.word(("商业银行", "Banks")), credit.banks,
-                    ui.word(("实缴资本 - 放款 + 还本 + 利息", "Capital - loans + repayments + interest")),
-                    ui.word(("余额", "balance")));
-                ui.market_note(&summary, note, color);
+                credit.draw_summary(ui, note);
                 let rows = credit.rows.iter().map(|(label, value)| vec![
                     skin.choose(label.0, label.1).into(), value.clone(),
                 ]);
@@ -1670,14 +1680,14 @@ mod market_debug_tests {
             banks: 12, capital_paid: 10_000, principal_issued: 4_000, principal_repaid: 750, interest_received: 30,
         };
         let pools = MarketCashPools { banks_and_credit: 6_780, ..Default::default() };
-        let report = CreditReport::new(&credit, &pools);
+        let report = CreditReport::new(&credit, &pools, 6_780, 0);
         assert_eq!(report.banks, 12);
         assert!(report.balanced);
         assert_eq!(report.rows.each_ref().map(|(_, value)| value.as_str()),
             ["100.00", "40.00", "7.50", "0.30", "67.80", "67.80", "0.00"]);
 
         let other = MarketCashPools { banks_and_credit: 6_781, ..pools };
-        let mismatch = CreditReport::new(&credit, &other);
+        let mismatch = CreditReport::new(&credit, &other, 6_780, -1);
         assert!(!mismatch.balanced);
         assert_eq!(mismatch.rows[5].1, "67.81");
         assert_eq!(mismatch.rows[6].1, "-0.01");
