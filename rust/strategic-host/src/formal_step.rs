@@ -565,6 +565,7 @@ impl InitialWorld {
             };
             (person.as_str(), rest)
         }).collect();
+        let player_worked = work.contains_key(&self.player);
         let activity = DayActivity {
             work, lesson, injury,
             nutrition: None,
@@ -640,6 +641,7 @@ impl InitialWorld {
         self.settle_production_methods()?;
         self.recover_character_exposure();
         self.settle_character_engine_day();
+        self.settle_player_career_day(day, player_worked)?;
         self.settle_will_succession()?;
         self.expire_diplomacy_day();
         mark("research_succession");

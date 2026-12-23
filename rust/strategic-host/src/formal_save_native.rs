@@ -432,6 +432,9 @@ impl WorldBootstrap {
         world.enterprises = saved.enterprises.unwrap_or_else(|| Enterprises::initialize(&self.enterprise_opening, i64::from(day)));
         world.enterprises.industry_batches.get_or_insert_with(Default::default);
         world.character_actions = saved.character_actions;
+        if !saved.character_engine.career.valid_at(day, |person| world.identities.contains_key(person)) {
+            return Err(invalid("invalid personal career snapshot"));
+        }
         world.character_engine = saved.character_engine;
         world.restore_production_methods(saved.production_methods)?;
         world.restore_character_enterprises()?;

@@ -306,6 +306,15 @@ impl WorkState {
         Ok(())
     }
 
+    pub(crate) fn promote_to_vacancy(&mut self, actor: &str, next: &Job) -> io::Result<()> {
+        if self.booking(actor).is_some() || self.vacancies(next) == 0 {
+            return Err(invalid("岗位已满或当前班次尚未结清"));
+        }
+        let post = self.contracts.get_mut(actor).ok_or_else(|| invalid("没有原岗位"))?;
+        post.clone_from(&next.id);
+        Ok(())
+    }
+
     pub(crate) fn release(&mut self, actor: &str) -> io::Result<()> {
         if self.booking(actor).is_some() {
             return Err(invalid("工作已登记，须等班次结算后离职。"));
