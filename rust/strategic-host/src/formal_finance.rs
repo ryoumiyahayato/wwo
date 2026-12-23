@@ -178,6 +178,8 @@ pub(super) struct Finance {
     imperial_closes: BTreeMap<String, BTreeMap<String, ImperialClose>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     works: BTreeMap<String, corridor_works::CorridorWork>,
+    #[serde(default, skip_serializing_if = "super::minerals::development::Development::is_empty")]
+    pub(super) resource_works: super::minerals::development::Development,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     customs_pledges: BTreeMap<String, sovereign_spread::CustomsPledge>,
     rates: BTreeMap<String, TaxRates>,
@@ -217,6 +219,7 @@ impl Default for Finance {
             weekly_shortages: None,
             imperial_closes: BTreeMap::new(),
             works: BTreeMap::new(),
+            resource_works: Default::default(),
             customs_pledges: BTreeMap::new(),
             rates: BTreeMap::new(),
             bonds: BTreeMap::new(),
@@ -902,6 +905,7 @@ impl InitialWorld {
             }
         }
         self.validate_corridor_works(&book.works)?;
+        self.validate_resource_development(&book.resource_works)?;
         book.government_stores_milli = self.restore_government_stores()?;
         if book.weekly_shortages.as_ref().is_some_and(|review| !review.valid(self)) {
             return Err(invalid("invalid weekly industrial credit observation"));

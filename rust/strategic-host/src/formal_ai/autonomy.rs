@@ -137,11 +137,14 @@ impl InitialWorld {
             self.minerals().district(district.index() as u16).filter_map(move |(good, mine)| {
                 let total = mine.shallow_total_milli();
                 let shallow = mine.shallow_remaining_milli();
-                if !mine.discovered() || total == 0 || shallow > total / 10 { return None; }
+                if !mine.discovered() || total == 0 { return None; }
+                // A paid discovery opens a construction opportunity, not a working mine.
+                let greenfield=mine.working_capacity_milli()==0 && shallow>0;
+                if !greenfield && shallow > total / 10 {return None}
                 // Specie directly administered by the treasury are not private
                 // investment opportunities. Consider only recognized market minerals.
                 if !crate::mineral_lifecycle::market_mineral(good) { return None; }
-                let target = if mine.deep_surveyed() {
+                let target = if greenfield { Some(mine.capacity_milli()) } else if mine.deep_surveyed() {
                     let capacity = mine.working_capacity_milli();
                     let limit = mine.capacity_milli();
                     if mine.reserve_milli() == 0 || capacity >= limit
@@ -163,7 +166,7 @@ impl InitialWorld {
             };
             match stage {
                 Ok(_) => break,
-                Err(error) if declined(&error) => {},
+                Err(error) if declined(&error) || error.kind()==io::ErrorKind::WouldBlock => {},
                 Err(error) => return Err(error),
             }
         }

@@ -13,6 +13,8 @@ use crate::resource_layers::{
 };
 use std::io;
 
+pub(super) mod development;
+
 const SURVEY_CENTIMES_PER_HOUR: i64 = 25;
 const MINE_CENTIMES_PER_HOUR: i64 = 50;
 
@@ -464,14 +466,14 @@ impl InitialWorld {
         if !tech.triangulation_mapping || !tech.machine_tools || (deep && !tech.ac_distribution) {
             return Err(invalid("controlling polity lacks required survey technology"));
         }
-        let (available_hours, market) = self.district_available_mineral_hours(district)?;
+        let (available_hours, _) = self.district_available_mineral_hours(district)?;
         if available_hours < required_hours as f64 {
             return Err(invalid("insufficient district labor hours for mineral survey"));
         }
         let cost_centimes = (required_hours as i64)
             .checked_mul(SURVEY_CENTIMES_PER_HOUR)
             .ok_or_else(|| invalid("survey cost overflow"))?;
-        let (payer, available_cash, pay_kind) = self.resolve_mineral_sponsor_account(sponsor, actor, district, false)?;
+        let (payer, available_cash, _) = self.resolve_mineral_sponsor_account(sponsor, actor, district, false)?;
         if available_cash < cost_centimes {
             return Err(invalid("insufficient funds for mineral survey"));
         }
@@ -484,14 +486,17 @@ impl InitialWorld {
         let stage = if deep { "deep" } else { "initial" };
         let batch_id = format!("mineral_survey:{admin_u16}:{commodity_id}:{stage}:{minute}");
         let receipt_id = format!("{batch_id}:payment");
-        let contractor = format!("account:market_receipts:{market}");
-        self.ledger.ensure_market_seller(&market)?;
+        let center = self.administrative_market_book().and_then(|b| b.resource_centers.get(&district))
+            .ok_or_else(|| invalid("survey requires a local workforce"))?;
+        let contractor = self.ledger.default_account(&format!("cohort:producers:{center}:0"))
+            .ok_or_else(|| invalid("missing survey crew account"))?.account_id.to_owned();
+        if contractor==payer {return Err(invalid("survey payer and crew must differ"))}
         let leg = PaymentLeg {
             id: &receipt_id,
             from: &payer,
             to: &contractor,
             amount: cost_centimes,
-            kind: pay_kind,
+            kind: "wage",
             reference: &batch_id,
         };
         self.ledger.batch_payment(&batch_id, &[leg], minute, &BTreeMap::new())?;
@@ -531,72 +536,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn invest_mineral_mine_as(&mut self, sponsor: &str,
         actor: &str, district: AdminId, commodity_id: &str, target_capacity_milli: Option<u64>,
     ) -> io::Result<MineralOperationReceipt> {
-        let admin_u16 = district.index() as u16;
-        let (target, added, needs_ac) = {
-            let mine = self
-                .minerals()
-                .get(admin_u16, commodity_id)
-                .ok_or_else(|| invalid("mineral deposit not found in district"))?;
-            if !mine.discovered() || mine.reserve_milli() == 0 {
-                return Err(invalid("mine founding requires discovered remaining reserves"));
-            }
-            let current = mine.working_capacity_milli();
-            let target = target_capacity_milli.unwrap_or(mine.capacity_milli());
-            if target <= current || target > mine.capacity_milli() {
-                return Err(invalid("target mine capacity must exceed current capacity within geological limit"));
-            }
-            (
-                target,
-                target - current,
-                mine.deep_surveyed() && mine.shallow_remaining_milli() == 0,
-            )
-        };
-        let tech = self.survey_technology(district);
-        if !tech.triangulation_mapping || !tech.machine_tools || (needs_ac && !tech.ac_distribution) {
-            return Err(invalid("controlling polity lacks required mine engineering technology"));
-        }
-        let max_capacity = self.minerals().get(admin_u16, commodity_id).unwrap().capacity_milli().max(1);
-        let share_bp = ((u128::from(added) * 10_000) / u128::from(max_capacity)).clamp(1_000, 10_000) as u64;
-        let labor_hours = (480 * share_bp / 10_000).max(120);
-        let (available_hours, market) = self.district_available_mineral_hours(district)?;
-        if available_hours < labor_hours as f64 {
-            return Err(invalid("insufficient district labor hours for mine investment"));
-        }
-        let cost_centimes = (labor_hours as i64)
-            .checked_mul(MINE_CENTIMES_PER_HOUR)
-            .ok_or_else(|| invalid("mine investment cost overflow"))?;
-        let (payer, available_cash, pay_kind) = self.resolve_mineral_sponsor_account(sponsor, actor, district, true)?;
-        if available_cash < cost_centimes {
-            return Err(invalid("insufficient funds for mine investment"));
-        }
-        let minute = self.clock.snapshot().total_minutes;
-        let batch_id = format!("mineral_mine:{admin_u16}:{commodity_id}:{target}:{minute}");
-        let receipt_id = format!("{batch_id}:payment");
-        let contractor = format!("account:market_receipts:{market}");
-        self.ledger.ensure_market_seller(&market)?;
-        let leg = PaymentLeg {
-            id: &receipt_id,
-            from: &payer,
-            to: &contractor,
-            amount: cost_centimes,
-            kind: pay_kind,
-            reference: &batch_id,
-        };
-        self.ledger.batch_payment(&batch_id, &[leg], minute, &BTreeMap::new())?;
-        self.macro_economy
-            .minerals
-            .found_or_expand_mine(admin_u16, commodity_id, Some(target))?;
-        *self.intraday.mineral_labor_spent.entry(district).or_default() += labor_hours as f64;
-        let updated = self.minerals().get(admin_u16, commodity_id).expect("verified deposit");
-        Ok(MineralOperationReceipt {
-            admin_id: district,
-            commodity_id: commodity_id.to_owned(),
-            sponsor: sponsor.to_owned(),
-            cost_centimes,
-            labor_hours,
-            working_capacity_milli: updated.working_capacity_milli(),
-            reserve_milli: updated.reserve_milli(),
-        })
+        self.start_resource_development(sponsor, actor, district, commodity_id, target_capacity_milli)
     }
 
     pub(super) fn supports_extraction(&self, district: AdminId, good: &str, required: u64) -> bool {
@@ -604,6 +544,11 @@ impl InitialWorld {
             let sea = if good == "salt" { self.district_resources.districts[&district].sea_salt_milli } else { 0 };
             return mine.daily_limit_milli() + sea >= required;
         }
+        let required = if good=="natural_rubber" {
+            let developed=self.mature_tract_capacity(district);
+            if developed>0 && developed>=required {return true}
+            required.saturating_sub(developed)
+        } else {required};
         self.macro_economy.commodity_index(good).is_some_and(|index| {
             self.district_resources.districts.get(&district)
                 .is_some_and(|slot| slot.supports_working_capacity(index, required))
@@ -643,6 +588,7 @@ impl InitialWorld {
         &mut self, day: i64, local: &mut BTreeMap<String, LocalInputs>,
     ) -> io::Result<()> {
         let mut remaining_spent = std::mem::take(&mut self.intraday.mineral_labor_spent);
+        self.advance_resource_development(day, local, &mut remaining_spent)?;
         let centers = &self.administrative_market_book.as_ref().unwrap().resource_centers;
         let before = self.minerals().specie();
         let disruptions = self.dynamic_crises.industry_effects(day);
@@ -653,9 +599,6 @@ impl InitialWorld {
             let Some(input) = centers.get(&district).and_then(|c| local.get_mut(c)) else { continue };
             let Some(hours) = input.resources.district_budget(district) else { continue };
             let start = *hours;
-            if let Some(spent) = remaining_spent.remove(&district) {
-                *hours = (*hours - spent).max(0.);
-            }
             let mine = self.minerals().get(id, good).unwrap();
             if let Some(at) = mine.winding_failure_day().filter(|&at| day - at == 1) {
                 failed_shafts.push((district, good, at));
@@ -668,7 +611,7 @@ impl InitialWorld {
                 }
                 continue;
             }
-            if mine.survey_due() {
+            if mine.discovered() && mine.working_capacity_milli() > 0 && mine.survey_due() {
                 let tech = self.survey_technology(district);
                 // A completed and fuelled steam shift can drain the survey face.
                 // A blueprint, idle pump, or machinery at another pit cannot.
@@ -687,10 +630,10 @@ impl InitialWorld {
                 let per_hour = if good == "gold" { 125. } else { 2500. };
                 let rate = per_hour / mine.hours_factor();
                 let limit = mine.seam_allowance().min((*hours * rate).floor() as u64);
-                let depth = mine.working_depth();
+                let lift = mine.lift_scale();
                 let lot = self.finance.fund_bullion_lift(&mut self.macro_economy, &mut self.ledger,
                     &centers[&district], &format!("bullion-lift:{id}:{good}:{day}"), self.clock.snapshot().total_minutes,
-                    depth, rate, limit)?;
+                    lift, rate, limit)?;
                 if lot > 0 {
                     self.macro_economy.minerals.extract(id, good, day, lot)?;
                     *hours = (*hours - lot as f64 / rate).max(0.);
