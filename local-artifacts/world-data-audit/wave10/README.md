@@ -14,7 +14,7 @@
 | [08 动荡与危机](08-crises.png) | OK | 1280 × 720 | 100.00% |
 | [09 英法谈判天平](09-bargaining-balance.png) | OK | 1280 × 720 | 100.00% |
 
-[GitHub Actions 运行 #23](https://github.com/ryoumiyahayato/wwo/actions/runs/51070791636) · [截图对应提交](https://github.com/ryoumiyahayato/wwo/commit/f49231fc9b7448c20ac9a464d65d0bbc93901c2d)
+[GitHub Actions 运行 #24](https://github.com/ryoumiyahayato/wwo/actions/runs/51214042455) · [截图对应提交](https://github.com/ryoumiyahayato/wwo/commit/daa7f96fbc2c12f5b1ae8a1700df297eaa7a2874)
 
 ## 01 主界面
 
