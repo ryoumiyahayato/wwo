@@ -11,6 +11,8 @@ const EQUIPMENT: [&str; 3] = ["small_arms", "steel", "machinery"];
 #[serde(default, deny_unknown_fields)]
 pub struct ArmyOrdnance {
     pub equipment_milli: BTreeMap<String, i64>,
+    #[serde(default, skip_serializing_if = "super::rearm::PatternIssue::empty")]
+    pub(super) pattern_issue: super::rearm::PatternIssue,
     pub equipment_bp: u16,
     pub ammunition_bp: u16,
     pub maintenance_bp: u16,
@@ -40,7 +42,7 @@ pub struct ArmyOrdnance {
 }
 impl Default for ArmyOrdnance {
     fn default() -> Self {
-        Self { equipment_milli: BTreeMap::new(), equipment_bp: 0, ammunition_bp: 0, maintenance_bp: 0,
+        Self { equipment_milli: BTreeMap::new(), pattern_issue: Default::default(), equipment_bp: 0, ammunition_bp: 0, maintenance_bp: 0,
             rail_supported: false, last_day: None, last_demand_milli: BTreeMap::new(), last_bought_milli: BTreeMap::new(),
             last_allocated_milli: BTreeMap::new(), last_delayed_milli: BTreeMap::new(), field_stores_milli: BTreeMap::new(), rations: None, last_spending: 0, mobilized: false, peacetime: false, demobilized: 0, march_credit: 0 }
     }
@@ -63,6 +65,7 @@ impl ArmyOrdnance {
     pub(super) fn valid(&self, day: i64) -> bool {
         [self.equipment_bp, self.ammunition_bp, self.maintenance_bp].into_iter().all(|v| v <= 10_000)
             && self.last_day.is_none_or(|d| (0..=day).contains(&d)) && (0..=MAX_AMOUNT).contains(&self.last_spending)
+            && self.pattern_issue.valid_for(&self.equipment_milli)
             && self.march_credit < 10_000
             && self.field_stores_milli.iter().all(|(good, n)| {
                 matches!(good.as_str(), "ammunition" | "coal" | "coke" | "pig_iron" | "steel" | "crude_petroleum")
@@ -290,6 +293,7 @@ impl InitialWorld {
             issue.close_field_issue();
             return Ok(());
         }
+        self.rearm_present_unit(id);
         let owner = self.armies.units[id].government.clone();
         let war = self.active_opponent(&owner).is_some() && !self.armies.units[id].ordnance.peacetime;
         let mut demand = self.armies.units[id].daily_military_demand(war);
@@ -328,7 +332,9 @@ impl InitialWorld {
                 let left = n - allocated.get(good).copied().unwrap_or(0)
                     - delayed.get(good).copied().unwrap_or(0);
                 if left <= 0 { continue; }
-                let (issued, dispatched) = self.supply_from_military_depot(id, good, left)?;
+                let local = self.local_issue(id,good,left);
+                let (depot, dispatched) = self.supply_from_military_depot(id, good, left-local)?;
+                let issued=local+depot;
                 if issued > 0 { *allocated.entry(good.clone()).or_default() += issued; }
                 if dispatched > 0 { *delayed.entry(good.clone()).or_default() += dispatched; }
             }
@@ -404,7 +410,7 @@ impl InitialWorld {
         army.ordnance.last_allocated_milli = allocated;
         army.ordnance.last_delayed_milli = delayed;
         army.ordnance.last_spending = spending;
-        army.ordnance.mobilized = war;
+        army.ordnance.mobilized = war && army.ordnance.equipment_bp == 10_000;
         let shortage = 10_000 - ammo.min(maintenance).min(army.ordnance.equipment_bp);
         army.morale = army.morale.min(30 + (u32::from(10_000 - shortage) * 7 / 1000) as u8);
         let country = self.armies.war.countries.entry(owner).or_default();

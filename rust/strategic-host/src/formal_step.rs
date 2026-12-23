@@ -611,7 +611,9 @@ impl InitialWorld {
         self.settle_factory_shifts(boundary, &mut local)?;
         mark("service_factory_assets");
         checkpoint()?;
+        let arsenal_offers=self.arsenal_shift_offers();
         self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger)?;
+        self.receive_arsenal_batches(boundary.current_day(),boundary.snapshot().total_minutes,arsenal_offers)?;
         mark("residents");
         checkpoint()?;
         self.settle_population_day(boundary, managed_population, &local)?;

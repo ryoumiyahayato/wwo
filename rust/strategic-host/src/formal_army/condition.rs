@@ -337,6 +337,7 @@ impl InitialWorld {
         for value in army.ordnance.equipment_milli.values_mut() {
             *value = (i128::from(*value) * i128::from(army.strength) / i128::from(initial_strength.max(1))) as i64;
         }
+        army.ordnance.pattern_issue.retain(&army.ordnance.equipment_milli);
         let country = self.armies.war.countries.entry(army.government.clone()).or_default();
         country.deaths = country.deaths.saturating_add(lost);
         country.pending_deaths = country.pending_deaths.saturating_add(lost);
@@ -475,9 +476,12 @@ impl InitialWorld {
         // enemy unit. Require all four distinct blocked map positions.
         if cell.same_band_neighbors().into_iter().flatten().collect::<BTreeSet<_>>().len()!=4 {return Ok(());}
         let owner=enemy.government.clone();
+        let location=self.deployed_district(army).unwrap_or(army.district);
+        let patterns=army.ordnance.pattern_issue;
+        self.check_pattern_return(&owner,location,patterns)?;
         for (good,n) in &army.ordnance.equipment_milli {
             let existing=self.armies.depots.get(&owner).and_then(|m|m.get(good)).copied().unwrap_or_default();
-            if *n<0 || existing.checked_add(*n).is_none_or(|sum|sum>crate::formal_ledger::MAX_AMOUNT){
+            if *n<0 || existing.checked_add(*n-patterns.for_good(good)).is_none_or(|sum|sum>crate::formal_ledger::MAX_AMOUNT){
                 return Err(invalid("captured stores exceed depot capacity"));
             }
         }
@@ -492,8 +496,15 @@ impl InitialWorld {
         let equipment=std::mem::take(&mut a.ordnance.equipment_milli);
         a.ordnance.close_field_issue();
         // A transfer to a depot is not destroyed gear. No salvage callback.
-        let depot=self.armies.depots.entry(owner).or_default();
-        for (good,n) in equipment { *depot.entry(good).or_default()+=n; }
+        // Resolve losses first; never return certificates for matériel already lost.
+        let patterns=a.ordnance.pattern_issue;
+        a.ordnance.pattern_issue=Default::default();
+        let depot=self.armies.depots.entry(owner.clone()).or_default();
+        for (good,n) in equipment {
+            let untagged=n-patterns.for_good(&good);
+            if untagged>0 {*depot.entry(good).or_default()+=untagged;}
+        }
+        self.put_pattern_return(&owner,location,patterns);
         Ok(())
     }
 }

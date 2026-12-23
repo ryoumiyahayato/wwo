@@ -647,7 +647,7 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
         ("oil_press", "hydraulic"),
         ("flour_mill", "roller"),
         ("freight_network", "compound marine_compound marine_triple"),
-        ("arms_factory", "gauges"),
+        ("arms_factory", "gauges field_sets"),
         ("railway_works", "pneumatic"),
         ("blast_furnace", "hot_blast"),
         ("copper_smelter", "converter"),
@@ -664,7 +664,7 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
     let old=legacy["methods"].as_array().unwrap();
     assert_eq!(old.len(),82);
     assert!(old.iter().all(|row| catalog.method(row["id"].as_str().unwrap()).is_ok()));
-    assert_eq!(catalog.methods().count(), 82 + 4);
+    assert_eq!(catalog.methods().count(), 82 + 4 + 1);
     for (group, suffixes) in groups {
         let expected: BTreeSet<_> = suffixes.split_whitespace().map(|s| format!("{group}.{s}"))
             .chain([group.to_string()]).collect();

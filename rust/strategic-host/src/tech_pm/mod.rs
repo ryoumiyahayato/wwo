@@ -176,7 +176,16 @@ impl ProductionMethodCatalog {
             .collect();
         let tree: Tree = serde_json::from_str(TECH)?;
         let jobs: Jobs = serde_json::from_str(JOBS)?;
-        let file: File = serde_json::from_str(data)?;
+        let mut file: File = serde_json::from_str(data)?;
+        // A commissioned arsenal line uses the already audited machinery bill,
+        // including its staffing, plant, fuel, loss, cash and conversion time.
+        // The dedicated order distinguishes its batches from ordinary machine-shop output.
+        if let Some(mut field) = file.methods.iter().find(|m| m.id == "machine_works.ground").cloned() {
+            field.id = "arms_factory.field_sets".into();
+            field.recipe = "arms_factory".into();
+            field.name_zh = "速射野炮军械订造".into();
+            file.methods.push(field);
+        }
         let mut methods = BTreeMap::new();
         let extra = industrial::definitions()?;
         for mut m in file.methods.into_iter().chain(extra.methods.iter().cloned()) {

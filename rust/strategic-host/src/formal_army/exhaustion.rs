@@ -83,9 +83,12 @@ impl InitialWorld {
         // Check storage bounds before touching service, preserving atomic failure.
         let equipment: Vec<_> = a.ordnance.equipment_milli.iter().map(|(g,n)|
             (g.clone(), (i128::from(*n) * i128::from(proportion_bp) / 10_000) as i64)).collect();
+        let location=self.deployed_district(a).unwrap_or(a.district);
+        let patterns=a.ordnance.pattern_issue.released(&a.ordnance.equipment_milli,&equipment);
+        self.check_pattern_return(owner,location,patterns)?;
         for (good,n) in &equipment {
             let stored = self.armies.depots.get(owner).and_then(|d| d.get(good)).copied().unwrap_or(0);
-            if *n > MAX_AMOUNT - stored { return Err(invalid("military depot capacity exceeded")); }
+            if *n - patterns.for_good(good) > MAX_AMOUNT - stored { return Err(invalid("military depot capacity exceeded")); }
         }
         let mut remaining = released;
         for (cohort, assigned) in assignments {
@@ -105,8 +108,11 @@ impl InitialWorld {
         army.ordnance.demobilized = army.ordnance.demobilized.saturating_add(released);
         for (good,n) in equipment {
             *army.ordnance.equipment_milli.get_mut(&good).unwrap() -= n;
-            *self.armies.depots.entry(owner.into()).or_default().entry(good).or_default() += n;
+            let untagged=n-patterns.for_good(&good);
+            if untagged>0 {*self.armies.depots.entry(owner.into()).or_default().entry(good).or_default() += untagged;}
         }
+        army.ordnance.pattern_issue.retain(&army.ordnance.equipment_milli);
+        self.put_pattern_return(owner,location,patterns);
         self.armies.pending.retain(|key| key != id);
         let state = self.armies.war.countries.entry(owner.into()).or_default();
         state.demobilized = state.demobilized.saturating_add(released);
@@ -116,9 +122,19 @@ impl InitialWorld {
     pub fn mobilize_army(&mut self, owner: &str, id: &str) -> io::Result<()> {
         if self.political_successor(owner).is_some() { return Err(invalid("former government cannot mobilize an army")); }
         if self.army_unavailable_for_land(id) { return Err(invalid("army is embarked or detained")); }
-        let army = self.armies.units.get_mut(id).filter(|a| a.government == owner && a.strength > 0)
+        let army = self.armies.units.get(id).filter(|a| a.government == owner && a.strength > 0)
             .ok_or_else(|| invalid("organization does not command a living army"))?;
-        army.ordnance.peacetime = false;
+        if self.active_opponent(owner).is_some() {
+            let d=self.deployed_district(army).ok_or_else(||invalid("驻地不明，暂缓动员"))?;
+            if army.equipment_targets().iter().any(|(g,n)|g!="small_arms" &&
+                army.ordnance.equipment_milli.get(g).copied().unwrap_or(0)<*n) {
+                return Err(invalid("装备未齐，暂缓动员"))
+            }
+            let issue=self.reinforce_issue(id,d,0)?;
+            if let Some(issue)=issue {self.issue_muster_stock(owner,d,id,issue);}
+            self.rearm_present_unit(id);
+        }
+        self.armies.units.get_mut(id).unwrap().ordnance.peacetime = false;
         Ok(())
     }
     pub fn disband_army(&mut self, owner: &str, id: &str) -> io::Result<u64> {
@@ -272,7 +288,7 @@ impl InitialWorld {
         Ok(())
     }
     pub(super) fn validate_war_state(&self) -> io::Result<()> {
-        let valid = self.armies.war.last_day.is_none_or(|d| (0..=self.clock.current_day()).contains(&d))
+        let valid = self.valid_local_arsenals() && self.armies.war.last_day.is_none_or(|d| (0..=self.clock.current_day()).contains(&d))
             && self.armies.war.countries.iter().all(|(o,s)| self.political_organization(o).is_some()
                 && s.war_exhaustion <= 10_000 && (0..=MAX_AMOUNT).contains(&s.daily_spending))
             && self.armies.war.districts.iter().all(|(d,s)| self.administration().get(*d).is_some()

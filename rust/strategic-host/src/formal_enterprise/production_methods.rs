@@ -348,6 +348,11 @@ impl InitialWorld {
             &terms,
             HORIZON,
             |m| {
+                if m.id == "arms_factory.field_sets" && m.id != line.state.current_id()
+                    && (!self.arsenal_pattern_eligible(&org,true)
+                        || self.administration().get(plant.district_id)
+                            .and_then(|r|r.controlling_government_org_id.as_deref())
+                            .and_then(|o|self.active_opponent(o)).is_none()) {return None}
                 if m.id != line.state.current_id() && !crate::tech_pm::industrial::site_allows(plant.registered_key(), &m.id) { return None; }
                 if m.id == line.state.current_id() {
                     return m
