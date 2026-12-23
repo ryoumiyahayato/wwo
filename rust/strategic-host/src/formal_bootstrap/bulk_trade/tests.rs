@@ -179,7 +179,7 @@ fn sugar_to<'a>(w: &'a InitialWorld, origin: &str, place: &str) -> Option<&'a cr
 fn restrict(w: &mut InitialWorld, from: &str, to: &str, treaty: TreatyKind, end: bool) {
     let owner = |p: &str| w.administration().get(w.administrative_opening.places[p]).unwrap()
         .controlling_government_org_id.clone().unwrap();
-    w.apply_diplomatic_order(DiplomaticOrder { id: format!("bulk_test_{}", w.diplomatic_events().len()),
+    w.apply_diplomatic_order(DiplomaticOrder { id: w.next_diplomatic_order_id(),
         issuer: owner(from), counterparty: owner(to), decision: if end { DiplomaticAction::Terminate { treaty } }
         else { DiplomaticAction::Conclude { treaty, until_day: None } },
     }).unwrap();
@@ -730,7 +730,7 @@ fn immediate_naval_hold_settles_paid_macro_freight_before_native_save() {
     assert!(w.transport.reserved_legs(&sea).any(|leg|
         leg.id == reservation && leg.moving && leg.starts == w.clock.snapshot().total_minutes));
     w.apply_diplomatic_order(DiplomaticOrder {
-        id: "immediate_macro_naval_hold".into(), issuer: FR.into(), counterparty: DE.into(),
+        id: w.next_diplomatic_order_id(), issuer: FR.into(), counterparty: DE.into(),
         decision: DiplomaticAction::DeclareWar,
     }).unwrap();
     w.set_naval_blockade(FR, FLEET, Some(DE)).unwrap();
@@ -863,7 +863,7 @@ fn directional_embargo_reprices_and_stops_imports_without_a_treaty_blockade_shor
     assert_eq!(price(&w, BERLIN), base);
     let before = w.snapshot();
     assert!(w.apply_diplomatic_order(DiplomaticOrder {
-        id: "rejected_paper_blockade".into(),
+        id: w.next_diplomatic_order_id(),
         issuer: "organization:gov_united_states_1900".into(),
         counterparty: "organization:gov_german_empire".into(),
         decision: DiplomaticAction::Conclude { treaty: TreatyKind::Blockade, until_day: None },

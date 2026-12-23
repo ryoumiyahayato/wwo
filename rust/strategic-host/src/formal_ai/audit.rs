@@ -224,7 +224,7 @@ fn wave7_native_year() {
     w.recruit_army("army:wave7_berlin", de, "place:berlin", 100, 5).unwrap();
     w.recruit_army("army:wave7_tokyo", jp, "place:tokyo", 100, 5).unwrap();
     w.apply_diplomatic_order(DiplomaticOrder {
-        id: "wave7_opening_war".into(),
+        id: w.next_diplomatic_order_id(),
         issuer: de.into(),
         counterparty: jp.into(),
         decision: DiplomaticAction::DeclareWar,
@@ -288,7 +288,7 @@ fn wave7_native_year() {
                 events.push(json!({"day":day,"unit":cases[2].0,"kind":"scenario","shock":"equity_subscription","paid":subscribed}));
             }
         }
-        let before = w.diplomatic_events().len();
+        let before = w.diplomatic_events().last().and_then(|event| event.sequence);
         let fiscals: Vec<_> = cases.iter().map(|(_, g, _, _)| w.tax_rates(g).unwrap()).collect();
         let motions: Vec<_> = cases
             .iter()
@@ -323,7 +323,7 @@ fn wave7_native_year() {
                 }
             }
         }
-        for e in &w.diplomatic_events()[before..] {
+        for e in w.diplomatic_events().iter().filter(|event| event.sequence > before) {
             if e.order.id.starts_with("ai_")
                 && matches!(
                     e.order.decision,

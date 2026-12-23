@@ -126,7 +126,22 @@ const AXES: [SocialTraitAxis; 7] = [
 #[serde(transparent)]
 pub struct EthosProfile(BTreeMap<SocialTraitAxis, Bp>);
 
+/// Observed constituency mood for civic choices, on centered social axes.
+/// Neither axis represents a resource or population multiplier.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct CivicClimate {
+    pub(crate) organization: i16,
+    pub(crate) trust: i16,
+}
+
+
 impl EthosProfile {
+    pub(crate) fn civic_climate(&self) -> CivicClimate {
+        let centered = |axis| self.axis(axis).get() as i16 - Bp::NEUTRAL.get() as i16;
+        CivicClimate { organization: centered(SocialTraitAxis::CivicOrganization),
+            trust: centered(SocialTraitAxis::InstitutionalTrust) }
+    }
+
     pub fn from_axes(values: impl IntoIterator<Item = (SocialTraitAxis, Bp)>) -> Self {
         let mut profile = Self::default();
         for (axis, value) in values { profile.set(axis, value); }

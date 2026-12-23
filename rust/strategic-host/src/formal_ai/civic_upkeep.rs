@@ -67,6 +67,7 @@ impl InitialWorld {
         for (owner, areas) in places {
             let service = self.civic_service_demand(&owner, area);
             let budget = self.civic_appropriation(&owner);
+            let character = self.government_decision_profile(&owner).unwrap_or_default();
             let anchor = areas.iter().max_by_key(|(id, (r, u))| (r + u, std::cmp::Reverse(*id)))
                 .map(|(id, _)| id.clone()).expect("owned catchments");
             let housing_weight = areas.values().map(|(r,u)| u128::from(*r) + u128::from(*u)).sum::<u128>();
@@ -82,7 +83,7 @@ impl InitialWorld {
                 free_weight -= weight;
                 // Instruction is a competing claim within, not an addition to,
                 // the settled fiscal appropriation. Missing evidence spends zero.
-                let instruction = self.purchase_public_instruction(&center, &owner, share / 8)?;
+                let instruction = self.purchase_public_instruction(&center, &owner, character.instruction_budget(share))?;
                 let demand = self.civic_housing_demand(rural, urban);
                 let (service_here, services_share) = if center == anchor {
                     (service, for_service)

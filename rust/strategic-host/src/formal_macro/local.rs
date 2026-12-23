@@ -965,6 +965,7 @@ impl MacroEconomy {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(super) fn settle_local_markets(&mut self, inputs: &BTreeMap<String, LocalInputs>) -> io::Result<()> {
         // Standalone price and resource calculations have no world ledger.
         self.clear_local_markets(inputs, None)

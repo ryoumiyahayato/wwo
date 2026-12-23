@@ -211,7 +211,15 @@ impl InitialWorld {
         })
     }
 
+    // Direct fixtures use the same economy-then-diplomacy ordering as the
+    // formal day owner without advancing unrelated world domains.
+    #[cfg(test)]
     pub(super) fn review_ai_day(&mut self) -> io::Result<()> {
+        self.review_ai_economy_day()?;
+        self.review_diplomacy(self.clock.current_day())
+    }
+
+    pub(super) fn review_ai_economy_day(&mut self) -> io::Result<()> {
         let calendar = Arc::clone(&self.ai_calendar);
         let day = self.clock.current_day();
         let batch = &calendar.days[((day - 1) % PERIOD as i64) as usize];
@@ -247,9 +255,8 @@ impl InitialWorld {
             owners.retain(|owner| !self.player_directs(owner));
             self.review_civic_upkeep(area, &owners)?;
         }
-        self.review_diplomacy(day)?;
         self.review_autonomous_logistics(day)?;
-        crate::formal_bootstrap::step::mark("government_diplomacy");
+        crate::formal_bootstrap::step::mark("government_logistics");
         self.record_expansion_gaps();
         self.review_industrial_capital(batch)?;
         crate::formal_bootstrap::step::mark("review_industrial_capital");

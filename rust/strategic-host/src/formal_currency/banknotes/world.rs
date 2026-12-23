@@ -48,7 +48,8 @@ impl InitialWorld {
             // Migrate old slots from surviving redeemable balances only.
             return self.open_banknotes();
         }
-        self.validate_banknotes()
+        self.validate_banknotes()?;
+        self.finance.currency.as_mut().expect("validated currency book").compact_trade_positions()
     }
 
     pub fn banknote_issuers(&self) -> impl Iterator<Item = &str> {
@@ -301,7 +302,21 @@ impl InitialWorld {
             let mut bank = self.finance.currency.as_ref().unwrap().issuers[&id].clone();
             let previous = bank.suspension;
             bank.observe(prices, rate, defaulted);
-            bank.settle_suspension(self.currency_emergency(&id, &bank));
+            let emergency = self.currency_emergency(&id, &bank);
+            // An AI authority can choose to reopen after a non-war stop.
+            // Character caution only asks for extra real headroom. It never
+            // removes a current emergency or rewrites the reserve ledger.
+            let can_reopen = previous.is_some_and(|reason| reason != Suspension::War)
+                && emergency.is_none() && bank.suspended_days >= 7 && bank.can_resume()
+                && !self.player_commands_government(&id)
+                && self.government_decision_profile(&id).is_some_and(|character|
+                    bank.cover().is_none_or(|cover| cover >= RESUME_BP + character.redemption_buffer()));
+            if can_reopen {
+                bank.suspension = None;
+                bank.suspended_days = 0;
+            } else {
+                bank.settle_suspension(emergency);
+            }
             if let (None, Some(reason)) = (previous, bank.suspension) {
                 suspensions.push((id.clone(), reason));
             }

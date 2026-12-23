@@ -110,7 +110,7 @@ const JP: &str = "organization:gov_empire_of_japan";
 
 fn diplomatic(w: &mut InitialWorld, id: &str, decision: DiplomaticAction) {
     let o = DiplomaticOrder {
-        id: id.into(),
+        id: w.next_diplomatic_order_id(),
         issuer: JP.into(),
         counterparty: US.into(),
         decision,

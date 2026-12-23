@@ -17,7 +17,8 @@ impl TreatyKind {
     fn unilateral(self) -> bool { matches!(self, Self::Embargo | Self::Blockade) }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Treaty {
     pub kind: TreatyKind,
     /// Only unilateral restrictions have an issuer.
@@ -26,7 +27,7 @@ pub struct Treaty {
     pub until_day: Option<u32>,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Conflict {
     #[default]
@@ -35,11 +36,12 @@ pub enum Conflict {
     Armistice { until_day: Option<u32> },
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct BilateralRelation {
     pub score: i16,
     pub conflict: Conflict,
-    /// Rebuilt from the diplomatic journal. Opening conflicts start on world day zero.
+    /// The last conflict transition; opening conflicts start on world day zero.
     pub conflict_changed_day: Option<i64>,
     pub crisis: Option<BilateralCrisis>,
     // Only new signed bilateral alliances promise automatic defensive accession.
@@ -51,7 +53,8 @@ pub struct BilateralRelation {
     pub treaties: Vec<Treaty>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct BilateralCrisis {
     pub opened_day: i64,
     pub until_day: u32,
@@ -147,9 +150,11 @@ impl DiplomaticOrder {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DiplomaticEvent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) sequence: Option<u64>,
     pub minute: i64,
     /// Index of the first territorial outcome after this decision began.
     pub territorial_events_before: usize,
@@ -158,7 +163,8 @@ pub struct DiplomaticEvent {
 
 /// A clock-driven diplomatic outcome, reconstructed from the decision journal.
 /// Its identity does not depend on polling, archive retention or save/load count.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct ArmisticeExpiration {
     pub event_id: String,
     pub day: i64,
@@ -278,12 +284,36 @@ struct OpeningRow {
     source: String,
 }
 
-#[derive(Default)]
+pub(super) const DIPLOMACY_WINDOW: usize = 60;
+const ARMISTICE_WINDOW: usize = 460;
+const ORDER_PREFIX: &str = "diplomatic_order_";
+
+// New saves preserve the actual bilateral state, not a log that must be
+// replayed to discover whether the parties are still bound by a treaty.
+#[derive(Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Diplomacy {
     pairs: BTreeMap<String, BTreeMap<String, BilateralRelation>>,
     log: Vec<DiplomaticEvent>,
+    #[serde(skip)]
     by_id: BTreeMap<String, usize>,
+    next_sequence: u64,
+    legacy_before_sequence: u64,
+    event_count: u64,
+    order_owners: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ai_review_day: Option<i64>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    ai_reviewed: BTreeSet<String>,
     expirations: Vec<ArmisticeExpiration>,
+    expired_before_window: usize,
+}
+
+fn issued_sequence(id: &str) -> Option<u64> {
+    let value = id.strip_prefix(ORDER_PREFIX)
+        .or_else(|| id.rsplit_once('-').and_then(|(_, serial)| serial.strip_prefix(ORDER_PREFIX)))?;
+    let sequence = value.parse::<u64>().ok()?;
+    (value == sequence.to_string()).then_some(sequence)
 }
 
 fn sorted<'a>(a: &'a str, b: &'a str) -> (&'a str, &'a str) {
@@ -335,11 +365,18 @@ impl Diplomacy {
     }
 
     fn next(&self, order: &DiplomaticOrder, minute: i64) -> io::Result<BilateralRelation> {
+        self.next_with_declaration(order, minute, None)
+    }
+
+    fn next_with_declaration(&self, order: &DiplomaticOrder, minute: i64,
+        originating: Option<&DiplomaticEvent>) -> io::Result<BilateralRelation>
+    {
         if !local_id(&order.id) || order.id.len() > 200 || order.issuer == order.counterparty {
             return Err(invalid("invalid diplomatic order ID or parties"));
         }
         if let DiplomaticAction::DefendAlly { declaration, principal } = &order.decision {
-            let original = self.by_id.get(declaration).and_then(|&i| self.log.get(i));
+            let original = originating.filter(|event| &event.order.id == declaration)
+                .or_else(|| self.by_id.get(declaration).and_then(|&i| self.log.get(i)));
             if !original.is_some_and(|event| event.minute == minute
                 && event.order.issuer == order.counterparty && event.order.counterparty == *principal
                 && matches!(event.order.decision, DiplomaticAction::DeclareWar))
@@ -357,8 +394,48 @@ impl Diplomacy {
     fn commit(&mut self, event: DiplomaticEvent, pair: BilateralRelation) {
         let (a, b) = sorted(&event.order.issuer, &event.order.counterparty);
         self.pairs.entry(a.into()).or_default().insert(b.into(), pair);
+        self.order_owners.insert(event.order.issuer.clone());
+        self.order_owners.insert(event.order.counterparty.clone());
         self.by_id.insert(event.order.id.clone(), self.log.len());
         self.log.push(event);
+        self.event_count += 1;
+    }
+
+    fn compact_log(&mut self) {
+        let discard = self.log.len().saturating_sub(DIPLOMACY_WINDOW);
+        if discard != 0 {
+            self.log.drain(..discard);
+            self.rebuild_index();
+        }
+    }
+
+    fn rebuild_index(&mut self) {
+        self.by_id = self.log.iter().enumerate()
+            .map(|(i, event)| (event.order.id.clone(), i)).collect();
+    }
+
+    fn retry(&self, order: &DiplomaticOrder) -> io::Result<bool> {
+        self.by_id.get(&order.id).map_or(Ok(false), |&i| {
+            if self.log[i].order == *order { Ok(true) }
+            else { Err(invalid("外交决定编号已占用")) }
+        })
+    }
+
+    fn fresh_sequence(&self, order: &DiplomaticOrder) -> io::Result<u64> {
+        if !local_id(&order.id) || order.id.len() > 200
+            || issued_sequence(&order.id) != Some(self.next_sequence)
+            || self.next_sequence == u64::MAX
+        {
+            return Err(invalid("外交决定编号已过期或尚未签发"));
+        }
+        Ok(self.next_sequence)
+    }
+
+    fn commit_live(&mut self, event: DiplomaticEvent, pair: BilateralRelation) {
+        // All fallible sequence checks precede transfers and money movements.
+        self.next_sequence += 1;
+        self.commit(event, pair);
+        self.compact_log();
     }
 
     pub(super) fn expire(&mut self, day: i64, history: &[TerritorialEvent]) {
@@ -387,9 +464,19 @@ impl Diplomacy {
         self.expirations[first..].sort_by(|a, b| (a.day, &a.parties).cmp(&(b.day, &b.parties)));
     }
 
+    /// Only the newspaper's recent records and short wire delay need a
+    /// reconstructed event row. Keep the absolute cursor after eviction.
+    fn compact_armistice_expirations(&mut self) {
+        let discard = self.expirations.len().saturating_sub(ARMISTICE_WINDOW);
+        self.expired_before_window += discard;
+        self.expirations.drain(..discard);
+    }
+
     pub(super) fn events(&self) -> &[DiplomaticEvent] { &self.log }
 
-    pub(super) fn has_order(&self, id: &str) -> bool { self.by_id.contains_key(id) }
+    fn event(&self, id: &str) -> Option<&DiplomaticEvent> {
+        self.by_id.get(id).and_then(|&i| self.log.get(i))
+    }
 }
 
 /// Negotiation weights are game rules. Both the preview and the response are
@@ -458,6 +545,11 @@ impl InitialWorld {
         use super::organization_registration::{
             opening_office_for, OrganizationMember, OrganizationRole,
         };
+        if let Some(cabinet) = self.government_cabinet(government) {
+            let person = cabinet.members().find(|person| self.serves_government(government, person))?;
+            return Some(OrganizationMember { person, role: OrganizationRole::Officeholder,
+                title: self.government_title(government, person) });
+        }
         if let Some(member) = self
             .organization_members(government)
             .into_iter()
@@ -546,13 +638,8 @@ impl InitialWorld {
         order: DiplomaticOrder,
         choices: Choices,
     ) -> io::Result<bool> {
-        if let Some(&index) = self.diplomacy.by_id.get(&order.id) {
-            return if self.diplomacy.log[index].order == order {
-                Ok(true)
-            } else {
-                Err(invalid("外交决定编号已占用"))
-            };
-        }
+        if self.diplomacy.retry(&order)? { return Ok(true); }
+        self.diplomacy.fresh_sequence(&order)?;
         if !self
             .assess_proposal(&order)?
             .accepts_choices(&order, choices)
@@ -618,20 +705,87 @@ impl InitialWorld {
 
     pub fn diplomatic_events(&self) -> &[DiplomaticEvent] { self.diplomacy.events() }
 
+    pub(super) fn diplomatic_event_count(&self) -> u64 { self.diplomacy.event_count }
+
+    /// Drafts do not consume IDs. The next accepted command (or spent dossier)
+    /// consumes the number exactly once. Older unseen IDs are never reapplied.
+    pub fn next_diplomatic_order_id(&self) -> String {
+        format!("{ORDER_PREFIX}{}", self.diplomacy.next_sequence)
+    }
+
+    pub(super) fn diplomatic_owners(&self) -> impl Iterator<Item = &str> {
+        self.diplomacy.order_owners.iter().map(String::as_str)
+    }
+
+    pub(super) fn recent_diplomatic_event(&self, id: &str) -> Option<&DiplomaticEvent> {
+        self.diplomacy.event(id)
+    }
+
+    pub(super) fn check_diplomatic_draft(&self, order: &DiplomaticOrder) -> io::Result<u64> {
+        self.diplomacy.fresh_sequence(order)
+    }
+
+    pub(super) fn finalize_unused_diplomatic_draft(&mut self, order: &DiplomaticOrder) -> io::Result<()> {
+        let sequence = self.diplomacy.fresh_sequence(order)?;
+        self.diplomacy.next_sequence = sequence + 1;
+        Ok(())
+    }
+
+    pub(super) fn validates_diplomatic_commit(&self, order: &DiplomaticOrder, minute: i64, sequence: u64) -> bool {
+        self.validates_final_diplomatic_identity(&order.id, minute, sequence)
+            && self.diplomacy.event(&order.id).is_none_or(|event| event.order == *order)
+    }
+
+    pub(super) fn validates_final_diplomatic_identity(&self, id: &str, minute: i64, sequence: u64) -> bool {
+        let state = &self.diplomacy;
+        if !local_id(id) || id.len() > 200 || sequence >= state.next_sequence
+            || (sequence >= state.legacy_before_sequence && issued_sequence(id) != Some(sequence))
+        { return false; }
+        let Some(first) = state.log.first() else { return false; };
+        if first.sequence.is_some_and(|first| sequence < first) {
+            return minute <= first.minute;
+        }
+        state.event(id).is_some_and(|event| event.sequence == Some(sequence) && event.minute == minute)
+    }
+
+    pub(super) fn reviewed_ai_diplomacy(&self, day: i64, issuer: &str) -> bool {
+        self.diplomacy.ai_review_day == Some(day) && self.diplomacy.ai_reviewed.contains(issuer)
+    }
+
+    pub(super) fn apply_ai_diplomatic_order(&mut self, day: i64, index: usize, mut order: DiplomaticOrder) -> io::Result<()> {
+        if day != self.clock.current_day() { return Err(invalid("invalid AI diplomacy day")); }
+        let issuer = order.issuer.clone();
+        if self.reviewed_ai_diplomacy(day, &issuer) { return Ok(()); }
+        let sequence = self.diplomacy.next_sequence;
+        order.id = format!("ai_diplomacy_{day}_{index}-{}", self.next_diplomatic_order_id());
+        let result = self.apply_diplomatic_order(order);
+        // A post-commit hook can report an error. The committed command is
+        // still final even if its news or related domain refresh failed.
+        if self.diplomacy.next_sequence > sequence {
+            if self.diplomacy.ai_review_day != Some(day) {
+                self.diplomacy.ai_review_day = Some(day);
+                self.diplomacy.ai_reviewed.clear();
+            }
+            self.diplomacy.ai_reviewed.insert(issuer);
+        }
+        result
+    }
+
     pub fn armistice_expiration_events(&self) -> &[ArmisticeExpiration] { &self.diplomacy.expirations }
+
+    pub(super) fn armistice_expiration_window_start(&self) -> usize { self.diplomacy.expired_before_window }
 
     pub(super) fn expire_diplomacy_day(&mut self) {
         let mut state = std::mem::take(&mut self.diplomacy);
         state.expire(self.clock.current_day(), self.territorial_events());
         self.diplomacy = state;
         self.report_armistice_expirations();
+        self.diplomacy.compact_armistice_expirations();
     }
 
     pub fn apply_diplomatic_order(&mut self, order: DiplomaticOrder) -> io::Result<()> {
-        if let Some(&i) = self.diplomacy.by_id.get(&order.id) {
-            return if self.diplomacy.log[i].order == order { Ok(()) }
-                else { Err(invalid("diplomatic order ID reused for a different decision")) };
-        }
+        if self.diplomacy.retry(&order)? { return Ok(()); }
+        let sequence = self.diplomacy.fresh_sequence(&order)?;
         if !self.diplomatic_actor(&order.issuer) || !self.diplomatic_actor(&order.counterparty) {
             return Err(invalid("diplomatic parties must be active political organizations"));
         }
@@ -670,14 +824,15 @@ impl InitialWorld {
             let to = self.ledger.treasury_account(&order.counterparty)?;
             self.ledger.transfer(id, &from, &to, *amount, minute, "war_reparations", reference)?;
         }
-        self.finance.record_peace(&order, minute);
+        self.finance.record_peace(&order, minute, sequence);
         if let Some((_, reference, amount)) = lump_payment { self.finance.record_funded_peace(&reference, amount); }
         let trade_changed = matches!(order.decision,
             DiplomaticAction::Conclude { treaty: TreatyKind::Embargo, .. }
             | DiplomaticAction::Terminate { treaty: TreatyKind::Embargo }
             | DiplomaticAction::ConcludePeace { commerce: Some(_), .. });
-        let declaration = matches!(order.decision, DiplomaticAction::DeclareWar).then(|| order.id.clone());
-        self.diplomacy.commit(DiplomaticEvent { minute, territorial_events_before, order }, pair);
+        let event = DiplomaticEvent { sequence: Some(sequence), minute, territorial_events_before, order };
+        let declaration = matches!(event.order.decision, DiplomaticAction::DeclareWar).then(|| event.clone());
+        self.diplomacy.commit_live(event, pair);
         self.report_diplomacy();
         if let Some(declaration) = declaration {
             self.enforce_defensive_alliances(&declaration, &parties, minute)?;
@@ -692,7 +847,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn enforce_defensive_alliances(&mut self, declaration: &str, [aggressor, defender]: &[String; 2], minute: i64) -> io::Result<()> {
+    fn enforce_defensive_alliances(&mut self, declaration: &DiplomaticEvent, [aggressor, defender]: &[String; 2], minute: i64) -> io::Result<()> {
         // Only direct commitments of the attacked party are called; accession
         // does not recursively invoke alliances of uninvolved states.
         let allies: Vec<_> = self.government_roster().map(|g| &g.identity.id)
@@ -700,26 +855,23 @@ impl InitialWorld {
                 tie.conflict == Conflict::Peace && tie.defensive_pact)
                 && self.bilateral_relation(g, aggressor).is_some_and(BilateralRelation::may_declare))
             .cloned().collect();
-        let origin = self.diplomacy.by_id[declaration];
-        let mut slot = 0u64;
         for ally in allies {
-            let id = loop {
-                let id = format!("allied_defense_{origin}_{slot}");
-                slot = slot.checked_add(1).ok_or_else(|| invalid("同盟续约编号已达上限"))?;
-                if !self.diplomacy.has_order(&id) { break id; }
-            };
+            let id = format!("allied_defense-{}", self.next_diplomatic_order_id());
             let order = DiplomaticOrder { id, issuer: ally, counterparty: aggressor.clone(),
-                decision: DiplomaticAction::DefendAlly { declaration: declaration.into(), principal: defender.clone() } };
-            let pair = self.diplomacy.next(&order, minute)?;
-            self.diplomacy.commit(DiplomaticEvent {
-                minute, territorial_events_before: self.territorial_events().len(), order,
+                decision: DiplomaticAction::DefendAlly { declaration: declaration.order.id.clone(), principal: defender.clone() } };
+            let sequence = self.diplomacy.fresh_sequence(&order)?;
+            let pair = self.diplomacy.next_with_declaration(&order, minute, Some(declaration))?;
+            self.diplomacy.commit_live(DiplomaticEvent {
+                sequence: Some(sequence), minute, territorial_events_before: self.territorial_events().len(), order,
             }, pair);
             self.report_diplomacy();
         }
         Ok(())
     }
 
-    pub(super) fn restore_diplomacy(&mut self, log: Vec<DiplomaticEvent>) -> io::Result<()> {
+    pub(super) fn restore_diplomacy(&mut self, log: Vec<DiplomaticEvent>,
+        mut prior_armistice_sources: BTreeSet<String>,
+    ) -> io::Result<()> {
         // Territory already replayed its own outcomes. Use their commit order to check
         // even same-minute foundations, mergers and cessions without performing a second transfer.
         let mut founded = BTreeSet::new();
@@ -728,14 +880,20 @@ impl InitialWorld {
         let mut cursor = 0;
         let mut state = std::mem::take(&mut self.diplomacy);
         let history = self.territorial_events();
-        for event in log {
+        let mut expire = |state: &mut Diplomacy, day| {
+            let first = state.expirations.len();
+            state.expire(day, history);
+            for event in &state.expirations[first..] { prior_armistice_sources.remove(&event.event_id); }
+            state.compact_armistice_expirations();
+        };
+        for mut event in log {
             let before = event.territorial_events_before;
             let order = &event.order;
             let prior = history.get(cursor..before).ok_or_else(|| invalid("invalid diplomatic territory cursor"))?;
             if !(previous_minute..=self.clock.snapshot().total_minutes).contains(&event.minute)
                 || prior.last().is_some_and(|e| e.minute > event.minute)
                 || history.get(before).is_some_and(|e| e.minute < event.minute)
-                || state.by_id.contains_key(&order.id)
+                || state.by_id.contains_key(&order.id) || event.sequence.is_some()
             {
                 return Err(invalid("invalid diplomatic event chronology or duplicate ID"));
             }
@@ -752,7 +910,7 @@ impl InitialWorld {
                 return Err(invalid("diplomatic participant inactive at time of decision"));
             }
             if previous_minute / MINUTES_PER_DAY != event.minute / MINUTES_PER_DAY {
-                state.expire(event.minute / MINUTES_PER_DAY, history);
+                expire(&mut state, event.minute / MINUTES_PER_DAY);
             }
             if let DiplomaticAction::DefendAlly { principal, .. } = &order.decision {
                 if retired.contains(principal.as_str())
@@ -770,9 +928,136 @@ impl InitialWorld {
                 cursor += 1;
             }
             previous_minute = event.minute;
+            event.sequence = Some(state.next_sequence);
+            state.next_sequence = state.next_sequence.checked_add(1)
+                .ok_or_else(|| invalid("diplomacy sequence exhausted"))?;
+            if event.minute / MINUTES_PER_DAY == self.clock.current_day()
+                && event.order.id.strip_prefix(&format!("ai_diplomacy_{}_", self.clock.current_day()))
+                    .is_some_and(|index| index.parse::<usize>().is_ok_and(|i| i.to_string() == index))
+            {
+                state.ai_review_day = Some(self.clock.current_day());
+                state.ai_reviewed.insert(event.order.issuer.clone());
+            }
             state.commit(event, pair);
         }
-        state.expire(self.clock.current_day(), history);
+        expire(&mut state, self.clock.current_day());
+        if !prior_armistice_sources.is_empty() {
+            return Err(invalid("telegraph references an unknown armistice expiration"));
+        }
+        // The old command namespace was arbitrary. Reserve every previously
+        // used generated-looking number before admitting the first new ID.
+        if let Some(serial) = state.log.iter().filter_map(|e| issued_sequence(&e.order.id)).max() {
+            state.next_sequence = state.next_sequence.max(serial.checked_add(1)
+                .ok_or_else(|| invalid("legacy diplomatic order sequence exhausted"))?);
+        }
+        state.legacy_before_sequence = state.next_sequence;
+        self.diplomacy = state;
+        Ok(())
+    }
+
+    pub(super) fn finish_legacy_diplomacy(&mut self) {
+        self.diplomacy.compact_log();
+    }
+
+    pub(super) fn reserve_legacy_diplomatic_identity(&mut self, id: &str) -> io::Result<()> {
+        if let Some(sequence) = issued_sequence(id) {
+            let minimum = sequence.checked_add(1)
+                .ok_or_else(|| invalid("legacy diplomatic order sequence exhausted"))?;
+            self.diplomacy.next_sequence = self.diplomacy.next_sequence.max(minimum);
+            self.diplomacy.legacy_before_sequence = self.diplomacy.next_sequence;
+        }
+        Ok(())
+    }
+
+    pub(super) fn restore_diplomacy_checkpoint(&mut self, mut state: Diplomacy) -> io::Result<()> {
+        let now = self.clock.snapshot().total_minutes;
+        let day = self.clock.current_day();
+        let known = |party: &str, minute: i64| self.political_organization(party)
+            .is_some_and(|entry| entry.founded_minute <= minute);
+        if state.event_count > state.next_sequence
+            || state.log.len() as u64 != state.event_count.min(DIPLOMACY_WINDOW as u64)
+            || state.expirations.len() > ARMISTICE_WINDOW
+            || state.legacy_before_sequence > state.next_sequence
+            || state.expired_before_window.checked_add(2 * ARMISTICE_WINDOW).is_none()
+            || state.ai_review_day.is_some_and(|saved| !(0..=day).contains(&saved))
+            || state.ai_review_day.is_none() != state.ai_reviewed.is_empty()
+            || state.ai_reviewed.iter().any(|party|
+                !known(party, state.ai_review_day.unwrap_or_default() * MINUTES_PER_DAY))
+            || state.order_owners.iter().any(|party| !known(party, now))
+            || self.diplomacy.pairs.iter().any(|(left, row)| row.keys().any(|right|
+                !state.pairs.get(left).is_some_and(|saved| saved.contains_key(right))))
+        {
+            return Err(invalid("invalid diplomacy snapshot bounds or opening pairs"));
+        }
+        for (left, row) in &state.pairs {
+            if row.is_empty() || !known(left, now) { return Err(invalid("unknown bilateral party")); }
+            for (right, pair) in row {
+                if left >= right || !known(right, now) || !(-100..=100).contains(&pair.score)
+                    || pair.suzerain.as_ref().is_some_and(|id| id != left && id != right)
+                    || pair.conflict_changed_day.is_some_and(|date| !(0..=day).contains(&date))
+                    || (pair.defensive_pact && pair.treaty_index(TreatyKind::Alliance, "").is_none())
+                    || (pair.peace_mfn && pair.treaty_index(TreatyKind::TradeAgreement, "").is_none())
+                    || (pair.conflict != Conflict::Peace && pair.treaties.iter().any(|t| !t.kind.unilateral()))
+                    || (pair.treaty_index(TreatyKind::TradeAgreement, "").is_some()
+                        && pair.treaties.iter().any(|t| t.kind == TreatyKind::Embargo))
+                    || pair.crisis.is_some_and(|c|
+                        !(0..=day).contains(&c.opened_day) || i64::from(c.until_day) <= day
+                        || !(1..=90).contains(&(i64::from(c.until_day) - c.opened_day))
+                        || pair.conflict != Conflict::Peace)
+                    || matches!(pair.conflict, Conflict::Armistice { until_day } if elapsed(until_day, day))
+                {
+                    return Err(invalid("invalid bilateral relation in diplomacy snapshot"));
+                }
+                let mut treaties = BTreeSet::new();
+                for treaty in &pair.treaties {
+                    let issuer = treaty.issuer.as_ref();
+                    if elapsed(treaty.until_day, day)
+                        || (treaty.kind.unilateral() && !issuer.is_some_and(|id| id == left || id == right))
+                        || (!treaty.kind.unilateral() && issuer.is_some())
+                        || !treaties.insert((treaty.kind as u8, issuer))
+                    {
+                        return Err(invalid("invalid or duplicate current treaty"));
+                    }
+                }
+            }
+        }
+
+        let mut seen = BTreeSet::new();
+        let mut prior: Option<(u64, i64, usize)> = None;
+        let territory = self.territorial_events();
+        for event in &state.log {
+            let order = &event.order;
+            let sequence = event.sequence.ok_or_else(|| invalid("missing diplomatic report sequence"))?;
+            let before = event.territorial_events_before;
+            if !(0..=now).contains(&event.minute) || sequence >= state.next_sequence
+                || (sequence >= state.legacy_before_sequence && issued_sequence(&order.id) != Some(sequence))
+                || prior.is_some_and(|(last, minute, cursor)| last >= sequence || minute > event.minute || cursor > before)
+                || !local_id(&order.id) || order.id.len() > 200 || !seen.insert(&order.id)
+                || order.issuer == order.counterparty || !known(&order.issuer, event.minute) || !known(&order.counterparty, event.minute)
+                || !state.order_owners.contains(&order.issuer) || !state.order_owners.contains(&order.counterparty)
+                || before > territory.len() || (before > 0 && territory[before - 1].minute > event.minute)
+                || territory.get(before).is_some_and(|e| e.minute < event.minute)
+                || order.transfer().is_some_and(|t| !territory.get(before)
+                    .is_some_and(|e| !e.rejected && e.minute == event.minute && e.order == t))
+            {
+                return Err(invalid("invalid diplomatic report or committed cession"));
+            }
+            prior = Some((sequence, event.minute, before));
+        }
+        let mut prior_expiration = None;
+        for event in &state.expirations {
+            let [a, b] = &event.parties;
+            let expected = format!("diplomacy:armistice_expired:{}:{}:{a}:{}:{b}", event.day, a.len(), b.len());
+            let key = (event.day, &event.parties);
+            if a >= b || !(0..=day).contains(&event.day) || event.event_id != expected
+                || !known(a, event.day * MINUTES_PER_DAY) || !known(b, event.day * MINUTES_PER_DAY)
+                || prior_expiration.is_some_and(|previous| previous >= key)
+            {
+                return Err(invalid("invalid armistice expiration checkpoint"));
+            }
+            prior_expiration = Some(key);
+        }
+        state.rebuild_index();
         self.diplomacy = state;
         Ok(())
     }
@@ -878,7 +1163,7 @@ mod tests {
     // now includes the 1864 US-Haiti treaty, so terminate it through the real API.
     fn end_haiti_trade(world: &mut InitialWorld) {
         world.apply_diplomatic_order(DiplomaticOrder {
-            id: "fixture_end_haiti_trade".into(), issuer: "organization:gov_haiti_1900".into(),
+            id: world.next_diplomatic_order_id(), issuer: "organization:gov_haiti_1900".into(),
             counterparty: USA.into(), decision: Terminate { treaty: TreatyKind::TradeAgreement },
         }).unwrap();
     }
@@ -907,11 +1192,11 @@ mod tests {
         }
 
         let mut world = bootstrap.create("empire_of_japan").unwrap();
-        let order = |id: &str, decision| DiplomaticOrder {
-            id: id.into(), issuer: JAPAN.into(), counterparty: USA.into(), decision,
+        let order = |id: String, decision| DiplomaticOrder {
+            id, issuer: JAPAN.into(), counterparty: USA.into(), decision,
         };
-        world.apply_diplomatic_order(order("war", DeclareWar)).unwrap();
-        let peace = order("peace", MakePeace { cede: [tokyo].into() });
+        world.apply_diplomatic_order(order(world.next_diplomatic_order_id(), DeclareWar)).unwrap();
+        let peace = order(world.next_diplomatic_order_id(), MakePeace { cede: [tokyo].into() });
         let offered = [Some(Pan::Left); 4];
         let mut demanded = offered;
         demanded[ChipKind::Material.index()] = Some(Pan::Right);
@@ -933,7 +1218,7 @@ mod tests {
         assert_eq!(office.polity, "united_states_1900");
         assert_eq!(world.person_profile(representative.person).unwrap().name, office.name);
         let trade = DiplomaticOrder {
-            id: "trade".into(), issuer: "organization:gov_haiti_1900".into(), counterparty: USA.into(),
+            id: world.next_diplomatic_order_id(), issuer: "organization:gov_haiti_1900".into(), counterparty: USA.into(),
             decision: Conclude { treaty: TreatyKind::TradeAgreement, until_day: None },
         };
         assert!(!world.submit_placed_proposal(trade.clone(), [None; 4]).unwrap());
@@ -972,37 +1257,38 @@ mod tests {
         assert!(rival.score < 0 && rival.conflict == Conflict::Peace);
     }
 
-    fn order(id: &str, decision: DiplomaticAction) -> DiplomaticOrder {
-        DiplomaticOrder { id: id.into(), issuer: USA.into(), counterparty: JAPAN.into(), decision }
+    fn order(id: String, decision: DiplomaticAction) -> DiplomaticOrder {
+        DiplomaticOrder { id, issuer: USA.into(), counterparty: JAPAN.into(), decision }
     }
 
     #[test]
     fn decisions_restrictions_and_armistice_expire_on_the_world_clock() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create("empire_of_japan").unwrap();
-        world.apply_diplomatic_order(order("relations", SetRelation { score: -25 })).unwrap();
+        let relations = world.next_diplomatic_order_id();
+        world.apply_diplomatic_order(order(relations.clone(), SetRelation { score: -25 })).unwrap();
         assert_eq!(world.bilateral_relation(JAPAN, USA).unwrap().score, -25);
-        assert!(world.apply_diplomatic_order(order("relations", SetRelation { score: 15 })).is_err());
+        assert!(world.apply_diplomatic_order(order(relations, SetRelation { score: 15 })).is_err());
         let pact = Conclude { treaty: TreatyKind::NonAggression, until_day: Some(1) };
-        world.apply_diplomatic_order(order("pact", pact)).unwrap();
-        assert!(world.apply_diplomatic_order(order("war", DeclareWar)).is_err());
+        world.apply_diplomatic_order(order(world.next_diplomatic_order_id(), pact)).unwrap();
+        assert!(world.apply_diplomatic_order(order(world.next_diplomatic_order_id(), DeclareWar)).is_err());
         let embargo = Conclude { treaty: TreatyKind::Embargo, until_day: Some(2) };
-        world.apply_diplomatic_order(order("embargo", embargo)).unwrap();
+        world.apply_diplomatic_order(order(world.next_diplomatic_order_id(), embargo)).unwrap();
         assert!(world.trade_restrictions(USA, JAPAN).unwrap().embargo);
         assert!(!world.trade_restrictions(JAPAN, USA).unwrap().embargo);
         assert!(world.bilateral_relation(USA, JAPAN).unwrap().treaties.iter().all(|t| t.kind != TreatyKind::TradeAgreement));
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-        world.apply_diplomatic_order(order("war", DeclareWar)).unwrap();
-        world.apply_diplomatic_order(order("pause", Armistice { until_day: Some(2) })).unwrap();
+        world.apply_diplomatic_order(order(world.next_diplomatic_order_id(), DeclareWar)).unwrap();
+        world.apply_diplomatic_order(order(world.next_diplomatic_order_id(), Armistice { until_day: Some(2) })).unwrap();
         let snap = world.snapshot();
         let mut resumed = bootstrap.restore_native(serde_json::from_value(snap).unwrap()).unwrap();
         assert_eq!(resumed.bilateral_relation(JAPAN, USA), world.bilateral_relation(USA, JAPAN));
         resumed.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         assert_eq!(resumed.bilateral_relation(JAPAN, USA).unwrap().conflict, Conflict::War);
         assert!(!resumed.trade_restrictions(USA, JAPAN).unwrap().embargo);
-        resumed.apply_diplomatic_order(order("peace", MakePeace { cede: BTreeSet::new() })).unwrap();
-        resumed.apply_diplomatic_order(order("trade", Conclude { treaty: TreatyKind::TradeAgreement, until_day: None })).unwrap();
-        resumed.apply_diplomatic_order(order("end-trade", Terminate { treaty: TreatyKind::TradeAgreement })).unwrap();
+        resumed.apply_diplomatic_order(order(resumed.next_diplomatic_order_id(), MakePeace { cede: BTreeSet::new() })).unwrap();
+        resumed.apply_diplomatic_order(order(resumed.next_diplomatic_order_id(), Conclude { treaty: TreatyKind::TradeAgreement, until_day: None })).unwrap();
+        resumed.apply_diplomatic_order(order(resumed.next_diplomatic_order_id(), Terminate { treaty: TreatyKind::TradeAgreement })).unwrap();
         assert!(resumed.bilateral_relation(USA, JAPAN).unwrap().treaties.is_empty());
     }
 
@@ -1030,12 +1316,12 @@ mod tests {
         assert_eq!(world.research_progress(gov).unwrap().technology, eligible[1]);
         world.cancel_research(gov).unwrap();
         assert!(world.research_progress(gov).is_none());
-        let propose = |id: &str, treaty| DiplomaticOrder {
-            issuer: gov.into(), counterparty: USA.into(), id: id.into(),
+        let propose = |id: String, treaty| DiplomaticOrder {
+            issuer: gov.into(), counterparty: USA.into(), id,
             decision: Conclude { treaty, until_day: None },
         };
-        assert!(!world.submit_proposal(propose("alliance", TreatyKind::Alliance)).unwrap());
-        assert!(world.submit_proposal(propose("trade", TreatyKind::TradeAgreement)).unwrap());
+        assert!(!world.submit_proposal(propose(world.next_diplomatic_order_id(), TreatyKind::Alliance)).unwrap());
+        assert!(world.submit_proposal(propose(world.next_diplomatic_order_id(), TreatyKind::TradeAgreement)).unwrap());
         world.advance_migrated_domains(1440, &BTreeMap::new()).unwrap();
         let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
         assert_eq!(restored.appointed_government(), Some(gov));
@@ -1078,7 +1364,7 @@ mod tests {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create("empire_of_japan").unwrap();
         world.advance_migrated_domains(5, &BTreeMap::new()).unwrap();
-        let mut old = world.snapshot();
+        let mut old = world.legacy_diplomacy_fixture();
         old.as_object_mut().unwrap().remove("diplomacy");
         let restored = bootstrap.restore_native(serde_json::from_value(old).unwrap()).unwrap();
         assert_eq!(restored.clock(), world.clock());

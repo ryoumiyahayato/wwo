@@ -417,9 +417,10 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn report_armistice_expirations(&mut self) {
-        let first = self.telegraph.armistice_cursor.unwrap_or(0);
-        let end = self.armistice_expiration_events().len();
-        for i in first..end {
+        let start = self.armistice_expiration_window_start();
+        let first = self.telegraph.armistice_cursor.unwrap_or(0).saturating_sub(start);
+        let len = self.armistice_expiration_events().len();
+        for i in first..len {
             let event = self.armistice_expiration_events()[i].clone();
             if self.telegraph.reported_armistice_expirations.contains(&event.event_id) { continue; }
             let [a, b] = &event.parties;
@@ -437,15 +438,17 @@ impl InitialWorld {
                 event.day * super::MINUTES_PER_DAY,
             );
         }
+        let end = start + len;
         self.telegraph.armistice_cursor = (end != 0).then_some(end);
         self.telegraph.reported_armistice_expirations.clear();
     }
 
-    pub(in crate::formal_bootstrap) fn restore_armistice_expiration_dispatches(&mut self) -> std::io::Result<()> {
+    pub(in crate::formal_bootstrap) fn restore_armistice_expiration_dispatches(&mut self, compact: bool) -> std::io::Result<()> {
         let valid: std::collections::BTreeSet<_> = self.armistice_expiration_events().iter()
             .map(|e| e.event_id.clone()).collect();
-        if !self.telegraph.reported_armistice_expirations.is_subset(&valid)
-            || self.telegraph.armistice_cursor.is_some_and(|count| count > self.armistice_expiration_events().len())
+        let total = self.armistice_expiration_window_start() + self.armistice_expiration_events().len();
+        if self.telegraph.armistice_cursor.is_some_and(|count| count > total)
+            || compact && self.telegraph.armistice_cursor.unwrap_or(0) < self.armistice_expiration_window_start()
         {
             return Err(super::invalid("telegraph references an unknown armistice expiration"));
         }

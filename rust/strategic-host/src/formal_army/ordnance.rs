@@ -265,6 +265,7 @@ impl InitialWorld {
         }).collect()
     }
 
+    #[cfg(test)]
     pub(super) fn procure_army_day(&mut self, id: &str, sites: &board::Sites) -> io::Result<()> {
         self.procure_army_day_with_freight(id,sites,None)
     }

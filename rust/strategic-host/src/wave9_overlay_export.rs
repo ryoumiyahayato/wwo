@@ -232,7 +232,7 @@ fn wave9_overlay_headless_export() -> Result<(), Box<dyn std::error::Error>> {
         daily.push(movement_counts(&world));
         if day == BLOCKADE_ORDER_DAY {
             world.apply_diplomatic_order(DiplomaticOrder {
-                id: "wave9_visual_blockade_scenario".into(), issuer: FR.into(), counterparty: UK.into(),
+                id: world.next_diplomatic_order_id(), issuer: FR.into(), counterparty: UK.into(),
                 decision: DiplomaticAction::DeclareWar,
             })?;
             world.deploy_naval_fleet(FR, FLEET, "sea:018", "suez")?;

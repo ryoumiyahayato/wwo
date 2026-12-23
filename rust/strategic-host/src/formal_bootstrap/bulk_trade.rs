@@ -3,15 +3,18 @@ use super::{market_party::BackgroundPool, administration::MarketBook, InitialWor
 use crate::{
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::MAX_AMOUNT,
-    formal_macro::{fresh_terms, fresh_yield, FRESH_MODES, Cargo, DailyBuyer, FreightMass, SettlementMode, PRICE_SCALE, QUANTITY_EPSILON, SPOT_DAYS},
+    formal_macro::{fresh_terms, fresh_yield, FRESH_MODES, Cargo, DailyBuyer, FreightMass, SettlementMode, PRICE_SCALE, SPOT_DAYS},
     transport::{ModeSet, operations::{BulkRoute, Plan}},
 };
+#[cfg(test)]
+use crate::formal_macro::QUANTITY_EPSILON;
 use rayon::prelude::*;
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, BinaryHeap}, io, sync::Arc};
 
 mod equipment;
 pub(super) use equipment::EquipmentFreightQuote;
 mod transfer;
+#[cfg(test)]
 mod startup_494;
 
 type Inbound = BTreeMap<(String, String), f64>;

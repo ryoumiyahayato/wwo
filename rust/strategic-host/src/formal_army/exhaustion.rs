@@ -212,9 +212,7 @@ impl InitialWorld {
         let mut owners: BTreeSet<_> = self.armies.war.countries.keys().cloned().collect();
         owners.extend(civilian.keys().cloned());
         owners.extend(self.armies.units.values().map(|a| a.government.clone()));
-        for event in self.diplomatic_events() {
-            owners.insert(event.order.issuer.clone()); owners.insert(event.order.counterparty.clone());
-        }
+        owners.extend(self.diplomatic_owners().map(str::to_owned));
         // Previously affected districts recover even after the front moves away.
         let mut district_inputs: BTreeMap<AdminId, (bool, u16, u16, bool, u16)> = self.armies.war.districts.keys()
             .map(|district| (*district, (false, 0, 0, false, 0))).collect();

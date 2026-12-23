@@ -1144,6 +1144,7 @@ mod tests {
             },
             choices: [None; 4],
             accepted: false,
+            committed_sequence: None,
             office_history: 0,
         });
         let before = l.snapshot();

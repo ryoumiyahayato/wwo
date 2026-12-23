@@ -35,7 +35,7 @@ pub fn prepare(bootstrap: &WorldBootstrap) -> io::Result<(InitialWorld, AuditCon
     }
 
     let order = DiplomaticOrder {
-        id: "visual_audit_france_britain_trade".into(),
+        id: world.next_diplomatic_order_id(),
         issuer: FRENCH_GOVERNMENT.into(),
         counterparty: BRITISH_GOVERNMENT.into(),
         decision: DiplomaticAction::Conclude { treaty: TreatyKind::TradeAgreement, until_day: None },

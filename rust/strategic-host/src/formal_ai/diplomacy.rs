@@ -4,6 +4,7 @@ use super::super::{
     tech::Modifier,
 };
 use super::*;
+use crate::formal_character::decisions::DecisionProfile;
 use crate::negotiation_balance::{ChipKind, ChipSensitivity};
 
 #[path = "borders.rs"]
@@ -21,6 +22,7 @@ struct MilitaryCapacity {
 }
 
 struct Government {
+    character: DecisionProfile,
     forces: MilitaryCapacity,
     fiscal_pressure: bool,
     exhausted: bool,
@@ -33,7 +35,7 @@ impl Government {
     fn sensitivity(&self, outmatched: bool) -> ChipSensitivity {
         // Simulation preferences, expressed as percentages of nominal bargaining value.
         let claimant = self.unsecured || self.warlord;
-        ChipSensitivity {
+        self.character.sensitivity(ChipSensitivity {
             material: if self.exhausted { 220 } else if self.fiscal_pressure { 175 } else { 100 },
             power_promissory: if claimant {
                 165
@@ -52,7 +54,7 @@ impl Government {
                 100
             },
             leverage_threat: if self.exposed || outmatched { 175 } else { 85 },
-        }
+        })
     }
 }
 
@@ -197,6 +199,7 @@ impl InitialWorld {
         let mut forces = forces.get(id).copied().unwrap_or_default();
         forces.mobilization *= 1. + (protection + communications) as f64 / 10_000.;
         Government {
+            character: self.government_decision_profile(id).unwrap_or_default(),
             forces,
             exhausted: self.war_exhaustion(id).is_some_and(|s| s.war_exhaustion >= 6000) || fiscal.under_pressure,
             fiscal_pressure: fiscal.under_pressure || cash.is_some_and(|a| a.reserved > 0 && a.available <= a.reserved),
@@ -246,7 +249,7 @@ impl InitialWorld {
         Some(receiver.sensitivity(weaker))
     }
 
-    pub(super) fn review_diplomacy(&mut self, day: i64) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn review_diplomacy(&mut self, day: i64) -> io::Result<()> {
         let slot = (day - 1) % REVIEW_DAYS;
         let roster: Vec<_> = self
             .government_roster()
@@ -276,8 +279,7 @@ impl InitialWorld {
             if !due || self.player_directs(issuer) {
                 continue;
             }
-            let id = format!("ai_diplomacy_{day}_{index}");
-            if self.diplomacy.has_order(&id) {
+            if self.reviewed_ai_diplomacy(day, issuer) {
                 continue;
             }
             let mut best = None;
@@ -303,15 +305,26 @@ impl InitialWorld {
                     day,
                 };
                 if let Some((priority, action)) = encounter.proposal(!self.player_directs(other)) {
-                    let rank = (priority, relation.score.unsigned_abs(), neighbor);
+                    if matches!(action, DiplomaticAction::DeclareWar | DiplomaticAction::OpenCrisis { .. })
+                        && relation.score > own.character.escalation_relation_ceiling() {
+                        continue;
+                    }
+                    let preference = match &action {
+                        DiplomaticAction::Armistice { .. } | DiplomaticAction::MakePeace { .. } =>
+                            own.character.bilateral_appetite(true),
+                        DiplomaticAction::Conclude { treaty, .. } if *treaty != TreatyKind::Embargo =>
+                            own.character.bilateral_appetite(false),
+                        _ => 0,
+                    };
+                    let rank = (i16::from(priority) * 100 + preference, relation.score.unsigned_abs(), neighbor);
                     if best.as_ref().is_none_or(|(highest, _, _)| rank > *highest) {
                         best = Some((rank, other, action));
                     }
                 }
             }
             if let Some((_, other, decision)) = best {
-                self.apply_diplomatic_order(DiplomaticOrder {
-                    id,
+                self.apply_ai_diplomatic_order(day, *index, DiplomaticOrder {
+                    id: self.next_diplomatic_order_id(),
                     issuer: issuer.clone(),
                     counterparty: other.clone(),
                     decision,

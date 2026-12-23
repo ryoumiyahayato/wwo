@@ -170,7 +170,16 @@ impl Organizations {
         }
     }
 
-    pub(crate) fn advance_reform_day(&mut self, day: i64) -> io::Result<Vec<CharterReformReceipt>> {
+    pub(crate) fn reform_sponsors(&self) -> impl Iterator<Item = (&str, &Leader, ReformGoal)> {
+        self.charter_movements.iter().filter_map(|(id, motion)| {
+            let representative = self.rows.get(id)?.leader(usize::from(motion.slot))?;
+            (!motion.won).then_some((id.as_str(), representative, motion.goal))
+        })
+    }
+
+    pub(crate) fn advance_reform_day(
+        &mut self, day: i64, agenda: impl Fn(&str) -> i8,
+    ) -> io::Result<Vec<CharterReformReceipt>> {
         if day <= self.charter_reform_day { return Ok(Vec::new()); }
         self.charter_reform_day = day;
         let ids = self.charter_movements.keys().cloned().collect::<Vec<_>>();
@@ -189,7 +198,8 @@ impl Organizations {
                     continue;
                 }
                 let faction = org.factions[slot];
-                let increment = Percent(1 + faction.control.0 / 10 + faction.discontent.0 / 10);
+                let pressure = 1 + i16::from(faction.control.0 / 10) + i16::from(faction.discontent.0 / 10);
+                let increment = Percent((pressure + i16::from(agenda(id.as_str()).clamp(-2, 2))).max(1) as u8);
                 if self.advance(&id, slot, DemandKind::Power, increment)?.progress.0 == 100
                     && self.civil_reform_outcome(&id, slot).is_some()
                 {

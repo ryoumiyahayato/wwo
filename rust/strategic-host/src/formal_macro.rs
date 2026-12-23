@@ -136,14 +136,6 @@ impl FreightMass {
     }
 
     pub(crate) fn units_fitting(self, slots: u32) -> f64 { f64::from(slots) * 1000.0 / f64::from(self.0) }
-
-    pub(crate) fn affordable_units(self, ceiling: u32, price: f64, slot_fare: i64, budget: i64) -> f64 {
-        let smooth_price = price + self.tonnes(1.0) * slot_fare as f64;
-        let full = self.tonnes(budget as f64 / smooth_price).floor().clamp(0.0, f64::from(ceiling)) as u32;
-        let next = full.saturating_add(1).min(ceiling);
-        let after_fare = budget.saturating_sub(slot_fare.saturating_mul(i64::from(next)));
-        self.units_fitting(full).max(self.units_fitting(next).min(after_fare as f64 / price))
-    }
 }
 
 struct TradeRoute {
@@ -1144,6 +1136,7 @@ impl MacroEconomy {
         Ok(first_arrival)
     }
 
+    #[cfg(test)]
     pub(crate) fn finish_settlement(&mut self, clock: GameClock, inputs: &BTreeMap<String, LocalInputs>) -> io::Result<()> {
         self.settle_local_markets(inputs)?;
         self.close_trade_day(clock.current_day());

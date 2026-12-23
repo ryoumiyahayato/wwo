@@ -122,6 +122,37 @@ pub(crate) struct Fiscal {
     pub committed: bool,
 }
 
+/// Independent cash-side proof for retired gold and silver treasury receipts.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct ReserveCash {
+    receipts: u64,
+    net: BTreeMap<String, i128>,
+}
+
+impl ReserveCash {
+    fn is_empty(&self) -> bool { self.receipts == 0 && self.net.is_empty() }
+
+    fn record(&mut self, receipt: &PostedReceipt, accounts: &BTreeMap<String, Account>) -> io::Result<()> {
+        let Some(suffix) = receipt.id.strip_prefix("reserve:") else { return Ok(()); };
+        let counter = "account:market_receipts:market:specie_exchange";
+        let pair = if receipt.from.as_ref() == counter { Some((&*receipt.to, -1_i128)) }
+            else if receipt.to.as_ref() == counter { Some((&*receipt.from, 1_i128)) }
+            else { None };
+        let (treasury, sign) = pair.filter(|(id, _)| accounts.get(*id).is_some_and(|a|
+            a.role == "public_treasury" && a.denomination == CURRENCY))
+            .ok_or_else(|| invalid("invalid finalized reserve cash account"))?;
+        if receipt.currency.as_ref() != CURRENCY || receipt.kind.as_ref() != "asset_trade"
+            || !suffix.parse::<u64>().is_ok_and(|n| n != 0)
+        { return Err(invalid("invalid finalized reserve cash receipt")); }
+        let owner = &accounts[treasury].owner;
+        let net = self.net.get(owner).copied().unwrap_or(0) + sign * i128::from(receipt.amount);
+        if net == 0 { self.net.remove(owner); } else { self.net.insert(owner.clone(), net); }
+        self.receipts = self.receipts.checked_add(1).ok_or_else(|| invalid("reserve cash receipt count overflow"))?;
+        Ok(())
+    }
+}
+
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Carry {
@@ -129,6 +160,8 @@ pub(super) struct Carry {
     pub(super) last_minute: i64,
     // A signed net: an excluded, disputed inflow can already have been spent.
     balances: BTreeMap<String, i64>,
+    #[serde(default, skip_serializing_if = "ReserveCash::is_empty")]
+    reserve_cash: ReserveCash,
     base: i64,
     deposits: BTreeMap<String, i64>,
     subscriptions: bool,
@@ -298,6 +331,10 @@ impl Ledger {
         self.exceptions.contains_key(id)
     }
 
+    pub(crate) fn final_reserve_cash(&self) -> (u64, Option<&BTreeMap<String, i128>>) {
+        self.carry.as_ref().map_or((0, None), |c| (c.reserve_cash.receipts, Some(&c.reserve_cash.net)))
+    }
+
     pub fn carried_forward(&self, account: &str) -> Option<i64> {
         self.accounts.get(account)?;
         Some(self.carry.as_ref().and_then(|c| c.balances.get(account)).copied().unwrap_or(0))
@@ -404,6 +441,13 @@ impl Ledger {
         }
         if c.contributed.iter().any(|(id, n)| *n <= 0 || !self.accounts.contains_key(id))
             || c.fund_orders.iter().any(|id| !id.starts_with("organization_fund:")) {
+            return Err(bad());
+        }
+        if (c.reserve_cash.receipts == 0 && !c.reserve_cash.net.is_empty()) ||
+            c.reserve_cash.net.iter().any(|(owner, &net)| net == 0
+                || !((-(8 * i128::from(MAX_AMOUNT)))..=8 * i128::from(MAX_AMOUNT)).contains(&net)
+                || !self.accounts.get(&format!("account:treasury:{owner}"))
+                    .is_some_and(|a| a.role == "public_treasury" && a.denomination == CURRENCY)) {
             return Err(bad());
         }
         self.money.liabilities.clone_from(&c.deposits);
@@ -547,6 +591,7 @@ impl Ledger {
                     *carry.contributed.entry(r.to.to_string()).or_default() += i128::from(r.amount);
                 }
             }
+            carry.reserve_cash.record(&r, &self.accounts)?;
             carry.record_fiscal(&r, &self.accounts);
             self.transaction_indexes.remove(&*r.id);
         }

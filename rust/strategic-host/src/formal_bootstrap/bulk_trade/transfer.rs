@@ -2,14 +2,16 @@
 //! player command, budget grant or automatic non-market dispatcher here.
 use super::InitialWorld;
 use crate::{
-    formal_bootstrap::market_party::OrgId,
-    formal_macro::{Agreement, Cargo, SettlementMode},
+    formal_macro::{Cargo, SettlementMode},
     formal_save::invalid,
     transport::operations::Traffic,
 };
+#[cfg(test)]
+use crate::{formal_bootstrap::market_party::OrgId, formal_macro::Agreement};
 use std::io;
 
 impl InitialWorld {
+    #[cfg(test)]
     pub(crate) fn dispatch_reference(&mut self, seller: &OrgId, buyer: &OrgId, good: &str,
         milli: i64, unit_centimes: i64) -> io::Result<()> {
         let terms = Agreement {

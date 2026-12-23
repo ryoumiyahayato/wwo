@@ -112,7 +112,6 @@ pub use enterprise_construction::{
 pub use crate::formal_wages::CompletedFirmWork;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
-use historical_places::historical_place_polity;
 use wwo_character_core::{Language, ASSUMPTION};
 #[cfg(test)]
 use wwo_character_core::Prologue;
@@ -727,7 +726,8 @@ impl InitialWorld {
 
     pub fn player_service(&self) -> Option<&ServiceTarget> { self.service.named_target(&self.player) }
 
-    /// Called after the military owner resolves a specific assignment and the resident's decision.
+    /// Fixture enlistment; live orders are resolved by the military service module.
+    #[cfg(test)]
     pub(crate) fn enlist_named_service(
         &mut self, person: &str, target: ServiceTarget, volunteered: bool,
     ) -> io::Result<()> {
@@ -742,6 +742,7 @@ impl InitialWorld {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(crate) fn discharge_named_service(&mut self, person: &str) -> io::Result<()> {
         self.service.release_named(person).map(|_| ()).ok_or_else(|| invalid("person has no formal service assignment"))
     }
@@ -1925,7 +1926,8 @@ impl InitialWorld {
         self.register_resident(id, name, place, birth_year, None, cohort)
     }
 
-    /// Publish a completed birth from a simulation or authorized scenario.
+    /// Publish a completed birth in a fixture.
+    #[cfg(test)]
     pub(crate) fn register_birth(&mut self, id: &str, name: String, place: &str) -> io::Result<()> {
         let year = u16::try_from(self.clock.current_date().year).map_err(io::Error::other)?;
         self.register_resident(id, name, place, year, Some(self.character.day), None)

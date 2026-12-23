@@ -222,7 +222,7 @@ fn suppression_and_martial_law_require_present_available_supplied_garrison() {
     }
     let mut world = bootstrap.restore_native(serde_json::from_value(baseline).unwrap()).unwrap();
     world.apply_diplomatic_order(DiplomaticOrder {
-        id: "crisis_embarkation_war".into(), issuer: UK.into(), counterparty: FR.into(), decision: DiplomaticAction::DeclareWar,
+        id: world.next_diplomatic_order_id(), issuer: UK.into(), counterparty: FR.into(), decision: DiplomaticAction::DeclareWar,
     }).unwrap();
     assert!(world.can_garrison(UK, district, "army:crisis_guard"), "the same supplied port deployment qualifies before boarding");
     world.order_amphibious_landing(UK, "crisis_transport", "army:crisis_guard", "fleet:royal_home", "port_london",

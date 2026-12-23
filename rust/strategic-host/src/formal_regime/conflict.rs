@@ -287,7 +287,7 @@ impl InitialWorld {
             _ => return Err(invalid("rival governments are not in a standoff")),
         }
         self.apply_diplomatic_order(DiplomaticOrder {
-            id: format!("regime-war-{challenge}"), issuer: issuer.clone(), counterparty: counterparty.clone(),
+            id: self.next_diplomatic_order_id(), issuer: issuer.clone(), counterparty: counterparty.clone(),
             decision: DiplomaticAction::DeclareWar,
         })
     }

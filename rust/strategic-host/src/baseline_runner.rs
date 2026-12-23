@@ -198,7 +198,10 @@ pub fn run_cli(args: impl Iterator<Item = OsString>) -> io::Result<()> {
         metric_definitions: baseline_metrics::metric_definitions(),
         performance: Performance::default(), samples: Vec::new(), daily_metrics: Vec::new(),
     };
+    #[cfg(feature = "baseline-profile")]
     let mut phase_micros = [0_u128; 12];
+    #[cfg(not(feature = "baseline-profile"))]
+    let phase_micros = [0_u128; 12];
     // Personal selection chooses one identity in the unmodified global opening.
     let bootstrap = protected(|| {
         let bootstrap = if std::env::var_os("WWO_DATA_DIR").is_none()

@@ -43,7 +43,7 @@ struct WorldSnapshotData {
     technology: tech::ResearchBook,
     #[serde(default)]
     technology_v2: Option<technology_v2::HostTechnology>,
-    #[serde(default)]
+    #[serde(default = "finance::Finance::legacy_default")]
     finance: finance::Finance,
     #[serde(default)]
     admin_state: Vec<crate::administrative::AdminStateRecord>,
@@ -53,6 +53,8 @@ struct WorldSnapshotData {
     organization_members: Option<OrganizationMembers>,
     #[serde(default)]
     diplomacy: Vec<organization_diplomacy::DiplomaticEvent>,
+    #[serde(default)]
+    diplomacy_checkpoint: Option<organization_diplomacy::Diplomacy>,
     #[serde(default)]
     activity: OrganizationActivity,
     #[serde(default)]
@@ -172,6 +174,19 @@ impl<'de> Deserialize<'de> for NativePopulation {
 }
 
 impl InitialWorld {
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn legacy_diplomacy_fixture(&self) -> Value {
+        let mut saved = self.snapshot();
+        let mut checkpoint = saved.as_object_mut().unwrap().remove("diplomacy_checkpoint").unwrap();
+        let mut log = checkpoint["log"].take();
+        for row in log.as_array_mut().unwrap() {
+            row.as_object_mut().unwrap().remove("sequence");
+        }
+        saved["diplomacy"] = log;
+        saved["finance"].as_object_mut().unwrap().remove("peace_terms");
+        saved
+    }
+
     pub(crate) fn snapshot(&self) -> Value {
         let mut snapshot = serde_json::json!({
             "finance": self.finance,
@@ -181,7 +196,7 @@ impl InitialWorld {
             "organization_members": self.organization_members,
             "activity": self.activity,
             "character_actions": self.character_actions,
-            "diplomacy": self.diplomacy.events(),
+            "diplomacy_checkpoint": self.diplomacy,
             "historical_events": self.historical_event_log(),
             "dynamic_crises": self.dynamic_crises,
             "world_telegraph": self.telegraph,
@@ -598,7 +613,16 @@ impl WorldBootstrap {
         world.reconcile_government_vacancies();
         world.validate_regime_conflicts()?;
         world.validate_organization_members()?;
-        world.restore_diplomacy(saved.diplomacy)?;
+        let compact_diplomacy = saved.diplomacy_checkpoint.is_some();
+        let legacy_sources = saved.world_telegraph.legacy_armistice_sources();
+        if let Some(checkpoint) = saved.diplomacy_checkpoint {
+            if !saved.diplomacy.is_empty() || !legacy_sources.is_empty() {
+                return Err(invalid("conflicting legacy and compact diplomatic states"));
+            }
+            world.restore_diplomacy_checkpoint(checkpoint)?;
+        } else {
+            world.restore_diplomacy(saved.diplomacy, legacy_sources)?;
+        }
         world.restore_landing_reservations()?;
         world.validate_navy()?;
         // Local markets must be restored before finance. The loaded book
@@ -628,7 +652,7 @@ impl WorldBootstrap {
             world.refresh_administrative_markets();
         }
         world.validate_kits()?;
-        world.restore_finance(saved.finance)?;
+        world.restore_finance_mode(saved.finance, compact_diplomacy)?;
         world.validate_equipment_books()?;
         world.validate_private_credit()?;
         let factory_sites = world.factory_roster().into_iter()
@@ -668,12 +692,16 @@ impl WorldBootstrap {
             }
         }
         world.restore_dynamic_crises(saved.dynamic_crises)?;
+        if !compact_diplomacy { world.migrate_legacy_diplomatic_proofs()?; }
         world.validate_character_actions()?;
+        if !compact_diplomacy {
+            world.finish_legacy_diplomacy();
+        }
         world.restore_negotiations(saved.negotiations, &saved.ledger)?;
         saved.resource_clues.validate(&world, minute)?;
         world.resource_clues = saved.resource_clues;
         world.telegraph = saved.world_telegraph;
-        world.restore_armistice_expiration_dispatches()?;
+        world.restore_armistice_expiration_dispatches(compact_diplomacy)?;
         if let Some(archive) = saved.market_quotes {
             archive.validate(&world)?;
             world.market_quotes = archive;

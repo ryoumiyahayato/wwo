@@ -307,7 +307,8 @@ impl InitialWorld {
         for line in self.enterprises.lines.values() {
             live.ids.extend(line.state.contracts().map(|job| job.receipt(line.state.key())));
         }
-        self.ledger.close_history(now, live)
+        self.ledger.close_history(now, live)?;
+        self.finance.finalize_reserve_history(&self.ledger)
     }
 
     // Personal cargo changes title, not its purchase or the payer of a
@@ -2028,13 +2029,6 @@ impl InitialWorld {
     pub(crate) fn missed_army_milli(&self, army: &str, good: &str) -> i64 {
         self.freight.missed.get(army).and_then(|m| m.get(good))
             .filter(|(day,_)| *day >= self.clock.current_day()).map_or(0, |(_,n)| *n)
-    }
-
-    /// No synthetic shortage: only a missing good actually required at issue matters.
-    pub(crate) fn military_allocation_shortfall(&self, army: &str) -> bool {
-        self.armies().get(army).is_some_and(|a| a.ordnance.last_demand_milli.iter().any(|(good, &need)|
-            need > a.ordnance.last_bought_milli.get(good).copied().unwrap_or_default()
-                && (self.missed_army_milli(army,good) > 0 || self.in_transit_army_milli(army,good) > 0)))
     }
 
     fn underground_recipient(&self, district: AdminId, sender: &str) -> Option<&str> {

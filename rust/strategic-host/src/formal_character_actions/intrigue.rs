@@ -40,6 +40,8 @@ pub struct LeverageUse {
     /// True is the offered (left) pan, false the requested (right) pan.
     pub choices: [Option<bool>; 4],
     pub accepted: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub committed_sequence: Option<u64>,
     pub office_history: usize,
 }
 
@@ -269,26 +271,58 @@ impl InitialWorld {
         if choices[ChipKind::LeverageThreat.index()] != Some(Pan::Left) {
             return Err(invalid("使用资料须将施压筹码放入左盘"));
         }
-        if self.diplomatic_events().iter().any(|event| event.order.id == order.id)
+        if self.recent_diplomatic_event(&order.id).is_some()
             || self.character_actions.leverage.values().any(|dossier| dossier.used.as_ref().is_some_and(|used| used.order.id == order.id)) {
             return Err(invalid("这笔外交提案编号已经使用"));
         }
+        let sequence = self.check_diplomatic_draft(&order)?;
+        let minute = self.clock.snapshot().total_minutes;
         let accepted = self.assess_proposal_with_leverage(actor, &order, id)?.accepts_choices(&order, choices);
         let office_history = self.office_history_count(&order.issuer).ok_or_else(|| invalid("提案政府任职记录不明"))?;
         if accepted {
             if let Err(error) = self.apply_diplomatic_order(order.clone()) {
-                if !self.diplomatic_events().iter().any(|event| event.order == order) { return Err(error); }
+                if !self.validates_diplomatic_commit(&order, minute, sequence) { return Err(error); }
             }
+        } else {
+            self.finalize_unused_diplomatic_draft(&order)?;
         }
         self.character_actions.leverage.get_mut(&id).unwrap().used = Some(LeverageUse {
-            minute: self.clock.snapshot().total_minutes, order, choices: placement, accepted, office_history });
+            minute, order, choices: placement, accepted, committed_sequence: accepted.then_some(sequence), office_history });
         Ok(accepted)
+    }
+
+    /// Bind the old dossier proof to a validated legacy event before its
+    /// report is evicted. A spent dossier owns this proof, not the display log.
+    pub(in crate::formal_bootstrap) fn migrate_legacy_diplomatic_proofs(&mut self) -> io::Result<()> {
+        let mut proofs = Vec::new();
+        let mut spent = Vec::new();
+        for (&id, dossier) in &self.character_actions.leverage {
+            let Some(used) = dossier.used.as_ref() else { continue; };
+            if used.committed_sequence.is_some() {
+                return Err(invalid("legacy leverage unexpectedly has a compact sequence"));
+            }
+            spent.push(used.order.id.clone());
+            if used.accepted {
+                let sequence = self.recent_diplomatic_event(&used.order.id)
+                    .filter(|event| event.minute == used.minute && event.order == used.order)
+                    .and_then(|event| event.sequence)
+                    .ok_or_else(|| invalid("legacy leverage has no committed diplomatic order"))?;
+                proofs.push((id, sequence));
+            }
+        }
+        for id in spent { self.reserve_legacy_diplomatic_identity(&id)?; }
+        for (id, sequence) in proofs {
+            self.character_actions.leverage.get_mut(&id).unwrap().used.as_mut().unwrap()
+                .committed_sequence = Some(sequence);
+        }
+        Ok(())
     }
 
     pub(super) fn validate_character_intrigue(&self) -> io::Result<()> {
         let mut dossiers = self.desertion_dossier_ids()?;
         let mut sources = BTreeSet::new();
         let mut proposals = BTreeSet::new();
+        let mut commit_sequences = BTreeSet::new();
         let mut loyalties: BTreeMap<&str, (&str, i64)> = BTreeMap::new();
         for record in self.character_actions.records.values() {
             let success = record.outcome == ActionOutcome::Succeeded;
@@ -316,7 +350,9 @@ impl InitialWorld {
                             || used.order.counterparty != dossier.government || used.choices[ChipKind::LeverageThreat.index()] != Some(true)
                             || !self.held_office_at(&used.order.issuer, &dossier.owner, used.minute, Some(used.office_history))
                             || !self.crisis_source_exists(source, government, used.minute) || !proposals.insert(&used.order.id)
-                            || used.accepted && !self.diplomatic_events().iter().any(|event| event.minute == used.minute && event.order == used.order) {
+                            || used.accepted != used.committed_sequence.is_some()
+                            || used.committed_sequence.is_some_and(|sequence|
+                                !commit_sequences.insert(sequence) || !self.validates_diplomatic_commit(&used.order, used.minute, sequence)) {
                             return Err(invalid("个人资料使用记录缺少权限、有效来源或外交结果"));
                         }
                     }

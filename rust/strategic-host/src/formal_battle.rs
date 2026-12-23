@@ -886,19 +886,19 @@ mod tests {
 
             if city == "new_york" {
                 use crate::formal_bootstrap::organization_diplomacy::{DiplomaticAction, DiplomaticOrder};
-                let order = |id: &str, decision| DiplomaticOrder {
-                    id: id.into(), issuer: attacker.into(), counterparty: defender(city), decision,
+                let order = |id: String, decision| DiplomaticOrder {
+                    id, issuer: attacker.into(), counterparty: defender(city), decision,
                 };
                 let goals = |w: &InitialWorld| serde_json::to_value(w.land_battle().unwrap()).unwrap()["destinations"].clone();
                 let initial = goals(&world);
                 world.review_active_engagement(false);
                 assert_eq!(goals(&world), initial);
-                world.apply_diplomatic_order(order("fixture_war", DiplomaticAction::DeclareWar)).unwrap();
+                world.apply_diplomatic_order(order(world.next_diplomatic_order_id(), DiplomaticAction::DeclareWar)).unwrap();
                 world.review_active_engagement(false);
                 assert_ne!(goals(&world), initial);
                 assert_eq!(world.active_opponent(attacker), Some(defender(city).as_str()));
                 let mut ceasefire = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
-                ceasefire.apply_diplomatic_order(order("fixture_pause", DiplomaticAction::Armistice { until_day: None })).unwrap();
+                ceasefire.apply_diplomatic_order(order(ceasefire.next_diplomatic_order_id(), DiplomaticAction::Armistice { until_day: None })).unwrap();
                 assert_eq!(ceasefire.land_battle().unwrap().outcome, Some(LandBattleOutcome::Disengaged));
                 assert!(ceasefire.land_battle_record().unwrap().control_change().is_none());
                 assert!(ceasefire.active_opponent(attacker).is_none());

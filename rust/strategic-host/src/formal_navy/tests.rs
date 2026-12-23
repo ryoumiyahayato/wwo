@@ -13,7 +13,7 @@ const JP: &str = "organization:gov_empire_of_japan";
 const US: &str = "organization:gov_united_states_1900";
 fn war(w: &mut InitialWorld, a: &str, b: &str) {
     w.apply_diplomatic_order(DiplomaticOrder {
-        id: format!("naval_war_{}", w.diplomatic_events().len()),
+        id: w.next_diplomatic_order_id(),
         issuer: a.into(),
         counterparty: b.into(),
         decision: DiplomaticAction::DeclareWar,
@@ -143,7 +143,7 @@ fn declared_war_blockades_are_selective_and_cape_diversion_is_real() {
         .iter()
         .any(|l| l.segment_id == "sea:018" || l.segment_id == "sea:041"));
     w.apply_diplomatic_order(DiplomaticOrder {
-        id: "naval_armistice".into(),
+        id: w.next_diplomatic_order_id(),
         issuer: FR.into(),
         counterparty: UK.into(),
         decision: DiplomaticAction::Armistice { until_day: None },
@@ -741,7 +741,7 @@ fn peace_aborts_a_convoy_without_teleporting_survivors_or_capturing_the_coast() 
     .unwrap();
     tick(&mut w, 2);
     w.apply_diplomatic_order(DiplomaticOrder {
-        id: "peace_at_sea".into(),
+        id: w.next_diplomatic_order_id(),
         issuer: UK.into(),
         counterparty: FR.into(),
         decision: DiplomaticAction::MakePeace {
@@ -962,7 +962,7 @@ fn repelled_assault_without_return_fuel_detains_living_personnel_at_the_beachhea
         w.navy.fleets.get_mut(fleet).unwrap().fuel_milli = 0;
         if make_peace {
             w.apply_diplomatic_order(DiplomaticOrder {
-                id: "peace_at_failed_beachhead".into(), issuer: UK.into(), counterparty: FR.into(),
+                id: w.next_diplomatic_order_id(), issuer: UK.into(), counterparty: FR.into(),
                 decision: DiplomaticAction::MakePeace { cede: BTreeSet::new() },
             }).unwrap();
         } else {
