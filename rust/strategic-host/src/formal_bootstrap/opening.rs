@@ -350,7 +350,10 @@ impl WorldBootstrap {
             world.character.refresh_player(&world.player).map_err(io::Error::other)?;
         }
         world.initialize_governance()?;
+        // Place new-world allocations after the fixed WWOB delta baseline;
+        // load reconstructs the original opening and applies saved balances.
         world.initialize_official_support()?;
+        world.settle_opening_carry_and_capital()?;
         world.open_banknotes()?;
         world.settle_will_succession()?;
         let mut report = DiagnosticReport::new("world.assembly");
@@ -716,6 +719,33 @@ impl WorldBootstrap {
 }
 
 impl InitialWorld {
+    fn settle_opening_carry_and_capital(&mut self) -> io::Result<()> {
+        let managed = self.population.named_counts().clone();
+        let inputs = self.local_economic_inputs(&managed);
+        self.macro_economy.open_previous_harvest(&inputs);
+        self.allocate_opening_levies()?;
+        let book = self.administrative_market_book.as_ref().ok_or_else(|| invalid("missing opening market book"))?;
+        let public: BTreeSet<_> = self.organizations()
+            .filter(|o| o.kind == super::organization_registration::OrganizationKind::Government)
+            .filter_map(|o| o.account.as_deref()).collect();
+        let mut plans = BTreeMap::<String, Vec<(String, i64)>>::new();
+        for (plant, _) in self.industrial_plants() {
+            let national = &self.macro_economy.markets()[&plant.polity].id;
+            let center = book.plant_market(plant, national).unwrap_or(national);
+            let balance = self.ledger.default_account(&plant.firm())
+                .ok_or_else(|| invalid("opening plant lacks its working account"))?;
+            // Local proprietors receive these firms' actual dividends; they
+            // cannot subscribe on behalf of governments or a different owner.
+            if public.contains(balance.account_id) || self.enterprises.equity.contains_key(&plant.organization()) { continue; }
+            let target = plant.opening_working_target(&self.macro_economy, center)?;
+            plans.entry(center.into()).or_default().push((balance.account_id.into(),
+                (target - balance.available).max(0)));
+        }
+        self.macro_economy.allocate_opening_savings(plans, &mut self.ledger)?;
+        self.refresh_administrative_markets();
+        Ok(())
+    }
+
     pub(super) fn bind_historical_officer(&mut self) -> io::Result<bool> {
         if self.opening_appointment.is_none() { return Ok(false); }
         let Some(office) = super::organization_registration::historical_offices()?.iter().find(|o| o.polity==self.opening_source()) else { return Ok(false); };

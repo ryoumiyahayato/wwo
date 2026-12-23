@@ -565,6 +565,34 @@ impl MacroEconomy {
         self.remit_market_payment(unit, ledger, treasury, 0, amount, ("official-support-opening", "market_levy"))
     }
 
+    /// Opening material checkout has paid cash into this market and records
+    /// the corresponding catchment's gross receivable. Withhold its actual
+    /// statutory tax once; the remaining claim belongs entirely to suppliers.
+    pub(crate) fn remit_opening_working_levies(&mut self, unit: &str, total_weight: i64,
+        fiscal: &[(String, i64, i64)], ledger: &mut Ledger) -> io::Result<()> {
+        let market = &self.markets[unit].id;
+        let payer = Ledger::market_account_id(market);
+        let income = self.inputs.countries[unit].income;
+        for (center, node) in self.local.iter_mut().filter(|(_, n)| n.unit == unit) {
+            let gross = node.receipts_due;
+            if gross <= 0 {continue;}
+            let daily = self.inputs.commodities.iter().filter(|g| g.category != "local_service")
+                .map(|g| g.daily_demand(node.residents_served as u64, income) * node.goods[&g.commodity_id].unit_price())
+                .sum::<f64>().floor().clamp(0., MAX_AMOUNT as f64) as i64;
+            let review = (i128::from(daily) * 28).min(i128::from(MAX_AMOUNT));
+            for (treasury, weight, rate) in fiscal {
+                let assessed = (i128::from(gross).min(review) * i128::from(*weight) * i128::from(*rate)
+                    / (i128::from(total_weight) * 10_000)) as i64;
+                let amount = assessed.min(ledger.market_cash(market)).min(node.receipts_due);
+                if amount <= 0 {continue;}
+                ledger.transfer(&format!("opening-levy:{center}:{treasury}"), &payer, treasury,
+                    amount, 0, "market_levy", unit)?;
+                Self::update_producer_receipts(&mut self.producer_receipts, node, -amount);
+            }
+        }
+        Ok(())
+    }
+
     fn remit_market_payment(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64,
         (prefix, kind): (&str, &str)) -> io::Result<()> {
         if amount == 0 { return Ok(()); }

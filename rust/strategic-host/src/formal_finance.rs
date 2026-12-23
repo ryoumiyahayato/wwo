@@ -1035,7 +1035,7 @@ impl InitialWorld {
         self.jurisdiction_shares(unit, place, false)
     }
 
-    fn jurisdiction_shares(&self, unit: &str, place: Option<&str>, fiscal: bool) -> BTreeMap<Option<String>, i64> {
+    pub(super) fn jurisdiction_shares(&self, unit: &str, place: Option<&str>, fiscal: bool) -> BTreeMap<Option<String>, i64> {
         let owner = |id| if fiscal { self.fiscal_district_owner(id) } else { self.district_owner(id) };
         let mut shares = BTreeMap::new();
         if let Some(id) = place.and_then(|p| self.administrative_opening.places.get(p).copied()
