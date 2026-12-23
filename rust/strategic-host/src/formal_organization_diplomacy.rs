@@ -284,6 +284,7 @@ pub(super) struct Diplomacy {
     log: Vec<DiplomaticEvent>,
     by_id: BTreeMap<String, usize>,
     expirations: Vec<ArmisticeExpiration>,
+    expired_before_window: usize,
 }
 
 fn sorted<'a>(a: &'a str, b: &'a str) -> (&'a str, &'a str) {
@@ -385,6 +386,15 @@ impl Diplomacy {
         }
         // Restore may jump over several deadlines between recorded decisions.
         self.expirations[first..].sort_by(|a, b| (a.day, &a.parties).cmp(&(b.day, &b.parties)));
+    }
+
+    /// Only the newspaper's recent records and short wire delay need a
+    /// reconstructed event row. Keep the absolute cursor after eviction.
+    fn compact_armistice_expirations(&mut self) {
+        const WINDOW: usize = 460;
+        let discard = self.expirations.len().saturating_sub(WINDOW);
+        self.expired_before_window += discard;
+        self.expirations.drain(..discard);
     }
 
     pub(super) fn events(&self) -> &[DiplomaticEvent] { &self.log }
@@ -625,11 +635,14 @@ impl InitialWorld {
 
     pub fn armistice_expiration_events(&self) -> &[ArmisticeExpiration] { &self.diplomacy.expirations }
 
+    pub(super) fn armistice_expiration_window_start(&self) -> usize { self.diplomacy.expired_before_window }
+
     pub(super) fn expire_diplomacy_day(&mut self) {
         let mut state = std::mem::take(&mut self.diplomacy);
         state.expire(self.clock.current_day(), self.territorial_events());
         self.diplomacy = state;
         self.report_armistice_expirations();
+        self.diplomacy.compact_armistice_expirations();
     }
 
     pub fn apply_diplomatic_order(&mut self, order: DiplomaticOrder) -> io::Result<()> {
@@ -724,7 +737,9 @@ impl InitialWorld {
         Ok(())
     }
 
-    pub(super) fn restore_diplomacy(&mut self, log: Vec<DiplomaticEvent>) -> io::Result<()> {
+    pub(super) fn restore_diplomacy(&mut self, log: Vec<DiplomaticEvent>,
+        mut prior_armistice_sources: BTreeSet<String>,
+    ) -> io::Result<()> {
         // Territory already replayed its own outcomes. Use their commit order to check
         // even same-minute foundations, mergers and cessions without performing a second transfer.
         let mut founded = BTreeSet::new();
@@ -733,6 +748,12 @@ impl InitialWorld {
         let mut cursor = 0;
         let mut state = std::mem::take(&mut self.diplomacy);
         let history = self.territorial_events();
+        let mut expire = |state: &mut Diplomacy, day| {
+            let first = state.expirations.len();
+            state.expire(day, history);
+            for event in &state.expirations[first..] { prior_armistice_sources.remove(&event.event_id); }
+            state.compact_armistice_expirations();
+        };
         for event in log {
             let before = event.territorial_events_before;
             let order = &event.order;
@@ -757,7 +778,7 @@ impl InitialWorld {
                 return Err(invalid("diplomatic participant inactive at time of decision"));
             }
             if previous_minute / MINUTES_PER_DAY != event.minute / MINUTES_PER_DAY {
-                state.expire(event.minute / MINUTES_PER_DAY, history);
+                expire(&mut state, event.minute / MINUTES_PER_DAY);
             }
             if let DiplomaticAction::DefendAlly { principal, .. } = &order.decision {
                 if retired.contains(principal.as_str())
@@ -777,7 +798,10 @@ impl InitialWorld {
             previous_minute = event.minute;
             state.commit(event, pair);
         }
-        state.expire(self.clock.current_day(), history);
+        expire(&mut state, self.clock.current_day());
+        if !prior_armistice_sources.is_empty() {
+            return Err(invalid("telegraph references an unknown armistice expiration"));
+        }
         self.diplomacy = state;
         Ok(())
     }

@@ -249,7 +249,7 @@ impl InitialWorld {
         Some(receiver.sensitivity(weaker))
     }
 
-    pub(super) fn review_diplomacy(&mut self, day: i64) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn review_diplomacy(&mut self, day: i64) -> io::Result<()> {
         let slot = (day - 1) % REVIEW_DAYS;
         let roster: Vec<_> = self
             .government_roster()

@@ -8,7 +8,7 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 pub(super) mod settlement_tests;
 
 fn next_day_boundary(clock: GameClock) -> Option<i64> {
-    (clock.current_day() + 1).checked_mul(MINUTES_PER_DAY)
+    clock.current_day().checked_add(1)?.checked_mul(MINUTES_PER_DAY)
 }
 
 use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
@@ -276,6 +276,9 @@ impl InitialWorld {
         managed_population: &BTreeMap<String, u64>,
     ) -> io::Result<()> {
         u32::try_from(target.current_day()).map_err(|_| invalid("unsupported formal character date"))?;
+        if target.fixed_steps_since(self.clock) < 0 {
+            return Err(invalid("formal settlement cannot move the clock backwards"));
+        }
         let crossed_day = target.current_day() != self.clock.current_day();
         if crossed_day {
             self.macro_economy.check_responsibility(self.population.totals(), &self.managed_residents(managed_population)?)?;
@@ -302,8 +305,22 @@ impl InitialWorld {
             if minute != self.clock.snapshot().total_minutes {
                 boundary = boundary.minute_boundary();
             }
-            let close = (Some(minute) == day_boundary).then(std::time::Instant::now);
-            if Some(minute) != day_boundary {
+            let daily = Some(minute) == day_boundary;
+            let close = daily.then(std::time::Instant::now);
+            let productive_inputs = if daily {
+                // Reject a stale macro close before enabling incomplete-day quarantine.
+                if self.macro_economy.last_settlement_hour()
+                    .checked_add(MINUTES_PER_DAY / super::MINUTES_PER_HOUR)
+                    != Some(boundary.current_hour())
+                {
+                    return Err(invalid("formal settlement requires the next daily boundary"));
+                }
+                if TIMING.get().is_some() {
+                    TIMING.set(Some((minute - 15, std::time::Instant::now())));
+                }
+                self.pending_day_start = Some(self.clock);
+                Some(self.settle_day(boundary, managed_population)?)
+            } else {
                 self.clock = boundary;
                 mark("boundary");
                 self.transport.advance(minute);
@@ -311,13 +328,8 @@ impl InitialWorld {
                 self.settle_transport_arrivals(minute)?;
                 mark("settle_background_migrations");
                 self.advance_commute(minute);
-            } else {
-                if TIMING.get().is_some() {
-                    TIMING.set(Some((minute - 15, std::time::Instant::now())));
-                }
-                self.pending_day_start = Some(self.clock);
-                self.settle_day(boundary, managed_population)?;
-            }
+                None
+            };
             #[cfg(feature = "baseline-profile")]
             let mut boundary_measure = day_measurement::start_extra();
             self.settle_character_actions()?;
@@ -325,12 +337,13 @@ impl InitialWorld {
             mark("actions_territory");
             self.settle_historical_events()?;
             mark("settle_historical_events");
+            // Existing orders that take effect at this minute (including
+            // treaty restrictions) must be visible to new freight quotes.
             self.settle_due_negotiations()?;
-            self.deliver_telegraph(minute);
             mark("settle_due_negotiations");
             #[cfg(feature = "baseline-profile")]
             day_measurement::mark_extra(&mut boundary_measure, 6);
-            if Some(minute) == day_boundary {
+            if let Some(inputs) = productive_inputs {
                 // A landing can start a battle before the army settlement.
                 // Stop at that exact boundary, including its subminute clock.
                 let already_fighting = self.land_battle_in_progress();
@@ -351,16 +364,21 @@ impl InitialWorld {
                 mark("customs_build");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 1);
-                self.review_ai_day()?;
+                self.review_ai_economy_day()?;
                 mark("ai_enterprises");
                 checkpoint()?;
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 2);
+                // Mature obligations are paid before book close: today's
+                // defaults and bank losses must reach today's reserve margin.
                 self.service_government_debt()?;
                 mark("service_government_debt");
                 self.service_private_credit()?;
                 self.settle_banknotes()?;
                 mark("credit");
+                self.settle_population_development_day(boundary, &inputs);
+                self.review_background_migration(managed_population);
+                mark("population_development");
                 self.plan_household_orders()?;
                 mark("plan_household_orders");
                 self.settle_organization_employment()?;
@@ -375,6 +393,10 @@ impl InitialWorld {
                 mark("charter_reforms");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 3);
+                // Voluntary diplomatic decisions use settled fiscal and social
+                // facts, and cannot retroactively change completed departures.
+                self.review_diplomacy(boundary.current_day())?;
+                mark("review_diplomacy");
                 self.advance_army_day()?;
                 mark("advance_army_day");
                 self.inspect_dynamic_crises()?;
@@ -406,6 +428,7 @@ impl InitialWorld {
                     assert_eq!(before.0 - before.1, 0, "cash before close at {minute}");
                     assert_eq!(before, self.ledger.cash_conservation(), "cash after close at {minute}");
                 }
+                self.deliver_telegraph(minute);
                 self.pending_day_start = None;
                 if let Some(start) = close {
                     crate::runtime_perf::stage(minute - 15, "settle_day", start.elapsed());
@@ -421,6 +444,8 @@ impl InitialWorld {
                     // Return at contact. The next host tick uses the battle clock.
                     return Ok(());
                 }
+            } else {
+                self.deliver_telegraph(minute);
             }
         }
         self.clock = target;
@@ -435,7 +460,11 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn settle_day(&mut self, boundary: GameClock, managed_population: &BTreeMap<String, u64>) -> io::Result<()> {
+    fn settle_day(
+        &mut self,
+        boundary: GameClock,
+        managed_population: &BTreeMap<String, u64>,
+    ) -> io::Result<BTreeMap<String, crate::formal_macro::LocalInputs>> {
         // Recruiting invalidates catchments; opening registrations can also
         // outdate an existing population snapshot. Refresh once before the first
         // day's counter/livelihood batch, instead of rebuilding per buyer.
@@ -471,9 +500,9 @@ impl InitialWorld {
         for (issuer, due) in self.wages.military_pay_due(i64::from(day)) {
             self.finance_shortfall(&issuer, due, minute, "military-pay", false)?;
         }
-        let listed = &self.finance.auctions.active;
-        self.wages.settle_due(&mut self.ledger, boundary, |firm|
-            !listed.is_empty() && listed.values().any(|lot| lot.firm == firm))?;
+        let listed: BTreeSet<_> = self.finance.auctions.active.values()
+            .map(|lot| lot.firm.as_str()).collect();
+        self.wages.settle_due(&mut self.ledger, boundary, |firm| listed.contains(firm))?;
         self.post_military_mood(i64::from(day))?;
         mark("prep_wages");
         checkpoint()?;
@@ -511,7 +540,8 @@ impl InitialWorld {
             let start = action.start_minute.max(minute - MINUTES_PER_DAY);
             let end = action.completed_minute.unwrap_or(action.end_minute).min(minute);
             if end > start {
-                *action_minutes.entry(action.actor.as_str()).or_default() += end - start;
+                let occupied = action_minutes.entry(action.actor.as_str()).or_default();
+                *occupied = (*occupied + (end - start)).min(MINUTES_PER_DAY);
             }
         }
         // Settle civilians' uncommitted time as rest from this day's actual
@@ -568,6 +598,8 @@ impl InitialWorld {
         self.assess_arrivals(first_arrival)?;
         mark("begin_settlement");
         checkpoint()?;
+        let rail_evidence = self.settle_technology_v2_contacts(boundary)?;
+        mark("technology_diffusion");
         let mut local = self.local_economic_inputs(&managed);
         self.prepare_mineral_shifts(boundary.current_day(), &mut local)?;
         let carriers=self.bulk_carriers();
@@ -600,7 +632,9 @@ impl InitialWorld {
         mark("settle_research_day");
         self.clock = boundary;
         self.service_retrofits()?;
-        self.settle_technology_v2_day(boundary)?;
+        self.close_technology_v2_evidence(boundary, rail_evidence)?;
+        // Conversion remains a shift-close decision: use the actual completed
+        // shift's inputs, wages, and outputs rather than rewriting them.
         self.settle_production_methods()?;
         self.recover_character_exposure();
         self.settle_character_engine_day();
@@ -609,11 +643,9 @@ impl InitialWorld {
         mark("research_succession");
         self.settle_transport_arrivals(minute)?;
         self.advance_commute(minute);
-        self.review_background_migration(managed_population);
-        mark("review_background_migration");
         #[cfg(feature = "baseline-profile")]
         day_measurement::mark_extra(&mut tail_measure, 0);
-        Ok(())
+        Ok(local)
     }
 
     pub(in crate::formal_bootstrap) fn settle_person_death(&mut self, person: &str, minute: i64) -> io::Result<()> {

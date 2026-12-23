@@ -48,7 +48,8 @@ impl InitialWorld {
             // Migrate old slots from surviving redeemable balances only.
             return self.open_banknotes();
         }
-        self.validate_banknotes()
+        self.validate_banknotes()?;
+        self.finance.currency.as_mut().expect("validated currency book").compact_trade_positions()
     }
 
     pub fn banknote_issuers(&self) -> impl Iterator<Item = &str> {

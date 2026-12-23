@@ -101,12 +101,8 @@ impl HostTechnology {
     }
 }
 
-struct SettledContact {
-    from: Site,
-    to: Site,
-    channel: ContactChannel,
-    technique: &'static str,
-}
+// Collected from already-paid deliveries; consumed by this same day's close.
+pub(super) struct DailyRailEvidence(BTreeMap<String, Origin>);
 
 impl InitialWorld {
     /// Immutable native v2 history, including actual completed trials and milestones.
@@ -188,49 +184,21 @@ impl InitialWorld {
         }).collect()
     }
 
-    pub(super) fn settle_technology_v2_day(&mut self, boundary: GameClock) -> io::Result<()> {
+    // At the opening of production, only completed and duty-assessed delivery
+    // receipts may spread knowledge. Today's shift is not evidence yet.
+    pub(super) fn settle_technology_v2_contacts(&mut self, boundary: GameClock) -> io::Result<DailyRailEvidence> {
         let day = u32::try_from(boundary.current_day()).map_err(core_error)?;
         let minute = boundary.snapshot().total_minutes;
         let catalog = catalogs()?;
-        let mut milestone_facts = self.constitutional_technology_facts(minute);
+        if self.technology_v2.last_closed_day.is_some_and(|closed| closed >= day) {
+            return Err(invalid("技术日结不可重复。"));
+        }
         let steam = &catalog.expansions["steam_railway"];
         // A paid rail leg can prove a geographic contact; a timetable or
         // a blueprint alone cannot. Do not treat this as commissioning the
         // expansion passenger train or as prepaying its listed operating bill.
         let rail_contact_live = steam.operate.condition == "operating_rail_leg"
             && i64::from(steam.available_from) <= boundary.current_date().year;
-        // The furnace's installed recipe, paid batch counter and issued
-        // pig iron attest operational practice. Ordinary ore inventory alone
-        // is not an assay or a specialized research crew.
-        let mut furnace_practice = BTreeMap::<String, (&str, u64)>::new();
-        let tonne = self.macro_economy.freight_mass("pig_iron")?.tonnes(1.0);
-        for (firm, &batches) in &self.enterprises.industry_daily_batches {
-            let Some(line) = self.enterprises.lines.get(firm) else { continue };
-            let p = &line.plant;
-            if batches <= 0 || p.recipe != "blast_furnace"
-                || !p.method.as_ref().is_some_and(|m| m.primary_output == "pig_iron")
-                || !["iron_ore", "coke", "limestone"].iter().all(|g| p.inputs.get(*g).is_some_and(|&q| q > 0))
-            {
-                continue;
-            }
-            let Some(milli) = p.outputs.get("pig_iron").and_then(|q| q.checked_mul(batches))
-                .and_then(|q| u64::try_from(q).ok())
-            else { continue };
-            // Thousandths of a catalog unit times tonnes per unit are kg.
-            // Record only exact integer kg and preserve the fractional tonne.
-            let kg = milli as f64 * tonne;
-            if !kg.is_finite() || kg.fract() != 0.0 || kg >= u64::MAX as f64 { continue; }
-            let country = self.administrative_state.get(p.district_id)
-                .and_then(|row| row.legal_polity_id.as_deref())
-                .map(|id| id.strip_prefix("state:").unwrap_or(id))
-                .unwrap_or(&p.polity);
-            furnace_practice.insert(p.organization(), (country, kg as u64));
-        }
-        let furnace_rule = catalog.learning.learning_by_doing.iter().find_map(|r| match &r.evidence {
-            Metric::MetricTonnes { activity, commodity }
-                if r.blueprint == "ironworks" && commodity == "pig_iron" => Some(activity.as_str()),
-            _ => None,
-        }).ok_or_else(|| invalid("缺少已登记的高炉试制观察规则。"))?;
         let mut contacts = Vec::new();
         let mut paid_rail = Vec::new();
         let mut rail_origins = BTreeMap::new();
@@ -264,7 +232,7 @@ impl InitialWorld {
             // Imported objects do not count as hands-on reverse engineering.
             // A rail or ocean contact can teach the freight practice only
             // where a real same-mode service has actually taken place.
-            contacts.push(SettledContact { from: from_site, to: to_site, channel, technique });
+            contacts.push((from_site, to_site, channel, technique));
             if rail_witnessed && matches!(channel, ContactChannel::RailCaravan)
                 && from_site.country == to_site.country
                 && (segment.from == from && segment.to == to || segment.from == to && segment.to == from)
@@ -284,6 +252,86 @@ impl InitialWorld {
             }
         }
         let book = &mut self.technology_v2;
+        for (station, here, there) in paid_rail {
+            let row = book.rail_evidence.entry(station).or_default();
+            for region in [here, there] {
+                if row.regions.len() < REGION_TARGET { row.regions.insert(region); }
+            }
+            row.accepted = (row.accepted + 1).min(RAIL_RECEIPT_TARGET);
+        }
+        let mut snapshot = DaySnapshot::default();
+        // Milestone/learning entries are based on completed transport, so
+        // contact already cleared the boundary's physical and policy gates.
+        let practice_threshold = NonZeroU32::new(2).expect("two observed contacts");
+        let rules: BTreeMap<_, _> = ["steam_railway"].into_iter().map(|id| (
+            id.to_owned(),
+            Thresholds { independent: practice_threshold, reverse: practice_threshold, contact: practice_threshold },
+        )).collect();
+        for (index, (from, to, channel, technique)) in contacts.into_iter().enumerate() {
+            // The physical dispatch attests the sending site's operating
+            // practice; mere inventory or an expired timetable does not.
+            book.state.attest_local_practice(from, technique);
+            snapshot.events.insert(index as u64, Observation {
+                tech: technique.to_owned(),
+                at: to,
+                activity: Activity::Encounter(Contact {
+                    from,
+                    channel,
+                    encounters: 1,
+                    link_capacity: Openness::OPEN,
+                    local_demand: true,
+                    can_adopt_locally: true,
+                }),
+            });
+        }
+        book.state.advance_diffusion(day, &rules, &snapshot, &[]).map_err(core_error)?;
+        Ok(DailyRailEvidence(rail_origins))
+    }
+
+    // Close only after production posts actual paid batch counts and while
+    // the shift's installed method is still intact (before PM conversion).
+    pub(super) fn close_technology_v2_evidence(
+        &mut self,
+        boundary: GameClock,
+        DailyRailEvidence(rail_origins): DailyRailEvidence,
+    ) -> io::Result<()> {
+        let day = u32::try_from(boundary.current_day()).map_err(core_error)?;
+        let minute = boundary.snapshot().total_minutes;
+        let catalog = catalogs()?;
+        let mut milestone_facts = self.constitutional_technology_facts(minute);
+        // The furnace's installed recipe, paid batch counter and issued
+        // pig iron attest operational practice. Ordinary ore inventory alone
+        // is not an assay or a specialized research crew.
+        let mut furnace_practice = BTreeMap::<String, (&str, u64)>::new();
+        let tonne = self.macro_economy.freight_mass("pig_iron")?.tonnes(1.0);
+        for (firm, &batches) in &self.enterprises.industry_daily_batches {
+            let Some(line) = self.enterprises.lines.get(firm) else { continue };
+            let p = &line.plant;
+            if batches <= 0 || p.recipe != "blast_furnace"
+                || !p.method.as_ref().is_some_and(|m| m.primary_output == "pig_iron")
+                || !["iron_ore", "coke", "limestone"].iter().all(|g| p.inputs.get(*g).is_some_and(|&q| q > 0))
+            {
+                continue;
+            }
+            let Some(milli) = p.outputs.get("pig_iron").and_then(|q| q.checked_mul(batches))
+                .and_then(|q| u64::try_from(q).ok())
+            else { continue };
+            // Thousandths of a catalog unit times tonnes per unit are kg.
+            // Record only exact integer kg and preserve the fractional tonne.
+            let kg = milli as f64 * tonne;
+            if !kg.is_finite() || kg.fract() != 0.0 || kg >= u64::MAX as f64 { continue; }
+            let country = self.administrative_state.get(p.district_id)
+                .and_then(|row| row.legal_polity_id.as_deref())
+                .map(|id| id.strip_prefix("state:").unwrap_or(id))
+                .unwrap_or(&p.polity);
+            furnace_practice.insert(p.organization(), (country, kg as u64));
+        }
+        let furnace_rule = catalog.learning.learning_by_doing.iter().find_map(|r| match &r.evidence {
+            Metric::MetricTonnes { activity, commodity }
+                if r.blueprint == "ironworks" && commodity == "pig_iron" => Some(activity.as_str()),
+            _ => None,
+        }).ok_or_else(|| invalid("缺少已登记的高炉试制观察规则。"))?;
+        let book = &mut self.technology_v2;
         for (holder, (country, kg)) in furnace_practice {
             let total = kg.checked_add(u64::from(book.furnace_remainder_kg.remove(&holder).unwrap_or_default()))
                 .ok_or_else(|| invalid("高炉实绩结算超过账本上限。"))?;
@@ -293,42 +341,9 @@ impl InitialWorld {
                 book.state.record_furnace_work(&holder, country, day, furnace_rule, total / 1000).map_err(core_error)?;
             }
         }
-        for (station, here, there) in paid_rail {
-            let row = book.rail_evidence.entry(station).or_default();
-            for region in [here, there] {
-                if row.regions.len() < REGION_TARGET { row.regions.insert(region); }
-            }
-            row.accepted = (row.accepted + 1).min(RAIL_RECEIPT_TARGET);
-        }
         milestone_facts.extend(rail_origins.into_iter().filter_map(|(station, origin)| {
             Some(rail_observation(origin, &station, book.rail_evidence.get(&station)?))
         }));
-        let mut snapshot = DaySnapshot::default();
-        // Milestone/learning entries are based on completed transport, so
-        // contact already cleared the boundary's physical and policy gates.
-        let practice_threshold = NonZeroU32::new(2).expect("two observed contacts");
-        let rules: BTreeMap<_, _> = ["steam_railway"].into_iter().map(|id| (
-            id.to_owned(),
-            Thresholds { independent: practice_threshold, reverse: practice_threshold, contact: practice_threshold },
-        )).collect();
-        for (index, contact) in contacts.into_iter().enumerate() {
-            // The physical dispatch attests the sending site's operating
-            // practice; mere inventory or an expired timetable does not.
-            book.state.attest_local_practice(contact.from, contact.technique);
-            snapshot.events.insert(index as u64, Observation {
-                tech: contact.technique.to_owned(),
-                at: contact.to,
-                activity: Activity::Encounter(Contact {
-                    from: contact.from,
-                    channel: contact.channel,
-                    encounters: 1,
-                    link_capacity: Openness::OPEN,
-                    local_demand: true,
-                    can_adopt_locally: true,
-                }),
-            });
-        }
-        book.state.advance_diffusion(day, &rules, &snapshot, &[]).map_err(core_error)?;
         book.state.close_milestone_day(i32::try_from(day).map_err(core_error)?, &milestone_facts, &catalog.milestones)
             .map_err(core_error)?;
         if book.state.chronicle().entries().iter().any(|entry| entry.milestone_id == "interregional_rail_network") {
