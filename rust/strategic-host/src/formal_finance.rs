@@ -2,7 +2,7 @@
 use super::{
     ai::Assessment,
     invalid, local_id,
-    organization_diplomacy::{DiplomaticOrder, PeacePayment},
+    organization_diplomacy::{DiplomaticOrder, PeacePayment, DIPLOMACY_WINDOW},
     InitialWorld, MINUTES_PER_DAY,
 };
 use crate::formal_ledger::{Ledger, MAX_AMOUNT};
@@ -146,6 +146,15 @@ struct PeaceTerm {
     payment: PeacePayment,
 }
 
+/// Minimal evidence that a still-displayed peace term has already closed.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ClosedPeace {
+    reference: String,
+    signed_minute: i64,
+    expired_unpaid: bool,
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Finance {
@@ -169,6 +178,8 @@ pub(super) struct Finance {
     paid_peace: BTreeMap<String, bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     peace_terms: Option<BTreeMap<String, PeaceTerm>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    closed_peace: BTreeMap<u64, ClosedPeace>,
     // Assessed at entry. Unpaid duty retains the jurisdiction and rate at entry.
     customs_due: BTreeMap<String, BTreeMap<String, i64>>,
     // Terms come from funded issues and concluded peace orders. Payments and
@@ -190,6 +201,7 @@ impl Default for Finance {
             past_defaults: BTreeMap::new(),
             paid_peace: BTreeMap::new(),
             peace_terms: Some(BTreeMap::new()),
+            closed_peace: BTreeMap::new(),
             customs_due: BTreeMap::new(),
             debts: BTreeMap::new(),
         }
@@ -504,6 +516,13 @@ fn carry_default(defaults: &mut BTreeMap<String, u16>, debt: &Debt) {
     }
 }
 
+fn remember_closed_peace(closed: &mut BTreeMap<u64, ClosedPeace>, reference: String, term: PeaceTerm, expired_unpaid: bool) {
+    closed.insert(term.sequence, ClosedPeace { reference, signed_minute: term.minute, expired_unpaid });
+    // Any closed term still displayed must rank in the highest 60 closed
+    // sequences: newer closed terms are a subset of newer displayed decisions.
+    if closed.len() > DIPLOMACY_WINDOW { closed.pop_first(); }
+}
+
 impl Finance {
     pub(super) fn finalize_reserve_history(&mut self, ledger: &Ledger) -> io::Result<()> {
         if let Some(book) = &mut self.currency { book.finalize_fiscal_receipts(ledger)?; }
@@ -521,16 +540,17 @@ impl Finance {
             // Retain the whole proof when even one receipt is live. A
             // reparation abandoned by the existing maturity/default rule has
             // no future service; its permanent credit effect survives below.
-            let finished = debt.paid == debt.contractual_due(debt.maturity_day())
-                || debt.inactive_reparation(today);
-            if !finished || live.references.contains(reference) {
+            let fully_paid = debt.paid == debt.contractual_due(debt.maturity_day());
+            if (!fully_paid && !debt.inactive_reparation(today)) || live.references.contains(reference) {
                 live.references.insert(reference.clone());
                 return true;
             }
             if let Some(id) = reference.strip_prefix("bond:") {
                 self.bonds.remove(id);
             } else {
-                self.peace_terms.as_mut().expect("live peace terms").remove(reference);
+                let term = self.peace_terms.as_mut().expect("live peace terms").remove(reference)
+                    .expect("a reparation debt has signed terms");
+                remember_closed_peace(&mut self.closed_peace, reference.clone(), term, !fully_paid);
             }
             carry_default(&mut self.past_defaults, debt);
             false
@@ -754,9 +774,16 @@ impl InitialWorld {
         let now = self.clock.snapshot().total_minutes;
         let mut peace = match (compact_diplomacy, book.peace_terms.take()) {
             (true, Some(terms)) if book.paid_peace.is_empty() => terms,
-            (false, None) => BTreeMap::new(),
+            (false, None) if book.closed_peace.is_empty() => BTreeMap::new(),
             _ => return Err(invalid("mixed legacy and compact peace validation state")),
         };
+        if book.closed_peace.len() > DIPLOMACY_WINDOW || book.closed_peace.iter().any(|(&sequence, closed)| {
+            !self.ledger.before_window(closed.signed_minute) || !closed.reference.strip_prefix("peace:")
+                .is_some_and(|id| local_id(id) && id.len() <= 200
+                    && self.validates_final_diplomatic_identity(id, closed.signed_minute, sequence))
+        }) {
+            return Err(invalid("invalid bounded evidence of closed reparations"));
+        }
         // Legacy read already validated chronological diplomacy and cessions.
         // Its old journal supplies terms once, never in a new save. In compact
         // mode retained display rows only provide optional consistency checks.
@@ -773,16 +800,20 @@ impl InitialWorld {
                     return Err(invalid("peace terms disagree with the retained diplomatic event"));
                 }
             } else if let Some(term) = term {
-                let final_due = match &term.payment {
-                    PeacePayment::LumpSum { .. } => term.minute,
-                    PeacePayment::Installments { schedule } => {
-                        schedule.validate(term.minute / MINUTES_PER_DAY)?;
-                        term.debt().maturity_day() * MINUTES_PER_DAY
-                    }
-                };
-                if !self.ledger.before_window(final_due) {
-                    return Err(invalid("retained diplomatic event has no current peace terms"));
+                term.validate(&reference, self, now)?;
+                let closed = book.closed_peace.get(&sequence)
+                    .filter(|closed| closed.reference == reference && closed.signed_minute == term.minute)
+                    .ok_or_else(|| invalid("retained diplomatic event has no current peace terms"))?;
+                let debt = term.debt();
+                let final_due = if debt.interval == 0 { term.minute } else { debt.maturity_day() * MINUTES_PER_DAY };
+                if !self.ledger.before_window(final_due) || (closed.expired_unpaid && (debt.interval == 0
+                    || self.clock.current_day() < debt.maturity_day() + 90
+                    || !book.past_defaults.contains_key(&term.payer)))
+                {
+                    return Err(invalid("retained diplomatic event was not yet eligible to retire"));
                 }
+            } else if book.closed_peace.contains_key(&sequence) {
+                return Err(invalid("closed peace evidence cites a decision without payments"));
             }
         }
         if book.past_defaults.iter().any(|(g, count)|
@@ -803,9 +834,10 @@ impl InitialWorld {
             // rejected as orphaned below, not silently counted twice.
             debt.defaulted = defaulted;
             carry_default(&mut book.past_defaults, &debt);
+            remember_closed_peace(&mut book.closed_peace, reference, term, false);
         }
         let mut immediate = BTreeMap::new();
-        let mut sequences = BTreeSet::new();
+        let mut sequences: BTreeSet<_> = book.closed_peace.keys().copied().collect();
         for (reference, term) in &peace {
             term.validate(reference, self, now)?;
             if !sequences.insert(term.sequence) {
