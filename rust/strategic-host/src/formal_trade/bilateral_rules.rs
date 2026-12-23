@@ -54,6 +54,7 @@ fn imperial_schedule() -> &'static ImperialSchedule {
 
 #[derive(Default)]
 struct CommercialRules {
+    ports: BTreeMap<String, BTreeMap<(String,String), u16>>,
     preference: Option<(String, String, u16, u16)>,
     instruments: Option<Ledger>,
     polity: BTreeMap<String, String>,
@@ -126,7 +127,16 @@ impl CommercialRules {
                 && r.numerator > 0 && r.denominator >= r.numerator)?;
             Some((origin.organization.clone(), target.organization.clone(), band.numerator, band.denominator))
         })();
-        Self { instruments, polity, pairs, goods_bans, preference }
+        let mut ports = BTreeMap::<String,BTreeMap<(String,String),u16>>::new();
+        for (port, host, other, cap, _) in world.commercial_ports() {
+            let Some(d) = world.administrative_opening.station_district(world.transport.network(), port) else {continue};
+            let importer = world.fiscal_district_owner(d).unwrap_or(host);
+            for terminal in world.treaty_port_terminals(port) {
+                ports.entry(terminal).or_default().entry((importer.into(), other.into()))
+                    .and_modify(|previous| *previous = (*previous).min(cap)).or_insert(cap);
+            }
+        }
+        Self { instruments, polity, pairs, goods_bans, preference, ports }
     }
 
     fn banned(&self, exporter: &str, importer: &str, good: &str) -> bool {
@@ -217,11 +227,14 @@ impl BilateralTradeRules {
     pub(super) fn treaty_duty_schedule(&self, source: &CustomsEndpoint, destination: &CustomsEndpoint,
         domestic: bool, good: Option<&str>,
     ) -> Option<TreatyDutySchedule> {
-        if self.commercial.pairs.is_empty() && self.commercial.preference.is_none() { return None; }
+        if self.commercial.pairs.is_empty() && self.commercial.preference.is_none() && self.commercial.ports.is_empty() { return None; }
         let qualified = good.and_then(|id| imperial_schedule().goods.iter().position(|g| g == id))
             .is_some_and(|index| source.local_fabrics[index]);
+        let ports = destination.local_station.as_ref().and_then(|p| self.commercial.ports.get(p));
         destination.treaty_schedule(source, domestic, |importer, exporter, base| {
             let ordinary = self.commercial.rate(importer, exporter, good, base);
+            let ordinary = ports.and_then(|r| r.get(&(importer.to_owned(),exporter.to_owned())))
+                .map_or(ordinary, |cap| ordinary.min(*cap));
             if let Some((seller, buyer, n, d)) = &self.commercial.preference {
                 if qualified && seller == exporter && buyer == importer {
                     return ordinary.min((u32::from(base) * u32::from(*n) / u32::from(*d)) as u16);

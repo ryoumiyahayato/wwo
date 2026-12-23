@@ -114,6 +114,8 @@ pub(super) struct ArmyBook {
     pub(super) units: BTreeMap<String, StrategicArmy>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     occupation_duties: BTreeMap<AdminId, occupation::DistrictDuty>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    colonial_review_day: Option<i64>,
     #[serde(default, rename = "military_organizations", skip_serializing)]
     pub(super) legacy_organizations: Option<Organizations>,
     #[serde(skip)]

@@ -708,8 +708,53 @@ impl InitialWorld {
                 (target - balance.available).max(0)));
         }
         self.macro_economy.allocate_opening_savings(plans, &mut self.ledger)?;
+        self.allocate_opening_currency_stock(&inputs)?;
+        self.capitalize_opening_banks()?;
         self.refresh_administrative_markets();
         Ok(())
+    }
+
+    fn allocate_opening_currency_stock(&mut self, people: &BTreeMap<String, crate::formal_macro::LocalInputs>) -> io::Result<()> {
+        // Build legal accounts' individual operating targets before allocating a finite national pool.
+        let mut goals = BTreeMap::<String,BTreeMap<String,(i64,i64)>>::new();
+        let mut record = |unit: &str, account: &str, target: i64, cash: i64| -> io::Result<()> {
+            let entry = goals.entry(unit.to_owned()).or_default().entry(account.to_owned()).or_insert((0,cash));
+            entry.0 = entry.0.checked_add(target).filter(|&n| n <= MAX_AMOUNT)
+                .ok_or_else(|| invalid("opening capital target exceeds account limit"))?;
+            Ok(())
+        };
+        let turnover = self.macro_economy.opening_turnover();
+        let mut sales = BTreeMap::<String,i128>::new();
+        for (id, n) in &self.macro_economy.local {
+            *sales.entry(n.unit.clone()).or_default() += i128::from(turnover[id]);
+        }
+        for (unit, daily) in sales {
+            let shares = self.jurisdiction_shares(&unit,None,true);
+            let total = shares.values().copied().map(i128::from).sum::<i128>();
+            if total == 0 { continue; }
+            for (owner,weight) in shares {
+                let Some(owner) = owner else {continue};
+                let Some(rates) = self.tax_rates(&owner) else {continue};
+                let amount = daily * 28 * i128::from(weight) * i128::from(rates.domestic_bp) / (total * 10_000);
+                let amount = i64::try_from(amount).map_err(|_| invalid("opening treasury target overflow"))?;
+                let account = self.ledger.treasury_account(&owner)?;
+                let cash = self.ledger.opening_cash_available(&account)?;
+                record(&unit,&account,amount,cash)?;
+            }
+        }
+        let book = self.administrative_market_book.as_ref().ok_or_else(||invalid("missing opening market book"))?;
+        for (plant,_) in self.industrial_plants() {
+            let national = &self.macro_economy.markets()[&plant.polity].id;
+            let center = book.plant_market(plant,national).unwrap_or(national);
+            let account = self.ledger.default_account(&plant.firm()).ok_or_else(|| invalid("missing opening plant owner"))?;
+            let working = plant.opening_working_target(&self.macro_economy,center)?;
+            // Capital subscription can draw on this extra eighth, never the operating target.
+            let target = working.checked_add(working/8).ok_or_else(||invalid("opening factory capital overflow"))?;
+            record(&plant.polity,account.account_id,target,account.available)?;
+        }
+        let claims = goals.into_iter().map(|(u,rows)| (u,rows.into_iter().map(|(a,(target,cash))|
+            (a,(target-cash).max(0))).collect())).collect();
+        self.macro_economy.open_currency_stock(&mut self.ledger, &turnover, &claims, people)
     }
 
     pub(super) fn bind_historical_officer(&mut self) -> io::Result<bool> {

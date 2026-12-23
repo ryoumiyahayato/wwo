@@ -15,6 +15,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, num::NonZeroU32, sync::OnceLock};
 
+#[path = "formal_technology_exchange.rs"]
+mod exchange;
+
 fn core_error(e: impl std::fmt::Debug) -> io::Error {
     invalid(format!("技术记录无法结算：{e:?}"))
 }
@@ -40,6 +43,10 @@ pub(super) struct HostTechnology {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_closed_day: Option<u32>,
     state: TechV2State,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    workshops: BTreeMap<String, exchange::Workshop>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    license_offers: BTreeSet<String>,
     // Saturating values and a small, stable set of connected stations, never
     // one row per delivery or clock tick. Omit sites that have no evidence.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -83,7 +90,7 @@ impl HostTechnology {
         for (i, stable) in countries(sources) {
             state.bind_country(i, stable).map_err(core_error)?;
         }
-        Ok(Self { last_closed_day: None, state, rail_evidence: BTreeMap::new(),
+        Ok(Self { last_closed_day: None, state, workshops: BTreeMap::new(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
             furnace_remainder_kg: BTreeMap::new() })
     }
 
@@ -124,7 +131,7 @@ impl InitialWorld {
         let country = self.sources.place_polity(&org.place).map_or(org.unit.as_str(), |p| p.id.as_str());
         let list = countries(&self.sources).map(|(i, id)| (id, i)).collect::<BTreeMap<_, _>>();
         let local = self.technology_site_at(&org.place, country, &list).map(|(_, site)| site);
-        let knows = |tech: &str| state.blueprints().knowledge_eligibility(organization, country, tech)
+        let knows = |tech: &str| self.exchange_verified_on(organization, tech, self.clock.current_day()) || state.blueprints().knowledge_eligibility(organization, country, tech)
             .is_ok_and(|k| k.may_adopt())
             || local.is_some_and(|site| state.diffusion().eligible(site, tech));
         (i64::from(row.available_from) <= self.clock.current_date().year
@@ -135,7 +142,7 @@ impl InitialWorld {
     /// A paid PM contract needs dated authority, including after a save is loaded.
     /// Held papers and regional exposure are not retrospective commissioning evidence.
     pub(super) fn site_pm_known_on(&self, org: &str, polity: &str, recipe: &str, tech: &str, day: i64) -> bool {
-        if self.technology_known_by(org, tech, day) { return true; }
+        if self.technology_known_by(org, tech, day) || self.exchange_verified_on(org, tech, day) { return true; }
         static GROUPS: OnceLock<BTreeSet<String>> = OnceLock::new();
         let groups = GROUPS.get_or_init(|| {
             let mut fuels: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
@@ -236,6 +243,7 @@ impl InitialWorld {
         if self.technology_v2.last_closed_day.is_some_and(|closed| closed >= day) {
             return Err(invalid("技术日结不可重复。"));
         }
+        self.receive_exchange_equipment(boundary)?;
         let steam = &catalog.expansions["steam_railway"];
         // A paid rail leg can prove a geographic contact; a timetable or
         // a blueprint alone cannot. Do not treat this as commissioning the
@@ -341,6 +349,7 @@ impl InitialWorld {
         let day = u32::try_from(boundary.current_day()).map_err(core_error)?;
         let minute = boundary.snapshot().total_minutes;
         let catalog = catalogs()?;
+        self.verify_exchange_shifts(day);
         let mut milestone_facts = self.constitutional_technology_facts(minute);
         // The furnace's installed recipe, paid batch counter and issued
         // pig iron attest operational practice. Ordinary ore inventory alone

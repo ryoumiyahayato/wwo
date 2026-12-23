@@ -171,9 +171,7 @@ impl InitialWorld {
         self.review_classes(boundary, inputs)?;
         self.close_municipal_health(boundary);
         // Once per settled day and catchment, not once for each pool sharing it.
-        for node in self.macro_economy.local.values_mut() {
-            node.advance_fertility_conditions();
-        }
+        self.macro_economy.settle_household_conditions(inputs);
         let cache = self.intraday.exposure.take().filter(|(stamp, _)| *stamp == self.exposure_stamp(boundary));
         let book = self.administrative_market_book.as_ref().unwrap();
         // Births and deaths only change membership in their own pool. Compute
@@ -193,12 +191,15 @@ impl InitialWorld {
             let rates = book.local_rates(pool, center, exposure, |center| {
                 let node = &self.macro_economy.local[center];
                 let health = 1. + inputs[center].technology.health;
+                let pop = &book.nodes[center].population;
+                // The municipal notice models the urban service queue, not
+                // every rural resident in its larger trading catchment.
+                let urban = pop.urban_residents.min(pop.residents) as f64 / pop.residents.max(1) as f64;
                 [
                     0.14 * mothers / available.max(1) as f64 * 30. / 365.
                         * node.fertility_food_factor(),
-                    0.023 * 30. / 365. / health + node.civic_health.monthly_excess(),
-                    0.035 * ((0.8 - node.nutrition).max(0.) / 0.8).powi(2) / health
-                        * if self.crisis_famine_at(center) {1.25} else {1.},
+                    0.023 * 30. / 365. / health + urban * node.civic_health.monthly_excess(),
+                    node.monthly_famine_excess() / health,
                 ]
             });
             let account = book.settlement_market(pool).expect("registered census pool");

@@ -112,7 +112,7 @@ impl InitialWorld {
         self.financial_emergency(id, bank)
     }
 
-    fn financial_emergency(&self, id: &str, bank: &Issuer) -> Option<Suspension> {
+    pub(super) fn financial_emergency(&self, id: &str, bank: &Issuer) -> Option<Suspension> {
         if !self.diplomatic_actor(id)
             || self
                 .finance
@@ -397,7 +397,14 @@ impl InitialWorld {
                 *face.entry(id).or_default() += i128::from(n);
             }
         }
-        let movements = self.reserve_movements(b)?;
+        let mut movements = self.reserve_movements(b)?;
+        // The gold pledged to the specie counter remains part of global
+        // metal, but it is not freely available to the issuing bank or dealer.
+        for (issuer,amount) in self.pledged_rediscount_gold()? {
+            let net=movements.get_mut(issuer).ok_or_else(||invalid("unknown issuer on endorsed draft"))?;
+            net.gold=net.gold.checked_sub(amount).ok_or_else(||invalid("rediscount gold movement overflow"))?;
+            gold += i128::from(amount);
+        }
         for (id, bank) in &b.issuers {
             let unit = &units[id];
             let stock = self.macro_economy.markets()[unit].currency_specie;

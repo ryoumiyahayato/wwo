@@ -148,13 +148,19 @@ impl TransportNetwork {
         freight_technology: &[u64],
         blocked_sea: &BTreeSet<String>,
     ) -> (Result<Route, RouteError>, Dependencies) {
-        let mut distances = HashMap::from([(from, 0_u64)]);
+        // Households face a cash budget; the quickest railway ticket can cost
+        // more than a slower, physically connected road or river service.
+        // Price per seat first, duration second. Other traffic retains its
+        // original minimum-time/stable-node rule.
+        let economy = traffic == Some(operations::Traffic::Migration);
+        let zero = (0_u64, 0_u64);
+        let mut distances = HashMap::from([(from, zero)]);
         let mut parents = Parents::new();
-        let mut queue = BinaryHeap::from([Reverse((0_u64, from))]);
-        // Earliest possible arrival across a blocked arc bounds which reopenings could improve this answer.
-        let mut blocked: HashMap<usize, u64> = HashMap::new();
-        while let Some(Reverse((minutes, node))) = queue.pop() {
-            if distances[&node] != minutes {
+        let mut queue = BinaryHeap::from([Reverse((zero, from))]);
+        // Best possible routing score across a blocked arc bounds which reopenings could improve this answer.
+        let mut blocked: HashMap<usize, (u64,u64)> = HashMap::new();
+        while let Some(Reverse((score, node))) = queue.pop() {
+            if distances[&node] != score {
                 continue;
             }
             if node == to {
@@ -162,7 +168,7 @@ impl TransportNetwork {
                 let legs = segment_indices(&path);
                 let blocked = blocked
                     .into_iter()
-                    .filter_map(|(edge, arrival)| (arrival <= minutes).then_some(edge))
+                    .filter_map(|(edge, arrival)| (arrival <= score).then_some(edge))
                     .collect();
                 return (
                     Ok(self.describe(request, &path)),
@@ -174,7 +180,10 @@ impl TransportNetwork {
                 if !request.allowed_modes.contains(segment.mode) {
                     continue;
                 }
-                let next = minutes + u64::from(segment.profile.travel_minutes);
+                let duration = u64::from(segment.profile.travel_minutes);
+                let next = if economy {
+                    (score.0 + u64::from(segment.profile.cost_units), score.1 + duration)
+                } else { (score.0 + duration, 0) };
                 if blocked_sea.contains(&segment.id) || !self.availability[arc.segment].supports(request.capacity_units)
                     || traffic.is_some_and(|class| self.freight_limits(arc.segment, segment.profile.capacity_units,
                         freight_technology.get(node).copied().unwrap_or(0)).class_limit(class) < request.capacity_units) {

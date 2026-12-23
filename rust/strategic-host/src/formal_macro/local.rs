@@ -273,6 +273,10 @@ pub(crate) struct LocalMarket {
     /// their saved local conditions to seed the missing prehistory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     fertility_conditions: Option<[f64; 2]>,
+    /// Last month's smoothed coverage of the regional core food ration. Only
+    /// delivered/consumed energy, not diet variety, prices or goods on order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    core_meal_coverage: Option<f64>,
     pub famine_deaths: u64,
     pub demographic_remainders: BTreeMap<String, [f64; 3]>,
 }
@@ -332,6 +336,16 @@ impl LocalMarket {
         for (mean, today) in means.iter_mut().zip(observed) {
             *mean += (today - *mean) / DAYS;
         }
+    }
+
+    pub(crate) fn monthly_famine_excess(&self) -> f64 {
+        // The household basket already separates a minimum starch ration
+        // from additional foods. Only a sustained, severe shortfall of that
+        // minimum starts excess deaths; public crisis declarations are not
+        // another physical exposure. Retain the scenario's starvation limit.
+        const SEVERE: f64 = 2. / 3.;
+        let coverage = self.core_meal_coverage.unwrap_or(1.);
+        0.035 * ((SEVERE - coverage).max(0.) / SEVERE).powi(2)
     }
 
     pub(crate) fn fertility_food_factor(&self) -> f64 {
@@ -439,14 +453,14 @@ impl LocalMarket {
         use crate::formal_household::demand::{tier, Tier};
         // Scenario assumption in ClassAccount order. Give unidentified households
         // the same one-week buffer as manual workers. Round once per endowment.
-        const DAYS: [u32; 5] = [7, 9, 12, 14, 7];
+
         let daily = pop.basket.iter()
             .filter(|(id, _)| tier(id) == Some(Tier::Survival))
             .map(|(&id, &quantity)| quantity * self.goods[id].unit_price())
             .sum::<f64>();
         let mut cash = [0; 5];
         for (c, share) in pop.classes.into_iter().enumerate() {
-            let amount = (daily * share * f64::from(DAYS[c])).ceil();
+            let amount = (daily * share * f64::from(OPENING_CASH_DAYS[c])).ceil();
             if !(0. ..=MAX_AMOUNT as f64).contains(&amount) {
                 return Err(invalid("invalid opening household basket value"));
             }
@@ -581,7 +595,12 @@ pub(super) fn processes(
             recipe: Some(r.recipe_id.as_str()),
             inputs: rows(&r.inputs)?,
             outputs,
-            hours: r.workers_per_batch as f64 * 8.,
+            // Keep the named line's catalogue crew separate from a neighbourhood
+            // bakehouse's paid oven hours for this physical batch.
+            hours: if r.recipe_id == "bakery" {
+                r.outputs.iter().filter(|q| q.commodity_id == "bread")
+                    .map(|q| q.units * 64.).sum()
+            } else { r.workers_per_batch as f64 * 8. },
         });
     }
     // Cane/beet is harvested for this shift only and never enters the market
@@ -623,10 +642,63 @@ pub(super) fn processes(
         }
         ordered.push(recipe);
     }
+    // An established background pit/forest is the same physical workplace
+    // on January 1 and on later days, including a supplier hired by a mill.
+    // Do not apply the named factory's entire payroll to a fractional lot.
+    for process in &mut ordered {
+        let [(i, units)] = process.outputs.as_slice() else { continue };
+        let id = goods[*i].commodity_id.as_str();
+        if let Some(w) = WORKSHOPS.iter().find(|w| w.0 == id) {
+            process.hours = units * w.3;
+        } else if let Some(hours) = match (process.recipe, id) {
+            (Some("farm_wheat"), "wheat") => Some(40.),
+            (Some("farm_maize"), "maize") => Some(58.),
+            (Some("farm_potatoes"), "potatoes") => Some(28.),
+            (Some("farm_livestock"), "milk") => Some(84.),
+            _ => None,
+        } {
+            process.hours = units * hours;
+        }
+    }
     Ok(ordered)
 }
 
 impl MacroEconomy {
+    /// Called once per market after the last household/relief delivery and
+    /// before distributing its rates across census pools. Do not add wallet
+    /// or pantry totals to row.consumed: they are already in that receipt.
+    pub(crate) fn settle_household_conditions(&mut self, inputs: &BTreeMap<String, LocalInputs>) {
+        let foods: Vec<_> = self.inputs.commodities.iter().filter_map(|g| {
+            let id = g.commodity_id.as_str();
+            let kcal = energy(id) * f64::from(g.unit_mass_kg);
+            let core = matches!(id, "bread" | "flour" | "rice" | "rye" | "maize" | "potatoes" | "wheat");
+            (kcal > 0.).then_some((id, kcal, core))
+        }).collect();
+        for (center, node) in &mut self.local {
+            node.advance_fertility_conditions();
+            let basket = &inputs[center].basket;
+            let mut core_need = 0.;
+            let mut eaten = 0.;
+            for &(id, kcal, core) in &foods {
+                if core {
+                    // Before any price, wallet or substitution changes.
+                    core_need += basket.get(id).copied().unwrap_or(0.) * kcal;
+                }
+                // All physically consumed energy-bearing substitutes, including
+                // beans and oil, count even if not requested in the core ration.
+                eaten += node.goods[id].consumed * kcal;
+            }
+            if core_need > 0. {
+                let observed = (eaten / core_need).clamp(0., 1.);
+                // No missing historical meal receipt is evidence of starvation.
+                let mean = node.core_meal_coverage.get_or_insert(1.);
+                *mean += (observed - *mean) / 30.;
+            } else {
+                node.core_meal_coverage = None;
+            }
+        }
+    }
+
     pub(crate) fn household_flows(&self, center: &str) -> Option<(
         crate::formal_population::Subsistence, crate::formal_population::CashConsumption,
     )> {
@@ -770,6 +842,7 @@ impl MacroEconomy {
                     nutrition: 1.,
                     satisfaction: 1.,
                     fertility_conditions: Some([1.; 2]),
+                    core_meal_coverage: None,
                     famine_deaths: 0,
                     demographic_remainders: BTreeMap::new(),
                 },
@@ -988,13 +1061,14 @@ impl MacroEconomy {
                 .all(|x| x.is_finite() && x >= 0.)
                 || ![node.nutrition, node.satisfaction].into_iter()
                     .chain(node.fertility_conditions.into_iter().flatten())
+                    .chain(node.core_meal_coverage)
                     .all(|x| (0. ..=1.).contains(&x))
             {
                 return Err(invalid("invalid local market accounts"));
             }
             node.fertility_conditions.get_or_insert([node.nutrition, node.satisfaction]);
             for (id, row) in &node.goods {
-                if row.manufactured_here && !matches!(id.as_str(), "cotton_cloth" | "wool_cloth")
+                if row.manufactured_here && !matches!(id.as_str(), "cotton_cloth" | "wool_cloth" | "machinery" | "railway_equipment")
                     || !(0..=i32::MAX as i64).contains(&row.price_centimes)
                     || row.ask_cap_centimes.is_some_and(|cap| !(1..=i32::MAX as i64).contains(&cap))
                     || row.precise_price.is_some_and(|price| {
@@ -1404,6 +1478,7 @@ pub(super) fn staple(id: &str) -> bool {
 // The smallholder wallet owns the unincorporated harvest. No other
 // household can claim its food, and named plants sell their own output.
 const SMALLHOLDER: usize = 1;
+pub(super) const OPENING_CASH_DAYS: [u32;5] = [7,9,12,14,7];
 
 struct Rations {
     buy: Vec<f64>,
@@ -1581,7 +1656,7 @@ impl LocalMarket {
                 split::rounding(None, &g.commodity_id, row.produced,-at_source,0.);
                 split::rounding(None, &g.commodity_id, row.inventory,hub_output,0.);
             }
-            if row.inventory == 0. && hub_output > 0. && matches!(g.commodity_id.as_str(), "cotton_cloth" | "wool_cloth") {
+            if row.inventory == 0. && hub_output > 0. && matches!(g.commodity_id.as_str(), "cotton_cloth" | "wool_cloth" | "machinery" | "railway_equipment") {
                 row.manufactured_here = true;
             }
             row.add_local_output(hub_output);
@@ -1603,18 +1678,9 @@ impl LocalMarket {
             }
         }
         let mut processes = catalog.processes.clone();
-        // Bulk kiln deliveries use no export sacks. Only fractional
-        // workshops use these shift rates, never named factory PMs or D0 stock.
-        // Establish the first shift at catalogue hours before sizing local crews.
-        for process in processes.iter_mut().filter(|_| self.worked_hours > 0.) {
-            let [(i, units)] = process.outputs.as_slice() else { continue };
-            let product = goods[*i].commodity_id.as_str();
-            if let Some(&(_, _, _, hours)) = WORKSHOPS.iter().find(|w| w.0 == product) {
-                process.hours = units * hours;
-                if product == "cement" {
-                    process.inputs.retain(|&(j, _)| goods[j].commodity_id != "jute");
-                }
-            }
+        // Bulk cement stays local; it does not need export sacks.
+        for process in processes.iter_mut().filter(|p| p.recipe == Some("cement_works")) {
+            process.inputs.retain(|&(j, _)| goods[j].commodity_id != "jute");
         }
         for process in processes.iter_mut().filter(|p| p.recipe == Some("preserving")) {
             let meat = catalog.indexes["meat"];
@@ -2174,8 +2240,13 @@ impl LocalMarket {
                 let payroll = 0.72 * (revenue - cost).max(0.);
                 batches = batches.min(joint_limit(process.outputs.iter().map(|&(i, units)| {
                     let good = &goods[i];
+                    // Include same-shift requirements passed back from later
+                    // recipes (e.g. hides for tanners, livestock for butchers).
+                    // Cash and physical inputs are still checked at execution;
+                    // a second copy of yesterday's order is not added.
+                    let downstream = (requirements[i] - household[i]).max(0.);
                     let demand = requirements[i].min(self.funded_daily_orders(&good.commodity_id)
-                        + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default());
+                        .max(downstream) + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default());
                     (units, rows[i].unit_price(), rows[i].inventory, good.target_stock_days.max(1.) * demand)
                 }), replacement + payroll));
             }
@@ -2378,6 +2449,10 @@ impl LocalMarket {
                     } else {
                         #[cfg(test)]
                         split::rounding(None, &goods[i].commodity_id, rows[i].inventory,saleable,0.);
+                        if rows[i].inventory == 0. && saleable > 0. && worked > 0. && !process.inputs.is_empty()
+                            && matches!((process.recipe, goods[i].commodity_id.as_str()), (Some("machine_works"), "machinery") | (Some("railway_works"), "railway_equipment")) {
+                            rows[i].manufactured_here = true;
+                        }
                         rows[i].add_local_output(saleable);
                     }
                     rows[i].produced += output;
@@ -2815,6 +2890,7 @@ mod migration_cash_tests {
             producer_cash: 0., receipts_due: 0, factory_payables: Default::default(), household_cash: 100., class_accounts: None,
             residents_served: 1., worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
             fertility_conditions: Some([1.; 2]),
+            core_meal_coverage: None,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
         };
         let coal = Commodity {

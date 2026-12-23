@@ -149,13 +149,16 @@ const LEGACY_BOOKED_TRANSPORT_BP: &[(&str, u64)] = &[
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Project { technology: String, start_day: i64 }
+struct Project { technology: String, start_day: i64, #[serde(default)] workshop_required: bool }
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct OwnerResearch {
     /// Opening knowledge belongs to the catalog. Only subsequent unlock dates are saved.
     completed: BTreeMap<String, i64>,
+    // At most the two exchange-verifiable industrial studies per registered owner.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    workshop_starts: BTreeMap<String, i64>,
     active: Option<Project>,
 }
 
@@ -441,7 +444,8 @@ impl InitialWorld {
         self.ledger.ensure_market_seller(&market)?;
         self.ledger.transfer(&payment, &account, &format!("account:market_receipts:{market}"),
             fee, minute, "research", id)?;
-        let project = Project { technology: id.to_owned(), start_day: next_full_day(self.clock) };
+        let project = Project { technology: id.to_owned(), start_day: next_full_day(self.clock),
+            workshop_required: self.open_shop_project(&owner,id) };
         self.technology.research.entry(owner).or_default().active = Some(project);
         Ok(())
     }
@@ -458,7 +462,10 @@ impl InitialWorld {
             }
             if let Some(project) = &state.active {
                 let duration = i64::from(catalog.technologies[&project.technology].research_days);
-                if day - project.start_day < duration { continue; }
+                if project.workshop_required || day - project.start_day < duration {
+                    if day<=project.start_day || !self.technology_v2.workshop_verified(owner,&project.technology,day) { continue; }
+                    state.workshop_starts.insert(project.technology.clone(),project.start_day);
+                }
                 let project = state.active.take().expect("active research");
                 state.completed.insert(project.technology, day);
             }
@@ -472,20 +479,30 @@ impl InitialWorld {
             if self.research_owner(owner) != Some(owner.as_str()) { return Err(invalid("invalid saved research owner")); }
             let founded = self.political_organization(owner).map_or(0, |org| org.founded_minute);
             let first_day = (founded + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
+            if state.workshop_starts.len()>2 || state.workshop_starts.keys().any(|id|!state.completed.contains_key(id)){
+                return Err(invalid("invalid workshop research archive"));
+            }
             let mut intervals = Vec::new();
             for (id, &end) in &state.completed {
                 let row = catalog.technologies.get(id).ok_or_else(|| invalid("unknown completed technology"))?;
                 if !(0..=day).contains(&end) || catalog.opening.get(owner).is_some_and(|seed| seed.unlocked.contains(id)) {
                     return Err(invalid("invalid saved technology unlock"));
                 }
-                let start = end - i64::from(row.research_days);
+                let start = if let Some(&start)=state.workshop_starts.get(id) {
+                    if !(0..end).contains(&start)
+                        || !self.technology_v2.workshop_verified(owner,id,end){
+                        return Err(invalid("invalid industrial research proof"));
+                    }
+                    start
+                } else { end - i64::from(row.research_days) };
                 intervals.push((start, end, row));
             }
             if let Some(project) = &state.active {
                 let id = &project.technology;
                 let row = catalog.technologies.get(id).ok_or_else(|| invalid("unknown research project"))?;
                 if project.start_day > next_full_day(self.clock)
-                    || day.saturating_sub(project.start_day) >= i64::from(row.research_days)
+                    || project.workshop_required && !self.shop_process_matches(owner,id)
+                    || !project.workshop_required && day.saturating_sub(project.start_day) >= i64::from(row.research_days)
                     || catalog.unlocked_on(owner, state, id).is_some() {
                     return Err(invalid("invalid saved research progress"));
                 }
