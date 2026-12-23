@@ -33,6 +33,8 @@ pub mod institution_clearing;
 mod credit_world;
 #[path = "formal_finance/rolling_credit.rs"]
 mod rolling_credit;
+#[path = "formal_finance/parliament.rs"]
+mod parliament;
 #[path = "formal_finance/credit_liquidation.rs"]
 mod credit_liquidation;
 #[path = "formal_finance/credit_resolution.rs"]
@@ -658,6 +660,12 @@ impl InitialWorld {
         if !self.diplomatic_actor(government) || !rates.valid() {
             return Err(invalid("invalid government or tax rates"));
         }
+        let prior = self.finance.rates.get(government).copied().unwrap_or_default();
+        if prior == rates { return Ok(()); }
+        self.review_budget_bill(government, crate::org_core::parliament::Bill::Rates {
+            domestic_delta: i32::from(rates.domestic_bp) - i32::from(prior.domestic_bp),
+            customs_delta: i32::from(rates.import_bp) - i32::from(prior.import_bp),
+        })?;
         self.finance.rates.insert(government.into(), rates);
         Ok(())
     }
@@ -679,6 +687,9 @@ impl InitialWorld {
         self.check_foreign_subscription(&order)?;
         if self.ledger.bond_investor(&order.investor).unwrap().available < order.principal {
             return Err(invalid("insufficient unreserved subscription funds"));
+        }
+        if order.purpose == BondPurpose::War {
+            self.review_budget_bill(&order.government, crate::org_core::parliament::Bill::WarDebt(order.principal))?;
         }
         let account = self.ledger.treasury_account(&order.government)?;
         let reference = format!("bond:{}", order.id);
