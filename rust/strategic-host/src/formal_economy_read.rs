@@ -205,10 +205,12 @@ impl InitialWorld {
                 }
                 "opening_source" => pools.producer_clearing += cash,
                 "public_treasury" => pools.treasury_and_public_business += cash,
-                "r1_firm" if public_accounts.contains(id) => pools.treasury_and_public_business += cash,
-                "r1_firm" | "background_payer" => pools.private_business += cash,
-                "market_receipts" | "transport_receipts" | "r1_carrier" => pools.trade_and_carriers += cash,
-                _ => return Err(invalid(format!("unclassified market debug account {id}"))),
+                // Civic funds retain their former firm classification, even when
+                // the same owner has a separate commercial bank account.
+                "r1_firm" | "organization_fund" if public_accounts.contains(id) => pools.treasury_and_public_business += cash,
+                "r1_firm" | "organization_fund" | "background_payer" => pools.private_business += cash,
+                "market_receipts" | "transport_receipts" | "r1_carrier" | "marine_mutual" => pools.trade_and_carriers += cash,
+                _ => return Err(invalid(format!("unclassified market debug account {id} (role: {role})"))),
             }
         }
         let (ledger_cash, authorized_budget) = self.ledger.cash_conservation();
@@ -713,11 +715,11 @@ fn market_debug_snapshot_30_days() {
         assert_eq!(cash.derived_deposits, deposits);
         assert_eq!(cash.pools, MarketCashPools {
             residents: sum("personal_cash") + sum("r1_cohort"),
-            private_business: sum("r1_firm") + sum("background_payer") - public_firms,
+            private_business: sum("r1_firm") + sum("organization_fund") + sum("background_payer") - public_firms,
             banks_and_credit: sum("commercial_bank") - deposits,
             treasury_and_public_business: sum("public_treasury") + public_firms,
             producer_clearing: roles["opening_source"],
-            trade_and_carriers: sum("market_receipts") + sum("transport_receipts") + sum("r1_carrier"),
+            trade_and_carriers: sum("market_receipts") + sum("transport_receipts") + sum("r1_carrier") + sum("marine_mutual"),
         });
         // In a fresh opening the source starts at zero. A conversion posts
         // both an issuance voucher and an outgoing transfer for the same sum.

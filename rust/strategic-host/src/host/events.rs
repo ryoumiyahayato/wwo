@@ -118,7 +118,7 @@ impl Host {
             return;
         }
         if let Some(panel)=&mut self.population_debug {
-            panel.invalidate_input();
+            if panel.page != pop_debug_ui::Page::Market { panel.invalidate_input(); }
             match key {
                 Key::Named(NamedKey::Escape)=>self.population_debug=None,
                 Key::Named(NamedKey::Enter) if panel.page == pop_debug_ui::Page::Market => self.read_market_debug(),
@@ -468,6 +468,7 @@ impl Host {
             self.last_palette=None;
             self.thematic.invalidate();
             self.population_debug = None;
+            self.market_cache = Default::default();
         }
         if self.config.managed&&(had_session!=connected||loaded){
             self.battle_pointer_release |= self.battle_view.is_some();
@@ -736,6 +737,9 @@ impl Host {
                         let _=native.update_view(&mut self.state);
                         native.clear_view_dirty();
                         self.feedback=clock_failure(&error);self.dirty=true;
+                        if let Some(panel) = &mut self.population_debug {
+                            panel.read_failed(self.feedback.clone());
+                        }
                     }
                 }
                 if left { self.world_view_changed(true, false, now); }

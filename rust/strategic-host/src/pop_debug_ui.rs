@@ -1,6 +1,6 @@
 use crate::{formal_ui::Skin, overlay::Mesh, skin1900::palette};
 use serde_json::Value;
-use std::{cell::{Cell, RefCell}, cmp::Reverse, collections::BTreeMap};
+use std::{cell::{Cell, RefCell}, cmp::Reverse, collections::BTreeMap, sync::Arc};
 use wwo_map_lab::{
     formal_bootstrap::{
         economy_read::{MarketCashPools, MarketDebugCash, MarketDebugCredit, MarketDebugIndustry,
@@ -343,16 +343,45 @@ const MARKET_SECTIONS: [(MarketSection, Words); 8] = [
     (MarketSection::Local, ("本地市场", "Local")),
 ];
 
+// Only successful, immutable reads survive closing the dashboard. The host
+// drops this reference when it loads or leaves a world.
+#[derive(Clone, Default)]
+pub(crate) struct MarketCache(Option<Arc<MarketReport>>);
+
 #[derive(Default)]
 struct MarketMonitor {
     cash_read: Cell<Option<market_dashboard::CashRead>>,
     day: Option<i64>,
+    attempted: Option<i64>,
+    settling: bool,
+    notice_height: Cell<f32>,
     baseline: Option<MarketDebugCash>,
-    reading: Option<std::io::Result<MarketReport>>,
+    reading: Option<std::io::Result<Arc<MarketReport>>>,
+    cache: MarketCache,
     section: MarketSection,
     products: Vec<String>,
     product: usize,
     chart: market_chart::Chart,
+}
+
+impl MarketMonitor {
+    fn report(&self) -> Option<&MarketReport> {
+        self.reading.as_ref().and_then(|result| result.as_ref().ok())
+            .or(self.cache.0.as_ref()).map(Arc::as_ref)
+    }
+
+    fn accept(&mut self, day: i64, result: std::io::Result<Arc<MarketReport>>) {
+        self.attempted = Some(day);
+        if let Ok(report) = &result {
+            self.day = Some(day);
+            self.baseline.get_or_insert(report.cash);
+            self.products = report.global.keys().cloned().collect();
+            self.product = self.product.min(self.products.len().saturating_sub(1));
+            self.chart.invalidate();
+            self.cache.0 = Some(Arc::clone(report));
+        }
+        self.reading = Some(result);
+    }
 }
 
 struct MarketReport {
@@ -360,6 +389,7 @@ struct MarketReport {
     freight: wwo_map_lab::formal_bootstrap::freight::logistics::FreightIndustryMonitor,
     markets: usize,
     cash: MarketDebugCash,
+    baseline_minute: i64,
     credit: CreditReport,
     net_change: Option<MarketCashPools>,
     industry: MarketDebugIndustry,
@@ -518,6 +548,7 @@ impl MarketReport {
             physical: market_dashboard::physical_goods(world, &sample.global, sample.day),
             freight: world.freight_industry_monitor(),
             markets: sample.markets.len(), cash: sample.cash, net_change: sample.net_change,
+            baseline_minute: sample.baseline_minute.unwrap_or(sample.cash.minute),
             credit: CreditReport::new(&sample.credit.loans, &sample.cash.pools,
                 sample.calculated_credit_net, sample.credit_reconciliation_difference),
             industry, stops, goods: ranked_goods(&sample.global, |id| {
@@ -656,11 +687,14 @@ impl Panel {
         self.frame_size.set(None);
         self.max_scroll.set(0);
         if self.page == Page::Market {
-            // Keep the selected section and chart settings, but start a new
-            // cash comparison on the next visit and release the old report.
+            // A new visit starts a new cash comparison. Keep the last complete
+            // snapshot available while the new comparison is being prepared.
             self.market.reading = None;
             self.market.baseline = None;
             self.market.day = None;
+            self.market.attempted = None;
+            self.market.settling = false;
+            self.market.notice_height.set(0.);
             self.market.chart.invalidate();
         }
         self.page = page;
@@ -671,21 +705,48 @@ impl Panel {
     }
 
     pub fn request_market(&mut self) {
-        self.pending = None;
-        self.market.day = None;
+        if self.pending.is_some() { return; }
+        if self.market.notice_height.get() > 0. { self.frame_size.set(None); }
+        self.market.attempted = None;
+        self.market.reading = None;
+        self.market.notice_height.set(0.);
+    }
+
+    pub(crate) fn restore_market(&mut self, cache: &MarketCache) {
+        self.market.cache = cache.clone();
+        if let Some(report) = &cache.0 {
+            self.market.products = report.global.keys().cloned().collect();
+        }
+    }
+
+    pub(crate) fn market_cache(&self) -> MarketCache { self.market.cache.clone() }
+
+    pub(crate) fn mark_settling(&mut self, settling: bool) -> bool {
+        if self.page != Page::Market || self.market.settling == settling { return false; }
+        self.market.settling = settling;
+        if matches!(self.market.reading, Some(Err(_))) { self.frame_size.set(None); }
+        true
+    }
+
+    pub(crate) fn read_failed(&mut self, reason: String) {
+        if self.pending.take().is_none() { return; }
+        if self.page == Page::Market {
+            self.market.reading = Some(Err(std::io::Error::other(reason)));
+        } else {
+            self.set_error();
+        }
+        self.frame_size.set(None);
     }
 
     pub fn publish_read(&mut self) -> bool {
         let Some(rx) = &self.pending else { return false };
         let result = rx.try_recv();
         if matches!(result, Err(std::sync::mpsc::TryRecvError::Empty)) { return false; }
-        self.pending = None;
         if let Ok(update) = result {
+            self.pending = None;
             update(self);
-        } else if self.page == Page::Market {
-            self.market.reading = Some(Err(std::io::Error::other("Market read interrupted")));
         } else {
-            self.set_error();
+            self.read_failed("后台读取通道中断，未收到结果".into());
         }
         self.frame_size.set(None);
         true
@@ -695,29 +756,28 @@ impl Panel {
     // drops its receiver, so an old reply cannot replace a newer selection.
     pub fn prepare_read(&mut self, world: &InitialWorld) -> Option<impl FnOnce(&InitialWorld) + Send + 'static> {
         let page = self.page;
+        let day = world.clock().current_day();
+        let revision = (day, world.population().journal_revision());
         if self.pending.is_some() || if page == Page::Market { !self.market_due(world) }
-            else { self.revision == Some((world.clock().current_day(), world.population().journal_revision())) }
+            else { self.revision == Some(revision) }
         { return None; }
+        if page == Page::Market {
+            self.market.attempted = Some(day);
+        } else {
+            self.revision = Some(revision);
+        }
         let (send, recv) = std::sync::mpsc::channel::<PanelUpdate>();
         self.pending = Some(recv);
         let query = self.query.clone();
         let place_name = self.place_name.clone();
         let baseline = self.market.baseline;
         Some(move |world: &InitialWorld| {
-            let mut panel = Panel { page, place_name, ..Default::default() };
             if page == Page::Market {
-                panel.market.baseline = baseline;
-                panel.refresh_market(world);
-                let MarketMonitor { day, reading, baseline, products, .. } = panel.market;
-                let _ = send.send(Box::new(move |current| {
-                    current.market.day = day;
-                    current.market.baseline = baseline;
-                    current.market.reading = reading;
-                    if current.market.products.is_empty() { current.market.products = products; }
-                    current.market.chart.invalidate();
-                }));
+                let result = Self::market_read(world, baseline.as_ref());
+                let _ = send.send(Box::new(move |current| current.market.accept(day, result)));
                 return;
             }
+            let mut panel = Panel { page, place_name, ..Default::default() };
             let population = world.population();
             let clock = world.clock();
             panel.revision = Some((clock.current_day(), population.journal_revision()));
@@ -757,21 +817,22 @@ impl Panel {
     }
 
     pub fn market_due(&self, world: &InitialWorld) -> bool {
-        self.page == Page::Market && self.market.day != Some(world.clock().current_day())
+        let day = Some(world.clock().current_day());
+        self.page == Page::Market && match self.market.reading {
+            Some(Ok(_)) => self.market.day != day,
+            _ => self.market.attempted != day,
+        }
+    }
+
+    fn market_read(world: &InitialWorld, baseline: Option<&MarketDebugCash>) -> std::io::Result<Arc<MarketReport>> {
+        world.market_debug_snapshot(baseline).map(|sample| Arc::new(MarketReport::new(sample, world)))
     }
 
     pub fn refresh_market(&mut self, world: &InitialWorld) {
         if self.page != Page::Market { return; }
-        // Cache failures too. Only Enter or a new day may retry a failed scan.
-        self.market.day = Some(world.clock().current_day());
-        self.market.chart.invalidate();
-        self.market.reading = Some(world.market_debug_snapshot(self.market.baseline.as_ref()).map(|sample| {
-            self.market.baseline.get_or_insert(sample.cash);
-            if self.market.products.is_empty() {
-                self.market.products.extend(sample.global.keys().cloned());
-            }
-            MarketReport::new(sample, world)
-        }));
+        let result = Self::market_read(world, self.market.baseline.as_ref());
+        self.market.accept(world.clock().current_day(), result);
+        self.frame_size.set(None);
     }
 
     pub fn set_report(
@@ -955,7 +1016,8 @@ impl Panel {
 
     fn body(&self, size: [u32; 2]) -> [f32; 4] {
         let [x, y, w, h] = bounds(size);
-        [x + 12., y + TOP, w - 24., (h - TOP - FOOTER).max(0.)]
+        let top = TOP + self.market.notice_height.get();
+        [x + 12., y + top, w - 24., (h - top - FOOTER).max(0.)]
     }
 
     pub(crate) fn draw_placed(&self, size: [u32; 2], skin: &Skin, hud: &crate::formal_ui::Hud,
@@ -984,6 +1046,17 @@ impl Panel {
         if bounds(size)[2] >= 240. && bounds(size)[3] >= 150. {
             let mut ui = Surface { skin, fill: background, text, market: self.page == Page::Market };
             self.draw_balance(&mut ui, balance_rect(size), world);
+            // Keep this outside the cached frame so waiting never evicts the
+            // last complete chart, even when quotes need the worker's world.
+            if self.page == Page::Market && (self.market.settling || self.pending.is_some()
+                || self.market.attempted.is_none()) {
+                let [left, top, width, _] = global_rect(size);
+                let x = left + width + 7.;
+                let space = balance_rect(size)[0] - x - 5.;
+                if space > 0. {
+                    ui.market_note(ui.word(("刷新中", "Refreshing")), [x, top + 4., space, 19.], palette().muted);
+                }
+            }
         }
     }
 
@@ -1012,7 +1085,8 @@ impl Panel {
         crate::skin1900::close(ui.fill, close_rect(size), true);
         ui.button(if self.details_open { ("收起明细", "Hide details") } else { ("展开明细", "Details") },
             detail_rect(size), self.details_open);
-        if self.page != Page::Market && self.reported_page.is_some() && title_space > 0. {
+        if self.page != Page::Market && self.reported_page.is_some() && title_space > 0.
+            && self.overview.relation != "world" && !matches!(self.overview.name.as_str(), "world" | "全球" | "World") {
             let scope;
             let title = if self.overview.relation == "containing_population_account" {
                 let id = self.overview.account.as_deref().unwrap_or_default();
@@ -1024,6 +1098,21 @@ impl Panel {
         }
         for (index, &(page, label)) in PAGES.iter().enumerate() {
             ui.button(label, page_rect(size, index), page == self.page);
+        }
+        self.market.notice_height.set(0.);
+        if self.page == Page::Market && !self.market.settling && self.pending.is_none() {
+            if let Some(Err(error)) = &self.market.reading {
+                let report = wwo_map_lab::diagnostics::DiagnosticReport::from_error("market.snapshot", error);
+                let cause = report.diagnostics.first().map(|entry| entry.cause.clone())
+                    .unwrap_or_else(|| error.to_string());
+                let action = ui.word(("市场读取失败 · Enter 重试", "Market read failed · Enter to retry"));
+                let lines = skin.wrapped_lines_raw(&format!("{action} · {cause}"), 0, w - 36., 1.);
+                let visible = lines.len().min(((h - TOP - FOOTER) / 22.).max(1.) as usize);
+                for (i, line) in lines.iter().take(visible).enumerate() {
+                    skin.text_raw(ui.text, line, 0, [x + 16., y + TOP + i as f32 * 22.], w - 32., ALERT);
+                }
+                self.market.notice_height.set(visible as f32 * 22. + 5.);
+            }
         }
         if self.page != Page::Market && self.reported_page != Some(self.page) {
             ui.label(("正在读取人口资料", "Loading population"), self.body(size), palette().muted);
@@ -1072,16 +1161,11 @@ impl Panel {
             ui.button(label, section_rect(x, y, w, i, sections.len()),
                 section == self.market.section || (section == MarketSection::Goods && subpage));
         }
-        let data = match &self.market.reading {
-            Some(Ok(report)) => report,
-            Some(Err(_)) => {
-                ui.label(("市场资料读取失败 · Enter 重试", "Market unavailable · Enter to retry"), [x, y + 31., w, 20.], ALERT);
-                return;
-            }
-            None => {
+        let Some(data) = self.market.report() else {
+            if self.market.settling || self.pending.is_some() || self.market.reading.is_none() {
                 ui.label(("正在读取市场资料", "Loading markets"), [x, y + 31., w, 20.], palette().muted);
-                return;
             }
+            return;
         };
         let scope = format!("{} {}  ·  {}", data.markets, ui.word(("国内市场", "domestic")), sample_time(data.cash.minute));
         let summary = format!("{} {}  ·  {} {}  ·  {} {}", ui.word(("商品","Goods")), data.global.len(),
@@ -1141,10 +1225,8 @@ impl Panel {
                     &[0.32, 0.20, 0.16, 0.16, 0.16], count, rows);
             }
             MarketSection::Cash => {
-                if let Some(baseline) = self.market.baseline {
-                    let origin = ui.word(("全球法郎合计 · 净变化基准", "World francs · Net change since"));
-                    ui.text(&format!("{origin}  {}", sample_time(baseline.minute)), note, palette().muted);
-                }
+                let origin = ui.word(("全球法郎合计 · 净变化基准", "World francs · Net change since"));
+                ui.text(&format!("{origin}  {}", sample_time(data.baseline_minute)), note, palette().muted);
                 let labels = [
                     ("居民", "Residents"), ("私营企业", "Private firms"), ("银行与信贷（净）", "Banks & credit (net)"),
                     ("国库及公企", "Treasury & public firms"), ("生产者清算", "Producer clearing"),

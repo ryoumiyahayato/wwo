@@ -299,7 +299,7 @@ impl Panel {
                     chart.reset_window();
                     return;
                 }
-                let Some(Ok(data)) = &market.reading else { return; };
+                let Some(data) = market.report() else { return; };
                 let scope = if market.section == MarketSection::Local {
                     let Some(i) = row_at(table, p, self.scroll, data.locals.len()) else { return; };
                     let (id, unit) = &data.locals[i];
@@ -311,7 +311,7 @@ impl Panel {
                 self.open_scope(scope);
             }
             MarketSection::Ranking => {
-                let Some(Ok(data)) = &market.reading else { return; };
+                let Some(data) = market.report() else { return; };
                 if let Some(i) = row_at(table, p, self.scroll, data.goods.len()) {
                     if let Ok(product) = market.products.binary_search(&data.goods[i].id) {
                         market.product = product;

@@ -189,7 +189,7 @@ impl Panel {
                     ("国库及公企","Treasury and public firms"),("生产者清算","Producer clearing"),("贸易与承运","Trade and carriers")];
                 let values=cash_values(data.cash.pools);
                 let delta=data.net_change.map(cash_values);
-                let since=self.market.baseline.map_or_else(||"—".to_string(),|s|sample_time(s.minute));
+                let since=sample_time(data.baseline_minute);
                 ui.market_note(&format!("{} {} Fr     ·     {} {since}",ui.word(("全球净现金","World cash")),cash_number(values[6],false),
                     ui.word(("变动基准","Change since"))),heading,palette().gold);
                 let rows:Vec<_>=names.iter().enumerate().map(|(i,&key)| {

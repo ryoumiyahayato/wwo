@@ -195,12 +195,23 @@ impl Host {
     pub(super) fn refresh_population_debug(&mut self) {
         #[cfg(windows)]
         if let (Some(panel), Some(native)) = (&mut self.population_debug, &mut self.config.native) {
-            self.dirty |= panel.publish_read();
+            self.dirty |= panel.mark_settling(native.closing_market_day());
+            // The report arrives just before the worker restores the world.
+            // Wait for both, so a draw cannot replace a cached chart with an
+            // empty quote view or mask a worker failure as a disconnected read.
+            if native.settling_day() { return; }
+            if panel.publish_read() {
+                if panel.page == pop_debug_ui::Page::Market {
+                    self.market_cache = panel.market_cache();
+                }
+                self.dirty = true;
+            }
             let Some(world) = native.active_world() else { return };
             if let Some(read) = panel.prepare_read(world) {
+                self.dirty = true;
                 if let Err(error) = native.read_panel(read) {
-                    self.feedback = error.to_string();
-                    self.dirty = true;
+                    if panel.page != pop_debug_ui::Page::Market { self.feedback = error.to_string(); }
+                    panel.read_failed(error.to_string());
                 }
             }
         }
@@ -210,6 +221,7 @@ impl Host {
         let Some(panel) = self.population_debug.as_mut().filter(|panel| panel.page != page) else { return; };
         panel.switch_page(page);
         if page == pop_debug_ui::Page::Market {
+            panel.restore_market(&self.market_cache);
             self.read_market_debug();
             return;
         }

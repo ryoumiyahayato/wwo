@@ -160,6 +160,7 @@ struct Host {
     opening_job:Option<native_start::OpeningJob>,
     debug:bool,perf_at:Instant,perf_frames:u32,perf:Diagnostics,
     population_debug:Option<pop_debug_ui::Panel>,
+    market_cache: pop_debug_ui::MarketCache,
     published_desk: Option<(formal_ui::gameplay::Drawer, [u32; 2], Vec<(crate::overlay::Mesh, ui::Ink)>, Vec<ui::Hit>)>,
     screenshot:Option<PathBuf>,screenshot_status:Option<(Instant,String)>,
     last_frame_start:Instant,last_activity:Instant,jump_started:Option<Instant>,
@@ -406,7 +407,7 @@ impl Host {
             bridge_wait:Instant::now(),seen_lobby_busy:false,departure_requested:false,
             #[cfg(windows)]
             opening_job:None,
-            debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,published_desk:None,
+            debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,market_cache:Default::default(),published_desk:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,jump_started:None,last_present:started,employment,market_focus_serial:0,
             surface_hidden:false,surface_retry_at:started,

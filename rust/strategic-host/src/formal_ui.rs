@@ -409,7 +409,7 @@ impl Skin {
         self.wrapped_lines_raw(&text, font, width, scale)
     }
 
-    fn wrapped_lines_raw(&self, text: &str, font: usize, width: f32, scale: f32) -> Vec<String> {
+    pub(crate) fn wrapped_lines_raw(&self, text: &str, font: usize, width: f32, scale: f32) -> Vec<String> {
         let mut rest = text.trim();
         let mut lines = Vec::new();
         while !rest.is_empty() {

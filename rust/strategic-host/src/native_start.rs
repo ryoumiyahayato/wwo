@@ -43,6 +43,7 @@ pub struct NativeSession {
     bootstrap: std::sync::Arc<WorldBootstrap>,
     world: Option<InitialWorld>,
     closing: Option<DaySettlement>,
+    closes_day: bool,
     pending_view: Option<std::sync::mpsc::Receiver<TickView>>,
     pub(crate) published_battle: Option<crate::battle_view::PublishedBattle>,
     save_after_step: bool,
@@ -190,6 +191,11 @@ impl NativeSession {
         self.closing.is_some()
     }
 
+    // The same worker also handles ordinary clock steps and panel reads.
+    pub(crate) fn closing_market_day(&self) -> bool {
+        self.closes_day && self.closing.as_ref().is_some_and(|job| !job.reading)
+    }
+
     // Worker completion has its own wakeup. Expose the existing game clock
     // deadline only while a new step can actually start.
     pub fn tick_deadline(&self) -> Option<Instant> {
@@ -233,7 +239,7 @@ impl NativeSession {
     fn from_bootstrap(bootstrap: impl Into<std::sync::Arc<WorldBootstrap>>, save_dir: PathBuf,
                       preferences: PathBuf, lock: impl Into<std::sync::Arc<File>>) -> Self {
         Self {
-            bootstrap: bootstrap.into(), world: None, closing: None, pending_view: None, published_battle: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
+            bootstrap: bootstrap.into(), world: None, closing: None, closes_day: false, pending_view: None, published_battle: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
             clock_ack: 0, finance_page: 0, slot_open: false, slot_error: String::new(),
             lobby_status: String::new(), departure: None, exit: false, market: None, market_serial: 0,
@@ -725,6 +731,7 @@ impl NativeSession {
             };
             match DaySettlement::start_with_view(&mut self.world, advance, publish) {
                 Ok(job) => {
+                    self.closes_day = closes;
                     self.closing = Some(job);
                     self.pending_view = Some(rx);
                     self.published_battle = published;
