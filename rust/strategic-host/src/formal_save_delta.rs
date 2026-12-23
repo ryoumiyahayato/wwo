@@ -326,6 +326,13 @@ pub(crate) fn prepare(mut neutral: Value, layout: MarketLayout) -> io::Result<Va
                 .and_then(|row| row.remove("unit")).ok_or_else(bad)?;
         }
     }
+    // Legacy deltas omitted the trailing fertility state. Do not fill in
+    // the opening averages for them: restore seeds from the saved market.
+    if let Some(markets) = neutral["local_markets"].as_object_mut() {
+        for market in markets.values_mut().filter_map(Value::as_object_mut) {
+            market.remove("fertility_conditions");
+        }
+    }
     prepare_snapshot(neutral)
 }
 
