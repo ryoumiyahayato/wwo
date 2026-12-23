@@ -439,14 +439,14 @@ impl LocalMarket {
         use crate::formal_household::demand::{tier, Tier};
         // Scenario assumption in ClassAccount order. Give unidentified households
         // the same one-week buffer as manual workers. Round once per endowment.
-        const DAYS: [u32; 5] = [7, 9, 12, 14, 7];
+
         let daily = pop.basket.iter()
             .filter(|(id, _)| tier(id) == Some(Tier::Survival))
             .map(|(&id, &quantity)| quantity * self.goods[id].unit_price())
             .sum::<f64>();
         let mut cash = [0; 5];
         for (c, share) in pop.classes.into_iter().enumerate() {
-            let amount = (daily * share * f64::from(DAYS[c])).ceil();
+            let amount = (daily * share * f64::from(OPENING_CASH_DAYS[c])).ceil();
             if !(0. ..=MAX_AMOUNT as f64).contains(&amount) {
                 return Err(invalid("invalid opening household basket value"));
             }
@@ -581,7 +581,12 @@ pub(super) fn processes(
             recipe: Some(r.recipe_id.as_str()),
             inputs: rows(&r.inputs)?,
             outputs,
-            hours: r.workers_per_batch as f64 * 8.,
+            // Keep the named line's catalogue crew separate from a neighbourhood
+            // bakehouse's paid oven hours for this physical batch.
+            hours: if r.recipe_id == "bakery" {
+                r.outputs.iter().filter(|q| q.commodity_id == "bread")
+                    .map(|q| q.units * 64.).sum()
+            } else { r.workers_per_batch as f64 * 8. },
         });
     }
     // Cane/beet is harvested for this shift only and never enters the market
@@ -1404,6 +1409,7 @@ pub(super) fn staple(id: &str) -> bool {
 // The smallholder wallet owns the unincorporated harvest. No other
 // household can claim its food, and named plants sell their own output.
 const SMALLHOLDER: usize = 1;
+pub(super) const OPENING_CASH_DAYS: [u32;5] = [7,9,12,14,7];
 
 struct Rations {
     buy: Vec<f64>,

@@ -21,8 +21,17 @@ pub(crate) struct Wallet {
 }
 
 impl Ledger {
+    pub(crate) fn opening_cash_available(&self, account: &str) -> io::Result<i64> {
+        self.accounts.get(account).filter(|a| a.denomination == crate::formal_ledger::CURRENCY)
+            .map(|a| a.balance - a.reserved).ok_or_else(|| invalid("missing opening cash account"))
+    }
     pub(crate) fn opening_proprietor_account(&self, center: &str) -> io::Result<String> {
-        let owner = owner(center, PROPRIETORS);
+        self.opening_class_account(center, PROPRIETORS)
+    }
+
+    pub(crate) fn opening_class_account(&self, center: &str, class: usize) -> io::Result<String> {
+        if class >= CLASSES.len() { return Err(invalid("invalid opening household class")); }
+        let owner = owner(center, class);
         let account = format!("account:{owner}");
         self.validate_cohort(&owner, &account)?;
         self.accounts.contains_key(&account).then_some(account)
