@@ -583,7 +583,12 @@ impl TacticalWritebackDelta {
                 continue;
             };
             let side = self.side(team);
+            let named = world.service.serving_in(id).and_then(|p|world.service.field_duty(p)).map(|d|d.condition);
             world.record_tactical_losses(id, side.killed + side.wounded, side.captured)?;
+            let other = if team == LandTeam::Friendly { LandTeam::Opposing } else { LandTeam::Friendly };
+            if let Some(holder) = &self.entry.force(other).army_id {
+                world.record_custody_from_report(id, holder, side.captured, named);
+            }
             let army = world.armies.units.get_mut(id).unwrap();
             army.morale = side.morale;
             army.ordnance.field_stores_milli.retain(|good, remaining| {

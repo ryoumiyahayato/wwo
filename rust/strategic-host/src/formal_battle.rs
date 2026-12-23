@@ -84,6 +84,8 @@ pub struct WorldLandBattle {
     engagement: Option<LandEngagement>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     contested: BTreeSet<AdminId>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    rail_exposed: BTreeSet<AdminId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     control_change: Option<BattleControlChange>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -167,6 +169,7 @@ impl WorldLandBattle {
     }
 
     fn restore_world_effects(&self, through: GameClock, clock: GameClock) -> bool {
+        if !self.rail_exposed.is_subset(&self.contested) { return false; }
         if !self.contested.is_empty() && (self.engagement.is_none() || self.battle.outcome.is_some()) {
             return false;
         }
@@ -401,6 +404,7 @@ impl InitialWorld {
             battle,
             engagement,
             contested: BTreeSet::new(),
+            rail_exposed: BTreeSet::new(),
             control_change: None,
             parcel_events: Vec::new(),
         });
@@ -549,6 +553,8 @@ impl InitialWorld {
         let administrative = &mut self.administrative_state;
         let region = state.region;
         let contests = &mut state.contested;
+        let exposed = &mut state.rail_exposed;
+        let mut rail_disruption = BTreeMap::<AdminId, u8>::new();
         let formal = state.engagement.is_some();
         let objective = state.engagement.as_ref().and_then(|e| {
             let key = match e.objective.size_km {
@@ -560,15 +566,18 @@ impl InitialWorld {
         });
         let controls = state.battle.advance_reporting(1, terrain, controls, modifiers, |activity| {
             if !formal { return; }
-            let (position, impact) = match activity {
-                LandBattleActivity::Fired(position) => (position, false),
-                LandBattleActivity::Impact(position, artillery) => (position, artillery),
+            let (position, impact, contact) = match activity {
+                LandBattleActivity::Fired(position) => (position, false, false),
+                LandBattleActivity::Impact(position, artillery) => (position, artillery, true),
             };
             let lon_lat = region.local_to_lon_lat(position.map(f64::from));
             if MilitaryCell::at(lon_lat, 50) != Some(region) { return; }
             let Some(BattleWorldSite { admin_id, building_parcel }) = terrain.world_site_at(lon_lat) else { return; };
             if let Some(id) = admin_id.filter(|id| administrative.get(*id).is_some()) {
-                if contests.insert(id) { AdminStateTable::set_contested(administrative, id, true); }
+                if contests.insert(id) {
+                    AdminStateTable::set_contested(administrative, id, true);
+                }
+                if contact && exposed.insert(id) { rail_disruption.insert(id, 1); }
             }
             if impact && objective.is_some_and(|(key, district)|
                 key.size_km == 5 && keys.contains(&key) && admin_id == Some(district)
@@ -585,6 +594,7 @@ impl InitialWorld {
             }) {
                 let change = engagement.control_change(self.clock.snapshot());
                 if AdminStateTable::capture_site(administrative, &change, keys) == Some(true) {
+                    if state.rail_exposed.contains(&change.admin_id) { rail_disruption.insert(change.admin_id, 2); }
                     state.control_change = Some(change);
                     control_changed = true;
                 }
@@ -598,6 +608,7 @@ impl InitialWorld {
                 AdminStateTable::set_contested(administrative, id, true);
             }
         }
+        if !rail_disruption.is_empty() { self.record_rail_disruption(&rail_disruption); }
         for parcel in impacts {
             if !self.city_parcel_is_damaged(&parcel) {
                 self.record_parcel_event(parcel, BuildingState::Damaged);
@@ -611,6 +622,7 @@ impl InitialWorld {
     }
 
     fn clear_battle_contests(state: &mut WorldLandBattle, administrative: &mut std::sync::Arc<AdminStateTable>) {
+        state.rail_exposed.clear();
         for id in std::mem::take(&mut state.contested) {
             AdminStateTable::set_contested(administrative, id, false);
         }
@@ -1013,6 +1025,7 @@ mod tests {
             battle: LandBattle::new([0., 0.]),
             engagement: None,
             contested: BTreeSet::new(),
+            rail_exposed: BTreeSet::new(),
             control_change: None,
             parcel_events: Vec::new(),
         };

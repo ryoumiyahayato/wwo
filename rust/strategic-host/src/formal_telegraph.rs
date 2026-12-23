@@ -66,6 +66,8 @@ pub struct WorldTelegraph {
     armistice_cursor: Option<usize>,
     #[serde(skip_serializing_if = "VecDeque::is_empty")]
     wire: VecDeque<WireDispatch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    major_events_through: Option<i64>,
 }
 
 /// One copy per fact in transit to the player's newspaper catchment at filing.
@@ -124,6 +126,12 @@ impl WorldTelegraph {
 
     fn push(&mut self, mut row: TelegraphDispatch) {
         row.dispatch_id = self.rows.back().map_or(1, |r| r.dispatch_id + 1);
+        if row.source_id.starts_with("world_major:") {
+            let mut previous = self.rows.iter().enumerate().filter(|(_, row)| row.source_id.starts_with("world_major:"));
+            if let Some((oldest, _)) = previous.next() {
+                if previous.count() >= Self::WIRE_CAPACITY - 1 { self.rows.remove(oldest); }
+            }
+        }
         if self.rows.len() == Self::CAPACITY {
             // Preserve a recent mixed window even after a long run of old headlines.
             let oldest = self
@@ -169,6 +177,9 @@ impl WorldTelegraph {
         let now = world.clock.snapshot().total_minutes;
         let mut last_wire = None;
         let mut wire_ids = BTreeSet::new();
+        if self.major_events_through.is_some_and(|minute| minute < 0 || minute > now) {
+            errors.push(error("world_telegraph", "major_events_through", "要闻结报时刻越界"));
+        }
         if self.wire.len() > Self::WIRE_CAPACITY {
             errors.push(error("world_telegraph", "wire", "在途电讯超过容量"));
         }

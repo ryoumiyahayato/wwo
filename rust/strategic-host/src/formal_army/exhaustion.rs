@@ -47,7 +47,8 @@ impl InitialWorld {
     pub fn district_war_effects(&self, district: AdminId) -> Option<&DistrictWarEffects> { self.armies.war.districts.get(&district) }
     pub fn military_depot(&self, owner: &str) -> Option<&BTreeMap<String,i64>> { self.armies.depots.get(owner) }
     pub(crate) fn war_unrest_bp(&self, district: AdminId) -> u16 {
-        self.district_war_effects(district).map_or(0, |w| w.unrest_bp.saturating_add(w.draft_pressure_bp).min(10_000))
+        self.district_war_effects(district).map_or(0, |w| w.unrest_bp.saturating_add(w.draft_pressure_bp))
+            .saturating_add(self.occupation_service_shortfall(district)).min(10_000)
     }
     pub fn recruitment_response_bp(&self, owner: &str, district: AdminId) -> u16 {
         let country = self.war_exhaustion(owner).map_or(0, |w| w.war_exhaustion);

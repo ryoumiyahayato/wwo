@@ -393,6 +393,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn report_diplomacy(&mut self) {
+        self.report_multilateral_event();
         let o = &self
             .diplomatic_events()
             .last()
@@ -551,6 +552,29 @@ impl InitialWorld {
         let e = &self.territorial_events()[i];
         if e.rejected {
             return;
+        }
+        // A successful split in a district governed by its metropolitan or
+        // subject government is public even where no player issued a declaration.
+        // Do not describe a negotiated transfer as fighting or report casualties.
+        if let crate::formal_bootstrap::organization_registration::TerritorialChange::Secede { from, founded, .. }
+            = &e.order.change
+        {
+            let districts: Vec<_> = e.changes.iter().filter_map(|delta| {
+                let subject = self.district_government_scaffold(delta.admin_id)?;
+                let (child, parent) = self.fiscal_subject(&subject.organization)?;
+                ((from == &parent.organization || from == &child.organization)
+                    && delta.previous_controller.as_ref() == Some(from) && delta.controller == founded.id)
+                    .then_some(delta.admin_id)
+            }).collect();
+            if !districts.is_empty() {
+                let name = self.org_label(&founded.id);
+                self.transmit(Society, Headline, Attribution {
+                    source: format!("world_major:secession:{}", e.order.id),
+                    orgs: vec![from.clone(), founded.id.clone()], districts, ..Default::default()
+                }, "属地另立政权".into(),
+                format!("辖内实控已改由{name}掌理，新政权已立。"), e.minute);
+                return;
+            }
         }
         let Some(first) = e.changes.first() else {
             return;
@@ -810,5 +834,103 @@ impl InitialWorld {
             }
             .into(),
         );
+    }
+}
+
+
+impl InitialWorld {
+    /// A change of public status after a real declaration, not a prediction
+    /// based on the population's language, religion or unrest alone.
+    pub(in crate::formal_bootstrap) fn report_colonial_rising(&mut self, district: AdminId, org: &str) {
+        let Some((child, parent)) = self.imperial_district(district) else { return };
+        let title = format!("{}驻军公开起事", chinese(&child.name, "属地"));
+        let parent = parent.organization.clone();
+        let source = format!("world_major:rising:{org}:{}", self.clock.snapshot().total_minutes);
+        self.transmit(Society, Headline, Attribution { source,
+            districts: vec![district], orgs: vec![parent, org.into()], ..Default::default() },
+            title, "当地驻军已公开举旗；政区是否易主，尚无定报。".into(),
+            self.clock.snapshot().total_minutes);
+    }
+
+    /// Called by the live commit path only. A defensive pact is not participation,
+    /// and simultaneous bilateral agreements alone are not a physical meeting.
+    fn report_multilateral_event(&mut self) {
+        use DiplomaticAction::*;
+        use std::collections::BTreeSet;
+        let Some((current, prior)) = self.diplomatic_events().split_last() else { return };
+        let order = &current.order;
+        let minute = current.minute;
+        if let DefendAlly { declaration, principal } = &order.decision {
+            let responders: BTreeSet<_> = prior.iter().rev().take_while(|e| e.minute == minute)
+                .filter(|e| e.order.counterparty == order.counterparty && matches!(&e.order.decision,
+                    DefendAlly { declaration: d, principal: p } if d == declaration && p == principal))
+                .map(|e| e.order.issuer.as_str()).collect();
+            if responders.len() == 1 && !responders.contains(order.issuer.as_str()) {
+                let other = *responders.first().unwrap();
+                let orgs = vec![order.issuer.clone(), other.into(), principal.clone(), order.counterparty.clone()];
+                let body = format!("{}、{}已分别履行援盟之约，对{}参战，支援{}。",
+                    self.org_label(&order.issuer), self.org_label(other), self.org_label(&order.counterparty), self.org_label(principal));
+                self.transmit(Diplomacy, Headline, Attribution { orgs,
+                    source: format!("world_major:intervention:{declaration}"), ..Default::default() },
+                    "多国出面援盟".into(),body,minute);
+            }
+            return;
+        }
+        let mutual = |action: &DiplomaticAction| matches!(action, Conclude {
+            treaty: TreatyKind::TradeAgreement | TreatyKind::NonAggression | TreatyKind::Alliance, .. }
+            | ConcludePeace { .. } | MakePeace { .. } | MakePeaceWithReparations { .. });
+        if !mutual(&order.decision) { return; }
+        let delegate = |government: &str| {
+            let person = self.negotiating_officer(government)?.person;
+            Some((person.to_owned(), self.current_place(person)?.to_owned()))
+        };
+        let (Some((a, place)), Some((b, venue))) = (delegate(&order.issuer), delegate(&order.counterparty)) else { return };
+        if a == b || place != venue { return; }
+        // Same timestamp: an earlier signatory cannot have travelled into the
+        // hall later in the day to be misrepresented as present at ratification.
+        let mut parties = BTreeSet::from([order.issuer.clone(), order.counterparty.clone()]);
+        let mut officers = BTreeSet::from([a,b]);
+        for e in prior.iter().rev().take_while(|e| e.minute == minute) {
+            if !mutual(&e.order.decision) { continue; }
+            let Some((at_table, candidate)) = [(e.order.issuer.as_str(),e.order.counterparty.as_str()),
+                    (e.order.counterparty.as_str(),e.order.issuer.as_str())].into_iter()
+                .find(|(host, other)| parties.contains(*host) && !parties.contains(*other)) else { continue };
+            let Some((rep, site)) = delegate(candidate) else { continue };
+            if site != place || !officers.insert(rep) { continue; }
+            let host = at_table.to_owned();
+            parties.insert(candidate.to_owned());
+            let body = format!("{}等三方议约人员同在一埠；相继议定条款，已分别签署。",self.org_label(&host));
+            self.transmit(Diplomacy, Headline, Attribution {
+                source: format!("world_major:conference:{place}:{minute}"), orgs: parties.into_iter().collect(),
+                actors: officers.into_iter().collect(), locations: vec![place], ..Default::default() },
+                "数国代表会商订约".into(), body, minute);
+            return;
+        }
+    }
+
+    /// The source fleet retains the latest major write-off per real corridor.
+    /// A day's several losses on one corridor are intentionally coalesced; the
+    /// bulletin describes the last recorded incident, not their sum.
+    pub(in crate::formal_bootstrap) fn file_world_event_close(&mut self, minute: i64) {
+        let after = self.telegraph.major_events_through.unwrap_or(minute.saturating_sub(super::MINUTES_PER_DAY));
+        if after >= minute { return; }
+        let losses: Vec<_> = self.transport.major_sea_losses(after,minute)
+            .map(|(edge, at, slots)| (edge.id.clone(),edge.from.clone(),edge.to.clone(),at,slots)).collect();
+        for (edge, from, to, at, slots) in losses {
+            self.transmit(Economy, Headline, Attribution {
+                source: format!("world_major:marine_loss:{edge}:{at}"),
+                locations: vec![from,to], ..Default::default()
+            }, "商船遇险，航线折损".into(),
+            format!("海路商货已报损核销，此次损失运力共{slots}个舱位单位。"),minute);
+        }
+        self.telegraph.major_events_through = Some(minute);
+    }
+
+    pub(in crate::formal_bootstrap) fn report_closed_shaft(&mut self, district: AdminId, good: &str, at: i64, minute: i64) {
+        self.transmit(Economy, Headline, Attribution {
+            source: format!("world_major:mine:{}:{good}:{at}",district.index()),
+            districts: vec![district], ..Default::default()
+        }, "深井提升设备损坏，矿场停工".into(),
+        "深层采掘中提升设备失灵，井下作业已暂停，矿场正候复工。".into(), minute);
     }
 }

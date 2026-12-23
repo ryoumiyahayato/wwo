@@ -865,6 +865,7 @@ impl InitialWorld {
             .units
             .get_mut(&id)
             .ok_or_else(|| invalid("missing military assignment"))?;
+        if duty.condition == DutyCondition::Captured { occupation::remove_named_captive(&mut army.condition); }
         let counter = match duty.condition {
             DutyCondition::Active => &mut army.strength,
             DutyCondition::Wounded => &mut army.condition.wounded,

@@ -27,6 +27,8 @@ struct Line {
     casualty_slots: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_loss_minute: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_major_loss: Option<(i64, u32)>,
     purchases: Vec<Purchase>,
 }
 
@@ -234,8 +236,21 @@ impl Operations {
         let line = self.state.fleet.lines.entry(self.network.segments[i].id.clone()).or_default();
         line.casualty_slots += u64::from(slots);
         line.last_loss_minute = Some(self.now);
+        let nominal = self.network.segments[i].profile.capacity_units;
+        if slots >= nominal.div_ceil(10).max(2) {
+            line.last_major_loss = Some((self.now, slots));
+        }
         self.network.freight_slots[i] -= i32::try_from(slots).expect("validated merchant capacity");
         self.refresh_cargo_limits(vec![(i, previous)]);
+    }
+
+    pub(crate) fn major_sea_losses(&self, after: i64, through: i64)
+        -> impl Iterator<Item = (&crate::transport::TransportSegment, i64, u32)> {
+        self.state.fleet.lines.iter().filter_map(move |(id, line)| {
+            let (at, slots) = line.last_major_loss?;
+            if at <= after || at > through { return None; }
+            Some((self.network.segment(id)?, at, slots))
+        })
     }
 
     pub(crate) fn fleet_receipts(&self) -> impl Iterator<Item = String> + '_ {
@@ -247,6 +262,10 @@ impl Operations {
     pub(crate) fn validate_fleet(&self, ledger: &Ledger) -> io::Result<()> {
         let mut retained = 0i128;
         for (id, line) in &self.state.fleet.lines {
+            if line.last_major_loss.is_some_and(|(at, slots)| slots < 2 || u64::from(slots) > line.casualty_slots
+                || at < 0 || line.last_loss_minute.is_none_or(|last| last < at)) {
+                return Err(invalid("invalid major marine loss receipt"));
+            }
             if line.last_loss_minute.is_some_and(|at| !(0..=self.now).contains(&at) || line.casualty_slots == 0) {
                 return Err(invalid("invalid marine loss date"));
             }
