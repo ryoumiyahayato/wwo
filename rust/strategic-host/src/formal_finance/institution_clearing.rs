@@ -5,6 +5,10 @@ use crate::formal_ledger::{PaymentLeg, MAX_AMOUNT};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
 
+#[path = "rediscount.rs"]
+mod window;
+use window::Endorsement;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InstitutionKind { Bank, Guild }
 #[derive(Clone, Copy, Debug)]
@@ -17,7 +21,8 @@ pub struct ReservePosition {
 #[serde(deny_unknown_fields)]
 pub(super) enum Contract {
     Draft { bank: String, from: String, to: String, face: i64, term: u16, rate: u16,
-        opened: i64, collected: Option<i64> },
+        opened: i64, collected: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")] endorsement: Option<Endorsement> },
     Remittance { bank: String, from: String, to: String, principal: i64, rate: u16, opened: i64 },
 }
 impl Contract {
@@ -35,17 +40,32 @@ impl Contract {
                 from:from.into(),to:to.into(),amount,minute,kind:kind.into(),reference:id.into(),external_order:false}); }
         };
         match self {
-            Self::Draft{from,to,face,term,rate,opened,collected,..} => {
+            Self::Draft{from,to,face,term,rate,opened,collected,endorsement,..} => {
                 if !(1..=MAX_AMOUNT).contains(face) || !matches!(term,30|60|90) || from==to || from==account || to==account
                     || !(0..=MAX_AMOUNT).contains(opened) {return Err(invalid("invalid covered acceptance terms"));}
                 let fee=wwo_sim::trade_credit_v2::discount_amount(*face as u64,u32::from(*term),*rate)
                     .map_err(|_|invalid("invalid commercial discount rate"))? as i64;
                 add("advance",account,to,*face-fee,*opened,"loan_issue");
+                let due = opened/MINUTES_PER_DAY + i64::from(*term);
+                let counter = super::banknotes::window_counter();
+                let (advance, charge) = if let Some(w) = endorsement {
+                    let charge = w.fee(due)?;
+                    if w.minute < *opened || w.issuer.is_empty()
+                        || i128::from(w.principal + charge) * 10 > i128::from(*face-fee) * 8 {
+                        return Err(invalid("invalid rediscount endorsement"));
+                    }
+                    add("rediscount", &counter,account,w.principal,w.minute,"asset_trade");
+                    (w.principal,charge)
+                } else { (0,0) };
                 if let Some(minute)=collected {
                     if minute / MINUTES_PER_DAY < opened/MINUTES_PER_DAY + i64::from(*term) {
                         return Err(invalid("acceptance collected before maturity"));
                     }
-                    add("principal",from,account,*face-fee,*minute,"loan_repayment");
+                    add("principal",from,account,*face-fee-advance-charge,*minute,"loan_repayment");
+                    if let Some(w) = endorsement {
+                        add("window_return",from,&counter,advance,*minute,"asset_trade");
+                        add("window_charge",from,&format!("account:treasury:{}",w.issuer),charge,*minute,"service_fee");
+                    }
                     add("interest",from,account,fee,*minute,"bill_discount_interest");
                 }
             },
@@ -127,9 +147,11 @@ impl InitialWorld {
             .max().unwrap_or_default();
         // Fix the actual rate in the accepted draft. Collection remains
         // at these agreed terms, not whatever rate a later crisis produces.
-        let rate = rate.saturating_add(risk).min(10_000);
+        let floor = self.organization(bank).and_then(|o| self.rediscount_quote(&o.unit))
+            .map_or(0, |(_, rate, _)| rate);
+        let rate = rate.max(floor).saturating_add(risk).min(10_000);
         let opened=self.clock.snapshot().total_minutes;
-        let c=Contract::Draft {bank:bank.into(),from:from.clone(),to,face,term,rate,opened,collected:None};
+        let c=Contract::Draft {bank:bank.into(),from:from.clone(),to,face,term,rate,opened,collected:None,endorsement:None};
         let rows=c.flows(id,&account)?;
         let institution = &self.finance.private_credit.banks[bank];
         if institution.balance(&self.ledger).is_none_or(|cash|
@@ -180,15 +202,20 @@ impl InitialWorld {
         }).collect();
         for (id,mut c) in due {
             let minute=self.ledger.last_minute().max(day*MINUTES_PER_DAY);
-            let Contract::Draft{bank,face,collected,..}=&mut c else{unreachable!()};
+            let Contract::Draft{bank,face,collected,endorsement,from,..}=&mut c else{unreachable!()};
             *collected=Some(minute);
-            let (bank,face)=(bank.clone(),*face);
+            let (bank,face,window,acceptor)=(bank.clone(),*face,endorsement.clone(),from.clone());
             let b=&self.finance.private_credit.banks[&bank];
             b.check_reserve(&self.ledger)?;
-            let rows:Vec<_>=c.flows(&id,&b.account)?.into_iter().skip(1).collect();
-            let income=rows.get(1).map_or(0,|r|r.amount);
+            let rows:Vec<_>=c.flows(&id,&b.account)?.into_iter().filter(|r| r.from == acceptor).collect();
+            let income=rows.iter().find(|r| r.kind == "bill_discount_interest").map_or(0,|r|r.amount);
             if b.interest_received>MAX_AMOUNT-income {return Err(invalid("discount income exceeds limit"));}
+            if let Some(w) = &window {
+                self.preflight_window_return(&w.issuer,w.principal)?;
+                self.ledger.treasury_account(&w.issuer)?;
+            }
             self.ledger.collect_covered_draft(&id,face,&rows.iter().map(leg).collect::<Vec<_>>(),minute)?;
+            if let Some(w) = &window { self.post_window_gold(&w.issuer,w.principal); }
             self.finance.private_credit.banks.get_mut(&bank).unwrap().interest_received+=income;
             self.post_institution(&id,&bank,c,rows)?;
         }
@@ -197,9 +224,16 @@ impl InitialWorld {
     pub(super) fn validate_institution_clearing(&self)->io::Result<()> {
         let book=&self.finance.private_credit;
         let mut count=0;
+        let mut accrued = BTreeMap::<&str,i128>::new();
+        let units = self.rediscount_mandates();
         let mut holds=BTreeMap::new();
         for (id,c) in &book.clearings {
             let b=book.banks.get(c.bank()).ok_or_else(||invalid("unknown institution in clearing"))?;
+            if let Contract::Draft{endorsement:Some(w),opened,term,..}=c {
+                let eligible = self.organization(c.bank()).and_then(|org| units.get(&org.unit));
+                if eligible != Some(&w.issuer) { return Err(invalid("unknown domestic rediscount authority")); }
+                *accrued.entry(c.bank()).or_default() += i128::from(w.fee(opened/MINUTES_PER_DAY+i64::from(*term))?);
+            }
             for row in c.flows(id,&b.account)? {
                 if book.flows.get(&row.id)!=Some(&row){return Err(invalid("clearing receipt differs from terms"));}
                 count+=1;
@@ -211,7 +245,9 @@ impl InitialWorld {
                 holds.insert(format!("covered-draft:{id}"),(from.as_str(),*face));
             }
         }
-        if count!=book.flows.keys().filter(|k|k.starts_with("private_credit:institution:")).count()
+        if book.banks.iter().any(|(id,b)| !(0..=MAX_AMOUNT).contains(&b.rediscount_charges)
+            || accrued.get(id.as_str()).copied().unwrap_or(0) != i128::from(b.rediscount_charges))
+            || count!=book.flows.keys().filter(|k|k.starts_with("private_credit:institution:")).count()
             || holds!=self.ledger.covered_draft_holds().map(|(id,a,n)|(id.into(),(a,n))).collect() {
             return Err(invalid("unmatched clearing receipt or acceptance cover"));
         }

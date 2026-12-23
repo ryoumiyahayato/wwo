@@ -27,17 +27,22 @@ const RANK: [SovereignRating; 8] = [
     SovereignRating::APlus, SovereignRating::Aa, SovereignRating::AaPlus, SovereignRating::Aaa,
 ];
 
-pub(super) fn regime(id: &str) -> Option<Regime> {
+fn mandates() -> &'static BTreeMap<String, (Regime,bool)> {
     #[derive(Deserialize)]
-    struct Row { issuer: String, regime: Regime }
-    static REGIMES: OnceLock<BTreeMap<String, Regime>> = OnceLock::new();
-    let rows = REGIMES.get_or_init(|| {
+    struct Row { issuer: String, regime: Regime, #[serde(default)] rediscount_window: bool }
+    static REGIMES: OnceLock<BTreeMap<String, (Regime,bool)>> = OnceLock::new();
+    REGIMES.get_or_init(|| {
         let rows: Vec<Row> = serde_json::from_str(include_str!(
             "../../../../../data/formal/build494/credit.json"
         )).expect("pinned Build 494 issuer annex");
-        rows.into_iter().map(|row| (row.issuer, row.regime)).collect()
-    });
-    rows.get(id.strip_prefix("organization:gov_").unwrap_or(id)).copied()
+        rows.into_iter().map(|row| (row.issuer, (row.regime,row.rediscount_window))).collect()
+    })
+}
+pub(super) fn regime(id: &str) -> Option<Regime> {
+    mandates().get(id.strip_prefix("organization:gov_").unwrap_or(id)).map(|r|r.0)
+}
+pub(super) fn has_rediscount(id:&str)->bool {
+    mandates().get(id.strip_prefix("organization:gov_").unwrap_or(id)).is_some_and(|r|r.1)
 }
 
 pub(super) fn permits_subscription(id: &str) -> bool {

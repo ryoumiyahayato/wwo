@@ -41,6 +41,8 @@ pub struct CommercialBank {
     #[serde(default, skip_serializing_if = "zero_fee")]
     pub remittance_fees: i64,
     #[serde(default, skip_serializing_if = "zero_fee")]
+    pub(super) rediscount_charges: i64,
+    #[serde(default, skip_serializing_if = "zero_fee")]
     pub(super) corridor_face:i64,
     #[serde(default, skip_serializing_if = "zero_fee")]
     pub(super) closed_corridor_coupons:i64,
@@ -58,7 +60,7 @@ pub struct CommercialBank {
 fn zero_fee(amount: &i64) -> bool { *amount == 0 }
 impl CommercialBank {
     pub fn deposit_total(&self) -> i64 { self.deposits.values().sum() }
-    pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received + self.remittance_fees - self.principal_written_off + self.deposit_haircuts - self.equity_returned }
+    pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received + self.remittance_fees - self.principal_written_off + self.deposit_haircuts - self.equity_returned - self.rediscount_charges }
     // Loss has already reduced equity and the failed loan has already left
     // cash. Ring-fence remaining cash from new exposures rather than debiting
     // it twice. Estate recoveries reduce the existing net charge-off.
@@ -487,7 +489,7 @@ impl PrivateCredit {
         if !policy.valid() || self.banks.contains_key(org) { return Err(invalid("invalid or duplicate commercial bank")); }
         let account = ledger.open_private_bank(org)?;
         self.banks.insert(org.into(), CommercialBank { organization: org.into(), account, policy, capital_paid: 0,
-            interest_received: 0, remittance_fees: 0, corridor_face:0, closed_corridor_coupons:0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
+            interest_received: 0, remittance_fees: 0, rediscount_charges: 0, corridor_face:0, closed_corridor_coupons:0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
             withdrawal_batch: 0,
             deposit_haircuts: 0, deposit_haircut_claims: BTreeMap::new(), equity_returned: 0,
             status: BankStatus::Operating, ever_in_crisis: false });
