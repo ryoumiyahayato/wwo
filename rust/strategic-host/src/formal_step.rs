@@ -20,8 +20,31 @@ struct Stop {
 }
 
 thread_local! {
+    static PHASE: std::cell::Cell<&'static str> = const { std::cell::Cell::new("advance.clock") };
     static CONTROL: std::cell::RefCell<Option<Arc<Stop>>> = const { std::cell::RefCell::new(None) };
     static TIMING: std::cell::Cell<Option<(i64, std::time::Instant)>> = const { std::cell::Cell::new(None) };
+}
+
+// Enter before the call: a returned error or an unwind must identify the
+// failing operation, not the last timing mark that successfully finished.
+macro_rules! phase {
+    ($stage:literal, $operation:expr) => {{
+        PHASE.set($stage);
+        $operation
+    }};
+}
+
+fn stage_error(error: io::Error, minute: i64, incomplete: bool) -> io::Error {
+    let stage = PHASE.get();
+    let mut report = crate::diagnostics::DiagnosticReport::from_error(stage, &error);
+    let (code, impact) = if incomplete {
+        ("world.day.incomplete", "当日日结未完成，当前状态不可继续推进或保存；请重新载入上一次有效存档。")
+    } else {
+        ("world.read.failed", "本次读取未完成；已结算的世界状态未回滚。")
+    };
+    report.push(crate::diagnostics::Diagnostic::error(code, "world", stage, impact,
+        format!("游戏分钟 {minute}，阶段 {stage}。")));
+    io::Error::new(error.kind(), report)
 }
 
 // Preserve the live stack while the player decides whether to save. Never
@@ -121,26 +144,38 @@ impl DaySettlement {
             let start = std::time::Instant::now();
             let minute = before.snapshot().total_minutes;
             TIMING.set(Some((minute, start)));
+            let mut mutating = false;
             let advanced = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 checkpoint()?;
                 if let Some(read) = read {
-                    read(&world);
+                    phase!("read.snapshot", read(&world));
                     crate::runtime_perf::stage(minute, "read_panel", start.elapsed());
                     return Ok(());
                 }
-                advance(&mut world)?;
+                mutating = true;
+                phase!("advance.clock", advance(&mut world))?;
+                mutating = false;
                 if let Some(publish) = publish {
                     checkpoint()?;
                     if !world.administrative_markets_cached() {
-                        world.refresh_administrative_markets();
+                        phase!("publish.market_cache", world.refresh_administrative_markets());
                     }
-                    publish(&world);
+                    phase!("publish.snapshot", publish(&world));
                 }
                 Ok(())
-            })).unwrap_or_else(|_| {
-                world.pending_day_start = Some(before);
-                world.clock = before;
-                Err(invalid("日结线程异常，当前状态已隔离，请重新载入存档。"))
+            })).unwrap_or_else(|payload| {
+                let cause = payload.downcast_ref::<String>().map(String::as_str)
+                    .or_else(|| payload.downcast_ref::<&str>().copied())
+                    .unwrap_or("日结线程出现非文本异常");
+                let when = world.pending_day_start.and_then(next_day_boundary)
+                    .unwrap_or_else(|| world.clock.snapshot().total_minutes);
+                let error = stage_error(io::Error::other(cause.to_owned()), when, mutating);
+                if mutating {
+                    let start = *world.pending_day_start.get_or_insert(before);
+                    world.clock = start;
+                    world.intraday.failure = Some(crate::diagnostics::DiagnosticReport::from_error(PHASE.get(), &error));
+                }
+                Err(error)
             });
             if !reading { crate::runtime_perf::simulation(minute, start.elapsed()); }
             if checkpoint().is_ok() { let _ = output.send((world, advanced)); }
@@ -172,6 +207,8 @@ impl Drop for DaySettlement {
 // population change. A mid-day restore can always rebuild a missing entry.
 #[derive(Default)]
 pub(super) struct Intraday {
+    // One terminal failure; never serialize transient diagnostics.
+    pub(super) failure: Option<crate::diagnostics::DiagnosticReport>,
     pub(super) migration_links: Option<(u64, BTreeMap<String, std::collections::BTreeSet<String>>)>,
     pub(super) exposure: Option<super::economic_population::ExposurePlan>,
     pub(super) civic: BTreeMap<crate::administrative::AdminId, [u16; 5]>,
@@ -258,12 +295,11 @@ impl InitialWorld {
             if let Some(start) = self.pending_day_start {
                 // Other domains may already have posted receipts. Keep this
                 // state quarantined; restoring the clock alone is not rollback.
+                let minute = next_day_boundary(start).unwrap_or(start.snapshot().total_minutes);
+                let error = stage_error(error, minute, true);
+                self.intraday.failure = Some(crate::diagnostics::DiagnosticReport::from_error(PHASE.get(), &error));
                 self.clock = start;
-                let mut report = crate::diagnostics::DiagnosticReport::from_error("world.day_settlement", &error);
-                report.push(crate::diagnostics::Diagnostic::error("world.day.incomplete", "world", "world.day_settlement",
-                    "当日日结未完成，当前状态不可继续推进或保存；请重新载入上一次有效存档。",
-                    "部分领域可能已结算，已保留此前时钟并阻止半结算状态覆盖存档。"));
-                return Err(io::Error::new(error.kind(), report));
+                return Err(error);
             }
             return Err(error);
         }
@@ -281,7 +317,7 @@ impl InitialWorld {
         }
         let crossed_day = target.current_day() != self.clock.current_day();
         if crossed_day {
-            self.macro_economy.check_responsibility(self.population.totals(), &self.managed_residents(managed_population)?)?;
+            phase!("check_responsibility", self.macro_economy.check_responsibility(self.population.totals(), &self.managed_residents(managed_population)?))?;
         }
         let through = target.snapshot().total_minutes;
         self.open_historical_events();
@@ -319,27 +355,27 @@ impl InitialWorld {
                     TIMING.set(Some((minute - 15, std::time::Instant::now())));
                 }
                 self.pending_day_start = Some(self.clock);
-                Some(self.settle_day(boundary, managed_population)?)
+                Some(phase!("settle_day", self.settle_day(boundary, managed_population))?)
             } else {
                 self.clock = boundary;
                 mark("boundary");
                 self.transport.advance(minute);
                 mark("transport.advance");
-                self.settle_transport_arrivals(minute)?;
+                phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute))?;
                 mark("settle_background_migrations");
-                self.advance_commute(minute);
+                phase!("advance_commute", self.advance_commute(minute));
                 None
             };
             #[cfg(feature = "baseline-profile")]
             let mut boundary_measure = day_measurement::start_extra();
-            self.settle_character_actions()?;
+            phase!("settle_character_actions", self.settle_character_actions())?;
             self.apply_scheduled_territorial_orders();
             mark("actions_territory");
-            self.settle_historical_events()?;
+            phase!("settle_historical_events", self.settle_historical_events())?;
             mark("settle_historical_events");
             // Existing orders that take effect at this minute (including
             // treaty restrictions) must be visible to new freight quotes.
-            self.settle_due_negotiations()?;
+            phase!("settle_due_negotiations", self.settle_due_negotiations())?;
             mark("settle_due_negotiations");
             #[cfg(feature = "baseline-profile")]
             day_measurement::mark_extra(&mut boundary_measure, 6);
@@ -349,43 +385,43 @@ impl InitialWorld {
                 let already_fighting = self.land_battle_in_progress();
                 #[cfg(feature = "baseline-profile")]
                 let mut daily_measure = day_measurement::start_extra();
-                self.advance_navy_day()?;
+                phase!("advance_navy_day", self.advance_navy_day())?;
                 mark("navy");
-                let inbound = self.settle_market_orders()?;
+                let inbound = phase!("settle_market_orders", self.settle_market_orders())?;
                 mark("place_restock_bids");
                 checkpoint()?;
-                self.settle_arbitrage_with(inbound)?;
-                self.settle_standing_routes()?;
+                phase!("settle_arbitrage_with", self.settle_arbitrage_with(inbound))?;
+                phase!("settle_standing_routes", self.settle_standing_routes())?;
                 mark("arbitrage");
                 checkpoint()?;
-                self.settle_customs()?;
+                phase!("settle_customs", self.settle_customs())?;
                 mark("settle_customs");
-                self.advance_enterprise_construction_day()?;
+                phase!("advance_enterprise_construction_day", self.advance_enterprise_construction_day())?;
                 mark("customs_build");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 1);
-                self.review_ai_economy_day()?;
+                phase!("review_ai_economy_day", self.review_ai_economy_day())?;
                 mark("ai_enterprises");
                 checkpoint()?;
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 2);
                 // Mature obligations are paid before book close: today's
                 // defaults and bank losses must reach today's reserve margin.
-                self.service_government_debt()?;
+                phase!("service_government_debt", self.service_government_debt())?;
                 mark("service_government_debt");
-                self.service_private_credit()?;
-                self.settle_banknotes()?;
+                phase!("service_private_credit", self.service_private_credit())?;
+                phase!("settle_banknotes", self.settle_banknotes())?;
                 mark("credit");
-                self.settle_population_development_day(boundary, &inputs);
-                self.review_background_migration(managed_population);
+                phase!("settle_population_development_day", self.settle_population_development_day(boundary, &inputs));
+                phase!("review_background_migration", self.review_background_migration(managed_population));
                 mark("population_development");
-                self.plan_household_orders()?;
+                phase!("plan_household_orders", self.plan_household_orders())?;
                 mark("plan_household_orders");
-                self.settle_organization_employment()?;
+                phase!("settle_organization_employment", self.settle_organization_employment())?;
                 mark("settle_organization_employment");
-                self.settle_civic_closes()?;
+                phase!("settle_civic_closes", self.settle_civic_closes())?;
                 mark("settle_civic_closes");
-                for reform in self.advance_charter_reforms()? {
+                for reform in phase!("advance_charter_reforms", self.advance_charter_reforms())? {
                     let organization = reform.org.as_str();
                     let reference = format!("charter_reform:{organization}:{}", reform.day);
                     self.report_charter_reform(organization, &reference);
@@ -395,20 +431,20 @@ impl InitialWorld {
                 day_measurement::mark_extra(&mut daily_measure, 3);
                 // Voluntary diplomatic decisions use settled fiscal and social
                 // facts, and cannot retroactively change completed departures.
-                self.review_diplomacy(boundary.current_day())?;
+                phase!("review_diplomacy", self.review_diplomacy(boundary.current_day()))?;
                 mark("review_diplomacy");
-                self.advance_army_day()?;
+                phase!("advance_army_day", self.advance_army_day())?;
                 mark("advance_army_day");
-                self.inspect_dynamic_crises()?;
+                phase!("inspect_dynamic_crises", self.inspect_dynamic_crises())?;
                 // Newly opened crises carry the signal owner. Reconcile current
                 // jurisdiction at the same boundary as native restoration.
                 self.refresh_crisis_response_governments();
                 mark("inspect_dynamic_crises");
                 checkpoint()?;
                 // Include post-checkout dispatches and paid orders, only after the day succeeds.
-                self.macro_economy.close_trade_day(boundary.current_day());
+                phase!("close_trade_day", self.macro_economy.close_trade_day(boundary.current_day()));
                 mark("close_trade_day");
-                self.population.close_population_history(boundary.current_day())?;
+                phase!("close_population_history", self.population.close_population_history(boundary.current_day()))?;
                 let merged = self.population.fold_oldest(boundary.current_date().year);
                 if !merged.is_empty() {
                     self.service.merge_cohorts(&merged);
@@ -420,15 +456,15 @@ impl InitialWorld {
                 checkpoint()?;
                 // Late payroll, released counter holds, bonds and bank withdrawals keep
                 // their original receipts, but the cash belongs to the current heir.
-                self.sweep_estate_receipts(minute)?;
-                self.close_receipts(minute)?;
+                phase!("sweep_estate_receipts", self.sweep_estate_receipts(minute))?;
+                phase!("close_receipts", self.close_receipts(minute))?;
                 mark("close_receipts");
                 #[cfg(test)]
                 {
                     assert_eq!(before.0 - before.1, 0, "cash before close at {minute}");
                     assert_eq!(before, self.ledger.cash_conservation(), "cash after close at {minute}");
                 }
-                self.deliver_telegraph(minute);
+                phase!("deliver_telegraph", self.deliver_telegraph(minute));
                 self.pending_day_start = None;
                 if let Some(start) = close {
                     crate::runtime_perf::stage(minute - 15, "settle_day", start.elapsed());
@@ -437,7 +473,7 @@ impl InitialWorld {
                 day_measurement::mark_extra(&mut daily_measure, 4);
                 #[cfg(feature = "baseline-profile")]
                 let mut refresh_measure = day_measurement::start_extra();
-                self.sync_market_quotes();
+                phase!("sync_market_quotes", self.sync_market_quotes());
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut refresh_measure, 5);
                 if !already_fighting && self.land_battle_in_progress() {
@@ -445,14 +481,14 @@ impl InitialWorld {
                     return Ok(());
                 }
             } else {
-                self.deliver_telegraph(minute);
+                phase!("deliver_telegraph", self.deliver_telegraph(minute));
             }
         }
         self.clock = target;
         #[cfg(feature = "baseline-profile")]
         let mut refresh_measure = day_measurement::start_extra();
         if !crossed_day || through % MINUTES_PER_DAY != 0 {
-            self.refresh_administrative_markets();
+            phase!("refresh_administrative_markets", self.refresh_administrative_markets());
             mark("refresh");
         }
         #[cfg(feature = "baseline-profile")]
@@ -472,7 +508,7 @@ impl InitialWorld {
             || self.macro_economy.last_settlement_hour() == 0 {
             #[cfg(feature = "baseline-profile")]
             let mut refresh_measure = day_measurement::start_extra();
-            self.refresh_administrative_markets();
+            phase!("refresh_administrative_markets", self.refresh_administrative_markets());
             #[cfg(feature = "baseline-profile")]
             day_measurement::mark_extra(&mut refresh_measure, 5);
         }
@@ -488,7 +524,7 @@ impl InitialWorld {
         let mut work = BTreeMap::new();
         for worker in self.work.booked_workers() {
             let job = self.work.contract(&self.work_opening, worker).expect("booking has a live contract");
-            self.wages.record_shift(worker, job, i64::from(day), &self.ledger)?;
+            phase!("record_shift", self.wages.record_shift(worker, job, i64::from(day), &self.ledger))?;
             work.insert(worker.clone(), job.id.clone());
         }
         let period = self.activities.work_injury_interval;
@@ -496,35 +532,35 @@ impl InitialWorld {
             && day.wrapping_mul(17).wrapping_add(9) % period == 0)
             .then_some((self.activities.work_injury_damage, self.activities.work_injury_permanent_loss));
         let player_active = !self.service.field_duty(&self.player).is_some_and(|d| d.condition == crate::formal_service::DutyCondition::Captured);
-        self.record_volunteer_watch(i64::from(day), |army| !army.condition.conscripted, player_active)?;
+        phase!("record_volunteer_watch", self.record_volunteer_watch(i64::from(day), |army| !army.condition.conscripted, player_active))?;
         for (issuer, due) in self.wages.military_pay_due(i64::from(day)) {
-            self.finance_shortfall(&issuer, due, minute, "military-pay", false)?;
+            phase!("finance_shortfall", self.finance_shortfall(&issuer, due, minute, "military-pay", false))?;
         }
         let listed: BTreeSet<_> = self.finance.auctions.active.values()
             .map(|lot| lot.firm.as_str()).collect();
-        self.wages.settle_due(&mut self.ledger, boundary, |firm| listed.contains(firm))?;
-        self.post_military_mood(i64::from(day))?;
+        phase!("settle_due", self.wages.settle_due(&mut self.ledger, boundary, |firm| listed.contains(firm)))?;
+        phase!("post_military_mood", self.post_military_mood(i64::from(day)))?;
         mark("prep_wages");
         checkpoint()?;
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 0);
         self.enterprises.settle(&self.enterprise_opening, &self.wages, i64::from(day));
-        self.settle_counter_orders(boundary)?;
+        phase!("settle_counter_orders", self.settle_counter_orders(boundary))?;
         mark("settle_counter_orders");
-        self.settle_organization_activity(boundary)?;
+        phase!("settle_organization_activity", self.settle_organization_activity(boundary))?;
         mark("firms_org");
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 1);
         // Succession can materialize a deputy; include that person in all of
         // the day's livelihood and recovery facts before advancing characters.
-        self.prepare_will_circle()?;
-        self.settle_official_support(minute)?;
+        phase!("prepare_will_circle", self.prepare_will_circle())?;
+        phase!("settle_official_support", self.settle_official_support(minute))?;
         mark("support");
         let player_shortfall = |world: &Self| world.person_livelihood(&world.player)
             .and_then(|life| life.last_day).and_then(|record| record.food_shortfall);
         let previous = player_shortfall(self);
         let (nutrition_by_person, settled_meal_purchases) =
-            self.settle_named_livelihood(day, minute, self.activities.meal_milli_for_recovery);
+            phase!("settle_named_livelihood", self.settle_named_livelihood(day, minute, self.activities.meal_milli_for_recovery));
         if let Some(message) = formal_character::upkeep::food_shortfall_notice(previous, player_shortfall(self)) {
             formal_character::growth::push_short_notice(&mut self.character_engine.notices, day, message);
         }
@@ -574,12 +610,12 @@ impl InitialWorld {
             medical_care_known_zero: true,
             settled_meal_purchases,
         };
-        let character = formal_character::advance_opening_day(
+        let character = phase!("advance_opening_day", formal_character::advance_opening_day(
             &self.player, &self.identities, day, &self.character, activity,
-        ).map_err(io::Error::other)?;
+        )).map_err(io::Error::other)?;
         let deaths: BTreeSet<_> = character.deaths.iter().map(|notice| notice.person_id.as_str()).collect();
         for death in &character.deaths {
-            self.settle_death_with_roll(&death.person_id, minute, |id| deaths.contains(id))?;
+            phase!("settle_death_with_roll", self.settle_death_with_roll(&death.person_id, minute, |id| deaths.contains(id)))?;
         }
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 3);
@@ -588,37 +624,37 @@ impl InitialWorld {
         // its previous import window before posting midnight cargo deliveries.
         self.transport.advance(minute);
         mark("midnight_transport");
-        self.settle_background_migrations(minute)?;
-        let managed = self.managed_residents(managed_population)?;
+        phase!("settle_background_migrations", self.settle_background_migrations(minute))?;
+        let managed = phase!("managed_residents", self.managed_residents(managed_population))?;
         // Freight already at the midnight boundary and receipts already paid
         // by customers must be available to the shift that starts here.
-        let first_arrival = self.macro_economy.begin_settlement(
+        let first_arrival = phase!("begin_settlement", self.macro_economy.begin_settlement(
             boundary, self.population.totals(), &managed, &mut self.transport, self.finance.trade_ledger(&mut self.ledger)?,
-        )?;
+        ))?;
         // Capitalize the arrival duty before factories or residents draw stock.
-        self.assess_arrivals(first_arrival)?;
+        phase!("assess_arrivals", self.assess_arrivals(first_arrival))?;
         mark("begin_settlement");
         checkpoint()?;
-        let rail_evidence = self.settle_technology_v2_contacts(boundary)?;
+        let rail_evidence = phase!("settle_technology_v2_contacts", self.settle_technology_v2_contacts(boundary))?;
         mark("technology_diffusion");
-        let mut local = self.local_economic_inputs(&managed);
-        self.prepare_mineral_shifts(boundary.current_day(), &mut local)?;
-        self.settle_corridor_works(boundary.current_day(), minute, &mut local)?;
+        let mut local = phase!("local_economic_inputs", self.local_economic_inputs(&managed));
+        phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
+        phase!("settle_corridor_works", self.settle_corridor_works(boundary.current_day(), minute, &mut local))?;
         let carriers=self.bulk_carriers();
-        self.macro_economy.collect_short_legs(minute,&mut local,&mut self.ledger,&carriers)?;
+        phase!("collect_short_legs", self.macro_economy.collect_short_legs(minute,&mut local,&mut self.ledger,&carriers))?;
         mark("local_economic_inputs");
         self.observe_replacement_costs();
         mark("observe_replacement_costs");
         checkpoint()?;
-        self.settle_factory_shifts(boundary, &mut local)?;
+        phase!("settle_factory_shifts", self.settle_factory_shifts(boundary, &mut local))?;
         mark("service_factory_assets");
         checkpoint()?;
         let arsenal_offers=self.arsenal_shift_offers();
-        self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger)?;
-        self.receive_arsenal_batches(boundary.current_day(),boundary.snapshot().total_minutes,arsenal_offers)?;
+        phase!("finish_resident_settlement", self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger))?;
+        phase!("receive_arsenal_batches", self.receive_arsenal_batches(boundary.current_day(),boundary.snapshot().total_minutes,arsenal_offers))?;
         mark("residents");
         checkpoint()?;
-        self.settle_population_day(boundary, managed_population, &local)?;
+        phase!("settle_population_day", self.settle_population_day(boundary, managed_population, &local))?;
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 4);
         mark("settle_population_day");
@@ -632,22 +668,22 @@ impl InitialWorld {
         }
         self.player_day.booking = None;
         self.player_day.food_milli = 0;
-        self.settle_research_day(boundary);
+        phase!("settle_research_day", self.settle_research_day(boundary));
         mark("settle_research_day");
         self.clock = boundary;
-        self.service_retrofits()?;
-        self.close_technology_v2_evidence(boundary, rail_evidence)?;
+        phase!("service_retrofits", self.service_retrofits())?;
+        phase!("close_technology_v2_evidence", self.close_technology_v2_evidence(boundary, rail_evidence))?;
         // Conversion remains a shift-close decision: use the actual completed
         // shift's inputs, wages, and outputs rather than rewriting them.
-        self.settle_production_methods()?;
-        self.recover_character_exposure();
-        self.settle_character_engine_day();
-        self.settle_player_career_day(day, player_worked)?;
-        self.settle_will_succession()?;
-        self.expire_diplomacy_day();
+        phase!("settle_production_methods", self.settle_production_methods())?;
+        phase!("recover_character_exposure", self.recover_character_exposure());
+        phase!("settle_character_engine_day", self.settle_character_engine_day());
+        phase!("settle_player_career_day", self.settle_player_career_day(day, player_worked))?;
+        phase!("settle_will_succession", self.settle_will_succession())?;
+        phase!("expire_diplomacy_day", self.expire_diplomacy_day());
         mark("research_succession");
-        self.settle_transport_arrivals(minute)?;
-        self.advance_commute(minute);
+        phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute))?;
+        phase!("advance_commute", self.advance_commute(minute));
         #[cfg(feature = "baseline-profile")]
         day_measurement::mark_extra(&mut tail_measure, 0);
         Ok(local)
@@ -662,33 +698,33 @@ impl InitialWorld {
             return Ok(());
         }
         // Domicile and family links must be resolved before deleting the residence.
-        let title = self.estate_title(person, minute, also_dying)?;
-        self.stop_character_actions_on_death(person, minute)?;
-        self.population.record_death(person, minute)?;
+        let title = phase!("estate_title", self.estate_title(person, minute, also_dying))?;
+        phase!("stop_character_actions_on_death", self.stop_character_actions_on_death(person, minute))?;
+        phase!("record_death", self.population.record_death(person, minute))?;
         self.identities.get_mut(person).expect("registered resident").record_death();
         self.vacate_government_offices(person, minute);
         self.work.forget_actor(person);
         self.stop_transport_on_death(person);
         self.homes.remove(person);
         self.households.leave(person);
-        self.remove_deceased_from_ranks(person)?;
+        phase!("remove_deceased_from_ranks", self.remove_deceased_from_ranks(person))?;
         self.service.release_named(person);
         self.on_person_death_update_leaders(person);
         self.settle_estate(person, title)
     }
 
     fn settle_transport_arrivals(&mut self, minute: i64) -> io::Result<()> {
-        self.settle_passenger()?;
-        self.settle_named_passengers()?;
+        phase!("settle_passenger", self.settle_passenger())?;
+        phase!("settle_named_passengers", self.settle_named_passengers())?;
         mark("passengers");
-        self.settle_freight()?;
+        phase!("settle_freight", self.settle_freight())?;
         let first_arrival = self.macro_economy.last_arrivals().len();
         mark("settle_freight");
-        self.macro_economy.settle_transport(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, minute)?;
+        phase!("settle_transport", self.macro_economy.settle_transport(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, minute))?;
         mark("settle_transport");
-        self.assess_arrivals(first_arrival)?;
+        phase!("assess_arrivals", self.assess_arrivals(first_arrival))?;
         mark("assess_arrivals");
-        self.settle_background_migrations(minute)
+        phase!("settle_background_migrations", self.settle_background_migrations(minute))
     }
 
     fn managed_residents(&self, external: &BTreeMap<String, u64>) -> io::Result<BTreeMap<String, u64>> {
