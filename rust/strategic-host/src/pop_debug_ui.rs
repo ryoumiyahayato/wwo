@@ -828,6 +828,7 @@ impl Panel {
         world.market_debug_snapshot(baseline).map(|sample| Arc::new(MarketReport::new(sample, world)))
     }
 
+    #[cfg(test)]
     pub fn refresh_market(&mut self, world: &InitialWorld) {
         if self.page != Page::Market { return; }
         let result = Self::market_read(world, self.market.baseline.as_ref());
