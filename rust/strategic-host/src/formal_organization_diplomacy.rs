@@ -857,7 +857,8 @@ impl InitialWorld {
         }
         let demobilize = matches!(order.decision, DiplomaticAction::MakePeace { .. }
             | DiplomaticAction::MakePeaceWithReparations { .. } | DiplomaticAction::ConcludePeace { .. });
-        let disengage = (demobilize || matches!(order.decision, DiplomaticAction::Armistice { .. }))
+        let release_custody = demobilize || matches!(order.decision, DiplomaticAction::Armistice { .. });
+        let disengage = release_custody
             && (self.army_contact_between(&order.issuer, &order.counterparty)
                 || self.land_battle_record().and_then(|b| b.active_parties()).is_some_and(|(a, b, ..)|
                     sorted(a, b) == sorted(&order.issuer, &order.counterparty)));
@@ -890,6 +891,7 @@ impl InitialWorld {
         self.refresh_naval_access()?;
         if disengage { self.finish_land_battle(); }
         if demobilize { self.demobilize_after_peace(&parties)?; }
+        if release_custody { self.repatriate_camps(&parties)?; }
         Ok(())
     }
 

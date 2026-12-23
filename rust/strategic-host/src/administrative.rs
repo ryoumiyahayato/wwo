@@ -624,6 +624,13 @@ impl AdminStateTable {
         self.rows.get(id.index())?.as_deref()
     }
 
+    pub(crate) fn occupied_districts(&self) -> impl Iterator<Item = (AdminId, &AdminState)> {
+        self.rows.iter().enumerate().filter_map(|(i, row)| {
+            let state = row.as_deref()?;
+            (state.occupation == Occupation::Occupied).then_some((AdminId::from_pixel(i.try_into().ok()?)?, state))
+        })
+    }
+
     pub(crate) fn controlled_by<'a>(&'a self, organization: &'a str) -> impl Iterator<Item = AdminId> + 'a {
         self.rows.iter().enumerate().filter_map(move |(index, row)| {
             let row = row.as_deref()?;

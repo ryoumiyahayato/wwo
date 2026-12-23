@@ -20,6 +20,8 @@ mod board;
 pub use board::facts::StaffReadings;
 #[path = "formal_army/condition.rs"]
 mod condition;
+#[path = "formal_army/occupation.rs"]
+mod occupation;
 #[path = "resource_layers/battlefield_salvage.rs"]
 pub mod battlefield_salvage;
 #[path = "formal_army/supply.rs"]
@@ -110,6 +112,8 @@ pub(super) struct Contact {
 #[serde(deny_unknown_fields)]
 pub(super) struct ArmyBook {
     pub(super) units: BTreeMap<String, StrategicArmy>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    occupation_duties: BTreeMap<AdminId, occupation::DistrictDuty>,
     #[serde(default, rename = "military_organizations", skip_serializing)]
     pub(super) legacy_organizations: Option<Organizations>,
     #[serde(skip)]
@@ -626,6 +630,7 @@ impl InitialWorld {
 
     pub(super) fn advance_army_day(&mut self) -> io::Result<()> {
         if self.armies.units.is_empty() {
+            self.settle_occupation_duties();
             self.settle_war_exhaustion()?;
             self.settle_battlefield_salvage();
             return Ok(());
@@ -757,6 +762,8 @@ impl InitialWorld {
                 self.armies.contact.remove(&cell);
             }
         }
+        self.settle_camp_meals()?;
+        self.settle_occupation_duties();
         self.settle_war_exhaustion()?;
         self.settle_battlefield_salvage();
         Ok(())
@@ -949,6 +956,7 @@ impl InitialWorld {
 
     pub(super) fn validate_armies(&self) -> io::Result<()> {
         self.validate_war_state()?;
+        self.validate_occupation_ledger()?;
         self.validate_troop_transits()?;
         self.validate_battlefield_salvage()?;
         let bad = || invalid("invalid strategic army, service assignment or contact");

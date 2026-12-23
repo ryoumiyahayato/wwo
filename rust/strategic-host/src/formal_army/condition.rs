@@ -22,6 +22,8 @@ pub struct ArmyCondition {
     /// Still living and reserved on the service roll, unavailable for recovery.
     #[serde(default)]
     pub captured: u64,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) camps: BTreeMap<String, BTreeMap<AdminId, occupation::Camp>>,
     march_credit: u16,
     attrition_credit: u16,
     wound_credit: u16,
@@ -39,6 +41,7 @@ impl Default for ArmyCondition {
             last_payroll_day: None,
             wounded: 0,
             captured: 0,
+            camps: BTreeMap::new(),
             march_credit: 0,
             attrition_credit: 0,
             wound_credit: 0,
@@ -486,10 +489,18 @@ impl InitialWorld {
             }
         }
         let active=army.strength;
+        let wounded=army.condition.wounded;
+        let named=self.service.serving_in(id).and_then(|p|self.service.field_duty(p))
+            .map(|d|d.condition).filter(|c| *c != crate::formal_service::DutyCondition::Captured);
         if active>0 {self.record_tactical_losses(id,0,active)?;}
         self.capture_named_wounded(id);
         let a=self.armies.units.get_mut(id).unwrap();
         a.condition.captured+=std::mem::take(&mut a.condition.wounded);
+        if active != 0 || wounded != 0 {
+            let camp = occupation::camp_entry(&mut a.condition, &a.government, &owner, location);
+            camp.active += active; camp.wounded += wounded;
+            if named.is_some() { camp.named_origin = named; }
+        }
         a.condition.recovery_credit=0;
         a.morale=0;
         a.destination=None;
