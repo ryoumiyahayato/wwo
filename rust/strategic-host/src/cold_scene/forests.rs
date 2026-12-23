@@ -68,7 +68,7 @@ impl Exclusions {
     fn opening(
         network: &TransportNetwork,
         fixed: &[Pose],
-        legacy: Option<&Landmarks>,
+        legacy: &[Footprint],
         catalog: &Catalog,
     ) -> io::Result<Self> {
         let mut mask = Self::default();
@@ -95,8 +95,8 @@ impl Exclusions {
             let p = camera::geographic(pose.up.to_array());
             mask.add(p, p, Some(extent.x.hypot(extent.z).max(core) + 25.));
         }
-        if let Some(old) = legacy {
-            old.reserve_footprints(|_, p, r| mask.add(p, p, Some(r + 25.)));
+        for site in legacy {
+            mask.add(site.point, site.point, Some(site.radius + 25.));
         }
         let map = network.map_geometry()?;
         for edge in network
@@ -143,7 +143,7 @@ impl Forest {
         catalog: &Catalog,
         network: &TransportNetwork,
         fixed: &[Pose],
-        legacy: Option<&Landmarks>,
+        legacy: &[Footprint],
     ) -> io::Result<Self> {
         use wgpu::BufferUsages as U;
         let [a, b, c] = KINDS.map(|key| catalog.get(key));

@@ -1,85 +1,63 @@
 use crate::{
-    compact::Raster,
     formal_ui::{self, Display},
     lobby::{self, Command, Opening},
     overlay::Mesh,
     ui::Hit,
+    compact::Raster,
     world::World,
 };
 use std::time::Instant;
-use wwo_character_core::{Language, OpeningHealth, Prologue};
-use wwo_map_lab::formal_character::{
-    traits::{add_tag_with_physical_exclusivity, opening_pickable_traits, polity_default_tags, trait_label_zh},
-    GoldenFinger, QuickOpeningConfig, StarterItem,
+use wwo_character_core::{
+    Education, Family, Language, OpeningHealth, Prologue, Temperament, Youth,
 };
 
-pub const CHAPTER_FADE: std::time::Duration = std::time::Duration::from_millis(1);
-pub const SCENE_SIZE: [u32; 2] = [1672, 941];
+pub const CHAPTER_FADE: std::time::Duration = std::time::Duration::from_millis(340);
 
-const SCENE_POLITIES: [&str; 6] = [
-    "state:country_fra",
-    "state:british_isles_1900",
-    "state:german_empire",
-    "state:russian_empire",
-    "state:qing_empire",
-    "state:empire_of_japan",
+const STAGES: [(&str, &str); 5] = [
+    ("家庭", "Family"),
+    ("教育", "Schooling"),
+    ("青年经历", "Early work and study"),
+    ("往事", "A past experience"),
+    ("人物确认", "Review character"),
 ];
-
-struct Art {
-    data: &'static [u8],
-    places: &'static [&'static str],
-    anchor: [f32; 2],
-    safe_width: f32,
+const FAMILIES: [Family; 3] = [Family::Poor, Family::Ordinary, Family::Wealthy];
+const EDUCATION: [Education; 2] = [Education::HomeWork, Education::ReadingLessons];
+const YOUTH: [Youth; 4] = [
+    Youth::Labor,
+    Youth::Apprentice,
+    Youth::CommercialAssistant,
+    Youth::AdvancedStudy,
+];
+struct Experience {
+    story: (&'static str, &'static str),
+    temperament: Temperament,
+    health: Option<OpeningHealth>,
 }
 
-const ART: [Art; 8] = [
-    Art {
-        data: include_bytes!("../../../data/character/prologue/paris.png"),
-        places: &["place:paris"],
-        anchor: [0.96, 0.40],
-        safe_width: 0.46,
+const EXPERIENCES: [Experience; 4] = [
+    Experience {
+        story: ("你跟熟人学做一件活，练了一个冬天，终于能独自做完。",
+            "You spent a winter learning a job and could finally do it alone."),
+        temperament: Temperament::Practice,
+        health: None,
     },
-    Art {
-        data: include_bytes!("../../../data/character/prologue/london.png"),
-        places: &["place:london"],
-        anchor: [0.965, 0.42],
-        safe_width: 0.46,
+    Experience {
+        story: ("你跟家人送了一季货，渐渐能把重货搬完。",
+            "You spent a season delivering goods and grew strong enough to carry heavy loads."),
+        temperament: Temperament::Persist,
+        health: Some(OpeningHealth::Strong),
     },
-    Art {
-        data: include_bytes!("../../../data/character/prologue/berlin.png"),
-        places: &["place:berlin"],
-        anchor: [0.965, 0.48],
-        safe_width: 0.46,
+    Experience {
+        story: ("邻家起火，你把人扶了出来，自己的腿受了伤。",
+            "You helped someone escape a fire next door and injured your leg."),
+        temperament: Temperament::Rescue,
+        health: Some(OpeningHealth::OldInjury),
     },
-    Art {
-        data: include_bytes!("../../../data/character/prologue/petersburg.png"),
-        places: &["place:st_petersburg", "place:saint_petersburg"],
-        anchor: [0.96, 0.48],
-        safe_width: 0.46,
-    },
-    Art {
-        data: include_bytes!("../../../data/character/prologue/beijing.png"),
-        places: &["place:beijing", "place:peking"],
-        anchor: [0.04, 0.42],
-        safe_width: 0.46,
-    },
-    Art {
-        data: include_bytes!("../../../data/character/prologue/tokyo.png"),
-        places: &["place:tokyo"],
-        anchor: [0.045, 0.61],
-        safe_width: 0.46,
-    },
-    Art {
-        data: include_bytes!("../../../data/character/prologue/marseille.png"),
-        places: &["place:marseille"],
-        anchor: [0.044, 0.43],
-        safe_width: 0.46,
-    },
-    Art {
-        data: include_bytes!("../../../data/character/prologue/period.png"),
-        places: &[],
-        anchor: [0.96, 0.43],
-        safe_width: 0.46,
+    Experience {
+        story: ("你病了大半年，后来才慢慢恢复做活。",
+            "You were ill for most of a year and only slowly returned to work."),
+        temperament: Temperament::Persist,
+        health: Some(OpeningHealth::ProlongedIllness),
     },
 ];
 
@@ -92,198 +70,225 @@ pub struct Draft {
     pub changed: Instant,
     pub opening: Prologue,
     pub health: Option<OpeningHealth>,
-    pub polity_id: String,
-    pub selected_tags: Vec<String>,
-    pub starter: StarterItem,
-    pub golden_finger: GoldenFinger,
-    pub remember_last: bool,
-    pub random_nonce: u64,
     language: Option<Language>,
 }
 
 impl Draft {
-    pub fn new_for_opening(country: usize, opening: &Opening) -> Self {
-        let polity_id = opening.id.clone();
-        let language = opening.language;
-        let pickable = opening_pickable_traits();
-        let mut selected_tags = if language.is_some() {
-            vec!["poor_laborer".to_owned(), "literate".to_owned()]
-        } else {
-            vec!["guild_apprentice".to_owned(), "robust_body".to_owned()]
-        };
-        let mut starter = StarterItem::Cash;
-        let mut golden_finger = GoldenFinger::InsightFulcrum;
-        let saved = QuickOpeningConfig::load_preferences();
-        let remember_last = saved.as_ref().is_none_or(|cfg| cfg.remember_last);
-        let mut chosen_place = opening.sites.iter().find(|site| site.unavailable.is_none())
-            .map(|site| site.id.clone()).unwrap_or_default();
-
-        if let Some(saved) = saved.filter(|cfg| cfg.remember_last) {
-            starter = saved.starter;
-            golden_finger = saved.golden_finger;
-            if saved.polity == polity_id && opening.sites.iter()
-                .any(|site| site.id == saved.place && site.unavailable.is_none()) {
-                chosen_place = saved.place;
-            }
-            let mut valid = Vec::new();
-            for id in saved.origin_tags {
-                if pickable.iter().any(|def| def.id == id) {
-                    add_tag_with_physical_exclusivity(&mut valid, &id);
-                    if valid.len() == 3 { break; }
-                }
-            }
-            if valid.len() >= 2 {
-                selected_tags = valid;
-            }
-        }
-
-        let mut draft = Self {
+    pub fn new(country: usize, place: String, language: Option<Language>) -> Self {
+        Self {
             country,
             stage: 0,
             previous_stage: None,
-            place: chosen_place,
+            place,
             changed: Instant::now(),
             health: None,
-            polity_id,
-            selected_tags,
-            starter,
-            golden_finger,
-            remember_last,
-            random_nonce: 1,
             language,
             opening: Prologue {
                 age: 20,
-                family: wwo_character_core::Family::Ordinary,
-                education: wwo_character_core::Education::HomeWork,
-                youth: wwo_character_core::Youth::Labor,
-                temperament: wwo_character_core::Temperament::Practice,
+                family: Family::Ordinary,
+                education: Education::HomeWork,
+                youth: Youth::Labor,
+                temperament: Temperament::Practice,
             },
-        };
-        draft.sync_opening();
-        draft
+        }
     }
 
-    pub fn site_index(&self, opening: &Opening) -> Option<usize> {
-        if self.polity_id != opening.id { return None; }
-        opening.sites.iter().position(|site| site.id == self.place && site.unavailable.is_none())
+    pub fn confirm(&self) -> bool {
+        self.stage == STAGES.len() - 1
     }
 
-    pub fn toggle_tag(&mut self, index: usize) {
-        let pickable = opening_pickable_traits();
-        let Some(def) = pickable.get(index) else {
-            return;
-        };
-        if let Some(pos) = self.selected_tags.iter().position(|id| id == &def.id) {
-            if self.selected_tags.len() > 2 {
-                self.selected_tags.remove(pos);
+    pub fn change_stage(&mut self, stage: usize) {
+        self.previous_stage = Some(self.stage);
+        self.stage = stage;
+        self.changed = Instant::now();
+    }
+
+    fn experienced(&self, event: &Experience) -> bool {
+        self.opening.temperament == event.temperament && self.health == event.health
+    }
+
+    pub fn choose(&mut self, index: usize) {
+        match self.stage {
+            0 => {
+                if let Some(&value) = FAMILIES.get(index) {
+                    self.opening.family = value;
+                }
             }
-        } else {
-            add_tag_with_physical_exclusivity(&mut self.selected_tags, &def.id);
-            while self.selected_tags.len() > 3 {
-                self.selected_tags.remove(0);
+            1 => {
+                if let Some(&value) = EDUCATION
+                    .get(index)
+                    .filter(|&&value| value != Education::ReadingLessons || self.language.is_some())
+                {
+                    self.opening.education = value;
+                }
             }
+            2 => {
+                if let Some(&value) = YOUTH
+                    .get(index)
+                    .filter(|youth| youth.eligible(self.opening.age, self.opening.education))
+                {
+                    self.opening.youth = value;
+                }
+            }
+            3 => {
+                if let Some(event) = EXPERIENCES.get(index) {
+                    self.opening.temperament = event.temperament;
+                    self.health = event.health;
+                }
+            }
+            _ => (),
         }
-        self.sync_opening();
-    }
-
-    pub fn select_starter(&mut self, index: usize) {
-        if let Some(&item) = StarterItem::ALL.get(index) {
-            self.starter = item;
+        if !self
+            .opening
+            .youth
+            .eligible(self.opening.age, self.opening.education)
+        {
+            self.opening.youth = Youth::Labor;
         }
-    }
-
-    pub fn select_golden(&mut self, index: usize) {
-        if let Some(&item) = GoldenFinger::ALL.get(index) {
-            self.golden_finger = item;
-        }
-    }
-
-    pub fn toggle_remember(&mut self) {
-        self.remember_last = !self.remember_last;
-    }
-
-    pub fn cycle_city(&mut self, opening: &Opening, delta: i8) {
-        let available: Vec<&str> = opening
-            .sites
-            .iter()
-            .filter(|site| site.unavailable.is_none())
-            .map(|site| site.id.as_str())
-            .collect();
-        if available.is_empty() {
-            return;
-        }
-        let current = available
-            .iter()
-            .position(|&id| id == self.place.as_str())
-            .unwrap_or(0);
-        let len = available.len() as isize;
-        let next = ((current as isize + isize::from(delta)).rem_euclid(len)) as usize;
-        self.place = available[next].to_owned();
-    }
-
-    pub fn randomize(&mut self, opening: &Opening) {
-        let now_nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.subsec_nanos() as u64);
-        self.random_nonce = self.random_nonce.wrapping_add(1);
-        let mut s = now_nanos ^ self.random_nonce.wrapping_mul(0x9e3779b97f4a7c15);
-        let mut next = || {
-            s ^= s >> 12;
-            s ^= s << 25;
-            s ^= s >> 27;
-            s.wrapping_mul(0x2545f4914f6cdd1d)
-        };
-        let available: Vec<&str> = opening
-            .sites
-            .iter()
-            .filter(|site| site.unavailable.is_none())
-            .map(|site| site.id.as_str())
-            .collect();
-        if !available.is_empty() {
-            self.place = available[(next() as usize) % available.len()].to_owned();
-        }
-        let pickable = opening_pickable_traits();
-        let target_count = if (next() & 1) == 0 { 2 } else { 3 };
-        self.selected_tags.clear();
-        let mut guard = 0;
-        while self.selected_tags.len() < target_count && guard < 16 {
-            guard += 1;
-            let cand = pickable[(next() as usize) % pickable.len()];
-            add_tag_with_physical_exclusivity(&mut self.selected_tags, &cand.id);
-        }
-        while self.selected_tags.len() < 2 && guard < pickable.len() + 16 {
-            add_tag_with_physical_exclusivity(&mut self.selected_tags, &pickable[guard % pickable.len()].id);
-            guard += 1;
-        }
-        self.starter = StarterItem::ALL[(next() as usize) % StarterItem::ALL.len()];
-        self.golden_finger = GoldenFinger::ALL[(next() as usize) % GoldenFinger::ALL.len()];
-        self.sync_opening();
-    }
-
-    pub fn to_quick_config(&self) -> QuickOpeningConfig {
-        QuickOpeningConfig {
-            polity: self.polity_id.clone(),
-            place: self.place.clone(),
-            origin_tags: self.selected_tags.clone(),
-            starter: self.starter,
-            golden_finger: self.golden_finger,
-            remember_last: self.remember_last,
-        }
-    }
-
-    fn sync_opening(&mut self) {
-        let cfg = self.to_quick_config();
-        let (opening, health) = cfg.to_prologue_and_health(self.language);
-        self.opening = opening;
-        self.health = health;
     }
 }
 
+struct Scene {
+    polity: &'static str,
+    setting: (&'static str, &'static str),
+    school: (&'static str, &'static str),
+    work: (&'static str, &'static str),
+}
+
+const SCENES: [Scene; 6] = [
+    Scene {
+        polity: "state:country_fra",
+        setting: (
+            "石砌公寓楼下，店铺在天亮时打开木百叶。赶集的人穿过街道。",
+            "Shopkeepers opened their wooden shutters beneath stone apartments as people headed to market.",
+        ),
+        school: (
+            "小学的课桌上有石板，也有练习写信和算账的本子。",
+            "At primary school, slates and exercise books served for arithmetic and letter writing.",
+        ),
+        work: (
+            "裁缝铺收布料，商号要清点货物。家里开始问你打算学哪一门手艺。",
+            "Tailors took in cloth and merchants counted consignments. Your family asked which trade you would learn.",
+        ),
+    },
+    Scene {
+        polity: "state:british_isles_1900",
+        setting: (
+            "砖房的窗台覆着煤灰。出门做活的人在街角等马拉公共车。",
+            "Coal dust settled on brick windowsills. Workers waited at street corners for horse buses.",
+        ),
+        school: (
+            "初等学校教读书和算术，同一条街上也有孩子早早进店帮工。",
+            "Elementary schools taught reading and arithmetic. On the same streets, some children helped in shops.",
+        ),
+        work: (
+            "工场看守工具，铺子登记赊账。能写字便多了一种谋生办法。",
+            "Workshops kept track of tools and shops kept books of credit. Writing gave you another way to earn.",
+        ),
+    },
+    Scene {
+        polity: "state:german_empire",
+        setting: (
+            "石铺街道通向新建的车站。工人在上工时换下外套，围上围裙。",
+            "Paved streets led to new stations. Workers changed from coats into aprons at the workshop.",
+        ),
+        school: (
+            "初等学校教读写和算术。要进工场学艺，还得让师傅愿意收徒。",
+            "Elementary school taught literacy and arithmetic. A workshop apprenticeship still required a willing master.",
+        ),
+        work: (
+            "工场靠图样和样件交班。商店则用账本核对货款和交运日期。",
+            "Workshops passed on drawings and samples. Shops checked accounts against shipments.",
+        ),
+    },
+    Scene {
+        polity: "state:russian_empire",
+        setting: (
+            "冬天的长外衣和柴火要早作打算。赶车的人沿着大道来到集市。",
+            "Long winter coats and firewood had to be arranged early. Carriages came down the avenue toward market.",
+        ),
+        school: (
+            "教区学校和地方自治机构办的小学都能教读写。能否上学取决于住处和家里的安排。",
+            "Parish and local schools taught reading and writing. Access depended on where a family lived and what it could arrange.",
+        ),
+        work: (
+            "运粮、修车和抄写订单都能谋生。家人问你要跟熟人干活，还是再读几年书。",
+            "Hauling grain, fixing carts and copying orders could earn a living. Your family asked whether you would work or study longer.",
+        ),
+    },
+    Scene {
+        polity: "state:qing_empire",
+        setting: (
+            "灰砖院墙外是摆摊的街面。挑担的人把蔬菜和日用品送到铺前。",
+            "Stalls lined the street outside gray brick courtyards. Porters carried vegetables and household goods to the shops.",
+        ),
+        school: (
+            "有的孩子在家做活，有的跟塾师识字。笔墨纸张也占家里的开销。",
+            "Some children worked at home, while others studied with a tutor. Brushes, ink and paper cost money.",
+        ),
+        work: (
+            "铺里有人清点来货、抄记账目，也有人跟师傅学用工具。你得选一条路。",
+            "Shops needed goods counted and ledgers copied. Others learned tools from a master. You had to choose a path.",
+        ),
+    },
+    Scene {
+        polity: "state:empire_of_japan",
+        setting: (
+            "木铺仍在营业，别处已有砖楼。街上木屐声和人力车铃声交错。",
+            "Wooden shops still did business where brick buildings were spreading. Wooden clogs sounded alongside rickshaw bells.",
+        ),
+        school: (
+            "明治年间的小学校里，孩子读课本、练书写。家里的生计也影响能上多久学。",
+            "Meiji-era pupils read textbooks and practised writing. Family livelihoods shaped how long they could stay at school.",
+        ),
+        work: (
+            "商铺收货时要核对件数。学徒先看师傅怎样理货，熟练后才能独自做。",
+            "Shops checked deliveries by the piece. Apprentices watched their masters sort goods before working alone.",
+        ),
+    },
+];
+
+pub const SCENE_SIZE: [u32; 2] = [1672, 941];
+const INK: [u8; 4] = [54, 33, 22, 255];
+const FAINT_INK: [u8; 4] = [94, 67, 48, 255];
+
+struct Art {
+    data: &'static [u8],
+    places: &'static [&'static str],
+    anchor: [f32; 2],
+    safe_width: f32,
+}
+
+const ART: [Art; 8] = [
+    Art { data: include_bytes!("../../../data/character/prologue/paris.png"),
+        places: &["place:paris"],
+        anchor: [0.96, 0.40], safe_width: 0.40 },
+    Art { data: include_bytes!("../../../data/character/prologue/london.png"),
+        places: &["place:london"],
+        anchor: [0.965, 0.42], safe_width: 0.41 },
+    Art { data: include_bytes!("../../../data/character/prologue/berlin.png"),
+        places: &["place:berlin"],
+        anchor: [0.965, 0.48], safe_width: 0.42 },
+    Art { data: include_bytes!("../../../data/character/prologue/petersburg.png"),
+        places: &["place:st_petersburg", "place:saint_petersburg"],
+        anchor: [0.96, 0.48], safe_width: 0.39 },
+    Art { data: include_bytes!("../../../data/character/prologue/beijing.png"),
+        places: &["place:beijing", "place:peking"],
+        anchor: [0.04, 0.42], safe_width: 0.40 },
+    Art { data: include_bytes!("../../../data/character/prologue/tokyo.png"),
+        places: &["place:tokyo"],
+        anchor: [0.045, 0.61], safe_width: 0.40 },
+    Art { data: include_bytes!("../../../data/character/prologue/marseille.png"),
+        places: &["place:marseille"],
+        anchor: [0.044, 0.43], safe_width: 0.41 },
+    Art { data: include_bytes!("../../../data/character/prologue/period.png"),
+        places: &[],
+        anchor: [0.96, 0.43], safe_width: 0.41 },
+];
+
 pub(crate) fn scene_index(opening: &Opening, place: &str) -> usize {
-    ART.iter()
-        .position(|art| art.places.contains(&place))
-        .or_else(|| SCENE_POLITIES.iter().position(|&id| id == opening.id))
-        .unwrap_or(ART.len() - 1)
+    ART.iter().position(|art| art.places.contains(&place))
+        .or_else(|| SCENES.iter().position(|scene| scene.polity == opening.id)).unwrap_or(ART.len() - 1)
 }
 
 pub(crate) fn scene_raster(index: usize) -> std::io::Result<Raster> {
@@ -294,60 +299,27 @@ pub(crate) fn scene_raster(index: usize) -> std::io::Result<Raster> {
     let info = reader.next_frame(&mut bytes)?;
     bytes.truncate(info.buffer_size());
     let pixels = match info.color_type {
-        png::ColorType::Rgb => bytes
-            .chunks_exact(3)
-            .flat_map(|p| [p[0], p[1], p[2], 255])
-            .collect(),
+        png::ColorType::Rgb => bytes.chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect(),
         png::ColorType::Rgba => bytes,
         _ => return Err(std::io::Error::other("invalid opening scene pixels")),
     };
-    Ok(Raster {
-        size: [info.width, info.height],
-        pixels,
-    })
+    Ok(Raster { size: [info.width, info.height], pixels })
 }
 
-const ORIGIN_COLUMNS: usize = 5;
-
-pub(crate) fn quick_height() -> f32 {
-    let rows = opening_pickable_traits().len().div_ceil(ORIGIN_COLUMNS);
-    // Location, three headings, option rows and the launch buttons.
-    282. + 36. * rows as f32
-}
-
-fn quick_choice(
-    skin: &formal_ui::Skin,
-    surface: &mut Mesh,
-    text: &mut Mesh,
-    hits: &mut Vec<Hit>,
-    area: [f32; 4],
-    label: &str,
-    command: Option<Command>,
-    selected: bool,
-    scale: f32,
+fn paper_choice(
+    skin: &formal_ui::Skin, surface: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>,
+    area: [f32; 4], label: &str, command: Option<Command>, selected: bool, scale: f32,
 ) {
     let [x, y, w, h] = area;
     let theme = crate::skin1900::palette();
     crate::skin1900::button(surface, area, selected, command.is_some());
-    let factor = (scale * 0.96).min((w - 10.) / skin.width(label, 0).max(1.));
-    skin.text_scaled(
-        text,
-        label,
-        0,
-        [x + 5., y + (h - 22. * factor) * 0.5, w - 9.],
-        if command.is_some() { theme.ivory } else { theme.muted },
-        factor,
-        false,
-    );
-    if let Some(command) = command {
-        hits.push(Hit {
-            area,
-            action: lobby::action(command),
-        });
-    }
+    skin.paragraph(text, label, 0, [x + 9., y + 3., w - 18., h - 3.],
+        if command.is_some() { theme.ivory } else { theme.muted }, scale);
+    if let Some(command) = command { hits.push(Hit { area, action: lobby::action(command) }); }
 }
 
 impl Display<'_> {
+
     pub(crate) fn draw_prologue(
         &self,
         art: &mut Mesh,
@@ -360,144 +332,238 @@ impl Display<'_> {
         world: &World,
     ) {
         let [width, height] = self.size.map(|n| n as f32);
+        let skin = self.skin;
+        let say = |zh, en| skin.choose(zh, en);
+        let selection = country.sites.iter().find(|site| site.id == draft.place);
+        let place = selection.map_or(country.label.as_str(), |site| skin.opening_name(world, &site.id, &site.label));
+        let chosen = &draft.opening;
+        let scene = SCENES.iter().find(|scene| scene.polity == country.id);
         let image = &ART[scene_index(country, &draft.place)];
         let aspect = width * SCENE_SIZE[1] as f32 / (height * SCENE_SIZE[0] as f32);
         let [u, v] = [0.5 * aspect.min(1.), 0.5 / aspect.max(1.)];
         art.image([0., 0., width, height], [0.5 - u, 0.5 - v, 0.5 + u, 0.5 + v], [255; 4]);
 
-        let margin = (width * 0.025).clamp(14., 48.);
-        let card_w = (width * image.safe_width).clamp(430., 680.).min(width - 2. * margin);
-        let card_h = (quick_height() + 34.).min(height - 24.);
+        let margin = (width * 0.028).clamp(14., 55.);
+        let card_w = (width * image.safe_width).clamp(340., 635.).min(width - 2. * margin);
+        let inner = card_w - 42.;
+        let scale = (height / 635.).clamp(0.83, 1.10);
         let [horizontal, vertical] = image.anchor;
         let card_x = (width * horizontal - if horizontal >= 0.5 { card_w } else { 0. })
             .clamp(margin, width - margin - card_w);
-        let card_y = (height * vertical - card_h * 0.5).clamp(12., (height - card_h - 12.).max(12.));
-
-        paper.image([card_x, card_y, card_w, card_h], [0., 0., 1., 1.], [255, 255, 255, 210]);
-        crate::skin1900::rule(surface, card_x + 8., card_y + 5., card_w - 16.);
-        crate::skin1900::rule(surface, card_x + 8., card_y + card_h - 6., card_w - 16.);
-
-        crate::skin1900::panel(surface, [card_x + 7., card_y + 7., card_w - 14., card_h - 14.]);
-        self.draw_quick_choices(surface, text, hits, draft, country, world,
-            [card_x + 18., card_y + 17., card_w - 36., card_h - 34.], false, None);
-    }
-
-    pub(crate) fn draw_quick_choices(
-        &self, surface: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>,
-        draft: &Draft, country: &Opening, world: &World,
-        [left, top, width, height]: lobby::Rect, busy: bool, nav: Option<&lobby::Selection>,
-    ) {
-        let skin = self.skin;
+        let text_width = inner;
+        let context = format!("{place}  ·  1880–1900");
+        let context_lines = skin.wrapped_lines(&context, 0, text_width, scale).len().max(1);
+        let header_height = (57. + context_lines as f32 * 23.) * scale;
+        let prompt_height = if draft.stage == 4 { 53. } else { 70. } * scale;
+        let stride = if width < 1040. || skin.english() { 48. } else { 40. } * scale;
+        let option_count = [3, 2, 4, EXPERIENCES.len(), 4][draft.stage];
+        let card_h = header_height + prompt_height + option_count as f32 * stride + 57. * scale;
+        let card_y = (height * vertical - card_h * 0.5).clamp(12., (height - card_h - 28.).max(12.));
+        paper.image([card_x, card_y, card_w, card_h], [0., 0., 1., 1.], [255, 255, 255, 148]);
         let theme = crate::skin1900::palette();
-        let scale = height / quick_height();
-        let row = 31. * scale;
-        let gap = 5. * scale;
-        let right = left + width;
-        let mut y = top;
-        let heading = |text: &mut Mesh, label: &str, y: f32, span: f32| {
-            let factor = (0.94 * scale).min((span - 1.) / skin.width(label, 0).max(1.));
-            skin.text_scaled(text, label, 0, [left, y, span], theme.gold, factor, false);
+        for y in [card_y + 5., card_y + card_h - 6.] {
+            crate::skin1900::rule(surface, card_x + 7., y, card_w - 14.);
+        }
+        let left = card_x + 21.;
+        let (zh, en) = STAGES[draft.stage];
+        skin.paragraph(text, say(zh, en), 1, [left, card_y + 16. * scale, text_width, 36. * scale], INK, 1.08 * scale);
+        skin.paragraph(text, &context, 0, [left, card_y + 51. * scale, text_width, 23. * context_lines as f32 * scale],
+            FAINT_INK, scale);
+        let paragraph_top = card_y + header_height;
+        let menu_top = paragraph_top + prompt_height;
+        let ink = INK;
+        let mut choice = |index, title: &str, enabled: bool, selected| {
+            paper_choice(skin, surface, text, hits, [left, menu_top + stride * index as f32, inner, stride - 5.],
+                title, enabled.then_some(Command::PrologueChoice(index)), selected, scale);
         };
-        let button = |surface: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>,
-                      area, label: &str, command: Option<Command>, selected| {
-            quick_choice(skin, surface, text, hits, area, label, command.filter(|_| !busy), selected, scale);
-        };
-        let inherited = polity_default_tags(&draft.polity_id).iter()
-            .map(|tag| trait_label_zh(tag)).collect::<Vec<_>>().join(" · ");
-        let random_w = 76. * scale;
-        let remember_w = 111. * scale;
-        let random_x = right - random_w - remember_w - gap;
-        heading(text, &format!("快速开局 · {inherited}"), y + gap, random_x - left - gap);
-        button(surface, text, hits, [random_x, y, random_w, row],
-            "一键随机", Some(Command::PrologueRandom), false);
-        button(surface, text, hits, [right - remember_w, y, remember_w, row],
-            if draft.remember_last { "记住上次 · 开" } else { "记住上次 · 关" },
-            Some(Command::PrologueToggleRemember), draft.remember_last);
-        y += row + 7. * scale;
-
-        let site = draft.site_index(country).map(|index| &country.sites[index]);
-        let location = site.map_or_else(|| "本国暂无可登记的出生地".to_owned(), |site| {
-            let name = skin.opening_name(world, &site.id, &site.label);
-            let district = site.path.last().map(|area| skin.opening_name(world, &area.id, &area.label));
-            match district {
-                Some(label) if label != name => format!("出生地 · {label} / {name}"),
-                _ => format!("出生地 · {name}"),
+        let family_intro;
+        let prompt: &str = match draft.stage {
+            0 => {
+                let choices = [
+                    say(
+                        "家里靠零工过日子，能留给你的东西不多。",
+                        "Your family lived on day work and could spare little.",
+                    ),
+                    say(
+                        "家里有稳定生计，可以供你慢慢学一门手艺。",
+                        "A steady livelihood gave you time to learn a trade.",
+                    ),
+                    say(
+                        "家里有余裕请人教导，也有钱让你继续求学。",
+                        "Your family could afford a tutor and further studies.",
+                    ),
+                ];
+                for (i, label) in choices.into_iter().enumerate() {
+                    choice(i, label, true, FAMILIES[i] == chosen.family);
+                }
+                family_intro = scene.map_or_else(
+                    || say("你在这里出生。家里的生计，决定了你小时候可以把时间花在哪里。",
+                        "You were born here. Your household’s livelihood shaped how you spent your childhood.").to_owned(),
+                    |scene| format!("{}{}", say(scene.setting.0, scene.setting.1),
+                        say("而你，就出生在这里。", " This is where you were born.")),
+                );
+                &family_intro
             }
-        });
-        let arrow = 32. * scale;
-        button(surface, text, hits, [left, y, arrow, row], "<",
-            site.map(|_| Command::PrologueCity(-1)), false);
-        button(surface, text, hits, [left + arrow + gap, y, width - 2. * (arrow + gap), row],
-            &location, nav.filter(|_| !country.sites.is_empty()).map(|_| Command::Drawer),
-            nav.is_some_and(|nav| nav.drawer));
-        button(surface, text, hits, [right - arrow, y, arrow, row], ">",
-            site.map(|_| Command::PrologueCity(1)), false);
-        y += row + 10. * scale;
-
-        let funds = match draft.opening.family {
-            wwo_character_core::Family::Poor => "拮据",
-            wwo_character_core::Family::Ordinary => "普通",
-            wwo_character_core::Family::Wealthy => "宽裕",
+            1 => {
+                let lesson = match chosen.family {
+                    Family::Poor => say(
+                        "借书，在能抽身时请人教读写。",
+                        "Borrow books and find someone to teach you when work allows.",
+                    ),
+                    Family::Ordinary => say(
+                        "到附近上课，学读写和算术。",
+                        "Take lessons nearby and learn reading, writing and arithmetic.",
+                    ),
+                    Family::Wealthy => say(
+                        "在家跟老师学读写和算术。",
+                        "Study reading, writing and arithmetic with a tutor at home.",
+                    ),
+                };
+                choice(
+                    0,
+                    say(
+                        "留在家里帮工，没上读写课。",
+                        "Help at home without reading lessons.",
+                    ),
+                    true,
+                    chosen.education == Education::HomeWork,
+                );
+                choice(
+                    1,
+                    lesson,
+                    draft.language.is_some(),
+                    chosen.education == Education::ReadingLessons,
+                );
+                if draft.language.is_none() {
+                    say(
+                        "当地没有可选的识字课程。",
+                        "No reading lessons are available here.",
+                    )
+                } else {
+                    scene.map_or(
+                        say(
+                            "到了上学的年纪，家里要决定怎样安排你的白天。",
+                            "At school age, your family had to arrange how you spent your days.",
+                        ),
+                        |scene| say(scene.school.0, scene.school.1),
+                    )
+                }
+            }
+            2 => {
+                for (i, youth) in YOUTH.into_iter().enumerate() {
+                    let labels = [
+                        say(
+                            "接体力活，跟着熟人上工。",
+                            "Take manual work alongside people you know.",
+                        ),
+                        say(
+                            "进工场，跟师傅学一门手艺。",
+                            "Join a workshop and learn from a master.",
+                        ),
+                        say(
+                            "帮商户记账、清点货物。",
+                            "Keep a merchant’s books and count goods.",
+                        ),
+                        say(
+                            "继续读书，准备需要读写的工作。",
+                            "Continue studying for work that needs literacy.",
+                        ),
+                    ];
+                    let enabled = youth.eligible(chosen.age, chosen.education);
+                    let label = if enabled {
+                        labels[i].to_owned()
+                    } else {
+                        format!("{} {}", labels[i], say("须识字", "Literacy required"))
+                    };
+                    choice(i, &label, enabled, chosen.youth == youth);
+                }
+                scene.map_or(say("接近成年时，你得决定先谋生，还是继续学习。", "As adulthood approached, you had to choose between earning a living and studying."),
+                    |scene| say(scene.work.0, scene.work.1))
+            }
+            3 => {
+                for (i, experience) in EXPERIENCES.iter().enumerate() {
+                    choice(i, say(experience.story.0, experience.story.1), true, draft.experienced(experience));
+                }
+                say("独立生活前，你记得一件事。", "One event stands out from the years before you set out on your own.")
+            }
+            _ => {
+                if let Ok(development) = chosen.build_with_health(draft.language, draft.health) {
+                    let health = match draft.health {
+                        Some(OpeningHealth::OldInjury) => say("有旧伤", "Old injury"),
+                        Some(OpeningHealth::ProlongedIllness) => say("久病", "History of illness"),
+                        Some(OpeningHealth::Strong) => say("体魄强健", "Robust"),
+                        None => say("健康良好", "In good health"),
+                    };
+                    let wealth = match chosen.family {
+                        Family::Poor => say("家计紧张", "Limited means"),
+                        Family::Ordinary => say("有基本积蓄", "Some savings"),
+                        Family::Wealthy => say("家庭资助充足", "Family support"),
+                    };
+                    let education = if chosen.education == Education::ReadingLessons {
+                        say("受过读写教育", "Reading and writing")
+                    } else {
+                        say("家中帮工", "Work at home")
+                    };
+                    let traits = development.trait_labels().collect::<Vec<_>>().join("、");
+                    let youth_en = [
+                        "Manual work",
+                        "Apprenticeship",
+                        "Merchant’s assistant",
+                        "Continued study",
+                    ];
+                    let youth = if skin.english() {
+                        youth_en[YOUTH
+                            .iter()
+                            .position(|&youth| youth == chosen.youth)
+                            .unwrap_or(0)]
+                    } else {
+                        chosen.youth.label()
+                    };
+                    let story = EXPERIENCES.iter().find(|event| draft.experienced(event))
+                        .map_or("", |event| say(event.story.0, event.story.1));
+                    let details = [
+                        format!("{} · {} · {}", say("20 岁", "Age 20"), education, youth),
+                        story.to_owned(),
+                        format!("{} · {}   |   {}", say("健康", "Health"), health, wealth),
+                        format!("{} · {}", say("特质", "Traits"), traits),
+                    ];
+                    for (i, label) in details.iter().enumerate() {
+                        skin.paragraph(
+                            text,
+                            label,
+                            0,
+                            [left, menu_top + i as f32 * stride, inner, stride - 5.],
+                            ink,
+                            scale,
+                        );
+                    }
+                }
+                say(
+                    "1900 年 1 月 1 日，你准备开始独立生活。",
+                    "On 1 January 1900, you are ready to make a life of your own.",
+                )
+            }
         };
-        let literacy = if draft.opening.education == wwo_character_core::Education::ReadingLessons {
-            "识字"
-        } else { "未识字" };
-        let health = match draft.health {
-            Some(OpeningHealth::Strong) => "强健",
-            Some(OpeningHealth::OldInjury) => "旧伤",
-            Some(OpeningHealth::ProlongedIllness) => "病弱",
-            None => "常规",
-        };
-        heading(text, &format!("出身标签 · 已选 {} 项（选 2–3 项）  家境{funds} · {literacy} · {health}",
-            draft.selected_tags.len()), y, width);
-        y += 24. * scale;
-        let traits = opening_pickable_traits();
-        let stride = (width + gap) / ORIGIN_COLUMNS as f32;
-        for (i, def) in traits.iter().enumerate() {
-            let x = left + (i % ORIGIN_COLUMNS) as f32 * stride;
-            let top = y + (i / ORIGIN_COLUMNS) as f32 * (row + gap);
-            button(surface, text, hits, [x, top, stride - gap, row], &def.label_zh,
-                Some(Command::PrologueTag(i)), draft.selected_tags.contains(&def.id));
-        }
-        y += traits.len().div_ceil(ORIGIN_COLUMNS) as f32 * (row + gap) + gap;
+        skin.paragraph(
+            text,
+            prompt,
+            0,
+            [left, paragraph_top, inner, 68. * scale],
+            ink,
+            scale,
+        );
 
-        let bonus = draft.to_quick_config().opening_cash_bonus();
-        let summary = draft.starter.summary_zh();
-        let starter = if bonus > 0 {
-            let money = wwo_map_lab::display_currency::currency(&draft.polity_id);
-            format!("起手物 · 开局入账 {} · {summary}", money.localized(bonus, skin.english()))
-        } else {
-            format!("起手物 · {summary}")
-        };
-        heading(text, &starter, y, width);
-        y += 24. * scale;
-        let stride = (width + gap) / StarterItem::ALL.len() as f32;
-        for (i, item) in StarterItem::ALL.into_iter().enumerate() {
-            button(surface, text, hits, [left + i as f32 * stride, y, stride - gap, row],
-                item.label_zh(), Some(Command::PrologueStarter(i)), draft.starter == item);
+        let foot = card_y + card_h - 44. * scale;
+        let back = [left, foot, 42., 30. * scale];
+        let next = [card_x + card_w - 134., foot, 113., 30. * scale];
+        formal_ui::back_button(surface, hits, back, lobby::action(Command::PrologueBack));
+        let next_label = if draft.confirm() { say("进入世界", "Enter world") } else { say("继续", "Continue") };
+        paper_choice(skin, surface, text, hits, next, next_label,
+            Some(Command::PrologueNext), true, scale);
+        let progress_x = (back[0] + back[2] + next[0]) * 0.5 - 29.;
+        for i in 0..STAGES.len() {
+            let color = if i <= draft.stage { theme.face } else { theme.edge };
+            surface.rect(progress_x + i as f32 * 13., foot + 13. * scale, 8., 3., color);
         }
-        y += row + 10. * scale;
-
-        heading(text, &format!("金手指 · {}", draft.golden_finger.summary_zh()), y, width);
-        y += 24. * scale;
-        let stride = (width + gap) / GoldenFinger::ALL.len() as f32;
-        for (i, item) in GoldenFinger::ALL.into_iter().enumerate() {
-            button(surface, text, hits, [left + i as f32 * stride, y, stride - gap, row],
-                item.label_zh(), Some(Command::PrologueGolden(i)), draft.golden_finger == item);
-        }
-        y += row + 10. * scale;
-
-        crate::skin1900::rule(surface, left, y, width);
-        let footer = 34. * scale;
-        let foot = top + height - footer;
-        let half = (width - gap) * 0.5;
-        if nav.is_none() {
-            button(surface, text, hits, [left, foot, half, footer], "返回", Some(Command::PrologueBack), false);
-        } else if country.sovereign {
-            button(surface, text, hits, [left, foot, half, footer], "以任职人物开局", Some(Command::Officeholder), false);
-        }
-        let start = if nav.is_some() { Command::Enter } else { Command::PrologueNext };
-        button(surface, text, hits, [right - half, foot, half, footer],
-            "开始人生", site.map(|_| start), site.is_some());
     }
 }

@@ -35,6 +35,8 @@ const RESTRICTED: [u8; 4] = [249, 171, 102, 244];
 const RIVER: [u8; 4] = [77, 152, 204, 202];
 const SELECTED: [u8; 4] = [255, 219, 131, 252];
 const FLOW: [u8; 4] = [255, 191, 88, 254];
+const SUPPLY_LAND: [u8; 4] = [255, 232, 94, 255];
+const SUPPLY_SEA: [u8; 4] = [65, 245, 255, 255];
 const SEA_RELATION_INK: [u8; 4] = [183, 154, 110, 126];
 const SEA_GEOMETRY: &[u8] = include_bytes!("../../../data/world_map/shipping_geometry.json");
 const CELL_COUNT: usize = 12;
@@ -813,19 +815,29 @@ impl TransportScene {
                 // Domestic links emerge only at local scale on the political overview.
                 opacity *= route_opacity(camera.mpp, 1500.);
             }
-            if highlight {
+            if military {
+                width = SUPPLY_WIDTH;
+                ink = status.unwrap_or(if edge.mode == TransportMode::InlandWaterway {
+                    SUPPLY_SEA
+                } else {
+                    SUPPLY_LAND
+                });
+            } else if highlight {
                 width += if mode == Mode::Political { 0.7 } else { 1.5 };
                 ink = status.unwrap_or(SELECTED);
             }
             ink[3] = (f64::from(ink[3]) * opacity).round() as u8;
             if ink[3] == 0 { continue; }
             let mut path_hits = VisiblePath { id: id.clone(), fragments: Vec::new(), dash_strokes: schematic.then(Vec::new) };
+            let (width, base) = route_base(military, width, ink);
             if ground_rail {
-                draw_rail(&mut self.overlay, camera, size, &view_reach, path, width, ink, &mut path_hits);
+                draw_rail(&mut self.overlay, camera, size, &view_reach, path, width, base, &mut path_hits);
             } else {
-                draw_path(&mut self.overlay, camera, size, &view_reach, path, width, ink, &mut path_hits);
+                draw_path(&mut self.overlay, camera, size, &view_reach, path, width, base, &mut path_hits);
             }
-            if mode == Mode::Economic {
+            if military {
+                draw_supply_core(&mut self.overlay, &path_hits, ink);
+            } else if mode == Mode::Economic {
                 draw_interruption(&mut self.overlay, &path_hits, availability.cause, ink);
             }
             if !path_hits.strokes().is_empty() {
@@ -845,7 +857,8 @@ impl TransportScene {
                 continue;
             }
             let mut path_hits = VisiblePath { id: id.clone(), fragments: Vec::new(), dash_strokes: Some(Vec::new()) };
-            let (width, ink) = if highlight { (1.65, SELECTED) }
+            let (width, ink) = if military { (SUPPLY_WIDTH, SUPPLY_SEA) }
+                else if highlight { (1.65, SELECTED) }
                 else if geometry.kind == SeaGeometryKind::EstimatedTrack { (1.1, [90, 199, 190, 165]) }
                 else { (0.95, SEA_RELATION_INK) };
             let (width, ink) = if mode == Mode::Economic || military {
@@ -857,11 +870,14 @@ impl TransportScene {
             } else { (width, ink) };
             let ink = with_alpha(ink, (f64::from(ink[3]) * opacity).round() as u8);
             if ink[3] == 0 { continue; }
-            draw_path(&mut self.overlay, camera, size, &view_reach, path, width, ink, &mut path_hits);
+            let (width, base) = route_base(military, width, ink);
+            draw_path(&mut self.overlay, camera, size, &view_reach, path, width, base, &mut path_hits);
             if camera.mpp <= 1200. && mode == Mode::Economic && geometry.navigation_path().is_some() {
                 self.vehicle_segments.push(id.clone());
             }
-            if mode == Mode::Economic {
+            if military {
+                draw_supply_core(&mut self.overlay, &path_hits, ink);
+            } else if mode == Mode::Economic {
                 draw_interruption(&mut self.overlay, &path_hits, network.availability(id).and_then(|a| a.cause), ink);
             }
             if !path_hits.strokes().is_empty() {
@@ -924,12 +940,18 @@ impl TransportScene {
                             Mode::Military => camera.mpp <= 1200. || port && camera.mpp <= 3000.,
                             Mode::Geographic => false,
                         };
-                        let radius = map_markers::DIAMOND_RADIUS;
+                        let supply_port = military && port;
+                        let radius = map_markers::DIAMOND_RADIUS + if supply_port { 2. } else { 0. };
                         if context || highlighted_terminal {
                             // Include the selection brackets and their half-stroke on hover.
                             let extent = radius + 3. + 0.7;
                             self.terminal_bounds.push([position.x-extent, position.y-extent, extent*2., extent*2.]);
-                            terminal_marker(&mut self.overlay, position, radius, port, has_direct_link);
+                            if supply_port {
+                                map_markers::diamond(&mut self.overlay, position.to_array(), radius, SUPPLY_SEA, true);
+                                map_markers::diamond(&mut self.overlay, position.to_array(), 3., [255; 4], true);
+                            } else {
+                                terminal_marker(&mut self.overlay, position, radius, port, has_direct_link);
+                            }
                             if let Some(ink) = status {
                                 self.overlay.rect(position.x + radius - 1., position.y - radius - 1., 2.7, 2.7, ink);
                             }
@@ -1402,6 +1424,20 @@ fn rail_strokes(points: &[Vec2], emit: &mut impl FnMut(Vec2, Vec2)) {
     } else {
         rail_strokes(&points[..=split], emit);
         rail_strokes(&points[split..], emit);
+    }
+}
+
+// Reuse the clipped strokes so the dark casing follows even the unconfirmed
+// shipping dashes, without projecting a second path or changing hit geometry.
+const SUPPLY_WIDTH: f32 = 2.8;
+
+fn route_base(military: bool, width: f32, ink: [u8; 4]) -> (f32, [u8; 4]) {
+    if military { (SUPPLY_WIDTH + 2., with_alpha(DARK, ink[3])) } else { (width, ink) }
+}
+
+fn draw_supply_core(mesh: &mut Mesh, path: &VisiblePath, ink: [u8; 4]) {
+    for &(start, end) in path.strokes() {
+        mesh.line(start.to_array(), end.to_array(), SUPPLY_WIDTH, ink);
     }
 }
 

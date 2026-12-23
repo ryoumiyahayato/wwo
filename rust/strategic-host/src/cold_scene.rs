@@ -4,8 +4,7 @@ use crate::{
     camera::{self, Camera, EARTH},
     glb_cold_loader::{ColdMeshes, GpuMeshId, MeshBounds, PackVertex},
     landmarks::Landmarks,
-    render::Page,
-    world::{AdministrativePixel, Tile},
+    world::{AdministrativePixel, PoliticalIds, Tile},
 };
 use glam::{DVec2, DVec3};
 use wgpu::util::DeviceExt;
@@ -450,6 +449,53 @@ impl Clock {
     }
 }
 
+/// Immutable placement inputs. The worker needs neither a mutable world nor the page's GPU bindings.
+pub(crate) struct OpeningSites {
+    places: Vec<NamedPlace>,
+    footprints: Vec<Footprint>,
+}
+
+struct NamedPlace {
+    id: String,
+    coordinates: Geo,
+    population: Option<u64>,
+    capital: bool,
+    major: bool,
+}
+
+struct Footprint {
+    place: Option<(usize, String)>,
+    point: Geo,
+    radius: f64,
+}
+
+impl OpeningSites {
+    pub(crate) fn collect(places: &[crate::world::Place], legacy: Option<&Landmarks>) -> Self {
+        let places = places.iter().filter(|place| {
+            !place.reference && crate::ui::active(crate::world::POLITICAL_OPENING_DATE,
+                &place.from_date, &place.to_date)
+                && matches!(place.symbol.as_str(), "capital" | "city" | "town" | "settlement" | "admin_primary")
+        }).map(|place| NamedPlace {
+            id: place.id.clone(), coordinates: place.coordinates, population: place.city_population,
+            capital: place.symbol == "capital",
+            major: matches!(place.symbol.as_str(), "capital" | "city" | "admin_primary"),
+        }).collect();
+        let mut footprints = Vec::new();
+        if let Some(old) = legacy {
+            old.reserve_footprints(|place, point, radius| footprints.push(Footprint {
+                place: place.map(|(i, name)| (i, name.to_owned())), point, radius,
+            }));
+        }
+        Self { places, footprints }
+    }
+}
+
+type Report<'a> = &'a dyn Fn(u32) -> io::Result<()>;
+
+fn batch(report: Report<'_>, start: u32, end: u32, done: usize, total: usize) -> io::Result<()> {
+    report(start + ((end - start) as usize * done / total.max(1)) as u32)
+}
+
 pub(crate) struct Scene {
     pub(crate) forest: forests::Forest,
     pub(crate) rails: crate::transport_scene::GroundRails,
@@ -491,10 +537,10 @@ impl Scene {
         water: &WaterGeometry,
         network: &TransportNetwork,
         districts: &BTreeMap<wwo_map_lab::administrative::AdminId, u32>,
-        places: &[crate::world::Place],
-        base: &Page,
+        mut sites: OpeningSites,
+        ids: &PoliticalIds,
         tile: &Tile,
-        legacy: Option<&Landmarks>,
+        report: Report<'_>,
         elevation: Option<&crate::terrain::SharedElevation>,
         masks: &[CityMask],
         ground: &mut crate::terrain::CityGround,
@@ -503,22 +549,29 @@ impl Scene {
         let start = std::time::Instant::now();
         let catalog = Catalog::read(meshes)?;
         let routes = traffic::Routes::opening(network)?;
-        let factories = |p| match base.ids_at(tile, p).1 {
-            AdministrativePixel::FixedLevel2(id) => districts.get(&id).copied().unwrap_or(0),
+        report(18)?;
+        // As in Page::ids_at, fixed level-2 IDs survive the water overlay.
+        let factories = |p| match (!ids.bytes.is_empty()).then(|| ids.point_at(tile, p).1) {
+            Some(AdministrativePixel::FixedLevel2(id)) => districts.get(&id).copied().unwrap_or(0),
             _ => 0,
         };
         let mut plan = placement::Plan::new(&catalog, water);
         plan.masks = masks;
         plan.elevation = elevation.map(|source| source.sampler());
-        if let Some(old) = legacy {
-            old.reserve_footprints(|place, p, r| plan.legacy(place, p, r));
+        for footprint in &sites.footprints {
+            plan.legacy(footprint.place.as_ref().map(|(i, name)| (*i, name.as_str())),
+                footprint.point, footprint.radius);
         }
         plan.sites(|name| meshes.canal_lock_at(name, [1900, 1, 1]).is_some())?;
-        plan.cities(&routes.axes, &factories)?;
-        plan.named_places(places, &routes.axes, &factories)?;
+        report(20)?;
+        plan.build_cities(&routes.axes, &factories, report)?;
+        plan.named_places(&mut sites.places, &routes.axes, &factories, report)?;
+        report(65)?;
         plan.crossings.models.append(&mut plan.crossings.avenues);
         plan.resources(&routes)?;
+        report(68)?;
         let traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
+        report(70)?;
         let mut kit = BTreeMap::new();
         let mut totals = BTreeMap::new();
         for (&name, (asset, _)) in &catalog.0 {
@@ -539,6 +592,7 @@ impl Scene {
         let city_walls = city_walls::Walls::upload(device, &plan)?;
         plan.crossings.overview_rails(&plan.ground.1, transport);
         *ground = plan.ground;
+        report(72)?;
         let mut supercities = BTreeMap::new();
         for (&name, &i) in &plan.landmarks {
             let pose = plan.instances[i];
@@ -593,6 +647,7 @@ impl Scene {
             .values()
             .map(|(asset, _)| (asset.id, Vec::new()))
             .collect();
+        report(74)?;
         let forest = forests::Forest::new(
             device,
             shader,
@@ -601,8 +656,9 @@ impl Scene {
             &catalog,
             network,
             &fixed,
-            legacy,
+            &sites.footprints,
         )?;
+        report(76)?;
         fixed.extend(plan.crossings.models);
         // The stationary footprint and finish are independent of camera,
         // simulation time and UI mode. Only the projected axes and centre
@@ -636,6 +692,7 @@ impl Scene {
         let mut heritage: Vec<_> = plan.landmarks.iter().filter_map(|(name, &index)|
             (!placement::bridge(name)).then_some(index)).collect();
         heritage.sort_unstable();
+        report(77)?;
         Ok(Self {
             forest,
             rails: transport.ground_rails(),

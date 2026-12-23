@@ -342,7 +342,9 @@ impl Host {
         }
     }
     pub(super) fn in_lobby(&self)->bool {self.config.managed&&self.state.session.is_none()}
-    pub(super) fn selection_globe(&self)->bool {self.in_lobby()&&self.lobby_page==lobby::Page::Selection}
+    pub(super) fn selection_globe(&self) -> bool {
+        self.in_lobby() && matches!(self.lobby_page, lobby::Page::Selection | lobby::Page::Cloud)
+    }
     pub(super) fn map_detail_active(&self)->bool {!self.in_lobby()||self.selection_globe()}
     pub(super) fn opening_transition_active(&self) -> bool {
         self.opening_nav.cloud.is_some() || self.opening_nav.departure_cloud.is_some()
@@ -355,7 +357,11 @@ impl Host {
             self.camera.screen_offset_x = 0.;
             self.focus = None;
         } else if self.opening_nav.departure_cloud.take().is_some() {
-            self.focus = None;
+            if self.lobby_page == lobby::Page::Prologue {
+                self.enter_prologue_world();
+            } else {
+                self.focus = None;
+            }
         } else {
             self.opening_nav.arrival_cloud = None;
         }
@@ -422,6 +428,7 @@ impl Host {
                 }
                 if self.opening_nav.departure_cloud.is_some_and(|start| start.elapsed().as_secs_f32() >= lobby::CLOUD_DEPART_TIME) {
                     self.opening_nav.departure_cloud = None;
+                    if self.lobby_page == Page::Prologue { self.enter_prologue_world(); }
                 }
                 self.dirty = true;
             }
@@ -588,10 +595,6 @@ impl Host {
                     common_path
                 };
                 self.opening_nav.site = single_available;
-                if let Some(place) = single_available.and_then(|i| self.opening_choice()?.sites.get(i))
-                    .map(|site| site.id.clone()) {
-                    if let Some(draft) = &mut self.prologue { draft.place = place; }
-                }
                 self.opening_nav.drawer = true;
                 self.opening_nav.drawer_drag = None;
                 self.opening_nav.offset = 0;
@@ -636,38 +639,17 @@ impl Host {
         }
     }
 
-    fn sync_quick_site(&mut self) {
-        self.opening_nav.reset_place();
-        self.country_directory.query.clear();
-        self.country_directory.search_active = false;
-        self.opening_nav.site = self.prologue.as_ref().zip(self.opening_choice())
-            .and_then(|(draft, opening)| draft.site_index(opening));
-    }
-
     fn enter_prologue_world(&mut self) {
-        self.opening_nav.departure_cloud = None;
         if self.lobby_request || self.opening_pending() { return; }
-        let Some((draft, opening)) = self.prologue.as_ref().zip(self.opening_choice()) else { return; };
-        let Some(site) = draft.site_index(opening) else {
-            self.feedback = self.skin.choose("本国暂无可登记的出生地", "No eligible birthplace in this country").into();
-            return;
-        };
-        let destination = opening.sites[site].coordinates;
-        let polity = opening.id.clone();
+        let Some(polity) = self.opening_choice().map(|opening| opening.id.clone()) else { return; };
+        let Some(draft) = self.prologue.as_ref().filter(|draft| draft.confirm()) else { return; };
         let place = draft.place.clone();
         let prologue = draft.opening;
         let health = draft.health;
-        let quick = draft.to_quick_config();
-        quick.save_remembered();
         self.lobby_request = true;
         self.bridge_wait = Instant::now();
         self.seen_lobby_busy = false;
-        self.emit(Request::NewPlayer { polity: &polity, place: &place, prologue, health, quick: Some(&quick) });
-        if self.opening_nav.departure_cloud.is_some() {
-            self.wheel_zoom = None;
-            self.opening_shift(0.);
-            self.opening_focus(destination, 1400.);
-        }
+        self.emit(Request::NewPlayer { polity: &polity, place: &place, prologue, health });
         if self.state.session.is_none() && !self.opening_pending() {
             self.lobby_request = false;
             self.opening_nav.departure_cloud = None;
@@ -701,7 +683,7 @@ impl Host {
                         if let Some(lobby) = &mut self.state.lobby { lobby.selection_ready = false; }
                         #[cfg(windows)]
                         if self.config.native.is_some() {
-                            self.selection_warmup = Some(super::warmup::Stage::Countries);
+                            self.selection_warmup = Some(super::warmup::Stage::new());
                         }
                         if self.selection_warmup.is_none() {
                             self.emit(Request::Lobby { verb: "select", polity: "", slot: 0 });
@@ -752,11 +734,10 @@ impl Host {
                     self.country_directory.drag = None;
                     self.opening_nav.previous_country = (self.lobby_country != index)
                         .then_some((self.lobby_country, Instant::now()));
+                    self.opening_nav.reset_place();
                     self.lobby_country = index;
                     self.opening_nav.stage = SelectionStage::Profile;
-                    self.prologue = self.opening_choice().filter(|opening| opening.native)
-                        .map(|opening| prologue_ui::Draft::new_for_opening(index, opening));
-                    self.sync_quick_site();
+                    self.prologue = None;
                     let polity = &self.world.polities[index];
                     let (target, mpp) = self.visuals.record(index).focus(self.size).unwrap_or((polity.coordinates, 3000.));
                     self.opening_focus(target, mpp);
@@ -812,13 +793,11 @@ impl Host {
                     .filter(|site| site.unavailable.is_none())
                 {
                     let point = site.coordinates;
-                    let place = site.id.clone();
                     let path: Vec<_> = site.path.iter().map(|area| area.id.clone()).collect();
                     let mapped_area = path.iter().rev().find_map(|id|
                         self.world.admin.iter().position(|area| (area.has_legacy_pixels() || area.admin_id.is_some()) && &area.id == id))
                         .or_else(|| self.object_at(point).1);
                     self.opening_nav.site = Some(index);
-                    if let Some(draft) = &mut self.prologue { draft.place = place; }
                     self.opening_nav.map_area = mapped_area;
                     self.opening_nav.area_note = None;
                     self.opening_nav.path = path;
@@ -883,7 +862,20 @@ impl Host {
                     || self.state.lobby.as_ref().is_none_or(|state| !state.selection_ready || state.busy) { return; }
                 if let Some(opening) = self.opening_choice() {
                     if opening.native {
-                        self.lobby_action(Command::PrologueNext);
+                        if let Some(site) = self.opening_nav.site.and_then(|index| opening.sites.get(index))
+                            .filter(|site| site.unavailable.is_none())
+                        {
+                            let point = site.coordinates;
+                            self.prologue = Some(prologue_ui::Draft::new(self.lobby_country, site.id.clone(), opening.language));
+                            self.lobby_page = if self.hud.reduce_opening_motion {
+                                Page::Prologue
+                            } else {
+                                self.opening_nav.cloud = Some(Instant::now());
+                                Page::Cloud
+                            };
+                            self.opening_shift(0.);
+                            self.opening_focus(point, self.camera.mpp.min(125.));
+                        }
                     } else {
                         let id = opening.id.clone();
                         self.lobby_request = true;
@@ -893,47 +885,28 @@ impl Host {
                     }
                 }
             }
-            Command::PrologueRandom => {
-                let opening = self.state.lobby.as_ref()
-                    .and_then(|s| self.world.polities.get(self.lobby_country).and_then(|p| s.opening(p)));
-                if let (Some(opening), Some(draft)) = (opening, &mut self.prologue) {
-                    draft.randomize(opening);
-                    self.sync_quick_site();
-                }
-            }
-            Command::PrologueToggleRemember => {
-                if let Some(draft) = &mut self.prologue {
-                    draft.toggle_remember();
-                    draft.to_quick_config().persist_remember_flag();
-                }
-            }
-            Command::PrologueCity(delta) => {
-                let opening = self.state.lobby.as_ref()
-                    .and_then(|s| self.world.polities.get(self.lobby_country).and_then(|p| s.opening(p)));
-                if let (Some(opening), Some(draft)) = (opening, &mut self.prologue) {
-                    draft.cycle_city(opening, delta);
-                    self.sync_quick_site();
-                }
-            }
-            Command::PrologueTag(index) => {
-                if let Some(draft) = &mut self.prologue { draft.toggle_tag(index); }
-            }
-            Command::PrologueStarter(index) => {
-                if let Some(draft) = &mut self.prologue { draft.select_starter(index); }
-            }
-            Command::PrologueGolden(index) => {
-                if let Some(draft) = &mut self.prologue { draft.select_golden(index); }
+            Command::PrologueChoice(index) if self.lobby_page == Page::Prologue => {
+                if let Some(draft) = &mut self.prologue { draft.choose(index); }
             }
             Command::PrologueBack if self.lobby_page == Page::Prologue => {
-                self.lobby_page = Page::Selection;
-                self.camera.screen_offset_x = -0.11;
-                if let Some(point) = self.opening_choice().and_then(|opening| self.opening_nav.site.and_then(|i| opening.sites.get(i))).map(|site| site.coordinates) {
-                    self.opening_focus(point, 800.);
+                if let Some(draft) = &mut self.prologue {
+                    if draft.stage == 0 {
+                        self.lobby_page = Page::Selection;
+                        self.camera.screen_offset_x = -0.11;
+                        if let Some(point) = self.opening_choice().and_then(|opening| self.opening_nav.site.and_then(|i| opening.sites.get(i))).map(|site| site.coordinates) {
+                            self.opening_focus(point, 800.);
+                        }
+                    } else {
+                        draft.change_stage(draft.stage - 1);
+                    }
                 }
             }
-            Command::PrologueNext if !self.lobby_request && !self.opening_transition_active()
-                && self.prologue.as_ref().zip(self.opening_choice()).is_some_and(|(draft, opening)| draft.site_index(opening).is_some()) => {
-                self.enter_prologue_world();
+            Command::PrologueNext if self.lobby_page == Page::Prologue && !self.lobby_request && !self.opening_transition_active() => {
+                if let Some(draft) = &mut self.prologue {
+                    if !draft.confirm() { draft.change_stage(draft.stage + 1); }
+                    else if self.hud.reduce_opening_motion { self.enter_prologue_world(); }
+                    else { self.opening_nav.departure_cloud = Some(Instant::now()); }
+                }
             }
             Command::Load(slot) => {
                 self.lobby_request = true;

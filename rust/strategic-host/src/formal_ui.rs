@@ -1,8 +1,6 @@
 use crate::{skin1900::{self, palette}, overlay::Mesh, ui::{Action,CountryAction,CountryPanel,CountryView,Hit,Mode}, camera::Camera,
     world::{Admin,Polity,World}};
 pub(crate) mod compass;
-mod character_card;
-pub(crate) use character_card::CharacterCard;
 pub(crate) mod gameplay;
 pub(crate) mod system_glyphs;
 use serde::Deserialize;
@@ -164,7 +162,6 @@ pub struct WorkConfirmation {title:String,body:String}
 #[derive(Deserialize, serde::Serialize)]
 pub struct Character {
     #[serde(flatten)] profile: wwo_character_core::PersonView,
-    #[serde(default)] card: CharacterCard,
     settled_day: u32,
     #[serde(default)] location: Option<String>,
     #[serde(default)] in_transit: bool,
@@ -926,7 +923,6 @@ impl Display<'_> {
         } else {
             Self::hit(hits,[left-8.,top-17.,width+16.,51.],Command::Page(Page::Technology));
         }
-        self.draw_character_card(panels,art,text,hits);
         if !observer && self.page_rect().is_none_or(|[_,y,_,height]| y+height<h-168. || self.hud.page!=Page::Market) {
           for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
             let [cx,cy]=portrait_action_center(i,h);
@@ -935,7 +931,11 @@ impl Display<'_> {
             visual.tinted_sprite(art,key,[cx-19.,cy-21.,38.,42.],tint);
             Self::hit(hits,[cx-19.,cy-20.,38.,40.],Command::PortraitAction(i));
             if hover {
-                let label=if label=="商簿" {visual.choose(label,"Trade ledger")} else {label};
+                let label = match label {
+                    "商簿" => visual.choose(label, "Trade ledger"),
+                    "人物资料" => visual.choose(label, "Character record"),
+                    _ => label,
+                };
                 let width=(visual.width(label,0)+28.).max(64.);
                 skin1900::panel(panels,[156.,cy-17.,width,34.]);
                 visual.text(text,label,0,[170.,cy-13.],width-22.,palette().ivory);
@@ -1900,7 +1900,7 @@ pub(crate) fn portrait_actions(native:bool)->[(&'static str,&'static str,Command
     [("accounts","财务",Command::Page(Page::Finance)),
      if native { ("belongings","商簿",Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Commerce))) }
      else { ("belongings","持有物",Command::Page(Page::Property)) },
-     ("relations","关系与工作",Command::Page(Page::Relations))]
+     ("relations","人物资料",Command::Player)]
 }
 fn portrait_action_center(index:usize,height:f32)->[f32;2] {
     [12.+[23.,66.,109.][index],height-168.+[127.,135.,127.][index]]
@@ -1973,7 +1973,7 @@ mod centered_system_test {
         assert!(matches!(actions, [
             ("accounts",_,Command::Page(Page::Finance)),
             ("belongings","商簿",Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Commerce))),
-            ("relations",_,Command::Page(Page::Relations)),
+            ("relations",_,Command::Player),
         ]));
         assert!(matches!(portrait_actions(false)[1].2,Command::Page(Page::Property)));
         for height in [720.,1080.] {

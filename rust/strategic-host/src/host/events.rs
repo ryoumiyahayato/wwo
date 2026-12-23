@@ -466,7 +466,7 @@ impl Host {
             self.population_debug=None;
             // The just-built opening scene already references the resident rails.
             // Loads and world replacement still use their own transport network.
-            if had_session || !connected || self.lobby_page != lobby::Page::Selection {
+            if had_session || !connected || !matches!(self.lobby_page, lobby::Page::Selection | lobby::Page::Prologue) {
                 self.transport_scene = None;
             }
             self.select_transport(None);

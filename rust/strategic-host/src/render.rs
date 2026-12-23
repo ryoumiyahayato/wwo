@@ -4,7 +4,7 @@ use crate::city_models::{self, ActiveCityLoads, CityLoadMemory, MODULES};
 use crate::city_plan::PlanDraw;
 use crate::terrain_detail;
 mod relief;
-mod opening;
+pub(crate) mod opening;
 use crate::landscape::{Landscape,LandscapeCounts};
 use crate::hydrology::Rivers;
 use crate::flag_territory::PieceTexture;
@@ -175,7 +175,7 @@ pub struct Page {
     overview:Option<Box<Overview>>,
     group:wgpu::BindGroup,
     uniform:wgpu::Buffer,
-    ids:PoliticalIds,
+    ids:Arc<PoliticalIds>,
     water:Vec<u8>,
     pub bytes:usize,
     pub picking_only:bool,
@@ -661,9 +661,9 @@ pub struct Renderer {
     pub frame_acquire_ms:f64,
     models: ModelLayer,
     relief: relief::Relief,
-    cold_meshes: crate::glb_cold_loader::ColdMeshes,
+    cold_meshes: Arc<crate::glb_cold_loader::ColdMeshes>,
     cold_upload_ms: f64,
-    cold_shore: Option<wwo_map_lab::water_geometry::WaterGeometry>,
+    cold_shore: Option<Arc<wwo_map_lab::water_geometry::WaterGeometry>>,
     cold_scene: Option<crate::cold_scene::Scene>,
     city_plan: Option<CityPlanGpu>,
     survey_stencil: SurveyStencil,
@@ -1001,7 +1001,7 @@ struct GroundSurface {
     active_band:Option<usize>,
     district_offset:u64,
     road_bounds:Vec<[f64;4]>,
-    city_masks:Vec<crate::cold_scene::CityMask>,
+    city_masks:Arc<[crate::cold_scene::CityMask]>,
     water_pixels:wgpu::Buffer,
     water_raster:Option<WaterRaster>,
     loaded:bool,
@@ -1099,7 +1099,7 @@ impl GroundSurface {
         let city_water=Self::city_buffer(device,&initial);
         let water_pixels=water_pixels(device,4);
         let group=Self::bind(device,&layout,&repeat,&pbr_details,&landscape,&materials,&water,&water_pixels,&city_water);
-        Self{layout,group,repeat,landscape,pbr_details,materials,city_materials,water,city_water,city_source:city_geometry,survey_bounds,local_surveys,active_site:None,last_local:None,bands:Vec::new(),active_band:None,district_offset,road_bounds,city_masks,water_pixels,water_raster:None,loaded:false,custom_art:false}
+        Self{layout,group,repeat,landscape,pbr_details,materials,city_materials,water,city_water,city_source:city_geometry,survey_bounds,local_surveys,active_site:None,last_local:None,bands:Vec::new(),active_band:None,district_offset,road_bounds,city_masks:city_masks.into(),water_pixels,water_raster:None,loaded:false,custom_art:false}
     }
 
     fn city_buffer(device:&wgpu::Device,contents:&[u8])->wgpu::Buffer {
@@ -2484,32 +2484,22 @@ impl Renderer {
             return Ok(());
         }
         // A legacy map without QWG cannot prove a footprint is on land.
-        let Some(water) = self.cold_shore.as_ref() else { return Ok(()); };
-        let format = match &self.target {
-            RenderTarget::Window(_, config) => config.format,
-            RenderTarget::Offscreen(texture) => texture.format(),
-        };
-        let mut ground=crate::terrain::CityGround::default();
-        let scene = crate::cold_scene::Scene::startup_cold_upload(
-            &self.device, format, &self.cold_meshes, &self.landscape_shader, &self.relief.layout,
-            [&self.map_layout,&self.close_layout,&self.surface.layout], water, network, districts, places, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground,transport)?;
-        let indexing=Instant::now();
-        let (words,masks)=ground.encode()?;
-        if words.len()>crate::terrain::CITY_WORDS {return Err(io::Error::other("P77 surface capacity exceeded"));}
-        let layers=2+(masks.len()/(256*256*4)) as u32;
-        if layers>self.device.limits().max_texture_array_layers {return Err(io::Error::other("district layer limit"));}
+        let Some(build) = self.cold_build(places, base, tile, landmarks, elevation) else { return Ok(()); };
+        let prepared = build.run(network, districts, transport, &|_| Ok(()))?;
+        self.install_cold_scene(prepared, true);
+        Ok(())
+    }
+
+    fn install_cold_scene(&mut self, prepared: opening::PreparedScene, wait: bool) {
+        let opening::PreparedScene { scene, words, atlas, district_bytes, bands, encode_ms } = prepared;
         self.surface.last_local=None;
-        self.surface.bands=ground_bands::build(&words);
-        let mut art=std::mem::take(&mut self.scenario_pixels);
-        art.resize(256*256*4*2,0);
-        art.extend_from_slice(&masks);
-        let atlas=blocks::rgba(&self.device,&self.queue,[256,256,layers],&art);
-        self.district_bytes=masks.len()/if blocks::supported(&self.device){4}else{1};
+        self.surface.bands=bands;
+        self.scenario_pixels=Vec::new();
+        self.district_bytes=district_bytes;
         self.globe_textures[0]=atlas.create_view(&wgpu::TextureViewDescriptor{
             dimension:Some(wgpu::TextureViewDimension::D2Array),..Default::default()});
         self.globals=globe_group(&self.device,&self.map_layout,&self.view,&self.menu_sampler,
             &self.world_sampler,&self.palette,&self.globe_textures);
-        let encode_ms=indexing.elapsed().as_secs_f64()*1000.;
         let upload=Instant::now();
         let district=bytemuck::cast_slice(&words);
         let first=self.surface.district_offset as usize;
@@ -2522,15 +2512,20 @@ impl Renderer {
         } else if self.surface.city_water.size()==(16+self.surface.city_source.len()-first) as u64 {
             self.queue.write_buffer(&self.surface.city_water,16,district);
         }
-        // Only at cold start, before the scene is made visible.
+        // Direct world loads have no progress screen. Selection uses the final
+        // offscreen queue callback to cover this upload and all subsequent draws.
         let submitted=self.queue.submit([]);
-        let _=self.device.poll(wgpu::Maintain::WaitForSubmissionIndex(submitted));
-        eprintln!("P77 ground encode={encode_ms:.2} ms upload+fence={:.2} ms",upload.elapsed().as_secs_f64()*1000.);
+        if wait {
+            let _=self.device.poll(wgpu::Maintain::WaitForSubmissionIndex(submitted));
+            eprintln!("P77 ground encode={encode_ms:.2} ms upload+fence={:.2} ms",upload.elapsed().as_secs_f64()*1000.);
+        } else {
+            eprintln!("P77 ground encode={encode_ms:.2} ms upload submitted");
+        }
         self.near.target=None;
-        self.surface.city_masks=Vec::new();
+        self.surface.city_masks=Arc::default();
         self.cold_shore=None;
         self.cold_scene=Some(scene);
-        Ok(())
+        self.opening_done=None;
     }
 
     pub(crate) fn prepare_cold_instances(&mut self, camera: &Camera, size: [u32; 2], mode: crate::ui::Mode,
@@ -2877,7 +2872,7 @@ impl Renderer {
                 shader_time.as_secs_f64()*1000.,started.elapsed().as_secs_f64()*1000.);
         }
         Ok(Self{target,device,queue,warp_device_loss,gpu:format!("{} {:?}",info.name,info.backend),
-                cold_meshes, cold_upload_ms, cold_shore, cold_scene: None,
+                cold_meshes: Arc::new(cold_meshes), cold_upload_ms, cold_shore: cold_shore.map(Arc::new), cold_scene: None,
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
                 map_flag_bytes,scenario_pixels:layout_bytes.to_vec(),district_bytes:0,
                 frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,regional_upload:None,palette,flag_poses,svg_pages:None,suspended_flags:None,fallback,survey_arrays:Mutex::default(),
@@ -3821,7 +3816,7 @@ impl Renderer {
                 cover:textures[1].clone(),city:textures[2].clone(),resident:true,
             }));
         let city_layer=textures[2].take().map(|view|(view,city_bytes));
-        let page = Page { overview, group, uniform, ids: pixels.ids, water, bytes, city_layer,_survey_slot:survey_slot,survey_green,
+        let page = Page { overview, group, uniform, ids: Arc::new(pixels.ids), water, bytes, city_layer,_survey_slot:survey_slot,survey_green,
             picking_only:picking_only && (!tile.city || prefetched_city.is_some()), near_city:picking_only && tile.city,
             prefetched_city };
         PreparedMapPage { page, politics }

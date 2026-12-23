@@ -809,6 +809,7 @@ impl<'a> Plan<'a> {
         layouts: &mut BTreeMap<String, corridors::Layout>,
         owners: &BTreeMap<String, String>,
         districts: &BTreeMap<&str, (DVec3, f64)>,
+        report: Report<'_>,
     ) -> io::Result<()> {
         let station = self.catalog.get("railhead_1900")?;
         let mut heads: Vec<Geo> = Vec::new();
@@ -835,7 +836,10 @@ impl<'a> Plan<'a> {
                 pose.up.distance(radial(p)) * EARTH >= size.x.hypot(size.z) + 70.
             })
         };
-        for mut route in corridors::routes()? {
+        let routes = corridors::routes()?;
+        let total = routes.len();
+        for (index, mut route) in routes.into_iter().enumerate() {
+            batch(report, 29, 35, index, total)?;
             let end = *route.legs.last().unwrap().lon_lat.last().unwrap();
             let cities = [
                 owner_at(&route.ends[0], route.origin()),
@@ -1246,10 +1250,20 @@ impl<'a> Plan<'a> {
         Ok(totals)
     }
 
+    #[cfg(test)]
     pub(super) fn cities(
         &mut self,
         axes: &traffic::Axes,
         factories: impl Fn(Geo) -> u32,
+    ) -> io::Result<()> {
+        self.build_cities(axes, factories, &|_| Ok(()))
+    }
+
+    pub(super) fn build_cities(
+        &mut self,
+        axes: &traffic::Axes,
+        factories: impl Fn(Geo) -> u32,
+        report: Report<'_>,
     ) -> io::Result<()> {
         self.crossings = corridors::Crossings::read(self.catalog)?;
         let kyoto = [135.7681, 35.0116];
@@ -1264,7 +1278,9 @@ impl<'a> Plan<'a> {
             districts.push((anchors, 1, row.city_key.clone()));
             self.placed[0] += 1;
         }
-        for row in cities.into_iter().filter(|r| !supercity(&r.city_key)) {
+        let total = cities.len();
+        for (index, row) in cities.into_iter().filter(|r| !supercity(&r.city_key)).enumerate() {
+            batch(report, 21, 25, index, total)?;
             let anchor = [row.longitude.unwrap(), row.latitude.unwrap()];
             let tier = tier(row.population_value.unwrap());
             let key = landmark(&row.city_key);
@@ -1322,7 +1338,8 @@ impl<'a> Plan<'a> {
         let mut with_parks = 0;
         // Reserve table anchors before procedural infill, even where two
         // neighbouring city districts share the same rural fringe.
-        for (city, layout) in &layouts {
+        for (index, (city, layout)) in layouts.iter().enumerate() {
+            batch(report, 25, 29, index, layouts.len())?;
             let villages = self.hamlets(city, layout.anchor, layout)?;
             hamlets += villages;
             with_villages += usize::from(villages > 0);
@@ -1346,12 +1363,15 @@ impl<'a> Plan<'a> {
                 ),
             );
         }
-        self.approaches(&mut layouts, &owners, &radii)?;
+        self.approaches(&mut layouts, &owners, &radii, report)?;
+        report(35)?;
         self.walls = city_walls::reserve(self)?;
         for line in &self.walls {
             line.connect_gates(&mut layouts)?;
         }
-        for (anchors, tier, city) in districts {
+        let total = districts.len();
+        for (index, (anchors, tier, city)) in districts.into_iter().enumerate() {
+            batch(report, 36, 54, index, total)?;
             let layout = layouts.remove(&city).ok_or_else(|| invalid(&city))?;
             let plants = factories(anchors[0]);
             // Sample buildable plots with the same masks, siting and seed as
@@ -1378,7 +1398,9 @@ impl<'a> Plan<'a> {
                 row.id,
             )
         });
-        for row in opening_rows {
+        let total = opening_rows.len();
+        for (index, row) in opening_rows.into_iter().enumerate() {
+            batch(report, 54, 60, index, total)?;
             self.ensure_urban_anchor(
                 row.id,
                 row.coordinates,
@@ -1395,44 +1417,19 @@ impl<'a> Plan<'a> {
 
     pub(super) fn named_places(
         &mut self,
-        places: &[crate::world::Place],
+        targets: &mut [NamedPlace],
         axes: &traffic::Axes,
         factories: impl Fn(Geo) -> u32,
+        report: Report<'_>,
     ) -> io::Result<()> {
-        let mut targets: Vec<_> = places
-            .iter()
-            .filter(|place| {
-                !place.reference
-                    && crate::ui::active(
-                        crate::world::POLITICAL_OPENING_DATE,
-                        &place.from_date,
-                        &place.to_date,
-                    )
-                    && matches!(
-                        place.symbol.as_str(),
-                        "capital" | "city" | "town" | "settlement" | "admin_primary"
-                    )
-            })
-            .collect();
-        targets.sort_by_key(|place| {
-            (
-                place.symbol != "capital",
-                std::cmp::Reverse(place.city_population.unwrap_or(0)),
-                place.id.as_str(),
-            )
-        });
-        for place in targets {
-            let is_capital = place.symbol == "capital";
-            let is_major_symbol =
-                matches!(place.symbol.as_str(), "capital" | "city" | "admin_primary");
+        targets.sort_by(|a, b| b.capital.cmp(&a.capital)
+            .then_with(|| b.population.unwrap_or(0).cmp(&a.population.unwrap_or(0)))
+            .then_with(|| a.id.cmp(&b.id)));
+        for (index, place) in targets.iter().enumerate() {
+            batch(report, 60, 65, index, targets.len())?;
             self.ensure_urban_anchor(
-                &place.id,
-                place.coordinates,
-                place.city_population,
-                is_capital,
-                is_major_symbol,
-                axes,
-                &factories,
+                &place.id, place.coordinates, place.population, place.capital, place.major,
+                axes, &factories,
             )?;
         }
         Ok(())
