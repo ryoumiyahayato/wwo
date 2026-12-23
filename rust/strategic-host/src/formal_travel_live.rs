@@ -1015,7 +1015,7 @@ mod tests {
         assert!(partition_batches > 0);
         assert!(world.background_migrations().any(|batch| !earlier.contains(batch.source)));
         let totals_after_review = world.population_units().clone();
-        world.review_background_migration(&BTreeMap::new());
+        world.review_background_migration(&BTreeMap::new(), &BTreeMap::new());
         assert_eq!(world.population_units(), &totals_after_review);
         let migration_total = total(&world);
         let first = world.background_migrations().filter(|batch| !earlier.contains(batch.source)

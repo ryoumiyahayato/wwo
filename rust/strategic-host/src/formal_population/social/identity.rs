@@ -98,6 +98,20 @@ impl IdentityIndex {
     }
 }
 
+// Residual marginals remain explicitly imputed; they never establish a
+// person's allegiance, language or faith. Use the same origin-basis weights
+// for both reporting and grouped passenger transfers.
+fn origin_weights<'a>(index: &'a IdentityIndex, pool: &str, root: &str, axis: &str) -> Option<(&'static str, Bucket<'a>)> {
+    let local = index.rows.get(pool).and_then(|p| p.get(axis)).map(|r| &r.counts);
+    let donors = local.filter(|v| v.len() > 1)
+        .or_else(|| index.polity_counts.get(root).and_then(|p| p.get(axis)));
+    if let Some(counts) = donors.filter(|v| v.len() > 1) {
+        Some(("regional_identity_donor", counts.iter().map(|(k,&n)| (k.as_str(),n)).collect()))
+    } else {
+        area(root, axis).map(|group| ("regional_identity_context", BTreeMap::from([(group, 1)])))
+    }
+}
+
 fn insert<'a>(dim: &mut SocialDimension<'a>, classification: &'a str, label: &'a str, n: u64, imputed: bool) {
     if n == 0 { return; }
     *dim.by_classification.entry(classification).or_default().entry(label).or_default() += n;
@@ -114,6 +128,34 @@ fn distribute<'a>(dim: &mut SocialDimension<'a>, id: &'a str, n: u64, weights: &
 }
 
 impl Population {
+    // Freeze only the inferred *aggregate* still unrepresented in the mobile
+    // ledger. Otherwise an arrival without a direct census category would be
+    // silently re-labelled using the destination's regional donor instead.
+    pub(super) fn resolve_mobile_remainders(&mut self, pool: &str) {
+        let Some(opening) = self.opening.as_ref().filter(|o| o.version() >= 45) else { return; };
+        let n = self.resident_pool(pool).unwrap_or(0);
+        let root = self.parent_unit(pool).unwrap_or(pool);
+        let root = root.strip_prefix("opening_avatar:").unwrap_or(root);
+        let index = opening.social.identity.get_or_init(|| IdentityIndex::new(opening));
+        let Some(profile) = self.history.mobile_social.get(pool) else { return; };
+        let mut additions = Vec::new();
+        for axis in ["culture", "language", "religion"] {
+            let classified = profile[axis].values().flat_map(BTreeMap::values).sum::<u64>();
+            if classified >= n { continue; }
+            if let Some((class, weights)) = origin_weights(index, pool, root, axis) {
+                let shares = apportion(n - classified, &weights.values().copied().collect::<Vec<_>>());
+                let counts = weights.keys().zip(shares).filter(|(_, v)| *v > 0)
+                    .map(|(&name, v)| (name.to_owned(), v)).collect::<Counts>();
+                additions.push((axis, class, counts));
+            }
+        }
+        let profile = self.history.mobile_social.get_mut(pool).expect("existing mobile profile");
+        for (axis, class, counts) in additions {
+            let target = profile.get_mut(axis).expect("mobile axis").entry(class.to_owned()).or_default();
+            for (label, amount) in counts { *target.entry(label).or_default() += amount; }
+        }
+    }
+
     pub(super) fn canonical_identity<'a>(&'a self, unit: Option<&str>, total: u64, dims: &mut BTreeMap<&'a str, SocialDimension<'a>>) {
         let Some(opening) = self.opening.as_ref() else { return };
         if opening.version() < 45 { return; }
@@ -140,7 +182,8 @@ impl Population {
                     for (class, rows) in live {
                         for (raw, &n) in rows {
                             let n = n.min(left);
-                            insert(dim, class, label(axis, raw), n, class.contains("_scenario_"));
+                            insert(dim, class, label(axis, raw), n, class.contains("_scenario_")
+                                || matches!(class.as_str(), "regional_identity_donor" | "regional_identity_context"));
                             left -= n;
                         }
                     }
@@ -188,14 +231,8 @@ impl Population {
                     // A mix of measured categories for the same political unit
                     // can lend its proportions. A singleton or no observations
                     // cannot justify labelling every remaining person identically.
-                    let local = index.rows.get(pool).and_then(|p| p.get(axis)).map(|r| &r.counts);
-                    let donors = local.filter(|v| v.len() > 1)
-                        .or_else(|| index.polity_counts.get(root).and_then(|p| p.get(axis)));
-                    if let Some(counts) = donors.filter(|v| v.len() > 1) {
-                        let weights: Bucket = counts.iter().map(|(k,&n)| (k.as_str(),n)).collect();
-                        distribute(dim, "regional_identity_donor", left, &weights, true);
-                    } else if let Some(group) = area(root, axis) {
-                        insert(dim, "regional_identity_context", group, left, true);
+                    if let Some((class, weights)) = origin_weights(index, pool, root, axis) {
+                        distribute(dim, class, left, &weights, true);
                     }
                 }
             }

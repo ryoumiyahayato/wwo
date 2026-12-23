@@ -76,7 +76,7 @@ fn finality_ten_year_pool_base_preserves_ages_transfers_and_fixed_size() -> io::
 }
 
 #[test]
-fn daily_population_totals_track_only_changes_across_the_selected_scope() {
+fn daily_population_totals_track_world_gross_migrations_and_local_boundary_crossings() {
     use crate::formal_clock::MINUTES_PER_DAY;
 
     let mut population = opening();
@@ -92,7 +92,7 @@ fn daily_population_totals_track_only_changes_across_the_selected_scope() {
     assert_eq!(world.len(), 2);
     assert_eq!((world[0].population, world[0].births), (Some(13), 2));
     assert_eq!((world[1].population, world[1].net()), (Some(12), -1));
-    assert_eq!((world[1].immigration, world[1].emigration), (0, 0));
+    assert_eq!((world[1].immigration, world[1].emigration), (4, 4));
 
     let source = days(Some("a"));
     let destination = days(Some("b"));

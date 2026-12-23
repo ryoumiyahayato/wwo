@@ -236,7 +236,7 @@ impl InitialWorld {
         self.transport.prepare_merchant_trees(&origins);
         mark("prepare_bulk_trees");
         match slot {
-            2 => { self.prepare_migration_links(hour / 24 + 1); mark("prepare_migration_links"); }
+            2 => { self.prepare_migration_links(); mark("prepare_migration_links"); }
             4 => {
                 let mut midnight = self.clock;
                 midnight.advance_minutes(next_day_boundary(self.clock).unwrap() - self.clock.snapshot().total_minutes)?;
@@ -413,7 +413,7 @@ impl InitialWorld {
                 phase!("settle_banknotes", self.settle_banknotes())?;
                 mark("credit");
                 phase!("settle_population_development_day", self.settle_population_development_day(boundary, &inputs));
-                phase!("review_background_migration", self.review_background_migration(managed_population));
+                phase!("review_background_migration", self.review_background_migration(managed_population, &inputs));
                 mark("population_development");
                 phase!("plan_household_orders", self.plan_household_orders())?;
                 mark("plan_household_orders");

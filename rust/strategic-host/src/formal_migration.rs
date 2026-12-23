@@ -4,6 +4,13 @@ use crate::transport::{ModeSet, NodeCoverage, operations::Traffic};
 // Reviews rank aggregate candidate pools, not individual intentions. No
 // source is moved unless the existing household fare and seat booking succeeds.
 const REVIEW_DAYS: i64 = 30;
+
+// Keep the original review frequencies per residence, without forcing every
+// household in the world to wait for the same seventh or thirtieth midnight.
+fn review_slot(pool: &str, day: i64, interval: u64) -> bool {
+    let slot = pool.bytes().fold(0_u64, |slot, b| slot.wrapping_mul(31).wrapping_add(u64::from(b)));
+    slot % interval == day.rem_euclid(interval as i64) as u64
+}
 const MAX_BATCH_MEMBERS: u32 = 8;
 const FOOD_BURDEN_LIMIT: f64 = 0.5;
 const COMMUNITY_PRESSURE_TRIGGER: i32 = 200;
@@ -13,6 +20,7 @@ type CommunityPressure = BTreeMap<String, BTreeMap<String, u16>>;
 struct MigrationConditions {
     nutrition: f64,
     wage: f64,
+    employed_hours_share: Option<f64>,
     food_burden: Option<f64>,
     contested: bool,
     government: Option<String>,
@@ -601,7 +609,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn migration_conditions(&self, pool: &str) -> Option<MigrationConditions> {
+    fn migration_conditions(&self, pool: &str, inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>) -> Option<MigrationConditions> {
         let book = self.administrative_market_book.as_ref()?;
         let center = book.pool_markets.get(pool)?;
         let market = self.macro_economy.local.get(center)?;
@@ -644,31 +652,55 @@ impl InitialWorld {
         }
         let government = government_residents.into_iter()
             .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0))).map(|(owner, _)| owner);
-        Some(MigrationConditions { nutrition: market.nutrition.clamp(0., 1.), wage,
+        let employed_hours_share = inputs.get(center).and_then(|input|
+            (input.hours.is_finite() && input.hours > 0. && market.worked_hours.is_finite())
+                .then(|| (market.worked_hours / input.hours).clamp(0., 1.)));
+        Some(MigrationConditions { nutrition: market.nutrition.clamp(0., 1.), wage, employed_hours_share,
             food_burden, contested, government })
     }
 
     fn migration_links(&self) -> BTreeMap<String, BTreeSet<String>> {
-        let mut destinations: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let network = self.transport.network();
+        // Sea and rail junctions may have no census owner. Trace through those
+        // junctions until the next populated area, preserving direction. This
+        // nominates destinations only: the actual passenger service still has
+        // to quote every leg, charge the household and reserve physical seats.
+        let mut next = BTreeMap::<&str, Vec<&str>>::new();
+        let mut starts = BTreeMap::<&str, Vec<&str>>::new();
         for segment in network.segments() {
-            if !network.availability(&segment.id).is_some_and(|access| access.open) { continue; }
-            let Some((from, to)) = network.unit_at(&segment.from).zip(network.unit_at(&segment.to)) else { continue; };
-            destinations.entry(from.to_owned()).or_default().insert(to.to_owned());
-            if segment.bidirectional {
-                destinations.entry(to.to_owned()).or_default().insert(from.to_owned());
+            if !network.availability(&segment.id).is_some_and(|a| a.open && a.capacity_units > 0) { continue; }
+            for (from,to) in std::iter::once((&segment.from,&segment.to)).chain(
+                segment.bidirectional.then_some((&segment.to,&segment.from))) {
+                next.entry(from.as_str()).or_default().push(to);
+                if let Some(root) = network.unit_at(from) {
+                    starts.entry(root).or_default().push(to);
+                }
             }
         }
-        destinations
+        starts.into_iter().map(|(root, mut frontier)| {
+            let mut reached = BTreeSet::new();
+            let mut visited = BTreeSet::new();
+            while let Some(node) = frontier.pop() {
+                if !visited.insert(node) { continue; }
+                if let Some(area) = network.unit_at(node) {
+                    reached.insert(area.to_owned());
+                } else if let Some(legs) = next.get(node) {
+                    frontier.extend(legs.iter().copied());
+                }
+            }
+            (root.to_owned(), reached)
+        }).collect()
     }
 
-    pub(super) fn prepare_migration_links(&mut self, day: i64) {
-        if day % REVIEW_DAYS == 0 || day % 7 == 0 {
-            self.intraday.migration_links = Some((self.transport.network().availability_revision(), self.migration_links()));
+    pub(super) fn prepare_migration_links(&mut self) {
+        let revision = self.transport.network().availability_revision();
+        if self.intraday.migration_links.as_ref().is_none_or(|(old, _)| *old != revision) {
+            self.intraday.migration_links = Some((revision, self.migration_links()));
         }
     }
 
-    pub(super) fn review_background_migration(&mut self, externally_managed: &BTreeMap<String, u64>) {
+    pub(super) fn review_background_migration(&mut self, externally_managed: &BTreeMap<String, u64>,
+        inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>) {
         let now = self.clock.snapshot().total_minutes;
         let held: Vec<_> = self.migration.pending.iter().filter_map(|(source, row)| {
             let from = self.transport.held(row.reservation)?.to_owned();
@@ -698,12 +730,10 @@ impl InitialWorld {
             }
         }
 
-        let regular = self.clock.current_day() % REVIEW_DAYS == 0;
-        if !regular && self.clock.current_day() % 7 != 0 { return; }
+        let day = self.clock.current_day();
+        self.prepare_migration_links();
         use rayon::prelude::*;
-        let destinations = self.intraday.migration_links.take()
-            .filter(|(revision, _)| *revision == self.transport.network().availability_revision())
-            .map_or_else(|| self.migration_links(), |(_, links)| links);
+        let destinations = &self.intraday.migration_links.as_ref().expect("prepared routes").1;
         let roots = self.population.totals().keys().collect::<Vec<_>>();
         let units: BTreeMap<_, _> = roots.into_par_iter().map(|root| {
             (root.clone(), self.connected_migration_units(root))
@@ -712,15 +742,18 @@ impl InitialWorld {
         // Compute once per pool instead of scanning stock and sovereignty for
         // each source/destination pair.
         let conditions: BTreeMap<_, _> = units.values().flatten().filter_map(|pool| {
-            self.migration_conditions(pool).map(|current| (pool.as_str(), current))
+            self.migration_conditions(pool, inputs).map(|current| (pool.as_str(), current))
         }).collect();
-        let groups = destinations.into_iter().collect::<Vec<_>>();
+        let groups = destinations.iter().map(|(root, peers)| (root.clone(), peers.clone())).collect::<Vec<_>>();
         let ranked = groups.par_iter().map(|(source_root, neighbors)| {
             let mut targets = neighbors.clone();
             targets.insert(source_root.clone());
             let destinations: Vec<_> = targets.iter().filter_map(|root| units.get(root)).flatten().collect();
             units.get(source_root).into_iter().flatten().filter_map(|source| {
-                if self.migration.pending.contains_key(source) { return None; }
+                let regular = review_slot(source, day, REVIEW_DAYS as u64);
+                if (!regular && !review_slot(source, day, 7)) || self.migration.pending.contains_key(source) {
+                    return None;
+                }
                 let origin = conditions.get(source.as_str())?;
                 let hungry = displacement_review(origin.nutrition);
                 let expensive = origin.food_burden.is_some_and(|burden| burden >= FOOD_BURDEN_LIMIT);
@@ -744,10 +777,15 @@ impl InitialWorld {
                 if !regular && !displaced { return None; }
                 let source_station = self.migration_node(source);
                 let mut targets: Vec<_> = destinations.iter().copied().filter_map(|target| {
-                    if self.migration_node(target) == source_station
-                        || (!displaced && self.population.parent_unit(target) == Some(source_root.as_str())) { return None; }
+                    if self.migration_node(target) == source_station { return None; }
                     let current = conditions.get(target.as_str())?;
                     if current.contested { return None; }
+                    let employment_gain = origin.employed_hours_share.zip(current.employed_hours_share)
+                        .map_or(0., |(from, to)| to - from);
+                    // A better-utilised paid labour market is a pull even at
+                    // equal wages; unmeasured labour or unpaid jobs are not.
+                    let jobs_pull = employment_gain > 0. && current.wage > 0.
+                        && current.wage >= origin.wage && current.nutrition >= origin.nutrition;
                     let wage_pull = current.wage > origin.wage * 1.25
                         && current.nutrition >= origin.nutrition - 0.05;
                     let hunger_pull = hungry && current.nutrition > origin.nutrition + 0.1;
@@ -757,12 +795,12 @@ impl InitialWorld {
                         && current.nutrition >= origin.nutrition - 0.05;
                     let policy_change = local_pressure - pressure(current);
                     let policy_pull = policy_change >= COMMUNITY_PRESSURE_TRIGGER;
-                    if !(origin.contested || hunger_pull || prices_pull || policy_pull || regular && wage_pull) {
+                    if !(origin.contested || hunger_pull || prices_pull || policy_pull || regular && (wage_pull || jobs_pull)) {
                         return None;
                     }
                     let score = current.nutrition - origin.nutrition
                         + 0.5 * relative_improvement(origin.wage, current.wage)
-                        + 0.5 * food_savings + f64::from(policy_change) / 10_000.;
+                        + 0.5 * food_savings + employment_gain + f64::from(policy_change) / 10_000.;
                     Some((score, target))
                 }).collect();
                 targets.sort_by(|a,b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
@@ -813,8 +851,7 @@ impl InitialWorld {
                     let now = self.clock;
                     let candidates: Vec<_> = self.population.cohorts_in(source).filter_map(|(id, definition, _)| {
                         let available = self.migration_available(source, Some(id));
-                        ((displaced || definition.provenance == crate::formal_population::CohortProvenance::ModelAllocation
-                            && definition.age_bounds(now).is_some_and(|(min, _)| min >= 18))
+                        ((displaced || definition.age_bounds(now).is_some_and(|(min, _)| min >= 18))
                             && available > 0).then_some((id.clone(), available))
                     }).collect();
                     if let Some(index) = (self.clock.current_day() / REVIEW_DAYS).checked_rem(candidates.len() as i64) {
