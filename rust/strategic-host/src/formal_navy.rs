@@ -381,15 +381,11 @@ impl InitialWorld {
     }
     fn port_owner(&self, id: &str) -> Option<String> {
         let p = catalogue().ok()?.ports.get(id)?;
-        self.administrative_opening
-            .station_district(self.transport.network(), &p.transport_node_id)
-            .and_then(|d| {
-                self.administration()
-                    .get(d)?
-                    .controlling_government_org_id
-                    .clone()
-            })
-            .or_else(|| (!p.naval_government.is_empty()).then(|| p.naval_government.clone()))
+        if let Some(d) = self.administrative_opening.station_district(self.transport.network(), &p.transport_node_id) {
+            if self.administration().get(d).is_some_and(|row| row.contested) { return None; }
+            if let Some(controller) = self.supply_controller(d) { return Some(controller.to_owned()); }
+        }
+        (!p.naval_government.is_empty()).then(|| p.naval_government.clone())
     }
     fn naval_harbour_access(&self, owner: &str, port: &str) -> bool {
         self.port_owner(port).is_some_and(|controller| {

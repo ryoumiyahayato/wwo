@@ -193,7 +193,9 @@ impl MacroEconomy {
         crate::formal_macro::l1_split_ledger::mutation(Some(center), good,
             crate::formal_macro::l1_split_ledger::Kind::TradeIn, quantity as f64 / 1000.,
             local.goods[good].inventory);
-        local.goods.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
+        let received = local.goods.get_mut(good).unwrap();
+        received.manufactured_here = false;
+        received.inventory += quantity as f64 / 1000.;
         self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
         self.stock_revision += 1;
         Ok((quantity, amount))

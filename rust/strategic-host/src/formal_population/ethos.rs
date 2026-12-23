@@ -97,6 +97,10 @@ impl SocialTraitAxis {
         (Bp(Bp::NEUTRAL.get() - width), Bp(Bp::NEUTRAL.get() + width))
     }
 
+    pub(crate) fn above_upper_band(self, value: Bp) -> bool {
+        value > self.central_band().1
+    }
+
     fn band(self, value: Bp) -> i8 {
         let (lower, upper) = self.central_band();
         if value < lower { -1 } else if value > upper { 1 } else { 0 }

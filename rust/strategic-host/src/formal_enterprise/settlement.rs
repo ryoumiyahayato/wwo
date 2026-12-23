@@ -254,6 +254,8 @@ impl InitialWorld {
                 && !self.enterprises.equity.contains_key(&operator)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm)
                 && operator == plant.organization();
+            let delegated = !self.player_directs(&operator);
+            let union_shift = self.union_shift(&operator);
             let mut credit = self.finance.private_credit.sites.get_mut(&plant.organization());
             if let Some(state) = credit.as_ref() {
                 if !matches!(state.status, super::finance::private_credit::EnterpriseStatus::Operating
@@ -307,11 +309,16 @@ impl InitialWorld {
             let regular = ((*adults + documented) / crew).min(hours_limit);
             let private = !public.contains(&plant.account()) && !self.finance.auctions.state_owned(&firm);
             let base_bp = crisis.wage_bp(plant.district_id);
-            let wage_bp = if private && !stopped && !crisis.strikes(plant.district_id) {
+            let cash = self.ledger.default_account(operating_firm)
+                .filter(|b| b.account_id == plant.account()).map_or(0, |b| b.available);
+            let offer = if private && delegated && !stopped && resource.is_none() {
+                crisis.return_offer_floor(plant.district_id).and_then(|floor|
+                    private_distribution::return_offer(&self.macro_economy, plant, &center, crew, base_bp, floor, cash))
+            } else { None };
+            let wage_bp = if let Some(offer) = offer { offer }
+                else if private && !stopped && !crisis.strikes(plant.district_id) {
                 let capacity = self.enterprises.industry_restart_limits.get(&firm)
                     .copied().unwrap_or(capacity).min(capacity);
-                let cash = self.ledger.default_account(operating_firm)
-                    .filter(|b| b.account_id == plant.account()).map_or(0, |b| b.available);
                 private_distribution::bid(&self.macro_economy, plant, &center, crew,
                     base_bp, regular, capacity, recruiting, cash)
             } else { base_bp };
@@ -357,7 +364,12 @@ impl InitialWorld {
                     StopReason::ResourceLimit,
                 );
             }
-            if crisis.strikes(plant.district_id) { shift.limit(shift.batches / 2, StopReason::Strike); }
+            if crisis.strikes(plant.district_id) && offer.is_none() {
+                shift.limit(0, StopReason::Strike);
+            }
+            if let Some(s) = union_shift.filter(|s| s.striking > 0) {
+                shift.limit(s.batch_limit(crew as u64).unwrap_or(0).min(i64::MAX as u64) as i64, StopReason::Strike);
+            }
             if stopped { shift.batches = shift.batches.min(1); }
             let mut costs = Vec::new();
             let mut ready = false;

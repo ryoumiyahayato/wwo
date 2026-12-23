@@ -29,6 +29,7 @@ pub enum Shock {
     Drought,
     Flood,
     Frost,
+    WeakMonsoon,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -64,6 +65,29 @@ fn season(month: u32) -> Season {
     }
 }
 
+// The opening CRU grid encodes moisture and the first annual rainfall
+// harmonic (January = positive real, July = negative real). Use the observed
+// warm-season rain concentration, not a country label or latitude alone.
+// Missing/weak observations do not qualify for this additional shock.
+fn depends_on_monsoon([lon, lat]: [f64; 2], autumn: bool) -> bool {
+    if lat.abs() > 35.0 || (lat >= 0.) != autumn { return false; }
+    static NORMALS: std::sync::LazyLock<Vec<u8>> = std::sync::LazyLock::new(|| {
+        let data = zstd::stream::decode_all(&include_bytes!(
+            "../../../data/resource-geography/cru-cl-2.rgba.zst"
+        )[..]).expect("invalid climate normals");
+        assert_eq!(data.len(), 720 * 360 * 4);
+        data
+    });
+    let x = (((lon + 180.) * 2.).floor() as i32).rem_euclid(720) as usize;
+    let y = (((90. - lat) * 2.).floor() as i32).clamp(0, 359) as usize;
+    let i = 4 * (y * 720 + x);
+    let [moisture, _, real, imag] = [NORMALS[i], NORMALS[i+1], NORMALS[i+2], NORMALS[i+3]];
+    // Project onto the July/August rainy season (January/February south).
+    // A near-uniform rainfall year, arid site, or winter-wet coast is excluded.
+    let phase = (2 * i32::from(real) - 255) * 97 + (2 * i32::from(imag) - 255) * 26;
+    moisture >= 85 && (if autumn { -phase } else { phase }) >= 255 * 30
+}
+
 // Each five-degree cell and harvest has its own PCG32 sequence. No mutable
 // stream crosses a district, a worker thread, or a save boundary.
 fn weather([lon, lat]: [f64; 2], year: i64, autumn: bool) -> (Shock, u32) {
@@ -86,6 +110,7 @@ fn weather([lon, lat]: [f64; 2], year: i64, autumn: bool) -> (Shock, u32) {
         700..1300 => Shock::Flood,
         1300..1700 if lat.abs() >= 23.5 => Shock::Frost,
         1700..2200 if lat.abs() >= 50.0 => Shock::Frost,
+        2200..3100 if depends_on_monsoon([lon, lat], autumn) => Shock::WeakMonsoon,
         _ => Shock::None,
     };
     let normal = 9200 + draw() % 1601;

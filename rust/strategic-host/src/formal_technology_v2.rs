@@ -132,6 +132,19 @@ impl InitialWorld {
             .then_some(row)
     }
 
+    /// An arsenal contract belongs to a local producer, never to every army
+    /// after a global announcement. The paid factory conversion remains mandatory.
+    pub(super) fn arsenal_pattern_eligible(&self, org: &str, field: bool) -> bool {
+        let Some(holder)=self.organization(org) else {return false};
+        let country=self.sources.place_polity(&holder.place).map_or(holder.unit.as_str(), |p|p.id.as_str());
+        let list=countries(&self.sources).map(|(i,id)|(id,i)).collect::<BTreeMap<_,_>>();
+        let site=self.technology_site_at(&holder.place,country,&list).map(|(_,s)|s);
+        let has=|tech: &str| self.technology_v2.state.blueprints().knowledge_eligibility(org,country,tech)
+            .is_ok_and(|v|v.may_adopt()) || site.is_some_and(|s|self.technology_v2.state.diffusion().eligible(s,tech))
+            || self.technology_known_by(org,tech,self.clock.current_day());
+        has("metric_standards") && (!field || has("abrasive_wheels") && has("machine_tools"))
+    }
+
     fn technology_site_at(&self, place: &str, polity: &str,
         lookup: &BTreeMap<&str, u16>,
     ) -> Option<(AdminId, Site)> {

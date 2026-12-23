@@ -1641,7 +1641,7 @@ fn valid_kind(kind: &str, regional: bool) -> bool {
     matches!(kind, "inheritance" | "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale")
         || regional && matches!(kind, "producer_receipts" | "cohort_migration" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
-            | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"
+            | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "imperial_remittance" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"
             | "crisis_relief" | "crisis_enforcement" | "crisis_charter" | "production_subsidy"
             | "bank_capital" | "bank_deposit" | "bank_withdrawal" | "private_loan_interest" | "bill_discount_interest" | "bank_rescue" | "bank_liquidation" | "bank_equity_return" | "estate_equity_return")
 }

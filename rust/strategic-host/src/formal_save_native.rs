@@ -522,7 +522,7 @@ impl WorldBootstrap {
         for row in world.macro_economy.shipment_rows().chain(world.macro_economy.last_arrivals())
             .chain(world.macro_economy.settled_cargo()) {
             if row.carriage.as_ref().and_then(|c| c.import_duties.as_ref()).is_some_and(|dues|
-                dues.iter().any(|(government, _)| world.political_organization(government).is_none()))
+                dues.iter().any(|(government, _)| !world.recognized_fiscal_owner(government)))
             {
                 return Err(invalid("unknown government in import duty terms"));
             }

@@ -131,6 +131,45 @@ impl BackgroundWages {
         })
     }
 
+    /// An eight-hour industrial shift valued only at cleared receipts for these
+    /// worksites. Unpaid hours count in the denominator. A market mining wage
+    /// can be located only when the catchment has one source of that mineral.
+    pub(super) fn paid_industrial_shift(&self, minute: i64, sites: &BTreeSet<String>,
+        minerals: &BTreeSet<String>) -> Option<i64> {
+        let since = minute - 7 * crate::formal_clock::MINUTES_PER_DAY;
+        let matches = |s: &Source| match s.kind {
+            WorkKind::Factory => sites.contains(&s.operation),
+            WorkKind::Mine => minerals.contains(s.operation.strip_prefix("direct:").unwrap_or(&s.operation)),
+            _ => false,
+        };
+        let mut hours = 0_f64;
+        let mut cents = 0_i128;
+        let mut counted = BTreeSet::new();
+        for (&when, rows) in self.accruals.range((since + 1)..=minute) {
+            for row in rows.iter().filter(|r| matches(&r.source)) {
+                hours += row.worked_hours;
+                // A private hiring premium is a distinct cleared wage transfer.
+                if row.source.kind == WorkKind::Factory && counted.insert((when, row.source.operation.as_str())) {
+                    let key = format!("private-wage:{}:{when}", row.source.operation);
+                    if let Some(receipt) = self.private_payments.get(&key) {
+                        cents += i128::from(receipt.paid);
+                    }
+                }
+            }
+        }
+        if hours <= 0. { return None; }
+        for r in self.remittances.iter().rev().take_while(|r| r.minute > since) {
+            for a in r.allocations.iter().filter(|a| a.work_minute > since) {
+                if self.accruals.get(&a.work_minute).and_then(|rs| rs.get(a.row))
+                    .is_some_and(|work| matches(&work.source)) {
+                    cents += a.amount.into_iter().map(i128::from).sum::<i128>();
+                }
+            }
+        }
+        // Hours are physical fractional hours; costs and comparisons remain cents.
+        Some((cents * 8 / (hours.ceil() as i128).max(1)).min(i128::from(i64::MAX)) as i64)
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         self.accruals.is_empty() && self.remittances.is_empty() && self.private_payments.is_empty()
             && self.fractional.is_empty()

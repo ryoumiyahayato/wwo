@@ -52,6 +52,11 @@ impl InitialWorld {
                 || row.signal.indicators.npl_bp > 10_000
                 || row.signal.indicators.radical_bp > 10_000
                 || row.signal.indicators.concentration_bp > 10_000
+                || row.signal.indicators.labor_ration_centimes.is_some_and(|amount| {
+                    row.signal.kind != CrisisKind::GeneralStrike
+                        || row.signal.leader.is_none()
+                        || !(1..=crate::formal_ledger::MAX_AMOUNT).contains(&amount)
+                })
                 || !row.signal.stressed
             {
                 return Err(bad());

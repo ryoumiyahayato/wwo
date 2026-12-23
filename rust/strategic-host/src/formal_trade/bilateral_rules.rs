@@ -40,8 +40,21 @@ impl TariffTable {
 
 /// The formal treaty journal still owns formal embargoes and agreements.
 /// Historical commercial instruments add specific, directional clauses.
+#[derive(serde::Deserialize)]
+struct PreferenceBand { from_day: i64, until_day: i64, numerator: u16, denominator: u16 }
+
+#[derive(serde::Deserialize)]
+struct ImperialSchedule { origin: String, destination: String, goods: [String; 2], rates: Vec<PreferenceBand> }
+
+fn imperial_schedule() -> &'static ImperialSchedule {
+    static SCHEDULE: std::sync::OnceLock<ImperialSchedule> = std::sync::OnceLock::new();
+    SCHEDULE.get_or_init(|| serde_json::from_str(include_str!(
+        "../../../../data/diplomacy_v2/imperial_preferences_1900.json")).expect("invalid imperial tariff schedule"))
+}
+
 #[derive(Default)]
 struct CommercialRules {
+    preference: Option<(String, String, u16, u16)>,
     instruments: Option<Ledger>,
     polity: BTreeMap<String, String>,
     pairs: BTreeMap<String, BTreeMap<String, BilateralStatus>>,
@@ -102,7 +115,18 @@ impl CommercialRules {
                 }
             }
         }
-        Self { instruments, polity, pairs, goods_bans }
+        let historical = imperial_schedule();
+        let preference = (|| {
+            let origin = world.government_scaffold_for_polity(&historical.origin)?;
+            let target = world.government_scaffold_for_polity(&historical.destination)?;
+            if world.fiscal_subject(&target.organization)?.1.anchor != origin.anchor
+                || !world.diplomatic_actor(&origin.organization) { return None; }
+            let day = world.clock.current_day();
+            let band = historical.rates.iter().find(|r| (r.from_day..r.until_day).contains(&day)
+                && r.numerator > 0 && r.denominator >= r.numerator)?;
+            Some((origin.organization.clone(), target.organization.clone(), band.numerator, band.denominator))
+        })();
+        Self { instruments, polity, pairs, goods_bans, preference }
     }
 
     fn banned(&self, exporter: &str, importer: &str, good: &str) -> bool {
@@ -193,9 +217,18 @@ impl BilateralTradeRules {
     pub(super) fn treaty_duty_schedule(&self, source: &CustomsEndpoint, destination: &CustomsEndpoint,
         domestic: bool, good: Option<&str>,
     ) -> Option<TreatyDutySchedule> {
-        if self.commercial.pairs.is_empty() { return None; }
-        destination.treaty_schedule(source, domestic, |importer, exporter, base|
-            self.commercial.rate(importer, exporter, good, base))
+        if self.commercial.pairs.is_empty() && self.commercial.preference.is_none() { return None; }
+        let qualified = good.and_then(|id| imperial_schedule().goods.iter().position(|g| g == id))
+            .is_some_and(|index| source.local_fabrics[index]);
+        destination.treaty_schedule(source, domestic, |importer, exporter, base| {
+            let ordinary = self.commercial.rate(importer, exporter, good, base);
+            if let Some((seller, buyer, n, d)) = &self.commercial.preference {
+                if qualified && seller == exporter && buyer == importer {
+                    return ordinary.min((u32::from(base) * u32::from(*n) / u32::from(*d)) as u16);
+                }
+            }
+            ordinary
+        })
     }
 
     pub(super) fn assess_duty(&self, source: &CustomsEndpoint, destination: &CustomsEndpoint,
@@ -214,7 +247,7 @@ impl InitialWorld {
         }
         if policy.is_empty() { return policy; }
         for (place, &district) in &self.administrative_opening.places {
-            if let Some(owner) = self.administration().get(district).and_then(|r| r.controlling_government_org_id.as_deref()) {
+            if let Some(owner) = self.supply_controller(district) {
                 policy.owners.insert(place.clone(), vec![owner.into()]);
                 // A quoted route uses the operational node, including city aliases.
                 // Keep its actual controller instead of falling back to the whole country.

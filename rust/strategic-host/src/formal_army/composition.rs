@@ -143,6 +143,7 @@ impl InitialWorld {
             return Err(invalid("reinforcement needs controlled recruiting and receiving districts"));
         }
         a.strength.checked_add(members).ok_or_else(||invalid("reinforcement overflow"))?;
+        let issue=self.reinforce_issue(id,deployed,members)?;
         let pool = a.pool.clone();
         let response = u128::from(self.recruitment_response_bp(owner, a.district));
         let mut needed = members;
@@ -167,6 +168,7 @@ impl InitialWorld {
             for (cohort,take,reserved) in assignments {
                 self.service.enlist_cohort(&self.population, &pool, &cohort, target.clone(),take,reserved,true)?;
             }
+            if let Some(issue)=issue {self.issue_muster_stock(owner,deployed,id,issue);}
             return self.join_reinforcements(id, members);
         }
 
@@ -202,6 +204,9 @@ impl InitialWorld {
             self.transport.finish(reservation);
             return Err(err);
         }
+        // Hold the kit with the actual receiving unit. If the passengers
+        // cannot join it the kit stays there, still available to a later intake.
+        if let Some(issue)=issue {self.issue_muster_stock(owner,deployed,id,issue);}
         self.armies.troop_transits.insert(reservation, TroopTransit {
             army: id.into(), owner: owner.into(), pool, from, to, district: deployed, members: seats,
         });
@@ -242,6 +247,7 @@ impl InitialWorld {
                 return Err(invalid("reinforcement passenger roster does not match booked seats"));
             }
             let joins = arrived && self.armies.units.get(&row.army).is_some_and(|a| a.strength > 0
+                && self.formation_stock_ready(&row.army,u64::from(row.members))
                 && a.government == row.owner && a.pool == row.pool && a.destination.is_none()
                 && !self.armies.engaged(&row.army) && !self.army_unavailable_for_land(&row.army)
                 && a.strength.checked_add(u64::from(row.members)).is_some()

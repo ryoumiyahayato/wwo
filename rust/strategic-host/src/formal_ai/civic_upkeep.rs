@@ -42,9 +42,9 @@ impl InitialWorld {
         let Some(book) = self.administrative_market_book() else { return Ok(()); };
         let allowed = owners.iter().collect::<BTreeSet<_>>();
         let payers = area.districts.iter().filter_map(|&district| {
-            let state = self.administration().get(district).filter(|s| !s.contested)?;
-            let owner = state.controlling_government_org_id.as_ref().filter(|o| allowed.contains(*o))?;
-            Some((district, owner.clone()))
+            self.administration().get(district).filter(|s| !s.contested)?;
+            let owner = self.fiscal_district_owner(district)?.to_owned();
+            allowed.contains(&owner).then_some((district, owner))
         }).collect::<BTreeMap<_, _>>();
         let mut places = BTreeMap::<String, BTreeMap<String, Residents>>::new();
         for (center, node) in book.nodes.iter().filter(|(_, n)| n.unit == area.unit) {
@@ -95,6 +95,27 @@ impl InitialWorld {
                 )?;
                 // Unspent service appropriation cannot be reused by another housing market.
                 remaining -= housing_paid;
+                // The sponsor pays the local building-material supplier directly against the
+                // outstanding physical requirement; no grant cheque or replacement stock is created.
+                let sponsor = self.administrative_market_book().and_then(|book| book.nodes.get(&center))
+                    .and_then(|n| {
+                        let mut districts = n.population.district_residents.keys();
+                        let first = *districts.next()?;
+                        let (child, parent) = self.imperial_district(first)?;
+                        (child.organization == owner && districts.all(|&d| self.imperial_district(d)
+                            .is_some_and(|(other,_)| other.anchor == child.anchor))).then(|| parent.organization.clone())
+                    });
+                if let Some(parent) = sponsor.filter(|p| !self.player_directs(p)) {
+                    let gap = HOUSING_GOODS.map(|g| self.macro_economy.civic_upkeep_at(&center, &owner)
+                        .and_then(|r| r.unfilled_milli(g, true)).map_or(0, |(_, unfunded)| unfunded));
+                    if gap.iter().any(|&n| n > 0) {
+                        let cap = self.civic_appropriation(&parent);
+                        if cap > 0 {
+                            self.macro_economy.settle_civic_upkeep(&mut self.ledger, &center, &parent, now,
+                                [cap, 0], gap, [0; 9])?;
+                        }
+                    }
+                }
             }
         }
         Ok(())
@@ -117,7 +138,7 @@ impl InitialWorld {
                 shares.values().sum::<i64>().max(1) as u128)
         } else {
             (area.districts.iter().filter(|&&id| self.administration().get(id).is_some_and(|state| {
-                !state.contested && state.controlling_government_org_id.as_deref() == Some(owner)
+                !state.contested && self.fiscal_district_owner(id) == Some(owner)
             })).count() as u128, area.districts.len() as u128)
         };
         let network = self.transport.network();
@@ -127,7 +148,7 @@ impl InitialWorld {
         for node in network.nodes().filter(|n| n.kind == NodeKind::City && network.unit_at(&n.id) == Some(area.unit.as_str())) {
             if let Some(&district) = self.administrative_opening.places.get(&node.id) {
                 if self.administration().get(district).is_some_and(|s| !s.contested
-                    && s.controlling_government_org_id.as_deref() == Some(owner)) { located += 1; }
+                    && self.fiscal_district_owner(district) == Some(owner)) { located += 1; }
             } else { unlocated += 1; }
         }
         // Mobile forces' administrative supply workloads follow their own

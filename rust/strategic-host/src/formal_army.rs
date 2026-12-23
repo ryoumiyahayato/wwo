@@ -34,6 +34,8 @@ pub use player_service::{ArmyDirective, ArmyPosture, SupplyPriority, ArmyBargain
 mod composition;
 #[path = "formal_army/ordnance.rs"]
 mod ordnance;
+#[path = "formal_army/rearm.rs"]
+mod rearm;
 #[path = "formal_army/rations.rs"]
 mod rations;
 pub use rations::{RationIssue, RationLot};
@@ -120,6 +122,8 @@ pub(super) struct ArmyBook {
     desertions: Vec<Desertion>,
     #[serde(default)]
     war: exhaustion::WarBook,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    local_arsenals: BTreeMap<String, BTreeMap<AdminId, rearm::Arsenal>>,
     #[serde(default)]
     depots: BTreeMap<String, BTreeMap<String, i64>>,
     #[serde(default, skip_serializing_if = "battlefield_salvage::SalvageBook::is_empty")]
@@ -384,6 +388,7 @@ impl InitialWorld {
             ));
         }
         let pool = pool.to_owned();
+        let issue = self.muster_issue(owner, district, members)?;
         let point = self
             .place_coordinates(place)
             .ok_or_else(|| invalid("recruiting place has no grid position"))?;
@@ -452,6 +457,7 @@ impl InitialWorld {
                 destination: None,
             },
         );
+        if let Some(issue) = issue { self.issue_muster_stock(owner, district, id, issue); }
         self.administrative_market_book = None;
         Ok(())
     }
