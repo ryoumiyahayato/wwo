@@ -384,7 +384,15 @@ impl InitialWorld {
     }
     // Opening processors start without cash and carry two weeks of materials.
     // A domestic consortium needs a paid subscription before it can lend.
+    pub(in crate::formal_bootstrap) fn capitalize_opening_banks(&mut self) -> io::Result<()> {
+        self.subscribe_domestic_banks(0,true)
+    }
+
     pub(super) fn capitalize_first_banks(&mut self, day: i64) -> io::Result<()> {
+        self.subscribe_domestic_banks(day,false)
+    }
+
+    fn subscribe_domestic_banks(&mut self, day: i64, opening: bool) -> io::Result<()> {
         let mut groups = BTreeMap::new();
         for org in self.organizations().filter(|o| o.kind == OrganizationKind::Conglomerate) {
             if !self.player_directs(&org.id) && !self.private_credit().banks.contains_key(&org.id) {
@@ -409,7 +417,13 @@ impl InitialWorld {
             let Some(balance) = self.ledger.bond_investor(firm) else { continue };
             let earnings = self.ledger.operating_result(balance.account_id, day - 13);
             // Same cash and earnings ceilings as the AI consortium review.
-            let capital = (balance.available / 8).min(earnings.clamp(0, 100_000) as i64 / 4);
+            let capital = if opening {
+                let Some(book) = &self.administrative_market_book else {continue};
+                let national = &self.macro_economy.markets()[&plant.polity].id;
+                let center = book.plant_market(plant,national).unwrap_or(national);
+                let operating = plant.opening_working_target(&self.macro_economy,center)?;
+                (balance.available - operating).max(0).min(operating/8)
+            } else { (balance.available / 8).min(earnings.clamp(0, 100_000) as i64 / 4) };
             if capital >= 1_000 {
                 let candidate = (capital, firm.clone());
                 let best = subscribers.entry(plant.polity.clone()).or_default();

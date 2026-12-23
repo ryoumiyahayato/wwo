@@ -8,6 +8,7 @@ use crate::formal_bootstrap::market_stability_soak as soak;
 #[cfg(test)]
 pub(crate) mod l1_split_ledger;
 mod catalog;
+pub(crate) mod opening_money;
 pub mod warehouse;
 mod settlement;
 mod purchase_budget;
@@ -295,6 +296,9 @@ pub struct Market {
     pub commodities: BTreeMap<String, CommodityState>,
     pub gold_reserve_units: f64,
     convertible: Redeemable,
+    // Deterministically rebuilt from the frozen market roster, not a balance.
+    opening_metal_ceiling: i64,
+    historical_money: bool,
     pub(crate) currency_specie: i64,
     import_specie: Redeemable,
     staple_cash: i64,
@@ -420,6 +424,7 @@ pub(crate) struct Cargo<'a> {
 
 impl MacroEconomy {
     pub(crate) fn initialize(inputs: Arc<MarketInputs>, population: &BTreeMap<String, u64>) -> Self {
+        let ceilings = opening_money::metal_ceilings(&inputs, population);
         let mut markets = BTreeMap::new();
         for (unit, country) in &inputs.countries {
             let population = population[unit];
@@ -431,6 +436,8 @@ impl MacroEconomy {
                     inventory, price_centimes: commodity.base_price_centimes, ..Default::default()
                 })
             }).collect();
+            // Frozen legacy WWOB anchor; fresh circulation and its separate metal backing
+            // are denominated once at world opening, never by treating this index as cash.
             let confidence = (country.confidence as f64 / BASIS_POINTS as f64).max(0.1);
             let gold_reserve_units = (population as f64 * country.income as f64 * confidence / 1_000_000.0).max(1.0);
             // One day's imported goods float out of the existing seven-day
@@ -443,6 +450,7 @@ impl MacroEconomy {
                 commodities,
                 gold_reserve_units,
                 convertible: Redeemable(gold_reserve_units.floor() as i64),
+                opening_metal_ceiling: ceilings[unit], historical_money: false,
                 currency_specie: 0,
                 import_specie: Redeemable(imports),
                 staple_cash: 0,
@@ -1942,6 +1950,10 @@ impl Market {
                 return Err(invalid("saved market price is outside the simulation range"));
             }
         }
+        if let Some(version) = lookup(row, "money_stock_version") {
+            if integer(version)? != 1 { return Err(invalid("unknown opening money stock")); }
+            self.apply_metal_ceiling();
+        }
         self.gold_reserve_units = nonnegative(row, "gold_reserve_units")?;
         // Older saves do not carry the provenance of their statistical float.
         // It is still working capital, never a fresh issuance entitlement.
@@ -2012,7 +2024,8 @@ impl Market {
             ("trade_balance_centimes", typed_int(self.trade_balance_centimes)),
             ("tariff_revenue_centimes", typed_int(self.tariff_revenue_centimes)),
             ("last_settlement_hour", typed_int(hour)),
-        ].into_iter().chain((self.currency_specie > 0).then(|| ("currency_specie", typed_int(self.currency_specie)))))
+        ].into_iter().chain((self.currency_specie > 0).then(|| ("currency_specie", typed_int(self.currency_specie))))
+            .chain(self.historical_money.then(|| ("money_stock_version", typed_int(1)))))
     }
 }
 
