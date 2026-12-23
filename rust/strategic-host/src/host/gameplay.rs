@@ -145,7 +145,8 @@ impl Host {
             || self.native_session_active() && self.hud.desk.modal.get(), |w| self.hud.desk.pending(w).is_some())
     }
     pub(super) fn hud_clock_hit(&self) -> bool {
-        !(self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != Drawer::Closed
+        self.floating_at(self.cursor).is_none()
+            && !(self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != Drawer::Closed
             && crate::lobby::contains(self.hud.drawer_bounds(self.size),self.cursor)))
             && formal_ui::clock_hit(self.cursor,self.size[0],self.state.session.as_ref(),self.hud.mechanical.angle)
     }

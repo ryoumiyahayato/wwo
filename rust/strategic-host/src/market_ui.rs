@@ -33,6 +33,15 @@ pub struct MarketSite {
 }
 #[derive(Deserialize)]
 struct EnterpriseOffer {name:String,price:i64,stock:i64,affordable:bool}
+pub(crate) fn panel_kind(market: Option<&Market>) -> crate::ui::floating::Kind {
+    use crate::ui::floating::Kind;
+    match market.map(|m|m.scope.as_str()) {
+        Some("international") => Kind::International,
+        Some("regional") => Kind::Regional,
+        _ => Kind::Page(crate::formal_ui::Page::Market),
+    }
+}
+
 impl Market {
     pub fn matching_sites<'a>(&'a self, query:&str) -> impl Iterator<Item=(usize,&'a MarketSite)> + 'a {
         let query=query.trim().to_lowercase();

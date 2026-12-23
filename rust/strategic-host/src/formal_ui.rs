@@ -672,8 +672,27 @@ pub struct Hud {
     pub map_style_theme:crate::interface::MapStyleTheme,
 }
 impl Hud {
+    pub(crate) fn drawer_kind(&self) -> crate::ui::floating::Kind {
+        use crate::ui::floating::Kind;
+        match self.desk.drawer {
+            gameplay::Drawer::Region(_) => Kind::Drawer,
+            drawer => Kind::Desk(drawer),
+        }
+    }
+    pub(crate) fn page_kind(&self,session:Option<&Session>)->crate::ui::floating::Kind {
+        if self.page==Page::Market {
+            return crate::market_ui::panel_kind(session.and_then(|s|s.market.as_ref()));
+        }
+        crate::ui::floating::Kind::Page(self.page)
+    }
+    pub(crate) fn menu_kind(&self)->crate::ui::floating::Kind {
+        crate::ui::floating::Kind::Menu(match self.menu {
+            Menu::Overwrite(_)=>Menu::Overwrite(0),
+            menu=>menu,
+        })
+    }
     pub(crate) fn drawer_bounds(&self, size: [u32;2]) -> [f32;4] {
-        self.floating.bounds(crate::ui::floating::Kind::Drawer,size,gameplay::drawer_rect(size))
+        self.floating.bounds(self.drawer_kind(),size,gameplay::drawer_rect(size))
     }
     pub(crate) fn country_bounds(&self, country: CountryPanel, size: [u32;2]) -> [f32;4] {
         self.floating.bounds(crate::ui::floating::Kind::Country,size,country.rect(size))
@@ -909,6 +928,7 @@ impl Display<'_> {
             self.player_flag(flags,hits);
         } else if let Some(slot)=self.flags {
             flags.flag_wave([14.,22.,88.,44.], slot, 1., 255.);
+            if self.population_debug { hits.push(Hit {area: [14.,22.,88.,44.], action: Action::DeskSurface}); }
         }
         if self.hud.menu==Menu::None && clock_hit(self.cursor,self.size[0],self.session,self.hud.mechanical.angle) && self.hud.clock_drag.is_none() {
             let hint=visual.choose("拖动指针调节速度 · 顶端暂停，向下加快 · 空格开始或暂停",
@@ -922,10 +942,11 @@ impl Display<'_> {
         let [left,top,width,_]=self.history_rect();
         if observer {
             let title = visual.choose("观察者 · 只读", "Observer · Read only");
-            let subtitle = visual.choose("F6 市场  /  F7 人口", "F6 Markets  /  F7 Population");
+            let subtitle = visual.choose("世界运行总控台  ·  F6 / F7", "World dashboard  ·  F6 / F7");
             let width = visual.width(subtitle, 0).max(visual.width(title, 0)) + 26.;
             let x = if self.flags.is_some() { 110. } else { 12. };
             skin1900::panel(panels,[x,14.,width,54.]);
+            if self.population_debug { hits.push(Hit {area: [x,14.,width,54.], action: Action::DeskSurface}); }
             visual.text(text,title,0,[x+13.,20.],width-24.,palette().ivory);
             visual.text(text,subtitle,0,[x+13.,42.],width-24.,palette().muted);
         } else {
@@ -1002,6 +1023,9 @@ impl Display<'_> {
         }
         self.map_search(panels,text,hits,search);
         skin1900::panel(panels,[right-width-5.,h-height-10.,width+10.,height+6.]);
+        if self.population_debug {
+            hits.push(Hit {area: [right-width-5.,h-height-10.,width+10.,height+6.], action: Action::DeskSurface});
+        }
         let right_line=|label:&str|right-visual.width(label,0).min(width-16.)-9.;
         visual.text(text,version,0,[right_line(version),h-66.],width-16.,palette().ivory);
         visual.text(text,label,0,[right_line(label),h-86.],width-16.,palette().muted);
@@ -1015,7 +1039,9 @@ impl Display<'_> {
             let width = (w - 32.).min(960.);
             let x = (w - width) * 0.5;
             let lines = visual.wrapped_lines_raw(self.feedback, 0, width - 24., 1.);
-            skin1900::panel(panels, [x, 90., width, 14. + 22. * lines.len() as f32]);
+            let notice = [x, 90., width, 14. + 22. * lines.len() as f32];
+            skin1900::panel(panels, notice);
+            if self.population_debug { hits.push(Hit {area: notice, action: Action::DeskSurface}); }
             for (row, line) in lines.iter().enumerate() {
                 visual.text_raw(text, line, 0, [x + 12., 96. + 22. * row as f32], width - 24., palette().ivory);
             }
@@ -1025,7 +1051,9 @@ impl Display<'_> {
         if count>0 && self.hud.menu==Menu::None {
             let x=left.max((w-680.)*0.5);
             let width=(w-clock_radius(w)-x-24.).min(680.);
-            skin1900::panel(panels,[x,59.,width,12.+20.*count as f32]);
+            let notice = [x,59.,width,12.+20.*count as f32];
+            skin1900::panel(panels,notice);
+            if self.population_debug { hits.push(Hit {area: notice, action: Action::DeskSurface}); }
             for (row,line) in feedback.into_iter().flatten().enumerate() {
                 visual.text(text,line,0,[x+12.,66.+20.*row as f32],width-24.,palette().ivory);
             }
@@ -1056,6 +1084,12 @@ impl Display<'_> {
                 self.row(panels,text,hits,[w-280.,h-114.,87.,25.],"结束训练",Some(Action::Hud(Command::Training("end"))),false);
             }
         }
+    }
+
+    pub(crate) fn draw_page(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, hits:&mut Vec<Hit>) {
+        if let Some(area) = self.page_rect() {
+            hits.push(Hit { area, action: Action::Floating(self.hud.page_kind(self.session)) });
+        }
         match self.hud.page {
             Page::Map=>(),
             Page::Finance=>self.finance(panels,art,text,hits),
@@ -1066,25 +1100,35 @@ impl Display<'_> {
             Page::Relations=>self.relations(panels,text,hits),
             Page::Property=>self.property(panels,art,text,hits),
         }
+    }
+
+    pub(crate) fn draw_country(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, flags:&mut Mesh, hits:&mut Vec<Hit>) {
         if let Some((world,country,flag))=self.country {
+            hits.push(Hit { area: self.hud.country_bounds(country,self.size),
+                action: Action::Floating(crate::ui::floating::Kind::Country) });
             self.country(world,country,flag,panels,art,text,flags,hits);
         }
     }
 
-    pub(crate) fn floating_menu(&self,panels:&mut Mesh,text:&mut Mesh,hits:&mut Vec<Hit>){
+    pub(crate) fn floating_menu(&self,layers:&mut Vec<(Mesh,crate::ui::Ink)>,hits:&mut Vec<Hit>){
+        use crate::ui::Ink;
         let size=self.size.map(|v|v as f32);
         let center=((size[1]+16.)*0.5).max(190.);
         if self.hud.messages {
-            hits.push(Hit{area:message_rect(size,center),action:Action::DeskSurface});
-            self.messages(panels,text,hits,center);
+            let (mut surface,mut text)=(Mesh::default(),Mesh::default());
+            self.messages(&mut surface,&mut text,hits,center);
+            layers.extend([(surface,Ink::Solid),(text,Ink::HudText)]);
         }
         if self.hud.menu!=Menu::None {
-            hits.push(Hit{area:menu_rect(self.hud,self.size),action:Action::DeskSurface});
-            self.menu(panels,text,hits);
+            let (mut surface,mut text)=(Mesh::default(),Mesh::default());
+            self.menu(&mut surface,&mut text,hits);
+            layers.extend([(surface,Ink::Solid),(text,Ink::HudText)]);
         }
     }
 
-    pub(crate) fn diagnostics(&self,m:&mut Mesh,t:&mut Mesh,left:f32,right:f32){
+    pub(crate) fn diagnostics(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,left:f32,right:f32,
+        finish:&mut impl FnMut(&mut Mesh,&mut Mesh)){
+        use crate::ui::floating::Kind;
         if self.hud.page!=Page::Map || self.hud.menu!=Menu::None{return;}
         let [w,h]=self.size.map(|v|v as f32);
         if self.debug.is_none() && !self.resource_warnings.is_empty() {
@@ -1125,13 +1169,18 @@ impl Display<'_> {
         } else { (12., width) };
         let lines=right_rows.iter().flat_map(|row|self.skin.wrapped_lines_raw(row,0,width-14.,1.)).collect::<Vec<_>>();
         let build_lines=left_rows.iter().flat_map(|row|self.skin.wrapped_lines_raw(row,0,left_width-14.,1.)).collect::<Vec<_>>();
-        for (x,y,span,bottom,rows) in [(left_x,left,left_width,h-173.,build_lines.as_slice()),(right_x,right,width,h-90.,lines.as_slice())] {
+        for (kind,x,y,span,bottom,rows) in [(Kind::BuildInfo,left_x,left,left_width,h-173.,build_lines.as_slice()),
+            (Kind::RendererInfo,right_x,right,width,h-90.,lines.as_slice())] {
+            let y=y.min(bottom-46.);
             let count=(((bottom-y-12.)/17.).floor().max(0.) as usize).min(rows.len());
             if count<2 {continue;}
-            skin1900::panel(m,[x,y,span,12.+count as f32*17.]);
+            let area @ [x,y,_,_]=self.hud.floating.bounds(kind,self.size,[x,y,span,12.+count as f32*17.]);
+            hits.push(Hit{area,action:Action::Floating(kind)});
+            skin1900::panel(m,area);
             for (i,row) in rows.iter().take(count).enumerate(){
                 self.skin.text_raw(t,row,0,[x+7.,y+5.+i as f32*17.],span-14.,if i==0{palette().ivory}else{palette().muted});
             }
+            finish(m,t);
         }
     }
 
@@ -1354,25 +1403,19 @@ impl Display<'_> {
         skin1900::panel(m,a);
         let [px,py,pw,ph]=status_plaque(self.size);
         let crest_x=x+w*0.5-97.;
-        if self.session.is_none_or(|s|s.observer) || crest_x>=px+pw || y-49.>=py+ph {
+        if y>=49. && (self.session.is_none_or(|s|s.observer) || crest_x>=px+pw || y-49.>=py+ph) {
             self.skin.sprite(art,crest,[crest_x,y-49.,194.,55.]);
         }
         skin1900::rule(m,x+20.,y+52.,w-40.);
         self.center(t,title,1,[x+w*0.5,y+12.],w-118.,palette().ivory);
         close_button(m, hits, [x + w - 25., y + 14.], Action::Hud(Command::Page(Page::Map)));
     }
-    pub fn page_rect(&self)->Option<[f32;4]>{page_rect(self.hud,self.size)}
+    pub fn page_rect(&self)->Option<[f32;4]>{page_rect(self.hud,self.size,self.session)}
     fn relations(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>){
-        let Some([x,y,w,max_height])=self.page_rect() else{return;};
+        let Some([x,y,w,height])=self.page_rect() else{return;};
         let say=|zh,en|self.skin.choose(zh,en);
         let view=self.session.and_then(|session|session.relations.as_ref());
         let selected=view.and_then(|view|view.rows.iter().find(|row|row.id==view.selected));
-        let height=match view {
-            Some(_) if selected.is_some()=>max_height,
-            Some(view) if matches!(view.drawer.as_str(),"relations"|"local")=>max_height.min(202.+(view.rows.len() as f32*34.).max(24.)),
-            Some(view) if view.drawer=="work"=>max_height,
-            _=>190.,
-        };
         skin1900::panel(m,[x,y,w,height]);
         skin1900::rule(m,x+20.,y+44.,w-40.);
         let selected_name=selected.map(|row| names::entity_or("civic_organizations", &row.id, &row.label, self.skin.english()));
@@ -1731,7 +1774,9 @@ impl Display<'_> {
     }
     fn messages(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,center:f32){
         let [w,h]=self.size.map(|v|v as f32);
-        let a @ [x,y,width,height]=message_rect([w,h],center);
+        let kind=crate::ui::floating::Kind::Messages;
+        let a @ [x,y,width,height]=self.hud.floating.bounds(kind,self.size,message_rect([w,h],center));
+        hits.push(Hit{area:a,action:Action::Floating(kind)});
         let p=palette();
         let left=x+23.;
         let span=width-46.;
@@ -1808,6 +1853,7 @@ impl Display<'_> {
         if menu.modal(){
             m.rect(0.,0.,w,h,[0,0,0,130]);hits.clear();
         }
+        hits.push(Hit{area,action:Action::Floating(self.hud.menu_kind())});
         skin1900::panel(m,area);
         let title=match menu{
             Menu::System=>"系统菜单",Menu::Save=>"保存",Menu::Load=>"加载",
@@ -1943,9 +1989,9 @@ pub fn portrait_action_hit(index:usize,height:f32,[x,y]:[f64;2])->bool {
     let [cx,cy]=portrait_action_center(index,height);
     (x-f64::from(cx)).hypot(y-f64::from(cy))<=19.
 }
-pub fn page_rect(hud:&Hud,size:[u32;2])->Option<[f32;4]>{
+pub fn page_rect(hud:&Hud,size:[u32;2],session:Option<&Session>)->Option<[f32;4]>{
     let [w,h]=size.map(|v|v as f32);
-    match hud.page {
+    let rect=match hud.page {
         Page::Map=>None,
         Page::Finance=>{let a=(w-155.).min(900.);Some([(w-a)*0.5,106.,a,(h-150.).min(420.)])}
         Page::Character=>{let a=(w-155.).min(820.);Some([(w-a)*0.5,106.,a,(h-142.).min(460.)])}
@@ -1962,24 +2008,32 @@ pub fn page_rect(hud:&Hud,size:[u32;2])->Option<[f32;4]>{
         Page::Relations=>{
             let width=(w-clock_radius(w)-36.).min(900.);
             let right=((w+width)*0.5).min(w-clock_radius(w)-12.);
-            Some([right-width,106.,width,(h-144.).min(560.)])
+            let max_height=(h-144.).min(560.);
+            let height=match session.and_then(|s|s.relations.as_ref()) {
+                Some(v) if v.drawer=="work" || v.rows.iter().any(|r|r.id==v.selected)=>max_height,
+                Some(v) if matches!(v.drawer.as_str(),"relations"|"local")=>max_height.min(202.+(v.rows.len() as f32*34.).max(24.)),
+                _=>190.,
+            };
+            Some([right-width,106.,width,height])
         }
         Page::Market=>{
             let height=(h-154.).min(535.);
             Some([18.,((h-height)*0.5).max(64.),(w*0.46).min(580.),height])
         }
-    }
+    }?;
+    Some(hud.floating.bounds(hud.page_kind(session),size,rect))
 }
 pub fn menu_rect(hud:&Hud,size:[u32;2])->[f32;4]{
     let [w,h]=size.map(|v|v as f32);
-    match hud.menu {
+    let rect=match hud.menu {
         Menu::System=>[(w-320.)*0.5,(h-312.)*0.5,320.,312.],
         Menu::Settings=>crate::lobby::settings_rect(size),
         Menu::Save|Menu::Load=>[(w-500.)*0.5,(h-408.)*0.5,500.,408.],
         Menu::Overwrite(_)=>[(w-430.)*0.5,(h-130.)*0.5,430.,130.],
         Menu::Departure=>[(w-440.)*0.5,(h-150.)*0.5,440.,150.],
         Menu::None=>[0.;4],
-    }
+    };
+    hud.floating.bounds(hud.menu_kind(),size,rect)
 }
 #[cfg(test)]
 mod centered_system_test {

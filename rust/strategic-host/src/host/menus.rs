@@ -919,7 +919,10 @@ impl Host {
     }
 
     pub(super) fn scroll_resources(&mut self, point: [f64; 2], steps: f64) -> bool {
-        if self.resources_available() && self.resources.scroll_categories(self.size,point,steps) {
+        let [x,y,_,_]=crate::resource_map::panel_bounds(&self.hud,self.size);
+        let [ox,oy,_,_]=crate::resource_map::bounds(self.size);
+        let local=[point[0]+f64::from(ox-x),point[1]+f64::from(oy-y)];
+        if self.resources_available() && self.resources.scroll_categories(self.size,local,steps) {
             self.dirty = true;
             return true;
         }

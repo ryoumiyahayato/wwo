@@ -1,4 +1,4 @@
-//! F7 only. The existing panel frame owns both charts; rendering reads only the
+//! The dashboard frame owns both charts; rendering reads only the
 //! published report. Hover selects a recorded day, never an interpolated value.
 use super::*;
 use std::f64::consts::TAU;

@@ -278,7 +278,6 @@ impl Display<'_> {
         let event = desk.pending(world);
         desk.modal.set(event.is_some());
         if let Some(event) = event {
-            hits.push(Hit { area:[-1.,-1.,0.,0.], action: Action::DeskSurface });
             self.event_dialog(world,event,m,t,hits);
             return;
         }
@@ -424,7 +423,7 @@ impl Display<'_> {
         let margin=if register {w*0.09} else {22.};
         let left=x+margin;
         let width=w-2.*margin;
-        hits.push(Hit { area:[-1.,-1.,0.,0.], action: Action::DeskSurface });
+        hits.push(Hit { area, action: Action::Floating(self.hud.drawer_kind()) });
         skin1900::panel(m,area);
         self.center(t,title,1,[x+w*0.5,y+21.],w-114.,p.ivory);
         // Keep the control inside the strip excluded from dragging by ui::floating.

@@ -140,11 +140,17 @@ impl Layer {
         self.hits.clear();
     }
 
-    pub fn append_panel(&self, journal: &mut Vec<(Mesh, Ink)>) {
-        if self.panel.is_none() { return; }
+    pub fn append_panel(&mut self, journal: &mut Vec<(Mesh, Ink)>, hud: &crate::formal_ui::Hud,
+        size: [u32;2], hits: &mut Vec<crate::ui::Hit>) {
+        let Some([_,_,w,h])=self.panel else { return; };
+        let kind=crate::ui::floating::Kind::Staff;
+        let area=hud.floating.bounds(kind,size,[16.,84.,w,h]);
+        self.panel=Some(area);
+        hits.push(crate::ui::Hit{area,action:crate::ui::Action::Floating(kind)});
         for (layer, ink) in &self.panel_layers {
             let mut mesh = Mesh::default();
             mesh.append(layer);
+            crate::ui::floating::shift(&mut mesh.vertices,[area[0]-16.,area[1]-84.]);
             journal.push((mesh, *ink));
         }
     }

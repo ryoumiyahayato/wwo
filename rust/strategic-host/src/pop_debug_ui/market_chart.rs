@@ -256,6 +256,14 @@ fn row_at([x, y, w, h]: [f32; 4], p: [f64; 2], scroll: usize, len: usize) -> Opt
 }
 
 impl Panel {
+    pub(super) fn reset_market_scope(&mut self) {
+        let section = self.market.section;
+        self.open_scope(Scope::World);
+        if !matches!(section, MarketSection::Local | MarketSection::Domestic | MarketSection::Ranking) {
+            self.market.section = section;
+        }
+    }
+
     fn open_scope(&mut self, scope: Scope) {
         self.market.chart.scope = scope;
         self.market.chart.rows.take();

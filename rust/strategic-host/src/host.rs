@@ -1311,8 +1311,11 @@ impl Host {
         let flag_index = if self.in_lobby() {
             Some(self.lobby_country)
         } else if self.observing() {
-            observer_flag_polity(self.population_debug.as_ref().and_then(|panel| panel.observer_polity),
-                self.country_click.as_ref(), self.selected)
+            if let Some(panel) = &self.population_debug {
+                panel.observer_polity
+            } else {
+                observer_flag_polity(None, self.country_click.as_ref(), self.selected)
+            }
         } else {
             self.player_polity()
         };
@@ -1430,15 +1433,16 @@ impl Host {
         let seconds=self.started.elapsed().as_secs_f32();
         let ui_start=crate::map_timing::timer();
         let (mut meshes,hits)=if let Some(stage) = &self.selection_warmup {
-            (formal.loading_screen(self.menu_themes.aspect, seconds, stage.progress(&self.skin)), Vec::new())
+            (Vec::from(formal.loading_screen(self.menu_themes.aspect, seconds, stage.progress(&self.skin))), Vec::new())
         }else if flying {
-            (std::array::from_fn(|_| (overlay::Mesh::default(), ui::Ink::Solid)), Vec::new())
+            (vec![(overlay::Mesh::default(), ui::Ink::Solid)], Vec::new())
         }else if loading {
-            (lobby::cloud_cover(self.size,1.,lobby::CLOUD_HOLD),Vec::new())
+            (Vec::from(lobby::cloud_cover(self.size,1.,lobby::CLOUD_HOLD)),Vec::new())
         }else if self.in_lobby(){
-            formal.lobby(&self.world,self.state.lobby.as_ref(),self.lobby_page,self.lobby_country,self.lobby_request,&self.country_directory,self.prologue.as_ref(),
+            let (layers, hits) = formal.lobby(&self.world,self.state.lobby.as_ref(),self.lobby_page,self.lobby_country,self.lobby_request,&self.country_directory,self.prologue.as_ref(),
                 lobby::SelectionView { navigation: &self.opening_nav, camera: &self.camera, visuals: &self.visuals, world: &self.world },
-                &self.menu_themes)
+                &self.menu_themes);
+            (Vec::from(layers), hits)
         }else{ui::compose(&self.world,&self.atlas,Ui{
             mode:self.mode,date:&date,camera:&self.camera,size:self.size,selected:self.selected,gameplay_visible:self.gameplay_visible(),admin:&admin,
             details:self.details,country:self.country,
@@ -1531,53 +1535,53 @@ impl Host {
             if let Some(map)=&mut self.published_map { map.staff=None; }
         }
         let staff_layers=journal.len();
-        self.staff_map.append_panel(&mut journal);
+        self.staff_map.append_panel(&mut journal,&self.hud,self.size,&mut hits);
         // Batch the floating panel after underlying labels, flags and clock art.
         // Modal pages already have an exclusive pass in ui::compose.
         if !loading && !self.in_lobby() && !self.hud.menu.modal()
             && (self.hud.messages || self.hud.menu!=HudMenu::None) {
-            let (mut surface,mut text)=(crate::overlay::Mesh::default(),crate::overlay::Mesh::default());
-            formal.floating_menu(&mut surface,&mut text,&mut hits);
-            journal.extend([(surface,ui::Ink::Solid),(text,ui::Ink::HudText)]);
+            formal.floating_menu(&mut journal,&mut hits);
         }
         if !loading && !self.in_lobby() && self.gameplay_visible() {
             let drawer = self.hud.desk.drawer;
             use formal_ui::gameplay::Drawer;
-            let previous = self.published_desk.as_ref();
-            let same = previous.is_some_and(|(page, size, ..)| *page == drawer && *size == self.size);
-            let switching = previous.is_some_and(|(page, ..)| *page != drawer && *page != Drawer::Closed)
-                && !matches!(drawer, Drawer::Closed | Drawer::Region(_));
-            if written_world.is_none() && (same || switching || self.hud.desk.modal.get()) {
-                if let Some((.., published)) = previous {
-                    if same || self.hud.desk.modal.get() {
-                        hits.extend_from_slice(published);
-                    } else {
-                        // The visible rows still describe the previous selection.
-                        hits.push(ui::Hit { area: [-1., -1., 0., 0.], action: ui::Action::DeskSurface });
+            let same = self.published_desk.as_ref().is_some_and(|(page, size, _, published)| {
+                *page == drawer && *size == self.size && (drawer == Drawer::Closed ||
+                    published.iter().any(|hit|matches!(hit.action,Action::Floating(_))
+                        && hit.area==self.hud.drawer_bounds(self.size)))
+            });
+            if written_world.is_none() && (same || self.hud.desk.modal.get()) {
+                if let Some((_, _, layers, published)) = &mut self.published_desk {
+                    // An event can still be dragged while the simulation owns the world.
+                    if self.hud.desk.modal.get() {
+                        hits.clear();
+                        let kind=ui::floating::Kind::Event;
+                        if let Some(old)=published.iter().find(|h|matches!(h.action,Action::Floating(ui::floating::Kind::Event))).map(|h|h.area) {
+                            let area=self.hud.floating.bounds(kind,self.size,old);
+                            let delta=[area[0]-old[0],area[1]-old[1]];
+                            for (mesh,_) in layers {ui::floating::shift(&mut mesh.vertices,delta);}
+                            for hit in published.iter_mut() {hit.area[0]+=delta[0]; hit.area[1]+=delta[1];}
+                        }
                     }
+                    hits.extend_from_slice(published);
                 }
             } else if written_world.is_none() && drawer == Drawer::Closed {
                 self.published_desk = None;
             } else {
-                let start = hits.len();
+                let mut desk_hits=Vec::new();
                 let (mut surface,mut text)=(crate::overlay::Mesh::default(),crate::overlay::Mesh::default());
                 if let Some(world) = written_world {
-                    formal.gameplay(&self.world,world,&self.thematic,&mut surface,&mut text,&mut hits);
+                    formal.gameplay(&self.world,world,&self.thematic,&mut surface,&mut text,&mut desk_hits);
                 } else {
-                    formal.pending_drawer(&self.world, &mut surface, &mut text, &mut hits);
+                    formal.pending_drawer(&self.world, &mut surface, &mut text, &mut desk_hits);
                 }
+                if self.hud.desk.modal.get() {hits.clear();}
+                hits.extend_from_slice(&desk_hits);
                 self.published_desk = Some((drawer, self.size,
-                    vec![(surface,ui::Ink::Solid),(text,ui::Ink::HudText)], hits[start..].to_vec()));
+                    vec![(surface,ui::Ink::Solid),(text,ui::Ink::HudText)], desk_hits));
             }
         } else {
             self.published_desk = None;
-        }
-        if let Some(panel)=self.population_debug.as_ref().filter(|_|!loading&&!self.in_lobby()) {
-            let (layers,text)=meshes.split_at_mut(12);
-            let _draw = wwo_map_lab::runtime_perf::span(if panel.page == pop_debug_ui::Page::Market {
-                "ui_f6_draw"
-            } else { "ui_f7_draw" });
-            panel.draw(self.size,&self.skin,&mut layers[11].0,&mut text[0].0,written_world);
         }
         if let Some((_,status))=&self.screenshot_status {
             let [w,h]=self.size.map(|n|n as f32);let width=(w-48.).min(940.);let x=(w-width)*0.5;
@@ -1755,6 +1759,14 @@ impl Host {
             || self.velocity[0].hypot(self.velocity[1])>9. || self.last_camera_input.is_some_and(|t|now.saturating_duration_since(t)<Duration::from_millis(180));
         let render_time = wwo_map_lab::runtime_perf::span("wgpu_render");
         if let Some((_, _, layers, _)) = &self.published_desk { journal.extend(layers.iter().map(|(mesh, ink)| (crate::overlay::Mesh { vertices: mesh.vertices.clone(), indices: mesh.indices.clone() }, *ink))); }
+        if let Some(panel)=self.population_debug.as_ref().filter(|_|!loading&&!in_lobby) {
+            let _draw = wwo_map_lab::runtime_perf::span(if panel.page == pop_debug_ui::Page::Market {
+                "ui_f6_draw"
+            } else { "ui_f7_draw" });
+            let (mut surface,mut text)=(overlay::Mesh::default(),overlay::Mesh::default());
+            panel.draw_placed(self.size,&self.skin,&self.hud,&mut surface,&mut text,written_world);
+            journal.extend([(surface,ui::Ink::Solid),(text,ui::Ink::HudText)]);
+        }
         let rendered = renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
             (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,moving,now),None,timing_frame)?;
         drop(render_time);

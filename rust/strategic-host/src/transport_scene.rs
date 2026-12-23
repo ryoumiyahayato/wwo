@@ -8,7 +8,7 @@ use crate::{
     map_markers,
     overlay::Mesh,
     transport_ui::ObjectId,
-    ui::{Layers, Mode},
+    ui::Mode,
 };
 use glam::{DVec3, Vec2};
 use serde::Deserialize;
@@ -1079,14 +1079,14 @@ impl TransportScene {
         cursor: [f64; 2],
         size: [u32; 2],
         world: &wwo_map_lab::formal_bootstrap::InitialWorld,
-        meshes: &mut Layers,
+        meshes: &mut [(Mesh, crate::ui::Ink)],
     ) {
         let network = world.transport();
         if self.visible.is_empty() {
             return;
         }
         // Map panels use a solid surface; text uses the HUD glyph atlas.
-        let [(marks, crate::ui::Ink::Solid), _, _, _, _, _, _, (panel, crate::ui::Ink::Solid), _, _, _, _, (text, crate::ui::Ink::HudText)] = meshes
+        let [(marks, crate::ui::Ink::Solid), _, _, _, _, _, _, (panel, crate::ui::Ink::Solid), _, _, _, _, (text, crate::ui::Ink::HudText), ..] = meshes
             else { return; };
         let mut lines = Vec::new();
         let nearby = self.nearest_terminal(cursor);

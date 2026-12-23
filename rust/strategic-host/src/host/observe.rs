@@ -241,11 +241,12 @@ impl Host {
         let polity = self.camera.vector(point, self.size)
             .and_then(|v| self.object_at(camera::geographic(v)).0)
             .map(Object::Polity);
-        self.population_location(polity);
+        if polity.is_some() { self.population_location(polity); }
     }
 
     pub(super) fn scroll_population_debug(&mut self, point:[f64;2], steps:f64)->bool {
-        let Some(panel)=self.population_debug.as_mut().filter(|panel|panel.contains(self.size,point)) else{return false;};
+        let Some(panel) = &mut self.population_debug else { return false };
+        if !pop_debug_ui::placement(&self.hud, self.size).contains(point) { return false; }
         panel.scroll_by(-(steps.signum() as isize)*3);
         self.dirty=true;
         true

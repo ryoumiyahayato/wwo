@@ -439,8 +439,13 @@ impl Logistics {
         }
     }
 
-    pub(crate) fn legend(&self, formal:&crate::formal_ui::Display<'_>, panels:&mut Mesh, text:&mut Mesh) {
+    pub(crate) fn legend(&self, formal:&crate::formal_ui::Display<'_>, panels:&mut Mesh, text:&mut Mesh,
+        hits:&mut Vec<crate::ui::Hit>) {
         if self.data.is_none() || logistics_opacity(formal.camera.mpp) <= 0.01 { return; }
+        let kind=crate::ui::floating::Kind::LogisticsLegend;
+        let area=formal.hud.floating.bounds(kind,formal.size,[15.,116.,240.,96.]);
+        hits.push(crate::ui::Hit{area,action:crate::ui::Action::Floating(kind)});
+        let (fill_start,text_start)=(panels.vertices.len(),text.vertices.len());
         let single = self.source.as_ref().is_some_and(|s|s.good.is_some());
         let style = crate::skin1900::palette();
         crate::skin1900::panel(panels,[15.,116.,240.,96.]);
@@ -462,6 +467,9 @@ impl Logistics {
             let scale=(width/(formal.skin.width(label,0)+1.)).min(0.88);
             formal.skin.text_scaled(text,label,0,[x+12.,183.,width],style.ivory,scale,false);
         }
+        let delta=[area[0]-15.,area[1]-116.];
+        crate::ui::floating::shift(&mut panels.vertices[fill_start..],delta);
+        crate::ui::floating::shift(&mut text.vertices[text_start..],delta);
     }
 }
 

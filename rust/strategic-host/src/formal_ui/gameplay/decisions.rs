@@ -126,9 +126,10 @@ impl Display<'_> {
             lines = layout(scale);
         }
         let h = height(&lines, scale);
-        let x = (sw - width) * 0.5;
-        let y = (sh - h) * 0.5;
+        let kind = crate::ui::floating::Kind::Event;
+        let area @ [x,y,_,_] = self.hud.floating.bounds(kind,self.size,[(sw-width)*0.5,(sh-h)*0.5,width,h]);
         hits.clear();
+        hits.push(Hit { area, action: Action::Floating(kind) });
         skin1900::panel(m, [x, y, width, h]);
         skin1900::rule(m, x + 24., y + 41., width - 48.);
         self.skin.text(

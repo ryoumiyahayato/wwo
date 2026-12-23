@@ -737,7 +737,7 @@ pub struct Renderer {
     instrument_view:wgpu::BindGroup,
     screen:wgpu::BindGroup,
     screen_size:wgpu::Buffer,
-    meshes:[MeshBuffers;28],
+    meshes:Vec<MeshBuffers>,
 }
 
 pub struct BattleFrame<'a> {
@@ -2845,7 +2845,7 @@ impl Renderer {
                 .embedded("rust/strategic-host/src/globe.wgsl + rust/strategic-host/src/landscape.wgsl + rust/strategic-host/src/hud.wgsl")
                 .with_record(info.name.clone()).into_io());
         }
-        let meshes=std::array::from_fn(|_|MeshBuffers::new(&device,256,256));
+        let meshes=Vec::new();
         let relief=relief::Relief::new(&device,format,&globe_shader,[&glob,&close_layout,&surface.layout]);
         let mut models=ModelLayer::new(&device,format,&surface,&relief.grid,events);
         let shader_time=shader_start.elapsed();
@@ -3909,7 +3909,7 @@ impl Renderer {
     }
 
     pub fn render(&mut self, view:&View,base:&Page,pages:&[(&Page,&Tile,[u32;4],f32)],
-                  meshes:&crate::ui::Layers,journal:&[(Mesh,Ink)],fade:Option<&crate::ui::Layers>,seconds:f32,show_map:bool,capture:Option<&Path>,models:&[VisibleModel],
+                  meshes:&[(Mesh,Ink)],journal:&[(Mesh,Ink)],fade:Option<&crate::ui::Layers>,seconds:f32,show_map:bool,capture:Option<&Path>,models:&[VisibleModel],
                   city_plan:Option<PlanDraw<'_>>,transport:Option<TransportOverlay<'_>>,
                   (camera,landscape_enabled,moving,now):(&Camera,bool,bool,Instant),
                   battle:Option<BattleFrame<'_>>,timing_frame:Option<usize>)->io::Result<Option<io::Result<()>>> {
@@ -4067,6 +4067,12 @@ impl Renderer {
         opening[2]|=self.hold_opening_cloud;
         for (art,used) in [&mut self.menu_art,&mut self.prologue_paper,&mut self.opening_cloud].into_iter().zip(opening) {
             art.prepare(used,&self.device,&self.queue,&self.menu_layout,&self.menu_sampler)?;
+        }
+        // Keep a reusable buffer per painter layer. A fixed zip would silently
+        // drop the topmost windows when the stack also contains a transition.
+        let needed = meshes.len() + journal.len() + fade.map_or(0, |layers| layers.len());
+        if self.meshes.len() < needed {
+            self.meshes.resize_with(needed, || MeshBuffers::new(&self.device,256,256));
         }
         for ((mesh,_),draw) in layers().zip(self.meshes.iter_mut()) {draw.upload(&self.device,&self.queue,mesh);}
         let image=texture.create_view(&Default::default());

@@ -259,6 +259,10 @@ pub fn bounds([width, height]: [u32; 2]) -> [f32; 4] {
     [15., 110., width, (height as f32 - 202.).clamp(260., 420.)]
 }
 
+pub(crate) fn panel_bounds(hud: &crate::formal_ui::Hud, size: [u32; 2]) -> [f32; 4] {
+    hud.floating.bounds(crate::ui::floating::Kind::Resources,size,bounds(size))
+}
+
 const STRATEGIC_ROWS: usize = ResourceKind::ALL.len().div_ceil(2);
 
 fn strategic_drawer(size: [u32; 2]) -> ([f32; 4], usize) {
@@ -613,7 +617,12 @@ fn format_reserve(precious: bool, milli: u64, english: bool) -> String {
 
 pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32; 2],
     year: i32, panel: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
-    let [x, y, w, h] = bounds(size);
+    let area @ [x, y, w, h] = panel_bounds(formal.hud,size);
+    hits.push(Hit{area,action:Action::Floating(crate::ui::floating::Kind::Resources)});
+    let moved = |([left,top,width,height],rows):([f32;4],usize)| {
+        let [ox,oy,_,_]=bounds(size);
+        ([left+x-ox,top+y-oy,width,height],rows)
+    };
     let theme = crate::skin1900::palette();
     crate::skin1900::panel(panel, [x, y, w, h]);
     let skin = formal.skin;
@@ -633,7 +642,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             Command::Strategic(None), filter.is_none(), panel, text, hits);
         command([x + 17. + half, y + 41., half, 25.], skin.choose("详细资源目录", "Catalogue"),
             Command::Categories, false, panel, text, hits);
-        let (drawer, rows) = strategic_drawer(size);
+        let (drawer, rows) = moved(strategic_drawer(size));
         let offset = state.strategic_offset.min(STRATEGIC_ROWS - rows);
         let scrollbar = crate::formal_ui::drawer_scrollbar(drawer, rows, STRATEGIC_ROWS, offset);
         let column = half - if scrollbar.is_some() { 10. } else { 0. };
@@ -689,7 +698,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         return;
     }
     let Some(category) = state.category else {
-        let (drawer, visible) = category_drawer(size);
+        let (drawer, visible) = moved(category_drawer(size));
         let offset = state.category_offset.min(Category::ALL.len()-visible);
         let [left,top,span,_] = drawer;
         let scrollbar = crate::formal_ui::drawer_scrollbar(drawer,visible,Category::ALL.len(),offset);

@@ -548,6 +548,13 @@ fn balance_rect(size: [u32; 2]) -> [f32; 4] {
     [x - width - 7., y, width, h]
 }
 
+fn global_rect(size: [u32; 2]) -> [f32; 4] {
+    let [x, y, _, _] = bounds(size);
+    let available = (balance_rect(size)[0] - x - 20.).max(0.);
+    let width = available.min(68.);
+    [x + 12. + (available - width).min(151.), y + 7., width, 28.]
+}
+
 fn page_rect(size: [u32; 2], index: usize) -> [f32; 4] {
     let [x, y, w, _] = bounds(size);
     let width = (w - 24.) / PAGES.len() as f32;
@@ -586,7 +593,6 @@ pub struct Panel {
     pub query: String,
     pub scroll: usize,
     pub page: Page,
-    last_population_page: Page,
     reported_page: Option<Page>,
     pub place_name: Option<String>,
     pub revision: Option<(i64, usize)>,
@@ -595,6 +601,7 @@ pub struct Panel {
     needs: Needs,
     days: Vec<RecordedPopulationDay>,
     pub(crate) chart_cursor: Option<[f64; 2]>,
+    pub(crate) ui_press: Option<[f64; 2]>,
     details_open: bool,
     dimension: usize,
     class: usize,
@@ -608,11 +615,11 @@ impl Default for Panel {
     fn default() -> Self {
         Self {
             pending: None, observer: false, observer_polity: None, frame: RefCell::default(),
-            frame_size: Cell::new(None), last_population_page: Page::Overview, reported_page: None,
+            frame_size: Cell::new(None), reported_page: None,
             input: String::new(), query: "world".into(), scroll: 0, page: Page::Overview,
             place_name: None, revision: None, overview: Overview::default(),
             structure: Structure::default(), needs: Needs::default(), days: Vec::new(),
-            chart_cursor: None, details_open: false,
+            chart_cursor: None, ui_press: None, details_open: false,
             dimension: DIMENSIONS.iter().position(|&(key, _)| key == "class").unwrap_or(0),
             class: 0, mobility_open: false, failed: false, max_scroll: Cell::new(0),
             market: MarketMonitor::default(),
@@ -629,8 +636,6 @@ impl Panel {
         if self.observer { &MARKET_SECTIONS } else { &MARKET_SECTIONS[..6] }
     }
 
-    pub fn population_page(&self) -> Page { self.last_population_page }
-
     pub fn switch_page(&mut self, page: Page) {
         self.pending = None;
         self.revision = None;
@@ -644,7 +649,6 @@ impl Panel {
             self.market.day = None;
             self.market.chart.invalidate();
         }
-        if page != Page::Market { self.last_population_page = page; }
         self.page = page;
         self.details_open = false;
         self.chart_cursor = None;
@@ -830,6 +834,31 @@ impl Panel {
         inside(close_rect(size), point)
     }
 
+    pub(crate) fn title_at(&self, size: [u32; 2], point: [f64; 2]) -> bool {
+        let [x, y, w, _] = bounds(size);
+        inside([x, y, w, 42.], point)
+            && ![global_rect(size), detail_rect(size), close_rect(size)].iter().any(|&r| inside(r, point))
+    }
+
+    pub(crate) fn show_world(&mut self) {
+        self.reset_market_scope();
+        self.observer_polity = None;
+        self.place_name = None;
+        self.input.clear();
+        self.reset_location();
+        self.chart_cursor = None;
+        self.frame_size.set(None);
+        if self.query != "world" || self.failed || self.revision.is_none() {
+            if self.page != Page::Market { self.pending = None; }
+            self.query = "world".into();
+            self.revision = None;
+            self.reported_page = None;
+            self.overview = Overview::default();
+            self.days.clear();
+            self.failed = false;
+        }
+    }
+
     pub fn page_at(&self, size: [u32; 2], point: [f64; 2]) -> Option<Page> {
         PAGES.iter().enumerate().find_map(|(i, &(page, _))|
             inside(page_rect(size, i), point).then_some(page))
@@ -846,6 +875,10 @@ impl Panel {
     }
 
     pub fn click_control(&mut self, size: [u32; 2], point: [f64; 2]) {
+        if inside(global_rect(size), point) {
+            self.show_world();
+            return;
+        }
         if inside(detail_rect(size), point) {
             self.details_open = !self.details_open;
             self.scroll = 0;
@@ -911,6 +944,19 @@ impl Panel {
         [x + 12., y + TOP, w - 24., (h - TOP - FOOTER).max(0.)]
     }
 
+    pub(crate) fn draw_placed(&self, size: [u32; 2], skin: &Skin, hud: &crate::formal_ui::Hud,
+        background: &mut Mesh, text: &mut Mesh, world: Option<&InitialWorld>) {
+        let [_, _, w, h] = bounds(size);
+        if w < 240. || h < 150. { return; }
+        let (fill_start, text_start) = (background.vertices.len(), text.vertices.len());
+        self.draw(size, skin, background, text, world);
+        // Move only the copy appended to the HUD. The cached report stays in
+        // panel coordinates, even while a worker owns the live world.
+        let offset = placement(hud, size).offset;
+        crate::ui::floating::shift(&mut background.vertices[fill_start..], offset);
+        crate::ui::floating::shift(&mut text.vertices[text_start..], offset);
+    }
+
     pub fn draw(&self, size: [u32; 2], skin: &Skin, background: &mut Mesh, text: &mut Mesh,
         world: Option<&InitialWorld>) {
         // Only retain this panel's two layers. Never borrow the worker's world
@@ -941,13 +987,18 @@ impl Panel {
             name => name,
         };
         let heading = ui.word(("世界运行总控台", "World dashboard"));
-        let title_space = (balance_rect(size)[0] - x - 18.).max(0.);
-        let heading_w = (skin.width(heading, 0) + 14.).min(title_space);
-        ui.market_note(heading, [x + 13., y + 11., heading_w, 19.], palette().gold);
+        let global = global_rect(size);
+        let heading_w = global[0] - x - 18.;
+        if heading_w > 0. {
+            ui.market_note(heading, [x + 13., y + 11., heading_w, 19.], palette().gold);
+        }
+        ui.button(("全球", "Global"), global, false);
+        let title_x = global[0] + global[2] + 9.;
+        let title_space = balance_rect(size)[0] - title_x - 6.;
         crate::skin1900::close(ui.fill, close_rect(size), true);
         ui.button(if self.details_open { ("收起明细", "Hide details") } else { ("展开明细", "Details") },
             detail_rect(size), self.details_open);
-        if self.page != Page::Market && self.reported_page.is_some() {
+        if self.page != Page::Market && self.reported_page.is_some() && title_space > 0. {
             let scope;
             let title = if self.overview.relation == "containing_population_account" {
                 let id = self.overview.account.as_deref().unwrap_or_default();
@@ -955,7 +1006,7 @@ impl Panel {
                 scope = format!("{} {}  ·  {}", skin.choose("上级统计范围", "Parent scope"), account, title);
                 &scope
             } else { title };
-            ui.text(title, [x + 13. + heading_w, y + 11., title_space - heading_w, 19.], palette().ivory);
+            ui.text(title, [title_x, y + 11., title_space, 19.], palette().ivory);
         }
         for (index, &(page, label)) in PAGES.iter().enumerate() {
             ui.button(label, page_rect(size, index), page == self.page);
@@ -976,15 +1027,15 @@ impl Panel {
         }
         let footer = [x + 12., y + h - FOOTER + 3., w - 24., 20.];
         if self.page == Page::Market && self.market.section == MarketSection::Goods {
-            ui.market_note(ui.word(("点表头排序  ·  涨跌幅对比目录基价  ·  缺口 = 未成交量 / 有资金需求  ·  点图看量价  ·  Enter 刷新  ·  F6 关闭",
-                "Sort by header  ·  Move vs base  ·  Gap = unfilled / funded  ·  Click chart to inspect  ·  Enter refresh  ·  F6 close")),
+            ui.market_note(ui.word(("世界运行总控台  ·  F6 / F7 开关  ·  点表头排序  ·  涨跌幅对比目录基价  ·  缺口 = 未成交量 / 有资金需求  ·  点图看量价  ·  Enter 刷新",
+                "World dashboard  ·  F6 / F7 toggle  ·  Sort by header  ·  Move vs base  ·  Gap = unfilled / funded  ·  Click chart to inspect  ·  Enter refresh")),
                 footer, palette().muted);
         } else if self.page == Page::Market {
-            ui.market_note(ui.word(("每日刷新  ·  Enter 刷新  ·  F7 人口  ·  F6 关闭",
-                "Daily update  ·  Enter refresh  ·  F7 population  ·  F6 close")), footer, palette().muted);
+            ui.market_note(ui.word(("世界运行总控台  ·  F6 / F7 开关  ·  每日刷新  ·  Enter 刷新",
+                "World dashboard  ·  F6 / F7 toggle  ·  Daily update  ·  Enter refresh")), footer, palette().muted);
         } else if self.input.is_empty() {
-            ui.market_note(ui.word(("左击地图选地区  ·  右击选国家  ·  F6 市场  ·  F7 关闭",
-                "Select an area  ·  Right-click a country  ·  F6 markets  ·  F7 close")), footer, palette().muted);
+            ui.market_note(ui.word(("世界运行总控台  ·  F6 / F7 开关  ·  左击选地区  ·  右击选国家  ·  左击海洋返回全球",
+                "World dashboard  ·  F6 / F7 toggle  ·  Select an area  ·  Right-click a country  ·  Click ocean for global")), footer, palette().muted);
         } else {
             ui.text(&self.input, footer, palette().gold);
         }
@@ -1311,6 +1362,27 @@ impl Surface<'_> {
             left += width;
         }
     }
+}
+
+pub(crate) struct Placement {
+    pub rect: [f32; 4],
+    offset: [f32; 2],
+}
+
+impl Placement {
+    pub fn local(&self, p: [f64; 2]) -> [f64; 2] {
+        [p[0] - f64::from(self.offset[0]), p[1] - f64::from(self.offset[1])]
+    }
+
+    pub fn contains(&self, p: [f64; 2]) -> bool {
+        self.rect[2] >= 240. && self.rect[3] >= 150. && inside(self.rect, p)
+    }
+}
+
+pub(crate) fn placement(hud: &crate::formal_ui::Hud, size: [u32; 2]) -> Placement {
+    let base = bounds(size);
+    let rect = hud.floating.bounds(crate::ui::floating::Kind::Dashboard, size, base);
+    Placement { rect, offset: [rect[0] - base[0], rect[1] - base[1]] }
 }
 
 pub(crate) fn bounds([w, h]: [u32; 2]) -> [f32; 4] {
