@@ -25,6 +25,8 @@ struct Line {
     // Physical vessel capacity lost in service. One total per catalogue corridor.
     #[serde(default, skip_serializing_if = "zero_count")]
     casualty_slots: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_loss_minute: Option<i64>,
     purchases: Vec<Purchase>,
 }
 
@@ -213,11 +215,25 @@ impl Operations {
         Some((i, debit))
     }
 
+    /// Mutual freight cover prices the actual sea legs, not the flags of the
+    /// origin and destination. Other traffic may still legally traverse a
+    /// passage on which another owner is denied service.
+    pub(crate) fn marine_cover_bp(&self, route: &Route) -> i64 {
+        route.legs.iter().filter(|leg| leg.mode == TransportMode::Shipping).map(|leg| {
+            let war = self.network.sea_blockades.values().any(|lines| lines.contains(&leg.segment_id));
+            let recent_loss = self.state.fleet.lines.get(&leg.segment_id)
+                .and_then(|line| line.last_loss_minute)
+                .is_some_and(|at| (0..30 * MINUTES_PER_DAY).contains(&self.now.saturating_sub(at)));
+            25 + if war { 600 } else { 0 } + if recent_loss { 400 } else { 0 }
+        }).max().unwrap_or(0)
+    }
+
     pub(crate) fn apply_merchant_casualty(&mut self, i: usize, slots: u32) {
         self.prepare_fleet_limits();
         let previous = self.fleet_limits[i];
         let line = self.state.fleet.lines.entry(self.network.segments[i].id.clone()).or_default();
         line.casualty_slots += u64::from(slots);
+        line.last_loss_minute = Some(self.now);
         self.network.freight_slots[i] -= i32::try_from(slots).expect("validated merchant capacity");
         self.refresh_cargo_limits(vec![(i, previous)]);
     }
@@ -231,6 +247,9 @@ impl Operations {
     pub(crate) fn validate_fleet(&self, ledger: &Ledger) -> io::Result<()> {
         let mut retained = 0i128;
         for (id, line) in &self.state.fleet.lines {
+            if line.last_loss_minute.is_some_and(|at| !(0..=self.now).contains(&at) || line.casualty_slots == 0) {
+                return Err(invalid("invalid marine loss date"));
+            }
             retained += i128::from(line.retained);
             for p in &line.purchases {
                 let receipt = format!("fleet:{}:{id}", p.day);

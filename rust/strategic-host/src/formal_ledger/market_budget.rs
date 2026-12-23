@@ -30,25 +30,63 @@ impl Ledger {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn checkout_cargo(&mut self, id: &str, center: &str, good: &str, payer: &str, seller: &str,
         carriage: u64, value: i64, fare: i64, duty: i64, limit: i64, now: i64) -> io::Result<()> {
+        self.checkout_covered_cargo(id, center, good, payer, seller, carriage, value, fare, duty, 0, limit, now)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn checkout_covered_cargo(&mut self, id: &str, center: &str, good: &str, payer: &str,
+        seller: &str, carriage: u64, value: i64, fare: i64, duty: i64, premium: i64,
+        limit: i64, now: i64) -> io::Result<()> {
         if !id.starts_with("formal_shipment:") || center.is_empty() || good.is_empty() || (value > 0 && payer == seller)
             || !(0..=MAX_AMOUNT).contains(&value) || !(1..=MAX_AMOUNT-value).contains(&fare)
-            || !(0..=MAX_AMOUNT-value-fare).contains(&duty) || value + fare + duty > limit
+            || !(0..=MAX_AMOUNT-value-fare).contains(&duty) || !(0..=MAX_AMOUNT-value-fare-duty).contains(&premium)
+            || value + fare + duty + premium > limit
             || self.has_payment_batch(id) || self.held_import_duty(id, payer)? != 0 {
             return Err(invalid("invalid market purchase authorization"));
         }
         let goods_id = format!("goods:{id}");
         let fare_id = format!("carriage:{carriage}");
+        let premium_id = format!("marine-premium:{id}");
         let legs = [
             PaymentLeg { id: &goods_id, from: payer, to: seller, amount: value, kind: "goods", reference: id },
             PaymentLeg { id: &fare_id, from: payer, to: TRANSPORT_ACCOUNT, amount: fare, kind: "freight", reference: id },
+            PaymentLeg { id: &premium_id, from: payer, to: MARINE_MUTUAL, amount: premium, kind: "marine_premium", reference: id },
         ];
         let day = now / MINUTES_PER_DAY;
         let key = format!("{CART}{day}:{}:{center}:{good}:{id}", center.len());
         self.lock_import_duty(id, payer, duty)?;
-        let payable = if value > 0 { &legs[..] } else { &legs[1..] };
-        if let Err(err) = self.checkout_frozen(&key, id, payer, value + fare, payable, now) {
+        let new_pool = premium != 0 && !self.accounts.contains_key(MARINE_MUTUAL);
+        if new_pool {
+            self.insert_account(MARINE_MUTUAL.into(), Account::new(MUTUAL_OWNER, MUTUAL_ROLE, 0));
+        }
+        let payable = &legs[usize::from(value == 0)..(2 + usize::from(premium != 0))];
+        if let Err(err) = self.checkout_frozen(&key, id, payer, value + fare + premium, payable, now) {
+            if new_pool { self.remove_account(MARINE_MUTUAL); }
             self.cancel_import_duty(id, payer)?;
             return Err(err);
+        }
+        Ok(())
+    }
+
+    /// Mutual cover is explicitly limited to the fund's currently paid-in cash.
+    /// An unpaid or uninsured invoice, detention, a tariff or spoiled inventory
+    /// does not generate a claim. The caller owns the one physical loss event.
+    pub(crate) fn settle_marine_loss(&mut self, id: &str, owner: &str, premium: i64,
+        invoice: i64, now: i64) -> io::Result<()> {
+        if premium == 0 { return Ok(()); }
+        if !self.has_payment(&format!("marine-premium:{id}"), owner, MARINE_MUTUAL, premium, "marine_premium", id)
+            || !(1..=invoice).contains(&premium) {
+            return Err(invalid("unfunded marine insurance contract"));
+        }
+        let claim = format!("marine-claim:{id}");
+        if let Some(paid) = self.posted_amount(&claim, MARINE_MUTUAL, owner, "marine_claim", id) {
+            return if (1..=invoice).contains(&paid) { Ok(()) } else { Err(invalid("invalid prior marine claim")) };
+        }
+        let available = self.default_account(MUTUAL_OWNER).filter(|a| a.account_id == MARINE_MUTUAL)
+            .ok_or_else(|| invalid("marine insurance reserve missing"))?.available;
+        let indemnity = invoice.min(available);
+        if indemnity > 0 {
+            self.transfer(&claim, MARINE_MUTUAL, owner, indemnity, now, "marine_claim", id)?;
         }
         Ok(())
     }
