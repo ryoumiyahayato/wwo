@@ -1,9 +1,77 @@
 //! Native save integrity: financial balances are derived from actual ledger receipts.
 use super::{private_credit::*, invalid, InitialWorld, MINUTES_PER_DAY};
-use crate::formal_ledger::MAX_AMOUNT;
+use crate::{formal_bootstrap::economy_read::BankCreditReconciliation, formal_ledger::MAX_AMOUNT};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 
 impl InitialWorld {
+    /// Independent of the actual account balance: signed receipts and the current
+    /// corridor debt book explain gross cash; deposits created by the ledger are
+    /// liabilities only in the net reporting view. Never backsolve a missing leg.
+    pub(in crate::formal_bootstrap) fn add_bank_credit_receipts(
+        &self, bank: &CommercialBank, sheet: &mut BankCreditReconciliation,
+    ) -> io::Result<()> {
+        let credit = &self.finance.private_credit;
+        let id = &bank.organization;
+        let balance = bank.balance(&self.ledger).ok_or_else(|| invalid("bank account missing"))?;
+        sheet.loans.banks += 1;
+        sheet.reserved_cash += i128::from(balance.reserved);
+        sheet.derived_deposit_liability += i128::from(self.ledger.derived_deposits(&bank.account));
+        // An old archive can contain an i128 cumulative principal. Reject an
+        // unrepresentable total, rather than wrapping or changing a net receipt.
+        let add_principal = |to: &mut i128, n: i128| -> io::Result<()> {
+            *to = to.checked_add(n).ok_or_else(|| invalid("bank principal total exceeds fixed-point bounds"))?;
+            Ok(())
+        };
+        if let Some(carry) = credit.loan_carry.get(id) {
+            // Compacted ordinary loans settled principal in full before eviction.
+            add_principal(&mut sheet.loans.principal_issued, carry.principal)?;
+            add_principal(&mut sheet.loans.principal_repaid, carry.principal)?;
+            sheet.loans.interest_received += i128::from(carry.interest);
+        }
+        for f in credit.flows.values() {
+            let signed = (i128::from(f.to == bank.account) - i128::from(f.from == bank.account))
+                * i128::from(f.amount);
+            if signed == 0 { continue; }
+            match f.kind.as_str() {
+                "bank_capital" | "bank_rescue" => sheet.loans.capital_paid += signed,
+                "bank_deposit" | "bank_withdrawal" | "bank_liquidation" => sheet.customer_deposits_net += signed,
+                "bank_equity_return" => sheet.equity_returned -= signed,
+                "fx_fee" => sheet.remittance_fees += signed,
+                "asset_trade" if f.id.starts_with("private_credit:specie:") => sheet.specie_counter_net += signed,
+                "loan_issue" | "loan_repayment" => {
+                    if f.kind == "loan_issue" { add_principal(&mut sheet.loans.principal_issued, -signed)?; }
+                    else { add_principal(&mut sheet.loans.principal_repaid, signed)?; }
+                    if f.id.starts_with("private_credit:institution:") {
+                        sheet.discounted_bill_principal_net -= signed;
+                    } else if credit.retrofits.contains_key(&f.reference) {
+                        sheet.retrofit_principal_net -= signed;
+                    }
+                }
+                "private_loan_interest" | "bill_discount_interest" => {
+                    sheet.loans.interest_received += signed;
+                    if f.kind == "bill_discount_interest" { sheet.discounted_bill_interest += signed; }
+                }
+                _ => sheet.other_settlements_net += signed,
+            }
+        }
+        let mut coupons = i128::from(bank.closed_corridor_coupons);
+        for subscription in self.finance.bonds.values().filter(|s| &s.order.investor == id) {
+            let order = &subscription.order;
+            let debt = self.finance.debts.get(&format!("bond:{}", order.id))
+                .ok_or_else(|| invalid("承销债券缺少还款账。"))?;
+            if debt.creditor_account != bank.account { continue; }
+            if !self.finance.works.values().any(|w| w.subscribed.get(&order.id) == Some(id)
+                && w.government == order.government) {
+                return Err(invalid("线路承销没有对应的工程。"));
+            }
+            coupons += i128::from(debt.paid.interest);
+            sheet.corridor_principal_outstanding += i128::from(order.principal) - i128::from(debt.paid.principal);
+        }
+        sheet.corridor_interest += coupons;
+        sheet.loans.interest_received += coupons;
+        Ok(())
+    }
+
     pub(crate) fn validate_private_credit(&self) -> io::Result<()> {
         let credit = &self.finance.private_credit;
         let day = self.clock.current_day();
@@ -83,25 +151,15 @@ impl InitialWorld {
             let cash = bank.balance(&self.ledger).ok_or_else(|| invalid("bank account missing"))?;
             let inflow = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.to == bank.account && f.kind == kind).map(|f| i128::from(f.amount)).sum() };
             let outflow = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.from == bank.account && f.kind == kind).map(|f| i128::from(f.amount)).sum() };
-            let net: i128 = credit.flows.values().map(|f| if f.to == bank.account { i128::from(f.amount) }
-                else if f.from == bank.account { -i128::from(f.amount) } else { 0 }).sum();
             let loss: i128 = credit.loans.values().filter(|l| l.order.lender == *id).map(|l| i128::from(l.written_off))
                 .chain(credit.retrofit_loans().filter(|l| l.lender == *id).map(|l| i128::from(l.written_off()))).sum();
             let expected_reserve = if bank.status == BankStatus::Closed { 0 } else { bank.reserve_commitment().min(cash.cash) };
             let interest = credit.loan_carry.get(id).map_or(0, |c| i128::from(c.interest));
-            let mut coupons=i128::from(bank.closed_corridor_coupons);
-            let mut face=0_i128;
-            for order in self.finance.bonds.values().filter(|s|s.order.investor==*id) {
-                let debt=self.finance.debts.get(&format!("bond:{}",order.order.id)).ok_or_else(||invalid("承销债券缺少还款账。"))?;
-                if debt.creditor_account!=bank.account {continue;}
-                let paid=debt.paid;
-                let registered=self.finance.works.values().any(|w|w.subscribed.get(&order.order.id)==Some(id) && w.government==order.order.government);
-                if !registered {return Err(invalid("线路承销没有对应的工程。"));}
-                coupons+=i128::from(paid.interest);
-                face+=i128::from(order.order.principal-paid.principal);
-            }
-            if !(0..=MAX_AMOUNT).contains(&bank.corridor_face) || face!=i128::from(bank.corridor_face) || !(0..=MAX_AMOUNT).contains(&bank.closed_corridor_coupons)
-                || net + interest + coupons - face != i128::from(cash.cash) || cash.reserved != expected_reserve
+            let mut sheet = BankCreditReconciliation::default();
+            self.add_bank_credit_receipts(bank, &mut sheet)?;
+            let coupons = sheet.corridor_interest;
+            if !(0..=MAX_AMOUNT).contains(&bank.corridor_face) || sheet.corridor_principal_outstanding!=i128::from(bank.corridor_face) || !(0..=MAX_AMOUNT).contains(&bank.closed_corridor_coupons)
+                || sheet.calculated_balance() + sheet.derived_deposit_liability != i128::from(cash.cash) || cash.reserved != expected_reserve
                 || i128::from(bank.capital_paid) != inflow("bank_capital") + inflow("bank_rescue")
                 || i128::from(bank.interest_received) != interest + coupons + inflow("private_loan_interest") + inflow("bill_discount_interest")
                 || i128::from(bank.remittance_fees) != inflow("fx_fee")
