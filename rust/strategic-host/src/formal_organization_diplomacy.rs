@@ -13,6 +13,52 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 #[serde(rename_all = "snake_case")]
 pub enum TreatyKind { Alliance, NonAggression, TradeAgreement, Embargo, Blockade }
 
+use super::organization_registration::{GovernmentScaffold, GovernmentStatus};
+
+impl InitialWorld {
+    // Geographic subjects have fiscal identity, not a sovereign diplomatic vote.
+    fn subject_parent<'a>(&'a self, child: &GovernmentScaffold) -> Option<&'a GovernmentScaffold> {
+        if !child.valid_on("1900-01-01") || !matches!(child.status,
+            GovernmentStatus::Dependency | GovernmentStatus::Colony | GovernmentStatus::Dominion) { return None; }
+        let parent = self.government_scaffold(child.controller?)?;
+        (parent.valid_on("1900-01-01") && parent.status == GovernmentStatus::Sovereign).then_some(parent)
+    }
+
+    pub(super) fn fiscal_subject(&self, owner: &str) -> Option<(&GovernmentScaffold, &GovernmentScaffold)> {
+        let row = self.government_scaffold_for_polity(owner.strip_prefix("organization:gov_")?)?;
+        Some((row, self.subject_parent(row)?))
+    }
+
+    pub(super) fn imperial_district(&self, district: AdminId) -> Option<(&GovernmentScaffold, &GovernmentScaffold)> {
+        let row = self.district_government_scaffold(district)?;
+        let parent = self.subject_parent(row)?;
+        let live = self.administration().get(district)?;
+        if live.contested || live.occupation == Occupation::Occupied || !self.diplomatic_actor(&parent.organization)
+            || live.controlling_government_org_id.as_ref().is_some_and(|id| id != &parent.organization && id != &row.organization)
+            || live.legal_polity_id != self.administrative_opening.initial.get(district)?.legal_polity_id {
+            return None;
+        }
+        Some((row, parent))
+    }
+
+    pub(super) fn fiscal_district_owner(&self, district: AdminId) -> Option<&str> {
+        self.imperial_district(district).map(|(child, _)| child.organization.as_str())
+            .or_else(|| self.administration().get(district)?.controlling_government_org_id.as_deref()
+                .filter(|g| self.diplomatic_actor(g)))
+    }
+
+    pub(super) fn recognized_fiscal_owner(&self, owner: &str) -> bool {
+        self.political_organization(owner).is_some() || self.fiscal_subject(owner).is_some()
+    }
+
+    pub(super) fn supply_controller(&self, district: AdminId) -> Option<&str> {
+        let state = self.administration().get(district)?;
+        if state.contested { return None; }
+        self.imperial_district(district).map(|(_, parent)| parent.organization.as_str())
+            .or(state.controlling_government_org_id.as_deref())
+    }
+}
+
 impl TreatyKind {
     fn unilateral(self) -> bool { matches!(self, Self::Embargo | Self::Blockade) }
 }

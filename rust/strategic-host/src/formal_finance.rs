@@ -169,6 +169,9 @@ pub(super) struct Finance {
     pub(crate) auctions: auction::AuctionBook,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     weekly_shortages: Option<rolling_credit::WeeklyShortages>,
+    // One close per economic unit and dependent treasury, never one row per day.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    imperial_closes: BTreeMap<String, BTreeMap<String, ImperialClose>>,
     rates: BTreeMap<String, TaxRates>,
     bonds: BTreeMap<String, IssuedBond>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -188,6 +191,10 @@ pub(super) struct Finance {
     debts: BTreeMap<String, Debt>,
 }
 
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+struct ImperialClose { #[serde(default)] day: i64, #[serde(default)] remitted: i64 }
+
 impl Default for Finance {
     fn default() -> Self {
         Self {
@@ -196,6 +203,7 @@ impl Default for Finance {
             private_credit: Default::default(),
             auctions: Default::default(),
             weekly_shortages: None,
+            imperial_closes: BTreeMap::new(),
             rates: BTreeMap::new(),
             bonds: BTreeMap::new(),
             past_defaults: BTreeMap::new(),
@@ -324,6 +332,7 @@ impl Debt {
 }
 
 pub(super) struct CustomsEndpoint {
+    pub(super) local_fabrics: [bool; 2],
     located: bool,
     shares: BTreeMap<Option<String>, (i64, u16)>,
     total: i64,
@@ -577,8 +586,36 @@ impl Finance {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn close_imperial_revenue(
+        &mut self, unit: &str, subject: &str, day: i64, district_ids: &[crate::administrative::AdminId],
+    ) -> io::Result<()> {
+        if self.finance.imperial_closes.get(unit).and_then(|m| m.get(subject))
+            .is_some_and(|last| last.day >= day) { return Ok(()); }
+        let Some((child, parent)) = district_ids.iter().find_map(|&d| self.imperial_district(d)
+            .filter(|(child, _)| child.organization == subject)) else { return Ok(()); };
+        // A dominion keeps its own budget. Directly administered territories can remit
+        // only this review's collected levy after retaining local services and one tax cycle.
+        if child.status == super::organization_registration::GovernmentStatus::Dominion { return Ok(()); }
+        let parent = parent.organization.clone();
+        let market = &self.macro_economy.markets()[unit].id;
+        let payer = format!("account:treasury:{subject}");
+        let levy_id = format!("levy:{unit}:{payer}:{day}");
+        let levy = self.ledger.posted_amount(&levy_id, &Ledger::market_account_id(market), &payer, "market_levy", unit)
+            .unwrap_or(0);
+        let parent_room = MAX_AMOUNT - self.ledger.default_account(&parent).map_or(0, |a| a.cash);
+        let remit = self.discretionary_cash(subject).saturating_sub(levy).max(0).min(levy).min(parent_room);
+        if remit > 0 {
+            let receiver = self.ledger.treasury_account(&parent)?;
+            self.ledger.transfer(&format!("imperial-levy:{unit}:{subject}:{day}"), &payer, &receiver, remit,
+                self.clock.snapshot().total_minutes, "imperial_remittance", unit)?;
+        }
+        self.finance.imperial_closes.entry(unit.to_owned()).or_default()
+            .insert(subject.to_owned(), ImperialClose {day, remitted: remit});
+        Ok(())
+    }
+
     pub fn tax_rates(&self, government: &str) -> Option<TaxRates> {
-        self.diplomatic_actor(government)
+        (self.diplomatic_actor(government) || self.fiscal_subject(government).is_some())
             .then(|| {
                 let mut rates=self.finance.rates.get(government).copied().unwrap_or_default();
                 if self.crisis_import_holiday(government) {rates.import_bp=0;}
@@ -757,6 +794,24 @@ impl InitialWorld {
     }
 
     pub(super) fn restore_finance_mode(&mut self, mut book: Finance, compact_diplomacy: bool) -> io::Result<()> {
+        for (unit, subjects) in &book.imperial_closes {
+            if subjects.is_empty() || !self.macro_economy.markets().contains_key(unit) {
+                return Err(invalid("unknown colonial revenue district"));
+            }
+            for (subject, row) in subjects {
+                let Some((child, parent)) = self.fiscal_subject(subject) else { return Err(invalid("unknown colonial treasury")); };
+                if child.status == super::organization_registration::GovernmentStatus::Dominion
+                    || !(0..=self.clock.current_day()).contains(&row.day) || !(0..=MAX_AMOUNT).contains(&row.remitted) {
+                    return Err(invalid("invalid colonial revenue close"));
+                }
+                if !self.ledger.before_window(row.day * MINUTES_PER_DAY) {
+                    let paid = self.ledger.posted_amount(&format!("imperial-levy:{unit}:{subject}:{}", row.day),
+                        &format!("account:treasury:{subject}"), &format!("account:treasury:{}", parent.organization),
+                        "imperial_remittance", unit).unwrap_or(0);
+                    if paid != row.remitted { return Err(invalid("colonial revenue differs from payment")); }
+                }
+            }
+        }
         book.government_stores_milli = self.restore_government_stores()?;
         if book.weekly_shortages.as_ref().is_some_and(|review| !review.valid(self)) {
             return Err(invalid("invalid weekly industrial credit observation"));
@@ -770,7 +825,7 @@ impl InitialWorld {
                     || rows.is_empty()
                     || rows
                         .iter()
-                        .any(|(owner, &v)| self.political_organization(owner).is_none() || v <= 0)
+                        .any(|(owner, &v)| !self.recognized_fiscal_owner(owner) || v <= 0)
             })
         {
             return Err(invalid("invalid fiscal jurisdiction, assessment or policy"));
@@ -945,9 +1000,15 @@ impl InitialWorld {
     // With only a market of origin/destination, use fractions of its level-two
     // jurisdictions. Unknown shares carry no claim. Place-specific freight uses its district.
     pub(super) fn customs_shares(&self, unit: &str, place: Option<&str>) -> BTreeMap<Option<String>, i64> {
+        self.jurisdiction_shares(unit, place, false)
+    }
+
+    fn jurisdiction_shares(&self, unit: &str, place: Option<&str>, fiscal: bool) -> BTreeMap<Option<String>, i64> {
+        let owner = |id| if fiscal { self.fiscal_district_owner(id) } else { self.district_owner(id) };
         let mut shares = BTreeMap::new();
-        if let Some(&id) = place.and_then(|p| self.administrative_opening.places.get(p)) {
-            shares.insert(self.district_owner(id).map(str::to_owned), 1);
+        if let Some(id) = place.and_then(|p| self.administrative_opening.places.get(p).copied()
+            .or_else(|| fiscal.then(|| self.administrative_opening.station_district(self.transport.network(), p)).flatten())) {
+            shares.insert(owner(id).map(str::to_owned), 1);
         } else if let Some(area) = self.ai_calendar.jurisdictions.get(unit) {
             if area.districts.is_empty() {
                 for opening in &area.opening {
@@ -959,7 +1020,7 @@ impl InitialWorld {
                 }
             } else {
                 for &id in &area.districts {
-                    *shares.entry(self.district_owner(id).map(str::to_owned)).or_default() += 1;
+                    *shares.entry(owner(id).map(str::to_owned)).or_default() += 1;
                 }
             }
         }
@@ -1012,7 +1073,7 @@ impl InitialWorld {
                         *weights.entry(None).or_default() += weight - reduced;
                         reduced
                     };
-                    *weights.entry(self.district_owner(id).map(str::to_owned)).or_default() += collectable;
+                    *weights.entry(self.fiscal_district_owner(id).map(str::to_owned)).or_default() += collectable;
                 }
             }
         }
@@ -1054,7 +1115,7 @@ impl InitialWorld {
 
     pub(super) fn cached_customs_endpoint(&self, unit: &str, place: &str,
         rates: &mut BTreeMap<String, u16>) -> CustomsEndpoint {
-        let shares = self.customs_shares(unit, Some(place));
+        let shares = self.jurisdiction_shares(unit, Some(place), true);
         let total = shares.values().sum();
         let known = total - shares.get(&None).copied().unwrap_or(0);
         let shares = shares.into_iter().map(|(owner, n)| {
@@ -1062,7 +1123,13 @@ impl InitialWorld {
                 .or_insert_with(|| self.tax_rates(id).map_or(0, |rates| rates.import_bp)));
             (owner, (n, rate))
         }).collect();
-        CustomsEndpoint { shares, total, known, located: self.administrative_opening.places.contains_key(place) }
+        let district = self.administrative_opening.station_district(self.transport.network(), place);
+        // Do not issue an origin certificate for a pooled or geographically unresolved offer.
+        let shelf = district.and_then(|id| self.administrative_market_book()?.districts.get(&id))
+            .and_then(|(center, _)| self.macro_economy.local.get(center));
+        let local_fabrics = ["cotton_cloth","wool_cloth"].map(|good|
+            shelf.and_then(|node| node.goods.get(good)).is_some_and(|s| s.inventory > 0. && s.manufactured_here));
+        CustomsEndpoint { shares, total, known, located: district.is_some(), local_fabrics }
     }
 
     pub(super) fn import_duties(
@@ -1151,7 +1218,7 @@ impl InitialWorld {
     ) -> io::Result<i64> {
         let duty = dues.iter().try_fold(0i64, |sum, (government, amount)| {
             sum.checked_add(*amount).filter(|n| *amount > 0 && *n <= MAX_AMOUNT
-                && self.political_organization(government).is_some())
+                && self.recognized_fiscal_owner(government))
                 .ok_or_else(|| invalid("invalid import duty terms"))
         })?;
         let Some(expected) = dispatch_hold else {

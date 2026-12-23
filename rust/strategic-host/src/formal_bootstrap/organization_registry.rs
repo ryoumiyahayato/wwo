@@ -193,8 +193,28 @@ impl InitialWorld {
             let profile = self.character_decision_profile(org, person)?;
             Some((org.to_owned(), profile.reform_agenda(goal)))
         }).collect::<BTreeMap<_, _>>();
+        // A stoppage bears on the governing faction's open motion, not its
+        // endorsements. Subsequent councils and showdowns still decide the result.
+        let mut labor_pressure = BTreeMap::<String, i8>::new();
+        for row in self.dynamic_crisis_log().iter()
+            .filter(|r| r.signal.kind == super::dynamic_crises::CrisisKind::GeneralStrike && r.signal.leader.is_some()) {
+            use super::dynamic_crises::Decision;
+            let Some(owner) = row.response_government.as_deref() else { continue; };
+            let Ok(id) = OrgId::new(owner) else { continue };
+            let Some(motion) = self.org_registry.reform_movement(&id) else { continue; };
+            use crate::org_core::ReformGoal::*;
+            let change = match (row.policy(self.clock.current_day()), motion.goal) {
+                (Some(Decision::Suppress), ExecutiveConcentration) => 2,
+                (Some(Decision::MediateWages | Decision::LimitedConcession), ConstitutionalGovernment) => -1,
+                (None, ConstitutionalGovernment) if row.active() => 1,
+                _ => continue,
+            };
+            let p = labor_pressure.entry(owner.to_owned()).or_default();
+            *p = p.saturating_add(change);
+        }
         self.org_registry.advance_reform_day(self.clock.current_day(), |org| {
             pressures.get(org).copied().unwrap_or_default()
+                .saturating_add(labor_pressure.get(org).copied().unwrap_or_default()).clamp(-2, 2)
         })
     }
 }

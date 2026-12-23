@@ -368,6 +368,12 @@ impl InitialWorld {
         let mut soon = book.soon;
         // Plan all bids against one opening snapshot per shop.
         // No receipt that these orders generate is visible to the allocator.
+        let metro = terminals.iter().map(|t| {
+            let d = self.administrative_opening.station_district(self.transport.network(), &t.station)?;
+            let govt = self.district_government_scaffold(d)?;
+            (self.fiscal_district_owner(d) == Some(govt.organization.as_str())
+                && self.diplomatic_actor(&govt.organization)).then(|| govt.organization.clone())
+        }).collect::<Vec<_>>();
         let mut proposed = Vec::new();
         for (shop, owner) in merchants.iter().enumerate() {
             crate::formal_bootstrap::step::checkpoint()?;
@@ -381,13 +387,26 @@ impl InitialWorld {
                 continue;
             }
             let mut lines = Vec::new();
+            let principal = self.administrative_opening.station_district(self.transport.network(), &owner.place)
+                .and_then(|d| self.imperial_district(d)).map(|(_, p)| p.organization.clone());
             for good in &owner.goods {
                 let Some(supply) = self.merchant_supply(owner, good) else { continue };
+                // Preferences rank already feasible paid offers. They never create a bid,
+                // export consumed household staples, or send an unprofitable cargo.
+                let colonial_material = principal.is_some() && self.macro_economy.commodity_info(good)
+                    .is_some_and(|(_, class, _)| matches!(class, "industrial_raw"|"mineral_raw"|"energy_raw"|"agricultural_raw"))
+                    && self.macro_economy.local.get(&supply.market.stock).and_then(|n| n.goods.get(good))
+                       .is_some_and(|stock| stock.produced > 0.);
+                let mut selected_priority = false;
                 let mut destination: Option<(usize, Order)> = None;
                 for (desk, carrier) in terminals.iter().enumerate() {
                     if owner.station == carrier.station || carrier.agent.as_ref() == Some(&owner.party.account) { continue; }
                     if let Some(order) = self.arbitrage_offer_with_room(owner, carrier, good, &supply, cash, &policy, &incoming, &soon, None) {
-                        if destination.as_ref().is_none_or(|(_, b)| order.better_destination(b)) {
+                        let priority = colonial_material && metro[desk].as_ref() == principal.as_ref()
+                            && self.macro_economy.domestic_supply_shortfall(&carrier.market.stock, good) > 0.;
+                        if destination.as_ref().is_none_or(|(_, b)| priority > selected_priority
+                            || priority == selected_priority && order.better_destination(b)) {
+                            selected_priority = priority;
                             destination = Some((desk, order));
                         }
                     }

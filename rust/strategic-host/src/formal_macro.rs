@@ -317,6 +317,9 @@ struct DailyTotals {
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct CommodityState {
+    // An empty shelf refilled by local fabrication; receipts of unknown origin invalidate it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) manufactured_here: bool,
     pub inventory: f64,
     pub price_centimes: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -962,6 +965,7 @@ impl MacroEconomy {
         #[cfg(test)]
         l1_split_ledger::mutation(Some(&stock_center), &good, l1_split_ledger::Kind::TradeIn,
             quantity_milli as f64 / 1000., stock.inventory);
+        stock.manufactured_here = false;
         stock.inventory += quantity_milli as f64 / 1000.;
         market.commodities.get_mut(&good).unwrap().inventory = inventory;
         let units = quantity_milli as f64 / 1000.;
@@ -1316,6 +1320,7 @@ impl MacroEconomy {
         #[cfg(test)]
         l1_split_ledger::mutation(Some(key), commodity, l1_split_ledger::Kind::Arrival,
             units, stock.inventory);
+        stock.manufactured_here = false;
         stock.inventory += units;
         stock.imports += units;
         let good = self.markets.get_mut(destination).unwrap().commodities.get_mut(commodity).unwrap();
@@ -1842,6 +1847,7 @@ impl Market {
         for (id, commodity) in &mut self.commodities {
             let metric = map(field(metrics, id)?)?;
             *commodity = CommodityState {
+                manufactured_here: false,
                 inventory: nonnegative(inventory, id)?,
                 price_centimes: integer(field(prices, id)?)?,
                 precise_price: None,

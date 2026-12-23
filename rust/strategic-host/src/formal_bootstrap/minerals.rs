@@ -645,6 +645,7 @@ impl InitialWorld {
         let mut remaining_spent = std::mem::take(&mut self.intraday.mineral_labor_spent);
         let centers = &self.administrative_market_book.as_ref().unwrap().resource_centers;
         let before = self.minerals().specie();
+        let disruptions = self.dynamic_crises.industry_effects(day);
         let mut discoveries = Vec::new();
         for (id, good, _) in opening().iter() {
             let district = AdminId::from_pixel(id).unwrap();
@@ -655,6 +656,14 @@ impl InitialWorld {
                 *hours = (*hours - spent).max(0.);
             }
             let mine = self.minerals().get(id, good).unwrap();
+            if disruptions.strikes(district) {
+                input.hours = (input.hours - (start - *hours)).max(0.);
+                if let Some(index) = self.macro_economy.commodity_index(good) {
+                    input.resources.bind_mine(district, index, good, mine);
+                    input.resources.stop_mine_shift(district, index);
+                }
+                continue;
+            }
             if mine.survey_due() {
                 let tech = self.survey_technology(district);
                 // A completed and fuelled steam shift can drain the survey face.

@@ -54,6 +54,34 @@ impl MacroEconomy {
             (cost / baseline * BASIS_POINTS as f64) as u32,
         )
     }
+    /// Return one funded lot for the next distribution. Price and shelf stock
+    /// are live; famine status itself is neither stock nor purchasing power.
+    pub(crate) fn famine_relief_lot(&self, center: &str, free_cash: i64) -> Option<(String, i64)> {
+        let node = self.local.get(center)?;
+        let consolidated = self.markets.get(&node.unit)?;
+        let budget = free_cash.min(MAX_AMOUNT.saturating_sub(node.receipts_due));
+        if budget <= 0 { return None; }
+        let underfed = (1. - node.nutrition).clamp(0., 1.);
+        self.inputs.commodities.iter().filter_map(|g| {
+            let good = &g.commodity_id;
+            let kcal = local::energy(good) * f64::from(g.unit_mass_kg);
+            if kcal <= 0. { return None; }
+            let stock = node.goods.get(good)?;
+            let stored = node.relief_food.get(good).copied().unwrap_or(0.);
+            let normal = g.base_daily_units_per_million * node.residents_served / 1_000_000.;
+            let short = stock.unmet.max(normal * underfed) - stored;
+            let shelf = stock.inventory.min(consolidated.commodities.get(good)?.inventory);
+            let affordable = i128::from(budget) * 1000 * i128::from(PRICE_SCALE)
+                / i128::from(stock.ask_ticks());
+            let milli = ((short.min(shelf).max(0.) * 1000.).floor() as i64)
+                .min(affordable.min(1_000_000_000) as i64);
+            if milli <= 0 { return None; }
+            let (_, invoice) = self.credit_spot_quote(&node.unit, center, good, milli).ok()?;
+            (invoice > 0 && invoice <= budget).then_some((kcal * milli as f64, good, milli))
+        }).max_by(|a,b| a.0.total_cmp(&b.0).then_with(|| b.1.cmp(a.1)))
+            .map(|(_, good, milli)| (good.clone(), milli))
+    }
+
     pub(crate) fn procure_crisis_relief(
         &mut self,
         unit: &str,

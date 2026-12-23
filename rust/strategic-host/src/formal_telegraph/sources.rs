@@ -266,6 +266,7 @@ impl InitialWorld {
                         Shock::Drought => "旱灾致",
                         Shock::Flood => "涝灾致",
                         Shock::Frost => "霜冻致",
+                        Shock::WeakMonsoon => "雨季失时致",
                         Shock::None => "本地",
                     };
                     let alert = if s.indicators.acute_food_shortage() { "粮荒告急" } else { "粮荒预警" };

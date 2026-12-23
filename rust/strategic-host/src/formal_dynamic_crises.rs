@@ -17,6 +17,8 @@ pub use ui_options::PlayerCrisisOption;
 mod restore;
 #[path = "formal_dynamic_crises/sensors.rs"]
 mod sensors;
+#[path = "formal_dynamic_crises/labor.rs"]
+mod labor;
 #[cfg(test)]
 #[path = "formal_dynamic_crises/tests.rs"]
 mod tests;
@@ -71,6 +73,8 @@ pub struct Indicators {
     pub nutrition_bp: u16,
     pub unrest_bp: u16,
     pub real_wage_bp: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub labor_ration_centimes: Option<i64>,
     pub socialist_bp: u16,
     pub labor_actions_14d: u32,
     pub firms: u32,
@@ -235,6 +239,11 @@ impl CrisisBook {
                 && !matches!(policy, Some(Decision::MediateWages | Decision::LimitedConcession | Decision::Suppress))
             {
                 effects.strikes.insert(district);
+                if day > row.opened_day {
+                    if let Some(floor) = row.signal.indicators.labor_ration_centimes.filter(|&c| c > 0) {
+                        effects.offer_floor.insert(district, floor);
+                    }
+                }
             }
             let wage = match policy {
                 Some(Decision::MediateWages) => 12_000,
@@ -321,11 +330,16 @@ impl CrisisBook {
 pub(super) struct IndustryEffects {
     strikes: BTreeSet<AdminId>,
     wages: BTreeMap<AdminId, u16>,
+    offer_floor: BTreeMap<AdminId, i64>,
 }
 
 impl IndustryEffects {
     pub(super) fn strikes(&self, district: AdminId) -> bool {
         self.strikes.contains(&district)
+    }
+
+    pub(super) fn return_offer_floor(&self, district: AdminId) -> Option<i64> {
+        self.offer_floor.get(&district).copied()
     }
 
     pub(super) fn wage_bp(&self, district: AdminId) -> u16 {
@@ -412,7 +426,7 @@ impl InitialWorld {
     }
 
     fn resolve_ai_dynamic_crises(&mut self, day: i64) {
-        let ai_responses: Vec<(u64, String, CrisisKind)> = self
+        let ai_responses: Vec<_> = self
             .dynamic_crises
             .log
             .iter()
@@ -420,19 +434,24 @@ impl InitialWorld {
                 r.active()
                     && r.choice.is_none()
                     && r.signal.kind != CrisisKind::TechFirstBreakthrough
-                    && day >= r.opened_day + 45
+                    && (day >= r.opened_day + 45 || (r.signal.kind == CrisisKind::Famine
+                        && r.signal.indicators.acute_food_shortage()))
             })
             .filter_map(|r| {
                 let owner = r.response_government.as_deref()?;
                 if self.player_directs(owner) || self.political_successor(owner).is_some() {
                     return None;
                 }
-                Some((r.id, owner.to_owned(), r.signal.kind))
+                Some((r.id, owner.to_owned(), r.signal.kind, r.signal.center.clone()))
             })
             .collect();
-        for (id, owner, kind) in ai_responses {
+        for (id, owner, kind, center) in ai_responses {
             let decision = match kind {
-                CrisisKind::Famine => Decision::DutyHoliday,
+                CrisisKind::Famine => center.as_deref()
+                    .and_then(|c| self.macro_economy.famine_relief_lot(c, self.discretionary_cash(&owner)))
+                    .map_or(Decision::DutyHoliday, |(good, quantity_milli)| {
+                        Decision::Relief { good, quantity_milli }
+                    }),
                 CrisisKind::GeneralStrike => Decision::MediateWages,
                 CrisisKind::BankingPanic => {
                     let free = self.discretionary_cash(&owner);

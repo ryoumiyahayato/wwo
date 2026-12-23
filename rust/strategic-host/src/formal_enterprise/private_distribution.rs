@@ -59,6 +59,30 @@ pub(super) fn bid(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
     offer
 }
 
+/// Price an actual return-to-work offer, not a production bonus. Both payroll
+/// and inputs must fit the firm's unreserved cash and a funded customer order.
+pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
+    crew: i64, base_bp: u16, daily_floor: i64, cash: i64) -> Option<u16> {
+    let floor = daily_floor.checked_mul(crew)?;
+    let base = economy.industrial_wage_bill(plant, center, crew, base_bp).round() as i64;
+    let target = floor.max(base.checked_add(crew)?);
+    if crew <= 0 || daily_floor <= 0 || cash < target || !plant.outputs.iter()
+        .any(|(id, qty)| economy.commission_batches(center, id, *qty) > 0) { return None; }
+    let amount = |bp| economy.industrial_wage_bill(plant, center, crew, bp).round() as i64;
+    if amount(u16::MAX) < target { return None; }
+    // PM job wages round independently; find the first offer actually clearing the floor.
+    let (mut lo, mut hi) = (u32::from(base_bp), u32::from(u16::MAX));
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        if amount(mid as u16) < target { lo = mid + 1; } else { hi = mid; }
+    }
+    let cost = amount(lo as u16).checked_add(input_cost(economy, plant, center).ceil() as i64)?;
+    let sale = plant.outputs.iter().map(|(id, qty)|
+        economy.local[center].goods[id].unit_price() * *qty as f64 / 1000.).sum::<f64>().round() as i64;
+    (cost <= cash && sale > cost && sale <= economy.local[center].producer_cash.floor() as i64)
+        .then_some(lo as u16)
+}
+
 fn input_cost(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str) -> f64 {
     plant.inputs.iter().map(|(id, units)|
         economy.industrial_input_price(center, id) * *units as f64 / 1000.).sum()

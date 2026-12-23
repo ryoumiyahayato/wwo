@@ -87,6 +87,7 @@ impl InitialWorld {
             *firms.entry(p.district_id).or_default() += 1;
         }
         // Country pressure is the mean of observed administrative districts.
+        let labor_districts = self.organized_workplaces();
         let crisis_effects = self.district_crisis_effects();
         let mut food_by_center = BTreeMap::new();
         let mut government_by_unit = BTreeMap::new();
@@ -156,17 +157,28 @@ impl InitialWorld {
                     && price_bp <= 12_000,
                 indicators: indicators.clone(),
             };
+            let labor = labor_districts.get(&district);
+            let organized = labor.is_some_and(|r| r.underpaid() || r.radical());
+            let mut labor_indicators = indicators;
+            if let Some(r) = labor {
+                labor_indicators.labor_ration_centimes = r.ration;
+                labor_indicators.radical_bp = r.radical_bp;
+                if let Some((wage, ration)) = r.wage.zip(r.ration) {
+                    labor_indicators.real_wage_bp = (i128::from(wage) * 10_000 / i128::from(ration))
+                        .min(i128::from(u32::MAX)) as u32;
+                }
+            }
             let strike = Signal {
                 kind: CrisisKind::GeneralStrike,
                 scope: Scope::District(district),
                 government: owner.to_owned(),
                 center: Some(center.clone()),
-                leader: None,
-                stressed: indicators.firms >= 2
-                    && unrest >= 6000
-                    && (real < 9000 || indicators.labor_actions_14d >= 3),
-                recovered: unrest <= 3500 || (real >= 10_500 && indicators.labor_actions_14d <= 1),
-                indicators,
+                leader: labor.map(|r| r.union_id.clone()),
+                stressed: organized,
+                // Missing observations after a walkout do not mean wages recovered.
+                recovered: labor.is_none_or(|r| !r.radical() && r.wage.zip(r.ration)
+                    .is_some_and(|(wage, need)| wage >= need)),
+                indicators: labor_indicators,
             };
             (famine, strike, owner, ideology, unrest)
         }).collect();
