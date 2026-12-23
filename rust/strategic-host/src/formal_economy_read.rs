@@ -74,8 +74,45 @@ pub struct MarketDebugCredit {
 }
 
 impl MarketDebugCredit {
+    /// Subtotal for the legacy four-line loan summary, not the cash position of
+    /// an institution with specie, deposit, remittance or other business.
     pub fn calculated_balance(&self) -> i128 {
-        self.capital_paid - self.principal_issued + self.principal_repaid + self.interest_received
+        (self.principal_repaid - self.principal_issued) + self.capital_paid + self.interest_received
+    }
+}
+
+/// Complete independent reconciliation. The loan summary remains available to
+/// existing clients without misclassifying other transactions as earned interest.
+#[derive(Debug, Default, Serialize)]
+pub struct BankCreditReconciliation {
+    #[serde(flatten)]
+    pub loans: MarketDebugCredit,
+    pub specie_counter_net: i128,
+    pub customer_deposits_net: i128,
+    pub equity_returned: i128,
+    pub remittance_fees: i128,
+    pub corridor_principal_outstanding: i128,
+    pub other_settlements_net: i128,
+    pub derived_deposit_liability: i128,
+    /// Already inside gross reserves, not additional cash.
+    pub reserved_cash: i128,
+    /// Memo items within the principal and interest totals above.
+    pub retrofit_principal_net: i128,
+    pub discounted_bill_principal_net: i128,
+    pub discounted_bill_interest: i128,
+    pub corridor_interest: i128,
+}
+
+impl std::ops::Deref for BankCreditReconciliation {
+    type Target = MarketDebugCredit;
+    fn deref(&self) -> &Self::Target { &self.loans }
+}
+
+impl BankCreditReconciliation {
+    pub fn calculated_balance(&self) -> i128 {
+        self.loans.calculated_balance() + self.specie_counter_net + self.customer_deposits_net - self.equity_returned
+            + self.remittance_fees - self.corridor_principal_outstanding + self.other_settlements_net
+            - self.derived_deposit_liability
     }
 }
 
@@ -107,7 +144,10 @@ pub struct MarketDebugSnapshot {
     pub day: i64,
     pub last_settlement_hour: i64,
     pub cash: MarketDebugCash,
-    pub credit: MarketDebugCredit,
+    pub credit: BankCreditReconciliation,
+    pub calculated_credit_net: i128,
+    /// Signed centimes: receipt-derived net cash minus independent account net cash.
+    pub credit_reconciliation_difference: i128,
     pub baseline_minute: Option<i64>,
     pub net_change: Option<MarketCashPools>,
     /// Commodity ID -> quote. Global prices are weighted by residents served.
@@ -182,25 +222,12 @@ impl InitialWorld {
         })
     }
 
-    fn market_debug_credit(&self) -> MarketDebugCredit {
-        let credit = self.private_credit();
-        let mut totals = MarketDebugCredit::default();
-        for bank in credit.banks() {
-            totals.banks += 1;
-            totals.capital_paid += i128::from(bank.capital_paid);
+    fn market_debug_credit(&self) -> io::Result<BankCreditReconciliation> {
+        let mut totals = BankCreditReconciliation::default();
+        for bank in self.private_credit().banks() {
+            self.add_bank_credit_receipts(bank, &mut totals)?;
         }
-        for prior in credit.loan_carry.values() {
-            totals.principal_issued += prior.principal;
-            totals.principal_repaid += prior.principal;
-            totals.interest_received += i128::from(prior.interest);
-        }
-        // Include closed loans. Only cash received counts, not accruals or write-offs.
-        for loan in credit.loans() {
-            totals.principal_issued += i128::from(loan.order.principal);
-            totals.principal_repaid += i128::from(loan.paid_principal);
-            totals.interest_received += i128::from(loan.paid_interest);
-        }
-        totals
+        Ok(totals)
     }
 
     /// F6 requests just the selected catchment. Use the same funded-order
@@ -285,11 +312,15 @@ impl InitialWorld {
                 by_reason.push((stop.reason, 1));
             }
         }
+        let credit = self.market_debug_credit()?;
+        let calculated_credit_net = credit.calculated_balance();
         Ok(MarketDebugSnapshot {
             day: self.clock.current_day(),
             last_settlement_hour: economy.last_settlement_hour(),
             cash,
-            credit: self.market_debug_credit(),
+            credit,
+            calculated_credit_net,
+            credit_reconciliation_difference: calculated_credit_net - cash.pools.banks_and_credit,
             baseline_minute: baseline.map(|old| old.minute),
             net_change: baseline.map(|old| cash.pools.change_since(old.pools)),
             global, markets,

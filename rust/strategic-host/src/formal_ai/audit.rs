@@ -209,7 +209,7 @@ fn wave7_native_year() {
         let market = &w.macro_economy.markets()[*unit];
         let reserves = w.ledger.market_cash(&market.id) + market.gold_reserve_units.floor() as i64;
         let target = if gov == de { 400_000 } else if gov == jp { 1_000 } else { 8_000 };
-        w.macro_economy.remit_levy(unit, &mut w.ledger, &account, 0, target.min(reserves / 2)).unwrap();
+        w.macro_economy.fund_scenario_treasury(unit, &mut w.ledger, &account, 0, target.min(reserves / 2)).unwrap();
     }
     // A paid merchant contract and a depleted Swiss raw-material reserve are opening conditions.
     for (city, fee) in [("london", 400), ("new_york", 160), ("berlin", 160), ("tokyo", 160), ("washington", 160)] {

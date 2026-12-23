@@ -877,6 +877,19 @@ impl Ledger {
             .fold(0_i64, |sum, r| sum.saturating_add(r.amount))
     }
 
+    pub(crate) fn unremitted_sales_tax(&self, market: &str, minute: i64) -> i64 {
+        let collector = Self::market_account_id(market);
+        let net = self.receipts_for_account(self.accounts.contains_key(&collector).then_some(collector.as_str()))
+            .take_while(|r| r.minute == minute).fold(0_i128, |sum, r| {
+                if r.incoming && r.kind == "producer_receipts" && r.id.starts_with("sale-levy-funding:") {
+                    sum + i128::from(r.amount)
+                } else if !r.incoming && r.kind == "market_levy" && r.id.starts_with("levy:") {
+                    sum - i128::from(r.amount)
+                } else { sum }
+            });
+        net.clamp(0, i128::from(self.market_cash(market))) as i64
+    }
+
     pub(crate) fn room_for_receipt(&self, account: &str) -> Option<i64> {
         self.accounts.get(account).map(|a| MAX_AMOUNT - a.balance)
     }

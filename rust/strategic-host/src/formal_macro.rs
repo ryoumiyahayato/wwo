@@ -553,16 +553,60 @@ impl MacroEconomy {
     }
 
     pub(crate) fn remit_levy(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64) -> io::Result<()> {
-        self.remit_tax(unit, ledger, treasury, day, amount, false)
+        if amount == 0 { return Ok(()); }
+        let market = self.markets.get(unit).ok_or_else(|| invalid("unknown fiscal market"))?;
+        let id = format!("levy:{unit}:{treasury}:{day}");
+        let payer = Ledger::market_account_id(&market.id);
+        if ledger.has_payment(&id, &payer, treasury, amount, "market_levy", unit) { return Ok(()); }
+        let minute = day.checked_mul(MINUTES_PER_DAY).ok_or_else(|| invalid("invalid levy day"))?;
+        if amount < 0 || ledger.unremitted_sales_tax(&market.id, minute) < amount {
+            return Err(invalid("domestic levy exceeds collected sale receipts"));
+        }
+        ledger.transfer(&id, &payer, treasury, amount, minute, "market_levy", unit)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fund_scenario_treasury(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64) -> io::Result<()> {
+        // Explicit, finitely backed setup for scenarios that require a solvent treasury;
+        // this is not tax collection and must not manufacture taxable retail turnover.
+        self.remit_market_payment(unit, ledger, treasury, day, amount, ("scenario-capital", "service_fee"))
     }
 
     pub(crate) fn remit_tax(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64, customs: bool) -> io::Result<()> {
-        let payment = if customs { ("customs", "import_duty") } else { ("levy", "market_levy") };
-        self.remit_market_payment(unit, ledger, treasury, day, amount, payment)
+        if !customs { return self.remit_levy(unit, ledger, treasury, day, amount); }
+        self.remit_market_payment(unit, ledger, treasury, day, amount, ("customs", "import_duty"))
     }
 
     pub(crate) fn remit_opening_official_support(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, amount: i64) -> io::Result<()> {
         self.remit_market_payment(unit, ledger, treasury, 0, amount, ("official-support-opening", "market_levy"))
+    }
+
+    /// Opening material checkout has paid cash into this market and records
+    /// the corresponding catchment's gross receivable. Withhold its actual
+    /// statutory tax once; the remaining claim belongs entirely to suppliers.
+    pub(crate) fn remit_opening_working_levies(&mut self, unit: &str, total_weight: i64,
+        fiscal: &[(String, i64, i64)], ledger: &mut Ledger) -> io::Result<()> {
+        let market = &self.markets[unit].id;
+        let payer = Ledger::market_account_id(market);
+        let income = self.inputs.countries[unit].income;
+        for (center, node) in self.local.iter_mut().filter(|(_, n)| n.unit == unit) {
+            let gross = node.receipts_due;
+            if gross <= 0 {continue;}
+            let daily = self.inputs.commodities.iter().filter(|g| g.category != "local_service")
+                .map(|g| g.daily_demand(node.residents_served as u64, income) * node.goods[&g.commodity_id].unit_price())
+                .sum::<f64>().floor().clamp(0., MAX_AMOUNT as f64) as i64;
+            let review = (i128::from(daily) * 28).min(i128::from(MAX_AMOUNT));
+            for (treasury, weight, rate) in fiscal {
+                let assessed = (i128::from(gross).min(review) * i128::from(*weight) * i128::from(*rate)
+                    / (i128::from(total_weight) * 10_000)) as i64;
+                let amount = assessed.min(ledger.market_cash(market)).min(node.receipts_due);
+                if amount <= 0 {continue;}
+                ledger.transfer(&format!("opening-levy:{center}:{treasury}"), &payer, treasury,
+                    amount, 0, "market_levy", unit)?;
+                Self::update_producer_receipts(&mut self.producer_receipts, node, -amount);
+            }
+        }
+        Ok(())
     }
 
     fn remit_market_payment(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64,
@@ -1844,7 +1888,8 @@ impl Market {
 
     fn reserve_staples(&mut self, ledger: &Ledger, receipts_due: i64, gap: i64) {
         self.staple_deficit = gap > 0;
-        self.staple_cash = gap.max(0).min(self.total_free_cash(ledger, receipts_due));
+        let ceiling = self.total_free_cash(ledger, receipts_due) * 7 / 10;
+        self.staple_cash = gap.max(0).min(ceiling);
     }
 
     fn available_trade_budget(&self, ledger: &Ledger, receipts_due: i64) -> i64 {

@@ -45,7 +45,64 @@ fn area(root: &str, axis: &str) -> Option<&'static str> {
     Some(table.get(root)?[i])
 }
 
-const AXES: [&str; 5] = ["culture", "language", "religion", "class", "occupation"];
+const AXES: [&str; 6] = ["culture", "language", "religion", "class", "occupation", "legal_estate"];
+
+/// A statistical category for a jurisdiction's *unreported* residents, never
+/// citizenship, an individual right, or a census observation. Occupation alone
+/// does not naturalize the population into the occupying country.
+fn opening_estate(pool: &str, root: &str) -> Option<&'static str> {
+    use crate::formal_bootstrap::{
+        organization_registration::GovernmentStatus,
+        regime::{GovernanceClauses, HeadOfState},
+    };
+    #[derive(Deserialize)]
+    struct Geography { units: Vec<Unit> }
+    #[derive(Deserialize)]
+    struct Unit { id: String, status: GovernmentStatus }
+    #[derive(Deserialize)]
+    struct Crosswalk { census_roots: BTreeMap<String, BTreeMap<String, Option<String>>> }
+
+    static CLASSES: OnceLock<BTreeMap<String, &'static str>> = OnceLock::new();
+    let table = CLASSES.get_or_init(|| {
+        let geo: Geography = serde_json::from_slice(include_bytes!(
+            "../../../../../data/world_map/historical/political_units_1900.json"
+        )).expect("opening polity geography");
+        let bindings: Crosswalk = serde_json::from_slice(include_bytes!(
+            "../../../../../data/world_map/historical/major_economy_polity_crosswalk_1900.json"
+        )).expect("opening population crosswalk");
+        let mut groups = BTreeMap::new();
+        for unit in geo.units {
+            let group = match unit.status {
+                GovernmentStatus::Colony | GovernmentStatus::Dependency | GovernmentStatus::Dominion
+                    | GovernmentStatus::Condominium => "殖民地属民",
+                GovernmentStatus::Protectorate => "保护地属民",
+                GovernmentStatus::Occupied => "占领地原属居民",
+                GovernmentStatus::Contested => "争议地区居民",
+                GovernmentStatus::Sovereign => match GovernanceClauses::opening(&unit.id).head {
+                    HeadOfState::Hereditary => "一般臣民",
+                    HeadOfState::PeriodicallyElected | HeadOfState::CommitteeNominee => "普通公民",
+                },
+            };
+            groups.insert(unit.id, group);
+        }
+        // One statistical root can cover multiple separately mapped polities.
+        // Classify the root itself only when all member legal contexts agree.
+        for (root, members) in bindings.census_roots {
+            let mut common = None;
+            let mut homogeneous = !members.is_empty();
+            for (polity, leaf) in members {
+                if let Some(&group) = groups.get(&polity) {
+                    if common.is_some_and(|old| old != group) { homogeneous = false; }
+                    common = Some(group);
+                    if let Some(leaf) = leaf { groups.insert(leaf, group); }
+                } else { homogeneous = false; }
+            }
+            if let Some(group) = common.filter(|_| homogeneous) { groups.entry(root).or_insert(group); }
+        }
+        groups
+    });
+    table.get(pool).or_else(|| table.get(root)).copied()
+}
 
 struct PoolRow {
     classification: String,
@@ -220,6 +277,23 @@ impl Population {
                         weights = classes.iter().map(|(raw,n)| (label(axis,raw), *n)).collect();
                     }
                     distribute(dim, "opening_household_class_scenario_v44", left, &weights, true);
+                } else if axis == "legal_estate" {
+                    // Preserve surviving recorded counts first. Apportion only
+                    // this pool's residual, so a global query cannot use one
+                    // country's estate weights to classify another's residents.
+                    let context = opening_estate(pool, root);
+                    let weights = index.rows.get(pool).and_then(|rows| rows.get(axis))
+                        .map(|row| &row.counts).filter(|v| v.len() > 1)
+                        .or_else(|| index.polity_counts.get(root).and_then(|rows| rows.get(axis))
+                            .filter(|v| v.len() > 1));
+                    if let Some(group) = context.filter(|&g| g != "一般臣民" && g != "普通公民") {
+                        insert(dim, "jurisdiction_resident_projection", group, left, true);
+                    } else if let Some(observed) = weights {
+                        let weights = observed.iter().map(|(name, &n)| (name.as_str(), n)).collect();
+                        distribute(dim, "regional_estate_projection", left, &weights, true);
+                    } else if let Some(group) = context {
+                        insert(dim, "jurisdiction_resident_projection", group, left, true);
+                    }
                 } else if axis == "occupation" {
                     // census occupational groups often exclude dependants. They must
                     // not all be converted into extra workers or recipe capacity.
@@ -237,13 +311,7 @@ impl Population {
                 }
             }
         }
-        if let Some(dim) = dims.get_mut("legal_estate") {
-            for rows in dim.by_classification.values_mut() {
-                let mut standard = BTreeMap::new();
-                for (raw, n) in std::mem::take(rows) { *standard.entry(label("legal_estate", raw)).or_default() += n; }
-                *rows = standard;
-            }
-        }
+
     }
 }
 

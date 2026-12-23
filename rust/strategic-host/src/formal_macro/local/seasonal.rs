@@ -89,3 +89,74 @@ impl LocalMarket {
             .map_or(0., |(h,_)| self.reserve_shelf(g).min(grain_days(g,*h)*funded_daily))
     }
 }
+
+
+impl MacroEconomy {
+    /// A new-world balance sheet, not a January harvest or an unbacked
+    /// purchase. The reconstructed 1899 stock replaces (never adds to) the
+    /// generic opening estimate. Existing saleable grain is a first claim.
+    pub(crate) fn open_previous_harvest(&mut self, populations: &BTreeMap<String, LocalInputs>) {
+        let cereals = ["wheat", "rye", "rice", "maize"];
+        let specs = cereals.map(|id| {
+            let i = self.inputs.indexes[id];
+            let hours = self.inputs.processes.iter().find_map(|p| p.primary_hours(i)).unwrap_or(f64::INFINITY);
+            (i, hours)
+        });
+        for (center, node) in &mut self.local {
+            let pop = &populations[center];
+            if pop.people <= 0. { continue; }
+            let mut needs: Vec<_> = self.inputs.commodities.iter().map(|g|
+                pop.basket.get(g.commodity_id.as_str()).copied().unwrap_or(0.)).collect();
+            // Bread and flour remain mill orders, not edible raw household
+            // grain. Make their physical input available on the market shelf.
+            for process in self.inputs.processes.iter().rev() {
+                let (out, units) = process.outputs[0];
+                let batches = needs[out] / units;
+                for &(i, q) in &process.inputs { needs[i] += batches * q; }
+            }
+            let crop = pop.resources.previous_grain_crop(&specs);
+            for ((id, (idx, _)), (gross, age_sum)) in cereals.into_iter().zip(specs).zip(crop) {
+                let window = pop.resources.reserve_window(idx);
+                if window.days == 0 || needs[idx] <= 0. { continue; }
+                let daily = needs[idx];
+                let household = pop.basket.get(id).copied().unwrap_or(0.).min(daily);
+                let age = if gross > 0. { age_sum / gross } else { 0. };
+                let loss = f64::from(warehouse::base_loss_bp(id).unwrap_or(0)) / 10_000.;
+                // The previous crop also fed people while it was harvested.
+                // Do not assign days of stock that were already eaten.
+                let net = (gross * (1. - loss).powf(age) - daily * age).max(0.);
+                let days = grain_days(id, window);
+                let shelf = &mut node.goods.get_mut(id).unwrap().inventory;
+                let old = *shelf;
+                let total = old.max(net.min(days * daily));
+                let marketed = total.min((daily - household) * days + household * 7.);
+                let reserved = (total - marketed).min(household * days).max(0.);
+                let public = reserved.min(household * 7.);
+                let private = reserved - public;
+                if private > 0. {
+                    let sum: f64 = pop.classes.iter().sum();
+                    if sum > 0. {
+                        let shares = pop.classes.map(|c| private * c / sum);
+                        node.seasonal.pantry.insert(id.to_owned(), shares);
+                    }
+                }
+                if public > 0. {
+                    *node.relief_food.entry(id.into()).or_default() += public;
+                    // Designation only: already counted inside relief_food.
+                    node.seasonal.granary.insert(id.into(), public);
+                }
+                *shelf = total - node.seasonal.private(id) - public;
+                node.seasonal.windows.insert(id.into(), (window, daily));
+            }
+        }
+        // Aggregate rows index goods on sale only. Household and civic property
+        // is already independently counted in the physical inventory ledger.
+        for id in cereals {
+            for market in self.markets.values_mut() { market.commodities.get_mut(id).unwrap().inventory = 0.; }
+            for node in self.local.values() {
+                self.markets.get_mut(&node.unit).unwrap().commodities.get_mut(id).unwrap().inventory += node.goods[id].inventory;
+            }
+        }
+        self.stock_revision += 1;
+    }
+}

@@ -547,7 +547,7 @@ mod treasury_circulation {
             local.goods.get_mut("wheat").unwrap().demanded = 2.;
             world.macro_economy.set_test_local_inventory(&center, "wheat", 8.);
             let treasury = world.ledger.treasury_account(&owner)?;
-            world.macro_economy.remit_levy(unit, &mut world.ledger, &treasury, 0, 10_000)?;
+            world.macro_economy.fund_scenario_treasury(unit, &mut world.ledger, &treasury, 0, 10_000)?;
             let cash = world.ledger.default_account(&owner).unwrap().available;
             let hold = format!("hold:{owner}");
             world.ledger.reserve(&hold, &treasury, cash)?;
@@ -579,7 +579,7 @@ mod treasury_circulation {
         let unit = "empire_of_japan";
         let owner = "organization:gov_empire_of_japan";
         let treasury = world.ledger.treasury_account(owner)?;
-        world.macro_economy.remit_levy(unit, &mut world.ledger, &treasury, 0, 10_000)?;
+        world.macro_economy.fund_scenario_treasury(unit, &mut world.ledger, &treasury, 0, 10_000)?;
         let free = world.discretionary_cash(owner);
         assert!(free > 0);
         world.issue_government_bond(BondOrder {
@@ -603,7 +603,7 @@ mod treasury_circulation {
         let bank = "organization:civic_us_morgan";
         let mut world = WorldBootstrap::load()?.create(unit)?;
         let treasury = world.ledger.treasury_account(owner)?;
-        world.macro_economy.remit_levy(unit, &mut world.ledger, &treasury, 0, 10_000)?;
+        world.macro_economy.fund_scenario_treasury(unit, &mut world.ledger, &treasury, 0, 10_000)?;
         world.register_commercial_bank(bank, Default::default())?;
         let investor = world.named_people().find(|id| world.ledger.default_account(id)
             .is_some_and(|a| a.available > 1)).unwrap().to_owned();

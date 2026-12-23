@@ -1090,7 +1090,7 @@ mod tests {
             let treasury = w.ledger.treasury_account("organization:gov_german_empire")?;
             let capital = if commissioned { 10_000 } else { 50_000 };
             let buyer_cash = 10_000;
-            w.macro_economy.remit_levy("german_empire", &mut w.ledger, &treasury, 0, capital + buyer_cash)?;
+            w.macro_economy.fund_scenario_treasury("german_empire", &mut w.ledger, &treasury, 0, capital + buyer_cash)?;
             let opening = w.industrial_plants().find(|(p, _)| p.recipe == recipe && p.batch_scale() == 1)
                 .map(|(p, _)| p.clone());
             if opening.is_none() {

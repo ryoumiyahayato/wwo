@@ -307,7 +307,7 @@ mod tests {
     fn fund(w: &mut InitialWorld) {
         let treasury = w.ledger.treasury_account(OWNER).unwrap();
         w.macro_economy
-            .remit_levy("empire_of_japan", &mut w.ledger, &treasury, 0, 10_000)
+            .fund_scenario_treasury("empire_of_japan", &mut w.ledger, &treasury, 0, 10_000)
             .unwrap();
     }
     fn restore_legacy(b: &WorldBootstrap, w: &InitialWorld) {
