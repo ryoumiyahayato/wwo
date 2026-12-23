@@ -25,6 +25,11 @@ impl Ledger {
         self.accounts.get(account).filter(|a| a.denomination == crate::formal_ledger::CURRENCY)
             .map(|a| a.balance - a.reserved).ok_or_else(|| invalid("missing opening cash account"))
     }
+    pub(crate) fn opening_proprietor_owner(&self, center: &str) -> io::Result<String> {
+        self.opening_proprietor_account(center)?;
+        Ok(owner(center, PROPRIETORS))
+    }
+
     pub(crate) fn opening_proprietor_account(&self, center: &str) -> io::Result<String> {
         self.opening_class_account(center, PROPRIETORS)
     }

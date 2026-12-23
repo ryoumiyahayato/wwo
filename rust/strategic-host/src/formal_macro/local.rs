@@ -287,6 +287,9 @@ pub(super) struct FactoryPayable {
     pub(super) account: String,
     pub(super) minute: i64,
     pub(super) remaining: i64,
+    /// Part of remaining already delivered before the most recent shift.
+    #[serde(default)]
+    pub(super) prior: i64,
 }
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -983,7 +986,8 @@ impl MacroEconomy {
             let expected = &self.local[id];
             if node.factory_payables.len() > 4096 || node.factory_payables.iter().any(|(site,bill)|
                 !site.starts_with("site:") || !ledger.operating_payee(&bill.account) ||
-                !(1..=MAX_AMOUNT).contains(&bill.remaining) || !(0..=minute).contains(&bill.minute)) {
+                !(1..=MAX_AMOUNT).contains(&bill.remaining) || !(0..=bill.remaining).contains(&bill.prior)
+                || !(0..=minute).contains(&bill.minute)) {
                 return Err(invalid("invalid delivered factory invoice"));
             }
             if let Some(store) = &node.warehouse {
@@ -1144,8 +1148,10 @@ impl MacroEconomy {
             // unencumbered proceeds. Today's self-funded output is never sold to itself.
             let senior: i128 = classes.iter().copied().chain(bills.iter().map(|b| b.surplus)).map(i128::from).sum();
             let free = (i128::from(budget) - senior).clamp(0, i128::from(MAX_AMOUNT)) as i64;
-            let asks: BTreeMap<_,_> = node.factory_payables.iter().filter(|(_,bill)| bill.minute < minute)
-                .map(|(site,bill)| (site.clone(),bill.remaining.min(ledger.room_for_receipt(&bill.account).unwrap_or(0)))).collect();
+            let asks: BTreeMap<_,_> = node.factory_payables.iter().filter_map(|(site,bill)| {
+                let mature = if bill.minute < minute { bill.remaining } else { bill.prior };
+                (mature > 0).then(|| (site.clone(), mature.min(ledger.room_for_receipt(&bill.account).unwrap_or(0))))
+            }).collect();
             let allocated = crate::formal_ledger::split_budget(free,&asks,minute/MINUTES_PER_DAY);
             for (site, &n) in &allocated {
                 if n == 0 { continue; }
@@ -1181,6 +1187,7 @@ impl MacroEconomy {
                 if n == 0 { continue; }
                 let bill = node.factory_payables.get_mut(&site).expect("allocated supplier");
                 bill.remaining -= n;
+                bill.prior = (bill.prior - n).max(0);
                 if bill.remaining == 0 { node.factory_payables.remove(&site); }
             }
             node.background_wages.accrue(minute, operating_income("weekly_residual"), 0., reserve_draw)?;
