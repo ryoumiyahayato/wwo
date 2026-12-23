@@ -30,6 +30,9 @@ const MARKET_ROLE: &str = "market_receipts";
 pub(crate) const TRANSPORT_ACCOUNT: &str = "account:transport_receipts";
 const TRANSPORT_OWNER: &str = "service:formal_transport";
 const TRANSPORT_ROLE: &str = "transport_receipts";
+pub(crate) const MARINE_MUTUAL: &str = "account:marine_mutual";
+const MUTUAL_OWNER: &str = "service:marine_mutual";
+const MUTUAL_ROLE: &str = "marine_mutual";
 
 use crate::formal_bootstrap::market_party::OrgId;
 
@@ -1316,6 +1319,7 @@ impl Ledger {
             } else {
                 if !(matches!(role, "personal_cash" | "background_payer" | "market_receipts")
                     || role == TRANSPORT_ROLE && id == TRANSPORT_ACCOUNT && owner == TRANSPORT_OWNER && currency == CURRENCY
+                    || native && role == MUTUAL_ROLE && id == MARINE_MUTUAL && owner == MUTUAL_OWNER && currency == CURRENCY
                     || native && role == "public_treasury" && currency == CURRENCY && id == format!("account:treasury:{owner}")
                     || native && role == "commercial_bank" && currency == CURRENCY
                         && owner.strip_prefix("organization:").is_some_and(|key| !key.is_empty())
@@ -1670,7 +1674,7 @@ impl<'a> Receipt<'a> {
 
 fn valid_kind(kind: &str, regional: bool) -> bool {
     matches!(kind, "inheritance" | "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale")
-        || regional && matches!(kind, "producer_receipts" | "cohort_migration" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
+        || regional && matches!(kind, "marine_premium" | "marine_claim" | "producer_receipts" | "cohort_migration" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
             | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "imperial_remittance" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"
             | "crisis_relief" | "crisis_enforcement" | "crisis_charter" | "production_subsidy"

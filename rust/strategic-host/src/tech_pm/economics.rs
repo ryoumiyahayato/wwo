@@ -233,7 +233,8 @@ impl ProductionMethodCatalog {
         let mut best = 0;
         for m in self
             .methods()
-            .filter(|m| m.recipe == active.recipe && m.id != active.id && m.unlocked(clock, &knows))
+            .filter(|m| m.recipe == active.recipe && m.id != active.id
+                && super::industrial::compatible_predecessor(&active.id, &m.id) && m.unlocked(clock, &knows))
         {
             let Some(equipment) = equipment_quote(m) else {
                 decision.unavailable.push((

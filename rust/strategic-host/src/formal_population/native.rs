@@ -90,6 +90,13 @@ impl RecordedPopulationDay {
     pub fn net(&self) -> i64 {
         self.births as i64 + self.immigration as i64 - self.deaths as i64 - self.emigration as i64
     }
+
+    // A worldwide view reports gross changes of residence. A selected
+    // catchment reports boundary crossings only. Both preserve the same net.
+    fn record_move(&mut self, world: bool, from: bool, to: bool, people: u64) {
+        if from && (world || !to) { self.emigration += people; }
+        if to && (world || !from) { self.immigration += people; }
+    }
 }
 
 fn simulation_definition(earliest: i64, latest: i64) -> CohortDefinition {
@@ -165,18 +172,10 @@ impl Population {
                 Change::AnonymousDeaths { unit, members, .. } if in_scope(unit) => row.deaths += members,
                 Change::Arrival { unit, .. } if in_scope(unit) => row.immigration += 1,
                 Change::Transfer { source, destination, members, .. } => {
-                    match (in_scope(source), in_scope(destination)) {
-                        (true, false) => row.emigration += members,
-                        (false, true) => row.immigration += members,
-                        _ => {}
-                    }
+                    row.record_move(unit.is_none(), in_scope(source), in_scope(destination), *members);
                 }
                 Change::Move { destination, .. } => {
-                    match (origin(), in_scope(destination)) {
-                        (true, false) => row.emigration += 1,
-                        (false, true) => row.immigration += 1,
-                        _ => {}
-                    }
+                    row.record_move(unit.is_none(), origin(), in_scope(destination), 1);
                 }
                 _ => {}
             }
@@ -185,11 +184,7 @@ impl Population {
             for (&day, flows) in &roll.migration {
                 if let Some(row) = rows.get_mut((day - first) as usize) {
                     for (source, destination, n) in flows {
-                        match (in_scope(source), in_scope(destination)) {
-                            (true, false) => row.emigration += n,
-                            (false, true) => row.immigration += n,
-                            _ => {}
-                        }
+                        row.record_move(unit.is_none(), in_scope(source), in_scope(destination), *n);
                     }
                 }
             }

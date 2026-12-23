@@ -646,7 +646,7 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
         ("cotton_plantation", "gin"),
         ("oil_press", "hydraulic"),
         ("flour_mill", "roller"),
-        ("freight_network", "compound marine_compound marine_triple"),
+        ("freight_network", "compound marine_compound marine_triple marine_oil_boiler"),
         ("arms_factory", "gauges field_sets"),
         ("railway_works", "pneumatic"),
         ("blast_furnace", "hot_blast"),
@@ -664,7 +664,7 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
     let old=legacy["methods"].as_array().unwrap();
     assert_eq!(old.len(),82);
     assert!(old.iter().all(|row| catalog.method(row["id"].as_str().unwrap()).is_ok()));
-    assert_eq!(catalog.methods().count(), 82 + 4 + 1);
+    assert_eq!(catalog.methods().count(), 82 + 5 + 1);
     for (group, suffixes) in groups {
         let expected: BTreeSet<_> = suffixes.split_whitespace().map(|s| format!("{group}.{s}"))
             .chain([group.to_string()]).collect();
@@ -777,8 +777,8 @@ fn batch2_coal_stores_and_freight_work_bind_payload_and_range() -> io::Result<()
         let m=c.method(id)?;let hull=industrial::installed_hull(m).unwrap();
         assert!(hull.passage(100,100*rate-1).is_none());
         let passage=hull.passage(100,20000).unwrap();
-        assert_eq!(passage.coal_kg,100*rate);
-        assert_eq!(passage.payload_kg,152000-60-passage.coal_kg);
+        assert_eq!(passage.fuel_kg,100*rate);
+        assert_eq!(passage.payload_kg,152000-60-passage.fuel_kg);
         assert_eq!(m.outputs_milli["freight_service"],passage.payload_kg);
         assert!(hull.passage(passage.maximum_km+1,u32::MAX).is_none());
         assert!(industrial::site_allows("cunard",id));

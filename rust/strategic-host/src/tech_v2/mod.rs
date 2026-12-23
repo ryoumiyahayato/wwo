@@ -417,6 +417,10 @@ impl TechV2State {
     ) -> Result<Vec<String>, CoreError> {
         self.edit_trials(holder, |e| e.record_operation(activity, daily_settled))
     }
+    pub(crate) fn verified_trial_day(&self, holder: &str, tech: &str) -> Option<u32> {
+        self.0.trials.get(holder)?.verified_day(tech)
+    }
+
     pub fn trial_progress(&self, holder: &str, technology: &str) -> Result<Option<u8>, CoreError> {
         Ok(self.load_trials(holder)?.progress(technology))
     }

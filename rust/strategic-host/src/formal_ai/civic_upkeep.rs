@@ -89,9 +89,10 @@ impl InitialWorld {
                     (service, for_service)
                 } else { ([0; 9], 0) };
                 remaining -= instruction;
-                if demand.iter().chain(&service_here).all(|&n| n == 0) { continue; }
-                let [housing_paid, _] = self.macro_economy.settle_civic_upkeep(
-                    &mut self.ledger, &center, &owner, now, [share - instruction, services_share], demand, service_here,
+                let health = self.macro_economy.local.get(&center).map_or([0;4], |m| m.civic_health.requests(urban));
+                if demand.iter().chain(&service_here).chain(&health).all(|&n| n == 0) { continue; }
+                let [housing_paid, _] = self.macro_economy.settle_civic_health_and_upkeep(
+                    &mut self.ledger, &center, &owner, now, [share - instruction, services_share], demand, service_here, health,
                 )?;
                 // Unspent service appropriation cannot be reused by another housing market.
                 remaining -= housing_paid;

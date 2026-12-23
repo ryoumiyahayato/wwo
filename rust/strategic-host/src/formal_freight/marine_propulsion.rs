@@ -1,12 +1,18 @@
-//! A booking explicitly naming an identified ship operator tenders coal
+//! A booking explicitly naming an identified ship operator tenders its installed fuel
 //! at the departure market. Unknown carriers keep the existing transport book.
 use super::*;
 use crate::{formal_ledger::PaymentLeg, tech_pm, transport::TransportMode};
 
 pub(super) struct Bunker {
-    pub(super) carrier: String, pub(super) owner: String, pub(super) unit: String, pub(super) center: String, pub(super) coal_kg: i64,
+    pub(super) carrier: String, pub(super) owner: String, pub(super) unit: String, pub(super) center: String, pub(super) fuel_kg: i64, pub(super) good: &'static str,
 }
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn occupied_merchant_hulls(&self, account: &str) -> usize {
+        self.freight.lots.values().chain(self.military_depot_freight())
+            .filter(|lot| lot.carrier_account_id.as_deref() == Some(account)
+                && matches!(lot.state, FreightState::InTransit { .. })).count()
+    }
+
     pub(super) fn marine_manifest(&self, plan: &Plan, good: &str, milli: i64) -> io::Result<Option<Bunker>> {
         let route = plan.route();
         let named_vessel = plan.steam_vessel().is_some();
@@ -28,8 +34,7 @@ impl InitialWorld {
         // the installed hull produced by a funded conversion can be booked.
         let hull = tech_pm::industrial::installed_hull(tech_pm::catalog().method(line.state.current_id())?)
             .ok_or_else(|| invalid("承运商尚未装妥可用于本航次的船舶机组。"))?;
-        let active = self.freight.lots.values().chain(self.military_depot_freight()).filter(|lot| lot.carrier_account_id.as_deref() == Some(account)
-            && matches!(lot.state, FreightState::InTransit { .. })).count();
+        let active = self.occupied_merchant_hulls(account);
         if active as i64 >= line.plant.daily_capacity { return Err(invalid("承运船舶尚未返航。")); }
         let network = self.transport.network();
         let shape = network.map_geometry()?;
@@ -44,22 +49,25 @@ impl InitialWorld {
         }
         if !(0.0..=f64::from(u32::MAX)).contains(&km) { return Err(invalid("无有效航路里程。")); }
         let km = km.ceil() as u32;
-        let mut p = hull.passage(km, u32::MAX).ok_or_else(|| invalid("燃煤舱不足以走完本航程。"))?;
+        let mut p = hull.passage(km, u32::MAX).ok_or_else(|| invalid("燃料舱不足以走完本航程。"))?;
         if let Some((profile_coal, profile_payload)) = self.transport.catalogued_passage(plan, km)? {
+            // A named catalogue ship has measured coal bunkers. It cannot
+            // stand in for an oil-fired hull without its own refit evidence.
+            if hull.fuel() != "coal" { return Err(invalid("指定船型与已装燃料舱不符。")); }
             // These are two bounds on one fuel bill. The installed bunker
             // still limits real paid coal; extra fuel displaces cargo.
-            p.coal_kg = p.coal_kg.max(profile_coal);
-            p.payload_kg = hull.payload_with_coal(p.coal_kg)
-                .ok_or_else(|| invalid("燃煤舱不足以走完本航程。"))?
-                .min(profile_payload.saturating_sub(p.coal_kg - profile_coal));
+            p.fuel_kg = p.fuel_kg.max(profile_coal);
+            p.payload_kg = hull.payload_with_fuel(p.fuel_kg)
+                .ok_or_else(|| invalid("燃料舱不足以走完本航程。"))?
+                .min(profile_payload.saturating_sub(p.fuel_kg - profile_coal));
         }
         if !self.macro_economy.freight_mass(good)?.fits_payload_kg(milli, p.payload_kg) {
-            return Err(invalid("货物与航程燃煤合重超出船舶载重。"));
+            return Err(invalid("货物与航程燃料合重超出船舶载重。"));
         }
         let port = &route.legs.iter().find(|l| l.mode == TransportMode::Shipping).unwrap().from;
-        let unit = self.market_unit_at(port).ok_or_else(|| invalid("装煤港无市场。"))?.to_owned();
+        let unit = self.market_unit_at(port).ok_or_else(|| invalid("装料港无市场。"))?.to_owned();
         let center = self.stock_center(&unit,port);
-        Ok(Some(Bunker { carrier:account.into(), owner:line.plant.firm(), unit, center, coal_kg:i64::from(p.coal_kg) }))
+        Ok(Some(Bunker { carrier:account.into(), owner:line.plant.firm(), unit, center, fuel_kg:i64::from(p.fuel_kg), good:hull.fuel() }))
     }
 
     pub(super) fn settle_marine_passage(&mut self, owner: &str, fare: i64, ticket: u64, fuel: Bunker) -> io::Result<()> {
@@ -68,12 +76,12 @@ impl InitialWorld {
         let seller = Ledger::market_account_id(&market);
         let minute = self.clock.snapshot().total_minutes;
         let l = &mut self.ledger;
-        self.macro_economy.purchase_construction_inputs(&fuel.unit, &fuel.center, &[("coal",fuel.coal_kg)], |costs| {
+        self.macro_economy.purchase_construction_inputs(&fuel.unit, &fuel.center, &[(fuel.good,fuel.fuel_kg)], |costs| {
             l.with_market_seller(&market, |b| b.batch_payment(&format!("marine_passage:{ticket}"), &[
                 PaymentLeg{id:&format!("transport:fare:{ticket}"),from:&payer,to:TRANSPORT_ACCOUNT,
                     amount:fare,kind:"transport_fare",reference:&format!("transport:{ticket}")},
                 PaymentLeg{id:&format!("marine_bunker:{ticket}"),from:&fuel.carrier,to:&seller,
-                    amount:costs[0],kind:"goods",reference:"coal"}
+                    amount:costs[0],kind:"goods",reference:fuel.good}
             ], minute, &BTreeMap::new()))
         })
     }
@@ -142,8 +150,8 @@ fn batch2_named_voyage_refuses_missing_bunker_then_debits_real_shipowner_and_boo
     w.transport.advance(w.clock.snapshot().total_minutes);
     let plan=w.quote_freight(lot,"area:qing_empire",ModeSet::ALL)?.with_carrier_account(carrier.clone());
     let expected=w.marine_manifest(&plan,good,1000)?.expect("named coastal passage");
-    assert!(expected.coal_kg>0);
-    let Bunker{unit,center,coal_kg,..}=expected;
+    assert!(expected.fuel_kg>0);
+    let Bunker{unit,center,fuel_kg:coal_kg,..}=expected;
     let market=w.macro_economy.markets()[&unit].id.clone();
     let budget=w.ledger.cash_conservation();
     w.macro_economy.set_test_local_inventory(&center,"coal",0.);

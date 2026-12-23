@@ -132,6 +132,36 @@ impl InitialWorld {
             .then_some(row)
     }
 
+    /// A paid PM contract needs dated authority, including after a save is loaded.
+    /// Held papers and regional exposure are not retrospective commissioning evidence.
+    pub(super) fn site_pm_known_on(&self, org: &str, polity: &str, recipe: &str, tech: &str, day: i64) -> bool {
+        if self.technology_known_by(org, tech, day) { return true; }
+        static GROUPS: OnceLock<BTreeSet<String>> = OnceLock::new();
+        let groups = GROUPS.get_or_init(|| {
+            let mut fuels: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+            for m in crate::tech_pm::catalog().methods() {
+                let row = fuels.entry(&m.recipe).or_default();
+                for fuel in ["coal", "coke", "crude_petroleum", "kerosene", "electricity_service"] {
+                    if m.inputs_milli.contains_key(fuel) && !(m.recipe == "oil_refinery" && fuel == "crude_petroleum") {
+                        row.insert(fuel);
+                    }
+                }
+            }
+            fuels.into_iter().filter(|(_, v)| v.len() > 1).map(|(r, _)| r.to_owned()).collect()
+        });
+        if !groups.contains(recipe) { return false; }
+        let state = &self.technology_v2.state;
+        if !state.blueprints().remembers_at(org, polity, tech) { return false; }
+        if state.verified_trial_day(org, tech).is_some_and(|d| i64::from(d) <= day) {
+            return true;
+        }
+        // Keep the immutable opening register out of each save. Never seed a
+        // resumed world again or confuse a country's knowledge with its firms'.
+        static OPENING: OnceLock<Option<crate::tech_v2::blueprints::BlueprintRegistry>> = OnceLock::new();
+        OPENING.get_or_init(|| crate::tech_v2::opening_loader::load_opening().ok().map(|o| o.registry))
+            .as_ref().is_some_and(|r| r.remembers_at(org, polity, tech))
+    }
+
     /// An arsenal contract belongs to a local producer, never to every army
     /// after a global announcement. The paid factory conversion remains mandatory.
     pub(super) fn arsenal_pattern_eligible(&self, org: &str, field: bool) -> bool {

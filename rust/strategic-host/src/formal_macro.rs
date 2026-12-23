@@ -399,6 +399,9 @@ pub struct TradeCarriage {
     pub stock_markets: Option<[String; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mass_slots: Option<u32>,
+    // A change of routing or booking never creates a second insured interest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marine_premium_centimes: Option<i64>,
 }
 
 /// Physical consignment. The timetable and commercial terms are supplied separately.
@@ -1240,6 +1243,9 @@ impl MacroEconomy {
                 return Err(invalid("insufficient or unrepresentable transfer stock"));
             }
         }
+        let premium = if settlement.public() && origin != receiver && import_duties.is_some() {
+            marine_premium(transport.marine_cover_bp(plan.route()), value)
+        } else { 0 };
         let booking = transport.prepare_trade(plan)?;
         let plan = booking.plan();
         let arrival = plan.arrival_minute();
@@ -1248,6 +1254,7 @@ impl MacroEconomy {
             commodity: commodity.into(), units, value_centimes: value, dispatch_hour: now / MINUTES_PER_HOUR,
             arrival_hour: (arrival + 59) / 60, route_id: carriage_corridor(plan).into(),
             carriage: Some(TradeCarriage {
+                marine_premium_centimes: (premium > 0).then_some(premium),
                 stock_markets, centers, reservation: booking.id(), from: plan.route().from.clone(), fare_centimes: settlement.fare(plan),
                 arrival_minute: arrival, held: false, held_since: None, returning: false, mass_slots: Some(slots), settlement, import_duties,
             }),
@@ -1482,10 +1489,14 @@ impl MacroEconomy {
             let c = row.carriage.as_ref().unwrap();
             if c.held && row.settlement().public() {
                 if let Some((edge, slots)) = transport.merchant_casualty_debit(c.reservation) {
-                    // The buyer still owns the prepaid cargo. No fictitious sale,
-                    // insurance payment or receipt at the intended destination.
+                    // Only the physical write-off is covered. Detention alone is not a loss.
                     let row = row.clone();
-                    c.cancel_duty_hold(&row.id, &self.markets[&row.destination].id, ledger)?;
+                    let destination = &self.markets[&row.destination].id;
+                    if let Some(premium) = c.marine_premium_centimes {
+                        ledger.settle_marine_loss(&row.id, &Ledger::market_account_id(destination), premium,
+                            row.value_centimes, now)?;
+                    }
+                    c.cancel_duty_hold(&row.id, destination, ledger)?;
                     transport.apply_merchant_casualty(edge, slots);
                     self.write_off(&row, 0, true);
                     self.close_detention(position, transport);
@@ -1629,6 +1640,10 @@ impl Shipment {
         if !self.settlement().public() { return self.units; }
         self.units * fresh_yield(&self.commodity, minute - self.dispatch_hour * MINUTES_PER_HOUR)
     }
+}
+
+pub(crate) fn marine_premium(bp: i64, invoice: i64) -> i64 {
+    ((i128::from(invoice.max(0)) * i128::from(bp.clamp(0, 10_000)) + 9_999) / 10_000) as i64
 }
 
 fn carriage_corridor(plan: &crate::transport::operations::Plan) -> &str {
@@ -1973,6 +1988,7 @@ impl Shipment {
                 let fields = map(value)?;
                 Ok(TradeCarriage {
                     settlement: lookup(fields, "settlement").map(|v| serde_json::from_value(v.clone())).transpose()?.unwrap_or_default(),
+                    marine_premium_centimes: lookup(fields, "marine_premium").map(integer).transpose()?,
                     import_duties: lookup(fields, "import_duties").map(|v| serde_json::from_value(v.clone())).transpose()?,
                     stock_markets: lookup(fields, "stock_markets").map(|v| {
                     let m = map(v)?;
@@ -2013,6 +2029,7 @@ impl Shipment {
             let mut carriage = vec![("reservation", typed_int(c.reservation as i64)), ("from", json!(c.from)),
                 ("fare", typed_int(c.fare_centimes)), ("arrival", typed_int(c.arrival_minute)), ("held", json!(c.held))];
             if !c.settlement.public() { carriage.push(("settlement", json!(c.settlement))); }
+            if let Some(premium) = c.marine_premium_centimes { carriage.push(("marine_premium", typed_int(premium))); }
             if let Some(dues) = &c.import_duties { carriage.push(("import_duties", json!(dues))); }
             if let Some(since) = c.held_since { carriage.push(("held_since", typed_int(since))); }
             if c.returning { carriage.push(("returning", json!(true))); }
