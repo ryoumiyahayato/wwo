@@ -574,6 +574,7 @@ impl Population {
         // last resident leaves, and a previously empty destination inherits.
         self.ethos.arrive(Some(source), destination, self.pools[destination], members);
         if anonymous { self.transfer_mobile_social(source, destination, members); }
+        self.move_school_credentials(source,destination,members);
         self.change_total_inner(source, members, false, !anonymous);
         if self.pools[source] == 0 { self.history.mobile_social.remove(source); }
         self.change_total(destination, members, true);

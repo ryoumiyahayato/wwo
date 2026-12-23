@@ -640,6 +640,7 @@ impl InitialWorld {
         let rail_evidence = phase!("settle_technology_v2_contacts", self.settle_technology_v2_contacts(boundary))?;
         mark("technology_diffusion");
         let mut local = phase!("local_economic_inputs", self.local_economic_inputs(&managed));
+        self.reserve_school_hours(&mut local);
         phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
         phase!("settle_corridor_works", self.settle_corridor_works(boundary.current_day(), minute, &mut local))?;
         let carriers=self.bulk_carriers();
