@@ -74,7 +74,7 @@ fn three_continents_review_cash_flows_and_resume_from_a_midcycle_slot() {
         // Post a small opening levy so even the smallest tax base can fund a project in two cycles.
         let gov = format!("organization:gov_{unit}");
         let treasury = w.ledger.treasury_account(&gov).unwrap();
-        w.macro_economy.remit_levy(unit, &mut w.ledger, &treasury, 0, 200).unwrap();
+        w.macro_economy.fund_scenario_treasury(unit, &mut w.ledger, &treasury, 0, 200).unwrap();
         let id = format!("organization:opening_{city}_merchant");
         let org = w.organization(&id).unwrap();
         let firm = org.firm.clone().unwrap();
@@ -167,7 +167,7 @@ fn funded_industrial_orders_use_the_firm_or_its_government_and_resume() {
         let treasury = world.ledger.treasury_account(government).unwrap();
         let firm_account = world.organization(shop).unwrap().account.clone().unwrap();
         let payer = "account:opening_paris_workshop";
-        world.macro_economy.remit_levy("british_isles_1900", &mut world.ledger, &treasury, 0, 300).unwrap();
+        world.macro_economy.fund_scenario_treasury("british_isles_1900", &mut world.ledger, &treasury, 0, 300).unwrap();
         world.ledger.transfer("fee:fixture", payer, &firm_account, 200, 0, "service_fee", shop).unwrap();
         let signal = Signal { offered: true, shortage, firm_price_supported: true };
         let order = world.evaluate_enterprise_at_prices(world.organization(shop).unwrap(), signal).unwrap();

@@ -236,7 +236,7 @@ impl InitialWorld {
         self.transport.prepare_merchant_trees(&origins);
         mark("prepare_bulk_trees");
         match slot {
-            2 => { self.prepare_migration_links(hour / 24 + 1); mark("prepare_migration_links"); }
+            2 => { self.prepare_migration_links(); mark("prepare_migration_links"); }
             4 => {
                 let mut midnight = self.clock;
                 midnight.advance_minutes(next_day_boundary(self.clock).unwrap() - self.clock.snapshot().total_minutes)?;
@@ -413,7 +413,7 @@ impl InitialWorld {
                 phase!("settle_banknotes", self.settle_banknotes())?;
                 mark("credit");
                 phase!("settle_population_development_day", self.settle_population_development_day(boundary, &inputs));
-                phase!("review_background_migration", self.review_background_migration(managed_population));
+                phase!("review_background_migration", self.review_background_migration(managed_population, &inputs));
                 mark("population_development");
                 phase!("plan_household_orders", self.plan_household_orders())?;
                 mark("plan_household_orders");
@@ -456,6 +456,7 @@ impl InitialWorld {
                 checkpoint()?;
                 // Late payroll, released counter holds, bonds and bank withdrawals keep
                 // their original receipts, but the cash belongs to the current heir.
+                phase!("file_foreign_reports", self.file_foreign_reports())?;
                 phase!("sweep_estate_receipts", self.sweep_estate_receipts(minute))?;
                 phase!("close_receipts", self.close_receipts(minute))?;
                 mark("close_receipts");
@@ -464,6 +465,7 @@ impl InitialWorld {
                     assert_eq!(before.0 - before.1, 0, "cash before close at {minute}");
                     assert_eq!(before, self.ledger.cash_conservation(), "cash after close at {minute}");
                 }
+                phase!("file_world_events", self.file_world_event_close(minute));
                 phase!("deliver_telegraph", self.deliver_telegraph(minute));
                 self.pending_day_start = None;
                 if let Some(start) = close {

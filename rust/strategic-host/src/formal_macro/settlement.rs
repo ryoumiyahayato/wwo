@@ -68,6 +68,11 @@ impl Shipment {
     }
 
     pub(super) fn valid_invoice(&self) -> bool {
+        if let Some(premium) = self.carriage.as_ref().and_then(|c| c.marine_premium_centimes) {
+            if !self.settlement().public() || self.origin == self.destination || !(1..=self.value_centimes).contains(&premium) {
+                return false;
+            }
+        }
         match self.settlement() {
             SettlementMode::OpenMarket => self.value_centimes > 0,
             SettlementMode::DirectAllocation => self.value_centimes == 0,
@@ -90,6 +95,9 @@ impl Shipment {
         if !ledger.has_payment(&freight, &payer, TRANSPORT_ACCOUNT, c.fare_centimes, "freight", &self.id) {
             return false;
         }
+        let premium_id = format!("marine-premium:{}", self.id);
+        if ledger.posted_amount(&premium_id, &payer, crate::formal_ledger::MARINE_MUTUAL,
+            "marine_premium", &self.id) != c.marine_premium_centimes { return false; }
         let seller = match &c.settlement {
             SettlementMode::InternalReference(terms) => Cow::Borrowed(terms.seller.account.as_str()),
             _ if self.internal_transfer() => return true,
@@ -153,7 +161,8 @@ impl MacroEconomy {
         let room = buyer.check(now, receiver, destination, &row.commodity)?;
         let internal = origin == receiver;
         let principal = if internal { 0 } else { value };
-        let bill = principal.checked_add(fare).and_then(|n| n.checked_add(duty))
+        let premium = c.marine_premium_centimes.unwrap_or(0);
+        let bill = principal.checked_add(fare).and_then(|n| n.checked_add(duty)).and_then(|n| n.checked_add(premium))
             .filter(|n| (1..=MAX_AMOUNT).contains(n)).ok_or_else(|| invalid("invalid landed cost"))?;
         let receipts_due = Self::producer_receipts_due(&self.producer_receipts, receiver);
         let seller_market = self.markets[origin].id.clone();
@@ -180,8 +189,8 @@ impl MacroEconomy {
         let market_id = market.id.clone();
         let pay = |ledger: &mut Ledger, _: &str| {
             ledger.with_market_seller(&seller_market, |l| {
-                l.checkout_cargo(id, destination, &row.commodity, &payer, &seller,
-                    c.reservation, principal, fare, duty, buyer.amount(), now)
+                l.checkout_covered_cargo(id, destination, &row.commodity, &payer, &seller,
+                    c.reservation, principal, fare, duty, premium, buyer.amount(), now)
             })
         };
         // Shortfall already excludes all prior seller claims and live holds.
@@ -282,7 +291,8 @@ impl MacroEconomy {
         if matches!(shipment.settlement(), SettlementMode::DirectAllocation) { return; }
         let stock = self.local.get_mut(key).unwrap().goods.get_mut(&shipment.commodity).unwrap();
         let fare = shipment.carriage.as_ref().map_or(0, |carriage| carriage.fare_centimes);
-        let value = shipment.value_centimes as f64 + fare as f64;
+        let premium = shipment.carriage.as_ref().and_then(|c| c.marine_premium_centimes).unwrap_or(0);
+        let value = shipment.value_centimes as f64 + fare as f64 + premium as f64;
         stock.landed_unit_cost = Some(
             (stock.inventory * stock.landed_unit_cost.unwrap_or_else(|| stock.unit_price()) + value)
                 / (stock.inventory + shipment.received_units()),

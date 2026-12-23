@@ -561,6 +561,10 @@ pub(super) struct SavedTrials {
 }
 
 impl SavedTrials {
+    pub(super) fn verified_day(&self, id: &str) -> Option<u32> {
+        self.attempts.get(id).filter(|a| a.finished)?.last_activity
+    }
+
     pub(super) fn bind(self, catalogue: &Catalogue) -> Prototyper<'_> {
         let Self {actor, site, site_proof, day, attempts, material_lots, experience} = self;
         Prototyper {catalogue, actor, site, site_proof, day, attempts, material_lots, experience}

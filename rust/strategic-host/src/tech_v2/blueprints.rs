@@ -192,6 +192,11 @@ impl BlueprintRegistry {
         self.0.holders.get(id).ok_or(BlueprintError::UnknownHolder)
     }
 
+    /// Only retained shop knowledge; do not backdate a transferable paper.
+    pub(crate) fn remembers_at(&self, holder: &str, country: &str, tech: &str) -> bool {
+        self.0.holders.get(holder).is_some_and(|h| h.country_id == country && Self::knows(h, tech))
+    }
+
     pub(super) fn kind(&self, holder: &str) -> Result<HolderKind, BlueprintError> {
         Ok(self.holder(holder)?.kind)
     }

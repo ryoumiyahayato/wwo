@@ -231,7 +231,9 @@ impl InitialWorld {
                 .or_insert_with(|| self.macro_economy.discretionary_import_budget(&bid.destination.pool.unit));
             let separate = if foreign { *drawer } else { MAX_AMOUNT };
             let limit = LotLimit { mass, amount, ask: bid.ask, capital: *cash, budget, separate, whole_units: false };
-            let Some(lot) = limit.quote_at(self, &path, next, |value| bid.duties(value))? else { continue };
+            let rate = if foreign { self.transport.marine_cover_bp(&path.route) } else { 0 };
+            let Some(lot) = limit.quote_at(self, &path, next, |value| bid.duties(value)
+                .saturating_add(crate::formal_macro::marine_premium(rate, value)))? else { continue };
             if lot.plan.arrival_minute() > self.spot_cutoff() && lot.units > bid.need - incoming { continue; }
             if lot.landed as f64 >= bid.bid * lot.units * saleable(&bid.good, &lot.plan, next) { continue; }
             if alternatives { assigned.insert(bid.target); }
@@ -465,7 +467,9 @@ impl InitialWorld {
                 let receiver = &offer.destination.pool.unit;
                 let centers = (!offer.aggregate).then(|| [offer.origin.place.clone(), offer.destination.place.clone()]);
                 let duties = offer.assess_duties(value);
-                if crate::formal_ledger::Ledger::import_quote_total(&duties)? != landed - value - plan.fare_centimes() {
+                let rate = if origin != receiver { self.transport.marine_cover_bp(plan.route()) } else { 0 };
+                let premium = crate::formal_macro::marine_premium(rate, value);
+                if crate::formal_ledger::Ledger::import_quote_total(&duties)? != landed - value - plan.fare_centimes() - premium {
                     return Err(crate::formal_save::invalid("customs terms changed during quote"));
                 }
                 let cargo = Cargo { origin, receiver, commodity: &offer.good, units, centers,
@@ -778,7 +782,10 @@ impl Offer {
         let units = limit.amount.min(limit.capital / limit.ask).min(limit.mass.units_fitting(route.ceiling));
         if !can_pay_freight(units, self.ask, self.bid, self.mass, route.route.cost_units, self.duty_bp) { return Ok(None); }
         let now = world.clock.snapshot().total_minutes;
-        let duties = |value| self.duties(value);
+        let rate = if self.origin.pool.unit != self.destination.pool.unit {
+            world.transport.marine_cover_bp(&route.route)
+        } else { 0 };
+        let duties = |value| self.duties(value).saturating_add(crate::formal_macro::marine_premium(rate, value));
         let Some(lot) = limit.quote_departure(world, route, now, duties, full)? else { return Ok(None); };
         let accepts = |lot: &Lot| (lot.landed as f64) < self.bid * lot.units * saleable(&self.good, &lot.plan, now) && window.admits(lot);
         if accepts(&lot) { return Ok(Some(lot)); }

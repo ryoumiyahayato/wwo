@@ -243,6 +243,10 @@ pub struct OperationsState {
     closed: BTreeSet<String>,
     #[serde(default)]
     restrictions: BTreeMap<String, SegmentAvailability>,
+    /// Slots of installed rail infrastructure still awaiting paid reconstruction.
+    /// Independent of orders closing the same segment for other reasons.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    rail_out_of_service: BTreeMap<String, u32>,
     // Only upgraded lines need a record. Values are exact released capacity
     // profiles, including the initial value needed by older paid contracts.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -258,7 +262,7 @@ pub struct OperationsState {
 
 impl Default for OperationsState {
     fn default() -> Self {
-        Self { fleet: Default::default(), next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), installed_capacity: BTreeMap::new(), installed_berths: BTreeMap::new(), reservations: BTreeMap::new() }
+        Self { rail_out_of_service: BTreeMap::new(), fleet: Default::default(), next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), installed_capacity: BTreeMap::new(), installed_berths: BTreeMap::new(), reservations: BTreeMap::new() }
     }
 }
 
@@ -600,6 +604,16 @@ impl Operations {
             }
             operations.network.apply_availability(id, access).map_err(io::Error::other)?;
         }
+        for (id, &missing) in &operations.state.rail_out_of_service {
+            let edge = operations.network.segment(id).ok_or_else(|| invalid("损毁记录引用未知铁路。"))?;
+            if edge.mode != TransportMode::Rail || edge.prototype_only || missing == 0
+                || missing > edge.profile.capacity_units || operations.network.catalogue.retired_access.contains(id) {
+                return Err(invalid("铁路受损容量不在已安装范围内。"));
+            }
+            let base = operations.network.availability(id).expect("restored base availability");
+            let effective = Self::rail_overlay(base, edge.profile.capacity_units, missing);
+            operations.network.apply_availability(id, effective).map_err(io::Error::other)?;
+        }
         operations.network.update_waterways(now / MINUTES_PER_DAY);
         for reservation in operations.state.reservations.values_mut() {
             if reservation.freight && reservation.traffic == Traffic::Passenger { reservation.traffic = Traffic::PlayerFreight; }
@@ -775,7 +789,9 @@ impl Operations {
             open: !self.state.closed.contains(&id), capacity_units: capacity, cause: None,
         });
         // The previous explicit ceiling was valid under the smaller capacity.
-        self.network.apply_availability(&id, access).expect("prevalidated installation");
+        let missing = self.state.rail_out_of_service.get(&id).copied().unwrap_or(0);
+        self.network.apply_availability(&id, Self::rail_overlay(access, capacity, missing))
+            .expect("prevalidated installation");
         self.network.update_waterways(self.now / MINUTES_PER_DAY);
         self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
         self.network.cache.clear();
@@ -1266,8 +1282,77 @@ impl Operations {
         self.apply_access(segment, SegmentAvailability { open, capacity_units, cause: None })
     }
 
+    pub(crate) fn rail_repair_queue(&self) -> &BTreeMap<String, u32> {
+        &self.state.rail_out_of_service
+    }
+
+    /// Explicit bridge closures (including old saves) are physical repair orders
+    /// too. Other administrative/seasonal closures never authorize repairs.
+    pub(crate) fn outstanding_land_repairs(&self) -> BTreeMap<String, u32> {
+        let mut queue = self.state.rail_out_of_service.clone();
+        for (id, restriction) in &self.state.restrictions {
+            if restriction.cause != Some(super::InterruptionCause::BrokenBridge) { continue; }
+            let Some(edge) = self.network.segment(id) else { continue };
+            if !matches!(edge.mode, TransportMode::Rail | TransportMode::Road) || edge.prototype_only { continue; }
+            let missing = edge.profile.capacity_units.saturating_sub(if restriction.open {restriction.capacity_units} else {0});
+            if missing > 0 {
+                let slots = queue.entry(id.clone()).or_default();
+                *slots = (*slots).max(missing);
+            }
+        }
+        queue
+    }
+
+    pub(crate) fn complete_land_repair(&mut self, segment: &str, restored: u32) {
+        if let Some(old) = self.state.rail_out_of_service.get(segment).copied() {
+            self.set_rail_out_of_service(segment, old.saturating_sub(restored));
+        }
+        if let Some(bridge) = self.state.restrictions.get(segment)
+            .filter(|a| a.cause == Some(super::InterruptionCause::BrokenBridge)).copied() {
+            let nominal = self.network.segment(segment).expect("known bridge").profile.capacity_units;
+            let slots = (if bridge.open {bridge.capacity_units} else {0}).saturating_add(restored).min(nominal);
+            self.apply_access(segment, SegmentAvailability { open: true, capacity_units: slots,
+                cause: (slots < nominal).then_some(super::InterruptionCause::BrokenBridge) })
+                .expect("repair bounded by installed bridge capacity");
+        }
+    }
+
+    fn rail_overlay(mut base: SegmentAvailability, installed: u32, missing: u32) -> SegmentAvailability {
+        if missing > 0 {
+            let room = installed.saturating_sub(missing);
+            base.capacity_units = base.capacity_units.min(room);
+            if room == 0 && base.open {
+                base.open = false;
+                // Do not invent a bridge where the register only identifies a rail section.
+            }
+        }
+        base
+    }
+
+    pub(crate) fn set_rail_out_of_service(&mut self, segment: &str, missing: u32) {
+        let edge = self.network.segment(segment).expect("active rail segment");
+        let installed = edge.profile.capacity_units;
+        debug_assert!(edge.mode == TransportMode::Rail && missing <= installed);
+        let base = self.state.restrictions.get(segment).copied().unwrap_or(SegmentAvailability {
+            open: !self.state.closed.contains(segment), capacity_units: installed, cause: None,
+        });
+        let access = Self::rail_overlay(base, installed, missing);
+        self.network.apply_availability(segment, access).expect("rail overlay never exceeds installed capacity");
+        if missing == 0 {
+            self.state.rail_out_of_service.remove(segment);
+        } else {
+            self.state.rail_out_of_service.insert(segment.to_owned(), missing);
+        }
+        self.invalidate_freight_access();
+    }
+
     pub(crate) fn apply_access(&mut self, segment: &str, access: SegmentAvailability) -> io::Result<()> {
-        self.network.apply_availability(segment, access).map_err(io::Error::other)?;
+        let installed = self.network.segment(segment).ok_or_else(|| invalid("运输线路不存在。"))?.profile.capacity_units;
+        if access.capacity_units > installed || (access.open && access.capacity_units == installed && access.cause.is_some()) {
+            return Err(invalid("运输线路限制不符合已安装容量。"));
+        }
+        let missing = self.state.rail_out_of_service.get(segment).copied().unwrap_or(0);
+        self.network.apply_availability(segment, Self::rail_overlay(access, installed, missing)).map_err(io::Error::other)?;
         self.invalidate_freight_access();
         let segment = self.network.segment(segment).expect("known segment").id.as_str();
         self.state.closed.remove(segment);

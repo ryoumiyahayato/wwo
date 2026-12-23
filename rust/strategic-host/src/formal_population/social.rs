@@ -107,6 +107,7 @@ impl Population {
                 let profile = self.opening_mobile_social(pool);
                 self.history.mobile_social.insert(pool.to_owned(), profile);
             }
+            self.resolve_mobile_remainders(pool);
         }
         self.sync_resident_literacy(source);
         self.sync_resident_literacy(destination);

@@ -8,6 +8,7 @@ pub mod households;
 mod profiles;
 mod inspection;
 pub mod living_conditions;
+pub(crate) mod sanitation;
 mod native;
 pub use native::RecordedPopulationDay;
 mod opening;

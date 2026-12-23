@@ -500,6 +500,26 @@ impl InitialWorld {
         self.settle_official_support(0)
     }
 
+    /// Fund the first four-week review from settled opening sales only.
+    /// The target concerns all fiscal jurisdictions (not just named officeholders).
+    pub(super) fn allocate_opening_levies(&mut self) -> io::Result<()> {
+        let areas: Vec<_> = self.macro_economy.markets().keys().cloned().collect();
+        for unit in areas {
+            let shares = self.jurisdiction_shares(&unit, None, true);
+            let total: i64 = shares.values().sum();
+            if total <= 0 { continue; }
+            let mut terms = Vec::new();
+            for (owner, weight) in shares {
+                let Some(owner) = owner else {continue};
+                let Some(rate) = self.tax_rates(&owner).map(|r| i64::from(r.domestic_bp)) else {continue};
+                if weight == 0 || rate == 0 {continue;}
+                terms.push((self.ledger.treasury_account(&owner)?, weight, rate));
+            }
+            self.macro_economy.remit_opening_working_levies(&unit, total, &terms, &mut self.ledger)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn settle_official_support(&mut self, minute: i64) -> io::Result<()> {
         let day = minute / super::MINUTES_PER_DAY;
         let claims: Vec<_> = self.named_people().filter_map(|person| {

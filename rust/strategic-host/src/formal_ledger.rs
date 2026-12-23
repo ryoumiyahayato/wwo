@@ -30,6 +30,9 @@ const MARKET_ROLE: &str = "market_receipts";
 pub(crate) const TRANSPORT_ACCOUNT: &str = "account:transport_receipts";
 const TRANSPORT_OWNER: &str = "service:formal_transport";
 const TRANSPORT_ROLE: &str = "transport_receipts";
+pub(crate) const MARINE_MUTUAL: &str = "account:marine_mutual";
+const MUTUAL_OWNER: &str = "service:marine_mutual";
+const MUTUAL_ROLE: &str = "marine_mutual";
 
 use crate::formal_bootstrap::market_party::OrgId;
 
@@ -885,6 +888,19 @@ impl Ledger {
             .fold(0_i64, |sum, r| sum.saturating_add(r.amount))
     }
 
+    pub(crate) fn unremitted_sales_tax(&self, market: &str, minute: i64) -> i64 {
+        let collector = Self::market_account_id(market);
+        let net = self.receipts_for_account(self.accounts.contains_key(&collector).then_some(collector.as_str()))
+            .take_while(|r| r.minute == minute).fold(0_i128, |sum, r| {
+                if r.incoming && r.kind == "producer_receipts" && r.id.starts_with("sale-levy-funding:") {
+                    sum + i128::from(r.amount)
+                } else if !r.incoming && r.kind == "market_levy" && r.id.starts_with("levy:") {
+                    sum - i128::from(r.amount)
+                } else { sum }
+            });
+        net.clamp(0, i128::from(self.market_cash(market))) as i64
+    }
+
     pub(crate) fn room_for_receipt(&self, account: &str) -> Option<i64> {
         self.accounts.get(account).map(|a| MAX_AMOUNT - a.balance)
     }
@@ -1327,6 +1343,7 @@ impl Ledger {
             } else {
                 if !(matches!(role, "personal_cash" | "background_payer" | "market_receipts")
                     || role == TRANSPORT_ROLE && id == TRANSPORT_ACCOUNT && owner == TRANSPORT_OWNER && currency == CURRENCY
+                    || native && role == MUTUAL_ROLE && id == MARINE_MUTUAL && owner == MUTUAL_OWNER && currency == CURRENCY
                     || native && role == "public_treasury" && currency == CURRENCY && id == format!("account:treasury:{owner}")
                     || native && role == "commercial_bank" && currency == CURRENCY
                         && owner.strip_prefix("organization:").is_some_and(|key| !key.is_empty())
@@ -1681,7 +1698,7 @@ impl<'a> Receipt<'a> {
 
 fn valid_kind(kind: &str, regional: bool) -> bool {
     matches!(kind, "inheritance" | "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale")
-        || regional && matches!(kind, "producer_receipts" | "cohort_migration" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
+        || regional && matches!(kind, "marine_premium" | "marine_claim" | "producer_receipts" | "cohort_migration" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
             | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "imperial_remittance" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"
             | "crisis_relief" | "crisis_enforcement" | "crisis_charter" | "production_subsidy"

@@ -647,6 +647,7 @@ impl InitialWorld {
         let before = self.minerals().specie();
         let disruptions = self.dynamic_crises.industry_effects(day);
         let mut discoveries = Vec::new();
+        let mut failed_shafts = Vec::new();
         for (id, good, _) in opening().iter() {
             let district = AdminId::from_pixel(id).unwrap();
             let Some(input) = centers.get(&district).and_then(|c| local.get_mut(c)) else { continue };
@@ -656,7 +657,10 @@ impl InitialWorld {
                 *hours = (*hours - spent).max(0.);
             }
             let mine = self.minerals().get(id, good).unwrap();
-            if disruptions.strikes(district) {
+            if let Some(at) = mine.winding_failure_day().filter(|&at| day - at == 1) {
+                failed_shafts.push((district, good, at));
+            }
+            if disruptions.strikes(district) || mine.shaft_closed(day) {
                 input.hours = (input.hours - (start - *hours)).max(0.);
                 if let Some(index) = self.macro_economy.commodity_index(good) {
                     input.resources.bind_mine(district, index, good, mine);
@@ -699,6 +703,9 @@ impl InitialWorld {
         }
         let after = self.minerals().specie();
         self.credit_mined_specie(after[0] - before[0], after[1] - before[1])?;
+        for (district, good, at) in failed_shafts {
+            self.report_closed_shaft(district, good, at, day * super::MINUTES_PER_DAY);
+        }
         for (district, good, deep) in discoveries {
             self.report_mineral_discovery(district, good, deep, day * super::MINUTES_PER_DAY);
         }

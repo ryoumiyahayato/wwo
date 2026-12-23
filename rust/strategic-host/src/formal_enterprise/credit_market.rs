@@ -112,23 +112,23 @@ impl MacroEconomy {
 
     /// The merchant cargo and the shipowner's bunker may both be coal.
     /// Quote their shared local and aggregate stock before either checkout.
-    pub(crate) fn consignment_bunker_quote(&self, unit: &str, port: &str, fuel: i64,
+    pub(crate) fn consignment_bunker_quote(&self, unit: &str, port: &str, fuel_good: &str, fuel: i64,
         origin: &str, store: &str, cargo: &str, quantity: i64, invoice: i64) -> Option<i64> {
-        let same_pool = unit == origin && cargo == "coal";
+        let same_pool = unit == origin && cargo == fuel_good;
         let combined = fuel.checked_add(if same_pool {quantity} else {0})?;
         let local = fuel.checked_add(if same_pool && port == store {quantity} else {0})?;
-        if self.local.get(port)?.goods.get("coal")?.inventory * 1000. < local as f64
-            || self.markets.get(unit)?.commodities.get("coal")?.inventory * 1000. < combined as f64 {
+        if self.local.get(port)?.goods.get(fuel_good)?.inventory * 1000. < local as f64
+            || self.markets.get(unit)?.commodities.get(fuel_good)?.inventory * 1000. < combined as f64 {
             return None;
         }
-        let cost = self.construction_input_quote(unit, port, "coal", fuel).ok()?;
+        let cost = self.construction_input_quote(unit, port, fuel_good, fuel).ok()?;
         self.local[port].receipts_due.checked_add(cost)?.checked_add(if port == store {invoice} else {0})?
             .le(&MAX_AMOUNT).then_some(cost)
     }
 
     /// All fallible stock and financial checks have completed in one booking.
-    pub(crate) fn withdraw_paid_bunker(&mut self, unit:&str, port:&str, fuel:i64, cost:i64) {
-        self.apply_spot_purchase(unit, port, "coal", fuel, cost);
+    pub(crate) fn withdraw_paid_bunker(&mut self, unit:&str, port:&str, fuel_good:&str, fuel:i64, cost:i64) {
+        self.apply_spot_purchase(unit, port, fuel_good, fuel, cost);
     }
 
     pub(super) fn apply_spot_purchase(&mut self, unit: &str, center: &str, good: &str, milli: i64, amount: i64) {

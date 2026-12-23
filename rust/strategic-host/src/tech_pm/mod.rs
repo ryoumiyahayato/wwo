@@ -209,7 +209,7 @@ impl ProductionMethodCatalog {
                 || m.retrofit_days == 0
                 || !m.equipment_milli.contains_key("machinery")
                 || m.equipment_milli.iter().any(|(id, &q)| {
-                    !matches!(id.as_str(), "machinery" | "steel" | "lumber" | "cement" | "limestone")
+                    !matches!(id.as_str(), "machinery" | "steel" | "copper" | "lumber" | "cement" | "limestone")
                         || !goods.contains_key(id.as_str()) || !(1..=u32::MAX / 1000).contains(&q)
                 })
                 || crate::formal_population::workforce::production_recipe(&m.recipe).is_none()

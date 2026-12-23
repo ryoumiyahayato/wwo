@@ -51,6 +51,10 @@ impl RationIssue {
 
     pub(super) fn valid(&self, world: &InitialWorld, id: &str, o: &ArmyOrdnance) -> bool {
         let Some(day) = o.last_day else { return false };
+        self.valid_for_day(world, id, day, o.last_spending)
+    }
+
+    pub(super) fn valid_for_day(&self, world: &InitialWorld, id: &str, day: i64, paid_limit: i64) -> bool {
         if self.personnel == 0
             || !(1..=MAX_AMOUNT).contains(&self.required_milli)
             || i128::from(self.personnel) * i128::from(world.staple_weight_target())
@@ -101,7 +105,7 @@ impl RationIssue {
             quantity += i128::from(lot.quantity_milli);
             spending += i128::from(lot.paid);
         }
-        quantity <= i128::from(self.required_milli) && spending <= i128::from(o.last_spending)
+        quantity <= i128::from(self.required_milli) && spending <= i128::from(paid_limit)
     }
 }
 
@@ -130,13 +134,19 @@ impl InitialWorld {
             .strength
             .checked_add(army.condition.wounded)
             .ok_or_else(|| invalid("army ration headcount overflow"))?;
+        let owner = army.government.clone();
+        self.purchase_staple_issue(id, sources, payer, owner, personnel)
+    }
+
+    pub(super) fn purchase_staple_issue(&mut self, id: &str, sources: &[(String, String, bool)],
+        payer: &str, owner: String, personnel: u64) -> io::Result<RationIssue> {
         let required_milli =
             i64::try_from(i128::from(personnel) * i128::from(self.staple_weight_target()))
                 .ok()
                 .filter(|n| (1..=MAX_AMOUNT).contains(n))
                 .ok_or_else(|| invalid("invalid army ration requirement"))?;
         let mut issue = RationIssue {
-            payer: army.government.clone(),
+            payer: owner,
             personnel,
             required_milli,
             linked: !sources.is_empty(),

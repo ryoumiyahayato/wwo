@@ -3,7 +3,7 @@ use crate::formal_bootstrap::{bulk_trade::tests::three_continent_bootstrap, Worl
 
 fn fund(world: &mut InitialWorld, unit: &str, owner: &str) -> io::Result<String> {
     let treasury = world.ledger.treasury_account(owner)?;
-    world.macro_economy.remit_levy(unit, &mut world.ledger, &treasury, 0, 10_000)?;
+    world.macro_economy.fund_scenario_treasury(unit, &mut world.ledger, &treasury, 0, 10_000)?;
     Ok(treasury)
 }
 

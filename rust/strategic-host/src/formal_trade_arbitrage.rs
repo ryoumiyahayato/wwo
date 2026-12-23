@@ -927,7 +927,7 @@ impl InitialWorld {
             Ok(None) => None,
             Ok(Some(fuel)) => {
                 let Some(cost) = self.macro_economy.consignment_bunker_quote(&fuel.unit, &fuel.center,
-                    fuel.coal_kg, &unit, &funding.supplier.stock, &good, quantity, ask.amount_centimes)
+                    fuel.good, fuel.fuel_kg, &unit, &funding.supplier.stock, &good, quantity, ask.amount_centimes)
                 else { return Ok(None); };
                 let spendable = self.ledger.default_account(&fuel.owner).map_or(0, |b| b.available);
                 let other = if fuel.carrier == owner.party.account {
@@ -1007,7 +1007,7 @@ impl InitialWorld {
                 ];
                 if let Some((ref fuel, cost, ref seller)) = bunker {
                     legs.push(PaymentLeg { id:&fuel_id, from:&fuel.carrier, to:seller, amount:cost,
-                        kind:"goods", reference:"coal" });
+                        kind:"goods", reference:fuel.good });
                 }
                 ledger.with_merchant_advances(&funding_id, &advances, now, |ledger| {
                     ledger.lock_destination_order(&duty_id, &hold, &buyer,
@@ -1029,7 +1029,7 @@ impl InitialWorld {
             return Err(err);
         }
         if let Some((fuel,cost,_)) = bunker {
-            self.macro_economy.withdraw_paid_bunker(&fuel.unit,&fuel.center,fuel.coal_kg,cost);
+            self.macro_economy.withdraw_paid_bunker(&fuel.unit,&fuel.center,fuel.good,fuel.fuel_kg,cost);
         }
         self.freight.lots.insert(id, lot);
         self.record_dispatch(id, reservation);
@@ -1764,7 +1764,7 @@ mod tests {
         let port = bunker.center;
         let market = w.macro_economy.markets()[&bunker.unit].id.clone();
         let store = a.funding.supplier.stock.clone();
-        let coal = bunker.coal_kg;
+        let coal = bunker.fuel_kg;
         assert!(coal > 0);
         w.macro_economy.set_test_local_inventory(&port,"coal",0.);
         let ledger = w.ledger.snapshot();

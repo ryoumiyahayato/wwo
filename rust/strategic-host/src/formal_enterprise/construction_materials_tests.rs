@@ -140,7 +140,7 @@ fn public_construction_charges_the_treasury_for_work_and_all_materials() {
     let (p, actor, center) = order(&mut w, CITIES[0]);
     let owner = "organization:gov_german_empire";
     let treasury = w.ledger.treasury_account(owner).unwrap();
-    w.macro_economy.remit_levy(CITIES[0].2, &mut w.ledger, &treasury, 0, 1_000).unwrap();
+    w.macro_economy.fund_scenario_treasury(CITIES[0].2, &mut w.ledger, &treasury, 0, 1_000).unwrap();
     let firm = w.organization(&p.organization).unwrap().firm.clone().unwrap();
     let before = w.ledger.default_account(&firm).unwrap().cash;
     let funds = w.ledger.default_account(owner).unwrap().cash;

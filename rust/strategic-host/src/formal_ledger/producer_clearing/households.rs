@@ -21,6 +21,14 @@ pub(crate) struct Wallet {
 }
 
 impl Ledger {
+    pub(crate) fn opening_proprietor_account(&self, center: &str) -> io::Result<String> {
+        let owner = owner(center, PROPRIETORS);
+        let account = format!("account:{owner}");
+        self.validate_cohort(&owner, &account)?;
+        self.accounts.contains_key(&account).then_some(account)
+            .ok_or_else(|| invalid("missing local proprietor account"))
+    }
+
     /// Issue once at minute zero and distribute the whole voucher atomically.
     /// Opening cash earns no producer claim and is never counted as income.
     pub(crate) fn open_household_accounts(&mut self, center: &str, cash: [i64; 5]) -> io::Result<()> {

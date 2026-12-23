@@ -2,6 +2,7 @@
 use super::*;
 
 pub(crate) const HOUSING_GOODS: [&str; 5] = ["timber", "lumber", "cement", "glass", "steel"];
+const HEALTH_GOODS: [&str; 4] = ["soap", "cotton_cloth", "cement", "steel"];
 pub(crate) const SERVICE_GOODS: [&str; 9] = [
     "preserved_food", "clothing", "coal", "steel", "lumber", "cement", "railway_equipment",
     "small_arms", "ammunition",
@@ -21,6 +22,8 @@ pub struct CivicUpkeep {
     pub(crate) day: i64,
     housing: [CivicLine; HOUSING_GOODS.len()],
     services: [CivicLine; SERVICE_GOODS.len()],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    health: Option<[CivicLine; 4]>,
     pub(crate) paid_centimes: i64,
 }
 
@@ -36,21 +39,36 @@ impl CivicUpkeep {
     pub(crate) fn delivered_lots(&self) -> impl Iterator<Item = (&'static str, &'static str, i64)> + '_ {
         HOUSING_GOODS.into_iter().zip(&self.housing).map(|(good, line)| ("housing", good, line.delivered))
             .chain(SERVICE_GOODS.into_iter().zip(&self.services).map(|(good, line)| ("services", good, line.delivered)))
+            .chain(self.health.iter().flat_map(|lines| HEALTH_GOODS.into_iter().zip(lines)
+                .map(|(good, line)| ("health", good, line.delivered))))
             .filter(|&(_, _, quantity)| quantity > 0)
     }
 
     pub(crate) fn valid(&self, day: i64) -> bool {
         (0..=day).contains(&self.day) && (0..=MAX_AMOUNT).contains(&self.paid_centimes)
-            && self.housing.iter().chain(&self.services).all(|l| {
+            && self.housing.iter().chain(&self.services).chain(self.health.iter().flatten()).all(|l| {
                 (0..=MAX_AMOUNT).contains(&l.requested) && (0..=l.requested).contains(&l.offered)
                     && (0..=l.offered).contains(&l.delivered)
             })
-            && (self.paid_centimes > 0) == self.housing.iter().chain(&self.services).any(|l| l.delivered > 0)
+            && (self.paid_centimes > 0) == self.housing.iter().chain(&self.services).chain(self.health.iter().flatten()).any(|l| l.delivered > 0)
     }
 
     /// Latest settled review, not a production or labor modifier. No demand is distinct from zero coverage.
     pub fn coverage(&self) -> [Option<u16>; 2] {
         [fulfillment(&self.housing), fulfillment(&self.services)]
+    }
+
+    /// Today's slice of actual four-week deliveries. No fractional last lot is
+    /// counted twice; each complementary input limits the service that can run.
+    pub(crate) fn health_service(&self, day: i64) -> (u64, u64, bool) {
+        let span = crate::formal_bootstrap::ai::REVIEW_DAYS;
+        let elapsed = day - self.day - 1; // the civic review follows the day's population close
+        let Some(lines) = self.health.filter(|_| (0..span).contains(&elapsed)) else { return (0,0,false); };
+        let slice = |n: i64| ((i128::from(n) * i128::from(elapsed + 1) / i128::from(span)) -
+            (i128::from(n) * i128::from(elapsed) / i128::from(span))) as u64;
+        (slice(lines[2].delivered.min(lines[3].delivered)),
+         slice(lines[0].delivered.min(lines[1].delivered)),
+         lines[2..].iter().any(|l| l.delivered < l.requested))
     }
 
     /// Missing stock and delivered cash shortfall are disjoint. No payable is created.
@@ -120,9 +138,16 @@ impl MacroEconomy {
         &mut self, ledger: &mut Ledger, center: &str, owner: &str, minute: i64, budgets: [i64; 2],
         housing: [i64; HOUSING_GOODS.len()], services: [i64; SERVICE_GOODS.len()],
     ) -> io::Result<[i64; 2]> {
+        self.settle_civic_health_and_upkeep(ledger, center, owner, minute, budgets, housing, services, [0;4])
+    }
+
+    pub(crate) fn settle_civic_health_and_upkeep(
+        &mut self, ledger: &mut Ledger, center: &str, owner: &str, minute: i64, budgets: [i64; 2],
+        housing: [i64; HOUSING_GOODS.len()], services: [i64; SERVICE_GOODS.len()], health: [i64; 4],
+    ) -> io::Result<[i64; 2]> {
         let day = minute / MINUTES_PER_DAY;
         let local = self.local.get(center).ok_or_else(|| invalid("unregistered civic market"))?;
-        if minute < 0 || budgets.iter().any(|n| *n < 0) || housing.iter().chain(&services).any(|&n| !(0..=MAX_AMOUNT).contains(&n)) {
+        if minute < 0 || budgets.iter().any(|n| *n < 0) || housing.iter().chain(&services).chain(&health).any(|&n| !(0..=MAX_AMOUNT).contains(&n)) {
             return Err(invalid("invalid civic appropriation"));
         }
         if local.civic_upkeep.get(owner).is_some_and(|entry| entry.day >= day) { return Ok([0; 2]); }
@@ -132,21 +157,29 @@ impl MacroEconomy {
         let unit = local.unit.clone();
         let market = self.markets[&unit].id.clone();
         let begin = format!("civic-upkeep:{owner}:{day}:{center}");
-        if ["housing", "services"].iter().any(|key| ledger.has_payment_batch(&format!("{begin}:{key}"))) {
+        if ["housing", "services", "health"].iter().any(|key| ledger.has_payment_batch(&format!("{begin}:{key}"))) {
             return Err(invalid("civic settlement record missing for a posted payment"));
         }
+        let health_assessed = health.iter().any(|&n| n > 0);
+        let (medical, m_paid) = if health_assessed {
+            let (lines, paid) = self.buy_civic_lots(
+                ledger, &unit, center, &market, &payer, &format!("{begin}:health"), minute,
+                housing_cap / 3, HEALTH_GOODS, health,
+            )?;
+            (Some(lines), paid)
+        } else { (None, 0) };
         let (housing, h_paid) = self.buy_civic_lots(
             ledger, &unit, center, &market, &payer, &format!("{begin}:housing"), minute,
-            housing_cap, HOUSING_GOODS, housing,
+            housing_cap - m_paid, HOUSING_GOODS, housing,
         )?;
         let (services, s_paid) = self.buy_civic_lots(
             ledger, &unit, center, &market, &payer, &format!("{begin}:services"), minute,
-            budgets[1].min(balance - h_paid), SERVICE_GOODS, services,
+            budgets[1].min(balance - m_paid - h_paid), SERVICE_GOODS, services,
         )?;
-        let row = CivicUpkeep { day, housing, services, paid_centimes: h_paid + s_paid };
+        let row = CivicUpkeep { day, housing, services, health: medical, paid_centimes: m_paid + h_paid + s_paid };
         debug_assert!(row.valid(day));
         self.local.get_mut(center).unwrap().civic_upkeep.insert(owner.into(), row);
-        Ok([h_paid, s_paid])
+        Ok([m_paid + h_paid, s_paid])
     }
 
     fn buy_civic_lots<const N: usize>(

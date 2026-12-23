@@ -10,6 +10,11 @@ struct Position {
     net: i128,
     redeemed_at: i64,
     redeemed: i128,
+    // Only settled domestic turnover, never a conversion, subsidy or loan.
+    #[serde(default)]
+    sales_at: i64,
+    #[serde(default)]
+    sales: i128,
 }
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
@@ -22,8 +27,16 @@ pub(super) struct Positions {
 
 impl Positions {
     pub(super) fn record(&mut self, tx: &Receipt<'_>, kind: &str, center: &str) {
-        if tx.to == SOURCE && kind == "producer_receipts"
-            && tx.from.starts_with("account:market_receipts:") && tx.id.starts_with("producer-receipts:")
+        let retail = tx.to == SOURCE && kind == "producer_receipts" &&
+            tx.from.starts_with("account:market_receipts:") && tx.id.starts_with("producer-receipts:retail:");
+        let materials = tx.to == SOURCE && kind == "goods" && tx.id.starts_with("factory-spot-inputs:");
+        if retail || materials {
+            let seller = self.sellers.entry(center.to_owned()).or_default();
+            if seller.sales_at != tx.minute { seller.sales_at = tx.minute; seller.sales = 0; }
+            seller.sales += i128::from(tx.amount);
+        }
+        if materials || (tx.to == SOURCE && kind == "producer_receipts"
+            && tx.from.starts_with("account:market_receipts:") && tx.id.starts_with("producer-receipts:"))
         {
             let seller = self.sellers.entry(center.to_owned()).or_default();
             seller.net += i128::from(tx.amount);
@@ -97,6 +110,61 @@ impl Reorder {
 }
 
 impl Ledger {
+    /// The firm's own free wallet, net of arrears and sibling sites' earned
+    /// funds. Never count a customer cart, an uncollected invoice or a hold.
+    pub(crate) fn operating_cash(&self, payer: &str, firm: &str) -> i64 {
+        self.accounts.get(payer).filter(|a| a.firm_role() && a.denomination == CURRENCY)
+            .map_or(0, |a| (a.balance - a.reserved - self.dividend_guard(payer, firm)).max(0))
+    }
+
+    pub(crate) fn operating_payee(&self, payer: &str) -> bool {
+        self.accounts.get(payer).is_some_and(|a| a.firm_role() && a.denomination == CURRENCY)
+    }
+
+    /// One atomic working-capital debit: the local producers receive the
+    /// physical inputs' sale and the workers their wages. No output is paid for here.
+    pub(crate) fn fund_factory_shift(&mut self, payer: &str, firm: &str, site: &str,
+        center: &str, minute: i64, materials: i64, wages: i64) -> io::Result<()> {
+        let bill = materials.checked_add(wages).filter(|&v| v <= self.operating_cash(payer,firm))
+            .ok_or_else(|| invalid("factory operating cash is unavailable"))?;
+        if materials < 0 || wages <= 0 || bill <= 0 { return Err(invalid("invalid private shift invoice")); }
+        let workers = format!("account:cohort:producers:{center}:0");
+        let input_id = format!("factory-spot-inputs:{site}:{minute}");
+        let wage_id = format!("private-wage:{site}:{minute}");
+        let legs = [PaymentLeg { id: &input_id, from: payer, to: SOURCE, amount: materials,
+                kind: "goods", reference: center },
+            PaymentLeg { id: &wage_id, from: payer, to: &workers, amount: wages, kind: "wage", reference: site }];
+        self.batch_payment(&format!("factory-own:{site}:{minute}"),
+            &legs[usize::from(materials == 0)..], minute, &BTreeMap::new())
+    }
+
+    pub(crate) fn domestic_sales(&self, center: &str, minute: i64) -> i64 {
+        self.producer_clearing.sellers.get(center).filter(|p| p.sales_at == minute)
+            .map_or(0, |p| p.sales.clamp(0, i128::from(MAX_AMOUNT)) as i64)
+    }
+
+    /// Move the collectible portion of this center's real sale proceeds into
+    /// its tax collector. A historical claim, a reserve or another center's
+    /// receipts cannot pay its assessment. The dated funding receipt is final.
+    pub(crate) fn fund_sales_levy(&mut self, center: &str, market: &str, minute: i64,
+        assessed: i64, senior: i64) -> io::Result<i64> {
+        let collector = Self::market_account_id(market);
+        let id = format!("sale-levy-funding:{center}:{minute}");
+        if let Some(paid) = self.posted_amount(&id, SOURCE, &collector, "producer_receipts", center) {
+            return Ok(paid);
+        }
+        let sale = self.domestic_sales(center, minute);
+        let Some(position) = self.producer_clearing.sellers.get(center) else { return Ok(0); };
+        let source = &self.accounts[SOURCE];
+        let pay = (position.net - i128::from(senior)).clamp(0, i128::from(sale)) as i64;
+        let pay = pay.min(assessed).min(source.balance - source.reserved)
+            .min(self.room_for_receipt(&collector).unwrap_or(0));
+        if pay > 0 {
+            self.transfer(&id, SOURCE, &collector, pay, minute, "producer_receipts", center)?;
+        }
+        Ok(pay)
+    }
+
     /// Protect earned pay, yesterday's unpaid claims and other centers. Neither
     /// unsold stock nor an unfilled request can back the first centime.
     pub(crate) fn reorder_limit(&self, center: &str, market: &str, minute: i64,

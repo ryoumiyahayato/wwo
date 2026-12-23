@@ -399,6 +399,9 @@ pub struct TradeCarriage {
     pub stock_markets: Option<[String; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mass_slots: Option<u32>,
+    // A change of routing or booking never creates a second insured interest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marine_premium_centimes: Option<i64>,
 }
 
 /// Physical consignment. The timetable and commercial terms are supplied separately.
@@ -550,16 +553,60 @@ impl MacroEconomy {
     }
 
     pub(crate) fn remit_levy(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64) -> io::Result<()> {
-        self.remit_tax(unit, ledger, treasury, day, amount, false)
+        if amount == 0 { return Ok(()); }
+        let market = self.markets.get(unit).ok_or_else(|| invalid("unknown fiscal market"))?;
+        let id = format!("levy:{unit}:{treasury}:{day}");
+        let payer = Ledger::market_account_id(&market.id);
+        if ledger.has_payment(&id, &payer, treasury, amount, "market_levy", unit) { return Ok(()); }
+        let minute = day.checked_mul(MINUTES_PER_DAY).ok_or_else(|| invalid("invalid levy day"))?;
+        if amount < 0 || ledger.unremitted_sales_tax(&market.id, minute) < amount {
+            return Err(invalid("domestic levy exceeds collected sale receipts"));
+        }
+        ledger.transfer(&id, &payer, treasury, amount, minute, "market_levy", unit)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fund_scenario_treasury(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64) -> io::Result<()> {
+        // Explicit, finitely backed setup for scenarios that require a solvent treasury;
+        // this is not tax collection and must not manufacture taxable retail turnover.
+        self.remit_market_payment(unit, ledger, treasury, day, amount, ("scenario-capital", "service_fee"))
     }
 
     pub(crate) fn remit_tax(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64, customs: bool) -> io::Result<()> {
-        let payment = if customs { ("customs", "import_duty") } else { ("levy", "market_levy") };
-        self.remit_market_payment(unit, ledger, treasury, day, amount, payment)
+        if !customs { return self.remit_levy(unit, ledger, treasury, day, amount); }
+        self.remit_market_payment(unit, ledger, treasury, day, amount, ("customs", "import_duty"))
     }
 
     pub(crate) fn remit_opening_official_support(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, amount: i64) -> io::Result<()> {
         self.remit_market_payment(unit, ledger, treasury, 0, amount, ("official-support-opening", "market_levy"))
+    }
+
+    /// Opening material checkout has paid cash into this market and records
+    /// the corresponding catchment's gross receivable. Withhold its actual
+    /// statutory tax once; the remaining claim belongs entirely to suppliers.
+    pub(crate) fn remit_opening_working_levies(&mut self, unit: &str, total_weight: i64,
+        fiscal: &[(String, i64, i64)], ledger: &mut Ledger) -> io::Result<()> {
+        let market = &self.markets[unit].id;
+        let payer = Ledger::market_account_id(market);
+        let income = self.inputs.countries[unit].income;
+        for (center, node) in self.local.iter_mut().filter(|(_, n)| n.unit == unit) {
+            let gross = node.receipts_due;
+            if gross <= 0 {continue;}
+            let daily = self.inputs.commodities.iter().filter(|g| g.category != "local_service")
+                .map(|g| g.daily_demand(node.residents_served as u64, income) * node.goods[&g.commodity_id].unit_price())
+                .sum::<f64>().floor().clamp(0., MAX_AMOUNT as f64) as i64;
+            let review = (i128::from(daily) * 28).min(i128::from(MAX_AMOUNT));
+            for (treasury, weight, rate) in fiscal {
+                let assessed = (i128::from(gross).min(review) * i128::from(*weight) * i128::from(*rate)
+                    / (i128::from(total_weight) * 10_000)) as i64;
+                let amount = assessed.min(ledger.market_cash(market)).min(node.receipts_due);
+                if amount <= 0 {continue;}
+                ledger.transfer(&format!("opening-levy:{center}:{treasury}"), &payer, treasury,
+                    amount, 0, "market_levy", unit)?;
+                Self::update_producer_receipts(&mut self.producer_receipts, node, -amount);
+            }
+        }
+        Ok(())
     }
 
     fn remit_market_payment(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64,
@@ -1240,6 +1287,9 @@ impl MacroEconomy {
                 return Err(invalid("insufficient or unrepresentable transfer stock"));
             }
         }
+        let premium = if settlement.public() && origin != receiver && import_duties.is_some() {
+            marine_premium(transport.marine_cover_bp(plan.route()), value)
+        } else { 0 };
         let booking = transport.prepare_trade(plan)?;
         let plan = booking.plan();
         let arrival = plan.arrival_minute();
@@ -1248,6 +1298,7 @@ impl MacroEconomy {
             commodity: commodity.into(), units, value_centimes: value, dispatch_hour: now / MINUTES_PER_HOUR,
             arrival_hour: (arrival + 59) / 60, route_id: carriage_corridor(plan).into(),
             carriage: Some(TradeCarriage {
+                marine_premium_centimes: (premium > 0).then_some(premium),
                 stock_markets, centers, reservation: booking.id(), from: plan.route().from.clone(), fare_centimes: settlement.fare(plan),
                 arrival_minute: arrival, held: false, held_since: None, returning: false, mass_slots: Some(slots), settlement, import_duties,
             }),
@@ -1482,10 +1533,14 @@ impl MacroEconomy {
             let c = row.carriage.as_ref().unwrap();
             if c.held && row.settlement().public() {
                 if let Some((edge, slots)) = transport.merchant_casualty_debit(c.reservation) {
-                    // The buyer still owns the prepaid cargo. No fictitious sale,
-                    // insurance payment or receipt at the intended destination.
+                    // Only the physical write-off is covered. Detention alone is not a loss.
                     let row = row.clone();
-                    c.cancel_duty_hold(&row.id, &self.markets[&row.destination].id, ledger)?;
+                    let destination = &self.markets[&row.destination].id;
+                    if let Some(premium) = c.marine_premium_centimes {
+                        ledger.settle_marine_loss(&row.id, &Ledger::market_account_id(destination), premium,
+                            row.value_centimes, now)?;
+                    }
+                    c.cancel_duty_hold(&row.id, destination, ledger)?;
                     transport.apply_merchant_casualty(edge, slots);
                     self.write_off(&row, 0, true);
                     self.close_detention(position, transport);
@@ -1629,6 +1684,10 @@ impl Shipment {
         if !self.settlement().public() { return self.units; }
         self.units * fresh_yield(&self.commodity, minute - self.dispatch_hour * MINUTES_PER_HOUR)
     }
+}
+
+pub(crate) fn marine_premium(bp: i64, invoice: i64) -> i64 {
+    ((i128::from(invoice.max(0)) * i128::from(bp.clamp(0, 10_000)) + 9_999) / 10_000) as i64
 }
 
 fn carriage_corridor(plan: &crate::transport::operations::Plan) -> &str {
@@ -1829,7 +1888,8 @@ impl Market {
 
     fn reserve_staples(&mut self, ledger: &Ledger, receipts_due: i64, gap: i64) {
         self.staple_deficit = gap > 0;
-        self.staple_cash = gap.max(0).min(self.total_free_cash(ledger, receipts_due));
+        let ceiling = self.total_free_cash(ledger, receipts_due) * 7 / 10;
+        self.staple_cash = gap.max(0).min(ceiling);
     }
 
     fn available_trade_budget(&self, ledger: &Ledger, receipts_due: i64) -> i64 {
@@ -1973,6 +2033,7 @@ impl Shipment {
                 let fields = map(value)?;
                 Ok(TradeCarriage {
                     settlement: lookup(fields, "settlement").map(|v| serde_json::from_value(v.clone())).transpose()?.unwrap_or_default(),
+                    marine_premium_centimes: lookup(fields, "marine_premium").map(integer).transpose()?,
                     import_duties: lookup(fields, "import_duties").map(|v| serde_json::from_value(v.clone())).transpose()?,
                     stock_markets: lookup(fields, "stock_markets").map(|v| {
                     let m = map(v)?;
@@ -2013,6 +2074,7 @@ impl Shipment {
             let mut carriage = vec![("reservation", typed_int(c.reservation as i64)), ("from", json!(c.from)),
                 ("fare", typed_int(c.fare_centimes)), ("arrival", typed_int(c.arrival_minute)), ("held", json!(c.held))];
             if !c.settlement.public() { carriage.push(("settlement", json!(c.settlement))); }
+            if let Some(premium) = c.marine_premium_centimes { carriage.push(("marine_premium", typed_int(premium))); }
             if let Some(dues) = &c.import_duties { carriage.push(("import_duties", json!(dues))); }
             if let Some(since) = c.held_since { carriage.push(("held_since", typed_int(since))); }
             if c.returning { carriage.push(("returning", json!(true))); }

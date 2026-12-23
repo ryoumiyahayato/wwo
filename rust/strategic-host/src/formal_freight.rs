@@ -1806,7 +1806,13 @@ impl InitialWorld {
             .filter(|a| a.strength > 0 && self.player_commands_army(army))
             .ok_or_else(|| invalid("only a serving military commander can announce an uprising"))?;
         let org = unit.organization.clone();
-        self.org_registry.amend(&org, Amendment::Openness(Percent::new(100)?))
+        let from_cover = !self.military_counter_public(unit);
+        let district = self.deployed_district(unit);
+        self.org_registry.amend(&org, Amendment::Openness(Percent::new(100)?))?;
+        if let Some(district) = district.filter(|_| from_cover) {
+            self.report_colonial_rising(district, org.as_str());
+        }
+        Ok(())
     }
 
     pub fn dispatch_player_army_allocation(&mut self, army: &str, from: &str, to: &str,
@@ -2246,7 +2252,7 @@ mod p75_army_freight {
         w.refresh_administrative_markets();
         let treasury = w.ledger.treasury_account(&owner).unwrap();
         let domestic = w.market_unit_at(TO).unwrap().to_owned();
-        w.macro_economy.remit_levy(&domestic, &mut w.ledger, &treasury, 0, 10_000).unwrap();
+        w.macro_economy.fund_scenario_treasury(&domestic, &mut w.ledger, &treasury, 0, 10_000).unwrap();
         let before = w.ledger.cash_conservation();
         let free = w.ledger.default_account(&owner).unwrap().available;
         let mut records = w.administrative_opening.records(w.administration());

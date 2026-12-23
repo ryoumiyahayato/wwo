@@ -186,6 +186,53 @@
       "equipment_milli": {
         "machinery": 5300
       }
+    },
+    {
+      "id": "freight_network.marine_oil_boiler",
+      "recipe": "freight_network",
+      "name_zh": "轮船燃油锅炉改装",
+      "requires": [
+        "ironworks",
+        "machine_tools",
+        "petroleum_distillation"
+      ],
+      "inputs_milli": {
+        "crude_petroleum": 300,
+        "machinery": 10,
+        "steel": 25
+      },
+      "labor": [
+        {
+          "occupation_id": "laborer",
+          "workers": 55
+        },
+        {
+          "occupation_id": "skilled_worker",
+          "workers": 52
+        },
+        {
+          "occupation_id": "skilled_worker",
+          "skill_id": "engineering",
+          "workers": 15
+        }
+      ],
+      "hours_per_worker": 8,
+      "batches_per_day": 1,
+      "primary_output": "freight_service",
+      "outputs_milli": {
+        "freight_service": 151540
+      },
+      "losses_milli": {},
+      "source_kg": {},
+      "residue_kg": 360,
+      "retrofit_centimes": 23500,
+      "retrofit_days": 32,
+      "equipment_zh": "钢制油舱、输油泵与雾化炉具",
+      "equipment_milli": {
+        "machinery": 3800,
+        "steel": 700,
+        "copper": 120
+      }
     }
   ],
   "hulls": {
@@ -202,6 +249,14 @@
       "stores_kg": 60,
       "reference_km": 100,
       "coal_kg_per_km": 3
+    },
+    "freight_network.marine_oil_boiler": {
+      "deadweight_kg": 152000,
+      "bunker_kg": 16000,
+      "stores_kg": 160,
+      "reference_km": 100,
+      "fuel_good": "crude_petroleum",
+      "fuel_kg_per_km": 3
     }
   },
   "bridge_methods": [
@@ -222,6 +277,11 @@
     "freight_network.marine_triple": [
       "ironworks",
       "machine_tools"
+    ],
+    "freight_network.marine_oil_boiler": [
+      "ironworks",
+      "machine_tools",
+      "petroleum_distillation"
     ]
   }
 }

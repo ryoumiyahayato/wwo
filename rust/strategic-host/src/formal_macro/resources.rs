@@ -498,6 +498,38 @@ impl ResourceDay {
         }
     }
 
+    /// Opening-only reconstruction of the most recent local crop. The four
+    /// cereals share one harvest crew at each site. Unlocated workers are
+    /// apportioned once by land, not repeated for each district or cereal.
+    pub(super) fn previous_grain_crop(&self, goods: &[(usize, f64); 4]) -> [(f64, f64); 4] {
+        let mut crop = [(0., 0.); 4]; // gross units and quantity-weighted days since harvest
+        let shared_land: f64 = self.slots.districts.iter().zip(&self.district_hours)
+            .filter(|(_, h)| h.is_none()).map(|(s, _)| s.land.max(0.)).sum();
+        for (slot, hours) in self.slots.districts.iter().zip(&self.district_hours) {
+            let crew = hours.unwrap_or_else(|| if shared_land > 0. {
+                self.unlocated_hours * slot.land.max(0.) / shared_land
+            } else { 0. });
+            if crew <= 0. { continue; }
+            // 1899 has 365 days. At Jan 1 the preceding crop was the
+            // Sep–Nov harvest, or Mar–May in a temperate southern district.
+            let autumn = crate::l0_seasons::harvest_month(11, slot.point[1]);
+            let (age, duration) = if autumn { (31, 91) } else { (214, 92) };
+            let Some(harvest) = slot.crop_day(-i64::from(age) - 1) else { continue; };
+            let annual = 365. * slot.natural_crop_factor * f64::from(harvest.season_output_bp) / 10_000.;
+            let potential = goods.map(|(index, hours)| if !hours.is_finite() || hours <= 0. { 0. } else { slot.limits.iter()
+                .find(|(i, limit)| *i == index && limit.crop).map_or(0., |(_, limit)| limit.base * annual) });
+            let required: f64 = goods.iter().zip(potential).filter(|(_, q)| *q > 0.).map(|((_, h), q)| h * q).sum();
+            if required <= 0. { continue; }
+            let share = (crew * f64::from(duration) / required).min(1.);
+            for ((gross, weighted_age), q) in crop.iter_mut().zip(potential) {
+                let collected = q * share;
+                *gross += collected;
+                *weighted_age += collected * (f64::from(age) + 0.5 * f64::from(duration));
+            }
+        }
+        crop
+    }
+
     pub(crate) fn reserve_window(&self, good: usize) -> crate::l0_seasons::reserve::Horizon {
         let mut weights = [0.; 3];
         for &(index, cap) in self.slots.by_resource.get(&ResourceKey::Commodity(good)).into_iter().flatten() {

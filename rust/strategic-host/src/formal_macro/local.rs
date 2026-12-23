@@ -210,6 +210,10 @@ pub(crate) struct LocalMarket {
     pub relief_food: BTreeMap<String,f64>,
     #[serde(default, skip_serializing_if = "seasonal::ReserveBook::is_empty")]
     pub(crate) seasonal: seasonal::ReserveBook,
+    /// Unretired participation bought by this catchment's proprietor wallet.
+    /// At risk: only actual subsequent clearing commissions can redeem it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    opening_float_share: Option<i64>,
     /// Harvest meals and workshop withdrawals, excluded from public quotes.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     internal_use: BTreeMap<String, [f64; 2]>,
@@ -220,6 +224,8 @@ pub(crate) struct LocalMarket {
     pub(super) cargo_losses: BTreeMap<String, super::detention::CargoLoss>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) civic_upkeep: BTreeMap<String, super::civic_upkeep::CivicUpkeep>,
+    #[serde(default, skip_serializing_if = "crate::formal_population::sanitation::CivicHealth::empty")]
+    pub(crate) civic_health: crate::formal_population::sanitation::CivicHealth,
     pub unit: String,
     pub goods: BTreeMap<String, CommodityState>,
     #[serde(default)]
@@ -250,6 +256,10 @@ pub(crate) struct LocalMarket {
     background_shifts: BackgroundShifts,
     pub producer_cash: f64,
     pub receipts_due: i64,
+    /// One unpaid delivered invoice per funded site, not a cash balance.
+    /// A site may not issue another while the first remains outstanding.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) factory_payables: BTreeMap<String, FactoryPayable>,
     pub household_cash: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class_accounts: Option<[ClassAccount; 5]>,
@@ -259,8 +269,20 @@ pub(crate) struct LocalMarket {
     pub sales: f64,
     pub nutrition: f64,
     pub satisfaction: f64,
+    /// Trailing food and basic-needs conditions for fertility. Old slots use
+    /// their saved local conditions to seed the missing prehistory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fertility_conditions: Option<[f64; 2]>,
     pub famine_deaths: u64,
     pub demographic_remainders: BTreeMap<String, [f64; 3]>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct FactoryPayable {
+    pub(super) account: String,
+    pub(super) minute: i64,
+    pub(super) remaining: i64,
 }
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -296,6 +318,29 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
+    pub(super) fn note_owner_wages(&mut self, ledger: &Ledger, center: &str, minute: i64,
+        account: &str, site: &str, wages: i64) -> io::Result<()> {
+        self.background_wages.accept_private_payment(ledger, center, minute, account, site, wages)
+    }
+
+    pub(crate) fn advance_fertility_conditions(&mut self) {
+        // Unlike the ten-day signals used by relief and famine, fertility
+        // responds to sustained household conditions over about four months.
+        const DAYS: f64 = 120.;
+        let observed = [self.nutrition, self.satisfaction];
+        let means = self.fertility_conditions.get_or_insert(observed);
+        for (mean, today) in means.iter_mut().zip(observed) {
+            *mean += (today - *mean) / DAYS;
+        }
+    }
+
+    pub(crate) fn fertility_food_factor(&self) -> f64 {
+        let [food, basics] = self.fertility_conditions.unwrap_or([self.nutrition, self.satisfaction]);
+        // This bounds only the nutrition-related suppression. Without
+        // reproductive exposure the scenario still records zero births.
+        (food * basics.sqrt()).clamp(0.35, 1.)
+    }
+
     pub(crate) fn paid_industrial_shift(&self, minute: i64, sites: &std::collections::BTreeSet<String>,
         minerals: &std::collections::BTreeSet<String>) -> Option<i64> {
         self.background_wages.paid_industrial_shift(minute, sites, minerals)
@@ -700,9 +745,10 @@ impl MacroEconomy {
                     private_exports: BTreeMap::new(),
                     cargo_losses: BTreeMap::new(),
                     civic_upkeep: BTreeMap::new(),
+            civic_health: Default::default(),
                     history: history::TradeHistory::new(&self.inputs),
                     relief_food: BTreeMap::new(),
-                    seasonal: Default::default(),
+                    seasonal: Default::default(), opening_float_share: None,
                     unit: unit.into(),
                     goods,
                     input_orders: BTreeMap::new(),
@@ -714,7 +760,7 @@ impl MacroEconomy {
                     workshop_hourly_wages: BTreeMap::new(),
                     background_wages: Default::default(), background_shifts: Default::default(),
                     producer_cash: till * 6. / 7.,
-                    receipts_due: 0,
+                    receipts_due: 0, factory_payables: Default::default(),
                     household_cash: till / 7.,
                     class_accounts: None,
                     residents_served: n as f64,
@@ -723,12 +769,62 @@ impl MacroEconomy {
                     sales: 0.,
                     nutrition: 1.,
                     satisfaction: 1.,
+                    fertility_conditions: Some([1.; 2]),
                     famine_deaths: 0,
                     demographic_remainders: BTreeMap::new(),
                 },
             );
         }
         self.rebuild_producer_receipts();
+    }
+
+    /// Capital is allocated after the neutral WWOB opening has been fixed.
+    /// No issue, reserve conversion, customer deposit or expected income is
+    /// spendable here. All legs debit the same legally participating wallet.
+    pub(crate) fn allocate_opening_savings(&mut self, mut plans: BTreeMap<String, Vec<(String, i64)>>,
+        ledger: &mut Ledger) -> io::Result<()> {
+        let catalog = &self.inputs;
+        for (center, node) in &mut self.local {
+            let participants = plans.remove(center).unwrap_or_default();
+            let demand = catalog.commodities.iter().filter(|g| g.category != "local_service")
+                .map(|g| g.daily_demand(node.residents_served as u64, catalog.countries[&node.unit].income)
+                    * node.goods[&g.commodity_id].unit_price()).sum::<f64>().floor().clamp(0., MAX_AMOUNT as f64) as i64;
+            let wallet = ledger.household_wallets(center, 0)?[3];
+            // The proprietor opening wallet covers fourteen days of staple
+            // meals. Preserve seven days, in addition to any existing hold.
+            let free = (wallet.available - wallet.cash.div_euclid(2) - wallet.cash.rem_euclid(2)).max(0);
+            let desired = participants.iter().map(|(_, n)| i128::from(*n)).sum::<i128>();
+            // The working target is seven days of priced turnover in centimes,
+            // not the old statistical count of gold units. An unfunded gap
+            // remains a gap: never manufacture additional convertible specie.
+            let float = free.min(demand.saturating_mul(7)).min(free / 2);
+            let capital = i128::from(free - float).min(desired);
+            if float == 0 && capital == 0 { continue; }
+            let payer = ledger.opening_proprietor_account(center)?;
+            if float > 0 {
+                let market = &self.markets[&node.unit].id;
+                ledger.ensure_market_seller(market)?;
+                ledger.transfer(&format!("opening-float-share:{center}"), &payer,
+                    &Ledger::market_account_id(market), float, 0, "equity_issue", center)?;
+                node.opening_float_share = Some(float);
+            }
+            let mut cumulative = 0_i128;
+            let mut posted = 0;
+            for (account, need) in participants {
+                cumulative += i128::from(need);
+                let through = if desired == 0 { 0 } else { (capital * cumulative / desired) as i64 };
+                let amount = through - posted;
+                if amount > 0 {
+                    ledger.transfer(&format!("opening-plant-working:{account}"), &payer, &account,
+                        amount, 0, "equity_issue", center)?;
+                }
+                posted = through;
+            }
+            let balances = node.class_accounts.as_mut().ok_or_else(|| invalid("missing opening class register"))?;
+            balances[3].cash = (wallet.cash - float - posted) as f64;
+            node.household_cash = balances.iter().map(|a| a.cash).sum();
+        }
+        Ok(())
     }
 
     /// Size uncommitted opening stocks in catalogue units, once, before
@@ -812,16 +908,22 @@ impl MacroEconomy {
         for (id, node) in &mut local {
             node.background_wages.restore(ledger, id, minute)?;
             let expected = &self.local[id];
+            if node.factory_payables.len() > 4096 || node.factory_payables.iter().any(|(site,bill)|
+                !site.starts_with("site:") || !ledger.operating_payee(&bill.account) ||
+                !(1..=MAX_AMOUNT).contains(&bill.remaining) || !(0..=minute).contains(&bill.minute)) {
+                return Err(invalid("invalid delivered factory invoice"));
+            }
             if let Some(store) = &node.warehouse {
                 store.validate(&node.goods)?;
             } else {
                 node.warehouse = expected.warehouse.clone();
             }
-            if node.civic_upkeep.iter().any(|(owner, review)| owner.is_empty()
+            if !node.civic_health.valid(self.last_settlement_hour() / 24) || node.civic_upkeep.iter().any(|(owner, review)| owner.is_empty()
                 || !review.valid(self.last_settlement_hour() / 24))
                 || node.staffed_jobs.is_some_and(|jobs| jobs.iter().any(|&n| n > crate::formal_population::MAX_POPULATION))
                 || !node.short_legs.valid(&self.inputs)
                 || !node.farm.valid() || !(0.0..=1.).contains(&node.disappointment)
+                || node.opening_float_share.is_some_and(|p| !(1..=MAX_AMOUNT).contains(&p))
                 || !node.seasonal.valid(&node.relief_food)
                 || node.relief_food.iter().any(|(g,q)| energy(g)==0. || !q.is_finite() || !(0. ..=MAX_AMOUNT as f64/1000.).contains(q))
                 || node.class_accounts.is_some_and(|accounts| {
@@ -884,12 +986,13 @@ impl MacroEconomy {
                 ]
                 .into_iter()
                 .all(|x| x.is_finite() && x >= 0.)
-                || ![node.nutrition, node.satisfaction]
-                    .into_iter()
+                || ![node.nutrition, node.satisfaction].into_iter()
+                    .chain(node.fertility_conditions.into_iter().flatten())
                     .all(|x| (0. ..=1.).contains(&x))
             {
                 return Err(invalid("invalid local market accounts"));
             }
+            node.fertility_conditions.get_or_insert([node.nutrition, node.satisfaction]);
             for (id, row) in &node.goods {
                 if row.manufactured_here && !matches!(id.as_str(), "cotton_cloth" | "wool_cloth")
                     || !(0..=i32::MAX as i64).contains(&row.price_centimes)
@@ -963,6 +1066,19 @@ impl MacroEconomy {
             if budget == 0 && bills.is_empty() { continue; }
             let cents = |n: f64| n.floor().clamp(0., MAX_AMOUNT as f64) as i64;
             let mut classes = node.class_accounts.unwrap_or_default().map(|a| cents(a.unpaid_income.unwrap_or(a.income)));
+            // Settle outstanding deliveries only from this catchment's cleared,
+            // unencumbered proceeds. Today's self-funded output is never sold to itself.
+            let senior: i128 = classes.iter().copied().chain(bills.iter().map(|b| b.surplus)).map(i128::from).sum();
+            let free = (i128::from(budget) - senior).clamp(0, i128::from(MAX_AMOUNT)) as i64;
+            let asks: BTreeMap<_,_> = node.factory_payables.iter().filter(|(_,bill)| bill.minute < minute)
+                .map(|(site,bill)| (site.clone(),bill.remaining.min(ledger.room_for_receipt(&bill.account).unwrap_or(0)))).collect();
+            let allocated = crate::formal_ledger::split_budget(free,&asks,minute/MINUTES_PER_DAY);
+            for (site, &n) in &allocated {
+                if n == 0 { continue; }
+                let bill = &node.factory_payables[site];
+                bills.push(PlantInvoice { account: bill.account.clone(), site: site.clone(),
+                    reference: format!("settled-supplier-credit:{site}:{minute}"), surplus: n, premium: 0 });
+            }
             // Reconcile older net seller balances weekly. The collector's
             // budget already excludes fresh redemptions and merchant advances.
             // Never touch another center's balance, an accrued wage, the next
@@ -987,6 +1103,12 @@ impl MacroEconomy {
             }
             let posted = ledger.settle_producer_income(
                 &center, &self.markets[&node.unit].id, minute, budget, classes, &bills)?;
+            for (site, n) in allocated {
+                if n == 0 { continue; }
+                let bill = node.factory_payables.get_mut(&site).expect("allocated supplier");
+                bill.remaining -= n;
+                if bill.remaining == 0 { node.factory_payables.remove(&site); }
+            }
             node.background_wages.accrue(minute, operating_income("weekly_residual"), 0., reserve_draw)?;
             node.background_wages.accept_posted(ledger, &center, minute, WageWindow::Producer, posted)?;
             for row in bills.iter().filter(|row| row.premium > 0) {
@@ -1134,8 +1256,24 @@ impl MacroEconomy {
                     .map(|a| a.unpaid_income.unwrap_or_default()).sum::<f64>();
                 // The received portion is now actual cash in the market's
                 // account. Do not also add it to the wholesale float.
-                wholesale -= ledger.wholesale_cash(id, &market.id, *minute,
-                    wholesale.floor() as i64, (node.sales + due).ceil() as i64)? as f64;
+                let realized = ledger.wholesale_cash(id, &market.id, *minute,
+                    wholesale.floor() as i64, (node.sales + due).ceil() as i64)?;
+                wholesale -= realized as f64;
+                if let Some(principal) = node.opening_float_share {
+                    // A redemption comes exclusively from this day's actually
+                    // received merchant commission, never fiscal withholding,
+                    // another center's sales or an issuance entitlement.
+                    let free = market.available_cash(ledger, Self::producer_receipts_due(claims, &node.unit));
+                    let paid = principal.min(realized.min(commission.floor() as i64) / 4).min(free);
+                    if paid > 0 {
+                        let owner = ledger.opening_proprietor_account(id)?;
+                        ledger.transfer(&format!("opening-float-return:{id}:{minute}"),
+                            &Ledger::market_account_id(&market.id), &owner, paid, *minute, "asset_trade", id)?;
+                        node.opening_float_share = (paid < principal).then_some(principal - paid);
+                        node.class_accounts.as_mut().unwrap()[3].cash += paid as f64;
+                        node.household_cash += paid as f64;
+                    }
+                }
                 let protected = (node.sales + due).ceil() as i64 - reorder;
                 if let Some(draw) = ledger.reorder_limit(id, &market.id, *minute, reorder, protected) {
                     self.reorders.insert(id.clone(), draw);
@@ -1766,7 +1904,7 @@ impl LocalMarket {
             quote.produced = (row.produced - meals - workshop - self.seasonal.retained.get(&g.commodity_id).copied().unwrap_or_default()).max(0.);
             let coverage = self.seasonal.windows.get(&g.commodity_id)
                 .map_or(g.target_stock_days, |(h,_)| g.target_stock_days.max(seasonal::grain_days(&g.commodity_id,*h)));
-            quote.clear_price_for(g, traded, open_bids, previous[i], gap, coverage);
+            quote.clear_price_for(g, traded, open_bids, previous[i], gap, coverage, open);
             row.price_centimes = quote.price_centimes;
             row.precise_price = quote.precise_price;
         }
@@ -2545,9 +2683,9 @@ impl LocalMarket {
 impl CommodityState {
     #[cfg(test)]
     fn clear_price(&mut self, good: &Commodity, traded: f64, open_bids: f64, previous: f64, material_gap: f64) {
-        self.clear_price_for(good,traded,open_bids,previous,material_gap,good.target_stock_days);
+        self.clear_price_for(good,traded,open_bids,previous,material_gap,good.target_stock_days,0.);
     }
-    fn clear_price_for(&mut self, good: &Commodity, traded: f64, open_bids: f64, previous: f64, material_gap: f64, coverage_days: f64) {
+    fn clear_price_for(&mut self, good: &Commodity, traded: f64, open_bids: f64, previous: f64, material_gap: f64, coverage_days: f64, funded_retail: f64) {
         // Scenario bounds. Only the next quote changes here.
         const NORMAL_STEP: f64 = 0.04;
         const MAX_MARKUP: f64 = 0.06;
@@ -2573,9 +2711,8 @@ impl CommodityState {
         };
         // Count unfilled funded bids and sales drawing down a thin shelf.
         // Physical needs without a buyer's funds never bid the quote up.
-        // Reposting yesterday's unfilled book on an empty market does
-        // not discover a higher price. Count new volume and bids confirmed
-        // by actual turnover. Keep the full book for production and freight.
+        // An empty shelf has no prints to corroborate bids. Wallet-funded
+        // orders still compete there; stocked shelves require fresh evidence.
         let new_volume = (orders - previous).max(0.);
         // Replenishment can bid for up to the same week of demonstrated
         // turnover used by wholesale buyers. A silent book cannot do so.
@@ -2585,7 +2722,8 @@ impl CommodityState {
         let confirmed = if supply > 0. || material_gap > 0. {
             open_bids
         } else {
-            open_bids.min(traded * horizon + new_volume)
+            let verified = if self.inventory == 0. { funded_retail.min(open_bids) } else { 0. };
+            open_bids.min(traded * horizon + new_volume).max(verified)
         };
         // A day's fresh production may just replace sales while leaving
         // shelves below target. Only actual trades confirm this restock bid.
@@ -2666,15 +2804,17 @@ mod migration_cash_tests {
             private_exports: BTreeMap::new(),
             cargo_losses: BTreeMap::new(),
             civic_upkeep: BTreeMap::new(),
+            civic_health: Default::default(),
             history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(),
-            seasonal: Default::default(),
+            seasonal: Default::default(), opening_float_share: None,
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
             background_wages: Default::default(), background_shifts: Default::default(),
-            producer_cash: 0., receipts_due: 0, household_cash: 100., class_accounts: None,
+            producer_cash: 0., receipts_due: 0, factory_payables: Default::default(), household_cash: 100., class_accounts: None,
             residents_served: 1., worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
+            fertility_conditions: Some([1.; 2]),
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
         };
         let coal = Commodity {

@@ -130,13 +130,22 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
     // Quote each good once, after applying its tier factor. Both survival
     // stages finish before discretionary spending draws on the shared budget.
     let mut basic = [0u64; 5];
-    let mut basic_fulfilled = [true; 5];
+    let mut spending_basis = [0; 5];
+    let mut next_meal = [0; 5];
     let mut discretionary_cash = [0; 5];
     for stage in 0..4 {
         if stage == 2 {
-            discretionary_cash = std::array::from_fn(|c| {
-                discretionary_budget(initial[c].cash, initial[c].income, basic[c])
-            });
+            for c in 0..5 {
+                // Reserve at most one daily replacement basket on empty shelves.
+                // A scarcity quote on an item nobody can buy is not an
+                // invoice; value that reserve at no more than its ordinary price.
+                next_meal[c] = goods.iter().enumerate().filter(|(_,g)| g.tier == Tier::Survival)
+                    .fold(0u64, |due,(i,g)| due.saturating_add(expense(unfilled[i][c],
+                        if stock[i] == 0 { g.price.min(g.reference_price) } else { g.price })));
+                spending_basis[c] = initial[c].cash.saturating_sub(accounts[c].cash)
+                    .saturating_add(next_meal[c]);
+                discretionary_cash[c] = discretionary_budget(initial[c].cash, initial[c].income, spending_basis[c]);
+            }
         }
         let discretionary = stage >= 2;
         let mut orders = vec![[0u64; 5]; goods.len()];
@@ -144,9 +153,8 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
             let priority = match g.tier { Tier::Survival => usize::from(!g.staple), Tier::Ordinary => 2, Tier::Affluent => 3 };
             if priority != stage || g.price == 0 { continue; }
             for c in 0..5 {
-                if stage == 3 && !basic_fulfilled[c] { continue; }
                 let factor = scale_bp(&parameters().profiles[c], g.tier, initial[c].cash, initial[c].income,
-                                      basic[c], g.price, g.reference_price);
+                                      if discretionary { spending_basis[c] } else { basic[c] }, g.price, g.reference_price);
                 orders[i][c] = order(i, c, factor);
                 if !discretionary {
                     basic[c] = basic[c].saturating_add(expense(orders[i][c], g.price));
@@ -168,10 +176,7 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
             .fold(0u64, |sum, (i, g)| sum.saturating_add(expense(offered[i][c], g.price))));
         let mut remaining: [u64; 5] = std::array::from_fn(|c| {
             if !discretionary { return accounts[c].cash; }
-            // A later fill of a missing necessity may require a separate rounded invoice.
-            let basic_due = goods.iter().enumerate().filter(|(_, g)| g.tier == Tier::Survival)
-                .fold(0u64, |total, (i, g)| total.saturating_add(expense(unfilled[i][c], g.price)));
-            accounts[c].cash.saturating_sub(basic_due).min(discretionary_cash[c])
+            accounts[c].cash.saturating_sub(next_meal[c]).min(discretionary_cash[c])
         });
         let budgets: [u64; 5] = std::array::from_fn(|c| remaining[c].min(costs[c]));
         // One proportional pass, then one pass to spend money released by
@@ -211,7 +216,6 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
                 let missing = row[c].saturating_sub(result.by_class[i][c]);
                 if missing != 0 {
                     unfilled[i][c] = missing;
-                    if !discretionary { basic_fulfilled[c] = false; }
                 }
             }
         }
@@ -434,7 +438,7 @@ mod tests {
         }
     }
     #[test]
-    fn scarce_goods_and_cash_are_conserved_and_basics_block_luxury() {
+    fn scarce_basics_do_not_freeze_funded_higher_tiers_or_duplicate_cash() {
         let goods = [Good { tier: Tier::Survival, staple: true, price: 101, reference_price: 101 },
                      Good { tier: Tier::Ordinary, staple: false, price: 53, reference_price: 53 },
                      Good { tier: Tier::Affluent, staple: false, price: 17, reference_price: 17 }];
@@ -451,7 +455,7 @@ mod tests {
             // Later consumption tiers must not erase earlier demand or purchases.
             assert_eq!(result.demand[0], 5000);
             for a in accounts { assert_eq!(a.cash + a.spending, 10000); }
-            if available < 5000 { assert_eq!(result.bought[2], 0); }
+            assert!(result.bought[2] > 0, "solvent households may spend beyond their protected meal");
         }
     }
     #[test]
