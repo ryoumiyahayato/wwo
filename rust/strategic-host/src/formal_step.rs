@@ -464,6 +464,7 @@ impl InitialWorld {
                     assert_eq!(before.0 - before.1, 0, "cash before close at {minute}");
                     assert_eq!(before, self.ledger.cash_conservation(), "cash after close at {minute}");
                 }
+                phase!("file_world_events", self.file_world_event_close(minute));
                 phase!("deliver_telegraph", self.deliver_telegraph(minute));
                 self.pending_day_start = None;
                 if let Some(start) = close {

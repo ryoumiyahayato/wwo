@@ -1806,7 +1806,13 @@ impl InitialWorld {
             .filter(|a| a.strength > 0 && self.player_commands_army(army))
             .ok_or_else(|| invalid("only a serving military commander can announce an uprising"))?;
         let org = unit.organization.clone();
-        self.org_registry.amend(&org, Amendment::Openness(Percent::new(100)?))
+        let from_cover = !self.military_counter_public(unit);
+        let district = self.deployed_district(unit);
+        self.org_registry.amend(&org, Amendment::Openness(Percent::new(100)?))?;
+        if let Some(district) = district.filter(|_| from_cover) {
+            self.report_colonial_rising(district, org.as_str());
+        }
+        Ok(())
     }
 
     pub fn dispatch_player_army_allocation(&mut self, army: &str, from: &str, to: &str,

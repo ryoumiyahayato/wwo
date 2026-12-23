@@ -41,6 +41,9 @@ fn is_zero(value: &u64) -> bool {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Stock {
+    // Last winding-gear breakdown; bounded by the number of physical deposits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    winding_failure_day: Option<i64>,
     reserve_milli: u64,
     unproven_milli: u64,
     extracted_milli: u64,
@@ -92,7 +95,7 @@ impl Deposit {
         Self {
             id, name, anchor, capacity, opening_capacity, shallow, deep,
             state: Stock {
-                reserve_milli, unproven_milli: shallow + deep - reserve_milli,
+                winding_failure_day: None, reserve_milli, unproven_milli: shallow + deep - reserve_milli,
                 extracted_milli: 0, discovered_on: (opening_capacity > 0).then_some(0),
                 deep_surveyed_on: None, last_extraction: None, last_quantity_milli: None,
                 developed_capacity_milli: 0,
@@ -118,6 +121,10 @@ impl Deposit {
         self.deep.saturating_sub(self.state.extracted_milli.saturating_sub(self.shallow))
     }
     pub fn working_capacity_milli(&self) -> u64 { self.working_capacity() }
+    pub(crate) fn winding_failure_day(&self) -> Option<i64> { self.state.winding_failure_day }
+    pub(crate) fn shaft_closed(&self, day: i64) -> bool {
+        self.winding_failure_day().is_some_and(|at| day > at && day.saturating_sub(at) <= 3)
+    }
     pub fn last_extraction_day(&self) -> Option<i64> { self.state.last_extraction }
     pub fn last_extracted_milli(&self) -> u64 { self.state.last_quantity_milli.unwrap_or(0) }
     pub fn requires_mine_founding(&self) -> bool { self.discovered() && self.working_capacity() == 0 }
@@ -179,7 +186,11 @@ impl Deposit {
         let Some(discovered) = stock.discovered_on else {
             return self.opening_capacity == 0 && stock == &self.state;
         };
-        if stock.developed_capacity_milli > self.capacity
+        if stock.winding_failure_day.is_some_and(|at| at <= 0 || at > day
+            || stock.deep_surveyed_on.is_none_or(|survey| survey > at)
+            || stock.extracted_milli <= self.shallow
+            || stock.last_extraction.is_none_or(|last| last < at || (last > at && last - at <= 3)))
+            || stock.developed_capacity_milli > self.capacity
             || (stock.explicit_deep_survey && stock.deep_surveyed_on.is_none())
             || (stock.explicit_survey_unbuilt
                 && (self.opening_capacity > 0 || stock.developed_capacity_milli > 0))
@@ -366,13 +377,25 @@ impl MineralBook {
     /// Commit the combined physical lot once, after operators have allocated their hours.
     pub fn extract(&mut self, id: u16, good: &str, day: i64, quantity_milli: u64) -> io::Result<()> {
         let mine = self.site(id, good)?;
-        if day <= 0 || quantity_milli == 0 || quantity_milli > mine.seam_allowance()
+        if day <= 0 || mine.shaft_closed(day) || quantity_milli == 0 || quantity_milli > mine.seam_allowance()
             || mine.state.last_extraction.is_some_and(|d| d >= day)
             || mine.state.discovered_on.is_none_or(|d| d > day)
             || mine.state.deep_surveyed_on.is_some_and(|d| d > day)
         { return Err(invalid("invalid or repeated mineral settlement")); }
         mine.state.last_extraction = Some(day);
         mine.state.last_quantity_milli = Some(quantity_milli);
+        // Heavy cyclic loading on an underground winding plant. Use cumulative
+        // ore actually lifted, not the calendar, exploration or a risk forecast.
+        // Only a heavily loaded shift crossing a wear band can put the shaft out.
+        let wear_band = mine.capacity_milli().saturating_mul(180).max(1);
+        let lifted = mine.extracted_milli().saturating_sub(mine.shallow);
+        if matches!(good, "coal" | "iron_ore" | "copper_ore" | "gold" | "silver")
+            && mine.working_depth() == 2 && mine.deep_surveyed()
+            && quantity_milli >= mine.working_capacity().div_ceil(2)
+            && lifted / wear_band < lifted.saturating_add(quantity_milli) / wear_band
+        {
+            mine.state.winding_failure_day = Some(day);
+        }
         mine.state.extracted_milli += quantity_milli;
         mine.state.reserve_milli -= quantity_milli;
         Ok(())
