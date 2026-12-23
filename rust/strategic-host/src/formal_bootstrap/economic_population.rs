@@ -1,6 +1,7 @@
 use super::{GameClock, InitialWorld};
 mod mobility;
 mod development;
+mod sanitation;
 use rayon::prelude::*;
 use std::{collections::BTreeMap, io};
 
@@ -169,6 +170,7 @@ impl InitialWorld {
         let minute = boundary.snapshot().total_minutes;
         let day = boundary.current_day();
         self.review_classes(boundary, inputs)?;
+        self.close_municipal_health(boundary);
         let cache = self.intraday.exposure.take().filter(|(stamp, _)| *stamp == self.exposure_stamp(boundary));
         let book = self.administrative_market_book.as_ref().unwrap();
         // Births and deaths only change membership in their own pool. Compute
@@ -192,7 +194,7 @@ impl InitialWorld {
                     0.14 * mothers / available.max(1) as f64 * 30. / 365.
                         * node.nutrition
                         * node.satisfaction.sqrt(),
-                    0.023 * 30. / 365. / health,
+                    0.023 * 30. / 365. / health + node.civic_health.monthly_excess(),
                     0.035 * ((0.8 - node.nutrition).max(0.) / 0.8).powi(2) / health
                         * if self.crisis_famine_at(center) {1.25} else {1.},
                 ]

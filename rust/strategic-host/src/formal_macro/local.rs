@@ -220,6 +220,8 @@ pub(crate) struct LocalMarket {
     pub(super) cargo_losses: BTreeMap<String, super::detention::CargoLoss>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) civic_upkeep: BTreeMap<String, super::civic_upkeep::CivicUpkeep>,
+    #[serde(default, skip_serializing_if = "crate::formal_population::sanitation::CivicHealth::empty")]
+    pub(crate) civic_health: crate::formal_population::sanitation::CivicHealth,
     pub unit: String,
     pub goods: BTreeMap<String, CommodityState>,
     #[serde(default)]
@@ -700,6 +702,7 @@ impl MacroEconomy {
                     private_exports: BTreeMap::new(),
                     cargo_losses: BTreeMap::new(),
                     civic_upkeep: BTreeMap::new(),
+            civic_health: Default::default(),
                     history: history::TradeHistory::new(&self.inputs),
                     relief_food: BTreeMap::new(),
                     seasonal: Default::default(),
@@ -817,7 +820,7 @@ impl MacroEconomy {
             } else {
                 node.warehouse = expected.warehouse.clone();
             }
-            if node.civic_upkeep.iter().any(|(owner, review)| owner.is_empty()
+            if !node.civic_health.valid(self.last_settlement_hour() / 24) || node.civic_upkeep.iter().any(|(owner, review)| owner.is_empty()
                 || !review.valid(self.last_settlement_hour() / 24))
                 || node.staffed_jobs.is_some_and(|jobs| jobs.iter().any(|&n| n > crate::formal_population::MAX_POPULATION))
                 || !node.short_legs.valid(&self.inputs)
@@ -2666,6 +2669,7 @@ mod migration_cash_tests {
             private_exports: BTreeMap::new(),
             cargo_losses: BTreeMap::new(),
             civic_upkeep: BTreeMap::new(),
+            civic_health: Default::default(),
             history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(),
             seasonal: Default::default(),

@@ -565,6 +565,17 @@ impl InitialWorld {
                     node.household_cash = cash.iter().sum();
                 }
             }
+            // Only distinct, physically arrived markets on actually booked rail or
+            // sea tickets pass a municipal inspection workload. No route-wide broadcast.
+            if funds.source_market != funds.destination_market
+                && self.macro_economy.local[&funds.source_market].civic_health.under_notice()
+                && row.ticket.as_ref().is_some_and(|t| t.segments.iter().any(|id|
+                    self.transport.network().segment(id).is_some_and(|s|
+                        matches!(s.mode, crate::transport::TransportMode::Rail | crate::transport::TransportMode::Shipping))))
+            {
+                self.macro_economy.local.get_mut(&funds.destination_market)
+                    .expect("settled destination").civic_health.receive(row.members);
+            }
             self.transport.finish(row.reservation);
             self.migration.revision += 1;
             self.migration.pending.remove(&source);

@@ -476,6 +476,15 @@ impl InitialWorld {
         );
     }
 
+    pub(in crate::formal_bootstrap) fn report_municipal_health(&mut self, center: &str, district: Option<AdminId>, minute: i64) {
+        let locations = center.strip_prefix("market:center:").filter(|place| self.place_label(place).is_some())
+            .into_iter().map(str::to_owned).collect();
+        self.transmit(Society, Headline, Attribution {
+            source: format!("municipal_health:{center}:{minute}"), locations,
+            districts: district.into_iter().collect(), ..Default::default()
+        }, "本埠疫病告警".into(), "市内病患增多，护理与清洁用具告紧。".into(), minute);
+    }
+
     pub(in crate::formal_bootstrap) fn report_currency_suspension(
         &mut self, government: &str, reason: crate::formal_bootstrap::finance::banknotes::Suspension,
     ) {
