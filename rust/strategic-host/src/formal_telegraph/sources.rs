@@ -407,15 +407,7 @@ impl InitialWorld {
             orgs: vec![o.issuer.clone(), o.counterparty.clone()],
             ..Default::default()
         };
-        if matches!(&o.decision, DiplomaticAction::DeclareWar | DiplomaticAction::DefendAlly { .. }
-            | DiplomaticAction::Armistice { .. } | DiplomaticAction::OpenCrisis { .. } | DiplomaticAction::ResolveCrisis
-            | DiplomaticAction::MakePeace { .. } | DiplomaticAction::MakePeaceWithReparations { .. }
-            | DiplomaticAction::ConcludePeace { .. })
-        {
-            self.transmit(section, Headline, a, title, body, self.clock.snapshot().total_minutes);
-        } else {
-            self.publish(section, Headline, a, title, body);
-        }
+        self.transmit(section, Headline, a, title, body, self.clock.snapshot().total_minutes);
     }
 
     pub(in crate::formal_bootstrap) fn report_armistice_expirations(&mut self) {

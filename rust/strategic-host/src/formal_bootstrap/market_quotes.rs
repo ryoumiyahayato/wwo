@@ -11,10 +11,9 @@ use std::{
     io,
 };
 
-// Development assumption. Even antipodal reports arrive within 81 hours.
-// Keep the four prior closes and today's publication.
+// Recent daily closes plus weekly closes retained for distant postal reports.
 const KM_PER_HOUR: f64 = 250.;
-const CAPACITY: usize = 5;
+const CAPACITY: usize = 14;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -161,6 +160,10 @@ impl Archive {
                 (center.clone(), NodeQuotes { index_bp: node.index, goods })
             })
             .collect();
+        self.0.retain(|frame| {
+            let age=(minute - frame.minute) / MINUTES_PER_DAY;
+            age < 5 || (age < 63 && (frame.minute / MINUTES_PER_DAY) % 7 == 0)
+        });
         if self.0.len() == CAPACITY {
             self.0.pop_front();
         }
@@ -186,10 +189,10 @@ impl InitialWorld {
     }
 
     pub fn market_quote_delay_minutes(&self, observer: &str, source: &str) -> Option<i64> {
-        self.quote_delay(observer, source, None)
+        self.quote_delay(observer, source, None, false)
     }
 
-    fn quote_delay(&self, observer: &str, source: &str, district_book: Option<&MarketBook>) -> Option<i64> {
+    fn quote_delay(&self, observer: &str, source: &str, district_book: Option<&MarketBook>, reading: bool) -> Option<i64> {
         let point = |center: &str| {
             let market = self.macro_economy.local.get(center)?;
             if let Some(place) = center.strip_prefix("market:center:") {
@@ -204,12 +207,29 @@ impl InitialWorld {
         if observer == source {
             return self.macro_economy.local.get(source).map(|_| 0);
         }
-        let km = distance_km(point(observer)?, point(source)?);
+        let a=point(observer)?;
+        let b=point(source)?;
+        if let Some(result)=self.civil_wire_delay((&self.macro_economy.local.get(observer)?.unit,a),
+                (&self.macro_economy.local.get(source)?.unit,b), reading) {return result;}
+        let km = distance_km(a, b);
         km.is_finite().then(|| ((km / KM_PER_HOUR).ceil() as i64).max(1) * MINUTES_PER_HOUR)
     }
 
+    /// A civil exchange sheet for speculative foreign orders. None means the
+    /// pair is outside this backbone; an empty sheet means no close has arrived.
+    pub(super) fn civil_market_sheet(&self, observer: &str, source: &str) -> Option<&[Option<MarketQuoteSnapshot>]> {
+        let point=|center:&str| {
+            let unit=self.macro_economy.local.get(center)?.unit.as_str();
+            let place=center.strip_prefix("market:center:").or_else(||self.transport.network().area_node(unit))?;
+            Some((unit,self.place_coordinates(place)?))
+        };
+        let delay=self.civil_wire_delay(point(observer)?,point(source)?,true)?;
+        Some(delay.and_then(|d|self.market_quotes.at(self.clock.snapshot().total_minutes-d,source))
+            .map_or(&[],|p|p.goods.as_slice()))
+    }
+
     fn delivered(&self, observer: &str, source: &str) -> Option<&NodeQuotes> {
-        let delay = self.market_quote_delay_minutes(observer, source)?;
+        let delay = self.quote_delay(observer, source, None, true)?;
         self.market_quotes.at(self.clock.snapshot().total_minutes - delay, source)
     }
 
@@ -239,7 +259,7 @@ impl InitialWorld {
         let observer = self.player_quote_center()?;
         let now = self.clock.snapshot().total_minutes;
         let delivered = |id: &str| {
-            let delay = self.quote_delay(&observer, id, Some(book))?;
+            let delay = self.quote_delay(&observer, id, Some(book), true)?;
             self.market_quotes.at(now - delay, id)?.index_bp
         };
         delivered(market).or_else(|| {
@@ -254,7 +274,7 @@ impl InitialWorld {
         let i = self.macro_economy.trade_index(good)?;
         let now = self.clock.snapshot().total_minutes;
         let delivered = |id: &'a str| {
-            let delay = self.quote_delay(observer, id, Some(book))?;
+            let delay = self.quote_delay(observer, id, Some(book), true)?;
             Some((id, self.market_quotes.at(now - delay, id)?.goods[i].as_ref()?))
         };
         delivered(market).or_else(|| {
