@@ -95,13 +95,17 @@ impl MacroEconomy {
     /// A new-world balance sheet, not a January harvest or an unbacked
     /// purchase. The reconstructed 1899 stock replaces (never adds to) the
     /// generic opening estimate. Existing saleable grain is a first claim.
-    pub(crate) fn open_previous_harvest(&mut self, populations: &BTreeMap<String, LocalInputs>) {
+    pub(crate) fn open_previous_harvest(&mut self, populations: &BTreeMap<String, LocalInputs>,
+        committed: &BTreeMap<String, BTreeMap<String, f64>>) {
         let cereals = ["wheat", "rye", "rice", "maize"];
-        let specs = cereals.map(|id| {
+        let cash_crops = ["pulses", "oilseeds", "tobacco", "raw_cotton", "jute"];
+        let specification = |id: &str| {
             let i = self.inputs.indexes[id];
             let hours = self.inputs.processes.iter().find_map(|p| p.primary_hours(i)).unwrap_or(f64::INFINITY);
             (i, hours)
-        });
+        };
+        let specs = cereals.map(specification);
+        let market_specs = cash_crops.map(specification);
         for (center, node) in &mut self.local {
             let pop = &populations[center];
             if pop.people <= 0. { continue; }
@@ -114,7 +118,34 @@ impl MacroEconomy {
                 let batches = needs[out] / units;
                 for &(i, q) in &process.inputs { needs[i] += batches * q; }
             }
-            let crop = pop.resources.previous_grain_crop(&specs);
+            let (crop, lots) = pop.resources.previous_crop(&specs, &market_specs, pop.classes[SMALLHOLDER]);
+            // Never back a second store with goods already sold, eaten, lost,
+            // earmarked, or installed as a named plant's paid opening kit.
+            for (n, id) in cash_crops.iter().copied().enumerate() {
+                let idx = market_specs[n].0;
+                let daily = needs[idx];
+                if daily <= 0. { continue; }
+                let loss = f64::from(warehouse::base_loss_bp(id).expect("stored crop")) / 10_000.;
+                let gross: f64 = lots.iter().map(|(_, output, _)| output[n]).sum();
+                if gross <= 0. { continue; }
+                let market = &node.goods[id];
+                let claimed = market.inventory + node.relief_food.get(id).copied().unwrap_or_default()
+                    + committed.get(center).and_then(|m| m.get(id)).copied().unwrap_or_default();
+                // Deduct all catchment use once, even if loss consumed the
+                // older district's entire crop. Then distribute only the net.
+                let survived = |q: f64, age: f64| q * (1. - loss).powf(age);
+                let survivors: f64 = lots.iter().map(|(_, q, age)| survived(q[n], *age)).sum();
+                let consumed: f64 = lots.iter().map(|(_, q, age)| (q[n] / gross) * daily * age).sum();
+                let net = (survivors - consumed).max(0.);
+                if net <= claimed { continue; }
+                let goal = daily * self.inputs.commodities[idx].target_stock_days.min(30.);
+                let unsold = (net - claimed).min((goal - claimed).max(0.));
+                if unsold <= 0. { continue; }
+                for (district, q, age) in &lots {
+                    let qty = survived(q[n], *age) * (unsold / survivors);
+                    if qty > 0. { node.short_legs.open_producer_stock(*district, id, qty); }
+                }
+            }
             for ((id, (idx, _)), (gross, age_sum)) in cereals.into_iter().zip(specs).zip(crop) {
                 let window = pop.resources.reserve_window(idx);
                 if window.days == 0 || needs[idx] <= 0. { continue; }

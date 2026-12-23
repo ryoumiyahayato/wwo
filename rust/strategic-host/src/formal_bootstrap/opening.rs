@@ -722,7 +722,17 @@ impl InitialWorld {
     fn settle_opening_carry_and_capital(&mut self) -> io::Result<()> {
         let managed = self.population.named_counts().clone();
         let inputs = self.local_economic_inputs(&managed);
-        self.macro_economy.open_previous_harvest(&inputs);
+        let mut committed = BTreeMap::<String, BTreeMap<String, f64>>::new();
+        let markets = self.administrative_market_book.as_ref().ok_or_else(|| invalid("missing harvest market book"))?;
+        for (plant, _) in self.industrial_plants() {
+            let domestic = &self.macro_economy.markets()[&plant.polity].id;
+            let center = markets.plant_market(plant, domestic).unwrap_or(domestic);
+            let stock = committed.entry(center.to_owned()).or_default();
+            for (good, &milli) in plant.initial_materials() {
+                *stock.entry(good.clone()).or_default() += milli as f64 / 1000.;
+            }
+        }
+        self.macro_economy.open_previous_harvest(&inputs, &committed);
         self.allocate_opening_levies()?;
         let book = self.administrative_market_book.as_ref().ok_or_else(|| invalid("missing opening market book"))?;
         let public: BTreeSet<_> = self.organizations()

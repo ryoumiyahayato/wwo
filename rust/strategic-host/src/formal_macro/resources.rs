@@ -507,7 +507,10 @@ impl ResourceDay {
     /// Opening-only reconstruction of the most recent local crop. The four
     /// cereals share one harvest crew at each site. Unlocated workers are
     /// apportioned once by land, not repeated for each district or cereal.
-    pub(super) fn previous_grain_crop(&self, goods: &[(usize, f64); 4]) -> [(f64, f64); 4] {
+    pub(super) fn previous_crop<const N: usize>(&self, goods: &[(usize, f64); 4],
+        market_crops: &[(usize, f64); N], smallholder_share: f64,
+    ) -> ([(f64, f64); 4], Vec<(AdminId, [f64; N], f64)>) {
+        let mut surplus = Vec::new();
         let mut crop = [(0., 0.); 4]; // gross units and quantity-weighted days since harvest
         let shared_land: f64 = self.slots.districts.iter().zip(&self.district_hours)
             .filter(|(_, h)| h.is_none()).map(|(s, _)| s.land.max(0.)).sum();
@@ -522,18 +525,32 @@ impl ResourceDay {
             let (age, duration) = if autumn { (31, 91) } else { (214, 92) };
             let Some(harvest) = slot.crop_day(-i64::from(age) - 1) else { continue; };
             let annual = 365. * slot.natural_crop_factor * f64::from(harvest.season_output_bp) / 10_000.;
-            let potential = goods.map(|(index, hours)| if !hours.is_finite() || hours <= 0. { 0. } else { slot.limits.iter()
-                .find(|(i, limit)| *i == index && limit.crop).map_or(0., |(_, limit)| limit.base * annual) });
+            let crop_limit = |(index, h): (usize, f64)| if !h.is_finite() || h <= 0. { 0. } else { slot.limits.iter()
+                .find(|(i, limit)| *i == index && limit.crop).map_or(0., |(_, limit)| limit.base * annual) };
+            let potential = goods.map(crop_limit);
+            let budget = crew * f64::from(duration);
             let required: f64 = goods.iter().zip(potential).filter(|(_, q)| *q > 0.).map(|((_, h), q)| h * q).sum();
-            if required <= 0. { continue; }
-            let share = (crew * f64::from(duration) / required).min(1.);
+            let share = if required > 0. { (budget / required).min(1.) } else { 0. };
+            let mean_age = f64::from(age) + 0.5 * f64::from(duration);
             for ((gross, weighted_age), q) in crop.iter_mut().zip(potential) {
                 let collected = q * share;
                 *gross += collected;
-                *weighted_age += collected * (f64::from(age) + 0.5 * f64::from(duration));
+                *weighted_age += collected * mean_age;
+            }
+            // A farm family's own unsold crop does not create a wage claim.
+            // Seed grains first; only the unused part of its harvest shift
+            // is available to gather market crops. Never reuse cereal hours.
+            let left = (budget - required * share).max(0.) * smallholder_share.clamp(0., 1.);
+            if left <= 0. || self.short_leg(slot.id).is_none() { continue; }
+            let potential = market_crops.map(crop_limit);
+            let required: f64 = market_crops.iter().zip(potential).filter(|(_, q)| *q > 0.)
+                .map(|((_, h), q)| h * q).sum();
+            if required > 0. {
+                let share = (left / required).min(1.);
+                surplus.push((slot.id, potential.map(|q| q * share), mean_age));
             }
         }
-        crop
+        (crop, surplus)
     }
 
     pub(crate) fn reserve_window(&self, good: usize) -> crate::l0_seasons::reserve::Horizon {

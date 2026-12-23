@@ -1717,8 +1717,11 @@ impl LocalMarket {
             for process in &mut processes {
                 // The first ingredient is feedstock. Change only the heat
                 // input, and plan, price and withdraw the same physical kit.
-                let Some(i) = process.inputs.iter().skip(1).position(|&(j,_)| j == fuel)
-                    .map(|n| n+1) else { continue };
+                // In the refinery the feedstock is a same-shift field draw,
+                // not an inventory ID. Its first warehouse input is boiler fuel.
+                let feed_slots = usize::from(process.recipe != Some(SUGAR_REFINERY));
+                let Some(i) = process.inputs.iter().skip(feed_slots).position(|&(j,_)| j == fuel)
+                    .map(|n| n + feed_slots) else { continue };
                 let qty = process.inputs[i].1;
                 if rows[fuel].inventory >= qty + household[fuel] { continue; }
                 if let ([(feed, units), _], [(product, out)]) =
@@ -1731,6 +1734,9 @@ impl LocalMarket {
                 if !local_alt || rows[fuel].inventory >= qty &&
                     rows[alt].inventory < household[alt] + qty * rule.units_per_fuel as f64 { continue; }
                 let replacement = qty * rule.units_per_fuel as f64;
+                if process.recipe == Some(SUGAR_REFINERY) &&
+                    (rows[alt].inventory - household[alt]).max(0.) / replacement
+                        <= rows[fuel].inventory / qty { continue; }
                 process.inputs.remove(i);
                 if let Some((_, q)) = process.inputs.iter_mut().find(|(j,_)| *j == alt) {
                     *q += replacement;
@@ -2145,6 +2151,9 @@ impl LocalMarket {
             let room = (shift * days - rows[i].inventory).max(0.);
             requirements[i] = requirements[i].max(shift.min(room));
         }
+        // At-origin and paid-in-transit lots cannot be bought or fed into a
+        // recipe, but they already count towards its stock replenishment goal.
+        let pending = self.short_legs.pending_replenishment(catalog, &pop.resources);
         let mut resources = pop.resources.clone();
         let mut plans = vec![(0., 0.); processes.len()];
         let mut material_gap = vec![None::<f64>; goods.len()];
@@ -2163,7 +2172,10 @@ impl LocalMarket {
                 && matches!(g.category.as_str(), "mineral_raw" | "energy_raw")
             {
                 (country.industry as f64 / 100.).max(0.03)
-            } else if g.commodity_id == "timber" {
+            } else if g.commodity_id == "timber" || process.inputs.is_empty()
+                && matches!(process.recipe, Some("farm_livestock" | "fishery")) {
+                // Milking and inshore landings are primary work. The retail
+                // category "processed food" is not a local factory prerequisite.
                 (country.agriculture as f64 / 100.).max(0.05)
             } else {
                 country.production_factor(g)
@@ -2265,7 +2277,10 @@ impl LocalMarket {
                     let days = if market_production::industrial_buffer(id) {
                         7.
                     } else { goods[j].target_stock_days.max(1.) };
-                    ((days * requirements[j]).max(self.reserve_shelf(id)) - rows[j].inventory).max(0.) / qty
+                    // Caloric crops also supply on-farm meals before the cart
+                    // arrives. Do not close those harvest shifts on a haulage quote.
+                    let inbound = if staple(id) { 0. } else { pending[j] };
+                    ((days * requirements[j]).max(self.reserve_shelf(id)) - rows[j].inventory - inbound).max(0.) / qty
                 }).fold(0., f64::max);
                 batches = batches.min(remaining.max(machines));
             }
