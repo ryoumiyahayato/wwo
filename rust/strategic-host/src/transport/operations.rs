@@ -180,6 +180,9 @@ struct Reservation {
     // turns the ship back from its actual position, not from the departure port.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     intercepted_at: Option<i64>,
+    // Attached only to an actual civilian booking returning from a new live denial.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    merchant_casualty: bool,
     // A legacy save may have paid for a directional slot under a released
     // technology allowance. Store that provenance on the occupied leg only.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -621,6 +624,8 @@ impl Operations {
                 Status::Arrived => reservation.leg == count && reservation.plan.arrival_minute() <= now,
             };
             if id == 0 || id >= operations.state.next_id || !status_valid || !interception_valid
+                || (reservation.merchant_casualty && (reservation.traffic != Traffic::Trade
+                    || reservation.intercepted_at.is_none()))
                 || (reservation.stop_at_next && reservation.status != Status::Moving)
                 || reservation.booked_legacy_bp.iter().any(|(&index, &bp)| {
                     bp == 0 || bp > MAX_BOOKED_LEGACY_BP || index >= count
@@ -1144,7 +1149,7 @@ impl Operations {
         }
         if traffic.visible() { self.visible.insert(id); }
         let reservation = Reservation { plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false,
-            intercepted_at: None, booked_legacy_bp: BTreeMap::new() };
+            intercepted_at: None, merchant_casualty: false, booked_legacy_bp: BTreeMap::new() };
         if reservation.freight {
             self.freight_booking_revision = self.freight_booking_revision.wrapping_add(1);
         }
@@ -1274,6 +1279,10 @@ impl Operations {
     /// Unsailed loads wait at their terminal. A ship already at sea must return
     /// from its current position before the existing diversion/refund path runs.
     pub(crate) fn set_naval_access(&mut self, owners: BTreeMap<String, Vec<String>>, blocked: BTreeMap<String, BTreeSet<String>>) -> io::Result<()> {
+        self.apply_naval_access(owners, blocked, &BTreeMap::new())
+    }
+
+    pub(crate) fn apply_naval_access(&mut self, owners: BTreeMap<String, Vec<String>>, blocked: BTreeMap<String, BTreeSet<String>>, exposure: &BTreeMap<String, BTreeSet<String>>) -> io::Result<()> {
         if self.network.sea_owners == owners && self.network.sea_blockades == blocked { return Ok(()); }
         if blocked.values().flatten().any(|id| self.network.segment(id).is_none_or(|s| s.mode != TransportMode::Shipping)) {
             return Err(invalid("海军封锁引用了无效海运航段。"));
@@ -1290,7 +1299,11 @@ impl Operations {
             if returning && self.now.checked_add(self.now - r.plan.windows[r.leg].starts).is_none() {
                 return Err(invalid("返航时间超出世界时钟范围。"));
             }
-            interrupted.push((id, returning));
+            let merchant_casualty = returning && r.traffic == Traffic::Trade && !exposure.is_empty()
+                && [r.plan.naval_origin(), r.plan.route.to.as_str()].into_iter()
+                    .flat_map(|place| owners.get(self.network.routing_node(place).unwrap_or(place)).into_iter().flatten())
+                    .any(|owner| exposure.get(owner).is_some_and(|edges| edges.contains(&leg.segment_id)));
+            interrupted.push((id, returning, merchant_casualty));
         }
         self.network.sea_owners = owners;
         self.network.sea_blockades = blocked;
@@ -1298,7 +1311,7 @@ impl Operations {
         self.network.cache.clear(); self.bulk_routes.clear(); self.bulk_trees.clear();
         self.merchant_trees.clear();
         self.freight_rates.get_mut().unwrap().clear();
-        for (id, returning) in interrupted {
+        for (id, returning, merchant_casualty) in interrupted {
             let r = self.state.reservations.get_mut(&id).unwrap();
             if let Some(event) = r.next_event() { self.events.remove(&(event,id)); }
             if r.freight && r.status == Status::Moving { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
@@ -1307,6 +1320,7 @@ impl Operations {
             }
             r.status = if returning { Status::Returning } else { Status::Held };
             r.intercepted_at = returning.then_some(self.now);
+            r.merchant_casualty = merchant_casualty;
             r.stop_at_next = false;
             if let Some(event) = r.next_event() { self.events.insert((event, id)); }
             if r.traffic == Traffic::Trade && !returning { self.trade_events.insert(id); }
@@ -1965,7 +1979,7 @@ mod tests {
                 windows: vec![Window { starts: departure, ends: departure + i64::from(profile.travel_minutes) }],
                 congestion_tariff: true, service_limits: true };
             state.reservations.insert(state.next_id, Reservation { plan, freight: !traffic.seats(), traffic, leg: 0,
-                status: if departure == 0 { Status::Moving } else { Status::Scheduled }, stop_at_next: false, intercepted_at: None,
+                status: if departure == 0 { Status::Moving } else { Status::Scheduled }, stop_at_next: false, intercepted_at: None, merchant_casualty: false,
                 booked_legacy_bp: BTreeMap::new() });
             state.next_id += 1;
         }

@@ -29,7 +29,7 @@ impl MacroEconomy {
         self.stock_revision += 1;
     }
 
-    fn write_off(&mut self, row: &Shipment, recovered: i64, damaged: bool) {
+    pub(super) fn write_off(&mut self, row: &Shipment, recovered: i64, damaged: bool) {
         if !damaged && recovered == row.value_centimes { return; }
         let buyer = self.receiving_market(row);
         let loss = self.local.get_mut(&buyer).unwrap().cargo_losses.entry(row.commodity.clone()).or_default();
