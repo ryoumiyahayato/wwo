@@ -412,7 +412,7 @@ impl InitialWorld {
     }
 
     fn resolve_ai_dynamic_crises(&mut self, day: i64) {
-        let ai_responses: Vec<(u64, String, CrisisKind)> = self
+        let ai_responses: Vec<_> = self
             .dynamic_crises
             .log
             .iter()
@@ -420,19 +420,24 @@ impl InitialWorld {
                 r.active()
                     && r.choice.is_none()
                     && r.signal.kind != CrisisKind::TechFirstBreakthrough
-                    && day >= r.opened_day + 45
+                    && (day >= r.opened_day + 45 || (r.signal.kind == CrisisKind::Famine
+                        && r.signal.indicators.acute_food_shortage()))
             })
             .filter_map(|r| {
                 let owner = r.response_government.as_deref()?;
                 if self.player_directs(owner) || self.political_successor(owner).is_some() {
                     return None;
                 }
-                Some((r.id, owner.to_owned(), r.signal.kind))
+                Some((r.id, owner.to_owned(), r.signal.kind, r.signal.center.clone()))
             })
             .collect();
-        for (id, owner, kind) in ai_responses {
+        for (id, owner, kind, center) in ai_responses {
             let decision = match kind {
-                CrisisKind::Famine => Decision::DutyHoliday,
+                CrisisKind::Famine => center.as_deref()
+                    .and_then(|c| self.macro_economy.famine_relief_lot(c, self.discretionary_cash(&owner)))
+                    .map_or(Decision::DutyHoliday, |(good, quantity_milli)| {
+                        Decision::Relief { good, quantity_milli }
+                    }),
                 CrisisKind::GeneralStrike => Decision::MediateWages,
                 CrisisKind::BankingPanic => {
                     let free = self.discretionary_cash(&owner);
