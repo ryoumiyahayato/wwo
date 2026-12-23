@@ -80,14 +80,6 @@ pub(super) struct City {
     population_value: Option<u64>,
 }
 
-#[derive(Deserialize)]
-struct OpeningCityRow<'a> {
-    id: &'a str,
-    capital_of: Option<&'a str>,
-    coordinates: Geo,
-    population: Option<u64>,
-}
-
 fn urban_floor(population: Option<u64>, is_capital: bool, is_major_symbol: bool) -> (u8, f64, usize) {
     let raw_tier = population.map_or(if is_capital { 4 } else { 5 }, tier);
     let eff_tier = if is_capital { raw_tier.min(4) } else { raw_tier };
@@ -865,7 +857,7 @@ impl<'a> Plan<'a> {
                     continue;
                 }
             }
-            for (side, owner) in cities.into_iter().enumerate() {
+            for owner in cities {
                 let origin = route.origin();
                 // Unowned suburban nodes can sit just outside the core. Keep
                 // the original endpoint there, including the full inbound leg.
@@ -937,8 +929,12 @@ impl<'a> Plan<'a> {
                             }
                         }
                     }
-                    let (i, j, p, axis) = joined
-                        .ok_or_else(|| invalid(format!("no approach at {}", route.ends[side])))?;
+                    // A blocked end keeps its surveyed alignment. Still process
+                    // the opposite end, without adding a fictitious local gate.
+                    let Some((i, j, p, axis)) = joined else {
+                        route.reverse();
+                        continue;
+                    };
                     route.trim(i, j, p);
                     if let Some(city) = district {
                         // Protect the approaching roadbed outside the gate too.
@@ -1029,7 +1025,10 @@ impl<'a> Plan<'a> {
         let roads = if let Some(lots) = envelope {
             let roads = self.roads(origin, ground.radius, tier, layout, lots, city)?;
             for &(gate, _, _) in &layout.gates {
-                ground.plaza(project(radial(gate) - up) * EARTH);
+                let terminal = project(radial(gate) - up) * EARTH;
+                if roads.iter().any(|edge| edge.contains(&terminal)) {
+                    ground.plaza(terminal);
+                }
             }
             self.parks(&roads, &mut ground, origin, tree, tier, &mut detail)?;
             roads
@@ -1371,11 +1370,7 @@ impl<'a> Plan<'a> {
         if hamlets != 5895 || !layouts.is_empty() || self.instances.len() >= LIMIT {
             return Err(invalid("incomplete opening plan"));
         }
-        let mut opening_rows: Vec<OpeningCityRow<'_>> =
-            include_str!("../../../../data/world_map/historical/opening_cities_1900.jsonl")
-                .lines()
-                .map(serde_json::from_str)
-                .collect::<Result<_, _>>()?;
+        let mut opening_rows = crate::world::opening_cities::named_rows()?;
         opening_rows.sort_by_key(|row| {
             (
                 row.capital_of.is_none(),

@@ -81,15 +81,18 @@ impl Identity {
     pub(crate) fn record_death(&mut self) { self.alive = false; }
 
     fn seed(&self, id: &str, capabilities: BTreeMap<String, Capability>) -> PersonSeed {
+        // PersonSeed requires nonempty text. Keep the existing ID internal for
+        // unnamed residents. SavedPerson omits names and person_profile removes the ID.
+        let name = if crate::display_names::is_placeholder(&self.name) { id } else { &self.name };
         PersonSeed {
-            id: id.into(), name: self.name.clone(), birth_day: self.birth_day,
+            id: id.into(), name: name.into(), birth_day: self.birth_day,
             basis: self.basis.clone(), constitution: 500, capabilities,
         }
     }
 }
 
 pub(crate) fn opening_identity(year: u16) -> Result<Identity> {
-    Identity::new(i64::from(year), "姓名未记录".into(), "generated_simulation_assumption".into(), true)
+    Identity::new(i64::from(year), String::new(), "generated_simulation_assumption".into(), true)
 }
 
 /// Typed, authoritative runtime state. JSON exists only at explicit save/load
@@ -487,6 +490,9 @@ fn execute(mut system: CharacterSystem, input: &RuntimeRequest<'_>) -> Result<Ch
 
 fn person_profile(system: &CharacterSystem, person: &str, social: SocialFacts) -> Result<PersonView> {
     let mut profile = system.view(person, social)?;
+    if profile.name == person {
+        profile.name.clear();
+    }
     profile.age_years = calendar_age(system, person)?;
     let literacy = system.literacy(person)?;
     let known_languages = literacy.readable_languages().map(Language::label).collect::<Vec<_>>();

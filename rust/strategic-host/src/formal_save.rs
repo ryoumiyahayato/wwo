@@ -445,8 +445,10 @@ impl SavedWorld {
             let row = map(person)?;
             let id = field(row, "person_id")?.as_str().ok_or_else(|| invalid("invalid formal person ID"))?;
             let demographic = map(field(row, "basic_demographic_identity")?)?;
-            let name = ["name_zh", "name", "display_name"].into_iter().find_map(|key| lookup(row, key))
-                .and_then(Value::as_str).unwrap_or("姓名未记录");
+            let name = ["name_zh", "name", "display_name"].into_iter()
+                .filter_map(|key| lookup(row, key).and_then(Value::as_str))
+                .find(|name| !crate::display_names::is_placeholder(name) && *name != id)
+                .unwrap_or_default();
             let basis = lookup(demographic, "basis").and_then(Value::as_str).unwrap_or("opening_birth_year_assumption");
             let alive = field(row, "alive")?.as_bool().ok_or_else(|| invalid("invalid formal person life state"))?;
             let claim = field(row, "claim_id")?.as_str().filter(|id| !id.is_empty())

@@ -4,7 +4,7 @@ use std::{collections::{HashMap,HashSet},fs::File,io,path::{Path,PathBuf},sync::
 use winit::event_loop::EventLoopProxy;
 
 pub(crate) mod country_label;
-mod opening_cities;
+pub(crate) mod opening_cities;
 
 pub const POLITICAL_PIXEL_BYTES: usize = 4;
 pub const MIXED_POLITICAL_PIXEL_BYTES: usize = 8;
@@ -570,6 +570,21 @@ impl World {
         if world.map_release == crate::map_release::VERSION {
             opening_cities::install(&mut world)?;
         }
+        // Resolve release labels before the selectable place index is built.
+        // Keep the simulation's transport and residence identities independent.
+        world.places.retain_mut(|place| {
+            use wwo_map_lab::display_names as names;
+            if names::is_placeholder(&place.id) { return false; }
+            if !place.name_zh.is_empty() && names::is_placeholder(&place.name_zh) {
+                place.name_zh.clear();
+            }
+            if names::is_placeholder(&place.name) {
+                let Some(name) = names::place_label(&place.id, true, [Some(place.name_zh.as_str())])
+                else { return false };
+                place.name = name.to_owned();
+            }
+            true
+        });
         if world.admin.iter().any(|admin| admin.registration.is_none()) {
             let directory: HistoricalAdminDirectory = serde_json::from_str(include_str!(
                 "../../../data/world_map/historical/france_administrative_identity_1900.json"

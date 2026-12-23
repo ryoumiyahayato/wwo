@@ -172,6 +172,18 @@ pub struct Character {
     #[serde(default)] pub oral_contacts: Vec<String>,
     #[serde(default)] pub oral_referral: Option<OralReferral>,
 }
+
+impl Character {
+    fn display_name(&self, english: bool) -> Option<&str> {
+        let name = self.profile.name.trim();
+        if !names::is_placeholder(name) && !names::is_machine_id(name) {
+            return Some(name);
+        }
+        names::entity_ref("people", &self.profile.id, english)
+            .or_else(|| names::entity_ref("people", &self.profile.id, !english))
+    }
+}
+
 #[derive(Deserialize, serde::Serialize)]
 pub struct OralReferral { pub id: String, label: String }
 #[derive(Deserialize, serde::Serialize)]
@@ -367,30 +379,32 @@ impl Skin {
     pub fn choose<'a>(&self,zh:&'a str,en:&'a str)->&'a str {if self.english {en}else{zh}}
     pub(crate) fn geographic_name<'a>(&'a self,id:&str)->Option<&'a str>{
         let record=self.geography.names.get(id)?;
-        Some(self.choose(&record.zh,&record.en)).filter(|name|!name.is_empty())
+        [self.choose(&record.zh, &record.en), self.choose(&record.en, &record.zh)]
+            .into_iter().find(|name| !names::is_placeholder(name) && !names::is_machine_id(name))
     }
     pub fn country_name<'a>(&'a self,p:&'a Polity)->&'a str {
         names::entity_ref("political_units", &p.id, self.english)
             .or_else(|| self.geographic_name(&p.map_id()))
-            .unwrap_or_else(|| names::safe_label(if self.english { &p.name } else { &p.name_zh },
-                self.english, self.choose("未载明政体", "Unnamed polity")))
+            .unwrap_or_else(|| names::safe_label(self.choose(&p.name_zh, &p.name), true,
+                names::safe_label(self.choose(&p.name, &p.name_zh), true, "")))
     }
     pub fn division_name<'a>(&'a self,admin:&'a Admin)->&'a str {
         names::entity_ref("admin1", &admin.id, self.english)
             .or_else(|| self.geographic_name(&admin.id))
             // Untranslated grassroots records keep their historical source names.
-            .unwrap_or_else(|| names::safe_label(&admin.name, true,
-                self.choose("未载明政区", "Unnamed district")))
+            .unwrap_or_else(|| names::safe_label(&admin.name, true, ""))
     }
     pub(crate) fn opening_name<'a>(&'a self, world: &'a World, id: &str, fallback: &'a str) -> &'a str {
         if let Some(name) = names::place_ref(id, self.english)
             .or_else(|| names::entity_ref("admin1", id, self.english))
             .or_else(|| self.geographic_name(id)) { return name; }
-        if self.english { return names::safe_label(fallback, true, "Unnamed place"); }
-        names::opening_place_names().get(id).map(String::as_str)
-            .or_else(|| world.places.iter().find(|place| place.id == id && !place.name_zh.is_empty())
-                .map(|place| place.name_zh.as_str()))
-            .unwrap_or_else(|| names::safe_label(fallback, true, "未载明地点"))
+        if !self.english {
+            if let Some(place) = world.places.iter().find(|place| place.id == id
+                && !names::safe_label(&place.name_zh, false, "").is_empty()) {
+                return &place.name_zh;
+            }
+        }
+        names::safe_label(fallback, true, names::place_ref(id, !self.english).unwrap_or_default())
     }
 
     pub(crate) fn wrapped_lines(&self, text: &str, font: usize, width: f32, scale: f32) -> Vec<String> {
@@ -428,7 +442,7 @@ impl Skin {
             original: &record.name,
             boundary: Some(index),
             source: record.registration().map(|registration| registration.source_title.as_str()),
-        });
+        }).filter(|record| !record.name.is_empty());
         let names = self.geography.directories.get(&polity.id).into_iter().flatten()
             .filter_map(move |id| {
                 if world.admin_for(polity).any(|(_, record)| record.id == *id) { return None; }
@@ -1136,7 +1150,7 @@ impl Display<'_> {
                         (place.coordinates[0]-p.capital_coordinates[0]).abs()<0.5 &&
                         (place.coordinates[1]-p.capital_coordinates[1]).abs()<0.5)
                         .and_then(|place|(!place.name_zh.is_empty()&&!skin.english()).then_some(place.name_zh.as_str())))
-                    .unwrap_or(&p.capital);
+                    .unwrap_or_else(|| names::safe_label(&p.capital, true, ""));
                 let width=w-if flag.is_some() && !summary {122.}else{36.};
                 if let Some(slot)=flag {
                     let flag_y=if summary {bottom-15.}else{y+94.};
@@ -1474,15 +1488,19 @@ impl Display<'_> {
         let mut caption=if skin.english(){
             format!("About {} years old · {}",profile.age_years,skin.localized(&profile.health_status))
         }else{format!("约 {} 岁 · {}",profile.age_years,profile.health_status)};
-        let name=profile.name.trim();
-        if !name.is_empty() && name!="姓名未记录" {
+        if let Some(name) = character.display_name(skin.english()) {
             caption=format!("{} · {caption}",skin.localized(name));
         }
         let absent=say("暂无记录","No record");
-        let location = if character.in_transit { say("旅途中","In transit") }
-            else { character.location.as_deref().unwrap_or(absent) };
-        let place_and_day = if skin.english() { format!("Location · {location} · Day {}", character.settled_day + 1) }
-            else { format!("所在地 · {location} · 第 {} 日", character.settled_day + 1) };
+        let location = if character.in_transit { Some(say("旅途中","In transit")) }
+            else { character.location.as_deref().filter(|value| !names::is_placeholder(value)) };
+        let day = character.settled_day + 1;
+        let place_and_day = match (location, skin.english()) {
+            (Some(location), true) => format!("Location · {location} · Day {day}"),
+            (Some(location), false) => format!("所在地 · {location} · 第 {day} 日"),
+            (None, true) => format!("Day {day}"),
+            (None, false) => format!("第 {day} 日"),
+        };
         let caption_height = skin.person_name(t, &caption, 0, [x+22.,y+61.,w-44.,42.], palette().ivory, 1.);
         let extra = (caption_height - 22.).max(0.);
         let entries = [

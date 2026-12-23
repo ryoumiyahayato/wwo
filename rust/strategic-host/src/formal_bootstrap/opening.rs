@@ -137,12 +137,13 @@ impl WorldBootstrap {
                 birth_year: 1870,
             }));
         }
-        let opening_place_names = opening_people.values().map(|person| {
+        let opening_place_names = opening_people.values().filter_map(|person| {
             let id = &person.place_id;
-            let original = world.places.get(id).map(|place| place.name.as_str())
-                .or_else(|| network.node_label(id)).unwrap_or("");
-            let label = crate::display_names::entity_or("places", id, original, false);
-            (person.opening_source_id.clone(), label)
+            let label = crate::display_names::place_label(id, false, [
+                world.places.get(id).map(|place| place.name.as_str()),
+                network.node_label(id),
+            ])?;
+            Some((person.opening_source_id.clone(), label.to_owned()))
         }).collect();
         let districts = serde_json::from_slice(include_bytes!("../../../../data/world_map/historical/admin_id_registry.json"))?;
         let district_resources = Arc::new(crate::formal_macro::resources::ResourceOpening::load(&markets, &districts)?);
@@ -999,12 +1000,17 @@ fn opening_sites(
         } else {
             None
         }.map(str::to_owned);
-        let original = network.node_label(id).or_else(|| sources.places.get(id).map(|place| place.name.as_str())).unwrap_or("");
-        let label = crate::display_names::entity_or("places", id, original, false);
+        let Some(label) = crate::display_names::place_label(id, false, [
+            network.node_label(id),
+            sources.places.get(id).map(|place| place.name.as_str()),
+        ]) else { continue };
         let path = pool.into_iter().flat_map(|unit| population.opening_geography(unit))
-            .map(|(id, original)| OpeningArea { id: id.into(), label: crate::display_names::entity_or("places", id, original, false) })
+            .filter_map(|(id, original)| Some(OpeningArea {
+                id: id.into(),
+                label: crate::display_names::place_label(id, false, [Some(original)])?.to_owned(),
+            }))
             .filter(|area| area.label != label).collect();
-        sites.entry(owner.into()).or_default().push(OpeningSite { id: id.into(), label, coordinates, path, unavailable });
+        sites.entry(owner.into()).or_default().push(OpeningSite { id: id.into(), label: label.to_owned(), coordinates, path, unavailable });
     }
     for rows in sites.values_mut() {
         rows.sort_by(|a, b| a.unavailable.is_some().cmp(&b.unavailable.is_some()).then(a.label.cmp(&b.label)));

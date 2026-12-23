@@ -20,10 +20,17 @@ fn han(value: &str) -> bool {
     value.chars().any(|c| matches!(c, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{20000}'..='\u{3134f}'))
 }
 
+/// Reject legacy labels on input, including names restored from older saves.
+pub fn is_placeholder(value: &str) -> bool {
+    value.trim().is_empty() || value.contains("未录") || value.contains("未记录")
+        || value.contains("待复核") || value.starts_with("Unnamed ")
+        || matches!(value.trim(), "未载明政体" | "未载明政区" | "未载明地点" | "未知地点" | "Unknown place")
+}
+
 /// Machine syntax, not a test for whether a historical proper name is English.
 pub fn is_machine_id(value: &str) -> bool {
     value.contains('_') || value.contains("::") || [
-        "state:", "place:", "person:", "organization:", "firm:", "site:", "account:",
+        "state:", "place:", "reba:", "person:", "organization:", "firm:", "site:", "account:",
         "hub:", "water:", "landing:", "area:", "market:", "region:", "river:", "sea:",
         "reach:", "transfer:", "administrative_region:", "political_unit_fallback:",
         "army:", "fleet:", "cell:", "job:", "character-action:", "shipment:", "order:",
@@ -32,13 +39,13 @@ pub fn is_machine_id(value: &str) -> bool {
 
 /// Use for an existing core display field; long-tail places use `entity_or`.
 pub fn safe_label<'a>(original: &'a str, english: bool, fallback: &'a str) -> &'a str {
-    if !original.trim().is_empty() && !is_machine_id(original) && (english || han(original)) {
+    if !is_placeholder(original) && !is_machine_id(original) && (english || han(original)) {
         original
     } else { fallback }
 }
 
 fn string<'a>(row: &'a Value, keys: &[&str]) -> &'a str {
-    keys.iter().find_map(|key| row.get(*key).and_then(Value::as_str).filter(|s| !s.is_empty())).unwrap_or("")
+    keys.iter().find_map(|key| row.get(*key).and_then(Value::as_str).filter(|s| !is_placeholder(s))).unwrap_or("")
 }
 
 fn json(source: &str) -> Value {
@@ -48,8 +55,11 @@ fn json(source: &str) -> Value {
 pub fn opening_place_names() -> &'static BTreeMap<String, String> {
     static NAMES: OnceLock<BTreeMap<String, String>> = OnceLock::new();
     NAMES.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../data/character/prologue/place-names-zh.json"))
-            .expect("invalid opening place translations")
+        let mut names: BTreeMap<String, String> =
+            serde_json::from_str(include_str!("../../../data/character/prologue/place-names-zh.json"))
+                .expect("invalid opening place translations");
+        names.retain(|key, label| !is_placeholder(key) && !safe_label(label, false, "").is_empty());
+        names
     })
 }
 
@@ -71,8 +81,8 @@ impl Catalogue {
     fn add(&mut self, kind: &str, id: &str, zh: &str, en: &str) {
         if id.is_empty() { return; }
         let row = self.entities.entry(kind.into()).or_default().entry(id.into()).or_default();
-        if han(zh) && !is_machine_id(zh) { row.zh = zh.into(); }
-        if !en.is_empty() && !han(en) && !is_machine_id(en) { row.en = en.into(); }
+        if !safe_label(zh, false, "").is_empty() { row.zh = zh.into(); }
+        if !han(en) && !safe_label(en, true, "").is_empty() { row.en = en.into(); }
     }
 
     fn rows(&mut self, source: &Value, list: &str, kind: &str, id_keys: &[&str]) {
@@ -163,7 +173,7 @@ impl Catalogue {
                         if let Some(fields) = row.as_object() {
                             let entry = result.entities.get_mut(kind).unwrap().get_mut(id).unwrap();
                             entry.fields.extend(fields.iter().filter_map(|(key, value)|
-                                value.as_str().map(|text| (key.clone(), text.to_owned()))));
+                                value.as_str().filter(|text| !is_placeholder(text)).map(|text| (key.clone(), text.to_owned()))));
                         }
                     }
                 }
@@ -173,7 +183,7 @@ impl Catalogue {
             for (group, rows) in groups {
                 if let Some(rows) = rows.as_object() {
                     for (id, zh) in rows {
-                        if let Some(zh) = zh.as_str().filter(|value| han(value)) {
+                        if let Some(zh) = zh.as_str().filter(|value| han(value) && !is_placeholder(value)) {
                             result.enums.entry(group.clone()).or_default().insert(id.clone(), Names {
                                 zh: zh.into(), en: words(id), fields: BTreeMap::new(),
                             });
@@ -248,6 +258,26 @@ impl Catalogue {
                 }
             }
         }
+        // P76 keys identify the generated districts. They are distinct from
+        // map place IDs. Preserve explicit translations and use the observed
+        // city name for districts outside the translated opening roster.
+        #[derive(serde::Deserialize)]
+        struct CensusName {
+            city_key: String,
+            name: Option<String>,
+            locator_label: Option<String>,
+        }
+        let places = result.entities.entry("places".into()).or_default();
+        for line in include_str!("../../../data/historical_population_1900/gazetteer/cities.jsonl").lines() {
+            let Ok(city) = serde_json::from_str::<CensusName>(line) else { continue };
+            if is_placeholder(&city.city_key) { continue; }
+            let Some(name) = [city.name, city.locator_label].into_iter().flatten()
+                .find(|label| !safe_label(label, true, "").is_empty() && label != &city.city_key)
+            else { continue };
+            let row = places.entry(city.city_key).or_default();
+            if row.zh.is_empty() { row.zh = name.clone(); }
+            if row.en.is_empty() { row.en = name; }
+        }
         result
     }
 }
@@ -280,6 +310,21 @@ pub fn place_ref(id: &str, english: bool) -> Option<&'static str> {
         .into_iter().find_map(|kind| catalogue().entities.get(kind)?.get(id).and_then(|row| pick(row, english)))
 }
 
+/// Try each source independently. A blank network label must not mask a
+/// valid settlement name, and an ID is never a substitute for a name.
+pub fn place_label<'a>(
+    id: &str,
+    english: bool,
+    sources: impl IntoIterator<Item = Option<&'a str>>,
+) -> Option<&'a str> {
+    if is_placeholder(id) { return None; }
+    place_ref(id, english)
+        .or_else(|| sources.into_iter().flatten().find(|s| {
+            *s != id && !s.contains(':') && !safe_label(s, true, "").is_empty()
+        }))
+        .or_else(|| place_ref(id, !english))
+}
+
 /// Category priority avoids the polity-ID/capital-ID collision in generic lookups.
 pub fn name_ref(id: &str, english: bool) -> Option<&'static str> {
     if let Some(place) = id.strip_prefix("market:center:") { return place_ref(place, english); }
@@ -287,24 +332,6 @@ pub fn name_ref(id: &str, english: bool) -> Option<&'static str> {
         "ports", "admin1", "historical_admin1", "shipping_routes", "maritime_corridors", "river_corridors",
         "commodities", "recipes", "technologies", "events", "transport_gateways", "river_hubs"]
         .into_iter().find_map(|kind| entity_ref(kind, id, english))
-}
-
-fn missing(kind: &str, english: bool) -> &'static str {
-    match (kind, english) {
-        ("political_units", false) => "政体名称未录", ("capitals", false) => "首府名称未录",
-        ("places" | "admin1" | "historical_admin1", false) => "地点名称未录",
-        ("ports", false) => "港口名称未录", ("shipping_routes" | "maritime_corridors" | "river_corridors", false) => "线路名称未录",
-        ("people", false) => "人物姓名未录", ("enterprises", false) => "企业名称未录",
-        ("civic_organizations" | "organizations", false) => "组织名称未录",
-        ("commodities", false) => "商品名称未录", ("recipes", false) => "配方名称未录",
-        ("technologies", false) => "科技名称未录", (_, false) => "名称未录",
-        ("political_units", true) => "Unnamed polity", ("capitals", true) => "Unnamed capital",
-        ("places" | "admin1" | "historical_admin1", true) => "Unnamed place", ("ports", true) => "Unnamed port",
-        ("people", true) => "Unnamed person", ("enterprises", true) => "Unnamed enterprise",
-        ("civic_organizations" | "organizations", true) => "Unnamed organization",
-        ("commodities", true) => "Unnamed commodity", ("recipes", true) => "Unnamed recipe",
-        ("technologies", true) => "Unnamed technology", _ => "Name unavailable",
-    }
 }
 
 pub fn entity(kind: &str, id: &str, english: bool) -> String {
@@ -317,28 +344,24 @@ pub fn entity_or(kind: &str, id: &str, original: &str, english: bool) -> String 
             .then(|| name_ref(id, english)).flatten()
     }).or_else(|| {
         let long_tail = matches!(kind, "places" | "admin2");
-        (!original.trim().is_empty() && !is_machine_id(original) && (english || long_tail || han(original)))
+        (!is_placeholder(original) && !is_machine_id(original) && (english || long_tail || han(original)))
             .then_some(original)
-    }).unwrap_or_else(|| missing(kind, english)).to_owned()
+    }).or_else(|| entity_ref(kind, id, !english)).unwrap_or_default().to_owned()
 }
 
 pub fn place(id: &str, english: bool) -> String { entity("places", id, english) }
 
 pub fn name(id: &str, english: bool) -> String {
     if let Some(name) = name_ref(id, english) { return name.into(); }
-    if !id.trim().is_empty() && !is_machine_id(id) { return id.into(); }
-    let kind = if id.starts_with("person:") { "people" }
-        else if id.starts_with("organization:") { "organizations" }
-        else if id.starts_with("firm:") || id.starts_with("site:") { "enterprises" }
-        else if id.starts_with("state:") { "political_units" } else { "places" };
-    missing(kind, english).into()
+    if let Some(name) = name_ref(id, !english) { return name.into(); }
+    safe_label(id, true, "").into()
 }
 
 pub fn label(group: &str, id: &str, english: bool) -> String {
     let rows = catalogue().enums.get(group);
     rows.and_then(|rows| rows.get(id).or_else(|| rows.values().find(|row| row.zh == id)))
         .and_then(|row| pick(row, english))
-        .or_else(|| (han(id) && !is_machine_id(id)).then_some(id))
+        .or_else(|| (han(id) && !is_placeholder(id) && !is_machine_id(id)).then_some(id))
         .unwrap_or(if english { "Unspecified" } else { "未注明" }).to_owned()
 }
 

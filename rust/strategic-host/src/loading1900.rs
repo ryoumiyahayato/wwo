@@ -1,4 +1,5 @@
-//! Shared gold hourglass and progress highlight for startup and country selection.
+//! Shared loading strip. Only the native startup dialog uses the hourglass.
+use crate::overlay::Mesh;
 use std::{f32::consts::PI, sync::LazyLock};
 use tiny_skia::{
     Color, FillRule::Winding, GradientStop, LinearGradient, Mask, Paint, Path, PathBuilder,
@@ -237,6 +238,15 @@ pub(crate) fn sweep(
         }
         rect(left+i, top, 1, height, rgb);
     }
+}
+
+// The original 1900 strip keeps its full track while the sweep follows completed work.
+pub(crate) fn draw(mesh: &mut Mesh, seconds: f32, [x, y, w, h]: [f32; 4], done: f32) {
+    let [r, g, b, _] = crate::skin1900::palette().edge;
+    mesh.rect(x, y, w, h, [98, 94, 80, 255]);
+    sweep(seconds, [x, y, w * done, h], [r, g, b], |x, y, w, h, rgba| {
+        mesh.rect(x as f32, y as f32, w as f32, h as f32, rgba);
+    });
 }
 
 pub(crate) fn sand_pixels(

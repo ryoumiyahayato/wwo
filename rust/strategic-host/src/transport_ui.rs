@@ -113,10 +113,11 @@ impl Context<'_> {
         if self.date < polity.valid_from.as_str() || self.date >= polity.valid_to.as_str() {
             return None;
         }
-        Some(self.map.polities.iter().find(|row| row.id == polity.id && row.active(self.date))
-            .map_or_else(|| names::entity_ref("political_units", &polity.id, self.skin.english())
-                .unwrap_or_else(|| names::safe_label(&polity.name_zh, self.skin.english(),
-                    self.skin.choose("政体名称未录", "Unnamed polity"))), |row| self.skin.country_name(row)))
+        self.map.polities.iter().find(|row| row.id == polity.id && row.active(self.date))
+            .map(|row| self.skin.country_name(row)).filter(|name| !name.is_empty())
+            .or_else(|| names::entity_ref("political_units", &polity.id, self.skin.english()))
+            .or_else(|| names::entity_ref("political_units", &polity.id, !self.skin.english()))
+            .or_else(|| Some(names::safe_label(&polity.name_zh, true, "")).filter(|name| !name.is_empty()))
     }
 
     fn edge(&self, id: &str) -> Option<&TransportSegment> {
@@ -128,10 +129,12 @@ impl Context<'_> {
     fn node(&self, id: &str, d: &mut Detail) -> Option<()> {
         let network = self.world.transport();
         network.node(id)?;
+        let name = self.place(id);
+        if name.is_empty() { return None; }
         if self.mode == Mode::Political {
             d.links.push((self.skin.choose("在经济地图显示", "Show in economic map").into(), Link::MapMode(Mode::Economic)));
         }
-        d.title = self.place(id).into();
+        d.title = name.into();
         d.summary.push(match network.coverage(id) {
             NodeCoverage::Connected => "可办理运输",
             NodeCoverage::Impassable => "已知连接停运",
@@ -151,7 +154,9 @@ impl Context<'_> {
         for edge in sea_connections().filter(|edge| edge.id == "shipping_channel")
             .chain(sea_connections().filter(|edge| edge.id != "shipping_channel")).take(2) {
             let other = if edge.from == id { &edge.to } else { &edge.from };
-            d.links.push((format!("海运 · {}", self.place(other)), Link::Object(ObjectId::Segment(edge.id.clone()))));
+            let name = self.place(other);
+            if name.is_empty() { continue; }
+            d.links.push((format!("海运 · {name}"), Link::Object(ObjectId::Segment(edge.id.clone()))));
         }
         Some(())
     }
@@ -160,7 +165,9 @@ impl Context<'_> {
         let edge = self.edge(id)?;
         let network = self.world.transport();
         let direction = if edge.bidirectional { "往返" } else { "至" };
-        d.title = format!("{} {direction} {}", self.place(&edge.from), self.place(&edge.to));
+        let (from, to) = (self.place(&edge.from), self.place(&edge.to));
+        if from.is_empty() || to.is_empty() { return None; }
+        d.title = format!("{from} {direction} {to}");
         if let Some(access) = network.availability(id) {
             let status = if !access.open || access.capacity_units == 0 { "停运" }
                 else if access.capacity_units < edge.profile.capacity_units { "减运" }

@@ -340,7 +340,7 @@ impl ProfileLayout {
             else { (width * 0.34).clamp(305., 440.) }.min(width - 24.);
         let x = width - w - 12.;
         let y = 14.;
-        let title = polity_label(p, opening, skin.english());
+        let title = polity_label(p, opening, skin.english()).unwrap_or_default();
         let title_width = w - 108.;
         let title_height = if quick { 34. } else {
             skin.wrapped_lines(title, 1, title_width, 0.92).len().max(1) as f32 * 27.
@@ -461,12 +461,17 @@ fn opening_brief(polity: &Polity) -> &str {
         .map_or("", |row| if row.opening_brief_zh.is_empty() { &row.brief_zh } else { &row.opening_brief_zh })
 }
 
-fn polity_label<'a>(p: &'a Polity, opening: Option<&'a Opening>, english: bool) -> &'a str {
-    names::entity_ref("political_units", &p.id, english).unwrap_or_else(|| {
-        let original = if english { p.name.as_str() }
-            else { opening.map_or(p.name_zh.as_str(), |row| row.label.as_str()) };
-        names::safe_label(original, english, if english { "Unnamed polity" } else { "未载明政体" })
-    })
+fn polity_label<'a>(p: &'a Polity, opening: Option<&'a Opening>, english: bool) -> Option<&'a str> {
+    let opening = opening.map(|row| row.label.as_str());
+    let [first, second, third] = if english {
+        [Some(p.name.as_str()), Some(p.name_zh.as_str()), opening]
+    } else {
+        [opening, Some(p.name_zh.as_str()), Some(p.name.as_str())]
+    };
+    let preferred = names::entity_ref("political_units", &p.id, english);
+    let alternate = names::entity_ref("political_units", &p.id, !english);
+    [preferred, first, second, third, alternate].into_iter().flatten().map(str::trim)
+        .find(|&name| name != p.id.as_str() && !names::is_placeholder(name) && !names::is_machine_id(name))
 }
 
 #[derive(Default)]
@@ -484,7 +489,7 @@ impl Directory {
         let mut items: Vec<_> = world.polities.iter().enumerate().filter_map(|(index, polity)| {
             if !polity.active(date) { return None; }
             let opening = lobby.and_then(|state| state.opening(polity));
-            let label = polity_label(polity, opening, english).to_lowercase();
+            let label = polity_label(polity, opening, english)?.to_lowercase();
             let aliases = COUNTRY_PROFILES.iter().find(|profile| profile.entity_id == polity.id);
             let short = match polity.id.as_str() {
                 "country_fra" => "法国 france",
@@ -580,29 +585,30 @@ impl Display<'_> {
         use crate::ui::Ink;
         let mut layers = std::array::from_fn(|_| (Mesh::default(), Ink::Solid));
         let [w, h] = self.size.map(|n| n as f32);
-        layers[0].0.rect(0., 0., w, h, [22, 19, 15, 255]);
-        layers[1].1 = Ink::MenuArt;
-        self.painting(&mut layers[1].0, aspect, 1., [0.; 2]);
-        let scale = (h / 800.).clamp(0.9, 1.8).min(w / 600.);
-        let span = 420. * scale;
-        let x = ((w - span) * 0.5).round();
-        let y = (h - 76. * scale).round();
-        let panel = &mut layers[2].0;
-        panel.rect(0., h - 160. * scale, w, 160. * scale, [12, 10, 8, 0]);
-        for v in &mut panel.vertices[2..] { v.color = [12, 10, 8, 236]; }
         let clock = if self.hud.reduce_opening_motion { 0. } else { seconds };
-        crate::loading1900::sand_pixels(clock, [w * 0.5, y - 55. * scale], scale * 1.25,
-            |px, py, color| panel.rect(px as f32, py as f32, 1., 1., color));
-        let gold = [241, 205, 136, 255];
-        let height = (4. * scale).round();
-        panel.rect(x - 1., y - 1., span + 2., height + 2., [59, 46, 30, 255]);
-        crate::loading1900::sweep(clock, [x, y, span * done, height], [198, 146, 68],
-            |x, y, w, h, color| panel.rect(x as f32, y as f32, w as f32, h as f32, color));
-        let label = format!("{stage}   ·   {:.0}%", done * 100.);
-        let width = self.skin.width(&label, 0) * scale;
+        let phase = clock * std::f32::consts::TAU / 36.;
+        let p = palette();
+        layers[0].0.rect(0., 0., w, h, p.shade);
+        layers[1].1 = Ink::MenuArt;
+        self.painting(&mut layers[1].0, aspect, 0.964 + 0.014 * phase.cos(),
+            [0.0096 * phase.sin(), 0.00456 * (2. * phase).sin()]);
+        let s = (h / 800.).clamp(0.9, 1.8).min(w / 800.);
+        let shade = &mut layers[2].0;
+        shade.rect(0., 0., w, h, [8, 6, 4, 45]);
+        let n = shade.vertices.len();
+        shade.rect(0., h - 230. * s, w, 230. * s, [p.shade[0], p.shade[1], p.shade[2], 0]);
+        for v in &mut shade.vertices[n + 2..] { v.color = p.shade; }
+        skin1900::loading_train(shade, [40. * s, h - 154. * s, 111. * s, 111. * s]);
+        let x = (178. * s).round();
+        let span = (w - 298. * s).round();
+        crate::loading1900::draw(shade, clock, [x, (h - 50. * s).round(), span, (3. * s).round()], done);
+
         layers[3].1 = Ink::HudText;
-        self.skin.text_scaled(&mut layers[3].0, &label, 0,
-            [((w - width) * 0.5).round(), y + 15. * scale, width + 1.], gold, scale, false);
+        let label = &mut layers[3].0;
+        self.skin.text_scaled(label, "WWO · 1900", 2, [x, h - 135. * s, span], p.gold, s, false);
+        self.skin.text_scaled(label, stage, 0, [x, h - 92. * s, span], p.ivory, s, false);
+        self.skin.text_scaled(label, &format!("{:.0}%", done * 100.), 1,
+            [w - 40. * s, h - 92. * s, 76. * s], p.gold, s, true);
         layers
     }
 
@@ -810,8 +816,9 @@ impl Display<'_> {
             }
         }
         let say = |zh, en| self.skin.choose(zh, en);
-        let title = polity_label(polity, opening, self.skin.english());
-        self.skin.person_name(text, title, 1, layout.title, IVORY, 0.92);
+        if let Some(title) = polity_label(polity, opening, self.skin.english()) {
+            self.skin.person_name(text, title, 1, layout.title, IVORY, 0.92);
+        }
         let [left, top, width, height] = layout.summary;
         let lines = self.skin.wrapped_lines(opening_brief(polity), 0, width, 0.92);
         let visible = (height / 21.).floor() as usize;
@@ -939,7 +946,7 @@ impl Display<'_> {
         for (row,&index) in directory.entries.iter().skip(start).take(directory.visible(self.size)).enumerate() {
             let polity=&world.polities[index];
             let opening=state.and_then(|s|s.opening(polity));
-            let title=polity_label(polity,opening,self.skin.english());
+            let Some(title) = polity_label(polity, opening, self.skin.english()) else { continue; };
             let row_y=top+row as f32*row_height;
             self.row(panels,text,hits,[left,row_y,width-16.,row_height-3.],"",
                 (!busy).then_some(action(Command::Country(index))),false);

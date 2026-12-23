@@ -281,7 +281,7 @@ fn conflicts([a, b]: Edge, [c, d]: Edge) -> bool {
 }
 
 fn connect(site: &Site, roads: &mut Vec<Edge>, gate: DVec2, tangent: DVec2) -> io::Result<bool> {
-    if !site.dry(gate)? {
+    if roads.is_empty() || !site.dry(gate)? {
         return Ok(false);
     }
     if approach(site, roads, gate, tangent)? {
@@ -651,12 +651,8 @@ impl Plan<'_> {
                 gates.len()
             );
         }
-        if connected != gates.len() {
-            return Err(invalid(format!(
-                "unconnected avenue approach at {city} ({connected}/{})",
-                gates.len()
-            )));
-        }
+        // connect only commits complete approaches. Keep the pruned local
+        // network even when a corridor or a wall gate could not be joined.
         Ok(roads)
     }
 }

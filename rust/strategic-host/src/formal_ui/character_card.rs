@@ -56,8 +56,7 @@ impl Display<'_> {
             x+74.
         } else { x+12. };
         let span = x+w-12.-left;
-        let name = character.profile.name.trim();
-        let name = if name.is_empty() || name == "姓名未记录" { say("人物资料", "Character") } else { name };
+        let name = character.display_name(skin.english()).unwrap_or(say("人物资料", "Character"));
         skin.text(text, name, 0, [left, y+7.], span-49., p.ivory);
         skin.text_scaled(text, say("详情", "Profile"), 0, [x+w-13., y+9., 46.], p.gold, 0.86, true);
         panels.line([left, y+30.], [x+w-12., y+30.], 1., if hover { p.gold } else { p.line });
