@@ -10,6 +10,8 @@ use crate::{formal_clock::GameClock, formal_save::invalid};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
 
+mod standard;
+
 const OPENING_YEAR: i64 = 1900;
 
 #[derive(Default)]
@@ -424,7 +426,7 @@ impl Population {
     }
 
     pub fn structure(&self, unit: Option<&str>, clock: GameClock) -> Option<PopulationStructure<'_>> {
-        self.structure_for_inspection(unit, clock, true)
+        self.canonical_structure(unit, clock, true)
     }
 
     pub(crate) fn structure_for_inspection(

@@ -163,7 +163,7 @@ impl InitialWorld {
                         .and_then(|d| d.by_classification.values().next())
                         .map_or(0, |buckets| {
                             buckets.iter()
-                                .filter(|(&label, _)| matches!(label, "Urban" | "Census cities"))
+                                .filter(|(&label, _)| matches!(label, "城市" | "Urban" | "Census cities"))
                                 .map(|(_, &c)| c)
                                 .sum::<u64>()
                                 .min(total)

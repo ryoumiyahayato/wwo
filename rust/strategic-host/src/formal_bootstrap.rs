@@ -1986,7 +1986,7 @@ impl InitialWorld {
     pub fn resident_age_availability(
         &self, unit: Option<&str>, youngest: u16, oldest: u16,
     ) -> io::Result<ResidentAgeAvailability> {
-        let structure = self.population.structure(unit, self.clock)
+        let structure = self.population.structure_for_inspection(unit, self.clock, false)
             .ok_or_else(|| invalid("unknown statistical population unit"))?;
         let anonymous = structure.count_ages(youngest, oldest)
             .ok_or_else(|| invalid("age range endpoints are inverted"))?;

@@ -1,3 +1,4 @@
+mod canonical;
 mod demography;
 pub(crate) mod development;
 pub mod ethos;

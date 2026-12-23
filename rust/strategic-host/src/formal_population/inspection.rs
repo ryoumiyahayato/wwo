@@ -169,7 +169,7 @@ impl Population {
         let account_id = if live { Some(unit) } else { site_account };
         let (mut traits, mut trait_sources) = if detailed { catalogue.traits_for_scope(unit)? } else { Default::default() };
         let scope = (!world).then_some(unit);
-        let structure = (world || live).then(|| self.structure_for_inspection(scope, clock, detailed)).flatten();
+        let structure = (world || live).then(|| self.canonical_structure(scope, clock, detailed)).flatten();
         let social = (detailed && (world || live)).then(|| self.social_distribution(scope)).flatten();
         let mut dietary_norms = Vec::new();
         if let Some(religion) = social.as_ref().and_then(|report| report.dimensions.get("religion")) {
