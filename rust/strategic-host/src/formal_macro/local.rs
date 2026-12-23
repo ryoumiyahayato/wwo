@@ -104,6 +104,7 @@ impl CommodityState {
     pub(super) fn receive_local_haul(&mut self,units:f64) {
         // Paid carriage has its own balanced receipts. Blend domestic stock into
         // the shelf rather than carrying an exhausted import's landed quote.
+        if units > 0. { self.manufactured_here = false; }
         self.add_local_output(units);
     }
     fn add_local_output(&mut self, units: f64) {
@@ -860,7 +861,8 @@ impl MacroEconomy {
                 return Err(invalid("invalid local market accounts"));
             }
             for (id, row) in &node.goods {
-                if !(0..=i32::MAX as i64).contains(&row.price_centimes)
+                if row.manufactured_here && !matches!(id.as_str(), "cotton_cloth" | "wool_cloth")
+                    || !(0..=i32::MAX as i64).contains(&row.price_centimes)
                     || row.ask_cap_centimes.is_some_and(|cap| !(1..=i32::MAX as i64).contains(&cap))
                     || row.precise_price.is_some_and(|price| {
                         !(PRICE_SCALE..=i64::from(i32::MAX) * PRICE_SCALE).contains(&price)
@@ -1408,6 +1410,9 @@ impl LocalMarket {
             {
                 split::rounding(None, &g.commodity_id, row.produced,-at_source,0.);
                 split::rounding(None, &g.commodity_id, row.inventory,hub_output,0.);
+            }
+            if row.inventory == 0. && hub_output > 0. && matches!(g.commodity_id.as_str(), "cotton_cloth" | "wool_cloth") {
+                row.manufactured_here = true;
             }
             row.add_local_output(hub_output);
         }

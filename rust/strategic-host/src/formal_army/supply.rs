@@ -150,11 +150,7 @@ struct SupplySearch<'a> {
 
 impl SupplySearch<'_> {
     fn controller(&self, district: AdminId) -> Option<&str> {
-        self.world
-            .administration()
-            .get(district)?
-            .controlling_government_org_id
-            .as_deref()
+        self.world.supply_controller(district)
     }
 
     fn friendly(&self, district: AdminId) -> bool {

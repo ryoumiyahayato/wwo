@@ -238,7 +238,7 @@ impl InitialWorld {
             }
             let mut owners = self.collect_domestic_tax(area, day)?;
             for owner in &owners {
-                if !self.player_directs(owner) && reviewed.insert(owner.clone()) {
+                if self.diplomatic_actor(owner) && !self.player_directs(owner) && reviewed.insert(owner.clone()) {
                     let districts = controlled.get(owner).map(Vec::as_slice).unwrap_or_default();
                     self.review_government(owner, area, districts)?;
                     self.review_autonomous_minerals(owner, districts)?;
@@ -254,6 +254,11 @@ impl InitialWorld {
             // The established relief and treasury decisions have first claim.
             owners.retain(|owner| !self.player_directs(owner));
             self.review_civic_upkeep(area, &owners)?;
+            for owner in owners {
+                if self.fiscal_subject(&owner).is_some() {
+                    self.close_imperial_revenue(&area.unit, &owner, day, &area.districts)?;
+                }
+            }
         }
         self.review_autonomous_logistics(day)?;
         crate::formal_bootstrap::step::mark("government_logistics");
@@ -544,7 +549,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_ai_accounts(&self) -> io::Result<()> {
-        if self.ledger.treasuries().any(|id| self.political_organization(id).is_none())
+        if self.ledger.treasuries().any(|id| !self.recognized_fiscal_owner(id))
             || self.enterprises.stopped.iter().any(|firm| {
                 !self.enterprise_opening.industry.contains_key(firm) && !self.enterprises.workshops.contains_key(firm)
                     && self.enterprises.construction.plant(firm).is_none() && self.work_opening

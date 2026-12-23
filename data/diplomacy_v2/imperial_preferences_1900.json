@@ -1,0 +1,9 @@
+{
+  "origin": "british_isles_1900",
+  "destination": "dominion_of_canada",
+  "goods": ["cotton_cloth", "wool_cloth"],
+  "rates": [
+    {"from_day": 0, "until_day": 181, "numerator": 3, "denominator": 4},
+    {"from_day": 181, "until_day": 1618, "numerator": 2, "denominator": 3}
+  ]
+}
