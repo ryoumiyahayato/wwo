@@ -94,9 +94,19 @@ pub struct BilateralRelation {
     // Historical instruments retain their particular conditions.
     defensive_pact: bool,
     peace_mfn: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    port_grants: BTreeMap<String, PortGrant>,
     /// For a tributary relationship, the other party is the subject.
     pub suzerain: Option<String>,
     pub treaties: Vec<Treaty>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct PortGrant {
+    host: String,
+    import_cap_bp: u16,
+    factories: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -128,6 +138,8 @@ pub enum DiplomaticAction {
     SetRelation { score: i16 },
     Conclude { treaty: TreatyKind, until_day: Option<u32> },
     Terminate { treaty: TreatyKind },
+    /// Supplement to a live bilateral commercial treaty. The issuer owns the port.
+    GrantPortTerms { port: String, import_cap_bp: u16, factories: bool },
     OpenCrisis { until_day: u32 },
     ResolveCrisis,
     DeclareWar,
@@ -226,7 +238,7 @@ impl BilateralRelation {
         self.treaties.retain(|t| !elapsed(t.until_day, day));
         if self.crisis.is_some_and(|crisis| elapsed(Some(crisis.until_day), day)) { self.crisis = None; }
         if self.treaty_index(TreatyKind::Alliance, "").is_none() { self.defensive_pact = false; }
-        if self.treaty_index(TreatyKind::TradeAgreement, "").is_none() { self.peace_mfn = false; }
+        if self.treaty_index(TreatyKind::TradeAgreement, "").is_none() { self.peace_mfn = false; self.port_grants.clear(); }
         if let Conflict::Armistice { until_day: Some(end) } = self.conflict {
             if i64::from(end) <= day {
                 self.conflict = Conflict::War;
@@ -265,17 +277,26 @@ impl BilateralRelation {
                 if treaty.unilateral() {
                     self.treaties.retain(|t| t.kind != TreatyKind::TradeAgreement);
                     self.peace_mfn = false;
+                    self.port_grants.clear();
                 }
                 if *treaty == TreatyKind::Alliance { self.defensive_pact = true; }
                 self.treaties.push(Treaty {
                     kind: *treaty, issuer: treaty.unilateral().then(|| order.issuer.clone()), until_day: *until_day,
                 });
             }
+            GrantPortTerms { port, import_cap_bp, factories }
+                if self.conflict == Conflict::Peace && self.treaty_index(TreatyKind::TradeAgreement, "").is_some()
+                && *import_cap_bp <= 10_000 && !port.is_empty() && port.len() <= 192
+                && (self.port_grants.contains_key(port) || self.port_grants.len() < 64) => {
+                self.port_grants.insert(port.clone(), PortGrant {
+                    host: order.issuer.clone(), import_cap_bp: *import_cap_bp, factories: *factories,
+                });
+            }
             Terminate { treaty } => {
                 let i = self.treaty_index(*treaty, &order.issuer).ok_or_else(|| invalid("treaty is not in force"))?;
                 self.treaties.remove(i);
                 if *treaty == TreatyKind::Alliance { self.defensive_pact = false; }
-                if *treaty == TreatyKind::TradeAgreement { self.peace_mfn = false; }
+                if *treaty == TreatyKind::TradeAgreement { self.peace_mfn = false; self.port_grants.clear(); }
             }
             OpenCrisis { until_day } if self.may_declare() && self.crisis.is_none()
                 && !elapsed(Some(*until_day), day) && i64::from(*until_day) - day <= 90 => {
@@ -286,6 +307,7 @@ impl BilateralRelation {
                 self.treaties.retain(|t| t.kind.unilateral());
                 self.defensive_pact = false;
                 self.peace_mfn = false;
+                self.port_grants.clear();
                 self.crisis = None;
                 self.suzerain = None;
                 self.conflict = Conflict::War;
@@ -404,7 +426,7 @@ impl Diplomacy {
     fn relation(&self, a: &str, b: &str) -> &BilateralRelation {
         static NEUTRAL: BilateralRelation = BilateralRelation {
             score: 0, conflict: Conflict::Peace, conflict_changed_day: None, crisis: None,
-            defensive_pact: false, peace_mfn: false, suzerain: None, treaties: Vec::new(),
+            defensive_pact: false, peace_mfn: false, port_grants: BTreeMap::new(), suzerain: None, treaties: Vec::new(),
         };
         let (left, right) = sorted(a, b);
         self.pairs.get(left).and_then(|r| r.get(right)).unwrap_or(&NEUTRAL)
@@ -551,6 +573,8 @@ impl ProposalAssessment {
     pub fn accepts_choices(&self, order: &DiplomaticOrder, choices: Choices) -> bool {
         // Cessions and payments require the issuer's offered material term,
         // even when the remaining terms clear the threshold.
+        if matches!(order.decision, DiplomaticAction::GrantPortTerms { .. })
+            && choices[ChipKind::Material.index()] != Some(Pan::Left) { return false; }
         if order.missing_cession(choices)
             || ((order.lump_sum().is_some() || order.installments().is_some())
                 && choices[ChipKind::Material.index()] != Some(Pan::Left))
@@ -643,6 +667,10 @@ impl InitialWorld {
                 // the validated centime amount on the original signed order.
                 let material = (cede.len() as f64 * 25. + if financial.is_some() { 20. } else { 0. }).min(75.);
                 (material, if commerce { 36. } else { 24. }, 50., offer, "结束战争状态")
+            }
+            DiplomaticAction::GrantPortTerms { port, .. } => {
+                if !self.valid_port_grant(&order.issuer, port) { return Err(invalid("口岸不归提案方管辖")); }
+                (24., 12., 50., "议定口岸商税".into(), "履行口岸商约")
             }
             DiplomaticAction::Conclude { treaty: TreatyKind::TradeAgreement, .. } =>
                 (24., 12., 50., "开放双边贸易".into(), "履行通商协定"),
@@ -742,6 +770,38 @@ impl InitialWorld {
         })
     }
 
+    // The order names an actual routing vertex, never the alias of a whole country.
+    fn valid_port_grant(&self, host: &str, port: &str) -> bool {
+        let net = self.transport.network();
+        let Some(id) = self.administrative_opening.station_district(net, port) else { return false; };
+        self.administration().get(id).is_some_and(|r| !r.contested && r.occupation == Occupation::Unoccupied)
+            && self.supply_controller(id) == Some(host) && net.node(port).is_some()
+            && net.segments().any(|s| s.mode == crate::transport::TransportMode::Shipping
+                && (s.from == port || s.to == port))
+    }
+
+    // The port and its physically attached city terminal are the same concession,
+    // not every market in the host polity (or even every city in the district).
+    pub(super) fn treaty_port_terminals(&self, port: &str) -> Vec<String> {
+        let net = self.transport.network();
+        let district = self.administrative_opening.station_district(net, port);
+        let mut served = vec![port.to_owned()];
+        served.extend(net.segments().filter(|s| s.mode == crate::transport::TransportMode::PortTransfer)
+            .filter_map(|s| if s.from == port {Some(&s.to)} else if s.to == port {Some(&s.from)} else {None})
+            .filter(|n| district.is_some() && self.administrative_opening.station_district(net, n) == district)
+            .cloned());
+        served
+    }
+
+    pub(super) fn commercial_ports(&self) -> impl Iterator<Item=(&str,&str,&str,u16,bool)> {
+        self.diplomacy.pairs.iter().flat_map(move |(left, row)| row.iter().flat_map(move |(right, pair)|
+            pair.port_grants.iter().filter_map(move |(port, g)| {
+                if !self.valid_port_grant(&g.host, port) { return None; }
+                let other = if g.host == *left { right } else { left };
+                Some((port.as_str(),g.host.as_str(),other.as_str(),g.import_cap_bp,g.factories))
+            })))
+    }
+
     pub(super) fn active_trade_agreements(&self) -> impl Iterator<Item = (&str, &str)> {
         self.diplomacy.pairs.iter().flat_map(|(a, row)|
             row.keys().map(move |b| (a.as_str(), b.as_str())))
@@ -839,6 +899,9 @@ impl InitialWorld {
         // acquire sea control without a deployed, supplied belligerent fleet.
         if matches!(order.decision, DiplomaticAction::Conclude { treaty: TreatyKind::Blockade, .. }) {
             return Err(invalid("军事封锁须由实际舰队执行；经济制裁请使用贸易禁运。"));
+        }
+        if let DiplomaticAction::GrantPortTerms { port, .. } = &order.decision {
+            if !self.valid_port_grant(&order.issuer, port) { return Err(invalid("无权授予该口岸条款")); }
         }
         let minute = self.clock.snapshot().total_minutes;
         let pair = self.diplomacy.next(&order, minute)?;
@@ -1044,6 +1107,10 @@ impl InitialWorld {
                     || pair.suzerain.as_ref().is_some_and(|id| id != left && id != right)
                     || pair.conflict_changed_day.is_some_and(|date| !(0..=day).contains(&date))
                     || (pair.defensive_pact && pair.treaty_index(TreatyKind::Alliance, "").is_none())
+                    || pair.port_grants.len() > 64 || (!pair.port_grants.is_empty() &&
+                        (pair.conflict != Conflict::Peace || pair.treaty_index(TreatyKind::TradeAgreement, "").is_none()))
+                    || pair.port_grants.iter().any(|(port,g)| self.transport.network().node(port).is_none()
+                        || g.import_cap_bp > 10_000 || (&g.host != left && &g.host != right))
                     || (pair.peace_mfn && pair.treaty_index(TreatyKind::TradeAgreement, "").is_none())
                     || (pair.conflict != Conflict::Peace && pair.treaties.iter().any(|t| !t.kind.unilateral()))
                     || (pair.treaty_index(TreatyKind::TradeAgreement, "").is_some()

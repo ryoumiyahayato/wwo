@@ -17,6 +17,8 @@ pub(super) struct Camp {
 #[serde(default, deny_unknown_fields)]
 pub(super) struct DistrictDuty {
     controller: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    colonial_unrest: Option<u16>,
     required: u64,
     supplied: u64,
 }
@@ -151,14 +153,14 @@ impl InitialWorld {
     pub(super) fn settle_occupation_duties(&mut self) {
         let day = self.clock.current_day();
         let mut next = BTreeMap::new();
-        let mut by_district = BTreeMap::<AdminId, Vec<(&StrategicArmy, u64)>>::new();
+        let mut by_district = BTreeMap::<AdminId, Vec<(&str, &StrategicArmy, u64)>>::new();
         for (id, unit) in &self.armies.units {
             if unit.strength == 0 || unit.destination.is_some() || self.army_unavailable_for_land(id)
                 || self.armies.engaged(id) || self.armies.pending.contains(id) || unit.ordnance.last_day != Some(day) { continue }
             let Some(district) = self.deployed_district(unit) else { continue };
             let Some(ration) = &unit.ordnance.rations else { continue };
             let fed = u64::try_from(ration.issued_milli()).unwrap_or(0) / self.staple_weight_target().max(1) as u64;
-            by_district.entry(district).or_default().push((unit, fed.saturating_sub(unit.condition.wounded).min(unit.strength)));
+            by_district.entry(district).or_default().push((id.as_str(), unit, fed.saturating_sub(unit.condition.wounded).min(unit.strength)));
         }
         for (district, state) in self.administration().occupied_districts() {
             let Some(owner) = state.controlling_government_org_id.as_ref() else { continue };
@@ -171,7 +173,7 @@ impl InitialWorld {
             let mut supplied = 0u64;
             let mut local_liaison = false;
             let mut foreign_liaison = false;
-            for &(unit, fed) in by_district.get(&district).into_iter().flatten() {
+            for &(_, unit, fed) in by_district.get(&district).into_iter().flatten() {
                 if &unit.government != owner || fed == 0 { continue }
                 supplied = supplied.saturating_add(fed);
                 if let (Some(local), Some(home)) = (&local_culture, self.district_population_readout(unit.district).dominant_culture) {
@@ -182,13 +184,72 @@ impl InitialWorld {
             // applied to an ethnic group. Unknown culture never counts as a mismatch.
             let required = residents.div_ceil(10_000) + u64::from(agitated || state.contested)
                 + u64::from(foreign_liaison && !local_liaison);
-            next.insert(district, DistrictDuty { controller: owner.clone(), required, supplied: supplied.min(required) });
+            next.insert(district, DistrictDuty { controller: owner.clone(), colonial_unrest: None, required, supplied: supplied.min(required) });
         }
+        // The enclave's treaty is not a transfer of sovereignty. Only actual
+        // dependent districts can incur this burden; dominions keep home rule.
+        let mut requests = Vec::new();
+        if let Some(book) = self.administrative_market_book() {
+            let mut prices = BTreeMap::new();
+            let seized: BTreeSet<_> = self.dynamic_crisis_log().iter().filter_map(|r| {
+                let choice = r.choice.as_ref()?;
+                let super::super::dynamic_crises::Scope::District(id) = r.signal.scope else {return None};
+                (matches!(choice.decision, super::super::dynamic_crises::Decision::Requisition {quantity_milli, ..} if quantity_milli > 0)
+                    && (0..28).contains(&(day-choice.day))).then(|| (id, choice.government.as_ref().unwrap_or(&r.signal.government).as_str()))
+            }).collect();
+            for (&id,(center,_)) in &book.districts {
+                let Some((subject,parent)) = self.imperial_district(id) else {continue};
+                if subject.status == super::super::organization_registration::GovernmentStatus::Dominion {continue}
+                let Some(node) = book.nodes.get(center) else {continue};
+                let fiscal = self.excessive_colonial_remittance(&node.unit, &subject.organization, day);
+                let taking = seized.contains(&(id, parent.organization.as_str()));
+                let costly = *prices.entry(center).or_insert_with(||
+                    self.macro_economy.crisis_food_metrics(center).1 >= 15_000);
+                if !fiscal && !taking && !costly {continue}
+                let mood = self.district_ethos_profile(id).map_or(false, |p|
+                    SocialTraitAxis::Radicalization.above_upper_band(p.axis(SocialTraitAxis::Radicalization)));
+                let pressure = 500 * (u16::from(fiscal) + 2*u16::from(taking) + u16::from(costly) + u16::from(mood));
+                let residents = self.district_population_summary(id).map_or(0, |s| s.residents);
+                if residents == 0 {continue}
+                let required = u64::try_from((u128::from(residents) * u128::from(pressure)).div_ceil(10_000_000)).unwrap_or(u64::MAX);
+                let mut fed = 0u64; let mut present = 0u64; let mut incumbent = None;
+                for &(army_id,unit,count) in by_district.get(&id).into_iter().flatten() {
+                    if unit.government == parent.organization {
+                        fed = fed.saturating_add(count); present = present.saturating_add(unit.strength);
+                        incumbent.get_or_insert_with(|| army_id.to_owned());
+                    }
+                }
+                if day % 7 == 0 && present < required {
+                    if let Some(unit) = incumbent {
+                        requests.push((parent.organization.clone(), unit, (required-present).min(50)));
+                    }
+                }
+                next.insert(id, DistrictDuty {controller: parent.organization.clone(), required,
+                    supplied: fed.min(required), colonial_unrest: Some(pressure)});
+            }
+        }
+        let exposures = next.iter().filter_map(|(&d,r)|
+            r.colonial_unrest.map(|bp| (d,bp/100))).collect();
         self.armies.occupation_duties = next;
+        if self.armies.colonial_review_day == Some(day) {return}
+        self.armies.colonial_review_day = Some(day);
+        self.settle_exposed_ethos(&exposures, SocialTraitAxis::Radicalization, 1);
+        // No synthetic border unit. Only the incumbent formation can request
+        // people via the normal capacity, kit and treasury-funded passage checks.
+        // Insufficient seats, cash or volunteers leave the obligation outstanding.
+        for (owner,unit,headcount) in requests {
+            let _ = self.reinforce_army(&owner, &unit, headcount);
+        }
     }
 
     pub(super) fn occupation_service_shortfall(&self, district: AdminId) -> u16 {
         let Some(duty) = self.armies.occupation_duties.get(&district) else { return 0 };
+        if let Some(pressure) = duty.colonial_unrest {
+            if self.imperial_district(district).is_some_and(|(_,p)| p.organization == duty.controller) {
+                return pressure.saturating_add(u16::try_from(duty.required-duty.supplied).unwrap_or(u16::MAX)).min(10_000);
+            }
+            return 0;
+        }
         let current = self.administration().get(district).is_some_and(|s| s.occupation == crate::administrative::Occupation::Occupied
             && s.controlling_government_org_id.as_ref() == Some(&duty.controller));
         if current { u16::try_from(duty.required.saturating_sub(duty.supplied)).unwrap_or(u16::MAX).min(10_000) } else { 0 }
@@ -196,9 +257,12 @@ impl InitialWorld {
 
     pub(super) fn validate_occupation_ledger(&self) -> io::Result<()> {
         let bad = || invalid("invalid district occupation or custody ledger");
+        if self.armies.colonial_review_day.is_some_and(|day| !(0..=self.clock.current_day()).contains(&day)) {
+            return Err(bad());
+        }
         for (district,duty) in &self.armies.occupation_duties {
             if self.administration().get(*district).is_none() || self.political_organization(&duty.controller).is_none()
-                || duty.required == 0 || duty.supplied > duty.required { return Err(bad()) }
+                || duty.colonial_unrest.is_some_and(|p| !(1..=10_000).contains(&p)) || duty.required == 0 || duty.supplied > duty.required { return Err(bad()) }
         }
         for (id, army) in &self.armies.units {
             let mut total = 0u64;

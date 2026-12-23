@@ -197,7 +197,11 @@ pub(super) struct Finance {
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
-struct ImperialClose { #[serde(default)] day: i64, #[serde(default)] remitted: i64 }
+struct ImperialClose {
+    #[serde(default)] day: i64,
+    #[serde(default)] remitted: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")] locally_retained: Option<i64>,
+}
 
 impl Default for Finance {
     fn default() -> Self {
@@ -337,6 +341,7 @@ impl Debt {
 }
 
 pub(super) struct CustomsEndpoint {
+    pub(super) local_station: Option<String>,
     pub(super) local_fabrics: [bool; 2],
     located: bool,
     shares: BTreeMap<Option<String>, (i64, u16)>,
@@ -621,8 +626,14 @@ impl InitialWorld {
                 self.clock.snapshot().total_minutes, "imperial_remittance", unit)?;
         }
         self.finance.imperial_closes.entry(unit.to_owned()).or_default()
-            .insert(subject.to_owned(), ImperialClose {day, remitted: remit});
+            .insert(subject.to_owned(), ImperialClose {day, remitted: remit, locally_retained: Some(levy - remit)});
         Ok(())
+    }
+
+    pub(super) fn excessive_colonial_remittance(&self, unit: &str, subject: &str, day: i64) -> bool {
+        self.finance.imperial_closes.get(unit).and_then(|r| r.get(subject)).is_some_and(|c|
+            (0..28).contains(&(day - c.day)) && c.remitted > 0
+            && c.locally_retained.is_some_and(|retained| c.remitted > retained.saturating_mul(2)))
     }
 
     pub fn tax_rates(&self, government: &str) -> Option<TaxRates> {
@@ -832,7 +843,7 @@ impl InitialWorld {
             for (subject, row) in subjects {
                 let Some((child, parent)) = self.fiscal_subject(subject) else { return Err(invalid("unknown colonial treasury")); };
                 if child.status == super::organization_registration::GovernmentStatus::Dominion
-                    || !(0..=self.clock.current_day()).contains(&row.day) || !(0..=MAX_AMOUNT).contains(&row.remitted) {
+                    || !(0..=self.clock.current_day()).contains(&row.day) || !(0..=MAX_AMOUNT).contains(&row.remitted) || row.locally_retained.is_some_and(|n| n < 0 || n > MAX_AMOUNT - row.remitted) {
                     return Err(invalid("invalid colonial revenue close"));
                 }
                 if !self.ledger.before_window(row.day * MINUTES_PER_DAY) {
@@ -1145,7 +1156,8 @@ impl InitialWorld {
             .and_then(|(center, _)| self.macro_economy.local.get(center));
         let local_fabrics = ["cotton_cloth","wool_cloth"].map(|good|
             shelf.and_then(|node| node.goods.get(good)).is_some_and(|s| s.inventory > 0. && s.manufactured_here));
-        CustomsEndpoint { shares, total, known, located: district.is_some(), local_fabrics }
+        CustomsEndpoint { shares, total, known, located: district.is_some(), local_fabrics,
+            local_station: district.and_then(|_| self.transport.network().routing_node(place)).map(str::to_owned) }
     }
 
     pub(super) fn import_duties(
