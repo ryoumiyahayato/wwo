@@ -344,6 +344,22 @@ impl WorkState {
         }
     }
 
+    /// End contracts at insolvent employers, without erasing already booked
+    /// shifts or the worker's existing claims against the estate.
+    pub(crate) fn release_insolvent_jobs(&mut self, opening: &WorkOpening,
+        closed: &BTreeSet<&str>, player: &str) -> bool {
+        if closed.is_empty() { return false; }
+        let mut released_player = false;
+        self.contracts.retain(|person, id| {
+            let ended = !self.bookings.contains_key(person)
+                && opening.manager_job(id).or_else(|| opening.job(id))
+                    .is_some_and(|job| closed.contains(job.employer.as_str()));
+            if ended && person == player { released_player = true; }
+            !ended
+        });
+        released_player
+    }
+
     pub(crate) fn booked_workers(&self) -> impl Iterator<Item = &String> { self.bookings.keys() }
 
     pub(crate) fn remove_actor(&mut self, actor: &str) {

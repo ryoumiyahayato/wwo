@@ -1470,6 +1470,17 @@ impl Ledger {
         Ok(ledger)
     }
 
+    /// An investor association and its licensed bank can coexist. Equity
+    /// belongs to the funded association, never to depositors of its bank.
+    pub(crate) fn equity_account(&self, owner: &str) -> Option<Balance<'_>> {
+        if owner.starts_with("organization:") {
+            if let Ok(org) = OrgId::new(owner) {
+                if let Some(fund) = self.org_fund(&org) { return Some(fund); }
+            }
+        }
+        self.default_account(owner)
+    }
+
     pub fn default_account(&self, owner: &str) -> Option<Balance<'_>> {
         self.account_for(owner, CURRENCY)
     }
