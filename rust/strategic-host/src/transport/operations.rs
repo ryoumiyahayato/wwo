@@ -70,7 +70,7 @@ impl Plan {
         self.windows.last().map_or(self.departure, |window| window.ends)
     }
 
-    fn leg_fare(&self, index: usize) -> i64 {
+    pub(crate) fn leg_fare(&self, index: usize) -> i64 {
         let leg = &self.route.legs[index];
         let base = i64::from(leg.profile.cost_units) * i64::from(self.load);
         let ready = if index == 0 { self.departure } else { self.windows[index - 1].ends };
@@ -725,7 +725,7 @@ impl Operations {
     }
 
     fn expandable(edge: &super::TransportSegment) -> bool {
-        matches!(edge.mode, TransportMode::Rail | TransportMode::PortTransfer)
+        matches!(edge.mode, TransportMode::Rail | TransportMode::PortTransfer | TransportMode::InlandWaterway)
     }
 
     fn accepts_installed_profile(&self, edge: &super::TransportSegment, leg: &RouteLeg) -> bool {
@@ -739,7 +739,7 @@ impl Operations {
     pub(crate) fn expanded_capacity(&self, id: &str, increase: u32) -> io::Result<u32> {
         let edge = self.network.segment(id).ok_or_else(|| invalid("扩建线路不存在。"))?;
         if !Self::expandable(edge) || self.network.catalogue.retired_access.contains(&edge.id) || increase == 0 {
-            return Err(invalid("只有在用铁路线和港口装卸线可增加安装运力。"));
+            return Err(invalid("只有在用铁路、内河航道和港口装卸线可增加安装运力。"));
         }
         if self.berth_edges.get(&self.network.segment_ids[id])
             .is_some_and(|key| self.berth_pools[key].slots == u32::MAX)

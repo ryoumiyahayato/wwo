@@ -40,6 +40,10 @@ pub struct CommercialBank {
     pub interest_received: i64,
     #[serde(default, skip_serializing_if = "zero_fee")]
     pub remittance_fees: i64,
+    #[serde(default, skip_serializing_if = "zero_fee")]
+    pub(super) corridor_face:i64,
+    #[serde(default, skip_serializing_if = "zero_fee")]
+    pub(super) closed_corridor_coupons:i64,
     pub principal_written_off: i64,
     pub deposits: BTreeMap<String, i64>,
     pub withdrawal_requests: BTreeMap<String, i64>,
@@ -477,7 +481,7 @@ impl PrivateCredit {
         if !policy.valid() || self.banks.contains_key(org) { return Err(invalid("invalid or duplicate commercial bank")); }
         let account = ledger.open_private_bank(org)?;
         self.banks.insert(org.into(), CommercialBank { organization: org.into(), account, policy, capital_paid: 0,
-            interest_received: 0, remittance_fees: 0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
+            interest_received: 0, remittance_fees: 0, corridor_face:0, closed_corridor_coupons:0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
             withdrawal_batch: 0,
             deposit_haircuts: 0, deposit_haircut_claims: BTreeMap::new(), equity_returned: 0,
             status: BankStatus::Operating, ever_in_crisis: false });

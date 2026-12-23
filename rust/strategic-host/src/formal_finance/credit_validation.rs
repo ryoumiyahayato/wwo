@@ -89,9 +89,21 @@ impl InitialWorld {
                 .chain(credit.retrofit_loans().filter(|l| l.lender == *id).map(|l| i128::from(l.written_off()))).sum();
             let expected_reserve = if bank.status == BankStatus::Closed { 0 } else { bank.reserve_commitment().min(cash.cash) };
             let interest = credit.loan_carry.get(id).map_or(0, |c| i128::from(c.interest));
-            if net + interest != i128::from(cash.cash) || cash.reserved != expected_reserve
+            let mut coupons=i128::from(bank.closed_corridor_coupons);
+            let mut face=0_i128;
+            for order in self.finance.bonds.values().filter(|s|s.order.investor==*id) {
+                let debt=self.finance.debts.get(&format!("bond:{}",order.order.id)).ok_or_else(||invalid("承销债券缺少还款账。"))?;
+                if debt.creditor_account!=bank.account {continue;}
+                let paid=debt.paid;
+                let registered=self.finance.works.values().any(|w|w.subscribed.get(&order.order.id)==Some(id) && w.government==order.order.government);
+                if !registered {return Err(invalid("线路承销没有对应的工程。"));}
+                coupons+=i128::from(paid.interest);
+                face+=i128::from(order.order.principal-paid.principal);
+            }
+            if !(0..=MAX_AMOUNT).contains(&bank.corridor_face) || face!=i128::from(bank.corridor_face) || !(0..=MAX_AMOUNT).contains(&bank.closed_corridor_coupons)
+                || net + interest + coupons - face != i128::from(cash.cash) || cash.reserved != expected_reserve
                 || i128::from(bank.capital_paid) != inflow("bank_capital") + inflow("bank_rescue")
-                || i128::from(bank.interest_received) != interest + inflow("private_loan_interest") + inflow("bill_discount_interest")
+                || i128::from(bank.interest_received) != interest + coupons + inflow("private_loan_interest") + inflow("bill_discount_interest")
                 || i128::from(bank.remittance_fees) != inflow("fx_fee")
                 || i128::from(bank.principal_written_off) != loss
                 || i128::from(bank.equity_returned) != outflow("bank_equity_return")

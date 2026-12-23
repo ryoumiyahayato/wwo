@@ -13,6 +13,8 @@ const BP: i64 = 10_000;
 
 #[path = "formal_currency/banknotes.rs"]
 pub mod banknotes;
+#[path = "formal_finance/corridor_works.rs"]
+pub mod corridor_works;
 #[path = "formal_finance/private_credit.rs"]
 pub mod private_credit;
 #[path = "formal_finance/retrofit_loan.rs"]
@@ -172,6 +174,8 @@ pub(super) struct Finance {
     // One close per economic unit and dependent treasury, never one row per day.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     imperial_closes: BTreeMap<String, BTreeMap<String, ImperialClose>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    works: BTreeMap<String, corridor_works::CorridorWork>,
     rates: BTreeMap<String, TaxRates>,
     bonds: BTreeMap<String, IssuedBond>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -204,6 +208,7 @@ impl Default for Finance {
             auctions: Default::default(),
             weekly_shortages: None,
             imperial_closes: BTreeMap::new(),
+            works: BTreeMap::new(),
             rates: BTreeMap::new(),
             bonds: BTreeMap::new(),
             past_defaults: BTreeMap::new(),
@@ -451,8 +456,10 @@ impl BondOrder {
         {
             return Err(invalid("invalid government bond terms"));
         }
-        let investor = ledger
-            .bond_investor(&self.investor)
+        let investor = if self.purpose==BondPurpose::Construction && self.id.starts_with("corridor_"){
+            crate::formal_bootstrap::market_party::OrgId::new(&self.investor).ok().and_then(|id|ledger.org_account(&id))
+                .filter(|a|ledger.is_corridor_bank(a.account_id))
+        } else {ledger.bond_investor(&self.investor)}
             .ok_or_else(|| invalid("unknown bond investor"))?;
         Ok(Debt {
             government: self.government.clone(),
@@ -559,7 +566,11 @@ impl Finance {
                 return true;
             }
             if let Some(id) = reference.strip_prefix("bond:") {
-                self.bonds.remove(id);
+                if let Some(issued)=self.bonds.remove(id) {
+                    if let Some(bank)=self.private_credit.banks.get_mut(&issued.order.investor).filter(|b|b.account==debt.creditor_account) {
+                        bank.closed_corridor_coupons+=debt.paid.interest;
+                    }
+                }
             } else {
                 let term = self.peace_terms.as_mut().expect("live peace terms").remove(reference)
                     .expect("a reparation debt has signed terms");
@@ -633,6 +644,7 @@ impl InitialWorld {
     }
 
     pub fn issue_government_bond(&mut self, order: BondOrder) -> io::Result<()> {
+        if order.id.starts_with("corridor_") { return Err(invalid("银行承销须按已批准的工程额度办理。")); }
         if let Some(issued) = self.finance.bonds.get(&order.id) {
             return if issued.order == order {
                 Ok(())
@@ -739,18 +751,30 @@ impl InitialWorld {
         for (issuer, amount) in dues {
             self.finance_shortfall(&issuer, amount, minute, "debt", false)?;
         }
+        // Held right-of-way proceeds are released only at the exact named bond,
+        // never used to fund another creditor's earlier place in the payment order.
+        let secured=self.finance.works.iter().flat_map(|(edge,w)|w.earmarked.iter()
+            .map(move |(id,&n)|(format!("bond:{id}"),(edge.clone(),id.clone(),n)))).collect::<BTreeMap<_,_>>();
         let mut defaults = Vec::new();
+        let mut repaid_banks = BTreeSet::new();
         for (reference, debt) in &mut self.finance.debts {
             if !debt.late(day) {
                 continue;
             }
             let due = debt.due(day);
+            if let Some((edge,id,n))=secured.get(reference) {
+                self.ledger.release(&format!("corridor-lien:{id}"),*n)?;
+                self.finance.works.get_mut(edge).unwrap().earmarked.remove(id);
+            }
             let mut cash = self.ledger.default_account(&debt.government).map_or(0, |a| a.available);
             for (kind, outstanding) in [
                 ("bond_interest", due.interest - debt.paid.interest),
                 (debt.principal_kind(), due.principal - debt.paid.principal),
             ] {
-                let amount = outstanding.min(cash);
+                let bank=self.finance.bonds.get(reference.strip_prefix("bond:").unwrap_or(""))
+                    .and_then(|issued|self.finance.private_credit.banks.get_mut(&issued.order.investor)).filter(|b|b.account==debt.creditor_account);
+                let room=bank.as_ref().map_or(MAX_AMOUNT,|b|self.ledger.room_for_receipt(&b.account).unwrap_or(0));
+                let amount=outstanding.min(cash).min(room).min(bank.as_ref().map_or(MAX_AMOUNT,|b| if kind=="bond_interest" {MAX_AMOUNT-b.interest_received} else {b.corridor_face}));
                 if amount == 0 {
                     continue;
                 }
@@ -767,6 +791,10 @@ impl InitialWorld {
                     kind,
                     reference,
                 )?;
+                if let Some(bank)=bank {
+                    repaid_banks.insert(bank.organization.clone());
+                    if kind=="bond_interest" { bank.interest_received+=amount; } else { bank.corridor_face-=amount; }
+                }
                 if kind == "bond_interest" {
                     debt.paid.interest += amount;
                 } else {
@@ -778,6 +806,9 @@ impl InitialWorld {
                 debt.defaulted = true;
                 defaults.push((debt.government.clone(), reference.clone()));
             }
+        }
+        for bank in repaid_banks {
+            self.finance.private_credit.update_reserve(&mut self.ledger,&bank)?;
         }
         for (government, reference) in defaults {
             self.report_sovereign_default(&government, &reference, minute);
@@ -812,6 +843,7 @@ impl InitialWorld {
                 }
             }
         }
+        self.validate_corridor_works(&book.works)?;
         book.government_stores_milli = self.restore_government_stores()?;
         if book.weekly_shortages.as_ref().is_some_and(|review| !review.valid(self)) {
             return Err(invalid("invalid weekly industrial credit observation"));

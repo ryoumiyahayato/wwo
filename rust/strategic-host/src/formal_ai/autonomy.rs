@@ -74,7 +74,7 @@ impl InitialWorld {
         }).collect();
         let now = self.clock.snapshot().total_minutes;
         let candidates: Vec<_> = self.transport.network().segments().filter_map(|edge| {
-            if edge.prototype_only || !matches!(edge.mode, TransportMode::Rail | TransportMode::PortTransfer) {
+            if edge.prototype_only || !matches!(edge.mode, TransportMode::Rail | TransportMode::PortTransfer | TransportMode::InlandWaterway) {
                 return None;
             }
             let access = self.transport.network().availability(&edge.id)?;
@@ -85,7 +85,8 @@ impl InitialWorld {
             // At most two autonomous improvements per physical segment.
             if stages >= 2 { return None; }
             let &(owner, actor) = [&edge.from, &edge.to].into_iter().find_map(|place|
-                carriers.get(place).and_then(|account| owners.get(account.as_str())))?;
+                carriers.get(place).or_else(||self.transport.network().segment(&format!("transfer:{place}")).and_then(|e|carriers.get(&e.from)))
+                    .and_then(|account| owners.get(account.as_str())))?;
             let available = |from: &str| self.transport.service_capacity(&edge.id, from).map(|c|
                 c.line_limit.saturating_sub(c.line_used)
                     .min(c.service_limit.saturating_sub(c.service_used))
@@ -113,9 +114,12 @@ impl InitialWorld {
             let required = if mode == TransportMode::Rail { "railway_equipment" } else { "cement" };
             let project = format!("ai-expansion-{:016x}-{stage}", project_key(&edge));
             let inputs = [(required, amount), ("steel", amount / 2)];
-            match self.commission_logistics_capacity(&project, &edge, &owner, &actor, slots, &inputs) {
+            let result = if matches!(mode, TransportMode::Rail | TransportMode::InlandWaterway) {
+                self.propose_carrier_works(&edge, &owner, &actor, slots)
+            } else { self.commission_logistics_capacity(&project, &edge, &owner, &actor, slots, &inputs) };
+            match result {
                 Ok(()) => { committed.insert(owner); },
-                Err(error) if declined(&error) => {},
+                Err(error) if declined(&error) || error.kind()==io::ErrorKind::WouldBlock => {},
                 Err(error) => return Err(error),
             }
         }

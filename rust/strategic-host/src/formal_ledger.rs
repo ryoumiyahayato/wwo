@@ -406,6 +406,8 @@ impl Ledger {
         self.open_special_org_account(&org, "commercial_bank")
     }
 
+    pub(crate) fn is_corridor_bank(&self,id:&str)->bool {self.accounts.get(id).is_some_and(|a|a.role=="commercial_bank")}
+
     pub(crate) fn private_bank_owners(&self) -> impl Iterator<Item = &str> {
         self.accounts.values().filter(|a| a.role == "commercial_bank").map(|a| a.owner.as_str())
     }
@@ -872,6 +874,10 @@ impl Ledger {
             .fold(0_i64, |sum, r| sum.saturating_add(r.amount))
     }
 
+    pub(crate) fn room_for_receipt(&self, account: &str) -> Option<i64> {
+        self.accounts.get(account).map(|a| MAX_AMOUNT - a.balance)
+    }
+
     pub(crate) fn market_cash(&self, market: &str) -> i64 {
         self.accounts.get(&Self::market_account_id(market))
             .filter(|a| a.owner == market && a.role == MARKET_ROLE)
@@ -1070,6 +1076,20 @@ impl Ledger {
 
     /// A bank can only refresh a reserve if it owns the entire old hold.
     /// Check before a principal/interest batch, not after posting the cash.
+    pub(crate) fn add_corridor_security(&mut self,id:&str,account:&str,amount:i64)->io::Result<()> {
+        let current=self.regional.as_ref().and_then(|r|r.reservations.get(id));
+        if current.is_none(){return self.reserve(id,account,amount)}
+        let old=current.unwrap();
+        let row=self.accounts.get(account).ok_or_else(||invalid("线路抵押收款账户缺失。"))?;
+        if old.account_id!=account || amount<=0 || amount>row.balance-row.reserved {return Err(invalid("线路抵押收款不足。"));}
+        self.regional.as_mut().unwrap().reservations.get_mut(id).unwrap().amount+=amount;
+        self.accounts.get_mut(account).unwrap().reserved+=amount;
+        Ok(())
+    }
+    pub(crate) fn corridor_payroll_reserved(&self, id:&str, account:&str, amount:i64)->bool {
+        self.regional.as_ref().and_then(|r|r.reservations.get(id)).map_or(amount==0,|h|h.account_id==account && h.amount==amount)
+    }
+
     pub(crate) fn can_refresh_reserve(&self, id: &str, account: &str) -> bool {
         let (Some(regional), Some(row)) = (&self.regional, self.accounts.get(account)) else { return false };
         match regional.reservations.get(id) {
