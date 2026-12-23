@@ -469,6 +469,12 @@ impl InitialWorld {
         let banks: Vec<_> = self.finance.private_credit.banks.keys().cloned().collect();
         for bank in banks { self.finance.private_credit.settle_withdrawals(&mut self.ledger, &bank, day)?; }
         self.review_factory_defaults(day)?;
+        let closed = self.finance.private_credit.sites.values().filter(|site|
+            matches!(site.status, EnterpriseStatus::Administration | EnterpriseStatus::Liquidating
+                | EnterpriseStatus::Closed)).map(|site| site.firm.as_str()).collect();
+        if self.work.release_insolvent_jobs(&self.work_opening, &closed, &self.player) {
+            self.travel.disable_commute();
+        }
         self.service_funded_loans(day)?;
         self.publish_liquidity_notices();
         self.finance.private_credit.sweep_resolved_estates(&mut self.ledger, day)?;

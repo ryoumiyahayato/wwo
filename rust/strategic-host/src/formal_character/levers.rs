@@ -253,6 +253,8 @@ pub fn rough_bar_fraction(value: i16, exact: bool) -> f32 {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct CharacterEngineState {
+    #[serde(default, skip_serializing_if = "super::career::PlayerCareer::is_empty")]
+    pub career: super::career::PlayerCareer,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub player_tags: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -341,7 +343,7 @@ pub struct ReducerPlan {
 
 impl CharacterEngineState {
     pub fn is_empty(&self) -> bool {
-        self.player_tags.is_empty()
+        self.career.is_empty() && self.player_tags.is_empty()
             && self.starter.is_none()
             && self.starter_referral_uses == 0
             && self.referral_orgs.is_empty()
@@ -369,6 +371,7 @@ impl CharacterEngineState {
         equity_org: Option<String>,
         leverage_target: Option<String>,
     ) {
+        self.career = Default::default();
         self.player_tags = config.build_player_tags();
         self.starter = Some(config.starter);
         self.starter_referral_uses = u8::from(config.starter == StarterItem::Referral);

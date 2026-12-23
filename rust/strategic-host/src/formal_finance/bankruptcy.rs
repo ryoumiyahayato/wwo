@@ -276,7 +276,7 @@ impl PrivateCredit {
         let balance = row.balance(ledger).unwrap();
         let cash = balance.cash;
         let winding = row.status == BankStatus::WindingDown;
-        let outstanding = self.loans.values().any(|l| l.order.lender == bank && !l.closed)
+        let outstanding = row.corridor_face > 0 || self.loans.values().any(|l| l.order.lender == bank && !l.closed)
             || self.clearings.values().any(|c| c.unmatured_for(bank));
         if winding && outstanding { return self.update_reserve(ledger, bank); }
         let claims = if winding { row.deposits.clone() } else { row.withdrawal_requests.clone() };

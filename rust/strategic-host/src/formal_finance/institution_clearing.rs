@@ -131,6 +131,11 @@ impl InitialWorld {
         let opened=self.clock.snapshot().total_minutes;
         let c=Contract::Draft {bank:bank.into(),from:from.clone(),to,face,term,rate,opened,collected:None};
         let rows=c.flows(id,&account)?;
+        let institution = &self.finance.private_credit.banks[bank];
+        if institution.balance(&self.ledger).is_none_or(|cash|
+            rows.first().is_none_or(|advance| advance.amount > institution.cash_for_new_risk(cash.available))) {
+            return Err(invalid("discount exceeds usable bank reserve"));
+        }
         self.ledger.buy_covered_draft(id,&from,face,&leg(&rows[0]),opened)?;
         self.post_institution(id,bank,c,rows)
     }

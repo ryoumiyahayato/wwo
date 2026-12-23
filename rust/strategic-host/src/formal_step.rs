@@ -565,6 +565,7 @@ impl InitialWorld {
             };
             (person.as_str(), rest)
         }).collect();
+        let player_worked = work.contains_key(&self.player);
         let activity = DayActivity {
             work, lesson, injury,
             nutrition: None,
@@ -602,6 +603,7 @@ impl InitialWorld {
         mark("technology_diffusion");
         let mut local = self.local_economic_inputs(&managed);
         self.prepare_mineral_shifts(boundary.current_day(), &mut local)?;
+        self.settle_corridor_works(boundary.current_day(), minute, &mut local)?;
         let carriers=self.bulk_carriers();
         self.macro_economy.collect_short_legs(minute,&mut local,&mut self.ledger,&carriers)?;
         mark("local_economic_inputs");
@@ -640,6 +642,7 @@ impl InitialWorld {
         self.settle_production_methods()?;
         self.recover_character_exposure();
         self.settle_character_engine_day();
+        self.settle_player_career_day(day, player_worked)?;
         self.settle_will_succession()?;
         self.expire_diplomacy_day();
         mark("research_succession");

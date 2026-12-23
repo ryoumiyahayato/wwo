@@ -670,6 +670,7 @@ impl InitialWorld {
                             self.clock.snapshot().total_minutes, "freight", &reference)?;
                     }
                 }
+                self.settle_pledged_carrier_fare(reservation_id)?;
                 FreightState::Delivered {
                     destination: place.clone(),
                 }

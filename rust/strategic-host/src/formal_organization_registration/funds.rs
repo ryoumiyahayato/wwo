@@ -240,7 +240,8 @@ impl CapitalTransfer {
 
 impl InitialWorld {
     pub(super) fn has_organization_capital(&self, id: &str) -> bool {
-        self.organization_members.capital_positions.keys().any(|firm| self.organization_capital(id, firm) != 0)
+        self.enterprises.equity.values().any(|e| e.shares.get(id).is_some_and(|n| *n > 0))
+            || self.organization_members.capital_positions.keys().any(|firm| self.organization_capital(id, firm) != 0)
             || self.organization_members.capital_transfers.iter().any(|row| row.trade.buyer == id
             && self.organization_capital(id, &row.trade.enterprise) != 0)
     }

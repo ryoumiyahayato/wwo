@@ -2,6 +2,7 @@ use crate::calendar::year_start_day;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, fs, io, path::Path};
 
+pub mod career;
 pub(crate) mod decisions;
 pub mod growth;
 pub mod levers;

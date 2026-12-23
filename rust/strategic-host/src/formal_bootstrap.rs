@@ -17,6 +17,8 @@ use crate::{
 };
 #[path = "formal_finance.rs"]
 pub mod finance;
+#[path = "formal_character/career_host.rs"]
+mod player_career;
 mod estate;
 #[path = "formal_technology_v2.rs"]
 mod technology_v2;
@@ -799,7 +801,7 @@ impl InitialWorld {
     }
 
     pub fn can_book_work(&self) -> bool {
-        !self.character_action_busy(&self.player) && self.eligible_for_civil_work(&self.player) && !self.on_regime_strike(&self.player) && self.player_day.booking.is_none()
+        !self.player_work_interrupted() && !self.character_action_busy(&self.player) && self.eligible_for_civil_work(&self.player) && !self.on_regime_strike(&self.player) && self.player_day.booking.is_none()
             && self.work.contract(&self.work_opening, &self.player).is_some_and(|job| self.can_take_organization_job(&self.player, job))
             && self.work.can_book(&self.work_opening, &self.player, self.player_current_place(), self.clock)
     }
@@ -809,6 +811,7 @@ impl InitialWorld {
     }
 
     pub fn book_work_as(&mut self, person: &str) -> io::Result<()> {
+        if person == self.player && self.player_work_interrupted() { return Err(invalid("当地战事阻断开工。")); }
         if self.character_action_busy(person) { return Err(invalid("人物正在进行主动行动。")); }
         if self.on_regime_strike(person) { return Err(invalid("人物正在罢工，不能登记新班次。")); }
         if !self.work.contract(&self.work_opening, person).is_some_and(|job| self.can_take_organization_job(person, job)) {
@@ -1636,36 +1639,7 @@ impl InitialWorld {
             .brokered_pairs
             .retain(|(_, _, until)| *until > day);
 
-        // Real ledger-conserved equity dividend every 7 days.
-        if self.character_engine.starter == Some(formal_character::StarterItem::Equity)
-            && day >= self.character_engine.last_dividend_day.saturating_add(7)
-        {
-            if let Some(org_id) = self.character_engine.starter_equity_org.clone() {
-                if let (Some((from, avail)), Some(to)) = (
-                    self.org_ledger_account(&org_id),
-                    self.ledger.default_account(&self.player).map(|b| b.account_id.to_owned()),
-                ) {
-                    if from != to && avail >= 1000 {
-                        let payout = ((avail - 800)
-                            * i64::from(self.character_engine.starter_equity_share_bps)
-                            / 10_000)
-                            .clamp(1, 30);
-                        let minute = self.clock.snapshot().total_minutes;
-                        let tx_id = format!("char_equity_div:{org_id}:{day}");
-                        if self.ledger.transfer(&tx_id, &from, &to, payout, minute, "dividend", &org_id).is_ok() {
-                            self.character_engine.last_dividend_day = day;
-                            formal_character::growth::push_short_notice(
-                                &mut self.character_engine.notices,
-                                day,
-                                format!("股权实账分红 +{payout} 生丁"),
-                            );
-                        }
-                    } else {
-                        self.character_engine.last_dividend_day = day;
-                    }
-                }
-            }
-        }
+
     }
 
     fn place_polity_id(&self, place: &str) -> Option<&str> {

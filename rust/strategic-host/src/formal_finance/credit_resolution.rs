@@ -243,7 +243,7 @@ impl InitialWorld {
             self.estates.vest_holders(&mut current, self.clock.snapshot().total_minutes)?;
             if current != self.historical_estate_equity(id)?
                 || !shares.is_empty() && (shares.values().map(|n| u32::from(*n)).sum::<u32>() != 10_000
-                    || shares.values().any(|n| *n == 0) || shares.keys().any(|p| self.ledger.default_account(p).is_none()))
+                    || shares.values().any(|n| *n == 0) || shares.keys().any(|p| self.ledger.equity_account(p).is_none()))
                 || [case.equity_returned, case.unclaimed_equity].iter().any(|n| !(0..=MAX_AMOUNT).contains(n))
                 || !(0..=case.workers_at_filing).contains(&case.controlled_workers_released)
                 || case.legacy_resolved_day.is_some_and(|d| d < case.opened_day || d > day || case.acquirer.is_some())
@@ -254,7 +254,7 @@ impl InitialWorld {
             let from = self.ledger.default_account(&credit.sites[id].firm).unwrap().account_id;
             let escrow_owner = format!("firm:estate_equity:{id}");
             let escrow = format!("account:estate_equity:{id}");
-            let recipients: BTreeSet<_> = shares.keys().map(|p| self.ledger.default_account(p).unwrap().account_id).collect();
+            let recipients: BTreeSet<_> = shares.keys().map(|p| self.ledger.equity_account(p).unwrap().account_id).collect();
             let mut named = 0i128;
             let mut unclaimed = 0i128;
             for flow in credit.flows.values().filter(|f| f.kind == "estate_equity_return" && f.reference == *id && f.minute / MINUTES_PER_DAY >= case.opened_day) {
@@ -310,7 +310,7 @@ impl PrivateCredit {
             let mut allocations = Vec::new();
             let mut assigned = 0;
             for (owner, bp) in shares {
-                let account = ledger.default_account(owner).ok_or_else(|| invalid("estate shareholder has no account"))?.account_id.to_owned();
+                let account = ledger.equity_account(owner).ok_or_else(|| invalid("estate shareholder has no account"))?.account_id.to_owned();
                 let value = i128::from(amount) * i128::from(*bp);
                 let base = (value / 10_000) as i64;
                 assigned += base;

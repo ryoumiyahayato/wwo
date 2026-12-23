@@ -377,7 +377,7 @@ impl InitialWorld {
         for (_, n, _) in allocations.iter_mut().take(remainder as usize) { *n += 1; }
         let id = self.character_actions.sequence.checked_add(1).filter(|&n| n <= MAX_AMOUNT as u64).ok_or_else(|| invalid("sequence exhausted"))?;
         let accounts: Vec<_> = allocations.iter().filter(|(_, n, _)| *n > 0).map(|(person, n, _)|
-            (format!("character-dividend:{id}:{person}"), self.ledger.default_account(person).unwrap().account_id.to_owned(), *n)).collect();
+            (format!("character-dividend:{id}:{person}"), self.ledger.equity_account(person).unwrap().account_id.to_owned(), *n)).collect();
         let legs: Vec<_> = accounts.iter().map(|(ref_id, to, n)| PaymentLeg { id: ref_id, from: &from, to, amount: *n, kind: "dividend", reference: organization }).collect();
         self.ledger.batch_payment(&format!("character-dividend:{id}"), &legs, self.clock.snapshot().total_minutes, &BTreeMap::new())?;
         self.character_actions.sequence = id;
