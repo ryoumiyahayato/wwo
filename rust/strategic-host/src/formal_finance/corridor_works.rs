@@ -37,7 +37,7 @@ impl CorridorWork {
 }
 
 impl InitialWorld {
-    fn works_district(&self, place:&str) -> Option<AdminId> {
+    pub(super) fn works_district(&self, place:&str) -> Option<AdminId> {
         self.administrative_opening.places.get(place).copied().or_else(||
             self.administrative_opening.district_at(self.transport.network().node_coordinates(place)?))
     }
@@ -104,11 +104,13 @@ impl InitialWorld {
         let mut gap=total-own;
         let mut tranches=Vec::new();
         if gap>0 {
+            let freeze_foreign=self.foreign_subscription_suspended(&row.government);
+            let coupon=self.sovereign_coupon(&row.government,gap,90,100);
             let mut books=self.finance.private_credit.banks.values().filter_map(|bank|{
                 if bank.status!=BankStatus::Operating || self.player_directs(&bank.organization) {return None}
                 let district=self.works_district(&self.organization(&bank.organization)?.place)?;
                 let issuer=self.fiscal_district_owner(district)?;
-                if issuer!=row.government && !self.corridor_commercial_access(&row.government,issuer) {return None}
+                if issuer!=row.government && (freeze_foreign || !self.corridor_commercial_access(&row.government,issuer)) {return None}
                 let cash=bank.balance(&self.ledger)?;
                 // Single-government exposure across every open concession. Do not extend deposit reserves.
                 let outstanding=self.government_bonds(&row.government).filter(|b|b.investor==bank.organization)
@@ -123,7 +125,7 @@ impl InitialWorld {
                 let id=format!("corridor_{}_{}",row.serial,tranches.len()+1);
                 row.subscribed.insert(id.clone(),bank.clone());
                 tranches.push(BondOrder{id,government:row.government.clone(),investor:bank,purpose:BondPurpose::Construction,
-                    principal:n,coupon_bp:if foreign{150}else{100},period_days:90,periods:8});
+                    principal:n,coupon_bp:if foreign{coupon.saturating_add(50).min(10_000)}else{coupon},period_days:90,periods:8});
                 gap-=n;
             }
         }

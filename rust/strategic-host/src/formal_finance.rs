@@ -15,6 +15,8 @@ const BP: i64 = 10_000;
 pub mod banknotes;
 #[path = "formal_finance/corridor_works.rs"]
 pub mod corridor_works;
+#[path = "formal_finance/sovereign_spread.rs"]
+mod sovereign_spread;
 #[path = "formal_finance/private_credit.rs"]
 pub mod private_credit;
 #[path = "formal_finance/retrofit_loan.rs"]
@@ -176,6 +178,8 @@ pub(super) struct Finance {
     imperial_closes: BTreeMap<String, BTreeMap<String, ImperialClose>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     works: BTreeMap<String, corridor_works::CorridorWork>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    customs_pledges: BTreeMap<String, sovereign_spread::CustomsPledge>,
     rates: BTreeMap<String, TaxRates>,
     bonds: BTreeMap<String, IssuedBond>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -209,6 +213,7 @@ impl Default for Finance {
             weekly_shortages: None,
             imperial_closes: BTreeMap::new(),
             works: BTreeMap::new(),
+            customs_pledges: BTreeMap::new(),
             rates: BTreeMap::new(),
             bonds: BTreeMap::new(),
             past_defaults: BTreeMap::new(),
@@ -566,6 +571,9 @@ impl Finance {
                 return true;
             }
             if let Some(id) = reference.strip_prefix("bond:") {
+                if self.customs_pledges.get(&debt.government).is_some_and(|p|p.bond==id) {
+                    self.customs_pledges.remove(&debt.government);
+                }
                 if let Some(issued)=self.bonds.remove(id) {
                     if let Some(bank)=self.private_credit.banks.get_mut(&issued.order.investor).filter(|b|b.account==debt.creditor_account) {
                         bank.closed_corridor_coupons+=debt.paid.interest;
@@ -656,6 +664,7 @@ impl InitialWorld {
             return Err(invalid("inactive bond party"));
         }
         let minute = self.clock.snapshot().total_minutes;
+        self.check_foreign_subscription(&order)?;
         let debt = order.debt(minute, &self.ledger)?;
         if self.ledger.bond_investor(&order.investor).unwrap().available < order.principal {
             return Err(invalid("insufficient unreserved subscription funds"));
@@ -762,6 +771,9 @@ impl InitialWorld {
                 continue;
             }
             let due = debt.due(day);
+            if let Some(id)=reference.strip_prefix("bond:") {
+                Finance::release_customs_lien(&mut self.finance.customs_pledges,&mut self.ledger,&debt.government,id)?;
+            }
             if let Some((edge,id,n))=secured.get(reference) {
                 self.ledger.release(&format!("corridor-lien:{id}"),*n)?;
                 self.finance.works.get_mut(edge).unwrap().earmarked.remove(id);
@@ -1015,6 +1027,7 @@ impl InitialWorld {
             debt.defaulted |= debt.arrears(self.clock.current_day());
             debt.begin_workout(self.clock.current_day());
         }
+        self.validate_customs_pledges(&book)?;
         book.peace_terms = Some(peace);
         self.finance = book;
         self.restore_banknotes()?;
@@ -1257,6 +1270,7 @@ impl InitialWorld {
         // share and no centime can be charged to a sibling budget or reserve.
         let paid = self.finance.trade_ledger(&mut self.ledger)?.settle_import_duty(id, payer, unit, &dues, now)?;
         assert_eq!(paid, dues);
+        for (government, cents) in &paid { self.earmark_customs_income(government, *cents)?; }
         self.macro_economy.credit_import_duty_revenue(unit, duty);
         Ok(duty)
     }
@@ -1292,6 +1306,7 @@ impl InitialWorld {
 
     pub(super) fn settle_customs(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
+        let mut receipts = BTreeMap::<String, i64>::new();
         for (unit, claims) in &mut self.finance.customs_due {
             for (government, due) in claims.iter_mut() {
                 if self
@@ -1307,11 +1322,15 @@ impl InitialWorld {
                     self.macro_economy
                         .remit_tax(unit, &mut self.ledger, &treasury, day, paid, true)?;
                     *due -= paid;
+                    if self.finance.customs_pledges.contains_key(government) {
+                        *receipts.entry(government.clone()).or_default() += paid;
+                    }
                 }
             }
             claims.retain(|_, due| *due > 0);
         }
         self.finance.customs_due.retain(|_, claims| !claims.is_empty());
+        for (government, cents) in receipts { self.earmark_customs_income(&government, cents)?; }
         Ok(())
     }
 }

@@ -126,6 +126,7 @@ pub struct TradeRestrictions {
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum DiplomaticAction {
     SetRelation { score: i16 },
+    PledgeCustoms { bond: String, share_bp: u16 },
     Conclude { treaty: TreatyKind, until_day: Option<u32> },
     Terminate { treaty: TreatyKind },
     OpenCrisis { until_day: u32 },
@@ -254,6 +255,8 @@ impl BilateralRelation {
     fn apply(&mut self, order: &DiplomaticOrder, day: i64) -> io::Result<()> {
         use DiplomaticAction::*;
         match &order.decision {
+            PledgeCustoms {bond, share_bp} if self.conflict != Conflict::War && local_id(bond)
+                && bond.len()<=200 && (1..=10_000).contains(share_bp) => {},
             SetRelation { score } if (-100..=100).contains(score) => self.score = *score,
             Conclude { treaty, until_day } => {
                 if elapsed(*until_day, day) || self.treaty_index(*treaty, &order.issuer).is_some()
@@ -551,7 +554,8 @@ impl ProposalAssessment {
     pub fn accepts_choices(&self, order: &DiplomaticOrder, choices: Choices) -> bool {
         // Cessions and payments require the issuer's offered material term,
         // even when the remaining terms clear the threshold.
-        if order.missing_cession(choices)
+        if matches!(order.decision,DiplomaticAction::PledgeCustoms{..}) && choices[ChipKind::Material.index()] != Some(Pan::Left)
+            || order.missing_cession(choices)
             || ((order.lump_sum().is_some() || order.installments().is_some())
                 && choices[ChipKind::Material.index()] != Some(Pan::Left))
         {
@@ -625,7 +629,10 @@ impl InitialWorld {
         let pair = self.bilateral_relation(&order.issuer, &order.counterparty)
             .ok_or_else(|| invalid("交涉双方须为有效政府"))?;
         self.diplomacy.next(order, self.clock.snapshot().total_minutes)?;
+        self.validate_customs_offer(order)?;
         let (material, promise, threshold, offer, pledge) = match &order.decision {
+            DiplomaticAction::PledgeCustoms { share_bp, .. } =>
+                (24., 26., 48., format!("留拨关税万分之{share_bp}"), "优先清偿到期外债"),
             DiplomaticAction::Armistice { .. } => (0., 30., 42., "维持现有边界".into(), "双方停止交战"),
             DiplomaticAction::MakePeace { cede }
             | DiplomaticAction::MakePeaceWithReparations { cede, .. }
@@ -842,6 +849,7 @@ impl InitialWorld {
         }
         let minute = self.clock.snapshot().total_minutes;
         let pair = self.diplomacy.next(&order, minute)?;
+        self.validate_customs_offer(&order)?;
         let territorial_events_before = self.territorial_events().len();
         let lump_payment = order.lump_sum().map(|amount| {
             let reference = format!("peace:{}", order.id);
@@ -871,6 +879,7 @@ impl InitialWorld {
             let to = self.ledger.treasury_account(&order.counterparty)?;
             self.ledger.transfer(id, &from, &to, *amount, minute, "war_reparations", reference)?;
         }
+        self.record_customs_offer(&order, minute, sequence);
         self.finance.record_peace(&order, minute, sequence);
         if let Some((_, reference, amount)) = lump_payment { self.finance.record_funded_peace(&reference, amount); }
         let trade_changed = matches!(order.decision,
