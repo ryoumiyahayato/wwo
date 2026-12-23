@@ -1,6 +1,6 @@
 //! Current district duties and living personnel in custody, not a second service roll.
 use super::*;
-use crate::{formal_service::DutyCondition, formal_population::ethos::SocialTraitAxis, formal_ledger::MAX_AMOUNT};
+use crate::{formal_service::DutyCondition, formal_population::ethos::{PopulationEthosState, SocialTraitAxis}, formal_ledger::MAX_AMOUNT};
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -191,6 +191,7 @@ impl InitialWorld {
         let mut requests = Vec::new();
         if let Some(book) = self.administrative_market_book() {
             let mut prices = BTreeMap::new();
+            let mut district_pools = None;
             let seized: BTreeSet<_> = self.dynamic_crisis_log().iter().filter_map(|r| {
                 let choice = r.choice.as_ref()?;
                 let super::super::dynamic_crises::Scope::District(id) = r.signal.scope else {return None};
@@ -206,10 +207,26 @@ impl InitialWorld {
                 let costly = *prices.entry(center).or_insert_with(||
                     self.macro_economy.crisis_food_metrics(center).1 >= 15_000);
                 if !fiscal && !taking && !costly {continue}
-                let mood = self.district_ethos_profile(id).map_or(false, |p|
+                // The book, residents and ethos stay fixed until the review ends.
+                // Project once on first demand, preserving district_resident_pools order.
+                let pools = district_pools.get_or_insert_with(|| {
+                    let mut rows = BTreeMap::<AdminId, Vec<_>>::new();
+                    for (pool, primary) in &book.pool_markets {
+                        let Some(total) = self.population.resident_pool(pool) else { continue };
+                        let profile = self.population.ethos().profile(pool);
+                        for (district, count) in book.district_resident_portions(
+                            pool, primary, total, self.population.named_in_pool(pool),
+                        ) {
+                            rows.entry(district).or_default().push((count, profile));
+                        }
+                    }
+                    rows
+                });
+                let Some(rows) = pools.get(&id) else { continue };
+                let mood = PopulationEthosState::weighted_profile(rows.iter().copied()).map_or(false, |p|
                     SocialTraitAxis::Radicalization.above_upper_band(p.axis(SocialTraitAxis::Radicalization)));
                 let pressure = 500 * (u16::from(fiscal) + 2*u16::from(taking) + u16::from(costly) + u16::from(mood));
-                let residents = self.district_population_summary(id).map_or(0, |s| s.residents);
+                let residents = rows.iter().map(|&(count, _)| count).sum::<u64>();
                 if residents == 0 {continue}
                 let required = u64::try_from((u128::from(residents) * u128::from(pressure)).div_ceil(10_000_000)).unwrap_or(u64::MAX);
                 let mut fed = 0u64; let mut present = 0u64; let mut incumbent = None;

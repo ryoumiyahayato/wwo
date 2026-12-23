@@ -30,6 +30,8 @@ use wwo_map_lab::{battlefield_terrain::BattlefieldTerrain, military_grid::Milita
 use wwo_map_lab::diagnostics::{self, Diagnostic, DiagnosticReport, Severity};
 
 pub(crate) enum HostEvent {
+    #[cfg(windows)]
+    WorldReady,
     FrameReady(Result<wgpu::SurfaceTexture,wgpu::SurfaceError>,Duration),
     Map(Completion),
     SurveyReady(Completion, Option<Box<crate::flag_territory::TerritoryFrames>>),
@@ -160,7 +162,7 @@ struct Host {
     opening_job:Option<native_start::OpeningJob>,
     debug:bool,perf_at:Instant,perf_frames:u32,perf:Diagnostics,
     population_debug:Option<pop_debug_ui::Panel>,
-    market_cache: pop_debug_ui::MarketCache,
+    dashboard_cache: pop_debug_ui::DashboardCache,
     published_desk: Option<(formal_ui::gameplay::Drawer, [u32; 2], Vec<(crate::overlay::Mesh, ui::Ink)>, Vec<ui::Hit>)>,
     screenshot:Option<PathBuf>,screenshot_status:Option<(Instant,String)>,
     last_frame_start:Instant,last_activity:Instant,jump_started:Option<Instant>,
@@ -407,13 +409,15 @@ impl Host {
             bridge_wait:Instant::now(),seen_lobby_busy:false,departure_requested:false,
             #[cfg(windows)]
             opening_job:None,
-            debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,market_cache:Default::default(),published_desk:None,
+            debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,dashboard_cache:Default::default(),published_desk:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,jump_started:None,last_present:started,employment,market_focus_serial:0,
             surface_hidden:false,surface_retry_at:started,
             military_pick:None,last_camera_input:None,wheel_zoom:None,sim_deferred_since:None,
             published_map:None,last_grid_km:None,staff_map:Default::default(),selected_army:None,pending_army:None,published_cell:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
             map_pointer_release:false,panel_pointer_press:false};
+        #[cfg(windows)]
+        if let Some(native) = &mut host.config.native { native.set_world_events(host.events.clone()); }
         host.sync_diagnostics();
         Ok(host)
     }
@@ -768,7 +772,7 @@ impl Host {
     fn open_overview(&mut self, page: pop_debug_ui::Page) {
         if self.population_debug.is_none() {
             let observer = self.observing();
-            self.population_debug = Some(pop_debug_ui::Panel::for_session(observer));
+            self.population_debug = Some(pop_debug_ui::Panel::with_cache(observer, self.dashboard_cache.clone()));
             // Initialise the population scope even when the market opens first.
             if self.selected.is_some() {
                 self.population_location(self.selected);

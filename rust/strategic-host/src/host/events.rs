@@ -468,7 +468,7 @@ impl Host {
             self.last_palette=None;
             self.thematic.invalidate();
             self.population_debug = None;
-            self.market_cache = Default::default();
+            self.dashboard_cache = Default::default();
         }
         if self.config.managed&&(had_session!=connected||loaded){
             self.battle_pointer_release |= self.battle_view.is_some();
@@ -683,9 +683,15 @@ impl Host {
             if !defer_tick { self.sim_deferred_since=None; }
             // Input and GPU events can arrive much faster than the game
             // clock. Skip assembling tick inputs when tick would be a no-op.
-            let needs_tick=native.settling_day() || native.tick_deadline().is_some_and(|at|now>=at)
-                || self.battle_view.is_some() || native.exit || self.hud.menu==HudMenu::Departure;
-            if !defer_tick && needs_tick {
+            // A gesture may defer a new step, never the only wake that returns
+            // an owned world. A late wake from a retired session is harmless.
+            let needs_tick = if native.settling_day() {
+                native.worker_finished()
+            } else {
+                !defer_tick && (native.tick_deadline().is_some_and(|at|now>=at)
+                    || self.battle_view.is_some() || native.exit || self.hud.menu==HudMenu::Departure)
+            };
+            if needs_tick {
                 let profile=self.trial.timing && self.trial.profile_frames;
                 let tick_start=profile.then(Instant::now);
                 let (same_battle, can_command, before) = native.active_world().map_or_else(|| {
@@ -932,6 +938,10 @@ impl ApplicationHandler<HostEvent> for Host {
     }
     fn user_event(&mut self,event_loop:&ActiveEventLoop,event:HostEvent) {
         let event=match event {
+            // Consume the packet in poll, before refreshing the dashboard and
+            // computing deadlines. The notification itself requests no frame.
+            #[cfg(windows)]
+            HostEvent::WorldReady => return,
             HostEvent::FrameReady(result,elapsed)=>{
                 if let Some(renderer)=&mut self.renderer {
                     if let Err(error)=renderer.frame_ready(result,elapsed) {
@@ -1496,21 +1506,22 @@ impl ApplicationHandler<HostEvent> for Host {
             schedule(self.last_input_check+Duration::from_millis(120));
         }
         #[cfg(windows)]
-        if let Some(native)=&self.config.native {
-            if native.settling_day() {
-                // A settlement or asynchronous panel read may outlive pause.
-                schedule(now+ACTIVE_FRAME);
-            } else if let Some(tick)=native.tick_deadline() {
-                // A camera gesture can defer an already due simulation step.
-                schedule(if tick>now {tick} else {now+ACTIVE_FRAME});
+        let world_busy = self.config.native.as_ref().is_some_and(|native| {
+            if let Some(tick) = native.tick_deadline().filter(|_| self.opening_job.is_none()) {
+                // Camera input also wakes the loop. Don't poll a deferred step.
+                let resume = self.sim_deferred_since.map(|at| at + Duration::from_millis(180));
+                schedule(if tick <= now { resume.unwrap_or(tick) } else { tick });
             }
-        }
+            native.settling_day()
+        });
+        #[cfg(not(windows))]
+        let world_busy = false;
 
         let battle=self.battle_view.is_some();
         let meeting=self.meeting_active();
         let map=!battle && !meeting;
         let capture=self.screenshot.is_some() || !self.trial.captures.is_empty();
-        let timing=self.trial.timing && !self.trial.passive_timing;
+        let timing=!world_busy && self.trial.timing && !self.trial.passive_timing;
         let running=self.state.session.as_ref().is_some_and(|s| !s.paused);
         let focus=self.window.as_ref().is_none_or(|window|window.has_focus());
         let opening=map && self.in_lobby() && focus && !suspended && !self.hud.reduce_opening_motion;
@@ -1543,11 +1554,12 @@ impl ApplicationHandler<HostEvent> for Host {
             }
             let transition=map && focus && self.opening_transition_active();
             let meeting_motion=meeting && self.meeting_mut().is_some_and(|m|m.animated());
-            let active=transition || clock_moving || fading || uploading || meeting_motion
-                || (battle && running);
-            // Only a visible running clock needs ambient animation between
-            // published simulation updates. Input and changed data bypass it.
-            let ambient=clock && running && focus && !self.config.background;
+            // Native clock and water follow published simulation steps. While
+            // the worker owns the world, input and actual completions still
+            // invalidate the view, but cached terrain does not drive a timer.
+            let active=transition || clock_moving || meeting_motion
+                || (!world_busy && (fading || uploading || (battle && running)));
+            let ambient=!self.native_session_active() && clock && running && focus && !self.config.background;
             let periodic=if active {Some(self.last_frame_start+ACTIVE_FRAME)}
                 else if ambient {Some(self.last_frame_start+AMBIENT_FRAME)} else {None};
             let changed=self.dirty || capture || self.trial.movement.is_some()

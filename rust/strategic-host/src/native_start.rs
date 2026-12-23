@@ -41,6 +41,7 @@ impl OpeningJob {
 
 pub struct NativeSession {
     bootstrap: std::sync::Arc<WorldBootstrap>,
+    world_events: Option<winit::event_loop::EventLoopProxy<crate::HostEvent>>,
     world: Option<InitialWorld>,
     closing: Option<DaySettlement>,
     closes_day: bool,
@@ -182,8 +183,24 @@ impl NativeSession {
         if let Some(job) = &self.closing { job.request_close(); }
     }
 
+    pub(crate) fn set_world_events(&mut self, events: winit::event_loop::EventLoopProxy<crate::HostEvent>) {
+        self.world_events = Some(events);
+    }
+
+    fn world_waker(&self) -> impl FnOnce() + Send + 'static {
+        let events = self.world_events.clone();
+        move || {
+            if let Some(events) = events { let _ = events.send_event(crate::HostEvent::WorldReady); }
+        }
+    }
+
+    pub(crate) fn worker_finished(&self) -> bool {
+        self.closing.as_ref().is_some_and(DaySettlement::finished)
+    }
+
     pub fn read_panel(&mut self, read: impl FnOnce(&InitialWorld) + Send + 'static) -> io::Result<()> {
-        self.closing = Some(DaySettlement::read(&mut self.world, read)?);
+        let wake = self.world_waker();
+        self.closing = Some(DaySettlement::read_and_wake(&mut self.world, read, wake)?);
         Ok(())
     }
 
@@ -239,7 +256,7 @@ impl NativeSession {
     fn from_bootstrap(bootstrap: impl Into<std::sync::Arc<WorldBootstrap>>, save_dir: PathBuf,
                       preferences: PathBuf, lock: impl Into<std::sync::Arc<File>>) -> Self {
         Self {
-            bootstrap: bootstrap.into(), world: None, closing: None, closes_day: false, pending_view: None, published_battle: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
+            bootstrap: bootstrap.into(), world_events: None, world: None, closing: None, closes_day: false, pending_view: None, published_battle: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
             clock_ack: 0, finance_page: 0, slot_open: false, slot_error: String::new(),
             lobby_status: String::new(), departure: None, exit: false, market: None, market_serial: 0,
@@ -453,6 +470,7 @@ impl NativeSession {
             };
             let mut candidate=Self::from_bootstrap(self.bootstrap.clone(),self.save_dir.clone(),
                 self.preferences.clone(),self._lock.clone());
+            candidate.world_events.clone_from(&self.world_events);
             candidate.slots.clone_from(&self.slots);
             candidate.revision=self.revision;
             candidate.work_revision=self.work_revision;
@@ -729,7 +747,8 @@ impl NativeSession {
                 let logistics = logistics.and_then(|build| build(world, administration.revision(revision)));
                 let _ = tx.send(TickView { administration, session, thematic, logistics });
             };
-            match DaySettlement::start_with_view(&mut self.world, advance, publish) {
+            let wake = self.world_waker();
+            match DaySettlement::start_with_view_and_wake(&mut self.world, advance, publish, wake) {
                 Ok(job) => {
                     self.closes_day = closes;
                     self.closing = Some(job);

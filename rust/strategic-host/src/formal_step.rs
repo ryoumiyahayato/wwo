@@ -17,6 +17,21 @@ use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
 struct Stop {
     requested: AtomicBool,
     discard: AtomicBool,
+    finished: AtomicBool,
+}
+
+// Drop the reply sender before waking the host, including on early return
+// or unwind. A notified receiver must see either a packet or disconnection.
+struct Completion {
+    stop: Arc<Stop>,
+    wake: Option<Box<dyn FnOnce() + Send>>,
+}
+
+impl Drop for Completion {
+    fn drop(&mut self) {
+        self.stop.finished.store(true, Ordering::Release);
+        if let Some(wake) = self.wake.take() { wake(); }
+    }
 }
 
 thread_local! {
@@ -80,7 +95,7 @@ pub(super) fn mark(stage: &'static str) {
 }
 
 /// Exactly one owner advances the world. The host retains its last published
-/// view and polls for completion without waiting on a lock or a thread join.
+/// view until the worker publishes its result and wakes the event loop.
 pub struct DaySettlement {
     result: std::sync::mpsc::Receiver<(Box<InitialWorld>, io::Result<()>)>,
     pub was_traveling: bool,
@@ -92,7 +107,7 @@ pub struct DaySettlement {
 
 impl DaySettlement {
     pub fn start(slot: &mut Option<InitialWorld>, minutes: i64) -> io::Result<Self> {
-        Self::launch(slot, move |world| world.advance_migrated_domains(minutes, &BTreeMap::new()), None, None)
+        Self::launch(slot, move |world| world.advance_migrated_domains(minutes, &BTreeMap::new()), None, None, None)
     }
 
     /// Finish the visible snapshot before publishing ownership back to the host.
@@ -100,11 +115,29 @@ impl DaySettlement {
         advance: impl FnOnce(&mut InitialWorld) -> io::Result<()> + Send + 'static,
         publish: impl FnOnce(&InitialWorld) + Send + 'static,
     ) -> io::Result<Self> {
-        Self::launch(slot, advance, None, Some(Box::new(publish)))
+        Self::launch(slot, advance, None, Some(Box::new(publish)), None)
+    }
+
+    pub fn start_with_view_and_wake(slot: &mut Option<InitialWorld>,
+        advance: impl FnOnce(&mut InitialWorld) -> io::Result<()> + Send + 'static,
+        publish: impl FnOnce(&InitialWorld) + Send + 'static,
+        wake: impl FnOnce() + Send + 'static,
+    ) -> io::Result<Self> {
+        Self::launch(slot, advance, None, Some(Box::new(publish)), Some(Box::new(wake)))
     }
 
     pub fn read(slot: &mut Option<InitialWorld>, read: impl FnOnce(&InitialWorld) + Send + 'static) -> io::Result<Self> {
-        Self::launch(slot, |_| Ok(()), Some(Box::new(read)), None)
+        Self::launch(slot, |_| Ok(()), Some(Box::new(read)), None, None)
+    }
+
+    pub fn read_and_wake(slot: &mut Option<InitialWorld>,
+        read: impl FnOnce(&InitialWorld) + Send + 'static, wake: impl FnOnce() + Send + 'static,
+    ) -> io::Result<Self> {
+        Self::launch(slot, |_| Ok(()), Some(Box::new(read)), None, Some(Box::new(wake)))
+    }
+
+    pub fn finished(&self) -> bool {
+        self.stop.finished.load(Ordering::Acquire)
     }
 
     pub fn request_close(&self) {
@@ -126,6 +159,7 @@ impl DaySettlement {
         advance: impl FnOnce(&mut InitialWorld) -> io::Result<()> + Send + 'static,
         read: Option<Box<dyn FnOnce(&InitialWorld) + Send>>,
         publish: Option<Box<dyn FnOnce(&InitialWorld) + Send>>,
+        wake: Option<Box<dyn FnOnce() + Send>>,
     ) -> io::Result<Self> {
         let world = slot.as_ref().ok_or_else(|| invalid("missing settlement world"))?;
         world.ensure_no_incomplete_day()?;
@@ -139,6 +173,8 @@ impl DaySettlement {
         let control = Arc::clone(&stop);
         let reading = read.is_some();
         let worker = std::thread::Builder::new().name("wwo-world-step".into()).spawn(move || {
+            let _completion = Completion { stop: Arc::clone(&control), wake };
+            let reply = output;
             let Ok(mut world) = input.recv() else { return };
             CONTROL.with_borrow_mut(|slot| *slot = Some(control));
             let start = std::time::Instant::now();
@@ -178,7 +214,7 @@ impl DaySettlement {
                 Err(error)
             });
             if !reading { crate::runtime_perf::simulation(minute, start.elapsed()); }
-            if checkpoint().is_ok() { let _ = output.send((world, advanced)); }
+            if checkpoint().is_ok() { let _ = reply.send((world, advanced)); }
         })?.thread().clone();
         if let Err(error) = start.send(Box::new(slot.take().unwrap())) {
             *slot = Some(*error.0);

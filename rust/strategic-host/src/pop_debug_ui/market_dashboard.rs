@@ -10,6 +10,16 @@ pub(super) struct CashRead {
     difference:i128,
 }
 
+impl CashRead {
+    pub(super) fn capture(world: &InitialWorld, difference: i128) -> Self {
+        Self {
+            minute: world.clock().snapshot().total_minutes,
+            position: world.ledger().cash_book_position(),
+            difference,
+        }
+    }
+}
+
 pub(super) struct PhysicalGood {
     name:[String;2],
     unit:String,
@@ -142,15 +152,13 @@ fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>
 
 impl Panel {
     pub(super) fn draw_balance(&self,ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],world:Option<&InitialWorld>) {
-        if let Some(world)=world {
-            let ledger=world.ledger();
-            let minute=world.clock().snapshot().total_minutes;
-            let position=ledger.cash_book_position();
-            if self.market.cash_read.get().is_none_or(|old|old.minute!=minute || old.position!=position) {
-                self.market.cash_read.set(Some(CashRead{minute,position,difference:ledger.cash_difference_centimes()}));
-            }
-        }
-        let difference=self.market.cash_read.get().map(|read|read.difference).filter(|&d|world.is_some() || d!=0);
+        // A balanced result is a complete reading too. Painting only compares
+        // inexpensive revision metadata, never traverses the live ledger.
+        let reading = self.cache.cash.get();
+        let current = reading.zip(world).is_some_and(|(read, world)|
+            read.minute == world.clock().snapshot().total_minutes
+                && read.position == world.ledger().cash_book_position());
+        let difference = reading.map(|read| read.difference);
         let (label,ink,background)=match difference {
             None=>(ui.word(("现金待核","Checking cash")),MUTED,palette().shade),
             Some(0)=>(ui.word(("现金守恒","Cash balanced")),BALANCED,[14,61,43,255]),
@@ -163,7 +171,7 @@ impl Panel {
             [x+13.+6.*a.cos(),y+h*0.5+6.*a.sin()]
         });
         ui.fill.shape(&points,light);
-        let prefix=if world.is_none() && difference.is_some() {ui.word(("上次 ","Last "))} else {""};
+        let prefix=if !current && difference.is_some() {ui.word(("上次 ","Last "))} else {""};
         let amount=difference.map_or_else(String::new,|d|format!(" {} Fr",cash_number(d,false)));
         ui.market_note(&format!("{prefix}{label}{amount}"),[x+23.,y+(h-18.)*0.5,w-28.,18.],ink);
     }

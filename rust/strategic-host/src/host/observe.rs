@@ -200,18 +200,13 @@ impl Host {
             // Wait for both, so a draw cannot replace a cached chart with an
             // empty quote view or mask a worker failure as a disconnected read.
             if native.settling_day() { return; }
-            if panel.publish_read() {
-                if panel.page == pop_debug_ui::Page::Market {
-                    self.market_cache = panel.market_cache();
-                }
-                self.dirty = true;
-            }
+            self.dirty |= panel.publish_read();
             let Some(world) = native.active_world() else { return };
             if let Some(read) = panel.prepare_read(world) {
-                self.dirty = true;
                 if let Err(error) = native.read_panel(read) {
                     if panel.page != pop_debug_ui::Page::Market { self.feedback = error.to_string(); }
                     panel.read_failed(error.to_string());
+                    self.dirty = true;
                 }
             }
         }
@@ -220,13 +215,7 @@ impl Host {
     pub(super) fn population_page(&mut self, page: pop_debug_ui::Page) {
         let Some(panel) = self.population_debug.as_mut().filter(|panel| panel.page != page) else { return; };
         panel.switch_page(page);
-        if page == pop_debug_ui::Page::Market {
-            panel.restore_market(&self.market_cache);
-            self.read_market_debug();
-            return;
-        }
-        let query = panel.query.clone();
-        self.inspect_population(query);
+        self.dirty = true;
     }
 
     pub(super) fn population_location(&mut self, object: Option<Object>) {
@@ -246,7 +235,12 @@ impl Host {
             panel.place_name = name;
             panel.reset_location();
         }
-        self.inspect_population(query.strip_prefix("state:").unwrap_or(&query).to_owned());
+        let query = query.strip_prefix("state:").unwrap_or(&query);
+        if self.population_debug.as_ref().is_some_and(|panel| panel.query == query) {
+            self.dirty = true;
+        } else {
+            self.inspect_population(query.to_owned());
+        }
     }
 
     pub(super) fn population_polity_at(&mut self, point: [f64; 2]) {
