@@ -1,3 +1,4 @@
+pub(super) mod identity;
 use super::{HistoricalOpening, Population};
 use crate::formal_save::invalid;
 use serde::{Deserialize, Serialize};
@@ -195,6 +196,7 @@ impl Population {
 
 #[derive(Default)]
 pub(super) struct OpeningSocial {
+    identity: std::sync::OnceLock<identity::IdentityIndex>,
     pub(super) regions: BTreeMap<String, OpeningSocialRegion>,
     pub(super) aggregate_members: BTreeSet<String>,
 }
@@ -300,7 +302,7 @@ impl OpeningSocial {
                 aggregate_members.insert(member.clone());
             }
         }
-        Ok(Self { regions, aggregate_members })
+        Ok(Self { regions, aggregate_members, identity: Default::default() })
     }
 }
 
@@ -491,10 +493,12 @@ impl Population {
             }
             live_any += most;
         }
-        let modelled_any = modelled_any.max(live_any);
+        self.canonical_identity(unit, population_total, &mut dimensions);
+        let modelled_any = modelled_any.max(live_any).max(dimensions.values().map(|d|d.modelled_residents).max().unwrap_or(0));
+        let assigned = dimensions.values().map(|d| d.assigned_residents).max().unwrap_or(0);
         Some(SocialDistribution {
-            population_total, dimensions, residents_with_any_attribute_minimum: minimum.max(modelled_any),
-            residents_with_any_attribute_maximum: population_total.min(maximum + modelled_any),
+            population_total, dimensions, residents_with_any_attribute_minimum: minimum.max(modelled_any).max(assigned),
+            residents_with_any_attribute_maximum: population_total.min(maximum.saturating_add(modelled_any).max(assigned)),
             affected_resident_pools: affected_resident_pools.len() as u64,
         })
     }

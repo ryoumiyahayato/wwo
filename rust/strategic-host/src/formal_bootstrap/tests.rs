@@ -544,7 +544,7 @@ fn city_lookup_preserves_dated_census_with_separate_live_parent() {
     let social = population.social_distribution(new_york.account_id).unwrap();
     let workforce = population.labor_supply(new_york.account_id, new_york.structure.as_ref().unwrap(), Some(&social));
     assert_eq!(workforce.residents, workforce.potential_workers + workforce.caregivers + workforce.children
-        + workforce.students + workforce.older + workforce.unresolved_activity);
+        + workforce.students + workforce.older + workforce.economically_inactive_adults + workforce.unresolved_activity);
     assert_eq!(workforce.sectors.iter().map(|sector| sector.workers).sum::<u64>(), workforce.potential_workers);
     assert_eq!(workforce.unemployment, None);
     assert!(workforce.sectors.iter().flat_map(|sector| &sector.alternatives)

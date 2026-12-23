@@ -178,7 +178,8 @@ impl Population {
                 let matching = categories.iter()
                     .filter(|(first_version, _, _)| version >= *first_version)
                     .filter_map(|(_, classification, category)| {
-                        religion.by_classification.get(classification)?.get(category)
+                        let key = if version >= 45 { super::social::identity::label("religion", category) } else { *category };
+                        religion.by_classification.get(classification)?.get(key)
                     }).sum();
                 if matching == 0 { continue; }
                 dietary_norms.push(DietaryNormApplicability {

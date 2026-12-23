@@ -127,8 +127,11 @@ type PreferenceTable = std::collections::BTreeMap<String, std::collections::BTre
 
 const NEUTRAL_BP: u32 = 10_000;
 
-fn weight(table: &PreferenceTable, label: &str, good: &str) -> u32 {
-    table.get(label).and_then(|row| row.get(good)).copied().unwrap_or(NEUTRAL_BP)
+fn weight(table: &PreferenceTable, axis: &str, label: &str, good: &str) -> u32 {
+    table.get(label).and_then(|row| row.get(good)).or_else(||
+        table.iter().find_map(|(raw, row)| (super::social::identity::label(axis, raw) == label)
+            .then(|| row.get(good)).flatten())
+    ).copied().unwrap_or(NEUTRAL_BP)
 }
 
 impl ConsumptionPreferences {
@@ -144,9 +147,10 @@ impl ConsumptionPreferences {
             // Replace only known groups' neutral contributions. Even a single
             // person at MAX_POPULATION must survive the integer accumulation.
             let mut weighted = baseline;
-            for rows in groups.by_classification.values() {
+            for (&classification, rows) in &groups.by_classification {
+                if matches!(classification, "regional_identity_context" | "regional_identity_donor") { continue; }
                 for (&label, &count) in rows {
-                    let bp = weight(table, label, good);
+                    let bp = weight(table, dimension, label, good);
                     weighted -= u128::from(count) * u128::from(NEUTRAL_BP);
                     weighted += u128::from(count) * u128::from(bp);
                 }
@@ -157,6 +161,6 @@ impl ConsumptionPreferences {
     }
 
     pub(super) fn class_factor(&self, class: &str, good: &str) -> f64 {
-        f64::from(weight(&self.class, class, good)) / f64::from(NEUTRAL_BP)
+        f64::from(weight(&self.class, "class", class, good)) / f64::from(NEUTRAL_BP)
     }
 }

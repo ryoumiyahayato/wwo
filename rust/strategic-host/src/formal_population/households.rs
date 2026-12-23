@@ -227,7 +227,8 @@ impl Population {
 
 fn marginal_share(social: Option<&SocialDistribution<'_>>, key: &str, applies: impl Fn(&str) -> bool) -> f64 {
     let Some(social) = social else { return 0.; };
-    let count: u64 = social.dimensions.get(key).into_iter().flat_map(|dimension| dimension.by_classification.values())
+    let count: u64 = social.dimensions.get(key).into_iter().flat_map(|dimension| dimension.by_classification.iter()
+        .filter_map(|(&class, rows)| (!matches!(class, "regional_identity_context" | "regional_identity_donor")).then_some(rows)))
         .flat_map(|rows| rows.iter()).filter(|(label, _)| applies(label)).map(|(_, &count)| count).sum();
     count as f64 / social.population_total.max(1) as f64
 }
