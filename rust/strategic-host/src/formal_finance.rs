@@ -15,6 +15,8 @@ const BP: i64 = 10_000;
 pub mod banknotes;
 #[path = "formal_finance/corridor_works.rs"]
 pub mod corridor_works;
+#[path = "formal_finance/sovereign_spread.rs"]
+mod sovereign_spread;
 #[path = "formal_finance/private_credit.rs"]
 pub mod private_credit;
 #[path = "formal_finance/retrofit_loan.rs"]
@@ -176,6 +178,8 @@ pub(super) struct Finance {
     imperial_closes: BTreeMap<String, BTreeMap<String, ImperialClose>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     works: BTreeMap<String, corridor_works::CorridorWork>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    customs_pledges: BTreeMap<String, sovereign_spread::CustomsPledge>,
     rates: BTreeMap<String, TaxRates>,
     bonds: BTreeMap<String, IssuedBond>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -209,6 +213,7 @@ impl Default for Finance {
             weekly_shortages: None,
             imperial_closes: BTreeMap::new(),
             works: BTreeMap::new(),
+            customs_pledges: BTreeMap::new(),
             rates: BTreeMap::new(),
             bonds: BTreeMap::new(),
             past_defaults: BTreeMap::new(),
@@ -566,6 +571,9 @@ impl Finance {
                 return true;
             }
             if let Some(id) = reference.strip_prefix("bond:") {
+                if self.customs_pledges.get(&debt.government).is_some_and(|p|p.bond==id) {
+                    self.customs_pledges.remove(&debt.government);
+                }
                 if let Some(issued)=self.bonds.remove(id) {
                     if let Some(bank)=self.private_credit.banks.get_mut(&issued.order.investor).filter(|b|b.account==debt.creditor_account) {
                         bank.closed_corridor_coupons+=debt.paid.interest;
@@ -657,6 +665,7 @@ impl InitialWorld {
         }
         let minute = self.clock.snapshot().total_minutes;
         let debt = order.debt(minute, &self.ledger)?;
+        self.check_foreign_subscription(&order)?;
         if self.ledger.bond_investor(&order.investor).unwrap().available < order.principal {
             return Err(invalid("insufficient unreserved subscription funds"));
         }
@@ -741,20 +750,31 @@ impl InitialWorld {
         for debt in self.finance.debts.values_mut() {
             debt.begin_workout(day);
         }
+        let secured=self.finance.works.iter().flat_map(|(edge,w)|w.earmarked.iter()
+            .map(move |(id,&n)|(format!("bond:{id}"),(edge.clone(),id.clone(),n)))).collect::<BTreeMap<_,_>>();
         let mut dues = BTreeMap::<String, i64>::new();
-        for debt in self.finance.debts.values().filter(|d| d.late(day)) {
+        for (reference, debt) in self.finance.debts.iter().filter(|(_, d)| d.late(day)) {
             let due = debt.due(day);
+            let interest = due.interest - debt.paid.interest;
+            let principal = due.principal - debt.paid.principal;
+            let mut need = interest.saturating_add(principal);
+            if let Some(pledge) = self.finance.customs_pledges.get(&debt.government)
+                .filter(|p|reference.strip_prefix("bond:")==Some(&*p.bond)) {
+                let bank = self.finance.bonds.get(&pledge.bond)
+                    .and_then(|b|self.finance.private_credit.banks.get(&b.order.investor))
+                    .filter(|b|b.account==debt.creditor_account);
+                let capacity = bank.map_or(need, |bank| interest.min(MAX_AMOUNT-bank.interest_received)
+                    .saturating_add(principal.min(bank.corridor_face)))
+                    .min(self.ledger.room_for_receipt(&debt.creditor_account).unwrap_or(0));
+                let held = pledge.held + secured.get(reference).map_or(0, |(_,_,n)| *n);
+                need = capacity.saturating_sub(held).max(0);
+            }
             let total = dues.entry(debt.government.clone()).or_default();
-            *total = total.saturating_add(due.interest - debt.paid.interest)
-                .saturating_add(due.principal - debt.paid.principal);
+            *total = total.saturating_add(need);
         }
         for (issuer, amount) in dues {
             self.finance_shortfall(&issuer, amount, minute, "debt", false)?;
         }
-        // Held right-of-way proceeds are released only at the exact named bond,
-        // never used to fund another creditor's earlier place in the payment order.
-        let secured=self.finance.works.iter().flat_map(|(edge,w)|w.earmarked.iter()
-            .map(move |(id,&n)|(format!("bond:{id}"),(edge.clone(),id.clone(),n)))).collect::<BTreeMap<_,_>>();
         let mut defaults = Vec::new();
         let mut repaid_banks = BTreeSet::new();
         for (reference, debt) in &mut self.finance.debts {
@@ -762,9 +782,16 @@ impl InitialWorld {
                 continue;
             }
             let due = debt.due(day);
-            if let Some((edge,id,n))=secured.get(reference) {
-                self.ledger.release(&format!("corridor-lien:{id}"),*n)?;
-                self.finance.works.get_mut(edge).unwrap().earmarked.remove(id);
+            let mut pledge = self.finance.customs_pledges.get_mut(&debt.government)
+                .filter(|p|reference.strip_prefix("bond:")==Some(&*p.bond));
+            let mut carrier = secured.get(reference).map_or(0, |(_,_,n)| *n);
+            if pledge.is_none() {
+                // Keep the pre-existing right-of-way-only path unchanged.
+                if let Some((edge,id,n))=secured.get(reference) {
+                    self.ledger.release(&format!("corridor-lien:{id}"),*n)?;
+                    self.finance.works.get_mut(edge).unwrap().earmarked.remove(id);
+                    carrier = 0;
+                }
             }
             let mut cash = self.ledger.default_account(&debt.government).map_or(0, |a| a.available);
             for (kind, outstanding) in [
@@ -773,8 +800,11 @@ impl InitialWorld {
             ] {
                 let bank=self.finance.bonds.get(reference.strip_prefix("bond:").unwrap_or(""))
                     .and_then(|issued|self.finance.private_credit.banks.get_mut(&issued.order.investor)).filter(|b|b.account==debt.creditor_account);
-                let room=bank.as_ref().map_or(MAX_AMOUNT,|b|self.ledger.room_for_receipt(&b.account).unwrap_or(0));
-                let amount=outstanding.min(cash).min(room).min(bank.as_ref().map_or(MAX_AMOUNT,|b| if kind=="bond_interest" {MAX_AMOUNT-b.interest_received} else {b.corridor_face}));
+                let customs = pledge.as_ref().map_or(0, |p| p.held);
+                let room=if pledge.is_some() || bank.is_some() {
+                    self.ledger.room_for_receipt(&debt.creditor_account).unwrap_or(0)
+                } else {MAX_AMOUNT};
+                let amount=outstanding.min(cash + carrier + customs).min(room).min(bank.as_ref().map_or(MAX_AMOUNT,|b| if kind=="bond_interest" {MAX_AMOUNT-b.interest_received} else {b.corridor_face}));
                 if amount == 0 {
                     continue;
                 }
@@ -782,15 +812,32 @@ impl InitialWorld {
                     self.ledger.treasury_account(owner)?;
                 }
                 let from = format!("account:treasury:{}", debt.government);
-                self.ledger.transfer(
-                    &format!("{kind}:{reference}:{day}"),
-                    &from,
-                    &debt.creditor_account,
-                    amount,
-                    minute,
-                    kind,
-                    reference,
-                )?;
+                let receipt = format!("{kind}:{reference}:{day}");
+                let from_carrier = amount.min(carrier);
+                let from_customs = (amount - from_carrier).min(customs);
+                if from_carrier > 0 || from_customs > 0 {
+                    // Any release is exactly covered by a same-batch debit
+                    // to the contract's creditor; the unused lien stays reserved.
+                    let bond = reference.strip_prefix("bond:").expect("named customs-backed bond");
+                    let customs_hold = format!("customs-lien:{bond}");
+                    let carrier_hold = format!("corridor-lien:{bond}");
+                    let mut releases = BTreeMap::new();
+                    if from_carrier > 0 { releases.insert(carrier_hold.as_str(), from_carrier); }
+                    if from_customs > 0 { releases.insert(customs_hold.as_str(), from_customs); }
+                    self.ledger.batch_payment(&format!("secured-service:{receipt}"),
+                        &[crate::formal_ledger::PaymentLeg {
+                            id:&receipt, from:&from, to:&debt.creditor_account, amount, kind, reference,
+                        }], minute, &releases)?;
+                    if from_customs > 0 { pledge.as_mut().unwrap().held -= from_customs; }
+                    if from_carrier > 0 {
+                        let (edge,id,_) = &secured[reference];
+                        let row = &mut self.finance.works.get_mut(edge).unwrap().earmarked;
+                        carrier -= from_carrier;
+                        if carrier == 0 { row.remove(id); } else { row.insert(id.clone(),carrier); }
+                    }
+                } else {
+                    self.ledger.transfer(&receipt,&from,&debt.creditor_account,amount,minute,kind,reference)?;
+                }
                 if let Some(bank)=bank {
                     repaid_banks.insert(bank.organization.clone());
                     if kind=="bond_interest" { bank.interest_received+=amount; } else { bank.corridor_face-=amount; }
@@ -800,7 +847,7 @@ impl InitialWorld {
                 } else {
                     debt.paid.principal += amount;
                 }
-                cash -= amount;
+                cash -= amount - from_carrier - from_customs;
             }
             if !debt.defaulted && debt.late(day) {
                 debt.defaulted = true;
@@ -1015,6 +1062,7 @@ impl InitialWorld {
             debt.defaulted |= debt.arrears(self.clock.current_day());
             debt.begin_workout(self.clock.current_day());
         }
+        self.validate_customs_pledges(&book)?;
         book.peace_terms = Some(peace);
         self.finance = book;
         self.restore_banknotes()?;
@@ -1257,6 +1305,7 @@ impl InitialWorld {
         // share and no centime can be charged to a sibling budget or reserve.
         let paid = self.finance.trade_ledger(&mut self.ledger)?.settle_import_duty(id, payer, unit, &dues, now)?;
         assert_eq!(paid, dues);
+        for (government, cents) in &paid { self.earmark_customs_income(government, *cents)?; }
         self.macro_economy.credit_import_duty_revenue(unit, duty);
         Ok(duty)
     }
@@ -1292,6 +1341,7 @@ impl InitialWorld {
 
     pub(super) fn settle_customs(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
+        let mut receipts = BTreeMap::<String, i128>::new();
         for (unit, claims) in &mut self.finance.customs_due {
             for (government, due) in claims.iter_mut() {
                 if self
@@ -1307,11 +1357,15 @@ impl InitialWorld {
                     self.macro_economy
                         .remit_tax(unit, &mut self.ledger, &treasury, day, paid, true)?;
                     *due -= paid;
+                    if self.finance.customs_pledges.contains_key(government) {
+                        *receipts.entry(government.clone()).or_default() += i128::from(paid);
+                    }
                 }
             }
             claims.retain(|_, due| *due > 0);
         }
         self.finance.customs_due.retain(|_, claims| !claims.is_empty());
+        for (government, cents) in receipts { self.earmark_customs_income(&government, cents.min(i128::from(MAX_AMOUNT)) as i64)?; }
         Ok(())
     }
 }
