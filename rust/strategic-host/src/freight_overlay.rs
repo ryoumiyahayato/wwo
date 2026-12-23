@@ -945,7 +945,7 @@ mod tests {
             let interception = starts + day * MINUTES_PER_DAY;
             world.advance_migrated_domains(interception - world.clock().snapshot().total_minutes, &BTreeMap::new()).unwrap();
             assert_eq!(world.clock().snapshot().total_minutes, interception);
-            world.apply_diplomatic_order(DiplomaticOrder { id: format!("overlay_interception_{day}"),
+            world.apply_diplomatic_order(DiplomaticOrder { id: world.next_diplomatic_order_id(),
                 issuer: FR.into(), counterparty: UK.into(), decision: DiplomaticAction::DeclareWar }).unwrap();
             world.set_naval_blockade(FR, FLEET, Some(UK)).unwrap();
             assert!(world.freight_naval_route_blocked(reservation, EDGE));
@@ -1016,7 +1016,7 @@ mod tests {
                 && (edge.from == direct.from || edge.to == direct.from))
             .map(|edge| (edge.id.clone(), edge.profile.capacity_units)).collect();
         for (edge, capacity) in alternatives { world.set_segment_access(&edge, false, capacity).unwrap(); }
-        world.apply_diplomatic_order(DiplomaticOrder {id:"wave9_overlay_war".into(),issuer:FR.into(),counterparty:UK.into(),decision:DiplomaticAction::DeclareWar}).unwrap();
+        world.apply_diplomatic_order(DiplomaticOrder {id:world.next_diplomatic_order_id(),issuer:FR.into(),counterparty:UK.into(),decision:DiplomaticAction::DeclareWar}).unwrap();
         let sea=ModeSet::only(TransportMode::Shipping).with(TransportMode::PortTransfer);
         let original=world.quote_freight(lot,"water:cshapes_gw_750:bombay",sea).unwrap();
         assert!(original.route().legs.iter().any(|leg|leg.segment_id=="sea:010"),"{:?}",original.route().legs);

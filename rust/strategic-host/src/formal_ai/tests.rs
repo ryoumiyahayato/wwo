@@ -23,7 +23,7 @@ fn embarked_transport_guard_does_not_abort_the_remaining_daily_settlements() {
     let port_cell = MilitaryCell::at(port, 5).unwrap();
     assert_eq!(w.armies()[army].cell, port_cell);
     w.apply_diplomatic_order(DiplomaticOrder {
-        id: "ai_embarked_war".into(), issuer: owner.into(),
+        id: w.next_diplomatic_order_id(), issuer: owner.into(),
         counterparty: "organization:gov_country_fra".into(), decision: DiplomaticAction::DeclareWar,
     }).unwrap();
     w.order_amphibious_landing(owner, "ai_embarked", army, "fleet:royal_home", "port_london",

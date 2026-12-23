@@ -214,8 +214,8 @@ fn peace_installments_follow_midnight_and_native_slot() {
     let b = WorldBootstrap::load().unwrap();
     let mut w = b.create("empire_of_japan").unwrap();
     w.issue_government_bond(bond("peace-funds", BondPurpose::War)).unwrap();
-    let order = |id: &str, decision| DiplomaticOrder {
-        id: id.into(),
+    let order = |id: String, decision| DiplomaticOrder {
+        id,
         issuer: JAPAN.into(),
         counterparty: USA.into(),
         decision,
@@ -225,19 +225,19 @@ fn peace_installments_follow_midnight_and_native_slot() {
         period_days: 1,
         periods: 2,
     };
-    let peace = order(
-        "settlement",
+    let mut peace = order(
+        w.next_diplomatic_order_id(),
         DiplomaticAction::MakePeaceWithReparations {
             terms,
             cede: Default::default(),
         },
     );
     assert!(w.apply_diplomatic_order(peace.clone()).is_err());
-    w.apply_diplomatic_order(order("war", DiplomaticAction::DeclareWar))
+    w.apply_diplomatic_order(order(w.next_diplomatic_order_id(), DiplomaticAction::DeclareWar))
         .unwrap();
     assert!(w
         .apply_diplomatic_order(order(
-            "bad-peace",
+            w.next_diplomatic_order_id(),
             DiplomaticAction::MakePeaceWithReparations {
                 terms: Reparations {
                     installment: 200,
@@ -248,9 +248,11 @@ fn peace_installments_follow_midnight_and_native_slot() {
             }
         ))
         .is_err());
+    peace.id = w.next_diplomatic_order_id();
+    let settlement = peace.id.clone();
     w.apply_diplomatic_order(peace.clone()).unwrap();
     w.apply_diplomatic_order(peace.clone()).unwrap();
-    assert_eq!(w.reparation_payments("settlement"), Some(0));
+    assert_eq!(w.reparation_payments(&settlement), Some(0));
     // The losing treasury owes both debt service and compensation. Fund both schedules.
     w.macro_economy
         .remit_levy(
@@ -262,7 +264,7 @@ fn peace_installments_follow_midnight_and_native_slot() {
         )
         .unwrap();
     close_day(&mut w);
-    assert_eq!(w.reparation_payments("settlement"), Some(200));
+    assert_eq!(w.reparation_payments(&settlement), Some(200));
     let path = std::env::temp_dir().join(format!("wwo-finance-peace-{}.json", std::process::id()));
     write_native_slot(&path, &w).unwrap();
     let restored = read_native_slot(&path, &b);
@@ -271,7 +273,7 @@ fn peace_installments_follow_midnight_and_native_slot() {
     w.apply_diplomatic_order(peace).unwrap();
     for day in [2, 3] {
         close_day(&mut w);
-        assert_eq!(w.reparation_payments("settlement"), Some(400));
+        assert_eq!(w.reparation_payments(&settlement), Some(400));
         let receipts: Vec<_> = w
             .ledger
             .personal_receipts(USA)
@@ -287,7 +289,7 @@ fn peace_installments_follow_midnight_and_native_slot() {
 #[test]
 fn pre_finance_slot_settles_new_import_once_at_arrival() {
     let b = WorldBootstrap::load().unwrap();
-    let mut old = b.create("british_isles_1900").unwrap().snapshot();
+    let mut old = b.create("british_isles_1900").unwrap().legacy_diplomacy_fixture();
     old.as_object_mut().unwrap().remove("finance");
     // An in-transit pre-carriage shipment on the historical Antwerp–London route.
     let shipment_id = "formal_shipment:1";

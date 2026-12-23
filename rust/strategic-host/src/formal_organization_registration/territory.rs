@@ -413,23 +413,23 @@ mod tests {
         let mut world = bootstrap.create("empire_of_japan").unwrap();
         let tokyo = AdminId::from_pixel(4957).unwrap();
         let washington = AdminId::from_pixel(8964).unwrap();
-        let order = |id: &str, decision| DiplomaticOrder {
-            id: id.into(), issuer: JAPAN.into(), counterparty: USA.into(), decision,
+        let order = |id: String, decision| DiplomaticOrder {
+            id, issuer: JAPAN.into(), counterparty: USA.into(), decision,
         };
-        world.apply_diplomatic_order(order("war", DeclareWar)).unwrap();
-        world.apply_diplomatic_order(order("embargo", Conclude { treaty: TreatyKind::Embargo, until_day: None })).unwrap();
+        world.apply_diplomatic_order(order(world.next_diplomatic_order_id(), DeclareWar)).unwrap();
+        world.apply_diplomatic_order(order(world.next_diplomatic_order_id(), Conclude { treaty: TreatyKind::Embargo, until_day: None })).unwrap();
         assert!(world.regional_trade_restrictions(tokyo, washington).unwrap().embargo);
         assert!(!world.regional_trade_restrictions(washington, tokyo).unwrap().embargo);
-        world.apply_diplomatic_order(order("armistice", Armistice { until_day: None })).unwrap();
+        world.apply_diplomatic_order(order(world.next_diplomatic_order_id(), Armistice { until_day: None })).unwrap();
 
         let before = Arc::clone(world.administration());
         let events = world.diplomatic_events().len();
-        assert!(world.apply_diplomatic_order(order("peace", MakePeace { cede: [tokyo, washington].into() })).is_err());
+        assert!(world.apply_diplomatic_order(order(world.next_diplomatic_order_id(), MakePeace { cede: [tokyo, washington].into() })).is_err());
         assert!(Arc::ptr_eq(&before, world.administration()));
         assert_eq!(world.diplomatic_events().len(), events);
         assert_eq!(world.bilateral_relation(JAPAN, USA).unwrap().conflict, Conflict::Armistice { until_day: None });
 
-        let peace = order("peace", MakePeace { cede: [tokyo].into() });
+        let peace = order(world.next_diplomatic_order_id(), MakePeace { cede: [tokyo].into() });
         world.apply_diplomatic_order(peace.clone()).unwrap();
         let after = world.administration().get(tokyo).unwrap();
         assert_eq!(after.controlling_government_org_id.as_deref(), Some(USA));
@@ -450,7 +450,7 @@ mod tests {
         assert_eq!(restored.bilateral_relation(JAPAN, USA).unwrap().conflict, Conflict::Peace);
         assert_eq!(restored.administration().get(tokyo).unwrap().controlling_government_org_id.as_deref(), Some(USA));
         let mut corrupt = restored.snapshot();
-        corrupt["diplomacy"][events]["order"]["decision"]["cede"] = json!([8964]);
+        corrupt["diplomacy_checkpoint"]["log"][events]["order"]["decision"]["cede"] = json!([8964]);
         assert!(bootstrap.restore_native(serde_json::from_value(corrupt).unwrap()).is_err());
     }
 

@@ -443,11 +443,12 @@ impl InitialWorld {
         self.telegraph.reported_armistice_expirations.clear();
     }
 
-    pub(in crate::formal_bootstrap) fn restore_armistice_expiration_dispatches(&mut self) -> std::io::Result<()> {
+    pub(in crate::formal_bootstrap) fn restore_armistice_expiration_dispatches(&mut self, compact: bool) -> std::io::Result<()> {
         let valid: std::collections::BTreeSet<_> = self.armistice_expiration_events().iter()
             .map(|e| e.event_id.clone()).collect();
         let total = self.armistice_expiration_window_start() + self.armistice_expiration_events().len();
         if self.telegraph.armistice_cursor.is_some_and(|count| count > total)
+            || compact && self.telegraph.armistice_cursor.unwrap_or(0) < self.armistice_expiration_window_start()
         {
             return Err(super::invalid("telegraph references an unknown armistice expiration"));
         }

@@ -137,7 +137,7 @@ fn scenario() -> WorldBootstrap {
 
 fn diplomatic(w: &mut InitialWorld, a: &str, b: &str, decision: DiplomaticAction) {
     w.apply_diplomatic_order(DiplomaticOrder {
-        id: format!("supply_{}", w.diplomatic_events().len()),
+        id: w.next_diplomatic_order_id(),
         issuer: a.into(),
         counterparty: b.into(),
         decision,
@@ -319,7 +319,7 @@ fn three_continents_allied_rail_and_sea_cut_daily_supply_then_resume() {
         if !rail {
             let before = w.snapshot();
             assert!(w.apply_diplomatic_order(DiplomaticOrder {
-                id: "rejected_supply_paper_blockade".into(),
+                id: w.next_diplomatic_order_id(),
                 issuer: ally.clone(), counterparty: owner.clone(),
                 decision: DiplomaticAction::Conclude { treaty: TreatyKind::Blockade, until_day: None },
             }).is_err());

@@ -1315,7 +1315,7 @@ mod tests {
         assert_eq!(w.preview_shipment(&actor, &unprofitable), Err(DenyReason::LowMargin));
         let uk = "organization:gov_british_isles_1900";
         w.apply_diplomatic_order(DiplomaticOrder {
-            id: "test_standing_embargo".into(),
+            id: w.next_diplomatic_order_id(),
             issuer: uk.into(),
             counterparty: "organization:gov_german_empire".into(),
             decision: DiplomaticAction::Conclude { treaty: TreatyKind::Embargo, until_day: None },
@@ -2402,7 +2402,7 @@ mod tests {
         w.transport.set_naval_access(BTreeMap::new(), BTreeMap::new()).unwrap();
         assert!(offer(&mut w).is_some());
         w.apply_diplomatic_order(DiplomaticOrder {
-            id: "test_embargo".into(),
+            id: w.next_diplomatic_order_id(),
             issuer: uk.into(),
             counterparty: "organization:gov_german_empire".into(),
             decision: DiplomaticAction::Conclude { treaty: TreatyKind::Embargo, until_day: None },

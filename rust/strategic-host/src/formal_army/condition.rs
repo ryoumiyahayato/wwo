@@ -597,7 +597,7 @@ mod p75_grid {
         w.recruit_army(id,US,"place:new_york",200,25).unwrap();
         w.recruit_army("army:other",JP,"place:tokyo",200,25).unwrap();
         w.apply_diplomatic_order(DiplomaticOrder {
-            id:"grid_war".into(),issuer:US.into(),counterparty:JP.into(),
+            id:w.next_diplomatic_order_id(),issuer:US.into(),counterparty:JP.into(),
             decision:DiplomaticAction::DeclareWar
         }).unwrap();
         let cell=MilitaryCell::at([10.1,48.1],25).unwrap();

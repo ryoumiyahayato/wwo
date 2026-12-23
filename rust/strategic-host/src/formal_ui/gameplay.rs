@@ -139,7 +139,7 @@ pub fn order(
     let issuer = owner(world);
     world.bilateral_relation(&issuer, &target)?;
     Some(DiplomaticOrder {
-        id: format!("player_diplomacy_{}", world.diplomatic_events().len()),
+        id: world.next_diplomatic_order_id(),
         issuer,
         counterparty: target,
         decision,

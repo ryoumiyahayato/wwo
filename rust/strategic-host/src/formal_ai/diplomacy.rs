@@ -279,8 +279,7 @@ impl InitialWorld {
             if !due || self.player_directs(issuer) {
                 continue;
             }
-            let id = format!("ai_diplomacy_{day}_{index}");
-            if self.diplomacy.has_order(&id) {
+            if self.reviewed_ai_diplomacy(day, issuer) {
                 continue;
             }
             let mut best = None;
@@ -324,8 +323,8 @@ impl InitialWorld {
                 }
             }
             if let Some((_, other, decision)) = best {
-                self.apply_diplomatic_order(DiplomaticOrder {
-                    id,
+                self.apply_ai_diplomatic_order(day, *index, DiplomaticOrder {
+                    id: self.next_diplomatic_order_id(),
                     issuer: issuer.clone(),
                     counterparty: other.clone(),
                     decision,

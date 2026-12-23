@@ -30,7 +30,7 @@ fn advance_to(world: &mut InitialWorld, minute: i64) {
 
 fn restriction(world: &mut InitialWorld, issuer: &str, target: &str, treaty: TreatyKind, end: bool) {
     world.apply_diplomatic_order(DiplomaticOrder {
-        id: format!("freight_policy_test_{}", world.diplomatic_events().len()),
+        id: world.next_diplomatic_order_id(),
         issuer: issuer.into(),
         counterparty: target.into(),
         decision: if end { DiplomaticAction::Terminate { treaty } }
@@ -76,7 +76,7 @@ fn station_french_fleet(world: &mut InitialWorld, route: &str, zone: &str, targe
     let arrival = world.naval_fleets()[FRENCH_ATLANTIC].voyage.as_ref().unwrap().arrival_day;
     advance_to(world, arrival * 1440);
     world.apply_diplomatic_order(DiplomaticOrder {
-        id: format!("freight_naval_war_{}", world.diplomatic_events().len()),
+        id: world.next_diplomatic_order_id(),
         issuer: FRENCH_GOVERNMENT.into(),
         counterparty: target.into(),
         decision: DiplomaticAction::DeclareWar,
@@ -394,7 +394,7 @@ fn peaceful_fleetless_treaties_cannot_block_shipping_and_old_blockade_journals_a
     assert_eq!(world.bilateral_relation(BELGIAN_GOVERNMENT, US_GOVERNMENT).unwrap().conflict,
         crate::formal_bootstrap::organization_diplomacy::Conflict::Peace);
     let order = DiplomaticOrder {
-        id: "fleetless_paper_blockade".into(),
+        id: world.next_diplomatic_order_id(),
         issuer: BELGIAN_GOVERNMENT.into(),
         counterparty: US_GOVERNMENT.into(),
         decision: DiplomaticAction::Conclude { treaty: TreatyKind::Blockade, until_day: None },
@@ -409,7 +409,7 @@ fn peaceful_fleetless_treaties_cannot_block_shipping_and_old_blockade_journals_a
     embargo.decision = DiplomaticAction::Conclude { treaty: TreatyKind::Embargo, until_day: None };
     world.apply_diplomatic_order(embargo).unwrap();
     assert!(world.trade_restrictions(BELGIAN_GOVERNMENT, US_GOVERNMENT).unwrap().embargo);
-    let mut old = world.snapshot();
+    let mut old = world.legacy_diplomacy_fixture();
     old["diplomacy"].as_array_mut().unwrap().last_mut().unwrap()["order"]["decision"]["treaty"] = "blockade".into();
     let mut world = bootstrap.restore_native(serde_json::from_value(old).unwrap()).unwrap();
     assert!(!world.trade_restrictions(BELGIAN_GOVERNMENT, US_GOVERNMENT).unwrap().embargo);
@@ -421,7 +421,7 @@ fn peaceful_fleetless_treaties_cannot_block_shipping_and_old_blockade_journals_a
     world.apply_diplomatic_order(order).unwrap(); // Historical replay stays idempotent.
     assert_eq!(world.snapshot(), before);
     world.apply_diplomatic_order(DiplomaticOrder {
-        id: "trade_after_legacy_blockade".into(),
+        id: world.next_diplomatic_order_id(),
         issuer: BELGIAN_GOVERNMENT.into(),
         counterparty: US_GOVERNMENT.into(),
         decision: DiplomaticAction::Conclude { treaty: TreatyKind::TradeAgreement, until_day: None },

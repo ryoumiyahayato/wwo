@@ -524,6 +524,10 @@ fn remember_closed_peace(closed: &mut BTreeMap<u64, ClosedPeace>, reference: Str
 }
 
 impl Finance {
+    pub(super) fn legacy_default() -> Self {
+        Self { peace_terms: None, ..Self::default() }
+    }
+
     pub(super) fn finalize_reserve_history(&mut self, ledger: &Ledger) -> io::Result<()> {
         if let Some(book) = &mut self.currency { book.finalize_fiscal_receipts(ledger)?; }
         Ok(())

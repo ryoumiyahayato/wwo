@@ -94,13 +94,13 @@ fn territory(w: &mut InitialWorld, id: &str, change: TerritorialChange) {
 
 fn diplomacy(
     w: &mut InitialWorld,
-    id: &str,
+    _id: &str,
     issuer: &str,
     counterparty: &str,
     decision: DiplomaticAction,
 ) {
     w.apply_diplomatic_order(DiplomaticOrder {
-        id: id.into(),
+        id: w.next_diplomatic_order_id(),
         issuer: issuer.into(),
         counterparty: counterparty.into(),
         decision,

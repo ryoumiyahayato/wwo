@@ -88,7 +88,7 @@ fn war_floats_claims_and_player_rebalances_without_cancelling_deposits() -> io::
     );
     let deposits = serde_json::to_value(w.private_credit())?;
     w.apply_diplomatic_order(DiplomaticOrder {
-        id: "currency_war".into(),
+        id: w.next_diplomatic_order_id(),
         issuer: JP.into(),
         counterparty: US.into(),
         decision: DiplomaticAction::DeclareWar,

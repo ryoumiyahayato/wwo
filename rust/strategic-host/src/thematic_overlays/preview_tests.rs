@@ -89,13 +89,14 @@ fn wave9_b_native_180_day_preview() {
 
     // A declared counterfactual war exercises the real fatigue/military budgets
     // without placing opposing armies in a synthetic battle or adding money.
+    let war_order = world.next_diplomatic_order_id();
     world.apply_diplomatic_order(DiplomaticOrder {
-        id: "wave9_native_war".into(), issuer: DE.into(), counterparty: US.into(),
+        id: war_order.clone(), issuer: DE.into(), counterparty: US.into(),
         decision: DiplomaticAction::DeclareWar,
     }).unwrap();
     assert_eq!(world.bilateral_relation(DE, US).unwrap().conflict, Conflict::War);
     assert!(world.diplomatic_events().iter().any(|event| {
-        event.order.id == "wave9_native_war"
+        event.order.id == war_order
             && event.order.decision == DiplomaticAction::DeclareWar
     }), "the scenario must record an actual accepted declaration of war");
     // Berlin and Cologne share the Prussian census pool across districts.

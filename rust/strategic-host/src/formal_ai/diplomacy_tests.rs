@@ -18,7 +18,7 @@ const PAIRS: [(&str, &str); 3] = [
 
 fn seed(w: &mut InitialWorld, a: &str, b: &str, decision: DiplomaticAction) {
     w.apply_diplomatic_order(DiplomaticOrder {
-        id: format!("fixture_{}", w.diplomatic_events().len()),
+        id: w.next_diplomatic_order_id(),
         issuer: a.into(),
         counterparty: b.into(),
         decision,
@@ -147,7 +147,7 @@ fn midnight_decision_replays_and_ai_requires_the_players_assent() {
         world.advance_migrated_domains(1, &BTreeMap::new()).unwrap();
         assert!(has(world, a, b_party, Alliance));
     }
-    assert_eq!(w.snapshot()["diplomacy"], resumed.snapshot()["diplomacy"]);
+    assert_eq!(w.snapshot()["diplomacy_checkpoint"], resumed.snapshot()["diplomacy_checkpoint"]);
     let restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
     assert_eq!(restored.bilateral_relation(a, b_party), w.bilateral_relation(a, b_party));
 
