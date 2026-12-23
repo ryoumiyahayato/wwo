@@ -11,7 +11,6 @@ fn review_slot(pool: &str, day: i64, interval: u64) -> bool {
     let slot = pool.bytes().fold(0_u64, |slot, b| slot.wrapping_mul(31).wrapping_add(u64::from(b)));
     slot % interval == day.rem_euclid(interval as i64) as u64
 }
-const MAX_BATCH_MEMBERS: u32 = 8;
 const FOOD_BURDEN_LIMIT: f64 = 0.5;
 const COMMUNITY_PRESSURE_TRIGGER: i32 = 200;
 
@@ -279,10 +278,14 @@ impl InitialWorld {
         classes
     }
 
-    fn migration_funding(&self, source: &str, destination: &str, members: u32) -> io::Result<(MigrationFunds,[i64;5])> {
+    fn migration_funding(&self, source: &str, destination: &str, members: u32, selected: Option<[u64;5]>) -> io::Result<(MigrationFunds,[i64;5])> {
         let source_market = self.migration_market(source)?;
         let destination_market = self.migration_market(destination)?;
-        let classes = allocate_classes(u64::from(members), self.migration_pool_classes(source));
+        let residents = self.migration_pool_classes(source);
+        let classes = selected.unwrap_or_else(|| allocate_classes(u64::from(members), residents));
+        if classes.iter().zip(residents).any(|(&n, own)| n > own) {
+            return Err(invalid("迁移人数超过原地阶层人数。"));
+        }
         let mut available_people = self.migration_market_classes(&source_market);
         for funds in self.migration.pending.values().filter_map(|row| row.funds.as_ref())
             .filter(|funds| funds.source_market == source_market && funds.source_market != funds.destination_market)
@@ -316,7 +319,7 @@ impl InitialWorld {
     }
 
     fn prepare_migration_funds(&self, source: &str, destination: &str, members: u32) -> io::Result<MigrationFunds> {
-        self.migration_funding(source, destination, members).map(|(funds,_)| funds)
+        self.migration_funding(source, destination, members, None).map(|(funds,_)| funds)
     }
 
     pub(super) fn active_population_ticket_references(&self) -> impl Iterator<Item=String> + '_ {
@@ -398,14 +401,29 @@ impl InitialWorld {
         let network = self.transport.network();
         let parent = self.population.parent_unit(unit)?;
         if unit == parent && self.population.partitions(parent).next().is_some() { return None; }
-        let node = if self.population.totals().contains_key(unit) {
+        let original = if self.population.totals().contains_key(unit) {
             network.area_node(unit)
         } else {
-            network.population_node(unit).or_else(|| {
-                self.administrative_market_book.as_ref()?.settlement_market(unit)?.strip_prefix("market:center:")
-            })
-        }?;
-        network.routing_node(node)
+            network.population_node(unit)
+        }.and_then(|node| network.routing_node(node));
+        // Preserve the contracted endpoint even during temporary ice or closure.
+        // A census identity by itself, however, is not a passenger station.
+        if original.is_some_and(|node| matches!(network.coverage(node),
+            NodeCoverage::Connected | NodeCoverage::Impassable)) { return original; }
+        let book = self.administrative_market_book.as_ref()?;
+        // Keep the previous fallback for entries with no catalogued identity.
+        if original.is_none() {
+            return network.routing_node(book.settlement_market(unit)?.strip_prefix("market:center:")?);
+        }
+        let assigned = book.pool_markets.get(unit)?;
+        let stop = network.routing_node(assigned.strip_prefix("market:center:")?)?;
+        // Being in the same large market is not proof of physical access.
+        // Accept only a stop attested in this census subdivision or the same
+        // specific administrative district, never a nearest-city shortcut.
+        let local = network.population_at(stop) == Some(unit)
+            || book.fixed_residence_district(unit).is_some_and(|district|
+                self.administrative_opening.station_district(network, stop) == Some(district));
+        local.then_some(stop).or(original)
     }
 
     fn connected_migration_units(&self, root: &str) -> Vec<String> {
@@ -424,6 +442,7 @@ impl InitialWorld {
 
     /// Reserve a known group on existing passenger services. Civilian assignments
     /// at the origin must be supplied by the requesting domain.
+    #[cfg(test)]
     pub(crate) fn dispatch_cohort_migration(
         &mut self, source: &str, destination: &str, cohort: &CohortId, members: u32,
         civilian_committed: u64,
@@ -434,6 +453,13 @@ impl InitialWorld {
     fn dispatch_migration(
         &mut self, source: &str, destination: &str, cohort: Option<&CohortId>, members: u32,
         protected: u64,
+    ) -> io::Result<()> {
+        self.book_migration_group(source, destination, cohort, members, protected, None)
+    }
+
+    fn book_migration_group(
+        &mut self, source: &str, destination: &str, cohort: Option<&CohortId>, members: u32,
+        protected: u64, selected: Option<[u64;5]>,
     ) -> io::Result<()> {
         if source == destination || self.migration.pending.contains_key(source) || members == 0
             || self.migration_available(source, cohort).saturating_sub(protected) < u64::from(members)
@@ -447,7 +473,7 @@ impl InitialWorld {
         let plan = self.transport.quote_service(&from, &to, ModeSet::ALL, members,
             self.clock.snapshot().total_minutes, Traffic::Migration)?;
         if self.administrative_market_book.is_none() { self.refresh_administrative_markets(); }
-        let (mut funds, available) = self.migration_funding(source, destination, members)?;
+        let (mut funds, available) = self.migration_funding(source, destination, members, selected)?;
         let fare = plan.fare_centimes();
         if !(1..=crate::formal_ledger::MAX_AMOUNT).contains(&fare) { return Err(invalid("无有效客运报价。")); }
         let by_class = allocate_classes(fare as u64, funds.classes).map(|n| n as i64);
@@ -558,8 +584,7 @@ impl InitialWorld {
             // Move trained members only from the salaried subgroup; clerks
             // are not automatically engineers. Keep the independent reading
             // marginal: only its guaranteed intersection can instruct.
-            let moved_trades = (row.ticket.is_some() && funds.classes[2] > 0
-                && funds.source_market != funds.destination_market).then(|| {
+            let moved_trades = row.ticket.is_some().then(|| {
                 let pop=&self.population;
                 let from=pop.market_classes(&source,pop.resident_pool(&source)?);
                 let to=pop.market_classes(&row.destination,pop.resident_pool(&row.destination)?);
@@ -567,7 +592,6 @@ impl InitialWorld {
                 let trained=pop.workforce_technicians(&source,from[2]);
                 let trained_to=pop.workforce_technicians(&row.destination,to[2]);
                 let travelling=allocate_classes(funds.classes[2],[trained,from[2]-trained,0,0,0])[0];
-                if travelling==0 {return None;}
                 let from=std::array::from_fn::<_,5,_>(|i|from[i]-funds.classes[i]);
                 let to=std::array::from_fn::<_,5,_>(|i|to[i]+funds.classes[i]);
                 Some((from,to,trained-travelling,trained_to+travelling,travelling,
@@ -613,7 +637,7 @@ impl InitialWorld {
                 self.population.set_workforce_technicians(&row.destination,resident,to[2]);
                 let readers=self.population.observed_literacy(&row.destination)[1]
                     .saturating_sub(read_before).min(u64::from(row.members));
-                teach=travelling+readers>u64::from(row.members);
+                teach=funds.source_market!=funds.destination_market && travelling+readers>u64::from(row.members);
             }
             self.transport.finish(row.reservation);
             self.migration.revision += 1;
@@ -789,6 +813,8 @@ impl InitialWorld {
         let conditions: BTreeMap<_, _> = units.values().flatten().filter_map(|pool| {
             self.migration_conditions(pool, inputs).map(|current| (pool.as_str(), current))
         }).collect();
+        let stations: BTreeMap<_, _> = units.values().flatten().filter_map(|p|
+            self.migration_node(p).map(|station| (p.as_str(), station))).collect();
         let groups = destinations.iter().map(|(root, peers)| (root.clone(), peers.clone())).collect::<Vec<_>>();
         let ranked = groups.par_iter().map(|(source_root, neighbors)| {
             let mut targets = neighbors.clone();
@@ -820,9 +846,9 @@ impl InitialWorld {
                 let local_pressure = pressure(origin);
                 let displaced = origin.contested || hungry || expensive || local_pressure >= COMMUNITY_PRESSURE_TRIGGER;
                 if !regular && !displaced { return None; }
-                let source_station = self.migration_node(source);
+                let source_station = stations.get(source.as_str());
                 let mut targets: Vec<_> = destinations.iter().copied().filter_map(|target| {
-                    if self.migration_node(target) == source_station { return None; }
+                    if stations.get(target.as_str()) == source_station { return None; }
                     let current = conditions.get(target.as_str())?;
                     if current.contested { return None; }
                     let employment_gain = origin.employed_hours_share.zip(current.employed_hours_share)
@@ -849,10 +875,10 @@ impl InitialWorld {
                     Some((score, target))
                 }).collect();
                 targets.sort_by(|a,b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
-                let mut stations = BTreeSet::new();
-                let targets: Vec<_> = targets.into_iter().map(|(_,target)| target).filter(|t| stations.insert(self.migration_node(t))).collect();
+                let mut seen_stations = BTreeSet::new();
+                let targets: Vec<_> = targets.into_iter().map(|(_,target)| target).filter(|t| seen_stations.insert(stations.get(t.as_str()))).collect();
                 if targets.is_empty() { return None; }
-                Some((source, targets, origin.nutrition, displaced))
+                Some((source, targets, displaced))
             }).collect::<Vec<_>>()
         }).collect::<Vec<_>>();
         // A whole review shares the same settled population. Index it once so
@@ -860,7 +886,7 @@ impl InitialWorld {
         let mut headcounts = BTreeMap::<String,[u64;5]>::new();
         if let Some(book) = &self.administrative_market_book {
             for (pool,_) in self.population.resident_pools() {
-                if let Some(market) = book.pool_markets.get(pool) {
+                if let Some(market) = book.settlement_market(pool) {
                     let counts = headcounts.entry(market.clone()).or_default();
                     for (sum,count) in counts.iter_mut().zip(self.migration_pool_classes(pool)) { *sum += count; }
                 }
@@ -873,7 +899,7 @@ impl InitialWorld {
             }
         }
         for ((source_root, _), rows) in groups.into_iter().zip(ranked) {
-            for (source, targets, nutrition, displaced) in rows {
+            for (source, targets, displaced) in rows {
                 let Ok(market) = self.migration_market(source) else {continue;};
                 let Some(counts) = headcounts.get_mut(&market) else {continue;};
                 let Ok(wallets) = self.ledger.household_wallets(&market, now) else {continue;};
@@ -881,17 +907,19 @@ impl InitialWorld {
                 // All physical passenger legs cost at least one minor unit per
                 // person. If nobody in the pool has even that much, stay home.
                 let pool_classes = self.migration_pool_classes(source);
-                if (0..5).all(|c| pool_classes[c]==0 || counts[c]==0
-                    || i128::from(wallets[c].available.saturating_sub(reserved[c].ceil() as i64)) < i128::from(counts[c])) { continue; }
-                let batch_limit = u64::from(MAX_BATCH_MEMBERS)
-                    + u64::from(displaced) * u64::from(MAX_BATCH_MEMBERS)
-                    + ((0.8-nutrition).max(0.)*32.).round() as u64;
+                let cash_per_resident: [i64;5] = std::array::from_fn(|c| {
+                    let available = wallets[c].available.saturating_sub(reserved[c].ceil() as i64).max(0);
+                    if counts[c] == 0 { 0 } else { (i128::from(available) / i128::from(counts[c])) as i64 }
+                });
+                if (0..5).all(|c| pool_classes[c]==0 || cash_per_resident[c] < 1) { continue; }
+                // The cohort and the physical departure, not a worldwide
+                // fixed quota per review, bound a group's size.
                 // A root-level external responsibility has no leaf breakdown. Preserve it in
                 // each candidate pool so a dispatch cannot draw residents assigned to it.
                 let managed = externally_managed.get(&source_root).copied().unwrap_or(0)
                     .max(externally_managed.get(source).copied().unwrap_or(0));
                 let available = self.migration_available(source, None).saturating_sub(managed);
-                let members = available.min(batch_limit) as u32;
+                let members = u32::try_from(available).unwrap_or(u32::MAX);
                 if members == 0 && managed == 0 {
                     let now = self.clock;
                     let candidates: Vec<_> = self.population.cohorts_in(source).filter_map(|(id, definition, _)| {
@@ -901,19 +929,19 @@ impl InitialWorld {
                     }).collect();
                     if let Some(index) = (self.clock.current_day() / REVIEW_DAYS).checked_rem(candidates.len() as i64) {
                         let (cohort, available) = &candidates[index as usize];
-                        let members = (*available).min(batch_limit) as u32;
-                        self.try_economic_migration(source, &targets, Some(cohort), members, 0, counts);
+                        let members = u32::try_from(*available).unwrap_or(u32::MAX);
+                        self.try_economic_migration(source, &targets, Some(cohort), members, 0, counts, &cash_per_resident);
                     }
                     continue;
                 }
                 if members == 0 { continue; }
-                self.try_economic_migration(source, &targets, None, members, managed, counts);
+                self.try_economic_migration(source, &targets, None, members, managed, counts, &cash_per_resident);
             }
         }
     }
 
     // A small service may have seats for only part of a displaced household group.
-    fn try_economic_migration(&mut self, source: &str, targets: &[&String], cohort: Option<&CohortId>, members: u32, protected: u64, counts: &mut [u64;5]) {
+    fn try_economic_migration(&mut self, source: &str, targets: &[&String], cohort: Option<&CohortId>, members: u32, protected: u64, counts: &mut [u64;5], cash_per_resident: &[i64;5]) {
         for target in targets {
             // Quote one seat first. Every leg must be able to carry the batch.
             let Some((from,to)) = self.migration_node(source).zip(self.migration_node(target)).map(|(a,b)| (a.to_owned(),b.to_owned())) else { continue };
@@ -921,11 +949,39 @@ impl InitialWorld {
             let seats = self.transport.route_load_limit(plan.route(), Traffic::Migration);
             let group = members.min(seats);
             if group == 0 { continue; }
-            let booking = match cohort {
-                Some(id) => self.dispatch_cohort_migration(source,target,id,group,protected),
-                None => self.dispatch_background_migration(source,target,group,protected),
+            // Neighbouring households need not travel as one fare-guarantee
+            // syndicate. Keep only paying members of this actual source batch;
+            // never use the rest of a class's money to sponsor those leaving.
+            let mut classes = allocate_classes(u64::from(group), self.migration_pool_classes(source));
+            let base = i64::try_from(plan.route().cost_units).unwrap_or(i64::MAX);
+            for (c, n) in classes.iter_mut().enumerate() {
+                if cash_per_resident[c] < base { *n = 0; }
+            }
+            let mut paying = classes.iter().sum::<u64>() as u32;
+            if paying == 0 { continue; }
+            // A loaded departure can carry a queue surcharge. Narrow at most
+            // five times (one class removed each time), without posting a fare
+            // until an exact seated plan and every actual wallet can cover it.
+            let booking = loop {
+                let Ok(quote) = self.transport.quote_service(&from, &to, ModeSet::ALL, paying,
+                    self.clock.snapshot().total_minutes, Traffic::Migration) else { break None; };
+                let fare = quote.fare_centimes();
+                if fare <= 0 { break None; }
+                let costs = allocate_classes(fare as u64, classes);
+                let before = paying;
+                for c in 0..5 {
+                    let cover = i128::from(cash_per_resident[c]) * i128::from(classes[c]);
+                    if i128::from(costs[c]) > cover {
+                        paying -= classes[c] as u32;
+                        classes[c] = 0;
+                    }
+                }
+                if paying == 0 { break None; }
+                if paying == before {
+                    break self.book_migration_group(source,target,cohort,paying,protected,Some(classes)).ok();
+                }
             };
-            if booking.is_ok() {
+            if booking.is_some() {
                 if let Some(funds) = &self.migration.pending[source].funds {
                     if funds.source_market != funds.destination_market {
                         for (n,leaving) in counts.iter_mut().zip(funds.classes) { *n=n.saturating_sub(leaving); }

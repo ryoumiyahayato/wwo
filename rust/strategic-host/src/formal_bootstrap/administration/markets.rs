@@ -793,6 +793,11 @@ impl MarketBook {
             world.population.journal_revision(), world.service.cohort_revision(), world.migration.revision)
     }
 
+    /// Only an established, single-district residence, not a projected catchment.
+    pub(in crate::formal_bootstrap) fn fixed_residence_district(&self, pool: &str) -> Option<AdminId> {
+        self.pool_districts.get(pool).copied()
+    }
+
     /// Project current census residents through the same market and district
     /// apportionment as the daily population book, without mutating it.
     pub(in crate::formal_bootstrap) fn district_resident_portions(
