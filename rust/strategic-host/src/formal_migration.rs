@@ -554,6 +554,25 @@ impl InitialWorld {
                 || !destination_cash.iter().sum::<f64>().is_finite() {
                 return Err(invalid("迁移现金无法守恒结算。"));
             }
+            // The paid ticket already contains the five passenger classes.
+            // Move trained members only from the salaried subgroup; clerks
+            // are not automatically engineers. Keep the independent reading
+            // marginal: only its guaranteed intersection can instruct.
+            let moved_trades = (row.ticket.is_some() && funds.classes[2] > 0
+                && funds.source_market != funds.destination_market).then(|| {
+                let pop=&self.population;
+                let from=pop.market_classes(&source,pop.resident_pool(&source)?);
+                let to=pop.market_classes(&row.destination,pop.resident_pool(&row.destination)?);
+                if from.iter().zip(funds.classes).any(|(&n,m)| n<m) {return None;}
+                let trained=pop.workforce_technicians(&source,from[2]);
+                let trained_to=pop.workforce_technicians(&row.destination,to[2]);
+                let travelling=allocate_classes(funds.classes[2],[trained,from[2]-trained,0,0,0])[0];
+                if travelling==0 {return None;}
+                let from=std::array::from_fn::<_,5,_>(|i|from[i]-funds.classes[i]);
+                let to=std::array::from_fn::<_,5,_>(|i|to[i]+funds.classes[i]);
+                Some((from,to,trained-travelling,trained_to+travelling,travelling,
+                    pop.observed_literacy(&row.destination)[1]))
+            }).flatten();
             if let Some(cohort) = &row.cohort {
                 if self.migration_available(&source, Some(cohort)) < u64::from(row.members) {
                     return Err(invalid("在途人口分组超过原居地可用人口。"));
@@ -584,9 +603,24 @@ impl InitialWorld {
                 self.macro_economy.local.get_mut(&funds.destination_market)
                     .expect("settled destination").civic_health.receive(row.members);
             }
+            let mut teach=false;
+            if let Some((from,to,remaining,resident,travelling,read_before))=moved_trades {
+                if from.iter().any(|&n|n>0) {
+                    self.population.set_market_classes(&source,from);
+                    self.population.set_workforce_technicians(&source,remaining,from[2]);
+                }
+                self.population.set_market_classes(&row.destination,to);
+                self.population.set_workforce_technicians(&row.destination,resident,to[2]);
+                let readers=self.population.observed_literacy(&row.destination)[1]
+                    .saturating_sub(read_before).min(u64::from(row.members));
+                teach=travelling+readers>u64::from(row.members);
+            }
             self.transport.finish(row.reservation);
             self.migration.revision += 1;
             self.migration.pending.remove(&source);
+            if teach {
+                self.receive_workshop_technicians(&funds.source_market,&funds.destination_market);
+            }
         }
         Ok(())
     }

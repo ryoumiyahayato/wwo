@@ -994,7 +994,7 @@ impl MacroEconomy {
             }
             node.fertility_conditions.get_or_insert([node.nutrition, node.satisfaction]);
             for (id, row) in &node.goods {
-                if row.manufactured_here && !matches!(id.as_str(), "cotton_cloth" | "wool_cloth")
+                if row.manufactured_here && !matches!(id.as_str(), "cotton_cloth" | "wool_cloth" | "machinery" | "railway_equipment")
                     || !(0..=i32::MAX as i64).contains(&row.price_centimes)
                     || row.ask_cap_centimes.is_some_and(|cap| !(1..=i32::MAX as i64).contains(&cap))
                     || row.precise_price.is_some_and(|price| {
@@ -1581,7 +1581,7 @@ impl LocalMarket {
                 split::rounding(None, &g.commodity_id, row.produced,-at_source,0.);
                 split::rounding(None, &g.commodity_id, row.inventory,hub_output,0.);
             }
-            if row.inventory == 0. && hub_output > 0. && matches!(g.commodity_id.as_str(), "cotton_cloth" | "wool_cloth") {
+            if row.inventory == 0. && hub_output > 0. && matches!(g.commodity_id.as_str(), "cotton_cloth" | "wool_cloth" | "machinery" | "railway_equipment") {
                 row.manufactured_here = true;
             }
             row.add_local_output(hub_output);
@@ -2378,6 +2378,10 @@ impl LocalMarket {
                     } else {
                         #[cfg(test)]
                         split::rounding(None, &goods[i].commodity_id, rows[i].inventory,saleable,0.);
+                        if rows[i].inventory == 0. && saleable > 0. && worked > 0. && !process.inputs.is_empty()
+                            && matches!((process.recipe, goods[i].commodity_id.as_str()), (Some("machine_works"), "machinery") | (Some("railway_works"), "railway_equipment")) {
+                            rows[i].manufactured_here = true;
+                        }
                         rows[i].add_local_output(saleable);
                     }
                     rows[i].produced += output;

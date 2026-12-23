@@ -402,6 +402,10 @@ pub struct TradeCarriage {
     // A change of routing or booking never creates a second insured interest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub marine_premium_centimes: Option<i64>,
+    /// Already attested on the supplying shelf at dispatch. Returning or
+    /// reselling a mixed consignment cannot re-create this fact at its port.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locally_made_equipment: bool,
 }
 
 /// Physical consignment. The timetable and commercial terms are supplied separately.
@@ -1299,6 +1303,8 @@ impl MacroEconomy {
             arrival_hour: (arrival + 59) / 60, route_id: carriage_corridor(plan).into(),
             carriage: Some(TradeCarriage {
                 marine_premium_centimes: (premium > 0).then_some(premium),
+                locally_made_equipment: matches!(commodity,"machinery"|"railway_equipment")
+                    && self.local[&source].goods[commodity].manufactured_here,
                 stock_markets, centers, reservation: booking.id(), from: plan.route().from.clone(), fare_centimes: settlement.fare(plan),
                 arrival_minute: arrival, held: false, held_since: None, returning: false, mass_slots: Some(slots), settlement, import_duties,
             }),
@@ -2033,6 +2039,8 @@ impl Shipment {
                 let fields = map(value)?;
                 Ok(TradeCarriage {
                     settlement: lookup(fields, "settlement").map(|v| serde_json::from_value(v.clone())).transpose()?.unwrap_or_default(),
+                    locally_made_equipment: lookup(fields,"locally_made_equipment").map(|v|v.as_bool()
+                        .ok_or_else(||invalid("invalid equipment origin"))).transpose()?.unwrap_or(false),
                     marine_premium_centimes: lookup(fields, "marine_premium").map(integer).transpose()?,
                     import_duties: lookup(fields, "import_duties").map(|v| serde_json::from_value(v.clone())).transpose()?,
                     stock_markets: lookup(fields, "stock_markets").map(|v| {
@@ -2074,6 +2082,7 @@ impl Shipment {
             let mut carriage = vec![("reservation", typed_int(c.reservation as i64)), ("from", json!(c.from)),
                 ("fare", typed_int(c.fare_centimes)), ("arrival", typed_int(c.arrival_minute)), ("held", json!(c.held))];
             if !c.settlement.public() { carriage.push(("settlement", json!(c.settlement))); }
+            if c.locally_made_equipment {carriage.push(("locally_made_equipment", json!(true)));}
             if let Some(premium) = c.marine_premium_centimes { carriage.push(("marine_premium", typed_int(premium))); }
             if let Some(dues) = &c.import_duties { carriage.push(("import_duties", json!(dues))); }
             if let Some(since) = c.held_since { carriage.push(("held_since", typed_int(since))); }
