@@ -466,6 +466,7 @@ impl InitialWorld {
             }
         }
         self.settle_time_drafts(day)?;
+        self.rediscount_withdrawal_shortfalls(day)?;
         let banks: Vec<_> = self.finance.private_credit.banks.keys().cloned().collect();
         for bank in banks { self.finance.private_credit.settle_withdrawals(&mut self.ledger, &bank, day)?; }
         self.review_factory_defaults(day)?;

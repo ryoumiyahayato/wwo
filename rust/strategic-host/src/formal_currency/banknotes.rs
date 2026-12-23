@@ -317,3 +317,43 @@ impl Issuer {
         self.last_rate_bp = rate;
     }
 }
+
+pub(super) fn window_counter() -> String { Ledger::market_account_id(DEALER) }
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap::finance) fn rediscount_mandates(&self) -> BTreeMap<String,String> {
+        self.currency_units().into_iter().filter(|(id,_)| sovereign::has_rediscount(id))
+            .map(|(id,unit)|(unit,id)).collect()
+    }
+
+    pub(in crate::formal_bootstrap::finance) fn rediscount_quote(&self, unit: &str) -> Option<(String,u16,i64)> {
+        let id = self.rediscount_mandates().remove(unit)?;
+        let book = self.finance.currency.as_ref()?;
+        let bank = book.issuers.get(&id)?;
+        if bank.liability == 0 || book.cash != self.ledger.market_cash(DEALER) { return None; }
+        let floor = (i128::from(bank.liability)*i128::from(RUN_BP)+9_999)/10_000;
+        let room = (i128::from(bank.reserves.gold)-floor).max(0) as i64;
+        // Do not let a fiscal default finance another advance, but a run on
+        // solvent domestic banks is precisely when the window is needed.
+        let funding = if bank.suspension == Some(Suspension::Default) || self.financial_emergency(&id,bank) == Some(Suspension::Default) { 0 }
+            else { room.min(book.cash) };
+        Some((id,bank.discount_bp() as u16,funding))
+    }
+
+    pub(in crate::formal_bootstrap::finance) fn preflight_window_return(&self,id:&str,n:i64)->io::Result<()> {
+        let book = self.finance.currency.as_ref().ok_or_else(||invalid("missing rediscount issuer book"))?;
+        let bank = book.issuers.get(id).ok_or_else(||invalid("unknown rediscount issuer"))?;
+        if n<=0 || book.cash != self.ledger.market_cash(DEALER) || book.cash>MAX_AMOUNT-n || bank.reserves.gold>MAX_AMOUNT-n {
+            return Err(invalid("invalid rediscount reserve return"));
+        }
+        Ok(())
+    }
+
+    // Called only after the matching cash leg committed. A draw sequesters
+    // issuer gold; collection releases exactly the original gold, not fees.
+    pub(in crate::formal_bootstrap::finance) fn post_window_gold(&mut self,id:&str,delta:i64) {
+        let book=self.finance.currency.as_mut().expect("preflighted rediscount");
+        book.issuers.get_mut(id).expect("preflighted issuer").reserves.gold += delta;
+        book.cash=self.ledger.market_cash(DEALER);
+    }
+}

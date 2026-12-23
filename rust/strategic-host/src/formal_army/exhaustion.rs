@@ -202,7 +202,7 @@ impl InitialWorld {
 
     // Allocate the daily effect to the households that actually inhabit the
     // exposed districts. A pool split across districts is not nudged twice.
-    fn settle_blockade_ethos(&mut self, exposure: &BTreeMap<AdminId, u16>) {
+    pub(super) fn settle_exposed_ethos(&mut self, exposure: &BTreeMap<AdminId, u16>, axis: SocialTraitAxis, direction: i16) {
         if exposure.is_empty() { return; }
         let Some(markets) = self.administrative_market_book() else { return; };
         let pulses: Vec<_> = markets.pool_markets.iter().filter_map(|(pool, center)| {
@@ -217,7 +217,7 @@ impl InitialWorld {
             (pulse > 0).then(|| (pool.clone(), pulse))
         }).collect();
         for (pool, pulse) in pulses {
-            self.population.nudge_ethos_axis(&pool, SocialTraitAxis::CivicMobilization, -pulse);
+            self.population.nudge_ethos_axis(&pool, axis, direction * pulse);
         }
     }
 
@@ -284,7 +284,7 @@ impl InitialWorld {
             effects.antiwar_bp = effects.war_exhaustion / 2;
             effects.radicalization_bp = effects.war_exhaustion.saturating_sub(5000) / 2;
         }
-        self.settle_blockade_ethos(&exposure);
+        self.settle_exposed_ethos(&exposure, SocialTraitAxis::CivicMobilization, -1);
         self.armies.war.last_day = Some(day);
         Ok(())
     }

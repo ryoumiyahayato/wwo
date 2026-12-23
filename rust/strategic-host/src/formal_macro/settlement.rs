@@ -68,6 +68,8 @@ impl Shipment {
     }
 
     pub(super) fn valid_invoice(&self) -> bool {
+        if self.carriage.as_ref().is_some_and(|c|c.locally_made_equipment)
+            && !matches!(self.commodity.as_str(),"machinery"|"railway_equipment") {return false;}
         if let Some(premium) = self.carriage.as_ref().and_then(|c| c.marine_premium_centimes) {
             if !self.settlement().public() || self.origin == self.destination || !(1..=self.value_centimes).contains(&premium) {
                 return false;

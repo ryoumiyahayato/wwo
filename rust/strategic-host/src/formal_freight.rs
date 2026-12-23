@@ -264,6 +264,7 @@ impl InitialWorld {
         live.ids.extend(self.final_fares());
         live.ids.extend(self.transport.fleet_receipts());
         live.references.extend(self.active_population_ticket_references());
+        live.ids.extend(self.workshop_license_receipts());
         live.references.extend(self.transport.reservation_ids().map(|id| format!("transport:{id}")));
         live.references.extend(self.freight.depot_lots.keys().map(|id| format!("transport:{id}")));
         let ledger = &self.ledger;

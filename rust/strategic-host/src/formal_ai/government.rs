@@ -162,7 +162,7 @@ impl InitialWorld {
             investor: investor.into(),
             purpose: BondPurpose::War,
             principal,
-            coupon_bp: 100,
+            coupon_bp: self.sovereign_coupon(owner,principal,REVIEW_DAYS as u32,100),
             period_days: REVIEW_DAYS as u32,
             periods: 4,
         })?;

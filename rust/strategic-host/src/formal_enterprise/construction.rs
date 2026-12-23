@@ -127,6 +127,19 @@ impl InitialWorld {
             return Err(invalid("construction footprint exceeds the industrial parcel capacity"));
         }
         let economy = self.prepare_construction_economy(&project, government)?;
+        if let Some(org) = self.organization(&project.organization) {
+            if org.place != economy.place {
+                let authority = |place: &str| self.character_location_at(place).admin_id
+                    .and_then(|d| self.supply_controller(d));
+                let home = authority(&org.place).ok_or_else(|| invalid("无法确认投资方属地"))?;
+                let host = authority(&economy.place).ok_or_else(|| invalid("无法确认厂址属地"))?;
+                if home != host && !self.commercial_ports().any(|(p,h,o,_,factories)| factories && h == host
+                    && o == home && self.transport.network().routing_node(&economy.place)
+                        .is_some_and(|station| self.treaty_port_terminals(p).iter().any(|s| s == station))) {
+                    return Err(invalid("外国厂址未获设厂许可"));
+                }
+            }
+        }
         let enterprise_id = enterprise.to_owned();
         let expansion_site = (project.kind == ConstructionKind::Expansion).then(|| site.to_owned());
         // Nothing is registered (including a parcel revision) until the entire order clears.
