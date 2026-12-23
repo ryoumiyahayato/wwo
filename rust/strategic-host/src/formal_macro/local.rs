@@ -261,6 +261,10 @@ pub(crate) struct LocalMarket {
     pub sales: f64,
     pub nutrition: f64,
     pub satisfaction: f64,
+    /// Trailing food and basic-needs conditions for fertility. Old slots use
+    /// their saved local conditions to seed the missing prehistory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fertility_conditions: Option<[f64; 2]>,
     pub famine_deaths: u64,
     pub demographic_remainders: BTreeMap<String, [f64; 3]>,
 }
@@ -298,6 +302,24 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
+    pub(crate) fn advance_fertility_conditions(&mut self) {
+        // Unlike the ten-day signals used by relief and famine, fertility
+        // responds to sustained household conditions over about four months.
+        const DAYS: f64 = 120.;
+        let observed = [self.nutrition, self.satisfaction];
+        let means = self.fertility_conditions.get_or_insert(observed);
+        for (mean, today) in means.iter_mut().zip(observed) {
+            *mean += (today - *mean) / DAYS;
+        }
+    }
+
+    pub(crate) fn fertility_food_factor(&self) -> f64 {
+        let [food, basics] = self.fertility_conditions.unwrap_or([self.nutrition, self.satisfaction]);
+        // This bounds only the nutrition-related suppression. Without
+        // reproductive exposure the scenario still records zero births.
+        (food * basics.sqrt()).clamp(0.35, 1.)
+    }
+
     pub(crate) fn paid_industrial_shift(&self, minute: i64, sites: &std::collections::BTreeSet<String>,
         minerals: &std::collections::BTreeSet<String>) -> Option<i64> {
         self.background_wages.paid_industrial_shift(minute, sites, minerals)
@@ -726,6 +748,7 @@ impl MacroEconomy {
                     sales: 0.,
                     nutrition: 1.,
                     satisfaction: 1.,
+                    fertility_conditions: Some([1.; 2]),
                     famine_deaths: 0,
                     demographic_remainders: BTreeMap::new(),
                 },
@@ -887,12 +910,13 @@ impl MacroEconomy {
                 ]
                 .into_iter()
                 .all(|x| x.is_finite() && x >= 0.)
-                || ![node.nutrition, node.satisfaction]
-                    .into_iter()
+                || ![node.nutrition, node.satisfaction].into_iter()
+                    .chain(node.fertility_conditions.into_iter().flatten())
                     .all(|x| (0. ..=1.).contains(&x))
             {
                 return Err(invalid("invalid local market accounts"));
             }
+            node.fertility_conditions.get_or_insert([node.nutrition, node.satisfaction]);
             for (id, row) in &node.goods {
                 if row.manufactured_here && !matches!(id.as_str(), "cotton_cloth" | "wool_cloth")
                     || !(0..=i32::MAX as i64).contains(&row.price_centimes)
@@ -2679,6 +2703,7 @@ mod migration_cash_tests {
             background_wages: Default::default(), background_shifts: Default::default(),
             producer_cash: 0., receipts_due: 0, household_cash: 100., class_accounts: None,
             residents_served: 1., worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
+            fertility_conditions: Some([1.; 2]),
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
         };
         let coal = Commodity {

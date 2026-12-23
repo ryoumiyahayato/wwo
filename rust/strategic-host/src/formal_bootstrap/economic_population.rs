@@ -5,12 +5,11 @@ mod sanitation;
 use rayon::prelude::*;
 use std::{collections::BTreeMap, io};
 
-// Native slots already carry one fraction per residence pool and cause.
-// Only excess famine mortality is a monthly shock in the scenario.
-fn daily_vitals(exposure: u64, monthly: [f64; 3], carry: &mut [f64; 3], day: i64) -> [u64; 3] {
+// All three scenario rates use a 30-day exposure; each pool keeps its own
+// fractional person per cause, including the last fraction in a legacy slot.
+fn daily_vitals(exposure: u64, monthly: [f64; 3], carry: &mut [f64; 3]) -> [u64; 3] {
     std::array::from_fn(|i| {
-        if i == 2 && day % 30 != 0 { return 0; }
-        let rate = if i == 2 { monthly[i] } else { monthly[i] / 30. };
+        let rate = monthly[i] / 30.;
         let expected = exposure as f64 * rate + carry[i];
         carry[i] = expected.fract();
         expected.floor() as u64
@@ -171,6 +170,10 @@ impl InitialWorld {
         let day = boundary.current_day();
         self.review_classes(boundary, inputs)?;
         self.close_municipal_health(boundary);
+        // Once per settled day and catchment, not once for each pool sharing it.
+        for node in self.macro_economy.local.values_mut() {
+            node.advance_fertility_conditions();
+        }
         let cache = self.intraday.exposure.take().filter(|(stamp, _)| *stamp == self.exposure_stamp(boundary));
         let book = self.administrative_market_book.as_ref().unwrap();
         // Births and deaths only change membership in their own pool. Compute
@@ -192,8 +195,7 @@ impl InitialWorld {
                 let health = 1. + inputs[center].technology.health;
                 [
                     0.14 * mothers / available.max(1) as f64 * 30. / 365.
-                        * node.nutrition
-                        * node.satisfaction.sqrt(),
+                        * node.fertility_food_factor(),
                     0.023 * 30. / 365. / health + node.civic_health.monthly_excess(),
                     0.035 * ((0.8 - node.nutrition).max(0.) / 0.8).powi(2) / health
                         * if self.crisis_famine_at(center) {1.25} else {1.},
@@ -202,7 +204,7 @@ impl InitialWorld {
             let account = book.settlement_market(pool).expect("registered census pool");
             let mut carry = self.macro_economy.local[account].demographic_remainders
                 .get(pool).copied().unwrap_or_default();
-            let [births, natural, famine] = daily_vitals(exposure, rates, &mut carry, day);
+            let [births, natural, famine] = daily_vitals(exposure, rates, &mut carry);
             let deaths = (natural + famine).min(exposure);
             // Rotate the rounding point through [0, available) so that a small
             // daily loss does not always fall on the last (often newborn) cohort.
@@ -310,17 +312,13 @@ mod tests {
             let mut carry = initial;
             let mut counts = [0u64; 3];
             for day in 1..=365 {
-                let delta = daily_vitals(residents, monthly, &mut carry, day);
-                if day % 30 != 0 { assert_eq!(delta[2], 0); }
+                let delta = daily_vitals(residents, monthly, &mut carry);
                 for i in 0..3 {
                     counts[i] += delta[i];
                     assert!((0. ..1.).contains(&carry[i]));
-                    if day % 30 == 0 || day == 365 {
-                        let periods = if i == 2 { (day / 30) as f64 } else { day as f64 / 30. };
-                        let expected = initial[i] + residents as f64 * monthly[i] * periods;
-                        assert_eq!(counts[i], expected.floor() as u64);
-                        assert!((carry[i] - expected.fract()).abs() < 1e-7);
-                    }
+                    let expected = initial[i] + residents as f64 * monthly[i] * (day as f64 / 30.);
+                    assert_eq!(counts[i], expected.floor() as u64);
+                    assert!((carry[i] - expected.fract()).abs() < 1e-7);
                 }
             }
         }
@@ -368,6 +366,7 @@ mod tests {
                     == serde_json::to_vec(&loaded.population.snapshot()).unwrap());
                 for (id, market) in &world.macro_economy.local {
                     assert_eq!(market.demographic_remainders, loaded.macro_economy.local[id].demographic_remainders);
+                    assert_eq!(market.fertility_food_factor(), loaded.macro_economy.local[id].fertility_food_factor());
                 }
             }
         }
