@@ -33,6 +33,8 @@ pub mod institution_clearing;
 mod credit_world;
 #[path = "formal_finance/rolling_credit.rs"]
 mod rolling_credit;
+#[path = "formal_finance/parliament.rs"]
+mod parliament;
 #[path = "formal_finance/credit_liquidation.rs"]
 mod credit_liquidation;
 #[path = "formal_finance/credit_resolution.rs"]
@@ -178,6 +180,8 @@ pub(super) struct Finance {
     imperial_closes: BTreeMap<String, BTreeMap<String, ImperialClose>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     works: BTreeMap<String, corridor_works::CorridorWork>,
+    #[serde(default, skip_serializing_if = "super::minerals::development::Development::is_empty")]
+    pub(super) resource_works: super::minerals::development::Development,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     customs_pledges: BTreeMap<String, sovereign_spread::CustomsPledge>,
     rates: BTreeMap<String, TaxRates>,
@@ -217,6 +221,7 @@ impl Default for Finance {
             weekly_shortages: None,
             imperial_closes: BTreeMap::new(),
             works: BTreeMap::new(),
+            resource_works: Default::default(),
             customs_pledges: BTreeMap::new(),
             rates: BTreeMap::new(),
             bonds: BTreeMap::new(),
@@ -658,6 +663,12 @@ impl InitialWorld {
         if !self.diplomatic_actor(government) || !rates.valid() {
             return Err(invalid("invalid government or tax rates"));
         }
+        let prior = self.finance.rates.get(government).copied().unwrap_or_default();
+        if prior == rates { return Ok(()); }
+        self.review_budget_bill(government, crate::org_core::parliament::Bill::Rates {
+            domestic_delta: i32::from(rates.domestic_bp) - i32::from(prior.domestic_bp),
+            customs_delta: i32::from(rates.import_bp) - i32::from(prior.import_bp),
+        })?;
         self.finance.rates.insert(government.into(), rates);
         Ok(())
     }
@@ -679,6 +690,9 @@ impl InitialWorld {
         self.check_foreign_subscription(&order)?;
         if self.ledger.bond_investor(&order.investor).unwrap().available < order.principal {
             return Err(invalid("insufficient unreserved subscription funds"));
+        }
+        if order.purpose == BondPurpose::War {
+            self.review_budget_bill(&order.government, crate::org_core::parliament::Bill::WarDebt(order.principal))?;
         }
         let account = self.ledger.treasury_account(&order.government)?;
         let reference = format!("bond:{}", order.id);
@@ -902,6 +916,7 @@ impl InitialWorld {
             }
         }
         self.validate_corridor_works(&book.works)?;
+        self.validate_resource_development(&book.resource_works)?;
         book.government_stores_milli = self.restore_government_stores()?;
         if book.weekly_shortages.as_ref().is_some_and(|review| !review.valid(self)) {
             return Err(invalid("invalid weekly industrial credit observation"));

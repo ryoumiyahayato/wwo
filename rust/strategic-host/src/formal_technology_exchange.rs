@@ -27,6 +27,7 @@ pub(super) struct Workshop {
     trade: Trade,
     #[serde(default)] sample: bool,
     #[serde(default)] independent: bool,
+    #[serde(default)] school_supervised: bool,
     #[serde(default)] demonstration: bool,
     #[serde(default,skip_serializing_if="Option::is_none")] license: Option<License>,
     #[serde(default)] shift_days: u8,
@@ -37,7 +38,7 @@ pub(super) struct Workshop {
 struct License { grantor: String, payer: String, payee: String, centimes: i64, at: i64 }
 impl Workshop {
     fn new(trade: Trade) -> Self {
-        Self { trade,sample:false,independent:false,demonstration:false,license:None,shift_days:0,verified:None }
+        Self { trade,sample:false,independent:false,school_supervised:false,demonstration:false,license:None,shift_days:0,verified:None }
     }
     // A sample requires a separate comparison shift. Licensed drawings
     // replace layout reconstruction; an instructor replaces setup rehearsal.
@@ -62,7 +63,8 @@ impl InitialWorld {
     }
     pub(in crate::formal_bootstrap) fn open_shop_project(&mut self,org:&str,tech:&str)->bool{
         let Some(t)=self.operating_workshop(org).and_then(Trade::line).filter(|t|t.tech()==tech) else{return false};
-        self.technology_v2.workshops.entry(org.to_owned()).or_insert_with(||Workshop::new(t)).independent=true;
+        let shop=self.technology_v2.workshops.entry(org.to_owned()).or_insert_with(||Workshop::new(t));
+        shop.independent=true;shop.school_supervised=false;
         true
     }
     fn exchange_government(&self, org:&str)->Option<&str>{
@@ -243,16 +245,29 @@ impl InitialWorld {
     }
 
     pub(super) fn verify_exchange_shifts(&mut self,day:u32){
-        if self.technology_v2.workshops.is_empty(){return}
+        let mut mentors=BTreeMap::<String,u64>::new();
         let ids=countries(&self.sources).map(|(i,s)|(s.to_owned(),i)).collect::<BTreeMap<_,_>>();
         for (firm,&count) in &self.enterprises.industry_daily_batches {
             if count<=0 {continue;}
             let Some(p)=self.enterprises.lines.get(firm).map(|l|&l.plant) else {continue};
             let Some(t)=Trade::line(p) else {continue};
-            let Some(w)=self.technology_v2.workshops.get_mut(&p.organization()) else {continue};
-            if w.verified.is_some() || t!=w.trade || !p.outputs.get(t.good()).is_some_and(|q|*q>0) ||
+            if !p.outputs.get(t.good()).is_some_and(|q|*q>0) ||
                 !p.inputs.get("steel").is_some_and(|q|*q>0) || !p.method.as_ref().is_some_and(|m|m.hours_per_worker>0 &&
                     m.labor.iter().any(|l|l.workers>0 && l.occupation_id=="skilled_worker")) {continue;}
+            let org=p.organization();
+            let needs_mentor=self.technology_v2.workshops.get(&org).is_none_or(|w|
+                w.school_supervised && w.verified.is_none() && !w.demonstration && w.license.is_none() && !w.sample);
+            if needs_mentor {
+                let n=mentors.entry(p.labor_pool.clone()).or_insert_with(||
+                    self.population.school_qualifications(&p.labor_pool)[1]
+                        .saturating_sub(self.migration_reserved_at(&p.labor_pool)));
+                if *n==0 {continue;}
+                *n-=1;
+            }
+            let w=self.technology_v2.workshops.entry(org).or_insert_with(|| {
+                let mut w=Workshop::new(t); w.independent=true; w.school_supervised=true; w
+            });
+            if w.verified.is_some() || t!=w.trade {continue;}
             w.shift_days=w.shift_days.saturating_add(1);
             if w.shift_days>=w.required() {
                 w.verified=Some(day);

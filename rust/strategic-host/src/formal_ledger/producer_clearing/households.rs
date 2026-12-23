@@ -194,17 +194,22 @@ impl Ledger {
         Ok(())
     }
 
-    /// Fully funded teaching labor in the regular salaried household account.
-    pub(crate) fn pay_public_instruction(
-        &mut self, government: &str, center: &str, pool: &str, minute: i64, amount: i64,
+    /// School payroll and both deliveries post atomically to their real recipients.
+    pub(crate) fn pay_school_invoice(
+        &mut self, payer: &str, market: &str, center: &str, pool: &str,
+        minute: i64, salary: i64, materials: &[i64],
     ) -> io::Result<()> {
-        let src = self.treasury_account(government)?;
-        let resident_owner = owner(center, 2);
-        let dest = format!("account:{resident_owner}");
-        self.validate_cohort(&resident_owner, &dest)?;
-        if !self.accounts.contains_key(&dest) { return Err(invalid("missing salaried household account")); }
-        let id = format!("public-instruction:{government}:{pool}:{minute}");
-        self.transfer(&id, &src, &dest, amount, minute, "wage", pool)
+        let dest = self.opening_class_account(center, 2)?;
+        let seller=Self::market_account_id(market);
+        let batch = format!("school:{payer}:{pool}:{minute}");
+        let ids=["pay","paper","coal"].map(|k| format!("{batch}:{k}"));
+        let [paper,coal] = materials else {return Err(invalid("school consignment incomplete"));};
+        let legs=[
+            PaymentLeg{id:&ids[0],from:payer,to:&dest,amount:salary,kind:"wage",reference:pool},
+            PaymentLeg{id:&ids[1],from:payer,to:&seller,amount:*paper,kind:"goods",reference:pool},
+            PaymentLeg{id:&ids[2],from:payer,to:&seller,amount:*coal,kind:"goods",reference:pool},
+        ];
+        self.with_market_seller(market,|l|l.batch_payment(&batch,&legs,minute,&BTreeMap::new()))
     }
 
     pub(crate) fn pay_private_income(&mut self, account: &str, center: &str, site: &str,

@@ -156,7 +156,7 @@ impl InitialWorld {
         let Some((funds, investor)) = investor else { return Ok(free); };
         let principal = gap.min(income / 2).min(funds).min(MAX_AMOUNT - treasury.cash);
         if principal < 100 { return Ok(free); }
-        self.issue_government_bond(BondOrder {
+        let result = self.issue_government_bond(BondOrder {
             id: format!("ai_war_{}_{}", owner.trim_start_matches("organization:"), self.clock.current_day()),
             government: owner.into(),
             investor: investor.into(),
@@ -165,7 +165,11 @@ impl InitialWorld {
             coupon_bp: self.sovereign_coupon(owner,principal,REVIEW_DAYS as u32,100),
             period_days: REVIEW_DAYS as u32,
             periods: 4,
-        })?;
+        });
+        if let Err(error) = result {
+            if crate::org_core::parliament::is_veto(&error) { return Ok(free); }
+            return Err(error);
+        }
         Ok(available(self).saturating_sub(protected).max(0))
     }
 
@@ -266,7 +270,9 @@ impl InitialWorld {
             import_bp: step(rates.import_bp, import, 100),
         };
         if next != rates {
-            self.set_tax_rates(owner, next)?;
+            if let Err(error) = self.set_tax_rates(owner, next) {
+                if !crate::org_core::parliament::is_veto(&error) { return Err(error); }
+            }
         }
         // War borrowing follows an actual outstanding field quote rather than
         // capitalizing yesterday's already settled expenditures.

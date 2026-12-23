@@ -351,6 +351,7 @@ impl InitialWorld {
         }
         let port = port.clone();
         let tonnes = ships.tonnage() as i64;
+        self.review_budget_bill(owner, crate::org_core::parliament::Bill::Navy(tonnes as u64))?;
         if !self.naval_purchase(
             owner,
             &port,

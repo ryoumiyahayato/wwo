@@ -407,15 +407,7 @@ impl InitialWorld {
             orgs: vec![o.issuer.clone(), o.counterparty.clone()],
             ..Default::default()
         };
-        if matches!(&o.decision, DiplomaticAction::DeclareWar | DiplomaticAction::DefendAlly { .. }
-            | DiplomaticAction::Armistice { .. } | DiplomaticAction::OpenCrisis { .. } | DiplomaticAction::ResolveCrisis
-            | DiplomaticAction::MakePeace { .. } | DiplomaticAction::MakePeaceWithReparations { .. }
-            | DiplomaticAction::ConcludePeace { .. })
-        {
-            self.transmit(section, Headline, a, title, body, self.clock.snapshot().total_minutes);
-        } else {
-            self.publish(section, Headline, a, title, body);
-        }
+        self.transmit(section, Headline, a, title, body, self.clock.snapshot().total_minutes);
     }
 
     pub(in crate::formal_bootstrap) fn report_armistice_expirations(&mut self) {
@@ -513,6 +505,21 @@ impl InitialWorld {
 
     /// Called only for an actually completed charter transition, never a
     /// proposed reform or a growing faction bar.
+    pub(in crate::formal_bootstrap) fn report_budget_ruling(&mut self, government: &str, bill: &str,
+        ruling: crate::org_core::parliament::Ruling)
+    {
+        let chamber = if ruling.assembly { "议院" } else { "廷议" };
+        let name = self.org_label(government);
+        let outcome = ruling.label();
+        let minute = self.clock.snapshot().total_minutes;
+        self.transmit(Economy, Headline, Attribution {
+            source: format!("world_major:budget:{government}:{bill}:{outcome}:{minute}"),
+            orgs: vec![government.to_owned()], ..Default::default()
+        }, format!("{name}{chamber}{outcome}{bill}"),
+            if ruling.outcome == std::cmp::Ordering::Greater { "议案得准，交有司办理。" }
+            else { "新案未行，仍循旧章。" }.to_owned(), minute);
+    }
+
     pub(in crate::formal_bootstrap) fn report_charter_reform(&mut self, organization: &str, reference: &str) {
         if self.political_organization(organization).is_none() && self.organization(organization).is_none() {
             return;

@@ -13,6 +13,7 @@ pub mod ethos_bridge;
 mod finance;
 mod leaders;
 mod permissions;
+pub(crate) mod parliament;
 mod presets;
 mod reform;
 mod standing_route;

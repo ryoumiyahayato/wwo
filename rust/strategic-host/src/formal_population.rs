@@ -1,6 +1,7 @@
 mod canonical;
 mod demography;
 pub(crate) mod development;
+pub(crate) mod skill_pipeline;
 pub mod ethos;
 mod historical;
 pub mod historical_food;

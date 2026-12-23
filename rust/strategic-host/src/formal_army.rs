@@ -431,6 +431,7 @@ impl InitialWorld {
             ));
         }
         let parent = self.military_parent_id(owner)?;
+        self.review_budget_bill(owner, crate::org_core::parliament::Bill::Army(members))?;
         let organization = self.register_military_org(id, parent)?;
         let target = ServiceTarget::Strategic(id.into());
         for (cohort, take, committed) in assignments {

@@ -118,6 +118,12 @@ fn natural_crop_factor(traits: Option<&crate::resource_geography::DistrictNatura
 }
 
 impl DistrictSlots {
+    pub(crate) fn undeveloped_milli(&self, good: usize) -> u64 {
+        let opening = self.limits.iter().find(|(g, _)| *g == good)
+            .map_or(0, |(_, limit)| (limit.base * 1000.).round() as u64);
+        self.eligible_limits_milli.get(&good).copied().unwrap_or(0).saturating_sub(opening)
+    }
+
     pub(crate) fn annual_slots(&self) -> impl Iterator<Item=(usize, f64, bool)> + '_ {
         self.limits.iter().map(|&(i, cap)| (i, cap.base, cap.crop))
     }
@@ -315,7 +321,7 @@ pub(super) enum ResourceKey {
     SugarCrop,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Catchment {
     pub districts: Vec<Arc<DistrictSlots>>,
     by_resource: BTreeMap<ResourceKey, Vec<(usize, DailyLimit)>>,
@@ -385,7 +391,7 @@ struct MineShift {
     shallow: u64,
     mined: u64,
     factor: f64,
-    depth: u8,
+    lift: f64,
 }
 
 impl MineShift {
@@ -553,6 +559,18 @@ impl ResourceDay {
         self.slots.collection.as_ref()?.get(&id).copied()
     }
     pub(super) fn short_leg_station(&self)->Option<&str>{self.slots.station.as_deref()}
+    /// Paid mature stands increase only the daily physical ceiling on suitable
+    /// land. The regular harvest still competes for labor, buyers and carriage.
+    pub(crate) fn open_rubber_tract(&mut self, id: AdminId, good: usize, added_milli: u64) {
+        let Some(i) = self.slots.districts.iter().position(|s| s.id == id) else { return };
+        let room = self.slots.districts[i].undeveloped_milli(good);
+        let added = room.min(added_milli) as f64 / 1000.;
+        if added <= 0. { return; }
+        let entries = Arc::make_mut(&mut self.slots).by_resource.entry(ResourceKey::Commodity(good)).or_default();
+        if let Some((_, cap)) = entries.iter_mut().find(|(j, _)| *j == i) { cap.base += added; }
+        else { entries.push((i, DailyLimit { base: added, crop: false, renewable: RenewableSeason::Steady })); }
+    }
+
     pub(crate) fn district_budget(&mut self, id: AdminId) -> Option<&mut f64> {
         let slot = self.slots.districts.iter().position(|s| s.id == id)?;
         Some(self.district_hours[slot].as_mut().unwrap_or(&mut self.unlocated_hours))
@@ -567,20 +585,20 @@ impl ResourceDay {
             if name != "salt" { return Vec::new(); }
             self.slots.districts.iter().enumerate().filter(|(_, d)| d.sea_salt_milli > 0)
                 .map(|(slot, d)| MineShift { slot, sea_salt: d.sea_salt_milli,
-                    available: 0, shallow: 0, mined: 0, factor: 1., depth: 0 })
+                    available: 0, shallow: 0, mined: 0, factor: 1., lift: 0. })
                 .collect()
         });
         let available = deposit.seam_allowance();
         let shallow = shallow.min(available);
-        let depth = deposit.working_depth();
         let factor = deposit.hours_factor();
+        let lift = deposit.lift_scale();
         if let Some(site) = sites.iter_mut().find(|s| s.slot == slot) {
             site.available = available;
             site.shallow = shallow;
-            site.depth = depth;
             site.factor = factor;
+            site.lift = lift;
         } else {
-            sites.push(MineShift { slot, sea_salt: 0, available, shallow, mined: 0, factor, depth,
+            sites.push(MineShift { slot, sea_salt: 0, available, shallow, mined: 0, factor, lift,
             });
         }
     }
@@ -601,14 +619,14 @@ impl ResourceDay {
 
     // Units of coal and replacement machinery per native tonne lifted. Surface
     // workings retain their existing recipe. Sea-evaporated salt uses neither.
-    fn lift_cost(depth: u8) -> [f64; 2] {
-        match depth { 0 => [0., 0.], 1 => [0.010, 0.00010], _ => [0.030, 0.00030] }
+    fn lift_cost(scale: f64) -> [f64; 2] {
+        [0.010 * scale, 0.00010 * scale]
     }
 
     pub(crate) fn named_lift_cost(&self, id: AdminId, good: usize, units: f64) -> [i64; 2] {
         self.mine(id, good).map_or([0; 2], |s| {
             if s.sea_salt > 0 { return [0; 2]; }
-            Self::lift_cost(s.depth).map(|q| (q * units * 1000.).ceil() as i64)
+            Self::lift_cost(s.lift).map(|q| (q * units * 1000.).ceil() as i64)
         })
     }
 
@@ -621,7 +639,7 @@ impl ResourceDay {
             let mut limit = s.labor_limit(hours, nominal / units);
             // Do not quote one prepaid named shift across salt evaporation and
             // a mechanised shaft. Fractional workshops can work both separately.
-            if s.depth > 0 && s.sea_salt > 0 { limit = limit.min(s.sea_salt); }
+            if s.lift > 0. && s.sea_salt > 0 { limit = limit.min(s.sea_salt); }
             limit as f64 / (1000. * units)
         })
     }
@@ -785,7 +803,7 @@ impl ResourceDay {
                 if district.is_some_and(|id| self.slots.districts[site.slot].id != id) { continue; }
                 let hours = self.district_hours[site.slot].as_mut().unwrap_or(&mut self.unlocated_hours);
                 let mut lot = (wanted - taken).min(site.capacity(hours.min(budget - worked), hours_per_unit, pumped));
-                let rates = Self::lift_cost(site.depth);
+                let rates = Self::lift_cost(site.lift);
                 for j in 0..2 {
                     if rates[j] > 0. {
                         let max = ((supplies[j] - spent[j]).max(0.) / rates[j] * 1000.).floor() as u64;
@@ -1453,7 +1471,7 @@ mod tests {
 #[cfg(test)]
 #[test]
 fn batch2_surveyed_deep_coal_requires_a_pumped_shift() {
-    let mut site=MineShift{slot:0,sea_salt:0,available:25000,shallow:1000,mined:0,factor:1.0,depth:0};
+    let mut site=MineShift{slot:0,sea_salt:0,available:25000,shallow:1000,mined:0,factor:1.0,lift:0.};
     assert_eq!(site.capacity(500.,1.,false),1000);
     site.mined=1000;
     assert_eq!(site.capacity(500.,1.,false),0);

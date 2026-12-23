@@ -6,6 +6,8 @@ use std::collections::{BTreeSet, VecDeque};
 
 #[path = "formal_telegraph/sources.rs"]
 mod sources;
+#[path = "formal_telegraph/subsea_cable.rs"]
+pub mod subsea_cable;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Section {
@@ -58,6 +60,8 @@ pub struct DispatchQuery<'a> {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WorldTelegraph {
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    cable_outages: std::collections::BTreeMap<subsea_cable::CivilCircuit, subsea_cable::Outage>,
     rows: VecDeque<TelegraphDispatch>,
     /// Keep consumption separate from the bounded newspaper window.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
@@ -175,6 +179,9 @@ impl WorldTelegraph {
         };
         let day = world.clock.current_day();
         let now = world.clock.snapshot().total_minutes;
+        if self.cable_outages.values().any(|outage| !outage.valid(now)) {
+            errors.push(error("world_telegraph", "cable_outages", "电路停报时间无效"));
+        }
         let mut last_wire = None;
         let mut wire_ids = BTreeSet::new();
         if self.major_events_through.is_some_and(|minute| minute < 0 || minute > now) {
@@ -188,7 +195,7 @@ impl WorldTelegraph {
             if item.row.dispatch_id != 0 || item.row.source_id.is_empty()
                 || !(0..=now).contains(&item.filed_minute)
                 || item.arrives_minute <= now
-                || item.arrives_minute.saturating_sub(item.filed_minute) > 4 * MINUTES_PER_DAY
+                || item.arrives_minute.saturating_sub(item.filed_minute) > subsea_cable::MAX_POST_MINUTES
                 || item.row.day != item.filed_minute / MINUTES_PER_DAY
                 || last_wire.is_some_and(|prior| prior >= key)
                 || !wire_ids.insert((item.row.source_id.as_str(), item.row.importance))
