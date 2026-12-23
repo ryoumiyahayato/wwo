@@ -190,6 +190,13 @@ impl NativeSession {
         self.closing.is_some()
     }
 
+    // Worker completion has its own wakeup. Expose the existing game clock
+    // deadline only while a new step can actually start.
+    pub fn tick_deadline(&self) -> Option<Instant> {
+        (self.world.is_some() && !self.settling_day() && self.departure.is_none()
+            && !self.slot_open && !self.control.paused).then_some(self.next_tick)
+    }
+
     pub fn selected_transport_route(&self) -> Option<&Route> {
         let world = self.active_world()?;
         let page = &self.transport;

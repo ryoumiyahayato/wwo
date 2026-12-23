@@ -528,6 +528,14 @@ impl Skin {
         self.draw_line(mesh, &self.localized(s), font, bounds, color, scale, right, false);
     }
 
+    pub(crate) fn tab_label(&self, mesh: &mut Mesh, label: &str, [x, y, w, h]: [f32; 4], color: [u8; 4]) {
+        let width = self.width(label, 0).max(1.);
+        let scale = ((w - 7.) / width).clamp(0., 1.);
+        self.text_scaled(mesh, label, 0,
+            [x + (w - width * scale) * 0.5, y + (h - 18. * scale) * 0.5, width * scale + 1.],
+            color, scale, false);
+    }
+
     fn draw_line(&self, mesh: &mut Mesh, s: &str, font: usize, [x, y, width]: [f32; 3],
                  color: [u8; 4], scale: f32, right: bool, more_lines: bool) {
         if !(width > 0. && scale > 0.) { return; }
@@ -924,6 +932,10 @@ impl Display<'_> {
             Self::hit(hits,[left-8.,top-17.,width+16.,51.],Command::Page(Page::Technology));
         }
         if !observer && self.page_rect().is_none_or(|[_,y,_,height]| y+height<h-168. || self.hud.page!=Page::Market) {
+          let mirror = player_mirror(h);
+          let tint = if player_mirror_hit(h, self.cursor) { [255;4] } else { [238,231,218,255] };
+          visual.tinted_sprite(art, "portrait", mirror, tint);
+          Self::hit(hits, mirror, Command::Player);
           for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
             let [cx,cy]=portrait_action_center(i,h);
             let hover=portrait_action_hit(i,h,self.cursor);
@@ -1081,10 +1093,10 @@ impl Display<'_> {
         let state=self.session.map_or("Offline map".into(),|s|format!("R68 clock: {} min | {}",s.total_minutes,
             if s.paused{"paused".into()}else{format!("{}x",s.speed)}));
         let build=crate::build_identity::get();
-        let left_rows=["DEBUG / World and build".into(),crate::build_identity::display().into(),format!("Source: {}",build.state),
+        let left_rows=[self.skin.choose("世界与版本", "World and build").into(),crate::build_identity::display().into(),format!("Source: {}",build.state),
             build.commit.into(),state,format!("{level} / {}",self.mode.key()),
             format!("Center: {:.4}, {:.4}",pos[0],pos[1]),format!("Scale: {:.1} m/px",self.camera.mpp)];
-        let mut right_rows=vec!["DEBUG / Resources and renderer".into(),format!("Data: {}",self.resource_root.display())];
+        let mut right_rows=vec![self.skin.choose("资源与渲染", "Resources and renderer").into(),format!("Data: {}",self.resource_root.display())];
         right_rows.extend(self.resource_warnings.iter().cloned());
         right_rows.extend([format!("Present: {:.0} fps | CPU: {:.1} ms",d.rate,d.cpu_ms),
             format!("Tiles: {} visible / {} cached",d.visible,d.tiles),format!("Tile data: {:.1} MiB | I/O: {}",d.mib,if d.streaming{"busy"}else{"idle"}),self.source.into()]);
@@ -1901,6 +1913,18 @@ pub(crate) fn portrait_actions(native:bool)->[(&'static str,&'static str,Command
      if native { ("belongings","商簿",Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Commerce))) }
      else { ("belongings","持有物",Command::Page(Page::Property)) },
      ("relations","人物资料",Command::Player)]
+}
+fn player_mirror(height: f32) -> [f32; 4] {
+    // Half the original 176 × 248 sprite. Leave 18 px above the outer buttons.
+    [34., height - 204., 88., 124.]
+}
+pub fn player_mirror_hit(height: f32, [x, y]: [f64; 2]) -> bool {
+    let [left, top, _, _] = player_mirror(height).map(f64::from);
+    let dx = x - left - 44.;
+    let dy = y - top;
+    (dx / 44.).hypot((dy - 68.) / 52.) <= 1.
+        || (dy <= 22. && dy >= 0. && dx.abs() <= 10. + dy)
+        || ((114.0..=123.).contains(&dy) && dx.abs() <= 33.)
 }
 fn portrait_action_center(index:usize,height:f32)->[f32;2] {
     [12.+[23.,66.,109.][index],height-168.+[127.,135.,127.][index]]

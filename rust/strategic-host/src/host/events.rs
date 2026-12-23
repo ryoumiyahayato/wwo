@@ -17,8 +17,14 @@ use wwo_map_lab::diagnostics::{self, Diagnostic};
 
 const ACTIVE_FRAME: Duration = Duration::from_nanos(16_666_667);
 const IDLE_FRAME: Duration = Duration::from_nanos(33_333_334);
+const AMBIENT_FRAME: Duration = Duration::from_millis(100);
 
 impl Host {
+    fn surface_suspended(&self) -> bool {
+        self.surface_hidden || self.window.as_ref().is_some_and(|window|
+            window.is_minimized() == Some(true) || window.is_visible() == Some(false))
+    }
+
     pub(super) fn apply_window_mode(&self) {
         let Some(window) = &self.window else { return; };
         if self.config.background { return; }
@@ -80,33 +86,18 @@ impl Host {
             }
             return;
         }
-        if key==Key::Named(NamedKey::F6) && !self.in_lobby() && self.state.session.is_some() && self.native_session_active() && !self.hud.menu.modal() {
-            if self.population_debug.as_ref().is_some_and(|panel| panel.page == pop_debug_ui::Page::Market) {
+        if matches!(key, Key::Named(NamedKey::F6 | NamedKey::F7)) && !self.in_lobby()
+            && self.state.session.is_some() && self.native_session_active() && !self.hud.menu.modal() {
+            let market = key == Key::Named(NamedKey::F6);
+            if self.population_debug.as_ref().is_some_and(|panel| (panel.page == pop_debug_ui::Page::Market) == market) {
                 self.population_debug = None;
+            } else if market {
+                self.open_overview(pop_debug_ui::Page::Market);
             } else {
-                self.open_market_monitor();
+                let page = self.population_debug.as_ref().map_or(pop_debug_ui::Page::Overview, |p| p.population_page());
+                self.open_overview(page);
             }
             self.dirty = true;
-            return;
-        }
-        if key==Key::Named(NamedKey::F7) && !self.in_lobby() && self.state.session.is_some() && self.native_session_active() && !self.hud.menu.modal() {
-            let previous = self.population_debug.take();
-            let observer = self.observing();
-            if previous.is_none() || observer && previous.is_some_and(|panel| panel.page == pop_debug_ui::Page::Market) {
-                self.population_debug=Some(pop_debug_ui::Panel::for_session(observer));
-                if self.selected.is_some() {
-                    self.population_location(self.selected);
-                } else if observer {
-                    self.inspect_population("world".into());
-                } else {
-                    let id = self.written_world().map(|world| {
-                        world.player_current_place().unwrap_or_else(|| world.last_station()).to_owned()
-                    }).or_else(|| self.state.session.as_ref().map(|s| s.place.clone()).filter(|p| !p.is_empty()))
-                        .unwrap_or_else(|| "world".into());
-                    self.inspect_population(id);
-                }
-            }
-            self.dirty=true;
             return;
         }
         if let Some(panel)=&mut self.population_debug {
@@ -115,7 +106,7 @@ impl Host {
                 Key::Named(NamedKey::Enter) if panel.page == pop_debug_ui::Page::Market => self.read_market_debug(),
                 Key::Named(NamedKey::Enter)=>{
                     let query=if panel.input.trim().is_empty() {panel.query.clone()} else {panel.input.trim().to_owned()};
-                    if query != panel.query { panel.place_name = None; }
+                    if query != panel.query { panel.place_name = None; panel.observer_polity = None; }
                     self.inspect_population(query);
                 }
                 Key::Named(NamedKey::Tab)=>{
@@ -456,14 +447,11 @@ impl Host {
             self.logistics_ui=Default::default();
             self.last_palette=None;
             self.thematic.invalidate();
-            if self.population_debug.as_ref().is_some_and(|panel| panel.page == pop_debug_ui::Page::Market) {
-                self.population_debug = None;
-            }
+            self.population_debug = None;
         }
         if self.config.managed&&(had_session!=connected||loaded){
             self.battle_pointer_release |= self.battle_view.is_some();
             self.battle_view = None;
-            self.population_debug=None;
             // The just-built opening scene already references the resident rails.
             // Loads and world replacement still use their own transport network.
             if had_session || !connected || !matches!(self.lobby_page, lobby::Page::Selection | lobby::Page::Prologue) {
@@ -669,8 +657,12 @@ impl Host {
             } else {
                 false
             };
-            if !defer_tick {
-                self.sim_deferred_since = None;
+            if !defer_tick { self.sim_deferred_since=None; }
+            // Input and GPU events can arrive much faster than the game
+            // clock. Skip assembling tick inputs when tick would be a no-op.
+            let needs_tick=native.settling_day() || native.tick_deadline().is_some_and(|at|now>=at)
+                || self.battle_view.is_some() || native.exit || self.hud.menu==HudMenu::Departure;
+            if !defer_tick && needs_tick {
                 let profile=self.trial.timing && self.trial.profile_frames;
                 let tick_start=profile.then(Instant::now);
                 let (same_battle, can_command, before) = native.active_world().map_or_else(|| {
@@ -919,10 +911,11 @@ impl ApplicationHandler<HostEvent> for Host {
                     if let Err(error)=renderer.frame_ready(result,elapsed) {
                         self.set_fatal("render.acquire",&error);
                         event_loop.exit();
-                    } else if !self.trial.timing || self.trial.passive_timing
-                        || self.last_activity.elapsed()<Duration::from_millis(500)
-                        || self.last_frame_start.elapsed()>=IDLE_FRAME || self.dirty {
-                        if let Some(window)=&self.window { window.request_redraw(); }
+                    } else if !renderer.frame_available() {
+                        // Lost, outdated and timed-out surfaces can fail immediately.
+                        // Retry on a timer instead of chaining acquire events.
+                        self.surface_retry_at=Instant::now()+AMBIENT_FRAME;
+                        self.dirty=true;
                     }
                 }
                 return;
@@ -1119,7 +1112,15 @@ impl ApplicationHandler<HostEvent> for Host {
                 if self.config.managed&&self.state.session.is_some(){self.hud_action(HudCommand::Departure("system:quit"));self.dirty=true;}
                 else{event_loop.exit();}
             }
-            WindowEvent::Resized(s) if s.width>0&&s.height>0=>{
+            WindowEvent::Occluded(hidden)=>{
+                self.surface_hidden=hidden;
+                self.dirty=true;
+                if !hidden { self.surface_retry_at=Instant::now(); }
+            }
+            WindowEvent::Resized(s)=>{
+                self.surface_hidden=s.width==0 || s.height==0;
+                if self.surface_hidden { return; }
+                self.surface_retry_at=Instant::now();
                 if let Some(renderer)=&mut self.renderer {
                     if let Err(error)=renderer.resize(s.into()) {
                         self.set_fatal("window.renderer.resize",&error);event_loop.exit();return;
@@ -1134,15 +1135,12 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.dirty=true;
             }
             WindowEvent::RedrawRequested if self.renderer.is_some()=>{
-                if self.battle_view.is_none() && !self.meeting_active()
-                    && self.last_frame_start.elapsed() < ACTIVE_FRAME {
+                // An OS paint can arrive independently of our request. Keep
+                // acquisition and pacing in about_to_wait for every scene.
+                if self.surface_suspended() || self.last_frame_start.elapsed() < ACTIVE_FRAME
+                    || !self.renderer.as_ref().is_some_and(Renderer::frame_available) {
                     self.dirty=true;
                     return;
-                }
-                match self.renderer.as_mut().unwrap().request_frame() {
-                    Ok(true)=>(),
-                    Ok(false)=>return,
-                    Err(error)=>{self.set_fatal("render.acquire",&error);event_loop.exit();return;}
                 }
                 self.last_frame_start=Instant::now();
                 self.advance_focus(self.last_frame_start);
@@ -1160,6 +1158,7 @@ impl ApplicationHandler<HostEvent> for Host {
             WindowEvent::CursorLeft{..} if self.battle_view.is_some()=>{
                 if let Some(view) = &mut self.battle_view { view.clear_controls(); }
                 self.cursor = [-1.; 2];
+                self.dirty=true;
             }
             WindowEvent::CursorLeft{..} if self.military_grid_active() && self.drag.is_none()=>{
                 self.cursor=[-1.;2];self.dirty=true;
@@ -1186,6 +1185,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 }
                 if let (Some(view), Some((_,terrain))) = (&mut self.battle_view, &self.battle_terrain) {
                     view.aim(next, self.size, terrain);
+                    self.dirty=true;
                     return;
                 }
                 if self.opening_nav.drawer_drag.is_some() {
@@ -1263,6 +1263,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 }
                 if let (Some(view), Some((_,terrain))) = (&mut self.battle_view, &self.battle_terrain) {
                     let down = state == ElementState::Pressed;
+                    self.dirty=true;
                     if button == MouseButton::Left {
                         if let Some(command) = view.left_button(down, self.cursor, self.size, terrain) {
                             self.battle_command(command);
@@ -1367,6 +1368,7 @@ impl ApplicationHandler<HostEvent> for Host {
             WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.hud.transport_directory.is_some()=>self.type_transport_search(&text),
             WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.country_directory.search_active=>self.type_country_search(&text),
             WindowEvent::KeyboardInput {event, ..} if self.battle_view.is_some() => {
+                self.dirty=true;
                 if matches!(event.logical_key, Key::Named(NamedKey::F5 | NamedKey::F10 | NamedKey::F12)) {
                     if event.state == ElementState::Pressed && !event.repeat { self.key(event.logical_key); }
                 } else if let (Some(view), Some((_,terrain))) = (&mut self.battle_view, &self.battle_terrain) {
@@ -1376,8 +1378,11 @@ impl ApplicationHandler<HostEvent> for Host {
                 }
             }
             WindowEvent::KeyboardInput{event,..} if event.state==ElementState::Pressed && !event.repeat=>self.key(event.logical_key),
-            #[cfg(windows)]
-            WindowEvent::Focused(true)=>self.apply_window_mode(),
+            WindowEvent::Focused(true)=>{
+                #[cfg(windows)]
+                self.apply_window_mode();
+                self.dirty=true;
+            }
             WindowEvent::Focused(false)=>{if let Some(m)=self.meeting_mut(){m.cancel();self.dirty=true;}
                 if let Some(view) = &mut self.battle_view {view.clear_controls();}
                 self.drag=None;self.country_click=None;self.hud.volume_drag=false;self.dirty|=self.hud.clock_drag.take().is_some();
@@ -1390,6 +1395,7 @@ impl ApplicationHandler<HostEvent> for Host {
     fn about_to_wait(&mut self,event_loop:&ActiveEventLoop) {
         let _poll = wwo_map_lab::runtime_perf::span("about_to_wait");
         let now=Instant::now();self.poll(event_loop,now);
+        if self.exit_requested {event_loop.exit();return;}
         if let Some(catalogue)=&mut self.city_models { catalogue.maintain(now); }
         let gpu_uploading = self.renderer.as_mut().is_some_and(|renderer| {
             let city = renderer.maintain_city_gpu(now);
@@ -1398,198 +1404,151 @@ impl ApplicationHandler<HostEvent> for Host {
         if let Some(renderer) = &self.renderer {
             self.trial.record_idle_city_memory(now,&self.camera,self.city_models.as_ref(),renderer);
         }
-        self.animate_opening(now);
-        self.dirty |= self.hud.compass.advance(now);
-        self.dirty |= self.wheel_zoom.is_some();
+        let suspended=self.surface_suspended();
+        if suspended {
+            // An acquisition may finish after minimization.
+            if let Some(renderer)=&mut self.renderer { renderer.discard_frame(); }
+            self.dirty=true;
+        } else {
+            self.animate_opening(now);
+            self.dirty |= self.hud.compass.advance(now);
+            self.dirty |= self.wheel_zoom.is_some();
+        }
         if self.hud.menu!=HudMenu::None {self.hud.clock_drag=None;}
-        if let Some(s)=self.state.session.as_ref(){self.hud.mechanical.update(now,formal_ui::clock_index(Some(s)),s.clock_ack,self.hud.clock_drag,if s.paused{0}else{s.speed});}
-        if self.screenshot_status.as_ref().is_some_and(|(at,_)|at.elapsed()>Duration::from_secs(7)){
+        if let Some(s)=self.state.session.as_ref() {
+            let moving=self.hud.mechanical.moving();
+            self.hud.mechanical.update(now,formal_ui::clock_index(Some(s)),s.clock_ack,self.hud.clock_drag,if s.paused{0}else{s.speed});
+            self.dirty |= moving && !self.hud.mechanical.moving() && !self.hud.mechanical.hidden;
+        }
+        if self.screenshot_status.as_ref().is_some_and(|(at,_)|at.elapsed()>=Duration::from_secs(7)){
             self.screenshot_status=None;self.dirty=true;
             if let Some(window)=&self.window{window.set_title(&crate::build_identity::window_title());}
         }
-        if self.battle_view.is_some() {
-            let next = self.last_present + Duration::from_millis(16);
-            if self.dirty || now >= next {
-                if let Some(window) = &self.window {window.request_redraw();}
-            }
-            event_loop.set_control_flow(ControlFlow::WaitUntil(next.max(now + Duration::from_millis(1))));
-            return;
+
+        // Timer work and painting are independent. A settled pause without
+        // pending work has no deadline: input and worker events wake winit.
+        let mut wake=self.country_click.as_ref().map(|click|click.deadline);
+        let mut schedule=|at:Instant| {
+            wake=Some(wake.map_or(at,|current|current.min(at)));
+        };
+        if let Some((at,_))=&self.screenshot_status { schedule(*at+Duration::from_secs(7)); }
+        if self.animate { schedule(self.next_date); }
+        if self.config.world.is_some() || self.config.observe.is_some() || self.config.offscreen()
+            || self.lobby_request || self.loading() || self.trial.timing {
+            schedule(self.last_input_check+Duration::from_millis(120));
         }
-        if self.meeting_active() {
-            let animating=self.meeting_mut().is_some_and(|m|m.animated());
-            if self.dirty || self.screenshot.is_some() || !self.trial.captures.is_empty() || animating {
-                if let Some(window)=&self.window {
-                    window.request_redraw();
-                } else if self.config.offscreen() && self.renderer.is_some() && !self.trial.captures.is_empty() {
-                    if let Err(error) = self.draw_meeting() {
-                        self.set_fatal("render.offscreen.meeting", &error);
-                        event_loop.exit();
+        #[cfg(windows)]
+        if let Some(native)=&self.config.native {
+            if native.settling_day() {
+                // A settlement or asynchronous panel read may outlive pause.
+                schedule(now+ACTIVE_FRAME);
+            } else if let Some(tick)=native.tick_deadline() {
+                // A camera gesture can defer an already due simulation step.
+                schedule(if tick>now {tick} else {now+ACTIVE_FRAME});
+            }
+        }
+
+        let battle=self.battle_view.is_some();
+        let meeting=self.meeting_active();
+        let map=!battle && !meeting;
+        let capture=self.screenshot.is_some() || !self.trial.captures.is_empty();
+        let timing=self.trial.timing && !self.trial.passive_timing;
+        let running=self.state.session.as_ref().is_some_and(|s| !s.paused);
+        let focus=self.window.as_ref().is_none_or(|window|window.has_focus());
+        let opening=map && self.in_lobby() && focus && !suspended && !self.hud.reduce_opening_motion;
+        let profile=opening && self.lobby_page==lobby::Page::Selection
+            && self.opening_nav.stage==lobby::SelectionStage::Profile && self.opening_choice().is_some()
+            && (self.opening_nav.previous_country.is_some_and(|(_,at)|at.elapsed()<Duration::from_millis(350))
+                || now.saturating_duration_since(self.opening_nav.last_input)<Duration::from_secs(2));
+        let clock=map && self.state.session.is_some() && !self.hud.mechanical.hidden
+            && !self.loading() && !self.hud.menu.modal();
+        let clock_moving=clock && self.hud.clock_drag.is_none() && self.hud.mechanical.moving();
+        let fading=map && !suspended && self.map_detail_active() && !self.loading()
+            && (self.renderer.as_ref().is_some_and(Renderer::terrain_fading)
+                || (self.mode==Mode::Political && !self.in_lobby() && self.flag_frames.borders_pending())
+                || self.cached.values().any(|p|now.saturating_duration_since(p.ready)<Duration::from_millis(180)));
+        let uploading=map && gpu_uploading;
+        if map {
+            // Eviction alone does not invalidate any visible tile.
+            self.cached.retain(|id,p|now.saturating_duration_since(p.used)<=CACHE_TTL || self.candidate.contains(id));
+            if let Some(expiry)=self.cached.iter().filter(|(id,_)|!self.candidate.contains(id))
+                .map(|(_,p)|p.used+CACHE_TTL+Duration::from_millis(5)).min() {
+                schedule(expiry);
+            }
+        }
+        if !suspended {
+            if let Some(deadline)=self.selection_globe_idle_deadline().filter(|&d|now<d) {
+                schedule(deadline);
+            }
+            if opening && (profile || self.selection_globe_rotating(now)) {
+                schedule(now+IDLE_FRAME);
+            }
+            let transition=map && focus && self.opening_transition_active();
+            let meeting_motion=meeting && self.meeting_mut().is_some_and(|m|m.animated());
+            let active=transition || clock_moving || fading || uploading || meeting_motion
+                || (battle && running);
+            // Only a visible running clock needs ambient animation between
+            // published simulation updates. Input and changed data bypass it.
+            let ambient=clock && running && focus && !self.config.background;
+            let periodic=if active {Some(self.last_frame_start+ACTIVE_FRAME)}
+                else if ambient {Some(self.last_frame_start+AMBIENT_FRAME)} else {None};
+            let changed=self.dirty || capture || self.trial.movement.is_some()
+                || periodic.is_some_and(|due|now>=due);
+            if let Some(window)=&self.window {
+                if changed { self.last_activity=now; }
+                if !changed && !active && !self.trial.timing && map
+                    && self.state.session.as_ref().is_some_and(|s|s.paused) {
+                    if let Some(renderer)=self.renderer.as_mut().filter(|r|r.has_map_targets() && !r.frame_pending() && !r.frame_available()) {
+                        let release=self.last_activity+Duration::from_millis(900);
+                        if now>=release { renderer.release_map_targets(); } else { schedule(release); }
                     }
                 }
-            }
-            let meeting_polling = self.config.world.is_some()
-                || self.config.observe.is_some()
-                || self.config.offscreen()
-                || self.state.session.as_ref().is_some_and(|s| !s.paused)
-                || !self.trial.captures.is_empty()
-                || self.screenshot.is_some();
-            if animating {
-                event_loop.set_control_flow(ControlFlow::WaitUntil(now + Duration::from_millis(16)));
-            } else if meeting_polling {
-                event_loop.set_control_flow(ControlFlow::WaitUntil(now + Duration::from_millis(100)));
-            } else {
-                event_loop.set_control_flow(ControlFlow::Wait);
-            }
-            return;
-        }
-        let fading=self.renderer.as_ref().is_some_and(Renderer::terrain_fading)
-            || (self.mode==Mode::Political && !self.in_lobby() && self.flag_frames.borders_pending())
-            || self.cached.values().any(|p|now.saturating_duration_since(p.ready)<Duration::from_millis(180));
-        // Evict on the timer even when paused. Off-screen expiry alone must
-        // not reacquire a surface or recreate released targets on a static map.
-        let cached_before = self.cached.len();
-        self.cached.retain(|id,p|now.saturating_duration_since(p.used)<=CACHE_TTL || self.candidate.contains(id));
-        if self.cached.len() != cached_before && self.window.is_some()
-            && !self.state.session.as_ref().is_some_and(|s| s.paused) {
-            self.dirty = true;
-        }
-        let clock_animating=self.state.session.as_ref().is_some_and(|s|
-            !self.hud.mechanical.hidden && (!s.paused || self.hud.mechanical.moving()));
-        let focus = self.window.as_ref().is_none_or(|w| w.has_focus());
-        let minimized = self.window.as_ref().is_some_and(|w| w.is_minimized() == Some(true));
-        let profile_active = self.in_lobby()
-            && !self.hud.reduce_opening_motion
-            && self.lobby_page == lobby::Page::Selection
-            && self.opening_nav.stage == lobby::SelectionStage::Profile
-            && self.opening_choice().is_some()
-            && focus
-            && !minimized;
-        let profile_crossfade = self.opening_nav.previous_country
-            .is_some_and(|(_, at)| at.elapsed() < Duration::from_millis(350));
-        let selection_profile_flag = profile_active
-            && (profile_crossfade || now.saturating_duration_since(self.opening_nav.last_input) < Duration::from_secs(2));
-        let profile_flag_deadline = (profile_active && !selection_profile_flag).then_some(())
-            .filter(|_| false);
-        let _ = profile_flag_deadline;
-        let animated=clock_animating || selection_profile_flag;
-        let transitioning = self.opening_transition_active();
-        let clock_moving = self.hud.mechanical.moving();
-        let mut redraw_deadline=None;
-        let mut map_release_deadline=None;
-        if let Some(window)=&self.window {
-            let periodic=(animated||transitioning||fading||gpu_uploading)&&now.saturating_duration_since(self.last_present)>=Duration::from_millis(if fading||transitioning||gpu_uploading||clock_moving||self.loading(){16}else if selection_profile_flag{33}else{100});
-            let foreground_play = self.state.session.as_ref().is_some_and(|session| !session.paused)
-                && !self.config.background && window.has_focus()
-                && window.is_visible() != Some(false) && window.is_minimized() != Some(true);
-            let changed=foreground_play||self.dirty||periodic||self.trial.movement.is_some()
-                ||!self.trial.captures.is_empty()||self.screenshot.is_some();
-            if changed { self.last_activity=now; }
-            if !changed && !self.trial.timing && !gpu_uploading && !transitioning && !fading
-                && self.state.session.as_ref().is_some_and(|session|session.paused) {
-                if let Some(renderer)=self.renderer.as_mut().filter(|r|r.has_map_targets() && !r.frame_pending()) {
-                    let release=self.last_activity+Duration::from_millis(900);
-                    if now>=release { renderer.release_map_targets(); }
-                    else { map_release_deadline=Some(release); }
-                }
-            }
-            // A paused, unchanged map sleeps entirely. Continuous observers
-            // still receive samples at 30 Hz after half a second of inactivity.
-            if (changed || (self.trial.timing && !self.trial.passive_timing))
-                && !self.renderer.as_ref().is_some_and(|r|r.frame_pending()) {
-                let idle=now.saturating_duration_since(self.last_activity)>=Duration::from_millis(500);
-                let due=self.last_frame_start + if idle {IDLE_FRAME} else {ACTIVE_FRAME};
-                // Acquire concurrently with the remaining frame interval. A
-                // pending acquire wakes us via FrameReady. The draw handler
-                // still enforces ACTIVE_FRAME. Never acquire on static pause.
-                if !self.loading() && self.battle_view.is_none() && !self.meeting_active() {
-                    if let Some(renderer)=&mut self.renderer {
-                        match renderer.request_frame() {
-                            Ok(false) => { redraw_deadline=Some(due.max(now+Duration::from_millis(16))); }
-                            Ok(true) => {}
-                            Err(error) => {
-                                self.set_fatal("render.acquire",&error);
-                                event_loop.exit();
-                                return;
+                if let Some(renderer)=self.renderer.as_mut().filter(|r|!r.frame_pending()) {
+                    if changed || timing || renderer.frame_available() {
+                        let idle=now.saturating_duration_since(self.last_activity)>=Duration::from_millis(500);
+                        let interval=if idle && timing {IDLE_FRAME} else {ACTIVE_FRAME};
+                        let due=(self.last_frame_start+interval).max(self.surface_retry_at);
+                        if now<due {
+                            schedule(due);
+                        } else {
+                            match renderer.request_frame() {
+                                // FrameReady wakes the loop. No timer is needed for the acquire.
+                                Ok(false)=>(),
+                                Ok(true)=>{
+                                    window.request_redraw();
+                                    // Some platforms deliver the paint after AboutToWait.
+                                    // Re-evaluate transitions and cache expiry after that draw.
+                                    schedule(now+ACTIVE_FRAME);
+                                }
+                                Err(error)=>{
+                                    self.set_fatal("render.acquire",&error);
+                                    event_loop.exit();
+                                    return;
+                                }
                             }
                         }
+                    } else if let Some(due)=periodic {
+                        schedule(due);
                     }
                 }
-                if redraw_deadline.is_none() {
-                    if now>=due { window.request_redraw(); }
-                    else { redraw_deadline=Some(due); }
+            } else if self.config.offscreen() && self.renderer.is_some() {
+                let pending=changed || timing || active;
+                if pending {
+                    let due=self.last_frame_start+IDLE_FRAME;
+                    if now>=due || capture {
+                        self.last_frame_start=now;
+                        self.advance_focus(now);
+                        self.advance_wheel_zoom();
+                        let result=if meeting {self.draw_meeting()} else {self.draw()};
+                        if let Err(error)=result {self.set_fatal("render.offscreen",&error);event_loop.exit();}
+                    }
+                    schedule(self.last_frame_start+IDLE_FRAME);
                 }
             }
-        } else if self.config.offscreen() && self.renderer.is_some() {
-            let pending = self.dirty || fading || gpu_uploading || (self.trial.timing && !self.trial.passive_timing);
-            let due=now.saturating_duration_since(self.last_present)>=Duration::from_millis(33);
-            if (pending && due) || !self.trial.captures.is_empty() {
-                self.advance_focus(now);
-                self.advance_wheel_zoom();
-                if let Err(error)=self.draw(){self.set_fatal("render.offscreen",&error);event_loop.exit();}
-            }
         }
-        let opening_animation = self.in_lobby() && !self.hud.reduce_opening_motion
-            && (self.opening_nav.shift.is_some()
-                || self.lobby_page == lobby::Page::Cloud
-                || self.selection_globe_rotating(now)
-                || self.lobby_page == lobby::Page::Prologue && self.prologue.as_ref().is_some_and(|draft| draft.previous_stage.is_some() && draft.changed.elapsed() < crate::prologue_ui::CHAPTER_FADE));
-        let fast=opening_animation||self.focus.is_some()||self.animate||clock_moving||(self.trial.timing&&!self.trial.passive_timing)||self.trial.movement.is_some()||self.velocity[0].hypot(self.velocity[1])>9.||fading||gpu_uploading;
-        let running_sim = self.state.session.as_ref().is_some_and(|s| !s.paused);
-        let polling_mode = self.config.world.is_some()
-            || self.config.observe.is_some()
-            || self.lobby_request
-            || self.config.offscreen()
-            || self.trial.timing
-            || !self.trial.captures.is_empty()
-            || self.screenshot.is_some();
-        #[cfg(windows)]
-        let worker_pending = self.config.native.as_ref().is_some_and(|native| native.settling_day());
-        #[cfg(not(windows))]
-        let worker_pending = false;
-        let sim_wake = running_sim || worker_pending || self.dirty;
-        // A held cloud needs worker polling but no animation redraws.
-        if fast || transitioning || animated || self.loading() || sim_wake || polling_mode || redraw_deadline.is_some() {
-            let globe_auto = self.in_lobby() && !self.hud.reduce_opening_motion
-                && self.lobby_page == lobby::Page::Selection
-                && self.selection_globe_rotating(now);
-            let other_fast = self.in_lobby() && !self.hud.reduce_opening_motion
-                && (self.opening_nav.shift.is_some()
-                    || self.lobby_page == lobby::Page::Cloud
-                    || self.lobby_page == lobby::Page::Prologue && self.prologue.as_ref().is_some_and(|draft| draft.previous_stage.is_some() && draft.changed.elapsed() < crate::prologue_ui::CHAPTER_FADE))
-                || self.focus.is_some()||self.animate||clock_moving||(self.trial.timing&&!self.trial.passive_timing)||self.trial.movement.is_some()||self.velocity[0].hypot(self.velocity[1])>9.||fading||gpu_uploading;
-            let frame=now+Duration::from_millis(if other_fast||transitioning||self.loading(){16}else if globe_auto||selection_profile_flag{33}else if animated||running_sim{50}else{120});
-            // Poll settlement independently of surface acquisition. Only the
-            // redraw path above may request a frame on a paused map.
-            let frame = if self.window.is_some() && sim_wake {
-                let due = self.last_present + ACTIVE_FRAME;
-                frame.min(if due > now { due } else { now + ACTIVE_FRAME })
-            } else { frame };
-            let frame=redraw_deadline.into_iter().chain(map_release_deadline).fold(frame, Instant::min);
-            let frame=if self.config.offscreen() && (self.dirty || gpu_uploading) {frame.min(self.last_present+Duration::from_millis(33))} else {frame};
-            event_loop.set_control_flow(ControlFlow::WaitUntil(self.country_click.as_ref().map_or(frame,|click|frame.min(click.deadline))));
-        } else {
-            let mut wake = self.country_click.as_ref().map(|click| click.deadline);
-            let mut fold = |deadline: Instant| {
-                wake = Some(wake.map_or(deadline, |current| current.min(deadline)));
-            };
-            if let Some(release)=map_release_deadline {fold(release);}
-            if let Some((at, _)) = &self.screenshot_status {
-                fold(*at + Duration::from_secs(7));
-            }
-            if let Some(deadline) = self.selection_globe_idle_deadline().filter(|&d| now < d) {
-                fold(deadline);
-            }
-            if let Some(tile_expiry) = self.cached.iter()
-                .filter(|(id, _)| !self.candidate.contains(id))
-                .map(|(_, p)| p.used + CACHE_TTL + Duration::from_millis(5))
-                .min()
-            {
-                fold(tile_expiry);
-            }
-            match wake {
-                Some(deadline) => event_loop.set_control_flow(ControlFlow::WaitUntil(deadline)),
-                None => event_loop.set_control_flow(ControlFlow::Wait),
-            }
-        }
+        event_loop.set_control_flow(match wake {
+            Some(deadline)=>ControlFlow::WaitUntil(deadline.max(Instant::now()+Duration::from_millis(1))),
+            None=>ControlFlow::Wait,
+        });
     }
 }

@@ -471,13 +471,15 @@ impl Host {
         if self.loading(){return;}
         let seal = self.hits.iter().rev().any(|hit| matches!(hit.action,Action::Hud(HudCommand::MapSeal(_)))
             && formal_ui::compass::contains(hit,p));
-        if let Some(panel)=self.population_debug.as_mut().filter(|_|!seal && p[1]<f64::from(self.size[1].saturating_sub(92))) {
+        if let Some(panel)=self.population_debug.as_mut() {
             if panel.contains(self.size,p) {
                 if panel.close_at(self.size, p) { self.population_debug = None; self.dirty = true; }
                 else if let Some(page) = panel.page_at(self.size, p) { self.population_page(page); }
                 else { panel.click_control(self.size, p); self.dirty=true; }
                 return;
             }
+        }
+        if self.population_debug.is_some() && !seal && p[1]<f64::from(self.size[1].saturating_sub(92)) {
             let [x,y]=p.map(|v|v as f32);
             let object=self.hits.iter().rev().find_map(|hit| {
                 let [left,top,width,height]=hit.area;
@@ -572,6 +574,7 @@ impl Host {
         if let Some(hit)=self.hits.iter().rev().find(|h|{
             let gear=matches!(h.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&h.area[1]==0.;
             let portrait=match h.action{Action::Hud(HudCommand::PortraitAction(i))=>formal_ui::portrait_action_hit(i,self.size[1] as f32,p),
+                Action::Hud(HudCommand::Player)=>formal_ui::player_mirror_hit(self.size[1] as f32,p),
                 _=>true};
             contains(h.area)&&formal_ui::compass::contains(h,p)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
                 &&portrait
@@ -639,11 +642,20 @@ impl Host {
                 }
                 return;
             }
-            match (polity, map_hit.and_then(|hit| hit.1)) {
+            let admin = map_hit.and_then(|hit| hit.1);
+            if self.opening_nav.drawer && polity == Some(self.lobby_country) {
+                if let Some(site) = self.opening_choice().and_then(|opening|
+                    opening.map_site(&self.world, &self.camera, self.size, p, admin))
+                {
+                    self.lobby_action(lobby::Command::Site(site));
+                    return;
+                }
+            }
+            match (polity, admin) {
                 (Some(index), _) if index != self.lobby_country => {
                     self.lobby_action(lobby::Command::Country(index));
                 }
-                (Some(_), Some(admin)) if self.opening_nav.drawer && self.opening_nav.site.is_some() => {
+                (Some(_), Some(admin)) if self.opening_nav.drawer => {
                     self.lobby_action(lobby::Command::MapArea(admin));
                 }
                 (Some(_), _) => {}
@@ -846,6 +858,7 @@ impl Host {
                 if matches!(hit.action,Action::Hud(HudCommand::PlayerMarker)) && contains(hit.area)
                     && self.logistics_active() && self.logistics.node_at(p).is_some() {return false;}
                 let gear=matches!(hit.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&hit.area[1]==0.;
+                if matches!(hit.action, Action::Hud(HudCommand::Player)) && !formal_ui::player_mirror_hit(h,p) {return false;}
                 !matches!(hit.action,Action::Select(_)|Action::Resources(crate::resource_map::Command::Site(_)))&&contains(hit.area)&&formal_ui::compass::contains(hit,p)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
             })||
             self.place_card_bounds().is_some_and(contains)

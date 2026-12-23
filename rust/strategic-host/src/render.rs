@@ -3341,6 +3341,14 @@ impl Renderer {
         matches!(&self.target, RenderTarget::Window(s,_) if s.pending)
     }
 
+    pub fn frame_available(&self) -> bool {
+        matches!(&self.target, RenderTarget::Window(s,_) if s.ready.is_some())
+    }
+
+    pub fn discard_frame(&mut self) {
+        if let RenderTarget::Window(s,_) = &mut self.target { s.ready = None; }
+    }
+
     pub fn queue_idle_at_acquire(&self) -> Option<bool> {
         match &self.target {
             RenderTarget::Window(s,_) => Some(s.queue_idle.load(Ordering::Relaxed)),

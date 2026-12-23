@@ -777,7 +777,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                 Command::Crops(0), false, panel, text, hits);
             29.
         };
-        label(text, skin.choose("1900 年估算 · 5 角分网格", "1900 estimates · 5 arc-minute cells"), 163. + offset, theme.muted);
+        label(text, skin.choose("HYDE 1900 历史重建 · 5 角分", "HYDE 1900 reconstruction · 5′"), 163. + offset, theme.muted);
         label(text, skin.choose("深灰 · 零   透明 · 无资料", "Gray · zero   Clear · no data"), 185. + offset, theme.muted);
         if let Some(Selection::Agricultural(id)) = state.selected {
             let amount = |value: Option<f32>| value.map_or_else(
@@ -809,7 +809,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     let grid = LandGrid::opening(kind);
     let mut lines = Vec::new();
     if grid.is_some() {
-        lines.push(skin.choose("1900 年估算 · 原始网格 0.25°", "1900 estimate · 0.25° source cells").into());
+        lines.push(skin.choose("LUH2 1900 历史重建 · 0.25°", "LUH2 1900 reconstruction · 0.25°").into());
         lines.push(skin.choose("深灰：0% · 透明：无资料", "Gray: 0% · Clear: no data").into());
     } else if Directory::opening().in_view(kind, Bounds::WORLD, year).next().is_some() {
         if kind.category() == Category::Renewable {
@@ -840,7 +840,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             if kind.category() == Category::Renewable {
                 let evidence = match site.evidence_status {
                     Evidence::Confirmed => ["有史料", "Documented"],
-                    Evidence::Estimated => ["估算", "Estimated"],
+                    Evidence::Estimated => ["间接推断", "Inferred"],
                     Evidence::Unknown => ["待核实", "Unverified"],
                 };
                 lines.push(format!("{} · {}", title(status), title(evidence)));

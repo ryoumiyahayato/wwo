@@ -6,13 +6,6 @@ use wwo_map_lab::{
     formal_macro::{MarketScope, TradeBar},
 };
 
-pub(super) fn bounds([w, h]: [u32; 2]) -> [f32; 4] {
-    let (w, h) = (w as f32, h as f32);
-    let width = (w - 36.).clamp(0., 1140.);
-    let top = if h >= 800. { 100. } else { 83. };
-    [(w - width) * 0.5, top, width, (h - top - 96.).max(0.)]
-}
-
 #[derive(Default)]
 enum Scope {
     #[default]

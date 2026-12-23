@@ -163,6 +163,7 @@ struct Host {
     published_desk: Option<(formal_ui::gameplay::Drawer, [u32; 2], Vec<(crate::overlay::Mesh, ui::Ink)>, Vec<ui::Hit>)>,
     screenshot:Option<PathBuf>,screenshot_status:Option<(Instant,String)>,
     last_frame_start:Instant,last_activity:Instant,jump_started:Option<Instant>,
+    surface_hidden:bool,surface_retry_at:Instant,
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_pick:Option<[f64;2]>,
     last_camera_input:Option<Instant>,
@@ -408,6 +409,7 @@ impl Host {
             debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,published_desk:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,jump_started:None,last_present:started,employment,market_focus_serial:0,
+            surface_hidden:false,surface_retry_at:started,
             military_pick:None,last_camera_input:None,wheel_zoom:None,sim_deferred_since:None,
             published_map:None,last_grid_km:None,staff_map:Default::default(),selected_army:None,pending_army:None,published_cell:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
             map_pointer_release:false,panel_pointer_press:false};
@@ -601,7 +603,7 @@ impl Host {
 
     fn open_market(&mut self, id: &str) {
         if self.observing() {
-            self.open_market_monitor();
+            self.open_overview(pop_debug_ui::Page::Market);
             return;
         }
         self.hud_action(HudCommand::Page(HudPage::Market));
@@ -762,10 +764,23 @@ impl Host {
         self.state.session.as_ref().is_some_and(|s| s.observer)
     }
 
-    fn open_market_monitor(&mut self) {
-        let observer = self.observing();
-        self.population_debug.get_or_insert_with(|| pop_debug_ui::Panel::for_session(observer));
-        self.population_page(pop_debug_ui::Page::Market);
+    fn open_overview(&mut self, page: pop_debug_ui::Page) {
+        if self.population_debug.is_none() {
+            let observer = self.observing();
+            self.population_debug = Some(pop_debug_ui::Panel::for_session(observer));
+            // Initialise the population scope even when the market opens first.
+            if self.selected.is_some() {
+                self.population_location(self.selected);
+            } else if !observer {
+                let id = self.written_world().map(|world| {
+                    world.player_current_place().unwrap_or_else(|| world.last_station()).to_owned()
+                }).or_else(|| self.state.session.as_ref().map(|s| s.place.clone()).filter(|p| !p.is_empty()))
+                    .unwrap_or_else(|| "world".into());
+                self.inspect_population(id);
+            }
+        }
+        self.population_page(page);
+        self.dirty = true;
     }
 
     fn player_polity(&self)->Option<usize>{

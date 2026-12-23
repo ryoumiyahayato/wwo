@@ -26,6 +26,44 @@ pub struct Opening {
     #[serde(default)] pub native: bool,
 }
 
+impl Opening {
+    pub(crate) fn map_site(&self, world: &World, camera: &Camera, size: [u32; 2],
+        point: [f64; 2], admin: Option<usize>) -> Option<usize>
+    {
+        let division = admin.and_then(|i| world.admin.get(i));
+        let mut nearest = None;
+        let mut candidates = BTreeMap::new();
+        for (index, site) in self.sites.iter().enumerate() {
+            if site.unavailable.is_some() { continue; }
+            let in_division = division.is_some_and(|area| site.path.iter().any(|part| part.id == area.id)
+                || area.contains(site.coordinates));
+            if division.is_some() && !in_division { continue; }
+            let distance = camera.project(site.coordinates, size)
+                .map_or(f64::INFINITY, |[x,y]| (x-point[0]).hypot(y-point[1]));
+            // Keep the centre easy to pick when zoomed into a city.
+            if camera.mpp < 11_000. && distance <= (6_000. / camera.mpp).max(18.)
+                && nearest.is_none_or(|(_, best)| distance < best)
+            {
+                nearest = Some((index, distance));
+            }
+            if in_division {
+                candidates.insert(site.id.as_str(), (index, distance));
+            }
+        }
+        if let Some((index, _)) = nearest { return Some(index); }
+        if candidates.len() <= 1 { return candidates.values().next().map(|v| v.0); }
+        // Prefer the seat of government, then the largest mapped town.
+        world.places.iter().filter_map(|place| {
+            let &(index, distance) = candidates.get(place.id.as_str())?;
+            let priority = (place.symbol == "capital", place.symbol == "admin_primary",
+                place.city_population, std::cmp::Reverse(place.rank));
+            Some((index, priority, distance))
+        }).max_by(|a,b| a.1.cmp(&b.1).then_with(|| b.2.total_cmp(&a.2)))
+            .map(|row| row.0)
+            .or_else(|| candidates.values().min_by(|a,b| a.1.total_cmp(&b.1)).map(|row| row.0))
+    }
+}
+
 impl Lobby {
     pub(crate) fn observer_ready(&self, waiting: bool) -> bool {
         self.native && self.ready && self.selection_ready && !self.loading && !self.busy && !waiting
@@ -151,6 +189,14 @@ impl Selection {
         self.drawer_drag = None;
     }
 
+    fn includes_site(&self, site: &OpeningSite, active: Option<&crate::world::Admin>) -> bool {
+        if let Some(area) = active.filter(|area| area.level() == Some(2)) {
+            return site.path.iter().any(|part| part.id == area.id) || area.contains(site.coordinates);
+        }
+        site.path.iter().map(|area| &area.id).take(self.path.len()).eq(self.path.iter())
+            || (self.path.len() == 1 && active.is_some_and(|area| area.contains(site.coordinates)))
+    }
+
     fn rows<'a>(&self, opening: &'a Opening, query: &str, world: &'a World, skin: &'a formal_ui::Skin)
         -> Vec<BirthplaceRow<'a>>
     {
@@ -166,15 +212,11 @@ impl Selection {
             })
         };
         let active_admin = self.map_area.and_then(|i| world.admin.get(i))
-            .filter(|a| self.path.last().is_some_and(|id| &a.id == id))
+            .filter(|a| a.level() == Some(2) || self.path.last().is_some_and(|id| &a.id == id))
             .or_else(|| self.path.last().and_then(|id| world.admin.iter().find(|a| &a.id == id)));
-        let site_in_path = |site: &OpeningSite| -> bool {
-            site.path.iter().map(|area| &area.id).take(self.path.len()).eq(self.path.iter())
-                || (self.path.len() == 1
-                    && active_admin.is_some_and(|admin| admin.contains(site.coordinates)))
-        };
+        let site_in_path = |site: &OpeningSite| self.includes_site(site, active_admin);
         let mut sites = Vec::new();
-        if self.path.is_empty() {
+        if self.path.is_empty() && active_admin.is_none() {
             let has_l1 = world.admin.iter().any(|a| belongs(a) && a.level() == Some(1));
             let top_level = if has_l1 { 1 } else { 2 };
             let mut seen_ids = std::collections::HashSet::new();
@@ -198,6 +240,7 @@ impl Selection {
                         }
                     }
                 }
+                if !has_site && query.is_empty() { continue; }
                 divisions.push((has_avail, has_site, BirthplaceRow {
                     command: Command::MapArea(index),
                     label: skin.division_name(division),
@@ -284,9 +327,20 @@ impl Selection {
                 if !parent.contains(center) {
                     continue;
                 }
-                let has_site = opening.sites.iter().any(|site| {
-                    site.path.iter().any(|a| a.id == division.id) || division.contains(site.coordinates)
-                });
+                // The parent already lists its towns. Keep a child only when
+                // it exposes another town, including polygon-only matches.
+                let mut has_site = false;
+                let mut adds_town = false;
+                for site in &opening.sites {
+                    if site.path.iter().any(|a| a.id == division.id) || division.contains(site.coordinates) {
+                        has_site = true;
+                        if !site_in_path(site) || (!query.is_empty() && !matches(&site.id, &site.label)) {
+                            adds_town = true;
+                            break;
+                        }
+                    }
+                }
+                if !adds_town && (has_site || query.is_empty()) { continue; }
                 areas.entry(division.id.as_str()).or_insert_with(|| BirthplaceRow {
                     command: Command::MapArea(index),
                     label: skin.division_name(division),
@@ -785,7 +839,7 @@ impl Display<'_> {
             if opening.default_site.is_some() && view.camera.mpp < 11_000. {
                 let mut painted = Vec::<[f64; 2]>::new();
                 for (i, site) in opening.sites.iter().enumerate() {
-                    if !site.path.iter().map(|area| &area.id).take(nav.path.len()).eq(nav.path.iter()) { continue; }
+                    if !nav.includes_site(site, nav.map_area.and_then(|i| view.world.admin.get(i))) { continue; }
                     let Some(point) = view.camera.project(site.coordinates, self.size) else { continue; };
                     if layout.contains(nav, point) || point[0] < 0. || point[1] < 0.
                         || point[0] >= f64::from(self.size[0]) || point[1] >= f64::from(self.size[1]) { continue; }

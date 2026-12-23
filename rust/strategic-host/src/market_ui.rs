@@ -125,6 +125,16 @@ pub fn parse_quantity(input:&str,scale:u64)->Option<u64>{
 fn command(verb:&'static str,index:usize)->Option<Action>{Some(Action::Hud(Command::Market(verb,index)))}
 
 impl Display<'_> {
+    fn market_tab(&self, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>, area: [f32; 4],
+        label: &str, action: Option<Action>, active: bool) {
+        let hover = action.is_some() && crate::lobby::contains(area, self.cursor);
+        crate::skin1900::button_state(m, area, active, action.is_some(), hover);
+        let theme = crate::skin1900::palette();
+        let color = if action.is_some() { theme.ivory } else { theme.muted };
+        self.skin.tab_label(t, label, area, color);
+        if let Some(action) = action { hits.push(Hit { area, action }); }
+    }
+
     pub(crate) fn property(&self,m:&mut Mesh,art:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>){
         let theme = crate::skin1900::palette();
         let Some([x,y,w,h])=self.page_rect() else{return;};
@@ -165,17 +175,18 @@ impl Display<'_> {
         let bx=x+20.;let bw=w-40.;
         let scope_width=bw/5.;
         for (i,(id,label)) in [("international","国际市场"),("domestic","国内市场")].into_iter().enumerate(){
-            self.row(m,t,hits,[bx+i as f32*scope_width,y+62.,scope_width-5.,27.],label,
+            self.market_tab(m,t,hits,[bx+i as f32*scope_width,y+62.,scope_width-5.,27.],label,
                 command(id,0),v.scope==id);
         }
-        self.row(m,t,hits,[bx+4.*scope_width,y+62.,scope_width-5.,27.],"选择国家",
+        self.market_tab(m,t,hits,[bx+4.*scope_width,y+62.,scope_width-5.,27.],"选择国家",
             (!v.countries.is_empty()).then(|| command("countries",0)).flatten(),self.hud.market_chooser==Some("countries"));
-        let mut tabs = vec![("quotes","报价簿"),("trends","商品地点"),("goods","商品目录"),("transport","仓储与运输"),("activity","活动记录")];
+        let mut tabs = vec![("quotes","报价簿"),("trends","商品地点"),("goods","商品目录"),
+            ("transport",self.skin.choose("仓储损耗", "Storage loss")),("activity","活动记录")];
         if self.session.is_some_and(|s| s.transport.is_some()) { tabs.push(("freight","实物货运")); }
         let tab_width = bw / tabs.len() as f32;
         for (i,(id,label)) in tabs.into_iter().enumerate(){
             let selected=match id{"trends"=>v.content=="good",_=>v.content==id};
-            self.row(m,t,hits,[bx+i as f32*tab_width,y+100.,tab_width-5.,28.],label,
+            self.market_tab(m,t,hits,[bx+i as f32*tab_width,y+100.,tab_width-5.,28.],label,
                 if id=="trends"&&v.book.is_empty(){None}else{command(id,0)},selected&&self.hud.market_chooser.is_none());
         }
         let footer=names::text(&v.result, self.skin.english());
@@ -246,7 +257,7 @@ impl Display<'_> {
                 let header = if catalog {
                     let width = bw / GOODS_GROUPS.len() as f32;
                     for (i, (id, label)) in GOODS_GROUPS.into_iter().enumerate() {
-                        self.row(m, t, hits, [bx+i as f32*width,top,width-5.,26.], label,
+                        self.market_tab(m, t, hits, [bx+i as f32*width,top,width-5.,26.], label,
                             command("goods_group",i), v.goods_group == id);
                     }
                     top + 36.
@@ -283,7 +294,7 @@ impl Display<'_> {
         crate::formal_ui::back_button(m,hits,[x,y,38.,27.],Action::Hud(Command::Market("quotes",0)));
         self.skin.text(t,&name,1,[x+48.,y],w-48.,theme.ivory);
         self.row(m,t,hits,[x,y+36.,129.,28.],"地图选点",command("map_locations",0),false);
-        self.row(m,t,hits,[x+139.,y+36.,136.,28.],"搜索交易地点",command("search_locations",0),false);
+        self.row(m,t,hits,[x+139.,y+36.,136.,28.],self.skin.choose("搜索地点", "Search sites"),command("search_locations",0),false);
         self.skin.text(t,&format!("{} 个已知交易地点",v.sites.len()),0,[x+287.,y+41.],w-378.,theme.muted);
         self.row(m,t,hits,[x+w-82.,y+36.,82.,28.],"趋势",command("trend",0),false);
         let site=v.sites.iter().enumerate().find(|(_,r)|v.selected_site.as_deref()==Some(r.place.as_str()));
@@ -323,10 +334,10 @@ impl Display<'_> {
         let theme = crate::skin1900::palette();
         crate::formal_ui::back_button(m,hits,[x,y,38.,27.],Action::Hud(Command::Market("back_good",0)));
         for (i,(id,label)) in [("price","产地价格"),("supply","可见供给")].into_iter().enumerate(){
-            self.row(m,t,hits,[x+i as f32*95.,y+34.,88.,25.],label,command(id,0),v.chart_kind==id);
+            self.market_tab(m,t,hits,[x+i as f32*95.,y+34.,88.,25.],label,command(id,0),v.chart_kind==id);
         }
         for (i,days) in [7,30,90].into_iter().enumerate(){
-            self.row(m,t,hits,[x+w-153.+i as f32*51.,y+34.,47.,25.],&format!("{days}日"),command("window",days),v.window_days==days as u32);
+            self.market_tab(m,t,hits,[x+w-153.+i as f32*51.,y+34.,47.,25.],&format!("{days}日"),command("window",days),v.window_days==days as u32);
         }
         let bottom=y+123.;
         let from=v.minute.saturating_sub(u64::from(v.window_days)*1440);

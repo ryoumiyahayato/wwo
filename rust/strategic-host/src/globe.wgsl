@@ -1875,37 +1875,9 @@ fn military_overflow_dry(pixel:vec2f)->bool {
     return word<arrayLength(&water_pixels) && (water_pixels[word]&(128u<<((at.x%4u)*8u)))!=0u;
 }
 
-// Invert MilitaryBand::project once per candidate cell, never at the
-// fragment's shoreline position. Fold across the equator and central
-// meridian to find the interior midpoint of a clipped outer column/row.
-fn military_center_dry(index:vec2f,band:f32,step:f32)->bool {
-    let span=step/view.military_chart.y;
-    let half_band=radians(view.military_chart.x*.5);
-    let pole=radians(view.military_chart.z);
-    let quadrant=sign(index+vec2f(.5));
-    let lo=floor(abs(index+vec2f(.5)))*span;
-    if lo.x>=half_band {return false;}
-    let hi=lo+vec2f(span);
-    var mid=lo+vec2f(.5*span);
-    // Match MilitaryCell::interior_point. Keep a valid center even when
-    // a corner crosses the chart. The west edge is inclusive, the east exclusive.
-    let limit=atan(tan(half_band)*cos(mid.y));
-    let east=mid.x*quadrant.x;
-    if east < -limit || east>=limit || cos(mid.x)*sin(mid.y)>sin(pole) {
-        // At the inner easting the band is widest. At the outer easting
-        // the latitude cap permits the greatest northing, up to the corner.
-        let band_end=acos(clamp(tan(lo.x)/tan(half_band),0.,1.));
-        let pole_end=min(asin(min(1.,sin(pole)/cos(hi.x))),atan(tan(pole)/cos(half_band)));
-        let top=min(hi.y,min(band_end,pole_end));
-        if top<=lo.y {return false;}
-        mid.y=.5*(lo.y+top);
-        let left=max(lo.x,acos(min(1.,sin(pole)/max(.000001,sin(mid.y)))));
-        let right=min(hi.x,atan(tan(half_band)*cos(mid.y)));
-        if right<=left {return false;}
-        mid.x=.5*(left+right);
-    }
-    let a=mid*quadrant;
-    let central=(band+.5)*view.military_chart.x-180.;
+// Invert MilitaryBand::project at a fixed sample of the cell. Both sides
+// of a stroke must agree, independently of the fragment's shoreline mask.
+fn military_sample_dry(a:vec2f,central:f32)->bool {
     let lon=central+degrees(atan2(sin(a.x),cos(a.x)*cos(a.y)));
     let lat=asin(cos(a.x)*sin(a.y));
     let area=water_area(vec2f(lon,degrees(lat)))&3u;
@@ -1922,6 +1894,57 @@ fn military_center_dry(index:vec2f,band:f32,step:f32)->bool {
     return military_overflow_dry(screen);
 }
 
+fn military_cell_dry(index:vec2f,band:f32,step:f32)->bool {
+    let span=step/view.military_chart.y;
+    let half_band=radians(view.military_chart.x*.5);
+    let pole=radians(view.military_chart.z);
+    let quadrant=sign(index+vec2f(.5));
+    // Compute a shared vertex from its integer index on either side.
+    let folded=floor(abs(index+vec2f(.5)));
+    let lo=folded*span;
+    if lo.x>=half_band {return false;}
+    let hi=(folded+vec2f(1.))*span;
+    var mid=lo+vec2f(.5*span);
+    var top=hi.y;
+    let clipped=hi.x>atan(tan(half_band)*cos(hi.y)) || cos(lo.x)*sin(hi.y)>sin(pole);
+    if clipped {
+        // At the inner easting the band is widest. At the outer easting
+        // the latitude cap permits the greatest northing, up to the corner.
+        let band_end=acos(clamp(tan(lo.x)/tan(half_band),0.,1.));
+        let pole_end=min(asin(min(1.,sin(pole)/cos(hi.x))),atan(tan(pole)/cos(half_band)));
+        top=min(top,min(band_end,pole_end));
+        if top<=lo.y {return false;}
+    }
+    // Match MilitaryCell::interior_point. Keep a valid center even when
+    // a corner crosses the chart. The west edge is inclusive, the east exclusive.
+    let limit=atan(tan(half_band)*cos(mid.y));
+    let east=mid.x*quadrant.x;
+    if east < -limit || east>=limit || cos(mid.x)*sin(mid.y)>sin(pole) {
+        mid.y=.5*(lo.y+top);
+        let left=max(lo.x,acos(min(1.,sin(pole)/max(.000001,sin(mid.y)))));
+        let right=min(hi.x,atan(tan(half_band)*cos(mid.y)));
+        if right<=left {return false;}
+        mid.x=.5*(left+right);
+    }
+    let central=(band+.5)*view.military_chart.x-180.;
+    if military_sample_dry(mid*quadrant,central) {return true;}
+
+    // Test the four shared vertices. Clip the two ends of each row to
+    // the actual chart so a neighbouring band cannot donate inland points.
+    for (var row=0u;row<2u;row++) {
+        let y=select(lo.y,top,row==1u);
+        var ends=vec2f(lo.x,hi.x);
+        if clipped {
+            ends.x=max(lo.x,acos(min(1.,sin(pole)/max(.000001,sin(y)))));
+            ends.y=min(hi.x,atan(tan(half_band)*cos(y)));
+        }
+        for (var col=0u;col<2u;col++) {
+            if military_sample_dry(vec2f(ends[col],y)*quadrant,central) {return true;}
+        }
+    }
+    return false;
+}
+
 fn military_coarse_stroke(chart:vec4f,lat:f32,step:f32,gap:vec2f,seam_px:f32)->f32 {
     if view.water_clock==0u || view.chart_origin.w>.5 || min(min(gap.x,gap.y),seam_px)>=1.08 {
         return 0.;
@@ -1932,14 +1955,14 @@ fn military_coarse_stroke(chart:vec4f,lat:f32,step:f32,gap:vec2f,seam_px:f32)->f
     if max(lines.x,lines.y)>0. {
         // Either incident cell owns the whole edge, including both halves
         // of its antialiased stroke. The fourth cell covers the outer corner.
-        if military_center_dry(cell,chart.z,step) {
+        if military_cell_dry(cell,chart.z,step) {
             ink=max(lines.x,lines.y);
         } else {
             let side=select(vec2f(-1.),vec2f(1.),fract(chart.xy/step)>=vec2f(.5));
-            if lines.x>0. && military_center_dry(cell+vec2f(side.x,0.),chart.z,step) {ink=lines.x;}
-            if lines.y>ink && military_center_dry(cell+vec2f(0.,side.y),chart.z,step) {ink=lines.y;}
+            if lines.x>0. && military_cell_dry(cell+vec2f(side.x,0.),chart.z,step) {ink=lines.x;}
+            if lines.y>ink && military_cell_dry(cell+vec2f(0.,side.y),chart.z,step) {ink=lines.y;}
             let corner=min(lines.x,lines.y);
-            if corner>ink && military_center_dry(cell+side,chart.z,step) {ink=corner;}
+            if corner>ink && military_cell_dry(cell+side,chart.z,step) {ink=corner;}
         }
     }
     let seam=1.-smoothstep(.15,1.08,seam_px);
@@ -1954,7 +1977,7 @@ fn military_coarse_stroke(chart:vec4f,lat:f32,step:f32,gap:vec2f,seam_px:f32)->f
         let count=abs(view.military_chart.w)+1.;
         let west=(chart.z+select(-1.,0.,chart.x>=0.)+count)%count;
         let east=(west+1.)%count;
-        if military_center_dry(edge,west,step) || military_center_dry(vec2f(-edge.x-1.,edge.y),east,step) {
+        if military_cell_dry(edge,west,step) || military_cell_dry(vec2f(-edge.x-1.,edge.y),east,step) {
             ink=seam;
         }
     }
