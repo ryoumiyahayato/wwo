@@ -229,6 +229,7 @@ pub(crate) struct HistoricalOpening {
     pub(super) catalogue: PopulationCatalogue,
     pub(super) demography: OpeningDemography,
     pub(super) social: OpeningSocial,
+    pub(super) census_basis: Option<super::canonical::CensusBasis>,
     pub(super) estimates: BTreeMap<String, OpeningPopulationEstimate>,
     pub(super) partitions: BTreeMap<String, Partition>,
     pub(super) statistical_aggregates: BTreeMap<String, StatisticalAggregate>,
@@ -349,7 +350,7 @@ impl HistoricalOpening {
         let mut exact_places = BTreeMap::new();
         let groups = assets.opening_groups(version, &mut exact_places)?;
         let mut opening = Self {
-            version, demography: OpeningDemography::default(), social: OpeningSocial::default(),
+            version, demography: OpeningDemography::default(), social: OpeningSocial::default(), census_basis: None,
             catalogue: PopulationCatalogue::new(assets.root.clone()),
             estimates: BTreeMap::new(), partitions: BTreeMap::new(), statistical_aggregates: BTreeMap::new(),
             standalone: BTreeMap::new(),
@@ -540,6 +541,7 @@ impl HistoricalOpening {
         }
         opening.demography.rebase(&opening.estimates, &replacements)?;
         opening.social.rebase(&opening.estimates)?;
+        if version >= 45 { opening.census_basis = Some(super::canonical::CensusBasis::load(&opening)?); }
         Ok(opening)
     }
 

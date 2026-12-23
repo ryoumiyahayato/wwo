@@ -17,7 +17,7 @@ impl Population {
         &self, unit: Option<&str>, clock: GameClock, preferences: &ConsumptionPreferences,
         catalogue: impl Fn(&str) -> Option<HouseholdCommodity<'a>>,
     ) -> Option<HouseholdNeeds> {
-        let structure = self.structure_for_inspection(unit, clock, false)?;
+        let structure = self.canonical_structure(unit, clock, false)?;
         let social = self.social_distribution(unit)?;
         let basket = self.household_needs_for(unit, &structure, Some(&social), &catalogue);
         Some(preferences.adjust(basket, &social, catalogue))

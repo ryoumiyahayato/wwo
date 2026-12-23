@@ -1,3 +1,5 @@
+mod binary;
+pub(super) mod identity;
 use super::{HistoricalOpening, Population};
 use crate::formal_save::invalid;
 use serde::{Deserialize, Serialize};
@@ -90,6 +92,9 @@ impl Population {
                     }
                 }
             }
+            if key == "literacy" {
+                if let Some(normalized) = self.opening_reading_classes(pool, residents) { classes = normalized; }
+            }
             output.insert(key.to_owned(), classes);
         }
         output
@@ -103,6 +108,8 @@ impl Population {
                 self.history.mobile_social.insert(pool.to_owned(), profile);
             }
         }
+        self.sync_resident_literacy(source);
+        self.sync_resident_literacy(destination);
         let total = self.pools[source];
         let moved: Vec<_> = self.history.mobile_social.get_mut(source).unwrap().iter_mut()
             .map(|(key, classes)| (key.clone(), take_mobile_classes(classes, total, members)))
@@ -140,6 +147,9 @@ impl Population {
     }
 
     pub(crate) fn observed_literacy(&self, pool: &str) -> [u64; 2] {
+        if let Some((counts, _)) = self.canonical_binary(pool, self.resident_pool(pool).unwrap_or(0), 1) {
+            return counts;
+        }
         let opening;
         let profile = if let Some(p) = self.history.mobile_social.get(pool) { p } else {
             opening = self.opening_mobile_social(pool);
@@ -158,6 +168,8 @@ impl Population {
             let profile = self.opening_mobile_social(pool);
             self.history.mobile_social.insert(pool.to_owned(), profile);
         }
+        self.sync_resident_literacy(pool);
+        let normalized = self.opening.as_deref().is_some_and(|o| o.census_basis.is_some());
         let classes = self.history.mobile_social.get_mut(pool).unwrap().get_mut("literacy").unwrap();
         let mut available = places;
         for group in classes.values_mut() {
@@ -171,7 +183,7 @@ impl Population {
                 graduate += learned;
                 *n != 0
             });
-            if graduate > 0 { *group.entry("Literate".to_owned()).or_default() += graduate; }
+            if graduate > 0 { *group.entry(if normalized { "识字" } else { "Literate" }.to_owned()).or_default() += graduate; }
         }
     }
 
@@ -195,6 +207,7 @@ impl Population {
 
 #[derive(Default)]
 pub(super) struct OpeningSocial {
+    identity: std::sync::OnceLock<identity::IdentityIndex>,
     pub(super) regions: BTreeMap<String, OpeningSocialRegion>,
     pub(super) aggregate_members: BTreeSet<String>,
 }
@@ -300,7 +313,7 @@ impl OpeningSocial {
                 aggregate_members.insert(member.clone());
             }
         }
-        Ok(Self { regions, aggregate_members })
+        Ok(Self { regions, aggregate_members, identity: Default::default() })
     }
 }
 
@@ -491,10 +504,15 @@ impl Population {
             }
             live_any += most;
         }
-        let modelled_any = modelled_any.max(live_any);
+        self.canonical_social_binary(unit, population_total, &mut dimensions)?;
+        self.canonical_identity(unit, population_total, &mut dimensions);
+        let modelled_any = modelled_any.max(live_any).max(dimensions.values().map(|d|d.modelled_residents).max().unwrap_or(0));
+        let assigned = dimensions.values().map(|d| d.assigned_residents).max().unwrap_or(0);
+        let complete = self.opening.as_deref().is_some_and(|o| o.census_basis.is_some());
         Some(SocialDistribution {
-            population_total, dimensions, residents_with_any_attribute_minimum: minimum.max(modelled_any),
-            residents_with_any_attribute_maximum: population_total.min(maximum + modelled_any),
+            population_total, dimensions,
+            residents_with_any_attribute_minimum: if complete { population_total } else { minimum.max(modelled_any).max(assigned) },
+            residents_with_any_attribute_maximum: if complete { population_total } else { population_total.min(maximum.saturating_add(modelled_any).max(assigned)) },
             affected_resident_pools: affected_resident_pools.len() as u64,
         })
     }
@@ -642,6 +660,9 @@ impl Population {
     // broad census aggregates to every leaf or identify unknown migrants.
     pub(crate) fn ethos_social_shares(&self, pool: &str) -> [Option<super::ethos::Bp>; 2] {
         use super::ethos::Bp;
+        if self.opening.as_deref().is_some_and(|o| o.census_basis.is_some()) {
+            if let Some(shares) = self.binary_ethos_shares(pool) { return shares; }
+        }
         let mut shares = [self.household_profile(pool).1.then_some(Bp::FULL), None];
         let live = self.history.mobile_social.get(pool);
         if let Some(profile) = live {
@@ -690,10 +711,10 @@ impl Population {
 
 pub(super) fn literacy_category(label: &str) -> Option<bool> {
     match label {
-        "Able to read" | "able_to_read" | "Can read and write" | "Literate" |
+        "识字" | "Able to read" | "able_to_read" | "Can read and write" | "Literate" |
         "Read" | "Read and write" | "Read only" | "Sabem ler e escrever" |
         "Saben leer y escribir" => Some(true),
-        "Illiterate" | "Can neither read nor write" | "unable_to_read" |
+        "文盲" | "Neither read nor write, under 12" | "Not recorded as able to read" | "Illiterate" | "Can neither read nor write" | "unable_to_read" |
         "Neither read nor write, 12 and older" | "Não sabem ler nem escrever" |
         "No saben leer ni escribir" => Some(false),
         _ => None,

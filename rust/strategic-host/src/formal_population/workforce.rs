@@ -100,7 +100,8 @@ pub fn workforce_reference<'a>(social: &SocialDistribution<'a>) -> Option<Workfo
     let mut groups = Vec::new();
     for (&classification, rows) in &occupation.by_classification {
         for (&category, &residents) in rows {
-            let Some((sector, skills, recipes, own_use_possible)) = occupation_link(category) else {
+            let matched = occupation_link(category).or_else(|| super::social::identity::occupation_aliases(category).find_map(occupation_link));
+            let Some((sector, skills, recipes, own_use_possible)) = matched else {
                 continue;
             };
             groups.push(WorkforceGroup {
@@ -176,6 +177,7 @@ pub struct LaborSupply {
     pub older: u64,
     pub caregivers: u64,
     pub potential_workers: u64,
+    pub economically_inactive_adults: u64,
     pub unresolved_activity: u64,
     pub unemployment: Option<u64>,
     pub annual_labor_hours: u64,
@@ -234,7 +236,8 @@ impl Population {
                 *count += age_share(age.youngest, age.oldest, first, last) * cohort.members as f64;
             }
         }
-        let mut totals = [0.; 5];
+        let mut totals = [0.; 6];
+        let mut known_age = 0.;
         let mut scenario_sectors = [0.; 5];
         let mut year_hours = 0.;
         let mut farm_own_use = 0.;
@@ -244,7 +247,8 @@ impl Population {
             let students = young * if urban { 0.54 } else if western { 0.38 } else { 0.23 };
             let caregivers = adult * if urban { 0.22 } else { 0.28 };
             let (potential, labor_hours) = potential_labor(region, urban, adult);
-            for (total, amount) in totals.iter_mut().zip([young - students, students, older, caregivers, potential]) {
+            known_age += young + adult + older;
+            for (total, amount) in totals.iter_mut().zip([young - students, students, older, caregivers, potential, (adult - caregivers - potential).max(0.)]) {
                 *total += amount;
             }
             year_hours += labor_hours;
@@ -254,12 +258,18 @@ impl Population {
             farm_own_use += potential * if urban { 0.12 } else if western { 0.39 } else { 0.64 };
             sewing_own_use += potential * if urban { 0.11 } else { 0.32 };
         }
-        let mut unallocated = structure.population_total;
-        let [children, students, older, caregivers, potential_workers] = totals.map(|value| {
-            let assigned = (value.round() as u64).min(unallocated);
-            unallocated -= assigned;
-            assigned
+        let age_assigned = (known_age.round() as u64).min(structure.population_total);
+        let unallocated = structure.population_total - age_assigned;
+        let mut previous = 0;
+        let mut prefix = 0.;
+        let [children, students, older, caregivers, potential_workers, _] = totals.map(|value| {
+            prefix += value;
+            let next = (prefix.round() as u64).clamp(previous, age_assigned);
+            let difference = next - previous;
+            previous = next;
+            difference
         });
+        let economically_inactive_adults = age_assigned - children - students - older - caregivers - potential_workers;
         let breakdown = social.and_then(workforce_reference);
         let mut historical = [0_u64; 5];
         if let Some(reference) = &breakdown {
@@ -342,7 +352,7 @@ impl Population {
                 own_use_share, alternatives }
         }).collect();
         LaborSupply { residents: structure.population_total, children, students, older, caregivers, potential_workers,
-            unresolved_activity: unallocated, unemployment: None,
+            economically_inactive_adults, unresolved_activity: unallocated, unemployment: None,
             annual_labor_hours: (average_hours * potential_workers as f64).round() as u64, sectors,
             basis: "opening_labor_supply_scenario_v44; age-limited activity ratios and occupational composition; scheduled labor and production not implied" }
     }
