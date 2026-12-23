@@ -2,12 +2,12 @@
 use super::{
     ai::Assessment,
     invalid, local_id,
-    organization_diplomacy::DiplomaticOrder,
+    organization_diplomacy::{DiplomaticOrder, PeacePayment},
     InitialWorld, MINUTES_PER_DAY,
 };
 use crate::formal_ledger::{Ledger, MAX_AMOUNT};
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, io};
+use std::{collections::{BTreeMap, BTreeSet}, io};
 
 const BP: i64 = 10_000;
 
@@ -134,7 +134,19 @@ struct IssuedBond {
     minute: i64,
 }
 
-#[derive(Default, Deserialize, Serialize)]
+/// The signed obligation is independent of the bounded diplomatic news window.
+/// Principal already paid is proved by retained treasury receipts, not this row.
+#[derive(Clone, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct PeaceTerm {
+    sequence: u64,
+    minute: i64,
+    payer: String,
+    payee: String,
+    payment: PeacePayment,
+}
+
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Finance {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -152,16 +164,36 @@ pub(super) struct Finance {
     bonds: BTreeMap<String, IssuedBond>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     past_defaults: BTreeMap<String, u16>,
-    // Peace orders remain in diplomacy. Remember which obligations they
-    // discharged so reloading cannot create a second instalment schedule.
+    // Legacy only. New saves retain terms and receipts together until closure.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     paid_peace: BTreeMap<String, bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    peace_terms: Option<BTreeMap<String, PeaceTerm>>,
     // Assessed at entry. Unpaid duty retains the jurisdiction and rate at entry.
     customs_due: BTreeMap<String, BTreeMap<String, i64>>,
     // Terms come from funded issues and concluded peace orders. Payments and
     // defaults are reconstructed from the formal ledger and the world clock.
     #[serde(skip)]
     debts: BTreeMap<String, Debt>,
+}
+
+impl Default for Finance {
+    fn default() -> Self {
+        Self {
+            currency: None,
+            government_stores_milli: BTreeMap::new(),
+            private_credit: Default::default(),
+            auctions: Default::default(),
+            weekly_shortages: None,
+            rates: BTreeMap::new(),
+            bonds: BTreeMap::new(),
+            past_defaults: BTreeMap::new(),
+            paid_peace: BTreeMap::new(),
+            peace_terms: Some(BTreeMap::new()),
+            customs_due: BTreeMap::new(),
+            debts: BTreeMap::new(),
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -417,6 +449,61 @@ impl BondOrder {
     }
 }
 
+impl PeaceTerm {
+    fn from_order(order: &DiplomaticOrder, minute: i64, sequence: u64) -> Option<Self> {
+        let payment = order.installments().map(|terms| PeacePayment::Installments {
+            schedule: terms.clone(),
+        }).or_else(|| order.lump_sum().map(|centimes| PeacePayment::LumpSum { centimes }))?;
+        Some(Self { sequence, minute, payer: order.issuer.clone(), payee: order.counterparty.clone(), payment })
+    }
+
+    fn validate(&self, reference: &str, world: &InitialWorld, now: i64) -> io::Result<()> {
+        if !reference.strip_prefix("peace:").is_some_and(|id| local_id(id) && id.len() <= 200
+            && world.validates_final_diplomatic_identity(id, self.minute, self.sequence))
+            || self.payer == self.payee
+            || self.minute < 0
+            || [&self.payer, &self.payee].into_iter().any(|party| {
+                world.political_organization(party)
+                    .is_none_or(|g| !(g.founded_minute..=now).contains(&self.minute))
+            })
+        {
+            return Err(invalid("invalid peace reparation identity or commitment date"));
+        }
+        match &self.payment {
+            PeacePayment::LumpSum { centimes } if (1..=MAX_AMOUNT).contains(centimes) => Ok(()),
+            PeacePayment::LumpSum { .. } => Err(invalid("invalid immediate peace reparation amount")),
+            PeacePayment::Installments { schedule } => schedule.validate(self.minute / MINUTES_PER_DAY),
+        }
+    }
+
+    fn debt(&self) -> Debt {
+        let (interval, periods, principal_per_period) = match &self.payment {
+            PeacePayment::LumpSum { centimes } => (0, 1, *centimes),
+            PeacePayment::Installments { schedule } => (schedule.period_days, schedule.periods, schedule.installment),
+        };
+        Debt {
+            government: self.payer.clone(),
+            creditor_account: format!("account:treasury:{}", self.payee),
+            start_day: self.minute / MINUTES_PER_DAY,
+            interval,
+            periods,
+            interest_per_period: 0,
+            principal_per_period,
+            maturity_principal: 0,
+            paid: Default::default(),
+            defaulted: false,
+            workout: None,
+        }
+    }
+}
+
+fn carry_default(defaults: &mut BTreeMap<String, u16>, debt: &Debt) {
+    if debt.defaulted {
+        let count = defaults.entry(debt.government.clone()).or_default();
+        *count = count.saturating_add(1).min(20);
+    }
+}
+
 impl Finance {
     pub(super) fn finalize_reserve_history(&mut self, ledger: &Ledger) -> io::Result<()> {
         if let Some(book) = &mut self.currency { book.finalize_fiscal_receipts(ledger)?; }
@@ -425,27 +512,28 @@ impl Finance {
 
     pub(super) fn close_debts(&mut self, ledger: &Ledger, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
         for (reference, _, id, _, _, minute, _) in ledger.debt_receipts() {
-            if minute >= cutoff || ledger.disputed(id) {
+            if minute >= cutoff || ledger.disputed(id) || live.ids.contains(id) {
                 live.references.insert(reference.to_owned());
             }
         }
+        let today = (cutoff + crate::formal_ledger::WINDOW) / MINUTES_PER_DAY;
         self.debts.retain(|reference, debt| {
-            if self.paid_peace.contains_key(reference) { return true; }
-            if debt.paid != debt.due(debt.maturity_day()) || live.references.contains(reference) {
+            // Retain the whole proof when even one receipt is live. A
+            // reparation abandoned by the existing maturity/default rule has
+            // no future service; its permanent credit effect survives below.
+            let finished = debt.paid == debt.contractual_due(debt.maturity_day())
+                || debt.inactive_reparation(today);
+            if !finished || live.references.contains(reference) {
                 live.references.insert(reference.clone());
                 return true;
             }
             if let Some(id) = reference.strip_prefix("bond:") {
                 self.bonds.remove(id);
-                if debt.defaulted {
-                    let n = self.past_defaults.entry(debt.government.clone()).or_default();
-                    *n = (*n + 1).min(20);
-                }
-                false
             } else {
-                self.paid_peace.insert(reference.clone(), debt.defaulted);
-                true
+                self.peace_terms.as_mut().expect("live peace terms").remove(reference);
             }
+            carry_default(&mut self.past_defaults, debt);
+            false
         });
     }
 
@@ -455,27 +543,11 @@ impl Finance {
         debt.paid.principal = amount;
     }
 
-    pub(super) fn record_peace(&mut self, order: &DiplomaticOrder, minute: i64) {
-        if let Some((interval, periods, installment)) = order.installments()
-            .map(|terms| (terms.period_days, terms.periods, terms.installment))
-            .or_else(|| order.lump_sum().map(|amount| (0, 1, amount)))
-        {
-            self.debts.insert(
-                format!("peace:{}", order.id),
-                Debt {
-                    government: order.issuer.clone(),
-                    creditor_account: format!("account:treasury:{}", order.counterparty),
-                    start_day: minute / MINUTES_PER_DAY,
-                    interval,
-                    periods,
-                    interest_per_period: 0,
-                    principal_per_period: installment,
-                    maturity_principal: 0,
-                    paid: Default::default(),
-                    defaulted: false,
-                    workout: None,
-                },
-            );
+    pub(super) fn record_peace(&mut self, order: &DiplomaticOrder, minute: i64, sequence: u64) {
+        if let Some(term) = PeaceTerm::from_order(order, minute, sequence) {
+            let reference = format!("peace:{}", order.id);
+            self.debts.insert(reference.clone(), term.debt());
+            self.peace_terms.as_mut().expect("live peace terms").insert(reference, term);
         }
     }
 }
@@ -550,6 +622,14 @@ impl InitialWorld {
             .debts
             .get(&format!("peace:{peace_order}"))
             .map(|d| d.paid.principal)
+    }
+
+    pub(super) fn outstanding_reparations(&self, government: &str) -> i128 {
+        self.finance.debts.values()
+            .filter(|d| d.government == government && d.maturity_principal == 0
+                && !d.inactive_reparation(self.clock.current_day()))
+            .map(|d| i128::from(d.contractual_due(d.maturity_day()).principal - d.paid.principal))
+            .sum()
     }
 
     pub(super) fn upcoming_debt(&self, government: &str, days: i64) -> i64 {
@@ -646,7 +726,13 @@ impl InitialWorld {
 }
 
 impl InitialWorld {
-    pub(super) fn restore_finance(&mut self, mut book: Finance) -> io::Result<()> {
+    #[cfg(test)]
+    pub(super) fn restore_finance(&mut self, book: Finance) -> io::Result<()> {
+        let compact = book.peace_terms.is_some();
+        self.restore_finance_mode(book, compact)
+    }
+
+    pub(super) fn restore_finance_mode(&mut self, mut book: Finance, compact_diplomacy: bool) -> io::Result<()> {
         book.government_stores_milli = self.restore_government_stores()?;
         if book.weekly_shortages.as_ref().is_some_and(|review| !review.valid(self)) {
             return Err(invalid("invalid weekly industrial credit observation"));
@@ -666,22 +752,69 @@ impl InitialWorld {
             return Err(invalid("invalid fiscal jurisdiction, assessment or policy"));
         }
         let now = self.clock.snapshot().total_minutes;
-        let mut immediate = BTreeMap::new();
+        let mut peace = match (compact_diplomacy, book.peace_terms.take()) {
+            (true, Some(terms)) if book.paid_peace.is_empty() => terms,
+            (false, None) => BTreeMap::new(),
+            _ => return Err(invalid("mixed legacy and compact peace validation state")),
+        };
+        // Legacy read already validated chronological diplomacy and cessions.
+        // Its old journal supplies terms once, never in a new save. In compact
+        // mode retained display rows only provide optional consistency checks.
         for event in self.diplomatic_events() {
-            book.record_peace(&event.order, event.minute);
-            if let Some(amount) = event.order.lump_sum() {
-                immediate.insert(format!("peace:{}", event.order.id), (event.minute, amount));
+            let reference = format!("peace:{}", event.order.id);
+            let sequence = event.sequence.ok_or_else(|| invalid("unsequenced diplomatic event"))?;
+            let term = PeaceTerm::from_order(&event.order, event.minute, sequence);
+            if !compact_diplomacy {
+                if let Some(term) = term {
+                    peace.insert(reference, term);
+                }
+            } else if let Some(proof) = peace.get(&reference) {
+                if term.as_ref() != Some(proof) {
+                    return Err(invalid("peace terms disagree with the retained diplomatic event"));
+                }
+            } else if let Some(term) = term {
+                let final_due = match &term.payment {
+                    PeacePayment::LumpSum { .. } => term.minute,
+                    PeacePayment::Installments { schedule } => {
+                        schedule.validate(term.minute / MINUTES_PER_DAY)?;
+                        term.debt().maturity_day() * MINUTES_PER_DAY
+                    }
+                };
+                if !self.ledger.before_window(final_due) {
+                    return Err(invalid("retained diplomatic event has no current peace terms"));
+                }
             }
         }
         if book.past_defaults.iter().any(|(g, count)|
             self.political_organization(g).is_none() || !(1..=20).contains(count)) {
             return Err(invalid("invalid carried government credit history"));
         }
-        for (reference, defaulted) in &book.paid_peace {
-            let debt = book.debts.get_mut(reference).filter(|d| d.maturity_day() <= self.clock.current_day())
+        for (reference, defaulted) in std::mem::take(&mut book.paid_peace) {
+            let term = peace.remove(&reference)
                 .ok_or_else(|| invalid("unknown or premature settlement of reparations"))?;
-            debt.paid = debt.due(debt.maturity_day());
-            debt.defaulted = *defaulted;
+            term.validate(&reference, self, now)?;
+            let mut debt = term.debt();
+            let final_due = if debt.interval == 0 { term.minute } else { debt.maturity_day() * MINUTES_PER_DAY };
+            if !self.ledger.before_window(final_due) || (debt.interval == 0 && defaulted) {
+                return Err(invalid("unknown or premature settlement of reparations"));
+            }
+            // The old closure marker is valid only after the monetary journal
+            // carried all its completed payments. A surviving row would be
+            // rejected as orphaned below, not silently counted twice.
+            debt.defaulted = defaulted;
+            carry_default(&mut book.past_defaults, &debt);
+        }
+        let mut immediate = BTreeMap::new();
+        let mut sequences = BTreeSet::new();
+        for (reference, term) in &peace {
+            term.validate(reference, self, now)?;
+            if !sequences.insert(term.sequence) {
+                return Err(invalid("duplicate signed peace decision"));
+            }
+            if let PeacePayment::LumpSum { centimes } = &term.payment {
+                immediate.insert(reference.clone(), (term.minute, *centimes));
+            }
+            book.debts.insert(reference.clone(), term.debt());
         }
         for (id, issued) in &book.bonds {
             let order = &issued.order;
@@ -759,6 +892,7 @@ impl InitialWorld {
             debt.defaulted |= debt.arrears(self.clock.current_day());
             debt.begin_workout(self.clock.current_day());
         }
+        book.peace_terms = Some(peace);
         self.finance = book;
         self.restore_banknotes()?;
         self.restore_private_credit_resolution()

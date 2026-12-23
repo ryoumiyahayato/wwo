@@ -2,7 +2,7 @@
 //! This module never advances, repairs, funds, or otherwise mutates the world.
 use super::{
     finance::private_credit::EnterpriseStatus,
-    organization_diplomacy::{Conflict, DiplomaticAction},
+    organization_diplomacy::Conflict,
     organization_registration::OrganizationKind,
     InitialWorld,
 };
@@ -288,13 +288,7 @@ impl BaselineObserver {
                     "day {day}: missing payment state for government bond {}", bond.id)))?;
                 debt += i128::from(bond.principal) - i128::from(paid.principal);
             }
-            for event in world.diplomatic_events().iter().filter(|event| event.order.issuer == government) {
-                if let DiplomaticAction::MakePeaceWithReparations { terms, .. } = &event.order.decision {
-                    let paid = world.reparation_payments(&event.order.id).ok_or_else(|| invalid(format!(
-                        "day {day}: missing reparation payment state {}", event.order.id)))?;
-                    debt += i128::from(terms.installment) * i128::from(terms.periods) - i128::from(paid);
-                }
-            }
+            debt += world.outstanding_reparations(government);
             let national = government_polity(world, government).and_then(|c| countries.get_mut(c));
             for target in std::iter::once(&mut global).chain(national) {
                 target.metrics.government_debt_centimes = target.metrics.government_debt_centimes
