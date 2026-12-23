@@ -198,8 +198,27 @@ pub struct AdminStateTable {
     retired_governments: BTreeSet<String>,
 }
 
+/// Only dated, active fort records from the same asset as administrative districts.
+#[derive(Deserialize)]
+pub(crate) struct DatedFort {
+    #[serde(default)] pub(crate) id: String,
+    #[serde(default)] pub(crate) coordinates: Option<[f64; 2]>,
+    #[serde(default)] symbol: String,
+    #[serde(default)] military_facility_active: bool,
+    #[serde(default)] facility_active: Option<bool>,
+    #[serde(default)] from_date: String,
+    #[serde(default)] to_date: String,
+}
+impl DatedFort {
+    pub(crate) fn active(&self, date: &str) -> bool {
+        (self.from_date.is_empty() || self.from_date.as_str() <= date)
+            && (self.to_date.is_empty() || date < self.to_date.as_str())
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct AdministrativeOpening {
+    pub(crate) report_forts: Vec<DatedFort>,
     geography: Option<DistrictRaster>,
     water: Option<crate::water_geometry::WaterGeometry>,
     water_source: Option<PathBuf>,
@@ -353,6 +372,7 @@ impl AdministrativeOpening {
         #[derive(Deserialize)]
         struct Asset {
             admin: Vec<Region>,
+            #[serde(default)] places: Vec<DatedFort>,
             #[serde(default)]
             admin_id_registry: BTreeMap<String, AdminId>,
             #[serde(default)]
@@ -390,7 +410,9 @@ impl AdministrativeOpening {
         }));
         let initial = AdminStateTable::from_records(records, size,
             |id, region| active.get(&id).is_some_and(|name| name == region))?;
-        Ok(Self { geography: None, water: None, water_source: None, regions, market_regions, places: file.administrative_places, initial: Arc::new(initial) })
+        let report_forts = file.places.into_iter().filter(|p| p.symbol == "fort" && p.military_facility_active
+            && p.facility_active != Some(false)).collect();
+        Ok(Self { report_forts, geography: None, water: None, water_source: None, regions, market_regions, places: file.administrative_places, initial: Arc::new(initial) })
     }
 
     pub(crate) fn bind_water_geometry(&mut self, path: &Path) -> io::Result<()> {

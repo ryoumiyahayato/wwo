@@ -354,6 +354,28 @@ impl ResourceObserver {
     }
 }
 
+/// A funded overseas reporting appointment, not an entitlement to inspect the map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ForeignPost { MilitaryAttache, Consul }
+
+/// Only positive local observations are included; silence is never evidence of absence.
+/// No positions, unit IDs, strength, itineraries or undisclosed fort sites leave the host.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MilitaryBulletin {
+    pub district: AdminId,
+    pub government: String,
+    pub observed_minute: i64,
+    pub delivered_minute: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub mobilization: Option<MilitarySignal>,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub fleet: Option<MilitarySignal>,
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub defensive_works: Option<MilitarySignal>,
+}
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MilitarySignal { ActivityObserved }
+
 /// Top-level visibility scope for resource layer reads. Default player views use
 /// `Observer`; only explicit diagnostic callers may pass `DebugGlobal`.
 #[derive(Clone, Debug)]

@@ -61,7 +61,7 @@ impl InitialWorld {
         self.regime.district_policy.entries.values()
     }
 
-    fn security_age(&self, district: AdminId) -> Option<i64> {
+    pub(in crate::formal_bootstrap) fn security_age(&self, district: AdminId) -> Option<i64> {
         let (day, owner) = self.regime.district_policy.last_security.get(&district)?;
         (self
             .administration()

@@ -1,5 +1,8 @@
 //! Resource knowledge comes from observed outcrops, backed surveys and exact
 //! site evidence. A display query never discovers or finances an asset.
+#[path = "military_reports.rs"]
+mod military_reports;
+
 use super::{character_actions::LeverageSource, dynamic_crises::Scope, invalid, InitialWorld, MINUTES_PER_DAY};
 use crate::{
     formal_bootstrap::market_party::OrgId,
@@ -29,31 +32,55 @@ enum Subject { Outcrop(String), Survey(String), Cache(u64) }
 struct Clue { holder: Holder, subject: Subject, minute: i64 }
 
 #[derive(Default, Serialize, Deserialize)]
-#[serde(transparent)]
-pub(super) struct ResourceClues(VecDeque<Clue>);
+#[serde(from = "SavedClues")]
+pub(super) struct ResourceClues {
+    clues: VecDeque<Clue>,
+    #[serde(default, skip_serializing_if = "military_reports::Posts::is_empty")]
+    posts: military_reports::Posts,
+}
+
+/// Pre-L saves contain the bare resource-clue sequence.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SavedClues { Legacy(VecDeque<Clue>), Current(CurrentClues) }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CurrentClues {
+    #[serde(default)] clues: VecDeque<Clue>,
+    #[serde(default)] posts: military_reports::Posts,
+}
+impl From<SavedClues> for ResourceClues {
+    fn from(s: SavedClues) -> Self {
+        match s {
+            SavedClues::Legacy(clues) => Self { clues, posts: Default::default() },
+            SavedClues::Current(CurrentClues { clues, posts }) => Self { clues, posts },
+        }
+    }
+}
 
 impl ResourceClues {
-    pub(super) fn is_empty(&self) -> bool { self.0.is_empty() }
+    pub(super) fn is_empty(&self) -> bool { self.clues.is_empty() && self.posts.is_empty() }
 
     fn retain_fact(&mut self, holder: Holder, subject: Subject, minute: i64) -> bool {
-        self.0.retain(|clue| minute.saturating_sub(clue.minute) < RETENTION);
-        if let Some(index) = self.0.iter().position(|clue| clue.holder == holder && clue.subject == subject) {
-            if self.0[index].minute == minute { return false; }
+        self.clues.retain(|clue| minute.saturating_sub(clue.minute) < RETENTION);
+        if let Some(index) = self.clues.iter().position(|clue| clue.holder == holder && clue.subject == subject) {
+            if self.clues[index].minute == minute { return false; }
             // Renew the single observation after a real revisit; do not
             // append another row for the same site and holder.
-            self.0.remove(index);
+            self.clues.remove(index);
         }
-        if self.0.len() == CAPACITY { self.0.pop_front(); }
-        self.0.push_back(Clue { holder, subject, minute });
+        if self.clues.len() == CAPACITY { self.clues.pop_front(); }
+        self.clues.push_back(Clue { holder, subject, minute });
         true
     }
 
     pub(super) fn validate(&self, world: &InitialWorld, minute: i64) -> io::Result<()> {
+        self.posts.validate(world, minute)?;
         let mut last = 0;
         let mut keys = BTreeSet::new();
-        let ids = (!self.0.is_empty()).then(|| world.minerals().iter().map(|(_, _, m)| m.id()).collect::<BTreeSet<_>>());
-        if self.0.len() > CAPACITY { return Err(invalid("resource clue capacity exceeded")); }
-        for clue in &self.0 {
+        let ids = (!self.clues.is_empty()).then(|| world.minerals().iter().map(|(_, _, m)| m.id()).collect::<BTreeSet<_>>());
+        if self.clues.len() > CAPACITY { return Err(invalid("resource clue capacity exceeded")); }
+        for clue in &self.clues {
             let source = match &clue.subject {
                 Subject::Outcrop(id) | Subject::Survey(id) => ids.as_ref().is_some_and(|ids| ids.contains(id.as_str())),
                 Subject::Cache(id) => *id > 0 && *id <= world.resource_hoards().last_issued_site(),
@@ -156,7 +183,7 @@ impl InitialWorld {
         if let Some(actor) = observer.actor() {
             let holder = observer.acting_for().map_or_else(|| Holder::Person(actor.to_owned()), |id| Holder::Organization(id.clone()));
             let now = observer.now_minute();
-            for clue in self.resource_clues.0.iter().filter(|clue| {
+            for clue in self.resource_clues.clues.iter().filter(|clue| {
                 clue.holder == holder && (clue.minute..clue.minute.saturating_add(RETENTION)).contains(&now)
             }) {
                 match &clue.subject {
@@ -173,7 +200,7 @@ impl InitialWorld {
         if !self.valid_resource_observer(observer) { return Vec::new(); }
         let holder = observer.acting_for().map_or_else(|| Holder::Person(actor.to_owned()), |id| Holder::Organization(id.clone()));
         let now = self.clock.snapshot().total_minutes;
-        self.resource_clues.0.iter()
+        self.resource_clues.clues.iter()
             .filter(|clue| clue.holder == holder && (clue.minute..clue.minute.saturating_add(RETENTION)).contains(&now))
             .filter_map(|clue| {
                 let Subject::Cache(id) = &clue.subject else { return None; };

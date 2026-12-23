@@ -456,6 +456,7 @@ impl InitialWorld {
                 checkpoint()?;
                 // Late payroll, released counter holds, bonds and bank withdrawals keep
                 // their original receipts, but the cash belongs to the current heir.
+                phase!("file_foreign_reports", self.file_foreign_reports())?;
                 phase!("sweep_estate_receipts", self.sweep_estate_receipts(minute))?;
                 phase!("close_receipts", self.close_receipts(minute))?;
                 mark("close_receipts");
