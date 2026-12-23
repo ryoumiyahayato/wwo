@@ -264,6 +264,17 @@ impl Forest {
     pub(crate) fn visible(&self) -> bool {
         !self.requested.is_empty()
     }
+    pub(crate) fn warm_compute(&self, encoder: &mut wgpu::CommandEncoder, groups: [&wgpu::BindGroup; 3]) {
+        let mut pass = encoder.begin_compute_pass(&Default::default());
+        for (i, group) in [groups[0], &self.group, groups[1], groups[2]].into_iter().enumerate() {
+            pass.set_bind_group(i as u32, group, &[]);
+        }
+        for pipeline in [&self.select, &self.finish] {
+            pass.set_pipeline(pipeline);
+            pass.dispatch_workgroups(1, 1, 1);
+        }
+    }
+
     pub(crate) fn compute(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,

@@ -16,6 +16,8 @@ pub enum Mode { Geographic, Political, Economic, Military }
 impl Mode {
     pub fn index(self)->u8 {self as u8}
     pub fn transport_overlay(self)->bool {matches!(self,Self::Political|Self::Economic)}
+    // Military corridors share route geometry, but not civilian traffic or travel picks.
+    pub fn route_overlay(self)->bool {matches!(self,Self::Political|Self::Military)}
     pub fn landmarks(self)->bool {matches!(self,Self::Geographic|Self::Political)}
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]

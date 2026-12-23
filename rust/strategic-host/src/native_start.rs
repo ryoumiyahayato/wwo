@@ -29,6 +29,12 @@ pub(crate) struct OpeningJob {
     observer: bool,
 }
 
+pub(crate) struct OpeningMap {
+    pub network: wwo_map_lab::transport::TransportNetwork,
+    pub districts: std::collections::BTreeMap<wwo_map_lab::administrative::AdminId, u32>,
+    pub scene: crate::transport_scene::TransportScene,
+}
+
 impl OpeningJob {
     pub fn ready(&self) -> bool { self.worker.is_finished() }
 }
@@ -162,13 +168,13 @@ impl NativeSession {
         self.world.as_ref()
     }
 
-    pub fn opening_cold_inputs(
-        &self,
-    ) -> io::Result<(
-        wwo_map_lab::transport::TransportNetwork,
-        std::collections::BTreeMap<wwo_map_lab::administrative::AdminId, u32>,
-    )> {
-        self.bootstrap.opening_cold_inputs()
+    pub fn prepare_opening_map(&self) -> io::Result<std::thread::JoinHandle<io::Result<Box<OpeningMap>>>> {
+        let bootstrap = self.bootstrap.clone();
+        std::thread::Builder::new().name("opening-map".into()).spawn(move || {
+            let (network, districts) = bootstrap.opening_cold_inputs()?;
+            let scene = crate::transport_scene::TransportScene::new(&network)?;
+            Ok(Box::new(OpeningMap { network, districts, scene }))
+        })
     }
 
     pub fn request_close(&self) {

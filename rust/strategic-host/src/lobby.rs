@@ -576,6 +576,36 @@ impl Display<'_> {
         mesh.image([0.,0.,w,h],[u-x,v-y,u+x,v+y],[255;4]);
     }
 
+    pub(crate) fn loading_screen(&self, aspect: f32, seconds: f32, (stage, done): (&str, f32)) -> crate::ui::Layers {
+        use crate::ui::Ink;
+        let mut layers = std::array::from_fn(|_| (Mesh::default(), Ink::Solid));
+        let [w, h] = self.size.map(|n| n as f32);
+        layers[0].0.rect(0., 0., w, h, [22, 19, 15, 255]);
+        layers[1].1 = Ink::MenuArt;
+        self.painting(&mut layers[1].0, aspect, 1., [0.; 2]);
+        let scale = (h / 800.).clamp(0.9, 1.8).min(w / 600.);
+        let span = 420. * scale;
+        let x = ((w - span) * 0.5).round();
+        let y = (h - 76. * scale).round();
+        let panel = &mut layers[2].0;
+        panel.rect(0., h - 160. * scale, w, 160. * scale, [12, 10, 8, 0]);
+        for v in &mut panel.vertices[2..] { v.color = [12, 10, 8, 236]; }
+        let clock = if self.hud.reduce_opening_motion { 0. } else { seconds };
+        crate::loading1900::sand_pixels(clock, [w * 0.5, y - 55. * scale], scale * 1.25,
+            |px, py, color| panel.rect(px as f32, py as f32, 1., 1., color));
+        let gold = [241, 205, 136, 255];
+        let height = (4. * scale).round();
+        panel.rect(x - 1., y - 1., span + 2., height + 2., [59, 46, 30, 255]);
+        crate::loading1900::sweep(clock, [x, y, span * done, height], [198, 146, 68],
+            |x, y, w, h, color| panel.rect(x as f32, y as f32, w as f32, h as f32, color));
+        let label = format!("{stage}   ·   {:.0}%", done * 100.);
+        let width = self.skin.width(&label, 0) * scale;
+        layers[3].1 = Ink::HudText;
+        self.skin.text_scaled(&mut layers[3].0, &label, 0,
+            [((w - width) * 0.5).round(), y + 15. * scale, width + 1.], gold, scale, false);
+        layers
+    }
+
     pub fn lobby(&self,world:&World,state:Option<&Lobby>,page:Page,selection:usize,waiting:bool,directory:&Directory,
         draft:Option<&crate::prologue_ui::Draft>,view:SelectionView<'_>,themes:&crate::menu_theme::Themes)
         -> (crate::ui::Layers,Vec<Hit>)

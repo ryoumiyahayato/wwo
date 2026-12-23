@@ -168,7 +168,7 @@ impl Walls {
             spans,
             instances,
             batches: Default::default(),
-            pipeline: pipeline(device, format, "frontier", grid),
+            pipeline: pipeline(device, format, "frontier", grid, None),
         })
     }
 
@@ -303,6 +303,13 @@ impl Walls {
             queue.write_buffer(&self.instances, offset, bytes);
             offset += bytes.len() as u64;
         }
+    }
+
+    pub(super) fn warm_draw(&self, pass: &mut wgpu::RenderPass<'_>, scratch: &wgpu::Buffer) {
+        pass.set_pipeline(&self.pipeline);
+        pass.set_vertex_buffer(0, self.vertices.slice(..));
+        pass.set_vertex_buffer(1, scratch.slice(..));
+        pass.draw(self.spans[0].clone(), 0..1);
     }
 
     pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {

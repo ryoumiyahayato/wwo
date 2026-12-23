@@ -4,6 +4,7 @@ use crate::city_models::{self, ActiveCityLoads, CityLoadMemory, MODULES};
 use crate::city_plan::PlanDraw;
 use crate::terrain_detail;
 mod relief;
+mod opening;
 use crate::landscape::{Landscape,LandscapeCounts};
 use crate::hydrology::Rivers;
 use crate::flag_territory::PieceTexture;
@@ -671,6 +672,10 @@ pub struct Renderer {
     transport_economy: Option<(u64, MeshBuffers)>,
     transport_vehicles: Option<(u64, MeshBuffers)>,
     battle: Option<crate::battle_render::Scene>,
+    battle_pipeline: Option<wgpu::RenderPipeline>,
+    landscape_pipelines: Option<crate::landscape::Pipelines>,
+    opening_done: Option<Arc<AtomicBool>>,
+    hold_opening_cloud: bool,
     landscape: Option<Landscape>,
     map_layout: wgpu::BindGroupLayout,
     landscape_shader: wgpu::ShaderModule,
@@ -2459,6 +2464,10 @@ impl Renderer {
     pub fn cold_meshes(&self) -> &crate::glb_cold_loader::ColdMeshes { &self.cold_meshes }
     pub(crate) fn has_cold_scene(&self) -> bool { self.cold_scene.is_some() }
 
+    pub(crate) fn reuse_cold_rails(&self, transport: &mut crate::transport_scene::TransportScene) {
+        if let Some(scene) = &self.cold_scene { transport.reuse_rails(&scene.rails); }
+    }
+
     pub(crate) fn startup_cold_upload(
         &mut self,
         network: &wwo_map_lab::transport::TransportNetwork,
@@ -2475,31 +2484,31 @@ impl Renderer {
             return Ok(());
         }
         // A legacy map without QWG cannot prove a footprint is on land.
-        let Some(water) = self.cold_shore.take() else { return Ok(()); };
+        let Some(water) = self.cold_shore.as_ref() else { return Ok(()); };
         let format = match &self.target {
             RenderTarget::Window(_, config) => config.format,
             RenderTarget::Offscreen(texture) => texture.format(),
         };
         let mut ground=crate::terrain::CityGround::default();
-        self.cold_scene = Some(crate::cold_scene::Scene::startup_cold_upload(
+        let scene = crate::cold_scene::Scene::startup_cold_upload(
             &self.device, format, &self.cold_meshes, &self.landscape_shader, &self.relief.layout,
-            [&self.map_layout,&self.close_layout,&self.surface.layout], &water, network, districts, places, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground,transport)?);
+            [&self.map_layout,&self.close_layout,&self.surface.layout], water, network, districts, places, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground,transport)?;
         let indexing=Instant::now();
         let (words,masks)=ground.encode()?;
+        if words.len()>crate::terrain::CITY_WORDS {return Err(io::Error::other("P77 surface capacity exceeded"));}
+        let layers=2+(masks.len()/(256*256*4)) as u32;
+        if layers>self.device.limits().max_texture_array_layers {return Err(io::Error::other("district layer limit"));}
         self.surface.last_local=None;
         self.surface.bands=ground_bands::build(&words);
         let mut art=std::mem::take(&mut self.scenario_pixels);
         art.resize(256*256*4*2,0);
         art.extend_from_slice(&masks);
-        let layers=(art.len()/(256*256*4)) as u32;
-        if layers>self.device.limits().max_texture_array_layers {return Err(io::Error::other("district layer limit"));}
         let atlas=blocks::rgba(&self.device,&self.queue,[256,256,layers],&art);
         self.district_bytes=masks.len()/if blocks::supported(&self.device){4}else{1};
         self.globe_textures[0]=atlas.create_view(&wgpu::TextureViewDescriptor{
             dimension:Some(wgpu::TextureViewDimension::D2Array),..Default::default()});
         self.globals=globe_group(&self.device,&self.map_layout,&self.view,&self.menu_sampler,
             &self.world_sampler,&self.palette,&self.globe_textures);
-        if words.len()>crate::terrain::CITY_WORDS {return Err(io::Error::other("P77 surface capacity exceeded"));}
         let encode_ms=indexing.elapsed().as_secs_f64()*1000.;
         let upload=Instant::now();
         let district=bytemuck::cast_slice(&words);
@@ -2519,6 +2528,8 @@ impl Renderer {
         eprintln!("P77 ground encode={encode_ms:.2} ms upload+fence={:.2} ms",upload.elapsed().as_secs_f64()*1000.);
         self.near.target=None;
         self.surface.city_masks=Vec::new();
+        self.cold_shore=None;
+        self.cold_scene=Some(scene);
         Ok(())
     }
 
@@ -2876,7 +2887,8 @@ impl Renderer {
                 country_type,country_glyph,hud_alpha,
                 prologue:None,prologue_scene:None,prologue_paper,opening_cloud,
                 menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,relief,
-                battle:None,landscape:None,map_layout:glob,landscape_shader:globe_shader,surface,survey_stencil,city_plan:None,city_plan_active:false,transport_network:None,
+                battle:None,battle_pipeline:None,landscape:None,landscape_pipelines:None,opening_done:None,hold_opening_cloud:false,
+                map_layout:glob,landscape_shader:globe_shader,surface,survey_stencil,city_plan:None,city_plan_active:false,transport_network:None,
                 transport_economy:None,transport_vehicles:None})
     }
 
@@ -2918,6 +2930,8 @@ impl Renderer {
         if let (Some(layer),Some(pipeline))=(&mut self.rivers,rivers) {layer.pipeline=pipeline;}
         self.surface.water_raster=water;
         self.landscape_shader=shader;
+        self.landscape_pipelines=None;
+        self.opening_done=None;
         self.landscape=Some(landscape);
         Ok(true)
     }
@@ -2954,7 +2968,8 @@ impl Renderer {
                 RenderTarget::Window(_, config) => config.format,
                 RenderTarget::Offscreen(texture) => texture.format(),
             };
-            self.battle = Some(crate::battle_render::Scene::new(&self.device, &self.queue, format, terrain, root)?);
+            let pipeline=self.battle_pipeline.get_or_insert_with(||crate::battle_render::pipeline(&self.device, format));
+            self.battle = Some(crate::battle_render::Scene::new(&self.device, &self.queue, format, terrain, root, pipeline.clone())?);
         }
         Ok(())
     }
@@ -3154,8 +3169,13 @@ impl Renderer {
                     RenderTarget::Window(_, config)=>config.format,
                     RenderTarget::Offscreen(texture)=>texture.format(),
                 };
-                self.landscape=Some(crate::map_timing::timed("first_landscape_new",||Landscape::new(&self.device,format,
-                    [&self.map_layout,&self.pages,&self.close_layout,&self.surface.layout],&self.landscape_shader)));
+                self.landscape=Some(crate::map_timing::timed("first_landscape_new",||{
+                    if let Some(pipelines)=self.landscape_pipelines.take() {
+                        Landscape::with_pipelines(&self.device,pipelines)
+                    } else {
+                        Landscape::new(&self.device,format,[&self.map_layout,&self.pages,&self.close_layout,&self.surface.layout],&self.landscape_shader)
+                    }
+                }));
             }
         }
         if let Some(layer)=&mut self.landscape {
@@ -4040,6 +4060,8 @@ impl Renderer {
         }
         if !opening[3] && show_map { self.prologue=None; self.prologue_scene=None; }
         opening[1]|=opening[3] && self.prologue.is_none();
+        if opening[2] { self.hold_opening_cloud=false; }
+        opening[2]|=self.hold_opening_cloud;
         for (art,used) in [&mut self.menu_art,&mut self.prologue_paper,&mut self.opening_cloud].into_iter().zip(opening) {
             art.prepare(used,&self.device,&self.queue,&self.menu_layout,&self.menu_sampler)?;
         }

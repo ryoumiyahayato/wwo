@@ -6,6 +6,16 @@ struct InstanceOut {
 }
 
 // The two 12-bit swatches fit in the exact integer range of a matrix f32.
+@group(1) @binding(0) var<storage,read> city_profiles: array<f32>;
+
+fn instance_profile(x:f32, z:f32, tint:f32) -> vec3f {
+    // -1 through -4 identify tree species. Static city rows reference
+    // the opening upload by ordinal. Traffic, forest and smoke are live.
+    if x > -16. { return vec3f(x,z,tint); }
+    let i = u32(-x - 16.) * 3u;
+    return vec3f(city_profiles[i],city_profiles[i+1u],city_profiles[i+2u]);
+}
+
 fn swatch(code:u32) -> vec3f {
     let channels=vec3f(vec3u(code,code>>4u,code>>8u)&vec3u(15u));
     return (48.+8.*channels)/255.;
@@ -33,8 +43,12 @@ fn forest_tree(vertex:u32,phase:f32)->u32 {
 @vertex
 fn vs(@builtin(vertex_index) vertex:u32,
       @location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
-      @location(3) x: vec4f, @location(4) upright: vec3f,
-      @location(5) z: vec4f, @location(6) origin: vec4f) -> InstanceOut {
+      @location(3) raw_x: vec4f, @location(4) upright: vec3f,
+      @location(5) raw_z: vec4f, @location(6) raw_origin: vec4f) -> InstanceOut {
+    let profile=instance_profile(raw_x.w,raw_z.w,raw_origin.w);
+    let x=vec4f(raw_x.xyz,profile.x);
+    let z=vec4f(raw_z.xyz,profile.y);
+    let origin=vec4f(raw_origin.xyz,profile.z);
     let y=vec4f(0.,upright);
     // Phase -4 reuses just the central tree of global_forest_broadleaf
     // v2. Its disjoint vertices start at 658 after the base and four trees.
@@ -151,8 +165,12 @@ fn wake(input: InstanceOut) -> @location(0) vec4f {
 }
 
 @vertex
-fn base(@builtin(vertex_index) index: u32, @location(3) x: vec4f, @location(4) upright: vec3f,
-        @location(5) z: vec4f, @location(6) origin: vec4f) -> InstanceOut {
+fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(4) upright: vec3f,
+        @location(5) raw_z: vec4f, @location(6) raw_origin: vec4f) -> InstanceOut {
+    let profile=instance_profile(raw_x.w,raw_z.w,raw_origin.w);
+    let x=vec4f(raw_x.xyz,profile.x);
+    let z=vec4f(raw_z.xyz,profile.y);
+    let origin=vec4f(raw_origin.xyz,profile.z);
     let y=vec4f(0.,upright);
     let corners = array<vec2f,6>(vec2f(-1.,-1.),vec2f(1.,-1.),vec2f(1.,1.),
         vec2f(1.,1.),vec2f(-1.,1.),vec2f(-1.,-1.));

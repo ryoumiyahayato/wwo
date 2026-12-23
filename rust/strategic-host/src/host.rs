@@ -4,6 +4,7 @@ mod map;
 mod menus;
 mod gameplay;
 mod observe;
+mod warmup;
 #[cfg(all(windows, feature = "visual-audit"))]
 mod visual_audit;
 
@@ -151,6 +152,7 @@ struct Host {
     hud:Hud,skin:Skin,exit_requested:bool,
     prologue: Option<prologue_ui::Draft>,
     opening_nav: lobby::Selection,
+    selection_warmup: Option<warmup::Stage>,
     menu_themes:menu_theme::Themes,
     lobby_page:lobby::Page,lobby_country:usize,lobby_request:bool,country_directory:lobby::Directory,
     bridge_wait:Instant,seen_lobby_busy:bool,departure_requested:bool,
@@ -397,7 +399,7 @@ impl Host {
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
             animate:false,next_date:Instant::now(),feedback:String::new(),dirty:true,last_input_check:Instant::now(),
             version:None,last_palette:None,water_phase:0.,last_water_tick:started,trial,hud:Hud{fullscreen:preferences.fullscreen,volume:preferences.volume,english:preferences.english,reduce_opening_motion:preferences.reduce_opening_motion,map_style_theme:preferences.map_style_theme,..Hud::default()},skin,exit_requested:false,
-            prologue: None,menu_themes,
+            prologue: None,menu_themes,selection_warmup:None,
             opening_nav: lobby::Selection::default(),
             lobby_page:lobby::Page::Home,lobby_country,lobby_request:false,country_directory:lobby::Directory::default(),
             bridge_wait:Instant::now(),seen_lobby_busy:false,departure_requested:false,
@@ -421,7 +423,8 @@ impl Host {
             match native.begin_opening(&request) {
                 Ok(Some(job))=>{
                     self.opening_job=Some(job);
-                    self.opening_nav.departure_cloud=None;
+                    self.opening_nav.departure_cloud = (self.lobby_page == lobby::Page::Selection
+                        && !self.hud.reduce_opening_motion).then(Instant::now);
                     self.lobby_request=true;
                     self.feedback.clear();
                     self.bridge_wait=Instant::now();
@@ -1310,11 +1313,15 @@ impl Host {
         let written_world = self.config.native.as_ref().and_then(native_start::NativeSession::active_world);
         #[cfg(not(windows))]
         let written_world = None;
-        let loading=self.loading();
+        // During native world creation keep presenting the selection globe.
+        // Input stays locked until the worker installs the world or reports an error.
+        let flying = self.selection_globe() && self.opening_pending();
+        let loading = self.loading() && !flying;
         let transport_world=written_world.filter(|_|!loading&&!self.in_lobby()&&!self.hud.menu.modal());
         let planning_transport = self.planning_transport();
         let economic = self.mode==Mode::Economic && !planning_transport;
-        let routes = transport_world.filter(|_| self.mode==Mode::Political || planning_transport);
+        let show_routes = self.mode.route_overlay() || planning_transport;
+        let routes = transport_world.filter(|_| show_routes);
         let on_map = !loading && !self.in_lobby() && !self.hud.menu.modal() && self.native_session_active();
         if !on_map || !self.published_projection_matches(planning_transport) {
             self.published_map=None;
@@ -1330,21 +1337,16 @@ impl Host {
         if let Some(world)=transport_world {
             if self.transport_scene.is_none() {
                 let mut scene=transport_scene::TransportScene::new(world.transport())?;
-                let districts=world.district_plant_counts();
-                self.renderer.as_mut().unwrap().startup_cold_upload(
-                    world.transport(),&districts,&self.world.places,self.base.as_ref().unwrap(),
-                    &self.world.tiles[0],self.landmarks.as_ref(),self.city_elevation.as_ref(),&mut scene)?;
+                let renderer = self.renderer.as_mut().unwrap();
+                if renderer.has_cold_scene() {
+                    renderer.reuse_cold_rails(&mut scene);
+                } else {
+                    let districts=world.district_plant_counts();
+                    renderer.startup_cold_upload(
+                        world.transport(),&districts,&self.world.places,self.base.as_ref().unwrap(),
+                        &self.world.tiles[0],self.landmarks.as_ref(),self.city_elevation.as_ref(),&mut scene)?;
+                }
                 self.transport_scene=Some(scene);
-            }
-        }
-        #[cfg(windows)]
-        if !loading && self.selection_globe() && !self.renderer.as_ref().is_some_and(Renderer::has_cold_scene) {
-            if let Some(native)=self.config.native.as_ref() {
-                let (network,districts)=native.opening_cold_inputs()?;
-                let mut scene=transport_scene::TransportScene::new(&network)?;
-                self.renderer.as_mut().unwrap().startup_cold_upload(
-                    &network,&districts,&self.world.places,self.base.as_ref().unwrap(),
-                    &self.world.tiles[0],self.landmarks.as_ref(),self.city_elevation.as_ref(),&mut scene)?;
             }
         }
         let routes_start=crate::map_timing::timer();
@@ -1405,15 +1407,18 @@ impl Host {
             military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
             written_world, modern_terrain:view.map_style[1]>0.,
             surveyed_terrain:view.close_sample[0]>0. && view.close_sample[2]>0.5,
-            sea_relation_visible: on_map && (self.mode==Mode::Political || planning_transport) && self.transport_scene.as_ref()
+            sea_relation_visible: on_map && show_routes && self.transport_scene.as_ref()
                 .is_some_and(transport_scene::TransportScene::sea_relation_visible),
             resource_root:&self.config.root,resource_warnings:&self.resource_warnings,
             city_sources:self.city_models.as_ref().map_or(&[],|catalogue|catalogue.sources.as_slice()),
             debug:self.debug.then_some(&self.perf),population_debug:self.population_debug.is_some(),search_open:self.search.is_some()};
         let seconds=self.started.elapsed().as_secs_f32();
         let ui_start=crate::map_timing::timer();
-        let (mut meshes,hits)=if loading {
-            // Hold the opaque midpoint until the native opening job returns.
+        let (mut meshes,hits)=if let Some(stage) = &self.selection_warmup {
+            (formal.loading_screen(self.menu_themes.aspect, seconds, stage.progress(&self.skin)), Vec::new())
+        }else if flying {
+            (std::array::from_fn(|_| (overlay::Mesh::default(), ui::Ink::Solid)), Vec::new())
+        }else if loading {
             (lobby::cloud_cover(self.size,1.,lobby::CLOUD_HOLD),Vec::new())
         }else if self.in_lobby(){
             formal.lobby(&self.world,self.state.lobby.as_ref(),self.lobby_page,self.lobby_country,self.lobby_request,&self.country_directory,self.prologue.as_ref(),
@@ -1426,7 +1431,7 @@ impl Host {
             resources:&self.resources,resource_controls:self.resources_available(),year:self.state.date.year,
             logistics:&self.logistics,logistics_ui:&self.logistics_ui,
             logistics_station_bounds:if show_logistics {self.logistics.station_bounds()} else {&[]},
-            terminal_bounds:if !economic && self.published_map.is_some() && (self.mode.transport_overlay() || planning_transport) {
+            terminal_bounds:if show_routes && self.published_map.is_some() {
                 self.transport_scene.as_ref().map_or(&[][..], |scene|scene.terminal_bounds.as_slice())
             } else {&[]},
             thematic:&self.thematic,
@@ -1581,6 +1586,8 @@ impl Host {
         } else if let Some(start) = self.opening_nav.departure_cloud {
             let time = start.elapsed().as_secs_f32();
             Some((lobby::ease_cloud(time / 0.70), (time / lobby::CLOUD_DEPART_TIME).min(1.) * lobby::CLOUD_HOLD))
+        } else if flying && !self.hud.reduce_opening_motion {
+            Some((1., lobby::CLOUD_HOLD))
         } else if let Some(start) = self.opening_nav.arrival_cloud {
             let t = start.elapsed().as_secs_f32() / lobby::CLOUD_ARRIVE_TIME;
             (t < 1.).then(|| (1. - lobby::ease_cloud(t), lobby::CLOUD_HOLD + (1. - lobby::CLOUD_HOLD) * t))
@@ -1657,7 +1664,8 @@ impl Host {
                 else { w.transport() }
             }),show_logistics.then_some(&self.logistics),self.water_phase,!sim_running,
             |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
-        if let (Some(world),Some(scene),Some(map))=(routes,self.transport_scene.as_mut(),self.published_map.as_mut()) {
+        let civilian_routes = routes.filter(|_| self.mode!=Mode::Military || planning_transport);
+        if let (Some(world),Some(scene),Some(map))=(civilian_routes,self.transport_scene.as_mut(),self.published_map.as_mut()) {
             if self.debug && !show_transport_detail && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None
                 && !self.hud.market_map && self.country.is_none() && self.search.is_none() {
                 scene.caption(&self.skin,self.cursor,self.size,world,&mut meshes);
@@ -1668,7 +1676,7 @@ impl Host {
         let transport=if economic {
             self.published_map.as_ref().filter(|_|show_logistics).map(|_|self.logistics.overlay())
         } else {self.published_map.as_ref().zip(self.transport_scene.as_ref())
-            .filter(|_| self.mode.transport_overlay() || planning_transport)
+            .filter(|_| show_routes)
             .map(|(map,scene)|render::TransportOverlay{network:scene.map_overlay(),economy:None,
                 // Political and travel views still build live vehicles on every draw.
                 vehicles:(!map.vehicles.indices.is_empty()).then(||(transport_scene::next_revision(),&map.vehicles)),
@@ -1777,8 +1785,16 @@ impl Host {
                 let dt=presented.duration_since(self.perf_at).as_secs_f64();
                 if dt>=1.{self.perf.rate=f64::from(self.perf_frames)/dt;self.perf_frames=0;self.perf_at=presented;}
             }
+            if self.selection_warmup.is_some() {
+                if let Err(error) = self.advance_selection_warmup(&view) {
+                    self.selection_warmup = None;
+                    self.lobby_page = lobby::Page::Home;
+                    self.feedback = format!("{} · {error}", self.skin.choose("选国地图准备失败", "Cannot prepare the globe"));
+                }
+                redraw = true;
+            }
         }
-        self.dirty=redraw || self.screenshot.is_some() || !self.trial.captures.is_empty();
+        self.dirty=redraw || self.selection_warmup.is_some() || self.screenshot.is_some() || !self.trial.captures.is_empty();
         Ok(false)
     }
 

@@ -166,6 +166,7 @@ pub struct TransportScene {
     sea: BTreeMap<String, SeaGeometry>,
     regions: Vec<Region>,
     incident: BTreeMap<String, Vec<String>>,
+    supply_segments: Option<BTreeSet<String>>,
     terminals: Vec<Terminal>,
     terminal_cells: Vec<Vec<usize>>,
     opening_dates: Vec<String>,
@@ -607,6 +608,7 @@ impl TransportScene {
             terminals,
             terminal_cells,
             incident,
+            supply_segments: None,
             // Prepare the fixed embedded corridors once per network. Only the
             // derived paths survive construction, never the parsed catalogues.
             regions: SHARDS
@@ -646,6 +648,9 @@ impl TransportScene {
         ground_routes: bool,
     ) -> io::Result<()> {
         let network = world.transport();
+        let military = mode == Mode::Military;
+        let selected_route = selected_route.filter(|_| !military);
+        let selection = selection.filter(|_| !military);
         let selected_leg_ids = || {
             selected_route.into_iter()
                 .flat_map(|route| route.legs.iter().map(|leg| leg.segment_id.as_str()))
@@ -688,6 +693,13 @@ impl TransportScene {
             return Ok(());
         }
 
+        // The topology is fixed for this scene. Availability and dates still
+        // follow the live network when the projection is refreshed.
+        if military && self.supply_segments.is_none() {
+            self.supply_segments = Some(world.military_supply_segments());
+        }
+        let supply = self.supply_segments.as_ref().filter(|_| military);
+        let included = |id: &str| supply.is_none_or(|ids| ids.contains(id));
         let selected_segment = match selection {
             Some(ObjectId::Segment(id)) => Some(id.as_str()),
             Some(ObjectId::Vehicle { segment, .. }) =>
@@ -735,7 +747,7 @@ impl TransportScene {
             .map(|(id, path)| (id, path, false))
             .chain(self.schematic.iter().map(|(id, path)| (id, path, true)))
         {
-            if !view_reach.intersects(path.center, path.radius) {
+            if !view_reach.intersects(path.center, path.radius) || !included(id) {
                 continue;
             }
             let Some(edge) = network.segment(id) else { continue; };
@@ -821,8 +833,9 @@ impl TransportScene {
             }
         }
 
-        for (id, geometry) in self.sea.iter().filter(|_| mode == Mode::Economic || picking) {
+        for (id, geometry) in self.sea.iter().filter(|_| mode == Mode::Economic || military || picking) {
             let path = &geometry.path;
+            if !included(id) { continue; }
             let highlight = highlighted(id);
             let opacity = if highlight { 1. } else { route_opacity(camera.mpp, geometry.max_mpp) };
             if opacity == 0.
@@ -835,7 +848,7 @@ impl TransportScene {
             let (width, ink) = if highlight { (1.65, SELECTED) }
                 else if geometry.kind == SeaGeometryKind::EstimatedTrack { (1.1, [90, 199, 190, 165]) }
                 else { (0.95, SEA_RELATION_INK) };
-            let (width, ink) = if mode == Mode::Economic {
+            let (width, ink) = if mode == Mode::Economic || military {
                 match network.segment(id).zip(network.availability(id)) {
                     Some((_, a)) if !a.open || a.capacity_units == 0 => (1.8, BLOCKED),
                     Some((edge, a)) if a.capacity_units < edge.profile.capacity_units => (1.6, RESTRICTED),
@@ -873,6 +886,7 @@ impl TransportScene {
                         let mut connected = false;
                         let mut highlighted_terminal = selected_node == Some(terminal.id.as_str());
                         for id in self.incident[&terminal.id].iter() {
+                            if !included(id) { continue; }
                             let edge = network.segment(id).expect("indexed segment");
                             let evidence = network.evidence(id).filter(|e| e.applies_on(date));
                             let Some(evidence) = evidence else { continue; };
@@ -907,7 +921,8 @@ impl TransportScene {
                         let context = destination || match mode {
                             Mode::Political => international || status.is_some() || port && camera.mpp <= 1200.,
                             Mode::Economic => water || camera.mpp <= camera::ENTER,
-                            Mode::Geographic | Mode::Military => false,
+                            Mode::Military => camera.mpp <= 1200. || port && camera.mpp <= 3000.,
+                            Mode::Geographic => false,
                         };
                         let radius = map_markers::DIAMOND_RADIUS;
                         if context || highlighted_terminal {

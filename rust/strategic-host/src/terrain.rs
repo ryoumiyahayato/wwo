@@ -1263,7 +1263,12 @@ impl Terrain {
             match result {Ok(())=>lanes=DECODE_LANES,Err(e)=>eprintln!("Terrain using one decode lane: {e}")}
         }
         readers.spawn(0,receiver,proxy,height_enabled)?;
-        Ok(Self{base,atlas,table,landscape:None,regional:None,regional_slots:(0..REGIONAL_SLOTS).rev().collect(),
+        // A regional slot belongs to exactly one resident terrain page.
+        // Even fading pages count against capacity. Eviction returns both
+        // slots in the same queue order as the invalidation of the page index.
+        let regional_capacity=regional_index.as_ref().map_or(0,|index|
+            capacity.min(REGIONAL_SLOTS).min(index.len().min(REGIONAL_SLOTS as usize) as u32));
+        Ok(Self{base,atlas,table,landscape:None,regional:None,regional_slots:(0..regional_capacity).rev().collect(),
             regional_path,regional_index,regional_wanted:HashSet::new(),regional_failed:HashSet::new(),regional_updated:None,
             height_enabled,landscape_cover_path,water_colors,landscape_revision:0,ground_revision:0,keys,sender,inflight:DecodeWindow::new(lanes),decode_visible:HashSet::new(),requests_this_frame:0,pages:HashMap::new(),
             slots:(0..capacity).rev().collect(),selected:Vec::new(),warm_keys:Vec::new(),warmed:HashMap::new(),recent_pages:VecDeque::new(),
@@ -1291,7 +1296,7 @@ impl Terrain {
             view_formats:&[],
         });
         let landscape=create("Z3-Z7 elevation and landscape cover",PAGE_SIZE*4,PAGE_SIZE*4,3*self.atlas.depth_or_array_layers(),wgpu::TextureFormat::R8Unorm);
-        let slots=if self.regional_index.is_some(){REGIONAL_SLOTS}else{1};
+        let slots=(self.regional_slots.len() as u32).max(1);
         let regional=create("Reconstructed regional landscape cover",PAGE_SIZE*REGIONAL_BANKS,PAGE_SIZE,slots,wgpu::TextureFormat::Rgba8Unorm);
         let views=[&landscape,&regional].map(|texture|texture.create_view(&wgpu::TextureViewDescriptor{
             dimension:Some(wgpu::TextureViewDimension::D2Array),..Default::default()}));
@@ -1378,7 +1383,7 @@ impl Terrain {
             "landscape_cover_classified_pages": self.pages.values().filter(|p|p.classified).count(),
             "landscape_regional_path": self.regional_path,
             "landscape_regional_catalogue_pages": self.regional_index.as_ref().map_or(0,|index|index.len()),
-            "landscape_regional_resident_pages": REGIONAL_SLOTS as usize-self.regional_slots.len(),
+            "landscape_regional_resident_pages": self.pages.values().filter(|p|p.regional_slot.is_some()).count(),
             "landscape_regional_wanted_pages": self.regional_wanted.len(),
             "landscape_regional_pages_by_level": ([6,7].map(|level|[self.selected.iter().filter(|key|key.0==level)
                 .filter(|key|self.pages.get(key).is_some_and(|page|page.regional_slot.is_some())).count(),

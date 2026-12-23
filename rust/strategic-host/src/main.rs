@@ -17,6 +17,7 @@ mod compact;
 mod formal_ui;
 mod market_ui;
 mod lobby;
+mod loading1900;
 mod skin1900;
 mod prologue_ui;
 mod landmarks;

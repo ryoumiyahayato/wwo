@@ -464,7 +464,11 @@ impl Host {
             self.battle_pointer_release |= self.battle_view.is_some();
             self.battle_view = None;
             self.population_debug=None;
-            self.transport_scene = None;
+            // The just-built opening scene already references the resident rails.
+            // Loads and world replacement still use their own transport network.
+            if had_session || !connected || self.lobby_page != lobby::Page::Selection {
+                self.transport_scene = None;
+            }
             self.select_transport(None);
             self.military_pick=None;
             self.selected_army=None;
@@ -618,7 +622,10 @@ impl Host {
         }
         #[cfg(windows)]
         if let Some(job)=&self.opening_job {
-            if !job.ready() {return;}
+            // Build the world during the flight. A fast worker cannot cut the
+            // outgoing zoom short, and a slow one stays under the same cloud.
+            if !job.ready() || self.opening_nav.departure_cloud.is_some_and(|start|
+                now.saturating_duration_since(start).as_secs_f32() < lobby::CLOUD_DEPART_TIME) {return;}
             let job=self.opening_job.take().unwrap();
             let native=self.config.native.as_mut().expect("native opening");
             let had_session=self.state.session.is_some();
@@ -630,8 +637,11 @@ impl Host {
             self.hud.waiting_slot=false;
             if let Some(lobby)=&mut self.state.lobby { lobby.bind_map_areas(&self.world); }
             match result {
-                Ok(())=>self.world_view_changed(had_session,loaded,now),
-                Err(error)=>self.feedback=error.to_string(),
+                Ok(())=>self.world_view_changed(had_session,loaded,Instant::now()),
+                Err(error)=>{
+                    self.opening_nav.departure_cloud = None;
+                    self.feedback=error.to_string();
+                }
             }
             self.sync_diagnostics();
             self.dirty=true;
@@ -1244,6 +1254,7 @@ impl ApplicationHandler<HostEvent> for Host {
                     }
                     self.dirty=true; return;
                 }
+                if self.loading() { return; }
                 if self.opening_transition_active() {
                     if button == MouseButton::Left && state == ElementState::Released {
                         self.click(self.cursor);
@@ -1332,7 +1343,7 @@ impl ApplicationHandler<HostEvent> for Host {
             WindowEvent::MouseWheel{delta,..}=>{
                 if self.hud.floating.moving() {return;}
                 if self.meeting_active() {return;}
-                if self.opening_transition_active() {return;}
+                if self.opening_transition_active() || self.loading() {return;}
                 self.country_click=None;
                 let steps=match delta {MouseScrollDelta::LineDelta(_,y)=>f64::from(y),MouseScrollDelta::PixelDelta(p)=>p.y/96.};
                 if let Some(view) = &mut self.battle_view {

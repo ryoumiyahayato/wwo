@@ -1,4 +1,4 @@
-//! Native startup dialog animation in the 1900 mock-up's logical units.
+//! Shared gold hourglass and progress highlight for startup and country selection.
 use std::{f32::consts::PI, sync::LazyLock};
 use tiny_skia::{
     Color, FillRule::Winding, GradientStop, LinearGradient, Mask, Paint, Path, PathBuilder,

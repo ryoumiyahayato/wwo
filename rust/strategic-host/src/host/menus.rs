@@ -355,7 +355,7 @@ impl Host {
             self.camera.screen_offset_x = 0.;
             self.focus = None;
         } else if self.opening_nav.departure_cloud.take().is_some() {
-            self.enter_prologue_world();
+            self.focus = None;
         } else {
             self.opening_nav.arrival_cloud = None;
         }
@@ -370,13 +370,13 @@ impl Host {
     }
 
     pub(super) fn loading(&self)->bool {
-        self.opening_pending() || self.config.managed && (self.lobby_request||self.state.lobby.as_ref().is_some_and(|s|s.loading||s.busy||
+        self.selection_warmup.is_some() || self.opening_pending() || self.config.managed && (self.lobby_request||self.state.lobby.as_ref().is_some_and(|s|s.loading||s.busy||
                 self.lobby_page==lobby::Page::Selection&&!s.selection_ready&&self.feedback.is_empty()&&s.status.is_empty())
             || self.state.lobby.is_none()&&self.state.session.is_none()&&self.feedback.is_empty())
     }
     pub(super) fn selection_globe_idle_deadline(&self) -> Option<Instant> {
         use lobby::{Page, SelectionStage};
-        if !self.in_lobby()
+        if !self.in_lobby() || self.loading()
             || self.hud.reduce_opening_motion
             || self.window.as_ref().is_some_and(|window| !window.has_focus() || window.is_minimized() == Some(true))
             || self.lobby_page != Page::Selection
@@ -400,7 +400,7 @@ impl Host {
 
     pub(super) fn animate_opening(&mut self, now: Instant) {
         use lobby::{Page, SelectionStage};
-        if !self.in_lobby() || self.hud.reduce_opening_motion
+        if !self.in_lobby() || self.selection_warmup.is_some() || self.hud.reduce_opening_motion
             || self.window.as_ref().is_some_and(|window| !window.has_focus() || window.is_minimized() == Some(true)) { return; }
         let elapsed = now.saturating_duration_since(self.opening_nav.last_animation);
         if let Some((start, from, to)) = self.opening_nav.shift {
@@ -421,7 +421,7 @@ impl Host {
                     self.opening_nav.cloud = None;
                 }
                 if self.opening_nav.departure_cloud.is_some_and(|start| start.elapsed().as_secs_f32() >= lobby::CLOUD_DEPART_TIME) {
-                    self.enter_prologue_world();
+                    self.opening_nav.departure_cloud = None;
                 }
                 self.dirty = true;
             }
@@ -648,10 +648,11 @@ impl Host {
         self.opening_nav.departure_cloud = None;
         if self.lobby_request || self.opening_pending() { return; }
         let Some((draft, opening)) = self.prologue.as_ref().zip(self.opening_choice()) else { return; };
-        if draft.site_index(opening).is_none() {
+        let Some(site) = draft.site_index(opening) else {
             self.feedback = self.skin.choose("本国暂无可登记的出生地", "No eligible birthplace in this country").into();
             return;
-        }
+        };
+        let destination = opening.sites[site].coordinates;
         let polity = opening.id.clone();
         let place = draft.place.clone();
         let prologue = draft.opening;
@@ -662,6 +663,11 @@ impl Host {
         self.bridge_wait = Instant::now();
         self.seen_lobby_busy = false;
         self.emit(Request::NewPlayer { polity: &polity, place: &place, prologue, health, quick: Some(&quick) });
+        if self.opening_nav.departure_cloud.is_some() {
+            self.wheel_zoom = None;
+            self.opening_shift(0.);
+            self.opening_focus(destination, 1400.);
+        }
         if self.state.session.is_none() && !self.opening_pending() {
             self.lobby_request = false;
             self.opening_nav.departure_cloud = None;
@@ -690,12 +696,21 @@ impl Host {
                         self.velocity = [0.; 2];
                         self.camera.screen_offset_x = 0.;
                         self.camera.set_scale(lobby::globe_mpp(self.size));
+                        self.hits.clear();
+                        self.wheel_zoom = None;
                         if let Some(lobby) = &mut self.state.lobby { lobby.selection_ready = false; }
-                        self.emit(Request::Lobby { verb: "select", polity: "", slot: 0 });
-                        self.filter_countries();
+                        #[cfg(windows)]
+                        if self.config.native.is_some() {
+                            self.selection_warmup = Some(super::warmup::Stage::Countries);
+                        }
+                        if self.selection_warmup.is_none() {
+                            self.emit(Request::Lobby { verb: "select", polity: "", slot: 0 });
+                            self.filter_countries();
+                        }
                     }
                     Page::Load => self.emit(Request::Lobby { verb: "slots", polity: "", slot: 0 }),
                     Page::Home => {
+                        self.selection_warmup = None;
                         self.focus = None;
                         self.opening_nav.shift = None;
                         self.camera.screen_offset_x = 0.;
@@ -918,11 +933,7 @@ impl Host {
             }
             Command::PrologueNext if !self.lobby_request && !self.opening_transition_active()
                 && self.prologue.as_ref().zip(self.opening_choice()).is_some_and(|(draft, opening)| draft.site_index(opening).is_some()) => {
-                if self.hud.reduce_opening_motion {
-                    self.enter_prologue_world();
-                } else {
-                    self.opening_nav.departure_cloud = Some(Instant::now());
-                }
+                self.enter_prologue_world();
             }
             Command::Load(slot) => {
                 self.lobby_request = true;

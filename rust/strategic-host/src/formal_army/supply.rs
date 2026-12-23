@@ -100,6 +100,24 @@ impl SupplyNetwork {
     }
 }
 
+impl InitialWorld {
+    /// Static corridors with two resolved military stops, independent of
+    /// any army's access rights, current shipments or procurement decisions.
+    pub fn military_supply_segments(&self) -> BTreeSet<String> {
+        let graph = SupplyNetwork::new(self);
+        let mut segments = BTreeSet::new();
+        for (to, incoming) in graph.incoming {
+            if !graph.nodes.contains_key(&to) { continue; }
+            for (id, from, _) in incoming {
+                if graph.nodes.contains_key(&from) {
+                    segments.insert(id);
+                }
+            }
+        }
+        segments
+    }
+}
+
 // Across a six-degree meridian the two bands have equal northing and
 // opposite easting. Only clipped cells intersecting the seam share a side.
 fn seam_neighbor(cell: MilitaryCell) -> Option<MilitaryCell> {
