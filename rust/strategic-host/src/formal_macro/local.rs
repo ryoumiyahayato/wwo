@@ -273,6 +273,10 @@ pub(crate) struct LocalMarket {
     /// their saved local conditions to seed the missing prehistory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     fertility_conditions: Option<[f64; 2]>,
+    /// Last month's smoothed coverage of the regional core food ration. Only
+    /// delivered/consumed energy, not diet variety, prices or goods on order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    core_meal_coverage: Option<f64>,
     pub famine_deaths: u64,
     pub demographic_remainders: BTreeMap<String, [f64; 3]>,
 }
@@ -332,6 +336,16 @@ impl LocalMarket {
         for (mean, today) in means.iter_mut().zip(observed) {
             *mean += (today - *mean) / DAYS;
         }
+    }
+
+    pub(crate) fn monthly_famine_excess(&self) -> f64 {
+        // The household basket already separates a minimum starch ration
+        // from additional foods. Only a sustained, severe shortfall of that
+        // minimum starts excess deaths; public crisis declarations are not
+        // another physical exposure. Retain the scenario's starvation limit.
+        const SEVERE: f64 = 2. / 3.;
+        let coverage = self.core_meal_coverage.unwrap_or(1.);
+        0.035 * ((SEVERE - coverage).max(0.) / SEVERE).powi(2)
     }
 
     pub(crate) fn fertility_food_factor(&self) -> f64 {
@@ -627,6 +641,41 @@ pub(super) fn processes(
 }
 
 impl MacroEconomy {
+    /// Called once per market after the last household/relief delivery and
+    /// before distributing its rates across census pools. Do not add wallet
+    /// or pantry totals to row.consumed: they are already in that receipt.
+    pub(crate) fn settle_household_conditions(&mut self, inputs: &BTreeMap<String, LocalInputs>) {
+        let foods: Vec<_> = self.inputs.commodities.iter().filter_map(|g| {
+            let id = g.commodity_id.as_str();
+            let kcal = energy(id) * f64::from(g.unit_mass_kg);
+            let core = matches!(id, "bread" | "flour" | "rice" | "rye" | "maize" | "potatoes" | "wheat");
+            (kcal > 0.).then_some((id, kcal, core))
+        }).collect();
+        for (center, node) in &mut self.local {
+            node.advance_fertility_conditions();
+            let basket = &inputs[center].basket;
+            let mut core_need = 0.;
+            let mut eaten = 0.;
+            for &(id, kcal, core) in &foods {
+                if core {
+                    // Before any price, wallet or substitution changes.
+                    core_need += basket.get(id).copied().unwrap_or(0.) * kcal;
+                }
+                // All physically consumed energy-bearing substitutes, including
+                // beans and oil, count even if not requested in the core ration.
+                eaten += node.goods[id].consumed * kcal;
+            }
+            if core_need > 0. {
+                let observed = (eaten / core_need).clamp(0., 1.);
+                // No missing historical meal receipt is evidence of starvation.
+                let mean = node.core_meal_coverage.get_or_insert(1.);
+                *mean += (observed - *mean) / 30.;
+            } else {
+                node.core_meal_coverage = None;
+            }
+        }
+    }
+
     pub(crate) fn household_flows(&self, center: &str) -> Option<(
         crate::formal_population::Subsistence, crate::formal_population::CashConsumption,
     )> {
@@ -770,6 +819,7 @@ impl MacroEconomy {
                     nutrition: 1.,
                     satisfaction: 1.,
                     fertility_conditions: Some([1.; 2]),
+                    core_meal_coverage: None,
                     famine_deaths: 0,
                     demographic_remainders: BTreeMap::new(),
                 },
@@ -988,6 +1038,7 @@ impl MacroEconomy {
                 .all(|x| x.is_finite() && x >= 0.)
                 || ![node.nutrition, node.satisfaction].into_iter()
                     .chain(node.fertility_conditions.into_iter().flatten())
+                    .chain(node.core_meal_coverage)
                     .all(|x| (0. ..=1.).contains(&x))
             {
                 return Err(invalid("invalid local market accounts"));
@@ -2819,6 +2870,7 @@ mod migration_cash_tests {
             producer_cash: 0., receipts_due: 0, factory_payables: Default::default(), household_cash: 100., class_accounts: None,
             residents_served: 1., worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
             fertility_conditions: Some([1.; 2]),
+            core_meal_coverage: None,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
         };
         let coal = Commodity {
