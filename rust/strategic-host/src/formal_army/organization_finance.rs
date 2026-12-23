@@ -50,6 +50,16 @@ impl InitialWorld {
             let row = self
                 .military_organization(&army.organization)
                 .ok_or_else(|| invalid("unregistered army organization"))?;
+            for (payer, shares) in &army.condition.payees {
+                if payer != army.organization.as_str() && self.political_organization(payer).is_none()
+                    || shares.keys().any(|person| {
+                        self.ledger.default_account(person).is_none() ||
+                            !(person.starts_with("cohort:producers:") && person.ends_with(":0")
+                                || self.identities.contains_key(person))
+                    }) {
+                    return Err(invalid("invalid military payroll counterparties"));
+                }
+            }
             if row
                 .parent()
                 .is_some_and(|parent| parent.as_str() != army.government)
@@ -154,119 +164,164 @@ impl InitialWorld {
             .remit_levy(market, &mut self.ledger, &treasury, day, central)
     }
 
-    /// Named volunteers keep their personal contract; anonymous household
-    /// payroll is a bounded unit liability, not a second per-day claim history.
+    pub(in crate::formal_bootstrap) fn military_pay_overdue(&self, payer: &str) -> bool {
+        // During the paycheck phase the world clock is still at the prior
+        // boundary. A newly maturing, still financeable bill is not yet a
+        // default. After closing, the clock makes any unpaid remainder visible.
+        let closed_day = self.clock.current_day();
+        self.armies.units.values().any(|u| u.condition.arrears_centimes > 0 && u.condition.payees
+            .get(payer).is_some_and(|p| p.values().any(|s|
+                s.overdue_since.is_some_and(|day| day <= closed_day))))
+    }
+
+    // Stable between processes and architectures; the 29th–31st never carry payroll.
+    fn payday(payer: &str) -> u32 {
+        (payer.bytes().fold(2_166_136_261u32, |h,b| (h ^ u32::from(b)).wrapping_mul(16_777_619)) % 28) + 1
+    }
+
+    pub(in crate::formal_bootstrap) fn migrate_military_payroll(&mut self) -> io::Result<()> {
+        let day = self.clock.current_day();
+        let mut missing = self.wages.collect_old_military_watches()?;
+        for (id,u) in &self.armies.units {
+            let old = u.condition.legacy_unpaid;
+            if !(0..=MAX_AMOUNT).contains(&old) { return Err(invalid("invalid legacy military wage balance")); }
+            if old == 0 { continue; }
+            if !u.condition.payees.is_empty() || u.condition.arrears_centimes != 0
+                || u.condition.arrears_days == 0 || u.condition.last_payroll_day.is_none() {
+                return Err(invalid("duplicate or undated military wage balance"));
+            }
+            let org = self.military_organization(&u.organization).ok_or_else(|| invalid("missing legacy unit"))?;
+            let payer = org.parent().unwrap_or(&u.organization).as_str().to_owned();
+            let home = self.market_center_at(&u.recruiting_place).ok_or_else(|| invalid("missing military home market"))?;
+            let oldest = day - i64::from(u.condition.arrears_days) + 1;
+            let row = missing.entry((id.clone(),payer,format!("cohort:producers:{home}:0"))).or_insert((0,oldest));
+            row.0 = row.0.checked_add(i128::from(old)).ok_or_else(||invalid("military arrears overflow"))?;
+            row.1 = row.1.min(oldest);
+        }
+        for ((id,payer,worker),(amount,oldest)) in missing {
+            let c = &mut self.armies.units.get_mut(&id).ok_or_else(||invalid("missing military payroll unit"))?.condition;
+            let row = c.payees.entry(payer).or_default().entry(worker).or_default();
+            row.overdue_since = Some(row.overdue_since.map_or(oldest.max(1),|d| d.min(oldest.max(1))));
+            row.overdue = row.overdue.checked_add(amount).ok_or_else(||invalid("military arrears overflow"))?;
+            c.arrears_centimes = c.arrears_centimes.checked_add(amount).ok_or_else(||invalid("military arrears overflow"))?;
+            c.arrears_days = c.arrears_days.max((day - oldest + 1).clamp(1,i64::from(u16::MAX)) as u16);
+            c.last_payroll_day = Some(day);
+            c.legacy_unpaid = 0;
+        }
+        Ok(())
+    }
+
+    /// Accrue actual roster-days (never extrapolate month-end strength backward).
+    /// Only pay on the debtor's civil calendar date. Each unpaid counterparty
+    /// has one balance, including a named volunteer; no row is keyed by date.
     pub(in crate::formal_bootstrap) fn record_volunteer_watch(
-        &mut self,
-        day: i64,
-        voluntary: impl Fn(&StrategicArmy) -> bool,
-        player_eligible: bool,
+        &mut self, day: i64, voluntary: impl Fn(&StrategicArmy) -> bool, player_eligible: bool,
     ) -> io::Result<()> {
-        let minute = day.checked_mul(MINUTES_PER_DAY)
-            .filter(|&minute| (1..=MAX_AMOUNT).contains(&minute))
-            .ok_or_else(|| invalid("invalid military payroll day"))?;
-        let mut shifts = Vec::new();
-        let mut rollups = Vec::new();
-        let mut detached = Vec::new();
-        let mut treasuries = BTreeSet::new();
-        for (id, army) in self.armies() {
-            let target = ServiceTarget::Strategic(id.clone());
-            let player_assigned = self.service.named_target(&self.player) == Some(&target);
-            let active = army
-                .strength
-                .checked_add(army.condition.wounded)
-                .ok_or_else(|| invalid("volunteer count overflow"))?;
-            if active == 0 && army.condition.unpaid_wages_centimes == 0 {
-                continue;
-            }
-            let Some(row) = self.military_organization(&army.organization) else {
-                return Err(invalid("payroll for unregistered military unit"));
-            };
-            let employer = if let Some(parent) = row.parent() {
-                if parent.as_str() != army.government {
-                    return Err(invalid("military payer differs from command"));
+        let minute = day.checked_mul(MINUTES_PER_DAY).filter(|&m| (1..=MAX_AMOUNT).contains(&m))
+            .ok_or_else(||invalid("invalid military payroll day"))?;
+        let (_,_,dom) = crate::calendar::date_at_day(day - 1); // the day that just closed
+        let mut strength = BTreeMap::<&str,u64>::new();
+        for (pool,target,n) in self.service.strategic_assignments() {
+            if let ServiceTarget::Strategic(id) = target {
+                if self.armies.units.get(id).is_some_and(|u| u.pool == pool) {
+                    let count = strength.entry(id).or_default();
+                    *count = count.checked_add(n).ok_or_else(||invalid("volunteer count overflow"))?;
                 }
-                treasuries.insert(army.government.clone());
-                army.government.clone()
-            } else {
-                detached.push(army.organization.clone());
-                army.organization.as_str().to_owned()
-            };
-            if active > 0 && player_assigned && player_eligible && self.player_alive() {
-                if self.work.booking(&self.player).is_some() {
-                    return Err(invalid("soldier has civilian shift"));
+            }
+        }
+        let named = if player_eligible && self.player_alive() {
+            self.service.named_target(&self.player)
+        } else { None };
+        let mut earned = Vec::new();
+        let mut homes = BTreeMap::<&str,String>::new();
+        for (id,u) in &self.armies.units {
+            if u.condition.last_payroll_day.is_some_and(|last| last >= day) { continue; }
+            let active = u.strength.checked_add(u.condition.wounded).ok_or_else(||invalid("volunteer count overflow"))?;
+            if active == 0 { continue; }
+            let personal = matches!(named,Some(ServiceTarget::Strategic(t)) if t == id);
+            let members = if voluntary(u) {
+                strength.get(id.as_str()).copied().unwrap_or(0).min(active - u64::from(personal))
+            } else { 0 };
+            if members == 0 && !personal { continue; }
+            let org = self.military_organization(&u.organization).ok_or_else(||invalid("missing military employer"))?;
+            let employer = org.parent().unwrap_or(&u.organization).as_str();
+            if let Some(parent) = org.parent() {
+                if parent.as_str() != u.government { return Err(invalid("military payer differs from command")); }
+            }
+            if members > 0 {
+                if !homes.contains_key(u.recruiting_place.as_str()) {
+                    let center = self.market_center_at(&u.recruiting_place).ok_or_else(||invalid("missing military home market"))?;
+                    homes.insert(&u.recruiting_place, format!("cohort:producers:{center}:0"));
                 }
-                shifts.push((
-                    self.player.clone(),
-                    Job::volunteer(id, &employer, &army.recruiting_place, 1)?,
-                ));
+                earned.push((id.clone(),employer.to_owned(),homes[u.recruiting_place.as_str()].clone(),Job::watch_centimes(members)?));
             }
-            if army.condition.last_payroll_day.is_some_and(|last| last >= day) {
-                continue;
+            if personal {
+                if self.work.booking(&self.player).is_some() { return Err(invalid("soldier has civilian shift")); }
+                earned.push((id.clone(),employer.to_owned(),self.player.clone(),Job::watch_centimes(1)?));
             }
-            let members = if active > 0 && voluntary(army) {
-                self.service.assigned_cohorts(&army.pool, &target)
-                    .map(|(_, n)| n).sum::<u64>()
-                    .min(active.saturating_sub(u64::from(player_assigned && player_eligible)))
+        }
+        for (id,payer,worker,amount) in earned {
+            let s = self.armies.units.get_mut(&id).unwrap().condition.payees.entry(payer)
+                .or_default().entry(worker).or_default();
+            s.earned = s.earned.checked_add(i128::from(amount)).ok_or_else(||invalid("military wage accrual overflow"))?;
+        }
+        let mut due = Vec::new();
+        let mut totals = BTreeMap::<String,i128>::new();
+        for (id,u) in &mut self.armies.units {
+            let c = &mut u.condition;
+            if c.payees.is_empty() || c.last_payroll_day.is_some_and(|last|last >= day) { continue; }
+            c.last_payroll_day = Some(day);
+            for (payer,shares) in &mut c.payees {
+                if Self::payday(payer) != dom { continue; }
+                for (worker,s) in shares {
+                    if s.overdue == 0 { s.overdue_since = Some(day); }
+                    s.overdue = s.overdue.checked_add(s.earned).ok_or_else(||invalid("military wage accrual overflow"))?;
+                    c.arrears_centimes = c.arrears_centimes.checked_add(s.earned).ok_or_else(||invalid("military arrears overflow"))?;
+                    s.earned = 0;
+                    let amt = totals.entry(payer.clone()).or_default();
+                    *amt = amt.checked_add(s.overdue).ok_or_else(||invalid("military wage bill overflow"))?;
+                    due.push((id.clone(),payer.clone(),worker.clone(),s.overdue));
+                }
+            }
+            if c.arrears_centimes > 0 { c.arrears_days = c.arrears_days.saturating_add(1); }
+        }
+        if due.is_empty() { return Ok(()); }
+        let senior: BTreeMap<String,u64> = self.wages.unpaid_by_account().into_iter()
+            .map(|(account,n)|(account.to_owned(),n)).collect();
+        for (payer,amount) in totals {
+            if self.armies.units.contains_key(&payer) {
+                self.military_account(&OrgId::military_unit(&payer))?;
             } else {
-                0
-            };
-            let today = if members > 0 {
-                let job = Job::volunteer(id, &employer, &army.recruiting_place, members)?;
-                job.hours * job.wage_per_hour
-            } else {
-                0
-            };
-            let due = army.condition.unpaid_wages_centimes.checked_add(today)
-                .filter(|&n| n <= MAX_AMOUNT)
-                .ok_or_else(|| invalid("military payroll balance overflow"))?;
-            if due == 0 { continue; }
-            let center = self.market_center_at(&army.recruiting_place)
-                .ok_or_else(|| invalid("missing military home market"))?;
-            let receiver = format!("cohort:producers:{center}:0");
-            let account = self.ledger.default_account(&receiver)
-                .ok_or_else(|| invalid("missing military household wallet"))?.account_id.to_owned();
-            rollups.push((id.clone(), employer, row.parent().is_some(), account, due));
-        }
-        for parent in treasuries {
-            self.ledger.treasury_account(&parent)?;
-        }
-        for id in detached {
-            self.military_account(&id)?;
-        }
-        for (worker, job) in shifts {
-            self.wages.record_shift(&worker, &job, day, &self.ledger)?;
-        }
-        for (id, employer, government, receiver, due) in rollups {
-            let account = self.ledger.default_account(&employer)
-                .ok_or_else(|| invalid("missing military wage payer"))?.account_id.to_owned();
-            // Existing named and legacy claims retain first call on liquidity
-            // at the original WageClaims close later in this same step.
-            let legacy = self.wages.unpaid_for(&account).min(MAX_AMOUNT as u64) as i64;
-            if government {
-                self.finance_shortfall(&employer, due.saturating_add(legacy).min(MAX_AMOUNT),
-                    minute, "military-pay", false)?;
+                let account = self.ledger.treasury_account(&payer)?;
+                let other = senior.get(&account).copied().unwrap_or(0);
+                let bill = amount.saturating_add(i128::from(other)).min(i128::from(MAX_AMOUNT)) as i64;
+                self.finance_shortfall(&payer,bill,minute,"military-pay",false)?;
             }
-            let available = self.ledger.default_account(&employer)
-                .ok_or_else(|| invalid("missing military wage payer"))?.available;
-            let paid = due.min(available.saturating_sub(legacy).max(0));
-            if paid > 0 {
-                self.ledger.transfer(&format!("army-payroll:{day}:{id}"),
-                    &account, &receiver, paid, minute, "wage", &id)?;
-            }
-            let condition = &mut self.armies.units.get_mut(&id).unwrap().condition;
-            condition.last_payroll_day = Some(day);
-            condition.unpaid_wages_centimes = due - paid;
-            condition.arrears_days = if paid == due { 0 } else {
-                condition.arrears_days.saturating_add(1)
-            };
+        }
+        for (id,payer,worker,due) in due {
+            let from = self.ledger.default_account(&payer).ok_or_else(||invalid("missing military wage payer"))?;
+            let to = self.ledger.default_account(&worker).ok_or_else(||invalid("missing military wage recipient"))?;
+            let reserved = i128::from(senior.get(from.account_id).copied().unwrap_or(0));
+            let paid = due.min((i128::from(from.available)-reserved).max(0)).min(i128::from(MAX_AMOUNT-to.cash)) as i64;
+            if paid == 0 { continue; }
+            let (from,to) = (from.account_id.to_owned(),to.account_id.to_owned());
+            self.ledger.transfer(&format!("army-payroll:{day}:{}:{id}:{}:{payer}:{worker}",id.len(),payer.len()),
+                &from,&to,paid,minute,"wage",&id)?;
+            let c = &mut self.armies.units.get_mut(&id).unwrap().condition;
+            c.arrears_centimes -= i128::from(paid);
+            let shares = c.payees.get_mut(&payer).unwrap();
+            let s = shares.get_mut(&worker).unwrap();
+            s.overdue -= i128::from(paid);
+            if s.overdue == 0 { shares.remove(&worker); }
+            if shares.is_empty() { c.payees.remove(&payer); }
+            if c.arrears_centimes == 0 { c.arrears_days = 0; }
         }
         Ok(())
     }
 
     /// No raw debt amount becomes discontent: only actual maturity dates and
     /// the already-settled casualty fraction feed the soldiers' faction.
-    pub(in crate::formal_bootstrap) fn post_military_mood(&mut self, day: i64) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn post_military_mood(&mut self, _day: i64) -> io::Result<()> {
         let mut petitioning = BTreeSet::new();
         let mut stop = Vec::new();
         for id in self.armies.units.keys().cloned().collect::<Vec<_>>() {
@@ -277,28 +332,9 @@ impl InitialWorld {
             let org = army.organization.clone();
             let row = self.org_registry.live(&org)?;
             let parent = row.parent().cloned();
-            let employer = parent
-                .as_ref()
-                .map(|p| p.as_str().to_owned())
-                .unwrap_or_else(|| org.as_str().to_owned());
-            let home = self.market_center_at(&army.recruiting_place);
-            let anonymous = home.and_then(|center| {
-                self.wages.oldest_volunteer_arrears(
-                    &format!("cohort:producers:{center}:0"),
-                    &employer,
-                    &id,
-                )
-            });
-            let named = self
-                .wages
-                .oldest_volunteer_arrears(&self.player, &employer, &id);
-            let arrears = anonymous
-                .into_iter()
-                .chain(named)
-                .min()
-                .map_or(0, |due| (day - due + 1).max(0))
-                .max(i64::from(army.condition.arrears_days));
+            let arrears = i64::from(army.condition.arrears_days);
             let current = row.factions()[SOLDIERS].discontent.get();
+            if current == 0 && arrears == 0 && row.demand(SOLDIERS).is_none() { continue; }
             let mood = if arrears > 0 {
                 current.saturating_add(arrears.min(10) as u8).min(100)
             } else {

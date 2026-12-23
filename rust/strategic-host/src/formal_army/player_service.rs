@@ -282,7 +282,7 @@ impl InitialWorld {
             .military_organization(&army.organization)?
             .parent()?
             .as_str();
-        let day = self.wages.oldest_unpaid_day(&self.player, employer)?;
+        let day = army.condition.payees.get(employer)?.get(&self.player)?.overdue_since?;
         let collected = day.checked_mul(MINUTES_PER_DAY)?;
         let expires = collected.checked_add(30 * MINUTES_PER_DAY)?;
         let now = self.clock.snapshot().total_minutes;

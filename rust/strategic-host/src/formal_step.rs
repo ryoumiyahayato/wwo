@@ -535,9 +535,6 @@ impl InitialWorld {
             .then_some((self.activities.work_injury_damage, self.activities.work_injury_permanent_loss));
         let player_active = !self.service.field_duty(&self.player).is_some_and(|d| d.condition == crate::formal_service::DutyCondition::Captured);
         phase!("record_volunteer_watch", self.record_volunteer_watch(i64::from(day), |army| !army.condition.conscripted, player_active))?;
-        for (issuer, due) in self.wages.military_pay_due(i64::from(day)) {
-            phase!("finance_shortfall", self.finance_shortfall(&issuer, due, minute, "military-pay", false))?;
-        }
         let listed: BTreeSet<_> = self.finance.auctions.active.values()
             .map(|lot| lot.firm.as_str()).collect();
         phase!("settle_due", self.wages.settle_due(&mut self.ledger, boundary, |firm| listed.contains(firm)))?;

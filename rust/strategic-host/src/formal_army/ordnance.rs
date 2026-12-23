@@ -210,7 +210,7 @@ impl InitialWorld {
         let terminal = self.controlled_logistics_station(&a.government, receiving, a.point)?;
         if origin == terminal || a.destination.is_some() || self.armies.engaged(id)
             || self.army_unavailable_for_land(id) || a.condition.shortage_days != 0
-            || a.condition.unpaid_wages_centimes != 0
+            || a.condition.arrears_centimes != 0
         { return None; }
         // Wounded already on the roll define the temporary replacement need;
         // consider at most one small, fully paid passenger booking per review.
