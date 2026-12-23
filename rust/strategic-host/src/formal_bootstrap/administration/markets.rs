@@ -252,6 +252,31 @@ pub struct CommercialMarketSite {
 }
 
 impl InitialWorld {
+    /// The retail ledger belongs to a catchment, not to each district within it.
+    /// Return only exact unions of entire market catchments. Use all possible
+    /// contributing pools, not this instant's post-migration headcounts.
+    pub(crate) fn population_receipt_centers(&self, scope: Option<&str>) -> Option<Vec<&str>> {
+        let market = &self.macro_economy.local;
+        let Some(scope) = scope else { return Some(market.keys().map(String::as_str).collect()); };
+        let book = self.administrative_market_book()?;
+        if self.population.totals().contains_key(scope) {
+            let centers: Vec<_> = market.iter().filter(|(_, node)| node.unit == scope)
+                .map(|(id, _)| id.as_str()).collect();
+            return (!centers.is_empty()).then_some(centers);
+        }
+        let mut catchments = BTreeMap::<&str, u8>::new();
+        for (pool, primary) in &book.pool_markets {
+            let flag = if self.population.pool_in_scope(pool, scope) { 1 } else { 2 };
+            for (center, _) in book.portions(pool, primary, 0) {
+                *catchments.entry(center).or_default() |= flag;
+            }
+        }
+        if catchments.values().any(|&flag| flag == 3) { return None; }
+        let centers: Vec<_> = catchments.into_iter().filter_map(|(center, flag)|
+            (flag == 1).then_some(center)).collect();
+        (!centers.is_empty()).then_some(centers)
+    }
+
     /// Currently assigned resident headcounts in registered districts of an
     /// opening population unit. These are operating counts, not census-source
     /// rows; an observed pool with only a broad scope may still be absent.

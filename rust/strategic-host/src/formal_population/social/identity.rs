@@ -1,0 +1,212 @@
+//! Standard Chinese population marginals. The immutable census and migration
+//! books keep their original labels: a projected marginal is not a personal identity.
+use super::{cultural_scenario, household_classes, HistoricalOpening, Population, SocialDimension};
+use super::super::opening::apportion;
+use serde::Deserialize;
+use std::{collections::BTreeMap, sync::OnceLock};
+
+type Counts = BTreeMap<String, u64>;
+type Bucket<'a> = BTreeMap<&'a str, u64>;
+type Dict = BTreeMap<&'static str, BTreeMap<&'static str, &'static str>>;
+
+fn dictionary() -> &'static Dict {
+    static DICT: OnceLock<Dict> = OnceLock::new();
+    DICT.get_or_init(|| serde_json::from_str(include_str!("identity_labels_zh.json")).expect("population label dictionary"))
+}
+
+pub(in crate::formal_population) fn label<'a>(axis: &str, raw: &'a str) -> &'a str {
+    dictionary().get(axis).and_then(|d| d.get(raw)).copied().unwrap_or(raw)
+}
+
+pub(in crate::formal_population) fn occupation_aliases(zh: &str) -> impl Iterator<Item = &'static str> + '_ {
+    dictionary()["occupation"].iter().filter_map(move |(&raw, &value)| (value == zh).then_some(raw))
+}
+
+#[derive(Deserialize)]
+struct Area<'a> {
+    #[serde(borrow)]
+    polities: Vec<&'a str>,
+    culture: &'a str,
+    language: &'a str,
+    religion: &'a str,
+}
+
+fn area(root: &str, axis: &str) -> Option<&'static str> {
+    static AREAS: OnceLock<BTreeMap<&str, [&str; 3]>> = OnceLock::new();
+    let table = AREAS.get_or_init(|| {
+        let groups: Vec<Area<'static>> = serde_json::from_str(include_str!("regional_context_1900.json"))
+            .expect("opening cultural regions");
+        groups.into_iter().flat_map(|row| {
+            let profile = [row.culture, row.language, row.religion];
+            row.polities.into_iter().map(move |p| (p, profile))
+        }).collect()
+    });
+    let i = match axis { "culture" => 0, "language" => 1, "religion" => 2, _ => return None };
+    Some(table.get(root)?[i])
+}
+
+const AXES: [&str; 5] = ["culture", "language", "religion", "class", "occupation"];
+
+struct PoolRow {
+    classification: String,
+    counts: Counts,
+    allocated_from_parent: bool,
+}
+
+#[derive(Default)]
+pub(super) struct IdentityIndex {
+    rows: BTreeMap<String, BTreeMap<String, PoolRow>>,
+    polity_counts: BTreeMap<String, BTreeMap<String, Counts>>,
+}
+
+impl IdentityIndex {
+    fn new(opening: &HistoricalOpening) -> Self {
+        let mut index = Self::default();
+        for (id, region) in &opening.social.regions {
+            let aggregate = opening.statistical_aggregates.get(id);
+            let root = opening.partitions.get(id).map(|p| &p.parent)
+                .or_else(|| aggregate.map(|a| &a.parent)).unwrap_or(id);
+            let members = aggregate.map(|a| a.members.as_slice()).unwrap_or(std::slice::from_ref(id));
+            for (axis, source) in &region.marginal_distributions {
+                if !AXES.contains(&axis.as_str()) { continue; }
+                let totals = index.polity_counts.entry(root.clone()).or_default().entry(axis.clone()).or_default();
+                let mut translated = Counts::new();
+                for (category, &count) in &source.counts {
+                    if count == 0 { continue; }
+                    let name = label(axis, category);
+                    *totals.entry(name.to_owned()).or_default() += count;
+                    *translated.entry(name.to_owned()).or_default() += count;
+                }
+                // Allocate across children of an aggregate without either dropping
+                // rare single-person counts or assigning the parent count to each child.
+                let mut space: Vec<_> = members.iter().map(|m| opening.estimates[m].population_value).collect();
+                for (name, count) in translated {
+                    let allocated = if members.len() == 1 { vec![count] } else { apportion(count, &space) };
+                    for ((m, left), n) in members.iter().zip(&mut space).zip(allocated) {
+                        *left -= n;
+                        if n == 0 { continue; }
+                        let row = index.rows.entry(m.clone()).or_default().entry(axis.clone()).or_insert_with(|| PoolRow {
+                            classification: source.classification_id.clone(), counts: BTreeMap::new(),
+                            allocated_from_parent: aggregate.is_some(),
+                        });
+                        row.counts.insert(name.clone(), n);
+                    }
+                }
+            }
+        }
+        index
+    }
+}
+
+fn insert<'a>(dim: &mut SocialDimension<'a>, classification: &'a str, label: &'a str, n: u64, imputed: bool) {
+    if n == 0 { return; }
+    *dim.by_classification.entry(classification).or_default().entry(label).or_default() += n;
+    dim.assigned_residents += n;
+    dim.unknown_residents -= n;
+    if imputed { dim.modelled_residents += n; }
+}
+
+fn distribute<'a>(dim: &mut SocialDimension<'a>, id: &'a str, n: u64, weights: &Bucket<'a>, imputed: bool) -> u64 {
+    if n == 0 || weights.is_empty() || !weights.values().any(|&w| w > 0) { return 0; }
+    let shares = apportion(n, &weights.values().copied().collect::<Vec<_>>());
+    for ((&key, _), count) in weights.iter().zip(shares) { insert(dim, id, key, count, imputed); }
+    n
+}
+
+impl Population {
+    pub(super) fn canonical_identity<'a>(&'a self, unit: Option<&str>, total: u64, dims: &mut BTreeMap<&'a str, SocialDimension<'a>>) {
+        let Some(opening) = self.opening.as_ref() else { return };
+        if opening.version() < 45 { return; }
+        let index = opening.social.identity.get_or_init(|| IdentityIndex::new(opening));
+        for axis in AXES {
+            let dim = dims.get_mut(axis).expect("population identity dimension");
+            dim.by_classification.clear();
+            dim.assigned_residents = 0;
+            dim.unknown_residents = total;
+            dim.modelled_residents = 0;
+        }
+        for (pool, residents) in self.resident_pools().filter(|(p,n)| *n > 0 && unit.is_none_or(|u| self.pool_in_scope(p,u))) {
+            let root = self.parent_unit(pool).unwrap_or(pool);
+            let root = root.strip_prefix("opening_avatar:").unwrap_or(root);
+            let (region, urban) = self.household_profile(pool);
+            let (langs, cultures, faiths) = cultural_scenario(root, pool);
+            for axis in AXES {
+                let dim = dims.get_mut(axis).expect("population identity dimension");
+                let mut left = residents;
+                let live = self.history.mobile_social.get(pool).and_then(|p| p.get(axis));
+                if let Some(live) = live {
+                    // The saved mobile book owns moved residents, including its
+                    // minority categories. Never write this view back into it.
+                    for (class, rows) in live {
+                        for (raw, &n) in rows {
+                            let n = n.min(left);
+                            insert(dim, class, label(axis, raw), n, class.contains("_scenario_"));
+                            left -= n;
+                        }
+                    }
+                } else if let Some(row) = index.rows.get(pool).and_then(|p| p.get(axis)) {
+                    let outflow = self.history.social_outflow.get(pool).copied().unwrap_or(0);
+                    for (name, &n) in &row.counts {
+                        let n = n.saturating_sub(outflow).min(left);
+                        insert(dim, &row.classification, name, n, row.allocated_from_parent);
+                        left -= n;
+                    }
+                } else if matches!(axis, "language"|"culture"|"religion") {
+                    let profile = match axis { "language" => langs, "culture" => cultures, _ => faiths };
+                    let mut cumulative = 0u64;
+                    let mut prior = 0;
+                    for &(name, points) in profile {
+                        cumulative += points;
+                        let next = (u128::from(residents) * u128::from(cumulative) / 10_000) as u64;
+                        let n = (next - prior).min(left);
+                        let classification = match axis { "language" => "historical_language_dominant_lower_scenario_v44",
+                            "culture" => "historical_cultural_affiliation_scenario_v44", _ => "historical_religious_affiliation_scenario_v44" };
+                        insert(dim, classification, label(axis, name), n, true);
+                        left -= n;
+                        prior = next;
+                    }
+                }
+                if left == 0 { continue; }
+                if axis == "class" {
+                    let classes = household_classes(urban);
+                    let current = self.history.classes.contains_key(pool).then(|| self.market_classes(pool, residents));
+                    let mut weights: Bucket = classes.iter().enumerate().map(|(i,(raw, n))| {
+                        (label(axis, raw), current.map_or(*n, |v| v[i]))
+                    }).collect();
+                    if weights.values().all(|&v| v == 0) {
+                        weights = classes.iter().map(|(raw,n)| (label(axis,raw), *n)).collect();
+                    }
+                    distribute(dim, "opening_household_class_scenario_v44", left, &weights, true);
+                } else if axis == "occupation" {
+                    // census occupational groups often exclude dependants. They must
+                    // not all be converted into extra workers or recipe capacity.
+                    let mut weights: Bucket = ["农业","采矿业","制造与机械业","运输业","商业与服务业"]
+                        .into_iter().zip(region.sectors(urban).map(|v| v * 43)).collect();
+                    weights.insert("无有酬职业", 5700);
+                    distribute(dim, "opening_industry_participation_scenario_v44", left, &weights, true);
+                } else {
+                    // A mix of measured categories for the same political unit
+                    // can lend its proportions. A singleton or no observations
+                    // cannot justify labelling every remaining person identically.
+                    let local = index.rows.get(pool).and_then(|p| p.get(axis)).map(|r| &r.counts);
+                    let donors = local.filter(|v| v.len() > 1)
+                        .or_else(|| index.polity_counts.get(root).and_then(|p| p.get(axis)));
+                    if let Some(counts) = donors.filter(|v| v.len() > 1) {
+                        let weights: Bucket = counts.iter().map(|(k,&n)| (k.as_str(),n)).collect();
+                        distribute(dim, "regional_identity_donor", left, &weights, true);
+                    } else if let Some(group) = area(root, axis) {
+                        insert(dim, "regional_identity_context", group, left, true);
+                    }
+                }
+            }
+        }
+        if let Some(dim) = dims.get_mut("legal_estate") {
+            for rows in dim.by_classification.values_mut() {
+                let mut standard = BTreeMap::new();
+                for (raw, n) in std::mem::take(rows) { *standard.entry(label("legal_estate", raw)).or_default() += n; }
+                *rows = standard;
+            }
+        }
+    }
+}
+

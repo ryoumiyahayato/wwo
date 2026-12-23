@@ -963,6 +963,9 @@ impl InitialWorld {
 
     pub(crate) fn ensure_no_incomplete_day(&self) -> io::Result<()> {
         if self.pending_day_start.is_some() {
+            if let Some(report) = &self.intraday.failure {
+                return Err(io::Error::other(report.clone()));
+            }
             return Err(invalid("当日日结未完成，当前状态不可继续推进或保存；请重新载入上一次有效存档。"));
         }
         Ok(())
@@ -1830,7 +1833,7 @@ impl InitialWorld {
     pub fn resident_age_availability(
         &self, unit: Option<&str>, youngest: u16, oldest: u16,
     ) -> io::Result<ResidentAgeAvailability> {
-        let structure = self.population.structure(unit, self.clock)
+        let structure = self.population.structure_for_inspection(unit, self.clock, false)
             .ok_or_else(|| invalid("unknown statistical population unit"))?;
         let anonymous = structure.count_ages(youngest, oldest)
             .ok_or_else(|| invalid("age range endpoints are inverted"))?;

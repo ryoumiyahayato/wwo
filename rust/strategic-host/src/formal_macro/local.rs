@@ -233,6 +233,10 @@ pub(crate) struct LocalMarket {
     /// Paid turnover and unfilled bids backed by the last clearing's wallets.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     funded_household: BTreeMap<String, [f64; 2]>,
+    /// Only the most recent checkout. Each entry is [actual daily demand, actual use]
+    /// by wallet, in catalogue units. None means no attributed receipt in this save.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) class_checkout: Option<BTreeMap<String, ClassCheckout>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     household_remainders: BTreeMap<String, [u32; 5]>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -257,6 +261,16 @@ pub(crate) struct LocalMarket {
     pub satisfaction: f64,
     pub famine_deaths: u64,
     pub demographic_remainders: BTreeMap<String, [f64; 3]>,
+}
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ClassCheckout {
+    #[serde(default)]
+    pub(crate) amounts: [[f64; 2]; 5],
+    /// Public rations carry a market receipt, but not a recipient wallet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) public_rations: bool,
 }
 
 /// Class order follows the population module: manual, smallholder, salaried, proprietor, unclassified.
@@ -694,7 +708,7 @@ impl MacroEconomy {
                     input_orders: BTreeMap::new(),
                     export_bids: BTreeMap::new(),
                     paid_orders: BTreeMap::new(),
-                    funded_household: BTreeMap::new(),
+                    funded_household: BTreeMap::new(), class_checkout: None,
                     household_remainders: BTreeMap::new(),
                     material_turnover: BTreeMap::new(),
                     workshop_hourly_wages: BTreeMap::new(),
@@ -840,6 +854,17 @@ impl MacroEconomy {
                 || node.private_exports.iter().any(|(id, q)| {
                     !q.is_finite() || *q < 0. || !node.goods.get(id).is_some_and(|row| *q <= row.exports)
                 })
+                || node.class_checkout.as_ref().is_some_and(|book| book.iter().any(|(good, classes)| {
+                    let Some(row) = node.goods.get(good) else { return true; };
+                    let totals = classes.amounts.iter().fold([0.; 2], |[d, u], [x, y]| [d + x, u + y]);
+                    classes.amounts.iter().any(|[ordered, used]|
+                        !ordered.is_finite() || !used.is_finite() || *used < 0. || used > ordered)
+                        || totals.into_iter().zip([row.demanded, row.consumed]).any(|(sum, full)| {
+                            let roundoff = 16. * f64::EPSILON * full.max(1.);
+                            !sum.is_finite() || sum - full > roundoff
+                                || !classes.public_rations && (sum - full).abs() > roundoff
+                        })
+                }))
                 || node.household_remainders.iter().any(|(good, amounts)| {
                     !node.goods.contains_key(good) || !carryover::valid(amounts)
                 })
@@ -1394,6 +1419,7 @@ impl LocalMarket {
         }
         let mut household = Vec::with_capacity(goods.len());
         let mut free_meals = Vec::with_capacity(goods.len());
+        let mut public_rations = Vec::new();
         for (row, g) in rows.iter_mut().zip(goods) {
             let quantity = pop
                 .basket
@@ -1405,6 +1431,7 @@ impl LocalMarket {
             #[cfg(test)]
             split::mutation(None, &g.commodity_id, Kind::Household, ration, *store);
             *store-=ration;
+            if ration > 0. { public_rations.push(g.commodity_id.as_str()); }
             free_meals.push(ration);
             household.push(quantity-ration);
             row.produced = plant.get(&g.commodity_id).copied().unwrap_or(0) as f64 / 1000.;
@@ -1679,6 +1706,11 @@ impl LocalMarket {
             proprietor_income,
             checkout,
         )?;
+        if let Some(receipt) = &mut self.class_checkout {
+            for id in public_rations {
+                receipt.entry(id.to_owned()).or_default().public_rations = true;
+            }
+        }
         for (account, credit) in self.class_accounts.as_mut().unwrap().iter_mut().zip(carried) {
             account.income -= credit as f64;
             self.income -= credit as f64;
@@ -2337,6 +2369,7 @@ impl LocalMarket {
             (liquid - reserved[c]).max(0.)
         };
         let mut pantry_meals = vec![0.; goods.len()];
+        let mut class_use = vec![[[0.; 2]; 5]; goods.len()];
         let class_needs = std::array::from_fn::<_, 5, _>(|c| {
             let mut basket: Vec<_> = match smallholder_needs {
                 Some(residual) if c == SMALLHOLDER => residual.to_vec(),
@@ -2346,6 +2379,7 @@ impl LocalMarket {
                 let eaten = self.seasonal.draw(&g.commodity_id, c, basket[i], rows[i].inventory * shares[c], available(c), rows[i].unit_price());
                 basket[i] -= eaten;
                 pantry_meals[i] += eaten;
+                class_use[i][c] = [eaten, eaten];
             }
             let shelf: Vec<_> = rows.iter().map(|r| r.inventory * shares[c]).collect();
             affordable_staples(goods, rows, &mut basket, &shelf, available(c));
@@ -2375,8 +2409,12 @@ impl LocalMarket {
             spending: 0,
         });
         let (purchases, basic) = demand::settle_precise(&fixed_goods, &mut stock, &mut fixed_accounts,
-            |i, c, factor| carryover::order(&mut remainders[i][c], class_needs[c][i],
-                accounts[c].living.scale(fixed_goods[i].tier, factor)));
+            |i, c, factor| {
+                let q = carryover::order(&mut remainders[i][c], class_needs[c][i],
+                    accounts[c].living.scale(fixed_goods[i].tier, factor));
+                class_use[i][c][0] += q as f64 / 1000.;
+                q
+            });
         // Today's survival and ordinary checkout is complete. Buy reserve lots
         // only with spare cash; keep a normal week of necessities liquid.
         let mut stored = vec![0u64; goods.len()];
@@ -2478,6 +2516,23 @@ impl LocalMarket {
             a.spending = fixed.spending as f64;
             a.cash -= a.spending;
         }
+        let mut receipt = self.class_checkout.take().unwrap_or_default();
+        receipt.clear();
+        for (i, mut classes) in class_use.into_iter().enumerate() {
+            let id = &goods[i].commodity_id;
+            for (amount, bought) in classes.iter_mut().zip(purchases.by_class[i]) {
+                amount[1] += bought as f64 / 1000.;
+            }
+            // Internal use [0] is grain actually eaten by the producing smallholders;
+            // public relief has no household wallet receipt and stays in the total.
+            let retained = self.internal_use.get(id).map_or(0., |q| q[0]);
+            classes[SMALLHOLDER][0] += retained;
+            classes[SMALLHOLDER][1] += retained;
+            if classes.iter().any(|q| q[0] > 0. || q[1] > 0.) {
+                receipt.insert(id.clone(), ClassCheckout { amounts: classes, public_rations: false });
+            }
+        }
+        self.class_checkout = Some(receipt);
         let bought = purchases.bought.into_iter().zip(&pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
         let demand = purchases.demand.into_iter().zip(pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
@@ -2615,7 +2670,7 @@ mod migration_cash_tests {
             relief_food: BTreeMap::new(),
             seasonal: Default::default(),
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paid_orders: BTreeMap::new(),
-            funded_household: BTreeMap::new(), household_remainders: BTreeMap::new(),
+            funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
             background_wages: Default::default(), background_shifts: Default::default(),
             producer_cash: 0., receipts_due: 0, household_cash: 100., class_accounts: None,
@@ -3050,6 +3105,9 @@ impl MacroEconomy {
             split::post(Some(center), good, Kind::Household, delivered);
         }
         let node = self.local.get_mut(center).unwrap();
+        if let Some(receipt) = &mut node.class_checkout {
+            receipt.entry(good.to_owned()).or_default().public_rations = true;
+        }
         let item = &self.inputs.commodities[self.inputs.indexes[good]];
         let mut food_target = 0.;
         let mut basic_target = 0.;

@@ -47,20 +47,21 @@ fn collect_social_labels(
     faith_weights: &mut std::collections::BTreeMap<String, u128>,
 ) {
     let denom = weight_den.max(1);
-    if let Some(buckets) = dist.dimensions.get("culture").and_then(|d| d.by_classification.values().next()) {
-        for (&label, &bucket_count) in buckets {
-            if bucket_count == 0 || label.trim().is_empty() || matches!(label, "Unknown" | "Unclassified") {
-                continue;
-            }
+    let observed = |class: &&str| !matches!(*class, "regional_identity_context" | "regional_identity_donor");
+    if let Some(d) = dist.dimensions.get("culture") {
+        for (&label, &bucket_count) in d.by_classification.iter().filter(|(class, _)| observed(class)).flat_map(|(_, rows)| rows) {
+            if bucket_count == 0 || label.trim().is_empty() || matches!(label, "Unknown" | "Unclassified") { continue; }
             let w = (u128::from(bucket_count) * weight_num + denom / 2) / denom;
             *culture_weights.entry(label.to_owned()).or_default() += w;
         }
     }
-    if let Some(buckets) = dist.dimensions.get("religion").and_then(|d| d.by_classification.values().next()) {
-        let raw: std::collections::BTreeMap<String, u64> = buckets.iter()
-            .filter(|(&label, &c)| c > 0 && !label.trim().is_empty() && !matches!(label, "Unknown" | "Unclassified"))
-            .map(|(&label, &c)| (label.to_owned(), c))
-            .collect();
+    if let Some(d) = dist.dimensions.get("religion") {
+        let mut raw = std::collections::BTreeMap::new();
+        for (&label, &count) in d.by_classification.iter().filter(|(class, _)| observed(class)).flat_map(|(_, rows)| rows) {
+            if count > 0 && !label.trim().is_empty() && !matches!(label, "Unknown" | "Unclassified") {
+                *raw.entry(label.to_owned()).or_insert(0u64) += count;
+            }
+        }
         if !raw.is_empty() {
             if let Some(cat) = catalog {
                 for entry in cat.census_view(&raw, 0).rows {
@@ -163,7 +164,7 @@ impl InitialWorld {
                         .and_then(|d| d.by_classification.values().next())
                         .map_or(0, |buckets| {
                             buckets.iter()
-                                .filter(|(&label, _)| matches!(label, "Urban" | "Census cities"))
+                                .filter(|(&label, _)| matches!(label, "城市" | "Urban" | "Census cities"))
                                 .map(|(_, &c)| c)
                                 .sum::<u64>()
                                 .min(total)

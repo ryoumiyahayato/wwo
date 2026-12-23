@@ -4,6 +4,9 @@ use crate::{formal_bootstrap::InitialWorld, formal_clock::GameClock};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
+mod receipts;
+pub use receipts::{DailyHouseholdUse, SettledHouseholdGoods};
+
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NeedPeriod { Day, Year, Occupancy }
@@ -21,6 +24,10 @@ pub struct HouseholdNeed<Unit = String> {
     pub tier: NeedTier,
     pub quantity: f64,
     pub eligible_people: u64,
+    /// Always one settled day, even when the requested basket is annual.
+    /// Absent for non-market services and scopes without an attributable receipt.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_checkout: Option<DailyHouseholdUse>,
 }
 
 pub struct HouseholdCommodity<'a> {
@@ -47,6 +54,8 @@ pub struct ClassNeeds {
 #[derive(Serialize)]
 pub struct HouseholdNeeds {
     pub residents: u64,
+    /// Common observation stamp for the per-good receipts. No extrapolation from day zero.
+    pub last_checkout_hour: Option<i64>,
     pub needs: Vec<HouseholdNeed>,
     pub by_class: Vec<ClassNeeds>,
     pub unclassified_residents: u64,
@@ -155,12 +164,12 @@ impl Population {
         let total = structure.population_total;
         let restrictive_share = marginal_share(social, "religion", |label| {
             let name = label.to_ascii_lowercase();
-            ["muslim", "moslem", "islam", "mohammed", "jewish", "judaism", "hebrew"]
+            ["muslim", "moslem", "islam", "mohammed", "jewish", "judaism", "hebrew", "伊斯兰", "犹太教"]
                 .iter().any(|part| name.contains(part))
         });
         let heavy_work = marginal_share(social, "occupation", |label| {
             let name = label.to_ascii_lowercase();
-            ["agric", "mining", "fishing", "manufactur", "industrie", "industria"]
+            ["agric", "mining", "fishing", "manufactur", "industrie", "industria", "农业", "采矿", "渔业", "制造", "工业"]
                 .iter().any(|part| name.contains(part))
         });
         // A marginal affiliation permits a sensitivity adjustment, with partial observance.
@@ -173,7 +182,7 @@ impl Population {
                     total.eligible_people += row.eligible_people;
                 }).or_insert_with(|| HouseholdNeed {
                     id: row.id, commodity_id: row.commodity_id, unit: row.unit.to_owned(),
-                    period: row.period, tier: row.tier, quantity: row.quantity, eligible_people: row.eligible_people,
+                    period: row.period, tier: row.tier, quantity: row.quantity, eligible_people: row.eligible_people, last_checkout: None,
                 });
             }
         }
@@ -213,9 +222,9 @@ impl Population {
             need.quantity = total_quantity;
         }
         HouseholdNeeds {
-            residents: total, needs, by_class, unclassified_residents, unclassified_needs,
+            residents: total, last_checkout_hour: None, needs, by_class, unclassified_residents, unclassified_needs,
             age_unclassified_residents: total.saturating_sub(segments.values().map(Residents::age_known).sum::<f64>().round() as u64),
-            basis: "regional_household_budget_v44; age distribution and social marginals adjusted independently; class assumes scope age mix; no effective demand or recorded use",
+            basis: "地区家庭需求",
             staples: &[
                 StapleSubstitution { first: "bread", second: "rice", second_per_first: 0.72, basis: "equal_staple_energy" },
                 StapleSubstitution { first: "bread", second: "potatoes", second_per_first: 3.34, basis: "equal_staple_energy" },
@@ -227,17 +236,18 @@ impl Population {
 
 fn marginal_share(social: Option<&SocialDistribution<'_>>, key: &str, applies: impl Fn(&str) -> bool) -> f64 {
     let Some(social) = social else { return 0.; };
-    let count: u64 = social.dimensions.get(key).into_iter().flat_map(|dimension| dimension.by_classification.values())
+    let count: u64 = social.dimensions.get(key).into_iter().flat_map(|dimension| dimension.by_classification.iter()
+        .filter_map(|(&class, rows)| (!matches!(class, "regional_identity_context" | "regional_identity_donor")).then_some(rows)))
         .flat_map(|rows| rows.iter()).filter(|(label, _)| applies(label)).map(|(_, &count)| count).sum();
     count as f64 / social.population_total.max(1) as f64
 }
 
 fn household_class_factor(class: &str, tier: NeedTier) -> f64 {
     let (ordinary, improvement) = match class {
-        "Manual and service households" => (0.81, 0.23),
-        "Smallholder and self-employed households" => (0.90, 0.40),
-        "Salaried and professional households" => (1.20, 1.52),
-        "Proprietor and rentier households" => (1.52, 3.80),
+        "Manual and service households" | "体力与服务业家庭" => (0.81, 0.23),
+        "Smallholder and self-employed households" | "小农与自营家庭" => (0.90, 0.40),
+        "Salaried and professional households" | "受薪与专业家庭" => (1.20, 1.52),
+        "Proprietor and rentier households" | "业主与食利家庭" => (1.52, 3.80),
         _ => (1.0, 1.0),
     };
     match tier { NeedTier::Survival => 1.0, NeedTier::Ordinary => ordinary, NeedTier::Improvement => improvement }
@@ -279,7 +289,7 @@ fn regional_basket<'a>(
             } else { physical };
             if quantity > 0. {
                 rows.push(HouseholdNeed { id, commodity_id: Some(id), unit: good.unit,
-                    period, tier, quantity, eligible_people: people.total });
+                    period, tier, quantity, eligible_people: people.total, last_checkout: None });
             }
         }
     };
@@ -332,7 +342,7 @@ fn regional_basket<'a>(
     let household_size = if urban { 4.7 } else { 5.6 };
     let mut service = |id, unit: &'static str, period, tier, quantity, eligible| {
         rows.push(HouseholdNeed { id, commodity_id: None, unit, period, tier, quantity,
-            eligible_people: eligible });
+            eligible_people: eligible, last_checkout: None });
     };
     service("domestic_water", "L", Day, Survival, (10. + urban_factor * 4.) * total, people.total);
     service("vegetables", "kg", Day, Survival, 0.12 * food, people.total);
@@ -376,10 +386,10 @@ impl InitialWorld {
             use crate::formal_household::demand::{mul_div, BP};
             for class in &mut needs.by_class {
                 let c = match class.class.as_str() {
-                    "Manual and service households" => 0,
-                    "Smallholder and self-employed households" => 1,
-                    "Salaried and professional households" => 2,
-                    "Proprietor and rentier households" => 3,
+                    "Manual and service households" | "体力与服务业家庭" => 0,
+                    "Smallholder and self-employed households" | "小农与自营家庭" => 1,
+                    "Salaried and professional households" | "受薪与专业家庭" => 2,
+                    "Proprietor and rentier households" | "业主与食利家庭" => 3,
                     _ => 4,
                 };
                 for row in &mut class.needs {
@@ -398,7 +408,10 @@ impl InitialWorld {
                 row.quantity = needs.by_class.iter().flat_map(|c| &c.needs)
                     .chain(&needs.unclassified_needs).filter(|n| n.id == row.id).map(|n| n.quantity).sum();
             }
-            needs.basis = "regional diet; last settled market class income and savings; fixed-point affordability; non-market furniture/care/cultural needs are desired services, not recorded purchases";
+            needs.basis = "地区家庭需求与收支";
+        }
+        if let Some(checkout) = self.population_household_consumption(report) {
+            checkout.apply(&mut needs);
         }
         Some(needs)
     }

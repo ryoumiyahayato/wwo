@@ -1,0 +1,671 @@
+[
+  {
+    "polities": [
+      "united_states_1900"
+    ],
+    "culture": "北美原住民与移民社群",
+    "language": "英语、移民诸语与北美原住民诸语",
+    "religion": "基督宗教、犹太教与原住民信仰"
+  },
+  {
+    "polities": [
+      "cshapes_gw_3"
+    ],
+    "culture": "阿拉斯加原住民与移民社群",
+    "language": "因纽特、阿留申、阿萨巴斯卡诸语及移民诸语",
+    "religion": "原住民信仰、东正教与西方基督宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_4"
+    ],
+    "culture": "夏威夷原住民与亚太移民社群",
+    "language": "夏威夷语、英语及移民诸语",
+    "religion": "夏威夷信仰、基督宗教与东亚宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_6",
+      "cuba_occupation_1900",
+      "dominican_republic_1900"
+    ],
+    "culture": "西属加勒比与非洲裔加勒比文化",
+    "language": "西班牙语与加勒比地方语言",
+    "religion": "天主教与非洲裔加勒比宗教"
+  },
+  {
+    "polities": [
+      "dominion_of_canada"
+    ],
+    "culture": "北美原住民、法裔与英裔等社群",
+    "language": "英语、法语与北美原住民诸语",
+    "religion": "天主教、新教及原住民信仰"
+  },
+  {
+    "polities": [
+      "colony_of_newfoundland"
+    ],
+    "culture": "纽芬兰与拉布拉多社群",
+    "language": "英语、法语及当地原住民诸语",
+    "religion": "天主教、新教与原住民信仰"
+  },
+  {
+    "polities": [
+      "cshapes_gw_31",
+      "cshapes_gw_51",
+      "cshapes_gw_53"
+    ],
+    "culture": "英属加勒比与非洲裔加勒比文化",
+    "language": "英语及英语系克里奥尔语",
+    "religion": "新教、天主教与加勒比民间信仰"
+  },
+  {
+    "polities": [
+      "haiti_1900",
+      "cshapes_gw_65",
+      "cshapes_gw_66"
+    ],
+    "culture": "法语加勒比与非洲裔加勒比文化",
+    "language": "法语及法语系克里奥尔语",
+    "religion": "天主教与加勒比非洲裔信仰"
+  },
+  {
+    "polities": [
+      "cshapes_gw_52",
+      "cshapes_gw_110",
+      "cshapes_gw_115",
+      "cshapes_gw_120"
+    ],
+    "culture": "圭亚那与加勒比本地、移民社群",
+    "language": "加勒比克里奥尔语、原住民与移民诸语",
+    "religion": "基督宗教、印度教、伊斯兰教与本土信仰"
+  },
+  {
+    "polities": [
+      "mexican_republic",
+      "guatemala_1900",
+      "honduras_1900",
+      "el_salvador_1900",
+      "nicaragua_1900",
+      "costa_rica_1900"
+    ],
+    "culture": "中美洲原住民与西语美洲文化",
+    "language": "西班牙语与中美洲原住民诸语",
+    "religion": "天主教与中美洲原住民信仰"
+  },
+  {
+    "polities": [
+      "cshapes_gw_80"
+    ],
+    "culture": "玛雅、加里富纳与加勒比社群",
+    "language": "玛雅诸语、克里奥尔语与英语",
+    "religion": "基督宗教与当地传统信仰"
+  },
+  {
+    "polities": [
+      "republic_of_colombia_1900",
+      "venezuela_1900"
+    ],
+    "culture": "南美北部原住民、非洲裔与西语社群",
+    "language": "西班牙语及南美北部原住民诸语",
+    "religion": "天主教与本土宗教传统"
+  },
+  {
+    "polities": [
+      "ecuador_1900",
+      "peru_1900",
+      "bolivia_1900"
+    ],
+    "culture": "安第斯原住民与西语社群",
+    "language": "西班牙语、克丘亚诸语及其他安第斯语言",
+    "religion": "天主教与安第斯传统信仰"
+  },
+  {
+    "polities": [
+      "brazil_1900"
+    ],
+    "culture": "巴西原住民、非洲裔与移民社群",
+    "language": "葡萄牙语与巴西原住民及移民诸语",
+    "religion": "天主教、非洲裔与原住民宗教传统"
+  },
+  {
+    "polities": [
+      "paraguay_1900"
+    ],
+    "culture": "瓜拉尼与西语社群",
+    "language": "瓜拉尼语与西班牙语",
+    "religion": "天主教与瓜拉尼传统信仰"
+  },
+  {
+    "polities": [
+      "chile_1900",
+      "argentina_1900",
+      "uruguay_1900"
+    ],
+    "culture": "南锥体原住民与移民社群",
+    "language": "西班牙语与南锥体原住民及移民诸语",
+    "religion": "天主教、新教与原住民信仰"
+  },
+  {
+    "polities": [
+      "british_isles_1900"
+    ],
+    "culture": "不列颠与爱尔兰诸文化",
+    "language": "英语、凯尔特诸语及移民诸语",
+    "religion": "新教、天主教与犹太教"
+  },
+  {
+    "polities": [
+      "kingdom_of_netherlands"
+    ],
+    "culture": "尼德兰诸文化",
+    "language": "荷兰语、弗里斯兰语等",
+    "religion": "新教、天主教与犹太教"
+  },
+  {
+    "polities": [
+      "kingdom_of_belgium"
+    ],
+    "culture": "弗拉芒与瓦隆等社群",
+    "language": "荷兰语、法语与德语",
+    "religion": "天主教、新教与犹太教"
+  },
+  {
+    "polities": [
+      "grand_duchy_of_luxembourg"
+    ],
+    "culture": "卢森堡文化",
+    "language": "卢森堡语、德语与法语",
+    "religion": "天主教、新教与犹太教"
+  },
+  {
+    "polities": [
+      "country_fra"
+    ],
+    "culture": "法兰西、欧西坦、布列塔尼等文化",
+    "language": "法语、欧西坦语、布列塔尼语等",
+    "religion": "天主教、新教、犹太教与无教派"
+  },
+  {
+    "polities": [
+      "swiss_confederation"
+    ],
+    "culture": "瑞士德语、法语、意大利语与罗曼什语区文化",
+    "language": "德语、法语、意大利语与罗曼什语",
+    "religion": "天主教、新教与犹太教"
+  },
+  {
+    "polities": [
+      "kingdom_of_spain"
+    ],
+    "culture": "伊比利亚诸文化",
+    "language": "卡斯蒂利亚、加泰罗尼亚、加利西亚及巴斯克诸语",
+    "religion": "天主教与伊比利亚其他宗教传统"
+  },
+  {
+    "polities": [
+      "kingdom_of_portugal"
+    ],
+    "culture": "葡萄牙文化",
+    "language": "葡萄牙语及伊比利亚地方语言",
+    "religion": "天主教与葡萄牙其他宗教传统"
+  },
+  {
+    "polities": [
+      "german_empire"
+    ],
+    "culture": "德意志、波兰等中欧文化",
+    "language": "德语、波兰语、法语、丹麦语等",
+    "religion": "新教、天主教与犹太教"
+  },
+  {
+    "polities": [
+      "austria_hungary"
+    ],
+    "culture": "多瑙河流域与中东欧诸文化",
+    "language": "日耳曼、斯拉夫、匈牙利与罗曼诸语",
+    "religion": "天主教、新教、东正教与犹太教"
+  },
+  {
+    "polities": [
+      "kingdom_of_italy"
+    ],
+    "culture": "意大利诸地域文化",
+    "language": "意大利各地方语言及少数语言",
+    "religion": "天主教、新教与犹太教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_338"
+    ],
+    "culture": "马耳他文化",
+    "language": "马耳他语、意大利语与英语",
+    "religion": "天主教与新教"
+  },
+  {
+    "polities": [
+      "kingdom_of_serbia",
+      "principality_of_montenegro"
+    ],
+    "culture": "南斯拉夫与巴尔干诸文化",
+    "language": "南斯拉夫诸语与巴尔干地方语言",
+    "religion": "东正教、伊斯兰教与天主教"
+  },
+  {
+    "polities": [
+      "kingdom_of_greece"
+    ],
+    "culture": "希腊及周边巴尔干文化",
+    "language": "希腊语与巴尔干其他语言",
+    "religion": "东正教、伊斯兰教与犹太教"
+  },
+  {
+    "polities": [
+      "principality_of_bulgaria",
+      "kingdom_of_romania"
+    ],
+    "culture": "多瑙与巴尔干诸文化",
+    "language": "罗曼、斯拉夫与突厥诸语",
+    "religion": "东正教、伊斯兰教、天主教与犹太教"
+  },
+  {
+    "polities": [
+      "russian_empire"
+    ],
+    "culture": "东欧、高加索、西伯利亚及中亚诸文化",
+    "language": "斯拉夫、乌拉尔、突厥、高加索及西伯利亚诸语",
+    "religion": "东正教、伊斯兰教、犹太教、佛教及其他地方传统"
+  },
+  {
+    "polities": [
+      "sweden_norway_union",
+      "kingdom_of_denmark",
+      "iceland_under_denmark"
+    ],
+    "culture": "北欧诸文化",
+    "language": "斯堪的纳维亚诸语及北欧地方语言",
+    "religion": "路德宗及其他基督宗教传统"
+  },
+  {
+    "polities": [
+      "cshapes_gw_402"
+    ],
+    "culture": "佛得角克里奥尔文化",
+    "language": "佛得角克里奥尔语与葡萄牙语",
+    "religion": "天主教与佛得角地方传统"
+  },
+  {
+    "polities": [
+      "cshapes_gw_404",
+      "cshapes_gw_420",
+      "cshapes_gw_430",
+      "cshapes_gw_433",
+      "cshapes_gw_434",
+      "cshapes_gw_437",
+      "cshapes_gw_438",
+      "republic_of_liberia",
+      "cshapes_gw_451",
+      "cshapes_gw_452",
+      "cshapes_gw_460",
+      "cshapes_gw_4781",
+      "cshapes_gw_4783",
+      "cshapes_gw_4784"
+    ],
+    "culture": "西非沿海与内陆诸文化",
+    "language": "西非本地诸语及沿海通商语言",
+    "religion": "本地宗教、伊斯兰教与基督宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_411",
+      "cshapes_gw_470",
+      "cshapes_gw_481",
+      "cshapes_gw_484",
+      "congo_free_state"
+    ],
+    "culture": "赤道非洲森林及河谷诸文化",
+    "language": "班图诸语及赤道非洲其他本地语言",
+    "religion": "本地宗教与基督宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_500",
+      "cshapes_gw_501",
+      "cshapes_gw_510"
+    ],
+    "culture": "东非湖区、草原与沿海诸文化",
+    "language": "班图、尼罗及东非其他本地诸语",
+    "religion": "本地宗教、伊斯兰教与基督宗教"
+  },
+  {
+    "polities": [
+      "sultanate_of_zanzibar"
+    ],
+    "culture": "斯瓦希里、阿拉伯与印度洋移民社群",
+    "language": "斯瓦希里语、阿拉伯语及印度洋移民诸语",
+    "religion": "伊斯兰教及印度洋沿海信仰"
+  },
+  {
+    "polities": [
+      "cshapes_gw_521",
+      "cshapes_gw_522",
+      "cshapes_gw_5200"
+    ],
+    "culture": "非洲之角诸文化",
+    "language": "索马里语及其他库希特诸语",
+    "religion": "伊斯兰教及非洲之角地方传统"
+  },
+  {
+    "polities": [
+      "ethiopian_empire",
+      "cshapes_gw_531"
+    ],
+    "culture": "埃塞俄比亚高原与红海沿岸诸文化",
+    "language": "闪米特与库希特诸语",
+    "religion": "埃塞俄比亚正教、伊斯兰教及地方宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_540",
+      "cshapes_gw_541",
+      "cshapes_gw_552",
+      "cshapes_gw_553",
+      "cshapes_gw_5518",
+      "cshapes_gw_5519"
+    ],
+    "culture": "非洲中南部诸文化",
+    "language": "班图诸语及沿岸通商语言",
+    "religion": "本地宗教、基督宗教及沿岸伊斯兰教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_561",
+      "cshapes_gw_562",
+      "south_african_republic",
+      "orange_free_state",
+      "cshapes_gw_565",
+      "cshapes_gw_570",
+      "cshapes_gw_571",
+      "cshapes_gw_572"
+    ],
+    "culture": "非洲南部本地与移民社群",
+    "language": "班图、科伊桑诸语与移民语言",
+    "religion": "本地宗教与基督宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_580"
+    ],
+    "culture": "马尔加什诸文化",
+    "language": "马尔加什诸方言及移民语言",
+    "religion": "本地宗教、基督宗教与伊斯兰教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_585",
+      "cshapes_gw_590"
+    ],
+    "culture": "马斯克林群岛克里奥尔与移民文化",
+    "language": "克里奥尔语、法语与南亚移民诸语",
+    "religion": "天主教、印度教与伊斯兰教"
+  },
+  {
+    "polities": [
+      "moroccan_sultanate",
+      "cshapes_gw_610",
+      "cshapes_gw_615",
+      "beylicate_of_tunis"
+    ],
+    "culture": "马格里布阿拉伯与阿马齐格文化",
+    "language": "阿拉伯语与阿马齐格诸语",
+    "religion": "伊斯兰教、犹太教与基督宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_625"
+    ],
+    "culture": "尼罗河流域与苏丹草原诸文化",
+    "language": "阿拉伯语、尼罗诸语及苏丹地方诸语",
+    "religion": "伊斯兰教与本地宗教传统"
+  },
+  {
+    "polities": [
+      "persia_qajar"
+    ],
+    "culture": "伊朗高原诸文化",
+    "language": "波斯语、突厥诸语、库尔德语等",
+    "religion": "什叶派、逊尼派与伊朗其他宗教传统"
+  },
+  {
+    "polities": [
+      "ottoman_empire"
+    ],
+    "culture": "安纳托利亚、阿拉伯地区与巴尔干诸文化",
+    "language": "突厥、闪米特、希腊、库尔德与亚美尼亚等诸语",
+    "religion": "伊斯兰教、东仪诸教会与犹太教"
+  },
+  {
+    "polities": [
+      "khedivate_of_egypt"
+    ],
+    "culture": "埃及尼罗河谷与沙漠诸文化",
+    "language": "阿拉伯语、努比亚语及埃及其他语言",
+    "religion": "伊斯兰教与科普特基督宗教"
+  },
+  {
+    "polities": [
+      "trucial_states",
+      "sultanate_of_muscat_oman"
+    ],
+    "culture": "阿拉伯半岛与印度洋沿海社群",
+    "language": "阿拉伯语与印度洋沿海诸语",
+    "religion": "伊斯兰教及沿海移民信仰"
+  },
+  {
+    "polities": [
+      "emirate_of_afghanistan"
+    ],
+    "culture": "阿富汗高原诸文化",
+    "language": "普什图语、达里语及中亚诸语",
+    "religion": "逊尼派、什叶派及地方宗教"
+  },
+  {
+    "polities": [
+      "qing_empire"
+    ],
+    "culture": "汉地及蒙、藏、回、满等地域文化",
+    "language": "汉语诸方言、藏语、蒙古语、突厥语等",
+    "religion": "儒释道与民间信仰、藏传佛教、伊斯兰教等"
+  },
+  {
+    "polities": [
+      "taiwan_under_japan"
+    ],
+    "culture": "闽南、客家及南岛原住民文化",
+    "language": "闽南语、客家话与台湾南岛诸语",
+    "religion": "民间信仰、佛教与原住民宗教"
+  },
+  {
+    "polities": [
+      "korean_empire"
+    ],
+    "culture": "朝鲜半岛诸文化",
+    "language": "朝鲜语及半岛移民语言",
+    "religion": "儒礼、民间信仰、佛教与基督宗教"
+  },
+  {
+    "polities": [
+      "empire_of_japan"
+    ],
+    "culture": "日本、琉球与阿伊努文化",
+    "language": "日语、琉球诸语及阿伊努语",
+    "religion": "神道、佛教与阿伊努信仰"
+  },
+  {
+    "polities": [
+      "cshapes_gw_750"
+    ],
+    "culture": "南亚平原、半岛与山地诸文化",
+    "language": "印度-雅利安、达罗毗荼与南亚其他诸语",
+    "religion": "印度教、伊斯兰教、佛教、锡克教及本地宗教"
+  },
+  {
+    "polities": [
+      "kingdom_of_bhutan"
+    ],
+    "culture": "喜马拉雅山地诸文化",
+    "language": "藏缅诸语与南部印度-雅利安诸语",
+    "religion": "藏传佛教及印度教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_780"
+    ],
+    "culture": "僧伽罗、泰米尔及印度洋沿海文化",
+    "language": "僧伽罗语、泰米尔语及岛上其他语言",
+    "religion": "佛教、印度教、伊斯兰教与基督宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_781"
+    ],
+    "culture": "马尔代夫群岛文化",
+    "language": "迪维希语及印度洋移民语言",
+    "religion": "伊斯兰教"
+  },
+  {
+    "polities": [
+      "kingdom_of_nepal"
+    ],
+    "culture": "尼泊尔喜马拉雅与特莱诸文化",
+    "language": "尼泊尔语、尼瓦尔语及山地诸语",
+    "religion": "印度教、佛教与本地宗教"
+  },
+  {
+    "polities": [
+      "kingdom_of_siam"
+    ],
+    "culture": "泰、老、马来及华人等文化",
+    "language": "泰语、老挝语、马来语等",
+    "religion": "上座部佛教、伊斯兰教与地方宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_811",
+      "cshapes_gw_812"
+    ],
+    "culture": "高棉、老挝与中南半岛山地文化",
+    "language": "高棉、老挝及其他半岛诸语",
+    "religion": "上座部佛教与本地宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_815"
+    ],
+    "culture": "京族及越南山地诸文化",
+    "language": "越南语及其他地方语言",
+    "religion": "民间信仰、佛教、儒礼与天主教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_821",
+      "cshapes_gw_822",
+      "cshapes_gw_827"
+    ],
+    "culture": "马来半岛及南洋移民文化",
+    "language": "马来语、汉语诸方言与南亚诸语",
+    "religion": "伊斯兰教、华人民间信仰、佛教与印度教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_823",
+      "cshapes_gw_824",
+      "sultanate_of_brunei"
+    ],
+    "culture": "婆罗洲沿海与内陆诸文化",
+    "language": "马来语及婆罗洲南岛诸语",
+    "religion": "本地宗教与伊斯兰教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_840"
+    ],
+    "culture": "吕宋、维萨亚及棉兰老诸文化",
+    "language": "菲律宾南岛诸语及当地通行语",
+    "religion": "天主教、伊斯兰教及本地宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_850"
+    ],
+    "culture": "爪哇、苏门答腊与东印度群岛诸文化",
+    "language": "东印度群岛南岛诸语及巴布亚诸语",
+    "religion": "伊斯兰教、本地宗教、印度教与基督宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_860"
+    ],
+    "culture": "帝汶岛及邻岛文化",
+    "language": "德顿语及帝汶其他诸语",
+    "religion": "本地宗教与天主教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_901",
+      "cshapes_gw_902",
+      "cshapes_gw_903",
+      "cshapes_gw_904",
+      "cshapes_gw_905",
+      "cshapes_gw_906"
+    ],
+    "culture": "澳洲原住民与移民社群",
+    "language": "英语、澳洲原住民及移民诸语",
+    "religion": "基督宗教、原住民及移民信仰"
+  },
+  {
+    "polities": [
+      "cshapes_gw_911",
+      "cshapes_gw_912",
+      "cshapes_gw_930",
+      "cshapes_gw_940"
+    ],
+    "culture": "美拉尼西亚诸文化",
+    "language": "美拉尼西亚本地诸语及接触语",
+    "religion": "本地宗教与基督宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_920"
+    ],
+    "culture": "毛利与移民社群",
+    "language": "毛利语、英语及移民语言",
+    "religion": "毛利信仰与基督宗教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_950"
+    ],
+    "culture": "斐济原住民及南亚移民社群",
+    "language": "斐济语、南亚诸语与英语",
+    "religion": "基督宗教、本地宗教、印度教与伊斯兰教"
+  },
+  {
+    "polities": [
+      "cshapes_gw_3461",
+      "cshapes_gw_3462"
+    ],
+    "culture": "波斯尼亚与黑塞哥维那南斯拉夫文化",
+    "language": "南斯拉夫诸语",
+    "religion": "伊斯兰教、东正教与天主教"
+  },
+  {
+    "polities": [
+      "emirate_of_bukhara",
+      "khanate_of_khiva"
+    ],
+    "culture": "中亚绿洲、草原与山地诸文化",
+    "language": "突厥诸语与塔吉克语",
+    "religion": "伊斯兰教及中亚地方传统"
+  }
+]
