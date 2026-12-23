@@ -19,6 +19,22 @@ const ACTIVE_FRAME: Duration = Duration::from_nanos(16_666_667);
 const IDLE_FRAME: Duration = Duration::from_nanos(33_333_334);
 const AMBIENT_FRAME: Duration = Duration::from_millis(100);
 
+#[cfg(windows)]
+fn clock_failure(error: &io::Error) -> String {
+    let report = diagnostics::DiagnosticReport::from_error("advance.clock", error);
+    if let Some(context) = report.diagnostics.iter().rev().find(|d|
+        matches!(d.code.as_str(), "world.day.incomplete" | "world.read.failed"))
+    {
+        let reason = report.diagnostics.iter().find(|d|
+            matches!(d.severity, diagnostics::Severity::Error | diagnostics::Severity::Fatal) && d.code != context.code);
+        if let Some(reason) = reason {
+            let title = if context.code == "world.read.failed" { "读取失败" } else { "日结失败" };
+            return format!("{title} · {} · {}\n{}", context.stage, reason.cause, context.impact);
+        }
+    }
+    format!("游戏时钟推进失败：{error}")
+}
+
 impl Host {
     fn surface_suspended(&self) -> bool {
         self.surface_hidden || self.window.as_ref().is_some_and(|window|
@@ -101,6 +117,7 @@ impl Host {
             return;
         }
         if let Some(panel)=&mut self.population_debug {
+            panel.invalidate_input();
             match key {
                 Key::Named(NamedKey::Escape)=>self.population_debug=None,
                 Key::Named(NamedKey::Enter) if panel.page == pop_debug_ui::Page::Market => self.read_market_debug(),
@@ -713,7 +730,7 @@ impl Host {
                     Err(error)=>{
                         let _=native.update_view(&mut self.state);
                         native.clear_view_dirty();
-                        self.feedback=format!("游戏时钟推进失败：{error}");self.dirty=true;
+                        self.feedback=clock_failure(&error);self.dirty=true;
                     }
                 }
                 if left { self.world_view_changed(true, false, now); }
@@ -1160,12 +1177,13 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.cursor = [-1.; 2];
                 self.dirty=true;
             }
+            WindowEvent::CursorLeft{..} if self.population_debug.is_some()=>{
+                if let Some(panel) = &mut self.population_debug { panel.point_at(self.size, [-1.; 2]); }
+                self.cursor = [-1.; 2];
+                self.dirty = true;
+            }
             WindowEvent::CursorLeft{..} if self.military_grid_active() && self.drag.is_none()=>{
                 self.cursor=[-1.;2];self.dirty=true;
-            }
-            WindowEvent::CursorLeft{..} if self.population_debug.as_ref().is_some_and(|p| p.page == pop_debug_ui::Page::Changes)=>{
-                if let Some(panel) = &mut self.population_debug { panel.chart_cursor = None; }
-                self.dirty = true;
             }
             WindowEvent::CursorMoved{position,..}=>{
                 let next:[f64;2]=position.into();
@@ -1175,8 +1193,8 @@ impl ApplicationHandler<HostEvent> for Host {
                     && self.country_directory.drag.is_none() {return;}
                 self.cursor=next;
                 self.trial.pointer_moves+=1;
-                if let Some(panel) = self.population_debug.as_mut().filter(|p| p.page == pop_debug_ui::Page::Changes) {
-                    panel.chart_cursor = Some(next);
+                if let Some(panel) = self.population_debug.as_mut() {
+                    panel.point_at(self.size, next);
                 }
                 if self.hud.floating.motion(self.size,next) {self.dirty=true;return;}
                 if self.meeting_active() {

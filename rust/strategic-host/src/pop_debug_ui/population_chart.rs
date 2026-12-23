@@ -75,6 +75,10 @@ fn fitted(ui: &mut Surface<'_>, value: &str, [x, y, w, h]: [f32; 4], color: Colo
     );
 }
 
+fn pie_radius(w: f32, h: f32) -> f32 {
+    (h * 0.5 - 6.).min(w * if w < 500. { 0.16 } else { 0.265 })
+}
+
 pub(super) fn draw_pie(ui: &mut Surface<'_>, area @ [x, y, w, h]: [f32; 4], data: &Distribution, total: u64) {
     if h < 20. {
         return;
@@ -85,10 +89,10 @@ pub(super) fn draw_pie(ui: &mut Surface<'_>, area @ [x, y, w, h]: [f32; 4], data
         fitted(ui, empty, area, palette().muted, false);
         return;
     }
-    let r = (h * 0.5 - 6.).min(w * 0.16);
+    let r = pie_radius(w,h);
     let center = [x + r + 9., y + h * 0.5];
     let left = x + 2. * r + 20.;
-    let spacing = ((h - 4.) / data.slices.len() as f32).min(24.);
+    let spacing = ((h - 4.) / data.slices.len() as f32).min(38.);
     let first = center[1] - spacing * data.slices.len() as f32 * 0.5;
     let percent_w = (ui.skin.width("100.0%", 0) + 4.).min(w * 0.28);
     let percent_x = x + w - percent_w - 8.;
@@ -131,10 +135,37 @@ pub(super) fn draw_pie(ui: &mut Surface<'_>, area @ [x, y, w, h]: [f32; 4], data
     }
 }
 
+pub(super) fn hover_pie(ui: &mut Surface<'_>, area @ [x,y,w,h]: [f32;4], data: &Distribution,
+    total: u64, cursor: Option<[f64;2]>) {
+    let Some(point) = cursor.filter(|&p| inside(area, p)) else { return; };
+    if h < 20. || data.slices.is_empty() { return; }
+    let r = pie_radius(w,h);
+    let dx = point[0] - f64::from(x + r + 9.);
+    let dy = point[1] - f64::from(y + h * 0.5);
+    let active = if dx.hypot(dy) <= f64::from(r) {
+        let angle = dx.atan2(-dy).rem_euclid(TAU);
+        data.slices.iter().find(|s| angle < s.end)
+    } else {
+        let spacing = ((h - 4.) / data.slices.len() as f32).min(38.);
+        let start = y + (h - data.slices.len() as f32 * spacing) / 2.;
+        if point[0] < f64::from(x + 2. * r + 20.) || point[1] < f64::from(start) { return; }
+        data.slices.get(((point[1] as f32 - start) / spacing) as usize)
+    };
+    if let Some(slice) = active {
+        let title = slice.group.map_or_else(|| ui.word(("其他", "Other")),
+            |i| data.groups[i].label(ui.skin));
+        let lines = [
+            title.into(),
+            format!("{}  {}", ui.word(("人数", "People")), number(slice.count)),
+            format!("{}  {:.4}%", ui.word(("占比", "Share")), 100. * slice.count as f64 / total as f64),
+        ];
+        tooltip(ui, area, point, &lines);
+    }
+}
+
 // The same geometry drives painting and hit testing at every window height.
 pub(super) fn mobility_button([x, y, w, h]: [f32; 4]) -> [f32; 4] {
-    let chart = (h - 164.).clamp(142., 226.).min((h - 94.).max(0.));
-    [x, y + chart + 5., w, 28.]
+    [x, y + (h - 81.).max(0.), w, 28.]
 }
 
 const STEPS: usize = 12;
@@ -374,6 +405,20 @@ pub(super) fn draw_trends(
             palette().muted,
             false,
         );
+    }
+    if let (Some(_), Some(point)) = (hover, cursor) {
+        let mut lines = vec![format!("{}  {}", short_date(day), population)];
+        if day.journal_covers_day {
+            lines.push(format!("{births}  ·  {deaths}"));
+            lines.push(format!("{} {}  ·  {} {}", ui.word(("迁入","In")), number(day.immigration),
+                ui.word(("迁出","Out")), number(day.emigration)));
+            lines.push(format!("{}  {:+}", ui.word(("记录净变","Net change")), day.net()));
+        }
+        if let Some((now, before)) = selected.checked_sub(1)
+            .and_then(|i| day.population.zip(days[i].population)) {
+            lines.push(format!("{}  {:+}", ui.word(("人口增减","Population change")), i128::from(now)-i128::from(before)));
+        }
+        tooltip(ui, [x,y,w,h], point, &lines);
     }
 }
 

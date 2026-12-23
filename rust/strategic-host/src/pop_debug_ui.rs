@@ -10,7 +10,7 @@ use wwo_map_lab::{
     formal_clock::{MINUTES_PER_DAY, MINUTES_PER_HOUR},
     formal_macro::{MacroEconomy, StopReason},
     formal_population::{
-        households::{HouseholdNeed, HouseholdNeeds, NeedPeriod},
+        households::{DailyHouseholdUse, HouseholdNeed, HouseholdNeeds, NeedPeriod},
         workforce::LaborSupply,
         CohortSex, PopulationInspection, PopulationStructure, RecordedPopulationDay, SocialDistribution,
     },
@@ -20,7 +20,9 @@ type Words = (&'static str, &'static str);
 type Color = [u8; 4];
 
 mod market_chart;
+mod market_dashboard;
 mod population_chart;
+mod population_views;
 
 // Preserve the series colors used to distinguish unchanged, rising and falling values.
 const MUTED: Color = [172, 188, 192, 255];
@@ -32,7 +34,7 @@ const BLUE: Color = [106, 155, 201, 255];
 const ROW_H: f32 = 25.;
 const TOP: f32 = 78.;
 const FOOTER: f32 = 27.;
-const PYRAMID_ROWS: usize = 6;
+const PYRAMID_ROWS: usize = 17;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Page {
@@ -83,10 +85,10 @@ struct Group {
 
 impl Group {
     fn label<'a>(&'a self, skin: &Skin) -> &'a str {
-        if self.unknown { return skin.choose("未分配", "Unassigned"); }
+        if self.unknown { return skin.choose("无登记资料", "No record"); }
         match self.name.as_str() {
-            "male" => skin.choose("男性", "Male"),
-            "female" => skin.choose("女性", "Female"),
+            "male" => skin.choose("男", "Male"),
+            "female" => skin.choose("女", "Female"),
             "Urban" => skin.choose("城市", "Urban"),
             "Agriculture" => skin.choose("农业", &self.name),
             "Mining class" => skin.choose("采矿业", &self.name),
@@ -105,11 +107,8 @@ impl Group {
 
 #[derive(Default)]
 struct Structure {
-    // Sex columns are male, female and unassigned.
-    age: Vec<(String, [u64; 3])>,
-    pyramid: Vec<usize>,
+    age: Vec<(String, [u64; 2])>,
     pyramid_max: u64,
-    age_unassigned: [u64; 3],
     by_dimension: BTreeMap<&'static str, Distribution>,
     labour: Vec<LaborRow>,
 }
@@ -147,41 +146,36 @@ impl Structure {
         labour: Option<&LaborSupply>, market: &MacroEconomy) -> Self {
         let mut result = Self::default();
         let mut sex = [0_u64; 2];
-        let mut age_groups = BTreeMap::<(u16, Option<u16>), [u64; 3]>::new();
+        let mut ages = [[0_u64; 2]; PYRAMID_ROWS];
         for cohort in &structure.cohorts {
             let column = match cohort.sex {
                 Some(CohortSex::Male) => 0,
                 Some(CohortSex::Female) => 1,
-                None => 2,
+                None => continue,
             };
-            if column < 2 { sex[column] += cohort.members; }
+            sex[column] += cohort.members;
             let Some(age) = cohort.age_years else { continue; };
-            age_groups.entry((age.youngest, age.oldest)).or_default()[column] += cohort.members;
+            let index = usize::from(age.youngest / 5).min(PYRAMID_ROWS - 1);
+            // A legacy band spanning multiple bins cannot be split by the UI.
+            if index == PYRAMID_ROWS - 1 || age.oldest.is_some_and(|hi| usize::from(hi / 5) == index) {
+                ages[index][column] += cohort.members;
+            }
         }
-        result.age = age_groups.into_iter().map(|((youngest, oldest), counts)| {
-            let label = match oldest {
-                Some(oldest) if youngest == oldest => youngest.to_string(),
-                Some(oldest) => format!("{youngest}–{oldest}"),
-                None => format!("{youngest}+"),
-            };
-            (label, counts)
-        }).collect();
-        result.pyramid = (0..result.age.len()).collect();
-        result.pyramid.sort_by_key(|&i| Reverse(result.age[i].1.iter().sum::<u64>()));
-        result.pyramid.truncate(PYRAMID_ROWS);
-        result.pyramid.sort_unstable();
-        result.pyramid_max = result.pyramid.iter().flat_map(|&i| &result.age[i].1[..2]).copied().max().unwrap_or(0);
         let total = structure.population_total;
-        let sex_totals = [sex[0], sex[1], total - sex[0] - sex[1]];
-        result.age_unassigned = std::array::from_fn(|column| {
-            sex_totals[column] - result.age.iter().map(|(_, counts)| counts[column]).sum::<u64>()
-        });
-        result.by_dimension.insert("sex", Distribution::new(vec![
+        result.pyramid_max = ages.iter().flatten().copied().max().unwrap_or_default();
+        result.age = ages.into_iter().enumerate().map(|(index, counts)| {
+            let low = index * 5;
+            (if index == PYRAMID_ROWS - 1 { format!("{low}+") } else { format!("{low}–{}", low+4) }, counts)
+        }).collect();
+        let mut sexes = vec![
             Group { name: "male".into(), count: sex[0], unknown: false },
             Group { name: "female".into(), count: sex[1], unknown: false },
-            Group { name: String::new(), count: total - sex[0] - sex[1], unknown: true },
-        ], total));
-        for (dimension, _) in DIMENSIONS.into_iter().skip(2) {
+        ];
+        if let Some(missing) = total.checked_sub(sex.iter().sum()).filter(|&n| n > 0) {
+            sexes.push(Group { name: "无登记资料".into(), count: missing, unknown: true });
+        }
+        result.by_dimension.insert("sex", Distribution::new(sexes, total));
+        for (dimension, _) in DIMENSIONS.into_iter().skip(2).filter(|(key,_)| *key != "labour") {
             let distribution = Distribution::new(groups_for(social, dimension, total), total);
             result.by_dimension.insert(dimension, distribution);
         }
@@ -191,9 +185,10 @@ impl Structure {
                 (("校外未成年人", "Minors out of school"), Some(labour.children)),
                 (("学生", "Students"), Some(labour.students)), (("老年人", "Older residents"), Some(labour.older)),
                 (("家庭照护者", "Family caregivers"), Some(labour.caregivers)),
-                (("状态未知", "Unclassified"), Some(labour.unresolved_activity)),
+                (("活动无记录", "No activity record"), (labour.unresolved_activity > 0).then_some(labour.unresolved_activity)),
                 (("失业", "Unemployment"), labour.unemployment),
             ] {
+                if count.is_none() { continue; }
                 result.labour.push(LaborRow { label, item: String::new(), people: count,
                     hours: (label.1 == "Potential workers").then_some(labour.annual_labor_hours), output: None });
             }
@@ -248,16 +243,18 @@ fn groups_for(social: Option<&SocialDistribution<'_>>, dimension: &str, total: u
     let unknown = social.and_then(|social| social.dimensions.get(dimension)).map_or(total, |data| {
         for group in data.by_classification.values() {
             for (&category, &count) in group {
-                *counts.entry(category).or_default() += count;
+                if count > 0 { *counts.entry(category.trim()).or_default() += count; }
             }
         }
         data.unknown_residents
     });
+    let unknown = unknown + counts.remove("").unwrap_or(0);
+    if counts.is_empty() { return Vec::new(); }
     let mut groups: Vec<_> = counts.into_iter()
         .map(|(name, count)| Group { name: name.into(), count, unknown: false }).collect();
     groups.sort_by_key(|group| Reverse(group.count));
     if unknown > 0 {
-        groups.push(Group { name: String::new(), count: unknown, unknown: true });
+        groups.push(Group { name: "无登记资料".into(), count: unknown, unknown: true });
     }
     groups
 }
@@ -269,17 +266,19 @@ struct Need {
     period: NeedPeriod,
     quantity: f64,
     eligible: u64,
+    checkout: Option<DailyHouseholdUse>,
 }
 
 #[derive(Default)]
 struct Needs {
+    checkout_hour: Option<i64>,
     rows: Vec<Need>,
     classes: Vec<Group>,
     by_class: BTreeMap<String, Vec<Need>>,
 }
 
 impl Needs {
-    fn from_report(needs: &HouseholdNeeds, social: Option<&SocialDistribution<'_>>, market: &MacroEconomy) -> Self {
+    fn from_report(needs: &HouseholdNeeds, market: &MacroEconomy) -> Self {
         let build = |rows: &[HouseholdNeed]| rows.iter().map(|row| Need {
             label: row.commodity_id.and_then(|id| market.commodity_info(id))
                 .map_or(row.id, |(name, _, _)| name).into(),
@@ -290,6 +289,7 @@ impl Needs {
                 "basic_care" => Some(("基础医疗", "Basic care")),
                 "primary_school_places" => Some(("小学学位", "Primary places")),
                 "local_passenger_trips" => Some(("地方出行", "Local trips")),
+                "cultural_visits" => Some(("文娱活动", "Cultural visits")),
                 "vegetables" => Some(("蔬菜", "Vegetables")),
                 "wood_fuel" => Some(("薪柴", "Fuelwood")),
                 "household_furnishings" => Some(("家具", "Furnishings")),
@@ -299,12 +299,22 @@ impl Needs {
             period: row.period,
             quantity: row.quantity,
             eligible: row.eligible_people,
+            checkout: row.last_checkout,
         }).collect::<Vec<_>>();
-        let mut classes = groups_for(social, "class", needs.residents);
-        let by_class = needs.by_class.iter().map(|group| (group.class.clone(), build(&group.needs))).collect();
-        // Sources reporting an industrial position may not define household classes.
-        classes.retain(|group| group.count != 0);
-        Self { rows: build(&needs.needs), classes, by_class }
+        // The checkout ledger groups households by wallet. An occupational
+        // census category cannot be used as a substitute for that wallet.
+        let mut classes = Vec::new();
+        let mut by_class = BTreeMap::new();
+        for group in needs.by_class.iter().filter(|g| g.residents > 0) {
+            classes.push(Group { name: group.class.clone(), count: group.residents, unknown: false });
+            by_class.insert(group.class.clone(), build(&group.needs));
+        }
+        if needs.unclassified_residents > 0 {
+            let name = "其他家庭";
+            classes.push(Group { name: name.into(), count: needs.unclassified_residents, unknown: false });
+            by_class.insert(name.into(), build(&needs.unclassified_needs));
+        }
+        Self { rows: build(&needs.needs), classes, by_class, checkout_hour: needs.last_checkout_hour }
     }
 }
 
@@ -315,22 +325,27 @@ enum MarketSection {
     Industry,
     Goods,
     Credit,
+    Physical,
+    Freight,
     Domestic,
     Local,
     Ranking,
 }
 
-const MARKET_SECTIONS: [(MarketSection, Words); 6] = [
+const MARKET_SECTIONS: [(MarketSection, Words); 8] = [
     (MarketSection::Cash, ("账户池", "Cash pools")),
     (MarketSection::Industry, ("工业开工", "Industry")),
     (MarketSection::Goods, ("商品行情", "Quotes")),
     (MarketSection::Credit, ("银行信贷", "Credit")),
+    (MarketSection::Physical, ("实物交易", "Daily flows")),
+    (MarketSection::Freight, ("货运节点", "Freight")),
     (MarketSection::Domestic, ("政体", "Polities")),
     (MarketSection::Local, ("本地市场", "Local")),
 ];
 
 #[derive(Default)]
 struct MarketMonitor {
+    cash_read: Cell<Option<market_dashboard::CashRead>>,
     day: Option<i64>,
     baseline: Option<MarketDebugCash>,
     reading: Option<std::io::Result<MarketReport>>,
@@ -341,6 +356,8 @@ struct MarketMonitor {
 }
 
 struct MarketReport {
+    physical: Vec<market_dashboard::PhysicalGood>,
+    freight: wwo_map_lab::formal_bootstrap::freight::logistics::FreightIndustryMonitor,
     markets: usize,
     cash: MarketDebugCash,
     credit: CreditReport,
@@ -356,6 +373,7 @@ struct MarketReport {
 struct CreditReport {
     banks: usize,
     balanced: bool,
+    values: [i128; 7],
     rows: [(Words, String); 7],
 }
 
@@ -372,8 +390,10 @@ impl CreditReport {
             (("计算余额", "Calculated balance"), calculated),
             (("银行与信贷净余额", "Banks & credit (net)"), balance),
             (("差额（计算值 - 净余额）", "Difference (calc. - net)"), difference),
-        ].map(|(label, value)| (label, cash_number(value, false)));
-        Self { banks: credit.banks, balanced: difference == 0, rows }
+        ];
+        let values = rows.map(|(_, value)| value);
+        let rows = rows.map(|(label, value)| (label, cash_number(value, false)));
+        Self { banks: credit.banks, balanced: difference == 0, rows, values }
     }
 }
 
@@ -482,6 +502,8 @@ impl MarketReport {
         stops.extend(industry.by_reason.iter().filter(|(r, _)| !primary.contains(r))
             .map(|&(r, count)| (stop_label(r), count)));
         Self {
+            physical: market_dashboard::physical_goods(world, &sample.global, sample.day),
+            freight: world.freight_industry_monitor(),
             markets: sample.markets.len(), cash: sample.cash, net_change: sample.net_change,
             credit: CreditReport::new(&sample.credit, &sample.cash.pools),
             industry, stops, goods: ranked_goods(&sample.global, |id| {
@@ -512,6 +534,18 @@ fn sample_time(minute: i64) -> String {
 fn close_rect(size: [u32; 2]) -> [f32; 4] {
     let [x, y, w, _] = bounds(size);
     [x + w - 46., y + 7., 34., 28.]
+}
+
+fn detail_rect(size: [u32; 2]) -> [f32; 4] {
+    let [x, y, _, h] = close_rect(size);
+    let width = (bounds(size)[2] * 0.17).min(110.);
+    [x - width - 7., y, width, h]
+}
+
+fn balance_rect(size: [u32; 2]) -> [f32; 4] {
+    let [x, y, _, h] = detail_rect(size);
+    let width = (bounds(size)[2] * 0.32).min(220.);
+    [x - width - 7., y, width, h]
 }
 
 fn page_rect(size: [u32; 2], index: usize) -> [f32; 4] {
@@ -561,6 +595,7 @@ pub struct Panel {
     needs: Needs,
     days: Vec<RecordedPopulationDay>,
     pub(crate) chart_cursor: Option<[f64; 2]>,
+    details_open: bool,
     dimension: usize,
     class: usize,
     mobility_open: bool,
@@ -577,7 +612,7 @@ impl Default for Panel {
             input: String::new(), query: "world".into(), scroll: 0, page: Page::Overview,
             place_name: None, revision: None, overview: Overview::default(),
             structure: Structure::default(), needs: Needs::default(), days: Vec::new(),
-            chart_cursor: None,
+            chart_cursor: None, details_open: false,
             dimension: DIMENSIONS.iter().position(|&(key, _)| key == "class").unwrap_or(0),
             class: 0, mobility_open: false, failed: false, max_scroll: Cell::new(0),
             market: MarketMonitor::default(),
@@ -591,7 +626,7 @@ impl Panel {
     }
 
     fn market_sections(&self) -> &'static [(MarketSection, Words)] {
-        if self.observer { &MARKET_SECTIONS } else { &MARKET_SECTIONS[..4] }
+        if self.observer { &MARKET_SECTIONS } else { &MARKET_SECTIONS[..6] }
     }
 
     pub fn population_page(&self) -> Page { self.last_population_page }
@@ -611,6 +646,7 @@ impl Panel {
         }
         if page != Page::Market { self.last_population_page = page; }
         self.page = page;
+        self.details_open = false;
         self.chart_cursor = None;
         self.scroll = 0;
         self.input.clear();
@@ -679,7 +715,7 @@ impl Panel {
                             population.labor_supply(report.account_id, structure, social.as_ref())
                         })
                     }).flatten();
-                    let days = if panel.page == Page::Changes && report.population_total.is_some() {
+                    let days = if matches!(panel.page, Page::Overview | Page::Changes) && report.population_total.is_some() {
                         population.recorded_population_days(report.account_id, clock, 14)
                     } else {
                         Vec::new()
@@ -724,6 +760,7 @@ impl Panel {
         &mut self, report: &PopulationInspection<'_>, social: Option<&SocialDistribution<'_>>,
         needs: Option<&HouseholdNeeds>, labour: Option<&LaborSupply>, market: &MacroEconomy, days: Vec<RecordedPopulationDay>,
     ) {
+        self.frame_size.set(None);
         let city_without_account = report.population_total.is_none() && report.query_id.starts_with("place:");
         self.reported_page = Some(self.page);
         let account = report.account_name.or(report.account_id).map(str::to_owned);
@@ -748,7 +785,7 @@ impl Panel {
                 .map(|structure| Structure::from_report(structure, social, labour, market)).unwrap_or_default();
         }
         if self.page == Page::Needs {
-            self.needs = needs.map(|needs| Needs::from_report(needs, social, market)).unwrap_or_default();
+            self.needs = needs.map(|needs| Needs::from_report(needs, market)).unwrap_or_default();
             self.class = self.class.min(self.needs.classes.len());
         }
         self.days = days;
@@ -756,6 +793,7 @@ impl Panel {
     }
 
     pub fn set_error(&mut self) {
+        self.frame_size.set(None);
         self.reported_page = Some(self.page);
         self.failed = true;
         self.overview = Overview::default();
@@ -775,6 +813,18 @@ impl Panel {
     pub fn contains(&self, size: [u32; 2], point: [f64; 2]) -> bool {
         inside(bounds(size), point)
     }
+
+    pub(crate) fn point_at(&mut self, size: [u32; 2], point: [f64; 2]) {
+        let cursor = self.contains(size, point).then_some(point);
+        if self.chart_cursor != cursor {
+            self.chart_cursor = cursor;
+            // Population charts can be redrawn from their published report
+            // even while the worker owns the live world.
+            if self.page != Page::Market { self.frame_size.set(None); }
+        }
+    }
+
+    pub(crate) fn invalidate_input(&self) { self.frame_size.set(None); }
 
     pub fn close_at(&self, size: [u32; 2], point: [f64; 2]) -> bool {
         inside(close_rect(size), point)
@@ -796,6 +846,13 @@ impl Panel {
     }
 
     pub fn click_control(&mut self, size: [u32; 2], point: [f64; 2]) {
+        if inside(detail_rect(size), point) {
+            self.details_open = !self.details_open;
+            self.scroll = 0;
+            self.max_scroll.set(0);
+            self.frame_size.set(None);
+            return;
+        }
         let [x, y, w, _] = self.body(size);
         if !inside(self.body(size), point) { return; }
         self.frame_size.set(None);
@@ -859,11 +916,15 @@ impl Panel {
         // Only retain this panel's two layers. Never borrow the worker's world
         // or cache the map, clock, other HUD layers or the global market matrix.
         let mut frame = self.frame.borrow_mut();
-        if world.is_some() || self.frame_size.get() != Some(size) {
+        if self.page == Page::Market && world.is_some() || self.frame_size.get() != Some(size) {
             frame.update(|fill, text| self.draw_live(size, skin, fill, text, world));
             self.frame_size.set(Some(size));
         }
         frame.append(background, text);
+        if bounds(size)[2] >= 240. && bounds(size)[3] >= 150. {
+            let mut ui = Surface { skin, fill: background, text, market: self.page == Page::Market };
+            self.draw_balance(&mut ui, balance_rect(size), world);
+        }
     }
 
     fn draw_live(&self, size: [u32; 2], skin: &Skin, background: &mut Mesh, text: &mut Mesh,
@@ -879,10 +940,13 @@ impl Panel {
             "unmapped" | "" => skin.choose("未选地区", "No area selected"),
             name => name,
         };
-        let heading = ui.word(("经济与人口总览", "Economy & Population"));
-        let heading_w = (skin.width(heading, 0) + 14.).min(w - 65.);
+        let heading = ui.word(("世界运行总控台", "World dashboard"));
+        let title_space = (balance_rect(size)[0] - x - 18.).max(0.);
+        let heading_w = (skin.width(heading, 0) + 14.).min(title_space);
         ui.market_note(heading, [x + 13., y + 11., heading_w, 19.], palette().gold);
         crate::skin1900::close(ui.fill, close_rect(size), true);
+        ui.button(if self.details_open { ("收起明细", "Hide details") } else { ("展开明细", "Details") },
+            detail_rect(size), self.details_open);
         if self.page != Page::Market && self.reported_page.is_some() {
             let scope;
             let title = if self.overview.relation == "containing_population_account" {
@@ -891,7 +955,7 @@ impl Panel {
                 scope = format!("{} {}  ·  {}", skin.choose("上级统计范围", "Parent scope"), account, title);
                 &scope
             } else { title };
-            ui.text(title, [x + 13. + heading_w, y + 11., w - 65. - heading_w, 19.], palette().ivory);
+            ui.text(title, [x + 13. + heading_w, y + 11., title_space - heading_w, 19.], palette().ivory);
         }
         for (index, &(page, label)) in PAGES.iter().enumerate() {
             ui.button(label, page_rect(size, index), page == self.page);
@@ -954,17 +1018,24 @@ impl Panel {
                 return;
             }
         };
-        let diff = data.cash.conservation_difference;
         let scope = format!("{} {}  ·  {}", data.markets, ui.word(("国内市场", "domestic")), sample_time(data.cash.minute));
-        let balance = format!("{} {}", ui.word(("现金差额（法郎）", "Cash difference (Fr)")), cash_number(diff, false));
+        let summary = format!("{} {}  ·  {} {}  ·  {} {}", ui.word(("商品","Goods")), data.global.len(),
+            ui.word(("开工","Active")), data.industry.operating, ui.word(("停工","Stopped")), data.industry.stopped);
         ui.fill.rect(x, y + 30., w, 26., palette().shade);
-        ui.text(&balance, [x + 5., y + 34., w * 0.52, 20.], if diff == 0 { BALANCED } else { ALERT });
+        ui.market_note(&summary, [x + 5., y + 34., w * 0.51, 20.], palette().gold);
         ui.right(&scope, [x + w * 0.52, y + 34., w * 0.48 - 7., 20.], palette().muted);
         if h < 81. { return; }
         let note = [x + 3., y + 60., w - 6., 20.];
         let table = [x, y + 83., w, (h - 83.).max(0.)];
         let skin = ui.skin;
+        if !self.details_open && !matches!(self.market.section,MarketSection::Goods) {
+            self.draw_market_dashboard(ui, [x,y,w,h], data, world);
+            return;
+        }
         match self.market.section {
+            MarketSection::Physical | MarketSection::Freight => {
+                self.draw_market_dashboard(ui, [x,y,w,h], data, world);
+            }
             MarketSection::Domestic | MarketSection::Local | MarketSection::Goods if world.is_none() => {
                 ui.label(("正在更新行情", "Updating quotes"), note, palette().muted);
             }
@@ -1081,7 +1152,7 @@ impl Panel {
         if !present {
             let mut top = y + 80.;
             if let Some((population, date)) = &data.dated {
-                ui.pair(("历史人口 · 未分配", "Dated population · unallocated"), &number(*population), [x, top, w, 24.]);
+                ui.pair(("历史人口", "Historical population"), &number(*population), [x, top, w, 24.]);
                 top += 25.;
                 ui.pair(("统计日期", "Census date"), date, [x, top, w, 24.]);
                 top += 25.;
@@ -1090,6 +1161,10 @@ impl Panel {
                 ui.label(("所属统计账户", "Containing statistical account"), [x + 4., top, w - 8., 19.], palette().muted);
                 ui.text(account, [x + 4., top + 22., w - 8., 20.], palette().ivory);
             }
+            return;
+        }
+        if !self.details_open && !self.days.is_empty() {
+            population_chart::draw_trends(ui, [x,y+74.,w,(h-74.).max(0.)], &self.days, self.chart_cursor);
             return;
         }
         let half = w / 2.;
@@ -1116,152 +1191,6 @@ impl Panel {
         }
     }
 
-    fn draw_structure(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4]) {
-        for (i, &(_, label)) in DIMENSIONS.iter().enumerate() {
-            ui.button(label, dimension_rect(x, y, w, i), self.dimension == i);
-        }
-        let start = structure_start(y);
-        let Some(total) = self.overview.current else {
-            self.max_scroll.set(0);
-            ui.label(("当地人口未分配", "Local population unallocated"), [x, start, w, 22.], palette().muted);
-            return;
-        };
-        let skin = ui.skin;
-        if DIMENSIONS[self.dimension].0 == "labour" {
-            let headers = [("类别", "Category"), ("人数", "People"), ("年工时", "Hours/year"),
-                ("产能 / 自用", "Capacity / own use")];
-            let count = |value: Option<u64>| value.map_or_else(|| "—".into(), |v| compact(v as f64, skin, 0));
-            let rows = self.structure.labour.iter().map(|row| vec![
-                if row.item.is_empty() { skin.choose(row.label.0, row.label.1).into() } else { row.item.clone() },
-                count(row.people),
-                count(row.hours),
-                row.output.as_ref().map_or_else(String::new, |output| output.display(skin)),
-            ]);
-            self.table(ui, [x, start, w, (y + h - start).max(0.)], &headers,
-                &[0.27, 0.16, 0.19, 0.38], self.structure.labour.len(), rows);
-            return;
-        }
-        let chart = if self.dimension == 0 { (h - 180.).clamp(72., 150.) }
-            else { (h - 180.).clamp(116., 158.).min((y + h - start).max(0.)) };
-        let table_y = start + chart + 6.;
-        let table_h = (y + h - table_y).max(0.);
-        if self.dimension == 0 {
-            self.draw_pyramid(ui, [x, start, w, chart]);
-            let widths = [0.18, 0.205, 0.205, 0.205, 0.205];
-            let headers = [("年龄", "Age"), ("男性", "Male"), ("女性", "Female"),
-                ("未知性别", "Sex unknown"), ("人口比例", "Share")];
-            let rows = std::iter::once((skin.choose("年龄未分组", "Unclassified age"), &self.structure.age_unassigned))
-                .chain(self.structure.age.iter().map(|(label, counts)| (label.as_str(), counts)))
-                .map(|(label, counts)| vec![label.into(), number(counts[0]), number(counts[1]),
-                    number(counts[2]), share(counts.iter().sum(), total)]);
-            self.table(ui, [x, table_y, w, table_h], &headers, &widths, self.structure.age.len() + 1, rows);
-        } else if let Some(distribution) = self.structure.by_dimension.get(DIMENSIONS[self.dimension].0) {
-            population_chart::draw_pie(ui, [x, start, w, chart], distribution, total);
-            let headers = [("类别", "Category"), ("人数", "Residents"), ("比例", "Share")];
-            let widths = [0.58, 0.25, 0.17];
-            let groups = &distribution.groups;
-            let rows = groups.iter().map(|group| vec![group.label(skin).into(), number(group.count), share(group.count, total)]);
-            self.table(ui, [x, table_y, w, table_h], &headers, &widths, groups.len(), rows);
-        }
-    }
-
-    fn draw_pyramid(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4]) {
-        ui.fill.rect(x, y, w, h, palette().shade);
-        let axis = x + w / 2.;
-        let pad = 28.;
-        let bar = (w / 2. - pad).max(0.);
-        let max = self.structure.pyramid_max;
-        ui.label(("男性", "Male"), [x + 11., y + 3., 75., 16.], TEAL);
-        ui.right(ui.word(("女性", "Female")), [x + w - 85., y + 3., 72., 16.], GOLD);
-        if max == 0 {
-            ui.center(ui.word(("没有年龄与性别联合数据", "No joint age and sex data")), [x, y + h / 2. - 9., w, 20.], palette().muted);
-            return;
-        }
-        let label = if self.structure.age.len() > PYRAMID_ROWS {
-            ("人数最多的六个年龄组", "Six largest age groups")
-        } else {
-            ("年龄组", "Age groups")
-        };
-        ui.center(ui.word(label), [x, y + 3., w, 16.], palette().muted);
-        let span = ((h - 26.) / self.structure.pyramid.len() as f32).min(30.);
-        for (i, &index) in self.structure.pyramid.iter().rev().enumerate() {
-            let (label, values) = &self.structure.age[index];
-            let top = y + 23. + i as f32 * span;
-            let width = |value| bar * value as f32 / max as f32;
-            ui.fill.rect(axis - pad - width(values[0]), top, width(values[0]), (span - 2.).max(1.), TEAL);
-            ui.fill.rect(axis + pad, top, width(values[1]), (span - 2.).max(1.), GOLD);
-            ui.center(label, [axis - pad, top - 2., 2. * pad, span], palette().muted);
-        }
-    }
-
-    fn draw_needs(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4]) {
-        let classes = &self.needs.classes;
-        let group = self.class.checked_sub(1).and_then(|i| classes.get(i));
-        let filter = group.map_or(ui.word(("全部人口", "All residents")), |group| group.label(ui.skin));
-        ui.fill.rect(x, y, w, 28., palette().shade);
-        ui.label(("阶层", "Class"), [x + 7., y + 3., 65., 20.], palette().muted);
-        ui.text(filter, [x + 72., y + 3., w - 220., 20.], palette().ivory);
-        if let Some(group) = group {
-            ui.right(&compact(group.count as f64, ui.skin, 0), [x + w - 149., y + 3., 77., 20.], palette().muted);
-        }
-        if !classes.is_empty() {
-            ui.button(("‹", "‹"), [x + w - 63., y, 30., 28.], false);
-            ui.button(("›", "›"), [x + w - 30., y, 30., 28.], false);
-        }
-        let rows = if let Some(group) = group {
-            self.needs.by_class.get(&group.name).map(Vec::as_slice)
-        } else {
-            Some(self.needs.rows.as_slice())
-        };
-        let Some(rows) = rows.filter(|rows| !rows.is_empty()) else {
-            let note = if self.overview.current.is_none() { ("当地人口未分配", "Local population unallocated") }
-                else { ("暂无需求资料", "No needs data") };
-            ui.label(note, [x + 2., y + 33., w - 4., 22.], palette().muted);
-            return;
-        };
-        let headers = [("商品或服务", "Good or service"), ("人均需求", "Per person"),
-            ("总需求", "Total need"), ("实际消费", "Actual use"), ("满足率", "Fulfilled")];
-        let widths = [0.245, 0.218, 0.247, 0.166, 0.124];
-        let skin = ui.skin;
-        let values = rows.iter().map(|need| {
-            let individual = (need.eligible != 0).then(|| need.quantity / need.eligible as f64);
-            vec![need.service.map_or(need.label.as_str(), |label| skin.choose(label.0, label.1)).into(),
-                quantity(individual, &need.unit, need.period, true, skin),
-                quantity(Some(need.quantity), &need.unit, need.period, false, skin),
-                "—".into(), "—".into()]
-        });
-        self.table(ui, [x, y + 34., w, (h - 34.).max(0.)], &headers, &widths, rows.len(), values);
-    }
-
-    fn draw_changes(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4]) {
-        let button = population_chart::mobility_button([x, y, w, h]);
-        population_chart::draw_trends(ui, [x, y, w, button[1] - y - 5.], &self.days, self.chart_cursor);
-        self.max_scroll.set(0);
-        if button[1] + button[3] > y + h { return; }
-        ui.button(if self.mobility_open { ("−  阶层流动", "−  Class mobility") }
-            else { ("+  阶层流动", "+  Class mobility") }, button, false);
-        let mut top = button[1] + 33.;
-        if self.mobility_open && top + 52. <= y + h {
-            let headers = [("原阶层", "From class"), ("新阶层", "To class"), ("人数", "Residents")];
-            ui.row(&headers.map(|label| ui.word(label).to_owned()), &[0.38, 0.38, 0.24], [x, top, w, 23.], true);
-            top += 24.;
-            ui.label(("暂无流动记录", "No mobility records"), [x + 7., top, w - 14., 23.], palette().muted);
-            top += 28.;
-        }
-        if top + 20. > y + h { return; }
-        ui.label(("人口变动记录  ·  — 表示无数据", "Population changes  ·  — unavailable"),
-            [x + 4., top, w - 8., 20.], palette().muted);
-        top += 23.;
-        let headers = [("日期", "Date"), ("出生", "Births"), ("死亡", "Deaths"), ("迁入", "In"),
-            ("迁出", "Out"), ("记录净变", "Recorded net")];
-        let widths = [0.20, 0.16, 0.16, 0.16, 0.16, 0.16];
-        let rows = self.days.iter().rev().map(|day| {
-            vec![short_date(day), event_count(day.births, day.journal_covers_day), event_count(day.deaths, day.journal_covers_day),
-                event_count(day.immigration, day.journal_covers_day), event_count(day.emigration, day.journal_covers_day),
-                if day.journal_covers_day { format!("{:+}", day.net()) } else { "—".into() }]
-        });
-        self.table(ui, [x, top, w, (y + h - top).max(0.)], &headers, &widths, self.days.len(), rows);
-    }
 
     fn table<const N: usize>(
         &self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4],
@@ -1284,6 +1213,35 @@ impl Panel {
             ui.fill.rect(x + w - 4., y + ROW_H, 3., track, palette().line);
             ui.fill.rect(x + w - 4., y + ROW_H + (track - thumb) * first as f32 / limit as f32, 3., thumb, palette().gold);
         }
+    }
+}
+
+fn tooltip(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], anchor: [f64; 2], lines: &[String]) {
+    if w < 40. || h < 26. || lines.is_empty() { return; }
+    let width = (lines.iter().map(|s| ui.skin.width(s, 0)).fold(80_f32, f32::max) + 26.).min(w);
+    let line = 23_f32.min((h - 10.) / lines.len() as f32);
+    let height = (line * lines.len() as f32 + 10.).min(h);
+    let [px, py] = anchor.map(|v| v as f32);
+    let left = if px + width + 13. < x + w { px + 13. } else { px - width - 13. };
+    let left = left.clamp(x, x + (w - width));
+    let top = (py - height * 0.5).clamp(y, y + (h - height));
+    // The HUD paints all glyphs after all fills. Cull only glyphs behind
+    // this callout in the panel's private text layer.
+    for glyph in ui.text.vertices.chunks_exact_mut(4) {
+        if glyph.iter().all(|v| v.position[0] < left) || glyph.iter().all(|v| v.position[0] > left + width)
+            || glyph.iter().all(|v| v.position[1] < top) || glyph.iter().all(|v| v.position[1] > top + height) {
+            continue;
+        }
+        for v in glyph { v.color[3] = 0; }
+    }
+    let theme = palette();
+    ui.fill.rect(left, top, width, height, theme.gold);
+    ui.fill.rect(left + 1., top + 1., width - 2., height - 2., [23, 32, 37, 255]);
+    for (i, text) in lines.iter().enumerate() {
+        let scale = ((width - 21.) / ui.skin.width(text, 0).max(1.)).min(line / 22.).min(1.);
+        ui.skin.text_scaled(ui.text, text, 0,
+            [left + 10., top + 5. + i as f32 * line, width - 20.],
+            if i == 0 { GOLD } else { [241, 237, 218, 255] }, scale, false);
     }
 }
 
@@ -1368,12 +1326,18 @@ fn inside([x, y, w, h]: [f32; 4], [px, py]: [f64; 2]) -> bool {
 }
 
 fn dimension_rect(x: f32, y: f32, w: f32, index: usize) -> [f32; 4] {
-    let width = w / 5.;
-    [x + (index % 5) as f32 * width, y + (index / 5) as f32 * 25., width - 3., 23.]
+    let cols = if w >= 850. { DIMENSIONS.len() } else { 6 };
+    let width = w / cols as f32;
+    [x + (index % cols) as f32 * width, y + (index / cols) as f32 * 27., width - 3., 25.]
 }
 
+#[cfg(test)]
 fn structure_start(y: f32) -> f32 {
-    let [_, top, _, height] = dimension_rect(0., y, 0., DIMENSIONS.len() - 1);
+    structure_top(y, 0.)
+}
+
+fn structure_top(y: f32, w: f32) -> f32 {
+    let [_, top, _, height] = dimension_rect(0., y, w, DIMENSIONS.len() - 1);
     top + height + 6.
 }
 

@@ -506,6 +506,9 @@ pub struct Operations {
     visible: BTreeSet<u64>,
     events: BTreeSet<(i64, u64)>,
     freight_movement_revision: u64,
+    // Runtime observation only. A mid-day restore cannot reconstruct that day's arrivals.
+    observing_since: i64,
+    freight_arrivals: [(i64, u64); 2],
     freight_booking_revision: u64,
     now: i64,
 }
@@ -573,7 +576,8 @@ impl Operations {
             let pool = berth_pools.get_mut(key).expect("bound port berth pool");
             pool.slots = pool.slots.checked_add(extra).ok_or_else(|| invalid("存档港口泊位数超限。"))?;
         }
-        let mut operations = Self { steam, berth_edges, berth_pools, aboard: vec![[0; 4]; network.segments.len()], calendars: (0..network.segments.len()).map(|_| CapacityCalendar::default()).collect(), network, freight_technology: Vec::new(), state, incoming, trade_events: BTreeSet::new(), bulk_routes: Default::default(), bulk_trees: BTreeMap::new(), merchant_trees: BTreeMap::new(), fleet_limits: Vec::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, freight_booking_revision: 0, now };
+        let mut operations = Self { observing_since: now, freight_arrivals: [(-1, 0); 2],
+            steam, berth_edges, berth_pools, aboard: vec![[0; 4]; network.segments.len()], calendars: (0..network.segments.len()).map(|_| CapacityCalendar::default()).collect(), network, freight_technology: Vec::new(), state, incoming, trade_events: BTreeSet::new(), bulk_routes: Default::default(), bulk_trees: BTreeMap::new(), merchant_trees: BTreeMap::new(), fleet_limits: Vec::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, freight_booking_revision: 0, now };
         operations.restore_fleet(now)?;
         if operations.state.next_id == 0 {
             return Err(invalid("运输预约编号无效。"));
@@ -1376,6 +1380,14 @@ impl Operations {
                             .contains(&leg.segment_id));
                     r.status = if r.leg == r.plan.windows.len() { Status::Arrived }
                         else if r.stop_at_next || blocked_next { Status::Held } else { Status::Scheduled };
+                    if r.freight && r.status == Status::Arrived {
+                        // (midnight, midnight] matches the closing settlement. Transfers
+                        // and interrupted return voyages never reach this branch.
+                        let day = (at - 1).div_euclid(MINUTES_PER_DAY);
+                        let bucket = &mut self.freight_arrivals[day.rem_euclid(2) as usize];
+                        if bucket.0 != day { *bucket = (day, 0); }
+                        bucket.1 += u64::from(r.plan.load_units());
+                    }
                     r.stop_at_next = false;
                     if r.traffic == Traffic::Trade && matches!(r.status, Status::Held | Status::Arrived) { self.trade_events.insert(id); }
                     // Prior legs were released on their own arrival. Only
@@ -1413,6 +1425,13 @@ impl Operations {
             }
         }
         self.advance_access(now);
+    }
+
+    pub(crate) fn previous_day_freight_arrivals(&self) -> Option<u64> {
+        let day = self.now.div_euclid(MINUTES_PER_DAY) - 1;
+        if self.observing_since > day * MINUTES_PER_DAY { return None; }
+        let (recorded, slots) = self.freight_arrivals[day.rem_euclid(2) as usize];
+        Some(if recorded == day { slots } else { 0 })
     }
 
     pub(crate) fn trade_event_pending(&self) -> bool { !self.trade_events.is_empty() }
@@ -1542,6 +1561,27 @@ impl Operations {
         let r = self.state.reservations.get(&id)?;
         let window = r.plan.windows.get(r.leg)?;
         (r.freight && r.status.aboard()).then_some(window.ends - window.starts)
+    }
+
+    pub(crate) fn queued_cargo_ports(&self) -> BTreeSet<&str> {
+        let mut ports = BTreeSet::new();
+        for r in self.state.reservations.values() {
+            // Scheduled means the preceding leg has actually finished. A later
+            // transfer in the itinerary is not yet a load waiting on the quay.
+            if !r.freight || r.status != Status::Scheduled || r.plan.departure > self.now
+                || r.plan.windows[r.leg].starts <= self.now { continue; }
+            let leg = &r.plan.route.legs[r.leg];
+            if !self.network.node(&leg.from).is_some_and(|n| n.kind == super::NodeKind::Port)
+                || !self.network.availability(&leg.segment_id).is_some_and(|a| a.open)
+                || self.network.blocked_for_trip(r.plan.naval_origin(), &r.plan.route.to)
+                    .contains(&leg.segment_id) { continue; }
+            let berth_full = r.plan.service_limits && self.berth_pool_busy(&leg.segment_id);
+            let capacity_full = self.service_capacity(&leg.segment_id, &leg.from)
+                .is_some_and(|capacity| capacity.line_used > 0
+                    && !capacity.admits(r.plan.load, r.traffic, r.plan.service_limits));
+            if berth_full || capacity_full { ports.insert(leg.from.as_str()); }
+        }
+        ports
     }
 
     pub(crate) fn reserved_legs(&self, segment: &str) -> impl Iterator<Item = ReservedLeg<'_>> {

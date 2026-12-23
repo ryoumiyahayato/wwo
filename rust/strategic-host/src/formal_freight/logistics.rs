@@ -17,6 +17,16 @@ pub struct LogisticsQuery<'a> {
     pub good: Option<&'a str>,
 }
 
+/// Global diagnostics only. Node sets are live, arrivals cover the last
+/// complete day, filings are open cases and acquisitions are completed sales.
+pub struct FreightIndustryMonitor {
+    pub arrived_slots: Option<u64>,
+    pub congested_nodes: Vec<String>,
+    pub blocked_nodes: Vec<String>,
+    pub bankruptcies: usize,
+    pub acquisitions: usize,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct LogisticsMapSnapshot {
     /// Deterministic token over the visible projection only.
@@ -451,6 +461,36 @@ impl InitialWorld {
             return Err(DenyReason::InvalidRoute);
         }
         Ok(())
+    }
+
+    pub fn freight_industry_monitor(&self) -> FreightIndustryMonitor {
+        let network = self.transport.network();
+        let targets: BTreeSet<_> = self.naval_fleets().values()
+            .filter_map(|fleet| fleet.blockade_target.as_deref()).collect();
+        let mut blocked = BTreeSet::new();
+        for segment in network.segments() {
+            let endpoints = [segment.from.as_str(), segment.to.as_str()];
+            if network.availability(&segment.id).is_some_and(|state|
+                state.cause == Some(crate::transport::InterruptionCause::Blockade))
+                || (segment.mode == TransportMode::Shipping && targets.iter()
+                    .any(|government| !network.sea_access_for(government, &segment.id)))
+            {
+                blocked.extend(endpoints);
+            }
+        }
+        // Auction sales move the resolved case out of private credit.
+        let mut bankruptcies = 0;
+        let mut acquisitions = self.auctions().sales().count();
+        for case in self.private_credit().bankruptcies() {
+            if case.resolved_day.is_none() { bankruptcies += 1; }
+            else if case.acquirer.is_some() { acquisitions += 1; }
+        }
+        FreightIndustryMonitor {
+            arrived_slots: self.transport.previous_day_freight_arrivals(),
+            congested_nodes: self.transport.queued_cargo_ports().into_iter().map(str::to_owned).collect(),
+            blocked_nodes: blocked.into_iter().map(str::to_owned).collect(),
+            bankruptcies, acquisitions,
+        }
     }
 
     pub fn logistics_map_snapshot(&self, scope: ViewerScope<'_>, query: LogisticsQuery<'_>)

@@ -1,0 +1,354 @@
+//! Published market diagnostics. Quantities always retain their catalogue unit.
+use super::*;
+use std::f32::consts::{FRAC_PI_2,TAU};
+use wwo_map_lab::formal_macro::TradeBar;
+
+#[derive(Clone,Copy)]
+pub(super) struct CashRead {
+    minute:i64,
+    position:(usize,usize,usize,i64,i64),
+    difference:i128,
+}
+
+pub(super) struct PhysicalGood {
+    name:[String;2],
+    unit:String,
+    volume:Option<f64>,
+    amount:Option<f64>,
+    previous:Option<f64>,
+    loss:Option<f64>,
+}
+
+pub(super) fn physical_goods(world:&InitialWorld, global:&BTreeMap<String,MarketDebugQuote>, day:i64) -> Vec<PhysicalGood> {
+    let economy=world.macro_economy();
+    let trades=economy.global_trade_day(day);
+    let previous=economy.global_trade_day(day-1);
+    let mut losses=BTreeMap::<&str,f64>::new();
+    let mut complete=day>0;
+    for (id,_,_) in world.observer_local_markets() {
+        let Some(store)=economy.warehouse(id) else { complete=false; break; };
+        for (good,units) in &store.last_day.lost_units {
+            *losses.entry(good.as_str()).or_default()+=units;
+        }
+    }
+    // An empty recorded session has zero flow. Absent tape or legacy
+    // multi-price bars without turnover cannot support an amount.
+    let amount=|row:&Option<TradeBar>| match row {
+        Some(trade)=>trade.turnover_centimes().map(|c|c/100.),
+        None=>Some(0.),
+    };
+    global.keys().map(|id| {
+        let (label,_,unit)=economy.commodity_info(id).unwrap_or((id,"",""));
+        let row=trades.as_ref().and_then(|book|book.get(id));
+        PhysicalGood {
+            name:[market_name(id,label,false),market_name(id,label,true)],
+            unit:unit.to_owned(),
+            volume:row.map(|trade|trade.map_or(0.,|fill|fill.volume)),
+            amount:row.and_then(amount),
+            previous:previous.as_ref().and_then(|book|book.get(id)).and_then(amount),
+            loss:complete.then(||losses.get(id.as_str()).copied().unwrap_or(0.)),
+        }
+    }).collect()
+}
+
+fn value(v:Option<f64>) -> String {
+    v.map_or_else(||"—".into(),|v|v.to_string())
+}
+
+fn pct(value:f64,total:f64)->String {
+    if total>0. {format!("{:.4}%",value/total*100.)} else {"—".into()}
+}
+
+fn cards(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[(Words,String,Color)]) {
+    let stride=w/rows.len() as f32;
+    for (i,(label,value,ink)) in rows.iter().enumerate() {
+        let left=x+i as f32*stride;
+        ui.fill.rect(left,y,stride-3.,h,palette().shade);
+        ui.fill.rect(left,y,3.,h,*ink);
+        ui.market_note(ui.word(*label),[left+8.,y+3.,stride-15.,19.],palette().muted);
+        ui.market_note(value,[left+8.,y+h-23.,stride-15.,20.],*ink);
+    }
+}
+
+struct Bar {
+    name:String,
+    metric:f64,
+    label:String,
+    color:Color,
+    detail:Vec<String>,
+}
+
+const INKS:[Color;6]=[TEAL,GOLD,BLUE,[211,137,157,255],[168,147,219,255],BALANCED];
+
+// Use the same row height and origin as the detail table. Clicking a
+// market or ranked product resolves to the same row in either presentation.
+fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>,pie:bool) {
+    if h<10. || rows.is_empty() { return; }
+    let total=rows.iter().map(|row|row.metric).sum::<f64>();
+    let signed=rows.iter().any(|row|row.metric<0.);
+    let max=rows.iter().map(|row|row.metric.abs()).fold(0.,f64::max);
+    let mut left=x;
+    let mut hot=None;
+    if pie && !signed && total>0. {
+        let radius=(h*0.46).min(w*0.19);
+        let center=[x+radius+7.,y+h*0.5];
+        left=center[0]+radius+16.;
+        let hover=cursor.and_then(|[px,py]| {
+            let dx=px as f32-center[0];
+            let dy=py as f32-center[1];
+            (dx.hypot(dy)<=radius).then(||(dy.atan2(dx)+FRAC_PI_2).rem_euclid(TAU))
+        });
+        let mut start=0.;
+        for (i,row) in rows.iter().enumerate() {
+            if row.metric<=0. {continue;}
+            let end=start+TAU*(row.metric/total) as f32;
+            let hit=hover.is_some_and(|v|v>=start && v<end);
+            if hit {hot=Some(i);}
+            let r=radius+if hit {3.} else {0.};
+            let n=((end-start)*22.).ceil().max(1.) as usize;
+            let mut points=Vec::with_capacity(n+2);
+            points.push(center);
+            for k in 0..=n {
+                let a=start+(end-start)*k as f32/n as f32;
+                points.push([center[0]+r*a.sin(),center[1]-r*a.cos()]);
+            }
+            ui.fill.shape(&points,row.color);
+            start=end;
+        }
+    }
+    let width=x+w-left;
+    let row_h=if pie {(h/rows.len() as f32).min(42.)} else {(h/rows.len() as f32).min(ROW_H)};
+    let top=if pie {y+(h-row_h*rows.len() as f32)*0.5} else {y};
+    for (i,row) in rows.iter().enumerate() {
+        let y=top+i as f32*row_h;
+        let rect=[left,y,width,row_h-1.];
+        if cursor.is_some_and(|p|inside(rect,p)) {hot=Some(i);}
+        ui.fill.rect(left,y,width,row_h-1.,if hot==Some(i){palette().raised}else{palette().shade});
+        ui.fill.rect(left,y,3.,row_h-1.,row.color);
+        let start=left+width*0.35;
+        let extent=width*0.38;
+        let origin=if signed {start+extent*0.5} else {start};
+        let amount=if max>0. {(row.metric.abs()/max) as f32*extent*if signed {0.5}else{1.}} else {0.};
+        ui.fill.rect(start,y+row_h*0.4,extent,5.,palette().line);
+        if amount>0. {
+            ui.fill.rect(if row.metric<0. {origin-amount}else{origin},y+row_h*0.4-2.,amount,9.,row.color);
+        }
+        let y=y+(row_h-18.)*0.5;
+        ui.market_note(&row.name,[left+7.,y,width*0.35-10.,19.],palette().ivory);
+        ui.market_note(&row.label,[left+width*0.74,y,width*0.26-4.,19.],row.color);
+    }
+    if let (Some(i),Some(p))=(hot,cursor) { tooltip(ui,[x,y,w,h],p,&rows[i].detail); }
+}
+
+impl Panel {
+    pub(super) fn draw_balance(&self,ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],world:Option<&InitialWorld>) {
+        if let Some(world)=world {
+            let ledger=world.ledger();
+            let minute=world.clock().snapshot().total_minutes;
+            let position=ledger.cash_book_position();
+            if self.market.cash_read.get().is_none_or(|old|old.minute!=minute || old.position!=position) {
+                self.market.cash_read.set(Some(CashRead{minute,position,difference:ledger.cash_difference_centimes()}));
+            }
+        }
+        let difference=self.market.cash_read.get().map(|read|read.difference).filter(|&d|world.is_some() || d!=0);
+        let (label,ink,background)=match difference {
+            None=>(ui.word(("现金待核","Checking cash")),MUTED,palette().shade),
+            Some(0)=>(ui.word(("现金守恒","Cash balanced")),BALANCED,[14,61,43,255]),
+            Some(_)=>(ui.word(("现金告警","Cash alert")),[255,222,205,255],[155,24,28,255]),
+        };
+        ui.fill.rect(x,y,w,h,background);
+        let light=if difference.is_some_and(|v|v!=0) {[255,82,70,255]} else {ink};
+        let points:[[f32;2];20]=std::array::from_fn(|i| {
+            let a=TAU*i as f32/20.;
+            [x+13.+6.*a.cos(),y+h*0.5+6.*a.sin()]
+        });
+        ui.fill.shape(&points,light);
+        let prefix=if world.is_none() && difference.is_some() {ui.word(("上次 ","Last "))} else {""};
+        let amount=difference.map_or_else(String::new,|d|format!(" {} Fr",cash_number(d,false)));
+        ui.market_note(&format!("{prefix}{label}{amount}"),[x+23.,y+(h-18.)*0.5,w-28.,18.],ink);
+    }
+
+    pub(super) fn draw_market_dashboard(&self,ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],data:&MarketReport,world:Option<&InitialWorld>) {
+        let heading=[x+3.,y+60.,w-6.,20.];
+        let table=[x,y+83.,w,h-83.];
+        let chart=[x,y+83.,w,h-83.];
+        let skin=ui.skin;
+        let en=skin.english();
+        let cursor=self.chart_cursor;
+        let range=|count:usize| {
+            let visible=((h-83.-ROW_H)/ROW_H).floor().max(0.) as usize;
+            let limit=count.saturating_sub(visible);
+            self.max_scroll.set(limit);
+            let first=self.scroll.min(limit);
+            first..(first+visible).min(count)
+        };
+        let list=[x,y+83.+ROW_H,w,h-83.-ROW_H];
+        match self.market.section {
+            MarketSection::Cash=>{
+                let names=[("居民","Residents"),("私营企业","Private firms"),("银行与信贷净额","Banks, net"),
+                    ("国库及公企","Treasury and public firms"),("生产者清算","Producer clearing"),("贸易与承运","Trade and carriers")];
+                let values=cash_values(data.cash.pools);
+                let delta=data.net_change.map(cash_values);
+                let since=self.market.baseline.map_or_else(||"—".to_string(),|s|sample_time(s.minute));
+                ui.market_note(&format!("{} {} Fr     ·     {} {since}",ui.word(("全球净现金","World cash")),cash_number(values[6],false),
+                    ui.word(("变动基准","Change since"))),heading,palette().gold);
+                let rows:Vec<_>=names.iter().enumerate().map(|(i,&key)| {
+                    let name=ui.word(key).to_string();
+                    let change=delta.map_or_else(||"—".into(),|d|cash_number(d[i],true));
+                    let amount=cash_number(values[i],false);
+                    let share=pct(values[i] as f64,values[6] as f64);
+                    Bar{name:name.clone(),metric:values[i] as f64,label:share.clone(),color:INKS[i],
+                        detail:vec![name,format!("{amount} Fr   ·   {share}"),format!("{} {change} Fr",ui.word(("净变动","Change")))]}
+                }).collect();
+                bars(ui,chart,&rows,cursor,true);
+            }
+            MarketSection::Credit=>{
+                let c=&data.credit;
+                ui.market_note(&format!("{} {}    ·    {} {} Fr",ui.word(("商业银行","Banks")),c.banks,
+                    ui.word(("信贷差额","Reconciliation")),c.rows[6].1),heading,if c.balanced {BALANCED}else{ALERT});
+                let rows:Vec<_>=c.rows.iter().enumerate().map(|(i,(key,amount))| {
+                    let name=ui.word(*key).to_string();
+                    Bar{name:name.clone(),metric:c.values[i] as f64,label:compact(c.values[i] as f64/100.,skin,2),
+                        color:if i==6 && !c.balanced {ALERT}else{INKS[i%6]},detail:vec![name,format!("{amount} Fr")]}
+                }).collect();
+                let row_h=(chart[3]/rows.len() as f32).clamp(1.,ROW_H);
+                let start=chart[1]+(chart[3]-row_h*rows.len() as f32)*0.5;
+                bars(ui,[x,start,w,chart[3]],&rows,cursor,false);
+            }
+            MarketSection::Industry=>{
+                let f=&data.freight;
+                let ind=&data.industry;
+                let total=ind.operating+ind.stopped;
+                let strike=ind.by_reason.iter().find(|(reason,_)|*reason==StopReason::Strike).map_or(0,|v|v.1);
+                cards(ui,[x,y+60.,w,50.],&[
+                    (("开工率","Operating"),share(ind.operating as u64,total as u64),TEAL),
+                    (("罢工停产","On strike"),strike.to_string(),ALERT),
+                    (("未结破产案","Open insolvencies"),f.bankruptcies.to_string(),GOLD),
+                    (("已完成并购","Acquisitions"),f.acquisitions.to_string(),BLUE)]);
+                let mut rows=Vec::new();
+                for (key,n,color) in [(("开工","Operating"),ind.operating,TEAL),(("停产","Stopped"),ind.stopped,ALERT)] {
+                    let name=ui.word(key).to_string();
+                    let percent=share(n as u64,total as u64);
+                    rows.push(Bar{name:name.clone(),metric:n as f64,label:number(n as u64),color,
+                        detail:vec![name,format!("{n} / {total}   ·   {percent}")]});
+                }
+                bars(ui,[x,y+116.,w,h-116.],&rows,cursor,true);
+            }
+            MarketSection::Physical=>{
+                let goods=&data.physical;
+                let sum:Option<f64>=goods.iter().map(|g|g.amount).sum();
+                let amount=sum.map_or_else(||"—".into(),|v|format!("{v:.2}"));
+                ui.market_note(&format!("{} {} Fr   ·   {} {}",ui.word(("全球日成交额","Daily turnover")),amount,goods.len(),
+                    ui.word(("种商品 · 悬停查成交量和仓损 · 点击看行情","goods · Hover for volume and loss · Click for quotes"))),heading,palette().gold);
+                if self.details_open {
+                    let rows=goods.iter().map(|g|vec![g.name[en as usize].clone(),g.unit.clone(),
+                        value(g.volume),value(g.amount),value(g.loss),value(g.amount.zip(g.previous).map(|(a,b)|a-b))]);
+                    self.table(ui,table,&[("商品","Good"),("单位","Unit"),("日成交量","Volume"),("日成交额 Fr","Value Fr"),
+                        ("仓储损耗","Storage loss"),("日变动 Fr","Change Fr")],&[0.19,0.11,0.17,0.20,0.16,0.17],goods.len(),rows);
+                    return;
+                }
+                if goods.is_empty() || table[3]<55. {return;}
+                let step=w/goods.len() as f32;
+                let high=goods.iter().filter_map(|g|g.amount).fold(0.,f64::max);
+                let plot=[x,y+83.,w,h-112.];
+                let hot=cursor.filter(|&p|inside(plot,p)).map(|p|((p[0] as f32-x)/step) as usize);
+                ui.fill.rect(x,plot[1],w,plot[3],palette().shade);
+                for (i,g) in goods.iter().enumerate() {
+                    let left=x+i as f32*step;
+                    if hot==Some(i) {ui.fill.rect(left,plot[1],step,plot[3],palette().raised);}
+                    if let Some(v)=g.amount {
+                        let bar=if high>0. {(v/high) as f32*(plot[3]-7.)}else{0.};
+                        let color=if hot==Some(i){GOLD}else if g.previous.is_some_and(|old|v<old){BLUE}else{TEAL};
+                        if bar>0. {ui.fill.rect(left+1.,y+h-29.-bar,(step-2.).max(1.),bar,color);}
+                    } else {
+                        ui.fill.rect(left+1.,y+h-33.,(step-2.).max(1.),3.,MUTED);
+                    }
+                    if i%8==0 {ui.market_note(&g.name[en as usize],[left,y+h-24.,(step*8.).min(x+w-left)-4.,20.],MUTED);}
+                }
+                if let (Some(p),Some(g))=(cursor,hot.and_then(|i|goods.get(i))) {
+                    let share=g.amount.zip(sum).map_or_else(||"—".into(),|(v,t)|pct(v,t));
+                    tooltip(ui,table,p,&[g.name[en as usize].clone(),
+                        format!("{} {} {}",ui.word(("日成交量","Volume")),value(g.volume),g.unit),
+                        format!("{} {} Fr  ·  {share}",ui.word(("成交额","Turnover")),value(g.amount)),
+                        format!("{} {} Fr",ui.word(("日变动","Day change")),value(g.amount.zip(g.previous).map(|(a,b)|a-b))),
+                        format!("{} {} {}",ui.word(("仓储损耗","Storage loss")),value(g.loss),g.unit)]);
+                }
+            }
+            MarketSection::Freight=>{
+                let f=&data.freight;
+                cards(ui,[x,y+60.,w,50.],&[
+                    (("上日到达货位","Slots arrived last day"),option_number(f.arrived_slots),TEAL),
+                    (("压港节点","Congested nodes"),f.congested_nodes.len().to_string(),GOLD),
+                    (("封锁节点","Blockaded nodes"),f.blocked_nodes.len().to_string(),ALERT)]);
+                let sets=[(("压港","Congestion"),&f.congested_nodes,GOLD),(("封锁","Blockade"),&f.blocked_nodes,ALERT)];
+                let names=|id:&String|world.map_or_else(||id.clone(),|world|world.place_display_name(id,en).to_string());
+                if self.details_open {
+                    let rows=sets.iter().flat_map(|(key,ids,_)|ids.iter().map(move |id|vec![skin.choose(key.0,key.1).to_owned(),names(id),id.clone()]));
+                    self.table(ui,[x,y+115.,w,h-115.],&[("状态","Status"),("节点","Place"),("节点编号","Node ID")],
+                        &[0.18,0.36,0.46],f.congested_nodes.len()+f.blocked_nodes.len(),rows);
+                    return;
+                }
+                let available=((h-149.)/ROW_H).floor().max(0.) as usize;
+                let limit=f.congested_nodes.len().max(f.blocked_nodes.len()).saturating_sub(available);
+                self.max_scroll.set(limit);
+                for (i,(key,ids,ink)) in sets.into_iter().enumerate() {
+                    let left=x+i as f32*w*0.5;
+                    let title=format!("{}   ·   {}",ui.word(key),ids.len());
+                    ui.market_note(&title,[left,y+117.,w*0.5-8.,20.],ink);
+                    for (j,id) in ids.iter().skip(self.scroll.min(limit)).take(available).enumerate() {
+                        let top=y+142.+j as f32*ROW_H;
+                        ui.fill.rect(left,top,w*0.5-5.,ROW_H-2.,palette().shade);
+                        ui.fill.rect(left,top,3.,ROW_H-2.,ink);
+                        ui.market_note(&names(id),[left+8.,top+2.,w*0.5-17.,20.],palette().ivory);
+                    }
+                }
+            }
+            MarketSection::Local | MarketSection::Domestic=>{
+                let Some(world)=world else {ui.label(("正在更新行情","Updating quotes"),heading,MUTED);return;};
+                let Some(good)=self.market.products.get(self.market.product) else {return;};
+                let local=self.market.section==MarketSection::Local;
+                let markets=observer_rows(world,local);
+                let count=markets.len();
+                let (label,_,unit)=world.macro_economy().commodity_info(good).unwrap_or((good,"",""));
+                let [prev,next]=product_arrows(x,y,w);
+                ui.button(("<","<"),prev,false);
+                ui.button((">",">"),next,false);
+                ui.center(&format!("{}  ·  {} / {}  ·  {unit}",market_name(good,label,en),
+                    self.market.product+1,self.market.products.len()),[x+36.,y+60.,w-72.,20.],GOLD);
+                let visible=range(count);
+                ui.market_note(&format!("{}  {}–{} / {count}",ui.word(("库存 · 点击查看行情","Stock · Click for quotes")),
+                    visible.start+1,visible.end),[x,y+85.,w,20.],MUTED);
+                let rows:Vec<_>=markets.skip(visible.start).take(visible.len()).map(|(id,polity,goods)| {
+                    let original=world.sources().polities().get(polity).map_or(polity,|p|p.name_zh.as_str());
+                    let country=wwo_map_lab::display_names::entity_or("political_units",polity,original,en);
+                    let name=if local {format!("{} / {country}",id.strip_prefix("market:center:")
+                        .map(|id|world.place_display_name(id,en)).unwrap_or_else(||skin.choose("本区","Core")))} else {country};
+                    let q=goods.get(good);
+                    let mut detail=vec![name.clone()];
+                    if let Some(q)=q {
+                        detail.push(wwo_map_lab::display_currency::currency(polity).localized(q.price_centimes,en));
+                        detail.push(format!("{} {} {unit}",ui.word(("库存","Stock")),q.inventory));
+                        detail.push(format!("{} {}  ·  {} {} {unit}",ui.word(("产量","Output")),q.produced,ui.word(("需求","Demand")),q.demanded));
+                    }
+                    Bar{name,metric:q.map_or(0.,|r|r.inventory),label:q.map_or_else(||"—".into(),|r|compact(r.inventory,skin,2)),color:TEAL,detail}
+                }).collect();
+                bars(ui,list,&rows,cursor,false);
+            }
+            MarketSection::Ranking=>{
+                ui.market_note(ui.word(("涨跌幅对比目录基价 · 缺口按有资金需求计算","Change vs catalogue · Gaps relative to funded demand")),heading,MUTED);
+                let visible=range(data.goods.len());
+                ui.market_note(ui.word(("商品  ·  点击查看行情","Goods · Click for quotes")),[x,y+85.,w,20.],GOLD);
+                let rows:Vec<_>=data.goods[visible].iter().map(|item| {
+                    let q=&data.global[&item.id];
+                    let gap=item.group.1=="Gap";
+                    let metric=if gap {unfilled_share(q).unwrap_or_default()*100.} else {q.change_bp as f64/100.};
+                    let name=format!("{}  {}",ui.word(item.group),market_name(&item.id,&item.name,en));
+                    Bar{name:name.clone(),metric,label:format!("{metric:.2}%"),color:if gap {GOLD}else if metric<0. {BLUE}else{ALERT},
+                        detail:vec![name,format!("{} Fr",item.price),format!("{} {}  ·  {} {}",ui.word(("涨跌","Change")),item.change,ui.word(("缺口","Gap")),item.gap)]}
+                }).collect();
+                bars(ui,list,&rows,cursor,false);
+            }
+            MarketSection::Goods=>{}
+        }
+    }
+}

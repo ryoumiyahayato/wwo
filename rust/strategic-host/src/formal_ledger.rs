@@ -483,6 +483,17 @@ impl Ledger {
 
     pub fn base_money(&self) -> i64 { self.budget }
 
+    /// The monitor only needs to revisit the account balances after a posting,
+    /// a change to the account directory, a voucher or a clock step.
+    pub fn cash_book_position(&self) -> (usize, usize, usize, i64, i64) {
+        (self.accounts.len(), self.transactions.len(), self.monetary_vouchers().len(), self.last_minute, self.budget)
+    }
+
+    pub fn cash_difference_centimes(&self) -> i128 {
+        let (net, authorized) = self.cash_conservation();
+        net - authorized
+    }
+
     pub fn derived_deposits(&self, bank: &str) -> i64 {
         self.money.liabilities.get(bank).copied().unwrap_or(0)
     }

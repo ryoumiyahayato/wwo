@@ -1010,7 +1010,17 @@ impl Display<'_> {
         panels.line([start,h-17.],[start+length,h-17.],1.,palette().gold);
         for x in [start,start+length]{panels.line([x,h-21.],[x,h-14.],1.,palette().gold);}
         visual.text(text,&scale,0,[start+length+8.,h-28.],75.,palette().ivory);
-        let feedback = [(!self.feedback.is_empty()).then_some(self.feedback), self.saved_battle_feedback];
+        let settlement_error = self.feedback.starts_with("日结失败 · ") || self.feedback.starts_with("读取失败 · ");
+        if settlement_error && self.hud.menu == Menu::None {
+            let width = (w - 32.).min(960.);
+            let x = (w - width) * 0.5;
+            let lines = visual.wrapped_lines_raw(self.feedback, 0, width - 24., 1.);
+            skin1900::panel(panels, [x, 90., width, 14. + 22. * lines.len() as f32]);
+            for (row, line) in lines.iter().enumerate() {
+                visual.text_raw(text, line, 0, [x + 12., 96. + 22. * row as f32], width - 24., palette().ivory);
+            }
+        }
+        let feedback = [(!self.feedback.is_empty() && !settlement_error).then_some(self.feedback), self.saved_battle_feedback];
         let count = feedback.iter().flatten().count();
         if count>0 && self.hud.menu==Menu::None {
             let x=left.max((w-680.)*0.5);
