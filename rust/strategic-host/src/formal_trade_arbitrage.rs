@@ -232,10 +232,16 @@ fn expected_loss(good: &str, value: i64, plan: &Plan) -> Option<i64> {
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn bulk_carriers(&self) -> BTreeMap<String, String> {
-        self.freight_merchants().into_iter().map(|m| (m.station, m.party.account)).collect()
+        self.freight_carrier_rows().map(|(party, station, _, _)| (station.to_owned(), party.account)).collect()
     }
 
     fn freight_merchants(&self) -> Vec<Merchant> {
+        self.freight_carrier_rows().map(|(party, station, place, goods)| Merchant {
+            party, station: station.to_owned(), place: place.to_owned(), goods: goods.to_vec(),
+        }).collect()
+    }
+
+    fn freight_carrier_rows(&self) -> impl Iterator<Item = (MarketFirm, &str, &str, &[String])> {
         self.organizations()
             .filter(|org| org.is_merchant() && self.counter_open(&org.id))
             .filter_map(|org| {
@@ -247,14 +253,8 @@ impl InitialWorld {
                 let party = self.market_firm(&self.market_org_id(&org.id).ok()?).ok()?;
                 if !self.ledger.is_carrier_account(&party.account) { return None; }
                 let station = self.transport.network().routing_node(&org.place)?;
-                Some(Merchant {
-                    party,
-                    place: org.place.clone(),
-                    station: station.into(),
-                    goods: org.goods.clone(),
-                })
+                Some((party, station, org.place.as_str(), org.goods.as_slice()))
             })
-            .collect()
     }
 
     // A speculative sale may spend posted cash, never convert a wholesale

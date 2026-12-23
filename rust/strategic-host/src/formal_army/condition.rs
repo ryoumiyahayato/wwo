@@ -12,8 +12,15 @@ pub struct ArmyCondition {
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub(super) last_field_day: Option<i64>,
     pub shortage_days: u16,
-    #[serde(default, skip_serializing_if = "is_zero_payroll_amount")]
-    pub unpaid_wages_centimes: i64,
+    // Only the legacy reader sees the old bounded household balance.
+    #[serde(default, rename = "unpaid_wages_centimes", skip_serializing)]
+    pub(super) legacy_unpaid: i64,
+    #[serde(default, with = "wide_amount", skip_serializing_if = "is_zero_payroll_amount")]
+    pub arrears_centimes: i128,
+    // Unit debt is partitioned by real debtor and payee, never by day or shift.
+    // Settled pairs are removed; ownership changes cannot redirect old wages.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) payees: BTreeMap<String, BTreeMap<String, PayrollShare>>,
     #[serde(default, skip_serializing_if = "is_zero_payroll_days")]
     pub arrears_days: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -36,7 +43,7 @@ impl Default for ArmyCondition {
             organization_bp: FULL,
             conscripted: false, last_field_day: None,
             shortage_days: 0,
-            unpaid_wages_centimes: 0,
+            legacy_unpaid: 0, arrears_centimes: 0, payees: BTreeMap::new(),
             arrears_days: 0,
             last_payroll_day: None,
             wounded: 0,
@@ -50,7 +57,33 @@ impl Default for ArmyCondition {
     }
 }
 
-fn is_zero_payroll_amount(amount: &i64) -> bool { *amount == 0 }
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct PayrollShare {
+    #[serde(default, with = "wide_amount", skip_serializing_if = "is_zero_payroll_amount")]
+    pub(super) earned: i128,
+    #[serde(default, with = "wide_amount", skip_serializing_if = "is_zero_payroll_amount")]
+    pub(super) overdue: i128,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) overdue_since: Option<i64>,
+}
+
+// The native saver passes through serde_json::Value, which cannot represent
+// wide integers as Number. Encode only those exceptional amounts as decimal.
+mod wide_amount {
+    use serde::{Deserialize, Deserializer, Serializer};
+    pub fn serialize<S: Serializer>(n: &i128, s: S) -> Result<S::Ok,S::Error> {
+        match i64::try_from(*n) { Ok(v) => s.serialize_i64(v), Err(_) => s.serialize_str(&n.to_string()) }
+    }
+    pub fn deserialize<'de,D: Deserializer<'de>>(d: D)->Result<i128,D::Error> {
+        #[derive(Deserialize)] #[serde(untagged)] enum Amount { Small(i64), Large(String) }
+        match Amount::deserialize(d)? {
+            Amount::Small(v) => Ok(i128::from(v)),
+            Amount::Large(s) => s.parse::<i128>().map_err(serde::de::Error::custom),
+        }
+    }
+}
+fn is_zero_payroll_amount(amount: &i128) -> bool { *amount == 0 }
 fn is_zero_payroll_days(days: &u16) -> bool { *days == 0 }
 
 /// Carry sub-person (or sub-metre) amounts across game days and native saves.
@@ -69,10 +102,16 @@ impl ArmyCondition {
 
     pub(super) fn valid(&self) -> bool {
         self.organization_bp <= FULL && self.last_field_day.is_none_or(|day|day>=0)
-            && (0..=crate::formal_ledger::MAX_AMOUNT).contains(&self.unpaid_wages_centimes)
+            && self.legacy_unpaid == 0 && self.arrears_centimes >= 0
+            && self.payees.values().all(|group| !group.is_empty() && group.values().all(|s|
+                s.earned >= 0 && s.overdue >= 0 && (s.earned != 0 || s.overdue != 0)
+                    && s.overdue_since.is_some() == (s.overdue > 0)
+                    && s.overdue_since.is_none_or(|d| d > 0 && Some(d) <= self.last_payroll_day)))
+            && self.payees.values().flat_map(|group| group.values())
+                .try_fold(0i128, |sum,s| sum.checked_add(s.overdue)) == Some(self.arrears_centimes)
             && self.last_payroll_day.is_none_or(|day| day > 0)
-            && ((self.unpaid_wages_centimes == 0 && self.arrears_days == 0)
-                || (self.unpaid_wages_centimes > 0 && self.arrears_days > 0
+            && ((self.arrears_centimes == 0 && self.arrears_days == 0)
+                || (self.arrears_centimes > 0 && self.arrears_days > 0
                     && self.last_payroll_day.is_some()))
             && [
                 self.march_credit,

@@ -311,6 +311,14 @@ impl EthosGeography {
 }
 
 const fn unsettled_month() -> i64 { -1 }
+const fn all_review_slots() -> u8 { 28 }
+fn all_slots_done(slots: &u8) -> bool { *slots == all_review_slots() }
+
+pub(crate) fn regional_review_slot(region: &str) -> u8 {
+    let hash = region.bytes().fold(0xcbf29ce484222325_u64, |h, b|
+        (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
+    (hash % u64::from(all_review_slots())) as u8
+}
 fn is_unsettled_month(month: &i64) -> bool { *month == unsettled_month() }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -319,6 +327,8 @@ pub struct PopulationEthosState {
     profiles: BTreeMap<String, EthosProfile>,
     #[serde(default = "unsettled_month", skip_serializing_if = "is_unsettled_month")]
     last_settled_month: i64,
+    #[serde(default = "all_review_slots", skip_serializing_if = "all_slots_done")]
+    completed_slots: u8,
 }
 
 #[derive(Deserialize)]
@@ -334,13 +344,15 @@ struct EthosSaveCurrent {
     profiles: BTreeMap<String, EthosProfile>,
     #[serde(default = "unsettled_month")]
     last_settled_month: i64,
+    #[serde(default = "all_review_slots")]
+    completed_slots: u8,
 }
 
 impl From<EthosSave> for PopulationEthosState {
     fn from(save: EthosSave) -> Self {
         match save {
             EthosSave::Current(state) => Self {
-                profiles: state.profiles, last_settled_month: state.last_settled_month,
+                profiles: state.profiles, last_settled_month: state.last_settled_month, completed_slots: state.completed_slots,
             },
             EthosSave::Legacy(profiles) => Self { profiles, ..Self::default() },
         }
@@ -349,7 +361,7 @@ impl From<EthosSave> for PopulationEthosState {
 
 impl Default for PopulationEthosState {
     fn default() -> Self {
-        Self { profiles: BTreeMap::new(), last_settled_month: unsettled_month() }
+        Self { profiles: BTreeMap::new(), last_settled_month: unsettled_month(), completed_slots: all_review_slots() }
     }
 }
 
@@ -362,19 +374,37 @@ impl PopulationEthosState {
         self.profiles.is_empty() && is_unsettled_month(&self.last_settled_month)
     }
 
-    pub(super) fn begin_month(&mut self, month: i64) -> bool {
-        if month < 0 || month <= self.last_settled_month { return false; }
-        self.last_settled_month = month;
-        true
+    // Spread the 30-day regional assessment over days 3..30. Retain the old
+    // period deadline and rate: every geography converges exactly once per period.
+    // On the first close after loading a legacy mid-period save, catch up only
+    // elapsed slots. Older month-end saves had completed all slots.
+    pub(super) fn begin_review_slots(&mut self, day: i64) -> std::ops::Range<u8> {
+        if day <= 0 { return 0..0; }
+        let month = (day - 1) / 30 + 1;
+        let due = (((day - 1) % 30) as u8).saturating_sub(1);
+        if due == 0 || month < self.last_settled_month { return 0..0; }
+        if month > self.last_settled_month {
+            self.last_settled_month = month;
+            self.completed_slots = 0;
+        }
+        let previous = self.completed_slots;
+        self.completed_slots = previous.max(due);
+        previous..due
     }
 
-    pub(super) fn restore_month(&mut self, final_month: i64) -> bool {
-        if self.last_settled_month < unsettled_month() || self.last_settled_month > final_month {
+    pub(super) fn restore_review_day(&mut self, day: i64) -> bool {
+        let completed = day / 30;
+        let latest = completed + i64::from(day % 30 != 0);
+        let elapsed_slots = ((day % 30) as u8).saturating_sub(2);
+        if self.last_settled_month < unsettled_month() || self.last_settled_month > latest
+            || self.completed_slots > all_review_slots()
+            || (self.last_settled_month <= completed && !all_slots_done(&self.completed_slots))
+            || (self.last_settled_month > completed
+                && (self.completed_slots == 0 || self.completed_slots > elapsed_slots)) {
             return false;
         }
-        // A legacy save after a completed review already reflects that month.
-        if is_unsettled_month(&self.last_settled_month) && final_month > 0 {
-            self.last_settled_month = final_month;
+        if is_unsettled_month(&self.last_settled_month) && completed > 0 {
+            self.last_settled_month = completed;
         }
         true
     }

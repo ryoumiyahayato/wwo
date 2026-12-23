@@ -138,11 +138,11 @@ impl Line {
 
 impl IndustrialPlant {
     pub(crate) fn opening_working_target(&self, economy: &MacroEconomy, center: &str) -> io::Result<i64> {
-        // A fortnight of actual shifts plus the stock horizon for traded inputs.
+        // One month of scheduled shifts and a second delivery horizon for distant inputs.
         let lead = self.inputs.keys().filter_map(|good| economy.freight_terms(good))
-            .map(|(_, days, _)| days.ceil() as i64).max().unwrap_or(0).clamp(0, 14);
-        self.shift_cost(economy, center).checked_mul(self.daily_capacity)
-            .and_then(|daily| daily.checked_mul(14 + lead))
+            .map(|(_, days, _)| days.ceil() as i64).max().unwrap_or(0).clamp(0, 30);
+        self.shift_cost(economy, center).checked_mul(self.shift_capacity())
+            .and_then(|daily| daily.checked_mul(30 + lead))
             .filter(|&target| (0..=crate::formal_ledger::MAX_AMOUNT).contains(&target))
             .ok_or_else(|| invalid("opening working capital exceeds ledger limits"))
     }

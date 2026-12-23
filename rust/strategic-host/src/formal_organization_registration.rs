@@ -436,7 +436,7 @@ impl InitialWorld {
 
     /// Model a serving official's subsistence, not a historical salary scale.
     /// The allowance is the actual local cost of one daily staple ration.
-    fn official_food_allowance(&self, person: &str) -> Option<i64> {
+    pub(super) fn official_food_allowance(&self, person: &str) -> Option<i64> {
         let target = self.activities.meal_milli_for_recovery;
         if let Some(offer) = self.local_bread_offer_for(person, target) {
             return offer.price.checked_mul(target);

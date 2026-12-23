@@ -639,6 +639,13 @@ impl InitialWorld {
             return Ok(());
         }
         let sites = self.army_sites()?;
+        // Enemy discovery scans the entire roster. Peaceful governments have
+        // no possible matching counterpart; retain the normal daily supply,
+        // recovery and movement, but do not enter the quadratic search.
+        let mut owners = BTreeSet::new();
+        for unit in self.armies.units.values() { owners.insert(unit.government.as_str()); }
+        let belligerents: BTreeSet<String> = owners.into_iter()
+            .filter(|owner| self.declared_opponent(owner).is_some()).map(str::to_owned).collect();
         let ids: Vec<_> = self.armies.units.keys().cloned().collect();
         for duty in self.service.duties.values_mut() { duty.settle(self.clock.current_day()); }
         let mut by_priority = ids.clone();
@@ -690,10 +697,10 @@ impl InitialWorld {
             while budget_metres > 0 {
                 let army = &self.armies.units[id];
                 if army.destination.is_none()
-                    || self.army_enemy(id).is_some()
+                    || belligerents.contains(&army.government) && (self.army_enemy(id).is_some()
                     || self
                         .enemy_objective(&sites, army, army.cell, None)
-                        .is_some()
+                        .is_some())
                 {
                     break;
                 }
@@ -742,6 +749,7 @@ impl InitialWorld {
                 && !self.army_unavailable_for_land(&id)
                 && !self.armies.engaged(&id)
                 && !self.armies.pending.contains(&id)
+                && belligerents.contains(&army.government)
                 && (self.army_enemy(&id).is_some()
                     || self
                         .enemy_objective(&sites, army, army.cell, None)

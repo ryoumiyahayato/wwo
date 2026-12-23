@@ -102,7 +102,7 @@ impl InitialWorld {
             || (bank.wartime_shortfall()
                 && self.active_opponent(id).is_some()
                 && (self.fiscal_standing(id).is_some_and(|f| f.under_pressure)
-                    || self.wages.military_pay_overdue(id, self.clock.current_day())))
+                    || self.military_pay_overdue(id)))
     }
 
     pub(super) fn currency_emergency(&self, id: &str, bank: &Issuer) -> Option<Suspension> {

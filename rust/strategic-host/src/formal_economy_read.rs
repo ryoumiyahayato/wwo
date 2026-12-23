@@ -183,6 +183,14 @@ impl MarketVolume {
 }
 
 impl InitialWorld {
+    pub(super) fn check_opening_institution_cash(&self) -> io::Result<()> {
+        let cash = self.market_debug_cash()?;
+        if cash.conservation_difference != 0 || self.market_debug_credit()?.calculated_balance() != cash.pools.banks_and_credit {
+            return Err(invalid("opening institution balances disagree with funded receipts"));
+        }
+        Ok(())
+    }
+
     /// Reconcile account roles without serializing every payment and batch.
     fn market_debug_cash(&self) -> io::Result<MarketDebugCash> {
         use super::organization_registration::OrganizationKind;

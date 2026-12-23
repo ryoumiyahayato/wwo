@@ -382,17 +382,32 @@ impl InitialWorld {
             format!("接管手续已毕，现由{}承购厂产并接办生产。", self.org_label(acquirer)));
         Ok(())
     }
-    // Opening processors start without cash and carry two weeks of materials.
-    // A domestic consortium needs a paid subscription before it can lend.
+    // Underwriting is a real equity purchase by local proprietors. Using the
+    // registered domestic institutions keeps this distinct from note issuers.
     pub(in crate::formal_bootstrap) fn capitalize_opening_banks(&mut self) -> io::Result<()> {
-        self.subscribe_domestic_banks(0,true)
+        let groups = self.eligible_domestic_banks();
+        let mut subscriptions = BTreeMap::<String,Vec<(String,String,i64)>>::new();
+        for (center,node) in &self.macro_economy.local {
+            let Some(bank) = groups.get(&node.unit) else {continue};
+            let wallets = self.ledger.household_wallets(center,0)?;
+            let proprietor = wallets[3];
+            let cash: i128 = wallets.iter().map(|w|i128::from(w.available)).sum();
+            let amount = i128::from(proprietor.available / 3).min(cash / 20) as i64;
+            if amount < 1_000 {continue;}
+            let owner = self.ledger.opening_proprietor_owner(center)?;
+            subscriptions.entry(bank.clone()).or_default().push((center.clone(),owner,amount));
+        }
+        for (bank,buyers) in subscriptions {
+            self.register_commercial_bank(&bank,BankPolicy::default())?;
+            for (center,owner,amount) in buyers {
+                self.finance.private_credit.fund(&mut self.ledger,&format!("opening_equity:{center}"),
+                    &bank,&owner,amount,0,false,false)?;
+            }
+        }
+        Ok(())
     }
 
-    pub(super) fn capitalize_first_banks(&mut self, day: i64) -> io::Result<()> {
-        self.subscribe_domestic_banks(day,false)
-    }
-
-    fn subscribe_domestic_banks(&mut self, day: i64, opening: bool) -> io::Result<()> {
+    fn eligible_domestic_banks(&self) -> BTreeMap<String,String> {
         let mut groups = BTreeMap::new();
         for org in self.organizations().filter(|o| o.kind == OrganizationKind::Conglomerate) {
             if !self.player_directs(&org.id) && !self.private_credit().banks.contains_key(&org.id) {
@@ -404,6 +419,11 @@ impl InitialWorld {
         for bank in self.private_credit().banks() {
             if let Some(org) = self.organization(&bank.organization) { groups.remove(&org.unit); }
         }
+        groups
+    }
+
+    pub(super) fn capitalize_first_banks(&mut self, day: i64) -> io::Result<()> {
+        let groups = self.eligible_domestic_banks();
         if groups.is_empty() { return Ok(()); }
         let mut subscribers = BTreeMap::new();
         for (firm, plant) in &self.enterprise_opening.industry {
@@ -417,13 +437,7 @@ impl InitialWorld {
             let Some(balance) = self.ledger.bond_investor(firm) else { continue };
             let earnings = self.ledger.operating_result(balance.account_id, day - 13);
             // Same cash and earnings ceilings as the AI consortium review.
-            let capital = if opening {
-                let Some(book) = &self.administrative_market_book else {continue};
-                let national = &self.macro_economy.markets()[&plant.polity].id;
-                let center = book.plant_market(plant,national).unwrap_or(national);
-                let operating = plant.opening_working_target(&self.macro_economy,center)?;
-                (balance.available - operating).max(0).min(operating/8)
-            } else { (balance.available / 8).min(earnings.clamp(0, 100_000) as i64 / 4) };
+            let capital = (balance.available / 8).min(earnings.clamp(0, 100_000) as i64 / 4);
             if capital >= 1_000 {
                 let candidate = (capital, firm.clone());
                 let best = subscribers.entry(plant.polity.clone()).or_default();

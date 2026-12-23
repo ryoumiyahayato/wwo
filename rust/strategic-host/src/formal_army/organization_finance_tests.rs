@@ -109,7 +109,7 @@ fn one_real_assessment_is_shared_by_control_and_never_paid_twice() {
 
 #[test]
 fn signed_watch_drains_real_cash_to_home_and_restores_unpaid_balance() {
-    let (b, mut w, _) = setup();
+    let (_, mut w, _) = setup();
     let payer = w.ledger.treasury_account(GOV).unwrap();
     let available = w.ledger.default_account(GOV).unwrap().available;
     let worker = labor_wallet(&w);
@@ -137,60 +137,65 @@ fn signed_watch_drains_real_cash_to_home_and_restores_unpaid_balance() {
         .unwrap();
     let opening = wallet(&w, &worker);
     let before = w.ledger.cash_conservation();
-    w.record_volunteer_watch(1, |_| true, true).unwrap();
-    w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
-    w.wages
-        .settle_due(&mut w.ledger, w.clock, |_| false)
-        .unwrap();
+    let payday = i64::from(InitialWorld::payday(GOV));
+    for day in 1..payday {
+        w.record_volunteer_watch(day, |_| true, true).unwrap();
+        assert_eq!(wallet(&w, GOV), 37);
+        assert_eq!(wallet(&w, &worker), opening);
+        assert_eq!(w.armies()[ARMY].condition.arrears_centimes, 0);
+    }
+    assert_eq!(w.armies()[ARMY].condition.payees[GOV][&worker].earned,
+        i128::from((payday - 1) * 2_800));
+    w.clock.advance_minutes((payday - 1) * MINUTES_PER_DAY).unwrap();
+    w.record_volunteer_watch(payday, |_| true, true).unwrap();
     assert_eq!(wallet(&w, GOV), 0);
     assert_eq!(wallet(&w, &worker) - opening, 37);
-    assert_eq!(
-        w.wages.oldest_volunteer_arrears(&worker, GOV, ARMY),
-        Some(1)
-    );
+    let condition = &w.armies()[ARMY].condition;
+    let unpaid = i128::from(payday * 2_800 - 37);
+    assert_eq!(condition.arrears_centimes, unpaid);
+    assert_eq!(condition.payees[GOV][&worker].overdue, unpaid);
+    assert_eq!(condition.payees[GOV][&worker].overdue_since, Some(payday));
+    assert!(w.wages.completed_firm_work(GOV, payday).is_empty());
     assert_eq!(w.ledger.cash_conservation(), before);
-    let saved = w.snapshot();
-    let value = &saved["wages"];
-    assert!(value
-        .as_object()
-        .unwrap()
-        .values()
-        .any(|claim| claim["amount"] == 2800));
-    let mut forged = w.snapshot();
-    let claim = forged["wages"]
-        .as_object_mut()
-        .unwrap()
-        .values_mut()
-        .next()
-        .unwrap();
-    claim["amount"] = serde_json::json!(999_990);
-    assert!(b
-        .restore_native(serde_json::from_value(forged).unwrap())
-        .is_err());
+    let saved = serde_json::to_value(condition).unwrap();
+    let restored: ArmyCondition = serde_json::from_value(saved.clone()).unwrap();
+    assert!(restored.valid());
+    assert_eq!(serde_json::to_value(restored).unwrap(), saved);
+    let mut forged = saved;
+    forged["arrears_centimes"] = serde_json::json!(i64::try_from(unpaid).unwrap() + 1);
+    let forged: ArmyCondition = serde_json::from_value(forged).unwrap();
+    assert!(!forged.valid());
+    w.record_volunteer_watch(payday, |_| true, true).unwrap();
+    assert_eq!(wallet(&w, &worker) - opening, 37);
+    assert_eq!(w.armies()[ARMY].condition.arrears_centimes, unpaid);
+    assert_eq!(w.ledger.cash_conservation(), before);
 }
 
 #[test]
-fn normal_daily_close_restores_army_claims_and_skips_conscript_watch() {
+fn normal_daily_close_restores_earned_army_wages_and_skips_conscript_watch() {
     let (b, mut w, unit) = setup();
+    assert!(InitialWorld::payday(GOV) > 1);
     w.record_volunteer_watch(1, |_| false, true).unwrap();
+    assert!(w.armies()[ARMY].condition.payees.is_empty());
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    let worker = labor_wallet(&w);
+    let condition = &w.armies()[ARMY].condition;
+    assert_eq!(condition.payees[GOV][&worker].earned, 2_800);
+    assert_eq!(condition.arrears_centimes, 0);
     assert!(w.wages.completed_firm_work(GOV, 1).is_empty());
-    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
-        .unwrap();
-    let work = w.wages.completed_firm_work(GOV, 1);
-    assert_eq!(work.len(), 1);
-    assert_eq!(work[0].accrued_wages, 2800);
-    assert_eq!(
-        work[0].accrued_wages,
-        work[0].unpaid_wages + work[0].paid_wages
-    );
-    let restored = b
-        .restore_native(serde_json::from_value(w.snapshot()).unwrap())
-        .unwrap();
-    assert_eq!(restored.snapshot()["wages"], w.snapshot()["wages"]);
-    assert_eq!(
-        restored.military_organization(&unit).unwrap().owner(),
-        w.military_organization(&unit).unwrap().owner()
-    );
+    let original = w.snapshot();
+    let restored = b.restore_native(serde_json::from_value(original.clone()).unwrap()).unwrap();
+    let roundtrip = restored.snapshot();
+    assert_eq!(roundtrip["wages"], original["wages"]);
+    assert_eq!(roundtrip["armies"]["units"][ARMY]["condition"],
+        original["armies"]["units"][ARMY]["condition"]);
+    assert_eq!(restored.ledger.cash_conservation(), w.ledger.cash_conservation());
+    assert_eq!(restored.military_organization(&unit).unwrap().owner(),
+        w.military_organization(&unit).unwrap().owner());
+    let mut forged = original;
+    forged["armies"]["units"][ARMY]["condition"]["payees"][GOV][&worker]["earned"] =
+        serde_json::json!(-1);
+    assert!(b.restore_native(serde_json::from_value(forged).unwrap()).is_err());
 }
 
 #[test]
@@ -204,8 +209,19 @@ fn posted_losses_and_overdue_wages_reduce_efficiency_and_stop_orders() {
             .get(),
         40
     );
-    w.record_volunteer_watch(1, |_| true, true).unwrap();
-    for day in 1..=12 {
+    // Establish an actual overdue balance at its monthly date, without
+    // assuming the opening treasury happens to be broke.
+    let payday = i64::from(InitialWorld::payday(GOV));
+    let worker = labor_wallet(&w);
+    let condition = &mut w.armies.units.get_mut(ARMY).unwrap().condition;
+    condition.arrears_centimes = 2_800;
+    condition.arrears_days = 1;
+    condition.last_payroll_day = Some(payday);
+    let share = condition.payees.entry(GOV.into()).or_default().entry(worker).or_default();
+    share.overdue = 2_800;
+    share.overdue_since = Some(payday);
+    for day in payday..payday + 12 {
+        w.record_volunteer_watch(day, |_| true, true).unwrap();
         w.post_military_mood(day).unwrap();
     }
     let row = w.military_organization(&unit).unwrap();

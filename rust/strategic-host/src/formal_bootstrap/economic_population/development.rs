@@ -64,6 +64,14 @@ impl InitialWorld {
             if book.plant_market(p,&market)!=Some(center) {continue;}
             *placements.entry(p.labor_pool.clone()).or_default()+=p.workers_per_batch.max(0) as u64;
         }
+        // Count exactly the existing per-formation trainee places once per appropriation,
+        // not once per census pool. No headcount is reserved or manufactured here.
+        let mut officer_places = BTreeMap::<String, u64>::new();
+        if public {
+            for army in self.armies().values().filter(|a| a.government == owner && a.strength >= 50) {
+                *officer_places.entry(army.pool.clone()).or_default() += army.strength / 50;
+            }
+        }
         let wallets=self.ledger.household_wallets(center,minute)?;
         let mut salary_room=(MAX_AMOUNT-wallets[2].cash).min(MAX_AMOUNT-node.class_accounts.unwrap()[2].closing_income.unwrap_or(0));
         for pool in pools {
@@ -74,8 +82,7 @@ impl InitialWorld {
             let q=self.population.school_qualifications(&pool);
             let mentors=placements.get_mut(&pool);
             let mentor_count=mentors.as_ref().map_or(0,|v|**v);
-            let clerks=if public {self.armies().values().filter(|a|a.pool==pool && a.government==owner && a.strength>0)
-                .map(|a|a.strength/50).sum::<u64>()}else{0};
+            let clerks=officer_places.get(&pool).copied().unwrap_or(0);
             let candidates=reading.min(classes[0].saturating_add(classes[1])).saturating_sub(q[0]+q[2]);
             let trade=candidates.min(mentor_count);
             let engineering=(q[0]-q[1]).min(mentor_count/4);

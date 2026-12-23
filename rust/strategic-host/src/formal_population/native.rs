@@ -307,7 +307,7 @@ impl Population {
         }
         self.history.development = snapshot.development;
         self.history.restoring_social = false;
-        if !snapshot.ethos.restore_month(minute / MINUTES_PER_DAY / 30)
+        if !snapshot.ethos.restore_review_day(minute / MINUTES_PER_DAY)
             || !snapshot.ethos.valid_for(&self.pools) {
 
             return Err(invalid("invalid residence pool ethos"));

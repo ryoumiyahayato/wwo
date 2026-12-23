@@ -38,6 +38,24 @@ impl Market {
 }
 
 impl MacroEconomy {
+    /// Correct currency units, before splitting the same finite issuance envelope.
+    pub(crate) fn opening_cash_by_unit(&self, ledger: &Ledger) -> io::Result<BTreeMap<String, i64>> {
+        let original = ledger.base_money();
+        if !(0..=CIRCULATION).contains(&original) { return Err(invalid("invalid opening circulation")); }
+        let weights: Vec<_> = self.markets.values().map(|m| i128::from(m.opening_metal_ceiling)).collect();
+        Ok(self.markets.keys().cloned().zip(portions(&weights, CIRCULATION - original)).collect())
+    }
+
+    pub(crate) fn refresh_opening_wallets(&mut self, ledger: &Ledger) -> io::Result<()> {
+        for (center,node) in &mut self.local {
+            let wallets = ledger.household_wallets(center,0)?;
+            let accounts = node.class_accounts.as_mut().ok_or_else(||invalid("missing opening class accounts"))?;
+            for (account,wallet) in accounts.iter_mut().zip(wallets) { account.cash=wallet.cash as f64; }
+            node.household_cash=accounts.iter().map(|a|a.cash).sum();
+        }
+        Ok(())
+    }
+
     pub(crate) fn opening_turnover(&self) -> BTreeMap<String,i64> {
         self.local.iter().map(|(c,n)| {
             let v = self.inputs.commodities.iter().filter(|g| g.category != "local_service")
@@ -54,8 +72,9 @@ impl MacroEconomy {
             || self.markets.values().map(|m| i128::from(m.opening_metal_ceiling)).sum::<i128>() != i128::from(METAL_IN_VAULTS) {
             return Err(invalid("invalid opening monetary stock"));
         }
-        let weights: Vec<_> = self.markets.values().map(|m| i128::from(m.opening_metal_ceiling)).collect();
-        for ((unit,market),new) in self.markets.iter_mut().zip(portions(&weights,CIRCULATION-original)) {
+        let national = self.opening_cash_by_unit(ledger)?;
+        for (unit,market) in &mut self.markets {
+            let new = national[unit];
             market.apply_metal_ceiling();
             if new == 0 { continue; }
             let payer = Ledger::market_account_id(&market.id);
@@ -63,9 +82,10 @@ impl MacroEconomy {
             ledger.issue_currency(&format!("opening-circulation:{unit}"), &payer, new, 0)?;
             let centers: Vec<_> = self.local.iter().filter(|(_,n)| n.unit == *unit).map(|(k,_)| k.clone()).collect();
             let daily = centers.iter().map(|k| i128::from(turnover[k])).sum::<i128>();
-            // Set aside a week's wholesale purchasing power before subscriptions. When the
-            // local slice is tight, keep some functioning sales and household wallets too.
-            let wholesale = (daily * 7).min(i128::from(new/4)) as i64;
+            // The national merchant till clears inventories, not just one week of yesterday's
+            // depressed retail flows. Keep at least one month of a notional annual turn of
+            // its own circulating cash; the cap leaves funds for fiscal/operating claims.
+            let wholesale = (daily * 28).max(i128::from(new / 12)).min(i128::from(new / 4)) as i64;
             let mut available = new - wholesale;
             if let Some(claims) = claims.get(unit) {
                 let weights: Vec<_> = claims.values().copied().map(i128::from).collect();
@@ -103,13 +123,6 @@ impl MacroEconomy {
                 if n == 0 {continue;}
                 let account = ledger.opening_class_account(center,c)?;
                 ledger.transfer(&format!("opening-circulation-wallet:{center}:{c}"),&payer,&account,n,0,"opening_cash",center)?;
-            }
-            for center in &centers {
-                let wallets = ledger.household_wallets(center,0)?;
-                let node = self.local.get_mut(center).unwrap();
-                let accounts = node.class_accounts.as_mut().ok_or_else(||invalid("missing opening class accounts"))?;
-                for (account,wallet) in accounts.iter_mut().zip(wallets) { account.cash=wallet.cash as f64; }
-                node.household_cash = accounts.iter().map(|a|a.cash).sum();
             }
         }
         if ledger.cash_conservation() != (i128::from(CIRCULATION),i128::from(CIRCULATION)) {
