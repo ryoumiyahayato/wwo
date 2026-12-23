@@ -281,6 +281,11 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
+    pub(crate) fn paid_industrial_shift(&self, minute: i64, sites: &std::collections::BTreeSet<String>,
+        minerals: &std::collections::BTreeSet<String>) -> Option<i64> {
+        self.background_wages.paid_industrial_shift(minute, sites, minerals)
+    }
+
     pub(crate) fn paid_sector_work(&self, minute: i64) -> [(Option<i64>, u64); 2] {
         self.background_wages.paid_sector_work(minute)
     }

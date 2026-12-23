@@ -553,6 +553,16 @@ impl ResourceDay {
         }
     }
 
+    /// Preserve the deposit slot (and any renewable coastal salt) while its miners withhold labor.
+    pub(crate) fn stop_mine_shift(&mut self, id: AdminId, good: usize) {
+        if let Some(slot) = self.slots.districts.iter().position(|s| s.id == id) {
+            if let Some(s) = self.mines.get_mut(&good).and_then(|sites| sites.iter_mut().find(|s| s.slot == slot)) {
+                s.available = 0;
+                s.shallow = 0;
+            }
+        }
+    }
+
     pub(crate) fn is_mineral(&self, good: usize) -> bool {
         self.mines.contains_key(&good)
     }

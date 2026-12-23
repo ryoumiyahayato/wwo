@@ -17,6 +17,8 @@ pub use ui_options::PlayerCrisisOption;
 mod restore;
 #[path = "formal_dynamic_crises/sensors.rs"]
 mod sensors;
+#[path = "formal_dynamic_crises/labor.rs"]
+mod labor;
 #[cfg(test)]
 #[path = "formal_dynamic_crises/tests.rs"]
 mod tests;
@@ -71,6 +73,8 @@ pub struct Indicators {
     pub nutrition_bp: u16,
     pub unrest_bp: u16,
     pub real_wage_bp: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub labor_ration_centimes: Option<i64>,
     pub socialist_bp: u16,
     pub labor_actions_14d: u32,
     pub firms: u32,
@@ -235,6 +239,11 @@ impl CrisisBook {
                 && !matches!(policy, Some(Decision::MediateWages | Decision::LimitedConcession | Decision::Suppress))
             {
                 effects.strikes.insert(district);
+                if day > row.opened_day {
+                    if let Some(floor) = row.signal.indicators.labor_ration_centimes.filter(|&c| c > 0) {
+                        effects.offer_floor.insert(district, floor);
+                    }
+                }
             }
             let wage = match policy {
                 Some(Decision::MediateWages) => 12_000,
@@ -321,11 +330,16 @@ impl CrisisBook {
 pub(super) struct IndustryEffects {
     strikes: BTreeSet<AdminId>,
     wages: BTreeMap<AdminId, u16>,
+    offer_floor: BTreeMap<AdminId, i64>,
 }
 
 impl IndustryEffects {
     pub(super) fn strikes(&self, district: AdminId) -> bool {
         self.strikes.contains(&district)
+    }
+
+    pub(super) fn return_offer_floor(&self, district: AdminId) -> Option<i64> {
+        self.offer_floor.get(&district).copied()
     }
 
     pub(super) fn wage_bp(&self, district: AdminId) -> u16 {
