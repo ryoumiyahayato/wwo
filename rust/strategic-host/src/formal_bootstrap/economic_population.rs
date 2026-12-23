@@ -250,25 +250,28 @@ impl InitialWorld {
         // Review after finance and before diplomatic decisions. The consumed
         // basket and work performed still come from the already-closed shift.
         let day = boundary.current_day();
-        if day % 30 == 0 && self.population.begin_ethos_month(day / 30) {
-            self.review_regional_ethos(inputs);
+        let due = self.population.begin_ethos_review_slots(day);
+        if !due.is_empty() {
+            self.review_regional_ethos(inputs, due);
         }
         self.advance_population_development(boundary, inputs);
     }
 
-    fn review_regional_ethos(&mut self, inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>) {
-        use crate::{formal_population::ethos::{Bp, EthosGeography, RegionalEthosRule}, resource_geography::district_natural_traits};
+    fn review_regional_ethos(&mut self, inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>, due: std::ops::Range<u8>) {
+        use crate::{formal_population::ethos::{Bp, EthosGeography, RegionalEthosRule, regional_review_slot}, resource_geography::district_natural_traits};
         let book = self.administrative_market_book.as_ref().expect("opening markets");
-        let industrial: BTreeMap<_, _> = self.macro_economy.local.iter().filter_map(|(center, node)| {
+        let industrial = |center: &str| {
+            let node = self.macro_economy.local.get(center)?;
             let input = inputs.get(center)?;
             if !input.hours.is_finite() || !node.plant_hours.is_finite() { return None; }
             // Import the day's settled observations as whole worker-hours;
             // all weighting and assimilation after this boundary are integer.
             let hours = input.hours.round() as u64;
             let plant = node.plant_hours.round() as u64;
-            Bp::share(plant, hours).map(|bp| (center.as_str(), bp))
-        }).collect();
+            Bp::share(plant, hours)
+        };
         for (pool, center) in &book.pool_markets {
+            if !due.contains(&regional_review_slot(pool)) { continue; }
             let residents = self.population.resident_pool(pool).unwrap_or_default();
             if residents == 0 { continue; }
             let [urban_share, literacy_share] = self.population.ethos_social_shares(pool);
@@ -276,7 +279,7 @@ impl InitialWorld {
             let mut sum = 0_u128;
             let mut has_industry_observation = false;
             for (center, residents, _) in portions {
-                let bp = industrial.get(center.as_str()).copied();
+                let bp = industrial(center.as_str());
                 has_industry_observation |= bp.is_some() && residents > 0;
                 sum += u128::from(residents) * u128::from(bp.unwrap_or(Bp::NEUTRAL).get());
             }

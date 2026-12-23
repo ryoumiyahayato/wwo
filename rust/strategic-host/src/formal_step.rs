@@ -209,6 +209,8 @@ impl Drop for DaySettlement {
 pub(super) struct Intraday {
     // One terminal failure; never serialize transient diagnostics.
     pub(super) failure: Option<crate::diagnostics::DiagnosticReport>,
+    // Immutable terminal-to-edge incidence; availability and ownership are read live.
+    pub(super) review_edges: Option<(u64, BTreeMap<String, Vec<String>>)>,
     pub(super) migration_links: Option<(u64, BTreeMap<String, std::collections::BTreeSet<String>>)>,
     pub(super) exposure: Option<super::economic_population::ExposurePlan>,
     pub(super) civic: BTreeMap<crate::administrative::AdminId, [u16; 5]>,

@@ -145,9 +145,11 @@ impl Population {
     }
 
     pub(crate) fn mature_instruction(&mut self, pool: &str, day: i64) {
+        if !self.history.development.get(pool).and_then(|r| r.course.as_ref()).is_some_and(|c| c.due <= day) {
+            return;
+        }
         let people=self.resident_pool(pool).unwrap_or(0);
-        let Some(row) = self.history.development.get_mut(pool) else { return; };
-        if row.course.as_ref().is_some_and(|c| c.due <= day) {
+        if let Some(row) = self.history.development.get_mut(pool) {
             let course = row.course.take().unwrap();
             let mut basic=course.graduates;
             if let Some(t)=course.term {
