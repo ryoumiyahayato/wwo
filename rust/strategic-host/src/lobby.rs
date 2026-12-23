@@ -21,6 +21,7 @@ pub struct Opening {
     pub label: String,
     #[serde(default)] pub language: Option<wwo_character_core::Language>,
     #[serde(default)] pub sites: Vec<OpeningSite>,
+    #[serde(default)] pub default_site: Option<usize>,
     #[serde(default)] pub sovereign: bool,
     #[serde(default)] pub native: bool,
 }
@@ -136,25 +137,18 @@ impl Default for Selection {
 
 impl Selection {
     pub fn reset_place(&mut self) {
-        self.drawer = false;
+        self.close_drawer();
         self.profile_scroll = 0;
+        self.site = None;
+    }
+
+    pub fn close_drawer(&mut self) {
+        self.drawer = false;
         self.map_area = None;
         self.area_note = None;
         self.path.clear();
-        self.site = None;
         self.offset = 0;
         self.drawer_drag = None;
-    }
-
-    pub fn path_label(&self, opening: &Opening, world: &World, skin: &formal_ui::Skin) -> Option<String> {
-        if let Some(site) = self.site.and_then(|i| opening.sites.get(i)) {
-            return Some(site.path.iter().map(|area| skin.opening_name(world, &area.id, &area.label))
-                .chain(std::iter::once(skin.opening_name(world, &site.id, &site.label)))
-                .collect::<Vec<_>>().join(" / "));
-        }
-        let area_idx = self.map_area?;
-        let area = world.admin.get(area_idx)?;
-        Some(skin.division_name(area).to_owned())
     }
 
     fn rows<'a>(&self, opening: &'a Opening, query: &str, world: &'a World, skin: &'a formal_ui::Skin)
@@ -311,7 +305,7 @@ impl Selection {
 pub struct ProfileLayout {
     pub card: Rect,
     pub summary: Rect,
-    pub field: Rect,
+    settings_height: f32,
     pub drawer: Rect,
     pub visible: usize,
     pub rows: usize,
@@ -325,6 +319,8 @@ pub enum DrawerDrag {
     Scroll { grab: f32 },
 }
 
+const CURRENT_SITE_HEIGHT: f32 = 32.;
+const OFFICEHOLDER_HEIGHT: f32 = 34.;
 const DRAWER_HEADER: f32 = 73.;
 const DRAWER_FOOTER: f32 = 23.;
 const DRAWER_ROW: f32 = 30.;
@@ -343,26 +339,27 @@ impl ProfileLayout {
         let summary_y = y + (title_height + 24.).max(58.);
         let summary_width = w - 32.;
         let summary_lines = skin.wrapped_lines(opening_brief(p), 0, summary_width, 0.92).len();
-        let field_label = opening.and_then(|o| nav.path_label(o, world, skin));
-        let field_height = field_label.as_deref().map_or(30., |label|
-            (skin.wrapped_lines(label, 0, w - 64., 0.9).len() as f32 * 20. + 10.).max(30.));
-        let reserve = if nav.drawer && width < 790. { 147. } else { 15. };
-        let visible_lines = ((height - summary_y - field_height - 82. - reserve) / 21.).floor().max(1.) as usize;
+        let settings_height = CURRENT_SITE_HEIGHT
+            + if opening.is_some_and(|o| o.sovereign) { OFFICEHOLDER_HEIGHT } else { 0. };
+        let browse = nav.drawer && opening.is_some_and(|o| o.default_site.is_some());
+        let drawer_base = settings_height + if browse { DRAWER_HEADER + DRAWER_FOOTER } else { 8. };
+        let min_drawer = drawer_base + if browse { DRAWER_ROW } else { 0. };
+        let reserve = if nav.drawer && width < 790. { min_drawer + 20. } else { 15. };
+        let visible_lines = ((height - summary_y - 54. - reserve) / 21.).floor().max(1.) as usize;
         let summary_height = summary_lines.min(visible_lines) as f32 * 21.;
-        let field_y = summary_y + summary_height + if summary_lines > 0 { 10. } else { 0. };
-        let card = [x, y, w, field_y - y + field_height + if nav.site.is_some() { 42. } else { 72. }];
-        let rows = opening.filter(|_| nav.drawer).map_or_else(Vec::new, |o| nav.rows(o, &directory.query, world, skin));
+        let card = [x, y, w, summary_y - y + summary_height + 52.];
+        let rows = opening.filter(|_| browse).map_or_else(Vec::new, |o| nav.rows(o, &directory.query, world, skin));
         let below = height - card[1] - card[3] - 20.;
-        let side = nav.drawer && below < 172. && width >= 790.;
+        let side = nav.drawer && below < min_drawer + 2. * DRAWER_ROW && width >= 790.;
         let drawer_width = if side { (width * 0.39).clamp(310., 500.) } else { w };
         let max_height = if side { height - 64. } else { below };
-        let max_visible = ((max_height - DRAWER_HEADER - DRAWER_FOOTER) / DRAWER_ROW).floor().max(1.) as usize;
-        let visible = rows.len().max(1).min(nav.drawer_rows).min(max_visible);
-        let height = DRAWER_HEADER + DRAWER_FOOTER + visible as f32 * DRAWER_ROW;
+        let max_visible = ((max_height - drawer_base) / DRAWER_ROW).floor().max(1.) as usize;
+        let visible = if browse { rows.len().max(1).min(nav.drawer_rows).min(max_visible) } else { 0 };
+        let height = drawer_base + visible as f32 * DRAWER_ROW;
         let drawer = if side { [12., 53., drawer_width, height] }
             else { [x, card[1] + card[3] + 8., drawer_width, height] };
         Self { card, summary: [x + 16., summary_y, summary_width, summary_height],
-            field: [x + 14., field_y, w - 28., field_height], drawer, visible,
+            settings_height, drawer, visible,
             rows: rows.len(), summary_lines, title: [x + 94., y + 11., title_width, title_height] }
     }
 
@@ -379,8 +376,9 @@ impl ProfileLayout {
 
     fn scrollbar(&self, offset: usize) -> Option<(Rect, Rect)> {
         let [x, y, w, _] = self.drawer;
+        if self.visible == 0 { return None; }
         let height = self.visible as f32 * DRAWER_ROW - 4.;
-        formal_ui::drawer_scrollbar([x+8.,y+DRAWER_HEADER,w-16.,height],self.visible,self.rows,offset)
+        formal_ui::drawer_scrollbar([x+8.,y+self.settings_height+DRAWER_HEADER,w-16.,height],self.visible,self.rows,offset)
     }
 }
 
@@ -783,8 +781,8 @@ impl Display<'_> {
         let nav = view.navigation;
         let layout = ProfileLayout::new(self.size, view.world, self.skin, polity, opening, directory, nav);
         let [x, y, w, h] = layout.card;
-        if let Some(opening) = opening {
-            if view.camera.mpp < 11_000. {
+        if let Some(opening) = opening.filter(|_| nav.drawer) {
+            if opening.default_site.is_some() && view.camera.mpp < 11_000. {
                 let mut painted = Vec::<[f64; 2]>::new();
                 for (i, site) in opening.sites.iter().enumerate() {
                     if !site.path.iter().map(|area| &area.id).take(nav.path.len()).eq(nav.path.iter()) { continue; }
@@ -807,10 +805,8 @@ impl Display<'_> {
                     }
                 }
             }
-            if nav.drawer {
-                formal_ui::panel(panels, layout.drawer, palette().face);
-                self.birthplace_drawer(panels, text, hits, opening, directory, view, &layout, busy);
-            }
+            formal_ui::panel(panels, layout.drawer, palette().face);
+            self.opening_settings(panels, text, hits, opening, directory, view, &layout, busy);
         }
         formal_ui::panel(panels, layout.card, palette().face);
         if let Some(slot) = self.flags {
@@ -838,46 +834,47 @@ impl Display<'_> {
         for (i, line) in lines.iter().skip(offset).take(visible).enumerate() {
             self.skin.paragraph(text, line, 0, [left, top + i as f32 * 21., width, 22.], IVORY, 0.92);
         }
-        let has_sites = opening.is_some_and(|row| !row.sites.is_empty());
         let legacy = opening.is_some_and(|row| !row.native);
-        let field = opening.and_then(|o| nav.path_label(o, view.world, self.skin));
-        self.row(panels, text, hits, layout.field, "",
-            (has_sites && !busy).then_some(action(Command::Drawer)), nav.drawer);
-        let [fx, fy, fw, fh] = layout.field;
-        let field_text = field.as_deref().unwrap_or(say("出生地：点击地图或选择行政区", "Birthplace: click the map or choose a district"));
-        self.skin.paragraph(text, field_text, 0, [fx + 8., fy + 4., fw - 36., fh - 4.], IVORY, 0.9);
-        if has_sites { skin1900::chevron(panels,[fx+fw-32.,fy,28.,fh],nav.drawer); }
-        if opening.is_some_and(|o|o.sovereign) {
-            self.row(panels,text,hits,[x+14.,y+h-40.,((w-36.)*0.54).min(200.),29.],
-                say("以任职人物开局","Play as officeholder"),(!busy).then_some(action(Command::Officeholder)),true);
+        let can_enter = !busy && (legacy || opening.is_some_and(|o|
+            nav.site.and_then(|i| o.sites.get(i)).is_some_and(|site| site.unavailable.is_none())));
+        let begin = if legacy { say("开始", "Start") } else { say("开始人生序章", "Begin prologue") };
+        let button_width = (self.skin.width(begin, 0) + 24.).min((w - 36.) * 0.56);
+        let footer = y + h - 40.;
+        if opening.is_some_and(|o| o.native && (o.sovereign || o.default_site.is_some())) {
+            let settings = say("开局设置", "Start settings");
+            let label_width = self.skin.width(settings, 0);
+            let settings_width = (label_width + 36.).min(w - 36. - button_width);
+            self.row(panels, text, hits, [x + 14., footer, settings_width, 29.], settings,
+                (!busy).then_some(action(Command::Drawer)), nav.drawer);
+            if settings_width >= label_width + 33. {
+                skin1900::chevron(panels, [x + settings_width - 12., footer, 22., 29.], nav.drawer);
+            }
         }
-        let can_enter = !busy && (nav.site.is_some() || legacy);
-        let begin = if legacy {
-            say("开始", "Start")
-        } else {
-            say("开始人生序章", "Begin prologue")
-        };
-        let button_width = (self.skin.width(begin, 0) + 30.).min((w-36.)*0.46);
-        self.row(panels, text, hits, [x + w - 14. - button_width, y + h - 40., button_width, 29.],
+        self.row(panels, text, hits, [x + w - 14. - button_width, footer, button_width, 29.],
             begin, can_enter.then_some(action(Command::Enter)), can_enter);
-        if !can_enter {
-            let status = if let Some(note) = nav.area_note.as_deref() {
-                note
-            } else if opening.is_some_and(|o|o.sovereign && o.sites.iter().all(|s|s.unavailable.is_some())) {
-                say("可使用本国任职人物开局", "An officeholder is available")
-            } else if !has_sites { say("没有已登记的地点", "No places in the opening directory") }
-                else if opening.is_some_and(|row| row.sites.iter().all(|site| site.unavailable.is_some())) {
-                    say("尚无符合居住条件的地点", "No place has eligible residents")
-                } else { say("请选择可登记居民的城镇", "Choose a town with eligible residents") };
-            self.skin.paragraph(text, status, 0, [x + 17., y + h - 64., w - 34., 22.], MUTED, 0.9);
-        }
     }
 
-    fn birthplace_drawer(&self, panels: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>,
+    fn opening_settings(&self, panels: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>,
         opening: &Opening, directory: &Directory, view: &SelectionView<'_>, layout: &ProfileLayout, busy: bool,
     ) {
         let [x, y, w, _] = layout.drawer;
         let nav = view.navigation;
+        let say = |zh, en| self.skin.choose(zh, en);
+        let current = nav.site.and_then(|i| opening.sites.get(i))
+            .map(|site| {
+                let name = self.skin.opening_name(view.world, &site.id, &site.label);
+                let path = site.path.iter().map(|area| self.skin.opening_name(view.world, &area.id, &area.label));
+                let label = std::iter::once(name).chain(path.rev()).collect::<Vec<_>>().join(" / ");
+                format!("{} · {label}", say("出生地", "Birthplace"))
+            })
+            .unwrap_or_else(|| say("暂无可登记居民的城镇", "No eligible birthplace").to_owned());
+        self.skin.text_scaled(text, &current, 0, [x + 13., y + 8., w - 26.], IVORY, 0.9, false);
+        if opening.sovereign {
+            self.row(panels, text, hits, [x + 12., y + CURRENT_SITE_HEIGHT, w - 24., 27.],
+                say("以任职人物开局", "Play as officeholder"), (!busy).then_some(action(Command::Officeholder)), false);
+        }
+        if layout.visible == 0 { return; }
+        let y = y + layout.settings_height;
         let rows = nav.rows(opening, &directory.query, view.world, self.skin);
         let start = nav.offset.min(layout.max_scroll());
         let path = nav.path.last().and_then(|id| {
@@ -929,7 +926,7 @@ impl Display<'_> {
         }
         if rows.is_empty() {
             let label = if directory.query.is_empty() && !nav.path.is_empty() {
-                self.skin.choose("该行政区暂无已登记的开局城镇", "No opening town is registered in this district")
+                nav.area_note.as_deref().unwrap_or(self.skin.choose("该行政区暂无已登记的开局城镇", "No opening town is registered in this district"))
             } else { self.skin.choose("没有匹配地点", "No matching places") };
             self.skin.paragraph(text, label, 0, [x + 15., y + 74., w - 30., 33.], MUTED, 0.9);
         }

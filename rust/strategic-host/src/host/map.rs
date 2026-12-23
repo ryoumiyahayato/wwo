@@ -643,25 +643,11 @@ impl Host {
                 (Some(index), _) if index != self.lobby_country => {
                     self.lobby_action(lobby::Command::Country(index));
                 }
-                (Some(_), Some(admin)) => {
+                (Some(_), Some(admin)) if self.opening_nav.drawer && self.opening_nav.site.is_some() => {
                     self.lobby_action(lobby::Command::MapArea(admin));
                 }
-                (Some(_), None) => {}
-                (None, _) => {
-                    let has_place = !self.opening_nav.path.is_empty()
-                        || self.opening_nav.site.is_some()
-                        || self.opening_nav.map_area.is_some()
-                        || self.opening_nav.drawer;
-                    if has_place {
-                        self.opening_nav.reset_place();
-                        let polity = &self.world.polities[self.lobby_country];
-                        let (target, mpp) = self.visuals.record(self.lobby_country).focus(self.size)
-                            .unwrap_or((polity.coordinates, 3000.));
-                        self.opening_focus(target, mpp);
-                    } else {
-                        self.lobby_action(lobby::Command::Back);
-                    }
-                }
+                (Some(_), _) => {}
+                (None, _) => self.lobby_action(lobby::Command::Back),
             }
             return;
         }

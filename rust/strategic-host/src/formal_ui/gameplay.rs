@@ -65,9 +65,6 @@ pub enum Control {
     RegionLeverAmplify,
     RegionLeverReduce,
     RegionLeverCash,
-    RegionLeverReferral,
-    RegionLeverLeverage,
-    RegionLeverBroker,
     DistrictMineralSurvey(usize),
     DistrictMineralInvest(usize),
 }

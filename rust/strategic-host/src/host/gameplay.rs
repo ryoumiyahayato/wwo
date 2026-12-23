@@ -329,24 +329,6 @@ impl Host {
                 };
                 desk.message = w.apply_player_lever_cash_bribe(&org_id)?;
             }
-            Control::RegionLeverReferral => {
-                let Some(org_id) = desk.selected_region_org.clone() else {
-                    return Err(invalid("请先选择一个组织"));
-                };
-                desk.message = w.apply_player_starter_referral(&org_id)?;
-            }
-            Control::RegionLeverLeverage => {
-                let Some(org_id) = desk.selected_region_org.clone() else {
-                    return Err(invalid("请先选择一个组织"));
-                };
-                desk.message = w.apply_player_starter_leverage(&org_id)?;
-            }
-            Control::RegionLeverBroker => {
-                let Some(org_id) = desk.selected_region_org.clone() else {
-                    return Err(invalid("请先选择一个组织"));
-                };
-                desk.message = w.apply_player_cross_org_broker(&org_id)?;
-            }
             Control::DistrictMineralSurvey(i) | Control::DistrictMineralInvest(i) => {
                 let (district, commodity_id, kind, is_invest) = desk
                     .region_mineral_ops

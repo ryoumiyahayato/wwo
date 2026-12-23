@@ -1066,6 +1066,7 @@ impl NativeSession {
                         id: polity.runtime_id(), label: names::entity_or("political_units", id, &polity.name_zh, false),
                         language: self.bootstrap.opening_language(id),
                         sites: self.bootstrap.opening_sites(id).to_vec(), native: true,
+                        default_site: self.bootstrap.default_opening_site(id),
                         sovereign: self.bootstrap.sovereign_opening(id),
                     }).collect(),
                 },

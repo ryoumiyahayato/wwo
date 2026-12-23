@@ -24,32 +24,6 @@ fn overview(list: &mut List, state: &State, w: &InitialWorld) {
             .join(" · ");
         list.text(format!("特质标签：{tags}"));
     }
-    if let Some(gf) = engine.golden_finger {
-        list.text(format!("金手指：{} · {}", gf.label_zh(), gf.summary_zh()));
-    }
-    if let Some(starter) = engine.starter {
-        let bonus = starter.opening_cash_bonus();
-        let summary = if bonus > 0 {
-            let amount = wwo_map_lab::display_currency::currency(w.opening_source()).amount(bonus);
-            format!("开局入账 {amount}，{}", starter.summary_zh())
-        } else {
-            starter.summary_zh().to_owned()
-        };
-        list.text(format!("起手物：{} · {summary}", starter.label_zh()));
-        if starter == wwo_map_lab::formal_character::StarterItem::Equity {
-            if let Some(org_id) = engine.starter_equity_org.as_deref() {
-                list.note(format!(
-                    "分红绑定：{}（{:.1}% · 每 7 日实账）",
-                    org_name(w, org_id),
-                    f32::from(engine.starter_equity_share_bps) / 100.
-                ));
-            }
-        }
-    }
-    let cd = engine.cooldown_remaining(w.clock().current_day().max(0) as u32);
-    if cd > 0 {
-        list.note(format!("金手指冷却剩余：{cd} 天"));
-    }
     let pref = engine.player_preferences();
     let coeff = engine.player_action_coeffs();
     list.note(format!(
@@ -67,7 +41,7 @@ fn overview(list: &mut List, state: &State, w: &InitialWorld) {
             c.wounds, c.consecutive_profit_days, c.consecutive_loss_days, c.defaults, c.high_exposure_ticks, c.lever_uses
         ));
     }
-    for notice in engine.notices.iter().rev().take(3) {
+    for notice in engine.visible_notices().rev().take(3) {
         list.note(format!("第 {} 日 · {}", notice.day, w.character_notice_text(notice)));
     }
     let Some(resources) = w.character_resources(actor(w)) else { list.note("人物资源尚未登记"); return; };
@@ -105,7 +79,6 @@ fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld) 
     list.heading(org_name(w, id));
     button(list, "切换组织", Control::Picker(Picker::Organizations));
     if let Some(fulcrum) = w.evaluate_organization_fulcrum(id) {
-        let engine = w.character_engine();
         list.heading(format!("活跃头目 · {}（{}）", fulcrum.leader_name, fulcrum.leader_title));
         let ltags = fulcrum
             .visible_tags
@@ -121,9 +94,9 @@ fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld) 
                 .map(|tag| wwo_map_lab::formal_character::traits::trait_label_zh(tag))
                 .collect::<Vec<_>>()
                 .join(" · ");
-            list.text(format!("透视隐藏：{htags}"));
+            list.text(format!("隐藏特质：{htags}"));
         } else if fulcrum.hidden_count > 0 {
-            list.note(format!("另有 {} 项隐藏特质", fulcrum.hidden_count));
+            list.note(format!("另有 {} 项隐藏特质（至少需 {} 个共同标签）", fulcrum.hidden_count, wwo_map_lab::formal_character::levers::EXACT_PREFERENCE_SHARED_TAGS));
         }
         let shared = if fulcrum.resonance.shared_tags.is_empty() {
             "无".to_owned()
@@ -156,27 +129,11 @@ fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld) 
             f32::from(fulcrum.mobilization_bp) / 100.,
             f32::from(fulcrum.friction_bp) / 100.
         ));
-        offer(list, state, "找支点 · 评估底牌", "研判头目诉求与共振门槛。", Request::LeverInspect(id.into()), false);
-        offer(list, state, "当放大器 · 放大动员", "按行动系数与共振放大组织动员推进。", Request::LeverAmplify(id.into()), false);
-        offer(list, state, "当缩小器 · 压制震荡", "按稳定与隐蔽系数压低组织摩擦风险。", Request::LeverReduce(id.into()), false);
+        offer(list, state, "研判头目偏好", "研判头目诉求与共振门槛。", Request::LeverInspect(id.into()), false);
+        offer(list, state, "加强组织动员", "动员增幅取决于行动系数和共同标签。", Request::LeverAmplify(id.into()), false);
+        offer(list, state, "缓和组织摩擦", "按稳定与隐蔽系数压低组织摩擦风险。", Request::LeverReduce(id.into()), false);
         let payment = w.local_currency().amount(40);
         offer(list, state, format!("物质撬动 · 实账 {payment}"), format!("走双轨账本向关联账户实付 {payment}。"), Request::LeverCash(id.into()), false);
-        if engine.starter_referral_uses > 0 {
-            offer(list, state, format!("递交介绍信（余 {} 次）", engine.starter_referral_uses), "降低该组织当前门槛 20%。", Request::LeverReferral(id.into()), false);
-        }
-        if engine.starter == Some(wwo_map_lab::formal_character::StarterItem::Leverage) && !engine.starter_leverage_used {
-            offer(list, state, "亮出把柄 · 高风险强撬", "压低把柄轴门槛 25%，伴随暴露与摩擦上升。", Request::LeverLeverage(id.into()), false);
-        }
-        if engine.golden_finger == Some(wwo_map_lab::formal_character::GoldenFinger::CrossOrgBroker) {
-            let lbl = if fulcrum.is_bridge_source {
-                "跨组织撮合 · 取消起点"
-            } else if engine.bridge_source_org.is_some() {
-                "跨组织撮合 · 与起点达成合作"
-            } else {
-                "跨组织撮合 · 设为起点"
-            };
-            offer(list, state, lbl, "以自身共享标签作为桥梁促成合作。", Request::LeverBroker(id.into()), false);
-        }
     }
     if w.civic_organization(id).is_none() {
         return;

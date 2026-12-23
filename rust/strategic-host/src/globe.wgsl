@@ -1866,6 +1866,101 @@ fn military_pixel_scale(world:vec3f,band:f32,dx:vec3f,dy:vec3f)->vec2f {
         length(vec2f(dot(dx,along),dot(dy,along)))));
 }
 
+// Use the same QWG overflow bit as picking. It belongs to the current view
+// and revision only. No resident or overflow result means unknown, not land.
+fn military_overflow_dry(pixel:vec2f)->bool {
+    if view.military_chart.w>=0. || any(pixel<vec2f(0.)) || any(pixel>=view.viewport.xy) {return false;}
+    let at=vec2u(pixel);
+    let word=1u+at.y*((u32(view.viewport.x)+3u)/4u)+at.x/4u;
+    return word<arrayLength(&water_pixels) && (water_pixels[word]&(128u<<((at.x%4u)*8u)))!=0u;
+}
+
+// Invert MilitaryBand::project once per candidate cell, never at the
+// fragment's shoreline position. Fold across the equator and central
+// meridian to find the interior midpoint of a clipped outer column/row.
+fn military_center_dry(index:vec2f,band:f32,step:f32)->bool {
+    let span=step/view.military_chart.y;
+    let half_band=radians(view.military_chart.x*.5);
+    let pole=radians(view.military_chart.z);
+    let quadrant=sign(index+vec2f(.5));
+    let lo=floor(abs(index+vec2f(.5)))*span;
+    if lo.x>=half_band {return false;}
+    let hi=lo+vec2f(span);
+    var mid=lo+vec2f(.5*span);
+    // Match MilitaryCell::interior_point. Keep a valid center even when
+    // a corner crosses the chart. The west edge is inclusive, the east exclusive.
+    let limit=atan(tan(half_band)*cos(mid.y));
+    let east=mid.x*quadrant.x;
+    if east < -limit || east>=limit || cos(mid.x)*sin(mid.y)>sin(pole) {
+        // At the inner easting the band is widest. At the outer easting
+        // the latitude cap permits the greatest northing, up to the corner.
+        let band_end=acos(clamp(tan(lo.x)/tan(half_band),0.,1.));
+        let pole_end=min(asin(min(1.,sin(pole)/cos(hi.x))),atan(tan(pole)/cos(half_band)));
+        let top=min(hi.y,min(band_end,pole_end));
+        if top<=lo.y {return false;}
+        mid.y=.5*(lo.y+top);
+        let left=max(lo.x,acos(min(1.,sin(pole)/max(.000001,sin(mid.y)))));
+        let right=min(hi.x,atan(tan(half_band)*cos(mid.y)));
+        if right<=left {return false;}
+        mid.x=.5*(left+right);
+    }
+    let a=mid*quadrant;
+    let central=(band+.5)*view.military_chart.x-180.;
+    let lon=central+degrees(atan2(sin(a.x),cos(a.x)*cos(a.y)));
+    let lat=asin(cos(a.x)*sin(a.y));
+    let area=water_area(vec2f(lon,degrees(lat)))&3u;
+    if area!=0u || view.military_chart.w>=0. {return area==1u;}
+
+    // Pages outside the GPU budget use the existing projected CPU QWG mask.
+    let world=vec3f(cos(lat)*sin(radians(lon)),sin(lat),cos(lat)*cos(radians(lon)));
+    let z=dot(world,view.chart_forward.xyz);
+    if z<=0. {return false;}
+    let xy=vec2f(dot(world,view.chart_east.xyz),dot(world,view.chart_north.xyz));
+    let radius=max(length(xy),.000001);
+    let stretch=mix(1.,atan2(radius,z)/radius,view.viewport.w);
+    let screen=view.chart_origin.xy+xy*(stretch/view.viewport.z)*vec2f(1.,-view.chart_origin.z);
+    return military_overflow_dry(screen);
+}
+
+fn military_coarse_stroke(chart:vec4f,lat:f32,step:f32,gap:vec2f,seam_px:f32)->f32 {
+    if view.water_clock==0u || view.chart_origin.w>.5 || min(min(gap.x,gap.y),seam_px)>=1.08 {
+        return 0.;
+    }
+    let lines=vec2f(1.)-smoothstep(vec2f(.15),vec2f(1.08),gap);
+    let cell=floor(chart.xy/step);
+    var ink=0.;
+    if max(lines.x,lines.y)>0. {
+        // Either incident cell owns the whole edge, including both halves
+        // of its antialiased stroke. The fourth cell covers the outer corner.
+        if military_center_dry(cell,chart.z,step) {
+            ink=max(lines.x,lines.y);
+        } else {
+            let side=select(vec2f(-1.),vec2f(1.),fract(chart.xy/step)>=vec2f(.5));
+            if lines.x>0. && military_center_dry(cell+vec2f(side.x,0.),chart.z,step) {ink=lines.x;}
+            if lines.y>ink && military_center_dry(cell+vec2f(0.,side.y),chart.z,step) {ink=lines.y;}
+            let corner=min(lines.x,lines.y);
+            if corner>ink && military_center_dry(cell+side,chart.z,step) {ink=corner;}
+        }
+    }
+    let seam=1.-smoothstep(.15,1.08,seam_px);
+    if seam>ink {
+        // Both charts evaluate the same pair at their shared meridian.
+        // Reflect the easting index and wrap the neighbour at the dateline.
+        let half_band=radians(view.military_chart.x*.5);
+        let phi=radians(lat);
+        let boundary=view.military_chart.y*vec2f(asin(cos(phi)*sin(half_band)),
+            atan2(sin(phi),cos(phi)*cos(half_band)));
+        let edge=floor(boundary/step);
+        let count=abs(view.military_chart.w)+1.;
+        let west=(chart.z+select(-1.,0.,chart.x>=0.)+count)%count;
+        let east=(west+1.)%count;
+        if military_center_dry(edge,west,step) || military_center_dry(vec2f(-edge.x-1.,edge.y),east,step) {
+            ink=seam;
+        }
+    }
+    return ink;
+}
+
 fn legacy_military_point(ll:vec2f)->vec2f {
     let phi=radians(clamp(ll.y,-85.,85.));
     let e=.08181919*sin(phi);
@@ -2315,7 +2410,10 @@ fn lit_surface(rgb:vec3f,world:vec3f,normal:vec3f,water:f32,lighting:f32,mpp:f32
     return mix(color,solar_ground(color,normal),solar);
 }
 
-fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Shore, survey_streets:bool) -> vec3f {
+fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Shore,
+             survey_streets:bool, world_dx:vec3f, world_dy:vec3f) -> vec3f {
+    let draw_grid=view.settings.y>2.5 && view.map_style.w>0.;
+    let coarse_grid=draw_grid && view.map_style.w>=25000.;
     let dims=vec2f(tile.administration.zy);
     let du=1./dims;
     let lat=radians(ll.y);
@@ -2398,10 +2496,10 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
                 let wet=cached.a==1. && shore.wet==1. && (shore.sample&2u)!=0u;
                 // A full QWG water pixel cannot receive political ink. On
                 // the regional chart its solar lighting weight is zero.
-                if wet {return theme_grade_color(cached.rgb,normal_world,1.);}
-                if dry {
+                if wet && !coarse_grid {return theme_grade_color(cached.rgb,normal_world,1.);}
+                if dry || wet {
                     color=cached.rgb;
-                    terrain=vec4f(color,0.);
+                    terrain=vec4f(color,select(0.,1.,wet));
                     relief_light=cached.a*2.;
                     reused=true;
                 }
@@ -2621,7 +2719,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             color=mix(color,vec3f(.97,.77,.34),opacity*politics*(1.-water));
         }
     }
-    if view.settings.y>2.5 && view.map_style.w>0. {
+    if draw_grid {
         let chart=military_point(ll);
         var point=chart.xy;
         var step=view.map_style.w;
@@ -2633,41 +2731,34 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             point=select(point,old_point,legacy);
             step=select(step,max(step,25000.),legacy);
         }
-        let world_dx=dpdx(normal_world);
-        let world_dy=dpdy(normal_world);
         let world_pixel=max(.01,view.military_chart.y*max(length(world_dx),length(world_dy)));
         let pixel_m=select(military_pixel_scale(normal_world,chart.z,world_dx,world_dy),vec2f(world_pixel),legacy);
-        // QWG class 1 is confirmed dry ground. Unloaded pages, subpixel
-        // shores and fallback water must also clip the entire selection.
+        // Only the 50/25 km outline can extend into nearshore water.
+        // Picking, fills, highlights and tactical lines retain the dry mask.
         var mask=shore.sample;
         if base_mpp>=4200. {mask=projected_water_sample(pixel);}
-        var grid_land=(mask&3u)==1u;
-        if mask==0u && view.military_chart.w<0. {
-            let at=vec2u(pixel);
-            let word=1u+at.y*((u32(view.viewport.x)+3u)/4u)+at.x/4u;
-            if word<arrayLength(&water_pixels) {
-                grid_land=(water_pixels[word]&(128u<<((at.x%4u)*8u)))!=0u;
-            }
-        }
-        if !grid_land || shore.wet>0. || surface_water>0. {return color;}
+        let grid_land=(mask&3u)==1u || (mask==0u && military_overflow_dry(pixel));
+        let dry=grid_land && shore.wet<=0. && surface_water<=0.;
+        let closed=coarse_grid && !legacy;
+        if !closed && !dry {return color;}
         let gap=abs(fract(point/step+vec2f(.5))-.5)*step/pixel_m;
         let polar_m=view.military_chart.y*radians(view.military_chart.z-abs(ll.y));
         let clip_px=select(min(chart.w/pixel_m.x,polar_m/pixel_m.y),1.e6,legacy);
         let fade=(1.-smoothstep(3200.,5000.,base_mpp))*select(0.,1.,clip_px>=0.);
-        let lines=vec2f(1.)-smoothstep(vec2f(.22),vec2f(.95),gap);
-        var stroke=max(lines.x,lines.y);
-        if !legacy {
-            // At high latitudes the partial columns narrow rapidly. Clip at
-            // the actual meridian instead of stitching two opposing columns
-            // into a single stretched cell. Merge only subpixel overlaps.
-            let seam_px=chart.w/pixel_m.x;
-            let seam=1.-smoothstep(.22,.95,seam_px);
-            let polar_fade=smoothstep(0.,min(.6*step,8.*pixel_m.y),polar_m);
-            stroke=max(lines.y,max(lines.x,seam))*polar_fade;
+        let seam_px=chart.w/pixel_m.x;
+        let polar_fade=smoothstep(0.,min(.6*step,8.*pixel_m.y),polar_m);
+        var stroke=0.;
+        if closed && fade>0. {
+            stroke=military_coarse_stroke(chart,ll.y,step,gap,seam_px)*polar_fade;
+        } else {
+            let lines=vec2f(1.)-smoothstep(vec2f(.22),vec2f(.95),gap);
+            stroke=max(lines.x,lines.y);
+            if !legacy {stroke=max(stroke,1.-smoothstep(.22,.95,seam_px))*polar_fade;}
         }
+        color=mix(color,vec3f(.72,.81,.63),stroke*select(.66,.46,closed)*fade);
+        if !dry {return color;}
         let selected=military_mark(view.military_selected,point,u32(chart.z),legacy,pixel_m,clip_px);
         let hover=military_mark(view.military_hover,point,u32(chart.z),legacy,pixel_m,clip_px);
-        color=mix(color,vec3f(.72,.81,.63),stroke*.66*fade);
         color=mix(color,vec3f(.72,.81,.63),(.055*hover.x+.52*hover.y)*fade);
         color=mix(color,vec3f(.93,.72,.38),(.12*selected.x+.73*selected.y)*fade);
     }
@@ -3225,13 +3316,24 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     let xy=(p.xy-view.chart_origin.xy)*view.viewport.z*vec2f(1.,-1./view.chart_origin.z);
     let r=length(xy);
     let horizon=1.+t*(PI*.5-1.);
+    // The grid flag is uniform. All lanes supply the projected normal
+    // before the horizon, tile, cached-water or QWG paths can discard a lane.
+    let draw_grid=view.settings.y>2.5 && view.map_style.w>0.;
+    var v=vec3f(0.);
+    var world_dx=vec3f(0.);
+    var world_dy=vec3f(0.);
+    if draw_grid {
+        v=chart_normal(xy,r,t);
+        world_dx=dpdx(v);
+        world_dy=dpdy(v);
+    }
     let is_world=tile.options.w>.5;
     if r>=horizon {
         if !is_world {discard;}
         return vec4f(sky(p.xy),1.);
     }
     if !is_world && view.map_style.y>.5 && (view.settings.y<.5 || view.settings.y>2.5 && view.map_style.w<=0.) && tile.options.z<.5 && view.selection.y<.5 && view.selection.z<.5 {discard;}
-    let v=chart_normal(xy,r,t);
+    if !draw_grid {v=chart_normal(xy,r,t);}
     let ll=degrees(vec2f(atan2(v.x,v.z),atan2(v.y,length(v.xz))));
     if !is_world && (ll.x<tile.core.x || ll.y<tile.core.y || ll.x>=tile.core.z || ll.y>=tile.core.w) {discard;}
     let uv=vec2f((ll.x-tile.extent.x)/(tile.extent.z-tile.extent.x),
@@ -3249,7 +3351,7 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     let city_on_natural=view.map_style.y>.5 && tile.options.z>.5 && view.selection.y<.5;
     let ink_only=tile.options.z>1.5 || (city_on_natural && (view.settings.y<.5 || mpp<360.) && view.selection.z<.5);
     var color=vec3f(0.);
-    if !ink_only {color=shade_map(ll,uv,p.xy,v,normal_view,shore,survey_streets);}
+    if !ink_only {color=shade_map(ll,uv,p.xy,v,normal_view,shore,survey_streets,world_dx,world_dy);}
     if ink_only || city_on_natural {
         let ink=city_ink(ll,v,uv,mpp,edge_distance,shore,survey_streets);
         if ink_only {return vec4f(ink.rgb,ink.a*tile.options.x*coverage);}

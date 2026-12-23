@@ -239,9 +239,9 @@ impl Display<'_> {
                         .map(|tag| wwo_map_lab::formal_character::traits::trait_label_zh(tag))
                         .collect::<Vec<_>>()
                         .join(" · ");
-                    list.text(format!("透视隐藏：{hidden_labels}"));
+                    list.text(format!("隐藏特质：{hidden_labels}"));
                 } else if fulcrum.hidden_count > 0 {
-                    list.note(format!("另有 {} 项隐藏特质（需「透视底牌」或 3 项共振）", fulcrum.hidden_count));
+                    list.note(format!("另有 {} 项隐藏特质（至少需 {} 个共同标签）", fulcrum.hidden_count, wwo_map_lab::formal_character::levers::EXACT_PREFERENCE_SHARED_TAGS));
                 }
                 let shared = if fulcrum.resonance.shared_tags.is_empty() {
                     "无".to_owned()
@@ -258,15 +258,6 @@ impl Display<'_> {
                     "共同标签：{shared} · 当前门槛 {}% · 动员 +{}%",
                     fulcrum.effective_threshold_pct, fulcrum.resonance.mobilization_bonus_pct
                 ));
-                if !fulcrum.brokered_with.is_empty() {
-                    let partners = fulcrum
-                        .brokered_with
-                        .iter()
-                        .map(|o| world.organization_display_name(o, self.skin.english()))
-                        .collect::<Vec<_>>()
-                        .join("、");
-                    list.note(format!("已撮合合作：{partners}"));
-                }
                 // 4-dim preference bars (exact numbers when revealed, rough tier otherwise)
                 let dims = [
                     ("物质", fulcrum.preference.material),
@@ -288,56 +279,20 @@ impl Display<'_> {
                     f32::from(fulcrum.mobilization_bp) / 100.,
                     f32::from(fulcrum.friction_bp) / 100.
                 ));
-                list.button("找支点 · 评估底牌", Control::RegionRefreshFulcrum);
-                let amp_label = if engine.golden_finger == Some(wwo_map_lab::formal_character::GoldenFinger::AmplifyMobilization) {
-                    if fulcrum.cooldown_remaining_days > 0 {
-                        format!("当放大器 · 放大动员（强推冷却 {} 天）", fulcrum.cooldown_remaining_days)
-                    } else {
-                        "当放大器 · 放大动员（强推就绪）".into()
-                    }
-                } else {
-                    "当放大器 · 放大动员".into()
-                };
-                let red_label = if engine.golden_finger == Some(wwo_map_lab::formal_character::GoldenFinger::DampenCrisis) {
-                    if fulcrum.cooldown_remaining_days > 0 {
-                        format!("当缩小器 · 压制震荡（强压冷却 {} 天）", fulcrum.cooldown_remaining_days)
-                    } else {
-                        "当缩小器 · 压制震荡（强压就绪）".into()
-                    }
-                } else {
-                    "当缩小器 · 压制震荡".into()
-                };
-                list.button(amp_label, Control::RegionLeverAmplify);
-                list.button(red_label, Control::RegionLeverReduce);
+                list.button("研判头目偏好", Control::RegionRefreshFulcrum);
+                list.button("加强组织动员", Control::RegionLeverAmplify);
+                list.button("缓和组织摩擦", Control::RegionLeverReduce);
                 list.button(
                     format!("物质撬动 · 实账 {}{}", world.local_currency().amount(40),
                         if fulcrum.cash_bribed { "（已投）" } else { "" }),
                     Control::RegionLeverCash,
                 );
-                if engine.starter_referral_uses > 0 {
-                    list.button(format!("递交介绍信（余 {} 次）", engine.starter_referral_uses), Control::RegionLeverReferral);
-                }
-                if engine.starter == Some(wwo_map_lab::formal_character::StarterItem::Leverage) && !engine.starter_leverage_used {
-                    list.button("亮出把柄 · 高风险强撬", Control::RegionLeverLeverage);
-                }
-                if engine.golden_finger == Some(wwo_map_lab::formal_character::GoldenFinger::CrossOrgBroker) {
-                    let label = if fulcrum.is_bridge_source {
-                        "跨组织撮合 · 取消起点".into()
-                    } else if engine.bridge_source_org.is_some() {
-                        "跨组织撮合 · 与起点达成合作".into()
-                    } else if fulcrum.cooldown_remaining_days > 0 {
-                        format!("跨组织撮合（冷却 {} 天）", fulcrum.cooldown_remaining_days)
-                    } else {
-                        "跨组织撮合 · 设为起点".into()
-                    };
-                    list.button(label, Control::RegionLeverBroker);
-                }
                 let c = &engine.counters;
                 list.note(format!(
-                    "成长计数：研判 {} · 放大 {} · 压制 {} · 负伤 {} · 违约 {}",
+                    "成长计数：研判 {} · 动员 {} · 调解 {} · 负伤 {} · 违约 {}",
                     c.fulcrum_inspections, c.amplify_uses, c.reduce_uses, c.wounds, c.defaults
                 ));
-                for notice in engine.notices.iter().rev().take(2) {
+                for notice in engine.visible_notices().rev().take(2) {
                     list.note(format!("第 {} 日 · {}", notice.day, world.character_notice_text(notice)));
                 }
             }

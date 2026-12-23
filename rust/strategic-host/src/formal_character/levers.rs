@@ -20,36 +20,6 @@ pub enum StarterItem {
     Leverage,
 }
 
-impl StarterItem {
-    pub const ALL: [Self; 4] = [Self::Cash, Self::Referral, Self::Equity, Self::Leverage];
-
-    pub fn label_zh(self) -> &'static str {
-        match self {
-            Self::Cash => "现金",
-            Self::Referral => "介绍信",
-            Self::Equity => "股权",
-            Self::Leverage => "把柄",
-        }
-    }
-
-    pub fn summary_zh(self) -> &'static str {
-        match self {
-            Self::Cash => "可实账撬动物质型头目",
-            Self::Referral => "消耗 1 次介绍信，直降目标门槛 20%",
-            Self::Equity => "绑定本地企业 5% 分红权（每 7 日按实账派发）",
-            Self::Leverage => "可强撬目标把柄轴，降门槛 25% 但伴随暴露风险",
-        }
-    }
-
-    pub fn opening_cash_bonus(self) -> i64 {
-        match self {
-            Self::Cash => 180,
-            Self::Equity => 100,
-            Self::Referral | Self::Leverage => 0,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GoldenFinger {
@@ -58,33 +28,6 @@ pub enum GoldenFinger {
     AmplifyMobilization,
     DampenCrisis,
     CrossOrgBroker,
-}
-
-impl GoldenFinger {
-    pub const ALL: [Self; 4] = [
-        Self::InsightFulcrum,
-        Self::AmplifyMobilization,
-        Self::DampenCrisis,
-        Self::CrossOrgBroker,
-    ];
-
-    pub fn label_zh(self) -> &'static str {
-        match self {
-            Self::InsightFulcrum => "透视底牌",
-            Self::AmplifyMobilization => "放大动员",
-            Self::DampenCrisis => "压制危机",
-            Self::CrossOrgBroker => "跨组织撮合",
-        }
-    }
-
-    pub fn summary_zh(self) -> &'static str {
-        match self {
-            Self::InsightFulcrum => "直接显露隐藏特质与精确 4 维偏好",
-            Self::AmplifyMobilization => "放大器获 5 日冷却强推加成",
-            Self::DampenCrisis => "缩小器获 5 日冷却强压震荡加成",
-            Self::CrossOrgBroker => "以自身共享标签撮合两个低共振组织（7 日冷却）",
-        }
-    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
@@ -155,11 +98,6 @@ impl QuickOpeningConfig {
             },
             health,
         )
-    }
-
-    /// Initial cash endowment applied strictly inside `Ledger::initialize_people`.
-    pub fn opening_cash_bonus(&self) -> i64 {
-        self.starter.opening_cash_bonus()
     }
 
     pub fn build_player_tags(&self) -> Vec<String> {
@@ -309,13 +247,7 @@ pub struct FulcrumReport {
     pub effective_threshold_pct: i32,
     pub friction_bp: u16,
     pub mobilization_bp: u16,
-    pub cooldown_remaining_days: u32,
-    pub is_bridge_source: bool,
-    pub brokered_with: Vec<String>,
-    pub referral_applied: bool,
-    pub leverage_applied: bool,
     pub cash_bribed: bool,
-    pub equity_bound: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -326,7 +258,6 @@ pub struct AmplifierPlan {
     pub ethos_organization_bp: u16,
     pub unrest_delta_bp: u16,
     pub exposure_delta: u16,
-    pub used_golden_surge: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -336,8 +267,9 @@ pub struct ReducerPlan {
     pub ethos_relax_mobilization_bp: u16,
     pub ethos_saving_bp: u16,
     pub unrest_reduce_bp: u16,
-    pub used_golden_surge: bool,
 }
+
+pub const EXACT_PREFERENCE_SHARED_TAGS: usize = 3;
 
 impl CharacterEngineState {
     pub fn is_empty(&self) -> bool {
@@ -366,24 +298,9 @@ impl CharacterEngineState {
     pub fn initialize_from_opening(
         &mut self,
         config: &QuickOpeningConfig,
-        equity_org: Option<String>,
-        leverage_target: Option<String>,
     ) {
         self.player_tags = config.build_player_tags();
-        self.starter = Some(config.starter);
-        self.starter_referral_uses = u8::from(config.starter == StarterItem::Referral);
-        self.referral_orgs.clear();
-        self.starter_equity_share_bps = if equity_org.is_some() { 500 } else { 0 };
-        self.starter_equity_org = equity_org;
-        self.last_dividend_day = 0;
-        self.starter_leverage_target = leverage_target;
-        self.starter_leverage_used = false;
-        self.leveraged_orgs.clear();
         self.cash_bribed_orgs.clear();
-        self.golden_finger = Some(config.golden_finger);
-        self.golden_cooldown_until_day = 0;
-        self.bridge_source_org = None;
-        self.brokered_pairs.clear();
         self.counters = BehaviorCounters::default();
         self.notices.clear();
     }
@@ -396,57 +313,31 @@ impl CharacterEngineState {
         aggregate_preferences(&self.player_tags)
     }
 
-    pub fn cooldown_remaining(&self, day: u32) -> u32 {
-        self.golden_cooldown_until_day.saturating_sub(day)
+    // Old saves store rendered notices. Keep their history intact on disk.
+    pub fn visible_notices(&self) -> impl DoubleEndedIterator<Item = &TraitNotice> {
+        self.notices.iter().filter(|notice| {
+            let text = notice.message.as_str();
+            !(text.starts_with("向 ") && text.ends_with(" 递交介绍信（门槛 -20%）")
+                || text.starts_with("亮出把柄强撬 ") && text.ends_with("（门槛 -25%，风险上升）")
+                || text.starts_with("撮合 ") && text.contains(" ↔ ") && text.ends_with(" 合作（30 日）")
+                || text.starts_with("股权实账分红 +") && text.ends_with(" 生丁"))
+        })
     }
 
     /// Core lever 1: inspect leader fulcrum (4-dim preferences and tag resonance).
-    pub fn evaluate_fulcrum(&self, org_id: &str, day: u32) -> Option<FulcrumReport> {
+    pub fn evaluate_fulcrum(&self, org_id: &str, _day: u32) -> Option<FulcrumReport> {
         let leader = self.pool.active.get(org_id)?;
         let all_tags = leader.all_tags();
         let mut resonance = compute_resonance(&self.player_tags, &all_tags);
         let pref = aggregate_preferences(&all_tags);
-        let exact_revealed = self.golden_finger == Some(GoldenFinger::InsightFulcrum)
-            || resonance.shared_tags.len() >= 3;
-
-        let referral_applied = self.referral_orgs.contains(org_id);
-        let leverage_applied = self.leveraged_orgs.contains(org_id);
+        let exact_revealed = resonance.shared_tags.len() >= EXACT_PREFERENCE_SHARED_TAGS;
         let cash_bribed = self.cash_bribed_orgs.contains(org_id);
-        let equity_bound = self.starter_equity_org.as_deref() == Some(org_id);
-
         let mut discount = resonance.threshold_discount_pct;
-        if self.golden_finger == Some(GoldenFinger::CrossOrgBroker) {
-            discount += 8;
-        }
-        if referral_applied {
-            discount += 20;
-        }
-        if leverage_applied {
-            discount += 25;
-        }
         if cash_bribed {
             discount += 12;
         }
-        if equity_bound {
-            discount += 10;
-        }
         resonance.threshold_discount_pct = discount.clamp(0, 65);
         let effective_threshold_pct = (100 - resonance.threshold_discount_pct).clamp(35, 115);
-
-        let brokered_with = self
-            .brokered_pairs
-            .iter()
-            .filter(|(_, _, until)| *until > day)
-            .filter_map(|(a, b, _)| {
-                if a == org_id {
-                    Some(b.clone())
-                } else if b == org_id {
-                    Some(a.clone())
-                } else {
-                    None
-                }
-            })
-            .collect();
 
         Some(FulcrumReport {
             leader_name: leader.name.clone(),
@@ -465,39 +356,22 @@ impl CharacterEngineState {
             effective_threshold_pct,
             friction_bp: leader.friction_bp,
             mobilization_bp: leader.mobilization_bp,
-            cooldown_remaining_days: self.cooldown_remaining(day),
-            is_bridge_source: self.bridge_source_org.as_deref() == Some(org_id),
-            brokered_with,
-            referral_applied,
-            leverage_applied,
             cash_bribed,
-            equity_bound,
         })
     }
 
     /// Core lever 2: compute bounded mobilization amplification (never buffs factory/farm/mine output).
-    pub fn compute_amplifier(&self, org_id: &str, day: u32) -> Option<AmplifierPlan> {
+    pub fn compute_amplifier(&self, org_id: &str, _day: u32) -> Option<AmplifierPlan> {
         let leader = self.pool.active.get(org_id)?;
         let coeffs = self.player_action_coeffs();
         let all_tags = leader.all_tags();
         let res = compute_resonance(&self.player_tags, &all_tags);
-        let surge_ready = self.golden_finger == Some(GoldenFinger::AmplifyMobilization)
-            && day >= self.golden_cooldown_until_day;
-        let gf_bonus = if surge_ready {
-            65
-        } else if self.golden_finger == Some(GoldenFinger::CrossOrgBroker) {
-            20
-        } else {
-            0
-        };
-        let starter_bonus = i32::from(self.referral_orgs.contains(org_id)) * 15
-            + i32::from(self.leveraged_orgs.contains(org_id)) * 20;
-        let scale = (i32::from(coeffs.mobilization) + res.mobilization_bonus_pct + gf_bonus + starter_bonus)
+        let scale = (i32::from(coeffs.mobilization) + res.mobilization_bonus_pct)
             .clamp(60, 280);
         let mobilization_delta_bp = (450 * scale / 100).clamp(200, 1600) as u16;
         let friction_delta_bp = if coeffs.stability >= 115 { 100 } else { 220 };
         let ethos_mobilization_bp = (90 * scale / 100).clamp(30, 250) as u16;
-        let ethos_organization_bp = if !res.shared_tags.is_empty() || surge_ready || coeffs.efficiency >= 110 {
+        let ethos_organization_bp = if !res.shared_tags.is_empty() || coeffs.efficiency >= 110 {
             (40 * scale / 100).clamp(15, 120) as u16
         } else {
             0
@@ -511,29 +385,18 @@ impl CharacterEngineState {
             ethos_organization_bp,
             unrest_delta_bp,
             exposure_delta,
-            used_golden_surge: surge_ready,
         })
     }
 
     /// Core lever 3: compute bounded crisis/friction/exposure dampening.
-    pub fn compute_reducer(&self, org_id: &str, day: u32) -> Option<ReducerPlan> {
+    pub fn compute_reducer(&self, org_id: &str, _day: u32) -> Option<ReducerPlan> {
         let leader = self.pool.active.get(org_id)?;
         let coeffs = self.player_action_coeffs();
         let all_tags = leader.all_tags();
         let res = compute_resonance(&self.player_tags, &all_tags);
-        let surge_ready = self.golden_finger == Some(GoldenFinger::DampenCrisis)
-            && day >= self.golden_cooldown_until_day;
-        let gf_bonus = if surge_ready {
-            70
-        } else if self.golden_finger == Some(GoldenFinger::CrossOrgBroker) {
-            20
-        } else {
-            0
-        };
         let scale = (i32::from(coeffs.stability) / 2
             + i32::from(coeffs.stealth_risk) / 2
-            + res.threshold_discount_pct
-            + gf_bonus)
+            + res.threshold_discount_pct)
             .clamp(60, 280);
         let exposure_reduction = (160 * scale / 100).clamp(80, 520) as u16;
         let friction_reduction_bp = (500 * scale / 100).clamp(250, 1900) as u16;
@@ -546,7 +409,6 @@ impl CharacterEngineState {
             ethos_relax_mobilization_bp,
             ethos_saving_bp,
             unrest_reduce_bp,
-            used_golden_surge: surge_ready,
         })
     }
 }
