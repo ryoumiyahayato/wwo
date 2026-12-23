@@ -161,7 +161,7 @@ fn market_center<'a>(world: &InitialWorld, place: &'a str, unit: &str) -> &'a st
     }
 }
 
-type Stamp = (i64, usize, u64, u64, u64, u64, usize, usize);
+type Stamp = (i64, usize, u64, u64, u64, u64, u64, usize);
 
 #[derive(Clone, Default)]
 pub struct MarketPopulation {
@@ -228,7 +228,7 @@ pub(in crate::formal_bootstrap) struct MarketBook {
     policy: Arc<TradePolicy>,
     // Retain the quote book's stamp separately. A treaty change does
     // not make yesterday's quantities current.
-    policy_stamp: Option<(i64, u64, usize, usize)>,
+    policy_stamp: Option<(i64, u64, u64, usize)>,
     restricted: bool,
     pub(super) quote_view: Option<(String, i64)>,
 }
@@ -668,7 +668,7 @@ impl MarketBook {
             world.migration.revision,
             world.service.cohort_revision(),
             world.transport.network().availability_revision(),
-            world.diplomatic_events().len(),
+            world.diplomatic_event_count(),
             world.territorial_events().len(),
         )
     }
@@ -961,7 +961,7 @@ impl MarketBook {
         !policy.is_empty() || net.has_naval_restrictions() || net.restrictions().next().is_some()
     }
 
-    fn policy_key((day, _, _, _, _, network, diplomacy, territory): Stamp) -> (i64, u64, usize, usize) {
+    fn policy_key((day, _, _, _, _, network, diplomacy, territory): Stamp) -> (i64, u64, u64, usize) {
         (day, network, diplomacy, territory)
     }
 

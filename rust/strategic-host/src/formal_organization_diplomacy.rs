@@ -705,6 +705,8 @@ impl InitialWorld {
 
     pub fn diplomatic_events(&self) -> &[DiplomaticEvent] { self.diplomacy.events() }
 
+    pub(super) fn diplomatic_event_count(&self) -> u64 { self.diplomacy.event_count }
+
     /// Drafts do not consume IDs. The next accepted command (or spent dossier)
     /// consumes the number exactly once. Older unseen IDs are never reapplied.
     pub fn next_diplomatic_order_id(&self) -> String {
