@@ -164,7 +164,7 @@
       "primary_output": "paper", "outputs_milli": {"paper": 4700},
       "losses_milli": {}, "source_kg": {}, "residue_kg": 485,
       "retrofit_centimes": 27500, "retrofit_days": 35,
-      "equipment_zh": "电驱长网纸机与调湿设备", "equipment_milli": {"machinery": 4000}
+      "equipment_zh": "电驱长网纸机与调湿设备", "equipment_milli": {"machinery": 4000, "steel": 540, "copper": 95}
     },
     {
       "id": "machine_works", "recipe": "machine_works", "name_zh": "蒸汽机床加工",
@@ -486,7 +486,7 @@
       "primary_output": "cotton_cloth", "outputs_milli": {"cotton_cloth": 4400},
       "losses_milli": {}, "source_kg": {}, "residue_kg": 642,
       "retrofit_centimes": 28500, "retrofit_days": 32,
-      "equipment_zh": "电锭、织机与调湿机", "equipment_milli": {"machinery": 4250}
+      "equipment_zh": "电锭、织机与调湿机", "equipment_milli": {"machinery": 4250, "steel": 640, "copper": 125}
     },
     {
       "id": "wool_mill", "recipe": "wool_mill", "name_zh": "蒸汽毛纺织",
@@ -577,7 +577,7 @@
       "primary_output": "electricity_service", "outputs_milli": {"electricity_service": 45000},
       "losses_milli": {}, "source_kg": {}, "residue_kg": 4282,
       "retrofit_centimes": 58000, "retrofit_days": 56,
-      "equipment_zh": "汽轮机与凝汽器", "equipment_milli": {"machinery": 7200}
+      "equipment_zh": "汽轮机与凝汽器", "equipment_milli": {"machinery": 7200, "steel": 1200, "copper": 160}
     },
     {
       "id": "thermal_power.diesel", "recipe": "thermal_power", "name_zh": "内燃机发电",
@@ -592,7 +592,7 @@
       "primary_output": "electricity_service", "outputs_milli": {"electricity_service": 29000},
       "losses_milli": {}, "source_kg": {}, "residue_kg": 1870,
       "retrofit_centimes": 19500, "retrofit_days": 16,
-      "equipment_zh": "柴油发电机与滤油设备", "equipment_milli": {"machinery": 2200}
+      "equipment_zh": "柴油发电机与滤油设备", "equipment_milli": {"machinery": 2200, "steel": 650, "copper": 160}
     },
     {
       "id": "oil_refinery", "recipe": "oil_refinery", "name_zh": "原油分馏",

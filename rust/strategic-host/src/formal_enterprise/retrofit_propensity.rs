@@ -23,6 +23,32 @@ fn urgency(margin: i128, prior: i128, competitors: usize) -> i128 {
     (pressure + erosion + distress).min(100)
 }
 
+/// A price comparison is an incentive to obtain a binding conversion quote, not
+/// authorization to run. The caller still charges real equipment, wages, fuel,
+/// time out of production, freight, financing and conversion fees.
+pub(super) fn energy_saving(
+    old: &ProductionMethod, new: &ProductionMethod, price: impl Fn(&str) -> Option<i128>,
+) -> bool {
+    if old.id == new.id || old.recipe != new.recipe || old.primary_output != new.primary_output {
+        return false;
+    }
+    let fuel_cost = |m: &ProductionMethod| -> Option<i128> {
+        let mut sum = 0_i128;
+        for good in ["coal", "coke", "crude_petroleum", "kerosene", "electricity_service"] {
+            // Oil is feedstock in a refinery, not boiler fuel.
+            if good == "crude_petroleum" && m.recipe == "oil_refinery" { continue; }
+            if let Some(&q) = m.inputs_milli.get(good) {
+                sum = sum.checked_add(i128::from(q).checked_mul(price(good)?)?)?;
+            }
+        }
+        (sum > 0).then_some(sum)
+    };
+    let Some((baseline, candidate)) = fuel_cost(old).zip(fuel_cost(new)) else { return false };
+    let Some((&old_qty, &new_qty)) = old.outputs_milli.get(&old.primary_output)
+        .zip(new.outputs_milli.get(&new.primary_output)) else { return false };
+    old_qty > 0 && new_qty > 0 && candidate * i128::from(old_qty) < baseline * i128::from(new_qty)
+}
+
 pub(super) fn motivated(
     world: &InitialWorld,
     center: &str,

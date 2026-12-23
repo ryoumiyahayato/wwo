@@ -24,33 +24,43 @@ pub struct Hull {
     bunker_kg: u32,
     stores_kg: u32,
     reference_km: u32,
-    coal_kg_per_km: u32,
+    #[serde(alias = "coal_kg_per_km")]
+    fuel_kg_per_km: u32,
+    #[serde(default)]
+    fuel_good: Option<String>,
 }
 #[derive(Debug, PartialEq, Eq)]
 pub struct Passage {
-    pub coal_kg: u32,
+    pub fuel_kg: u32,
     pub payload_kg: u32,
     pub maximum_km: u32,
 }
 impl Hull {
-    /// Loads the minimum coal for the passage; all fuel and stores occupy
+    pub(crate) fn fuel(&self) -> &str { self.fuel_good.as_deref().unwrap_or("coal") }
+    /// Loads the minimum bunker fuel for the passage; all fuel and stores occupy
     /// deadweight. No range bonus, credit, or coaling station is assumed.
-    pub fn passage(&self, km: u32, paid_coal_kg: u32) -> Option<Passage> {
-        let coal = self.coal_kg_per_km.checked_mul(km)?;
+    pub fn passage(&self, km: u32, paid_fuel_kg: u32) -> Option<Passage> {
+        let fuel = self.fuel_kg_per_km.checked_mul(km)?;
         let space = self.deadweight_kg.checked_sub(self.stores_kg)?;
-        let available = self.bunker_kg.min(paid_coal_kg).min(space);
-        if km == 0 || self.coal_kg_per_km == 0 || coal > available { return None; }
-        Some(Passage { coal_kg: coal, payload_kg: space - coal,
-            maximum_km: available / self.coal_kg_per_km })
+        let available = self.bunker_kg.min(paid_fuel_kg).min(space);
+        if km == 0 || self.fuel_kg_per_km == 0 || fuel > available { return None; }
+        Some(Passage { fuel_kg: fuel, payload_kg: space - fuel,
+            maximum_km: available / self.fuel_kg_per_km })
     }
 
-    pub(crate) fn payload_with_coal(&self, coal_kg: u32) -> Option<u32> {
-        if coal_kg > self.bunker_kg { return None; }
-        self.deadweight_kg.checked_sub(self.stores_kg)?.checked_sub(coal_kg)
+    pub(crate) fn payload_with_fuel(&self, fuel_kg: u32) -> Option<u32> {
+        if fuel_kg > self.bunker_kg { return None; }
+        self.deadweight_kg.checked_sub(self.stores_kg)?.checked_sub(fuel_kg)
     }
 }
 pub fn installed_hull(method: &ProductionMethod) -> Option<&'static Hull> {
     definitions().ok()?.hulls.get(&method.id)
+}
+/// The burner and tank kit does not create a vessel. It can only refit an
+/// already commissioned steamship within its existing deadweight envelope.
+pub(crate) fn compatible_predecessor(from: &str, to: &str) -> bool {
+    to != "freight_network.marine_oil_boiler" ||
+        matches!(from, "freight_network.marine_compound" | "freight_network.marine_triple")
 }
 pub(crate) fn installation_valid(site: &str, id: &str) -> bool {
     let defs=definitions().expect("validated industrial catalogue");
@@ -94,7 +104,8 @@ impl Definitions {
             let p = hull.passage(hull.reference_km, hull.bunker_kg).ok_or_else(|| invalid("invalid ship range"))?;
             // kg * km / 100 = milli units of a 100 tonne-km service.
             let work = u64::from(p.payload_kg) * u64::from(hull.reference_km);
-            if m.recipe != "freight_network" || m.inputs_milli.get("coal") != Some(&p.coal_kg)
+            if m.recipe != "freight_network" || !matches!(hull.fuel(), "coal" | "crude_petroleum")
+                || m.inputs_milli.get(hull.fuel()) != Some(&p.fuel_kg)
                 || m.outputs_milli.get("freight_service").map(|q| u64::from(*q)*100) != Some(work) {
                 return Err(invalid("ship service exceeds paid fuel or hull deadweight"));
             }

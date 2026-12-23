@@ -159,7 +159,7 @@ impl InitialWorld {
                 let org = line.plant.organization();
                 if !crate::tech_pm::industrial::installation_valid(line.plant.registered_key(), &job.target_id)
                     || !catalog().method(&job.target_id)?.unlocked(start, |id| {
-                    self.technology_known_by(&org, id, start.current_day())
+                    self.site_pm_known_on(&org, &line.plant.polity, &line.plant.recipe, id, start.current_day())
                 }) {
                     return Err(invalid("method not unlocked when conversion began"));
                 }
@@ -207,7 +207,7 @@ impl InitialWorld {
         let clock = self.clock;
         let now = clock.snapshot().total_minutes;
         let org = plant.organization();
-        let known = |id: &str| self.technology_known_by(&org, id, clock.current_day());
+        let known = |id: &str| self.site_pm_known_on(&org, &plant.polity, &plant.recipe, id, clock.current_day());
         if line.state.retrofit().is_some() {
             line.state.advance(catalog(), clock, known)?;
             if line.state.retrofit().is_none() {
@@ -407,11 +407,21 @@ impl InitialWorld {
                 .map(|firms| firms.len() - usize::from(firms.contains(firm)))
                 .max()
                 .unwrap_or_default();
-            if let Some(old) = decision.estimates.iter().find(|e| e.method_id == active.id) {
-                if !propensity::motivated(self, &center, active, &old.daily, competitors) {
-                    return Ok(());
-                }
-            }
+            let general_motive = decision.estimates.iter().find(|e| e.method_id == active.id)
+                .is_none_or(|old| propensity::motivated(self, &center, active, &old.daily, competitors));
+            // A profitable utility, carrier or mill need not first lose money to
+            // replace an expensive prime mover. Compare fuel per unit of the SAME
+            // output; changing to a different product cannot masquerade as savings.
+            let energy_savers: BTreeSet<&str> = if general_motive { BTreeSet::new() } else {
+                let price = |id: &str| node.goods.get(id).and_then(|g| {
+                    let p = g.input_price();
+                    (p.is_finite() && p > 0. && p <= MAX_AMOUNT as f64)
+                        .then(|| (p * 1000.).ceil() as i128)
+                });
+                options.methods().filter(|m| propensity::energy_saving(active, m, price))
+                    .map(|m| m.id.as_str()).collect()
+            };
+            if !general_motive && energy_savers.is_empty() { return Ok(()); }
             let owner = owner.to_owned();
             let cushion = operating_week(active, &terms, paid_stock.initial_materials(), |id| {
                 node.goods.get(id).map(|row| row.input_price())
@@ -424,7 +434,7 @@ impl InitialWorld {
             for estimate in decision
                 .estimates
                 .iter()
-                .filter(|e| e.horizon_gain_milli > 0)
+                .filter(|e| e.horizon_gain_milli > 0 && (general_motive || energy_savers.contains(e.method_id)))
             {
                 let method = options.method(estimate.method_id)?;
                 let full = cash - i64::from(method.retrofit_centimes);
@@ -520,6 +530,12 @@ impl InitialWorld {
             return Ok(());
         };
         let method = options.method(target)?;
+        if crate::tech_pm::industrial::installed_hull(options.method(line.state.current_id())?).is_some()
+            && self.occupied_merchant_hulls(&plant.account()) != 0 {
+            // The conversion stops the whole registered line. Its purchased
+            // equipment waits in custody until all booked ships have returned.
+            return Ok(());
+        }
         if !order.matches_bill(options.method(line.state.current_id())?, method) {
             return Err(invalid("delivered conversion materials do not match the contract"));
         }

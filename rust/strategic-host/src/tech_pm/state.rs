@@ -70,6 +70,7 @@ impl Retrofit {
         if self.started_minute < 0
             || self.started_minute > minute
             || target.recipe != catalog.method(current)?.recipe
+            || !super::industrial::compatible_predecessor(current, &target.id)
             || target.id == current
             || self.paid_centimes != fee
             || self.machinery_milli != equipment
@@ -277,6 +278,7 @@ impl FacilityPmState {
         let now = clock.snapshot().total_minutes;
         let target = catalog.method(target_id)?;
         if self.retrofit().is_some()
+            || !super::industrial::compatible_predecessor(self.current_id(), target_id)
             || target_id == self.current_id()
             || target.recipe != catalog.method(self.current_id())?.recipe
         {
