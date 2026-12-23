@@ -623,6 +623,24 @@ pub(super) fn processes(
         }
         ordered.push(recipe);
     }
+    // An established background pit/forest is the same physical workplace
+    // on January 1 and on later days, including a supplier hired by a mill.
+    // Do not apply the named factory's entire payroll to a fractional lot.
+    for process in &mut ordered {
+        let [(i, units)] = process.outputs.as_slice() else { continue };
+        let id = goods[*i].commodity_id.as_str();
+        if let Some(w) = WORKSHOPS.iter().find(|w| w.0 == id) {
+            process.hours = units * w.3;
+        } else if let Some(hours) = match (process.recipe, id) {
+            (Some("farm_wheat"), "wheat") => Some(40.),
+            (Some("farm_maize"), "maize") => Some(58.),
+            (Some("farm_potatoes"), "potatoes") => Some(28.),
+            (Some("farm_livestock"), "milk") => Some(84.),
+            _ => None,
+        } {
+            process.hours = units * hours;
+        }
+    }
     Ok(ordered)
 }
 
@@ -1603,18 +1621,9 @@ impl LocalMarket {
             }
         }
         let mut processes = catalog.processes.clone();
-        // Bulk kiln deliveries use no export sacks. Only fractional
-        // workshops use these shift rates, never named factory PMs or D0 stock.
-        // Establish the first shift at catalogue hours before sizing local crews.
-        for process in processes.iter_mut().filter(|_| self.worked_hours > 0.) {
-            let [(i, units)] = process.outputs.as_slice() else { continue };
-            let product = goods[*i].commodity_id.as_str();
-            if let Some(&(_, _, _, hours)) = WORKSHOPS.iter().find(|w| w.0 == product) {
-                process.hours = units * hours;
-                if product == "cement" {
-                    process.inputs.retain(|&(j, _)| goods[j].commodity_id != "jute");
-                }
-            }
+        // Bulk cement stays local; it does not need export sacks.
+        for process in processes.iter_mut().filter(|p| p.recipe == Some("cement_works")) {
+            process.inputs.retain(|&(j, _)| goods[j].commodity_id != "jute");
         }
         for process in processes.iter_mut().filter(|p| p.recipe == Some("preserving")) {
             let meat = catalog.indexes["meat"];
@@ -2174,8 +2183,13 @@ impl LocalMarket {
                 let payroll = 0.72 * (revenue - cost).max(0.);
                 batches = batches.min(joint_limit(process.outputs.iter().map(|&(i, units)| {
                     let good = &goods[i];
+                    // Include same-shift requirements passed back from later
+                    // recipes (e.g. hides for tanners, livestock for butchers).
+                    // Cash and physical inputs are still checked at execution;
+                    // a second copy of yesterday's order is not added.
+                    let downstream = (requirements[i] - household[i]).max(0.);
                     let demand = requirements[i].min(self.funded_daily_orders(&good.commodity_id)
-                        + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default());
+                        .max(downstream) + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default());
                     (units, rows[i].unit_price(), rows[i].inventory, good.target_stock_days.max(1.) * demand)
                 }), replacement + payroll));
             }

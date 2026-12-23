@@ -116,6 +116,10 @@ impl Book {
             let worked=tonnes*leg.cart_hours();
             *site_hours=(*site_hours-worked).max(0.); input.hours=(input.hours-worked).max(0.);
             cash-=charge; stock.units-=qty; dock=(dock-tonnes).max(0.);
+            // The residual lot rejoins the service queue behind origins that
+            // have not had a cart yet. New output is folded into the same lot;
+            // without rotation, a replenished first commodity can own every dock shift.
+            stock.since=day;
             *self.arrivals.entry(day+leg.days()).or_default().entry(good).or_default()+=qty;
         }
         self.origin.retain(|_,stock|{stock.retain(|_,s|s.units>0.);!stock.is_empty()});
