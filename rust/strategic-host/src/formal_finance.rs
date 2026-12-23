@@ -1059,84 +1059,68 @@ impl InitialWorld {
         shares
     }
 
-    /// Sample the latest settled production at the four-week review. Attribute
-    /// local output once per center, sharing a center among its districts.
-    /// Output with no finer location is apportioned across the market's districts.
+    /// At the four-week review assess the last actual domestic sales, located
+    /// at their physical center. A paper valuation of unsold output is not tax.
     pub(super) fn collect_domestic_tax(&mut self, area: &Assessment, day: i64) -> io::Result<Vec<String>> {
-        let market = &self.macro_economy.markets()[&area.unit];
-        let output = market
-            .commodities
-            .values()
-            .map(|g| g.produced * g.price_centimes as f64)
-            .sum::<f64>();
-        let mut weights = BTreeMap::<Option<String>, f64>::new();
-        if area.districts.is_empty() {
-            for (owner, count) in self.customs_shares(&area.unit, None) {
-                weights.insert(owner, count as f64);
-            }
+        let market = self.macro_economy.markets()[&area.unit].id.clone();
+        let minute = day.checked_mul(MINUTES_PER_DAY).ok_or_else(|| invalid("invalid fiscal review day"))?;
+        let opening = self.customs_shares(&area.unit, None);
+        let mut weights = BTreeMap::<String, BTreeMap<Option<String>, i64>>::new();
+        let mut owners = BTreeSet::<String>::new();
+        for &id in &area.districts {
+            let center = self.administrative_market_book().and_then(|b| b.districts.get(&id))
+                .map_or(market.as_str(), |(c,_)| c.as_str());
+            let weights = weights.entry(center.into()).or_default();
+            let owner = self.fiscal_district_owner(id).map(str::to_owned);
+            if let Some(owner) = &owner { owners.insert(owner.clone()); }
+            let share = i64::from(self.occupation_tax_share_bp(id));
+            *weights.entry(owner).or_default() += share;
+            *weights.entry(None).or_default() += BP - share;
+        }
+        let fallback = if area.districts.is_empty() {
+            opening.into_iter().map(|(owner,count)| (owner,i64::from(count))).collect::<BTreeMap<_,_>>()
         } else {
-            let mut centers = BTreeMap::<Option<&str>, Vec<_>>::new();
-            let book = self.administrative_market_book();
-            for &id in &area.districts {
-                let center = book
-                    .and_then(|b| b.districts.get(&id))
-                    .map(|(c, _)| c.as_str())
-                    .filter(|c| *c != market.id);
-                centers.entry(center).or_default().push(id);
+            let mut all = BTreeMap::new();
+            for slice in weights.values() {
+                for (o, &v) in slice { *all.entry(o.clone()).or_default() += v; }
             }
-            let local_value = |center: Option<&str>| -> f64 {
-                center.and_then(|c| book?.nodes.get(c)).map_or(0., |node| {
-                    node.quotes
-                        .values()
-                        .map(|q| q.production_units_per_day * q.unit_centimes as f64)
-                        .sum()
-                })
-            };
-            let local_sum: f64 = centers.keys().map(|&c| local_value(c)).sum();
-            let unlocated = (output - local_sum).max(0.) / area.districts.len() as f64;
-            for (center, districts) in centers {
-                let weight = unlocated + local_value(center) / districts.len() as f64;
-                for id in districts {
-                    let share_bp = self.occupation_tax_share_bp(id);
-                    let collectable = if share_bp == 10_000 { weight } else {
-                        let reduced = weight * f64::from(share_bp) / 10_000.;
-                        // Retain the original denominator. Untaxable activity is not
-                        // redistributed to any other district, government or treasury.
-                        *weights.entry(None).or_default() += weight - reduced;
-                        reduced
-                    };
-                    *weights.entry(self.fiscal_district_owner(id).map(str::to_owned)).or_default() += collectable;
-                }
+            all
+        };
+        owners.extend(fallback.keys().flatten().cloned());
+        let mut proceeds = BTreeMap::<String,i64>::new();
+        for (center,node) in self.macro_economy.local.iter().filter(|(_,n)| n.unit == area.unit) {
+            let gross = self.ledger.domestic_sales(center, minute);
+            if gross == 0 { continue; }
+            let split = weights.get(center).unwrap_or(&fallback);
+            let divisor = split.values().copied().sum::<i64>();
+            if divisor == 0 { continue; }
+            let mut asks = Vec::new();
+            for (owner,share) in split {
+                let Some(owner) = owner else { continue };
+                let base = fraction(gross, *share, divisor);
+                let rate = self.tax_rates(owner).expect("active jurisdiction").domestic_bp;
+                let ask = fraction(base, i64::from(rate), BP);
+                if ask > 0 { asks.push((owner.clone(),ask)); }
+            }
+            let total = asks.iter().map(|x| x.1).sum::<i64>();
+            if total == 0 { continue; }
+            let senior = node.class_accounts.unwrap_or_default().iter()
+                .map(|a| a.unpaid_income.unwrap_or(a.income).ceil()).sum::<f64>()
+                .clamp(0.,MAX_AMOUNT as f64) as i64;
+            let cash = self.ledger.fund_sales_levy(center, &market, minute, total, senior)?;
+            let (mut cumulative, mut assigned) = (0,0);
+            for (owner,ask) in asks {
+                cumulative += ask;
+                let next = fraction(cash,cumulative,total);
+                let row = proceeds.entry(owner).or_default();
+                *row = row.checked_add(next-assigned).ok_or_else(|| invalid("domestic levies overflow"))?;
+                assigned = next;
             }
         }
-        let total: f64 = weights.values().sum();
-        let activity = (output.floor() as i64).min(MAX_AMOUNT);
-        let budget = self.macro_economy.trade_budget(&area.unit, &self.ledger);
-        let mut assessments = BTreeMap::new();
-        for (owner, weight) in weights {
-            let Some(owner) = owner else { continue };
-            let taxable = if total > 0. {
-                (activity as f64 * (weight / total)).floor() as i64
-            } else {
-                0
-            };
-            let rate = self.tax_rates(&owner).expect("active jurisdiction").domestic_bp;
-            assessments.insert(owner, fraction(taxable, i64::from(rate), BP));
+        for (owner, paid) in proceeds {
+            self.remit_garrison_levy(&area.unit, &area.districts, &owner, day, paid)?;
         }
-        // Compute the tax on activity first. If the market is illiquid, share
-        // its collectible balance in proportion to the governments' assessments.
-        let assessed: i64 = assessments.values().sum();
-        let mut owners = Vec::new();
-        for (owner, assessment) in assessments {
-            let amount = if assessed > budget {
-                fraction(budget, assessment, assessed)
-            } else {
-                assessment
-            };
-            self.remit_garrison_levy(&area.unit, &area.districts, &owner, day, amount)?;
-            owners.push(owner);
-        }
-        Ok(owners)
+        Ok(owners.into_iter().collect())
     }
 
     // Cache the controllers and rates, preserving both fractional rounding

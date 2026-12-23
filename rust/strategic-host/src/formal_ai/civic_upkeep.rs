@@ -232,7 +232,7 @@ mod tests {
             let center = world.stock_center(unit, place);
             let owner = world.ai_calendar.jurisdictions[unit].opening[0].clone();
             let payer = world.ledger.treasury_account(&owner)?;
-            world.macro_economy.remit_levy(unit, &mut world.ledger, &payer, 0, 10_000)?;
+            world.macro_economy.fund_scenario_treasury(unit, &mut world.ledger, &payer, 0, 10_000)?;
             let market = world.macro_economy.markets()[unit].id.clone();
             let ids = HOUSING_GOODS.iter().chain(&SERVICE_GOODS).copied().collect::<BTreeSet<_>>();
             let mut expected = BTreeMap::<_, i64>::new();
@@ -294,7 +294,7 @@ mod tests {
         let center = world.stock_center(unit, "place:tokyo");
         let owner = world.ai_calendar.jurisdictions[unit].opening[0].clone();
         let payer = world.ledger.treasury_account(&owner)?;
-        world.macro_economy.remit_levy(unit, &mut world.ledger, &payer, 0, 10_000)?;
+        world.macro_economy.fund_scenario_treasury(unit, &mut world.ledger, &payer, 0, 10_000)?;
         let before = world.ledger.default_account(&owner).unwrap().cash;
         assert!(before >= 100);
         world.macro_economy.set_test_local_inventory(&center, "timber", 0.);

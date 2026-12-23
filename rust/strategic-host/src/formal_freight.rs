@@ -2252,7 +2252,7 @@ mod p75_army_freight {
         w.refresh_administrative_markets();
         let treasury = w.ledger.treasury_account(&owner).unwrap();
         let domestic = w.market_unit_at(TO).unwrap().to_owned();
-        w.macro_economy.remit_levy(&domestic, &mut w.ledger, &treasury, 0, 10_000).unwrap();
+        w.macro_economy.fund_scenario_treasury(&domestic, &mut w.ledger, &treasury, 0, 10_000).unwrap();
         let before = w.ledger.cash_conservation();
         let free = w.ledger.default_account(&owner).unwrap().available;
         let mut records = w.administrative_opening.records(w.administration());

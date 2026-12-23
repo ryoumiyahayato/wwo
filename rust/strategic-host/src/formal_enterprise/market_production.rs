@@ -646,17 +646,39 @@ impl MacroEconomy {
             (node.producer_cash - self.industrial_payroll.get(center).copied().unwrap_or(0.))
                 .max(0.)
         });
+        let spot_value = |batches: i64| plant.inputs.iter().map(|(id, qty)| {
+            let spot = (batches.saturating_mul(*qty) - plant.remaining_material_milli(id)).max(0);
+            spot as f64 / 1000. * stock(id).input_price()
+        }).sum::<f64>();
         let settlement = |batches: i64| {
-            let purchase = plant.inputs.iter().map(|(id, qty)| {
-                let spot = (batches * qty - plant.remaining_material_milli(id)).max(0);
-                spot as f64 / 1000. * stock(id).input_price()
-            }).sum::<f64>().round() as i64;
+            let purchase = spot_value(batches).round() as i64;
             let payroll = wages * batches as f64;
             let invoice = (revenue * batches as f64).round() as i64;
             let surplus = invoice - purchase - payroll.round() as i64;
             let base_pay = ordinary * batches as f64;
             let draw = base_pay + (invoice - purchase - base_pay.round() as i64) as f64;
             (invoice, draw.max(payroll + surplus as f64), surplus)
+        };
+        let site = plant.site();
+        let account = plant.account();
+        let own_cash = ledger.operating_cash(&account, &plant.firm());
+        let workers_room = ledger.room_for_receipt(&format!("account:cohort:producers:{center}:0")).unwrap_or(0);
+        let sellers_room = ledger.room_for_receipt(crate::formal_ledger::SOURCE).unwrap_or(0);
+        let may_front = operating && mandate.is_none() && commission.is_some_and(|n| n > 0)
+            && local.is_some_and(|node| node.factory_payables.len() < 4096 && !node.factory_payables.contains_key(&site))
+            && workers_room > 0;
+        let outlay = |n:i64| {
+            let materials = spot_value(n).ceil() as i64;
+            (materials, (wages*n as f64).round() as i64)
+        };
+        let can_front = |n:i64| {
+            if !may_front || n <= 0 { return false; }
+            let (materials,pay) = outlay(n);
+            let gross = settlement(n).0;
+            pay > 0 && pay <= workers_room && (0..=sellers_room).contains(&materials) && materials.checked_add(pay).is_some_and(|cost|
+                cost <= own_cash && cost <= gross && gross <= super::MAX_AMOUNT)
+                && plant.inputs.iter().all(|(id,q)| n.saturating_mul(*q) <=
+                    plant.remaining_material_milli(id).saturating_add(market_stock_milli(id)))
         };
         // Evaluate evidence lazily only for zero output. Include simultaneous
         // constraints even when the first rejection precludes placing bids.
@@ -694,7 +716,10 @@ impl MacroEconomy {
                 for n in 1..=maximum {
                     let (gross, draw, profit) = settlement(n);
                     let premium = (wages * n as f64).round() as i64 - (ordinary * n as f64).round() as i64;
-                    if available.is_none_or(|cash| (gross as f64).max(draw) <= cash)
+                    if can_front(n) {
+                        // This site's cash is not an offer against the public grant pool.
+                        costs.push(0);
+                    } else if available.is_none_or(|cash| (gross as f64).max(draw) <= cash)
                         && (profit >= 0 || mandate.is_some_and(|m| profit >= -m.budget)) {
                         costs.push((profit + premium).max(0));
                     } else { break; }
@@ -708,7 +733,7 @@ impl MacroEconomy {
             while batches > 0 {
                 let (invoice, cash_draw, profit) = settlement(batches);
                 let premium = (wages * batches as f64).round() as i64 - (ordinary * batches as f64).round() as i64;
-                if (profit >= 0 || mandate.is_some()) && available.is_none_or(|cash|
+                if can_front(batches) || (profit >= 0 || mandate.is_some()) && available.is_none_or(|cash|
                     (invoice as f64).max(cash_draw) <= cash && profit + premium <= buyer) {
                     break;
                 }
@@ -728,9 +753,13 @@ impl MacroEconomy {
         let mut batches = demand;
         if let Some(grant) = grant {
             if demand > 0 && grant.batches == 0 && operating {
-                return Ok(stopped(StopReason::InsufficientBacking));
+                // An exhausted public allocation cannot veto private capital, but
+                // zero granted batches must never spend even a cent from that pool.
+                if !can_front(1) { return Ok(stopped(StopReason::InsufficientBacking)); }
+                while batches > 0 && !can_front(batches) { batches -= 1; }
+            } else {
+                batches = batches.min(grant.batches);
             }
-            batches = batches.min(grant.batches);
         }
         batches = affordable(batches);
         if let Some(policy) = mandate.filter(|_| batches > 0) {
@@ -858,7 +887,17 @@ impl MacroEconomy {
         if plant.outputs.keys().any(|id| !market.commodities.contains_key(id)) {
             return Ok(stopped(StopReason::MissingMarket));
         }
-        if local.is_some() {
+        let own_funded = can_front(batches) && direct.is_empty();
+        if own_funded {
+            let (materials, pay) = outlay(batches);
+            let receivable = settlement(batches).0;
+            ledger.fund_factory_shift(&account, &plant.firm(), &site, center, minute, materials, pay)?;
+            let node = self.local.get_mut(center).expect("self-funded local plant");
+            node.note_owner_wages(ledger, center, minute, &account, &site, pay)?;
+            node.factory_payables.insert(site.clone(), super::local::FactoryPayable {
+                account, minute, remaining: receivable,
+            });
+        } else if local.is_some() {
             let reference = plant.production_payment_reference(minute);
             if surplus < 0 {
                 let policy = mandate.expect("negative settlements require a supply mandate");
@@ -916,11 +955,12 @@ impl MacroEconomy {
             market.commodities.get_mut(good).unwrap().inventory -= amount;
         }
         let plant_hours = mining_hours.unwrap_or((batches * crew * plant.shift_hours()) as f64);
-        self.record_factory_shift(center, &plant.site(), supplier_work, plant_hours, batches as f64 * ordinary);
+        let unpaid_payroll = if own_funded { 0. } else { batches as f64 * ordinary };
+        self.record_factory_shift(center, &plant.site(), supplier_work, plant_hours, unpaid_payroll);
         *self
             .industrial_payroll
             .entry(center.to_owned())
-            .or_default() += batches as f64 * ordinary + supplier_wages;
+            .or_default() += unpaid_payroll + supplier_wages;
         *self.industrial_hours.entry(center.to_owned()).or_default() += plant_hours + supplier_hours;
         let outputs = self
             .industrial_output_milli

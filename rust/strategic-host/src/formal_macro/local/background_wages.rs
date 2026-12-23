@@ -328,6 +328,8 @@ impl BackgroundWages {
         if paid <= 0 || !ledger.has_payment(&id, firm_account, &cohort(center, 0), paid, "wage", site)
             || self.private_payments.contains_key(&id)
         { return Err(invalid("invalid or repeated private factory wage")); }
+        // These receipts only feed the rolling seven-day factory wage quote.
+        self.private_payments.retain(|_, r| r.minute > minute - crate::formal_ledger::WINDOW);
         self.private_payments.insert(id, PrivatePayment {
             minute, firm_account: firm_account.into(), site: site.into(), paid,
         });

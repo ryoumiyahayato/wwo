@@ -62,7 +62,7 @@ fn active_famine_changes_responder_after_transfer_and_native_restore() {
     let mut world = bootstrap.restore_native(serde_json::from_value(old).unwrap()).unwrap();
     assert_eq!(world.dynamic_crisis_log()[0].response_government.as_deref(), Some(US));
     let treasury = world.ledger.treasury_account(US).unwrap();
-    world.macro_economy.remit_levy("united_states_1900", &mut world.ledger, &treasury, 5, 10_000).unwrap();
+    world.macro_economy.fund_scenario_treasury("united_states_1900", &mut world.ledger, &treasury, 5, 10_000).unwrap();
     let cash = world.ledger.default_account(US).unwrap().available;
     // The command needs exactly one existing unit; this authority counterexample
     // does not depend on what the five preceding market closes consumed.

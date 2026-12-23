@@ -255,7 +255,7 @@ fn peace_installments_follow_midnight_and_native_slot() {
     assert_eq!(w.reparation_payments(&settlement), Some(0));
     // The losing treasury owes both debt service and compensation. Fund both schedules.
     w.macro_economy
-        .remit_levy(
+        .fund_scenario_treasury(
             "empire_of_japan",
             &mut w.ledger,
             &format!("account:treasury:{JAPAN}"),
