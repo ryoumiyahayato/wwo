@@ -334,6 +334,9 @@ impl InitialWorld {
         book.legacy.contacts.insert(deputy.clone());
         book.deputy = Some(deputy);
         book.last_office = office;
+        self.character_engine.career = Default::default();
+        self.character_engine.starter_equity_org = None;
+        self.character_engine.starter_equity_share_bps = 0;
         self.player = next;
         self.player_origin = Arc::new(origin);
         self.character = character;

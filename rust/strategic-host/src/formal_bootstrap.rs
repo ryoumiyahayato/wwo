@@ -17,6 +17,8 @@ use crate::{
 };
 #[path = "formal_finance.rs"]
 pub mod finance;
+#[path = "formal_character/career_host.rs"]
+mod player_career;
 mod estate;
 #[path = "formal_technology_v2.rs"]
 mod technology_v2;
@@ -808,7 +810,7 @@ impl InitialWorld {
     }
 
     pub fn can_book_work(&self) -> bool {
-        !self.character_action_busy(&self.player) && self.eligible_for_civil_work(&self.player) && !self.on_regime_strike(&self.player) && self.player_day.booking.is_none()
+        !self.player_work_interrupted() && !self.character_action_busy(&self.player) && self.eligible_for_civil_work(&self.player) && !self.on_regime_strike(&self.player) && self.player_day.booking.is_none()
             && self.work.contract(&self.work_opening, &self.player).is_some_and(|job| self.can_take_organization_job(&self.player, job))
             && self.work.can_book(&self.work_opening, &self.player, self.player_current_place(), self.clock)
     }
@@ -818,6 +820,7 @@ impl InitialWorld {
     }
 
     pub fn book_work_as(&mut self, person: &str) -> io::Result<()> {
+        if person == self.player && self.player_work_interrupted() { return Err(invalid("当地战事阻断开工。")); }
         if self.character_action_busy(person) { return Err(invalid("人物正在进行主动行动。")); }
         if self.on_regime_strike(person) { return Err(invalid("人物正在罢工，不能登记新班次。")); }
         if !self.work.contract(&self.work_opening, person).is_some_and(|job| self.can_take_organization_job(person, job)) {

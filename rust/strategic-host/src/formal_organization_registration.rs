@@ -784,6 +784,19 @@ impl InitialWorld {
         }
         if let Some(equity) = self.enterprises.equity.get(&org.id) {
             if equity.manager == person { return Some(OrganizationRole::Manager); }
+            if self.corporate_estate_controller(&org.id).is_some_and(|parent| {
+                // Pass on operating authority, not the parent's fund balance,
+                // personal share ownership or a right to liquidate its assets.
+                let Ok(key) = super::market_party::OrgId::new(parent.as_str()) else { return false };
+                let Some(company) = self.organization(&parent) else { return false };
+                let appointed = self.enterprises.equity.get(&parent).map_or_else(
+                    || self.civic_leader(&parent) == Some(person) || company.principal().is_some_and(|p| self.estate_owner(p) == person),
+                    |e| e.manager == person);
+                appointed && self.org_registry.can_act_for(
+                    crate::org_core::Actor::Mandate(crate::org_core::OperatingMandate { person, organization: &key }),
+                    &key, crate::org_core::OrgAction::Operate,
+                ).is_ok_and(|decision| decision == crate::org_core::PermissionDecision::Allowed)
+            }) { return Some(OrganizationRole::Manager); }
             if equity.shares.contains_key(person) { return Some(OrganizationRole::Member); }
         }
         // A commissioned branch is owned by its sponsoring enterprise. Its

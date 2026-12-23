@@ -22,6 +22,9 @@ struct Line {
     retained: i64,
     supplier: String,
     retired: u32,
+    // Physical vessel capacity lost in service. One total per catalogue corridor.
+    #[serde(default, skip_serializing_if = "zero_count")]
+    casualty_slots: u64,
     purchases: Vec<Purchase>,
 }
 
@@ -33,6 +36,8 @@ struct Purchase {
     good: String,
     cost: i64,
 }
+
+fn zero_count(x: &u64) -> bool { *x == 0 }
 
 fn eligible(mode: TransportMode) -> bool {
     matches!(
@@ -144,7 +149,7 @@ impl Operations {
             let edge = &self.network.segments[i];
             let n = edge.profile.capacity_units;
             let base = ServiceCapacity::nominal(n).cargo_limit;
-            let mut delta = -i64::from(line.retired);
+            let mut delta = -i128::from(line.retired) - i128::from(line.casualty_slots);
             let mut last = 0;
             for p in &line.purchases {
                 if p.day < last + 7
@@ -156,13 +161,14 @@ impl Operations {
                     return Err(invalid("invalid freight investment"));
                 }
                 last = p.day;
-                delta += i64::from(p.slots);
+                delta += i128::from(p.slots);
             }
             if !eligible(edge.mode)
                 || i64::from(line.retired) > fleet.through / MINUTES_PER_DAY / 14
                 || (line.busy > 0 && line.idle > 0)
-                || delta < -i64::from(base / 2)
-                || delta > i64::from(n - base)
+                || line.casualty_slots != 0 && edge.mode != TransportMode::Shipping
+                || delta < -i128::from(base / 2)
+                || delta > i128::from(n - base)
                 || !(0..=MAX_AMOUNT).contains(&line.retained)
                 || line.busy > 7
                 || line.idle > 14
@@ -176,6 +182,44 @@ impl Operations {
             self.network.freight_slots[i] = delta as i32;
         }
         Ok(())
+    }
+
+    // A damaged merchant booking settles only after regaining the terminal,
+    // never merely because a future departure was denied. Do not impair
+    // already signed capacity windows on the passage, including older profiles.
+    pub(crate) fn merchant_casualty_debit(&self, id: u64) -> Option<(usize, u32)> {
+        let r = self.state.reservations.get(&id)?;
+        if !r.merchant_casualty || r.status != Status::Held || r.intercepted_at.is_none()
+            || r.traffic != Traffic::Trade { return None; }
+        let leg = r.plan.route.legs.get(r.leg)?;
+        let i = *self.network.segment_ids.get(&leg.segment_id)?;
+        let edge = &self.network.segments[i];
+        if edge.mode != TransportMode::Shipping { return None; }
+        let delta = self.network.freight_slots[i];
+        let base = ServiceCapacity::nominal(edge.profile.capacity_units).cargo_limit;
+        let mut available = u32::try_from(i64::from(base / 2) + i64::from(delta)).ok()?;
+        if let Some(bookings) = self.occupied.get(&leg.segment_id) {
+            let smallest = bookings.iter().map(|&(trip, k)| {
+                self.state.reservations[&trip].plan.route.legs[k].profile.capacity_units
+            }).min()?.min(edge.profile.capacity_units);
+            let floor = self.network.freight_limits(i, smallest, 0).cargo_limit;
+            let occupied = self.calendars[i].changes.iter()
+                .map(|(_, used)| used[0].max(used[2])).max().unwrap_or(0);
+            available = available.min(floor.saturating_sub(u32::try_from(occupied).ok()?));
+        }
+        let debit = available.min(r.plan.load);
+        if debit == 0 || self.state.fleet.lines.get(&edge.id)
+            .is_some_and(|line| line.casualty_slots.checked_add(u64::from(debit)).is_none()) { return None; }
+        Some((i, debit))
+    }
+
+    pub(crate) fn apply_merchant_casualty(&mut self, i: usize, slots: u32) {
+        self.prepare_fleet_limits();
+        let previous = self.fleet_limits[i];
+        let line = self.state.fleet.lines.entry(self.network.segments[i].id.clone()).or_default();
+        line.casualty_slots += u64::from(slots);
+        self.network.freight_slots[i] -= i32::try_from(slots).expect("validated merchant capacity");
+        self.refresh_cargo_limits(vec![(i, previous)]);
     }
 
     pub(crate) fn fleet_receipts(&self) -> impl Iterator<Item = String> + '_ {

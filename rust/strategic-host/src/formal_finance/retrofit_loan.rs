@@ -465,7 +465,7 @@ impl InitialWorld {
                 .map(|l| l.remaining_principal)
                 .sum();
             let limit = (bank.single_borrower_limit() - used)
-                .min(balance.available)
+                .min(bank.cash_for_new_risk(balance.available))
                 .min(balance.cash - bank.reserve_commitment());
             let unit = self.organization(id)?.unit.clone();
             (limit > 0).then(|| (id.clone(), unit, limit))

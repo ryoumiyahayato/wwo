@@ -306,6 +306,15 @@ impl WorkState {
         Ok(())
     }
 
+    pub(crate) fn promote_to_vacancy(&mut self, actor: &str, next: &Job) -> io::Result<()> {
+        if self.booking(actor).is_some() || self.vacancies(next) == 0 {
+            return Err(invalid("岗位已满或当前班次尚未结清"));
+        }
+        let post = self.contracts.get_mut(actor).ok_or_else(|| invalid("没有原岗位"))?;
+        post.clone_from(&next.id);
+        Ok(())
+    }
+
     pub(crate) fn release(&mut self, actor: &str) -> io::Result<()> {
         if self.booking(actor).is_some() {
             return Err(invalid("工作已登记，须等班次结算后离职。"));
@@ -342,6 +351,22 @@ impl WorkState {
             }
             let _ = self.book(opening, actor, current_place, clock);
         }
+    }
+
+    /// End contracts at insolvent employers, without erasing already booked
+    /// shifts or the worker's existing claims against the estate.
+    pub(crate) fn release_insolvent_jobs(&mut self, opening: &WorkOpening,
+        closed: &BTreeSet<&str>, player: &str) -> bool {
+        if closed.is_empty() { return false; }
+        let mut released_player = false;
+        self.contracts.retain(|person, id| {
+            let ended = !self.bookings.contains_key(person)
+                && opening.manager_job(id).or_else(|| opening.job(id))
+                    .is_some_and(|job| closed.contains(job.employer.as_str()));
+            if ended && person == player { released_player = true; }
+            !ended
+        });
+        released_player
     }
 
     pub(crate) fn booked_workers(&self) -> impl Iterator<Item = &String> { self.bookings.keys() }

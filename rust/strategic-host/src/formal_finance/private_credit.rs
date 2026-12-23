@@ -40,6 +40,10 @@ pub struct CommercialBank {
     pub interest_received: i64,
     #[serde(default, skip_serializing_if = "zero_fee")]
     pub remittance_fees: i64,
+    #[serde(default, skip_serializing_if = "zero_fee")]
+    pub(super) corridor_face:i64,
+    #[serde(default, skip_serializing_if = "zero_fee")]
+    pub(super) closed_corridor_coupons:i64,
     pub principal_written_off: i64,
     pub deposits: BTreeMap<String, i64>,
     pub withdrawal_requests: BTreeMap<String, i64>,
@@ -55,6 +59,12 @@ fn zero_fee(amount: &i64) -> bool { *amount == 0 }
 impl CommercialBank {
     pub fn deposit_total(&self) -> i64 { self.deposits.values().sum() }
     pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received + self.remittance_fees - self.principal_written_off + self.deposit_haircuts - self.equity_returned }
+    // Loss has already reduced equity and the failed loan has already left
+    // cash. Ring-fence remaining cash from new exposures rather than debiting
+    // it twice. Estate recoveries reduce the existing net charge-off.
+    pub(super) fn cash_for_new_risk(&self, available: i64) -> i64 {
+        available.saturating_sub(self.principal_written_off).max(0)
+    }
     pub(super) fn single_borrower_limit(&self) -> i64 {
         fraction(self.capital().max(0), i64::from(self.policy.single_borrower_bp), BP)
     }
@@ -477,7 +487,7 @@ impl PrivateCredit {
         if !policy.valid() || self.banks.contains_key(org) { return Err(invalid("invalid or duplicate commercial bank")); }
         let account = ledger.open_private_bank(org)?;
         self.banks.insert(org.into(), CommercialBank { organization: org.into(), account, policy, capital_paid: 0,
-            interest_received: 0, remittance_fees: 0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
+            interest_received: 0, remittance_fees: 0, corridor_face:0, closed_corridor_coupons:0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
             withdrawal_batch: 0,
             deposit_haircuts: 0, deposit_haircut_claims: BTreeMap::new(), equity_returned: 0,
             status: BankStatus::Operating, ever_in_crisis: false });
@@ -567,7 +577,7 @@ impl PrivateCredit {
         let limit = bank.single_borrower_limit();
         if own_exposure + self.retrofit_exposure(&order.lender, &order.borrower) + order.principal > limit
             || collateral.is_some_and(|value| exposure + order.principal > fraction(value, COLLATERAL_LENDING_BP, BP))
-            || order.principal > balance.available { return Err(invalid("loan exceeds cash reserve, single-name or collateral limit")); }
+            || order.principal > bank.cash_for_new_risk(balance.available) { return Err(invalid("loan exceeds cash reserve, single-name or collateral limit")); }
         let value = collateral.unwrap_or(0);
         let loan = EnterpriseLoan { borrower_account: account, personal, issued_day: day, issued_minute: minute,
             maturity_day: day + duration, remaining_principal: order.principal, paid_principal: 0, paid_interest: 0, written_off: 0,

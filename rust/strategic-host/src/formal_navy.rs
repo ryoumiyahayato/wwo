@@ -442,7 +442,13 @@ impl InitialWorld {
         self.transport.network().sea_access_for(owner, edge)
     }
     pub(super) fn rebuild_naval_access(&mut self) -> io::Result<()> {
+        self.apply_fleet_access(false)
+    }
+
+    fn apply_fleet_access(&mut self, live: bool) -> io::Result<()> {
         let c = catalogue()?;
+        let mut exposure: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut protected: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut restrictions: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for f in self.navy.fleets.values() {
             let Some(target) = &f.blockade_target else {
@@ -457,7 +463,16 @@ impl InitialWorld {
             {
                 continue;
             }
+            // The existing control result decides whether a passage closes.
+            // An active friendly escort protects the cargo; it does not open the passage.
+            let escorted = live && self.navy.fleets.values().any(|e| e.ships.escorts > 0
+                && e.effective_power() > 0 && self.naval_friend(target, &e.government)
+                && matches!(&e.station, NavalStation::Sea {zone:z,..} if z == zone));
             for r in c.routes.values().filter(|r| r.sea_zones.contains(zone)) {
+                if live {
+                    let table = if escorted { &mut protected } else { &mut exposure };
+                    table.entry(target.clone()).or_default().insert(r.id.clone());
+                }
                 restrictions
                     .entry(target.clone())
                     .or_default()
@@ -505,11 +520,15 @@ impl InitialWorld {
                 }
             }
         }
-        self.transport.set_naval_access(owners, restrictions)
+        if !live { return self.transport.set_naval_access(owners, restrictions); }
+        for (owner, edges) in protected {
+            if let Some(eligible) = exposure.get_mut(&owner) { eligible.retain(|id| !edges.contains(id)); }
+        }
+        self.transport.apply_naval_access(owners, restrictions, &exposure)
     }
 
     pub(super) fn refresh_naval_access(&mut self) -> io::Result<()> {
-        self.rebuild_naval_access()?;
+        self.apply_fleet_access(true)?;
         // A command may be followed immediately by a native save. Keep held
         // manifests and refunds consistent without delivering pending arrivals.
         self.macro_economy.settle_held_transport(

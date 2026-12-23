@@ -1480,6 +1480,18 @@ impl MacroEconomy {
         for position in self.changed_shipments(transport) {
             let row = &self.shipments[&position];
             let c = row.carriage.as_ref().unwrap();
+            if c.held && row.settlement().public() {
+                if let Some((edge, slots)) = transport.merchant_casualty_debit(c.reservation) {
+                    // The buyer still owns the prepaid cargo. No fictitious sale,
+                    // insurance payment or receipt at the intended destination.
+                    let row = row.clone();
+                    c.cancel_duty_hold(&row.id, &self.markets[&row.destination].id, ledger)?;
+                    transport.apply_merchant_casualty(edge, slots);
+                    self.write_off(&row, 0, true);
+                    self.close_detention(position, transport);
+                    continue;
+                }
+            }
             if transport.completed(c.reservation).is_none() { continue; }
             self.settle_carrier(row, c, transport, ledger, now)?;
             if c.returning {
