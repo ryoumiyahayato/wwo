@@ -486,7 +486,8 @@ impl InitialWorld {
         nodes.extend(self.transport.network().nodes().filter(|p| debug || matches!(p.kind,
             crate::transport::NodeKind::City | crate::transport::NodeKind::Port)).map(|p|p.id.as_str()));
         let mut interrupted = BTreeMap::<&str,Vec<u64>>::new();
-        for lot in self.freight.lots.values().filter(|l| (debug || self.can_manage_lot(l))
+        // Retained loss receipts have no goods left to sell or dispatch.
+        for lot in self.freight.lots.values().filter(|l| l.quantity_milli > 0 && (debug || self.can_manage_lot(l))
             && query.good.is_none_or(|g|g==l.good)) {
             if let FreightState::Interrupted {place} = &lot.state {
                 nodes.insert(place.as_str());
