@@ -722,6 +722,7 @@ impl InitialWorld {
         mark("passengers");
         phase!("settle_freight", self.settle_freight())?;
         let first_arrival = self.macro_economy.last_arrivals().len();
+        if self.transport.trade_event_pending() { phase!("settle_specie_arrivals", self.settle_specie_arrivals(minute))?; }
         mark("settle_freight");
         phase!("settle_transport", self.macro_economy.settle_transport(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, minute))?;
         mark("settle_transport");

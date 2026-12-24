@@ -544,7 +544,6 @@ impl WorldBootstrap {
         }
         world.service = ServiceRoster::restore(saved.service, &world.population, |target|
             world.armies.contains_target(target) || known_service_target(target))?;
-        world.validate_travel()?;
         // All six independent domains are inspected on the private candidate.
         // No candidate is returned to the session until this report and the
         // subsequent dependent restore steps have succeeded.
@@ -658,6 +657,8 @@ impl WorldBootstrap {
         }
         world.validate_kits()?;
         world.restore_finance_mode(saved.finance, compact_diplomacy)?;
+        // Validate the reservation union after restoring any bullion in transit.
+        world.validate_travel()?;
         world.validate_equipment_books()?;
         world.validate_private_credit()?;
         let factory_sites = world.factory_roster().into_iter()

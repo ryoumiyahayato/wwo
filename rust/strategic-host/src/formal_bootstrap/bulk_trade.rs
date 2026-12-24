@@ -103,6 +103,7 @@ impl InitialWorld {
         // Also releases personally/company-owned cargo awaiting permitted delivery
         // when the last restriction has just been lifted.
         self.hold_restricted_freight(policy)?;
+        self.hold_restricted_specie(policy)?;
         if policy.is_empty() { return Ok(()); }
         for row in self.macro_economy.fulfillable_shipments() {
             let Some(c) = &row.carriage else { continue };
