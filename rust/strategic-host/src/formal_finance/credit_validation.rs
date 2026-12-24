@@ -112,6 +112,7 @@ impl InitialWorld {
         }
         if credit.site_carry.iter().any(|(id,c)| !credit.sites.contains_key(id) ||
             !(0..=MAX_AMOUNT).contains(&c.batches) || !(0..=1000).contains(&c.capacity)
+            || c.takeover_peak.is_some_and(|peak| !(1..=credit.sites[id].peak_capacity).contains(&peak))
             || !(0..=MAX_AMOUNT).contains(&c.equipment) || c.used.values().chain(c.purchased.values()).any(|n| !(1..=MAX_AMOUNT).contains(n)))
             || credit.loan_carry.iter().any(|(id,c)| !credit.banks.contains_key(id) || c.principal <= 0
                 || !(0..=MAX_AMOUNT).contains(&c.interest) || c.borrowers.is_empty()
@@ -289,7 +290,7 @@ impl InitialWorld {
             return Err(invalid("private asset record exceeds numeric bounds"));
         }
         for (id, site) in &credit.sites {
-            let plant = self.enterprise_opening.industry.get(&site.firm).ok_or_else(|| invalid("unknown financed plant"))?;
+            let plant = self.funded_site_base(&site.firm).ok_or_else(|| invalid("unknown financed plant"))?;
             let operator = self.organization(&site.operator).ok_or_else(|| invalid("unknown asset operator"))?;
             let investments: Vec<_> = credit.investments.values().filter(|i| i.organization == *id).collect();
             let prior = credit.site_carry.get(id);
@@ -334,7 +335,10 @@ impl InitialWorld {
                 EnterpriseStatus::Administration if case.is_some() && !site.original_equity_extinguished && site.employed == 0 => (),
                 EnterpriseStatus::Acquired if case.is_some_and(|c| c.acquirer.as_deref() == Some(site.operator.as_str()))
                     && site.original_equity_extinguished && site.retained_workers_bp == 6_000
-                    && site.daily_capacity == (site.peak_capacity * 7 / 10).max(1) => (),
+                    && site.daily_capacity == {
+                        let old = prior.and_then(|c| c.takeover_peak).unwrap_or(site.peak_capacity);
+                        (old * 7 / 10).max(1) + (site.peak_capacity - old)
+                    } => (),
                 EnterpriseStatus::Liquidating | EnterpriseStatus::Closed if case.is_some()
                     && (site.status != EnterpriseStatus::Closed || site.original_equity_extinguished)
                     && site.daily_capacity == 0 && site.employed == 0 && self.enterprises.stopped.contains(&site.firm) => (),
@@ -344,7 +348,7 @@ impl InitialWorld {
         let mut produced_days = BTreeSet::new();
         for p in &credit.production {
             let site = credit.sites.get(&p.organization).ok_or_else(|| invalid("unknown production owner"))?;
-            let plant = &self.enterprise_opening.industry[&site.firm];
+            let plant = self.funded_site_base(&site.firm).ok_or_else(|| invalid("unknown financed facility"))?;
             let method = self.enterprises.lines.get(&site.firm).map(|line|
                 line.method_on(p.day).ok_or_else(|| invalid("production during retrofit"))).transpose()?;
             let shifts = method.map_or(1, |m| i64::from(m.batches_per_day));
@@ -359,7 +363,7 @@ impl InitialWorld {
         }
         for (id, i) in &credit.investments {
             let site = credit.sites.get(&i.organization).ok_or_else(|| invalid("unknown investment owner"))?;
-            let plant = &self.enterprise_opening.industry[&site.firm];
+            let plant = self.funded_site_base(&site.firm).ok_or_else(|| invalid("unknown financed facility"))?;
             let scale = i128::from(crate::formal_macro::PRICE_SCALE);
             let price = i.unit_price_ticks.map_or(i128::from(i.unit_price) * scale, i128::from);
             let rounded_price = (price + scale / 2) / scale;
@@ -382,7 +386,12 @@ impl InitialWorld {
             }
             let flow = credit.flows.get(&format!("private_credit:investment:{id}")).ok_or_else(|| invalid("investment has no payment"))?;
             let market = &self.macro_economy.markets()[&plant.polity].id;
-            if flow.amount != i.amount || flow.minute != i.minute || flow.from != plant.account()
+            let acquisition = credit.flows.get(&format!("private_credit:acquire:{}", i.organization));
+            let previous_payer = flow.from == plant.account() && acquisition.is_none_or(|f| i.minute <= f.minute);
+            let new_payer = acquisition.is_some_and(|f| i.minute >= f.minute && f.from == flow.from
+                && f.reference == i.organization && f.kind == "asset_trade" && f.to == plant.account())
+                && credit.cases.get(&i.organization).is_some_and(|c| c.acquirer.as_deref() == Some(site.operator.as_str()));
+            if flow.amount != i.amount || flow.minute != i.minute || !(previous_payer || new_payer)
                 || flow.to != format!("account:market_receipts:{market}")
                 || flow.kind != if i.expansion { "capital_equipment" } else { "goods" } {
                 return Err(invalid("investment was not purchased from its registered market"));

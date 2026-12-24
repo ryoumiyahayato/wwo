@@ -102,9 +102,54 @@ impl InitialWorld {
         self.population.unit_for_person(owner).is_some()
             || self.organizations().any(|org| org.firm.as_deref() == Some(owner))
     }
-    pub(super) fn credit_plant(&self, organization: &str) -> io::Result<&crate::formal_enterprise::IndustrialPlant> {
+    /// Base physical register, also valid when reading retired sites' contracts.
+    pub(in crate::formal_bootstrap) fn funded_site_base(&self, firm: &str) -> Option<&crate::formal_enterprise::IndustrialPlant> {
+        self.enterprise_opening.industry.get(firm)
+            .or_else(|| self.enterprises.workshops.get(firm).map(|w| &w.plant))
+            .or_else(|| self.enterprises.construction.plant(firm))
+    }
+
+    /// The first pass of native restore registers runtime firms before the
+    /// finance book is installed. Use the saved, subsequently receipt-checked
+    /// book rather than today's empty world or an unbounded delegate limit.
+    pub(in crate::formal_bootstrap) fn valid_runtime_factory_output(&self, credit: &PrivateCredit,
+        plant: &crate::formal_enterprise::IndustrialPlant, opened: i64, batches: i64) -> bool {
+        let day = self.clock.current_day();
+        let firm = plant.firm();
+        let shifts = |from: i64, through: i64| i128::from(self.enterprises.lines.get(&firm)
+            .map_or(through - from, |line| line.batches_between(from, through)));
+        if opened < 0 || opened > day || batches < 0 { return false; }
+        let Some(site) = credit.sites.get(&plant.organization()) else {
+            return i128::from(batches) <= shifts(opened, day) * i128::from(plant.daily_capacity);
+        };
+        let before = site.baseline_batches;
+        site.firm == firm && site.site == plant.site() && (opened..=day).contains(&site.enrolled_day)
+            && (0..=batches).contains(&before) && (plant.daily_capacity..=1_000).contains(&site.peak_capacity)
+            && i128::from(before) <= shifts(opened, site.enrolled_day) * i128::from(plant.daily_capacity)
+            && i128::from(batches - before) <= shifts(site.enrolled_day, day) * i128::from(site.peak_capacity)
+    }
+
+    // Facility identity outlives its original operator. Only the actual current
+    // operator and its own registered settlement account may place a new order.
+    pub(in crate::formal_bootstrap) fn industrial_principal(&self, plant: &crate::formal_enterprise::IndustrialPlant)
+        -> Option<(String, String, String)> {
+        let id = plant.organization();
+        if self.enterprises.construction.removed(&plant.firm()) { return None; }
+        let site = self.private_credit().sites.get(&id);
+        if site.is_some_and(|s| !matches!(s.status, EnterpriseStatus::Operating | EnterpriseStatus::Acquired)) { return None; }
+        let owner = site.map_or(id.as_str(), |s| s.operator.as_str());
+        if self.private_credit().active_operator(owner) != Some(owner) { return None; }
+        let org = self.organization(owner)?;
+        let firm = org.firm.as_ref()?;
+        let account = org.account.as_ref()?;
+        if site.is_some_and(|s| s.settlement_account != *account)
+            || self.ledger.default_account(firm).is_none_or(|b| b.account_id != account.as_str()) { return None; }
+        Some((owner.to_owned(), firm.clone(), account.clone()))
+    }
+
+    pub(in crate::formal_bootstrap) fn credit_plant(&self, organization: &str) -> io::Result<&crate::formal_enterprise::IndustrialPlant> {
         let org = self.organization(organization).ok_or_else(|| invalid("unknown industrial organization"))?;
-        org.firm.as_ref().and_then(|firm| self.enterprise_opening.industry.get(firm)
+        org.firm.as_ref().and_then(|firm| self.funded_site_base(firm)
             .map(|base| self.enterprises.lines.get(firm).map_or(base, |l| &l.plant)))
             .ok_or_else(|| invalid("credit requires a registered industrial site"))
     }
@@ -114,7 +159,8 @@ impl InitialWorld {
             .ok_or_else(|| invalid("plant has no registered local market"))
     }
     fn enroll_plant(&mut self, organization: &str, plant: &crate::formal_enterprise::IndustrialPlant) -> io::Result<bool> {
-        if !self.finance.private_credit.sites.contains_key(organization) && self.enterprises.stopped.contains(&plant.firm()) {
+        if self.industrial_principal(plant).is_none()
+            || !self.private_credit().sites.contains_key(organization) && self.enterprises.stopped.contains(&plant.firm()) {
             return Err(invalid("closed firm cannot apply for credit"));
         }
         Ok(self.register_financed_plant(organization, plant))
@@ -164,14 +210,35 @@ impl InitialWorld {
     pub fn invest_enterprise_loan(&mut self, id: &str, loan_id: &str, commodity: &str, quantity_milli: i64) -> io::Result<()> {
         let loan = self.finance.private_credit.loans.get(loan_id).ok_or_else(|| invalid("unknown funded loan"))?;
         let org = loan.order.borrower.clone();
+        self.invest_at_operated_site(id, loan_id, &org, commodity, quantity_milli)
+    }
+
+    /// The debt and pledge belong to the named borrower, the purchased goods
+    /// to the particular line it presently operates. Never rewrite an old note.
+    pub(in crate::formal_bootstrap) fn invest_at_operated_site(&mut self, id: &str, loan_id: &str,
+        target: &str, good: &str, milli: i64) -> io::Result<()> {
+        let loan = self.private_credit().loans.get(loan_id).ok_or_else(|| invalid("unknown funded loan"))?;
+        let plant = self.credit_plant(target)?;
+        if loan.closed || self.industrial_principal(plant).is_none_or(|(owner,_,account)|
+            owner != loan.order.borrower || account != loan.borrower_account) {
+            return Err(invalid("investment lacks the current operator's funded loan"));
+        }
         let expansion = loan.order.purpose == LoanPurpose::Expansion;
-        if loan.closed { return Err(invalid("loan is closed")); }
-        self.purchase_plant_investment(id, &org, expansion, commodity, quantity_milli, None)
+        self.purchase_plant_investment(id, target, expansion, good, milli, None)
     }
 
     /// A retained-earnings machinery order uses the same inventory, invoice and capacity ledger as credit.
     pub fn expand_with_retained_earnings(&mut self, id: &str, org: &str) -> io::Result<()> {
-        self.fill_machine_order(id, org, None)
+        self.expand_at_operated_site(id, org, org)
+    }
+
+    pub(in crate::formal_bootstrap) fn expand_at_operated_site(&mut self, id: &str,
+        operator: &str, target: &str) -> io::Result<()> {
+        let plant = self.credit_plant(target)?;
+        if self.industrial_principal(plant).is_none_or(|(owner,_,_)| owner != operator) {
+            return Err(invalid("machine purchase requires current operating authority"));
+        }
+        self.fill_machine_order(id, target, None)
     }
 
     pub(in crate::formal_bootstrap) fn fill_machine_order(
@@ -230,11 +297,11 @@ impl InitialWorld {
             return Err(invalid("production line is being converted"));
         }
         let site = &self.finance.private_credit.sites[&org];
-        if site.status != EnterpriseStatus::Operating || site.operator != org
+        if self.industrial_principal(&plant).is_none() || self.enterprises.stopped.contains(&plant.firm())
             || expansion && (commodity != "machinery" || quantity_milli % 1000 != 0 || quantity_milli < 1000)
             || !expansion && !plant.inputs.contains_key(commodity)
             || quantity_milli <= 0 || quantity_milli > 1_000_000_000
-            || expansion && site.daily_capacity + quantity_milli / 1000 > 1_000 {
+            || expansion && site.peak_capacity + quantity_milli / 1000 > 1_000 {
             return Err(invalid("investment is inconsistent with the funded purpose or site"));
         }
         let center = self.credit_center(&plant)?;
@@ -257,6 +324,8 @@ impl InitialWorld {
         let market = self.macro_economy.markets()[&plant.polity].id.clone();
         self.ledger.ensure_market_seller(&market)?;
         let previous_capacity = site.daily_capacity;
+        let acquired = site.status == EnterpriseStatus::Acquired;
+        let previous_peak = site.peak_capacity;
         let from = site.settlement_account.clone();
         let to = format!("account:market_receipts:{market}");
         let minute = self.clock.snapshot().total_minutes;
@@ -270,6 +339,9 @@ impl InitialWorld {
         })?;
         let site = credit.sites.get_mut(&org).unwrap();
         if expansion {
+            if acquired {
+                credit.site_carry.entry(org.clone()).or_default().takeover_peak.get_or_insert(previous_peak);
+            }
             site.daily_capacity += quantity_milli / 1000;
             site.peak_capacity = site.daily_capacity;
             site.equipment_value += amount;

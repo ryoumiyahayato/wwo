@@ -49,6 +49,9 @@ pub(crate) struct FreightBook {
     standing: BTreeMap<u64, logistics::StandingRoute>,
     #[serde(default, skip_serializing_if = "freight_count_is_zero")]
     standing_sequence: u64,
+    // Actual settled, autonomous spot sales; no goods, cash, credit or reservations.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    commercial_samples: Vec<trade_arbitrage::SettledTrade>,
     // Only explicitly addressed allocations. Untagged direct transfers,
     // personal consignments and commercial lots never enter this book.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -663,6 +666,7 @@ impl InitialWorld {
         lot.dispatches.last_mut().expect("landed waybill").lost_milli+=lot.quantity_milli;
         lot.quantity_milli=0;
         self.freight.awaiting_bid.remove(&id);
+        self.end_merchant_instruction(id);
         Ok(())
     }
 
@@ -847,6 +851,7 @@ impl InitialWorld {
                 let current = policy.get_or_init(|| self.trade_policy());
                 self.try_arbitrage_sale(id, current)?;
             }
+            if lost_all { self.end_merchant_instruction(id); }
         }
         self.settle_equipment_arrivals()?;
         Ok(())
@@ -1021,6 +1026,7 @@ impl InitialWorld {
             net_centimes: net,
         };
         self.collect_sea_sale(id, &reference, cumulative, (value - extra).max(0))?;
+        self.observe_settled_trade(id, &reference);
         Ok(net)
     }
 

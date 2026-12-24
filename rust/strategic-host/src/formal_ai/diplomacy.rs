@@ -125,7 +125,15 @@ impl Encounter<'_> {
                 if pair.crisis.is_some() && (score > -35. || self.exhausted) {
                     return Some((7, ResolveCrisis));
                 }
-                if !cooling && !has(Alliance) && score <= -35. && !has(Embargo) {
+                let commercial_basis = !cooling && !has(Alliance) && score <= -35.;
+                // An armistice only suspends hostilities. Following a signed peace the
+                // issuer reviews its own war measure; a presently justified commercial
+                // restriction stays in force without a terminate/reissue cycle.
+                // Reparations are separate signed obligations, not an implicit trade clause.
+                if pair.wartime_embargo(self.issuer) && !commercial_basis {
+                    return Some((9, Terminate { treaty: Embargo }));
+                }
+                if commercial_basis && !has(Embargo) {
                     return treaty(5, Embargo);
                 }
                 if pair.treaties.iter().any(|t| t.kind == Embargo) {

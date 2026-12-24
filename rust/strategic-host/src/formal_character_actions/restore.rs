@@ -7,7 +7,7 @@ fn influence(people: &mut BTreeMap<String, CharacterResources>, person: &str, or
 }
 
 impl InitialWorld {
-    pub(in crate::formal_bootstrap) fn restore_character_enterprises(&mut self) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn restore_character_enterprises(&mut self, credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> io::Result<()> {
         for (firm, w) in &self.enterprises.workshops {
             let p = &w.plant;
             let expected = IndustrialPlant::workshop_plant(w.action_id, &p.name, &p.polity, &p.district,
@@ -20,8 +20,7 @@ impl InitialWorld {
                 || !(0..=self.clock.snapshot().total_minutes).contains(&w.founded_minute)
                 || !(100..=MAX_AMOUNT / 2).contains(&w.capital)
                 || self.enterprises.industry_batches.as_ref().and_then(|rows| rows.get(firm)).is_some_and(|&batches|
-                    batches > self.enterprises.lines.get(firm).map_or(self.clock.current_day() - w.founded_minute / MINUTES_PER_DAY,
-                        |line| line.batches_between(w.founded_minute / MINUTES_PER_DAY, self.clock.current_day())).saturating_mul(p.daily_capacity))
+                    !self.valid_runtime_factory_output(credit, p, w.founded_minute / MINUTES_PER_DAY, batches))
                 || p.inputs.keys().chain(p.outputs.keys()).any(|good| self.macro_economy.commodity_index(good).is_none()) {
                 return Err(invalid("invalid runtime workshop identity or recipe"));
             }

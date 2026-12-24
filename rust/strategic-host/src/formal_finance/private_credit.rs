@@ -286,6 +286,9 @@ pub(crate) struct SiteCarry {
     pub capacity: i64,
     pub equipment: i64,
     pub investments: usize,
+    /// Peak immediately before the present takeover's first new installation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub takeover_peak: Option<i64>,
 }
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -367,6 +370,17 @@ impl PrivateCredit {
     pub fn loans(&self) -> impl Iterator<Item = &EnterpriseLoan> { self.loans.values() }
     pub fn sites(&self) -> impl Iterator<Item = &FinancedSite> { self.sites.values() }
     pub fn bankruptcies(&self) -> impl Iterator<Item = &BankruptcyCase> { self.cases.values() }
+    // Build once per review, then update after each funded purchase. An
+    // operator may have many sites but it has only one operating cash wallet.
+    pub(in crate::formal_bootstrap) fn unavailable_industrial_operators(&self, day: i64) -> BTreeSet<String> {
+        self.loans().filter(|l| !l.closed).map(|l| l.order.borrower.clone())
+            .chain(self.retrofit_loans().filter(|l| l.estate_day.is_none() && l.remaining_principal() > 0)
+                .map(|l| l.borrower.clone()))
+            .chain(self.investments.values().filter(|i| i.minute / MINUTES_PER_DAY == day)
+                .filter_map(|i| self.sites.get(&i.organization).map(|s| s.operator.clone())))
+            .collect()
+    }
+
     pub fn investment_count(&self) -> usize {
         self.investments.len() + self.site_carry.values().map(|s| s.investments).sum::<usize>()
     }
@@ -563,7 +577,8 @@ impl PrivateCredit {
             return if old.order == order && old.personal.is_none() { Ok(()) } else { Err(invalid("loan ID conflict")) };
         }
         let site = self.sites.get(&order.borrower).ok_or_else(|| invalid("unregistered borrowing site"))?;
-        if site.status != EnterpriseStatus::Operating || site.operator != order.borrower {
+        if site.status != EnterpriseStatus::Operating || site.operator != order.borrower
+            || site.liquidation_estate.is_some() || !site.equipment_disposals.is_empty() {
             return Err(invalid("borrowing site is ineligible"));
         }
         if self.retrofit_loans().any(|loan| {
