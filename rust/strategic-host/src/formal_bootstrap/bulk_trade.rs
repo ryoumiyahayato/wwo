@@ -163,7 +163,7 @@ impl InitialWorld {
         super::step::mark("shortages");
         self.place_restock_bids(bids, &ordered)?;
         self.macro_economy.close_reorders();
-        self.transport.advance(now);
+        self.advance_paid_transport(now);
         Ok(ordered)
     }
 

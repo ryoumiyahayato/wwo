@@ -361,7 +361,7 @@ impl InitialWorld {
             } else {
                 self.clock = boundary;
                 mark("boundary");
-                self.transport.advance(minute);
+                self.advance_paid_transport(minute);
                 mark("transport.advance");
                 phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute))?;
                 mark("settle_background_migrations");
@@ -625,7 +625,7 @@ impl InitialWorld {
         mark("people");
         // Midnight migrations affect the new day's demand. The market closes
         // its previous import window before posting midnight cargo deliveries.
-        self.transport.advance(minute);
+        self.advance_paid_transport(minute);
         mark("midnight_transport");
         phase!("settle_background_migrations", self.settle_background_migrations(minute))?;
         let managed = phase!("managed_residents", self.managed_residents(managed_population))?;

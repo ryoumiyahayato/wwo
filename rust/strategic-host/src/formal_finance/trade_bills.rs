@@ -41,8 +41,12 @@ impl BillBook {
 #[derive(Clone, Copy)]
 enum Recovery { Sale(i64), Indemnity, Endorsement }
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn pending_ocean_bills(&self) -> std::collections::BTreeSet<u64> {
+        self.finance.private_credit.sea_bills.live.keys().copied().collect()
+    }
+
     /// Offer only after physical booking and buyer's funded destination order. Merchant endorses
-    /// with recourse; a separate public bulk-shipment insurance policy is never pledged here.
+    /// with recourse; only this same drawer's actual named-cargo indemnity may be assigned.
     pub(in crate::formal_bootstrap) fn offer_sea_discount(&mut self, lot:u64, drawer:&str,
         unit:&str, invoice:i64, bid:i64, arrival:i64) -> io::Result<()> {
         let pc = &self.finance.private_credit;

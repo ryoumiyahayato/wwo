@@ -43,6 +43,13 @@
       "working_minutes": 3960
     }
   ],
+  "berth_tiers": [
+    {"minimum_transfer_capacity": 1, "simultaneous_slots": 1},
+    {"minimum_transfer_capacity": 8, "simultaneous_slots": 2},
+    {"minimum_transfer_capacity": 20, "simultaneous_slots": 4},
+    {"minimum_transfer_capacity": 40, "simultaneous_slots": 6},
+    {"minimum_transfer_capacity": 70, "simultaneous_slots": 8}
+  ],
   "berth_groups": [
     {
       "polity_id": "cshapes_gw_920",

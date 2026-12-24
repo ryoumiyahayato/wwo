@@ -86,6 +86,27 @@ impl Ledger {
         result
     }
 
+    /// Book ordinary cover in the same funded batch as the named purchase.
+    pub(crate) fn book_named_marine_purchase(&mut self, batch: &str, legs: &[PaymentLeg<'_>],
+        contract: &str, payer: &str, invoice: i64, premium: i64, now: i64) -> io::Result<()> {
+        if !contract.starts_with("freight-lot:") || !(0..=invoice).contains(&premium)
+            || !legs.iter().any(|leg| leg.from == payer && leg.kind == "purchase" && leg.amount == invoice) {
+            return Err(invalid("invalid named marine invoice"));
+        }
+        if premium == 0 { return self.batch_payment(batch, legs, now, &BTreeMap::new()); }
+        let new_pool = !self.accounts.contains_key(MARINE_MUTUAL);
+        if new_pool { self.insert_account(MARINE_MUTUAL.into(), Account::new(MUTUAL_OWNER, MUTUAL_ROLE, 0)); }
+        let id = format!("marine-premium:{contract}");
+        let mut payments: Vec<_> = legs.iter().map(|l| PaymentLeg {
+            id:l.id, from:l.from, to:l.to, amount:l.amount, kind:l.kind, reference:l.reference,
+        }).collect();
+        payments.push(PaymentLeg {id:&id,from:payer,to:MARINE_MUTUAL,amount:premium,
+            kind:"marine_premium",reference:contract});
+        let result = self.batch_payment(batch,&payments,now,&BTreeMap::new());
+        if new_pool && result.is_err() { self.remove_account(MARINE_MUTUAL); }
+        result
+    }
+
     /// Mutual cover is explicitly limited to the fund's currently paid-in cash.
     /// An unpaid or uninsured invoice, detention, a tariff or spoiled inventory
     /// does not generate a claim. The caller owns the one physical loss event.
@@ -102,7 +123,8 @@ impl Ledger {
         }
         let available = self.default_account(MUTUAL_OWNER).filter(|a| a.account_id == MARINE_MUTUAL)
             .ok_or_else(|| invalid("marine insurance reserve missing"))?.available;
-        let indemnity = invoice.min(available);
+        let room = self.accounts.get(owner).map_or(0, |account| MAX_AMOUNT - account.balance);
+        let indemnity = invoice.min(available).min(room);
         if indemnity > 0 {
             self.transfer(&claim, MARINE_MUTUAL, owner, indemnity, now, "marine_claim", id)?;
         }
