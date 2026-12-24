@@ -279,7 +279,8 @@ impl PrivateCredit {
         let outstanding = row.corridor_face > 0 || self.loans.values().any(|l| l.order.lender == bank && !l.closed)
             || self.clearings.values().any(|c| c.unmatured_for(bank))
             || self.sea_bills.exposed(bank);
-        if winding && outstanding { return self.update_reserve(ledger, bank); }
+        // Long-dated receivables postpone final haircut/closure, not interim
+        // pro-rata distributions of actual cash. No new lending during wind-down.
         let claims = if winding { row.deposits.clone() } else { row.withdrawal_requests.clone() };
         let total: i64 = claims.values().sum();
         let mut lo = 0;
@@ -300,11 +301,11 @@ impl PrivateCredit {
             }
             let row = self.banks.get_mut(bank).unwrap();
             *row.deposits.get_mut(&owner).unwrap() -= amount;
-            if let Some(request) = row.withdrawal_requests.get_mut(&owner) { *request -= amount; }
+            if let Some(request) = row.withdrawal_requests.get_mut(&owner) { *request = (*request - amount).max(0); }
         }
         let row = self.banks.get_mut(bank).unwrap();
         row.withdrawal_requests.retain(|_, amount| *amount > 0);
-        if winding {
+        if winding && !outstanding {
             row.deposit_haircuts += row.deposit_total();
             row.deposit_haircut_claims = row.deposits.clone();
             row.deposits.clear();
@@ -317,7 +318,8 @@ impl PrivateCredit {
     fn return_closed_bank_equity(&mut self, ledger: &mut Ledger, bank: &str, day: i64, batch: u64) -> io::Result<()> {
         let minute = ledger.last_minute().max(day * MINUTES_PER_DAY);
         let row = &self.banks[bank];
-        if row.status != BankStatus::Closed || row.deposit_haircuts != 0 { return Ok(()); }
+        if !matches!(row.status, BankStatus::WindingDown | BankStatus::Closed)
+            || row.deposit_total() != 0 || row.deposit_haircuts != 0 { return Ok(()); }
         let cash = row.balance(ledger).unwrap().available;
         if cash == 0 { return Ok(()); }
         let from = row.account.clone();

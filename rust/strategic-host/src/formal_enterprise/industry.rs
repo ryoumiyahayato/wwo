@@ -72,16 +72,23 @@ impl Line {
             return Err(invalid("PM belongs to another site or recipe"));
         }
         let mut plant = base.with_method(method);
-        // Conversion is authorized only after all old lots have been exhausted.
+        // New machinery does not consume warehouse stock.
         let mut previous = base.recipe.as_str();
         for job in state.contracts().filter(|job| job.remaining_days == 0) {
             if !crate::tech_pm::industrial::installation_valid(&base.key, &job.target_id) {
                 return Err(invalid("incompatible site machinery"));
             }
-            plant.opening_stock_milli.clear();
+            if job.carry_milli.iter().any(|(good, &qty)| qty <= 0 || qty > plant.remaining_material_milli(good)) {
+                return Err(invalid("commissioned carry exceeds preceding physical inventory"));
+            }
+            plant.opening_stock_milli.clone_from(&job.carry_milli);
             if job.uses_freight() {
                 let options = crate::tech_pm::catalog().site_options(&base.recipe, job.lines, job.scale);
-                plant.opening_stock_milli = options.method(&job.target_id)?.starting_fuel(options.method(previous)?);
+                for (good, delivered) in options.method(&job.target_id)?.starting_fuel(options.method(previous)?) {
+                    let on_hand = plant.opening_stock_milli.entry(good).or_default();
+                    *on_hand = on_hand.checked_add(delivered)
+                        .ok_or_else(|| invalid("commissioned warehouse quantity exceeds bounds"))?;
+                }
             }
             previous = &job.target_id;
         }

@@ -28,7 +28,7 @@ impl InitialWorld {
         (previous < 0 && current < 0).then(|| (-current).min(i128::from(i64::MAX)) as i64)
     }
 
-    fn capital_pending(&self, id: &str) -> bool {
+    pub(in crate::formal_bootstrap) fn capital_pending(&self, id: &str) -> bool {
         self.character_actions.records.values().any(|record| {
             record.outcome == ActionOutcome::Pending && record.quote.capital > 0
                 && matches!(record.order, CharacterAction::Invest { offer }
