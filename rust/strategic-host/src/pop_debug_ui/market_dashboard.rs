@@ -1,5 +1,6 @@
 //! Published market diagnostics. Quantities always retain their catalogue unit.
 use super::*;
+use super::market_chart::Trend;
 use std::f32::consts::{FRAC_PI_2,TAU};
 use wwo_map_lab::formal_macro::TradeBar;
 
@@ -219,9 +220,28 @@ impl Panel {
                     Bar{name:name.clone(),metric:c.values[i] as f64,label:amount.clone(),
                         color,detail:vec![name,format!("{amount} Fr")]}
                 }).collect();
-                let row_h=(chart[3]/rows.len() as f32).clamp(1.,ROW_H);
-                let start=chart[1]+(chart[3]-row_h*rows.len() as f32)*0.5;
-                bars(ui,[x,start,w,chart[3]],&rows,cursor,false);
+                let mut top=chart[1];
+                if chart[3]>=100. {
+                    let height=(chart[3]-6.-ROW_H*rows.len() as f32).max(82.).min(chart[3]-26.);
+                    let width=(w-6.)*0.5;
+                    let history=self.cache.trends.borrow();
+                    history.draw(ui,[x,top,width,height],Trend::Cash,cursor);
+                    history.draw(ui,[x+width+6.,top,width,height],Trend::Issued,cursor);
+                    top+=height+6.;
+                }
+                // Keep the reconciliation legible in shorter windows.
+                let space=y+h-top;
+                let visible=((space/20.).floor().max(0.) as usize).min(rows.len());
+                let limit=rows.len()-visible;
+                self.max_scroll.set(limit);
+                let first=self.scroll.min(limit);
+                let height=space.min(ROW_H*visible as f32);
+                bars(ui,[x,top,w-5.,height],&rows[first..first+visible],cursor,false);
+                if limit>0 && visible>0 {
+                    let step=height/rows.len() as f32;
+                    ui.fill.rect(x+w-3.,top,3.,height,palette().line);
+                    ui.fill.rect(x+w-3.,top+step*first as f32,3.,step*visible as f32,GOLD);
+                }
             }
             MarketSection::Industry=>{
                 let f=&data.freight;
@@ -240,7 +260,14 @@ impl Panel {
                     rows.push(Bar{name:name.clone(),metric:n as f64,label:number(n as u64),color,
                         detail:vec![name,format!("{n} / {total}   ·   {percent}")]});
                 }
-                bars(ui,[x,y+116.,w,h-116.],&rows,cursor,true);
+                let space=h-116.;
+                if space>=114. {
+                    let height=(space*0.44).max(82.).min(space-46.);
+                    bars(ui,[x,y+116.,w,space-height-6.],&rows,cursor,true);
+                    self.cache.trends.borrow().draw(ui,[x,y+h-height,w,height],Trend::Operating,cursor);
+                } else {
+                    bars(ui,[x,y+116.,w,space],&rows,cursor,true);
+                }
             }
             MarketSection::Physical=>{
                 let goods=&data.physical;

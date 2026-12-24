@@ -349,6 +349,7 @@ const MARKET_SECTIONS: [(MarketSection, Words); 8] = [
 pub(crate) struct DashboardCache {
     population: Rc<RefCell<VecDeque<PopulationSnapshot>>>,
     market: Rc<RefCell<Option<Arc<MarketReport>>>>,
+    trends: Rc<RefCell<market_chart::History>>,
     cash: Rc<Cell<Option<market_dashboard::CashRead>>>,
     pending: Rc<RefCell<Option<PendingRead>>>,
 }
@@ -447,6 +448,7 @@ struct MarketReport {
 
 struct CreditReport {
     banks: usize,
+    principal_issued: i128,
     balanced: bool,
     values: [i128; 7],
     rows: [(Words, String); 7],
@@ -470,7 +472,8 @@ impl CreditReport {
         ];
         let values = rows.map(|(_, value)| value);
         let rows = std::array::from_fn(|i| (rows[i].0, cash_number(values[i], i == Self::DIFFERENCE)));
-        Self { banks: loans.banks, balanced: credit_reconciliation_difference == 0, rows, values }
+        Self { banks: loans.banks, principal_issued: loans.principal_issued,
+            balanced: credit_reconciliation_difference == 0, rows, values }
     }
 
     fn status_color(&self) -> Color {
@@ -875,6 +878,7 @@ impl Panel {
         let revision = (day, world.population().journal_revision());
         let due = if page == Page::Market { self.market_due(world) } else { self.revision != Some(revision) };
         if !due { return None; }
+        if page == Page::Market { self.cache.trends.borrow_mut().advance(day); }
         let query = self.query.clone();
         let place_name = self.place_name.clone();
         let baseline = self.market.baseline;
@@ -888,7 +892,10 @@ impl Panel {
                     market_dashboard::CashRead::capture(world, r.cash.conservation_difference));
                 let _ = send.send(Box::new(move |current| {
                     if let Some(cash) = cash { current.cache.cash.set(Some(cash)); }
-                    if let Ok(report) = &result { current.cache.market.replace(Some(report.clone())); }
+                    if let Ok(report) = &result {
+                        current.cache.trends.borrow_mut().record(report);
+                        current.cache.market.replace(Some(report.clone()));
+                    }
                     if current.page == Page::Market { current.market.accept(day, result); }
                 }));
                 return;
@@ -1032,9 +1039,10 @@ impl Panel {
         let cursor = self.contains(size, point).then_some(point);
         if self.chart_cursor != cursor {
             self.chart_cursor = cursor;
-            // Population charts can be redrawn from their published report
-            // even while the worker owns the live world.
-            if self.page != Page::Market { self.frame_size.set(None); }
+            // These charts only need published data while the worker owns the world.
+            if self.page != Page::Market || matches!(self.market.section, MarketSection::Industry | MarketSection::Credit) {
+                self.frame_size.set(None);
+            }
         }
     }
 

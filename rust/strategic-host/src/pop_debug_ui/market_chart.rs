@@ -6,6 +6,146 @@ use wwo_map_lab::{
     formal_macro::{MarketScope, TradeBar},
 };
 
+const TREND_DAYS: usize = 90;
+
+#[derive(Clone, Copy)]
+struct Reading {
+    minute: i64,
+    operating: usize,
+    plants: usize,
+    net_cash: i128,
+    issued: i128,
+}
+
+#[derive(Default)]
+pub(super) struct History {
+    // One slot per calendar day from the first request. Never retain a report
+    // or invent a value when the market was closed or a worker failed.
+    days: VecDeque<Option<Reading>>,
+    end: i64,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Trend { Operating, Cash, Issued }
+
+impl Trend {
+    fn label(self, row: &Reading) -> String {
+        match self {
+            Self::Operating => format!("{:.4}%", row.operating as f64 / row.plants as f64 * 100.),
+            Self::Cash => cash_number(row.net_cash, false),
+            Self::Issued => cash_number(row.issued, false),
+        }
+    }
+}
+
+impl History {
+    pub(super) fn advance(&mut self, day: i64) {
+        if self.days.is_empty() || day < self.end {
+            self.days.clear();
+            self.days.push_back(None);
+        } else if day > self.end {
+            let gap = (day - self.end).min(TREND_DAYS as i64) as usize;
+            let expired = (self.days.len() + gap).saturating_sub(TREND_DAYS);
+            self.days.drain(..expired);
+            self.days.resize(self.days.len() + gap, None);
+        }
+        self.end = day;
+    }
+
+    pub(super) fn record(&mut self, report: &MarketReport) {
+        self.advance(report.day);
+        // Enter refreshes the same day. A failed retry leaves that reading intact.
+        *self.days.back_mut().unwrap() = Some(Reading {
+            minute: report.cash.minute,
+            operating: report.industry.operating,
+            plants: report.industry.operating + report.industry.stopped,
+            net_cash: report.cash.ledger_cash,
+            issued: report.credit.principal_issued,
+        });
+    }
+
+    pub(super) fn draw(&self, ui: &mut Surface<'_>, area @ [x, y, w, h]: [f32; 4],
+        kind: Trend, cursor: Option<[f64; 2]>) {
+        if h < 68. || w < 86. || self.days.is_empty() { return; }
+        let theme = palette();
+        let (name, ink) = match kind {
+            Trend::Operating => (("工业开工率", "Operating rate"), TEAL),
+            Trend::Cash => (("全球净现金", "World net cash"), GOLD),
+            Trend::Issued => (("银行累计放款", "Bank loans issued"), BLUE),
+        };
+        let name = ui.word(name);
+        let unit = if matches!(kind, Trend::Operating) { "" } else { " Fr" };
+        ui.fill.rect(x, y, w, h, theme.shade);
+        ui.market_note(name, [x + 6., y + 1., w * 0.41 - 8., 20.], ink);
+        let len = self.days.len();
+        let first = self.end + 1 - len as i64;
+        let get = |i: usize| self.days[i].as_ref()
+            .filter(|row| !matches!(kind, Trend::Operating) || row.plants > 0);
+        let readings = (0..len).filter_map(get);
+        let count = readings.clone().count();
+        let coverage = format!("D{first} – D{}   ·   {} {count}   ·   {} {}", self.end,
+            ui.word(("有效天数", "Days recorded")), ui.word(("缺测", "Missing")), len - count);
+        ui.market_note(&coverage, [x + 6., y + h - 21., w - 12., 20.], theme.muted);
+        let Some(origin) = readings.clone().next() else {
+            ui.market_note(ui.word(("无有效记录", "No readings")), [x + 6., y + h * 0.5 - 10., w - 12., 20.], theme.muted);
+            return;
+        };
+        // Subtract centimes before converting to plot coordinates so even a
+        // one-centime change in a large balance remains visible.
+        let level = |row: &Reading| match kind {
+            Trend::Operating => row.operating as f64 / row.plants as f64,
+            Trend::Cash => (row.net_cash - origin.net_cash) as f64,
+            Trend::Issued => (row.issued - origin.issued) as f64,
+        };
+        let order = |a: &&Reading, b: &&Reading| level(a).total_cmp(&level(b));
+        let low = readings.clone().min_by(order).unwrap();
+        let high = readings.max_by(order).unwrap();
+        let span = level(high) - level(low);
+        let labels = [kind.label(high), kind.label(low)];
+        let axis = labels.iter().map(|v| ui.skin.width(v, 0)).fold(42_f32, f32::max).min(w * 0.34);
+        let left = x + axis + 14.;
+        let width = w - axis - 24.;
+        let top = y + 30.;
+        let height = h - 60.;
+        let ordinate = |row: &Reading| top + height * if span == 0. { 0.5 }
+            else { ((level(high) - level(row)) / span) as f32 };
+        let abscissa = |i: usize| left + width * if len == 1 { 0.5 } else { i as f32 / (len - 1) as f32 };
+        let hover = cursor.filter(|&p| inside([left - 4., top - 6., width + 8., height + 12.], p));
+        let selected = hover.map_or(len - 1, |p| {
+            (((p[0] as f32 - left) / width * (len - 1) as f32).round() as usize).min(len - 1)
+        });
+        let amount = get(selected).map_or_else(|| ui.word(("缺测", "Missing")).to_owned(),
+            |row| format!("{}{unit}", kind.label(row)));
+        ui.market_note(&amount, [x + w * 0.41, y + 1., w * 0.59 - 6., 20.], theme.ivory);
+        ui.fill.rect(left, top, 1., height, theme.line);
+        for (row, label) in [high, low].into_iter().zip(labels) {
+            let tick = ordinate(row);
+            ui.fill.rect(left, tick, width, 1., theme.line);
+            ui.market_note(&label, [x + 5., tick - 9., axis + 3., 18.], theme.muted);
+            if span == 0. || height < 19. { break; }
+        }
+        ui.fill.rect(abscissa(selected) - 0.5, top, 1., height, theme.muted);
+        let mut previous = None;
+        for i in 0..len {
+            let Some(row) = get(i) else { previous = None; continue };
+            let point = [abscissa(i), ordinate(row)];
+            if let Some(last) = previous { ui.fill.line(last, point, 1.8, ink); }
+            let r = if i == selected { 3.5 } else { 1.8 };
+            ui.fill.rect(point[0] - r, point[1] - r, 2. * r, 2. * r, ink);
+            previous = Some(point);
+        }
+        if let Some(p) = hover {
+            let date = date_label(first + selected as i64);
+            let when = self.days[selected].map_or(date.clone(), |row| format!("{date}  {}", sample_time(row.minute)));
+            let mut lines = vec![when, format!("{name}  {amount}")];
+            if let (Trend::Operating, Some(row)) = (kind, get(selected)) {
+                lines.push(format!("{}  {} / {}", ui.word(("开工", "Running")), row.operating, row.plants));
+            }
+            tooltip(ui, area, p, &lines);
+        }
+    }
+}
+
 #[derive(Default)]
 enum Scope {
     #[default]
