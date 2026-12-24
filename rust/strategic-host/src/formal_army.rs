@@ -574,7 +574,7 @@ impl InitialWorld {
     }
 
     pub(super) fn army_contact_between(&self, left: &str, right: &str) -> bool {
-        self.armies.contact.values().any(|c| {
+        self.armies.active_contact().is_some_and(|c| {
             c.defender.as_ref().is_some_and(|d| {
                 let a = &self.armies.units[&c.attacker.id].government;
                 let b = &self.armies.units[&d.id].government;

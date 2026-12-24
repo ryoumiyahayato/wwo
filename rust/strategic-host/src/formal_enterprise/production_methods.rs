@@ -218,6 +218,8 @@ impl InitialWorld {
                     .or_else(|| self.enterprises.workshops.get(firm).map(|w| &w.plant))
                     .or_else(|| self.enterprises.construction.plant(firm))
                     .ok_or_else(|| invalid("missing commissioned factory"))?;
+                let carry = self.enterprises.material_stock(firm).unwrap_or_else(|| plant.initial_materials());
+                line.state.retain_commissioned_stock(carry);
                 line.plant = Line::project(base, &line.state)?;
                 // For sites yet to produce, the projected bill supplies the first opening balance.
                 if self
@@ -235,6 +237,10 @@ impl InitialWorld {
                     } else {
                         stocks.insert(firm.into(), line.plant.initial_materials().clone());
                     }
+                } else if let Some(stocks) = self.enterprises.industry_materials_milli.as_mut() {
+                    // A pre-first-shift auction may already have reduced this lot.
+                    // Its remaining balance is now in the commissioning snapshot.
+                    stocks.remove(firm);
                 }
             }
             return Ok(());
@@ -300,13 +306,8 @@ impl InitialWorld {
         // P73-B settles the actual bill, including substitutions. Do not
         // reconstruct prepaid balances from nominal completed batch counts.
         let paid_stock = plant.shift_stock(self.enterprises.material_stock(firm), site);
-        let reserved = paid_stock
-            .initial_materials()
-            .values()
-            .map(|&qty| qty as u64)
-            .sum::<u64>();
         let unpaid = self.wages.unpaid_for(&payer);
-        if reserved != 0 || unpaid != 0 {
+        if unpaid != 0 {
             return Ok(());
         }
         let market = self.macro_economy.markets()[&plant.polity].id.clone();
@@ -548,7 +549,8 @@ impl InitialWorld {
             method_id: &current,
             through_minute: now,
             open_batches: 0,
-            reserved_input_milli: reserved,
+            // The closing shift has settled; warehouse stock is not an open batch.
+            reserved_input_milli: 0,
             undelivered_output_milli: 0,
             unpaid_centimes: unpaid,
         };

@@ -919,12 +919,6 @@ impl InitialWorld {
             self.ledger.preflight_peace_payment(&id, &order.issuer, &order.counterparty, amount, minute)?;
             Ok::<_, io::Error>((id, reference, amount))
         }).transpose()?;
-        if let Some(transfer) = order.transfer() {
-            if self.territorial_events().iter().any(|e| e.order.id == transfer.id) {
-                return Err(invalid("peace cession ID was already used by a territorial event"));
-            }
-            self.apply_territorial_order(transfer)?;
-        }
         let demobilize = matches!(order.decision, DiplomaticAction::MakePeace { .. }
             | DiplomaticAction::MakePeaceWithReparations { .. } | DiplomaticAction::ConcludePeace { .. });
         let release_custody = demobilize || matches!(order.decision, DiplomaticAction::Armistice { .. });
@@ -933,6 +927,7 @@ impl InitialWorld {
                 || self.land_battle_record().and_then(|b| b.active_parties()).is_some_and(|(a, b, ..)|
                     sorted(a, b) == sorted(&order.issuer, &order.counterparty)));
         let parties = [order.issuer.clone(), order.counterparty.clone()];
+        let withdrawals = release_custody.then(|| self.settle_peace_territory(&parties, &order.id, order.transfer())).transpose()?;
         if let Some((id, reference, amount)) = &lump_payment {
             // Territorial transfer/news updates don't post to this ledger.
             // The debit, recipient bounds, clock and unique receipt were all
@@ -961,8 +956,12 @@ impl InitialWorld {
         }
         self.refresh_naval_access()?;
         if disengage { self.finish_land_battle(); }
-        if demobilize { self.demobilize_after_peace(&parties)?; }
-        if release_custody { self.repatriate_camps(&parties)?; }
+        if let Some(withdrawals) = withdrawals {
+            self.withdraw_bilateral_duties(&parties, &withdrawals);
+            self.repatriate_camps(&parties, demobilize)?;
+            if demobilize { self.demobilize_after_peace(&parties)?; }
+            self.refresh_administrative_markets();
+        }
         Ok(())
     }
 

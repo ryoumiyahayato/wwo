@@ -222,6 +222,28 @@ impl InitialWorld {
         }
         Ok(())
     }
+    /// Older compactors could remove a clearing leg from the credit index
+    /// when an unrelated, identically named loan closed. Re-index only an
+    /// actual ledger receipt that matches the signed terms in every field.
+    /// Never post a transfer on load or backsolve a missing cash leg.
+    pub(super) fn restore_clearing_index(&mut self) -> io::Result<()> {
+        let credit = &mut self.finance.private_credit;
+        for (id, c) in &credit.clearings {
+            let Contract::Draft { bank, .. } = c else { continue };
+            let account = &credit.banks.get(bank).ok_or_else(|| invalid("unknown acceptance bank"))?.account;
+            for row in c.flows(id, account)? {
+                if !matches!(row.kind.as_str(), "loan_issue" | "loan_repayment") || credit.flows.contains_key(&row.id) {
+                    continue;
+                }
+                if self.ledger.payment_minute(&row.id) != Some(row.minute)
+                    || !self.ledger.has_payment(&row.id, &row.from, &row.to, row.amount, &row.kind, &row.reference) {
+                    return Err(invalid("acceptance has no matching historical ledger payment"));
+                }
+                credit.flows.insert(row.id.clone(), row);
+            }
+        }
+        Ok(())
+    }
     pub(super) fn validate_institution_clearing(&self)->io::Result<()> {
         let book=&self.finance.private_credit;
         let mut count=0;

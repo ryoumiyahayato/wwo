@@ -191,6 +191,10 @@ pub(crate) struct LocalMarket {
     #[serde(default)]
     pub(crate) short_legs:short_legs::Book,
     #[serde(skip)] named_origin_milli:BTreeMap<String,i64>,
+    /// This shift's producer-held output and direct site-to-factory deliveries.
+    /// Gross production is still counted, but neither amount reached the hub shelf.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    off_market_output: BTreeMap<String, f64>,
     #[serde(default)]
     farm: farming::Plan,
     #[serde(default)]
@@ -434,13 +438,18 @@ impl LocalMarket {
     pub(crate) fn funded_household_orders(&self, good: &str) -> [f64; 2] {
         self.funded_household.get(good).copied().unwrap_or_default()
     }
+    fn net_hub_output(&self, good: &str, gross: f64) -> f64 {
+        let [meals, workshop] = self.internal_use.get(good).copied().unwrap_or_default();
+        (gross - meals - workshop - self.seasonal.retained.get(good).copied().unwrap_or_default()
+            - self.off_market_output.get(good).copied().unwrap_or_default()).max(0.)
+    }
     pub(crate) fn public_flows(&self, good: &str) -> (f64, f64) {
         let row = &self.goods[good];
         let [meals, workshop] = self.internal_use.get(good).copied().unwrap_or_default();
         let inputs = self.input_orders.get(good).copied().unwrap_or_default();
         let demand = (row.demanded - meals).max(0.) + (inputs - workshop).max(0.)
             + self.paid_order_rate(good);
-        (demand, (row.produced - meals - workshop - self.seasonal.retained.get(good).copied().unwrap_or_default()).max(0.))
+        (demand, self.net_hub_output(good, row.produced))
     }
     #[cfg(test)]
     pub(crate) fn set_test_factory_order(&mut self, good: &str, quantity: f64) {
@@ -835,7 +844,7 @@ impl MacroEconomy {
                 id.into(),
                 LocalMarket {
                     farm: Default::default(), staffed_jobs: None, disappointment: 0.,
-                    short_legs:Default::default(), named_origin_milli:Default::default(),
+                    short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(),
                     paid_workshop_hours: 0., plant_hours: 0.,
                     warehouse: Some(warehouse::Warehouse::open(n, self.inputs.countries[unit].industry)),
                     internal_use: BTreeMap::new(),
@@ -1067,6 +1076,7 @@ impl MacroEconomy {
                     .iter()
                     .chain(&node.export_bids)
                     .chain(&node.material_turnover)
+                    .chain(&node.off_market_output)
                     .any(|(good, q)| !node.goods.contains_key(good) || !q.is_finite() || *q < 0.)
                 || node.paid_orders.iter().chain(&node.funded_household).chain(&node.internal_use).any(|(good, q)| {
                     !node.goods.contains_key(good) || q.iter().any(|n| !n.is_finite() || *n < 0.)
@@ -1670,6 +1680,7 @@ impl LocalMarket {
         let goods = &catalog.commodities;
         self.seasonal.windows.clear();
         self.seasonal.retained.clear();
+        self.off_market_output.clear();
         for (i,g) in goods.iter().enumerate().filter(|(_,g)| crate::l0_seasons::reserve::cereal(&g.commodity_id)) {
             let h = pop.resources.reserve_window(i);
             let id = g.commodity_id.as_str();
@@ -1701,6 +1712,7 @@ impl LocalMarket {
             row.produced = plant.get(&g.commodity_id).copied().unwrap_or(0) as f64 / 1000.;
             if g.category == "local_service" { row.inventory = 0.; }
             let at_source=self.named_origin_milli.remove(&g.commodity_id).unwrap_or(0) as f64/1000.;
+            if at_source > 0. { self.off_market_output.insert(g.commodity_id.clone(), at_source); }
             let hub_output = row.produced-at_source;
             #[cfg(test)]
             {
@@ -1902,6 +1914,7 @@ impl LocalMarket {
                 split::post(None, &id, kind, book.direct);
                 split::post(None, &id, Kind::Industry, book.direct);
             }
+            if book.direct > 0. { *self.off_market_output.entry(id.clone()).or_default() += book.direct; }
             rows[i].produced += book.direct;
         }
         // A wage share of realized work plus smallholders' draw on yesterday's sales.
@@ -2023,8 +2036,7 @@ impl LocalMarket {
                 gap = gap.max(1. - row.unit_price() / import_quotes[i]);
             }
             let mut quote = *row;
-            let [meals, workshop] = self.internal_use.get(&g.commodity_id).copied().unwrap_or_default();
-            quote.produced = (row.produced - meals - workshop - self.seasonal.retained.get(&g.commodity_id).copied().unwrap_or_default()).max(0.);
+            quote.produced = self.net_hub_output(&g.commodity_id, row.produced);
             let coverage = self.seasonal.windows.get(&g.commodity_id)
                 .map_or(g.target_stock_days, |(h,_)| g.target_stock_days.max(seasonal::grain_days(&g.commodity_id,*h)));
             quote.clear_price_for(g, traded, open_bids, previous[i], gap, coverage, open);
@@ -2514,6 +2526,7 @@ impl LocalMarket {
                         && goods[i].unit_mass_kg>0 && saleable>0. && !resources.last_draw.is_empty() {
                         #[cfg(test)]
                         split::post(None,&goods[i].commodity_id,Kind::TransferOut,saleable);
+                        *self.off_market_output.entry(goods[i].commodity_id.clone()).or_default() += saleable;
                         let total:f64=resources.last_draw.iter().map(|p|p.1).sum();
                         let mut left=saleable;
                         for (n,&(id,draw)) in resources.last_draw.iter().enumerate() {
@@ -2947,7 +2960,7 @@ mod migration_cash_tests {
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
             farm: Default::default(), staffed_jobs: None, disappointment: 0.,
-            short_legs:Default::default(), named_origin_milli:Default::default(),
+            short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(),
                     paid_workshop_hours: 0., plant_hours: 0.,
             warehouse: None,
             internal_use: BTreeMap::new(),

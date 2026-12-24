@@ -61,11 +61,10 @@ fn zero_fee(amount: &i64) -> bool { *amount == 0 }
 impl CommercialBank {
     pub fn deposit_total(&self) -> i64 { self.deposits.values().sum() }
     pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received + self.remittance_fees - self.principal_written_off + self.deposit_haircuts - self.equity_returned - self.rediscount_charges }
-    // Loss has already reduced equity and the failed loan has already left
-    // cash. Ring-fence remaining cash from new exposures rather than debiting
-    // it twice. Estate recoveries reduce the existing net charge-off.
+    // The advance left cash on issue, losses reduce capital (and the single-name
+    // limit), and available already excludes reserved cash. No second loss hold.
     pub(super) fn cash_for_new_risk(&self, available: i64) -> i64 {
-        available.saturating_sub(self.principal_written_off).max(0)
+        available.max(0)
     }
     pub(super) fn single_borrower_limit(&self) -> i64 {
         fraction(self.capital().max(0), i64::from(self.policy.single_borrower_bp), BP)
@@ -229,6 +228,8 @@ pub(crate) struct Production {
 #[serde(deny_unknown_fields)]
 pub struct BankruptcyCase {
     pub organization: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) dormant_filing: bool,
     pub opened_day: i64,
     pub resolved_day: Option<i64>,
     pub acquirer: Option<String>,
@@ -263,6 +264,18 @@ pub(crate) struct Cashflow {
     /// Distinguishes new namespaced orders from legacy caller-supplied IDs.
     #[serde(default)]
     pub external_order: bool,
+}
+impl Cashflow {
+    /// Receipt IDs already encode the instrument, including in legacy saves.
+    /// The unqualified reference is caller supplied and is not a cross-book key.
+    pub(super) fn institution_receipt(&self) -> bool {
+        self.id.starts_with("private_credit:institution:")
+    }
+    pub(super) fn funded_loan_ref(&self) -> Option<&str> {
+        (!self.institution_receipt() && !self.id.starts_with("private_credit:claim:")
+            && matches!(self.kind.as_str(), "loan_issue" | "loan_repayment" | "private_loan_interest"))
+            .then_some(self.reference.as_str())
+    }
 }
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -371,8 +384,9 @@ impl PrivateCredit {
             && l.remaining_principal == 0 && l.paid_interest == l.accrued_interest
             && !self.cases.contains_key(&l.order.borrower)).map(|(id,_)| id.clone()).collect();
         for flow in self.flows.values() {
+            let Some(contract) = flow.funded_loan_ref() else { continue };
             if flow.minute >= cutoff || ledger.disputed(&flow.id) || flow.id.starts_with("private_credit:recovery:") {
-                closed.remove(&flow.reference);
+                closed.remove(contract);
             }
         }
         for id in &closed {
@@ -383,8 +397,7 @@ impl PrivateCredit {
             let first = c.borrowers.entry(loan.order.borrower).or_insert_with(|| id.clone());
             if id < first { first.clone_from(id); }
         }
-        self.flows.retain(|_,f| !matches!(f.kind.as_str(), "loan_issue" | "loan_repayment" | "private_loan_interest")
-            || !closed.contains(&f.reference));
+        self.flows.retain(|_,f| f.funded_loan_ref().is_none_or(|contract| !closed.contains(contract)));
         self.investments.retain(|id, inv| {
             let payment = format!("private_credit:investment:{id}");
             if id.starts_with("equipment-import:") || inv.minute >= cutoff || ledger.disputed(&payment) ||

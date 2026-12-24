@@ -140,6 +140,9 @@ impl Lot {
 #[derive(Default, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct AuctionBook {
+    /// Only the current consecutive unfunded, unproductive spell per eligible plant.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    idle_reviews: BTreeMap<String, u8>,
     laws: BTreeMap<String, Law>,
     pending: BTreeMap<String, BTreeMap<String, Claim>>,
     pub(crate) active: BTreeMap<String, Lot>,
@@ -273,7 +276,46 @@ impl InitialWorld {
         due
     }
 
+    fn dormant_estates(&mut self, day: i64) -> Vec<String> {
+        use crate::formal_macro::StopReason::*;
+        const GRACE: u8 = 84;
+        let credit = self.private_credit();
+        let consecutive = day == credit.insolvency_review_day + 1;
+        let mut next = BTreeMap::new();
+        let mut filings = Vec::new();
+        let crisis = self.dynamic_crises.industry_effects(day);
+        for (firm, stop) in self.stopped_plant_attributions() {
+            if stop.day != day || !matches!(stop.reason, NegativeMargin | ZeroMargin | NegativeRoundedSurplus
+                | OperatorStopped | InsufficientBacking | InsufficientWorkingCash | NoFundedDemand)
+                || self.ledger.default_account(firm).is_none_or(|a| a.cash != 0)
+                || self.enterprises.industry_daily_batches.get(firm).is_some_and(|n| *n > 0)
+            { continue; }
+            let Some(plant) = self.enterprise_opening.industry.get(firm) else { continue };
+            let org = plant.organization();
+            if credit.cases.contains_key(&org) || credit.sites.get(&org).is_some_and(|s|
+                s.status != EnterpriseStatus::Operating || s.operator != org)
+            { continue; }
+            let days = if consecutive { self.auctions().idle_reviews.get(firm).copied().unwrap_or(0) } else { 0 } + 1;
+            if days < GRACE { next.insert(firm.clone(), days); continue }
+            // Don't liquidate a player's voluntary closure, a sponsored plant, a
+            // positive restart opportunity, a pending conversion or an owned deposit.
+            // Debt defaults continue to use their own statutory clock/waterfall.
+            if self.player_directs(&org) || self.has_owned_equipment(&org) || self.capital_pending(&org)
+                || credit.banks().any(|b| b.deposits.get(firm).is_some_and(|n| *n > 0))
+                || credit.loans().any(|l| l.order.borrower == org && !l.closed)
+                || credit.retrofit_loans().any(|l| l.borrower == org && l.remaining_principal() > 0)
+                || self.industrial_opportunity(plant, &crisis).is_none_or(|s|
+                    s.can_restart && s.margin > 0. && s.gap > 0.
+                    || self.supply_mandate(plant, &org, &s.center).is_some())
+            { continue; }
+            filings.push(org);
+        }
+        self.finance.auctions.idle_reviews = next;
+        filings
+    }
+
     pub(super) fn review_factory_defaults(&mut self, day: i64) -> io::Result<()> {
+        if day <= self.finance.private_credit.insolvency_review_day { return Ok(()); }
         let mut bills = BTreeMap::<String, BTreeMap<String, Claim>>::new();
         for (id, firm, worker, amount) in self.wages.arrears(day) {
             if let Some(p) = self.enterprise_opening.industry.get(firm) {
@@ -338,7 +380,22 @@ impl InitialWorld {
             self.finance.auctions.pending.remove(&org);
             due.remove(&org);
         }
-        let opened = self.finance.private_credit.review_arrears(&self.ledger, day, &due);
+        let dormant = self.dormant_estates(day);
+        let mut opened = self.finance.private_credit.review_arrears(&self.ledger, day, &due);
+        for org in dormant {
+            if self.private_credit().cases.contains_key(&org) || due.get(&org).is_some_and(|n| *n > 0) { continue; }
+            let plant = self.credit_plant(&org)?.clone();
+            self.register_financed_plant(&org, &plant);
+            let credit = &mut self.finance.private_credit;
+            let site = credit.sites.get_mut(&org).unwrap();
+            site.status = EnterpriseStatus::Administration;
+            site.employed = 0;
+            credit.cases.insert(org.clone(), BankruptcyCase {
+                dormant_filing: true, organization: org.clone(), opened_day: day,
+                workers_at_filing: site.staffed_positions, ..BankruptcyCase::default()
+            });
+            opened.push(org);
+        }
         self.capture_estate_equity()?;
         self.cascade_insolvent_assets()?;
         for org in opened {
@@ -396,7 +453,9 @@ impl InitialWorld {
                 &org,
                 None,
                 "破产清算",
-                "连续三十日无力清偿到期款项，工人遣散，厂产挂牌。".into(),
+                if self.private_credit().cases[&org].dormant_filing {
+                    "厂务久停，无资复业，厂产挂牌。"
+                } else { "连续三十日无力清偿到期款项，工人遣散，厂产挂牌。" }.into(),
             );
         }
         Ok(())
@@ -694,6 +753,10 @@ impl InitialWorld {
         let credit = self.private_credit();
         let day = self.clock.current_day();
         let fail = || invalid("invalid factory claims, auction or funded ownership");
+        if book.idle_reviews.iter().any(|(firm, days)| !(1..84).contains(days)
+            || !self.enterprise_opening.industry.contains_key(firm)) {
+            return Err(fail());
+        }
         let mut index = BTreeMap::new();
         let mut keys = BTreeSet::new();
         let mut losses = BTreeMap::new();
@@ -779,7 +842,7 @@ impl InitialWorld {
                 || !lot.prepaid.is_empty()
                 || lot.sale.is_some()
                 || !credit.cases.contains_key(org)
-                || site.illiquid_days != 30
+                || site.illiquid_days != if credit.cases[org].dormant_filing { 0 } else { 30 }
                 || !(1..=1000).contains(&site.peak_capacity)
                 || lot.replacement != self.estate_replacement(org)?
                 || !site.equipment_disposals.is_empty()
