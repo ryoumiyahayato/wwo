@@ -1137,6 +1137,7 @@ impl MacroEconomy {
 
     // The simulation owner calls this with the formal clock and current
     // population responsibility at each day boundary.
+    #[cfg(test)]
     pub(crate) fn begin_settlement(
         &mut self,
         clock: GameClock,
@@ -1144,6 +1145,18 @@ impl MacroEconomy {
         managed_population: &BTreeMap<String, u64>,
         transport: &mut Operations,
         ledger: &mut Ledger,
+    ) -> io::Result<usize> {
+        self.begin_settlement_with_rail(clock,population,managed_population,transport,ledger,&mut |_,_,_,_,_|Ok(()))
+    }
+
+    pub(crate) fn begin_settlement_with_rail(
+        &mut self,
+        clock: GameClock,
+        population: &BTreeMap<String, u64>,
+        managed_population: &BTreeMap<String, u64>,
+        transport: &mut Operations,
+        ledger: &mut Ledger,
+        rail: &mut impl FnMut(&crate::transport::operations::Plan,&mut Ledger,u64,&str,i64)->io::Result<()>,
     ) -> io::Result<usize> {
         if self.last_settlement_hour.checked_add(HOURS_PER_DAY) != Some(clock.current_hour())
             || clock.snapshot().total_minutes % MINUTES_PER_DAY != 0
@@ -1187,7 +1200,7 @@ impl MacroEconomy {
         }
         let first_arrival = self.last_arrivals.len();
         self.deliver_legacy_shipments(hour);
-        self.settle_transport(transport, ledger, minute)?;
+        self.settle_transport_with_rail(transport, ledger, minute,rail)?;
 
         for (id,node) in &mut self.local {
             let paid = ledger.redeem_producer_receipts(&self.markets[&node.unit].id,id,node.receipts_due,minute)?;
@@ -1537,7 +1550,12 @@ impl MacroEconomy {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(crate) fn settle_transport(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64) -> io::Result<()> {
+        self.settle_transport_with_rail(transport,ledger,now,&mut |_,_,_,_,_|Ok(()))
+    }
+
+    pub(crate) fn settle_transport_with_rail(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64, rail: &mut impl FnMut(&crate::transport::operations::Plan,&mut Ledger,u64,&str,i64)->io::Result<()>) -> io::Result<()> {
         if !transport.trade_event_pending() { return Ok(()); }
         self.settle_held_transport(transport, ledger, now)?;
         // Refunds precede deliveries. Commit the same successful prefix on
@@ -1563,6 +1581,12 @@ impl MacroEconomy {
             }
             if transport.completed(c.reservation).is_none() { continue; }
             self.settle_carrier(row, c, transport, ledger, now)?;
+            if c.fare_centimes>0 && !matches!(c.settlement,SettlementMode::DirectAllocation) {
+                let plan=transport.plan(c.reservation).expect("completed trade");
+                if let Some(carrier)=plan.route().carrier_account_id.as_deref(){
+                    rail(plan,ledger,c.reservation,carrier,now)?;
+                }
+            }
             if c.returning {
                 let row = row.clone();
                 self.return_goods(&row, ledger, now)?;

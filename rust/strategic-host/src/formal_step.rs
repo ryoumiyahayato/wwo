@@ -630,8 +630,9 @@ impl InitialWorld {
         let managed = phase!("managed_residents", self.managed_residents(managed_population))?;
         // Freight already at the midnight boundary and receipts already paid
         // by customers must be available to the shift that starts here.
-        let first_arrival = phase!("begin_settlement", self.macro_economy.begin_settlement(
+        let first_arrival = phase!("begin_settlement", self.macro_economy.begin_settlement_with_rail(
             boundary, self.population.totals(), &managed, &mut self.transport, self.finance.trade_ledger(&mut self.ledger)?,
+            &mut |plan,ledger,id,carrier,now|self.finance.divide_rail_fares(plan,ledger,id,carrier,now),
         ))?;
         // Capitalize the arrival duty before factories or residents draw stock.
         phase!("assess_arrivals", self.assess_arrivals(first_arrival))?;
@@ -723,7 +724,8 @@ impl InitialWorld {
         phase!("settle_freight", self.settle_freight())?;
         let first_arrival = self.macro_economy.last_arrivals().len();
         mark("settle_freight");
-        phase!("settle_transport", self.macro_economy.settle_transport(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, minute))?;
+        phase!("settle_transport", self.macro_economy.settle_transport_with_rail(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, minute,
+            &mut |plan,ledger,id,carrier,now|self.finance.divide_rail_fares(plan,ledger,id,carrier,now)))?;
         mark("settle_transport");
         phase!("assess_arrivals", self.assess_arrivals(first_arrival))?;
         mark("assess_arrivals");

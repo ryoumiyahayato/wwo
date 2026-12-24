@@ -458,6 +458,13 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(in crate::formal_bootstrap) fn report_rail_grant(&mut self,host:&str,foreign:&str,edge:&str,label:&str,note:&str,minute:i64){
+        self.transmit(Economy,Brief,Attribution{
+            source:format!("world_major:rail_grant:{edge}:{label}:{minute}"),
+            orgs:vec![host.into(),foreign.into()],..Default::default()
+        },format!("{}铁路{label}",self.org_label(host)),note.into(),minute);
+    }
+
     pub(in crate::formal_bootstrap) fn report_sovereign_default(&mut self, government: &str, reference: &str, minute: i64) {
         let name = self.org_label(government);
         self.transmit(

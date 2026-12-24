@@ -112,7 +112,8 @@ impl InitialWorld {
             }
         }
         let first = self.macro_economy.last_arrivals().len();
-        self.macro_economy.settle_transport(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, self.clock.snapshot().total_minutes)?;
+        self.macro_economy.settle_transport_with_rail(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, self.clock.snapshot().total_minutes,
+            &mut |plan,ledger,id,carrier,now|self.finance.divide_rail_fares(plan,ledger,id,carrier,now))?;
         self.assess_arrivals(first)
     }
 

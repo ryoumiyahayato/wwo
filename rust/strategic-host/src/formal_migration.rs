@@ -520,6 +520,8 @@ impl InitialWorld {
         self.ledger.batch_payment(&format!("population-ticket:{}",ticket.booking), &legs,
             self.clock.snapshot().total_minutes, &BTreeMap::new())?;
         let reservation = booking.commit();
+        self.finance.divide_rail_fares(self.transport.plan(reservation).expect("booked passenger manifest"),
+            &mut self.ledger,reservation,&ticket.carrier,self.clock.snapshot().total_minutes)?;
         if funds.ledger_backed {
             // Posted wallets (not accrued pay) own the cash. Mirror exactly
             // this fare debit; legacy decimal slots stay as-is.

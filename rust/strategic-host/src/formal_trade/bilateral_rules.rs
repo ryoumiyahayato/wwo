@@ -11,6 +11,18 @@ use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
+impl InitialWorld {
+    // Ordinary commercial access makes a rail application eligible; it never
+    // grants the lease itself. Both states still sign the specified segment.
+    pub(in crate::formal_bootstrap) fn rail_concession_permitted(&self, host:&str, foreign:&str)->bool {
+        let instruments=self.opening_commercial_instruments();
+        self.diplomacy_status_bridge(instruments.as_ref()).bilateral(host,foreign).is_some_and(|r|
+            r.conflict != super::organization_diplomacy::Conflict::War
+            && !r.exporter_embargoes_importer && !r.importer_embargoes_exporter
+            && (r.mutual_trade_agreement || r.peace_mfn || r.import_terms.is_some_and(|t|t.has_commercial_clause)))
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct CorridorTradeRules {
     pub from: String,
