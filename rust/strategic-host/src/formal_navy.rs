@@ -137,6 +137,12 @@ pub struct ShipyardOrder {
     pub completes_day: i64,
     pub completed: bool,
 }
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct AiNavalPatrol {
+    opponent: String,
+    return_day: i64,
+}
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct NavyBook {
@@ -145,6 +151,9 @@ pub(super) struct NavyBook {
     pub(super) shipyards: BTreeMap<String, ShipyardOrder>,
     pub(super) landings: BTreeMap<String, AmphibiousLanding>,
     pub(super) last_day: Option<i64>,
+    // One current order per existing fleet. No retained history or new ship pool.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    ai_patrols: BTreeMap<String, AiNavalPatrol>,
 }
 impl NavyBook {
     pub(super) fn trim_encounters(&mut self) {
@@ -594,6 +603,14 @@ impl InitialWorld {
         }
         if self.navy.last_day.is_some_and(|d| d < 0 || d > day) {
             report.push(state_error("navy", "last_day", "海军结算日期不在已发生的世界时间内"));
+        }
+        for (id, order) in &self.navy.ai_patrols {
+            if self.navy.fleets.get(id).is_none_or(|fleet| fleet.government == order.opponent)
+                || self.political_organization(&order.opponent).is_none()
+                || order.return_day < 0
+            {
+                report.push(state_error(id, "ai_patrols", "巡航返令缺少有效舰队、交战方或日期"));
+            }
         }
         for (id, o) in &self.navy.shipyards {
             if id != &o.id {

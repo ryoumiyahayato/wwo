@@ -1,8 +1,35 @@
 //! The source also distributes issued money. Only actual market redemptions
 //! earn a claim here. Neither the opening budget nor a reserve conversion does.
-use super::{Account, Ledger, PaymentLeg, Receipt, CURRENCY, MAX_AMOUNT, SOURCE};
+use super::{Account, Ledger, PaymentLeg, Receipt, Reservation, CURRENCY, MAX_AMOUNT, SOURCE};
 use crate::{formal_clock::MINUTES_PER_DAY, formal_save::invalid};
 use std::{collections::BTreeMap, io};
+
+const LEVY_HOLD: &str = "domestic-tax-hold:";
+
+fn tax_hold(center: &str) -> String { format!("{LEVY_HOLD}{center}") }
+
+// Native snapshots pass through serde_json::Value. Keep wide cumulative
+// values exact without requiring a version change or using floating points.
+pub(crate) mod wide_tax_amount {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(n: &i128, serializer: S) -> Result<S::Ok, S::Error> {
+        match i64::try_from(*n) {
+            Ok(value) => serializer.serialize_i64(value),
+            Err(_) => serializer.serialize_str(&n.to_string()),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<i128, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Amount { Small(i64), Large(String) }
+        match Amount::deserialize(deserializer)? {
+            Amount::Small(value) => Ok(i128::from(value)),
+            Amount::Large(value) => value.parse().map_err(serde::de::Error::custom),
+        }
+    }
+}
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -15,6 +42,9 @@ struct Position {
     sales_at: i64,
     #[serde(default)]
     sales: i128,
+    // Rebuilt from the same real payments as net, including the compacted prefix.
+    #[serde(default, with = "wide_tax_amount")]
+    total_sales: i128,
 }
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
@@ -34,6 +64,9 @@ impl Positions {
             let seller = self.sellers.entry(center.to_owned()).or_default();
             if seller.sales_at != tx.minute { seller.sales_at = tx.minute; seller.sales = 0; }
             seller.sales += i128::from(tx.amount);
+            // Ledger receipts are each capped at MAX_AMOUNT and their total
+            // count (including compacted time) is far below the i128 limit.
+            seller.total_sales += i128::from(tx.amount);
         }
         if materials || (tx.to == SOURCE && kind == "producer_receipts"
             && tx.from.starts_with("account:market_receipts:") && tx.id.starts_with("producer-receipts:"))
@@ -138,31 +171,90 @@ impl Ledger {
             &legs[usize::from(materials == 0)..], minute, &BTreeMap::new())
     }
 
-    pub(crate) fn domestic_sales(&self, center: &str, minute: i64) -> i64 {
-        self.producer_clearing.sellers.get(center).filter(|p| p.sales_at == minute)
-            .map_or(0, |p| p.sales.clamp(0, i128::from(MAX_AMOUNT)) as i64)
+    /// Lifetime posted turnover for this physical center. The finance book
+    /// consumes the increment once; advancing the receipt minute never loses it.
+    pub(crate) fn domestic_sales(&self, center: &str) -> i128 {
+        self.producer_clearing.sellers.get(center).map_or(0, |p| p.total_sales)
     }
 
-    /// Move the collectible portion of this center's real sale proceeds into
-    /// its tax collector. A historical claim, a reserve or another center's
-    /// receipts cannot pay its assessment. The dated funding receipt is final.
+    pub(crate) fn domestic_tax_held(&self, center: &str, market: &str) -> io::Result<i64> {
+        let Some(held) = self.regional.as_ref()
+            .and_then(|r| r.reservations.get(&tax_hold(center))) else { return Ok(0); };
+        if held.account_id != Self::market_account_id(market) {
+            return Err(invalid("domestic tax hold has the wrong market"));
+        }
+        Ok(held.amount)
+    }
+
+    pub(crate) fn domestic_tax_hold_centers(&self) -> impl Iterator<Item = &str> {
+        self.regional.iter().flat_map(|r| r.reservations.keys())
+            .filter_map(|id| id.strip_prefix(LEVY_HOLD))
+    }
+
+    /// Keep the collectible portion of paid sales until the fiscal review.
+    /// The creditor is carried by finance; this is existing cash, not an order
+    /// budget. Net proceeds are reduced here, not again at the later remittance.
     pub(crate) fn fund_sales_levy(&mut self, center: &str, market: &str, minute: i64,
-        assessed: i64, senior: i64) -> io::Result<i64> {
+        sale_increment: i128, assessed: i128, senior: i64) -> io::Result<i64> {
         let collector = Self::market_account_id(market);
         let id = format!("sale-levy-funding:{center}:{minute}");
         if let Some(paid) = self.posted_amount(&id, SOURCE, &collector, "producer_receipts", center) {
             return Ok(paid);
         }
-        let sale = self.domestic_sales(center, minute);
+        let held = self.domestic_tax_held(center, market)?;
         let Some(position) = self.producer_clearing.sellers.get(center) else { return Ok(0); };
+        let Some(regional) = self.regional.as_ref() else { return Ok(0); };
+        let Some(target) = self.accounts.get(&collector) else { return Ok(0); };
+        if target.role != super::MARKET_ROLE || target.owner != market || target.denomination != CURRENCY
+            || sale_increment < 0 || assessed < i128::from(held) || senior < 0 {
+            return Err(invalid("invalid domestic tax cash backing"));
+        }
         let source = &self.accounts[SOURCE];
-        let pay = (position.net - i128::from(senior)).clamp(0, i128::from(sale)) as i64;
-        let pay = pay.min(assessed).min(source.balance - source.reserved)
-            .min(self.room_for_receipt(&collector).unwrap_or(0));
+        let room = i128::from(MAX_AMOUNT - target.balance);
+        let pay = (position.net - i128::from(senior)).max(0)
+            .min(sale_increment).min(assessed - i128::from(held))
+            .min(i128::from(source.balance - source.reserved))
+            .min(room) as i64;
         if pay > 0 {
+            let key = tax_hold(center);
+            let existing = regional.reservations.get(&key).map_or(0, |r| r.amount);
+            let new_hold = existing.checked_add(pay).filter(|&n| n <= MAX_AMOUNT)
+                .ok_or_else(|| invalid("domestic tax hold exceeds account limit"))?;
             self.transfer(&id, SOURCE, &collector, pay, minute, "producer_receipts", center)?;
+            // Before transfer, reservations <= balance. The exact same credit
+            // is now held: no intervening callers, fallible posts or new money.
+            self.accounts.get_mut(&collector).unwrap().reserved += pay;
+            self.regional.as_mut().unwrap().reservations.insert(key, Reservation {
+                account_id: collector, amount: new_hold,
+            });
         }
         Ok(pay)
+    }
+
+    /// One posting consumes the exact same held cents it distributes.
+    pub(crate) fn remit_domestic_sales_tax(&mut self, unit: &str, market: &str, day: i64,
+        releases: &BTreeMap<String, i64>, recipients: &BTreeMap<String, i64>) -> io::Result<()> {
+        let collector = Self::market_account_id(market);
+        let minute = day.checked_mul(MINUTES_PER_DAY).ok_or_else(|| invalid("invalid fiscal review day"))?;
+        let mut holds = Vec::with_capacity(releases.len());
+        let mut funded = 0_i128;
+        for (center, &amount) in releases {
+            if amount <= 0 || amount > self.domestic_tax_held(center, market)? {
+                return Err(invalid("domestic remittance exceeds the held tax"));
+            }
+            holds.push((tax_hold(center), amount));
+            funded += i128::from(amount);
+        }
+        if funded != recipients.values().map(|&n| i128::from(n)).sum::<i128>() {
+            return Err(invalid("domestic remittance does not match its backing"));
+        }
+        if funded == 0 { return Ok(()); }
+        let ids: Vec<_> = recipients.keys().map(|account| format!("levy:{unit}:{account}:{day}")).collect();
+        let legs: Vec<_> = recipients.iter().zip(&ids).map(|((account, &amount), id)| PaymentLeg {
+            id, from: &collector, to: account, amount, kind: "market_levy", reference: unit,
+        }).collect();
+        let holds = holds.iter().map(|(key, amount)| (key.as_str(), *amount)).collect();
+        self.batch_payment(&format!("domestic-levy-close:{unit}:{day}"), &legs, minute, &holds)
     }
 
     /// Protect earned pay, yesterday's unpaid claims and other centers. Neither

@@ -55,8 +55,10 @@ impl TradeCarriage {
         let Some(payer) = self.settlement.payer(market) else { return Ok(()) };
         let unused = transport.unused_fare(self.reservation).unwrap_or(0);
         if unused > 0 {
-            ledger.transfer(&format!("held-refund:{}", self.reservation), TRANSPORT_ACCOUNT,
-                &payer, unused, now, "cargo_refund", shipment)?;
+            let receipt = format!("held-refund:{}", self.reservation);
+            if !ledger.has_payment(&receipt, TRANSPORT_ACCOUNT, &payer, unused, "cargo_refund", shipment) {
+                ledger.transfer(&receipt, TRANSPORT_ACCOUNT, &payer, unused, now, "cargo_refund", shipment)?;
+            }
         }
         Ok(())
     }
@@ -257,6 +259,14 @@ impl SettlementMode {
 }
 
 impl MacroEconomy {
+    /// A missing spare can signal demand against the same remaining cash
+    /// only once. A fully fulfilled repair contributes no trade bid.
+    pub(crate) fn cap_public_repair_bid(&mut self, reference: &str, limit: i64) -> i64 {
+        if !self.service_requests.contains_key(reference) { return 0; }
+        self.cap_service_request(reference, limit);
+        limit
+    }
+
     pub(super) fn settle_carrier(&self, row: &Shipment, c: &TradeCarriage, transport: &mut Operations,
         ledger: &mut Ledger, now: i64) -> io::Result<()> {
         let Some(buyer) = c.settlement.payer(&self.markets[&row.destination].id) else { return Ok(()) };
@@ -274,7 +284,7 @@ impl MacroEconomy {
         } else {
             plan.pay_canal_dues(ledger,c.reservation,TRANSPORT_ACCOUNT,now)?;
             let supplier = c.stock_markets.as_ref().map_or(&self.markets[&row.origin].id, |pair| &pair[0]);
-            transport.earn_line_fare(c.reservation, supplier);
+            transport.earn_settled_line_fare(c.reservation, supplier, ledger);
             return Ok(());
         }
         let plan=transport.plan(c.reservation).expect("completed trade");

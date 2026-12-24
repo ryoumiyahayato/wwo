@@ -330,6 +330,9 @@ impl InitialWorld {
                     decision,
                 })?;
             }
+            // Decide after the diplomatic order, against the actual current
+            // conflict. The calls above can just have begun an armistice.
+            self.review_first_ai_army(issuer)?;
         }
         Ok(())
     }

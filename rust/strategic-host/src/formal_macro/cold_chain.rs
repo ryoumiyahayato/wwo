@@ -70,17 +70,44 @@ impl MacroEconomy {
         let seller=Ledger::market_account_id(&market);
         let Some(cost)=lots.iter().try_fold(0_i64,|v,&(g,q)|v.checked_add(self.construction_input_quote(&unit,center,g,q).ok()?)) else{return Ok(false)};
         let Some(total)=cost.checked_add(wage) else{return Ok(false)};
-        if cost>MAX_AMOUNT-node.receipts_due || ledger.opening_cash_available(&payer)?<total ||
+        let hold = warehouse::fee_hold(center);
+        // Public custody income may pay for this fixed store and its
+        // compressor crew, not a travelling chamber's shipboard bunker.
+        let public = if job == "bunker" { 0 }
+            else { ledger.public_transport_operating_cash(&hold).min(total) };
+        if cost>MAX_AMOUNT-node.receipts_due || ledger.opening_cash_available(&payer)?<total-public ||
             ledger.room_for_receipt(&worker).unwrap_or(0)<wage || ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT)<cost{return Ok(false)}
         let order=format!("cold:{job}:{center}:{minute}");
+        if ledger.has_payment_batch(&order) { return Ok(false); }
         let ids=lots.iter().map(|(g,_)|format!("{order}:{g}")).collect::<Vec<_>>();
         let payroll=format!("{order}:wage");
         self.purchase_construction_inputs(&unit,center,lots,|prices|{
-            let mut legs=vec![PaymentLeg{id:&payroll,from:&payer,to:&worker,amount:wage,kind:"wage",reference:center}];
-            for ((&(g,_),id),&amount) in lots.iter().zip(&ids).zip(prices){
-                legs.push(PaymentLeg{id,from:&payer,to:&seller,amount,kind:"goods",reference:g});
+            if prices.iter().try_fold(wage, |sum, price| sum.checked_add(*price)) != Some(total) {
+                return Err(invalid("warehouse invoice changed before payment"));
             }
-            ledger.with_market_seller(&market,|l|l.batch_payment(&order,&legs,minute,&BTreeMap::new()))
+            let public_payroll = format!("{payroll}:custody");
+            let public_ids: Vec<_> = ids.iter().map(|id| format!("{id}:custody")).collect();
+            let mut room = public;
+            let mut legs = Vec::new();
+            let components = std::iter::once((
+                payroll.as_str(), public_payroll.as_str(), worker.as_str(), wage, "wage", center
+            )).chain(lots.iter().zip(&ids).zip(&public_ids).zip(prices).map(
+                |(((&(g,_),id),public_id),&amount)|
+                    (id.as_str(), public_id.as_str(), seller.as_str(), amount, "goods", g)));
+            for (id, public_id, to, amount, kind, reference) in components {
+                let paid = amount.min(room);
+                room -= paid;
+                if paid > 0 {
+                    legs.push(PaymentLeg { id: public_id, from: TRANSPORT_ACCOUNT,
+                        to, amount: paid, kind, reference });
+                }
+                if amount > paid {
+                    legs.push(PaymentLeg { id, from: &payer, to, amount: amount - paid, kind, reference });
+                }
+            }
+            let releases = if public > 0 { BTreeMap::from([(hold.as_str(), public)]) }
+                else { BTreeMap::new() };
+            ledger.with_market_seller(&market,|l|l.batch_payment(&order,&legs,minute,&releases))
         })?;
         Ok(true)
     }
@@ -89,6 +116,7 @@ impl MacroEconomy {
         let day=minute/MINUTES_PER_DAY;
         let jobs=self.local.iter().filter_map(|(center,node)|{
             let w=node.warehouse.as_ref()?;
+            if w.last_close_minute.is_some_and(|at| minute <= at) { return None; }
             let review=u8::try_from(day.rem_euclid(28)).ok()? == crate::formal_population::ethos::regional_review_slot(center);
             if !w.cold.installed && !review {return None;}
             let tonnes=["meat","fish","milk","butter","potatoes"].into_iter().filter_map(|g|{

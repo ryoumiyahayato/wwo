@@ -1,5 +1,6 @@
 //! Household social development is a per-residence snapshot, not a history.
 use super::{Population, MAX_POPULATION, ethos::{Bp, SocialTraitAxis, integer_converge_u16}};
+use super::skill_pipeline::{LESSON_HOURS_PER_DAY, TERM, TERM_HOURS};
 use serde::{Deserialize, Serialize};
 
 pub(crate) const COURSE_DAYS: i64 = 84;
@@ -19,8 +20,61 @@ pub(crate) struct Course {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SchoolTerm {
-    #[serde(default)] pub(crate) vocational: [u64;3],
+    #[serde(default)] pub(crate) vocational: [u64; 3],
     #[serde(default)] pub(crate) instructors: u64,
+    #[serde(default)]
+    attendance: Attendance,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Attendance {
+    theory_hours: u64,
+    practical_hours: [u64; 3],
+    last_day: Option<i64>,
+    // Close elementary separately from blocked industrial placements so one
+    // closed mine cannot withhold a completed literacy course.
+    #[serde(default)]
+    awarded: [bool; 4],
+    // Effective hours are reserved before production, but do not become
+    // teaching evidence until that day's population/development close.
+    #[serde(skip)]
+    reservation: Option<(i64, u64)>,
+}
+
+impl SchoolTerm {
+    pub(crate) fn booked(vocational: [u64; 3], instructors: u64) -> Self {
+        Self { vocational, instructors, attendance: Attendance::default() }
+    }
+
+    fn valid(&self, graduates: u64, booked: i64, day: i64) -> bool {
+        let attendance = &self.attendance;
+        self.instructors > 0 && self.instructors <= MAX_POPULATION
+            && u128::from(graduates) <= u128::from(self.instructors) * 24
+            && self.vocational.iter().map(|&n| u128::from(n)).sum::<u128>() <= u128::from(graduates)
+            && attendance.theory_hours <= self.instructors * TERM_HOURS
+            && attendance.practical_hours.iter().zip(self.vocational)
+                .all(|(&hours, seats)| hours <= seats * TERM_HOURS)
+            && (!attendance.awarded.contains(&true)
+                || attendance.last_day.is_some_and(|last| last >= booked + TERM)
+                    && attendance.theory_hours == self.instructors * TERM_HOURS)
+            && (0..3).all(|i| !attendance.awarded[i + 1]
+                || attendance.practical_hours[i] == self.vocational[i] * TERM_HOURS)
+            && match attendance.last_day {
+                Some(last) => booked < last && last <= day
+                    && u128::from(attendance.theory_hours) <= (last - booked) as u128
+                        * u128::from(self.instructors) * u128::from(LESSON_HOURS_PER_DAY)
+                    && attendance.practical_hours.iter().zip(self.vocational).all(|(&hours, seats)|
+                        u128::from(hours) <= (last - booked) as u128
+                            * u128::from(seats) * u128::from(LESSON_HOURS_PER_DAY)),
+                None => attendance.theory_hours == 0 && attendance.practical_hours == [0; 3],
+            }
+    }
+
+    fn theory_room(&self) -> u64 {
+        (self.instructors * TERM_HOURS).saturating_sub(self.attendance.theory_hours)
+    }
+
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -49,18 +103,23 @@ impl Default for Development {
 }
 
 impl Development {
-    pub(super) fn valid(&self, day: i64) -> bool {
+    pub(super) fn valid(&self, day: i64, people: u64) -> bool {
         self.technicians[0] <= self.technicians[1] && self.technicians[1] <= MAX_POPULATION
             && self.staple_centimes >= 0 && self.staple_index <= 5
             && (self.staple_centimes > 0) == (self.staple_index > 0)
             && self.social.iter().flatten().all(|&n| n <= 10_000)
             && self.military_losses <= MAX_POPULATION
-            && self.school.as_ref().is_none_or(|s| s.valid())
-            && self.course.as_ref().is_none_or(|c| !c.government.is_empty() && c.graduates > 0 && c.graduates <= MAX_POPULATION
-                && c.term.as_ref().is_none_or(|t| t.instructors > 0 && t.instructors <= MAX_POPULATION
-                    && t.vocational.iter().map(|n| u128::from(*n)).sum::<u128>() <= u128::from(c.graduates)
-                    && c.graduates <= t.instructors.saturating_mul(24))
-                && c.paid_centimes > 0 && (day..=day.saturating_add(if c.term.is_some() {super::skill_pipeline::TERM} else {COURSE_DAYS})).contains(&c.due))
+            && self.school.as_ref().is_none_or(|s| s.valid(people))
+            && self.course.as_ref().is_none_or(|c| {
+                if c.government.is_empty() || c.graduates == 0 || c.graduates > MAX_POPULATION || c.paid_centimes <= 0 {
+                    return false;
+                }
+                match &c.term {
+                    Some(term) => c.due >= TERM && c.due <= day.saturating_add(TERM)
+                        && term.valid(c.graduates, c.due - TERM, day),
+                    None => (day..=day.saturating_add(COURSE_DAYS)).contains(&c.due),
+                }
+            })
     }
 }
 
@@ -93,9 +152,36 @@ impl Population {
         self.history.development.get(pool).and_then(|r|r.school.as_ref())
             .map_or([0;3],|s|s.completed(self.resident_pool(pool).unwrap_or(0)))
     }
-    pub(crate) fn school_teaching_hours(&self,pool:&str)->u64 {
-        self.history.development.get(pool).and_then(|r|r.course.as_ref())
-            .and_then(|c|c.term.as_ref()).map_or(0,|t|t.instructors.saturating_mul(2))
+    pub(crate) fn school_teaching_hours(&self, pool: &str) -> u64 {
+        self.history.development.get(pool).and_then(|r| r.course.as_ref())
+            .and_then(|c| c.term.as_ref()).map_or(0, |t|
+                t.theory_room().min(t.instructors * LESSON_HOURS_PER_DAY))
+    }
+
+    pub(crate) fn reserve_school_teaching(
+        &mut self, pool: &str, day: i64, available_hours: u64,
+    ) -> u64 {
+        let Some(course) = self.history.development.get_mut(pool).and_then(|r| r.course.as_mut()) else {
+            return 0;
+        };
+        let Some(term) = course.term.as_mut() else { return 0; };
+        if day <= course.due - TERM || term.attendance.last_day.is_some_and(|last| last >= day)
+            || term.attendance.reservation.is_some_and(|(seen, _)| seen == day)
+        {
+            return 0;
+        }
+        let booked = available_hours.min(term.theory_room()).min(term.instructors * LESSON_HOURS_PER_DAY);
+        term.attendance.reservation = Some((day, booked));
+        booked
+    }
+
+    pub(crate) fn school_practice_sponsor(&self, pool: &str, day: i64) -> Option<&str> {
+        let course = self.history.development.get(pool)?.course.as_ref()?;
+        let term = course.term.as_ref()?;
+        (day > course.due - TERM && term.attendance.last_day.is_none_or(|last| last < day)
+            && term.attendance.practical_hours.iter().zip(term.vocational)
+                .any(|(&hours, seats)| hours < seats * TERM_HOURS))
+            .then_some(course.government.as_str())
     }
 
     pub(crate) fn instruction_busy(&self, pool: &str) -> bool {
@@ -107,6 +193,9 @@ impl Population {
     }
 
     pub(super) fn move_school_credentials(&mut self,source:&str,dest:&str,leaving:u64){
+        // During restore the final credential snapshots are loaded after
+        // population journal replay, so replay must not generate new claims.
+        if self.history.restoring_social { return; }
         let Some(s)=self.history.development.get(source).and_then(|r|r.school.as_ref()) else{return};
         let incoming=s.travelling(leaving,self.resident_pool(source).unwrap_or(0));
         if incoming!=[0;3] {
@@ -115,6 +204,12 @@ impl Population {
         }
         // change_total_inner removes exactly this share from the sending residence.
     }
+    pub(super) fn reset_school_departures(&mut self, pool: &str) {
+        if let Some(s) = self.history.development.get_mut(pool).and_then(|r| r.school.as_mut()) {
+            s.population_added();
+        }
+    }
+
     pub(super) fn lose_instruction_attendance(&mut self, pool: &str, leaving: u64) {
         let number = self.resident_pool(pool).unwrap_or(0);
         if leaving == number {
@@ -125,9 +220,13 @@ impl Population {
             if let Some(t) = &mut course.term {
                 let mut prefix=0u64;
                 let gone=|n:u64| (u128::from(n)*u128::from(leaving)/u128::from(number.max(1))) as u64;
-                for n in &mut t.vocational {
-                    let after=prefix+*n;
-                    *n-=gone(after)-gone(prefix);prefix=after;
+                for (i, n) in t.vocational.iter_mut().enumerate() {
+                    let before = *n;
+                    let after = prefix + before;
+                    *n -= gone(after) - gone(prefix);
+                    prefix = after;
+                    let logged = &mut t.attendance.practical_hours[i];
+                    *logged = (u128::from(*logged) * u128::from(*n) / u128::from(before.max(1))) as u64;
                 }
                 course.graduates-=gone(course.graduates);
                 if course.graduates==0 {row.course=None;}
@@ -135,6 +234,7 @@ impl Population {
             }
             let lost = (u128::from(course.graduates) * u128::from(leaving) / u128::from(number.max(1))) as u64;
             course.graduates -= lost;
+            if course.graduates == 0 { row.course = None; }
         }
     }
 
@@ -144,20 +244,64 @@ impl Population {
             .fold(0_i64, |sum, c| sum.saturating_add(c.paid_centimes))
     }
 
-    pub(crate) fn mature_instruction(&mut self, pool: &str, day: i64) {
-        if !self.history.development.get(pool).and_then(|r| r.course.as_ref()).is_some_and(|c| c.due <= day) {
+    pub(crate) fn settle_school_instruction(
+        &mut self, pool: &str, day: i64, teachers: u64, placements: [u64; 3],
+    ) {
+        let people = self.resident_pool(pool).unwrap_or(0);
+        let Some(row) = self.history.development.get_mut(pool) else { return; };
+        let Some(course) = row.course.as_mut() else { return; };
+        let Some(term) = course.term.as_mut() else {
+            // Earliest save slots recorded a paid promise, but no instructors,
+            // curriculum or delivered lessons. Keep the original expenditure;
+            // do not manufacture teaching hours or a credential at maturity.
+            if day >= course.due { row.course = None; }
+            return;
+        };
+        if day <= course.due - TERM || term.attendance.last_day.is_some_and(|last| last >= day) {
             return;
         }
-        let people=self.resident_pool(pool).unwrap_or(0);
-        if let Some(row) = self.history.development.get_mut(pool) {
-            let course = row.course.take().unwrap();
-            let mut basic=course.graduates;
-            if let Some(t)=course.term {
-                basic=basic.saturating_sub(t.vocational.iter().sum::<u64>());
-                basic=row.school.get_or_insert_with(Default::default).finish(basic,t.vocational,course.due,people);
+        let reserved = term.attendance.reservation.take().filter(|&(d, _)| d == day)
+            .map_or(0, |(_, hours)| hours);
+        let given = reserved.min(term.theory_room()).min(teachers.saturating_mul(LESSON_HOURS_PER_DAY));
+        term.attendance.theory_hours += given;
+        let mut record_practice = |i: usize, places: u64| {
+            let cap = term.vocational[i] * TERM_HOURS;
+            let hours = &mut term.attendance.practical_hours[i];
+            let attendance = places.min(term.vocational[i]).saturating_mul(LESSON_HOURS_PER_DAY)
+                .min(cap - *hours);
+            *hours += attendance;
+            // A fraction of a placement still occupies that place on the shift.
+            attendance.div_ceil(LESSON_HOURS_PER_DAY)
+        };
+        // Engineering placements are a subset of the industrial capacity.
+        let engineering = record_practice(1, placements[1].min(placements[0]));
+        record_practice(0, placements[0].saturating_sub(engineering));
+        record_practice(2, placements[2]);
+        term.attendance.last_day = Some(day);
+        if day < course.due || term.theory_room() != 0 { return; }
+        let basic = if term.attendance.awarded[0] {
+            0
+        } else {
+            term.attendance.awarded[0] = true;
+            course.graduates - term.vocational.iter().sum::<u64>()
+        };
+        let seats = std::array::from_fn(|i| {
+            if term.attendance.awarded[i + 1] || term.attendance.practical_hours[i] != term.vocational[i] * TERM_HOURS {
+                0
+            } else {
+                term.attendance.awarded[i + 1] = true;
+                term.vocational[i]
             }
-            if basic>0 { self.grant_completed_literacy(pool, basic); }
+        });
+        let finished = term.attendance.awarded.into_iter().all(|awarded| awarded);
+        let mut taught = 0;
+        if basic > 0 || seats != [0; 3] {
+            let school = row.school.get_or_insert_with(Default::default);
+            if basic > 0 { taught = school.finish_basic(basic); }
+            if seats != [0; 3] { school.finish_vocational(seats, people); }
         }
+        if finished { row.course = None; }
+        if taught > 0 { self.grant_completed_literacy(pool, taught); }
     }
 
     pub(crate) fn advance_social_pressure(&mut self, pool: &str, input: SocialSignal) {

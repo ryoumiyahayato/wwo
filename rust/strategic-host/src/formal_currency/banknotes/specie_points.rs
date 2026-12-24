@@ -82,6 +82,7 @@ impl InitialWorld {
         for (&id,s) in &c.cargo {
             let plan=self.transport.plan(id).ok_or_else(||invalid("unbooked reserve gold"))?;
             let reference=format!("transport:{id}");
+            self.macro_economy.validate_pooled_bunkers(&self.ledger,&self.transport,id)?;
             if s.from==s.to || !gold_issuer(&s.from) || !gold_issuer(&s.to) || !b.issuers.contains_key(&s.to)
                 || !(1..=MAX_AMOUNT).contains(&s.gold) || !(0..=s.gold).contains(&s.premium)
                 || ![(&s.from,plan.naval_origin()),(&s.to,plan.route().to.as_str())].into_iter().all(|(issuer,at)| {
@@ -107,7 +108,7 @@ impl InitialWorld {
 
     fn book_specie(&mut self, plan:Plan, cargo:Shipment, now:i64) -> io::Result<Option<u64>> {
         let fare=plan.fare_centimes();
-        if fare<=0 || cargo.premium<0 || fare.checked_add(cargo.premium).is_none_or(|cost|
+        if !plan.canal_dues_allowed(&self.ledger,true) || fare<=0 || cargo.premium<0 || fare.checked_add(cargo.premium).is_none_or(|cost|
             !self.ledger.default_account(&cargo.from).is_some_and(|a|a.account_id==cargo.payer && a.available>=cost))
         {return Ok(None);}
         let Ok(ticket)=self.transport.prepare_trade(plan) else {return Ok(None)};
@@ -142,7 +143,9 @@ impl InitialWorld {
             let destination=original.route().to.clone();
             let ends=[original.naval_origin().to_owned(),destination.clone()];
             let Some(modes)=policy.modes(&units[&s.from],&units[&s.to],Some(&ends)) else {continue};
-            let Ok(plan)=self.transport.quote_held_trade(id,&at,&destination,modes.intersection(SEA),slots(s.gold),now) else {continue};
+            let Ok(plan)=self.transport.quote_held_trade(id,&at,&destination,modes.intersection(SEA),slots(s.gold),now)
+                .and_then(|plan| self.macro_economy.quote_pooled_sea(&self.transport,plan,Traffic::Trade,i64::MAX))
+                else {continue};
             s.premium=marine_premium(self.transport.marine_cover_bp(plan.route()),s.gold);
             // No new marine premium if only a local quay transfer remains.
             s.refunded=false;
@@ -184,7 +187,9 @@ impl InitialWorld {
                 for dest in ports(&to) {
                     let ends=[origin.clone(),dest.clone()];
                     let Some(modes)=policy.modes(&units[&from],&units[&to],Some(&ends)) else {continue};
-                    let Ok(plan)=self.transport.quote_service(&origin,&dest,modes.intersection(SEA),slots(amount),now,Traffic::Trade) else {continue};
+                    let Ok(plan)=self.transport.quote_service(&origin,&dest,modes.intersection(SEA),slots(amount),now,Traffic::Trade)
+                        .and_then(|plan| self.macro_economy.quote_pooled_sea(&self.transport,plan,Traffic::Trade,i64::MAX))
+                        else {continue};
                     let premium=marine_premium(self.transport.marine_cover_bp(plan.route()),amount);
                     if premium<=0 {continue;}
                     let cost=plan.fare_centimes().saturating_add(premium);
@@ -214,6 +219,7 @@ impl InitialWorld {
             self.transport.unused_fare(id).map(|fare|(id,s.payer.clone(),fare))
         }).collect();
         for (id,payer,unused) in refunds {
+            self.transport.pay_completed_canal_dues(&mut self.ledger,id,TRANSPORT_ACCOUNT,now)?;
             if unused>0 {self.ledger.transfer(&format!("bullion-refund:{id}"),TRANSPORT_ACCOUNT,&payer,unused,now,
                 "transport_refund",&format!("transport:{id}"))?;}
             self.finance.currency.as_mut().unwrap().specie_shipping.cargo.get_mut(&id).unwrap().refunded=true;
@@ -237,10 +243,12 @@ impl InitialWorld {
                 let reserve=&mut b.issuers.get_mut(&s.to).unwrap().reserves.gold;
                 // Destination custody is not free reserve until it can accept the whole lot.
                 if *reserve>MAX_AMOUNT-s.gold {continue;}
+                self.transport.plan(id).expect("arrived bullion carriage")
+                    .pay_canal_dues(&mut self.ledger,id,TRANSPORT_ACCOUNT,now)?;
                 *reserve+=s.gold;
                 c.set_net(s.to,credit);
                 c.delivered=c.delivered.saturating_add(s.gold);
-                self.transport.earn_line_fare(id,&self.macro_economy.markets()[&self.currency_units()[&s.from]].id);
+                self.transport.earn_settled_line_fare(id,&self.macro_economy.markets()[&self.currency_units()[&s.from]].id,&self.ledger);
             }
             let c=&mut self.finance.currency.as_mut().unwrap().specie_shipping;
             c.set_net(s.from,debit);

@@ -1266,6 +1266,52 @@ impl MacroEconomy {
             .unwrap_or_else(|| self.markets[&shipment.destination].id.clone())
     }
 
+    fn pooled_bunker_market<'a>(&'a self, transport: &Operations, shore: &str)
+        -> Option<(&'a str, String)> {
+        let network = transport.network();
+        let (unit, market) = self.markets.get_key_value(network.unit_at(shore)?)?;
+        let center = format!("market:center:{shore}");
+        if self.local.get(&center).is_some_and(|m| &m.unit == unit) { return Some((unit, center)); }
+        // The national warehouse is physically at its established capital.
+        // Do not teleport reserve coal from it to an unstocked remote quay.
+        let capital = network.market_capital(unit)?;
+        if network.routing_node(shore).zip(network.routing_node(capital))
+            .is_some_and(|(a,b)|a==b) { return Some((unit, market.id.clone())); }
+        None
+    }
+
+    pub(crate) fn quote_pooled_sea(&self, transport: &Operations, plan: Plan, traffic: Traffic, latest: i64)
+        -> io::Result<Plan> {
+        transport.price_pooled_steam(plan, traffic, latest, |shore, kg| {
+            let (unit, center) = self.pooled_bunker_market(transport, shore)
+                .ok_or_else(|| invalid("装料码头没有相连的本地燃料货架。"))?;
+            let estimate = self.construction_input_quote(unit, &center, "coal", kg)?;
+            Ok(crate::transport::operations::BunkerCall { unit: unit.to_owned(),
+                center, good: "coal".into(), kg, estimate })
+        })
+    }
+
+    pub(crate) fn validate_pooled_bunkers(&self, ledger: &Ledger, transport: &Operations, reservation: u64)
+        -> io::Result<()> {
+        if !transport.plan(reservation).is_some_and(Plan::pooled_steam) { return Ok(()); }
+        for (index, leg, call, at, boarded) in transport.booked_bunker_calls(reservation) {
+            let (unit, center) = transport.bunker_shore(&leg.from)
+                .and_then(|shore| self.pooled_bunker_market(transport, shore))
+                .ok_or_else(|| invalid("班轮装料码头缺少本地货架。"))?;
+            let receipt = format!("marine_bunker_call:{reservation}:{index}");
+            let seller = Ledger::market_account_id(&self.markets[unit].id);
+            let amount = ledger.posted_amount(&receipt, TRANSPORT_ACCOUNT, &seller, "goods", &call.good);
+            let cached = transport.cached_public_bunker_payment(reservation)
+                .filter(|&(k,_)| k == index).map(|(_,n)| n);
+            if call.unit != unit || call.center != center || cached.is_some_and(|n| amount != Some(n)) || if boarded {
+                amount.is_none_or(|n| !(1..=call.estimate).contains(&n)) || ledger.payment_minute(&receipt) != Some(at)
+            } else { ledger.payment(&receipt).is_some() } {
+                return Err(invalid("班轮装料与实付款凭证不符。"));
+            }
+        }
+        Ok(())
+    }
+
     /// Historical low-level fixture, with no contracted customs terms.
     #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
@@ -1312,7 +1358,10 @@ impl MacroEconomy {
         value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
         import_duties: Option<Vec<(String, i64)>>, budget: Option<&mut DailyBuyer>,
     ) -> io::Result<()> {
-        if !plan.canal_dues_allowed(ledger,!matches!(settlement,SettlementMode::DirectAllocation)){return Err(invalid("运河通行须有承运经费与收款账户。"));}
+        let plan = self.quote_pooled_sea(transport, plan, Traffic::Trade, i64::MAX)?;
+        if !plan.canal_dues_allowed(ledger,!matches!(settlement,SettlementMode::DirectAllocation))
+            || plan.pooled_steam() && matches!(settlement, SettlementMode::DirectAllocation)
+        { return Err(invalid("海运燃料及运河通行须有实付运费。")); }
         if settlement.public() != budget.is_some() {
             return Err(invalid("dispatch mode and buyer voucher disagree"));
         }
@@ -1550,6 +1599,7 @@ impl MacroEconomy {
             let Some(c) = &shipment.carriage else { continue };
             let plan = transport.plan(c.reservation).ok_or_else(|| invalid("macro freight reservation missing"))?;
             let buyer = c.settlement.payer(&self.markets[&shipment.destination].id);
+            self.validate_pooled_bunkers(ledger, transport, c.reservation)?;
             let refund = transport.unused_fare(c.reservation).unwrap_or(0);
             if transport.traffic(c.reservation) != Some(Traffic::Trade)
                 || plan.route().carrier_account_id.as_deref().is_some_and(|id| !ledger.is_carrier_account(id))
@@ -1575,6 +1625,9 @@ impl MacroEconomy {
             let row = self.shipments.get_mut(&position).unwrap();
             let c = row.carriage.as_mut().unwrap();
             if !c.held && transport.held(c.reservation).is_some() {
+                if c.fare_centimes > 0 {
+                    transport.pay_completed_canal_dues(ledger,c.reservation,TRANSPORT_ACCOUNT,now)?;
+                }
                 c.refund_unused(&self.markets[&row.destination].id, &row.id, transport, ledger, now)?;
                 self.shipment_view.take();
                 c.held = true;
@@ -1641,8 +1694,11 @@ impl MacroEconomy {
     pub(crate) fn retry_held(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64,
         policy: &crate::formal_bootstrap::bulk_trade::TradePolicy) -> io::Result<()> {
         let mut expired = Vec::new();
-        for (&position, row) in &mut self.shipments {
-            let Some(c) = row.carriage.as_mut().filter(|c| c.held) else { continue };
+        let held: Vec<_> = self.shipments.iter().filter_map(|(&position,row)|
+            row.carriage.as_ref().is_some_and(|c| c.held).then_some(position)).collect();
+        for position in held {
+            let row = self.shipments.get_mut(&position).expect("held shipment");
+            let c = row.carriage.as_mut().expect("held carriage");
             let from = transport.held(c.reservation).expect("held cargo station").to_owned();
             let to = transport.plan(c.reservation).expect("held reservation").route().to.clone();
             // Legacy saves have no detention clock. Start one on first review.
@@ -1654,7 +1710,9 @@ impl MacroEconomy {
             let item = self.inputs.commodities.iter().find(|item| item.commodity_id == row.commodity)
                 .ok_or_else(|| invalid("unknown held cargo"))?;
             let slots = FreightMass(item.unit_mass_kg).slots(row.units)?;
-            let market = self.markets.get_mut(&row.destination).unwrap();
+            let row = &self.shipments[&position];
+            let c = row.carriage.as_ref().expect("held carriage");
+            let market = &self.markets[&row.destination];
             let receipts_due = Self::producer_receipts_due(&self.producer_receipts, &row.destination);
             let mut quote = |target: &str, returning: bool| {
                 let modes = if returning { policy.modes_for_good(&from, target, None, &row.commodity) }
@@ -1663,6 +1721,8 @@ impl MacroEconomy {
                     modes.intersection(FRESH_MODES)
                 } else { modes };
                 let plan = transport.quote_held_trade(c.reservation, &from, target, modes, slots, now).ok()?;
+                let plan = self.quote_pooled_sea(transport, plan, Traffic::Trade, i64::MAX).ok()?;
+                if plan.pooled_steam() && matches!(c.settlement, SettlementMode::DirectAllocation) { return None; }
                 c.settlement.can_rebook(market, ledger, c.settlement.fare(&plan), receipts_due)
                     .then_some((plan, returning))
             };
@@ -1671,17 +1731,24 @@ impl MacroEconomy {
                 quote(home.as_deref().filter(|&id| id != from)?, true)
             });
             let Some((plan, returning)) = route else {
-                if timeout { expired.push((position, home.as_ref() == Some(&from), from)); }
+                let at_home = home.as_ref() == Some(&from);
+                // New charters stranded away from home retain title and custody
+                // until an onward or return voyage is physically possible.
+                let pooled = transport.plan(c.reservation).is_some_and(Plan::pooled_steam);
+                if timeout && (at_home || !pooled) { expired.push((position, at_home, from)); }
                 continue;
             };
             let plan = match &transport.plan(c.reservation).unwrap().route().carrier_account_id {
-                Some(account) => plan.with_carrier_account(account),
-                None => plan,
+                Some(account) if !plan.pooled_steam() => plan.with_carrier_account(account),
+                _ => plan,
             };
             let fare = c.settlement.fare(&plan);
             let arrival = plan.arrival_minute();
             let route_id = carriage_corridor(&plan).to_owned();
             let booking = transport.prepare_trade(plan)?;
+            let row = self.shipments.get_mut(&position).expect("held shipment");
+            let c = row.carriage.as_mut().expect("held carriage");
+            let market = self.markets.get_mut(&row.destination).expect("receiving market");
             c.settlement.pay_rebooking(market, ledger, fare, receipts_due, now, booking.id(), &row.id)?;
             if returning {
                 c.cancel_duty_hold(&row.id, &market.id, ledger)?;

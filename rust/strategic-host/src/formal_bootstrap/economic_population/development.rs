@@ -4,10 +4,92 @@ use crate::{
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::MAX_AMOUNT,
     formal_macro::LocalInputs,
-    formal_population::{development::{Course, SchoolTerm, SocialSignal}, skill_pipeline::TERM},
+    formal_population::{development::{Course, SchoolTerm, SocialSignal}, skill_pipeline::{LESSON_HOURS_PER_DAY, TERM}},
 };
 
+/// Verified placements in a specific residence pool. Engineering is a
+/// subset of the paid industrial mentor capacity, not a second roster.
+#[derive(Default)]
+struct Practice {
+    industry: BTreeMap<String, [u64; 2]>,
+    garrison: BTreeMap<String, BTreeMap<String, u64>>,
+}
+
+impl Practice {
+    fn at(&self, pool: &str, sponsor: &str) -> [u64; 3] {
+        let [industrial, engineering] = self.industry.get(pool).copied().unwrap_or_default();
+        [industrial, engineering, self.garrison.get(pool)
+            .and_then(|payers| payers.get(sponsor)).copied().unwrap_or_default()]
+    }
+}
+
 impl InitialWorld {
+    fn school_instructors_at(&self, pool: &str) -> u64 {
+        let people = self.population.resident_pool(pool).unwrap_or(0);
+        let [_, readers] = self.population.observed_literacy(pool);
+        let salaried = self.population.market_classes(pool, people)[2];
+        // This is the same local qualification constraint used to hire the
+        // teaching staff, reapplied to today's available civilian residents.
+        let eligible = (u128::from(readers) * u128::from(salaried) / u128::from(people.max(1))) as u64;
+        eligible.saturating_sub(self.migration_reserved_at(pool)) / 50
+    }
+
+    fn school_practice(&self, day: i64) -> Practice {
+        let Some(book) = &self.administrative_market_book else { return Practice::default(); };
+        let mut practice = Practice::default();
+        for (plant, _) in self.industrial_plants() {
+            let firm = plant.firm();
+            let Some(&batches) = self.enterprises.industry_daily_batches.get(&firm).filter(|&&n| n > 0) else { continue; };
+            let Some(&occupied) = self.enterprises.industry_staffed_positions.get(&firm).filter(|&&n| n > 0) else { continue; };
+            let Some(method) = &plant.method else { continue; };
+            if plant.shift_hours() < LESSON_HOURS_PER_DAY as i64 { continue; }
+            let Some(market) = self.macro_economy.markets().get(&plant.polity) else { continue; };
+            let Some(center) = book.plant_market(plant, &market.id) else { continue; };
+            if book.pool_markets.get(&plant.labor_pool).is_none_or(|c| c != center) { continue; }
+            // The mentor and learner must occupy distinct posts in a
+            // completed shift. No forecast batch, idle staffed position or
+            // isolated catalogue firm provides a practical seat.
+            let skilled = method.labor.iter().filter(|l| l.occupation_id == "skilled_worker")
+                .map(|l| i64::from(l.workers)).sum::<i64>()
+                .saturating_mul(batches).clamp(0, occupied);
+            let engineers = method.labor.iter()
+                .filter(|l| l.occupation_id == "skilled_worker" && l.skill_id.as_deref() == Some("engineering"))
+                .map(|l| i64::from(l.workers)).sum::<i64>()
+                .saturating_mul(batches).clamp(0, skilled);
+            let paired = skilled.min(occupied - skilled) as u64;
+            let share = practice.industry.entry(plant.labor_pool.clone()).or_default();
+            share[0] = share[0].saturating_add(paired);
+            share[1] = share[1].saturating_add((engineers as u64).min(paired));
+        }
+        for (id, army) in self.armies() {
+            let Some((center, _)) = book.districts.get(&army.district) else { continue; };
+            if army.destination.is_some() || self.armies.engaged(id) || self.army_unavailable_for_land(id)
+                || army.supply != crate::formal_bootstrap::army::ArmySupply::Connected
+                || army.ordnance.last_day != day.checked_sub(1)
+                || book.pool_markets.get(&army.pool) != Some(center)
+                || self.administration().get(army.district).is_none_or(|state|
+                    state.contested || state.controlling_government_org_id.as_deref() != Some(army.government.as_str()))
+            { continue; }
+            let available = army.strength.saturating_sub(army.condition.wounded).saturating_sub(army.condition.captured);
+            let mentors = available / 50;
+            if mentors > 0 {
+                let row = practice.garrison.entry(army.pool.clone()).or_default()
+                    .entry(army.government.clone()).or_default();
+                *row = row.saturating_add(mentors);
+            }
+        }
+        practice
+    }
+
+    fn close_school_pool(&mut self, pool: &str, day: i64, practice: &Practice) {
+        if !self.population.instruction_busy(pool) { return; }
+        let teachers = self.school_instructors_at(pool);
+        let placements = self.population.school_practice_sponsor(pool, day)
+            .map_or([0; 3], |sponsor| practice.at(pool, sponsor));
+        self.population.settle_school_instruction(pool, day, teachers, placements);
+    }
+
+
     pub(in crate::formal_bootstrap) fn purchase_public_instruction(
         &mut self, center: &str, government: &str, budget: i64,
     ) -> io::Result<i64> {
@@ -42,9 +124,10 @@ impl InitialWorld {
         let Some(book)=&self.administrative_market_book else {return Ok(0)};
         let Some(node)=self.macro_economy.local.get(center).filter(|n|n.class_accounts.is_some()) else {return Ok(0)};
         let Some(hourly)=node.paid_sector_work(minute).into_iter().filter_map(|(r,_)|r).max().filter(|n|*n>0) else {return Ok(0)};
+        let class_income = node.class_accounts.expect("active class accounts")[2].closing_income.unwrap_or(0);
         let unit=node.unit.clone();
         let market=self.macro_economy.markets()[&unit].id.clone();
-        let teach_pay=hourly.saturating_mul(TERM*2);
+        let teach_pay=hourly.saturating_mul(TERM * LESSON_HOURS_PER_DAY as i64);
         let available=budget.min(self.ledger.opening_cash_available(payer)?).max(0);
         if available<teach_pay {return Ok(0);}
         let mut remaining=available;
@@ -52,44 +135,31 @@ impl InitialWorld {
         if self.ledger.opening_class_account(center,2).is_err() {return Ok(0)}
         let mut hours=(catchment.population.annual_civilian_labor_hours as f64/365.-node.worked_hours).max(0.) as u64;
         let pools:Vec<_>=book.pool_markets.iter().filter(|(p,c)|c.as_str()==center && book.portions(p,c,1).len()==1).map(|(p,_)|p.clone()).collect();
-        // The civic appropriation runs before this day's demographic close. Mature due seats
-        // first, so an on-time appropriation renews the next term without a phantom month off.
-        for pool in &pools {self.population.mature_instruction(pool,day);}
-        hours=hours.saturating_sub(pools.iter().map(|p|self.population.school_teaching_hours(p)).sum::<u64>());
-        // Active shops and a staffed garrison supply placements; no school creates an appointment.
-        let mut placements=BTreeMap::<String,u64>::new();
-        for (firm,batches) in &self.enterprises.industry_daily_batches {
-            if *batches<=0 {continue;}
-            let Some(p)=self.enterprises.lines.get(firm).map(|l|&l.plant) else {continue};
-            if book.plant_market(p,&market)!=Some(center) {continue;}
-            *placements.entry(p.labor_pool.clone()).or_default()+=p.workers_per_batch.max(0) as u64;
-        }
-        // Count exactly the existing per-formation trainee places once per appropriation,
-        // not once per census pool. No headcount is reserved or manufactured here.
-        let mut officer_places = BTreeMap::<String, u64>::new();
-        if public {
-            for army in self.armies().values().filter(|a| a.government == owner && a.strength >= 50) {
-                *officer_places.entry(army.pool.clone()).or_default() += army.strength / 50;
-            }
-        }
+        // The civic review runs before population development, but after
+        // today's shifts. Settle the paid teachers and the very same shift
+        // evidence before offering the next term. The day watermark fences
+        // the later population pass from awarding these lessons twice.
+        let practice = self.school_practice(day);
+        for pool in &pools { self.close_school_pool(pool, day, &practice); }
+        hours = hours.saturating_sub(pools.iter().map(|p| self.population.school_teaching_hours(p))
+            .fold(0_u64, u64::saturating_add));
         let wallets=self.ledger.household_wallets(center,minute)?;
-        let mut salary_room=(MAX_AMOUNT-wallets[2].cash).min(MAX_AMOUNT-node.class_accounts.unwrap()[2].closing_income.unwrap_or(0));
+        let mut salary_room=(MAX_AMOUNT-wallets[2].cash).min(MAX_AMOUNT-class_income).max(0);
         for pool in pools {
             if self.population.instruction_busy(&pool) || self.migration_reserved_at(&pool)>0 {continue;}
             let [learning,reading]=self.population.observed_literacy(&pool);
             let n=self.population.resident_pool(&pool).unwrap_or(0);
             let classes=self.population.market_classes(&pool,n);
             let q=self.population.school_qualifications(&pool);
-            let mentors=placements.get_mut(&pool);
-            let mentor_count=mentors.as_ref().map_or(0,|v|**v);
-            let clerks=officer_places.get(&pool).copied().unwrap_or(0);
+            let [mentors, engineering_mentors, garrison] = practice.at(&pool, owner);
+            let clerks = if public { garrison } else { 0 };
             let candidates=reading.min(classes[0].saturating_add(classes[1])).saturating_sub(q[0]+q[2]);
-            let trade=candidates.min(mentor_count);
-            let engineering=(q[0]-q[1]).min(mentor_count/4);
+            let engineering = (q[0] - q[1]).min(engineering_mentors);
+            let trade = candidates.min(mentors.saturating_sub(engineering));
             let officers=candidates.saturating_sub(trade).min(clerks);
             let demand=learning.saturating_add(trade).saturating_add(engineering).saturating_add(officers);
-            let literate_staff=(u128::from(reading)*u128::from(classes[2])/u128::from(n.max(1))) as u64;
-            let cap=(literate_staff/50).min(hours/2).min(demand.div_ceil(24)).min(1_000_000)
+            let cap = self.school_instructors_at(&pool).min(hours / LESSON_HOURS_PER_DAY)
+                .min(demand.div_ceil(24)).min(1_000_000)
                 .min((remaining/teach_pay) as u64).min((salary_room/teach_pay) as u64);
             // One teacher, at most 24 seats, 2 kg paper and 28 kg fuel per four-week term.
             let quotes=|count:u64|->Option<(i64,i64)>{
@@ -117,7 +187,6 @@ impl InitialWorld {
             for (i,limit) in [trade,engineering,officers].into_iter().enumerate(){
                 let extra=space.min(limit-vocational[i]);vocational[i]+=extra;space-=extra;
             }
-            if let Some(n)=mentors {*n=n.saturating_sub(vocational[0].saturating_add(vocational[1]));}
             let salary=total-stock;
             let lots=[("paper",lo as i64*2),("coal",lo as i64*28)];
             let ledger=&mut self.ledger;
@@ -126,18 +195,26 @@ impl InitialWorld {
             })?;
             self.macro_economy.local.get_mut(center).unwrap().post_public_instruction(salary)?;
             self.population.enroll_instruction(&pool,Course{government:owner.into(),graduates:seats-space,
-                due:day+TERM,paid_centimes:total,term:Some(SchoolTerm{vocational,instructors:lo})});
-            remaining-=total;salary_room-=salary;hours-=lo*2;
+                due:day+TERM,paid_centimes:total,term:Some(SchoolTerm::booked(vocational, lo))});
+            remaining-=total;salary_room-=salary;hours-=lo * LESSON_HOURS_PER_DAY;
             if remaining<teach_pay {break;}
         }
         Ok(available-remaining)
     }
 
-    pub(in crate::formal_bootstrap) fn reserve_school_hours(&self,inputs:&mut BTreeMap<String,LocalInputs>){
-        let Some(book)=&self.administrative_market_book else {return;};
-        for (pool,center) in &book.pool_markets {
-            let h=self.population.school_teaching_hours(pool);
-            if h>0 {if let Some(row)=inputs.get_mut(center){ row.hours=(row.hours-h as f64).max(0.); }}
+    pub(in crate::formal_bootstrap) fn reserve_school_hours(&mut self, inputs: &mut BTreeMap<String, LocalInputs>) {
+        let Some(book) = &self.administrative_market_book else { return; };
+        // The formal day is not advanced until the recorded production
+        // shift finishes. This reservation belongs to its closing boundary.
+        let day = self.clock.current_day() + 1;
+        for (pool, center) in &book.pool_markets {
+            if self.population.school_teaching_hours(pool) == 0 { continue; }
+            let Some(row) = inputs.get_mut(center) else { continue; };
+            if !row.hours.is_finite() || row.hours < 1.0 { continue; }
+            let available = (row.hours.floor() as u64)
+                .min(self.school_instructors_at(pool).saturating_mul(LESSON_HOURS_PER_DAY));
+            let reserved = self.population.reserve_school_teaching(pool, day, available);
+            row.hours -= reserved as f64;
         }
     }
 
@@ -175,12 +252,21 @@ impl InitialWorld {
             let shortage_bp = ((1. - node.nutrition).clamp(0., 1.) * 10_000.).round() as u16;
             Some((center.as_str(), SocialSignal { staple: grain, shortage_bp, tax_bp, idle_bp }))
         }).collect();
+        let schools: Vec<_> = book.pool_markets.keys().filter(|pool| self.population.instruction_busy(pool))
+            .cloned().collect();
+        let practice = if schools.iter().any(|p| self.population.school_practice_sponsor(p, day).is_some()) {
+            self.school_practice(day)
+        } else {
+            Practice::default()
+        };
+        // Keep the market observations and sector references read-only during
+        // this pass; teacher attendance is settled below with the same shift.
         for (pool, center) in &book.pool_markets {
-            self.population.mature_instruction(pool, day);
             let Some(signal) = observed.get(center.as_str()) else { continue; };
             // A residence split across markets uses its registered settlement
             // account only; we never select the worst market in the region.
             self.population.advance_social_pressure(pool, SocialSignal { ..*signal });
         }
+        for pool in schools { self.close_school_pool(&pool, day, &practice); }
     }
 }
