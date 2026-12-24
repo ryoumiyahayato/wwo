@@ -1,16 +1,37 @@
-//! A booking explicitly naming an identified ship operator tenders its installed fuel
-//! at the departure market. Unknown carriers keep the existing transport book.
+//! Fund the contracted bunker calls at the actual ports before accepting a through bill.
 use super::*;
 use crate::{formal_ledger::PaymentLeg, tech_pm, transport::TransportMode};
 
+// Physical fuel is contracted and taken off each station's saleable shelves at
+// booking. It is dedicated to this crossing; ordinary consumers cannot buy it again.
 pub(super) struct Bunker {
-    pub(super) carrier: String, pub(super) owner: String, pub(super) unit: String, pub(super) center: String, pub(super) fuel_kg: i64, pub(super) good: &'static str,
+    pub(super) carrier: String, pub(super) owner: String, pub(super) unit: String,
+    pub(super) center: String, pub(super) fuel_kg: i64, pub(super) good: &'static str,
+    other_calls: Vec<(String, String, i64)>,
+}
+
+pub(super) struct FuelInvoice {
+    pub(super) unit: String, pub(super) center: String, pub(super) kg: i64,
+    pub(super) seller: String, pub(super) cost: i64,
+}
+impl FuelInvoice {
+    pub(super) fn id(ticket: u64, index: usize) -> String {
+        if index == 0 { format!("marine_bunker:{ticket}") } else { format!("marine_bunker:{ticket}:{index}") }
+    }
 }
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn occupied_merchant_hulls(&self, account: &str) -> usize {
         self.freight.lots.values().chain(self.military_depot_freight())
             .filter(|lot| lot.carrier_account_id.as_deref() == Some(account)
                 && matches!(lot.state, FreightState::InTransit { .. })).count()
+    }
+
+    fn liner_shore<'a>(&'a self, port: &'a str) -> &'a str {
+        // Water gateway IDs and their inland market are distinct graph nodes.
+        let edge = self.transport.network().segment(&format!("transfer:{port}"))
+            .or_else(|| self.transport.network().segment(&format!("transfer:{}", port.trim_start_matches("place:"))));
+        edge.filter(|e| e.mode == TransportMode::PortTransfer && e.to == port)
+            .map_or(port, |e| e.from.as_str())
     }
 
     pub(super) fn marine_manifest(&self, plan: &Plan, good: &str, milli: i64) -> io::Result<Option<Bunker>> {
@@ -22,7 +43,8 @@ impl InitialWorld {
         let Some(account) = route.carrier_account_id.as_deref() else {
             return if named_vessel { Err(invalid("蒸汽船托运需要已登记的承运商。")) } else { Ok(None) };
         };
-        let Some(line) = self.enterprises.lines.values().find(|line| line.plant.recipe == "freight_network"
+        let Some(line) = tech_pm::industrial::registered_shipyards().filter_map(|k|
+            self.enterprises.lines.get(&format!("firm:{k}"))).find(|line| line.plant.recipe == "freight_network"
             && tech_pm::industrial::site_allows(line.plant.registered_key(), "freight_network.marine_compound")
             && line.plant.account() == account) else {
             return if named_vessel { Err(invalid("该承运商未登记海运船舶。")) } else { Ok(None) };
@@ -38,52 +60,125 @@ impl InitialWorld {
         if active as i64 >= line.plant.daily_capacity { return Err(invalid("承运船舶尚未返航。")); }
         let network = self.transport.network();
         let shape = network.map_geometry()?;
-        let mut km = 0.0;
-        // Without a separate coaling receipt there is no free refuelling
-        // between legs; a through bill must cover the entire sea passage.
+        let mut calls: Vec<(String,String,f64)> = Vec::new();
         for leg in route.legs.iter().filter(|l| l.mode == TransportMode::Shipping) {
             let track = shape.tracks.get(&leg.segment_id).ok_or_else(|| invalid("缺少实测航路。"))?;
             let mut points = track.globe_points();
             let mut prev = points.next().ok_or_else(|| invalid("缺少航路里程。"))?;
-            for next in points { km += crate::transport::map_data::distance_km(prev,next); prev = next; }
+            let mut length = 0.;
+            for next in points { length += crate::transport::map_data::distance_km(prev,next); prev = next; }
+            if !length.is_finite() || length <= 0. { return Err(invalid("无有效航路里程。")); }
+            // At sea, a waypoint is not a coaling station. Only a locally
+            // registered port/city with actual market stocks can supply a call.
+            let shore = self.liner_shore(&leg.from);
+            let market = self.market_unit_at(shore);
+            let port = network.node(&leg.from).is_some_and(|n| matches!(n.kind,
+                crate::transport::NodeKind::Port | crate::transport::NodeKind::City));
+            if calls.is_empty() || (market.is_some() && port) {
+                let unit = market.ok_or_else(|| invalid("装料港无市场。"))?.to_owned();
+                let center = self.stock_center(&unit,shore);
+                if calls.last().is_none_or(|(u,c,_)| *u != unit || *c != center) {
+                    if calls.len() >= 60 { return Err(invalid("本次联运停靠港过多。")); }
+                    calls.push((unit,center,0.));
+                }
+            }
+            calls.last_mut().expect("first shipping leg opens a call").2 += length;
         }
-        if !(0.0..=f64::from(u32::MAX)).contains(&km) { return Err(invalid("无有效航路里程。")); }
-        let km = km.ceil() as u32;
-        let mut p = hull.passage(km, u32::MAX).ok_or_else(|| invalid("燃料舱不足以走完本航程。"))?;
-        if let Some((profile_coal, profile_payload)) = self.transport.catalogued_passage(plan, km)? {
-            // A named catalogue ship has measured coal bunkers. It cannot
-            // stand in for an oil-fired hull without its own refit evidence.
-            if hull.fuel() != "coal" { return Err(invalid("指定船型与已装燃料舱不符。")); }
-            // These are two bounds on one fuel bill. The installed bunker
-            // still limits real paid coal; extra fuel displaces cargo.
-            p.fuel_kg = p.fuel_kg.max(profile_coal);
-            p.payload_kg = hull.payload_with_fuel(p.fuel_kg)
-                .ok_or_else(|| invalid("燃料舱不足以走完本航程。"))?
-                .min(profile_payload.saturating_sub(p.fuel_kg - profile_coal));
+        let mut stops = Vec::with_capacity(calls.len());
+        let mass = self.macro_economy.freight_mass(good)?;
+        for (unit,center,km) in calls {
+            if !(0.0..=f64::from(u32::MAX)).contains(&km) { return Err(invalid("无有效航路里程。")); }
+            let km = km.ceil() as u32;
+            let mut p = hull.passage(km, u32::MAX).ok_or_else(|| invalid("至下一补给港的燃料舱容不足。"))?;
+            if let Some((coal,payload)) = self.transport.catalogued_passage(plan,km)? {
+                if hull.fuel() != "coal" { return Err(invalid("指定船型与已装燃料舱不符。")); }
+                p.fuel_kg = p.fuel_kg.max(coal);
+                p.payload_kg = hull.payload_with_fuel(p.fuel_kg).ok_or_else(|| invalid("燃料舱容不足。"))?
+                    .min(payload.saturating_sub(p.fuel_kg - coal));
+            }
+            if !mass.fits_payload_kg(milli,p.payload_kg) { return Err(invalid("货物与燃料合重超出船舶载重。")); }
+            stops.push((unit,center,i64::from(p.fuel_kg)));
         }
-        if !self.macro_economy.freight_mass(good)?.fits_payload_kg(milli, p.payload_kg) {
-            return Err(invalid("货物与航程燃料合重超出船舶载重。"));
+        let mut it = stops.into_iter();
+        let (unit,center,fuel_kg) = it.next().ok_or_else(|| invalid("无装料港。"))?;
+        Ok(Some(Bunker { carrier:account.into(), owner:line.plant.firm(), unit, center, fuel_kg,
+            good:hull.fuel(), other_calls:it.collect() }))
+    }
+
+    pub(super) fn bunker_invoices(&self, b:&Bunker, cargo:Option<(&str,&str,&str,i64,i64)>) -> io::Result<Vec<FuelInvoice>> {
+        // Repeated calls to the same seller share one invoice. Each port is
+        // constrained by both its own stock and the common national control total.
+        let mut stops = BTreeMap::<(&str,&str),i64>::new();
+        let mut pool = BTreeMap::<&str,i64>::new();
+        for (unit,center,kg) in std::iter::once((b.unit.as_str(),b.center.as_str(),b.fuel_kg))
+            .chain(b.other_calls.iter().map(|(u,c,k)|(u.as_str(),c.as_str(),*k))) {
+            for total in [stops.entry((unit,center)).or_default(),pool.entry(unit).or_default()] {
+                *total = total.checked_add(kg).ok_or_else(||invalid("煤油货单超额。"))?;
+            }
         }
-        let port = &route.legs.iter().find(|l| l.mode == TransportMode::Shipping).unwrap().from;
-        let unit = self.market_unit_at(port).ok_or_else(|| invalid("装料港无市场。"))?.to_owned();
-        let center = self.stock_center(&unit,port);
-        Ok(Some(Bunker { carrier:account.into(), owner:line.plant.firm(), unit, center, fuel_kg:i64::from(p.fuel_kg), good:hull.fuel() }))
+        let (origin,store,good,qty,invoice) = cargo.unwrap_or(("","","",0,0));
+        for (unit,kg) in pool {
+            let total = kg.checked_add(if unit == origin && b.good == good {qty} else {0})
+                .ok_or_else(||invalid("舱单超额。"))?;
+            if self.macro_economy.markets()[unit].commodities[b.good].inventory * 1000. < total as f64 {
+                return Err(invalid("补给港燃料尚未到货。"));
+            }
+        }
+        stops.into_iter().map(|((u,c),kg)|{
+            let cost = self.macro_economy.consignment_bunker_quote(u,c,b.good,kg,origin,store,good,qty,invoice)
+                .ok_or_else(||invalid("补给港燃料尚未到货。"))?;
+            Ok(FuelInvoice {unit:u.into(),center:c.into(),kg,cost,
+                seller:Ledger::market_account_id(&self.macro_economy.markets()[u].id)})
+        }).collect()
+    }
+
+    /// Only an installed ocean carrier at this actual departure district can
+    /// quote a liner tariff. An ordinary rail/land service keeps its own bill.
+    pub(super) fn quote_liner(&self,plan:Plan,good:&str,qty:i64,origin:&str,store:&str,ask:i64)
+        ->Result<Plan,super::logistics::DenyReason>{
+        use super::logistics::DenyReason;
+        let Some(sea)=plan.route().legs.iter().find(|l|l.mode==TransportMode::Shipping) else{return Ok(plan)};
+        let net=self.transport.network();
+        let Some(district)=self.administrative_opening.station_district(net,self.liner_shore(&sea.from)) else{return Ok(plan)};
+        let mut reason=None;
+        for key in tech_pm::industrial::registered_shipyards() {
+            let Some(line)=self.enterprises.lines.get(&format!("firm:{key}")) else{continue};
+            if line.plant.district_id!=district || line.state.retrofit().is_some()
+                || tech_pm::industrial::installed_hull(tech_pm::catalog().method(line.state.current_id()).map_err(|_|DenyReason::InvalidRoute)?).is_none()
+                || self.enterprises.stopped.contains(&line.plant.firm()) {continue}
+            let carrier=line.plant.account();
+            let candidate=plan.clone().with_carrier_account(&carrier);
+            let Ok(Some(manifest))=self.marine_manifest(&candidate,good,qty) else{
+                reason.get_or_insert(DenyReason::Blocked); continue};
+            let Ok(bills)=self.bunker_invoices(&manifest,Some((origin,store,good,qty,ask))) else{
+                reason.get_or_insert(DenyReason::NoStock); continue};
+            let cost=bills.iter().try_fold(0i64,|s,b|s.checked_add(b.cost)).ok_or(DenyReason::NoCash)?;
+            if self.ledger.default_account(&manifest.owner).is_none_or(|p|p.available<cost) {
+                reason.get_or_insert(DenyReason::NoCash); continue}
+            match self.transport.weekly_liner(candidate,&carrier,cost) {
+                Ok(scheduled)=>return Ok(scheduled),Err(_)=>{reason.get_or_insert(DenyReason::Blocked);}
+            }
+        }
+        reason.map_or(Ok(plan),Err)
     }
 
     pub(super) fn settle_marine_passage(&mut self, owner: &str, fare: i64, ticket: u64, fuel: Bunker) -> io::Result<()> {
         let payer = self.ledger.default_account(owner).ok_or_else(|| invalid("托运账户缺失。"))?.account_id.to_owned();
-        let market = self.macro_economy.markets()[&fuel.unit].id.clone();
-        let seller = Ledger::market_account_id(&market);
-        let minute = self.clock.snapshot().total_minutes;
-        let l = &mut self.ledger;
-        self.macro_economy.purchase_construction_inputs(&fuel.unit, &fuel.center, &[(fuel.good,fuel.fuel_kg)], |costs| {
-            l.with_market_seller(&market, |b| b.batch_payment(&format!("marine_passage:{ticket}"), &[
-                PaymentLeg{id:&format!("transport:fare:{ticket}"),from:&payer,to:TRANSPORT_ACCOUNT,
-                    amount:fare,kind:"transport_fare",reference:&format!("transport:{ticket}")},
-                PaymentLeg{id:&format!("marine_bunker:{ticket}"),from:&fuel.carrier,to:&seller,
-                    amount:costs[0],kind:"goods",reference:fuel.good}
-            ], minute, &BTreeMap::new()))
-        })
+        let bills = self.bunker_invoices(&fuel,None)?;
+        let ids:Vec<_> = (0..bills.len()).map(|i|FuelInvoice::id(ticket,i)).collect();
+        for b in &bills { self.ledger.ensure_market_seller(&self.macro_economy.markets()[&b.unit].id)?; }
+        let fare_id=format!("transport:fare:{ticket}");
+        let reference=format!("transport:{ticket}");
+        let mut legs=vec![PaymentLeg{id:&fare_id,from:&payer,to:TRANSPORT_ACCOUNT,amount:fare,
+            kind:"transport_fare",reference:&reference}];
+        legs.extend(bills.iter().zip(&ids).map(|(b,id)| PaymentLeg{id,from:&fuel.carrier,
+            to:&b.seller,amount:b.cost,kind:"goods",reference:fuel.good}));
+        self.ledger.batch_payment(&format!("marine_passage:{ticket}"),&legs,
+            self.clock.snapshot().total_minutes,&BTreeMap::new())?;
+        for b in bills {
+            self.macro_economy.withdraw_paid_bunker(&b.unit,&b.center,fuel.good,b.kg,b.cost);
+        }
+        Ok(())
     }
 }
 

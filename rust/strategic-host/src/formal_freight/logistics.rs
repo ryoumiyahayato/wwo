@@ -604,7 +604,8 @@ impl InitialWorld {
             let minimum = i64::from(increase) * 1000;
             if !materials.iter().any(|&(good, n)| good == "cement" && n >= minimum)
                 || !materials.iter().any(|&(good, n)| good == "steel" && n >= minimum / 2)
-            { return Err(invalid("码头泊位扩建缺少足量水泥或钢材。")); }
+                || !materials.iter().any(|&(good, n)| good == "lumber" && n >= minimum / 4)
+            { return Err(invalid("码头泊位扩建缺少足量水泥、钢材或木料。")); }
         }
         let firm = self.organization(sponsor).and_then(|org| org.firm.as_deref())
             .ok_or_else(|| invalid("扩建组织没有运营账户。"))?;
