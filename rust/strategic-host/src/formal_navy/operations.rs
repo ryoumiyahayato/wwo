@@ -1,13 +1,21 @@
 use super::*;
 use crate::formal_ledger::MAX_AMOUNT;
+use crate::transport::operations::Traffic;
+
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+enum HarbourDuty {
+    Patrol,
+    RestrictCommerce,
+    EscortCommerce,
+}
 
 impl InitialWorld {
-    fn fleet_origin_node(&self, f: &NavalFleet) -> io::Result<(String, u64)> {
+    fn fleet_origin_node(&self, id: &str, station: &NavalStation) -> io::Result<(String, u64)> {
         let c = catalogue()?;
-        match &f.station {
+        match station {
             NavalStation::Port(p) => {
                 let port = c.ports.get(p).ok_or_else(|| naval_reference_error(
-                    &f.id, "station", p, "舰队驻港 ID 未登记；无法确定调动起点",
+                    id, "station", p, "舰队驻港 ID 未登记；无法确定调动起点",
                 ).into_io())?;
                 Ok((port.transport_node_id.clone(), 0))
             }
@@ -17,7 +25,7 @@ impl InitialWorld {
                     .network()
                     .segment(route_id)
                     .ok_or_else(|| naval_reference_error(
-                        &f.id, "station.route_id", route_id, "舰队所在海路缺少正式交通段；无法确定调动起点",
+                        id, "station.route_id", route_id, "舰队所在海路缺少正式交通段；无法确定调动起点",
                     ).into_io())?;
                 Ok((
                     route.to.clone(),
@@ -31,11 +39,17 @@ impl InitialWorld {
         id: &str,
         destination: NavalStation,
     ) -> io::Result<FleetVoyage> {
-        let c = catalogue()?;
         let f = self.navy.fleets.get(id).ok_or_else(|| naval_reference_error(
             id, "id", id, "待调动舰队 ID 未登记",
         ).into_io())?;
-        let (from, approach) = self.fleet_origin_node(f)?;
+        self.fleet_voyage_from(id, &f.station, destination)
+    }
+
+    fn fleet_voyage_from(&self, id: &str, station: &NavalStation, destination: NavalStation)
+        -> io::Result<FleetVoyage>
+    {
+        let c = catalogue()?;
+        let (from, approach) = self.fleet_origin_node(id, station)?;
         let (targets, extra) = match &destination {
             NavalStation::Port(p) => (
                 vec![c
@@ -82,6 +96,11 @@ impl InitialWorld {
         let mut routes: Vec<_> = r.legs.iter().map(|l| l.segment_id.clone()).collect();
         let mut minutes = r.travel_minutes + approach;
         if let Some(edge) = extra {
+            if !self.transport.network().availability(&edge).is_some_and(|state|
+                state.open && state.capacity_units > 0)
+            {
+                return Err(invalid("destination has no available sea passage"));
+            }
             minutes += u64::from(
                 self.transport
                     .network()
@@ -95,7 +114,7 @@ impl InitialWorld {
             routes.push(edge);
         }
         if routes.is_empty() {
-            if let NavalStation::Sea { route_id, .. } = &f.station {
+            if let NavalStation::Sea { route_id, .. } = station {
                 routes.push(route_id.clone());
             } else {
                 return Err(invalid("fleet is already in this harbour"));
@@ -108,16 +127,7 @@ impl InitialWorld {
             arrival_day: self.clock.current_day() + minutes.div_ceil(1440).max(1) as i64,
         })
     }
-    pub(super) fn check_fleet_voyage_fuel(
-        &self,
-        id: &str,
-        voyage: &FleetVoyage,
-    ) -> io::Result<()> {
-        let fleet = self
-            .navy
-            .fleets
-            .get(id)
-            .ok_or_else(|| invalid("unknown fleet"))?;
+    fn voyage_coal(fleet: &NavalFleet, voyage: &FleetVoyage) -> io::Result<u64> {
         let days = voyage
             .arrival_day
             .checked_sub(voyage.departure_day)
@@ -125,10 +135,13 @@ impl InitialWorld {
             .and_then(|days| u64::try_from(days).ok())
             .and_then(|days| days.checked_add(1))
             .ok_or_else(|| invalid("invalid fleet passage duration"))?;
-        let needed = days
-            .checked_mul(fleet.daily_coal_milli())
-            .ok_or_else(|| invalid("fleet passage fuel overflow"))?;
-        if fleet.fuel_milli < needed {
+        days.checked_mul(fleet.daily_coal_milli())
+            .ok_or_else(|| invalid("fleet passage fuel overflow"))
+    }
+
+    pub(super) fn check_fleet_voyage_fuel(&self, id: &str, voyage: &FleetVoyage) -> io::Result<()> {
+        let fleet = self.navy.fleets.get(id).ok_or_else(|| invalid("unknown fleet"))?;
+        if fleet.fuel_milli < Self::voyage_coal(fleet, voyage)? {
             return Err(invalid("insufficient coal for ordered passage"));
         }
         Ok(())
@@ -152,6 +165,12 @@ impl InitialWorld {
         route_id: &str,
         zone: &str,
     ) -> io::Result<()> {
+        self.begin_naval_deployment(owner, id, route_id, zone)?;
+        self.navy.ai_patrols.remove(id);
+        self.refresh_naval_access()
+    }
+
+    fn begin_naval_deployment(&mut self, owner: &str, id: &str, route_id: &str, zone: &str) -> io::Result<()> {
         let f = self
             .navy
             .fleets
@@ -173,8 +192,7 @@ impl InitialWorld {
                 zone: zone.into(),
             },
         )?;
-        self.commit_fleet_voyage(id, voyage)?;
-        self.refresh_naval_access()
+        self.commit_fleet_voyage(id, voyage)
     }
     pub fn return_naval_fleet(&mut self, owner: &str, id: &str) -> io::Result<()> {
         let home = self
@@ -187,6 +205,13 @@ impl InitialWorld {
         self.dock_naval_fleet(owner, id, &home)
     }
     pub fn dock_naval_fleet(&mut self, owner: &str, id: &str, port: &str) -> io::Result<()> {
+        let changed = self.begin_naval_docking(owner, id, port)?;
+        self.navy.ai_patrols.remove(id);
+        if changed { self.refresh_naval_access()?; }
+        Ok(())
+    }
+
+    fn begin_naval_docking(&mut self, owner: &str, id: &str, port: &str) -> io::Result<bool> {
         let f = self
             .navy
             .fleets
@@ -201,12 +226,12 @@ impl InitialWorld {
             return Err(invalid("harbour access denied"));
         }
         if f.station == NavalStation::Port(port.into()) {
-            return Ok(());
+            return Ok(false);
         }
         let voyage = self.fleet_voyage(id, NavalStation::Port(port.into()))?;
         self.commit_fleet_voyage(id, voyage)?;
         self.navy.fleets.get_mut(id).unwrap().blockade_target = None;
-        self.refresh_naval_access()
+        Ok(true)
     }
     /// Buy all inputs only after stock, quotes and treasury can cover the entire job.
     /// Units use the existing commodity catalogue: coal/steel are milli-tonnes.
@@ -407,6 +432,146 @@ impl InitialWorld {
         self.navy.fleets.get_mut(id).unwrap().repairing = true;
         Ok(())
     }
+
+    fn funded_patrol_coaling(&mut self, owner: &str, id: &str, port: &PortRecord, need: u64)
+        -> io::Result<bool>
+    {
+        let missing = need.saturating_sub(self.navy.fleets[id].fuel_milli);
+        if missing == 0 { return Ok(true); }
+        if missing > 100_000_000 || need > 1_000_000_000_000 || self.military_pay_overdue(owner) {
+            return Ok(false);
+        }
+        let unit = self.market_unit_at(&port.transport_node_id).unwrap_or(&port.market_unit);
+        let Some(market) = self.macro_economy.markets().get(unit) else { return Ok(false) };
+        let center = self.stock_center(unit, &port.transport_node_id);
+        let Some(stock) = self.macro_economy.local_good(&center, "coal") else { return Ok(false) };
+        if !stock.inventory.is_finite() || stock.inventory * 1_000. < missing as f64 { return Ok(false); }
+        let Ok(local) = self.local_market_quote(unit, &center, "coal") else { return Ok(false) };
+        let Ok(quote) = self.retail_quote_at(unit, &center, "coal", missing as i64) else { return Ok(false) };
+        let estimate = (i128::from(missing) * i128::from(local.unit_centimes) + 999) / 1000;
+        let due = i128::from(quote.amount_centimes).max(estimate);
+        let Some(treasury) = self.ledger.default_account(owner) else { return Ok(false) };
+        let payroll = i128::from(self.wages.unpaid_for(treasury.account_id));
+        let seller = format!("account:market_receipts:{}", market.id);
+        if local.unit_centimes <= 0 || (missing as i64) > (MAX_AMOUNT - 999) / local.unit_centimes
+            || due <= 0 || due > i128::from(MAX_AMOUNT)
+            || due + payroll > i128::from(self.discretionary_cash(owner))
+            || self.ledger.room_for_receipt(&seller).is_some_and(|n| i128::from(n) < due)
+        {
+            return Ok(false);
+        }
+        // Same stock deduction, government/seller ledger transfer and onboard
+        // fuel as ordinary refuelling. The cash gate cannot draw on reserves.
+        self.refuel_naval_fleet(owner, id, missing)?;
+        Ok(true)
+    }
+
+    fn review_ai_naval_departures(&mut self, day: i64, ids: &[String]) -> io::Result<()> {
+        let c = catalogue()?;
+        let mut committed: BTreeSet<_> = self.navy.ai_patrols.keys()
+            .filter_map(|id| self.navy.fleets.get(id).map(|fleet| fleet.government.clone())).collect();
+        for id in ids {
+            let f = &self.navy.fleets[id];
+            let owner = f.government.clone();
+            let slot = owner.bytes().fold(0u64, |hash, byte|
+                hash.wrapping_mul(131).wrapping_add(u64::from(byte))) % 7;
+            if day.rem_euclid(7) as u64 != slot || committed.contains(&owner) || self.player_directs(&owner)
+                || f.voyage.is_some() || f.repairing || f.embarked_army.is_some() || f.blockade_target.is_some()
+                || f.integrity_bp < 3500 || f.readiness_bp < 2000 || f.ships.combat_power() == 0
+            { continue; }
+            let NavalStation::Port(port_id) = &f.station else { continue };
+            if &f.home_port_id != port_id || self.port_owner(port_id).as_deref() != Some(owner.as_str())
+                || !self.naval_harbour_access(&owner, port_id) { continue; }
+            let Some(opponent) = self.declared_opponent(&owner).map(str::to_owned) else { continue };
+            let Some(port) = c.ports.get(port_id) else { continue };
+            let net = self.transport.network();
+            let controller = |place: &str| self.administrative_opening.station_district(net, place)
+                .and_then(|district| self.supply_controller(district));
+            let mut options = Vec::new();
+            // Only adjacent registered in-game services are considered, from
+            // their live booked traffic and current port controller.
+            for route in c.routes.values().filter(|r| r.from_port_id == *port_id || r.to_port_id == *port_id) {
+                if !self.naval_segment_open(&owner, &route.id) || !net.availability(&route.id)
+                    .is_some_and(|access| access.open && access.capacity_units > 0) { continue; }
+                let mut own_trade = false;
+                let mut opposing_trade = false;
+                for leg in self.transport.reserved_legs(&route.id).filter(|leg| leg.moving
+                    && matches!(leg.traffic, Traffic::Trade | Traffic::PlayerFreight))
+                {
+                    let Some(plan) = self.transport.plan(leg.id) else { continue };
+                    for party in [controller(plan.naval_origin()), controller(&plan.route().to)].into_iter().flatten() {
+                        own_trade |= party == owner;
+                        opposing_trade |= party == opponent;
+                    }
+                }
+                let duty = if own_trade && f.ships.escorts > 0 { HarbourDuty::EscortCommerce }
+                    else if opposing_trade && !own_trade { HarbourDuty::RestrictCommerce }
+                    else { HarbourDuty::Patrol };
+                if let Some(zone) = route.sea_zones.iter().find(|zone| self.naval_zone_open(zone)) {
+                    options.push((std::cmp::Reverse(duty), route.id.as_str(), zone.as_str()));
+                }
+            }
+            options.sort_unstable();
+            let chosen = options.into_iter().find_map(|(std::cmp::Reverse(duty), route, zone)| {
+                let station = NavalStation::Sea { route_id: route.into(), zone: zone.into() };
+                let outbound = self.fleet_voyage(id, station.clone()).ok()?;
+                let home = self.fleet_voyage_from(id, &station, NavalStation::Port(port.id.clone())).ok()?;
+                if outbound.route_ids.iter().chain(&home.route_ids).any(|id| !c.routes.contains_key(id)) {
+                    return None; // A native voyage must use registered sea-route references.
+                }
+                let need = Self::voyage_coal(f, &outbound).ok()?.checked_add(Self::voyage_coal(f, &home).ok()?)?
+                    .checked_add(f.daily_coal_milli())?;
+                let return_day = outbound.arrival_day.checked_add(1)?;
+                Some((duty, route, zone, need, return_day))
+            });
+            let Some((duty, route, zone, need, return_day)) = chosen else { continue };
+            if !self.funded_patrol_coaling(&owner, id, port, need)? { continue; }
+            self.begin_naval_deployment(&owner, id, route, zone)?;
+            if duty == HarbourDuty::RestrictCommerce {
+                // This order does not itself close a lane: the existing
+                // physical-access calculation checks arrival and control.
+                self.navy.fleets.get_mut(id).unwrap().blockade_target = Some(opponent.clone());
+            }
+            self.navy.ai_patrols.insert(id.clone(), AiNavalPatrol { opponent, return_day });
+            committed.insert(owner);
+        }
+        Ok(())
+    }
+
+    fn review_ai_naval_returns(&mut self, day: i64) -> io::Result<()> {
+        let c = catalogue()?;
+        let ids: Vec<_> = self.navy.ai_patrols.keys().cloned().collect();
+        for id in ids {
+            let Some(f) = self.navy.fleets.get(&id) else {
+                self.navy.ai_patrols.remove(&id);
+                continue;
+            };
+            let order = &self.navy.ai_patrols[&id];
+            let owner = f.government.clone();
+            if self.player_directs(&owner) || (f.voyage.is_none() && matches!(f.station, NavalStation::Port(_))) {
+                self.navy.ai_patrols.remove(&id);
+                continue;
+            }
+            if day < order.return_day && self.naval_war(&owner, &order.opponent) && f.integrity_bp >= 3500 {
+                continue;
+            }
+            // An in-progress outbound voyage still has to reach its recorded
+            // end. If access changed, keep the fleet at sea unless it can pay
+            // the fuel for a physical return to an authorized berth.
+            self.navy.fleets.get_mut(&id).unwrap().blockade_target = None;
+            let f = &self.navy.fleets[&id];
+            let NavalStation::Sea { route_id, .. } = &f.station else { continue };
+            if f.voyage.is_some() || f.embarked_army.is_some() || !self.diplomatic_actor(&owner) { continue; }
+            let endpoints = c.routes.get(route_id).into_iter().flat_map(|r| [&r.from_port_id, &r.to_port_id]);
+            let port = std::iter::once(&f.home_port_id).chain(endpoints).find(|port|
+                self.naval_harbour_access(&owner, port) && self.fleet_voyage(&id, NavalStation::Port((*port).to_string()))
+                    .is_ok_and(|voyage| voyage.route_ids.iter().all(|id| c.routes.contains_key(id))
+                        && self.check_fleet_voyage_fuel(&id, &voyage).is_ok())).cloned();
+            if let Some(port) = port { self.begin_naval_docking(&owner, &id, &port)?; }
+        }
+        Ok(())
+    }
+
     pub(in crate::formal_bootstrap) fn advance_navy_day(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
         if self.navy.last_day == Some(day) {
@@ -428,6 +593,7 @@ impl InitialWorld {
                 }
             }
         }
+        self.review_ai_naval_returns(day)?;
         // Simultaneous damage from snapshots avoids fleet-ID initiative advantages.
         let mut damage = BTreeMap::<String, u16>::new();
         for (i, a) in ids.iter().enumerate() {
@@ -466,7 +632,7 @@ impl InitialWorld {
         for id in &ids {
             let f = &self.navy.fleets[id];
             let owner = f.government.clone();
-            if f.voyage.is_none()
+            if !self.navy.ai_patrols.contains_key(id) && f.voyage.is_none()
                 && f.embarked_army.is_none()
                 && matches!(f.station, NavalStation::Sea { .. })
                 && (f.integrity_bp < 3500 || f.fuel_milli < f.daily_coal_milli() * 5)
@@ -533,6 +699,7 @@ impl InitialWorld {
                 self.navy.shipyards.get_mut(&id).unwrap().completed = true;
             }
         }
+        self.review_ai_naval_departures(day, &ids)?;
         self.navy.last_day = Some(day);
         self.refresh_naval_access()?;
         self.advance_landings()?;
