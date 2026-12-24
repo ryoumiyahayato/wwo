@@ -203,7 +203,7 @@ impl InitialWorld {
         let mut policies = BTreeMap::new();
         let mut districts = BTreeMap::new();
         let mut equity = BTreeMap::<String, EnterpriseEquity>::new();
-        let mut transfers = self.auctions().sales().peekable();
+        let mut transfers = self.auctions().equity_transfers().into_iter().peekable();
         let mut workshop_ids = BTreeSet::new();
         let mut presses = BTreeSet::new();
         let mut covert = BTreeMap::<String, BTreeSet<String>>::new();
@@ -304,9 +304,9 @@ impl InitialWorld {
                     CharacterAction::Invest { offer } => {
                         let o = &b.offers[offer];
                         if o.accepted_action != Some(id) { return Err(invalid("investment offer is not settled")); }
-                        while transfers.peek().is_some_and(|(_,c)| c.resolved_day.unwrap()*MINUTES_PER_DAY <= minute) {
-                            let (lot,case)=transfers.next().unwrap();
-                            equity.insert(case.organization.clone(),lot.sale.as_ref().unwrap().equity());
+                        while transfers.peek().is_some_and(|(_,s)| s.day*MINUTES_PER_DAY <= minute) {
+                            let (org,sale)=transfers.next().unwrap();
+                            equity.insert(org.to_owned(),sale.equity());
                         }
                         if !equity.contains_key(&o.organization) && (!self.organization(&o.organization).and_then(|org| org.principal())
                             .is_some_and(|p| self.estates.entitled_at(p, &o.seller, o.minute))
@@ -363,8 +363,8 @@ impl InitialWorld {
         for p in people.values_mut() { p.exposure = p.exposure.saturating_sub(recovery); }
         // Successful investments remain in action history, but a later funded
         // insolvency resolution extinguishes the former owners' current rights.
-        for (lot,case) in transfers {
-            equity.insert(case.organization.clone(),lot.sale.as_ref().unwrap().equity());
+        for (org,sale) in transfers {
+            equity.insert(org.to_owned(),sale.equity());
         }
         equity.retain(|id, _| !self.finance.private_credit.sites().any(|s|
             s.organization == *id && s.original_equity_extinguished));

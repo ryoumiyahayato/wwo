@@ -616,9 +616,9 @@ impl Enterprises {
                 let plant = self.lines.get(firm).map(|line| &line.plant).or(plant);
                 // Before the first shift only paid inventory sales reduce opening lots.
                 let cleared = auctions.last_sale(firm).is_some() && plant.is_some_and(|p| stock.iter().all(|(g,q)| {
-                    let sold: i128 = auctions.sales().filter(|(l,_)| l.firm == *firm)
+                    let sold: i128 = auctions.historical_inventory(firm,g) + auctions.sales().filter(|(l,_)| l.firm == *firm)
                         .map(|(l,_)| i128::from(l.inventory.get(g).copied().unwrap_or(0))
-                            - i128::from(l.prepaid.get(g).copied().unwrap_or(0))).sum();
+                            - i128::from(l.prepaid.get(g).copied().unwrap_or(0))).sum::<i128>();
                     i128::from(*q) + sold == i128::from(p.remaining_material_milli(g))
                 }));
                 if !rows.contains_key(firm) && !cleared || plant.is_none_or(|p| stock.len() != p.opening_stock_milli.len()

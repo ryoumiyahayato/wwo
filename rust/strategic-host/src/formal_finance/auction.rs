@@ -147,9 +147,13 @@ pub struct AuctionBook {
     pending: BTreeMap<String, BTreeMap<String, Claim>>,
     pub(crate) active: BTreeMap<String, Lot>,
     pub(crate) sold: Vec<(Lot, BankruptcyCase)>,
-    // Last transfer by physical site. Indices refer to immutable sale history.
+    #[serde(default)]
+    archive: archive::Archive,
+    // Current title index inside the recent journal; older titles live in archive.
     owners: BTreeMap<String, usize>,
 }
+#[path = "auction_archive.rs"]
+mod archive;
 impl AuctionBook {
     pub fn listings(&self) -> impl Iterator<Item = (&String, &Lot)> {
         self.active.iter()
@@ -161,7 +165,7 @@ impl AuctionBook {
         self.active
             .values()
             .chain(self.sold.iter().map(|(lot, _)| lot))
-            .flat_map(|l| l.claims.iter())
+            .flat_map(|l| l.claims.iter()).chain(self.archive.losses.iter().map(|(id,(_,c))|(id,c)))
     }
     pub fn supplier_loss(&self, owner: &str) -> i128 {
         self.claims()
@@ -175,7 +179,7 @@ impl AuctionBook {
             .map(|(id, c)| (id.as_str(), c.creditor.as_str(), c.written_off))
     }
     pub(crate) fn last_sale(&self, firm: &str) -> Option<&Lot> {
-        self.owners.get(firm).and_then(|&i| self.sold.get(i)).map(|(l, _)| l)
+        self.owners.get(firm).and_then(|&i| self.sold.get(i)).map(|(l, _)| l).or_else(||self.archive.titles.get(firm).map(|(_,l)|l))
     }
     pub(crate) fn state_owned(&self, firm: &str) -> bool {
         self.last_sale(firm).is_some_and(|l| l.sale.as_ref().unwrap().public)
@@ -190,10 +194,10 @@ impl AuctionBook {
         capacity - (elapsed * loss / 10_000 - (elapsed - 1) * loss / 10_000)
     }
     pub(super) fn archived(&self, id: &str) -> bool {
-        self.sold.iter().any(|(_, c)| c.organization == id)
+        self.archive.sites.contains_key(id) || self.sold.iter().any(|(_, c)| c.organization == id)
     }
     pub(super) fn archived_loan(&self, id: &str) -> bool {
-        self.sold.iter().any(|(l, _)| l.loans.contains(id))
+        self.archive.loans.contains_key(id) || self.sold.iter().any(|(l, _)| l.loans.contains(id))
     }
 }
 
@@ -232,6 +236,7 @@ impl InitialWorld {
                 .is_none_or(|a| a.account_id == plant.account())
             || self.auctions().pending.values().any(|b| b.contains_key(id))
             || self.auctions().claims().any(|(key, _)| key == id)
+            || self.auctions().archive.spent_claims.contains(id)
             || self.ledger.payment_minute(&format!("mature_bill:{id}")).is_some()
             || match kind {
                 ClaimKind::Tax => self
@@ -734,7 +739,7 @@ impl InitialWorld {
         }
         book.owners.insert(firm, book.sold.len());
         book.sold.push((book.active.remove(org).unwrap(), case));
-        Ok(())
+        self.trim_auction_reports()
     }
 }
 
@@ -759,7 +764,10 @@ impl InitialWorld {
         }
         let mut index = BTreeMap::new();
         let mut keys = BTreeSet::new();
-        let mut losses = BTreeMap::new();
+
+        keys.extend(book.archive.spent_claims.iter().chain(book.archive.losses.keys()));
+        let mut losses:BTreeMap<_,_> = book.archive.losses.iter().filter(|(key,_)|key.starts_with("work:"))
+            .map(|(key,(_,c))|(key.as_str(),c.written_off)).collect();
         if book.laws.keys().any(|p| !self.macro_economy.markets().contains_key(p)) {
             return Err(fail());
         }
@@ -857,8 +865,8 @@ impl InitialWorld {
                 return Err(fail());
             }
         }
-        let mut loan_ids = BTreeSet::new();
-        let mut condition = BTreeMap::new();
+        let mut loan_ids:BTreeSet<_> = book.archive.loans.keys().collect();
+        let mut condition:BTreeMap<_,_> = book.archive.sites.iter().map(|(org,s)|(org,s.condition)).collect();
         for (lot, case) in book
             .sold
             .iter()

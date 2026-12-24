@@ -13,6 +13,8 @@ impl InitialWorld {
         let credit = &self.finance.private_credit;
         let id = &bank.organization;
         credit.sea_bills.add_receipts(id, sheet);
+        credit.clearing_archive.add_sheet(&bank.account,sheet);
+        self.auctions().bank_auction_carry(&bank.account,sheet);
         sheet.remittance_fees += self.ledger.settled_family_bank_fees(&bank.account);
         sheet.other_settlements_net -= self.ledger.settled_factory_bank_premiums(&bank.account);
         let balance = bank.balance(&self.ledger).ok_or_else(|| invalid("bank account missing"))?;
@@ -134,8 +136,10 @@ impl InitialWorld {
             return Err(invalid("external private finance orders differ from their receipts"));
         }
         self.validate_institution_clearing()?;
+        self.validate_auction_archive()?;
         self.validate_sea_bills()?;
         for flow in credit.flows.values() {
+            if !self.auctions().pin_auction_flow(&flow.id) { continue; } // Signed archive columns checked by validate_auctions.
             if flow.external_order && (!flow.id.starts_with("private_credit:external:")
                 || !matches!(flow.kind.as_str(), "bank_capital" | "bank_deposit" | "bank_rescue")) {
                 return Err(invalid("invalid external private finance order receipt"));
@@ -169,7 +173,7 @@ impl InitialWorld {
                 return Err(invalid("invalid saved commercial bank"));
             }
             let cash = bank.balance(&self.ledger).ok_or_else(|| invalid("bank account missing"))?;
-            let inflow = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.to == bank.account && f.kind == kind).map(|f| i128::from(f.amount)).sum() };
+            let inflow = |kind: &str| -> i128 { credit.clearing_archive.incoming(&bank.account,kind) + credit.flows.values().filter(|f| f.to == bank.account && f.kind == kind).map(|f| i128::from(f.amount)).sum::<i128>() };
             let outflow = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.from == bank.account && f.kind == kind).map(|f| i128::from(f.amount)).sum() };
             let loss: i128 = credit.loans.values().filter(|l| l.order.lender == *id).map(|l| i128::from(l.written_off))
                 .chain(credit.retrofit_loans().filter(|l| l.lender == *id).map(|l| i128::from(l.written_off()))).sum();
@@ -312,7 +316,7 @@ impl InitialWorld {
             for good in materials {
                 let bought: i64 = investments.iter().filter(|i| !i.expansion && i.commodity == *good).map(|i| i.quantity_milli).sum();
                 let used: i64 = credit.production.iter().filter(|p| p.organization == *id).map(|p| p.prepaid_used.get(good).copied().unwrap_or(0)).sum();
-                let used = used + self.auctions().sold.iter().filter(|(_,c)| c.organization==*id)
+                let used = used + self.auctions().historical_prepaid(id,good) + self.auctions().sold.iter().filter(|(_,c)| c.organization==*id)
                     .map(|(l,_)|l.prepaid.get(good).copied().unwrap_or_default()).sum::<i64>();
                 let prepaid = site.prepaid_materials_milli.get(good).copied().unwrap_or(0);
                 let sold = site.disposed_materials_milli.get(good).copied().unwrap_or(0);

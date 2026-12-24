@@ -717,6 +717,8 @@ impl WorldBootstrap {
             // Legacy slots have no observations before the restored time.
             world.sync_market_quotes();
         }
+        world.finance.private_credit.migrate_clearing_history()?;
+        world.trim_auction_reports()?;
         Ok(world)
     }
 }
