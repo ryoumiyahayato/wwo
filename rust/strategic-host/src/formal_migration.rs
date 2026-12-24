@@ -233,8 +233,19 @@ pub struct BackgroundMigration<'a> {
 impl InitialWorld {
     pub(super) fn reserved_migration_cash(&self, market: &str) -> [f64; 5] {
         let mut reserved = self.inflight_savings(market);
-        for claim in self.migration.landed_savings.get(market).into_iter().flat_map(|r| r.values()) {
-            for (n, due) in reserved.iter_mut().zip(claim.amounts) { *n += due as f64; }
+        if let Some(claims) = self.migration.landed_savings.get(market) {
+            let mut due = [0_i128; 5];
+            for claim in claims.values() {
+                for (sum, amount) in due.iter_mut().zip(claim.amounts) { *sum += i128::from(amount); }
+            }
+            for (c, amount) in due.into_iter().enumerate().filter(|(_, v)| *v > 0) {
+                // Checkout mirrors real wallets but floors its copy at the
+                // reserved amount. An unfunded IOU must not raise that floor.
+                let free = self.ledger.default_account(&format!("cohort:producers:{market}:{c}"))
+                    .map_or(0, |a| a.available);
+                let room = free.saturating_sub(reserved[c].ceil() as i64).max(0);
+                reserved[c] += amount.min(i128::from(room)) as f64;
+            }
         }
         reserved
     }
