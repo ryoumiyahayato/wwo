@@ -37,10 +37,23 @@ pub(super) struct MigrationState {
     #[serde(skip)]
     pub(super) revision: u64,
     pending: BTreeMap<String, Migration>,
+    // Current unposted principal per pair of household markets, not passenger
+    // history. Further arrivals for the same pair add to these five balances.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    landed_savings: BTreeMap<String, BTreeMap<String, LandedSavings>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     family_links: BTreeMap<String, BTreeMap<String, remittances::FamilyLink>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     community_pressure: BTreeMap<String, CommunityPressure>,
+}
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+struct LandedSavings {
+    booking: u64, // first paid ticket still backing this outstanding route balance
+    carrier: String,
+    amounts: [i64; 5],
+    last_attempt_day: i64,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -219,6 +232,14 @@ pub struct BackgroundMigration<'a> {
 
 impl InitialWorld {
     pub(super) fn reserved_migration_cash(&self, market: &str) -> [f64; 5] {
+        let mut reserved = self.inflight_savings(market);
+        for claim in self.migration.landed_savings.get(market).into_iter().flat_map(|r| r.values()) {
+            for (n, due) in reserved.iter_mut().zip(claim.amounts) { *n += due as f64; }
+        }
+        reserved
+    }
+
+    fn inflight_savings(&self, market: &str) -> [f64; 5] {
         let mut reserved = [0.; 5];
         for funds in self.migration.pending.values().filter_map(|row| row.funds.as_ref())
             .filter(|funds| funds.source_market == market)
@@ -328,6 +349,8 @@ impl InitialWorld {
 
     pub(super) fn active_population_ticket_references(&self) -> impl Iterator<Item=String> + '_ {
         self.migration.pending.values().filter_map(|r| r.ticket.as_ref()).map(PopulationTicket::reference)
+            .chain(self.migration.landed_savings.values().flat_map(|rows| rows.values())
+                .map(|r| format!("transport:{}", r.booking)))
     }
 
     /// Freeze each share at departure, but keep ownership in the source account
@@ -349,8 +372,26 @@ impl InitialWorld {
                     self.macro_economy.local.get(id).is_none_or(|node| node.class_accounts.is_none()))
             { return Err(invalid("迁移现金与人口市场不符。")); }
         }
+        let mut used: BTreeSet<_> = self.migration.pending.values().filter_map(|r| r.ticket.as_ref().map(|t| t.booking)).collect();
+        for (source, rows) in &self.migration.landed_savings {
+            if rows.is_empty() { return Err(invalid("迁移结余来源为空。")); }
+            for (dest, claim) in rows {
+                if source == dest || claim.booking == 0 || !used.insert(claim.booking)
+                    || !(0..=self.clock.current_day()).contains(&claim.last_attempt_day)
+                    || claim.amounts == [0; 5] || claim.amounts.iter().any(|n| !(0..=crate::formal_ledger::MAX_AMOUNT).contains(n))
+                    || !self.ledger.has_payment_batch(&format!("population-ticket:{}",claim.booking))
+                    || !(0..5).any(|c| self.ledger.posted_amount(&format!("population-ticket:{}:{c}",claim.booking),
+                        &household_account(source,c), &claim.carrier, "transport_fare", &format!("transport:{}",claim.booking))
+                        .is_some_and(|n| n > 0))
+                    || self.ledger.has_payment_batch(&format!("cohort-migration:{}",claim.booking))
+                    || [source,dest].iter().any(|id| self.macro_economy.local.get(*id).is_none_or(|n| n.class_accounts.is_none()))
+                { return Err(invalid("到站家庭储蓄凭据无效。")); }
+            }
+        }
         for (market, node) in &self.macro_economy.local {
-            let reserved = self.reserved_migration_cash(market);
+            // An unpaid landed claim is not an assertion that cash is already
+            // available. Only legacy/in-transit manifests require this backing.
+            let reserved = self.inflight_savings(market);
             for (c, amount) in reserved.into_iter().enumerate() {
                 let cash = node.class_accounts.as_ref().map_or(0., |accounts| accounts[c].cash);
                 if !amount.is_finite() || amount > cash + cash.max(1.) * f64::EPSILON * 8. {
@@ -538,7 +579,83 @@ impl InitialWorld {
         Ok(())
     }
 
+    fn arrival_cash_mirrors(&self, source: &str, dest: &str, cash: [f64;5], ledger_backed: bool, minute: i64)
+        -> io::Result<Option<([[f64;5];2], [f64;2])>> {
+        let from = self.macro_economy.local.get(source)
+            .ok_or_else(|| invalid("迁移源市场缺失。"))?;
+        let to = self.macro_economy.local.get(dest)
+            .ok_or_else(|| invalid("迁移目的市场缺失。"))?;
+        let before = [from.class_accounts.ok_or_else(|| invalid("迁移源账户缺失。"))?.map(|a| a.cash),
+            to.class_accounts.ok_or_else(|| invalid("迁移目的账户缺失。"))?.map(|a| a.cash)];
+        if before.iter().flatten().chain([&from.household_cash, &to.household_cash])
+            .any(|&n| !n.is_finite() || n < 0.) {
+            return Err(invalid("迁移家庭账户余额无效。"));
+        }
+        // A completed trip is a population fact, not a successful savings
+        // transfer. Prepare both mirrors without writing. If the reservation
+        // cannot settle, leave the savings with their original households.
+        let mut cash_mirrors = (|| {
+            if source == dest || cash == [0.; 5] { return None; }
+            let mut after = before;
+            let mut residue = 0.;
+            for (c, &reserved) in cash.iter().enumerate() {
+                if reserved > before[0][c] + before[0][c].max(1.) * f64::EPSILON * 8.
+                    || below_cash_resolution(reserved, before[0][c], before[1][c]) {
+                    return None;
+                }
+                let (debit, credit, tail) = represented_migration_cash(before[0][c], before[1][c], reserved)?;
+                after[0][c] = debit;
+                after[1][c] = credit;
+                residue += tail;
+            }
+            let totals = after.map(|class| class.iter().sum());
+            for (i, node) in [from, to].into_iter().enumerate() {
+                residue += household_transfer_residue(node.household_cash, totals[i], before[i], after[i])?;
+            }
+            // Integer cash must mirror the centime batch exactly. Retain
+            // the existing strictly sub-centime tolerance for legacy saves.
+            (residue < 1. && (!ledger_backed || residue == 0.)).then_some((after, totals))
+        })();
+        let amounts = cash.map(|n| n as i64);
+        if ledger_backed && cash_mirrors.is_some() {
+            let origin = self.ledger.household_wallets(source, minute)?;
+            let destination = self.ledger.household_wallets(dest, minute)?;
+            if (0..5).any(|c| amounts[c] > origin[c].available
+                || amounts[c] > crate::formal_ledger::MAX_AMOUNT - destination[c].cash) {
+                cash_mirrors = None;
+            }
+        }
+        Ok(cash_mirrors)
+    }
+
+    fn retry_landed_savings(&mut self, minute: i64) -> io::Result<()> {
+        if self.migration.landed_savings.is_empty() || minute % MINUTES_PER_DAY != 0 { return Ok(()); }
+        let day = minute / MINUTES_PER_DAY;
+        let due: Vec<_> = self.migration.landed_savings.iter().flat_map(|(source,rows)| rows.iter()
+            .filter(move |(_,r)| r.last_attempt_day < day)
+            .map(move |(dest,r)| (source.clone(), dest.clone(), r.booking, r.amounts))).collect();
+        for (source,dest,booking,amounts) in due {
+            let mirrors = self.arrival_cash_mirrors(&source,&dest,amounts.map(|n| n as f64),true,minute)?;
+            let rows = self.migration.landed_savings.get_mut(&source).expect("outstanding source");
+            let Some((after,totals)) = mirrors else {
+                rows.get_mut(&dest).expect("outstanding destination").last_attempt_day = day;
+                continue;
+            };
+            self.ledger.move_household_savings(&source,&dest,booking,minute,amounts)?;
+            for ((market,classes),total) in [&source,&dest].into_iter().zip(after).zip(totals) {
+                let node = self.macro_economy.local.get_mut(market).unwrap();
+                for (a,cash) in node.class_accounts.as_mut().unwrap().iter_mut().zip(classes) { a.cash = cash; }
+                node.household_cash = total;
+            }
+            rows.remove(&dest);
+            if rows.is_empty() { self.migration.landed_savings.remove(&source); }
+            self.migration.revision += 1;
+        }
+        Ok(())
+    }
+
     pub(super) fn settle_background_migrations(&mut self, minute: i64) -> io::Result<()> {
+        self.retry_landed_savings(minute)?;
         let completed: Vec<_> = self.migration.pending.iter().filter_map(|(source, row)| {
             self.transport.completed(row.reservation).map(|_| source.clone())
         }).collect();
@@ -548,50 +665,22 @@ impl InitialWorld {
             if !funds.valid(row.members) {
                 return Err(invalid("迁移现金记录无效。"));
             }
-            let from = self.macro_economy.local.get(&funds.source_market)
-                .ok_or_else(|| invalid("迁移源市场缺失。"))?;
-            let to = self.macro_economy.local.get(&funds.destination_market)
-                .ok_or_else(|| invalid("迁移目的市场缺失。"))?;
-            let before = [from.class_accounts.ok_or_else(|| invalid("迁移源账户缺失。"))?.map(|a| a.cash),
-                to.class_accounts.ok_or_else(|| invalid("迁移目的账户缺失。"))?.map(|a| a.cash)];
-            if before.iter().flatten().chain([&from.household_cash, &to.household_cash])
-                .any(|&n| !n.is_finite() || n < 0.) {
-                return Err(invalid("迁移家庭账户余额无效。"));
-            }
-            // A completed trip is a population fact, not a successful savings
-            // transfer. Prepare both mirrors without writing. If the reservation
-            // cannot settle, leave the savings with their original households.
-            let mut cash_mirrors = (|| {
-                if funds.source_market == funds.destination_market || funds.cash == [0.; 5] { return None; }
-                let mut after = before;
-                let mut residue = 0.;
-                for (c, &reserved) in funds.cash.iter().enumerate() {
-                    if reserved > before[0][c] + before[0][c].max(1.) * f64::EPSILON * 8.
-                        || below_cash_resolution(reserved, before[0][c], before[1][c]) {
-                        return None;
-                    }
-                    let (debit, credit, tail) = represented_migration_cash(before[0][c], before[1][c], reserved)?;
-                    after[0][c] = debit;
-                    after[1][c] = credit;
-                    residue += tail;
-                }
-                let totals = after.map(|class| class.iter().sum());
-                for (i, node) in [from, to].into_iter().enumerate() {
-                    residue += household_transfer_residue(node.household_cash, totals[i], before[i], after[i])?;
-                }
-                // Integer cash must mirror the centime batch exactly. Retain
-                // the existing strictly sub-centime tolerance for legacy saves.
-                (residue < 1. && (!funds.ledger_backed || residue == 0.)).then_some((after, totals))
-            })();
+            let cash_mirrors = self.arrival_cash_mirrors(&funds.source_market, &funds.destination_market, funds.cash, funds.ledger_backed, minute)?;
             let amounts = funds.cash.map(|n| n as i64);
-            if funds.ledger_backed && cash_mirrors.is_some() {
-                let origin = self.ledger.household_wallets(&funds.source_market, minute)?;
-                let destination = self.ledger.household_wallets(&funds.destination_market, minute)?;
-                if (0..5).any(|c| amounts[c] > origin[c].available
-                    || amounts[c] > crate::formal_ledger::MAX_AMOUNT - destination[c].cash) {
-                    cash_mirrors = None;
-                }
-            }
+            // A pre-ledger fractional slot has no posted integer entitlement.
+            // Keep Y1's original source balance rather than inventing a debt.
+            let deferred = row.ticket.as_ref().filter(|_| funds.ledger_backed && cash_mirrors.is_none() && amounts != [0;5])
+                .map(|ticket| -> io::Result<_> {
+                    let mut claim = self.migration.landed_savings.get(&funds.source_market)
+                        .and_then(|rows| rows.get(&funds.destination_market)).cloned().unwrap_or(LandedSavings {
+                            booking: ticket.booking, carrier: ticket.carrier.clone(), amounts: [0;5], last_attempt_day: minute / MINUTES_PER_DAY,
+                        });
+                    for (due, add) in claim.amounts.iter_mut().zip(amounts) {
+                        *due = due.checked_add(add).filter(|&n| n <= crate::formal_ledger::MAX_AMOUNT)
+                            .ok_or_else(|| invalid("到站家庭储蓄超过余额上限。"))?;
+                    }
+                    Ok(claim)
+                }).transpose()?;
             // The paid ticket already contains the five passenger classes.
             // Move trained members only from the salaried subgroup; clerks
             // are not automatically engineers. Keep the independent reading
@@ -660,6 +749,10 @@ impl InitialWorld {
             self.transport.finish(row.reservation);
             self.migration.revision += 1;
             self.migration.pending.remove(&source);
+            if let Some(claim) = deferred {
+                self.migration.landed_savings.entry(funds.source_market.clone()).or_default()
+                    .insert(funds.destination_market.clone(), claim);
+            }
             if let Some((origin, destination)) = family_stations.filter(|_| funds.ledger_backed) {
                 self.record_family_arrival(&funds, origin, destination, minute);
             }
