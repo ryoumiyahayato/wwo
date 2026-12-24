@@ -274,6 +274,7 @@ struct Need {
 
 #[derive(Default)]
 struct Needs {
+    world_has_checkout: bool,
     checkout_hour: Option<i64>,
     quote_minute: Option<i64>,
     rows: Vec<Need>,
@@ -331,7 +332,7 @@ impl Needs {
             classes.push(Group { name: name.into(), count: needs.unclassified_residents, unknown: false });
             by_class.insert(name.into(), build(&needs.unclassified_needs));
         }
-        Self { rows: build(&needs.needs), classes, by_class, checkout_hour: needs.last_checkout_hour, quote_minute }
+        Self { rows: build(&needs.needs), classes, by_class, world_has_checkout: market.last_settlement_hour() > 0, checkout_hour: needs.last_checkout_hour, quote_minute }
     }
 }
 

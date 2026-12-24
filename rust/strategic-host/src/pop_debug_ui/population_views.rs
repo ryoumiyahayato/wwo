@@ -67,7 +67,7 @@ fn need_columns([x,y,w,_]: [f32;4], details: bool) -> [[f32;4];6] {
     if details {
         std::array::from_fn(|i| column(DETAIL_WIDTHS[..i].iter().sum(),DETAIL_WIDTHS[i]))
     } else {
-        [column(0.,0.20),[0.;4],[0.;4],column(0.38,0.18),column(0.20,0.18),column(0.56,0.44)]
+        [column(0.,0.18),[0.;4],column(0.18,0.23),column(0.41,0.18),column(0.59,0.18),column(0.77,0.23)]
     }
 }
 
@@ -301,7 +301,8 @@ impl Panel {
             rows.sort_by(|a,b| self.need_order.compare(a,b));
         }
         let stamp = self.needs.checkout_hour.map_or_else(
-            || ui.word(("暂无可归属的日结记录","No attributable checkout")).to_owned(),
+            || if self.needs.world_has_checkout { ui.word(("本范围暂无可归属日结","No checkout for this scope")) }
+                else { ui.word(("尚无已完成日结","No completed checkout yet")) }.to_owned(),
             |hour| format!("{}  {}", ui.word(("最近日结","Last checkout")), sample_time(hour*MINUTES_PER_HOUR)));
         ui.market_note(&stamp,[x,y+62.,w*0.52,21.],theme.muted);
         for (i,(label,color)) in [(("已满足","Fulfilled"),TEAL),(("缺口","Shortfall"),ALERT)].into_iter().enumerate() {
@@ -314,9 +315,9 @@ impl Panel {
         let [item,per,total,demand,used,rate] = need_columns(area,self.details_open);
         let unit = common_unit.filter(|u| !u.is_empty());
         let header_unit = match unit {
-            Some("吨") => ui.word(("吨/日","t/d")).to_owned(),
-            Some(other) => format!("{other}{}",ui.word(("/日","/d"))),
-            None => ui.word(("单位/日","unit/d")).to_owned(),
+            Some("吨") => format!(" ({})",ui.word(("吨/日","t/d"))),
+            Some(other) => format!(" ({other}{})",ui.word(("/日","/d"))),
+            None => String::new(),
         };
         let number_width = demand[2]-9.-if unit.is_some() { 0. } else { skin.width(" 吨",0) };
         let decimals = [("888,888.888",3),("888,888.88",2),("888,888.8",1)]
@@ -325,14 +326,13 @@ impl Panel {
         ui.market_note(ui.word(("商品或服务","Item")),[x+5.,top+3.,item[2]-8.,20.],theme.muted);
         if self.details_open {
             let per_title = ui.word(("人均需求","Per person"));
-            let total_title = ui.word(("总需求","Total need"));
             need_number(ui,per_title,per,top+3.,theme.muted);
-            need_number(ui,total_title,total,top+3.,theme.muted);
         }
-        let used_title = format!("{} ({header_unit})",ui.word(("实际消费","Used")));
+        need_number(ui,ui.word(("理论篮子总量","Basket total")),total,top+3.,theme.muted);
+        let used_title = format!("{}{header_unit}",ui.word(("实际消费","Used")));
         need_number(ui,&used_title,used,top+3.,theme.muted);
         let by_demand = self.need_order == NeedOrder::Demand;
-        let demand_title = format!("{} ({header_unit}){}",ui.word(("日结需求","Demand")),if by_demand { " ↓" } else { "" });
+        let demand_title = format!("{}{header_unit}{}",ui.word(("日结需求","Demand")),if by_demand { " ↓" } else { "" });
         let rate_label = match self.need_order {
             NeedOrder::LeastMet => ("满足率 ↑","Fulfilled ↑"),
             NeedOrder::MostMet => ("满足率 ↓","Fulfilled ↓"),
@@ -359,8 +359,11 @@ impl Panel {
         for (i,need) in rows.iter().skip(first).take(visible).enumerate() {
             let yy = body[1]+step*i as f32;
             let ty = yy+(step-19.)*0.5;
-            let short = need.gap().is_some_and(|v| v > 0.);
-            let ink = if short { ALERT } else { theme.ivory };
+            let level = need.checkout.and_then(|c| c.fulfillment_bp).map(|bp| {
+                let bp = u32::from(bp.min(10_000));
+                std::array::from_fn(|i| ((u32::from(ALERT[i])*(10_000-bp)+u32::from(TEAL[i])*bp)/10_000) as u8)
+            });
+            let ink = level.unwrap_or(theme.ivory);
             let consumption = need.daily(skin,true,decimals,unit.is_none());
             let demand_text = need.daily(skin,false,decimals,unit.is_none());
             if self.details_open {
@@ -371,27 +374,21 @@ impl Panel {
                 ui.row(&cells,&DETAIL_WIDTHS,[x,yy,w-SCROLL_GUTTER,step],false);
             } else {
                 ui.market_note(need.title(skin),[x+5.,ty,item[2]-8.,19.],ink);
+                need_number(ui,&quantity(Some(need.quantity),&need.unit,need.period,false,skin,decimals),total,ty,theme.ivory);
                 need_number(ui,&consumption,used,ty,theme.ivory);
                 need_number(ui,&demand_text,demand,ty,theme.ivory);
                 if let Some(c) = need.checkout.filter(|c| c.fulfillment_bp.is_some() && c.daily_demand > 0.) {
-                    let span = rate[2]*0.65;
+                    let span = rate[2]*0.41;
                     let good = span*(c.actual_consumption/c.daily_demand).clamp(0.,1.) as f32;
                     let left = rate[0]+3.;
                     if good > 0. { ui.fill.rect(left,yy+7.,good,step-14.,TEAL); }
                     if span > good { ui.fill.rect(left+good,yy+7.,span-good,step-14.,ALERT); }
                     need_number(ui,&need.rate(),[left+span,0.,rate[2]-span-3.,0.],ty,theme.ivory);
                 } else {
-                    let basket = quantity(Some(need.quantity),&need.unit,need.period,false,skin,decimals);
-                    ui.market_note(&format!("{}  {basket}",ui.word(("需求","Need"))),[rate[0],ty,rate[2]-28.,19.],theme.muted);
                     need_number(ui,"—",rate,ty,theme.muted);
                 }
             }
-            if short {
-                ui.fill.rect(x,yy+1.,3.,step-3.,ALERT);
-                if self.details_open { ui.fill.rect(rate[0],yy,rate[2],step-1.,[104,49,38,255]); }
-            } else if self.details_open && need.checkout.and_then(|c| c.fulfillment_bp).is_some() {
-                ui.fill.rect(x,yy+1.,3.,step-3.,TEAL);
-            }
+            if let Some(color) = level { ui.fill.rect(x,yy+1.,3.,step-3.,color); }
             if let Some(point) = self.chart_cursor.filter(|&p| inside([x,yy,w-SCROLL_GUTTER,step],p)) {
                 ui.fill.rect(x,yy+step-2.,w-SCROLL_GUTTER,1.,theme.gold);
                 hint = Some((point,yy,need.summary(ui,self.needs.quote_minute,self.needs.checkout_hour)));
@@ -483,6 +480,8 @@ impl Need {
         } else {
             lines.push(ui.word(("均价  ·  暂无市场报价","Mean price  ·  No market quote")).into());
         }
+        lines.push(format!("{}  {}",ui.word(("理论篮子总量","Basket total")),
+            quantity(Some(self.quantity),&self.unit,self.period,false,ui.skin,3)));
         if let (Some(c), Some(gap)) = (self.checkout, self.gap()) {
             if let Some(hour) = checkout_hour {
                 lines.push(format!("{}  {}",ui.word(("居民日结","Household checkout")),sample_time(hour*MINUTES_PER_HOUR)));
@@ -490,11 +489,11 @@ impl Need {
             lines.push(format!("{}  {} {}",ui.word(("日结需求","Daily demand")),need_amount(c.daily_demand,3,true),self.unit));
             lines.push(format!("{}  {} {}",ui.word(("实际消费","Consumed")),need_amount(c.actual_consumption,3,true),self.unit));
             lines.push(format!("{}  {} {}   ·   {}  {}",ui.word(("日结缺口","Unmet daily demand")),need_amount(gap,3,true),self.unit,
-                ui.word(("满足率","Fulfilled")),self.rate()));
+                ui.word(("实耗 / 日结需求","Used / checkout demand")),self.rate()));
         } else {
-            lines.push(format!("{}  {}",ui.word(("需求","Need")),
-                quantity(Some(self.quantity),&self.unit,self.period,false,ui.skin,3)));
-            lines.push(ui.word(("缺口  ·  暂无可归属的日结记录","Shortfall  ·  No attributable checkout")).into());
+            let label = if checkout_hour.is_some() { ("本品项或所选阶层无日结明细","No receipt for this item or household group") }
+                else { ("无可归属日结，未计算满足率","Fulfillment unavailable without an attributable checkout") };
+            lines.push(ui.word(label).into());
         }
         lines
     }
@@ -509,7 +508,7 @@ impl Need {
         let amount = need_amount(value,decimals,false);
         if !show_unit { return amount; }
         let unit = if self.unit == "吨" { skin.choose("吨","t") } else { &self.unit };
-        format!("{amount} {unit}")
+        format!("{amount} {unit}{}",skin.choose("/日","/d"))
     }
 
     fn rate(&self) -> String {
