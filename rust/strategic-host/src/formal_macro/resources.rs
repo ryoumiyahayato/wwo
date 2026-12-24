@@ -321,6 +321,22 @@ pub(super) enum ResourceKey {
     SugarCrop,
 }
 
+/// January opening statement only. Refined sugar is not a primary crop.
+pub(super) struct PreviousRefinery {
+    pub sugar: usize,
+    pub coal: usize,
+    pub fuel_per_unit: f64,
+    pub other_daily_coal: f64,
+    pub claimed_coal: f64,
+}
+
+pub(super) struct PreviousLot<const N: usize> {
+    pub district: AdminId,
+    pub quantity: [f64; N],
+    pub age: f64,
+    pub to_harvest: u16,
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct Catchment {
     pub districts: Vec<Arc<DistrictSlots>>,
@@ -508,12 +524,14 @@ impl ResourceDay {
     /// cereals share one harvest crew at each site. Unlocated workers are
     /// apportioned once by land, not repeated for each district or cereal.
     pub(super) fn previous_crop<const N: usize>(&self, goods: &[(usize, f64); 4],
-        market_crops: &[(usize, f64); N], smallholder_share: f64,
-    ) -> ([(f64, f64); 4], Vec<(AdminId, [f64; N], f64)>) {
+        market_crops: &[(usize, f64); N], smallholder_share: f64, refinery: &PreviousRefinery,
+    ) -> ([(f64, f64); 4], Vec<PreviousLot<N>>) {
         let mut surplus = Vec::new();
         let mut crop = [(0., 0.); 4]; // gross units and quantity-weighted days since harvest
         let shared_land: f64 = self.slots.districts.iter().zip(&self.district_hours)
             .filter(|(_, h)| h.is_none()).map(|(s, _)| s.land.max(0.)).sum();
+        let coal_total: f64 = self.slots.by_resource.get(&ResourceKey::Commodity(refinery.coal))
+            .into_iter().flatten().map(|(_, limit)| limit.base).sum();
         for (slot, hours) in self.slots.districts.iter().zip(&self.district_hours) {
             let crew = hours.unwrap_or_else(|| if shared_land > 0. {
                 self.unlocated_hours * slot.land.max(0.) / shared_land
@@ -542,12 +560,29 @@ impl ResourceDay {
             // is available to gather market crops. Never reuse cereal hours.
             let left = (budget - required * share).max(0.) * smallholder_share.clamp(0., 1.);
             if left <= 0. || self.short_leg(slot.id).is_none() { continue; }
-            let potential = market_crops.map(crop_limit);
+            let potential = market_crops.map(|spec| {
+                if spec.0 != refinery.sugar { return crop_limit(spec); }
+                if coal_total <= 0. || !spec.1.is_finite() || spec.1 <= 0. { return 0.; }
+                // Only finished sugar from the previous crushing season. No
+                // raw cane stock, assumed fuel imports or use of January coal.
+                // Each pit's share of other users and outstanding inventory
+                // is reserved before assigning coal to the co-located boiler.
+                let coal = slot.limits.iter().find(|(i, _)| *i == refinery.coal)
+                    .map_or(0., |(_, limit)| limit.base);
+                let days = f64::from(duration);
+                let uncommitted = (coal * days - coal / coal_total *
+                    (refinery.other_daily_coal * days + refinery.claimed_coal)).max(0.);
+                (slot.sugar_crop.base * annual / super::local::SUGAR_CROP_TONNES)
+                    .min(uncommitted / refinery.fuel_per_unit)
+            });
             let required: f64 = market_crops.iter().zip(potential).filter(|(_, q)| *q > 0.)
                 .map(|((_, h), q)| h * q).sum();
             if required > 0. {
                 let share = (left / required).min(1.);
-                surplus.push((slot.id, potential.map(|q| q * share), mean_age));
+                let lat = slot.point[1];
+                let zone = if lat <= -23.5 { 0 } else if lat >= 23.5 { 2 } else { 1 };
+                surplus.push(PreviousLot { district: slot.id, quantity: potential.map(|q| q * share),
+                    age: mean_age, to_harvest: self.crop_windows[zone].days });
             }
         }
         (crop, surplus)

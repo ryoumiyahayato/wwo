@@ -2,13 +2,13 @@ use super::{households::age_share, profiles::Region, Population, PopulationStruc
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::OnceLock};
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct RecipeOutput {
     pub commodity_id: String,
     pub units: f64,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct WorkforceRecipe {
     pub recipe_id: String,
     pub inputs: Vec<RecipeOutput>,
@@ -56,6 +56,34 @@ pub fn production_recipes() -> &'static [WorkforceRecipe] {
 
 pub fn production_recipe(id: &str) -> Option<&'static WorkforceRecipe> {
     catalogue().recipes.iter().find(|row| row.recipe_id == id)
+}
+
+/// Opening processing bills use the same base method ID as the installed line.
+/// The workforce table remains the authority for unmechanized primary work.
+pub(crate) fn opening_recipes() -> &'static [WorkforceRecipe] {
+    static OPENING: OnceLock<Vec<WorkforceRecipe>> = OnceLock::new();
+    OPENING.get_or_init(|| production_recipes().iter().map(|r| {
+        let mut effective = r.clone();
+        if !r.inputs.is_empty() {
+            if let Ok(pm) = crate::tech_pm::catalog().method(&r.recipe_id) {
+                // Retain feedstock-first order: boiler substitution must never replace feedstock.
+                let rows = |old: &[RecipeOutput], bill: &BTreeMap<String, u32>| {
+                    let mut ordered: Vec<_> = old.iter().filter_map(|row| bill.get(&row.commodity_id)
+                        .map(|&q| RecipeOutput { commodity_id: row.commodity_id.clone(), units: f64::from(q) / 1000. })).collect();
+                    ordered.extend(bill.iter().filter(|(id, _)| !old.iter().any(|r| &r.commodity_id == *id))
+                        .map(|(id, &q)| RecipeOutput { commodity_id: id.clone(), units: f64::from(q) / 1000. }));
+                    ordered
+                };
+                effective.inputs = rows(&r.inputs, &pm.inputs_milli);
+                effective.outputs = rows(&r.outputs, &pm.outputs_milli);
+            }
+        }
+        effective
+    }).collect()).as_slice()
+}
+
+pub(crate) fn opening_recipe(id: &str) -> Option<&'static WorkforceRecipe> {
+    opening_recipes().iter().find(|r| r.recipe_id == id)
 }
 
 #[derive(Serialize)]

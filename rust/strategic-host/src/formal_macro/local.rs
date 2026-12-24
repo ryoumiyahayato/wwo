@@ -4,11 +4,12 @@ use super::*;
 use super::l1_split_ledger::{self as split, Kind};
 use rayon::prelude::*;
 use std::collections::BTreeSet;
-use crate::formal_population::workforce::production_recipes;
+use crate::formal_population::workforce::opening_recipes;
 use crate::formal_bootstrap::market_party::LocalPopulation;
 use crate::formal_ledger::producer_clearing::PlantInvoice;
 
 mod carryover;
+mod opening_orders;
 mod living;
 mod farming;
 mod seasonal;
@@ -586,7 +587,7 @@ pub(super) fn processes(
 ) -> io::Result<Vec<Process>> {
     let mut recipes = Vec::new();
     let mut covered = vec![false; goods.len()];
-    for r in production_recipes() {
+    for r in opening_recipes() {
         let rows =
             |items: &[crate::formal_population::workforce::RecipeOutput]| -> io::Result<Vec<_>> {
                 items
@@ -936,10 +937,11 @@ impl MacroEconomy {
         let mut linked: Vec<_> = catalog.commodities.iter().map(|g|
             tier(&g.commodity_id).is_some() || g.category == "local_service").collect();
         for process in catalog.processes.iter().rev() {
-            if linked[process.outputs[0].0] {
+            if process.outputs.iter().any(|&(i, _)| linked[i]) {
                 for &(i, _) in &process.inputs { linked[i] = true; }
             }
         }
+        let main_products: BTreeSet<_> = catalog.processes.iter().map(|p| p.outputs[0].0).collect();
         for (center, node) in &mut self.local {
             let pop = &local[center];
             if pop.people == 0. { continue; }
@@ -956,9 +958,14 @@ impl MacroEconomy {
                     } else { 0. }
                 })
             }).collect();
-            for process in catalog.processes.iter().rev() {
-                let (product, units) = process.outputs[0];
-                let batches = daily[product] / units;
+            // An opening throughput estimate is not a booked purchase. A joint batch
+            // supplies every co-product, so a subsequent supplier covers only the residual.
+            let mut supplied = vec![0.; daily.len()];
+            for process in catalog.processes.iter().rev().filter(|p| !p.inputs.is_empty()) {
+                let primary = process.outputs[0].0;
+                let batches = process.outputs.iter().filter(|&&(i, _)| i == primary || !main_products.contains(&i))
+                    .map(|&(i, q)| (daily[i] - supplied[i]).max(0.) / q).fold(0., f64::max);
+                for &(i, q) in &process.outputs { supplied[i] += batches * q; }
                 for &(input, quantity) in &process.inputs { daily[input] += batches * quantity; }
             }
             for ((good, rate), linked) in catalog.commodities.iter().zip(daily).zip(&linked) {
@@ -1244,6 +1251,7 @@ impl MacroEconomy {
 
     pub(crate) fn finish_resident_settlement(&mut self, clock: GameClock, inputs: &BTreeMap<String, LocalInputs>,
         ledger: &mut Ledger) -> io::Result<()> {
+        if self.last_settlement_hour == 0 { ledger.release_opening_retail_bids()?; }
         self.clear_local_markets(inputs, Some((ledger, clock.snapshot().total_minutes)))?;
         self.last_settlement_hour = clock.current_hour();
         self.stock_revision += 1;
@@ -1879,8 +1887,8 @@ impl LocalMarket {
             }
         }
         let mut import_quotes = vec![0.; goods.len()];
-        for (id, book) in material_orders {
-            let i = catalog.indexes[&id];
+        for (id, book) in &material_orders {
+            let i = catalog.indexes[id];
             import_quotes[i] = book.replacement_cost;
             input_orders[i] += book.ordered;
             inputs_used[i] += book.taken;
@@ -2064,20 +2072,24 @@ impl LocalMarket {
             }
         }
         self.producer_cash += self.sales;
-        self.reserve_upstream_orders(catalog, &processes, rows, &pop.resources, (pop.hours - plant_hours).max(0.));
+        self.reserve_upstream_orders(catalog, &processes, &material_orders, rows, &pop.resources, (pop.hours - plant_hours).max(0.));
         Ok((commission, withholding, reorder, lots))
     }
 
     fn reserve_upstream_orders(
-        &mut self, catalog: &MarketInputs, processes: &[Process],
+        &mut self, catalog: &MarketInputs, processes: &[Process], named: &BTreeMap<String, MaterialOrder>,
         rows: &[CommodityState], resources: &resources::ResourceDay, mut hours: f64,
     ) {
         let goods = &catalog.commodities;
         let mut requirements: Vec<_> = goods.iter().map(|good| {
             let [sold, pending] = self.funded_household_orders(&good.commodity_id);
+            // Named plants have their own funded input orders. Do not feed yesterday's
+            // aggregate workshop reservations back through the chain.
             sold + pending + self.paid_order_rate(&good.commodity_id)
+                + named.get(&good.commodity_id).map_or(0., |b| (b.ordered - b.taken).max(0.))
                 + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default()
         }).collect();
+        let mut supplied = vec![0.; goods.len()];
         let mut reserved = vec![0.; goods.len()];
         let mut cash = self.producer_cash;
         // Carry newly cleared sales upstream before the next named shift.
@@ -2089,7 +2101,7 @@ impl LocalMarket {
             let needed = |&(product, units): &(usize, f64)| {
                 let daily = requirements[product];
                 let gap = (daily * goods[product].target_stock_days.max(1.) - rows[product].inventory).max(0.);
-                daily.min(gap) / units
+                (daily.min(gap) - supplied[product]).max(0.) / units
             };
             let needs = process.outputs.iter().map(needed).fold(0., f64::max);
             if needs <= 0. || cash <= 0. || hours <= 0. { continue; }
@@ -2111,6 +2123,7 @@ impl LocalMarket {
             }
             hours -= batches * process.hours;
             cash -= batches * cost;
+            for &(product, units) in &process.outputs { supplied[product] += batches * units; }
             for &(input, quantity) in &process.inputs {
                 let order = batches * quantity;
                 requirements[input] += order;
@@ -2121,8 +2134,12 @@ impl LocalMarket {
             // A reservation against our own remaining stock does not require a purchase.
             let shortage = quantity - stock.inventory;
             if shortage <= 0. { continue; }
+            // The order book stores gross orders; its consumers subtract completed
+            // material turnover once. Today's paid deliveries cannot erase a distinct
+            // net reservation for the next shift.
+            let taken = self.material_turnover.get(&good.commodity_id).copied().unwrap_or_default();
             let order = self.input_orders.entry(good.commodity_id.clone()).or_default();
-            *order = order.max(shortage);
+            *order = order.max(taken + shortage);
         }
     }
 
