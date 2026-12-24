@@ -312,9 +312,43 @@ pub(super) struct FactoryPayable {
 pub(crate) struct ClassCheckout {
     #[serde(default)]
     pub(crate) amounts: [[f64; 2]; 5],
+    // Last completed food checkout only. None means this older receipt did
+    // not retain source detail, not that its households ate nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) food_sources: Option<FoodSources>,
     /// Public rations carry a market receipt, but not a recipient wallet.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) public_rations: bool,
+}
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FoodSources {
+    // A reserve purchase is NOT a meal. Only checkout.bought and actual
+    // pantry draws are included, never reserve orders or warehouse balances.
+    pub(crate) paid_milli: [u64; 5],
+    pub(crate) pantry: [f64; 5],
+    pub(crate) own_harvest: f64,
+    pub(crate) public_issue: f64,
+}
+
+impl ClassCheckout {
+    fn valid_food_sources(&self, consumed: f64) -> bool {
+        let Some(s) = &self.food_sources else { return true; };
+        let tolerance = 16. * f64::EPSILON * consumed.max(1.);
+        if !s.own_harvest.is_finite() || s.own_harvest < 0.
+            || !s.public_issue.is_finite() || s.public_issue < 0.
+            || (s.public_issue > 0.) != self.public_rations { return false; }
+        let mut total = s.public_issue;
+        for c in 0..5 {
+            let qty = s.paid_milli[c] as f64 / 1000. + s.pantry[c]
+                + if c == SMALLHOLDER { s.own_harvest } else { 0. };
+            if !s.pantry[c].is_finite() || s.pantry[c] < 0.
+                || (qty - self.amounts[c][1]).abs() > tolerance { return false; }
+            total += qty;
+        }
+        (total - consumed).abs() <= tolerance
+    }
 }
 
 /// Class order follows the population module: manual, smallholder, salaried, proprietor, unclassified.
@@ -1113,7 +1147,7 @@ impl MacroEconomy {
                 || node.class_checkout.as_ref().is_some_and(|book| book.iter().any(|(good, classes)| {
                     let Some(row) = node.goods.get(good) else { return true; };
                     let totals = classes.amounts.iter().fold([0.; 2], |[d, u], [x, y]| [d + x, u + y]);
-                    classes.amounts.iter().any(|[ordered, used]|
+                    !classes.valid_food_sources(row.consumed) || classes.amounts.iter().any(|[ordered, used]|
                         !ordered.is_finite() || !used.is_finite() || *used < 0. || used > ordered)
                         || totals.into_iter().zip([row.demanded, row.consumed]).any(|(sum, full)| {
                             let roundoff = 16. * f64::EPSILON * full.max(1.);
@@ -1738,7 +1772,7 @@ impl LocalMarket {
             #[cfg(test)]
             split::mutation(None, &g.commodity_id, Kind::Household, ration, *store);
             *store-=ration;
-            if ration > 0. { public_rations.push(g.commodity_id.as_str()); }
+            if ration > 0. { public_rations.push((g.commodity_id.as_str(), ration)); }
             free_meals.push(ration);
             household.push(quantity-ration);
             row.produced = plant.get(&g.commodity_id).copied().unwrap_or(0) as f64 / 1000.;
@@ -2016,8 +2050,10 @@ impl LocalMarket {
             checkout,
         )?;
         if let Some(receipt) = &mut self.class_checkout {
-            for id in public_rations {
-                receipt.entry(id.to_owned()).or_default().public_rations = true;
+            for (id, issued) in public_rations {
+                let record = receipt.entry(id.to_owned()).or_default();
+                record.public_rations = true;
+                record.food_sources.get_or_insert_with(FoodSources::default).public_issue += issued;
             }
         }
         for (account, credit) in self.class_accounts.as_mut().unwrap().iter_mut().zip(carried) {
@@ -2859,6 +2895,7 @@ impl LocalMarket {
         receipt.clear();
         for (i, mut classes) in class_use.into_iter().enumerate() {
             let id = &goods[i].commodity_id;
+            let pantry = classes.map(|r| r[1]);
             for (amount, bought) in classes.iter_mut().zip(purchases.by_class[i]) {
                 amount[1] += bought as f64 / 1000.;
             }
@@ -2868,7 +2905,9 @@ impl LocalMarket {
             classes[SMALLHOLDER][0] += retained;
             classes[SMALLHOLDER][1] += retained;
             if classes.iter().any(|q| q[0] > 0. || q[1] > 0.) {
-                receipt.insert(id.clone(), ClassCheckout { amounts: classes, public_rations: false });
+                let food_sources = (staple(id) || matches!(goods[i].category.as_str(), "agricultural_food" | "processed_food"))
+                    .then_some(FoodSources { paid_milli: purchases.by_class[i], pantry, own_harvest: retained, public_issue: 0. });
+                receipt.insert(id.clone(), ClassCheckout { amounts: classes, food_sources, public_rations: false });
             }
         }
         self.class_checkout = Some(receipt);
@@ -3448,7 +3487,12 @@ impl MacroEconomy {
         }
         let node = self.local.get_mut(center).unwrap();
         if let Some(receipt) = &mut node.class_checkout {
-            receipt.entry(good.to_owned()).or_default().public_rations = true;
+            let record = receipt.entry(good.to_owned()).or_insert_with(|| ClassCheckout {
+                food_sources: Some(FoodSources::default()), ..Default::default()
+            });
+            record.public_rations = true;
+            // Don't fabricate a source breakdown when amending a legacy receipt.
+            if let Some(sources) = &mut record.food_sources { sources.public_issue += delivered; }
         }
         let item = &self.inputs.commodities[self.inputs.indexes[good]];
         let mut food_target = 0.;
