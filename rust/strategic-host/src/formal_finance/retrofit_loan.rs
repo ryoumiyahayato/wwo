@@ -528,6 +528,10 @@ impl InitialWorld {
                 groups.entry(l.order().into()).or_default().push(l.clone());
             }
         }
+        // Only senior wage claims stay unchanged across orders; balances and
+        // dividend holds must be read again after each batch payment.
+        let several_orders = groups.len() > 1;
+        let mut senior_wages = None;
         for (order, mut loans) in groups {
             let batch = format!("retrofit-service:{order}:{day}");
             if loans.iter().all(|l| l.remaining_principal() == 0)
@@ -541,7 +545,13 @@ impl InitialWorld {
                 .default_account(&loan.firm)
                 .ok_or_else(|| invalid("missing retrofit payer"))?;
             let payer = balance.account_id;
-            let cash = if self.wages.unpaid_for(payer) > 0 {
+            let unpaid = if several_orders {
+                senior_wages.get_or_insert_with(|| self.wages.unpaid_by_account())
+                    .get(payer).copied().unwrap_or(0)
+            } else {
+                self.wages.unpaid_for(payer)
+            };
+            let cash = if unpaid > 0 {
                 0
             } else {
                 (balance.available - self.ledger.dividend_guard(payer, &loan.firm)).max(0)
