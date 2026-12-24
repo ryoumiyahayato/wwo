@@ -53,13 +53,13 @@ fn finality_ten_year_pool_base_preserves_ages_transfers_and_fixed_size() -> io::
         let mut clock = GameClock::default();
         clock.advance_minutes(day*D)?;
         let year = clock.current_date().year;
-        let id = CohortId::new("simulation_births", year.to_string())?;
+        let id = CohortId::new("simulation_births_male", year.to_string())?;
         pop.record_anonymous_births("a", 11, day*D)?;
         pop.transfer_cohort("a", "b", &id, 3, day*D+1)?;
         pop.record_cohort_deaths("a", &id, 1, day*D+2)?;
         pop.close_population_history(day+32)?;
         pop.fold_oldest(year);
-        assert!(pop.cohorts["a"].len() <= 126);
+        assert!(pop.cohorts["a"].len() <= 2 * 126);
         let value = serde_json::to_value(pop.snapshot())?;
         assert!(value["rollup"].get("births").is_none());
         assert!(value["rollup"]["counts"].as_array().unwrap().is_empty());

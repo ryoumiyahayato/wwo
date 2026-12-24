@@ -12,6 +12,12 @@ impl InitialWorld {
     ) -> io::Result<()> {
         let credit = &self.finance.private_credit;
         let id = &bank.organization;
+        credit.sea_bills.add_receipts(id, sheet);
+        credit.clearing_archive.add_sheet(&bank.account,sheet);
+        self.auctions().bank_auction_carry(&bank.account,sheet);
+        sheet.remittance_fees += self.ledger.settled_family_bank_fees(&bank.account);
+        sheet.other_settlements_net -= self.ledger.settled_factory_bank_premiums(&bank.account);
+        sheet.other_settlements_net -= self.ledger.settled_bank_distributions(&bank.account).0;
         let balance = bank.balance(&self.ledger).ok_or_else(|| invalid("bank account missing"))?;
         sheet.loans.banks += 1;
         sheet.reserved_cash += i128::from(balance.reserved);
@@ -41,7 +47,7 @@ impl InitialWorld {
                 "loan_issue" | "loan_repayment" => {
                     if f.kind == "loan_issue" { add_principal(&mut sheet.loans.principal_issued, -signed)?; }
                     else { add_principal(&mut sheet.loans.principal_repaid, signed)?; }
-                    if f.id.starts_with("private_credit:institution:") {
+                    if f.institution_receipt() {
                         sheet.discounted_bill_principal_net -= signed;
                     } else if credit.retrofits.contains_key(&f.reference) {
                         sheet.retrofit_principal_net -= signed;
@@ -72,6 +78,21 @@ impl InitialWorld {
         Ok(())
     }
 
+    // The historical book stores the original borrower, not today's operator/heir.
+    // Its two borrower classes have disjoint, authoritative registrations. A
+    // paid personal facility need not still own the collateral or be alive.
+    fn valid_carried_borrower(&self, borrower: &str, order: &str) -> bool {
+        if !super::local_id(order) || order.len() > 160 { return false; }
+        if let Some(site) = self.finance.private_credit.sites.get(borrower) {
+            return self.organization(borrower).and_then(|org| org.account.as_deref()).is_some_and(|account|
+                self.ledger.default_account(&site.firm).is_some_and(|a| a.account_id == account));
+        }
+        let Some(person) = borrower.strip_prefix("person:").filter(|s| !s.is_empty()) else { return false; };
+        self.identities.contains_key(borrower)
+            && order.strip_prefix("personal_").is_some_and(|id| id.len() <= 128 && super::local_id(id))
+            && self.ledger.default_account(borrower).is_some_and(|a| a.account_id.strip_prefix("account:personal:") == Some(person))
+    }
+
     pub(crate) fn validate_private_credit(&self) -> io::Result<()> {
         let credit = &self.finance.private_credit;
         let day = self.clock.current_day();
@@ -92,9 +113,11 @@ impl InitialWorld {
         }
         if credit.site_carry.iter().any(|(id,c)| !credit.sites.contains_key(id) ||
             !(0..=MAX_AMOUNT).contains(&c.batches) || !(0..=1000).contains(&c.capacity)
+            || c.takeover_peak.is_some_and(|peak| !(1..=credit.sites[id].peak_capacity).contains(&peak))
             || !(0..=MAX_AMOUNT).contains(&c.equipment) || c.used.values().chain(c.purchased.values()).any(|n| !(1..=MAX_AMOUNT).contains(n)))
             || credit.loan_carry.iter().any(|(id,c)| !credit.banks.contains_key(id) || c.principal <= 0
-                || !(0..=MAX_AMOUNT).contains(&c.interest) || c.borrowers.keys().any(|b| !credit.sites.contains_key(b))) {
+                || !(0..=MAX_AMOUNT).contains(&c.interest) || c.borrowers.is_empty()
+                || c.borrowers.iter().any(|(borrower, order)| !self.valid_carried_borrower(borrower, order))) {
             return Err(invalid("invalid private credit carry"));
         }
         let receipts: BTreeSet<_> = self.ledger.private_credit_receipts().map(|(id, ..)| id).collect();
@@ -115,14 +138,17 @@ impl InitialWorld {
             return Err(invalid("external private finance orders differ from their receipts"));
         }
         self.validate_institution_clearing()?;
+        self.validate_auction_archive()?;
+        self.validate_sea_bills()?;
         for flow in credit.flows.values() {
+            if !self.auctions().pin_auction_flow(&flow.id) { continue; } // Signed archive columns checked by validate_auctions.
             if flow.external_order && (!flow.id.starts_with("private_credit:external:")
                 || !matches!(flow.kind.as_str(), "bank_capital" | "bank_deposit" | "bank_rescue")) {
                 return Err(invalid("invalid external private finance order receipt"));
             }
             if flow.id.starts_with("private_credit:claim:") && self.auctions().claims()
                 .any(|(key,c)| *key==flow.reference && c.kind.payment()==flow.kind) {continue}
-            if flow.id.starts_with("private_credit:institution:") { continue; } // Checked against its exact signed terms above.
+            if flow.institution_receipt() { continue; } // Checked against its exact signed terms above.
             let linked = match flow.kind.as_str() {
                 "loan_issue" | "loan_repayment" | "private_loan_interest" => credit.loans.contains_key(&flow.reference)
                     || credit.retrofits.contains_key(&flow.reference),
@@ -149,7 +175,7 @@ impl InitialWorld {
                 return Err(invalid("invalid saved commercial bank"));
             }
             let cash = bank.balance(&self.ledger).ok_or_else(|| invalid("bank account missing"))?;
-            let inflow = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.to == bank.account && f.kind == kind).map(|f| i128::from(f.amount)).sum() };
+            let inflow = |kind: &str| -> i128 { credit.clearing_archive.incoming(&bank.account,kind) + credit.flows.values().filter(|f| f.to == bank.account && f.kind == kind).map(|f| i128::from(f.amount)).sum::<i128>() };
             let outflow = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.from == bank.account && f.kind == kind).map(|f| i128::from(f.amount)).sum() };
             let loss: i128 = credit.loans.values().filter(|l| l.order.lender == *id).map(|l| i128::from(l.written_off))
                 .chain(credit.retrofit_loans().filter(|l| l.lender == *id).map(|l| i128::from(l.written_off()))).sum();
@@ -158,12 +184,17 @@ impl InitialWorld {
             let mut sheet = BankCreditReconciliation::default();
             self.add_bank_credit_receipts(bank, &mut sheet)?;
             let coupons = sheet.corridor_interest;
+            let (distributed, last_distribution_minute) = self.ledger.settled_bank_distributions(&bank.account);
+            if distributed != i128::from(bank.dividends_paid) || !(0..=MAX_AMOUNT).contains(&bank.dividends_paid)
+                || last_distribution_minute / MINUTES_PER_DAY != bank.dividend_day {
+                return Err(invalid("bank dividends differ from settled receipts"));
+            }
             if !(0..=MAX_AMOUNT).contains(&bank.corridor_face) || sheet.corridor_principal_outstanding!=i128::from(bank.corridor_face) || !(0..=MAX_AMOUNT).contains(&bank.closed_corridor_coupons)
                 || sheet.calculated_balance() + sheet.derived_deposit_liability != i128::from(cash.cash) || cash.reserved != expected_reserve
                 || i128::from(bank.capital_paid) != inflow("bank_capital") + inflow("bank_rescue")
-                || i128::from(bank.interest_received) != interest + coupons + inflow("private_loan_interest") + inflow("bill_discount_interest")
-                || i128::from(bank.remittance_fees) != inflow("fx_fee")
-                || i128::from(bank.principal_written_off) != loss
+                || i128::from(bank.interest_received) != i128::from(credit.sea_bills.income(id)) + interest + coupons + inflow("private_loan_interest") + inflow("bill_discount_interest")
+                || i128::from(bank.remittance_fees) != inflow("fx_fee") + self.ledger.settled_family_bank_fees(&bank.account)
+                || i128::from(bank.principal_written_off) != loss + i128::from(credit.sea_bills.loss(id))
                 || i128::from(bank.equity_returned) != outflow("bank_equity_return")
                 || i128::from(bank.deposit_total()) + i128::from(bank.deposit_haircuts)
                     != inflow("bank_deposit") - outflow("bank_withdrawal") - outflow("bank_liquidation")
@@ -223,7 +254,7 @@ impl InitialWorld {
                 || issue.kind != "loan_issue" || issue.reference != *id || issue.minute != loan.issued_minute {
                 return Err(invalid("loan issue differs from its contract"));
             }
-            let paid = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.reference == *id && f.kind == kind
+            let paid = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.funded_loan_ref() == Some(id.as_str()) && f.kind == kind
                 && f.to == bank.account && (f.from == loan.borrower_account
                     || loan.personal.is_some() && f.id == format!("private_credit:payoff:{kind}:{id}")
                         && self.ledger.payment_party(&f.id, true).is_some_and(|payer|
@@ -238,7 +269,7 @@ impl InitialWorld {
             let mut principal = o.principal;
             let mut accrued: i128 = 0;
             let mut paid_by_day = BTreeMap::<i64, i64>::new();
-            for f in credit.flows.values().filter(|f| f.reference == *id && f.kind == "loan_repayment") {
+            for f in credit.flows.values().filter(|f| f.funded_loan_ref() == Some(id.as_str()) && f.kind == "loan_repayment") {
                 *paid_by_day.entry(f.minute / MINUTES_PER_DAY).or_default() += f.amount;
             }
             for d in loan.issued_day + 1..=loan.last_accrual_day {
@@ -265,7 +296,7 @@ impl InitialWorld {
             return Err(invalid("private asset record exceeds numeric bounds"));
         }
         for (id, site) in &credit.sites {
-            let plant = self.enterprise_opening.industry.get(&site.firm).ok_or_else(|| invalid("unknown financed plant"))?;
+            let plant = self.funded_site_base(&site.firm).ok_or_else(|| invalid("unknown financed plant"))?;
             let operator = self.organization(&site.operator).ok_or_else(|| invalid("unknown asset operator"))?;
             let investments: Vec<_> = credit.investments.values().filter(|i| i.organization == *id).collect();
             let prior = credit.site_carry.get(id);
@@ -292,7 +323,7 @@ impl InitialWorld {
             for good in materials {
                 let bought: i64 = investments.iter().filter(|i| !i.expansion && i.commodity == *good).map(|i| i.quantity_milli).sum();
                 let used: i64 = credit.production.iter().filter(|p| p.organization == *id).map(|p| p.prepaid_used.get(good).copied().unwrap_or(0)).sum();
-                let used = used + self.auctions().sold.iter().filter(|(_,c)| c.organization==*id)
+                let used = used + self.auctions().historical_prepaid(id,good) + self.auctions().sold.iter().filter(|(_,c)| c.organization==*id)
                     .map(|(l,_)|l.prepaid.get(good).copied().unwrap_or_default()).sum::<i64>();
                 let prepaid = site.prepaid_materials_milli.get(good).copied().unwrap_or(0);
                 let sold = site.disposed_materials_milli.get(good).copied().unwrap_or(0);
@@ -310,7 +341,10 @@ impl InitialWorld {
                 EnterpriseStatus::Administration if case.is_some() && !site.original_equity_extinguished && site.employed == 0 => (),
                 EnterpriseStatus::Acquired if case.is_some_and(|c| c.acquirer.as_deref() == Some(site.operator.as_str()))
                     && site.original_equity_extinguished && site.retained_workers_bp == 6_000
-                    && site.daily_capacity == (site.peak_capacity * 7 / 10).max(1) => (),
+                    && site.daily_capacity == {
+                        let old = prior.and_then(|c| c.takeover_peak).unwrap_or(site.peak_capacity);
+                        (old * 7 / 10).max(1) + (site.peak_capacity - old)
+                    } => (),
                 EnterpriseStatus::Liquidating | EnterpriseStatus::Closed if case.is_some()
                     && (site.status != EnterpriseStatus::Closed || site.original_equity_extinguished)
                     && site.daily_capacity == 0 && site.employed == 0 && self.enterprises.stopped.contains(&site.firm) => (),
@@ -320,7 +354,7 @@ impl InitialWorld {
         let mut produced_days = BTreeSet::new();
         for p in &credit.production {
             let site = credit.sites.get(&p.organization).ok_or_else(|| invalid("unknown production owner"))?;
-            let plant = &self.enterprise_opening.industry[&site.firm];
+            let plant = self.funded_site_base(&site.firm).ok_or_else(|| invalid("unknown financed facility"))?;
             let method = self.enterprises.lines.get(&site.firm).map(|line|
                 line.method_on(p.day).ok_or_else(|| invalid("production during retrofit"))).transpose()?;
             let shifts = method.map_or(1, |m| i64::from(m.batches_per_day));
@@ -335,7 +369,7 @@ impl InitialWorld {
         }
         for (id, i) in &credit.investments {
             let site = credit.sites.get(&i.organization).ok_or_else(|| invalid("unknown investment owner"))?;
-            let plant = &self.enterprise_opening.industry[&site.firm];
+            let plant = self.funded_site_base(&site.firm).ok_or_else(|| invalid("unknown financed facility"))?;
             let scale = i128::from(crate::formal_macro::PRICE_SCALE);
             let price = i.unit_price_ticks.map_or(i128::from(i.unit_price) * scale, i128::from);
             let rounded_price = (price + scale / 2) / scale;
@@ -358,7 +392,12 @@ impl InitialWorld {
             }
             let flow = credit.flows.get(&format!("private_credit:investment:{id}")).ok_or_else(|| invalid("investment has no payment"))?;
             let market = &self.macro_economy.markets()[&plant.polity].id;
-            if flow.amount != i.amount || flow.minute != i.minute || flow.from != plant.account()
+            let acquisition = credit.flows.get(&format!("private_credit:acquire:{}", i.organization));
+            let previous_payer = flow.from == plant.account() && acquisition.is_none_or(|f| i.minute <= f.minute);
+            let new_payer = acquisition.is_some_and(|f| i.minute >= f.minute && f.from == flow.from
+                && f.reference == i.organization && f.kind == "asset_trade" && f.to == plant.account())
+                && credit.cases.get(&i.organization).is_some_and(|c| c.acquirer.as_deref() == Some(site.operator.as_str()));
+            if flow.amount != i.amount || flow.minute != i.minute || !(previous_payer || new_payer)
                 || flow.to != format!("account:market_receipts:{market}")
                 || flow.kind != if i.expansion { "capital_equipment" } else { "goods" } {
                 return Err(invalid("investment was not purchased from its registered market"));

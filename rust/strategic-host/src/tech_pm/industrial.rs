@@ -53,6 +53,9 @@ impl Hull {
         self.deadweight_kg.checked_sub(self.stores_kg)?.checked_sub(fuel_kg)
     }
 }
+pub(crate) fn registered_shipyards() -> impl Iterator<Item=&'static str> {
+    definitions().into_iter().flat_map(|d|d.marine_sites.iter().map(String::as_str))
+}
 pub fn installed_hull(method: &ProductionMethod) -> Option<&'static Hull> {
     definitions().ok()?.hulls.get(&method.id)
 }

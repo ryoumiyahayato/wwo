@@ -47,12 +47,15 @@ struct Order {
     ask: RetailQuote,
     plan: Plan,
     profit: i64,
+    premium: i64,
     funding: Funding,
 }
 
 impl Order {
     fn landed(&self) -> io::Result<i64> {
-        Ok(self.ask.amount_centimes + self.plan.fare_centimes() + self.terms.duty_total()?)
+        self.ask.amount_centimes.checked_add(self.plan.fare_centimes())
+            .and_then(|n| n.checked_add(self.premium)?.checked_add(self.terms.duty_total().ok()?))
+            .ok_or_else(||invalid("货款、保费与运费超额。"))
     }
 
     fn earnings_cmp(&self, other: &Self) -> std::cmp::Ordering {
@@ -117,9 +120,31 @@ fn clearing_grants(
         .collect()
 }
 
+/// An observation is not a bid, an invoice or a claim to future output.
+#[derive(Debug, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SettledTrade {
+    lot: u64,
+    day: i64,
+    organization: String,
+    origin: String,
+    destination: String,
+    good: String,
+    quantity_milli: i64,
+}
+
+#[derive(Debug, serde::Deserialize, serde::Serialize)]
+enum SpotOrigin { AutonomousCash, AutonomousFinanced }
+
+fn review_day(organization: &str, day: i64) -> bool {
+    i64::from(crate::formal_population::ethos::regional_review_slot(organization)) % 7 == day.rem_euclid(7)
+}
+
 #[derive(Debug, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Consignment {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    origin: Option<SpotOrigin>,
     pub(super) ticks: i64,
     pub(super) bid: i64,
     // Keep the funding rule with the signed lot after cancellation or a later dispatch.
@@ -132,6 +157,10 @@ pub(super) struct Consignment {
     /// The signed dispatch assessment. None is an older, unreserved lot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) duties: Option<Vec<(String, i64)>>,
+    // Old contracts already followed their original bank terms. Only new
+    // signed export consignments queue an offer upon physical sea departure.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    sea_discount_pending: bool,
 }
 
 impl FreightLot {
@@ -154,6 +183,7 @@ impl FreightLot {
 
     pub(super) fn arbitrage_hold(&self) -> Option<(String, i64)> {
         let order = self.arbitrage.as_ref()?;
+        if self.quantity_milli==0 {return None;}
         if self.dispatches.len() != 1 || !order.fills.is_empty() { return None; }
         if order.duties.is_some() {
             matches!(self.state, FreightState::InTransit { .. } | FreightState::Delivered { .. })
@@ -165,7 +195,7 @@ impl FreightLot {
     }
 
     pub(super) fn auto_sale_pending(&self) -> bool {
-        self.arbitrage.is_some()
+        self.quantity_milli>0 && self.arbitrage.is_some()
             && self.dispatches.len() == 1
             && matches!(self.state, FreightState::Delivered { .. })
     }
@@ -291,6 +321,7 @@ impl InitialWorld {
     }
 
     pub(super) fn try_arbitrage_sale(&mut self, id: u64, policy: &TradePolicy) -> io::Result<()> {
+        self.retire_expired_quayside(id)?;
         let lot = &self.freight.lots[&id];
         let Ok((price, amount, quantity)) = self.lot_sale_quote(lot, policy) else { return Ok(()) };
         if lot.arbitrage.as_ref().is_some_and(|order| order.duties.is_some()) {
@@ -320,7 +351,9 @@ impl InitialWorld {
             let to = &dispatch.to;
             if let Some(unit) = self.market_unit_at(to) {
                 *incoming.entry((self.stock_center(unit, to), lot.good.clone())).or_default() +=
-                    lot.quantity_milli as f64 / 1000.;
+                    (lot.quantity_milli as f64 / 1000.).min(lot.purchase_quantity() as f64 / 1000.
+                        * self.uncooled_named_yield(lot,self.transport.plan(dispatch.reservation_id)
+                            .map_or(self.clock.snapshot().total_minutes,|p|p.arrival_minute())));
             }
         }
     }
@@ -364,6 +397,12 @@ impl InitialWorld {
             Some(Terminal { station, agent, import_credit_bp, market })
         }).collect::<Vec<_>>();
         if self.macro_economy.stock_revision() != before_retry { book = self.inbound_book(); }
+        // Merchant weekly instructions use the very same aggregate book as the
+        // following spot auction. Manual instructions retain their original phase.
+        let mut shared = Some(book);
+        self.review_repeat_trade(self.clock.current_day(), &mut shared);
+        self.execute_route_group(true, &mut shared)?;
+        let book = shared.expect("provided inbound book");
         let mut incoming = book.all;
         let mut soon = book.soon;
         // Plan all bids against one opening snapshot per shop.
@@ -607,7 +646,8 @@ impl InitialWorld {
             let dues = policy.duties(self, (source, target), (&owner.place, to), good, bid);
             let duty = Ledger::import_quote_total(&dues).ok()?;
             let fare = plan.fare_centimes();
-            let landed = ask.amount_centimes.checked_add(fare)?.checked_add(duty)?;
+            let premium = self.named_cover_premium(&plan, good, ask.amount_centimes);
+            let landed = ask.amount_centimes.checked_add(fare)?.checked_add(duty)?.checked_add(premium)?;
             if fare <= 0 || landed > cash || bid > budget { return None; }
             let capital = if seed { landed } else { 0 };
             let restock = (bid - posted).max(0);
@@ -616,8 +656,8 @@ impl InitialWorld {
             let risk = expected_loss(good, bid, &plan)?.max(1);
             Some(Order {
                 merchant: owner.party.org.clone(), good: good.into(), quantity,
-                terms: Consignment { ticks, bid, standing_route: None, standing_owner: None, duties: Some(dues), fills: Vec::new() },
-                ask, plan: plan.clone(), profit: bid - landed - risk,
+                terms: Consignment { origin: None, ticks, bid, standing_route: None, standing_owner: None, duties: Some(dues), fills: Vec::new(), sea_discount_pending: false },
+                ask, plan: plan.clone(), profit: bid - landed - risk, premium,
                 funding: Funding {
                     supplier: BackgroundPool { stock: from_stock.clone(), unit: source.clone() },
                     customer: BackgroundPool { stock: to_stock.clone(), unit: target.clone() },
@@ -640,6 +680,18 @@ impl InitialWorld {
         }
         if order.profit <= 0 { return None; }
         if let Some(account) = &carrier.agent { order.plan = order.plan.with_carrier_account(account); }
+        let base=order.plan.fare_centimes();
+        let risk=expected_loss(good,order.terms.bid,&order.plan)?.max(1);
+        order.plan=self.quote_liner(order.plan,good,order.quantity,source,from_stock,order.ask.amount_centimes).ok()?;
+        let extra=order.plan.fare_centimes().checked_sub(base)?;
+        let revised_risk=expected_loss(good,order.terms.bid,&order.plan)?.max(1);
+        order.profit=order.profit.checked_sub(extra)?.checked_add(risk)?.checked_sub(revised_risk)?;
+        if order.profit<=0 || order.landed().ok()?>cash
+            || order.plan.arrival_minute()>cutoff && order.quantity as f64/1000.>regular_need{return None}
+        if seed {
+            order.funding.capital=order.landed().ok()?;
+            if order.funding.capital.checked_add(order.funding.restock)?>clearing{return None}
+        }
         Some(order)
     }
 
@@ -747,8 +799,11 @@ impl InitialWorld {
             .ok().filter(|n| (1..=super::MAX_AMOUNT).contains(n)).ok_or(DenyReason::LowMargin)?;
         let dues = policy.duties(self, (&source, &target), (&owner.place, to), good, bid);
         let duty = Ledger::import_quote_total(&dues).map_err(|_| DenyReason::InvalidRoute)?;
+        if let Some(account) = self.bulk_carriers().get(to) { plan = plan.with_carrier_account(account); }
+        plan=self.quote_liner(plan,good,quantity,&source,&from_stock,ask.amount_centimes)?;
         let fare = plan.fare_centimes();
-        let landed = ask.amount_centimes.checked_add(fare).and_then(|n| n.checked_add(duty))
+        let premium = self.named_cover_premium(&plan, good, ask.amount_centimes);
+        let landed = ask.amount_centimes.checked_add(fare).and_then(|n| n.checked_add(duty)?.checked_add(premium))
             .ok_or(DenyReason::NoCash)?;
         if fare <= 0 { return Err(DenyReason::Blocked); }
         if landed > cash { return Err(DenyReason::NoCash); }
@@ -768,7 +823,6 @@ impl InitialWorld {
             sale.demand, &book.all, &book.soon);
         let need = if plan.arrival_minute() <= self.spot_cutoff() { near } else { regular };
         if quantity > (need * 1000.).floor() as i64 { return Err(DenyReason::NoFundedDemand); }
-        if let Some(account) = self.bulk_carriers().get(to) { plan = plan.with_carrier_account(account); }
         let preview = ShipmentPreview {
             request: request.clone(),
             legs: plan.route().legs.iter().map(|leg|
@@ -776,14 +830,14 @@ impl InitialWorld {
             next_lot: self.freight.next_id().map_err(|_| DenyReason::InvalidRoute)?,
             origin: owner.place.clone(), destination: to.to_owned(), quantity_milli: quantity,
             purchase_centimes: ask.amount_centimes, fare_centimes: fare, duty_centimes: duty,
-            telegraph_value_centimes: bid, gross_margin_centimes: gross_margin, expected_loss_centimes: risk,
+            telegraph_value_centimes: bid, gross_margin_centimes: gross_margin + premium, expected_loss_centimes: risk + premium,
             expected_margin_centimes: profit, departure_minute: plan.departure_minute(),
             arrival_minute: plan.arrival_minute(), quote_minute: sale.observed_minute,
         };
         let order = Order {
             merchant: owner.party.org.clone(), good: good.to_owned(), quantity,
-            terms: Consignment { ticks, bid, standing_route: None, standing_owner: None, duties: Some(dues), fills: Vec::new() },
-            ask, plan, profit,
+            terms: Consignment { origin: None, ticks, bid, standing_route: None, standing_owner: None, duties: Some(dues), fills: Vec::new(), sea_discount_pending: false },
+            ask, plan, profit, premium,
             funding: Funding {
                 supplier: BackgroundPool { stock: from_stock, unit: source },
                 customer,
@@ -849,19 +903,159 @@ impl InitialWorld {
         Ok(self.book_consignment(&owner, order)?.ok_or(DenyReason::NoFundedDemand))
     }
 
+    pub(super) fn end_merchant_instruction(&mut self, id: u64) {
+        if let Some(route) = self.freight.lots[&id].arbitrage.as_ref().and_then(|t| t.standing_route) {
+            if self.freight.standing.get(&route).is_some_and(|r| r.merchant_misses.is_some() && r.latest_lot == Some(id)) {
+                // Ending a buying instruction is not cancellation of a cargo or a debt.
+                self.freight.standing.remove(&route);
+            }
+        }
+    }
+
+    // Only the final paid sale reaches this hook. A partial payment, loss,
+    // diverted leg or unsigned historical lot cannot establish recurring demand.
+    fn paid_trade_sample(&self, id: u64, reference: &str) -> Option<SettledTrade> {
+        let lot = &self.freight.lots[&id];
+        let Some(terms) = &lot.arbitrage else { return None };
+        let Some(origin) = &terms.origin else { return None };
+        let FreightState::Sold { destination, net_centimes, .. } = &lot.state else { return None };
+        let [leg] = lot.dispatches.as_slice() else { return None };
+        if leg.landed.as_deref() != Some(destination) || &leg.to != destination ||
+            leg.refund_centimes != 0 || leg.ordinary_marine_loss.is_some() { return None; }
+        let sale = format!("sale:{reference}");
+        if self.ledger.payment_party(&sale, false) != Some(lot.owner.as_str()) ||
+            self.ledger.disputed(&sale) || !lot.spot_contract(&self.ledger) { return None; }
+        let interest = match origin {
+            SpotOrigin::AutonomousCash => 0,
+            SpotOrigin::AutonomousFinanced => {
+                // Conservative evidence: the sale itself retired the entire bill.
+                // Do not infer successful trade from a write-off, recourse, partial
+                // indemnity or the mere absence of a live bill after maturity.
+                if !lot.fills().is_empty() { return None; }
+                let FreightState::Sold { revenue_centimes, .. } = &lot.state else { return None };
+                let bill = format!("ocean-bill:{id}");
+                let repayment = format!("{bill}:sale:{revenue_centimes}");
+                let Some(principal) = self.ledger.payment(&format!("{repayment}:principal")) else { return None };
+                let Some(fee) = self.ledger.payment(&format!("{repayment}:interest")) else { return None };
+                if self.ledger.payment(&format!("{bill}:advance")).is_none_or(|p| p.amount != principal.amount)
+                    || self.pending_ocean_bills().contains(&id) { return None; }
+                fee.amount
+            }
+        };
+        if *net_centimes <= interest { return None; }
+        let Some(party) = self.work_opening.organization(&lot.owner) else { return None };
+        let Some(at) = self.ledger.payment_minute(&sale) else { return None };
+        let qty = lot.quantity_milli.checked_sub(leg.lost_milli)?;
+        if qty <= 0 { return None; }
+        Some(SettledTrade { lot: id, day: at / super::MINUTES_PER_DAY,
+            organization: party.to_owned(), origin: lot.origin.clone(), destination: destination.clone(),
+            good: lot.good.clone(), quantity_milli: qty })
+    }
+
+    pub(super) fn observe_settled_trade(&mut self, id: u64, reference: &str) {
+        let Some(row) = self.paid_trade_sample(id, reference) else {
+            self.end_merchant_instruction(id);
+            return;
+        };
+        // Repeated executions of the instruction are never proof for signing a new one.
+        if self.freight.lots[&id].arbitrage.as_ref().is_some_and(|t| t.standing_route.is_some()) ||
+            self.freight.standing.values().any(|r| r.request.organization == row.organization
+                && r.request.destination == row.destination && r.request.good == row.good) { return; }
+        let samples = &mut self.freight.commercial_samples;
+        if samples.iter().any(|r| r.lot == id) { return; }
+        if let Some(old) = samples.iter_mut().find(|s| s.day == row.day &&
+            s.organization == row.organization && s.origin == row.origin &&
+            s.destination == row.destination && s.good == row.good) {
+            if row.quantity_milli < old.quantity_milli { *old = row; }
+            return;
+        }
+        if samples.len() == 60 {
+            // A busy trading day cannot evict every other day's evidence. If no
+            // observation is expendable, forego learning; do not fabricate a route.
+            let lane = |s: &SettledTrade| s.organization == row.organization &&
+                s.origin == row.origin && s.destination == row.destination && s.good == row.good;
+            let repeats = samples.iter().any(lane);
+            let old = samples.iter().position(|s| row.day - s.day >= 7 && !lane(s))
+                .or_else(|| repeats.then(|| samples.iter().position(|s| !lane(s))).flatten());
+            let Some(index) = old else { return };
+            samples.remove(index);
+        }
+        samples.push(row);
+    }
+
+    pub(super) fn validate_commercial_samples(&self) -> io::Result<()> {
+        let rows = &self.freight.commercial_samples;
+        let today = self.clock.current_day();
+        let next = self.freight.next_id()?;
+        let mut seen = std::collections::BTreeSet::new();
+        if rows.len() > 60 || rows.iter().any(|r| r.lot == 0 || r.lot >= next || !seen.insert(r.lot)
+            || !(0..=today).contains(&r.day) || !(1..=super::MAX_AMOUNT).contains(&r.quantity_milli)
+            || self.organization(&r.organization).is_none_or(|org| !org.is_merchant() || org.place != r.origin
+                || !org.goods.contains(&r.good))
+            || self.market_unit_at(&r.destination).is_none() || self.market_unit_at(&r.origin).is_none()
+            || self.transport.network().routing_node(&r.origin) == Some(r.destination.as_str())) {
+            return Err(invalid("商号已结购销记录无效。"));
+        }
+        Ok(())
+    }
+
+    /// Two independently settled, profitable lots on different days establish
+    /// a history, not a forward sale. Re-use the lesser actually delivered size.
+    fn review_repeat_trade(&mut self, day: i64, inbound: &mut Option<InboundBook>) {
+        let mut first = BTreeMap::new();
+        let mut candidates = BTreeMap::new();
+        self.freight.commercial_samples.retain(|s| day.saturating_sub(s.day) <= 90);
+        for s in self.freight.commercial_samples.iter().rev().filter(|s| review_day(&s.organization, day)) {
+            let key = (s.organization.clone(), s.destination.clone(), s.good.clone());
+            let (when, size) = *first.entry(key.clone()).or_insert((s.day, s.quantity_milli));
+            if when != s.day { candidates.entry(key).or_insert(size.min(s.quantity_milli)); }
+        }
+        for ((organization, destination, good), quantity_milli) in candidates {
+            if self.freight.standing.values().any(|r| r.request.organization == organization
+                && r.request.destination == destination && r.request.good == good) { continue; }
+            let request = ShipmentRequest { organization, destination, good, quantity_milli, minimum_margin_centimes: 1 };
+            let Some(manager) = self.organization(&request.organization).and_then(|o| self.merchant_operator(o))
+                .filter(|&p| p != self.player).map(str::to_owned) else { continue };
+            if self.org_can_manage_standing_route(&request.organization, &self.player)
+                || self.quote_org_standing_order(&request, inbound).is_err() { continue; }
+            if self.register_route_instruction(&manager, request.clone(), true).is_ok() {
+                // Consumed evidence cannot recreate a cancelled instruction on replay.
+                self.freight.commercial_samples.retain(|s| s.organization != request.organization ||
+                    s.destination != request.destination || s.good != request.good);
+            }
+        }
+    }
+
     pub(in crate::formal_bootstrap) fn settle_standing_routes(&mut self) -> io::Result<()> {
+        self.execute_route_group(false, &mut None)
+    }
+
+    fn execute_route_group(&mut self, autonomous: bool, inbound: &mut Option<InboundBook>) -> io::Result<()> {
         let day = self.clock.current_day();
-        let due = self.freight.standing.values().filter(|r| !r.manually_paused && r.last_attempt_day < day)
-            .map(|r| (r.id, r.owner.clone(), r.request.clone())).collect::<Vec<_>>();
-        let mut inbound = None;
-        for (id, registered_owner, request) in due {
-            let quote = if registered_owner.as_str() == request.organization
+        let pending = if autonomous { self.pending_ocean_bills() } else { Default::default() };
+        let due = self.freight.standing.values().filter(|r| !r.manually_paused && r.last_attempt_day < day
+            && r.merchant_misses.is_some() == autonomous && (!autonomous || review_day(r.owner.as_str(), day)))
+            .map(|r| (r.id, r.owner.clone(), r.request.clone(), r.latest_lot)).collect::<Vec<_>>();
+        for (id, registered_owner, request, previous) in due {
+            // No second purchase against an undelivered, interrupted or unpaid
+            // contract, even when it falls outside the near-arrival horizon.
+            let last = previous.and_then(|lot| self.freight.lots.get(&lot));
+            let travelling = autonomous && last.is_some_and(|l| matches!(l.state, FreightState::InTransit { .. }));
+            let waiting = autonomous && (last.is_some_and(|l| !matches!(l.state, FreightState::Sold { .. }))
+                || previous.is_some_and(|id| pending.contains(&id)));
+            let quote = if waiting { Err(DenyReason::Blocked) }
+                else if autonomous && self.organization(&request.organization)
+                    .and_then(|org| self.merchant_operator(org)).is_none_or(|p| p == self.player)
+                    || autonomous && self.org_can_manage_standing_route(&request.organization, &self.player) {
+                    Err(DenyReason::Unauthorized)
+                } else if registered_owner.as_str() == request.organization
                 && self.org_registry.live(registered_owner.org_id()).is_ok() {
-                self.quote_org_standing_order(&request, &mut inbound)
+                self.quote_org_standing_order(&request, inbound)
             } else { Err(DenyReason::Unauthorized) };
             let outcome = match quote {
                 Err(reason) => Err(reason),
                 Ok((owner, mut order, _)) => {
+                    if autonomous { order.terms.origin = Some(SpotOrigin::AutonomousCash); }
                     order.terms.standing_route = Some(id);
                     order.terms.standing_owner = Some(registered_owner);
                     let key = (order.funding.customer.stock.clone(), order.good.clone());
@@ -880,19 +1074,27 @@ impl InitialWorld {
             match outcome {
                 Ok(lot) => {
                     route.latest_lot = Some(lot);
+                    if let Some(n) = &mut route.merchant_misses { *n = 0; }
                     route.status = StandingRouteStatus::Dispatched;
                     route.reason = None;
                 }
                 Err(reason) => {
                     route.status = reason.into();
                     route.reason = Some(reason);
+                    if !travelling {
+                        if let Some(n) = &mut route.merchant_misses {
+                            *n += 1;
+                            if *n >= 4 { self.freight.standing.remove(&id); }
+                        }
+                    }
                 }
             }
         }
         Ok(())
     }
 
-    fn book_arbitrage(&mut self, owner: &Merchant, order: Order) -> io::Result<bool> {
+    fn book_arbitrage(&mut self, owner: &Merchant, mut order: Order) -> io::Result<bool> {
+        order.terms.origin = Some(SpotOrigin::AutonomousCash);
         self.book_consignment(owner, order).map(|lot| lot.is_some())
     }
 
@@ -905,7 +1107,11 @@ impl InitialWorld {
         let buyer_market = &self.macro_economy.markets()[&target].id;
         let buyer = Ledger::market_account_id(buyer_market);
         self.ledger.ensure_market_seller(buyer_market)?;
-        let Order { good, quantity, terms, ask, plan, funding, .. } = order;
+        let Order { good, quantity, mut terms, ask, plan, funding, premium, .. } = order;
+        if premium != self.named_cover_premium(&plan, &good, ask.amount_centimes) { return Ok(None); }
+        if crate::formal_macro::fresh_yield(&good,plan.arrival_minute()-self.clock.snapshot().total_minutes)==0. {return Ok(None);}
+        terms.sea_discount_pending = funding.supplier.unit != funding.customer.unit && plan.route().legs.iter()
+            .any(|leg| leg.mode == crate::transport::TransportMode::Shipping);
         let standing = terms.standing_route;
         if standing.is_some() && (funding.capital != 0 || funding.restock != 0) {
             return Err(invalid("standing order cannot draw a merchant advance"));
@@ -926,18 +1132,17 @@ impl InitialWorld {
             Err(_) => return Ok(None),
             Ok(None) => None,
             Ok(Some(fuel)) => {
-                let Some(cost) = self.macro_economy.consignment_bunker_quote(&fuel.unit, &fuel.center,
-                    fuel.good, fuel.fuel_kg, &unit, &funding.supplier.stock, &good, quantity, ask.amount_centimes)
-                else { return Ok(None); };
+                let Ok(bills) = self.bunker_invoices(&fuel, Some((&unit,&funding.supplier.stock,
+                    &good,quantity,ask.amount_centimes))) else {return Ok(None)};
+                let Some(cost) = bills.iter().try_fold(0i64,|n,b|n.checked_add(b.cost)) else {return Ok(None)};
                 let spendable = self.ledger.default_account(&fuel.owner).map_or(0, |b| b.available);
                 let other = if fuel.carrier == owner.party.account {
-                    ask.amount_centimes.checked_add(plan.fare_centimes()).and_then(|x| x.checked_add(duty))
+                    ask.amount_centimes.checked_add(plan.fare_centimes()).and_then(|x| x.checked_add(duty)?.checked_add(premium))
                         .ok_or_else(|| invalid("货款与运费超额。"))?.saturating_sub(funding.capital).max(0)
                 } else {0};
                 if spendable < cost || spendable-cost < other { return Ok(None); }
-                let fuel_market = self.macro_economy.markets()[&fuel.unit].id.clone();
-                self.ledger.ensure_market_seller(&fuel_market)?;
-                Some((fuel, cost, Ledger::market_account_id(&fuel_market)))
+                for b in &bills { self.ledger.ensure_market_seller(&self.macro_economy.markets()[&b.unit].id)?; }
+                Some((fuel,bills))
             }
         };
         let id = self.freight.next_id()?;
@@ -984,11 +1189,16 @@ impl InitialWorld {
         }
         let duty_id = format!("freight-lot:{id}");
         let hold = Ledger::destination_order_key(&duty_id);
+        let plan = if let Some((ref bunker, _)) = bunker {
+            let calls = self.bunker_calls(bunker,plan.quoted_bunker_fare());
+            plan.with_bunker_calls(calls)
+        } else { plan };
         let ledger = self.finance.trade_ledger(&mut self.ledger)?;
-        let reservation = self.transport.reserve_freight(plan)?;
+        let reservation = self.transport.reserve_freight(plan.with_merchant_cover(premium > 0))?;
         let purchase = self.macro_economy.settle_consignment(
             &unit, &market, ask, lot.purchase_unit_price, &advances, |amount| {
-                let fuel_id = format!("marine_bunker:{reservation}");
+                let fuel_ids: Vec<_> = (0..bunker.as_ref().map_or(0,|(_,bs)|bs.len()))
+                    .map(|i|super::marine_propulsion::FuelInvoice::id(reservation,i)).collect();
                 let purchase_id = format!("purchase:{reference}");
                 let fare_id = format!("transport:fare:{reservation}");
                 let fare_ref = format!("transport:{reservation}");
@@ -1005,9 +1215,9 @@ impl InitialWorld {
                         reference: &fare_ref,
                     },
                 ];
-                if let Some((ref fuel, cost, ref seller)) = bunker {
-                    legs.push(PaymentLeg { id:&fuel_id, from:&fuel.carrier, to:seller, amount:cost,
-                        kind:"goods", reference:fuel.good });
+                if let Some((ref fuel, ref bills)) = bunker {
+                    legs.extend(bills.iter().zip(&fuel_ids).map(|(b,id)|PaymentLeg { id, from:&fuel.carrier,
+                        to:&b.seller, amount:b.cost,kind:"goods",reference:fuel.good }));
                 }
                 ledger.with_merchant_advances(&funding_id, &advances, now, |ledger| {
                     ledger.lock_destination_order(&duty_id, &hold, &buyer,
@@ -1016,7 +1226,7 @@ impl InitialWorld {
                         ledger.cancel_destination_order(&duty_id, &hold, &buyer, bid, 0)?;
                         return Err(err);
                     }
-                    if let Err(err) = ledger.batch_payment(&batch, &legs, now, &BTreeMap::new()) {
+                    if let Err(err) = ledger.book_named_marine_purchase(&batch, &legs, &duty_id, &owner.party.account, amount, premium, now) {
                         ledger.cancel_import_duty(&duty_id, &owner.party.account)?;
                         ledger.cancel_destination_order(&duty_id, &hold, &buyer, bid, 0)?;
                         return Err(err);
@@ -1028,12 +1238,39 @@ impl InitialWorld {
             self.transport.finish(reservation);
             return Err(err);
         }
-        if let Some((fuel,cost,_)) = bunker {
-            self.macro_economy.withdraw_paid_bunker(&fuel.unit,&fuel.center,fuel.good,fuel.fuel_kg,cost);
+        if let Some((fuel,bills)) = bunker {
+            for b in bills { self.macro_economy.withdraw_paid_bunker(&b.unit,&b.center,fuel.good,b.kg,b.cost); }
         }
         self.freight.lots.insert(id, lot);
         self.record_dispatch(id, reservation);
         Ok(Some(id))
+    }
+
+    pub(super) fn fund_departed_consignment_bills(&mut self) -> io::Result<()> {
+        let ready: Vec<_> = self.freight.moving.iter().filter_map(|(&reservation,&id)| {
+            let row = &self.freight.lots[&id];
+            let order = row.arbitrage.as_ref().filter(|t| t.sea_discount_pending)?;
+            let info = self.transport.plan(reservation)?;
+            if row.dispatches.len() != 1 || self.transport.held(reservation).is_some()
+                || !self.transport.has_sailed(reservation) { return None; }
+            Some((id,row.owner.clone(),self.market_unit_at(&row.origin)?.to_owned(),row.purchase_centimes,
+                order.bid,info.arrival_minute()))
+        }).collect();
+        for (id, owner, unit, invoice, bid, arrival) in ready {
+            self.offer_sea_discount(id,&owner,&unit,invoice,bid,arrival)?;
+            let financed = self.ledger.payment(&format!("ocean-bill:{id}:advance")).is_some();
+            let terms = self.freight.lots.get_mut(&id).and_then(|row| row.arbitrage.as_mut())
+                .expect("departed consignment");
+            if financed && terms.origin.is_some() { terms.origin = Some(SpotOrigin::AutonomousFinanced); }
+            terms.sea_discount_pending = false;
+        }
+        Ok(())
+    }
+
+    pub(super) fn cancel_unissued_sea_discount(&mut self, id:u64) {
+        if let Some(order) = self.freight.lots.get_mut(&id).and_then(|row| row.arbitrage.as_mut()) {
+            order.sea_discount_pending=false;
+        }
     }
 }
 

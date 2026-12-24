@@ -54,18 +54,21 @@ pub struct CommercialBank {
     pub deposit_haircuts: i64,
     pub deposit_haircut_claims: BTreeMap<String, i64>,
     pub equity_returned: i64,
+    #[serde(default, skip_serializing_if = "zero_fee")]
+    pub(super) dividends_paid: i64,
+    #[serde(default, skip_serializing_if = "zero_fee")]
+    pub(super) dividend_day: i64,
     pub status: BankStatus,
     pub ever_in_crisis: bool,
 }
 fn zero_fee(amount: &i64) -> bool { *amount == 0 }
 impl CommercialBank {
     pub fn deposit_total(&self) -> i64 { self.deposits.values().sum() }
-    pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received + self.remittance_fees - self.principal_written_off + self.deposit_haircuts - self.equity_returned - self.rediscount_charges }
-    // Loss has already reduced equity and the failed loan has already left
-    // cash. Ring-fence remaining cash from new exposures rather than debiting
-    // it twice. Estate recoveries reduce the existing net charge-off.
+    pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received + self.remittance_fees - self.principal_written_off + self.deposit_haircuts - self.equity_returned - self.rediscount_charges - self.dividends_paid }
+    // The advance left cash on issue, losses reduce capital (and the single-name
+    // limit), and available already excludes reserved cash. No second loss hold.
     pub(super) fn cash_for_new_risk(&self, available: i64) -> i64 {
-        available.saturating_sub(self.principal_written_off).max(0)
+        available.max(0)
     }
     pub(super) fn single_borrower_limit(&self) -> i64 {
         fraction(self.capital().max(0), i64::from(self.policy.single_borrower_bp), BP)
@@ -229,6 +232,8 @@ pub(crate) struct Production {
 #[serde(deny_unknown_fields)]
 pub struct BankruptcyCase {
     pub organization: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) dormant_filing: bool,
     pub opened_day: i64,
     pub resolved_day: Option<i64>,
     pub acquirer: Option<String>,
@@ -264,6 +269,18 @@ pub(crate) struct Cashflow {
     #[serde(default)]
     pub external_order: bool,
 }
+impl Cashflow {
+    /// Receipt IDs already encode the instrument, including in legacy saves.
+    /// The unqualified reference is caller supplied and is not a cross-book key.
+    pub(super) fn institution_receipt(&self) -> bool {
+        self.id.starts_with("private_credit:institution:")
+    }
+    pub(super) fn funded_loan_ref(&self) -> Option<&str> {
+        (!self.institution_receipt() && !self.id.starts_with("private_credit:claim:")
+            && matches!(self.kind.as_str(), "loan_issue" | "loan_repayment" | "private_loan_interest"))
+            .then_some(self.reference.as_str())
+    }
+}
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SiteCarry {
@@ -273,6 +290,9 @@ pub(crate) struct SiteCarry {
     pub capacity: i64,
     pub equipment: i64,
     pub investments: usize,
+    /// Peak immediately before the present takeover's first new installation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub takeover_peak: Option<i64>,
 }
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -297,6 +317,12 @@ pub struct PrivateCredit {
     pub(crate) liquidity_notices: Vec<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) clearings: BTreeMap<String, super::institution_clearing::Contract>,
+    #[serde(default, skip_serializing_if = "super::trade_bills::BillBook::empty")]
+    pub(super) sea_bills: super::trade_bills::BillBook,
+    #[serde(default)]
+    pub(super) clearing_archive: super::institution_clearing::ClearingArchive,
+    #[serde(skip)]
+    pub(super) closed_clearing: BTreeSet<(i64,String)>,
     pub(crate) banks: BTreeMap<String, CommercialBank>,
     pub(crate) loans: BTreeMap<String, EnterpriseLoan>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -319,7 +345,7 @@ pub struct PrivateCredit {
 }
 impl Default for PrivateCredit {
     fn default() -> Self {
-        Self { clearings: Default::default(), site_carry: Default::default(), loan_carry: Default::default(), liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
+        Self { clearing_archive: Default::default(), closed_clearing: Default::default(), sea_bills: Default::default(), clearings: Default::default(), site_carry: Default::default(), loan_carry: Default::default(), liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
             retrofits: BTreeMap::new(), banks: BTreeMap::new(), loans: BTreeMap::new(), sites: BTreeMap::new(), cases: BTreeMap::new(),
             flows: BTreeMap::new(), external_orders: BTreeMap::new(), investments: BTreeMap::new(), production: Vec::new(), settled_day: 0,
             insolvency_review_day: 0 }
@@ -348,6 +374,17 @@ impl PrivateCredit {
     pub fn loans(&self) -> impl Iterator<Item = &EnterpriseLoan> { self.loans.values() }
     pub fn sites(&self) -> impl Iterator<Item = &FinancedSite> { self.sites.values() }
     pub fn bankruptcies(&self) -> impl Iterator<Item = &BankruptcyCase> { self.cases.values() }
+    // Build once per review, then update after each funded purchase. An
+    // operator may have many sites but it has only one operating cash wallet.
+    pub(in crate::formal_bootstrap) fn unavailable_industrial_operators(&self, day: i64) -> BTreeSet<String> {
+        self.loans().filter(|l| !l.closed).map(|l| l.order.borrower.clone())
+            .chain(self.retrofit_loans().filter(|l| l.estate_day.is_none() && l.remaining_principal() > 0)
+                .map(|l| l.borrower.clone()))
+            .chain(self.investments.values().filter(|i| i.minute / MINUTES_PER_DAY == day)
+                .filter_map(|i| self.sites.get(&i.organization).map(|s| s.operator.clone())))
+            .collect()
+    }
+
     pub fn investment_count(&self) -> usize {
         self.investments.len() + self.site_carry.values().map(|s| s.investments).sum::<usize>()
     }
@@ -357,7 +394,7 @@ impl PrivateCredit {
             || self.loans.values().any(|l| l.order.borrower == borrower && l.order.lender == bank)
     }
 
-    pub(crate) fn close_history(&mut self, cutoff: i64, ledger: &Ledger) {
+    pub(crate) fn close_history(&mut self, cutoff: i64, ledger: &Ledger, auctions:&super::auction::AuctionBook) {
         self.production.retain(|p| {
             if p.day * MINUTES_PER_DAY >= cutoff { return true; }
             let carry = self.site_carry.entry(p.organization.clone()).or_default();
@@ -365,12 +402,13 @@ impl PrivateCredit {
             for (good, n) in &p.prepaid_used { *carry.used.entry(good.clone()).or_default() += n; }
             false
         });
-        let mut closed: BTreeSet<_> = self.loans.iter().filter(|(_,l)| l.closed && l.written_off == 0
+        let mut closed: BTreeSet<_> = self.loans.iter().filter(|(id,l)| !auctions.archived_loan(id) && l.closed && l.written_off == 0
             && l.remaining_principal == 0 && l.paid_interest == l.accrued_interest
             && !self.cases.contains_key(&l.order.borrower)).map(|(id,_)| id.clone()).collect();
         for flow in self.flows.values() {
+            let Some(contract) = flow.funded_loan_ref() else { continue };
             if flow.minute >= cutoff || ledger.disputed(&flow.id) || flow.id.starts_with("private_credit:recovery:") {
-                closed.remove(&flow.reference);
+                closed.remove(contract);
             }
         }
         for id in &closed {
@@ -381,8 +419,7 @@ impl PrivateCredit {
             let first = c.borrowers.entry(loan.order.borrower).or_insert_with(|| id.clone());
             if id < first { first.clone_from(id); }
         }
-        self.flows.retain(|_,f| !matches!(f.kind.as_str(), "loan_issue" | "loan_repayment" | "private_loan_interest")
-            || !closed.contains(&f.reference));
+        self.flows.retain(|_,f| f.funded_loan_ref().is_none_or(|contract| !closed.contains(contract)));
         self.investments.retain(|id, inv| {
             let payment = format!("private_credit:investment:{id}");
             if id.starts_with("equipment-import:") || inv.minute >= cutoff || ledger.disputed(&payment) ||
@@ -488,11 +525,41 @@ impl PrivateCredit {
     pub(crate) fn register_bank(&mut self, ledger: &mut Ledger, org: &str, policy: BankPolicy) -> io::Result<()> {
         if !policy.valid() || self.banks.contains_key(org) { return Err(invalid("invalid or duplicate commercial bank")); }
         let account = ledger.open_private_bank(org)?;
-        self.banks.insert(org.into(), CommercialBank { organization: org.into(), account, policy, capital_paid: 0,
+        self.install_new_bank(org, account, policy, 0);
+        Ok(())
+    }
+    fn install_new_bank(&mut self, org: &str, account: String, policy: BankPolicy, capital: i64) {
+        self.banks.insert(org.into(), CommercialBank { organization: org.into(), account, policy, capital_paid: capital,
             interest_received: 0, remittance_fees: 0, rediscount_charges: 0, corridor_face:0, closed_corridor_coupons:0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
             withdrawal_batch: 0,
-            deposit_haircuts: 0, deposit_haircut_claims: BTreeMap::new(), equity_returned: 0,
+            deposit_haircuts: 0, deposit_haircut_claims: BTreeMap::new(), equity_returned: 0, dividends_paid: 0, dividend_day: 0,
             status: BankStatus::Operating, ever_in_crisis: false });
+    }
+
+    pub(super) fn register_subscribed_bank(&mut self, ledger: &mut Ledger, bank: &str, payer: &str,
+        capital: i64, minute: i64) -> io::Result<()> {
+        let policy = BankPolicy::default();
+        let order = format!("ai_subscription:{bank}");
+        if self.banks.contains_key(bank) || capital < policy.minimum_cash || capital > MAX_AMOUNT {
+            return Err(invalid("invalid subscribed bank licence"));
+        }
+        if self.external_orders.contains_key(&order) || self.flows.get(&format!("private_credit:{order}"))
+            .is_some_and(|f| matches!(f.kind.as_str(), "bank_capital" | "bank_deposit" | "bank_rescue")) {
+            return Err(invalid("bank subscription order already claimed"));
+        }
+        let from = ledger.default_account(payer).ok_or_else(|| invalid("unknown founding subscriber"))?.account_id.to_owned();
+        let base = format!("private_credit:external:{order}");
+        let mut id = base.clone();
+        let mut suffix = 0u64;
+        while self.flows.contains_key(&id) || ledger.payment_minute(&id).is_some() {
+            suffix = suffix.checked_add(1).ok_or_else(|| invalid("bank subscription order sequence exhausted"))?;
+            id = format!("{base}:{suffix}");
+        }
+        let account = ledger.open_subscribed_bank(bank, &id, &from, capital, policy.minimum_cash, minute)?;
+        self.external_orders.insert(order, id.clone());
+        self.flows.insert(id.clone(), Cashflow { id, from, to: account.clone(), amount: capital,
+            minute, kind: "bank_capital".into(), reference: bank.into(), external_order: true });
+        self.install_new_bank(bank, account, policy, capital);
         Ok(())
     }
     pub(crate) fn update_reserve(&mut self, ledger: &mut Ledger, bank: &str) -> io::Result<()> {
@@ -544,7 +611,8 @@ impl PrivateCredit {
             return if old.order == order && old.personal.is_none() { Ok(()) } else { Err(invalid("loan ID conflict")) };
         }
         let site = self.sites.get(&order.borrower).ok_or_else(|| invalid("unregistered borrowing site"))?;
-        if site.status != EnterpriseStatus::Operating || site.operator != order.borrower {
+        if site.status != EnterpriseStatus::Operating || site.operator != order.borrower
+            || site.liquidation_estate.is_some() || !site.equipment_disposals.is_empty() {
             return Err(invalid("borrowing site is ineligible"));
         }
         if self.retrofit_loans().any(|loan| {

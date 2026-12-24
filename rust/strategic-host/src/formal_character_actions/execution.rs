@@ -325,6 +325,17 @@ impl InitialWorld {
         let ledger = &mut self.ledger;
         let (paid, ()) = self.macro_economy.sell_existing_stock(&unit, &market, quote, price,
             |amount| ledger.buy_from_market(&p.editor, &market, &reference, amount, issue.minute))?;
+        // Only a funded, issued paper counts. Do not record private or school paper purchases.
+        if paid > 0 {
+            let government = self.administrative_state.get(p.district).and_then(|d| d.controlling_government_org_id.clone());
+            let deaths = government.as_deref().and_then(|g| self.war_exhaustion(g)).map_or(0, |w| w.deaths);
+            let press = self.telegraph.press.entry(p.district).or_default();
+            if press.government != government {
+                press.government = government;
+                press.recent_lost = Some(deaths);
+            }
+            press.record_issue(p.ideology, p.paper_milli as u64);
+        }
         // No fallible mutations after the atomic purchase.
         let after = shift_ideology(issue.before, p.ideology, publication_shift(p.paper_milli)).expect("validated distribution");
         let index = IDEOLOGIES.iter().position(|&i| i == p.ideology).unwrap();

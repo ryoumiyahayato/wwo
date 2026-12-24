@@ -1262,7 +1262,7 @@
     [1045, "russian_empire", 47.146, 47.572, 1052.65, 0.0, 0.0, 0.0],
     [1046, "russian_empire", 43.842, 47.336, 1836.38, 0.0, 0.0, 0.0],
     [1047, "russian_empire", 46.271, 49.332, 3488.81, 0.0, 451.05, 0.0],
-    [1048, "russian_empire", 48.059, 47.571, 0.0, 0.0, 0.0, 0.0],
+    [1048, "russian_empire", 48.059, 47.571, 817.8, 0, 0, 0],
     [1049, "russian_empire", 48.249, 50.564, 10004.47, 0.0, 16996.0, 0.0],
     [1050, "russian_empire", 50.661, 51.691, 10747.05, 0.0, 5979.92, 0.0],
     [1051, "russian_empire", 49.353, 54.494, 3518.79, 0.0, 2118.14, 0.0],
@@ -1392,13 +1392,13 @@
     [1225, "russian_empire", 26.187, 60.54, 2724.39, 3934.55, 5.17, 0.0],
     [1236, "russian_empire", 27.578, 62.374, 517.56, 12815.75, 7.58, 0.0],
     [1242, "russian_empire", 93.731, 63.711, 0.0, 2266950.95, 0.0, 350.34],
-    [1244, "russian_empire", 160.381, 56.236, 0, 0, 0, 0],
+    [1244, "russian_empire", 160.381, 56.236, 6353.73, 1028645.61, 5156.28, 0],
     [1245, "russian_empire", 128.213, 54.617, 0.0, 354568.71, 2142.44, 0.0],
     [1246, "russian_empire", 29.168, 62.88, 3594.4, 24289.25, 14.54, 0.0],
     [1247, "russian_empire", 111.86, 55.816, 3121.92, 501635.02, 9673.98, 0.0],
     [1248, "russian_empire", 108.766, 60.103, 0.0, 738252.18, 0.0, 0.0],
     [1249, "russian_empire", 143.219, 50.156, 0.0, 54524.48, 221.65, 69.42],
-    [1250, "russian_empire", 137.452, 63.998, 0.0, 0.0, 0.0, 0.0],
+    [1250, "russian_empire", 137.452, 63.998, 0, 734622.59, 0, 0],
     [1252, "russian_empire", 69.916, 53.511, 60898.92, 0.0, 22480.17, 0.0],
     [1253, "russian_empire", 79.686, 49.136, 13129.23, 0.0, 0.0, 0.0],
     [1258, "british_isles_1900", -9.111, 52.857, 224.15, 135.83, 2494.16, 11.72],
@@ -1674,7 +1674,7 @@
     [1557, "cshapes_gw_901", 153.258, -29.782, 27.55, 710.19, 15.25, 42.52],
     [1561, "cshapes_gw_903", 140.839, -32.915, 192.53, 0.0, 0.0, 0.0],
     [1566, "cshapes_gw_904", 145.307, -38.318, 31.59, 0.0, 17.97, 0.0],
-    [1569, "cshapes_gw_905", 141.026, -27.554, 0.0, 0.0, 0.0, 0.0],
+    [1569, "cshapes_gw_905", 141.026, -27.554, 12, 935.81, 7.81, 0],
     [1573, "cshapes_gw_901", 159.088, -31.578, 0.59, 0.84, 0.67, 2.9],
     [1574, "cshapes_gw_906", 145.597, -40.943, 40.33, 1120.22, 50.22, 27.8],
     [1576, "austria_hungary", 9.916, 47.524, 2.52, 1.07, 10.16, 0.0],
@@ -2302,8 +2302,8 @@
     [2283, "cshapes_gw_484", 17.876, 7.098, 192.29, 0.0, 0.0, 0.0],
     [2284, "cshapes_gw_484", 22.239, 10.598, 891.29, 0.0, 0.0, 0.0],
     [2285, "cshapes_gw_625", 23.325, 10.32, 14.53, 0.0, 0.0, 0.0],
-    [2287, "cshapes_gw_484", 22.849, 8.611, 0.0, 0.0, 0.0, 0.0],
-    [2288, "cshapes_gw_625", 24.219, 8.559, 0.0, 0.0, 0.0, 0.0],
+    [2287, "cshapes_gw_484", 22.849, 8.611, 40.36, 21350.59, 0.15, 0],
+    [2288, "cshapes_gw_625", 24.219, 8.559, 0.05, 0, 0, 0],
     [2289, "cshapes_gw_484", 27.091, 5.2, 0.0, 0.0, 0.0, 0.0],
     [2290, "congo_free_state", 25.822, 5.267, 2.52, 295.54, 0.0, 0.0],
     [2291, "cshapes_gw_484", 25.847, 5.478, 127.8, 21590.99, 0.0, 0.0],
@@ -2414,10 +2414,10 @@
     [2401, "chile_1900", -70.185, -22.174, 0.0, 0.0, 0.0, 35.15],
     [2402, "argentina_1900", -68.47, -24.937, 0.0, 0.0, 0.0, 0.0],
     [2403, "bolivia_1900", -68.376, -21.093, 0.02, 0.0, 0.0, 0.0],
-    [2404, "chile_1900", -68.873, -23.478, 0.0, 0.0, 0.0, 0.0],
+    [2404, "chile_1900", -68.873, -23.478, 5.37, 0, 0, 337.09],
     [2405, "chile_1900", -70.779, -26.872, 0.0, 0.0, 0.0, 14.83],
     [2406, "argentina_1900", -68.621, -27.122, 0.0, 0.0, 0.0, 0.0],
-    [2407, "chile_1900", -69.906, -27.52, 0.0, 0.0, 0.0, 0.0],
+    [2407, "chile_1900", -69.906, -27.52, 17.94, 0, 0, 360.06],
     [2408, "chile_1900", -71.629, -31.255, 1.53, 0.0, 0.0, 19.1],
     [2409, "argentina_1900", -69.966, -30.323, 0.0, 0.0, 0.0, 0.0],
     [2410, "chile_1900", -70.771, -31.695, 1050.97, 0.0, 0.0, 0.0],
@@ -3289,7 +3289,7 @@
     [3337, "cshapes_gw_950", 179.868, -18.924, 0, 0, 0, 0],
     [3338, "cshapes_gw_950", 178.402, -18.974, 0.0, 0.0, 0.0, 22.37],
     [3339, "cshapes_gw_950", 179.23, -16.563, 0, 0, 0, 0],
-    [3340, "cshapes_gw_950", 179.337, -16.601, 0, 0, 0, 0],
+    [3340, "cshapes_gw_950", 179.337, -16.601, 18.07, 2221.66, 15.32, 0],
     [3341, "cshapes_gw_950", 177.55, -18.153, 6.0, 159.56, 3.74, 18.73],
     [3342, "cshapes_gw_950", 177.857, -17.76, 113.88, 1165.41, 91.38, 62.9],
     [3343, "cshapes_gw_950", 177.07, -12.496, 2.11, 3.02, 2.41, 5.49],
@@ -4193,7 +4193,7 @@
     [4377, "cshapes_gw_850", 113.287, -1.418, 4367.85, 139324.92, 291.7, 0.0],
     [4378, "cshapes_gw_850", 132.113, -0.53, 10.01, 2023.87, 0.0, 45.31],
     [4379, "cshapes_gw_850", 133.114, -0.999, 386.41, 90428.95, 15.91, 0.0],
-    [4380, "cshapes_gw_850", 98.689, 1.786, 0, 0, 0, 0],
+    [4380, "cshapes_gw_850", 98.689, 1.786, 158.02, 269.62, 25.51, 0],
     [4381, "cshapes_gw_850", 99.112, 2.276, 7972.02, 60359.05, 1825.8, 0.0],
     [4382, "cshapes_gw_850", 102.979, 1.005, 45.78, 0.0, 1.79, 34.56],
     [4383, "cshapes_gw_850", 101.936, -0.485, 10406.09, 71273.93, 2581.36, 0.0],
@@ -4816,7 +4816,7 @@
     [5024, "qing_empire", 80.188, 42.036, 0.0, 0.0, 0.0, 0.0],
     [5025, "russian_empire", 80.193, 42.109, 0.0, 0.0, 0.0, 0.0],
     [5026, "qing_empire", 75.018, 40.453, 0.0, 114.13, 0.0, 0.0],
-    [5027, "russian_empire", 75.783, 40.444, 0.0, 0.0, 0.0, 0.0],
+    [5027, "russian_empire", 75.783, 40.444, 0, 63.6, 0, 0],
     [5030, "russian_empire", 70.958, 39.432, 0.23, 52.49, 0.0, 0.0],
     [5033, "russian_empire", 71.515, 39.519, 0.0, 0.0, 0.0, 0.0],
     [5034, "emirate_of_bukhara", 71.565, 39.48, 2.42, 32.03, 16.03, 0.0],
@@ -5709,7 +5709,7 @@
     [6086, "principality_of_montenegro", 19.2, 43.141, 15.25, 398.96, 35.14, 0.0],
     [6087, "qing_empire", 89.814, 49.425, 4.59, 9307.27, 0.0, 0.0],
     [6088, "russian_empire", 89.669, 49.819, 0.43, 85.03, 0.0, 0.0],
-    [6089, "qing_empire", 109.826, 43.167, 0.0, 0.0, 0.0, 0.0],
+    [6089, "qing_empire", 109.826, 43.167, 28.5, 0, 0, 0],
     [6090, "qing_empire", 103.762, 43.387, 0.0, 0.0, 0.0, 0.0],
     [6091, "qing_empire", 111.171, 49.269, 0.46, 39.54, 0.0, 0.0],
     [6092, "qing_empire", 110.545, 47.741, 906.45, 23822.62, 0.0, 0.0],
@@ -5726,7 +5726,7 @@
     [6105, "qing_empire", 103.198, 49.874, 588.46, 15117.6, 1194.07, 0.0],
     [6106, "russian_empire", 103.209, 50.251, 0.1, 21.23, 0.26, 0.0],
     [6107, "qing_empire", 104.282, 49.014, 11.55, 292.9, 98.01, 0.0],
-    [6108, "qing_empire", 106.112, 46.345, 0.0, 0.0, 0.0, 0.0],
+    [6108, "qing_empire", 106.112, 46.345, 1.03, 0, 0, 0],
     [6109, "qing_empire", 106.474, 48.827, 876.93, 11166.95, 480.94, 0.0],
     [6110, "russian_empire", 105.848, 50.408, 3.73, 110.46, 0.0, 0.0],
     [6111, "qing_empire", 102.857, 45.744, 69.8, 7025.82, 678.35, 0.0],
@@ -5736,7 +5736,7 @@
     [6115, "qing_empire", 106.964, 47.947, 21.91, 432.55, 187.85, 0.0],
     [6116, "qing_empire", 116.03, 46.941, 1304.89, 0.0, 0.0, 0.0],
     [6117, "russian_empire", 112.471, 49.518, 1.5, 115.23, 8.3, 0.0],
-    [6118, "qing_empire", 113.906, 45.256, 0.0, 0.0, 0.0, 0.0],
+    [6118, "qing_empire", 113.906, 45.256, 10.95, 0, 0, 0],
     [6119, "cshapes_gw_912", 145.204, 14.157, 0.0, 0.0, 0.0, 9.64],
     [6120, "cshapes_gw_912", 145.623, 15.056, 0.0, 0.0, 0.0, 9.99],
     [6121, "cshapes_gw_912", 145.743, 15.243, 0.0, 0.0, 0.0, 11.7],
@@ -5809,7 +5809,7 @@
     [6193, "cshapes_gw_590", 57.697, -20.152, 0.0, 0.0, 0.0, 5.12],
     [6194, "cshapes_gw_590", 57.7, -20.398, 0.0, 0.0, 0.0, 3.27],
     [6195, "cshapes_gw_590", 57.655, -20.334, 0.0, 0.0, 0.0, 0.0],
-    [6196, "cshapes_gw_590", 57.583, -20.264, 0.0, 0.0, 0.0, 0.0],
+    [6196, "cshapes_gw_590", 57.583, -20.264, 0.37, 0, 0, 0],
     [6197, "cshapes_gw_590", 57.545, -20.02, 0.0, 0.0, 0.0, 0.0],
     [6198, "cshapes_gw_590", 57.582, -20.114, 0.0, 0.0, 0.0, 0.0],
     [6199, "cshapes_gw_590", 57.47, -20.194, 0.11, 0.0, 0.0, 1.29],
@@ -7227,7 +7227,7 @@
     [7691, "cshapes_gw_5200", 44.236, 1.292, 0.03, 0.0, 0.0, 0.0],
     [7692, "cshapes_gw_5200", 44.988, 1.971, 1042.49, 0.0, 0.0, 0.0],
     [7693, "cshapes_gw_5200", 45.436, 2.15, 6.84, 0.0, 0.0, 0.0],
-    [7694, "cshapes_gw_5200", 47.429, 3.907, 0.0, 0.0, 0.0, 0.0],
+    [7694, "cshapes_gw_5200", 47.429, 3.907, 0.61, 0, 0, 0],
     [7695, "cshapes_gw_5200", 47.45, 3.99, 677.07, 0.0, 0.0, 0.0],
     [7696, "ethiopian_empire", 46.028, 6.019, 4.77, 0.0, 0.0, 0.0],
     [7697, "ethiopian_empire", 45.245, 5.201, 0.32, 0.0, 0.0, 0.0],
@@ -7808,7 +7808,7 @@
     [8285, "kingdom_of_siam", 104.76, 16.707, 0.42, 4.78, 0.74, 0.0],
     [8286, "cshapes_gw_812", 104.948, 16.318, 8.76, 113.04, 8.06, 0.0],
     [8287, "kingdom_of_siam", 104.512, 16.779, 253.4, 3639.31, 83.9, 0.0],
-    [8288, "kingdom_of_siam", 101.766, 6.52, 0, 0, 0, 0],
+    [8288, "kingdom_of_siam", 101.766, 6.52, 0.01, 0, 0, 0],
     [8289, "kingdom_of_siam", 101.728, 6.184, 61.01, 4349.74, 24.6, 0.0],
     [8290, "kingdom_of_siam", 101.212, 6.876, 3.66, 38.12, 0.1, 9.24],
     [8291, "kingdom_of_siam", 101.381, 6.74, 102.59, 1378.95, 4.04, 7.34],
@@ -8835,7 +8835,7 @@
     [9359, "cshapes_gw_552", 31.666, -17.984, 603.37, 0.0, 373.63, 0.0],
     [9360, "cshapes_gw_541", 32.996, -17.695, 0.89, 0.0, 0.43, 0.0],
     [9361, "cshapes_gw_552", 32.732, -19.288, 1063.25, 7986.1, 319.41, 0.0],
-    [9362, "cshapes_gw_571", 29.039, -21.939, 0.0, 0.0, 0.0, 0.0],
+    [9362, "cshapes_gw_571", 29.039, -21.939, 0.26, 0, 0, 0],
     [9363, "cshapes_gw_552", 28.887, -20.912, 348.23, 0.0, 0.0, 0.0],
     [9364, "south_african_republic", 30.623, -22.32, 0.59, 0.0, 0.0, 0.0],
     [9365, "cshapes_gw_552", 28.548, -20.14, 29.03, 0.0, 0.0, 0.0],
@@ -9153,6 +9153,7 @@
     "minerals": [
       {
         "name": "Donbas / Bakhmut coal",
+        "name_zh": "顿巴斯巴赫穆特煤矿区",
         "admin_id": 867,
         "commodity_id": "coal",
         "market_polity": "russian_empire",
@@ -9167,6 +9168,7 @@
       },
       {
         "name": "Kryvyi Rih iron basin",
+        "name_zh": "克里沃罗格铁矿区",
         "admin_id": 735,
         "commodity_id": "iron_ore",
         "market_polity": "russian_empire",
@@ -9181,6 +9183,7 @@
       },
       {
         "name": "Kaiping / Tangshan coal (later Kailuan)",
+        "name_zh": "开平唐山煤矿区",
         "admin_id": 9715,
         "commodity_id": "coal",
         "market_polity": "qing_empire",
@@ -9195,6 +9198,7 @@
       },
       {
         "name": "Upper Silesian coal",
+        "name_zh": "上西里西亚煤田",
         "admin_id": 582,
         "commodity_id": "coal",
         "market_polity": "german_empire",
@@ -9209,6 +9213,7 @@
       },
       {
         "name": "Blaenavon ironstone",
+        "name_zh": "布莱纳文铁矿",
         "admin_id": 505,
         "commodity_id": "iron_ore",
         "market_polity": "british_isles_1900",
@@ -9223,6 +9228,7 @@
       },
       {
         "name": "Cornwall iron ore, Pennsylvania",
+        "name_zh": "宾夕法尼亚州康沃尔铁矿",
         "admin_id": 9675,
         "commodity_id": "iron_ore",
         "market_polity": "united_states_1900",
@@ -9237,6 +9243,7 @@
       },
       {
         "name": "Corsicana oil, Texas",
+        "name_zh": "得克萨斯州科西卡纳油田",
         "admin_id": 9680,
         "commodity_id": "crude_petroleum",
         "market_polity": "united_states_1900",
@@ -9251,6 +9258,7 @@
       },
       {
         "name": "Masjed Soleyman / Persian Gulf geology",
+        "name_zh": "马斯吉德苏莱曼含油地层",
         "admin_id": 4545,
         "commodity_id": "crude_petroleum",
         "market_polity": "persia_qajar",
@@ -9265,6 +9273,7 @@
       },
       {
         "name": "Dammam Gulf geology",
+        "name_zh": "达曼含油地层",
         "admin_id": 7453,
         "commodity_id": "crude_petroleum",
         "market_polity": "ottoman_empire",
@@ -9279,6 +9288,7 @@
       },
       {
         "name": "Bahrain Gulf geology",
+        "name_zh": "巴林岛含油地层",
         "admin_id": 1922,
         "commodity_id": "crude_petroleum",
         "market_polity": "cshapes_gw_750",
@@ -9293,6 +9303,7 @@
       },
       {
         "name": "Pangkalan Brandan / Sumatra petroleum",
+        "name_zh": "苏门答腊庞卡兰布兰丹油田",
         "admin_id": 4381,
         "commodity_id": "crude_petroleum",
         "market_polity": "cshapes_gw_850",
@@ -9307,6 +9318,7 @@
       },
       {
         "name": "Moturoa / Taranaki oil seeps",
+        "name_zh": "塔拉纳基莫图罗阿油苗区",
         "admin_id": 6645,
         "commodity_id": "crude_petroleum",
         "market_polity": "cshapes_gw_920",
@@ -9321,6 +9333,7 @@
       },
       {
         "name": "Witbank coal",
+        "name_zh": "威特班克煤田",
         "admin_id": 9295,
         "commodity_id": "coal",
         "market_polity": "south_african_republic",
@@ -9335,6 +9348,7 @@
       },
       {
         "name": "Okiep / Namaqualand copper",
+        "name_zh": "纳马夸兰奥基普铜矿",
         "admin_id": 9273,
         "commodity_id": "copper_ore",
         "market_polity": "cshapes_gw_561",
@@ -9349,6 +9363,7 @@
       },
       {
         "name": "Lota coal",
+        "name_zh": "洛塔煤矿",
         "admin_id": 2425,
         "commodity_id": "coal",
         "market_polity": "chile_1900",
@@ -9363,6 +9378,7 @@
       },
       {
         "name": "Keweenaw copper",
+        "name_zh": "基威诺半岛铜矿区",
         "admin_id": 9659,
         "commodity_id": "copper_ore",
         "market_polity": "united_states_1900",
@@ -9377,6 +9393,7 @@
       },
       {
         "name": "Newcastle coal",
+        "name_zh": "新南威尔士纽卡斯尔煤田",
         "admin_id": 9579,
         "commodity_id": "coal",
         "market_polity": "cshapes_gw_901",
@@ -9391,6 +9408,7 @@
       },
       {
         "name": "Ashio copper",
+        "name_zh": "足尾铜山",
         "admin_id": 9540,
         "commodity_id": "copper_ore",
         "market_polity": "empire_of_japan",
@@ -9405,6 +9423,7 @@
       },
       {
         "name": "Moonta copper",
+        "name_zh": "蒙塔铜矿",
         "admin_id": 9581,
         "commodity_id": "copper_ore",
         "market_polity": "cshapes_gw_903",
@@ -9419,6 +9438,7 @@
       },
       {
         "name": "Ipanema iron geology",
+        "name_zh": "伊帕内马铁矿床",
         "admin_id": 9604,
         "commodity_id": "iron_ore",
         "market_polity": "brazil_1900",
@@ -9433,6 +9453,7 @@
       },
       {
         "name": "Mokta el Hadid iron",
+        "name_zh": "莫克塔哈迪德铁矿",
         "admin_id": 2996,
         "commodity_id": "iron_ore",
         "market_polity": "cshapes_gw_615",
@@ -9447,6 +9468,7 @@
       },
       {
         "name": "Kennecott geological occurrence",
+        "name_zh": "肯尼科特铜矿床",
         "admin_id": 9636,
         "commodity_id": "copper_ore",
         "market_polity": "cshapes_gw_3",
@@ -9461,6 +9483,7 @@
       },
       {
         "name": "Chuquicamata geological deposit",
+        "name_zh": "丘基卡马塔铜矿床",
         "admin_id": 2404,
         "commodity_id": "copper_ore",
         "market_polity": "chile_1900",
@@ -9475,6 +9498,7 @@
       },
       {
         "name": "Saint-Étienne / Loire coal",
+        "name_zh": "卢瓦尔圣艾蒂安煤田",
         "admin_id": 165,
         "commodity_id": "coal",
         "market_polity": "country_fra",
@@ -9489,6 +9513,7 @@
       },
       {
         "name": "Aniche / Douai coal",
+        "name_zh": "杜埃阿尼什煤矿区",
         "admin_id": 234,
         "commodity_id": "coal",
         "market_polity": "country_fra",
@@ -9503,6 +9528,7 @@
       },
       {
         "name": "Anzin / Valenciennes coal",
+        "name_zh": "瓦朗谢讷昂赞煤矿区",
         "admin_id": 237,
         "commodity_id": "coal",
         "market_polity": "country_fra",
@@ -9517,6 +9543,7 @@
       },
       {
         "name": "Blanzy / Montceau-les-Mines coal",
+        "name_zh": "布朗济与蒙索莱米讷煤田",
         "admin_id": 279,
         "commodity_id": "coal",
         "market_polity": "country_fra",
@@ -9531,6 +9558,7 @@
       },
       {
         "name": "Cumnock / Ayrshire coal",
+        "name_zh": "艾尔郡卡姆诺克煤矿区",
         "admin_id": 455,
         "commodity_id": "coal",
         "market_polity": "british_isles_1900",
@@ -9545,6 +9573,7 @@
       },
       {
         "name": "Chesterfield / Derbyshire coal",
+        "name_zh": "德比郡切斯特菲尔德煤矿区",
         "admin_id": 474,
         "commodity_id": "coal",
         "market_polity": "british_isles_1900",
@@ -9559,6 +9588,7 @@
       },
       {
         "name": "Chester-le-Street / Durham coal",
+        "name_zh": "达勒姆郡切斯特勒斯特里特煤矿区",
         "admin_id": 480,
         "commodity_id": "coal",
         "market_polity": "british_isles_1900",
@@ -9573,6 +9603,7 @@
       },
       {
         "name": "Cowdenbeath / Fife coal",
+        "name_zh": "法夫郡考登比斯煤矿区",
         "admin_id": 484,
         "commodity_id": "coal",
         "market_polity": "british_isles_1900",
@@ -9587,6 +9618,7 @@
       },
       {
         "name": "Rhondda / South Wales coal",
+        "name_zh": "南威尔士朗达煤谷",
         "admin_id": 486,
         "commodity_id": "coal",
         "market_polity": "british_isles_1900",
@@ -9601,6 +9633,7 @@
       },
       {
         "name": "Motherwell / Lanarkshire coal",
+        "name_zh": "拉纳克郡马瑟韦尔煤矿区",
         "admin_id": 498,
         "commodity_id": "coal",
         "market_polity": "british_isles_1900",
@@ -9615,6 +9648,7 @@
       },
       {
         "name": "Wigan / Lancashire coal",
+        "name_zh": "兰开夏郡威根煤矿区",
         "admin_id": 499,
         "commodity_id": "coal",
         "market_polity": "british_isles_1900",
@@ -9629,6 +9663,7 @@
       },
       {
         "name": "Newcastle / Northumberland coal",
+        "name_zh": "诺森伯兰纽卡斯尔煤田",
         "admin_id": 511,
         "commodity_id": "coal",
         "market_polity": "british_isles_1900",
@@ -9643,6 +9678,7 @@
       },
       {
         "name": "Mansfield / Nottinghamshire coal",
+        "name_zh": "诺丁汉郡曼斯菲尔德煤矿区",
         "admin_id": 512,
         "commodity_id": "coal",
         "market_polity": "british_isles_1900",
@@ -9657,6 +9693,7 @@
       },
       {
         "name": "Barnsley / Yorkshire coal",
+        "name_zh": "约克郡巴恩斯利煤矿区",
         "admin_id": 540,
         "commodity_id": "coal",
         "market_polity": "british_isles_1900",
@@ -9671,6 +9708,7 @@
       },
       {
         "name": "Saarbrücken / Saar coal",
+        "name_zh": "萨尔布吕肯煤田",
         "admin_id": 580,
         "commodity_id": "coal",
         "market_polity": "german_empire",
@@ -9685,6 +9723,7 @@
       },
       {
         "name": "Dortmund / Westphalian Ruhr coal",
+        "name_zh": "鲁尔多特蒙德煤矿区",
         "admin_id": 584,
         "commodity_id": "coal",
         "market_polity": "german_empire",
@@ -9699,6 +9738,7 @@
       },
       {
         "name": "Kadiivka / Donets coal",
+        "name_zh": "顿涅茨煤田卡季伊夫卡矿区",
         "admin_id": 868,
         "commodity_id": "coal",
         "market_polity": "russian_empire",
@@ -9713,6 +9753,7 @@
       },
       {
         "name": "Dąbrowa / Będzin coal",
+        "name_zh": "栋布罗瓦与本津煤田",
         "admin_id": 1187,
         "commodity_id": "coal",
         "market_polity": "russian_empire",
@@ -9727,6 +9768,7 @@
       },
       {
         "name": "Borinage / Hainaut coal",
+        "name_zh": "埃诺省博里纳日煤田",
         "admin_id": 1724,
         "commodity_id": "coal",
         "market_polity": "kingdom_of_belgium",
@@ -9741,6 +9783,7 @@
       },
       {
         "name": "Blegny / Liège coal",
+        "name_zh": "列日布莱尼煤矿",
         "admin_id": 1747,
         "commodity_id": "coal",
         "market_polity": "kingdom_of_belgium",
@@ -9755,6 +9798,7 @@
       },
       {
         "name": "Pingding / Shanxi coal",
+        "name_zh": "山西平定煤矿",
         "admin_id": 2462,
         "commodity_id": "coal",
         "market_polity": "qing_empire",
@@ -9769,6 +9813,7 @@
       },
       {
         "name": "Anyuan / Pingxiang coal",
+        "name_zh": "萍乡安源煤矿",
         "admin_id": 2481,
         "commodity_id": "coal",
         "market_polity": "qing_empire",
@@ -9783,6 +9828,7 @@
       },
       {
         "name": "Most / North Bohemian brown coal",
+        "name_zh": "北波希米亚莫斯特褐煤田",
         "admin_id": 2816,
         "commodity_id": "coal",
         "market_polity": "austria_hungary",
@@ -9797,6 +9843,7 @@
       },
       {
         "name": "Rosice–Oslavany coal",
+        "name_zh": "罗西采与奥斯拉瓦尼煤田",
         "admin_id": 2821,
         "commodity_id": "coal",
         "market_polity": "austria_hungary",
@@ -9811,6 +9858,7 @@
       },
       {
         "name": "Kladno / Bohemia coal",
+        "name_zh": "波希米亚克拉德诺煤田",
         "admin_id": 2836,
         "commodity_id": "coal",
         "market_polity": "austria_hungary",
@@ -9825,6 +9873,7 @@
       },
       {
         "name": "Ostrava–Karviná coal",
+        "name_zh": "俄斯特拉发与卡尔维纳煤田",
         "admin_id": 2844,
         "commodity_id": "coal",
         "market_polity": "austria_hungary",
@@ -9839,6 +9888,7 @@
       },
       {
         "name": "Zwickau / Saxon coal",
+        "name_zh": "萨克森茨维考煤田",
         "admin_id": 2879,
         "commodity_id": "coal",
         "market_polity": "german_empire",
@@ -9853,6 +9903,7 @@
       },
       {
         "name": "Mieres / Asturias coal",
+        "name_zh": "阿斯图里亚斯米耶雷斯煤田",
         "admin_id": 3169,
         "commodity_id": "coal",
         "market_polity": "kingdom_of_spain",
@@ -9867,6 +9918,7 @@
       },
       {
         "name": "Ombilin / Sawahlunto coal",
+        "name_zh": "沙哇伦多翁比林煤矿",
         "admin_id": 4389,
         "commodity_id": "coal",
         "market_polity": "cshapes_gw_850",
@@ -9881,6 +9933,7 @@
       },
       {
         "name": "Yellandu / Singareni coal",
+        "name_zh": "耶兰杜辛加雷尼煤田",
         "admin_id": 4403,
         "commodity_id": "coal",
         "market_polity": "cshapes_gw_750",
@@ -9895,6 +9948,7 @@
       },
       {
         "name": "Jharia / Dhanbad coal",
+        "name_zh": "丹巴德贾里亚煤田",
         "admin_id": 4444,
         "commodity_id": "coal",
         "market_polity": "cshapes_gw_750",
@@ -9909,6 +9963,7 @@
       },
       {
         "name": "Brunner / West Coast coal",
+        "name_zh": "新西兰西海岸布伦纳煤矿",
         "admin_id": 6648,
         "commodity_id": "coal",
         "market_polity": "cshapes_gw_920",
@@ -9923,6 +9978,7 @@
       },
       {
         "name": "Zonguldak / Ereğli coal",
+        "name_zh": "宗古尔达克与埃雷利煤田",
         "admin_id": 8521,
         "commodity_id": "coal",
         "market_polity": "ottoman_empire",
@@ -9937,6 +9993,7 @@
       },
       {
         "name": "Hòn Gai / Tonkin coal",
+        "name_zh": "北圻鸿基煤田",
         "admin_id": 9078,
         "commodity_id": "coal",
         "market_polity": "cshapes_gw_815",
@@ -9951,6 +10008,7 @@
       },
       {
         "name": "Dundee / Natal coal",
+        "name_zh": "纳塔尔邓迪煤田",
         "admin_id": 9304,
         "commodity_id": "coal",
         "market_polity": "cshapes_gw_562",
@@ -9965,6 +10023,7 @@
       },
       {
         "name": "Yūbari / Hokkaido coal",
+        "name_zh": "北海道夕张煤田",
         "admin_id": 9532,
         "commodity_id": "coal",
         "market_polity": "empire_of_japan",
@@ -9979,6 +10038,7 @@
       },
       {
         "name": "Chikuhō / Iizuka coal",
+        "name_zh": "筑丰饭塚煤矿区",
         "admin_id": 9571,
         "commodity_id": "coal",
         "market_polity": "empire_of_japan",
@@ -9993,6 +10053,7 @@
       },
       {
         "name": "Takashima / Nagasaki coal",
+        "name_zh": "长崎高岛煤矿",
         "admin_id": 9573,
         "commodity_id": "coal",
         "market_polity": "empire_of_japan",
@@ -10007,6 +10068,7 @@
       },
       {
         "name": "Ipswich / Queensland coal",
+        "name_zh": "昆士兰伊普斯威奇煤田",
         "admin_id": 9583,
         "commodity_id": "coal",
         "market_polity": "cshapes_gw_905",
@@ -10021,6 +10083,7 @@
       },
       {
         "name": "Arroio dos Ratos coal",
+        "name_zh": "阿罗约杜斯拉图斯煤矿区",
         "admin_id": 9602,
         "commodity_id": "coal",
         "market_polity": "brazil_1900",
@@ -10035,6 +10098,7 @@
       },
       {
         "name": "Warrior / Alabama coal",
+        "name_zh": "阿拉巴马州沃里尔煤田",
         "admin_id": 9637,
         "commodity_id": "coal",
         "market_polity": "united_states_1900",
@@ -10049,6 +10113,7 @@
       },
       {
         "name": "Belleville / Illinois coal",
+        "name_zh": "伊利诺伊州贝尔维尔煤田",
         "admin_id": 9650,
         "commodity_id": "coal",
         "market_polity": "united_states_1900",
@@ -10063,6 +10128,7 @@
       },
       {
         "name": "Brazil / Indiana coal",
+        "name_zh": "印第安纳州布拉齐尔煤矿区",
         "admin_id": 9651,
         "commodity_id": "coal",
         "market_polity": "united_states_1900",
@@ -10077,6 +10143,7 @@
       },
       {
         "name": "Jellico / eastern Kentucky coal",
+        "name_zh": "肯塔基州东部杰利科煤层",
         "admin_id": 9654,
         "commodity_id": "coal",
         "market_polity": "united_states_1900",
@@ -10091,6 +10158,7 @@
       },
       {
         "name": "Georges Creek / Maryland coal",
+        "name_zh": "马里兰州乔治溪煤田",
         "admin_id": 9657,
         "commodity_id": "coal",
         "market_polity": "united_states_1900",
@@ -10105,6 +10173,7 @@
       },
       {
         "name": "Hocking Valley / Ohio coal",
+        "name_zh": "俄亥俄州霍金河谷煤田",
         "admin_id": 9672,
         "commodity_id": "coal",
         "market_polity": "united_states_1900",
@@ -10119,6 +10188,7 @@
       },
       {
         "name": "Coal Creek / Tennessee coal",
+        "name_zh": "田纳西州煤溪煤田",
         "admin_id": 9679,
         "commodity_id": "coal",
         "market_polity": "united_states_1900",
@@ -10133,6 +10203,7 @@
       },
       {
         "name": "Pocahontas / Virginia coal",
+        "name_zh": "弗吉尼亚州波卡洪塔斯煤田",
         "admin_id": 9682,
         "commodity_id": "coal",
         "market_polity": "united_states_1900",
@@ -10147,6 +10218,7 @@
       },
       {
         "name": "New River / West Virginia coal",
+        "name_zh": "西弗吉尼亚州新河煤田",
         "admin_id": 9686,
         "commodity_id": "coal",
         "market_polity": "united_states_1900",
@@ -10161,6 +10233,7 @@
       },
       {
         "name": "Wellington / Nanaimo coal",
+        "name_zh": "纳奈莫惠灵顿煤矿",
         "admin_id": 9688,
         "commodity_id": "coal",
         "market_polity": "dominion_of_canada",
@@ -10175,6 +10248,7 @@
       },
       {
         "name": "Lethbridge / Galt coal",
+        "name_zh": "莱斯布里奇高尔特煤矿",
         "admin_id": 9689,
         "commodity_id": "coal",
         "market_polity": "dominion_of_canada",
@@ -10189,6 +10263,7 @@
       },
       {
         "name": "Glace Bay / Cape Breton coal",
+        "name_zh": "布雷顿角岛格莱斯湾煤矿区",
         "admin_id": 9700,
         "commodity_id": "coal",
         "market_polity": "dominion_of_canada",
@@ -10203,6 +10278,7 @@
       },
       {
         "name": "Fushun coalfield / Fengtian",
+        "name_zh": "奉天抚顺煤田",
         "admin_id": 9705,
         "commodity_id": "coal",
         "market_polity": "qing_empire",
@@ -10217,6 +10293,7 @@
       },
       {
         "name": "Longwy–Briey / French Lorraine minette",
+        "name_zh": "洛林隆维与布里埃鲕状铁矿区",
         "admin_id": 216,
         "commodity_id": "iron_ore",
         "market_polity": "country_fra",
@@ -10231,6 +10308,7 @@
       },
       {
         "name": "Nancy / French Lorraine minette",
+        "name_zh": "洛林南锡鲕状铁矿区",
         "admin_id": 218,
         "commodity_id": "iron_ore",
         "market_polity": "country_fra",
@@ -10245,6 +10323,7 @@
       },
       {
         "name": "Egremont / west Cumberland hematite",
+        "name_zh": "坎伯兰西部埃格勒蒙特赤铁矿",
         "admin_id": 472,
         "commodity_id": "iron_ore",
         "market_polity": "british_isles_1900",
@@ -10259,6 +10338,7 @@
       },
       {
         "name": "Furness / Dalton hematite",
+        "name_zh": "弗内斯道尔顿赤铁矿",
         "admin_id": 499,
         "commodity_id": "iron_ore",
         "market_polity": "british_isles_1900",
@@ -10273,6 +10353,7 @@
       },
       {
         "name": "Scunthorpe / Lincolnshire ironstone",
+        "name_zh": "林肯郡斯肯索普铁矿",
         "admin_id": 501,
         "commodity_id": "iron_ore",
         "market_polity": "british_isles_1900",
@@ -10287,6 +10368,7 @@
       },
       {
         "name": "Kettering / Northamptonshire ironstone",
+        "name_zh": "北安普敦郡凯特林铁矿",
         "admin_id": 510,
         "commodity_id": "iron_ore",
         "market_polity": "british_isles_1900",
@@ -10301,6 +10383,7 @@
       },
       {
         "name": "Cleveland ironstone / Eston",
+        "name_zh": "克利夫兰埃斯顿铁矿",
         "admin_id": 540,
         "commodity_id": "iron_ore",
         "market_polity": "british_isles_1900",
@@ -10315,6 +10398,7 @@
       },
       {
         "name": "Siegerland / Westphalian iron ore",
+        "name_zh": "威斯特伐利亚锡格兰铁矿区",
         "admin_id": 584,
         "commodity_id": "iron_ore",
         "market_polity": "german_empire",
@@ -10329,6 +10413,7 @@
       },
       {
         "name": "Vysokaya / Nizhny Tagil iron ore",
+        "name_zh": "下塔吉尔维索卡亚山铁矿",
         "admin_id": 1078,
         "commodity_id": "iron_ore",
         "market_polity": "russian_empire",
@@ -10343,6 +10428,7 @@
       },
       {
         "name": "Erzberg / Styrian iron ore",
+        "name_zh": "施蒂里亚埃尔茨山铁矿",
         "admin_id": 1581,
         "commodity_id": "iron_ore",
         "market_polity": "austria_hungary",
@@ -10357,6 +10443,7 @@
       },
       {
         "name": "Béni Saf iron ore",
+        "name_zh": "贝尼萨夫铁矿",
         "admin_id": 2984,
         "commodity_id": "iron_ore",
         "market_polity": "cshapes_gw_615",
@@ -10371,6 +10458,7 @@
       },
       {
         "name": "Triano / Bilbao iron ore",
+        "name_zh": "毕尔巴鄂特里亚诺铁矿区",
         "admin_id": 3247,
         "commodity_id": "iron_ore",
         "market_polity": "kingdom_of_spain",
@@ -10385,6 +10473,7 @@
       },
       {
         "name": "Hayange–Thionville / German Lorraine minette",
+        "name_zh": "洛林阿扬日与蒂永维尔鲕状铁矿区",
         "admin_id": 3470,
         "commodity_id": "iron_ore",
         "market_polity": "german_empire",
@@ -10399,6 +10488,7 @@
       },
       {
         "name": "Gorumahisani / Mayurbhanj iron ore",
+        "name_zh": "马尤尔本杰戈鲁马希萨尼铁矿",
         "admin_id": 4419,
         "commodity_id": "iron_ore",
         "market_polity": "cshapes_gw_750",
@@ -10413,6 +10503,7 @@
       },
       {
         "name": "Noamundi / Singhbhum iron ore",
+        "name_zh": "辛格布姆诺阿蒙迪铁矿",
         "admin_id": 4444,
         "commodity_id": "iron_ore",
         "market_polity": "cshapes_gw_750",
@@ -10427,6 +10518,7 @@
       },
       {
         "name": "Barul / Raniganj ironstone",
+        "name_zh": "拉尼甘杰巴鲁尔铁矿",
         "admin_id": 4446,
         "commodity_id": "iron_ore",
         "market_polity": "cshapes_gw_750",
@@ -10441,6 +10533,7 @@
       },
       {
         "name": "Rio Marina / Elba iron ore",
+        "name_zh": "厄尔巴岛里奥马里纳铁矿",
         "admin_id": 4694,
         "commodity_id": "iron_ore",
         "market_polity": "kingdom_of_italy",
@@ -10455,6 +10548,7 @@
       },
       {
         "name": "Differdange / Luxembourg minette",
+        "name_zh": "迪弗当日鲕状铁矿区",
         "admin_id": 5461,
         "commodity_id": "iron_ore",
         "market_polity": "grand_duchy_of_luxembourg",
@@ -10469,6 +10563,7 @@
       },
       {
         "name": "Grängesberg / Bergslagen iron ore",
+        "name_zh": "贝里斯拉根格兰耶斯贝里铁矿",
         "admin_id": 8007,
         "commodity_id": "iron_ore",
         "market_polity": "sweden_norway_union",
@@ -10483,6 +10578,7 @@
       },
       {
         "name": "Ōhashi / Kamaishi magnetite",
+        "name_zh": "釜石大桥磁铁矿",
         "admin_id": 9534,
         "commodity_id": "iron_ore",
         "market_polity": "empire_of_japan",
@@ -10497,6 +10593,7 @@
       },
       {
         "name": "Red Mountain / Birmingham iron ore",
+        "name_zh": "阿拉巴马州伯明翰红山铁矿",
         "admin_id": 9637,
         "commodity_id": "iron_ore",
         "market_polity": "united_states_1900",
@@ -10511,6 +10608,7 @@
       },
       {
         "name": "Marquette Range / Michigan iron ore",
+        "name_zh": "密歇根州马凯特铁矿带",
         "admin_id": 9659,
         "commodity_id": "iron_ore",
         "market_polity": "united_states_1900",
@@ -10525,6 +10623,7 @@
       },
       {
         "name": "Mineville / Adirondack magnetite",
+        "name_zh": "阿迪朗达克迈恩维尔磁铁矿",
         "admin_id": 9671,
         "commodity_id": "iron_ore",
         "market_polity": "united_states_1900",
@@ -10539,6 +10638,7 @@
       },
       {
         "name": "Hurley / Gogebic iron ore",
+        "name_zh": "戈格比克铁矿带赫尔利矿区",
         "admin_id": 9685,
         "commodity_id": "iron_ore",
         "market_polity": "united_states_1900",
@@ -10553,6 +10653,7 @@
       },
       {
         "name": "Wabana / Bell Island iron ore",
+        "name_zh": "贝尔岛瓦巴纳铁矿",
         "admin_id": 9699,
         "commodity_id": "iron_ore",
         "market_polity": "colony_of_newfoundland",
@@ -10567,6 +10668,7 @@
       },
       {
         "name": "Mansfeld / Eisleben copper shale",
+        "name_zh": "曼斯费尔德艾斯莱本含铜页岩矿区",
         "admin_id": 581,
         "commodity_id": "copper_ore",
         "market_polity": "german_empire",
@@ -10581,6 +10683,7 @@
       },
       {
         "name": "Gadabay / Lesser Caucasus copper",
+        "name_zh": "小高加索格达贝克铜矿",
         "admin_id": 951,
         "commodity_id": "copper_ore",
         "market_polity": "russian_empire",
@@ -10595,6 +10698,7 @@
       },
       {
         "name": "Mednorudyansk / Nizhny Tagil copper",
+        "name_zh": "下塔吉尔梅德诺鲁江斯克铜矿",
         "admin_id": 1078,
         "commodity_id": "copper_ore",
         "market_polity": "russian_empire",
@@ -10609,6 +10713,7 @@
       },
       {
         "name": "Corocoro copper",
+        "name_zh": "科罗科罗铜矿",
         "admin_id": 2073,
         "commodity_id": "copper_ore",
         "market_polity": "bolivia_1900",
@@ -10623,6 +10728,7 @@
       },
       {
         "name": "Carrizal Alto / Atacama copper",
+        "name_zh": "阿塔卡马上卡里萨尔铜矿",
         "admin_id": 2407,
         "commodity_id": "copper_ore",
         "market_polity": "chile_1900",
@@ -10637,6 +10743,7 @@
       },
       {
         "name": "La Higuera / Coquimbo copper",
+        "name_zh": "科金博拉伊格拉铜矿",
         "admin_id": 2410,
         "commodity_id": "copper_ore",
         "market_polity": "chile_1900",
@@ -10651,6 +10758,7 @@
       },
       {
         "name": "Storwartz / Røros copper",
+        "name_zh": "勒罗斯斯托瓦茨铜矿",
         "admin_id": 6542,
         "commodity_id": "copper_ore",
         "market_polity": "sweden_norway_union",
@@ -10665,6 +10773,7 @@
       },
       {
         "name": "Cerro de Pasco copper",
+        "name_zh": "塞罗德帕斯科铜矿",
         "admin_id": 6768,
         "commodity_id": "copper_ore",
         "market_polity": "peru_1900",
@@ -10679,6 +10788,7 @@
       },
       {
         "name": "São Domingos / Alentejo copper",
+        "name_zh": "阿连特茹圣多明戈斯铜矿",
         "admin_id": 7133,
         "commodity_id": "copper_ore",
         "market_polity": "kingdom_of_portugal",
@@ -10693,6 +10803,7 @@
       },
       {
         "name": "Besshi / Shikoku copper",
+        "name_zh": "四国别子铜山",
         "admin_id": 9569,
         "commodity_id": "copper_ore",
         "market_polity": "empire_of_japan",
@@ -10707,6 +10818,7 @@
       },
       {
         "name": "Great Cobar / New South Wales copper",
+        "name_zh": "新南威尔士大科巴铜矿",
         "admin_id": 9579,
         "commodity_id": "copper_ore",
         "market_polity": "cshapes_gw_901",
@@ -10721,6 +10833,7 @@
       },
       {
         "name": "Mount Lyell / Tasmanian copper",
+        "name_zh": "塔斯马尼亚莱尔山铜矿",
         "admin_id": 9584,
         "commodity_id": "copper_ore",
         "market_polity": "cshapes_gw_906",
@@ -10735,6 +10848,7 @@
       },
       {
         "name": "El Boleo / Santa Rosalía copper",
+        "name_zh": "圣罗萨利亚埃尔博莱奥铜矿",
         "admin_id": 9607,
         "commodity_id": "copper_ore",
         "market_polity": "mexican_republic",
@@ -10749,6 +10863,7 @@
       },
       {
         "name": "Cananea / Sonora copper",
+        "name_zh": "索诺拉卡纳内阿铜矿",
         "admin_id": 9628,
         "commodity_id": "copper_ore",
         "market_polity": "mexican_republic",
@@ -10763,6 +10878,7 @@
       },
       {
         "name": "Bisbee / Arizona copper",
+        "name_zh": "亚利桑那州比斯比铜矿",
         "admin_id": 9639,
         "commodity_id": "copper_ore",
         "market_polity": "united_states_1900",
@@ -10777,6 +10893,7 @@
       },
       {
         "name": "Butte / Montana copper",
+        "name_zh": "蒙大拿州比尤特铜矿",
         "admin_id": 9663,
         "commodity_id": "copper_ore",
         "market_polity": "united_states_1900",
@@ -10791,6 +10908,7 @@
       },
       {
         "name": "Ducktown / Tennessee copper",
+        "name_zh": "田纳西州达克敦铜矿",
         "admin_id": 9679,
         "commodity_id": "copper_ore",
         "market_polity": "united_states_1900",
@@ -10805,6 +10923,7 @@
       },
       {
         "name": "Copper Cliff / Sudbury copper",
+        "name_zh": "萨德伯里铜崖矿区",
         "admin_id": 9701,
         "commodity_id": "copper_ore",
         "market_polity": "dominion_of_canada",
@@ -10819,6 +10938,7 @@
       },
       {
         "name": "Wietze / Hanover oil",
+        "name_zh": "汉诺威维策油田",
         "admin_id": 574,
         "commodity_id": "crude_petroleum",
         "market_polity": "german_empire",
@@ -10833,6 +10953,7 @@
       },
       {
         "name": "Grozny / Terek oil",
+        "name_zh": "捷列克格罗兹尼油田",
         "admin_id": 982,
         "commodity_id": "crude_petroleum",
         "market_polity": "russian_empire",
@@ -10847,6 +10968,7 @@
       },
       {
         "name": "Pechelbronn / Alsace oil",
+        "name_zh": "阿尔萨斯佩谢尔布隆油田",
         "admin_id": 3379,
         "commodity_id": "crude_petroleum",
         "market_polity": "german_empire",
@@ -10861,6 +10983,7 @@
       },
       {
         "name": "Ledok / Cepu oil",
+        "name_zh": "芝布勒多克油田",
         "admin_id": 4341,
         "commodity_id": "crude_petroleum",
         "market_polity": "cshapes_gw_850",
@@ -10875,6 +10998,7 @@
       },
       {
         "name": "Muara Enim / South Sumatra oil",
+        "name_zh": "南苏门答腊穆阿拉埃宁油田",
         "admin_id": 4354,
         "commodity_id": "crude_petroleum",
         "market_polity": "cshapes_gw_850",
@@ -10889,6 +11013,7 @@
       },
       {
         "name": "Digboi / Assam oil",
+        "name_zh": "阿萨姆迪格博伊油田",
         "admin_id": 4429,
         "commodity_id": "crude_petroleum",
         "market_polity": "cshapes_gw_750",
@@ -10903,6 +11028,7 @@
       },
       {
         "name": "Yenangyaung / Irrawaddy oil",
+        "name_zh": "伊洛瓦底江仁安羌油田",
         "admin_id": 6033,
         "commodity_id": "crude_petroleum",
         "market_polity": "cshapes_gw_750",
@@ -10917,6 +11043,7 @@
       },
       {
         "name": "Câmpina / Ploiești oil belt",
+        "name_zh": "普洛耶什蒂油带坎皮纳油田",
         "admin_id": 7282,
         "commodity_id": "crude_petroleum",
         "market_polity": "kingdom_of_romania",
@@ -10931,6 +11058,7 @@
       },
       {
         "name": "Bytkiv / Carpathian oil",
+        "name_zh": "喀尔巴阡山比特基夫油田",
         "admin_id": 8816,
         "commodity_id": "crude_petroleum",
         "market_polity": "austria_hungary",
@@ -10945,6 +11073,7 @@
       },
       {
         "name": "Boryslav / eastern Galicia oil",
+        "name_zh": "东加利西亚鲍里斯拉夫油田",
         "admin_id": 8820,
         "commodity_id": "crude_petroleum",
         "market_polity": "austria_hungary",
@@ -10959,6 +11088,7 @@
       },
       {
         "name": "Niitsu / Niigata oil",
+        "name_zh": "新潟新津油田",
         "admin_id": 9546,
         "commodity_id": "crude_petroleum",
         "market_polity": "empire_of_japan",
@@ -10973,6 +11103,7 @@
       },
       {
         "name": "Los Angeles City / California oil",
+        "name_zh": "加利福尼亚州洛杉矶市油田",
         "admin_id": 9640,
         "commodity_id": "crude_petroleum",
         "market_polity": "united_states_1900",
@@ -10987,6 +11118,7 @@
       },
       {
         "name": "Florence / Colorado oil",
+        "name_zh": "科罗拉多州弗洛伦斯油田",
         "admin_id": 9641,
         "commodity_id": "crude_petroleum",
         "market_polity": "united_states_1900",
@@ -11001,6 +11133,7 @@
       },
       {
         "name": "Montpelier / Indiana oil",
+        "name_zh": "印第安纳州蒙彼利埃油田",
         "admin_id": 9651,
         "commodity_id": "crude_petroleum",
         "market_polity": "united_states_1900",
@@ -11015,6 +11148,7 @@
       },
       {
         "name": "Allegany / New York oil",
+        "name_zh": "纽约州阿勒格尼油田",
         "admin_id": 9671,
         "commodity_id": "crude_petroleum",
         "market_polity": "united_states_1900",
@@ -11029,6 +11163,7 @@
       },
       {
         "name": "Lima / northwestern Ohio oil",
+        "name_zh": "俄亥俄州西北部利马油田",
         "admin_id": 9672,
         "commodity_id": "crude_petroleum",
         "market_polity": "united_states_1900",
@@ -11043,6 +11178,7 @@
       },
       {
         "name": "Sistersville / West Virginia oil",
+        "name_zh": "西弗吉尼亚州西斯特斯维尔油田",
         "admin_id": 9686,
         "commodity_id": "crude_petroleum",
         "market_polity": "united_states_1900",
@@ -11057,6 +11193,7 @@
       },
       {
         "name": "Le Teil / Ardèche limestone",
+        "name_zh": "阿尔代什勒泰伊石灰岩矿",
         "admin_id": 283,
         "commodity_id": "limestone",
         "market_polity": "country_fra",
@@ -11071,6 +11208,7 @@
       },
       {
         "name": "Upper Swansea Valley / Brecon limestone",
+        "name_zh": "布雷肯郡斯旺西河谷上游石灰岩矿",
         "admin_id": 460,
         "commodity_id": "limestone",
         "market_polity": "british_isles_1900",
@@ -11085,6 +11223,7 @@
       },
       {
         "name": "Llanddulas limestone",
+        "name_zh": "兰迪德拉斯石灰岩矿",
         "admin_id": 473,
         "commodity_id": "limestone",
         "market_polity": "british_isles_1900",
@@ -11099,6 +11238,7 @@
       },
       {
         "name": "Grin Works / Buxton limestone",
+        "name_zh": "巴克斯顿格林石灰石场",
         "admin_id": 474,
         "commodity_id": "limestone",
         "market_polity": "british_isles_1900",
@@ -11113,6 +11253,7 @@
       },
       {
         "name": "Wülfrath / Dornap limestone",
+        "name_zh": "维尔弗拉特与多纳普石灰岩矿区",
         "admin_id": 580,
         "commodity_id": "limestone",
         "market_polity": "german_empire",
@@ -11127,6 +11268,7 @@
       },
       {
         "name": "Putilovo limestone",
+        "name_zh": "普季洛沃石灰岩矿",
         "admin_id": 608,
         "commodity_id": "limestone",
         "market_polity": "russian_empire",
@@ -11141,6 +11283,7 @@
       },
       {
         "name": "Venyov / Tula limestone",
+        "name_zh": "图拉韦尼奥夫石灰岩矿",
         "admin_id": 806,
         "commodity_id": "limestone",
         "market_polity": "russian_empire",
@@ -11155,6 +11298,7 @@
       },
       {
         "name": "Sierras Bayas / Olavarría limestone",
+        "name_zh": "奥拉瓦里亚巴亚斯山石灰岩矿",
         "admin_id": 1477,
         "commodity_id": "limestone",
         "market_polity": "argentina_1900",
@@ -11169,6 +11313,7 @@
       },
       {
         "name": "Antoing / Calonne limestone",
+        "name_zh": "安图万卡洛讷石灰岩矿",
         "admin_id": 1724,
         "commodity_id": "limestone",
         "market_polity": "kingdom_of_belgium",
@@ -11183,6 +11328,7 @@
       },
       {
         "name": "Daye / Tieshan flux stone",
+        "name_zh": "大冶铁山熔剂石灰岩矿",
         "admin_id": 2463,
         "commodity_id": "limestone",
         "market_polity": "qing_empire",
@@ -11197,6 +11343,7 @@
       },
       {
         "name": "Khasi Hills / Sylhet lime",
+        "name_zh": "锡尔赫特卡西丘陵石灰岩矿区",
         "admin_id": 4434,
         "commodity_id": "limestone",
         "market_polity": "cshapes_gw_750",
@@ -11211,6 +11358,7 @@
       },
       {
         "name": "Limhamn limestone",
+        "name_zh": "林哈姆石灰岩矿",
         "admin_id": 8038,
         "commodity_id": "limestone",
         "market_polity": "sweden_norway_union",
@@ -11225,6 +11373,7 @@
       },
       {
         "name": "Sterkfontein / Witwatersrand lime workings",
+        "name_zh": "威特沃特斯兰德斯特尔克方丹石灰石场",
         "admin_id": 9290,
         "commodity_id": "limestone",
         "market_polity": "south_african_republic",
@@ -11239,6 +11388,7 @@
       },
       {
         "name": "Kuzuu / Tochigi limestone",
+        "name_zh": "栃木葛生石灰岩矿",
         "admin_id": 9540,
         "commodity_id": "limestone",
         "market_polity": "empire_of_japan",
@@ -11253,6 +11403,7 @@
       },
       {
         "name": "Batesford / Geelong limestone",
+        "name_zh": "吉朗贝茨福德石灰岩矿",
         "admin_id": 9582,
         "commodity_id": "limestone",
         "market_polity": "cshapes_gw_904",
@@ -11267,6 +11418,7 @@
       },
       {
         "name": "Caieiras / São Paulo limestone",
+        "name_zh": "圣保罗卡耶拉斯石灰岩矿",
         "admin_id": 9604,
         "commodity_id": "limestone",
         "market_polity": "brazil_1900",
@@ -11281,6 +11433,7 @@
       },
       {
         "name": "Birmingham / Alabama flux limestone",
+        "name_zh": "阿拉巴马州伯明翰熔剂石灰岩矿",
         "admin_id": 9637,
         "commodity_id": "limestone",
         "market_polity": "united_states_1900",
@@ -11295,6 +11448,7 @@
       },
       {
         "name": "Bedford / Indiana limestone",
+        "name_zh": "印第安纳州贝德福德石灰岩矿",
         "admin_id": 9651,
         "commodity_id": "limestone",
         "market_polity": "united_states_1900",
@@ -11309,6 +11463,7 @@
       },
       {
         "name": "Kelleys Island limestone",
+        "name_zh": "凯利斯岛石灰岩矿",
         "admin_id": 9672,
         "commodity_id": "limestone",
         "market_polity": "united_states_1900",
@@ -11323,6 +11478,7 @@
       },
       {
         "name": "Lehigh Valley / Pennsylvania limestone",
+        "name_zh": "宾夕法尼亚州利哈伊河谷石灰岩矿",
         "admin_id": 9675,
         "commodity_id": "limestone",
         "market_polity": "united_states_1900",
@@ -11337,6 +11493,7 @@
       },
       {
         "name": "Limehouse / Ontario limestone",
+        "name_zh": "安大略莱姆豪斯石灰岩矿",
         "admin_id": 9701,
         "commodity_id": "limestone",
         "market_polity": "dominion_of_canada",
@@ -11351,6 +11508,7 @@
       },
       {
         "name": "Antofagasta nitrate pampas",
+        "name_zh": "安托法加斯塔荒原硝石矿区",
         "admin_id": 2404,
         "commodity_id": "nitrates",
         "market_polity": "chile_1900",
@@ -11365,6 +11523,7 @@
       },
       {
         "name": "Saran / Bihar saltpetre",
+        "name_zh": "比哈尔萨兰硝石产区",
         "admin_id": 4450,
         "commodity_id": "nitrates",
         "market_polity": "cshapes_gw_750",
@@ -11379,6 +11538,7 @@
       },
       {
         "name": "Orville / Pas-de-Calais phosphates",
+        "name_zh": "加来海峡省奥尔维尔磷矿",
         "admin_id": 249,
         "commodity_id": "phosphate_guano",
         "market_polity": "country_fra",
@@ -11393,6 +11553,7 @@
       },
       {
         "name": "Beauval / Somme phosphates",
+        "name_zh": "索姆省博瓦尔磷矿",
         "admin_id": 324,
         "commodity_id": "phosphate_guano",
         "market_polity": "country_fra",
@@ -11407,6 +11568,7 @@
       },
       {
         "name": "Ciply / Mons basin phosphates",
+        "name_zh": "蒙斯盆地锡普利磷矿",
         "admin_id": 1724,
         "commodity_id": "phosphate_guano",
         "market_polity": "kingdom_of_belgium",
@@ -11421,6 +11583,7 @@
       },
       {
         "name": "Christmas Island phosphate",
+        "name_zh": "圣诞岛磷矿",
         "admin_id": 4474,
         "commodity_id": "phosphate_guano",
         "market_polity": "cshapes_gw_827",
@@ -11435,6 +11598,7 @@
       },
       {
         "name": "Ashley River / South Carolina phosphate",
+        "name_zh": "南卡罗来纳州阿什利河磷矿",
         "admin_id": 9677,
         "commodity_id": "phosphate_guano",
         "market_polity": "united_states_1900",
@@ -11449,6 +11613,7 @@
       },
       {
         "name": "Varangéville / Lorraine salt",
+        "name_zh": "洛林瓦朗热维尔盐矿",
         "admin_id": 218,
         "commodity_id": "salt",
         "market_polity": "country_fra",
@@ -11463,6 +11628,7 @@
       },
       {
         "name": "Cheshire / Winsford salt",
+        "name_zh": "柴郡温斯福德盐矿",
         "admin_id": 468,
         "commodity_id": "salt",
         "market_polity": "british_isles_1900",
@@ -11477,6 +11643,7 @@
       },
       {
         "name": "Droitwich brine",
+        "name_zh": "德罗伊特威奇卤水盐场",
         "admin_id": 539,
         "commodity_id": "salt",
         "market_polity": "british_isles_1900",
@@ -11491,6 +11658,7 @@
       },
       {
         "name": "Stassfurt rock salt",
+        "name_zh": "施塔斯富特岩盐矿",
         "admin_id": 581,
         "commodity_id": "salt",
         "market_polity": "german_empire",
@@ -11505,6 +11673,7 @@
       },
       {
         "name": "Bakhmut salt",
+        "name_zh": "巴赫穆特盐矿",
         "admin_id": 867,
         "commodity_id": "salt",
         "market_polity": "russian_empire",
@@ -11519,6 +11688,7 @@
       },
       {
         "name": "Ust-Borovsk / Solikamsk salt",
+        "name_zh": "索利卡姆斯克乌斯季博罗夫斯克盐场",
         "admin_id": 1080,
         "commodity_id": "salt",
         "market_polity": "russian_empire",
@@ -11533,6 +11703,7 @@
       },
       {
         "name": "Lake Baskunchak salt",
+        "name_zh": "巴斯昆恰克湖盐场",
         "admin_id": 1131,
         "commodity_id": "salt",
         "market_polity": "russian_empire",
@@ -11547,6 +11718,7 @@
       },
       {
         "name": "Hallstatt rock salt",
+        "name_zh": "哈尔施塔特岩盐矿",
         "admin_id": 1584,
         "commodity_id": "salt",
         "market_polity": "austria_hungary",
@@ -11561,6 +11733,7 @@
       },
       {
         "name": "Hedong / Yuncheng salt lake",
+        "name_zh": "河东运城盐池",
         "admin_id": 2462,
         "commodity_id": "salt",
         "market_polity": "qing_empire",
@@ -11575,6 +11748,7 @@
       },
       {
         "name": "Zipaquirá salt",
+        "name_zh": "锡帕基拉盐矿",
         "admin_id": 2661,
         "commodity_id": "salt",
         "market_polity": "republic_of_colombia_1900",
@@ -11589,6 +11763,7 @@
       },
       {
         "name": "Reichenhall salt springs",
+        "name_zh": "赖兴哈尔盐泉",
         "admin_id": 2873,
         "commodity_id": "salt",
         "market_polity": "german_empire",
@@ -11603,6 +11778,7 @@
       },
       {
         "name": "Meks / Lake Mareotis salt",
+        "name_zh": "马雷奥提斯湖梅克斯盐场",
         "admin_id": 3118,
         "commodity_id": "salt",
         "market_polity": "khedivate_of_egypt",
@@ -11617,6 +11793,7 @@
       },
       {
         "name": "Sambhar Lake salt",
+        "name_zh": "桑巴尔湖盐场",
         "admin_id": 4436,
         "commodity_id": "salt",
         "market_polity": "cshapes_gw_750",
@@ -11631,6 +11808,7 @@
       },
       {
         "name": "Little Rann of Cutch brine",
+        "name_zh": "卡奇小盐沼卤水盐场",
         "admin_id": 4464,
         "commodity_id": "salt",
         "market_polity": "cshapes_gw_750",
@@ -11645,6 +11823,7 @@
       },
       {
         "name": "Khewra / Punjab Salt Range",
+        "name_zh": "旁遮普盐岭克乌拉盐矿",
         "admin_id": 6703,
         "commodity_id": "salt",
         "market_polity": "cshapes_gw_750",
@@ -11659,6 +11838,7 @@
       },
       {
         "name": "Kohat salt mines",
+        "name_zh": "科哈特盐矿",
         "admin_id": 6707,
         "commodity_id": "salt",
         "market_polity": "cshapes_gw_750",
@@ -11673,6 +11853,7 @@
       },
       {
         "name": "Turda / Torda rock salt",
+        "name_zh": "图尔达岩盐矿",
         "admin_id": 7254,
         "commodity_id": "salt",
         "market_polity": "austria_hungary",
@@ -11687,6 +11868,7 @@
       },
       {
         "name": "Hutchinson / Kansas salt",
+        "name_zh": "堪萨斯州哈钦森盐矿",
         "admin_id": 9653,
         "commodity_id": "salt",
         "market_polity": "united_states_1900",
@@ -11701,6 +11883,7 @@
       },
       {
         "name": "Saginaw Valley / Michigan salt",
+        "name_zh": "密歇根州萨吉诺河谷盐场",
         "admin_id": 9659,
         "commodity_id": "salt",
         "market_polity": "united_states_1900",
@@ -11715,6 +11898,7 @@
       },
       {
         "name": "Onondaga / New York salt",
+        "name_zh": "纽约州奥农达加盐场",
         "admin_id": 9671,
         "commodity_id": "salt",
         "market_polity": "united_states_1900",
@@ -11729,6 +11913,7 @@
       },
       {
         "name": "Barberton / Ohio salt",
+        "name_zh": "俄亥俄州巴伯顿盐矿",
         "admin_id": 9672,
         "commodity_id": "salt",
         "market_polity": "united_states_1900",
@@ -11743,6 +11928,7 @@
       },
       {
         "name": "Goderich / Lake Huron salt",
+        "name_zh": "休伦湖戈德里奇盐场",
         "admin_id": 9701,
         "commodity_id": "salt",
         "market_polity": "dominion_of_canada",
@@ -11757,6 +11943,7 @@
       },
       {
         "name": "Zigong / Ziliujing well salt",
+        "name_zh": "四川自流井井盐场",
         "admin_id": 9712,
         "commodity_id": "salt",
         "market_polity": "qing_empire",
@@ -11771,6 +11958,7 @@
       },
       {
         "name": "Changlu / Lutai salt field",
+        "name_zh": "长芦芦台盐场",
         "admin_id": 9715,
         "commodity_id": "salt",
         "market_polity": "qing_empire",
@@ -11785,6 +11973,7 @@
       },
       {
         "name": "Paliorema / Milos sulfur",
+        "name_zh": "米洛斯岛帕利奥雷马硫磺矿",
         "admin_id": 4071,
         "commodity_id": "sulfur",
         "market_polity": "kingdom_of_greece",
@@ -11799,6 +11988,7 @@
       },
       {
         "name": "Formignano / Cesena sulfur",
+        "name_zh": "切塞纳福尔米尼亚诺硫磺矿",
         "admin_id": 4664,
         "commodity_id": "sulfur",
         "market_polity": "kingdom_of_italy",
@@ -11813,6 +12003,7 @@
       },
       {
         "name": "Perticara sulfur",
+        "name_zh": "佩尔蒂卡拉硫磺矿",
         "admin_id": 4666,
         "commodity_id": "sulfur",
         "market_polity": "kingdom_of_italy",
@@ -11827,6 +12018,7 @@
       },
       {
         "name": "Floristella / Castrogiovanni sulfur",
+        "name_zh": "卡斯特罗焦瓦尼弗洛里斯泰拉硫磺矿",
         "admin_id": 4745,
         "commodity_id": "sulfur",
         "market_polity": "kingdom_of_italy",
@@ -11841,6 +12033,7 @@
       },
       {
         "name": "Caltanissetta / central Sicilian sulfur",
+        "name_zh": "西西里中部卡尔塔尼塞塔硫磺矿",
         "admin_id": 4753,
         "commodity_id": "sulfur",
         "market_polity": "kingdom_of_italy",
@@ -11855,6 +12048,7 @@
       },
       {
         "name": "Girgenti / Favara sulfur",
+        "name_zh": "吉尔真蒂法瓦拉硫磺矿",
         "admin_id": 4755,
         "commodity_id": "sulfur",
         "market_polity": "kingdom_of_italy",
@@ -11869,6 +12063,7 @@
       },
       {
         "name": "Cabernardi / Sassoferrato sulfur",
+        "name_zh": "萨索费拉托卡贝尔纳尔迪硫磺矿",
         "admin_id": 4771,
         "commodity_id": "sulfur",
         "market_polity": "kingdom_of_italy",
@@ -11883,6 +12078,7 @@
       },
       {
         "name": "Datun / northern Taiwan sulfur",
+        "name_zh": "台湾北部大屯山硫磺矿区",
         "admin_id": 8578,
         "commodity_id": "sulfur",
         "market_polity": "taiwan_under_japan",
@@ -11897,6 +12093,7 @@
       },
       {
         "name": "Esan / Hokkaido sulfur",
+        "name_zh": "北海道惠山硫磺矿",
         "admin_id": 9532,
         "commodity_id": "sulfur",
         "market_polity": "empire_of_japan",
@@ -11911,6 +12108,7 @@
       },
       {
         "name": "Kuju Iozan / Kyushu sulfur",
+        "name_zh": "九州九重硫黄山硫磺矿",
         "admin_id": 9575,
         "commodity_id": "sulfur",
         "market_polity": "empire_of_japan",
@@ -11925,6 +12123,7 @@
       },
       {
         "name": "Popocatépetl crater sulfur",
+        "name_zh": "波波卡特佩特火山口硫磺矿",
         "admin_id": 9624,
         "commodity_id": "sulfur",
         "market_polity": "mexican_republic",

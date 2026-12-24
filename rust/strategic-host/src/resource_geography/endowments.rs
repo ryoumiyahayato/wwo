@@ -6,6 +6,8 @@ use std::{collections::BTreeMap, sync::OnceLock};
 #[serde(deny_unknown_fields)]
 pub struct Mineral {
     pub name: String,
+    #[serde(default)]
+    pub name_zh: Option<String>,
     pub admin_id: u16,
     pub commodity_id: String,
     pub market_polity: String,
@@ -57,12 +59,19 @@ pub fn renewable_profile(id: u16, good: &str) -> Option<&'static Renewable> {
     });
     profiles.get(&id)?.get(good).copied()
 }
+/// The cultivated site budget includes plantation crops and the mulberry
+/// land supporting raw silk. Crop seasonality is a separate property.
+pub(crate) fn uses_cropland(good: &str) -> bool {
+    matches!(good, "wheat" | "rye" | "potatoes" | "maize" | "rice"
+        | "pulses" | "oilseeds" | "raw_cotton" | "tobacco" | "raw_silk"
+        | "jute" | "tea" | "coffee" | "cocoa")
+}
+
 /// A documented renewable operating site does not substitute for the land
 /// that makes the selected background activity physically possible.
 pub(crate) fn background_site_has_land(good: &str, cropland: f64, forest: f64, pasture: f64) -> bool {
     match good {
-        "rice" | "pulses" | "coffee" | "tea" | "cocoa" | "tobacco" | "oilseeds" | "raw_silk" | "jute" =>
-            cropland > 0.,
+        _ if uses_cropland(good) => cropland > 0.,
         "wool" => pasture > 0.,
         "natural_rubber" => forest > 0.,
         // Salt may be a documented rock-salt mine or coastal evaporation.
@@ -108,7 +117,11 @@ pub fn renewable_limits(id: u16, lon_milli: i32, lat_milli: i32, areas_centi: [u
         if lat < 16000 { grant("cocoa", crops, 40); grant("natural_rubber", forest, 4); }
     }
     grant("timber", forest, 220);
-    grant("livestock", pasture, 16);
+    // Shared dairy/beef land ceiling in milli herd-lots per km² per day.
+    // The opening basket needs 504161/6 dairy lots plus 112631/12 beef
+    // lots daily. Across 3.425M km², 30 leaves ~10% joint headroom.
+    // A worked lot still costs the full local shift; this grants no stock.
+    grant("livestock", pasture, 30);
     grant("wool", pasture, 45);
     grant("fish", coast, 3000);
     if lat < 45000 { grant("salt", coast, 3000); }

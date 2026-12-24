@@ -55,8 +55,10 @@ impl TradeCarriage {
         let Some(payer) = self.settlement.payer(market) else { return Ok(()) };
         let unused = transport.unused_fare(self.reservation).unwrap_or(0);
         if unused > 0 {
-            ledger.transfer(&format!("held-refund:{}", self.reservation), TRANSPORT_ACCOUNT,
-                &payer, unused, now, "cargo_refund", shipment)?;
+            let receipt = format!("held-refund:{}", self.reservation);
+            if !ledger.has_payment(&receipt, TRANSPORT_ACCOUNT, &payer, unused, "cargo_refund", shipment) {
+                ledger.transfer(&receipt, TRANSPORT_ACCOUNT, &payer, unused, now, "cargo_refund", shipment)?;
+            }
         }
         Ok(())
     }
@@ -68,6 +70,8 @@ impl Shipment {
     }
 
     pub(super) fn valid_invoice(&self) -> bool {
+        if self.carriage.as_ref().is_some_and(|c|c.refrigerated_hold && (!cold_chain::refrigerated(&self.commodity)
+            || !c.mass_slots.is_some_and(|s|(1..=cold_chain::HOLD_TONNES).contains(&s)))) {return false}
         if self.carriage.as_ref().is_some_and(|c|c.locally_made_equipment)
             && !matches!(self.commodity.as_str(),"machinery"|"railway_equipment") {return false;}
         if let Some(premium) = self.carriage.as_ref().and_then(|c| c.marine_premium_centimes) {
@@ -255,6 +259,14 @@ impl SettlementMode {
 }
 
 impl MacroEconomy {
+    /// A missing spare can signal demand against the same remaining cash
+    /// only once. A fully fulfilled repair contributes no trade bid.
+    pub(crate) fn cap_public_repair_bid(&mut self, reference: &str, limit: i64) -> i64 {
+        if !self.service_requests.contains_key(reference) { return 0; }
+        self.cap_service_request(reference, limit);
+        limit
+    }
+
     pub(super) fn settle_carrier(&self, row: &Shipment, c: &TradeCarriage, transport: &mut Operations,
         ledger: &mut Ledger, now: i64) -> io::Result<()> {
         let Some(buyer) = c.settlement.payer(&self.markets[&row.destination].id) else { return Ok(()) };
@@ -265,12 +277,18 @@ impl MacroEconomy {
         }
         if let Some(carrier) = plan.route().carrier_account_id.as_deref() {
             if !ledger.is_carrier_account(carrier) { return Err(invalid("invalid carrier")); }
-            ledger.transfer(&format!("carriage-earned:{}", c.reservation),
-                TRANSPORT_ACCOUNT, carrier, c.fare_centimes, now, "freight", &row.id)?;
+            let earned=format!("carriage-earned:{}",c.reservation);
+            if !ledger.has_payment(&earned,TRANSPORT_ACCOUNT,carrier,c.fare_centimes,"freight",&row.id){
+                ledger.transfer(&earned,TRANSPORT_ACCOUNT,carrier,c.fare_centimes,now,"freight",&row.id)?;
+            }
         } else {
+            plan.pay_canal_dues(ledger,c.reservation,TRANSPORT_ACCOUNT,now)?;
             let supplier = c.stock_markets.as_ref().map_or(&self.markets[&row.origin].id, |pair| &pair[0]);
-            transport.earn_line_fare(c.reservation, supplier);
+            transport.earn_settled_line_fare(c.reservation, supplier, ledger);
+            return Ok(());
         }
+        let plan=transport.plan(c.reservation).expect("completed trade");
+        plan.pay_canal_dues(ledger,c.reservation,plan.route().carrier_account_id.as_deref().unwrap_or(TRANSPORT_ACCOUNT),now)?;
         Ok(())
     }
 
@@ -284,7 +302,7 @@ impl MacroEconomy {
         let row = &self.last_arrivals[index];
         let key = self.receiving_market(row);
         let stock = self.local.get_mut(&key).unwrap().goods.get_mut(&row.commodity).unwrap();
-        if stock.inventory > 0. {
+        if row.received_units()>0. && stock.inventory > 0. {
             *stock.landed_unit_cost.as_mut().expect("costed import") += duty as f64 / stock.inventory;
         }
     }
@@ -295,10 +313,11 @@ impl MacroEconomy {
         let fare = shipment.carriage.as_ref().map_or(0, |carriage| carriage.fare_centimes);
         let premium = shipment.carriage.as_ref().and_then(|c| c.marine_premium_centimes).unwrap_or(0);
         let value = shipment.value_centimes as f64 + fare as f64 + premium as f64;
-        stock.landed_unit_cost = Some(
-            (stock.inventory * stock.landed_unit_cost.unwrap_or_else(|| stock.unit_price()) + value)
-                / (stock.inventory + shipment.received_units()),
-        );
+        let net=shipment.received_units();
+        if net>0. {
+            stock.landed_unit_cost=Some((stock.inventory*stock.landed_unit_cost.unwrap_or_else(||stock.unit_price())+value)
+                /(stock.inventory+net));
+        }
         self.markets.get_mut(&shipment.destination).unwrap().trade_balance_centimes -= shipment.value_centimes;
         self.markets.get_mut(&shipment.origin).unwrap().trade_balance_centimes += shipment.value_centimes;
     }

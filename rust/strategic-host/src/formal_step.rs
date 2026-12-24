@@ -397,7 +397,7 @@ impl InitialWorld {
             } else {
                 self.clock = boundary;
                 mark("boundary");
-                self.transport.advance(minute);
+                self.advance_paid_transport(minute);
                 mark("transport.advance");
                 phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute))?;
                 mark("settle_background_migrations");
@@ -457,6 +457,8 @@ impl InitialWorld {
                 mark("plan_household_orders");
                 phase!("settle_organization_employment", self.settle_organization_employment())?;
                 mark("settle_organization_employment");
+                phase!("settle_factory_insurance", self.settle_factory_insurance())?;
+                phase!("settle_family_remittances", self.settle_family_remittances())?;
                 phase!("settle_civic_closes", self.settle_civic_closes())?;
                 mark("settle_civic_closes");
                 for reform in phase!("advance_charter_reforms", self.advance_charter_reforms())? {
@@ -659,14 +661,15 @@ impl InitialWorld {
         mark("people");
         // Midnight migrations affect the new day's demand. The market closes
         // its previous import window before posting midnight cargo deliveries.
-        self.transport.advance(minute);
+        self.advance_paid_transport(minute);
         mark("midnight_transport");
         phase!("settle_background_migrations", self.settle_background_migrations(minute))?;
         let managed = phase!("managed_residents", self.managed_residents(managed_population))?;
         // Freight already at the midnight boundary and receipts already paid
         // by customers must be available to the shift that starts here.
-        let first_arrival = phase!("begin_settlement", self.macro_economy.begin_settlement(
+        let first_arrival = phase!("begin_settlement", self.macro_economy.begin_settlement_with_rail(
             boundary, self.population.totals(), &managed, &mut self.transport, self.finance.trade_ledger(&mut self.ledger)?,
+            &mut |plan,ledger,id,carrier,now|self.finance.divide_rail_fares(plan,ledger,id,carrier,now),
         ))?;
         // Capitalize the arrival duty before factories or residents draw stock.
         phase!("assess_arrivals", self.assess_arrivals(first_arrival))?;
@@ -689,6 +692,9 @@ impl InitialWorld {
         checkpoint()?;
         let arsenal_offers=self.arsenal_shift_offers();
         phase!("finish_resident_settlement", self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger))?;
+        // The market posted retail and input-sale money under the current
+        // authority. Scheduled territorial orders below cannot reassign it.
+        phase!("accrue_domestic_sales_tax", self.accrue_domestic_sales_tax(minute))?;
         phase!("receive_arsenal_batches", self.receive_arsenal_batches(boundary.current_day(),boundary.snapshot().total_minutes,arsenal_offers))?;
         mark("residents");
         checkpoint()?;
@@ -757,8 +763,10 @@ impl InitialWorld {
         mark("passengers");
         phase!("settle_freight", self.settle_freight())?;
         let first_arrival = self.macro_economy.last_arrivals().len();
+        if self.transport.trade_event_pending() { phase!("settle_specie_arrivals", self.settle_specie_arrivals(minute))?; }
         mark("settle_freight");
-        phase!("settle_transport", self.macro_economy.settle_transport(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, minute))?;
+        phase!("settle_transport", self.macro_economy.settle_transport_with_rail(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, minute,
+            &mut |plan,ledger,id,carrier,now|self.finance.divide_rail_fares(plan,ledger,id,carrier,now)))?;
         mark("settle_transport");
         phase!("assess_arrivals", self.assess_arrivals(first_arrival))?;
         mark("assess_arrivals");

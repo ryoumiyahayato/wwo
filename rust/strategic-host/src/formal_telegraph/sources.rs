@@ -1,4 +1,4 @@
-use super::{chinese, unique, Attribution, Importance::*, InitialWorld, Section, Section::*};
+use super::{NewsWindow, WorldTelegraph, chinese, unique, Attribution, Importance::*, InitialWorld, Section, Section::*};
 use crate::administrative::AdminId;
 use crate::formal_bootstrap::{
     dynamic_crises::{CrisisKind, Scope},
@@ -453,9 +453,27 @@ impl InitialWorld {
                 self.telegraph.reported_armistice_expirations.insert(row.source_id.clone());
             }
         }
+        // All old dispatch IDs have now been validated; collect expiration evidence
+        // before dropping display rows. The newest ID and all cursors survive.
+        let drop = self.telegraph.rows.len().saturating_sub(WorldTelegraph::CAPACITY);
+        self.telegraph.rows.drain(..drop);
+        self.telegraph.window = NewsWindow::Last60;
         self.report_armistice_expirations();
         self.deliver_telegraph(self.clock.snapshot().total_minutes);
         Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn report_arms_detention(&mut self, id:u64, at:&str, buyer:&str, seller:&str, minute:i64) {
+        self.transmit(Military, Brief, Attribution { source:format!("world_major:arms_detention:{id}"),
+            locations:vec![at.into()],orgs:vec![buyer.into(),seller.into()],..Default::default()
+        },"军需货轮受扣".into(),"到站军需货物已扣留，原订军库未获交付。".into(),minute);
+    }
+
+    pub(in crate::formal_bootstrap) fn report_rail_grant(&mut self,host:&str,foreign:&str,edge:&str,label:&str,note:&str,minute:i64){
+        self.transmit(Economy,Brief,Attribution{
+            source:format!("world_major:rail_grant:{edge}:{label}:{minute}"),
+            orgs:vec![host.into(),foreign.into()],..Default::default()
+        },format!("{}铁路{label}",self.org_label(host)),note.into(),minute);
     }
 
     pub(in crate::formal_bootstrap) fn report_sovereign_default(&mut self, government: &str, reference: &str, minute: i64) {
@@ -505,9 +523,19 @@ impl InitialWorld {
 
     /// Called only for an actually completed charter transition, never a
     /// proposed reform or a growing faction bar.
+    pub(in crate::formal_bootstrap) fn report_technical_exchange(&mut self, host: &str, guest: &str, what: &str, minute:i64) {
+        self.transmit(Science, Brief, Attribution {
+            source: format!("industrial_exchange:{host}:{guest}:{what}:{minute}"),
+            orgs: vec![host.to_owned(),guest.to_owned()], ..Default::default()
+        }, format!("{}与{}：{what}",self.org_label(host),self.org_label(guest)), what.to_owned(), minute);
+    }
+
     pub(in crate::formal_bootstrap) fn report_budget_ruling(&mut self, government: &str, bill: &str,
         ruling: crate::org_core::parliament::Ruling)
     {
+        if ruling.outcome != std::cmp::Ordering::Greater {
+            self.telegraph.last_refused_bill.insert(government.to_owned(), self.clock.current_day());
+        }
         let chamber = if ruling.assembly { "议院" } else { "廷议" };
         let name = self.org_label(government);
         let outcome = ruling.label();
@@ -770,6 +798,15 @@ impl InitialWorld {
         );
     }
 
+    pub(in crate::formal_bootstrap) fn report_career_change(&mut self, person:&str, serial:u64,
+        code:&str, title:&str, detail:&str){
+        let minute=self.clock.snapshot().total_minutes;
+        self.transmit(Society, Brief, Attribution {
+            source:format!("world_major:career:{person}:{code}:{serial}"), actors:vec![person.to_owned()],
+            ..Default::default()
+        }, title.to_owned(), detail.to_owned(), minute);
+    }
+
     pub(in crate::formal_bootstrap) fn report_campaign(
         &mut self,
         id: u64,
@@ -930,6 +967,7 @@ impl InitialWorld {
             }, "商船遇险，航线折损".into(),
             format!("海路商货已报损核销，此次损失运力共{slots}个舱位单位。"),minute);
         }
+        self.close_local_press(minute);
         self.telegraph.major_events_through = Some(minute);
     }
 
@@ -939,5 +977,126 @@ impl InitialWorld {
             districts: vec![district], ..Default::default()
         }, "深井提升设备损坏，矿场停工".into(),
         "深层采掘中提升设备失灵，井下作业已暂停，矿场正候复工。".into(), minute);
+    }
+}
+
+impl InitialWorld {
+    /// A locally present NPC coordinator may personally finance a society paper.
+    /// Use the ordinary timed founding order and its normal failure/fee/authority rules.
+    pub(in crate::formal_bootstrap) fn review_association_press(&mut self, id: &str, day: i64) -> std::io::Result<()> {
+        use crate::formal_bootstrap::{character_actions::CharacterAction, ideology::Ideology, organization_registration::CivicLegality};
+        let Some(civic) = self.civic_organization(id) else { return Ok(()) };
+        let Some(d) = civic.district_id else { return Ok(()) };
+        let Some(editor) = self.civic_leader(id) else { return Ok(()) };
+        if editor == self.player || self.player_directs(id) || self.character_action_busy(editor)
+            || self.publications().any(|p| p.organization == id || (!p.closed && p.editor == editor)) {
+            return Ok(());
+        }
+        let Some(gov) = self.administrative_state.get(d).and_then(|a| a.controlling_government_org_id.as_deref()) else { return Ok(()) };
+        let refused = self.telegraph.last_refused_bill.get(gov).is_some_and(|&at| at <= day && day - at < 28);
+        let local_crisis = self.active_dynamic_crises().any(|r| matches!(r.signal.scope, Scope::District(at) if at == d)
+            && matches!(r.signal.kind, CrisisKind::GeneralStrike | CrisisKind::Famine));
+        if !refused && !local_crisis {return Ok(());}
+        let ideology = match civic.ideology_tag.as_str() {
+            "liberal" | "agrarian" | "republican" | "reformist" => Ideology::Liberal,
+            "anarchist" | "socialist" | "syndicalist" => Ideology::Socialist,
+            "nationalist" => Ideology::Nationalist,
+            "militarist" => Ideology::Militarist,
+            "conservative" => Ideology::Conservative,
+            _ => return Ok(()),
+        };
+        let underground = civic.legality != CivicLegality::Legal;
+        let Some(place) = self.current_place(editor) else {return Ok(())};
+        let Some(unit) = self.market_unit_at(place) else {return Ok(())};
+        let center = self.stock_center(unit, place);
+        // No application fee charged for an enterprise unable to buy its first edition.
+        let kg = 25;
+        let Ok(paper) = self.retail_quote_at(unit, &center, "paper", kg) else { return Ok(()) };
+        let order = CharacterAction::FoundPress { organization: id.to_owned(), district: d, ideology, underground, paper_milli: kg };
+        let Ok(quote) = self.quote_character_action(editor, &order) else { return Ok(()) };
+        if self.ledger.default_account(editor).is_none_or(|a| a.available < quote.fee.saturating_add(paper.amount_centimes)) {
+            return Ok(());
+        }
+        let editor = editor.to_owned();
+        self.start_character_action(&editor, order)?;
+        Ok(())
+    }
+
+    /// Only the catchments with paid issues or residual public debate require review.
+    /// No daily census scan when there is no newspaper to deliver.
+    fn close_local_press(&mut self, minute: i64) {
+        use crate::{formal_macro::MarketScope, org_core::public_opinion::HEADLINES};
+        use std::collections::{BTreeMap, BTreeSet};
+        let day = minute / super::MINUTES_PER_DAY;
+        let slot = day.rem_euclid(28) as usize;
+        let due: BTreeSet<_> = self.telegraph.press.iter()
+            .filter(|(d, p)| d.index() % 28 == slot && p.last_day != Some(day))
+            .map(|(d, _)| *d).collect();
+        if due.is_empty() { return; }
+        let mut reach = BTreeMap::<AdminId,(u64,u64)>::new();
+        let Some(book) = self.administrative_market_book() else { return; };
+        // Apportion literacy once across the selected districts, not once per press or bill.
+        for (pool, center) in &book.pool_markets {
+            if book.fixed_residence_district(pool).is_some_and(|d| !due.contains(&d)) { continue; }
+            let Some(n) = self.population.resident_pool(pool) else { continue; };
+            let [illiterate,literate] = self.population.observed_literacy(pool);
+            let total = (u128::from(illiterate) + u128::from(literate)).max(1);
+            for (d, count) in book.district_resident_portions(pool, center, n, self.population.named_in_pool(pool)) {
+                if due.contains(&d) {
+                    let row = reach.entry(d).or_default();
+                    row.0 = row.0.saturating_add(count);
+                    row.1 = row.1.saturating_add((u128::from(count)*u128::from(literate)/total) as u64);
+                }
+            }
+        }
+        let locked_out = self.dynamic_crises.industry_effects(day);
+        for d in due {
+            let Some((government, center)) = self.administrative_state.get(d)
+                .and_then(|a| a.controlling_government_org_id.clone().zip(self.administrative_market_book()?.districts.get(&d).map(|s| s.0.clone())))
+                else { self.telegraph.press.remove(&d); continue; };
+            let press = &self.telegraph.press[&d];
+            let printed = press.has_press();
+            let last_day = press.last_day.unwrap_or(day.saturating_sub(28));
+            let defeated = self.telegraph.last_refused_bill.get(&government).is_some_and(|&v| v > last_day && v <= day);
+            let deaths = self.war_exhaustion(&government).map_or(0, |w| w.deaths);
+            let losses = press.government.as_deref() == Some(government.as_str()) && press.recent_lost.is_some_and(|v| deaths > v);
+            let strike = locked_out.strikes(d);
+            let mut dearer = false;
+            let mut cheaper = false;
+            let mut taxed = false;
+            if printed {
+                // Compare the same staple on two actual trading dates in this settlement.
+                // No prices inferred from unavailable or unsold goods.
+                for good in ["wheat", "rice", "rye", "maize", "potatoes"] {
+                    let tape = self.macro_economy.daily_trades(MarketScope::Local(&center), good);
+                    let mut closes = tape.into_iter().filter(|(at, _)| *at > last_day && *at <= day)
+                        .filter_map(|(_, b)| b.map(|r| r.close));
+                    if let Some((first, last)) = closes.next().zip(closes.next_back()) {
+                        dearer |= last > first;
+                        cheaper |= last < first;
+                    }
+                }
+                taxed = self.macro_economy.local.get(&center).and_then(|n| self.macro_economy.markets().get(&n.unit))
+                    .is_some_and(|m| self.ledger.settled_market_levy(&m.id, minute - super::MINUTES_PER_DAY + 1, minute + 1) > 0);
+            }
+            let (people, readers) = reach.get(&d).copied().unwrap_or_default();
+            let p = self.telegraph.press.get_mut(&d).unwrap();
+            p.last_day = Some(day);
+            p.government = Some(government.clone());
+            p.recent_lost = Some(deaths);
+            let leading = p.close(people, readers, [dearer || taxed || defeated, losses, strike || dearer, cheaper || defeated]);
+            if !p.live() { self.telegraph.press.remove(&d); }
+            if let Some(i) = leading {
+                let subject = match i {
+                    0 if defeated => "议案未行", 0 if taxed => "商税收缴", 0 => "粮价上涨",
+                    1 => "军中伤亡", 2 if strike => "工场停工", 2 => "粮价上涨",
+                    _ if cheaper => "粮价回落", _ => "议案未行",
+                };
+                self.transmit(Society, Brief, Attribution {
+                    source: format!("world_major:press:{}:{day}", d.index()),
+                    orgs: vec![government], districts: vec![d], ..Default::default()
+                }, format!("地方报议：{subject}"), format!("本地报刊就{subject}发论，读报各界以{}之议最盛。", HEADLINES[i]), minute);
+            }
+        }
     }
 }

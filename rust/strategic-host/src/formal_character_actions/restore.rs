@@ -7,7 +7,7 @@ fn influence(people: &mut BTreeMap<String, CharacterResources>, person: &str, or
 }
 
 impl InitialWorld {
-    pub(in crate::formal_bootstrap) fn restore_character_enterprises(&mut self) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn restore_character_enterprises(&mut self, credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> io::Result<()> {
         for (firm, w) in &self.enterprises.workshops {
             let p = &w.plant;
             let expected = IndustrialPlant::workshop_plant(w.action_id, &p.name, &p.polity, &p.district,
@@ -20,8 +20,7 @@ impl InitialWorld {
                 || !(0..=self.clock.snapshot().total_minutes).contains(&w.founded_minute)
                 || !(100..=MAX_AMOUNT / 2).contains(&w.capital)
                 || self.enterprises.industry_batches.as_ref().and_then(|rows| rows.get(firm)).is_some_and(|&batches|
-                    batches > self.enterprises.lines.get(firm).map_or(self.clock.current_day() - w.founded_minute / MINUTES_PER_DAY,
-                        |line| line.batches_between(w.founded_minute / MINUTES_PER_DAY, self.clock.current_day())).saturating_mul(p.daily_capacity))
+                    !self.valid_runtime_factory_output(credit, p, w.founded_minute / MINUTES_PER_DAY, batches))
                 || p.inputs.keys().chain(p.outputs.keys()).any(|good| self.macro_economy.commodity_index(good).is_none()) {
                 return Err(invalid("invalid runtime workshop identity or recipe"));
             }
@@ -203,7 +202,7 @@ impl InitialWorld {
         let mut policies = BTreeMap::new();
         let mut districts = BTreeMap::new();
         let mut equity = BTreeMap::<String, EnterpriseEquity>::new();
-        let mut transfers = self.auctions().sales().peekable();
+        let mut transfers = self.auctions().equity_transfers().into_iter().peekable();
         let mut workshop_ids = BTreeSet::new();
         let mut presses = BTreeSet::new();
         let mut covert = BTreeMap::<String, BTreeSet<String>>::new();
@@ -304,9 +303,9 @@ impl InitialWorld {
                     CharacterAction::Invest { offer } => {
                         let o = &b.offers[offer];
                         if o.accepted_action != Some(id) { return Err(invalid("investment offer is not settled")); }
-                        while transfers.peek().is_some_and(|(_,c)| c.resolved_day.unwrap()*MINUTES_PER_DAY <= minute) {
-                            let (lot,case)=transfers.next().unwrap();
-                            equity.insert(case.organization.clone(),lot.sale.as_ref().unwrap().equity());
+                        while transfers.peek().is_some_and(|(_,s)| s.day*MINUTES_PER_DAY <= minute) {
+                            let (org,sale)=transfers.next().unwrap();
+                            equity.insert(org.to_owned(),sale.equity());
                         }
                         if !equity.contains_key(&o.organization) && (!self.organization(&o.organization).and_then(|org| org.principal())
                             .is_some_and(|p| self.estates.entitled_at(p, &o.seller, o.minute))
@@ -363,8 +362,8 @@ impl InitialWorld {
         for p in people.values_mut() { p.exposure = p.exposure.saturating_sub(recovery); }
         // Successful investments remain in action history, but a later funded
         // insolvency resolution extinguishes the former owners' current rights.
-        for (lot,case) in transfers {
-            equity.insert(case.organization.clone(),lot.sale.as_ref().unwrap().equity());
+        for (org,sale) in transfers {
+            equity.insert(org.to_owned(),sale.equity());
         }
         equity.retain(|id, _| !self.finance.private_credit.sites().any(|s|
             s.organization == *id && s.original_equity_extinguished));

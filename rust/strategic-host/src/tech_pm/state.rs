@@ -33,6 +33,9 @@ pub struct Retrofit {
     pub(crate) started_minute: i64,
     pub(crate) lines: u32,
     pub(crate) scale: u32,
+    /// Remaining owned stock at commissioning; financed lots stay in the credit register.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub(crate) carry_milli: std::collections::BTreeMap<String, i64>,
     equipment_cost: i64,
     payer: String,
     contractor: String,
@@ -68,6 +71,7 @@ impl Retrofit {
         }
         let (fee, equipment) = target.capital(self.lines, self.scale);
         if self.started_minute < 0
+            || !completed && !self.carry_milli.is_empty()
             || self.started_minute > minute
             || target.recipe != catalog.method(current)?.recipe
             || !super::industrial::compatible_predecessor(current, &target.id)
@@ -211,6 +215,12 @@ impl FacilityPmState {
         Ok(Self(snapshot))
     }
 
+    pub(crate) fn retain_commissioned_stock(&mut self, stock: &std::collections::BTreeMap<String, i64>) {
+        let job = self.0.completed.last_mut().expect("newly commissioned method");
+        job.carry_milli = stock.iter().filter(|(_, qty)| **qty > 0)
+            .map(|(good, qty)| (good.clone(), *qty)).collect();
+    }
+
     pub(crate) fn contracts(&self) -> impl Iterator<Item = &Retrofit> {
         self.0.completed.iter().chain(self.retrofit())
     }
@@ -309,6 +319,7 @@ impl FacilityPmState {
             return Err(invalid("insufficient free machinery"));
         }
         let job = Retrofit {
+            carry_milli: Default::default(),
             target_id: target_id.to_owned(),
             remaining_days: target.retrofit_days,
             started_minute: now,

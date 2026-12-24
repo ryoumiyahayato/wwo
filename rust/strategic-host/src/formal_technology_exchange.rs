@@ -24,26 +24,39 @@ impl Trade {
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Workshop {
+    // A present workshop must identify an actual trade; the enum has no legacy default.
     trade: Trade,
     #[serde(default)] sample: bool,
     #[serde(default)] independent: bool,
     #[serde(default)] school_supervised: bool,
     #[serde(default)] demonstration: bool,
     #[serde(default,skip_serializing_if="Option::is_none")] license: Option<License>,
+    #[serde(default,skip_serializing_if="std::ops::Not::not")] calibrated_exhibit: bool,
     #[serde(default)] shift_days: u8,
     #[serde(default,skip_serializing_if="Option::is_none")] verified: Option<u32>,
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct License { grantor: String, payer: String, payee: String, centimes: i64, at: i64 }
+struct License {
+    #[serde(deserialize_with = "crate::formal_save::record_field::id")]
+    grantor: String,
+    #[serde(deserialize_with = "crate::formal_save::record_field::id")]
+    payer: String,
+    #[serde(deserialize_with = "crate::formal_save::record_field::id")]
+    payee: String,
+    #[serde(deserialize_with = "crate::formal_save::record_field::principal")]
+    centimes: i64,
+    #[serde(deserialize_with = "crate::formal_save::record_field::minute")]
+    at: i64,
+}
 impl Workshop {
     fn new(trade: Trade) -> Self {
-        Self { trade,sample:false,independent:false,school_supervised:false,demonstration:false,license:None,shift_days:0,verified:None }
+        Self { trade,sample:false,independent:false,school_supervised:false,demonstration:false,license:None,calibrated_exhibit:false,shift_days:0,verified:None }
     }
     // A sample requires a separate comparison shift. Licensed drawings
     // replace layout reconstruction; an instructor replaces setup rehearsal.
     // In every case a local paid manufacturing acceptance shift is mandatory.
-    fn required(&self) -> u8 { 1 + u8::from(!self.sample && self.license.is_none() && !self.demonstration) + u8::from(self.license.is_none()) + u8::from(!self.demonstration) }
+    fn required(&self) -> u8 { 1 + u8::from(!self.sample && self.license.is_none() && !self.demonstration) + u8::from(self.license.is_none() && !(self.calibrated_exhibit && self.demonstration)) + u8::from(!self.demonstration && !(self.calibrated_exhibit && self.license.is_some())) }
 }
 
 impl HostTechnology {
@@ -67,7 +80,7 @@ impl InitialWorld {
         shop.independent=true;shop.school_supervised=false;
         true
     }
-    fn exchange_government(&self, org:&str)->Option<&str>{
+    pub(super) fn exchange_government(&self, org:&str)->Option<&str>{
         let p=self.operating_workshop(org)?;
         let d=self.administration().get(p.district_id)?;
         (!d.contested).then_some(d.controlling_government_org_id.as_deref()).flatten()
@@ -88,7 +101,7 @@ impl InitialWorld {
         }
         for (id,w) in &self.technology_v2.workshops {
             if self.operating_workshop(id).and_then(Trade::line)!=Some(w.trade) || id.len()>512 || !(w.independent || w.sample || w.demonstration || w.license.is_some())
-                || w.shift_days>4 || w.verified.is_some_and(|d| i64::from(d)>self.clock.current_day())
+                || w.calibrated_exhibit && !w.sample || w.shift_days>4 || w.verified.is_some_and(|d| i64::from(d)>self.clock.current_day())
                 || w.verified.is_some() && w.shift_days<w.required() || w.verified.is_none() && w.shift_days>=4
                 || w.license.as_ref().is_some_and(|l| l.grantor==*id || !l.grantor.starts_with("organization:")
                     || self.operating_workshop(&l.grantor).and_then(Trade::line)!=Some(w.trade)
@@ -107,7 +120,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn workshop_license_receipts(&self) -> impl Iterator<Item=String> + '_ {
         self.technology_v2.workshops.iter().filter(|(_,w)|w.license.is_some())
-            .map(|(id,w)|format!("patent:{}:{id}:grant",w.trade.tech()))
+            .map(|(id,w)|format!("patent:{}:{id}:grant",w.trade.tech())).chain(self.exhibition_receipts())
     }
 
     fn exchange_plants(&self) -> BTreeMap<(String, Trade),Vec<(String,String)>> {
@@ -149,12 +162,15 @@ impl InitialWorld {
                     Some((terms.seller.org.as_str().to_owned(),terms.buyer.org.as_str().to_owned()))),
             };
             if self.ledger.has_payment(&format!("goods:{}",s.id),&payer,&seller,s.value_centimes,"goods",&s.id) {
-                lots.push((t,from,to,s.origin.clone(),s.destination.clone(),contract));
+                let freight_paid=self.ledger.has_payment(&format!("carriage:{}",c.reservation),&payer,
+                    crate::formal_ledger::TRANSPORT_ACCOUNT,c.fare_centimes,"freight",&s.id);
+                lots.push((t,from,to,s.origin.clone(),s.destination.clone(),contract,
+                    freight_paid.then(||(s.id.clone(),c.reservation,s.dispatch_hour,c.fare_centimes,payer))));
             }
         }
         if lots.is_empty(){return Ok(())}
         let lines=self.exchange_plants();
-        for (t,from,to,origin,dest,contract) in lots {
+        for (t,from,to,origin,dest,contract,freight) in lots {
             let Some(sellers)=lines.get(&(from,t)) else {continue};
             let Some(buyers)=lines.get(&(to,t)) else {continue};
             let Some(exporter)=sellers.iter().find(|(id,polity)| *polity==origin &&
@@ -162,11 +178,16 @@ impl InitialWorld {
                 self.exchange_supplier(id,polity,t,boundary.current_day())) else {continue};
             // Public market goods convey a comparison opportunity, not a license.
             // A private contract is visible only to the two actual parties.
-            let Some((org,_))=buyers.iter().find(|(id,polity)| *polity==dest &&
+            let eligible=|(id,polity): &(String,String)| *polity==dest &&
                 contract.as_ref().is_none_or(|(_,buyer)| id==buyer) &&
                 self.exchange_government(&exporter.0).zip(self.exchange_government(id)).is_some_and(|(a,b)|a!=b) &&
-                !self.exchange_supplier(id,polity,t,boundary.current_day()) &&
-                self.technology_v2.workshops.get(id).is_none_or(|w|!w.sample)) else {continue};
+                !self.exchange_supplier(id,polity,t,boundary.current_day());
+            let mut buyers=buyers.iter().filter(|p|eligible(p));
+            let workshop=buyers.clone().find(|(id,_)|self.technology_v2.workshops.get(id).is_none_or(|w|!w.sample));
+            if let (Some((shop,_)),Some((id,carriage,hour,fare,payer)))=(workshop.or_else(||buyers.next()),freight) {
+                self.register_delivered_exhibit(&exporter.0,shop,id,carriage,hour,fare,payer,minute);
+            }
+            let Some((org,_))=workshop else{continue};
             self.technology_v2.workshops.entry(org.clone()).or_insert_with(||Workshop::new(t)).sample=true;
             // An existing private supplier may license a funded buyer's active
             // adoption project. No treaty, market or government pays its bill.
@@ -276,6 +297,14 @@ impl InitialWorld {
                         country,locality:p.district_id.index() as u32},t.tech());
                 }
             }
+        }
+    }
+}
+
+impl InitialWorld {
+    pub(super) fn certify_exhibition_sample(&mut self, shop: &str) {
+        if let Some(w)=self.technology_v2.workshops.get_mut(shop) {
+            if w.sample && w.verified.is_none() { w.calibrated_exhibit=true; }
         }
     }
 }

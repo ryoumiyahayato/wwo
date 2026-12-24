@@ -175,6 +175,12 @@ impl InitialWorld {
         Some((issuer, premium))
     }
 
+    pub(in crate::formal_bootstrap) fn stopped_family_exchanges(&self) -> BTreeSet<String> {
+        self.finance.currency.iter().flat_map(|book| self.currency_units().into_iter()
+            .filter(|(id, _)| book.issuers.get(id).is_some_and(|b| b.suspension.is_some()))
+            .map(|(_, unit)| unit)).collect()
+    }
+
     pub(in crate::formal_bootstrap) fn discount_rates(&self) -> BTreeMap<String, i64> {
         let Some(book) = &self.finance.currency else { return BTreeMap::new() };
         self.currency_units().into_iter().filter_map(|(id, unit)| {
@@ -398,6 +404,7 @@ impl InitialWorld {
             }
         }
         let mut movements = self.reserve_movements(b)?;
+        gold += self.validate_specie_shipping(b, &mut movements)?;
         // The gold pledged to the specie counter remains part of global
         // metal, but it is not freely available to the issuing bank or dealer.
         for (issuer,amount) in self.pledged_rediscount_gold()? {

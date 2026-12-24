@@ -48,6 +48,8 @@ mod industry;
 pub(crate) mod asset_depreciation;
 #[path = "formal_ai/civic_upkeep.rs"]
 mod civic_upkeep;
+#[path = "formal_ai/agriculture.rs"]
+mod agriculture;
 #[path = "formal_ai/government.rs"]
 mod government;
 #[path = "formal_ai/enterprise_lifecycle.rs"]
@@ -74,6 +76,7 @@ struct Batch {
     enterprises: Vec<String>,
     plants: Vec<String>,
     groups: Vec<String>,
+    civic_publishers: Vec<String>,
 }
 
 #[derive(Default)]
@@ -159,6 +162,11 @@ impl Calendar {
         for (i, group) in directory.rows.values().filter(|o| o.kind == OrganizationKind::Conglomerate).enumerate() {
             days[i % PERIOD].groups.push(group.id.clone());
         }
+        // Build the appointment book once; no daily walk over the organization registry.
+        for org in directory.rows.values().filter(|o| o.kind.is_civic()) {
+            let slot = crate::formal_population::ethos::regional_review_slot(&org.id);
+            days[usize::from(slot)].civic_publishers.push(org.id.clone());
+        }
         let places = firms.iter().map(|o| o.place.as_str()).collect();
         let borders = diplomacy::Borders::open(sources, admin, models)?;
         let mut terminals = BTreeMap::<AdminId, Vec<String>>::new();
@@ -222,6 +230,9 @@ impl InitialWorld {
     pub(super) fn review_ai_economy_day(&mut self) -> io::Result<()> {
         let calendar = Arc::clone(&self.ai_calendar);
         let day = self.clock.current_day();
+        // Existing spot reorders have closed. Protect only collected cash
+        // after paying senior wages, before the staggered reviews spend it.
+        self.fund_domestic_sales_tax(self.clock.snapshot().total_minutes)?;
         let batch = &calendar.days[((day - 1) % PERIOD as i64) as usize];
         if batch.taxes.iter().any(|unit| !calendar.jurisdictions[unit].districts.is_empty()) {
             self.refresh_administrative_markets();
@@ -241,6 +252,7 @@ impl InitialWorld {
                 if self.diplomatic_actor(owner) && !self.player_directs(owner) && reviewed.insert(owner.clone()) {
                     let districts = controlled.get(owner).map(Vec::as_slice).unwrap_or_default();
                     self.review_government(owner, area, districts)?;
+                    self.review_foreign_arms(owner)?;
                     self.review_autonomous_minerals(owner, districts)?;
                     if !self.fiscal_standing(owner).is_some_and(|s| s.under_pressure)
                         && self.discretionary_cash(owner) > 0
@@ -259,6 +271,9 @@ impl InitialWorld {
                     self.close_imperial_revenue(&area.unit, &owner, day, &area.districts)?;
                 }
             }
+        }
+        for civic in &batch.civic_publishers {
+            self.review_association_press(civic, day)?;
         }
         self.review_autonomous_logistics(day)?;
         crate::formal_bootstrap::step::mark("government_logistics");

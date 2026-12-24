@@ -10,6 +10,9 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 
 #[path = "rail_recovery.rs"]
 mod rail_recovery;
+#[path = "rail_concessions.rs"]
+mod rail_concessions;
+use rail_concessions::{RailConcession,RailOrder};
 
 const MAX_SLOTS: u32 = 128;
 const MAX_MEMBERS: usize = 4;
@@ -17,6 +20,7 @@ const MAX_MEMBERS: usize = 4;
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct CorridorWork {
+    #[serde(default,skip_serializing_if="Option::is_none")] concession: Option<RailConcession>,
     serial: u64, pub(super) government: String, operator: String, center: String, unit: String,
     district: Option<AdminId>, slots: u32, installed_before: u32, canal: bool,
     pub(super) subscribed: BTreeMap<String,String>, materials_paid: i64, hourly_wage: i64,
@@ -45,16 +49,19 @@ impl InitialWorld {
     /// Award the works only for a real carrier's line and the host's own territory.
     /// Cross-border routes require a jointly permitted end; finance does not confer sovereignty.
     pub(in crate::formal_bootstrap) fn propose_carrier_works(&mut self, edge_id:&str, operator:&str, actor:&str, slots:u32) -> io::Result<()> {
-        self.authorize_works(edge_id,operator,actor,slots,None)
+        if let Some(order) = self.autonomous_foreign_rail(edge_id, operator)? {
+            return self.authorize_works(edge_id, operator, actor, slots, None, Some(order));
+        }
+        self.authorize_works(edge_id,operator,actor,slots,None,None)
     }
 
     /// The treasury and carrier both sign; a carrier manager cannot vote another
     /// government's funds, nor can a public officer pledge an unrelated carrier's tolls.
     pub fn authorize_corridor_works(&mut self, edge_id:&str, operator:&str, carrier_agent:&str, slots:u32, treasury_agent:&str) -> io::Result<()> {
-        self.authorize_works(edge_id,operator,carrier_agent,slots,Some(treasury_agent))
+        self.authorize_works(edge_id,operator,carrier_agent,slots,Some(treasury_agent),None)
     }
 
-    fn authorize_works(&mut self,edge_id:&str,operator:&str,actor:&str,slots:u32,treasury_agent:Option<&str>)->io::Result<()> {
+    fn authorize_works(&mut self,edge_id:&str,operator:&str,actor:&str,slots:u32,treasury_agent:Option<&str>,grant:Option<RailOrder>)->io::Result<()> {
         if self.finance.works.contains_key(edge_id) || !(1..=MAX_SLOTS).contains(&slots)
             || !self.org_can_borrow_or_transfer_asset(operator,actor) {
             return Err(invalid("工程已经立项或缺少承办授权。"));
@@ -74,7 +81,12 @@ impl InitialWorld {
         let carriers=self.bulk_carriers();
         let serves=|p:&str| carriers.get(p).is_some_and(|s|s==account)
             || net.segment(&format!("transfer:{p}")).is_some_and(|e|carriers.get(&e.from).is_some_and(|s|s==account));
-        let (from,to)=if serves(&edge.from) {(&edge.from,&edge.to)} else if serves(&edge.to) {
+        let (from,to)=if let Some(request)=&grant {
+            if !serves(&edge.from) && !serves(&edge.to) {return Err(invalid("承办商号没有本线运输业务。"))}
+            if self.works_district(&edge.from).and_then(|d|self.fiscal_district_owner(d))==Some(&request.host) {
+                (&edge.from,&edge.to)
+            } else { (&edge.to,&edge.from) }
+        } else if serves(&edge.from) {(&edge.from,&edge.to)} else if serves(&edge.to) {
             (&edge.to,&edge.from)
         } else {return Err(invalid("承办商号没有本线运输业务。"))};
         let district=self.works_district(from).ok_or_else(||invalid("工区未定。"))?;
@@ -91,14 +103,19 @@ impl InitialWorld {
         let hourly_wage=org.terms.as_ref().map(|r|r.wage_per_hour).filter(|n| (1..=1_000_000).contains(n))
             .or_else(||org.jobs.iter().filter_map(|j|self.work_opening.job(j).map(|j|j.wage_per_hour).filter(|n|(1..=1_000_000).contains(n))).min())
             .ok_or_else(||invalid("工区无可核定工价。"))?;
-        let mut row=CorridorWork{serial:self.finance.works.len() as u64+1, government,operator:operator.into(),unit,center,
+        let concession=grant.map(|order|self.sign_rail_grant(order,operator,&government,other,canal)).transpose()?;
+        let mut row=CorridorWork{concession,serial:self.finance.works.len() as u64+1, government,operator:operator.into(),unit,center,
             district:Some(district),slots,installed_before:before,canal,hourly_wage,last_day:self.clock.current_day(),..Default::default()};
         let lots=row.lots(false);
         let quote=lots.iter().try_fold(0i64,|s,(g,q)|self.macro_economy.construction_input_quote(&row.unit,&row.center,g,*q)
             .and_then(|n| s.checked_add(n).filter(|v|*v<=MAX_AMOUNT).ok_or_else(||invalid("工程造价超限。"))))?;
         let total=quote.checked_add(row.budget()).filter(|&n|n<=MAX_AMOUNT).ok_or_else(||invalid("工程造价超限。"))?;
-        let own=self.discretionary_cash(&row.government).max(0).min(total);
-        if own < total.div_euclid(5) || self.fiscal_standing(&row.government).is_none_or(|s| s.under_pressure) {
+        let payer=if let Some(g)=&row.concession {g.investor_account.clone()}else{self.ledger.treasury_account(&row.government)?};
+        let own=if let Some(g)=&row.concession {
+            if self.concession_funding(g)?<total {return Err(invalid("外方实缴工料款不足。"))}
+            total
+        }else{self.discretionary_cash(&row.government).max(0).min(total)};
+        if row.concession.is_none() && (own < total.div_euclid(5) || self.fiscal_standing(&row.government).is_none_or(|s| s.under_pressure)) {
             return Err(invalid("国库无足够自筹款，或尚有到期欠款。"));
         }
         let mut gap=total-own;
@@ -131,7 +148,7 @@ impl InitialWorld {
         }
         if gap!=0 {return Err(invalid("承销不足，工程未开。"));}
         let minute=self.clock.snapshot().total_minutes;
-        let payer=self.ledger.treasury_account(&row.government)?;
+        self.ledger.treasury_account(&row.government)?;
         if !self.ledger.corridor_payroll_reserved(&row.payroll_hold(),&payer,0){return Err(invalid("工程工资编号已用。"));}
         if self.ledger.default_account(&row.government).is_none_or(|a|a.cash>MAX_AMOUNT-(total-own))
             || self.ledger.default_account(&format!("cohort:producers:{}:0",row.center)).is_none()
@@ -156,6 +173,10 @@ impl InitialWorld {
         })?;
         self.ledger.reserve(&row.payroll_hold(),&payer,row.budget())?;
         row.materials_paid=quote;
+        if let Some(g)=row.concession.as_mut() {
+            if g.redemption == 0 {g.redemption=total;}
+            self.report_rail_grant(&row.government,&g.sovereign,edge_id,"缔约","两方签订铁路特许合同，工料与工钱已有着落。",minute);
+        }
         self.finance.works.insert(edge_id.to_owned(),row);
         Ok(())
     }
@@ -194,10 +215,15 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn settle_corridor_works(&mut self,day:i64,minute:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()>{
+        self.settle_municipal_works(day, minute, local)?;
+        self.prepare_farm_improvements(day, minute, local)?;
         self.settle_rail_recovery(day, minute, local)?;
         self.settle_civil_wire_repairs(minute, local)?;
         let keys=self.finance.works.keys().cloned().collect::<Vec<_>>();
         for edge in keys {
+            if self.finance.works[&edge].concession.is_some() && rail_concessions::review(&edge,day) {
+                self.review_rail_concession(&edge,day,minute)?;
+            }
             let row=&self.finance.works[&edge];
             if row.last_day>=day {continue}
             let row=row.clone();
@@ -216,7 +242,8 @@ impl InitialWorld {
                 if hours==0 {continue}
                 let capacity=self.transport.expanded_capacity(&edge,row.slots)?;
                 let cost=i64::from(hours)*row.hourly_wage;
-                let from=self.ledger.treasury_account(&row.government)?;
+                let from=row.concession.as_ref().map(|g|g.investor_account.clone())
+                    .unwrap_or(self.ledger.treasury_account(&row.government)?);
                 let to=self.ledger.default_account(&format!("cohort:producers:{}:0",row.center)).ok_or_else(||invalid("当地工人账户缺失。"))?;
                 if to.cash>MAX_AMOUNT-cost {continue}
                 let worker=to.account_id.to_owned();
@@ -231,6 +258,7 @@ impl InitialWorld {
                 work.last_day=day;
                 if work.completed(){
                     self.transport.install_expanded_capacity(&edge,capacity);
+                    if self.gauge_conversion_mandated(&edge){self.transport.commission_regauged(&edge);}
                     self.refresh_administrative_markets();
                 }
             } else {
@@ -243,9 +271,11 @@ impl InitialWorld {
                 let invoice=lots.iter().try_fold(0i64,|s,(g,q)| self.macro_economy.construction_input_quote(&row.unit,&row.center,g,*q)
                     .ok().and_then(|a|s.checked_add(a)).filter(|x|*x<=MAX_AMOUNT));
                 let mut paid_days=0;
-                if let Some(total)=invoice.filter(|&v|v<=self.discretionary_cash(&row.government)
+                let foreign=row.concession.as_ref().filter(|g|g.foreign_operation());
+                let budget=if let Some(g)=foreign {self.concession_funding(g)?}else{self.discretionary_cash(&row.government)};
+                if let Some(total)=invoice.filter(|&v|v<=budget && foreign.is_none_or(|g|g.unrecovered<=MAX_AMOUNT-v)
                     && self.macro_economy.local[&row.center].receipts_due<=MAX_AMOUNT-v){
-                    let from=self.ledger.treasury_account(&row.government)?;
+                    let from=foreign.map(|g|g.investor_account.clone()).unwrap_or(self.ledger.treasury_account(&row.government)?);
                     let market=self.macro_economy.markets()[&row.unit].id.clone();
                     let seller=Ledger::market_account_id(&market);
                     if self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT)>=total{
@@ -257,6 +287,9 @@ impl InitialWorld {
                                 PaymentLeg{id,from:&from,to:&seller,amount,kind:"goods",reference:good}).collect::<Vec<_>>();
                             ledger.with_market_seller(&market,|ledger|ledger.batch_payment(&id,&legs,minute,&BTreeMap::new()))
                         })?;
+                        if foreign.is_some() {
+                            self.finance.works.get_mut(&edge).unwrap().concession.as_mut().unwrap().unrecovered+=total;
+                        }
                         paid_days=n;
                     }
                 }
@@ -275,6 +308,7 @@ impl InitialWorld {
         let receipt=format!("transport:carrier:{reservation}");
         if !self.ledger.has_payment(&receipt,crate::formal_ledger::TRANSPORT_ACCOUNT,&carrier,
             plan.fare_centimes(),"freight",&format!("transport:{reservation}")){return Ok(())}
+        self.finance.divide_rail_fares(plan,&mut self.ledger,reservation,&carrier,self.clock.snapshot().total_minutes)?;
         let mut assigned=BTreeMap::<String,i64>::new();
         for (i,l) in plan.route().legs.iter().enumerate(){
             if self.finance.works.contains_key(&l.segment_id){*assigned.entry(l.segment_id.clone()).or_default()+=plan.leg_fare(i);}
@@ -315,6 +349,9 @@ impl InitialWorld {
         let mut ids=BTreeSet::new();
         for (edge,r) in works{
             let Some(s)=self.transport.network().segment(edge) else{return Err(invalid("工程引用了不存在的线路。"))};
+            if let Some(g)=&r.concession {
+                self.validate_rail_grant(r,g)?;
+            }
             if s.prototype_only || !matches!(s.mode,TransportMode::Rail|TransportMode::InlandWaterway)
                 || r.canal!=(s.mode==TransportMode::InlandWaterway) || r.serial==0 || r.serial>works.len() as u64 || !ids.insert(r.serial)
                 || !(1..=MAX_SLOTS).contains(&r.slots) || r.installed_before==0 || r.installed_before>s.profile.capacity_units
@@ -329,7 +366,7 @@ impl InitialWorld {
                 || r.subscribed.len()>MAX_MEMBERS || r.subscribed.iter().enumerate().any(|(n,(id,_))|
                     id!=&format!("corridor_{}_{}",r.serial,n+1))
                 || r.completed() && s.profile.capacity_units<r.installed_before.saturating_add(r.slots)
-                || !self.ledger.corridor_payroll_reserved(&r.payroll_hold(),&format!("account:treasury:{}",r.government),r.budget()){
+                || !self.ledger.corridor_payroll_reserved(&r.payroll_hold(),r.concession.as_ref().map(|g|g.investor_account.as_str()).unwrap_or(&format!("account:treasury:{}",r.government)),r.budget()){
                 return Err(invalid("工程工时、财政预留或线路状态不相符。"));
             }
         }

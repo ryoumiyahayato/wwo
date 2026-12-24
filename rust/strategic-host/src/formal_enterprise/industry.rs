@@ -5,7 +5,7 @@ use crate::{
     formal_bootstrap::{local_id, START_DATE},
     formal_ledger::Ledger,
     formal_macro::{resources::Catchment, LocalInputs, MacroEconomy},
-    formal_population::workforce::{production_recipe, RecipeOutput},
+    formal_population::workforce::{opening_recipe, production_recipe, RecipeOutput},
     formal_save::invalid,
 };
 use serde::{Deserialize, Serialize};
@@ -72,16 +72,23 @@ impl Line {
             return Err(invalid("PM belongs to another site or recipe"));
         }
         let mut plant = base.with_method(method);
-        // Conversion is authorized only after all old lots have been exhausted.
+        // New machinery does not consume warehouse stock.
         let mut previous = base.recipe.as_str();
         for job in state.contracts().filter(|job| job.remaining_days == 0) {
             if !crate::tech_pm::industrial::installation_valid(&base.key, &job.target_id) {
                 return Err(invalid("incompatible site machinery"));
             }
-            plant.opening_stock_milli.clear();
+            if job.carry_milli.iter().any(|(good, &qty)| qty <= 0 || qty > plant.remaining_material_milli(good)) {
+                return Err(invalid("commissioned carry exceeds preceding physical inventory"));
+            }
+            plant.opening_stock_milli.clone_from(&job.carry_milli);
             if job.uses_freight() {
                 let options = crate::tech_pm::catalog().site_options(&base.recipe, job.lines, job.scale);
-                plant.opening_stock_milli = options.method(&job.target_id)?.starting_fuel(options.method(previous)?);
+                for (good, delivered) in options.method(&job.target_id)?.starting_fuel(options.method(previous)?) {
+                    let on_hand = plant.opening_stock_milli.entry(good).or_default();
+                    *on_hand = on_hand.checked_add(delivered)
+                        .ok_or_else(|| invalid("commissioned warehouse quantity exceeds bounds"))?;
+                }
             }
             previous = &job.target_id;
         }
@@ -138,6 +145,12 @@ impl Line {
 
 impl IndustrialPlant {
     pub(crate) fn opening_working_target(&self, economy: &MacroEconomy, center: &str) -> io::Result<i64> {
+        // Historical sites can be costed before registration of their live PM line.
+        if self.method.is_none() {
+            if let Ok(pm) = crate::tech_pm::catalog().method(&self.recipe) {
+                return self.with_method(pm).opening_working_target(economy, center);
+            }
+        }
         // One month of scheduled shifts and a second delivery horizon for distant inputs.
         let lead = self.inputs.keys().filter_map(|good| economy.freight_terms(good))
             .map(|(_, days, _)| days.ceil() as i64).max().unwrap_or(0).clamp(0, 30);
@@ -216,6 +229,7 @@ impl IndustrialPlant {
     }
 
     pub fn remaining_material_milli(&self, good: &str) -> i64 {
+        if good == "electricity_service" { return 0; }
         self.opening_stock_milli.get(good).copied().unwrap_or_default()
     }
 
@@ -254,6 +268,7 @@ impl IndustrialPlant {
         mut financed: Option<&mut BTreeMap<String, i64>>) -> BTreeMap<String, i64> {
         let mut used = BTreeMap::new();
         for (id, per_batch) in &self.inputs {
+            if id == "electricity_service" { continue; }
             let mut need = batches * per_batch;
             if let Some(left) = opening.get_mut(id) {
                 let take = need.min(*left);
@@ -306,7 +321,7 @@ impl EnterpriseOpening {
             ("cotton_mill", "棉纺厂"), ("wool_mill", "毛纺厂"),
             ("flour_mill", "面粉厂"), ("oil_press", "榨油厂"),
         ] {
-            let recipe = production_recipe(id).ok_or_else(|| invalid("missing opening mill recipe"))?;
+            let recipe = opening_recipe(id).ok_or_else(|| invalid("missing opening mill recipe"))?;
             let output = &recipe.outputs[0];
             let lots = inputs.basket.get(output.commodity_id.as_str()).copied().unwrap_or_default() / output.units;
             if lots <= 0. { continue; }
@@ -344,7 +359,7 @@ impl EnterpriseOpening {
             ("coke_works", "焦化厂", "coal", 0.08),
             ("cement_works", "水泥厂", "limestone", 0.35),
         ].into_iter().filter_map(|(id, name, feed, fraction)| {
-            let recipe = production_recipe(id)?;
+            let recipe = opening_recipe(id)?;
             let index = economy.commodity_index(feed)?;
             let supply = inputs.resources.capacity(index, 1., None);
             let lots = (fraction * supply / recipe.outputs[0].units).min(0.10);
@@ -354,7 +369,7 @@ impl EnterpriseOpening {
             ("coal_mine", "煤矿", 0.), ("iron_mine", "铁矿", 0.),
             ("copper_mine", "铜矿", 0.), ("cotton_plantation", "棉场", 0.),
         ]).chain(upstream) {
-            let recipe = production_recipe(id).ok_or_else(|| invalid("missing opening industry recipe"))?;
+            let recipe = opening_recipe(id).ok_or_else(|| invalid("missing opening industry recipe"))?;
             let output = &recipe.outputs[0];
             let good = output.commodity_id.as_str();
             let mut need = demand.get(good).copied().unwrap_or_default();
@@ -502,7 +517,7 @@ impl EnterpriseOpening {
             let district_id = *districts
                 .get(&row.district)
                 .ok_or_else(|| invalid(format!("unknown district {}", row.district)))?;
-            let recipe = production_recipe(&row.recipe)
+            let recipe = opening_recipe(&row.recipe)
                 .ok_or_else(|| invalid(format!("unknown recipe {}", row.recipe)))?;
             let inputs = recipe_amounts(&recipe.inputs)?;
             let outputs = recipe_amounts(&recipe.outputs)?;
@@ -601,9 +616,9 @@ impl Enterprises {
                 let plant = self.lines.get(firm).map(|line| &line.plant).or(plant);
                 // Before the first shift only paid inventory sales reduce opening lots.
                 let cleared = auctions.last_sale(firm).is_some() && plant.is_some_and(|p| stock.iter().all(|(g,q)| {
-                    let sold: i128 = auctions.sales().filter(|(l,_)| l.firm == *firm)
+                    let sold: i128 = auctions.historical_inventory(firm,g) + auctions.sales().filter(|(l,_)| l.firm == *firm)
                         .map(|(l,_)| i128::from(l.inventory.get(g).copied().unwrap_or(0))
-                            - i128::from(l.prepaid.get(g).copied().unwrap_or(0))).sum();
+                            - i128::from(l.prepaid.get(g).copied().unwrap_or(0))).sum::<i128>();
                     i128::from(*q) + sold == i128::from(p.remaining_material_milli(g))
                 }));
                 if !rows.contains_key(firm) && !cleared || plant.is_none_or(|p| stock.len() != p.opening_stock_milli.len()

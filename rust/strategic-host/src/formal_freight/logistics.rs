@@ -243,6 +243,9 @@ pub struct StandingRoute {
     /// A manual stop preserves the result of the most recent settlement.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub manually_paused: bool,
+    /// None for an explicit instruction; otherwise missed weekly buying opportunities.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) merchant_misses: Option<u8>,
 }
 
 #[derive(Deserialize)]
@@ -259,6 +262,8 @@ struct StandingRouteWire {
     latest_lot: Option<u64>,
     #[serde(default)]
     manually_paused: bool,
+    #[serde(default)]
+    merchant_misses: Option<u8>,
 }
 
 impl TryFrom<StandingRouteWire> for StandingRoute {
@@ -272,7 +277,7 @@ impl TryFrom<StandingRouteWire> for StandingRoute {
         }
         Ok(Self { id: row.id, owner, created_by: row.actor_id, request: row.request,
             status: row.status, reason: row.reason, last_attempt_day: row.last_attempt_day,
-            latest_lot: row.latest_lot, manually_paused: row.manually_paused })
+            latest_lot: row.latest_lot, manually_paused: row.manually_paused, merchant_misses: row.merchant_misses })
     }
 }
 
@@ -644,7 +649,8 @@ impl InitialWorld {
             let minimum = i64::from(increase) * 1000;
             if !materials.iter().any(|&(good, n)| good == "cement" && n >= minimum)
                 || !materials.iter().any(|&(good, n)| good == "steel" && n >= minimum / 2)
-            { return Err(invalid("码头泊位扩建缺少足量水泥或钢材。")); }
+                || !materials.iter().any(|&(good, n)| good == "lumber" && n >= minimum / 4)
+            { return Err(invalid("码头泊位扩建缺少足量水泥、钢材或木料。")); }
         }
         let firm = self.organization(sponsor).and_then(|org| org.firm.as_deref())
             .ok_or_else(|| invalid("扩建组织没有运营账户。"))?;
@@ -744,6 +750,19 @@ impl InitialWorld {
             !self.org_can_manage_standing_route(&request.organization, actor_id) {
             return Err(DenyReason::Unauthorized);
         }
+        self.register_route_instruction(actor_id, request, false)
+    }
+
+    /// Only this module's player entry point and the internal merchant clearing can
+    /// register instructions. Neither path acquires authority from an actor-id string.
+    pub(super) fn register_route_instruction(&mut self, actor_id: &str, request: ShipmentRequest,
+        autonomous: bool) -> Result<u64, DenyReason> {
+        let org = self.organization(&request.organization).ok_or(DenyReason::InvalidRoute)?;
+        if !self.org_can_manage_standing_route(&org.id, actor_id) ||
+            autonomous && (actor_id == self.player || self.merchant_operator(org) != Some(actor_id)
+                || self.org_can_manage_standing_route(&org.id, &self.player)) {
+            return Err(DenyReason::Unauthorized);
+        }
         self.validate_shipment_request(&request)?;
         let owner = StandingRouteOwner::from_org_id(self.market_org_id(&request.organization)
             .map_err(|_| DenyReason::InvalidRoute)?);
@@ -756,7 +775,7 @@ impl InitialWorld {
         self.freight.standing_sequence = id;
         self.freight.standing.insert(id, StandingRoute { id, owner, created_by: actor_id.to_owned(), request,
             status: StandingRouteStatus::Ready, reason: None, last_attempt_day: self.clock.current_day(),
-            latest_lot: None, manually_paused: false });
+            latest_lot: None, manually_paused: false, merchant_misses: autonomous.then_some(0) });
         Ok(id)
     }
 
@@ -779,6 +798,7 @@ impl InitialWorld {
     }
 
     pub(super) fn restore_standing_routes(&mut self) -> io::Result<()> {
+        self.validate_commercial_samples()?;
         let mut keys = BTreeSet::new();
         let mut legacy = Vec::new();
         let next = self.freight.next_id()?;
@@ -786,7 +806,7 @@ impl InitialWorld {
             let policy_valid = row.reason.map_or(
                 matches!(row.status, StandingRouteStatus::Ready | StandingRouteStatus::Dispatched),
                 |reason| row.status == StandingRouteStatus::from(reason));
-            if id == 0 || id != row.id || id > self.freight.standing_sequence ||
+            if row.merchant_misses.is_some_and(|n| n >= 4) || id == 0 || id != row.id || id > self.freight.standing_sequence ||
                 !keys.insert((row.owner.as_str(), &row.request.destination, &row.request.good)) ||
                 !policy_valid || !row.created_by.starts_with("person:") || row.created_by.len() <= "person:".len() ||
                 row.last_attempt_day < 0 || row.owner.as_str() != row.request.organization ||

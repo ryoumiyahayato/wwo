@@ -82,8 +82,11 @@ impl InitialWorld {
         let now=self.clock.snapshot().total_minutes;
         let mut delay=feeder_a;
         for offset in 0..a.abs_diff(b) {
-            let c=CIRCUITS[if a < b {a+offset} else {a-1-offset}];
-            let wire=45;
+            let index=if a < b {a+offset} else {a-1-offset};
+            let c=CIRCUITS[index];
+            // One relay service interval comprises transmission plus a clerk's hand transcription.
+            // Agreed codebooks remove the latter only at these two exchanges.
+            let wire=if self.common_wire_code(HUBS[index],HUBS[index+1]) {30} else {45};
             let leg=if let Some(outage)=self.telegraph.cable_outages.get(&c) {
                 let postal=c.mail().iter().try_fold(0i64,|n,id|{
                     let edge=net.segment(id)?;

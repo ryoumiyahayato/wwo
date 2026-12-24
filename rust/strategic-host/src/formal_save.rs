@@ -1,4 +1,4 @@
-use crate::formal_bootstrap::{local_id, InitialWorld, WorldBootstrap, WorldSnapshot};
+use crate::formal_bootstrap::{local_id, EconomicOpening, InitialWorld, WorldBootstrap, WorldSnapshot};
 use crate::formal_character::{self, Identity};
 use crate::formal_clock::{ClockSnapshot, GameClock};
 use crate::formal_ledger::{Balance, Ledger, CURRENCY};
@@ -12,6 +12,28 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::{BTreeMap, BTreeSet}, fs, io::{self, BufRead, BufReader, Read, Write}, path::Path, time::{SystemTime, UNIX_EPOCH}};
 use wwo_character_core::SocialFacts;
+
+// Absent optional records are valid legacy saves. Within a present record these
+// fields are assertions of fact: do not synthesize identities, principal or dates.
+pub(crate) mod record_field {
+    use serde::{de::Error, Deserialize, Deserializer};
+    pub(crate) fn id<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+        let v = String::deserialize(d)?;
+        if v.trim().is_empty() { Err(D::Error::custom("empty record identity")) } else { Ok(v) }
+    }
+    pub(crate) fn principal<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
+        let v = i64::deserialize(d)?;
+        if (1..=crate::formal_ledger::MAX_AMOUNT).contains(&v) { Ok(v) } else { Err(D::Error::custom("invalid record principal")) }
+    }
+    pub(crate) fn minute<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
+        let v = i64::deserialize(d)?;
+        if v < 0 { Err(D::Error::custom("negative record timestamp")) } else { Ok(v) }
+    }
+    pub(crate) fn bps<'de, D: Deserializer<'de>>(d: D) -> Result<u16, D::Error> {
+        let v = u16::deserialize(d)?;
+        if v > 10_000 { Err(D::Error::custom("rate exceeds basis-point range")) } else { Ok(v) }
+    }
+}
 
 const TRANSFER_FORMAT: &str = "wwo_formal_transfer_v1";
 #[path = "formal_save_binary.rs"]
@@ -45,6 +67,8 @@ pub struct NativeSlotSummary {
     pub clock: ClockSnapshot,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub written_access: Option<bool>,
+    #[serde(default, skip_serializing_if = "EconomicOpening::is_legacy")]
+    pub(crate) economic_opening: EconomicOpening,
 }
 
 impl NativeSlotSummary {
@@ -214,7 +238,8 @@ pub fn read_native_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<I
         delta::load(read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?, bootstrap, &summary)?
     } else {
         let saved: WorldSnapshot = read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?;
-        bootstrap.restore_native_with_access(saved, Some(summary.written_access.unwrap_or(true)))?
+        bootstrap.restore_using_opening(saved, Some(summary.written_access.unwrap_or(true)),
+            None, summary.economic_opening)?
     };
     if world.clock() != clock || world.opening_source() != summary.opening {
         return Err(invalid("native slot header and world do not match"));
@@ -263,6 +288,7 @@ pub fn write_native_slot(path: &Path, world: &InitialWorld) -> io::Result<()> {
         opening: world.opening_source().to_owned(),
         clock: world.clock().snapshot(),
         written_access: Some(world.can_read_opening_language()),
+        economic_opening: world.economic_opening,
     };
     write_native_container(path, &summary, &delta::pack(world)?, NATIVE_LIMITS)
 }

@@ -133,6 +133,16 @@ pub(super) struct TerritorialHistory {
 }
 
 impl TerritorialHistory {
+    // Legal title follows ratified transfers, not the most recent battle. In
+    // particular an earlier treaty can supersede the opening map's sovereign.
+    fn civil_title<'a>(&'a self, initial: &'a AdminStateTable, district: AdminId) -> Option<&'a str> {
+        let mut title = self.events.iter().rev().filter(|e| !e.rejected && e.order.occupation == Occupation::Unoccupied)
+            .find_map(|e| e.changes.binary_search_by_key(&district, |c| c.admin_id).ok()
+                .map(|i| e.changes[i].controller.as_str()))
+            .or_else(|| initial.get(district)?.controlling_government_org_id.as_deref())?;
+        while let Some(successor) = self.successors.get(title) { title = successor; }
+        Some(title)
+    }
     pub(super) fn is_empty(&self) -> bool {
         self.events.is_empty()
     }
@@ -212,7 +222,9 @@ impl TerritorialHistory {
             return Err(invalid("invalid territorial source, destination or region set"));
         }
         let changes = regions.iter().map(|&id| {
-            let row = state.get(id).filter(|row| active.get(id).is_some() && row.controlling_government_org_id.as_ref() == from)
+            let row = state.get(id).filter(|row| active.get(id).is_some() && (row.controlling_government_org_id.as_ref() == from
+                || order.peace_cession() && row.occupation == Occupation::Occupied
+                    && row.controlling_government_org_id.as_ref() == Some(to) && self.civil_title(active, id) == from.map(String::as_str)))
                 .ok_or_else(|| invalid(format!("administrative ID {} has a different controller or is absent", id.index())))?;
             Ok(TerritorialDelta {
                 admin_id: id,
@@ -225,7 +237,11 @@ impl TerritorialHistory {
 
         let table = Arc::make_mut(state);
         for change in &changes {
-            table.set_control(change.admin_id, &change.controller, change.occupation);
+            if order.peace_transfer() {
+                table.settle_control(change.admin_id, from.expect("bilateral transfer"), &change.controller);
+            } else {
+                table.set_control(change.admin_id, &change.controller, change.occupation);
+            }
         }
         if let Some(seed) = founded {
             self.founded.insert(seed.id.clone(), PoliticalOrganization {
@@ -265,6 +281,14 @@ impl TerritorialHistory {
 }
 
 impl TerritorialOrder {
+    fn peace_cession(&self) -> bool {
+        self.occupation == Occupation::Unoccupied && matches!(self.change, TerritorialChange::Transfer { .. })
+            && self.id.starts_with("diplomacy:cession:")
+    }
+    fn peace_transfer(&self) -> bool {
+        self.peace_cession() || self.occupation == Occupation::Unoccupied && matches!(self.change, TerritorialChange::Transfer { .. })
+            && self.id.starts_with("diplomacy:return:")
+    }
     fn valid(&self) -> bool {
         !self.id.trim().is_empty() && self.id.len() <= 240 && self.occupation != Occupation::Unknown
     }
@@ -491,6 +515,56 @@ mod tests {
 }
 
 impl InitialWorld {
+    /// Stage cession plus both directions of restitution together. An invalid
+    /// cession cannot leave the other districts or tax collectors half-transferred.
+    pub(in crate::formal_bootstrap) fn settle_peace_territory(&mut self, parties: &[String; 2], id: &str,
+        cession: Option<TerritorialOrder>) -> io::Result<[BTreeSet<AdminId>; 2]> {
+        let initial = &self.administrative_opening.initial;
+        let members = &mut self.organization_members;
+        let ceded = cession.as_ref().and_then(|t| match &t.change { TerritorialChange::Transfer { regions, .. } => Some(regions), _ => None });
+        if ceded.is_some_and(|regions| regions.iter().any(|&d| self.administrative_state.get(d)
+            .is_some_and(|s| s.occupation == Occupation::Occupied && members.territory.civil_title(initial, d) != Some(parties[0].as_str())))) {
+            return Err(invalid("peace cannot cede occupied territory belonging to a third party"));
+        }
+        let mut returned = [BTreeSet::new(), BTreeSet::new()];
+        for (district, state) in self.administrative_state.occupied_districts() {
+            if ceded.is_some_and(|ids| ids.contains(&district)) { continue; }
+            let Some(side) = parties.iter().position(|p| Some(p) == state.controlling_government_org_id.as_ref()) else { continue };
+            if members.territory.civil_title(initial, district) == Some(parties[1-side].as_str()) {
+                returned[side].insert(district);
+            }
+        }
+        let mut withdrawals = returned.clone();
+        if let Some(regions) = ceded { withdrawals[0].extend(regions); }
+        for side in 0..2 {
+            withdrawals[side].extend(self.administrative_state.controlled_by(&parties[1-side]).filter(|&id|
+                self.administrative_state.get(id).is_some_and(|r| r.occupied_sites.iter().any(|(_, who)| who == &parties[side]))
+                    && !ceded.is_some_and(|r| side == 1 && r.contains(&id))));
+        }
+        let orders = cession.into_iter().chain(returned.into_iter().enumerate().filter(|(_, r)| !r.is_empty())
+            .map(|(side, regions)| TerritorialOrder { id: format!("diplomacy:return:{side}:{id}"), occupation: Occupation::Unoccupied,
+                change: TerritorialChange::Transfer { regions, from: parties[side].clone(), to: parties[1-side].clone() } }));
+        let mut orders = orders.peekable();
+        if orders.peek().is_some() {
+            let mut next = members.territory.clone();
+            let mut state = Arc::clone(&self.administrative_state);
+            let start = next.events.len();
+            for order in orders {
+                if next.by_id.contains_key(&order.id) || members.territorial_schedule.values().flatten().any(|p| p.id == order.id) {
+                    return Err(invalid("peace territorial outcome ID already in use"));
+                }
+                next.apply(&self.organization_directory, initial, &mut state, order, self.clock.snapshot().total_minutes)?;
+            }
+            let end = next.events.len();
+            members.territory = next;
+            self.administrative_state = state;
+            self.refresh_crisis_response_governments();
+            self.refresh_transport_technology();
+            for index in start..end { self.report_territory(index); }
+        }
+        AdminStateTable::withdraw_bilateral_sites(&mut self.administrative_state, parties);
+        Ok(withdrawals)
+    }
     pub fn controlling_polities(&self) -> BTreeMap<String, String> {
         self.organization_directory.governments.by_polity.iter()
             .map(|(polity, government)| (government.clone(), polity.clone())).collect()
@@ -637,7 +711,9 @@ impl InitialWorld {
                         && !projected.battle_control_by_district().keys().any(|id| !changes.contains(id)),
                     _ => false,
                 })
-                || event.changes.iter().any(|change| change.previous_controller.as_ref() != from
+                || event.changes.iter().any(|change| (change.previous_controller.as_ref() != from
+                    && !(event.order.peace_cession() && change.previous_occupation == Occupation::Occupied
+                        && change.previous_controller.as_ref() == Some(to) && history.civil_title(opening, change.admin_id) == from.map(String::as_str)))
                     || Some(&change.controller) != Some(to) || change.occupation != event.order.occupation
                     || opening.get(change.admin_id).is_none()
                     || known_exclusion(change.admin_id) && projected.get(change.admin_id).is_none_or(|row|
@@ -648,7 +724,11 @@ impl InitialWorld {
 
             let rows = Arc::make_mut(&mut projected);
             for change in &event.changes {
-                rows.set_control(change.admin_id, &change.controller, change.occupation);
+                if event.order.peace_transfer() {
+                    rows.settle_control(change.admin_id, from.expect("bilateral transfer"), &change.controller);
+                } else {
+                    rows.set_control(change.admin_id, &change.controller, change.occupation);
+                }
             }
             if let Some(seed) = founded {
                 history.founded.insert(seed.id.clone(), PoliticalOrganization {

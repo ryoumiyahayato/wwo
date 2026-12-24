@@ -225,7 +225,7 @@ impl Book {
             .filter(|(id, _)| !ledger.private_bank_owners().any(|bank| bank == id.as_str()))
             .map(|(_, w)| w.notes.values().sum::<i64>())
             .sum();
-        (issued, redeemed, shipped, drawn, banks, people)
+        (issued, redeemed, shipped.saturating_add(self.specie_shipping.shipped()), drawn, banks, people)
     }
 
     pub(super) fn needs_close(&self, day: i64) -> bool {
@@ -332,9 +332,14 @@ impl Book {
         for (id, &amount_due) in &payments {
             let mut left = amount_due;
             while left > 0 {
-                let Some((to, claim)) = creditors.last_mut() else {
+                // The old aggregate may include mixed-standard residuals or
+                // opening-day legacy claims. It cannot clear two gold issuers
+                // instantaneously; only an actual paired invoice can book bullion.
+                let Some(index) = creditors.iter().rposition(|(to,_)| !super::specie_points::gold_issuer(id)
+                    || !super::specie_points::gold_issuer(to)) else {
                     break;
                 };
+                let (to,claim)=&mut creditors[index];
                 let amount = left.min(*claim);
                 let from = self.issuers.get_key_value(id).unwrap().0.as_str();
                 let to = self.issuers.get_key_value(&*to).unwrap().0.as_str();
@@ -348,7 +353,7 @@ impl Book {
                 *claim -= amount;
                 left -= amount;
                 if *claim == 0 {
-                    creditors.pop();
+                    creditors.remove(index);
                 }
             }
         }
@@ -380,6 +385,9 @@ impl InitialWorld {
         let issuer = |owner: &str| {
             if let Some(id) = markets.get(owner) {
                 return Some(*id);
+            }
+            if let Some(unit) = self.administrative_market_book().and_then(|b| b.nodes.get(owner)).map(|n| n.unit.as_str()) {
+                if let Some(id) = issuers.get(unit) { return Some(*id); }
             }
             let unit = self
                 .work_opening
@@ -417,7 +425,13 @@ impl InitialWorld {
         book.compact_trade_positions()?;
         let mut position = book.clearing.trade.clone().unwrap_or_default();
         for (from, rows) in paid {
-            for (to, n) in rows { Book::add_invoice(&mut position.pending, from.clone(), to, n)?; }
+            for (to, n) in rows {
+                if super::specie_points::gold_issuer(&from) && super::specie_points::gold_issuer(&to) {
+                    book.specie_shipping.invoice(&from, &to, n)?;
+                } else {
+                    Book::add_invoice(&mut position.pending, from.clone(), to, n)?;
+                }
+            }
         }
         let mut net = position.principal.clone();
         book.apply_invoices(&mut net, &position.pending)?;
@@ -446,7 +460,7 @@ impl InitialWorld {
                 )?;
             }
         }
-        Ok(())
+        self.review_specie_shipments(day, &units)
     }
 
     pub(in crate::formal_bootstrap) fn finance_shortfall(

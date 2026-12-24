@@ -158,7 +158,7 @@ impl InitialWorld {
                 indicators: indicators.clone(),
             };
             let labor = labor_districts.get(&district);
-            let organized = labor.is_some_and(|r| r.underpaid() || r.radical());
+            let organized = labor.is_some_and(|r| r.underpaid() || r.radical() || r.unsafe_watch);
             let mut labor_indicators = indicators;
             if let Some(r) = labor {
                 labor_indicators.labor_ration_centimes = r.ration;
@@ -176,7 +176,7 @@ impl InitialWorld {
                 leader: labor.map(|r| r.union_id.clone()),
                 stressed: organized,
                 // Missing observations after a walkout do not mean wages recovered.
-                recovered: labor.is_none_or(|r| !r.radical() && r.wage.zip(r.ration)
+                recovered: labor.is_none_or(|r| !r.radical() && !r.unsafe_watch && r.wage.zip(r.ration)
                     .is_some_and(|(wage, need)| wage >= need)),
                 indicators: labor_indicators,
             };

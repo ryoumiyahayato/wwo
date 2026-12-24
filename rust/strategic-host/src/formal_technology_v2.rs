@@ -17,6 +17,8 @@ use std::{collections::{BTreeMap, BTreeSet}, io, num::NonZeroU32, sync::OnceLock
 
 #[path = "formal_technology_exchange.rs"]
 mod exchange;
+#[path = "formal_technology_exchange/standards.rs"]
+mod standards;
 
 fn core_error(e: impl std::fmt::Debug) -> io::Error {
     invalid(format!("技术记录无法结算：{e:?}"))
@@ -43,10 +45,12 @@ pub(super) struct HostTechnology {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_closed_day: Option<u32>,
     state: TechV2State,
+    #[serde(default, skip_serializing_if="standards::Registry::empty")]
+    standards: standards::Registry,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     workshops: BTreeMap<String, exchange::Workshop>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    license_offers: BTreeSet<String>,
+    pub(super) license_offers: BTreeSet<String>,
     // Saturating values and a small, stable set of connected stations, never
     // one row per delivery or clock tick. Omit sites that have no evidence.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -90,12 +94,12 @@ impl HostTechnology {
         for (i, stable) in countries(sources) {
             state.bind_country(i, stable).map_err(core_error)?;
         }
-        Ok(Self { last_closed_day: None, state, workshops: BTreeMap::new(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
+        Ok(Self { last_closed_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
             furnace_remainder_kg: BTreeMap::new() })
     }
 
     pub(super) fn validate_clock(&self, clock: GameClock, sources: &WorldSources) -> io::Result<()> {
-        if self.last_closed_day.is_some_and(|d| i64::from(d) != clock.current_day())
+        if !self.standards.valid(clock, sources) || self.last_closed_day.is_some_and(|d| i64::from(d) != clock.current_day())
             || !self.state.closed_on(self.last_closed_day)
             || !self.state.matches_countries(countries(sources))
             || self.rail_evidence.values().any(|r| r.regions.len() > REGION_TARGET
@@ -244,6 +248,7 @@ impl InitialWorld {
             return Err(invalid("技术日结不可重复。"));
         }
         self.receive_exchange_equipment(boundary)?;
+        self.settle_exhibitions(boundary)?;
         let steam = &catalog.expansions["steam_railway"];
         // A paid rail leg can prove a geographic contact; a timetable or
         // a blueprint alone cannot. Do not treat this as commissioning the

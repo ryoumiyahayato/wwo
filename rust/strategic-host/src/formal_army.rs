@@ -34,6 +34,8 @@ mod player_service;
 pub use player_service::{ArmyDirective, ArmyPosture, SupplyPriority, ArmyBargain, ArmyMandate, Desertion};
 #[path = "formal_army/composition.rs"]
 mod composition;
+#[path = "formal_army/arms_trade.rs"]
+mod arms_trade;
 #[path = "formal_army/ordnance.rs"]
 mod ordnance;
 #[path = "formal_army/rearm.rs"]
@@ -132,6 +134,8 @@ pub(super) struct ArmyBook {
     local_arsenals: BTreeMap<String, BTreeMap<AdminId, rearm::Arsenal>>,
     #[serde(default)]
     depots: BTreeMap<String, BTreeMap<String, i64>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    arms_contracts: BTreeMap<u64, arms_trade::Consignment>,
     #[serde(default, skip_serializing_if = "battlefield_salvage::SalvageBook::is_empty")]
     salvage: battlefield_salvage::SalvageBook,
     pub(super) pending: VecDeque<String>,
@@ -359,6 +363,123 @@ impl InitialWorld {
         Some((district, pool))
     }
 
+    fn army_volunteers(&self, owner: &str, district: AdminId, pool: &str, limit: u64)
+        -> io::Result<(u64, Vec<(crate::formal_population::CohortId, u64, u64)>)>
+    {
+        let mut remaining = limit;
+        let mut assignments = Vec::new();
+        let response = u128::from(self.recruitment_response_bp(owner, district));
+        for (cohort, definition, count) in self.population.cohorts_in(pool) {
+            if !definition.age_bounds(self.clock).is_some_and(|(min, max)| min >= 18 && max <= 64) {
+                continue;
+            }
+            let committed = self.migration_reserved_cohort(pool, Some(cohort));
+            let free = self.service.civilian_available(&self.population, pool, cohort, count, committed)?;
+            let responding = (u128::from(count) * response / 10_000) as u64;
+            let take = free.min(responding.saturating_sub(count - free)).min(remaining);
+            if take > 0 {
+                assignments.push((cohort.clone(), take, committed));
+                remaining -= take;
+            }
+            if remaining == 0 { break; }
+        }
+        Ok((limit - remaining, assignments))
+    }
+
+    /// Book at most a first home reserve for an AI government already at war.
+    /// A funding/stock quote is only an admission test, not a purchase or a
+    /// promise of future supply. The existing payroll, quartermaster and adult
+    /// service books own all actual spending, issues and personnel changes.
+    pub(in crate::formal_bootstrap) fn review_first_ai_army(&mut self, owner: &str) -> io::Result<()> {
+        const FIRST_RESERVE_MIN: u64 = 100;
+        const FIRST_RESERVE_CAP: u64 = 1_000;
+        if self.player_directs(owner) || self.declared_opponent(owner).is_none()
+            || self.armies.units.values().any(|unit| unit.government == owner
+                && (unit.strength > 0 || unit.condition.wounded > 0 || unit.condition.captured > 0))
+        {
+            return Ok(());
+        }
+        // Do not stack replacement orders when this reserve was already raised.
+        // The old unit ID may still be referred to by the historical record.
+        let tag = owner.bytes().fold(14_695_981_039_346_656_037u64, |hash, byte|
+            (hash ^ u64::from(byte)).wrapping_mul(1_099_511_628_211));
+        let id = format!("army:ai_first_{tag:016x}");
+        if self.armies.units.contains_key(&id) || self.military_pay_overdue(owner) { return Ok(()); }
+        let Some(treasury) = self.ledger.default_account(owner) else { return Ok(()) };
+        let pay_priority = i64::try_from(self.wages.unpaid_for(treasury.account_id)).unwrap_or(i64::MAX);
+        let cash = self.discretionary_cash(owner).saturating_sub(pay_priority);
+        let minimum_pay = crate::formal_work::Job::watch_centimes(FIRST_RESERVE_MIN)?
+            * crate::formal_bootstrap::ai::REVIEW_DAYS;
+        if cash <= minimum_pay { return Ok(()); }
+
+        let arsenal_districts = self.armies.local_arsenals.get(owner);
+        let station = self.depot_service_station(owner);
+        let depot_district = station.and_then(|node|
+            self.administrative_opening.station_district(self.transport.network(), node));
+        let mut best = None;
+        // Enumerate only actual muster districts; a national store can only
+        // supply its physically mapped station district, never another pool.
+        for (place, &district) in &self.administrative_opening.places {
+            if depot_district != Some(district) && !arsenal_districts.is_some_and(|rows| rows.contains_key(&district)) {
+                continue;
+            }
+            if self.administration().get(district).is_none_or(|state| state.contested
+                || state.controlling_government_org_id.as_deref() != Some(owner))
+                || !self.registration_allows_recruitment(district)
+            { continue; }
+            let Some((_, pool)) = self.army_recruitment_site(place) else { continue };
+            if !self.place_coordinates(place).and_then(|point| MilitaryCell::at(point, 5)).is_some_and(strategic) {
+                continue;
+            }
+            let (mut members, _) = self.army_volunteers(owner, district, pool, FIRST_RESERVE_CAP)?;
+            while members >= FIRST_RESERVE_MIN {
+                if self.muster_issue(owner, district, members).is_ok_and(|issue| issue.is_some())
+                    && self.ai_muster_can_feed(place, members, cash)
+                {
+                    if best.as_ref().is_none_or(|(_, largest)| members > *largest) {
+                        best = Some((place.clone(), members));
+                    }
+                    break;
+                }
+                if members == FIRST_RESERVE_MIN { break; }
+                members = (members / 2).max(FIRST_RESERVE_MIN);
+            }
+            if best.as_ref().is_some_and(|(_, members)| *members == FIRST_RESERVE_CAP) { break; }
+        }
+        let Some((place, members)) = best else { return Ok(()) };
+        match self.recruit_army(&id, owner, &place, members, 5) {
+            Ok(()) => {
+                // Like new replacements, a new AI intake does not inherit
+                // trained cohesion. Existing supplied-day recovery builds it.
+                self.armies.units.get_mut(&id).expect("registered reserve").condition.organization_bp = 0;
+                Ok(())
+            }
+            Err(error) if error.kind() == io::ErrorKind::InvalidInput => Ok(()), // Budget veto.
+            Err(error) => Err(error),
+        }
+    }
+
+    fn ai_muster_can_feed(&self, place: &str, members: u64, cash: i64) -> bool {
+        let Some(unit) = self.market_unit_at(place) else { return false };
+        let Some(center) = self.market_center_at(place) else { return false };
+        let Some(pay) = crate::formal_work::Job::watch_centimes(members).ok()
+            .and_then(|n| n.checked_mul(crate::formal_bootstrap::ai::REVIEW_DAYS)) else { return false };
+        let Some(mut food) = i64::try_from(members).ok()
+            .and_then(|n| n.checked_mul(self.staple_weight_target())).filter(|n| *n > 0) else { return false };
+        let mut remaining = cash.saturating_sub(pay);
+        for good in crate::formal_livelihood::STAPLES {
+            let Some(stock) = self.macro_economy.local_good(&center, good) else { continue };
+            let n = food.min((stock.inventory * 1_000.).floor() as i64);
+            if n <= 0 { continue; }
+            let Ok(quote) = self.retail_quote_at(unit, &center, good, n) else { continue };
+            if !(1..=remaining).contains(&quote.amount_centimes) { continue; }
+            food -= n;
+            remaining -= quote.amount_centimes;
+            if food == 0 { return true; }
+        }
+        false
+    }
+
     /// An organization command. Recruitment reserves living adult cohorts in their home pool.
     pub fn recruit_army(
         &mut self,
@@ -401,31 +522,8 @@ impl InitialWorld {
         let cell = MilitaryCell::at(point, size_km)
             .filter(|c| strategic(*c))
             .ok_or_else(|| invalid("invalid strategic scale"))?;
-        let mut remaining = members;
-        let mut assignments = Vec::new();
-        let response = u128::from(self.recruitment_response_bp(owner, district));
-        for (cohort, definition, count) in self.population.cohorts_in(&pool) {
-            if !definition
-                .age_bounds(self.clock)
-                .is_some_and(|(min, max)| min >= 18 && max <= 64)
-            {
-                continue;
-            }
-            let committed = self.migration_reserved_cohort(&pool, Some(cohort));
-            let take = self
-                .service
-                .civilian_available(&self.population, &pool, cohort, count, committed)?;
-            let responding = (u128::from(count) * response / 10_000) as u64;
-            let take = take.min(responding.saturating_sub(count - take)).min(remaining);
-            if take > 0 {
-                assignments.push((cohort.clone(), take, committed));
-                remaining -= take;
-            }
-            if remaining == 0 {
-                break;
-            }
-        }
-        if remaining != 0 {
+        let (eligible, assignments) = self.army_volunteers(owner, district, &pool, members)?;
+        if eligible != members {
             return Err(invalid(
                 "insufficient unassigned adult residents in district pool",
             ));
@@ -477,6 +575,10 @@ impl InitialWorld {
             && !self.military_refuses_orders(id)
             && self.army_directive(id).posture != ArmyPosture::Defend
             && self.armies.units.get(id).is_some_and(|a| a.strength > 0
+                && (!id.starts_with("army:ai_first_") || a.condition.organization_bp == 10_000
+                    && a.supply == ArmySupply::Connected
+                    && a.ordnance.ammunition_bp > 0
+                    && a.ordnance.rations.as_ref().is_some_and(|issue| issue.shortfall_milli() == 0))
                 && self.military_organization(&a.organization).is_some_and(|o| match o.parent() {
                     Some(parent) => parent.as_str() == owner && a.government == owner,
                     None => owner == id && self.player_commands_army(id),
@@ -574,7 +676,7 @@ impl InitialWorld {
     }
 
     pub(super) fn army_contact_between(&self, left: &str, right: &str) -> bool {
-        self.armies.contact.values().any(|c| {
+        self.armies.active_contact().is_some_and(|c| {
             c.defender.as_ref().is_some_and(|d| {
                 let a = &self.armies.units[&c.attacker.id].government;
                 let b = &self.armies.units[&d.id].government;
@@ -966,6 +1068,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_armies(&self) -> io::Result<()> {
+        self.validate_arms_contracts()?;
         self.validate_war_state()?;
         self.validate_occupation_ledger()?;
         self.validate_troop_transits()?;

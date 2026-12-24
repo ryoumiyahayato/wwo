@@ -670,6 +670,28 @@ impl AdminStateTable {
         row.occupation = occupation;
     }
 
+    /// A bilateral settlement extinguishes only the signatories' local claims.
+    /// Neither foreign concessions nor another government's positions are bargained away.
+    pub(crate) fn settle_control(&mut self, id: AdminId, from: &str, to: &str) {
+        let row = Arc::make_mut(self.rows[id.index()].as_mut().expect("validated administrative ID"));
+        row.occupied_sites.retain(|(_, holder)| holder != from && holder != to);
+        row.controlling_government_org_id = Some(to.to_owned());
+        row.occupation = Occupation::Unoccupied;
+    }
+
+    pub(crate) fn withdraw_bilateral_sites(table: &mut Arc<Self>, parties: &[String; 2]) {
+        for side in 0..2 {
+            let home = &parties[side];
+            let other = &parties[1-side];
+            let districts: Vec<_> = table.controlled_by(home).filter(|&id| table.get(id)
+                .is_some_and(|s| s.occupied_sites.iter().any(|(_, who)| who == other))).collect();
+            for id in districts {
+                let row = Arc::make_mut(table).rows[id.index()].as_mut().unwrap();
+                Arc::make_mut(row).occupied_sites.retain(|(_, who)| who != other);
+            }
+        }
+    }
+
     pub(crate) fn battle_control_count(&self) -> usize { self.battle_control_count }
 
     pub(crate) fn battle_control_by_district(&self) -> &BTreeMap<AdminId, usize> { &self.battle_control_by_district }

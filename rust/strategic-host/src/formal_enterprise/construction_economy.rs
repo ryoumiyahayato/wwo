@@ -247,7 +247,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    pub(in crate::formal_bootstrap) fn restore_constructed_enterprises(&mut self) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn restore_constructed_enterprises(&mut self, credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> io::Result<()> {
         for record in self.enterprises.construction.0.values() {
             self.validate_construction_delivery(record)?;
             let Some(e) = &record.economy else { continue };
@@ -270,8 +270,7 @@ impl InitialWorld {
                         < e.building_minutes
                     || self.ledger.default_account(&e.plant.firm()).is_none_or(|a| a.account_id != e.plant.account())
                     || self.enterprises.industry_batches.as_ref().and_then(|r| r.get(&e.plant.firm())).is_some_and(|&n|
-                        n > self.enterprises.lines.get(&e.plant.firm()).map_or(self.clock.current_day() - completed / MINUTES_PER_DAY,
-                        |line| line.batches_between(completed / MINUTES_PER_DAY, self.clock.current_day())).saturating_mul(e.plant.daily_capacity))
+                        !self.valid_runtime_factory_output(credit, &e.plant, completed / MINUTES_PER_DAY, n))
                 {
                     return Err(invalid("commissioned construction lacks completed work, account or valid production"));
                 }

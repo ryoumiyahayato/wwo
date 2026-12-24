@@ -175,7 +175,7 @@ impl InitialWorld {
             let quantity = i128::from(site.peak_capacity) * 1000;
             let mut disposed = 0i128;
             let mut book = 0i128;
-            let plant = &self.enterprise_opening.industry[&site.firm];
+            let plant = self.funded_site_base(&site.firm).ok_or_else(|| invalid("unknown financed facility"))?;
             let market = &self.macro_economy.markets()[&plant.polity].id;
             for (&sold_day, record) in &site.equipment_disposals {
                 let estate = site.liquidation_estate.as_deref().unwrap_or(id);

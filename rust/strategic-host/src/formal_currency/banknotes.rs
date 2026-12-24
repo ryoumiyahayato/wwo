@@ -8,6 +8,8 @@ use std::{collections::BTreeMap, io};
 mod settlement;
 #[path = "banknotes/reserves.rs"]
 mod reserves;
+#[path = "banknotes/specie_points.rs"]
+mod specie_points;
 #[path = "banknotes/portfolio.rs"]
 mod portfolio;
 #[cfg(test)]
@@ -135,6 +137,8 @@ pub(super) struct Book {
     holders: BTreeMap<String, Wallet>,
     #[serde(default)]
     clearing: reserves::Clearing,
+    #[serde(default)]
+    specie_shipping: specie_points::Clearing,
     cash_sequence: u64,
     cash: i64,
 }

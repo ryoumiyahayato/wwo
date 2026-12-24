@@ -8,6 +8,7 @@ pub(super) const GROUPS: usize = 5;
 pub(super) type Shares = [i64; GROUPS];
 
 mod snapshot_wire;
+mod finality;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -32,6 +33,12 @@ pub(super) struct Shift {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Accrual {
+    // Old dense rows use their vector position. Compacted siblings retain their
+    // original slot, shared by both the payment receipt and the arrears queue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    slot: Option<usize>,
+    #[serde(default, with = "snapshot_wire::shares", skip_serializing_if = "snapshot_wire::is_zero")]
+    carried_paid: Shares,
     source: Source,
     worked_hours: f64,
     #[serde(with = "snapshot_wire::shares")]
@@ -89,17 +96,48 @@ pub(super) struct BackgroundWages {
     private_payments: BTreeMap<String, PrivatePayment>,
     /// Integer accounting must not manufacture a cent from sub-cent accruals.
     fractional: Vec<(Source, [f64; GROUPS])>,
+    #[serde(default, skip_serializing_if = "finality::Opening::is_empty")]
+    opening: finality::Opening,
     #[serde(skip)]
     outstanding: [BTreeSet<(bool, i64, usize)>; GROUPS],
 }
 
 fn row(source: Source, hours: f64, amounts: Shares) -> Accrual {
-    Accrual { source, worked_hours: hours, payable: amounts, unpaid: amounts }
+    Accrual { slot: None, carried_paid: [0; GROUPS], source, worked_hours: hours, payable: amounts, unpaid: amounts }
 }
 
 impl BackgroundWages {
     /// Settled cents per worked hour in the recent observed farm/industry
     /// books. Income draws, proposed job offers and unpaid claims are not wages.
+    pub(super) fn paid_class_work_since(&self, since: i64) -> [i128; GROUPS] {
+        let mut cents = [0; GROUPS];
+        for p in self.remittances.iter().rev().take_while(|p| p.minute > since) {
+            for a in &p.allocations {
+                if self.claim(a.work_minute, a.row)
+                    .is_some_and(|w| matches!(w.source.kind, WorkKind::Farm | WorkKind::Mine | WorkKind::Workshop | WorkKind::Factory)) {
+                    for (sum, n) in cents.iter_mut().zip(a.amount) { *sum += i128::from(n); }
+                }
+            }
+        }
+        cents
+    }
+
+    pub(super) fn factory_payroll_since(&self, since: i64, starts: &BTreeMap<String,i64>) -> BTreeMap<String, [i128; GROUPS]> {
+        let mut sites: BTreeMap<String, [i128; GROUPS]> = BTreeMap::new();
+        for p in self.remittances.iter().rev().take_while(|p| p.minute > since) {
+            for a in &p.allocations {
+                let Some(row) = self.claim(a.work_minute, a.row) else {continue};
+                if row.source.kind != WorkKind::Factory || starts.get(&row.source.operation).is_none_or(|t| a.work_minute <= *t) {continue;}
+                let sums=sites.entry(row.source.operation.clone()).or_default();
+                for (sum, paid) in sums.iter_mut().zip(a.amount) { *sum+=i128::from(paid); }
+            }
+        }
+        for p in self.private_payments.values().filter(|p|p.minute>since && starts.get(&p.site).is_some_and(|t|p.minute>*t)) {
+            sites.entry(p.site.clone()).or_default()[0]+=i128::from(p.paid);
+        }
+        sites
+    }
+
     pub(super) fn paid_sector_work(&self, minute: i64) -> [(Option<i64>, u64); 2] {
         let since = minute - 7 * crate::formal_clock::MINUTES_PER_DAY;
         let sector = |kind| match kind {
@@ -116,7 +154,7 @@ impl BackgroundWages {
         }
         for p in self.remittances.iter().rev().take_while(|p| p.minute > since) {
             for a in p.allocations.iter().filter(|a| a.work_minute > since) {
-                if let Some(i) = self.accruals.get(&a.work_minute).and_then(|rs| rs.get(a.row))
+                if let Some(i) = self.claim(a.work_minute, a.row)
                     .and_then(|work| sector(work.source.kind))
                 {
                     cents[i] += a.amount.iter().map(|&n| i128::from(n)).sum::<i128>();
@@ -160,7 +198,7 @@ impl BackgroundWages {
         if hours <= 0. { return None; }
         for r in self.remittances.iter().rev().take_while(|r| r.minute > since) {
             for a in r.allocations.iter().filter(|a| a.work_minute > since) {
-                if self.accruals.get(&a.work_minute).and_then(|rs| rs.get(a.row))
+                if self.claim(a.work_minute, a.row)
                     .is_some_and(|work| matches(&work.source)) {
                     cents += a.amount.into_iter().map(i128::from).sum::<i128>();
                 }
@@ -172,12 +210,12 @@ impl BackgroundWages {
 
     pub(super) fn is_empty(&self) -> bool {
         self.accruals.is_empty() && self.remittances.is_empty() && self.private_payments.is_empty()
-            && self.fractional.is_empty()
+            && self.fractional.is_empty() && self.opening.is_empty()
     }
 
     pub(super) fn accrue(&mut self, minute: i64, source: Source, hours: f64,
                          amounts: [f64; GROUPS]) -> io::Result<()> {
-        if minute < 0 || !hours.is_finite() || hours < 0.
+        if minute < 0 || self.opening.through.is_some_and(|cut| minute <= cut) || !hours.is_finite() || hours < 0.
             || amounts.iter().any(|x| !x.is_finite() || *x < 0. || *x >= i64::MAX as f64)
         {
             return Err(invalid("invalid background producer accrual"));
@@ -230,7 +268,7 @@ impl BackgroundWages {
         let denominator = i128::from(population);
         let mut splits = BTreeMap::<Source, (i128, Option<(bool, i64, usize)>)>::new();
         for key @ (_, work, index) in std::mem::take(&mut self.outstanding[from]) {
-            let claim = &mut self.accruals.get_mut(&work).unwrap()[index];
+            let claim = self.claim_mut(work, index).expect("indexed outstanding wage");
             let (remainder, last) = splits.entry(claim.source.clone()).or_default();
             let numerator = i128::from(claim.unpaid[from]) * i128::from(moved) + *remainder;
             let whole = (numerator / denominator) as i64;
@@ -251,7 +289,7 @@ impl BackgroundWages {
         for (source, (remainder, last)) in splits {
             if remainder == 0 { continue; }
             let key @ (_, work, index) = last.ok_or_else(|| invalid("missing partial wage claim"))?;
-            let claim = &mut self.accruals.get_mut(&work).unwrap()[index];
+            let claim = self.claim_mut(work, index).expect("indexed outstanding wage");
             claim.payable[from] -= 1;
             claim.unpaid[from] -= 1;
             if claim.unpaid[from] == 0 { self.outstanding[from].remove(&key); }
@@ -267,7 +305,7 @@ impl BackgroundWages {
     /// Wages receive priority over residual draws. Legacy WWOB slots do not
     /// carry a work source; their preexisting balances remain unclassified.
     pub(super) fn settle(&mut self, minute: i64, window: Window, actual: Shares) -> io::Result<()> {
-        if actual.iter().any(|x| *x < 0) || self.remittances.last().is_some_and(|r|
+        if self.opening.through.is_some_and(|cut| minute <= cut) || actual.iter().any(|x| *x < 0) || self.remittances.last().is_some_and(|r|
             (minute, window) <= (r.minute, r.window))
         { return Err(invalid("invalid or repeated background remittance")); }
         if actual == [0; GROUPS] { return Ok(()); }
@@ -277,7 +315,7 @@ impl BackgroundWages {
             while *remaining > 0 {
                 let Some(&(income, work, index)) = self.outstanding[i].first() else { break; };
                 if work > minute { return Err(invalid("background wage paid before work")); }
-                let claim = &mut self.accruals.get_mut(&work).unwrap()[index];
+                let claim = self.claim_mut(work, index).expect("indexed outstanding wage");
                 let paid = claim.unpaid[i].min(*remaining);
                 claim.unpaid[i] -= paid;
                 *remaining -= paid;
@@ -325,7 +363,7 @@ impl BackgroundWages {
         minute: i64, firm_account: &str, site: &str, paid: i64,
     ) -> io::Result<()> {
         let id = format!("private-wage:{site}:{minute}");
-        if paid <= 0 || !ledger.has_payment(&id, firm_account, &cohort(center, 0), paid, "wage", site)
+        if self.opening.through.is_some_and(|cut| minute <= cut) || paid <= 0 || !ledger.has_payment(&id, firm_account, &cohort(center, 0), paid, "wage", site)
             || self.private_payments.contains_key(&id)
         { return Err(invalid("invalid or repeated private factory wage")); }
         // These receipts only feed the rolling seven-day factory wage quote.
@@ -353,6 +391,10 @@ impl BackgroundWages {
         if self.accruals.last_key_value().is_some_and(|(&minute, _)| minute > now) {
             return Err(invalid("future background wage claim"));
         }
+        if self.opening.through.is_some_and(|cut| cut > cutoff) { return Err(invalid("future payroll opening")); }
+        // Preserve an already-finalized snapshot exactly on an intraday reload.
+        // Only pre-opening (legacy) payroll needs migration during restore.
+        if self.opening.through.is_none() { self.compact(now)?; }
         self.rebuild_outstanding();
         Ok(())
     }
@@ -362,7 +404,7 @@ impl BackgroundWages {
         for (&minute, rows) in &self.accruals {
             for (index, claim) in rows.iter().enumerate() {
                 for (i, &amount) in claim.unpaid.iter().enumerate() {
-                    if amount > 0 { self.outstanding[i].insert((non_wage(claim.source.kind), minute, index)); }
+                    if amount > 0 { self.outstanding[i].insert((non_wage(claim.source.kind), minute, claim.slot.unwrap_or(index))); }
                 }
             }
         }
@@ -375,13 +417,19 @@ impl BackgroundWages {
             { return Err(invalid("invalid private factory wage record")); }
         }
         let mut balances = BTreeMap::new();
+        self.validate_opening()?;
         for (&minute, accruals) in &self.accruals {
             for (index, earned) in accruals.iter().enumerate() {
                 if minute < 0 || earned.source.operation.is_empty()
                     || !earned.worked_hours.is_finite() || earned.worked_hours < 0.
                     || (0..GROUPS).any(|i| !(0..=earned.payable[i]).contains(&earned.unpaid[i]))
                 { return Err(invalid("invalid background wage claim")); }
-                balances.insert((minute, index), earned.payable);
+                let id = earned.slot.unwrap_or(index);
+                if earned.slot.is_some_and(|_| self.opening.through.is_none_or(|cut| minute > cut))
+                    || index > 0 && id <= accruals[index-1].slot.unwrap_or(index-1)
+                    || (0..GROUPS).any(|i| !(0..=earned.payable[i] - earned.unpaid[i]).contains(&earned.carried_paid[i]))
+                { return Err(invalid("invalid payroll carry or slot")); }
+                balances.insert((minute, id), std::array::from_fn::<_, GROUPS, _>(|i| earned.payable[i]-earned.carried_paid[i]));
             }
         }
         if self.fractional.windows(2).any(|x| x[0].0 >= x[1].0)
@@ -391,7 +439,7 @@ impl BackgroundWages {
         let mut last = None;
         for payment in &self.remittances {
             let id = (payment.minute, payment.window);
-            if payment.minute < 0 || last.is_some_and(|prior| id <= prior)
+            if payment.minute < 0 || self.opening.through.is_some_and(|cut| payment.minute <= cut) || last.is_some_and(|prior| id <= prior)
                 || payment.amount == [0; GROUPS] || payment.amount.iter().any(|n| *n < 0)
             { return Err(invalid("invalid or repeated background wage payment")); }
             last = Some(id);
@@ -417,7 +465,7 @@ impl BackgroundWages {
         }
         for (&minute, accruals) in &self.accruals {
             for (index, earned) in accruals.iter().enumerate() {
-                if balances[&(minute, index)] != earned.unpaid {
+                if balances[&(minute, earned.slot.unwrap_or(index))] != earned.unpaid {
                     return Err(invalid("background wage arrears do not reconcile"));
                 }
             }

@@ -5,7 +5,7 @@ use super::{
     organization_diplomacy::{DiplomaticOrder, PeacePayment, DIPLOMACY_WINDOW},
     InitialWorld, MINUTES_PER_DAY,
 };
-use crate::formal_ledger::{Ledger, MAX_AMOUNT};
+use crate::formal_ledger::{producer_clearing::wide_tax_amount, Ledger, MAX_AMOUNT};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 
@@ -29,10 +29,14 @@ pub mod auction;
 mod bankruptcy;
 #[path = "formal_finance/institution_clearing.rs"]
 pub mod institution_clearing;
+#[path = "formal_finance/trade_bills.rs"]
+mod trade_bills;
 #[path = "formal_finance/credit_world.rs"]
 mod credit_world;
 #[path = "formal_finance/rolling_credit.rs"]
 mod rolling_credit;
+#[path = "formal_finance/labor_insurance.rs"]
+mod labor_insurance;
 #[path = "formal_finance/parliament.rs"]
 mod parliament;
 #[path = "formal_finance/credit_liquidation.rs"]
@@ -197,10 +201,54 @@ pub(super) struct Finance {
     closed_peace: BTreeMap<u64, ClosedPeace>,
     // Assessed at entry. Unpaid duty retains the jurisdiction and rate at entry.
     customs_due: BTreeMap<String, BTreeMap<String, i64>>,
+    // Durable turnover checkpoints and change-of-jurisdiction-safe claims.
+    // None identifies a pre-turnover-tax save, not an unassessed opening day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    domestic_tax: Option<DomesticTaxes>,
+    // The world cannot be saved between retail close and the day's funding.
+    #[serde(skip)]
+    domestic_sales_to_fund: BTreeMap<String, i128>,
     // Terms come from funded issues and concluded peace orders. Payments and
     // defaults are reconstructed from the formal ledger and the world clock.
     #[serde(skip)]
     debts: BTreeMap<String, Debt>,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+struct DomesticTaxes {
+    accrued_through: i64,
+    centers: BTreeMap<String, DomesticTaxCenter>,
+    closed_through: BTreeMap<String, i64>,
+}
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+struct DomesticTaxCenter {
+    #[serde(default, with = "wide_tax_amount")]
+    posted_sales: i128,
+    claims: BTreeMap<String, DomesticTaxClaim>,
+}
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+struct DomesticTaxClaim {
+    #[serde(default, with = "wide_tax_amount")]
+    payable: i128,
+    // A's tax cash may never be redirected to B after B takes the district.
+    #[serde(default)]
+    escrowed: i64,
+    remainder_bp: u16,
+}
+
+impl DomesticTaxCenter {
+    fn due(&self) -> Option<i128> {
+        self.claims.values().try_fold(0_i128, |sum, claim| sum.checked_add(claim.payable))
+    }
+
+    fn escrowed(&self) -> i128 {
+        self.claims.values().map(|claim| i128::from(claim.escrowed)).sum::<i128>()
+    }
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -230,6 +278,8 @@ impl Default for Finance {
             peace_terms: Some(BTreeMap::new()),
             closed_peace: BTreeMap::new(),
             customs_due: BTreeMap::new(),
+            domestic_tax: Some(DomesticTaxes::default()),
+            domestic_sales_to_fund: BTreeMap::new(),
             debts: BTreeMap::new(),
         }
     }
@@ -556,7 +606,7 @@ fn remember_closed_peace(closed: &mut BTreeMap<u64, ClosedPeace>, reference: Str
 
 impl Finance {
     pub(super) fn legacy_default() -> Self {
-        Self { peace_terms: None, ..Self::default() }
+        Self { peace_terms: None, domestic_tax: None, ..Self::default() }
     }
 
     pub(super) fn finalize_reserve_history(&mut self, ledger: &Ledger) -> io::Result<()> {
@@ -741,15 +791,25 @@ impl InitialWorld {
 
     pub(super) fn upcoming_debt(&self, government: &str, days: i64) -> i64 {
         let today = self.clock.current_day();
-        self.finance
-            .debts
-            .values()
-            .filter(|d| d.government == government && !d.inactive_reparation(today))
-            .fold(0i64, |total, d| {
-                let due = d.due(today + days);
-                total
-                    .saturating_add(due.interest.saturating_sub(d.paid.interest).max(0))
-                    .saturating_add(due.principal.saturating_sub(d.paid.principal).max(0))
+        self.finance.debts.iter()
+            .filter(|(_, d)| d.government == government && !d.inactive_reparation(today))
+            .fold(0i64, |total, (reference, d)| {
+                let due = d.due(today.saturating_add(days));
+                let unpaid = (due.interest - d.paid.interest).max(0)
+                    .saturating_add((due.principal - d.paid.principal).max(0));
+                if unpaid == 0 { return total; }
+                // Available treasury cash already excludes all liens. Only this
+                // contract's uncovered part needs a second, discretionary reserve.
+                let held = reference.strip_prefix("bond:").map_or(0, |id| {
+                    let customs = self.finance.customs_pledges.get(government)
+                        .filter(|p| p.bond == id).map_or(0, |p| p.held);
+                    let corridor = if d.defaulted && id.starts_with("corridor_") {
+                        self.finance.works.values().filter(|w| w.government == government)
+                            .find_map(|w| w.earmarked.get(id)).copied().unwrap_or(0)
+                    } else { 0 };
+                    customs + corridor
+                });
+                total.saturating_add((unpaid - held).max(0))
             })
     }
 
@@ -780,20 +840,27 @@ impl InitialWorld {
         let mut dues = BTreeMap::<String, i64>::new();
         for (reference, debt) in self.finance.debts.iter().filter(|(_, d)| d.late(day)) {
             let due = debt.due(day);
-            let interest = due.interest - debt.paid.interest;
-            let principal = due.principal - debt.paid.principal;
-            let mut need = interest.saturating_add(principal);
-            if let Some(pledge) = self.finance.customs_pledges.get(&debt.government)
-                .filter(|p|reference.strip_prefix("bond:")==Some(&*p.bond)) {
-                let bank = self.finance.bonds.get(&pledge.bond)
-                    .and_then(|b|self.finance.private_credit.banks.get(&b.order.investor))
-                    .filter(|b|b.account==debt.creditor_account);
-                let capacity = bank.map_or(need, |bank| interest.min(MAX_AMOUNT-bank.interest_received)
-                    .saturating_add(principal.min(bank.corridor_face)))
-                    .min(self.ledger.room_for_receipt(&debt.creditor_account).unwrap_or(0));
-                let held = pledge.held + secured.get(reference).map_or(0, |(_,_,n)| *n);
-                need = capacity.saturating_sub(held).max(0);
-            }
+            // Each dated interest/principal leg has a single receipt, including
+            // partial payments. A retry may not fund or post that leg twice.
+            let from = format!("account:treasury:{}", debt.government);
+            let remaining = |kind: &str, amount| {
+                if self.ledger.posted_amount(&format!("{kind}:{reference}:{day}"),
+                    &from, &debt.creditor_account, kind, reference).is_some() { 0 } else { amount }
+            };
+            let interest = remaining("bond_interest", due.interest - debt.paid.interest);
+            let principal = remaining(debt.principal_kind(), due.principal - debt.paid.principal);
+            let bond = reference.strip_prefix("bond:");
+            let bank = bond.and_then(|id| self.finance.bonds.get(id))
+                .and_then(|b| self.finance.private_credit.banks.get(&b.order.investor))
+                .filter(|b| b.account == debt.creditor_account);
+            let capacity = bank.map_or(interest + principal, |b| {
+                interest.min(MAX_AMOUNT - b.interest_received) + principal.min(b.corridor_face)
+            }).min(self.ledger.room_for_receipt(&debt.creditor_account)
+                .unwrap_or(if debt.creditor_account.starts_with("account:treasury:") { MAX_AMOUNT } else { 0 }));
+            let customs = self.finance.customs_pledges.get(&debt.government)
+                .filter(|p| bond == Some(p.bond.as_str())).map_or(0, |p| p.held);
+            let carrier = secured.get(reference).map_or(0, |(_, _, n)| *n);
+            let need = (capacity - customs - carrier).max(0);
             let total = dues.entry(debt.government.clone()).or_default();
             *total = total.saturating_add(need);
         }
@@ -810,25 +877,20 @@ impl InitialWorld {
             let mut pledge = self.finance.customs_pledges.get_mut(&debt.government)
                 .filter(|p|reference.strip_prefix("bond:")==Some(&*p.bond));
             let mut carrier = secured.get(reference).map_or(0, |(_,_,n)| *n);
-            if pledge.is_none() {
-                // Keep the pre-existing right-of-way-only path unchanged.
-                if let Some((edge,id,n))=secured.get(reference) {
-                    self.ledger.release(&format!("corridor-lien:{id}"),*n)?;
-                    self.finance.works.get_mut(edge).unwrap().earmarked.remove(id);
-                    carrier = 0;
-                }
-            }
             let mut cash = self.ledger.default_account(&debt.government).map_or(0, |a| a.available);
+            let from = format!("account:treasury:{}", debt.government);
             for (kind, outstanding) in [
                 ("bond_interest", due.interest - debt.paid.interest),
                 (debt.principal_kind(), due.principal - debt.paid.principal),
             ] {
+                if outstanding == 0 { continue; }
+                let receipt = format!("{kind}:{reference}:{day}");
+                if self.ledger.posted_amount(&receipt, &from, &debt.creditor_account, kind, reference).is_some() { continue; }
                 let bank=self.finance.bonds.get(reference.strip_prefix("bond:").unwrap_or(""))
                     .and_then(|issued|self.finance.private_credit.banks.get_mut(&issued.order.investor)).filter(|b|b.account==debt.creditor_account);
                 let customs = pledge.as_ref().map_or(0, |p| p.held);
-                let room=if pledge.is_some() || bank.is_some() {
-                    self.ledger.room_for_receipt(&debt.creditor_account).unwrap_or(0)
-                } else {MAX_AMOUNT};
+                let room = self.ledger.room_for_receipt(&debt.creditor_account)
+                    .unwrap_or(if debt.creditor_account.starts_with("account:treasury:") { MAX_AMOUNT } else { 0 });
                 let amount=outstanding.min(cash + carrier + customs).min(room).min(bank.as_ref().map_or(MAX_AMOUNT,|b| if kind=="bond_interest" {MAX_AMOUNT-b.interest_received} else {b.corridor_face}));
                 if amount == 0 {
                     continue;
@@ -836,14 +898,12 @@ impl InitialWorld {
                 if let Some(owner) = debt.creditor_account.strip_prefix("account:treasury:") {
                     self.ledger.treasury_account(owner)?;
                 }
-                let from = format!("account:treasury:{}", debt.government);
-                let receipt = format!("{kind}:{reference}:{day}");
                 let from_carrier = amount.min(carrier);
                 let from_customs = (amount - from_carrier).min(customs);
                 if from_carrier > 0 || from_customs > 0 {
                     // Any release is exactly covered by a same-batch debit
                     // to the contract's creditor; the unused lien stays reserved.
-                    let bond = reference.strip_prefix("bond:").expect("named customs-backed bond");
+                    let bond = reference.strip_prefix("bond:").expect("named secured bond");
                     let customs_hold = format!("customs-lien:{bond}");
                     let carrier_hold = format!("corridor-lien:{bond}");
                     let mut releases = BTreeMap::new();
@@ -915,6 +975,8 @@ impl InitialWorld {
                 }
             }
         }
+        self.restore_domestic_tax(&mut book)?;
+        self.validate_factory_insurance()?;
         self.validate_corridor_works(&book.works)?;
         self.validate_resource_development(&book.resource_works)?;
         book.government_stores_milli = self.restore_government_stores()?;
@@ -1091,6 +1153,7 @@ impl InitialWorld {
         self.validate_customs_pledges(&book)?;
         book.peace_terms = Some(peace);
         self.finance = book;
+        self.restore_clearing_index()?;
         self.restore_banknotes()?;
         self.restore_private_credit_resolution()
     }
@@ -1133,68 +1196,242 @@ impl InitialWorld {
         shares
     }
 
-    /// At the four-week review assess the last actual domestic sales, located
-    /// at their physical center. A paper valuation of unsold output is not tax.
-    pub(super) fn collect_domestic_tax(&mut self, area: &Assessment, day: i64) -> io::Result<Vec<String>> {
-        let market = self.macro_economy.markets()[&area.unit].id.clone();
-        let minute = day.checked_mul(MINUTES_PER_DAY).ok_or_else(|| invalid("invalid fiscal review day"))?;
-        let opening = self.customs_shares(&area.unit, None);
-        let mut weights = BTreeMap::<String, BTreeMap<Option<String>, i64>>::new();
-        let mut owners = BTreeSet::<String>::new();
+    // Assign each catchment's completed sales to the taxing authority that
+    // actually held it at close, including the part not collectible under
+    // occupation. This stages accounts only; it does not run a government's AI.
+    fn domestic_tax_jurisdictions(&self, area: &Assessment)
+        -> (BTreeMap<String, BTreeMap<Option<String>, i64>>, BTreeMap<Option<String>, i64>) {
+        let market = &self.macro_economy.markets()[&area.unit].id;
+        let mut centers = BTreeMap::<String, BTreeMap<Option<String>, i64>>::new();
+        let mut fallback = BTreeMap::<Option<String>, i64>::new();
         for &id in &area.districts {
             let center = self.administrative_market_book().and_then(|b| b.districts.get(&id))
                 .map_or(market.as_str(), |(c,_)| c.as_str());
-            let weights = weights.entry(center.into()).or_default();
+            let weights = centers.entry(center.into()).or_default();
             let owner = self.fiscal_district_owner(id).map(str::to_owned);
-            if let Some(owner) = &owner { owners.insert(owner.clone()); }
             let share = i64::from(self.occupation_tax_share_bp(id));
-            *weights.entry(owner).or_default() += share;
-            *weights.entry(None).or_default() += BP - share;
-        }
-        let fallback = if area.districts.is_empty() {
-            opening.into_iter().map(|(owner,count)| (owner,i64::from(count))).collect::<BTreeMap<_,_>>()
-        } else {
-            let mut all = BTreeMap::new();
-            for slice in weights.values() {
-                for (o, &v) in slice { *all.entry(o.clone()).or_default() += v; }
+            for (beneficiary, weight) in [(owner, share), (None, BP - share)] {
+                if weight == 0 { continue; }
+                *weights.entry(beneficiary.clone()).or_default() += weight;
+                *fallback.entry(beneficiary).or_default() += weight;
             }
-            all
-        };
-        owners.extend(fallback.keys().flatten().cloned());
-        let mut proceeds = BTreeMap::<String,i64>::new();
-        for (center,node) in self.macro_economy.local.iter().filter(|(_,n)| n.unit == area.unit) {
-            let gross = self.ledger.domestic_sales(center, minute);
+        }
+        if area.districts.is_empty() {
+            fallback = self.customs_shares(&area.unit, None);
+        }
+        (centers, fallback)
+    }
+
+    fn restore_domestic_tax(&self, book: &mut Finance) -> io::Result<()> {
+        let day = self.clock.current_day();
+        if book.domestic_tax.is_none() {
+            // An old snapshot has no sale-time tax/occupation proof. Do not
+            // charge it again or reconstruct old liabilities from balances.
+            let centers = self.macro_economy.local.keys().filter_map(|center| {
+                let posted_sales = self.ledger.domestic_sales(center);
+                (posted_sales > 0).then(|| (center.clone(), DomesticTaxCenter { posted_sales, ..Default::default() }))
+            }).collect();
+            book.domestic_tax = Some(DomesticTaxes { accrued_through: day * MINUTES_PER_DAY,
+                centers, ..Default::default() });
+        }
+        let taxes = book.domestic_tax.as_ref().unwrap();
+        if taxes.accrued_through != day * MINUTES_PER_DAY
+            || taxes.closed_through.iter().any(|(unit, &close)| {
+                !self.ai_calendar.jurisdictions.contains_key(unit) || !(1..=day).contains(&close)
+            })
+            || self.ledger.domestic_tax_hold_centers().any(|center| !taxes.centers.contains_key(center)) {
+            return Err(invalid("invalid domestic tax closing watermarks"));
+        }
+        for (center, row) in &taxes.centers {
+            let node = self.macro_economy.local.get(center)
+                .ok_or_else(|| invalid("domestic tax references an unknown market center"))?;
+            let market = &self.macro_economy.markets()[&node.unit].id;
+            let held = self.ledger.domestic_tax_held(center, market)?;
+            if row.posted_sales <= 0 || row.posted_sales != self.ledger.domestic_sales(center)
+                || row.escrowed() != i128::from(held)
+                || row.due().is_none_or(|n| n < i128::from(held) || n > row.posted_sales)
+                || row.claims.iter().any(|(owner, claim)| {
+                    claim.escrowed < 0 || i128::from(claim.escrowed) > claim.payable
+                        || claim.payable < 0 || i64::from(claim.remainder_bp) >= BP
+                        || (claim.payable == 0 && claim.remainder_bp == 0)
+                        || !self.recognized_fiscal_owner(owner)
+                }) {
+                return Err(invalid("domestic tax differs from posted turnover or held cash"));
+            }
+        }
+        // A present snapshot must not omit a seller and charge it twice later.
+        if self.macro_economy.local.keys().any(|center| {
+            let posted = self.ledger.domestic_sales(center);
+            posted < 0 || (posted > 0 && !taxes.centers.contains_key(center))
+        }) {
+            return Err(invalid("domestic tax is missing a posted turnover watermark"));
+        }
+        Ok(())
+    }
+
+    /// Daily turnover cut, before scheduled territorial events. Store only
+    /// the cumulative cursor and unpaid/sub-cent state, never a daily log.
+    pub(super) fn accrue_domestic_sales_tax(&mut self, minute: i64) -> io::Result<()> {
+        let taxes = self.finance.domestic_tax.as_ref().expect("initialized domestic tax book");
+        if minute == taxes.accrued_through { return Ok(()); }
+        if minute != taxes.accrued_through.checked_add(MINUTES_PER_DAY).unwrap_or(i64::MAX) {
+            return Err(invalid("out-of-order domestic tax accrual"));
+        }
+        let mut weights = BTreeMap::new();
+        let mut increments = BTreeMap::new();
+        let mut updates = BTreeMap::new();
+        for (center, node) in &self.macro_economy.local {
+            let prior = taxes.centers.get(center);
+            let posted = self.ledger.domestic_sales(center);
+            let gross = posted.checked_sub(prior.map_or(0, |row| row.posted_sales))
+                .filter(|&delta| delta >= 0)
+                .ok_or_else(|| invalid("domestic sales turnover went backwards"))?;
             if gross == 0 { continue; }
-            let split = weights.get(center).unwrap_or(&fallback);
-            let divisor = split.values().copied().sum::<i64>();
-            if divisor == 0 { continue; }
-            let mut asks = Vec::new();
-            for (owner,share) in split {
-                let Some(owner) = owner else { continue };
-                let base = fraction(gross, *share, divisor);
-                let rate = self.tax_rates(owner).expect("active jurisdiction").domestic_bp;
-                let ask = fraction(base, i64::from(rate), BP);
-                if ask > 0 { asks.push((owner.clone(),ask)); }
+            let mut row = prior.cloned().unwrap_or_default();
+            row.posted_sales = posted;
+            if let Some(area) = self.ai_calendar.jurisdictions.get(&node.unit) {
+                let (located, fallback) = weights.entry(node.unit.as_str())
+                    .or_insert_with(|| self.domestic_tax_jurisdictions(area));
+                let split = located.get(center).unwrap_or(fallback);
+                let divisor = split.values().sum::<i64>();
+                if divisor > 0 {
+                    // Allocate already posted integer cents, exactly once,
+                    // including non-taxable occupation shares. The running
+                    // end point makes allocated bases sum to gross. Carry
+                    // the precise fractional-cent tax across days and rates.
+                    let (mut covered, mut assigned) = (0_i64, 0_i128);
+                    for (owner, share) in split {
+                        covered += share;
+                        let target = gross.checked_mul(i128::from(covered))
+                            .ok_or_else(|| invalid("domestic sale allocation overflow"))? / i128::from(divisor);
+                        let base = target - assigned;
+                        assigned = target;
+                        let Some(owner) = owner else { continue; };
+                        if base == 0 || !self.recognized_fiscal_owner(owner) { continue; }
+                        let rate = self.finance.rates.get(owner).copied().unwrap_or_default().domestic_bp;
+                        if rate == 0 { continue; }
+                        let claim = row.claims.entry(owner.clone()).or_default();
+                        let numerator = base.checked_mul(i128::from(rate))
+                            .and_then(|n| n.checked_add(i128::from(claim.remainder_bp)))
+                            .ok_or_else(|| invalid("domestic assessment overflow"))?;
+                        claim.remainder_bp = (numerator % i128::from(BP)) as u16;
+                        claim.payable = claim.payable.checked_add(numerator / i128::from(BP))
+                            .ok_or_else(|| invalid("domestic arrears overflow"))?;
+                    }
+                }
             }
-            let total = asks.iter().map(|x| x.1).sum::<i64>();
-            if total == 0 { continue; }
-            let senior = node.class_accounts.unwrap_or_default().iter()
-                .map(|a| a.unpaid_income.unwrap_or(a.income).ceil()).sum::<f64>()
-                .clamp(0.,MAX_AMOUNT as f64) as i64;
-            let cash = self.ledger.fund_sales_levy(center, &market, minute, total, senior)?;
-            let (mut cumulative, mut assigned) = (0,0);
-            for (owner,ask) in asks {
-                cumulative += ask;
-                let next = fraction(cash,cumulative,total);
-                let row = proceeds.entry(owner).or_default();
-                *row = row.checked_add(next-assigned).ok_or_else(|| invalid("domestic levies overflow"))?;
-                assigned = next;
+            if !row.claims.is_empty() { increments.insert(center.clone(), gross); }
+            updates.insert(center.clone(), row);
+        }
+        let taxes = self.finance.domestic_tax.as_mut().unwrap();
+        taxes.centers.extend(updates);
+        taxes.accrued_through = minute;
+        self.finance.domestic_sales_to_fund = increments;
+        Ok(())
+    }
+
+    /// Fund only the part of today's actual turnover left after the senior
+    /// producer wage claim. The unpaid remainder is a liability, not cash.
+    pub(super) fn fund_domestic_sales_tax(&mut self, minute: i64) -> io::Result<()> {
+        // Keep each funding post and its attribution together. A retry after
+        // an unrelated center fails visits only the centers not yet funded.
+        let centers: Vec<_> = self.finance.domestic_sales_to_fund.keys().cloned().collect();
+        for center in centers {
+            let gross = self.finance.domestic_sales_to_fund[&center];
+            let node = &self.macro_economy.local[&center];
+            let market = &self.macro_economy.markets()[&node.unit].id;
+            let row = self.finance.domestic_tax.as_mut().unwrap().centers.get_mut(&center).unwrap();
+            let assessed = row.due().ok_or_else(|| invalid("domestic arrears overflow"))?;
+            let held = self.ledger.domestic_tax_held(&center, market)?;
+            if row.escrowed() != i128::from(held) {
+                return Err(invalid("domestic tax hold and creditor backing differ"));
             }
+            if assessed > i128::from(held) {
+                let senior = node.class_accounts.unwrap_or_default().iter()
+                    .map(|a| a.unpaid_income.unwrap_or(a.income).ceil()).sum::<f64>()
+                    .clamp(0., MAX_AMOUNT as f64) as i64;
+                // Apportion to unfunded claims, not total claims. Each
+                // weight caps at one possible payment; no claimant can be
+                // credited above its own liability.
+                let unfunded = |claim: &DomesticTaxClaim| {
+                    (claim.payable - i128::from(claim.escrowed)).min(i128::from(MAX_AMOUNT))
+                };
+                let total = row.claims.values().map(unfunded).sum::<i128>();
+                if total > i128::MAX / i128::from(MAX_AMOUNT) {
+                    return Err(invalid("domestic escrow allocation overflow"));
+                }
+                let cash = self.ledger.fund_sales_levy(&center, market, minute, gross, assessed, senior)?;
+                if cash > 0 {
+                    let (mut cumulative, mut assigned) = (0_i128, 0_i128);
+                    for claim in row.claims.values_mut() {
+                        cumulative += unfunded(claim);
+                        let next = i128::from(cash) * cumulative / total;
+                        claim.escrowed += (next - assigned) as i64;
+                        assigned = next;
+                    }
+                    debug_assert_eq!(assigned, i128::from(cash));
+                }
+            }
+            self.finance.domestic_sales_to_fund.remove(&center);
         }
-        for (owner, paid) in proceeds {
-            self.remit_garrison_levy(&area.unit, &area.districts, &owner, day, paid)?;
+        Ok(())
+    }
+
+    /// The four-week policy review remits held cash without assessing again.
+    /// Previously accrued claims are not reassigned merely because a district
+    /// has changed hands or the rate changed since the sale.
+    pub(super) fn collect_domestic_tax(&mut self, area: &Assessment, day: i64) -> io::Result<Vec<String>> {
+        let market = self.macro_economy.markets()[&area.unit].id.clone();
+        let (_, current) = self.domestic_tax_jurisdictions(area);
+        let mut owners: BTreeSet<_> = current.into_keys().flatten().collect();
+        owners.extend(area.districts.iter().filter_map(|&id| self.fiscal_district_owner(id).map(str::to_owned)));
+        let owners: Vec<_> = owners.into_iter().collect();
+        let taxes = self.finance.domestic_tax.as_ref().unwrap();
+        if taxes.closed_through.get(&area.unit).is_some_and(|&closed| closed >= day) {
+            return Ok(owners);
         }
-        Ok(owners.into_iter().collect())
+        let mut treasury_room = BTreeMap::<String, i64>::new();
+        let mut proceeds = BTreeMap::<String, i64>::new();
+        let mut releases = BTreeMap::new();
+        let mut paid = Vec::new();
+        for (center, _) in self.macro_economy.local.iter().filter(|(_, n)| n.unit == area.unit) {
+            let Some(row) = taxes.centers.get(center) else { continue; };
+            let held = self.ledger.domestic_tax_held(center, &market)?;
+            if held == 0 { continue; }
+            if row.escrowed() != i128::from(held) {
+                return Err(invalid("domestic tax hold and creditor backing differ"));
+            }
+            let mut cash = 0_i64;
+            for (owner, claim) in &row.claims {
+                if claim.escrowed == 0 || !self.recognized_fiscal_owner(owner) { continue; }
+                let room = treasury_room.entry(owner.clone()).or_insert_with(|| {
+                    let account = format!("account:treasury:{owner}");
+                    self.ledger.room_for_receipt(&account).unwrap_or(MAX_AMOUNT)
+                });
+                let part = claim.escrowed.min(*room);
+                if part == 0 { continue; }
+                *room -= part;
+                *proceeds.entry(owner.clone()).or_default() += part;
+                paid.push((center.clone(), owner.clone(), part));
+                cash += part;
+            }
+            if cash > 0 { releases.insert(center.clone(), cash); }
+        }
+        let mut recipients = BTreeMap::<String, i64>::new();
+        for (owner, amount) in proceeds {
+            self.split_funded_garrison_levy(&area.districts, &owner, amount, &mut recipients)?;
+        }
+        self.ledger.remit_domestic_sales_tax(&area.unit, &market, day, &releases, &recipients)?;
+        let taxes = self.finance.domestic_tax.as_mut().unwrap();
+        for (center, owner, amount) in paid {
+            let claims = &mut taxes.centers.get_mut(&center).unwrap().claims;
+            let claim = claims.get_mut(&owner).unwrap();
+            claim.payable -= i128::from(amount);
+            claim.escrowed -= amount;
+            if claim.payable == 0 && claim.remainder_bp == 0 { claims.remove(&owner); }
+        }
+        taxes.closed_through.insert(area.unit.clone(), day);
+        Ok(owners)
     }
 
     // Cache the controllers and rates, preserving both fractional rounding

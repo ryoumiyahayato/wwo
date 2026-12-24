@@ -105,6 +105,10 @@ struct WorldSnapshotData {
     work: WorkState,
     wages: BTreeMap<String, Claim>,
     #[serde(default)]
+    wage_evidence: BTreeMap<String, Claim>,
+    #[serde(default)]
+    wage_loss_opening: crate::formal_wages::WageLossOpening,
+    #[serde(default)]
     enterprises: Option<Enterprises>,
     #[serde(default)]
     production_methods: Option<BTreeMap<String, crate::tech_pm::FacilitySnapshot>>,
@@ -231,6 +235,8 @@ impl InitialWorld {
             "navy": self.navy,
             "land_battle_history": self.land_battle_history,
         });
+        if !self.wages.evidence().is_empty() { snapshot["wage_evidence"] = serde_json::json!(self.wages.evidence()); }
+        if !self.wages.loss_opening().is_empty() { snapshot["wage_loss_opening"] = serde_json::json!(self.wages.loss_opening()); }
         snapshot["technology_v2"] = serde_json::json!(&self.technology_v2);
         if !self.retired_land_battles.is_empty() {
             snapshot["retired_land_battles"] = serde_json::json!(&self.retired_land_battles);
@@ -279,17 +285,20 @@ impl WorldBootstrap {
         self.restore_native_with_access(saved, None)
     }
 
+    #[cfg(test)]
     pub(crate) fn restore_native_with_access(&self, saved: WorldSnapshot, written_access: Option<bool>) -> io::Result<InitialWorld> {
-        self.restore_using_opening(saved, written_access, None)
+        self.restore_using_opening(saved, written_access, None, EconomicOpening::BatchX)
     }
 
     pub(crate) fn native_opening_for_slot(&self, source: &str, place: Option<&str>,
-        version: Option<u32>, office: bool, layout: MarketLayout) -> io::Result<InitialWorld> {
-        self.opening_with_controller(source, place, None, None, version, office, None, layout)
+        version: Option<u32>, office: bool, layout: MarketLayout,
+        economic_opening: EconomicOpening) -> io::Result<InitialWorld> {
+        self.opening_with_economic_revision(source, place, None, None, version, office,
+            None, layout, economic_opening)
     }
 
     pub(crate) fn restore_using_opening(&self, saved: WorldSnapshot, written_access: Option<bool>,
-        base: Option<(MarketLayout, Arc<Value>)>) -> io::Result<InitialWorld> {
+        base: Option<(MarketLayout, Arc<Value>)>, economic_opening: EconomicOpening) -> io::Result<InitialWorld> {
         let WorldSnapshot(saved) = saved;
         // Reconstruct firms and their subscription centers with the saved layout.
         // restore_local still validates the complete key set, units and stocks.
@@ -308,12 +317,12 @@ impl WorldBootstrap {
             return Err(invalid("legacy market catalogue conflicts with the population opening version"));
         }
         let mut ledger = Ledger::restore(&saved.ledger, true)?;
-        let mut world = self.opening_with_controller(&saved.opening, saved.opening_place.as_deref(), None, None, version,
-            saved.opening_appointment.is_some(), Some(&ledger), layout)?;
+        let mut world = self.opening_with_economic_revision(&saved.opening, saved.opening_place.as_deref(),
+            None, None, version, saved.opening_appointment.is_some(), Some(&ledger), layout, economic_opening)?;
         world.native_opening = match base {
             Some((_, value)) => value,
             None => self.native_opening_for_slot(&saved.opening, saved.opening_place.as_deref(), version,
-                saved.opening_appointment.is_some(), layout)?.native_opening,
+                saved.opening_appointment.is_some(), layout, economic_opening)?.native_opening,
         };
         if world.opening_appointment != saved.opening_appointment { return Err(invalid("unknown opening appointment")); }
         if let Some(members) = &saved.organization_members {
@@ -361,7 +370,8 @@ impl WorldBootstrap {
             return Err(invalid("population and character death dates differ"));
         }
         let market_seed = legacy_market_seed.as_ref().unwrap_or(&self.market_opening_population);
-        world.macro_economy = MacroEconomy::restore(Arc::clone(&self.markets), market_seed, &saved.markets, clock)?;
+        world.macro_economy = MacroEconomy::restore(Arc::clone(self.markets_for_economic_revision(economic_opening)),
+            market_seed, &saved.markets, clock)?;
         match saved.mineral_version {
             0 if saved.minerals.is_empty() => {} // Legacy saves predate mineral accounting.
             1 => world.macro_economy.minerals = crate::mineral_lifecycle::MineralBook::restore_formal(
@@ -419,7 +429,7 @@ impl WorldBootstrap {
         // Keep the input slot's header migration evidence before other domain
         // migrations register residents and replace the typed character state.
         let legacy_written_access = world.character.legacy_written_access();
-        world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor), &saved.armies.units)?;
+        world.wages = WageClaims::restore_shifts(saved.wages, saved.wage_evidence, saved.wage_loss_opening, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor), &saved.armies.units)?;
         world.resource_hoards = crate::resource_layers::hoards_treasures::HoardBook::restore(
             saved.resource_hoards, &ledger, clock.snapshot().total_minutes,
         )?;
@@ -437,7 +447,7 @@ impl WorldBootstrap {
         }
         world.character_engine = saved.character_engine;
         world.restore_production_methods(saved.production_methods)?;
-        world.restore_character_enterprises()?;
+        world.restore_character_enterprises(&saved.finance.private_credit)?;
         world.livelihood = saved.livelihood;
         world.households = saved.households;
         let minute = clock.snapshot().total_minutes;
@@ -467,7 +477,7 @@ impl WorldBootstrap {
             world.restore_territory(saved.admin_state, battle_changes())?;
         }
         world.validate_estates()?;
-        world.restore_constructed_enterprises()?;
+        world.restore_constructed_enterprises(&saved.finance.private_credit)?;
         if world.enterprises.industry_materials_milli.is_none() {
             let stocks = world.industrial_plants().filter(|(_, n)| *n > 0)
                 .map(|(plant, n)| (plant.firm(), plant.legacy_materials(n)))
@@ -544,7 +554,6 @@ impl WorldBootstrap {
         }
         world.service = ServiceRoster::restore(saved.service, &world.population, |target|
             world.armies.contains_target(target) || known_service_target(target))?;
-        world.validate_travel()?;
         // All six independent domains are inspected on the private candidate.
         // No candidate is returned to the session until this report and the
         // subsequent dependent restore steps have succeeded.
@@ -658,6 +667,9 @@ impl WorldBootstrap {
         }
         world.validate_kits()?;
         world.restore_finance_mode(saved.finance, compact_diplomacy)?;
+        // Validate the reservation union after restoring any bullion in transit.
+        world.validate_travel()?;
+        world.validate_career_visits()?;
         world.validate_equipment_books()?;
         world.validate_private_credit()?;
         let factory_sites = world.factory_roster().into_iter()
@@ -705,6 +717,7 @@ impl WorldBootstrap {
         world.restore_negotiations(saved.negotiations, &saved.ledger)?;
         saved.resource_clues.validate(&world, minute)?;
         world.resource_clues = saved.resource_clues;
+        world.resource_clues.finish_post_restore();
         world.telegraph = saved.world_telegraph;
         world.restore_armistice_expiration_dispatches(compact_diplomacy)?;
         if let Some(archive) = saved.market_quotes {
@@ -715,6 +728,8 @@ impl WorldBootstrap {
             // Legacy slots have no observations before the restored time.
             world.sync_market_quotes();
         }
+        world.finance.private_credit.migrate_clearing_history()?;
+        world.trim_auction_reports()?;
         Ok(world)
     }
 }

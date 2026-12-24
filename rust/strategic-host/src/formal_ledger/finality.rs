@@ -71,6 +71,7 @@ impl FirmSummary {
                 | "service_fee"
                 | "lease_rent"
                 | "dividend"
+                | "insurance_contribution"
                 | "market_levy"
                 | "import_duty"
                 | "private_loan_interest"
@@ -162,6 +163,15 @@ pub(super) struct Carry {
     balances: BTreeMap<String, i64>,
     #[serde(default, skip_serializing_if = "ReserveCash::is_empty")]
     reserve_cash: ReserveCash,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    family_fees: BTreeMap<String, i64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    factory_bank_premiums: BTreeMap<String, i128>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    bank_distributions: BTreeMap<String, (i64, i64)>,
+    // Compacted actual loan disbursement, principal return and discount receipts, by bank.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    ocean_bills: BTreeMap<String, [i128; 3]>,
     base: i64,
     deposits: BTreeMap<String, i64>,
     subscriptions: bool,
@@ -331,6 +341,43 @@ impl Ledger {
         self.exceptions.contains_key(id)
     }
 
+    // Current proof plus the retired receipt prefix; never retain a monthly order for life.
+    pub(crate) fn settled_family_bank_fees(&self, account: &str) -> i128 {
+        let carry = self.carry.as_ref().and_then(|c| c.family_fees.get(account)).copied().unwrap_or(0);
+        i128::from(carry) + self.receipts_for_account(self.accounts.get_key_value(account).map(|(id,_)|id.as_str()))
+            .filter(|r| r.incoming && r.kind == "fx_fee" && r.id.starts_with("family-draft-fee:"))
+            .map(|r| i128::from(r.amount)).sum::<i128>()
+    }
+
+    // A bank which actually operates an acquired factory pays its premiums
+    // from the same operating account as wages. Reconcile its posted expense.
+    pub(crate) fn settled_factory_bank_premiums(&self, account: &str) -> i128 {
+        let carry=self.carry.as_ref().and_then(|c| c.factory_bank_premiums.get(account)).copied().unwrap_or_default();
+        carry + self.receipts_for_account(self.accounts.get_key_value(account).map(|(id,_)| id.as_str()))
+            .filter(|r| !r.incoming && r.kind=="insurance_contribution" && r.id.starts_with("mutual-premium:"))
+            .map(|r|i128::from(r.amount)).sum::<i128>()
+    }
+
+    pub(crate) fn settled_bank_distributions(&self, account: &str) -> (i128, i64) {
+        let (sum, minute) = self.carry.as_ref().and_then(|c| c.bank_distributions.get(account)).copied().unwrap_or_default();
+        self.receipts_for_account(self.accounts.get_key_value(account).map(|(id,_)|id.as_str()))
+            .filter(|r| !r.incoming && r.kind == "dividend" && r.id.starts_with("bank-dividend:"))
+            .fold((i128::from(sum),minute), |(n,at),r| (n+i128::from(r.amount),at.max(r.minute)))
+    }
+
+    pub(crate) fn ocean_bill_receipts(&self, account: &str) -> [i128;3] {
+        let mut sum = self.carry.as_ref().and_then(|c|c.ocean_bills.get(account)).copied().unwrap_or_default();
+        for r in self.receipts_for_account(self.accounts.get_key_value(account).map(|(id,_)|id.as_str()))
+            .filter(|r| r.id.starts_with("ocean-bill:")) {
+            let slot = match (r.incoming, r.kind) {
+                (false,"loan_issue") => 0, (true,"loan_repayment") => 1,
+                (true,"bill_discount_interest") => 2, _ => continue,
+            };
+            sum[slot] = sum[slot].saturating_add(i128::from(r.amount));
+        }
+        sum
+    }
+
     pub(crate) fn final_reserve_cash(&self) -> (u64, Option<&BTreeMap<String, i128>>) {
         self.carry.as_ref().map_or((0, None), |c| (c.reserve_cash.receipts, Some(&c.reserve_cash.net)))
     }
@@ -441,6 +488,12 @@ impl Ledger {
         }
         if c.contributed.iter().any(|(id, n)| *n <= 0 || !self.accounts.contains_key(id))
             || c.fund_orders.iter().any(|id| !id.starts_with("organization_fund:")) {
+            return Err(bad());
+        }
+        if c.bank_distributions.iter().any(|(id,(n,minute))| !self.is_corridor_bank(id)
+            || !(1..=MAX_AMOUNT).contains(n) || !(0..c.cutoff).contains(minute)) { return Err(bad()); }
+        if c.factory_bank_premiums.iter().any(|(id,n)| !self.is_corridor_bank(id) || *n <= 0 || *n > i128::from(MAX_AMOUNT)*i128::from(c.cutoff.max(1))) { return Err(bad()); }
+        if c.family_fees.iter().any(|(id, n)| !self.is_corridor_bank(id) || !(1..=MAX_AMOUNT).contains(n)) {
             return Err(bad());
         }
         if (c.reserve_cash.receipts == 0 && !c.reserve_cash.net.is_empty()) ||
@@ -589,6 +642,36 @@ impl Ledger {
                     carry.partnerships.insert(org.into(), (r.from.to_string(), r.to.to_string(), r.amount, r.minute));
                 } else if r.id.starts_with("contribution:") {
                     *carry.contributed.entry(r.to.to_string()).or_default() += i128::from(r.amount);
+                }
+            }
+            if r.kind.as_ref() == "fx_fee" && r.id.starts_with("family-draft-fee:")
+                && self.accounts[&*r.to].role == "commercial_bank" {
+                let value = carry.family_fees.entry(r.to.to_string()).or_default();
+                *value = value.checked_add(r.amount).filter(|n| *n <= MAX_AMOUNT)
+                    .ok_or_else(|| invalid("household exchange fees exceed denomination limit"))?;
+            }
+            if r.kind.as_ref() == "dividend" && r.id.starts_with("bank-dividend:") {
+                if self.accounts[&*r.from].role != "commercial_bank" { return Err(invalid("invalid bank dividend source")); }
+                let proof = carry.bank_distributions.entry(r.from.to_string()).or_default();
+                proof.0 = proof.0.checked_add(r.amount).filter(|n| *n <= MAX_AMOUNT)
+                    .ok_or_else(||invalid("bank dividend carry exceeds denomination limit"))?;
+                proof.1 = proof.1.max(r.minute);
+            }
+            if r.kind.as_ref()=="insurance_contribution" && r.id.starts_with("mutual-premium:")
+                && self.accounts[&*r.from].role=="commercial_bank" {
+                let sum=carry.factory_bank_premiums.entry(r.from.to_string()).or_default();
+                *sum=sum.checked_add(i128::from(r.amount)).ok_or_else(||invalid("保险累计缴费超限。"))?;
+            }
+            if r.id.starts_with("ocean-bill:") {
+                let leg = match r.kind.as_ref() {
+                    "loan_issue" => Some((r.from.as_ref(),0)),
+                    "loan_repayment" => Some((r.to.as_ref(),1)),
+                    "bill_discount_interest" => Some((r.to.as_ref(),2)), _ => None,
+                };
+                if let Some((bank,slot))=leg {
+                    if self.accounts[bank].role!="commercial_bank" { return Err(invalid("海运票据对应行无效")); }
+                    let row=carry.ocean_bills.entry(bank.to_owned()).or_default();
+                    row[slot]=row[slot].checked_add(i128::from(r.amount)).ok_or_else(||invalid("海运票据累计金额超限"))?;
                 }
             }
             carry.reserve_cash.record(&r, &self.accounts)?;

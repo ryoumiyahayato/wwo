@@ -33,15 +33,18 @@ impl InitialWorld {
     }
     pub fn subscribe_bank_capital(&mut self, id: &str, bank: &str, investor: &str, amount: i64) -> io::Result<()> {
         if !self.credit_private_owner(investor) { return Err(invalid("unknown private bank investor")); }
-        if self.private_credit().loans().any(|l| self.estate_owner(&l.order.borrower) == investor && !l.closed)
-            || self.finance.private_credit.sites.values().any(|site| site.firm == investor
-                && self.finance.private_credit.loans.values().any(|l| l.order.borrower == site.organization && !l.closed)) {
+        if self.has_active_investor_loan(investor) {
             return Err(invalid("borrowed funds cannot count as bank regulatory capital"));
         }
         let result = self.finance.private_credit.fund(&mut self.ledger, id, bank, investor, amount,
             self.clock.snapshot().total_minutes, false, false);
         self.publish_liquidity_notices();
         result
+    }
+    fn has_active_investor_loan(&self, investor: &str) -> bool {
+        self.private_credit().loans().any(|l| self.estate_owner(&l.order.borrower) == investor && !l.closed)
+            || self.finance.private_credit.sites.values().any(|site| site.firm == investor
+                && self.finance.private_credit.loans.values().any(|l| l.order.borrower == site.organization && !l.closed))
     }
     pub fn deposit_in_bank(&mut self, id: &str, bank: &str, depositor: &str, amount: i64) -> io::Result<()> {
         if !self.credit_private_owner(depositor) { return Err(invalid("unknown private depositor")); }
@@ -102,9 +105,54 @@ impl InitialWorld {
         self.population.unit_for_person(owner).is_some()
             || self.organizations().any(|org| org.firm.as_deref() == Some(owner))
     }
-    pub(super) fn credit_plant(&self, organization: &str) -> io::Result<&crate::formal_enterprise::IndustrialPlant> {
+    /// Base physical register, also valid when reading retired sites' contracts.
+    pub(in crate::formal_bootstrap) fn funded_site_base(&self, firm: &str) -> Option<&crate::formal_enterprise::IndustrialPlant> {
+        self.enterprise_opening.industry.get(firm)
+            .or_else(|| self.enterprises.workshops.get(firm).map(|w| &w.plant))
+            .or_else(|| self.enterprises.construction.plant(firm))
+    }
+
+    /// The first pass of native restore registers runtime firms before the
+    /// finance book is installed. Use the saved, subsequently receipt-checked
+    /// book rather than today's empty world or an unbounded delegate limit.
+    pub(in crate::formal_bootstrap) fn valid_runtime_factory_output(&self, credit: &PrivateCredit,
+        plant: &crate::formal_enterprise::IndustrialPlant, opened: i64, batches: i64) -> bool {
+        let day = self.clock.current_day();
+        let firm = plant.firm();
+        let shifts = |from: i64, through: i64| i128::from(self.enterprises.lines.get(&firm)
+            .map_or(through - from, |line| line.batches_between(from, through)));
+        if opened < 0 || opened > day || batches < 0 { return false; }
+        let Some(site) = credit.sites.get(&plant.organization()) else {
+            return i128::from(batches) <= shifts(opened, day) * i128::from(plant.daily_capacity);
+        };
+        let before = site.baseline_batches;
+        site.firm == firm && site.site == plant.site() && (opened..=day).contains(&site.enrolled_day)
+            && (0..=batches).contains(&before) && (plant.daily_capacity..=1_000).contains(&site.peak_capacity)
+            && i128::from(before) <= shifts(opened, site.enrolled_day) * i128::from(plant.daily_capacity)
+            && i128::from(batches - before) <= shifts(site.enrolled_day, day) * i128::from(site.peak_capacity)
+    }
+
+    // Facility identity outlives its original operator. Only the actual current
+    // operator and its own registered settlement account may place a new order.
+    pub(in crate::formal_bootstrap) fn industrial_principal(&self, plant: &crate::formal_enterprise::IndustrialPlant)
+        -> Option<(String, String, String)> {
+        let id = plant.organization();
+        if self.enterprises.construction.removed(&plant.firm()) { return None; }
+        let site = self.private_credit().sites.get(&id);
+        if site.is_some_and(|s| !matches!(s.status, EnterpriseStatus::Operating | EnterpriseStatus::Acquired)) { return None; }
+        let owner = site.map_or(id.as_str(), |s| s.operator.as_str());
+        if self.private_credit().active_operator(owner) != Some(owner) { return None; }
+        let org = self.organization(owner)?;
+        let firm = org.firm.as_ref()?;
+        let account = org.account.as_ref()?;
+        if site.is_some_and(|s| s.settlement_account != *account)
+            || self.ledger.default_account(firm).is_none_or(|b| b.account_id != account.as_str()) { return None; }
+        Some((owner.to_owned(), firm.clone(), account.clone()))
+    }
+
+    pub(in crate::formal_bootstrap) fn credit_plant(&self, organization: &str) -> io::Result<&crate::formal_enterprise::IndustrialPlant> {
         let org = self.organization(organization).ok_or_else(|| invalid("unknown industrial organization"))?;
-        org.firm.as_ref().and_then(|firm| self.enterprise_opening.industry.get(firm)
+        org.firm.as_ref().and_then(|firm| self.funded_site_base(firm)
             .map(|base| self.enterprises.lines.get(firm).map_or(base, |l| &l.plant)))
             .ok_or_else(|| invalid("credit requires a registered industrial site"))
     }
@@ -114,7 +162,8 @@ impl InitialWorld {
             .ok_or_else(|| invalid("plant has no registered local market"))
     }
     fn enroll_plant(&mut self, organization: &str, plant: &crate::formal_enterprise::IndustrialPlant) -> io::Result<bool> {
-        if !self.finance.private_credit.sites.contains_key(organization) && self.enterprises.stopped.contains(&plant.firm()) {
+        if self.industrial_principal(plant).is_none()
+            || !self.private_credit().sites.contains_key(organization) && self.enterprises.stopped.contains(&plant.firm()) {
             return Err(invalid("closed firm cannot apply for credit"));
         }
         Ok(self.register_financed_plant(organization, plant))
@@ -164,14 +213,35 @@ impl InitialWorld {
     pub fn invest_enterprise_loan(&mut self, id: &str, loan_id: &str, commodity: &str, quantity_milli: i64) -> io::Result<()> {
         let loan = self.finance.private_credit.loans.get(loan_id).ok_or_else(|| invalid("unknown funded loan"))?;
         let org = loan.order.borrower.clone();
+        self.invest_at_operated_site(id, loan_id, &org, commodity, quantity_milli)
+    }
+
+    /// The debt and pledge belong to the named borrower, the purchased goods
+    /// to the particular line it presently operates. Never rewrite an old note.
+    pub(in crate::formal_bootstrap) fn invest_at_operated_site(&mut self, id: &str, loan_id: &str,
+        target: &str, good: &str, milli: i64) -> io::Result<()> {
+        let loan = self.private_credit().loans.get(loan_id).ok_or_else(|| invalid("unknown funded loan"))?;
+        let plant = self.credit_plant(target)?;
+        if loan.closed || self.industrial_principal(plant).is_none_or(|(owner,_,account)|
+            owner != loan.order.borrower || account != loan.borrower_account) {
+            return Err(invalid("investment lacks the current operator's funded loan"));
+        }
         let expansion = loan.order.purpose == LoanPurpose::Expansion;
-        if loan.closed { return Err(invalid("loan is closed")); }
-        self.purchase_plant_investment(id, &org, expansion, commodity, quantity_milli, None)
+        self.purchase_plant_investment(id, target, expansion, good, milli, None)
     }
 
     /// A retained-earnings machinery order uses the same inventory, invoice and capacity ledger as credit.
     pub fn expand_with_retained_earnings(&mut self, id: &str, org: &str) -> io::Result<()> {
-        self.fill_machine_order(id, org, None)
+        self.expand_at_operated_site(id, org, org)
+    }
+
+    pub(in crate::formal_bootstrap) fn expand_at_operated_site(&mut self, id: &str,
+        operator: &str, target: &str) -> io::Result<()> {
+        let plant = self.credit_plant(target)?;
+        if self.industrial_principal(plant).is_none_or(|(owner,_,_)| owner != operator) {
+            return Err(invalid("machine purchase requires current operating authority"));
+        }
+        self.fill_machine_order(id, target, None)
     }
 
     pub(in crate::formal_bootstrap) fn fill_machine_order(
@@ -230,11 +300,11 @@ impl InitialWorld {
             return Err(invalid("production line is being converted"));
         }
         let site = &self.finance.private_credit.sites[&org];
-        if site.status != EnterpriseStatus::Operating || site.operator != org
+        if self.industrial_principal(&plant).is_none() || self.enterprises.stopped.contains(&plant.firm())
             || expansion && (commodity != "machinery" || quantity_milli % 1000 != 0 || quantity_milli < 1000)
             || !expansion && !plant.inputs.contains_key(commodity)
             || quantity_milli <= 0 || quantity_milli > 1_000_000_000
-            || expansion && site.daily_capacity + quantity_milli / 1000 > 1_000 {
+            || expansion && site.peak_capacity + quantity_milli / 1000 > 1_000 {
             return Err(invalid("investment is inconsistent with the funded purpose or site"));
         }
         let center = self.credit_center(&plant)?;
@@ -257,6 +327,8 @@ impl InitialWorld {
         let market = self.macro_economy.markets()[&plant.polity].id.clone();
         self.ledger.ensure_market_seller(&market)?;
         let previous_capacity = site.daily_capacity;
+        let acquired = site.status == EnterpriseStatus::Acquired;
+        let previous_peak = site.peak_capacity;
         let from = site.settlement_account.clone();
         let to = format!("account:market_receipts:{market}");
         let minute = self.clock.snapshot().total_minutes;
@@ -270,6 +342,9 @@ impl InitialWorld {
         })?;
         let site = credit.sites.get_mut(&org).unwrap();
         if expansion {
+            if acquired {
+                credit.site_carry.entry(org.clone()).or_default().takeover_peak.get_or_insert(previous_peak);
+            }
             site.daily_capacity += quantity_milli / 1000;
             site.peak_capacity = site.daily_capacity;
             site.equipment_value += amount;
@@ -414,9 +489,10 @@ impl InitialWorld {
                 groups.entry(org.unit.clone()).or_insert_with(|| org.id.clone());
             }
         }
-        // Only open the first domestic bank. Never replace a restricted or
-        // wound-down bank, or take over an existing organization's mandate.
-        for bank in self.private_credit().banks() {
+        // A restricted or winding-down bank still serves this jurisdiction.
+        // A closed estate retains its own account, claims and recoveries; its
+        // identity stays excluded above, but it no longer holds a monopoly.
+        for bank in self.private_credit().banks().filter(|b| b.status != BankStatus::Closed) {
             if let Some(org) = self.organization(&bank.organization) { groups.remove(&org.unit); }
         }
         groups
@@ -424,12 +500,20 @@ impl InitialWorld {
 
     pub(super) fn capitalize_first_banks(&mut self, day: i64) -> io::Result<()> {
         let groups = self.eligible_domestic_banks();
-        if groups.is_empty() { return Ok(()); }
+        let mut closed_only = std::collections::BTreeSet::new();
+        for bank in self.private_credit().banks().filter(|b| b.status == BankStatus::Closed) {
+            if let Some(org) = self.organization(&bank.organization) { closed_only.insert(org.unit.clone()); }
+        }
+        for bank in self.private_credit().banks().filter(|b| b.status != BankStatus::Closed) {
+            if let Some(org) = self.organization(&bank.organization) { closed_only.remove(&org.unit); }
+        }
+        if groups.is_empty() && closed_only.is_empty() { return Ok(()); }
+        let busy = self.private_credit().unavailable_industrial_operators(day);
         let mut subscribers = BTreeMap::new();
         for (firm, plant) in &self.enterprise_opening.industry {
-            if !groups.contains_key(&plant.polity) { continue; }
+            if !groups.contains_key(&plant.polity) && !closed_only.contains(&plant.polity) { continue; }
             let id = plant.organization();
-            if self.player_directs(&id) || self.private_credit().sites.contains_key(&id)
+            if busy.contains(&id) || self.player_directs(&id) || self.private_credit().sites.contains_key(&id)
                 || self.private_credit().banks.contains_key(&id) || self.enterprises.stopped.contains(firm)
                 || self.enterprises.industry_restart_limits.contains_key(firm) {
                 continue;
@@ -439,15 +523,90 @@ impl InitialWorld {
             // Same cash and earnings ceilings as the AI consortium review.
             let capital = (balance.available / 8).min(earnings.clamp(0, 100_000) as i64 / 4);
             if capital >= 1_000 {
-                let candidate = (capital, firm.clone());
+                // When the last domestic consortium licence has closed, a solvent
+                // registered enterprise can subscribe from its industrial wallet
+                // to a distinct new bank account. Never relabel the old estate.
+                let bank = groups.get(&plant.polity).unwrap_or(&id);
+                let Ok(org_id) = crate::formal_bootstrap::market_party::OrgId::new(bank.as_str()) else { continue };
+                if self.ledger.default_account(bank).is_some_and(|a|
+                    self.ledger.org_fund(&org_id).is_none_or(|fund| a.account_id != fund.account_id))
+                    || self.private_credit().sites.contains_key(bank)
+                    || self.organization(bank).is_none()
+                    || !self.credit_private_owner(firm) || self.has_active_investor_loan(firm)
+                    || self.private_credit().external_orders.contains_key(&format!("ai_subscription:{bank}"))
+                    || self.private_credit().flows.get(&format!("private_credit:ai_subscription:{bank}"))
+                        .is_some_and(|f| matches!(f.kind.as_str(), "bank_capital" | "bank_deposit" | "bank_rescue")) { continue; }
+                let candidate = (capital, firm.clone(), bank.clone());
                 let best = subscribers.entry(plant.polity.clone()).or_default();
                 if candidate > *best { *best = candidate; }
             }
         }
-        for (unit, (capital, investor)) in subscribers {
-            let bank = &groups[&unit];
-            self.register_commercial_bank(bank, BankPolicy::default())?;
-            self.subscribe_bank_capital(&format!("ai_subscription:{bank}"), bank, &investor, capital)?;
+        for (_, (capital, investor, bank)) in subscribers {
+            self.finance.private_credit.register_subscribed_bank(&mut self.ledger, &bank, &investor, capital,
+                self.clock.snapshot().total_minutes)?;
+        }
+        Ok(())
+    }
+
+    // Only a dividend charter with unambiguous paid-in equity can declare a cash
+    // distribution. A rescue, parent title, live rediscount or acquired works
+    // is not an instruction to pay the original subscribers.
+    fn review_bank_dividends(&mut self, day: i64) -> io::Result<()> {
+        use crate::{formal_bootstrap::market_party::OrgId, formal_ledger::{MAX_AMOUNT, PaymentLeg},
+            formal_population::ethos::regional_review_slot, org_core::{Distribution, Owner, Status}};
+        let date = self.clock.current_date();
+        if date.day > 28 { return Ok(()); }
+        let minute = self.clock.snapshot().total_minutes;
+        let ids: Vec<_> = self.private_credit().banks().filter(|b| b.status == BankStatus::Operating
+            && b.dividend_day < day && i64::from(regional_review_slot(&b.organization))+1 == i64::from(date.day))
+            .map(|b| b.organization.clone()).collect();
+        for id in ids {
+            let b = &self.private_credit().banks[&id];
+            let org_id = OrgId::new(&id)?;
+            if self.player_directs(&id) || !self.org_registry.get(&org_id).is_ok_and(|org|
+                org.charter().distribution == Distribution::Dividends && matches!(org.owner(),Owner::Independent)
+                    && org.status() == Status::Active)
+                || self.private_credit().operator_assets.get(&id).is_some_and(|assets| !assets.is_empty())
+                || self.enterprises.equity.contains_key(&id)
+                || self.private_credit().clearings.values().any(|c| c.unmatured_for(&id))
+                || b.equity_returned != 0 || b.deposit_haircuts != 0 { continue; }
+            let paid = i128::from(b.dividends_paid);
+            let net = i128::from(b.interest_received) + i128::from(b.remittance_fees)
+                - i128::from(b.principal_written_off) - i128::from(b.rediscount_charges)
+                - self.ledger.settled_factory_bank_premiums(&b.account) - paid;
+            if net <= 0 { continue; }
+            let cash = b.balance(&self.ledger).ok_or_else(|| invalid("unknown dividend payer"))?;
+            // Reserved deposits are already part of deposit_total; apply two
+            // independent ceilings, not two charges on the same liability.
+            let free = (i128::from(cash.cash) - i128::from(b.capital_paid) - i128::from(b.deposit_total())
+                - i128::from(self.ledger.derived_deposits(&b.account)) - i128::from(b.policy.minimum_cash))
+                .min(i128::from(cash.available));
+            let amount = net.min(free).min(i128::from(MAX_AMOUNT)-paid);
+            if amount <= 0 { continue; }
+            let mut shares = BTreeMap::<String,i64>::new();
+            let mut room = BTreeMap::new();
+            for f in self.private_credit().flows.values().filter(|f| f.kind == "bank_capital" && f.to == b.account) {
+                let Some(owner) = self.ledger.payment_party(&f.id,true) else { break };
+                let title = self.estate_owner(owner);
+                let Some(payee) = self.ledger.default_account(title) else { break };
+                if (title == owner && payee.account_id != f.from) || self.ledger.is_corridor_bank(payee.account_id) { break; }
+                room.insert(payee.account_id.to_owned(), MAX_AMOUNT - payee.cash);
+                *shares.entry(payee.account_id.into()).or_default() += f.amount;
+            }
+            if shares.is_empty() || shares.len() > 60
+                || shares.values().map(|n| i128::from(*n)).sum::<i128>() != i128::from(b.capital_paid) { continue; }
+            let from = b.account.clone();
+            let split = weighted_split(&shares, amount as i64);
+            if split.iter().any(|(to,n)| *n > room[to]) { continue; }
+            let batch = format!("bank-dividend:{}:{id}:{day}", id.len());
+            let payments: Vec<_> = split.into_iter().filter(|(_,n)| *n>0)
+                .map(|(to,n)| (format!("{batch}:{to}"),to,n)).collect();
+            let legs: Vec<_> = payments.iter().map(|(ref_id,to,n)| PaymentLeg {id:ref_id,
+                from:&from,to,amount:*n,kind:"dividend",reference:&id}).collect();
+            self.ledger.batch_payment(&batch,&legs,minute,&BTreeMap::new())?;
+            let bank = self.finance.private_credit.banks.get_mut(&id).unwrap();
+            bank.dividends_paid += amount as i64;
+            bank.dividend_day = day;
         }
         Ok(())
     }
@@ -571,6 +730,7 @@ impl InitialWorld {
         }
         // Repayments and resolutions must post before any fresh exposure.
         self.review_rolling_credit(day)?;
+        self.review_bank_dividends(day)?;
         self.finance.private_credit.settled_day = day;
         self.publish_liquidity_notices();
         Ok(())

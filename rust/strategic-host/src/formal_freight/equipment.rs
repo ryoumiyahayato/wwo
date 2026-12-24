@@ -22,7 +22,7 @@ impl InitialWorld {
         let invalid_invoice = || invalid("invalid own-account machine consignment");
         let firm = self.organization(organization).and_then(|org| org.firm.as_deref())
             .ok_or_else(invalid_invoice)?.to_owned();
-        let plant = self.enterprise_opening.industry.get(&firm).ok_or_else(invalid_invoice)?;
+        let plant = self.funded_site_base(&firm).ok_or_else(invalid_invoice)?;
         if plant.organization() != organization || self.credit_center(plant)? != quote.destination
             || !self.machine_order_matches(organization,&quote.destination,hold,
                 &format!("machine:ai_{}_{}",organization.trim_start_matches("organization:"),
@@ -112,7 +112,7 @@ impl InitialWorld {
         if e.is_conversion() {
             return self.kit_invoice(lot, payer, reference);
         }
-        let plant = self.enterprise_opening.industry.get(&lot.owner).ok_or_else(|| invalid("unknown equipment buyer"))?;
+        let plant = self.funded_site_base(&lot.owner).ok_or_else(|| invalid("unknown equipment buyer"))?;
         let dispatch = lot.dispatches.first().ok_or_else(|| invalid("equipment never dispatched"))?;
         if plant.organization() != e.organization || plant.account() != payer
             || lot.good != "machinery" || lot.quantity_milli != 1000 || lot.arbitrage.is_some()
@@ -135,7 +135,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn validate_equipment_books(&self) -> io::Result<()> {
         for lot in self.freight.lots.values() {
             let Some(e) = lot.equipment.as_ref().filter(|e| !e.is_conversion()) else { continue };
-            let plant = self.enterprise_opening.industry.get(&lot.owner).ok_or_else(|| invalid("unknown equipment buyer"))?;
+            let plant = self.funded_site_base(&lot.owner).ok_or_else(|| invalid("unknown equipment buyer"))?;
             let unit = self.market_unit_at(&lot.origin).ok_or_else(|| invalid("unknown equipment origin"))?;
             if !self.macro_economy.local.get(&e.source_stock).is_some_and(|n| n.unit == unit)
                 || !self.macro_economy.local.get(&e.destination_stock).is_some_and(|n| n.unit == plant.polity)

@@ -488,6 +488,7 @@ impl InitialWorld {
 
     fn finish_army_battle(&mut self, outcome: LandBattleOutcome) -> io::Result<()> {
         self.report_settled_land_battle(outcome);
+        self.record_command_service(outcome);
         let result = match outcome {
             LandBattleOutcome::FriendlyVictory => Some((LandTeam::Opposing, LandTeam::Friendly)),
             LandBattleOutcome::OpposingVictory => Some((LandTeam::Friendly, LandTeam::Opposing)),

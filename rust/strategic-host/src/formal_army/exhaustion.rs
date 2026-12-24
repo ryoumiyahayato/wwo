@@ -34,6 +34,26 @@ pub(super) struct WarBook {
     last_day: Option<i64>,
 }
 impl InitialWorld {
+    /// Personal military roll and government demographic stock refer to the
+    /// same wounded officer. No anonymous cohort is credited on release.
+    pub(in crate::formal_bootstrap) fn release_wounded_commander(&mut self,id:&str)->io::Result<()> {
+        let army=self.armies.units.get(id).ok_or_else(||invalid("所部不在册"))?;
+        let government=army.government.clone();
+        let wounded=army.condition.wounded.checked_sub(1).ok_or_else(||invalid("伤兵名册不符"))?;
+        let retired=army.ordnance.demobilized.checked_add(1).ok_or_else(||invalid("退役人数超限"))?;
+        let total=self.armies.war.countries.get(&government).map_or(0,|s|s.demobilized)
+            .checked_add(1).ok_or_else(||invalid("退役总数超限"))?;
+        let army=self.armies.units.get_mut(id).unwrap();
+        army.condition.wounded=wounded;
+        army.ordnance.demobilized=retired;
+        if army.strength==0 && wounded==0{
+            army.ordnance.close_field_issue(); army.ordnance.peacetime=true;
+            self.armies.pending.retain(|key|key!=id);
+        }
+        self.armies.war.countries.entry(government).or_default().demobilized=total;
+        self.administrative_market_book=None;
+        Ok(())
+    }
     pub fn demobilize_player_army(&mut self, id: &str, proportion_bp: u16) -> io::Result<u64> {
         let owner = self.armies().get(id).map(|army| army.government.clone())
             .ok_or_else(|| invalid("军团已不存在"))?;
@@ -78,7 +98,15 @@ impl InitialWorld {
         let pool = a.pool.clone();
         let target = ServiceTarget::Strategic(id.into());
         let assignments: Vec<_> = self.service.assigned_cohorts(&pool, &target).map(|(c,n)| (c.clone(),n)).collect();
-        if assignments.iter().map(|(_,n)| u128::from(*n)).sum::<u128>() < u128::from(released) {
+        // A named servicemember occupies one slot in strength/wounded but not
+        // in the anonymous cohorts. Captured personnel stay reserved until release.
+        let named = self.service.serving_in(id).filter(|p| self.service.field_duty(p).is_some_and(|d| match d.condition {
+            crate::formal_service::DutyCondition::Active => active != 0 && active == a.strength,
+            crate::formal_service::DutyCondition::Wounded => wounded != 0 && wounded == a.condition.wounded,
+            crate::formal_service::DutyCondition::Captured => false,
+        })).map(str::to_owned);
+        let ordinary = released - u64::from(named.is_some());
+        if assignments.iter().map(|(_,n)| u128::from(*n)).sum::<u128>() < u128::from(ordinary) {
             return Err(invalid("demobilization exceeds living service members"));
         }
         // Check storage bounds before touching service, preserving atomic failure.
@@ -91,11 +119,12 @@ impl InitialWorld {
             let stored = self.armies.depots.get(owner).and_then(|d| d.get(good)).copied().unwrap_or(0);
             if *n - patterns.for_good(good) > MAX_AMOUNT - stored { return Err(invalid("military depot capacity exceeded")); }
         }
-        let mut remaining = released;
+        let mut remaining = ordinary;
         for (cohort, assigned) in assignments {
             let n = assigned.min(remaining);
             if n > 0 { self.service.release_cohort(&pool, &cohort, &target, n)?; remaining -= n; }
         }
+        if let Some(person) = named { self.service.release_named(&person); }
         let army = self.armies.units.get_mut(id).unwrap();
         army.strength -= active;
         army.condition.wounded -= wounded;
@@ -146,11 +175,14 @@ impl InitialWorld {
         }
         self.demobilize_army(owner, id, 10_000)
     }
+    pub(super) fn country_can_stand_down(&self, government: &str) -> bool {
+        !self.government_roster().any(|g| self.bilateral_relation(government, &g.identity.id)
+            .is_some_and(|r| r.conflict != Conflict::Peace))
+    }
     pub(in crate::formal_bootstrap) fn demobilize_after_peace(&mut self, parties: &[String; 2]) -> io::Result<()> {
         let ids: Vec<_> = self.armies.units.iter().filter(|(id,a)| (a.strength > 0 || a.condition.wounded > 0)
             && !self.army_unavailable_for_land(id) && parties.contains(&a.government)
-            && !self.government_roster().any(|g| self.bilateral_relation(&a.government, &g.identity.id)
-                .is_some_and(|r| r.conflict != Conflict::Peace))).map(|(id,a)| (id.clone(),a.government.clone())).collect();
+            && self.country_can_stand_down(&a.government)).map(|(id,a)| (id.clone(),a.government.clone())).collect();
         for (id,owner) in ids { self.demobilize_army(&owner,&id,10_000)?; }
         Ok(())
     }

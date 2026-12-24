@@ -3,7 +3,7 @@ use super::{
     historical_places::{historical_place_polity, load_map, load_polities, load_population_bindings, load_regimental_opening_stations},
     local_id, migration, organization_activity::OrganizationActivity,
     organization_registration::{OrganizationDirectory, OrganizationMembers}, read_list, travel_live,
-    InitialWorld, MarketLayout, OpeningActivities, OpeningArea, OpeningPerson, OpeningSite, PlayerDay,
+    EconomicOpening, InitialWorld, MarketLayout, OpeningActivities, OpeningArea, OpeningPerson, OpeningSite, PlayerDay,
     WorldBootstrap, WorldSources, OPENINGS,
 };
 use crate::{
@@ -54,6 +54,15 @@ impl WorldBootstrap {
         administrative_opening.bind_water_geometry(water)?;
         let (polities, roster) = load_polities()?;
         let (populations, countries) = load_countries()?;
+        // The binary save delta hydrates omitted values from the exact economic
+        // opening it began with. Pre-X values of only these resource rows were zero.
+        let rollback = pre_batch_x_zeros()?;
+        let mut legacy_countries = countries.clone();
+        for id in &rollback.economies {
+            legacy_countries.get_mut(id).ok_or_else(||
+                invalid("unknown legacy resource index unit"))?.minerals = [0; 5];
+        }
+        let legacy_markets = Arc::new(MarketInputs::load(legacy_countries)?);
         let (polity_units, population_name_aliases) = load_population_bindings(&roster, &populations)?;
         let population_income = countries.iter().map(|(unit, inputs)| (unit.clone(), inputs.income)).collect();
         let markets = MarketInputs::load(countries)?;
@@ -147,6 +156,11 @@ impl WorldBootstrap {
         }).collect();
         let districts = serde_json::from_slice(include_bytes!("../../../../data/world_map/historical/admin_id_registry.json"))?;
         let district_resources = Arc::new(crate::formal_macro::resources::ResourceOpening::load(&markets, &districts)?);
+        if rollback.districts.iter().any(|id| !district_resources.districts.contains_key(id)) {
+            return Err(invalid("unknown legacy resource district"));
+        }
+        let legacy_district_resources = Arc::new(crate::formal_macro::resources::ResourceOpening::load_with_area_rollback(
+            &legacy_markets, &districts, &rollback.districts)?);
         // by_region joins the atlas registry and the explicit census_districts crosswalk.
         // Keep the reverse link only for unambiguous census accounts.
         let mut ambiguous = BTreeSet::new();
@@ -210,6 +224,7 @@ impl WorldBootstrap {
         let ai_calendar = Arc::new(super::ai::Calendar::open(&organization_directory, &world, &administrative_opening, &enterprise_opening.city_models)?);
         Ok(Self {
             district_resources,
+            legacy_district_resources,
             ai_calendar,
             technology_catalog: Arc::new(technology_catalog),
             administrative_opening: Arc::new(administrative_opening),
@@ -221,6 +236,7 @@ impl WorldBootstrap {
             market_opening_population,
             historical_population,
             markets: Arc::new(markets),
+            legacy_markets,
             residents,
             opening_people,
             opening_place_names,
@@ -375,6 +391,22 @@ impl WorldBootstrap {
     pub(super) fn opening_with_controller(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
         saved_ledger: Option<&Ledger>, market_layout: MarketLayout) -> io::Result<InitialWorld> {
+        self.opening_with_economic_revision(source_id, place, prologue, health, version, office,
+            saved_ledger, market_layout, EconomicOpening::BatchX)
+    }
+
+    pub(super) fn markets_for_economic_revision(&self, revision: EconomicOpening) -> &Arc<MarketInputs> {
+        match revision {
+            EconomicOpening::Legacy => &self.legacy_markets,
+            EconomicOpening::BatchX => &self.markets,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn opening_with_economic_revision(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
+        health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
+        saved_ledger: Option<&Ledger>, market_layout: MarketLayout,
+        economic_opening: EconomicOpening) -> io::Result<InitialWorld> {
         let requested = version.unwrap_or(1);
         let sources = if requested == self.historical_population.version() {
             &self.world
@@ -495,11 +527,15 @@ impl WorldBootstrap {
         });
         let fixed_market_supply = version.is_some_and(|version| version >= 5);
         let market_seed = if fixed_market_supply { &self.market_opening_population } else { population.totals() };
-        let macro_economy = MacroEconomy::initialize(Arc::clone(&self.markets), market_seed);
+        let macro_economy = MacroEconomy::initialize(Arc::clone(self.markets_for_economic_revision(economic_opening)), market_seed);
         let mut world = InitialWorld {
             market_layout,
             native_opening: Arc::new(Value::Null),
-            district_resources: Arc::clone(&self.district_resources),
+            economic_opening,
+            district_resources: Arc::clone(match economic_opening {
+                EconomicOpening::Legacy => &self.legacy_district_resources,
+                EconomicOpening::BatchX => &self.district_resources,
+            }),
             ai_calendar: Arc::clone(&self.ai_calendar),
             technology: super::tech::TechnologySystem::opening(Arc::clone(&self.technology_catalog)),
             technology_v2: super::technology_v2::HostTechnology::opening(sources)?,
@@ -602,7 +638,8 @@ impl WorldBootstrap {
             // Prologue choices are dynamic. Compare them to the same neutral
             // versioned opening that will be available on another machine.
             world.native_opening = if prologue.is_some() {
-                self.opening_with_controller(source_id, place, None, None, version, office, None, market_layout)?.native_opening
+                self.opening_with_economic_revision(source_id, place, None, None, version, office,
+                    None, market_layout, economic_opening)?.native_opening
             } else {
                 // Write explicit IDs for every site. A pre-P76 delta must
                 // leave the component absent, including for runtime workshops.
@@ -674,7 +711,8 @@ impl WorldBootstrap {
             plants, &mut world.macro_economy, &mut world.ledger, saved)?;
         // The AI calendar enumerates registered industrial firms and their investors.
         let directory = OrganizationDirectory::load(&world.sources, &load_map()?.cities, &self.populations,
-            &self.markets, world.transport.network(), &districts, &world.administrative_opening, &opening)?;
+            self.markets_for_economic_revision(world.economic_opening),
+            world.transport.network(), &districts, &world.administrative_opening, &opening)?;
         world.ai_calendar = Arc::new(super::ai::Calendar::open(&directory, &world.sources,
             &world.administrative_opening, &opening.city_models)?);
         world.organization_directory = Arc::new(directory);
@@ -722,6 +760,7 @@ impl InitialWorld {
         self.capitalize_opening_banks()?;
         self.macro_economy.refresh_opening_wallets(&self.ledger)?;
         self.check_opening_institution_cash()?;
+        self.macro_economy.open_carried_retail_orders(&inputs, &mut self.ledger)?;
         self.refresh_administrative_markets();
         Ok(())
     }
@@ -1203,6 +1242,21 @@ fn load_opening_cash() -> io::Result<i64> {
 
 type PopulationTotals = BTreeMap<String, u64>;
 type CountryCatalog = BTreeMap<String, CountryInputs>;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PreBatchXZeros {
+    pub(crate) districts: BTreeSet<crate::administrative::AdminId>,
+    economies: BTreeSet<String>,
+}
+
+pub(crate) fn pre_batch_x_zeros() -> io::Result<&'static PreBatchXZeros> {
+    static FROZEN: std::sync::OnceLock<Result<PreBatchXZeros, String>> = std::sync::OnceLock::new();
+    FROZEN.get_or_init(|| serde_json::from_slice(include_bytes!(
+        "../../../../data/alpha/historical_world_economy_1900/pre_batch_x_zeros.json"
+    )).map_err(|error| error.to_string())).as_ref()
+        .map_err(|error| invalid(format!("invalid legacy resource baseline: {error}")))
+}
 
 fn load_countries() -> io::Result<(PopulationTotals, CountryCatalog)> {
     #[derive(Deserialize)]

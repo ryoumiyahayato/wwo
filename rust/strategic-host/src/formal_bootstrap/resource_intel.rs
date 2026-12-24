@@ -59,6 +59,8 @@ impl From<SavedClues> for ResourceClues {
 }
 
 impl ResourceClues {
+    pub(super) fn finish_post_restore(&mut self) { self.posts.finish_restore(); }
+
     pub(super) fn is_empty(&self) -> bool { self.clues.is_empty() && self.posts.is_empty() }
 
     fn retain_fact(&mut self, holder: Holder, subject: Subject, minute: i64) -> bool {

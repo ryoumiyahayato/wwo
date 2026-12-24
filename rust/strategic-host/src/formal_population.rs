@@ -375,7 +375,9 @@ impl Population {
     }
 
     pub fn sex_for_person(&self, person: &str) -> Option<CohortSex> {
-        self.cohort_definitions.get(self.named_cohorts.get(person)?)?.sex
+        self.unit_for_person(person)?;
+        crate::formal_bootstrap::historical_person_birth(person).map(|(sex, _)| sex).or_else(||
+            self.cohort_definitions.get(self.named_cohorts.get(person)?)?.sex)
     }
 
     pub fn known_dead(&self, person: &str) -> bool {
@@ -416,7 +418,7 @@ impl Population {
     }
 
     pub(crate) fn opening_cohort_keys(&self) -> impl Iterator<Item = &CohortId> {
-        self.cohort_definitions.keys().filter(|id| id.source() != "simulation_births")
+        self.cohort_definitions.keys().filter(|id| !native::is_simulation_birth(id))
     }
 
     pub fn cohort_members(&self, unit: &str, id: &CohortId) -> Option<u64> {

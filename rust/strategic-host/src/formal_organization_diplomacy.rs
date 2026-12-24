@@ -71,6 +71,10 @@ pub struct Treaty {
     pub issuer: Option<String>,
     /// First day on which the treaty is no longer active.
     pub until_day: Option<u32>,
+    /// Present only for an embargo actually imposed by the issuer's wartime review.
+    /// An unmarked or legacy instrument never becomes revocable just because war ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wartime_review_day: Option<i64>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -104,8 +108,12 @@ pub struct BilateralRelation {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 struct PortGrant {
+    #[serde(deserialize_with = "crate::formal_save::record_field::id")]
     host: String,
+    #[serde(deserialize_with = "crate::formal_save::record_field::bps")]
     import_cap_bp: u16,
+    // No signed factory concession is the only safe legacy default.
+    #[serde(default)]
     factories: bool,
 }
 
@@ -255,6 +263,11 @@ impl BilateralRelation {
             (!kind.unilateral() || t.issuer.as_deref() == Some(issuer)))
     }
 
+    pub(super) fn wartime_embargo(&self, issuer: &str) -> bool {
+        self.treaty_index(TreatyKind::Embargo, issuer)
+            .is_some_and(|i| self.treaties[i].wartime_review_day.is_some())
+    }
+
     pub(super) fn has_peace_mfn(&self) -> bool {
         self.peace_mfn && self.treaty_index(TreatyKind::TradeAgreement, "").is_some()
     }
@@ -285,6 +298,7 @@ impl BilateralRelation {
                 if *treaty == TreatyKind::Alliance { self.defensive_pact = true; }
                 self.treaties.push(Treaty {
                     kind: *treaty, issuer: treaty.unilateral().then(|| order.issuer.clone()), until_day: *until_day,
+                    wartime_review_day: None,
                 });
             }
             GrantPortTerms { port, import_cap_bp, factories }
@@ -332,7 +346,7 @@ impl BilateralRelation {
                 self.treaties.retain(|t| t.kind != TreatyKind::Blockade);
                 if let ConcludePeace { commerce: Some(commerce), .. } = &order.decision {
                     self.treaties.retain(|t| !matches!(t.kind, TreatyKind::Embargo | TreatyKind::TradeAgreement));
-                    self.treaties.push(Treaty { kind: TreatyKind::TradeAgreement, issuer: None, until_day: None });
+                    self.treaties.push(Treaty { kind: TreatyKind::TradeAgreement, issuer: None, until_day: None, wartime_review_day: None });
                     self.peace_mfn = *commerce == PeaceCommerce::ReopenTradeWithMfn;
                 }
             }
@@ -415,7 +429,7 @@ impl Diplomacy {
                 OpeningTie::Suzerainty => pair.suzerain = Some(a.clone()),
                 OpeningTie::Alliance | OpeningTie::TradeAgreement => pair.treaties.push(Treaty {
                     kind: if matches!(row.tie, OpeningTie::Alliance) { TreatyKind::Alliance } else { TreatyKind::TradeAgreement },
-                    issuer: None, until_day: None,
+                    issuer: None, until_day: None, wartime_review_day: None,
                 }),
             }
             let (left, right) = sorted(a, b);
@@ -870,7 +884,9 @@ impl InitialWorld {
         if self.reviewed_ai_diplomacy(day, &issuer) { return Ok(()); }
         let sequence = self.diplomacy.next_sequence;
         order.id = format!("ai_diplomacy_{day}_{index}-{}", self.next_diplomatic_order_id());
-        let result = self.apply_diplomatic_order(order);
+        let war_review = matches!(order.decision, DiplomaticAction::Conclude { treaty: TreatyKind::Embargo, .. })
+            && self.diplomacy.relation(&order.issuer, &order.counterparty).conflict == Conflict::War;
+        let result = self.apply_diplomatic_order_with_origin(order, war_review);
         // A post-commit hook can report an error. The committed command is
         // still final even if its news or related domain refresh failed.
         if self.diplomacy.next_sequence > sequence {
@@ -896,6 +912,10 @@ impl InitialWorld {
     }
 
     pub fn apply_diplomatic_order(&mut self, order: DiplomaticOrder) -> io::Result<()> {
+        self.apply_diplomatic_order_with_origin(order, false)
+    }
+
+    fn apply_diplomatic_order_with_origin(&mut self, order: DiplomaticOrder, war_review: bool) -> io::Result<()> {
         if self.diplomacy.retry(&order)? { return Ok(()); }
         let sequence = self.diplomacy.fresh_sequence(&order)?;
         if !self.diplomatic_actor(&order.issuer) || !self.diplomatic_actor(&order.counterparty) {
@@ -910,7 +930,12 @@ impl InitialWorld {
             if !self.valid_port_grant(&order.issuer, port) { return Err(invalid("无权授予该口岸条款")); }
         }
         let minute = self.clock.snapshot().total_minutes;
-        let pair = self.diplomacy.next(&order, minute)?;
+        let mut pair = self.diplomacy.next(&order, minute)?;
+        if war_review {
+            let i = pair.treaty_index(TreatyKind::Embargo, &order.issuer)
+                .ok_or_else(|| invalid("战时禁运缺少签发方"))?;
+            pair.treaties[i].wartime_review_day = Some(minute / MINUTES_PER_DAY);
+        }
         self.validate_customs_offer(&order)?;
         let territorial_events_before = self.territorial_events().len();
         let lump_payment = order.lump_sum().map(|amount| {
@@ -919,12 +944,6 @@ impl InitialWorld {
             self.ledger.preflight_peace_payment(&id, &order.issuer, &order.counterparty, amount, minute)?;
             Ok::<_, io::Error>((id, reference, amount))
         }).transpose()?;
-        if let Some(transfer) = order.transfer() {
-            if self.territorial_events().iter().any(|e| e.order.id == transfer.id) {
-                return Err(invalid("peace cession ID was already used by a territorial event"));
-            }
-            self.apply_territorial_order(transfer)?;
-        }
         let demobilize = matches!(order.decision, DiplomaticAction::MakePeace { .. }
             | DiplomaticAction::MakePeaceWithReparations { .. } | DiplomaticAction::ConcludePeace { .. });
         let release_custody = demobilize || matches!(order.decision, DiplomaticAction::Armistice { .. });
@@ -933,6 +952,7 @@ impl InitialWorld {
                 || self.land_battle_record().and_then(|b| b.active_parties()).is_some_and(|(a, b, ..)|
                     sorted(a, b) == sorted(&order.issuer, &order.counterparty)));
         let parties = [order.issuer.clone(), order.counterparty.clone()];
+        let withdrawals = release_custody.then(|| self.settle_peace_territory(&parties, &order.id, order.transfer())).transpose()?;
         if let Some((id, reference, amount)) = &lump_payment {
             // Territorial transfer/news updates don't post to this ledger.
             // The debit, recipient bounds, clock and unique receipt were all
@@ -961,8 +981,12 @@ impl InitialWorld {
         }
         self.refresh_naval_access()?;
         if disengage { self.finish_land_battle(); }
-        if demobilize { self.demobilize_after_peace(&parties)?; }
-        if release_custody { self.repatriate_camps(&parties)?; }
+        if let Some(withdrawals) = withdrawals {
+            self.withdraw_bilateral_duties(&parties, &withdrawals);
+            self.repatriate_camps(&parties, demobilize)?;
+            if demobilize { self.demobilize_after_peace(&parties)?; }
+            self.refresh_administrative_markets();
+        }
         Ok(())
     }
 
@@ -1135,6 +1159,8 @@ impl InitialWorld {
                 for treaty in &pair.treaties {
                     let issuer = treaty.issuer.as_ref();
                     if elapsed(treaty.until_day, day)
+                        || treaty.wartime_review_day.is_some_and(|issued| treaty.kind != TreatyKind::Embargo
+                            || !(0..=day).contains(&issued))
                         || (treaty.kind.unilateral() && !issuer.is_some_and(|id| id == left || id == right))
                         || (!treaty.kind.unilateral() && issuer.is_some())
                         || !treaties.insert((treaty.kind as u8, issuer))

@@ -133,6 +133,10 @@ impl InitialWorld {
         }
         Ok(())
     }
+    pub(in crate::formal_bootstrap) fn career_ticket(&self) -> Option<u64> {
+        self.travel.passenger.as_ref().map(|p| p.id)
+    }
+
     pub fn passenger_in_transit(&self) -> bool { self.travel.passenger.is_some() }
 
     pub fn is_player_transport_reservation(&self, reservation: u64) -> bool {
@@ -369,6 +373,7 @@ impl InitialWorld {
             self.refund_transport(amount, id)?;
             self.transport.finish(id);
             self.travel.passenger = None;
+            self.arrive_career_visit(id, false);
             self.travel.notice = format!("行程在本站停止，已退还 {amount} 生丁。现在可重新查询路线。");
             if purpose == Purpose::Workbound && self.travel.commute.as_ref().is_some_and(|commute| {
                 self.employment().is_some_and(|(job, _, _)| commute.base == job.place)
@@ -380,6 +385,7 @@ impl InitialWorld {
             self.transport.finish(id);
             self.travel.passenger = None;
             self.travel.notice = "已抵达。".into();
+            self.arrive_career_visit(id, true);
             if purpose == Purpose::Workbound && self.travel.commute.is_some() {
                 self.attend_commute();
             }
@@ -524,6 +530,7 @@ impl InitialWorld {
             person != &self.player && self.population.unit_for_person(person).is_some() && known_place(place)
         });
         if !known_place(self.last_station()) || !valid_player || !valid_named
+            || !self.specie_reservations().all(|id| reservations.insert(id))
             || !self.macro_economy.reservation_ids().all(|id| reservations.insert(id))
             || !self.validate_migrations(&mut reservations)
             || !self.transport.reservation_ids().eq(reservations)

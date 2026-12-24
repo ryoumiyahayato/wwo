@@ -63,12 +63,20 @@ pub struct StorageDay {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Warehouse {
+    #[serde(default)]
+    pub(super) cold: super::cold_chain::Plant,
     pub capacity_slots: f64,
     protection: f64,
     site_penalty: f64,
     slots_per_tonne: f64,
     pub unpaid_centimes: i64,
     pub last_day: StorageDay,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) last_close_minute: Option<i64>,
+}
+
+pub(super) fn fee_hold(center: &str) -> String {
+    format!("warehouse-operating-cash:{center}")
 }
 
 impl Warehouse {
@@ -81,12 +89,14 @@ impl Warehouse {
         // subsequent deliveries, population loss or the current inventory.
         let protection = (industry as f64 / 100.).clamp(0., 1.);
         Self {
+            cold: Default::default(),
             capacity_slots: 25. + residents as f64 * (0.04 + 0.06 * protection),
             protection,
             site_penalty: 0.,
             slots_per_tonne: 1.,
             unpaid_centimes: 0,
             last_day: StorageDay::default(),
+            last_close_minute: None,
         }
     }
 
@@ -116,7 +126,7 @@ impl Warehouse {
 
     pub(super) fn validate(&self, goods: &BTreeMap<String, CommodityState>) -> io::Result<()> {
         let day = &self.last_day;
-        if !self.capacity_slots.is_finite()
+        if !self.cold.valid() || !self.capacity_slots.is_finite()
             || self.capacity_slots < 0.
             || !(0. ..=1.).contains(&self.protection)
             || !(0. ..=1.).contains(&self.site_penalty)
@@ -124,6 +134,7 @@ impl Warehouse {
             || !day.occupied_slots.is_finite()
             || day.occupied_slots < 0.
             || day.outdoor_slots != (day.occupied_slots - self.capacity_slots).max(0.)
+            || self.last_close_minute.is_some_and(|at| at < 0 || at % MINUTES_PER_DAY != 0)
             || [self.unpaid_centimes, day.fee_centimes, day.paid_centimes]
                 .iter()
                 .any(|v| !(0..=MAX_AMOUNT).contains(v))
@@ -165,9 +176,20 @@ impl MacroEconomy {
     }
 
     pub(super) fn settle_warehouses(&mut self, minute: i64, ledger: &mut Ledger) -> io::Result<()> {
+        self.refrigerate(ledger,minute)?;
+        let mut changed = false;
         for (id, node) in &mut self.local {
+            if node.warehouse.as_ref().unwrap().last_close_minute.is_some_and(|at| minute <= at) {
+                continue;
+            }
             let occupied = occupancy(node, &self.inputs, node.warehouse.as_ref().unwrap());
+            let perishable = ["milk","meat","fish","butter","potatoes"].into_iter().filter_map(|g|{
+                Some(FreightMass(self.inputs.commodities[*self.inputs.indexes.get(g)?].unit_mass_kg).tonnes(node.goods.get(g)?.inventory))
+            }).sum::<f64>();
             let store = node.warehouse.as_mut().unwrap();
+            let cold_share=if store.cold.running_until>minute && perishable>0. {
+                (f64::from(super::cold_chain::HOLD_TONNES)/perishable).min(1.)
+            } else {0.};
             let outside = (occupied - store.capacity_slots).max(0.);
             // One centime per started hundred outdoor slot-days per node.
             let fee = (outside / 100.).ceil() as i64;
@@ -178,18 +200,18 @@ impl MacroEconomy {
                 .ok_or_else(|| invalid("warehouse fees exceed accounting range"))?;
             let market = self.markets.get_mut(&node.unit).unwrap();
             let claims = Self::producer_receipts_due(&self.producer_receipts, &node.unit);
-            let paid = due.min(market.available_cash(ledger, claims));
-            if paid > 0 {
+            let mut paid = due.min(market.available_cash(ledger, claims)).max(0);
+            if paid != 0 {
                 ledger.ensure_transport_account()?;
-                ledger.transfer(
-                    &format!("warehouse:{minute}:{id}"),
-                    &Ledger::market_account_id(&market.id),
-                    TRANSPORT_ACCOUNT,
-                    paid,
-                    minute,
-                    "service_fee",
-                    id,
-                )?;
+                paid = paid.min(ledger.room_for_receipt(TRANSPORT_ACCOUNT).unwrap_or(0));
+                if paid != 0 {
+                    // Paid outdoor custody is income for this warehouse, not
+                    // refundable freight, a credit line, or another site's earnings.
+                    let receipt = format!("warehouse:{minute}:{id}");
+                    let payer = Ledger::market_account_id(&market.id);
+                    let hold = fee_hold(id);
+                    ledger.collect_transport_operating_cash(&receipt, &payer, &hold, paid, minute, id)?;
+                }
             }
             store.unpaid_centimes = due - paid;
             let day = &mut store.last_day;
@@ -211,7 +233,9 @@ impl MacroEconomy {
                 if rate == 0. {
                     continue;
                 }
-                let shelf_loss = row.inventory * rate;
+                let shelf_rate=super::cold_chain::limits(good).map_or(rate,|(ambient,chilled)|
+                    rate*(1.-cold_share*(1.-ambient as f64/chilled as f64)));
+                let shelf_loss = row.inventory * shelf_rate;
                 #[cfg(test)]
                 l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, shelf_loss, row.inventory);
                 row.inventory -= shelf_loss;
@@ -239,8 +263,10 @@ impl MacroEconomy {
                     *store.last_day.lost_units.entry(good.clone()).or_default()+=lost;
                 }
             }
+            store.last_close_minute = Some(minute);
+            changed = true;
         }
-        self.stock_revision += 1;
+        if changed { self.stock_revision += 1; }
         Ok(())
     }
 }

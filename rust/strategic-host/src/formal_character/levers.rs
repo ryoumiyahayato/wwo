@@ -193,6 +193,10 @@ pub fn rough_bar_fraction(value: i16, exact: bool) -> f32 {
 pub struct CharacterEngineState {
     #[serde(default, skip_serializing_if = "super::career::PlayerCareer::is_empty")]
     pub career: super::career::PlayerCareer,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commission: Option<super::career_events::Commission>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field_career: Option<super::career_events::FieldCareer>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub player_tags: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -275,7 +279,7 @@ pub const EXACT_PREFERENCE_SHARED_TAGS: usize = 3;
 
 impl CharacterEngineState {
     pub fn is_empty(&self) -> bool {
-        self.career.is_empty() && self.player_tags.is_empty()
+        self.commission.is_none() && self.field_career.is_none() && self.career.is_empty() && self.player_tags.is_empty()
             && self.starter.is_none()
             && self.starter_referral_uses == 0
             && self.referral_orgs.is_empty()

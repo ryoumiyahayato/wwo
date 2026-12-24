@@ -785,6 +785,12 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(in crate::formal_bootstrap) fn registered_site_owner(&self, org:&Organization, person:&str)->bool {
+        let subscription=format!("partnership:{}",org.id);
+        org.officer.as_ref().is_some_and(|o|o.person==person && o.role==OrganizationRole::Owner)
+            && self.ledger.payment_minute(&subscription).is_none() && self.ledger.partnership(&subscription).is_none()
+    }
+
     fn organization_role(&self, org: &Organization, person: &str) -> Option<OrganizationRole> {
         self.population.unit_for_person(person)?;
         if let Some(chapter) = self.civic_chapter(&org.id) {
@@ -1312,7 +1318,8 @@ mod tests {
         }
         old_snapshot["work"].as_object_mut().unwrap().remove("referrals");
         old_snapshot["enterprises"].as_object_mut().unwrap().retain(|field, _| matches!(field.as_str(), "settled_day" | "sites"));
-        let summary = NativeSlotSummary { opening: "german_empire".into(), clock: old.clock.snapshot(), written_access: None };
+        let summary = NativeSlotSummary { opening: "german_empire".into(), clock: old.clock.snapshot(),
+            written_access: None, economic_opening: crate::formal_bootstrap::EconomicOpening::BatchX };
         let mut slot = serde_json::to_vec(&("wwo_rust_formal_world_v1", summary)).unwrap();
         slot.push(b'\n');
         serde_json::to_writer(&mut slot, &old_snapshot).unwrap();

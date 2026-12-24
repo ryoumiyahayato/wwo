@@ -4,12 +4,24 @@ use super::{
     organization_diplomacy::TradeRestrictions, InitialWorld,
 };
 use crate::{
-    diplomacy_v2::{Clause, Export, Import, Ledger, TariffClass},
+    diplomacy_v2::{Clause, ComparableRate, Export, Import, Ledger, TariffClass},
     transport::{ModeSet, TransportSegment},
 };
 use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
+
+impl InitialWorld {
+    // Ordinary commercial access makes a rail application eligible; it never
+    // grants the lease itself. Both states still sign the specified segment.
+    pub(in crate::formal_bootstrap) fn rail_concession_permitted(&self, host:&str, foreign:&str)->bool {
+        let instruments=self.opening_commercial_instruments();
+        self.diplomacy_status_bridge(instruments.as_ref()).bilateral(host,foreign).is_some_and(|r|
+            r.conflict != super::organization_diplomacy::Conflict::War
+            && !r.exporter_embargoes_importer && !r.importer_embargoes_exporter
+            && (r.mutual_trade_agreement || r.peace_mfn || r.import_terms.is_some_and(|t|t.has_commercial_clause)))
+    }
+}
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct CorridorTradeRules {
@@ -52,6 +64,46 @@ fn imperial_schedule() -> &'static ImperialSchedule {
         "../../../../data/diplomacy_v2/imperial_preferences_1900.json")).expect("invalid imperial tariff schedule"))
 }
 
+// Legal coverage is schedule-specific, not the market's inventory category.
+enum CustomsProduct {
+    Service,
+    Physical(QingScheduleClass),
+}
+
+enum QingScheduleClass {
+    Listed,
+    Unenumerated,
+    Exempt,
+    MixedOrRestricted,
+}
+
+fn customs_product(good: &str) -> Option<CustomsProduct> {
+    use QingScheduleClass::*;
+    let class = match good {
+        "electricity_service" | "freight_service" => return Some(CustomsProduct::Service),
+        // Statutes at Large 12, 1070–1078: import AND export lists, Rules I–V.
+        "coal" | "raw_cotton" | "cotton_cloth" | "wool_cloth" | "copper" | "pig_iron"
+        | "steel" | "timber" | "lumber" | "hides" | "wool" | "raw_silk" | "tea"
+        | "copper_ore" | "pulses" | "vegetable_oil" => Listed,
+        "wheat" | "rye" | "maize" | "rice" | "flour" | "soap" => Exempt,
+        // Same ordinary Rule I class for every unit; none appear in either list.
+        "coke" | "cement" | "machinery" | "crude_petroleum" | "limestone"
+        | "phosphate_guano" | "paper_pulp" => Unenumerated,
+        // These pooled SKUs do not prove exemption, a specific unit/grade, or
+        // eligibility for an unenumerated tariff. Do not silently assign one.
+        "potatoes" | "milk" | "railway_equipment" | "bread" | "meat" | "fish" | "butter"
+        | "preserved_food" | "sugar" | "salt"
+        | "coffee" | "cocoa" | "tobacco" | "oilseeds" | "livestock" | "jute"
+        | "natural_rubber" | "iron_ore" | "kerosene" | "nitrates" | "sulfur"
+        | "industrial_chemicals" | "clothing" | "leather_goods" | "candles_matches"
+        | "paper" | "glass" | "small_arms" | "ammunition" | "fine_clothing" | "silk_goods"
+        | "perfume_cosmetics" | "jewelry_watches" | "porcelain_fine_glass"
+        | "fine_wine_spirits" | "cigars" => MixedOrRestricted,
+        _ => return None,
+    };
+    Some(CustomsProduct::Physical(class))
+}
+
 #[derive(Default)]
 struct CommercialRules {
     ports: BTreeMap<String, BTreeMap<(String,String), u16>>,
@@ -60,6 +112,7 @@ struct CommercialRules {
     polity: BTreeMap<String, String>,
     pairs: BTreeMap<String, BTreeMap<String, BilateralStatus>>,
     goods_bans: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
+    ordinary_unenumerated: BTreeMap<String, BTreeMap<String, u16>>,
 }
 
 impl CommercialRules {
@@ -86,16 +139,29 @@ impl CommercialRules {
             remember(b, a);
         }
         let mut goods_bans = BTreeMap::<String, BTreeMap<String, BTreeSet<String>>>::new();
+        let mut ordinary_unenumerated = BTreeMap::<String, BTreeMap<String,u16>>::new();
         if let Some(ledger) = &instruments {
             for instrument in ledger.records().values().filter(|i| ledger.active(&i.id)) {
                 for clause in &instrument.clauses {
                     match clause {
                         Clause::Mfn { importer, origin }
                         | Clause::DutyFree { importer, origin, .. }
-                        | Clause::UnenumeratedCap { importer, origin, .. }
                         | Clause::SpecificCap { importer, origin, .. } => {
                             if let (Some(a), Some(b)) = (governments.get(origin.as_str()), governments.get(importer.as_str())) {
                                 remember(a, b);
+                            }
+                        }
+                        Clause::UnenumeratedCap { importer, origin, bp } => {
+                            if let (Some(a), Some(b)) = (governments.get(origin.as_str()), governments.get(importer.as_str())) {
+                                remember(a, b);
+                                // Only the authenticated ordinary (not port or union)
+                                // catch-all schedule supplies an actual peer quote.
+                                if importer == "qing_empire" && ledger.day() < 19020101
+                                    && matches!(instrument.id.as_str(), "qing_britain_tariff_1858" | "qing_us_tariff_1858")
+                                {
+                                    ordinary_unenumerated.entry(importer.clone()).or_default()
+                                        .entry((*a).into()).and_modify(|v| *v = (*v).min(*bp)).or_insert(*bp);
+                                }
                             }
                         }
                         Clause::CustomsUnion { a, b } => {
@@ -136,7 +202,7 @@ impl CommercialRules {
                     .and_modify(|previous| *previous = (*previous).min(cap)).or_insert(cap);
             }
         }
-        Self { instruments, polity, pairs, goods_bans, preference, ports }
+        Self { instruments, polity, pairs, goods_bans, ordinary_unenumerated, preference, ports }
     }
 
     fn banned(&self, exporter: &str, importer: &str, good: &str) -> bool {
@@ -144,36 +210,62 @@ impl CommercialRules {
             .is_some_and(|goods| goods.contains(good))
     }
 
-    fn ordinary_mfn_rate(&self, _importer: &str, ordinary_bp: u16) -> u16 { ordinary_bp }
+    fn ordinary_comparisons<'a>(&'a self, importer: &'a str, exporter: &str, importer_polity: &'a str,
+        exporter_polity: &str, good: &'a str, class: TariffClass, base: u16, day: u32,
+    ) -> Vec<ComparableRate<'a>> {
+        if class != TariffClass::UnenumeratedTaxable { return Vec::new(); }
+        self.ordinary_unenumerated.get(importer_polity).into_iter().flatten()
+            .filter_map(|(peer, cap)| {
+                if peer == exporter || self.banned(peer, importer, good) { return None; }
+                let status = self.pairs.get(peer)?.get(importer)?;
+                if status.conflict == super::organization_diplomacy::Conflict::War
+                    || status.exporter_embargoes_importer || status.importer_embargoes_exporter {
+                    return None;
+                }
+                let origin = self.polity.get(peer)?;
+                (origin != importer_polity && origin != exporter_polity).then_some(ComparableRate {
+                    as_of: day, importer: importer_polity, origin, good, ordinary_like_goods: true, bp: base.min(*cap),
+                })
+            }).collect()
+    }
 
     fn rate(&self, importer: &str, exporter: &str, good: Option<&str>, base: u16) -> u16 {
         if base == 0 { return 0; }
         let Some(status) = self.pairs.get(exporter).and_then(|row| row.get(importer)) else { return base; };
-        // A peace MFN grant is an entitlement against the existing ordinary
-        // schedule; that schedule currently has exactly one unconditional rate
-        // per importing polity, so the ordinary comparator is the quoted base.
-        // Keep this floor independent of source-polity mappings (successor states
-        // can sign a live treaty) and still evaluate stricter historical rights.
-        let standard = if status.peace_mfn { base.min(self.ordinary_mfn_rate(importer, base)) } else { base };
-        let (Some(ledger), Some(importer), Some(origin)) =
-            (&self.instruments, self.polity.get(importer), self.polity.get(exporter)) else { return standard; };
-        // The formal finance book has one unconditional ordinary import rate
-        // per importer. It is also the ordinary MFN comparison rate. Never
-        // substitute a third country's own rate, a duty-free concession, or a
-        // customs union preference for an ordinary like-good comparison.
-        if !status.import_terms.is_some_and(|terms| terms.has_commercial_clause) {
-            return base;
-        }
+        let (Some(ledger), Some(importer_polity), Some(origin)) =
+            (&self.instruments, self.polity.get(importer), self.polity.get(exporter)) else { return base; };
+        let Some(terms) = status.import_terms.filter(|terms| terms.has_commercial_clause) else { return base; };
+        let good = good.unwrap_or_default();
+        let subject_to_1858_schedule = importer_polity == "qing_empire" && ledger.day() < 19020101;
+        let class = match customs_product(good) {
+            Some(CustomsProduct::Physical(_))
+                if importer_polity == "ottoman_empire" && matches!(good, "flour" | "sugar") =>
+                    TariffClass::ScheduleListed,
+            Some(CustomsProduct::Physical(QingScheduleClass::Listed)) if subject_to_1858_schedule =>
+                TariffClass::ScheduleListed,
+            Some(CustomsProduct::Physical(QingScheduleClass::Unenumerated)) if subject_to_1858_schedule =>
+                TariffClass::UnenumeratedTaxable,
+            Some(CustomsProduct::Physical(QingScheduleClass::Exempt))
+                if subject_to_1858_schedule && self.ordinary_unenumerated.get(importer_polity)
+                    .is_some_and(|rates| rates.contains_key(exporter)) => TariffClass::DutyFree,
+            _ => TariffClass::Unknown,
+        };
+        let comparisons = if terms.most_favoured_nation {
+            self.ordinary_comparisons(importer, exporter, importer_polity, origin, good, class, base, ledger.day())
+        } else { Vec::new() };
+        // A newer host peace agreement can grant MFN even if it has no archival
+        // instrument. Apply the very same ordinary peer quotes in that case.
+        let standard = if status.peace_mfn { comparisons.iter().fold(base, |v, peer| v.min(peer.bp)) } else { base };
         ledger.tariff(&Import {
-            importer, origin, good: good.unwrap_or_default(),
-            // A listed inventory item does not prove a treaty classification or
-            // grade. Don't apply an unenumerated/specific cap to unknown goods.
-            class: TariffClass::Unknown,
-            // Market origin is goods already available for circulation there.
-            // The V2 ledger still requires an active union between both parties.
-            free_circulation: true, grade: None, base_bp: Some(standard), comparisons: &[],
+            importer: importer_polity, origin, good, class,
+            // The official freight invoice contains fungible SKU, never a
+            // grain/refining-grade declaration. Classifying a SKU is not proof
+            // of a wheat/other flour or raw/refined sugar grade.
+            grade: None, base_bp: Some(standard), comparisons: &comparisons,
+            free_circulation: true,
         }).ad_valorem_bp.unwrap_or(standard)
     }
+
 }
 
 #[derive(Default)]
@@ -227,6 +319,9 @@ impl BilateralTradeRules {
     pub(super) fn treaty_duty_schedule(&self, source: &CustomsEndpoint, destination: &CustomsEndpoint,
         domestic: bool, good: Option<&str>,
     ) -> Option<TreatyDutySchedule> {
+        if matches!(good.and_then(customs_product), Some(CustomsProduct::Service)) {
+            return destination.treaty_schedule(source, domestic, |_, _, _| 0);
+        }
         if self.commercial.pairs.is_empty() && self.commercial.preference.is_none() && self.commercial.ports.is_empty() { return None; }
         let qualified = good.and_then(|id| imperial_schedule().goods.iter().position(|g| g == id))
             .is_some_and(|index| source.local_fabrics[index]);

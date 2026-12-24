@@ -11,12 +11,29 @@ pub struct DailyHouseholdUse {
     pub actual_consumption: f64,
     /// No denominator means no satisfaction observation, rather than full satisfaction.
     pub fulfillment_bp: Option<u16>,
+    /// Only for the whole observed market scope; never a per-person attribution.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub food_receipt: Option<FoodReceipt>,
+}
+
+#[derive(Clone, Copy, Default, Serialize)]
+pub struct FoodReceipt {
+    /// Checkout quantities for immediate use, excluding purchases into storage.
+    /// Arrays use the same five-wallet order as SettledHouseholdGoods.
+    pub retail_by_wallet: [f64; 5],
+    pub pantry_withdrawn_by_wallet: [f64; 5],
+    pub smallholder_own_harvest_eaten: f64,
+    /// Issued against meals; no recipient wallet or individual eater was recorded.
+    pub public_issued_without_wallet: f64,
 }
 
 #[derive(Serialize)]
 pub struct SettledHouseholdGoods {
     pub hour: i64,
     pub markets: usize,
+    /// Services offered by funded public works, not a household cash receipt or proof of ridership.
+    pub municipal_water_litres: u64,
+    pub municipal_tram_places: u64,
     /// Includes substitutes not necessarily present in the regional basket.
     pub all: BTreeMap<String, DailyHouseholdUse>,
     /// Sparse by attribution, not by sales: a genuine zero sale remains visible.
@@ -28,7 +45,7 @@ pub struct SettledHouseholdGoods {
 
 fn usage([demand, used]: [f64; 2]) -> DailyHouseholdUse {
     DailyHouseholdUse {
-        daily_demand: demand, actual_consumption: used,
+        daily_demand: demand, actual_consumption: used, food_receipt: None,
         fulfillment_bp: (demand > 0.).then(|| ((used / demand).clamp(0., 1.) * 10_000.).round() as u16),
     }
 }
@@ -44,6 +61,10 @@ fn read_rows(rows: &mut [HouseholdNeed], goods: &BTreeMap<String, DailyHousehold
 impl SettledHouseholdGoods {
     pub(super) fn apply(&self, needs: &mut HouseholdNeeds) {
         needs.last_checkout_hour = Some(self.hour);
+        needs.municipal_supply = Some(super::MunicipalSupply {
+            piped_water_litres: self.municipal_water_litres,
+            tram_places: self.municipal_tram_places,
+        });
         read_rows(&mut needs.needs, &self.all);
         read_rows(&mut needs.unclassified_needs, &self.wallets[4]);
         for class in &mut needs.by_class {
@@ -74,6 +95,11 @@ impl InitialWorld {
         let centers = self.population_receipt_centers(scope)?;
         let markets = centers.len();
         let mut totals = BTreeMap::<&str, ([f64; 2], Option<[[f64; 2]; 5]>)>::new();
+        // A missing source record in a participating legacy checkout makes
+        // its full-scope breakdown unavailable, not a documented zero.
+        let mut food = BTreeMap::<&str, FoodReceipt>::new();
+        let mut missing_food = std::collections::BTreeSet::<&str>::new();
+        let (mut water, mut tram) = (0_u64, 0_u64);
         for center in centers {
             let node = macro_book.local.get(center)?;
             // Historical-opening numbers on an unvisited/newly migrated market
@@ -81,10 +107,25 @@ impl InitialWorld {
             if !node.class_accounts.as_ref().is_some_and(|accounts| accounts[0].basic_cost_centimes.is_some()) {
                 return None;
             }
+            let [litres, _, seats, _, _] = node.active_town_service(hour / 24);
+            water += litres;
+            tram += seats;
             for (id, row) in &node.goods {
                 let (total, wallets) = totals.entry(id).or_insert(([0.; 2], Some([[0.; 2]; 5])));
                 total[0] += row.demanded;
                 total[1] += row.consumed;
+                let record = node.class_checkout.as_ref().and_then(|book| book.get(id));
+                if let Some(s) = record.and_then(|record| record.food_sources.as_ref()) {
+                    let sum = food.entry(id).or_default();
+                    for c in 0..5 {
+                        sum.retail_by_wallet[c] += s.paid_milli[c] as f64 / 1000.;
+                        sum.pantry_withdrawn_by_wallet[c] += s.pantry[c];
+                    }
+                    sum.smallholder_own_harvest_eaten += s.own_harvest;
+                    sum.public_issued_without_wallet += s.public_issue;
+                } else if row.consumed > 0. {
+                    missing_food.insert(id);
+                }
                 if let Some(acc) = wallets {
                     match node.class_checkout.as_ref().map(|book| book.get(id)) {
                         None => *wallets = None,
@@ -100,9 +141,11 @@ impl InitialWorld {
                 }
             }
         }
-        let mut out = SettledHouseholdGoods { hour, markets, all: BTreeMap::new(), wallets: Default::default() };
+        let mut out = SettledHouseholdGoods { hour, markets, municipal_water_litres: water, municipal_tram_places: tram, all: BTreeMap::new(), wallets: Default::default() };
         for (id, (total, by_wallet)) in totals {
-            out.all.insert(id.to_owned(), usage(total));
+            let mut whole = usage(total);
+            if !missing_food.contains(id) { whole.food_receipt = food.remove(id); }
+            out.all.insert(id.to_owned(), whole);
             if let Some(rows) = by_wallet {
                 for (wallet, values) in out.wallets.iter_mut().zip(rows) {
                     wallet.insert(id.to_owned(), usage(values));

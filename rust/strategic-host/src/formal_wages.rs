@@ -35,8 +35,15 @@ impl Claim {
     }
 }
 
+/// Retired estate loss, by legal employer and worker (always the native denomination).
+pub(crate) type WageLossOpening = BTreeMap<String, BTreeMap<String, i128>>;
+
 pub struct WageClaims {
     claims: BTreeMap<String, Claim>,
+    // Open work alone can draw money. Completed work in the ledger window
+    // or under an active estate stays addressable as evidence, not as debt.
+    evidence: BTreeMap<String, Claim>,
+    loss_opening: WageLossOpening,
     through: GameClock,
 }
 
@@ -54,7 +61,7 @@ pub struct CompletedFirmWork<'a> {
 
 impl WageClaims {
     pub(crate) fn initialize() -> Self {
-        Self { claims: BTreeMap::new(), through: GameClock::default() }
+        Self { claims: BTreeMap::new(), evidence: BTreeMap::new(), loss_opening: BTreeMap::new(), through: GameClock::default() }
     }
 
     pub(crate) fn record_shift(
@@ -66,7 +73,9 @@ impl WageClaims {
         if day <= self.through.current_day() {
             return Err(invalid("completed work was already recorded"));
         }
-        self.claims.entry(id).or_insert_with(|| Claim {
+        if self.evidence.contains_key(&id) { return Ok(()); }
+        let claims = if job.hours * job.wage_per_hour == 0 { &mut self.evidence } else { &mut self.claims };
+        claims.entry(id).or_insert_with(|| Claim {
             worker: worker.into(), job: job.id.clone(), employer: job.employer.clone(), denomination: CURRENCY.into(),
             work_day: day, due_day: day + job.wage_delay, hours: job.hours, amount: job.hours * job.wage_per_hour,
             paid: 0, written_off: 0, rolled_to_army: false, from: from.account_id.into(), to: to.account_id.into(),
@@ -80,25 +89,65 @@ impl WageClaims {
     }
 
     pub(crate) fn settle_insolvent_work(&mut self, id: &str, paid: i64) {
-        let c = self.claims.get_mut(id).expect("filed work");
+        let mut c = self.claims.remove(id).or_else(|| self.evidence.remove(id)).expect("filed work");
+        // While the estate is open a late cash award can reverse a write-off.
         c.paid += paid;
         c.written_off = c.amount - c.paid;
+        self.evidence.insert(id.to_owned(), c);
     }
 
+    #[cfg(test)]
     pub(crate) fn wage_losses(&self) -> impl Iterator<Item=(&str,i64)> {
-        self.claims.iter().filter(|(_,c)| c.written_off > 0).map(|(id,c)| (id.as_str(),c.written_off))
+        self.all().filter(|(_,c)| c.written_off > 0).map(|(id,c)| (id.as_str(),c.written_off))
     }
 
-    pub(crate) fn claims(&self) -> &BTreeMap<String, Claim> { &self.claims }
+    fn all(&self) -> impl Iterator<Item=(&String,&Claim)> { self.claims.iter().chain(&self.evidence) }
+
+    pub(crate) fn claims(&self) -> &BTreeMap<String,Claim> { &self.claims }
+    pub(crate) fn evidence(&self) -> &BTreeMap<String,Claim> { &self.evidence }
+    pub(crate) fn loss_opening(&self) -> &WageLossOpening { &self.loss_opening }
+
+    pub(crate) fn validate_estate_losses(&self, current: &BTreeMap<&str,(&str,&str,i64)>,
+        archived: &WageLossOpening) -> io::Result<()> {
+        let bad = || invalid("estate and payroll wage losses differ");
+        let mut left = current.clone();
+        for (id,claim) in self.all().filter(|(_,c)| c.written_off != 0) {
+            if left.remove(id.as_str()) != Some((claim.employer.as_str(),claim.worker.as_str(),claim.written_off)) {
+                return Err(bad());
+            }
+        }
+        // Closed claims no longer individually referenced by a journal entry
+        // match the independently validated estate side by creditor and payer.
+        let mut totals=archived.clone();
+        for (_, (firm,worker,n)) in left {
+            let v=totals.entry(firm.to_owned()).or_default().entry(worker.to_owned()).or_default();
+            *v=v.checked_add(i128::from(n)).ok_or_else(bad)?;
+        }
+        if totals != self.loss_opening { return Err(bad()); }
+        Ok(())
+    }
 
     pub(crate) fn close_history(&mut self, cutoff: i64, days: &std::collections::BTreeSet<i64>,
-        live: &mut crate::formal_ledger::Retention) {
-        self.claims.retain(|id, c| {
-            if (!c.rolled_to_army && c.paid < c.amount) || c.due_day * MINUTES_PER_DAY >= cutoff || days.contains(&c.work_day) {
+        live: &mut crate::formal_ledger::Retention) -> io::Result<()> {
+        live.references.extend(self.claims.keys().cloned());
+        self.evidence.retain(|id,c| {
+            if c.due_day * MINUTES_PER_DAY >= cutoff || days.contains(&c.work_day) {
                 live.references.insert(id.clone());
             }
-            live.references.contains(id)
+            if live.references.contains(id) { return true; }
+            if c.written_off > 0 {
+                let v=self.loss_opening.entry(c.employer.clone()).or_default().entry(c.worker.clone()).or_default();
+                // Each person has at most one completed work per legal day and
+                // both day and amount fit i64, hence the lifetime sum fits i128.
+                *v+=i128::from(c.written_off);
+            }
+            false
         });
+        Ok(())
+    }
+
+    fn split_settled(&mut self) {
+        self.evidence.extend(self.claims.extract_if(.., |_, c| c.remaining() == 0));
     }
 
     pub(crate) fn unpaid_for(&self, account: &str) -> u64 {
@@ -141,6 +190,7 @@ impl WageClaims {
         // Partial historical payments must retain the original claim until
         // ledger finality can retire the receipt and its proof together.
         self.claims.retain(|_,c| !c.rolled_to_army || c.paid != 0);
+        self.split_settled();
         Ok(balances)
     }
 
@@ -152,7 +202,7 @@ impl WageClaims {
     /// Real, fully settled contracts used to observe local occupational rates.
     pub(crate) fn recent_paid_jobs(&self, day: i64) -> BTreeMap<&str, (i128, i128)> {
         let mut result = BTreeMap::new();
-        for claim in self.claims.values().filter(|c| c.work_day > day - 7
+        for claim in self.all().map(|(_,c)| c).filter(|c| c.work_day > day - 7
             && c.work_day <= day && c.paid == c.amount && c.paid > 0)
         {
             let row = result.entry(claim.job.as_str()).or_insert((0_i128, 0_i128));
@@ -166,7 +216,9 @@ impl WageClaims {
         &'a self, firm: &str, day: i64,
     ) -> Vec<CompletedFirmWork<'a>> {
         let prefix = format!("work:{day}:");
-        self.claims.range(prefix.clone()..).take_while(|(id, _)| id.starts_with(&prefix))
+        let active = self.claims.range(prefix.clone()..).take_while(|(id, _)| id.starts_with(&prefix));
+        let closed = self.evidence.range(prefix.clone()..).take_while(|(id, _)| id.starts_with(&prefix));
+        let mut work: Vec<_> = active.chain(closed)
             // Management hours cannot fulfill a customer counter order.
             .filter(|(_, claim)| claim.employer == firm && claim.work_day == day && !claim.job.starts_with("manager:"))
             .map(|(id, claim)| CompletedFirmWork {
@@ -178,15 +230,26 @@ impl WageClaims {
                 accrued_wages: claim.amount,
                 paid_wages: claim.paid,
                 unpaid_wages: claim.remaining(),
-            }).collect()
+            }).collect();
+        work.sort_unstable_by_key(|r|r.work_id);
+        work
     }
 
     pub(crate) fn restore_shifts(
-        claims: BTreeMap<String, Claim>, opening: &crate::formal_work::WorkOpening, ledger: &Ledger, clock: GameClock,
+        mut claims: BTreeMap<String, Claim>, evidence: BTreeMap<String, Claim>, loss_opening: WageLossOpening, opening: &crate::formal_work::WorkOpening, ledger: &Ledger, clock: GameClock,
         named_actor: impl Fn(&str) -> bool,
         military: &BTreeMap<String, crate::formal_bootstrap::army::StrategicArmy>,
     ) -> io::Result<Self> {
         use crate::formal_work::Job;
+        if loss_opening.iter().any(|(firm, workers)| ledger.default_account(firm).is_none() || workers.is_empty()
+            || workers.iter().any(|(worker,n)| ledger.default_account(worker).is_none() || *n <= 0))
+        { return Err(invalid("invalid retired payroll loss")); }
+        for (id,c) in evidence {
+            // Validate the amount ranges before computing the signed remainder.
+            if c.paid < 0 || c.written_off < 0
+                || (!c.rolled_to_army && c.paid.checked_add(c.written_off) != Some(c.amount))
+                || claims.insert(id,c).is_some() { return Err(invalid("invalid closed wage evidence")); }
+        }
         let mut worker_days = std::collections::BTreeSet::new();
         let mut cohort_days = std::collections::BTreeSet::new();
         for (id, claim) in &claims {
@@ -232,7 +295,9 @@ impl WageClaims {
         ledger.validate_wage_history(claims.iter().map(|(id, claim)| (
             id.as_str(), claim.from.as_str(), claim.to.as_str(), claim.due_day * MINUTES_PER_DAY, claim.paid,
         )), clock.snapshot().total_minutes)?;
-        Ok(Self { claims, through: clock })
+        let mut book=Self {claims, evidence: BTreeMap::new(), loss_opening, through: clock};
+        book.split_settled();
+        Ok(book)
     }
 
     pub(crate) fn restore(native: &Value, ledger: &Ledger, clock: GameClock) -> io::Result<Self> {
@@ -333,7 +398,9 @@ impl WageClaims {
         ledger.validate_wage_history(claims.iter().map(|(id, claim)| (
             id.as_str(), claim.from.as_str(), claim.to.as_str(), claim.due_day * MINUTES_PER_DAY, claim.paid,
         )), clock.snapshot().total_minutes)?;
-        Ok(Self { claims, through: clock })
+        let mut book=Self {claims,evidence:BTreeMap::new(),loss_opening:BTreeMap::new(),through:clock};
+        book.split_settled();
+        Ok(book)
     }
 
     pub fn open_count(&self) -> usize {
@@ -341,7 +408,7 @@ impl WageClaims {
     }
 
     pub fn snapshot(&self) -> Value {
-        typed_map(self.claims.iter().map(|(id, claim)| (id, typed_map([
+        typed_map(self.all().collect::<BTreeMap<_,_>>().into_iter().map(|(id, claim)| (id, typed_map([
             ("id", json!(id)), ("worker", json!(claim.worker)), ("employer", json!(claim.employer)),
             ("hours", typed_int(claim.hours)), ("amount", typed_int(claim.amount)),
             ("remaining", typed_int(claim.remaining())), ("work_day", typed_int(claim.work_day)),
@@ -377,6 +444,7 @@ impl WageClaims {
                 payments += 1;
             }
         }
+        self.split_settled();
         self.through = clock;
         Ok(payments)
     }

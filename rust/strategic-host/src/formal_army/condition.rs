@@ -152,7 +152,9 @@ impl StrategicArmy {
         let equipment = u64::from(self.ordnance.equipment_bp);
         let ammunition = u64::from(self.ordnance.ammunition_bp);
         let maintenance = u64::from(self.ordnance.maintenance_bp);
-        cohesion * (1_000 + 9 * equipment.min(ammunition).min(maintenance) / 10) / 10_000
+        let fed=self.ordnance.rations.as_ref().map_or(FULL as u64, |r|
+            (u128::from(FULL)*r.issued_milli() as u128 / r.required_milli.max(1) as u128) as u64);
+        (cohesion * (1_000 + 9 * equipment.min(ammunition).min(maintenance) / 10) / 10_000).min(fed)
     }
 }
 
@@ -214,11 +216,15 @@ impl InitialWorld {
         let state = &mut army.condition;
         // Scenario balance: recover five cohesion points per supplied day. Field hospitals
         // return a tenth of patients per day, scaled by the owner's medical technology.
-        if supplied {
+        let ration_bp=army.ordnance.rations.as_ref().map_or(FULL, |r|
+            (u128::from(FULL)*r.issued_milli() as u128 / r.required_milli.max(1) as u128) as u16);
+        if supplied && ration_bp>0 {
             army.supply = ArmySupply::Connected;
             state.shortage_days = state.shortage_days.saturating_sub(1);
-            state.organization_bp = (u64::from(state.organization_bp) + 500 + communications / 20)
-                .min(u64::from(FULL)) as u16;
+            let supported=u64::from(ration_bp);
+            let gain=(500+communications/20)*supported/u64::from(FULL);
+            let loss=250*(u64::from(FULL)-supported)/u64::from(FULL);
+            state.organization_bp=(u64::from(state.organization_bp)+gain).saturating_sub(loss).min(u64::from(FULL)) as u16;
             army.morale = army.morale.saturating_add(3).min(100);
             if !engaged && state.wounded > 0 {
                 let rate = (1_000 + medical / 10).min(u64::from(FULL));

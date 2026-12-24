@@ -38,16 +38,20 @@ use crate::formal_bootstrap::market_party::OrgId;
 
 const CIVIC_FUND_ROLE: &str = "organization_fund";
 
-fn payment_batch_limit(id: &str) -> usize {
+fn payment_batch_limit(id: &str, account_count: usize) -> usize {
     // Each beneficiary owns at least one of the estate's 10,000 basis points.
     if id.starts_with("estate_equity:") { 10_000 }
     // A day's funded coupons must commit together, regardless of loan count.
     else if id.starts_with("private_credit:service:") { usize::MAX }
+    // The market's close has one debit source and one leg per distinct
+    // treasury or military fund; its maximum is derived from actual accounts.
+    else if id.starts_with("domestic-levy-close:") { account_count.saturating_sub(1) }
     else { 512 }
 }
 
 fn valid_batch_kind(id: &str, kind: &str) -> bool {
     if id.starts_with("arrival-duty:") { kind == "import_duty" }
+    else if id.starts_with("domestic-levy-close:") { kind == "market_levy" }
     else if id.starts_with("estate_equity:") { kind == "estate_equity_return" }
     else if id.starts_with("private_credit:service:estate:") {
         matches!(kind, "loan_repayment" | "private_loan_interest" | "goods" | "wage" | "market_levy")
@@ -407,6 +411,26 @@ impl Ledger {
             return Err(invalid("invalid commercial bank organization"));
         }
         self.open_special_org_account(&org, "commercial_bank")
+    }
+
+    /// A new institution cannot leave an empty licence behind if its subscriber
+    /// cannot settle. The reserve is booked only against this same cash receipt.
+    pub(crate) fn open_subscribed_bank(&mut self, organization: &str, payment: &str, payer: &str,
+        capital: i64, reserve: i64, minute: i64) -> io::Result<String> {
+        let hold = format!("private_credit:reserve:{organization}");
+        if !(1..=capital).contains(&reserve) || self.regional.as_ref().is_some_and(|r| r.reservations.contains_key(&hold)) {
+            return Err(invalid("invalid opening reserve for a subscribed bank"));
+        }
+        let had_regional = self.regional.is_some();
+        let account = self.open_private_bank(organization)?;
+        if let Err(error) = self.transfer(payment, payer, &account, capital, minute, "bank_capital", organization) {
+            self.remove_account(&account);
+            if !had_regional { self.regional = None; }
+            return Err(error);
+        }
+        self.reserve_checked(&hold, &account, reserve)
+            .expect("new bank account and fresh reserve key are funded by the posted subscription");
+        Ok(account)
     }
 
     pub(crate) fn is_corridor_bank(&self,id:&str)->bool {self.accounts.get(id).is_some_and(|a|a.role=="commercial_bank")}
@@ -1117,6 +1141,32 @@ impl Ledger {
         self.regional.as_ref().and_then(|r|r.reservations.get(id)).map_or(amount==0,|h|h.account_id==account && h.amount==amount)
     }
 
+    pub(crate) fn public_transport_operating_cash(&self, hold: &str) -> i64 {
+        self.regional.as_ref().and_then(|r| r.reservations.get(hold))
+            .filter(|h| h.account_id == TRANSPORT_ACCOUNT).map_or(0, |h| h.amount)
+    }
+
+    /// Collect proven operating income into the existing transport account,
+    /// then earmark just that posting. Freight refunds cannot draw this hold.
+    pub(crate) fn collect_transport_operating_cash(&mut self, receipt: &str, payer: &str,
+        hold: &str, amount: i64, minute: i64, reference: &str,
+    ) -> io::Result<()> {
+        if protected_payment(hold) || hold.is_empty() || payer == TRANSPORT_ACCOUNT
+            || self.regional.as_ref().is_none_or(|r|
+                r.reservations.get(hold).is_some_and(|h| h.account_id != TRANSPORT_ACCOUNT))
+            || self.transaction_indexes.contains_key(receipt)
+        {
+            return Err(invalid("invalid or repeated transport operating receipt"));
+        }
+        self.transfer(receipt, payer, TRANSPORT_ACCOUNT, amount, minute, "service_fee", reference)?;
+        // The new cash has already passed the receipt-cap, account and
+        // currency validations. Booking this exact credit cannot consume
+        // a pre-existing free centime or touch a different hold.
+        self.add_corridor_security(hold, TRANSPORT_ACCOUNT, amount)
+            .expect("new transport operating proceeds fund the new hold");
+        Ok(())
+    }
+
     pub(crate) fn can_refresh_reserve(&self, id: &str, account: &str) -> bool {
         let (Some(regional), Some(row)) = (&self.regional, self.accounts.get(account)) else { return false };
         match regional.reservations.get(id) {
@@ -1186,7 +1236,7 @@ impl Ledger {
     ) -> io::Result<()> {
         let regional = self.regional.as_ref().ok_or_else(|| invalid("regional ledger support is unavailable"))?;
         if id.is_empty() || self.carry.as_ref().is_some_and(|c| minute < c.cutoff)
-            || self.retired_order(id) || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id)
+            || self.retired_order(id) || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id, self.accounts.len())
             || legs.iter().any(|leg| !valid_batch_kind(id, leg.kind))
             || (legs.is_empty() && !releases.is_empty()) || !(self.last_minute..=MAX_AMOUNT).contains(&minute)
         {
@@ -1407,7 +1457,7 @@ impl Ledger {
             }).collect::<io::Result<Vec<_>>>()?;
             let releases = map(field(row, "releases")?)?;
             let minute = amount(field(row, "minute")?)?;
-            if row.len() != 3 || ids.len() > payment_batch_limit(id) || ids.is_empty() && !releases.is_empty() {
+            if row.len() != 3 || ids.len() > payment_batch_limit(id, ledger.accounts.len()) || ids.is_empty() && !releases.is_empty() {
                 return Err(invalid("invalid ledger batch fields"));
             }
             for release in releases {
@@ -1698,7 +1748,7 @@ impl<'a> Receipt<'a> {
 
 fn valid_kind(kind: &str, regional: bool) -> bool {
     matches!(kind, "inheritance" | "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale")
-        || regional && matches!(kind, "marine_premium" | "marine_claim" | "producer_receipts" | "cohort_migration" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
+        || regional && matches!(kind, "marine_premium" | "marine_claim" | "insurance_contribution" | "social_benefit" | "producer_receipts" | "cohort_migration" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
             | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "imperial_remittance" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"
             | "crisis_relief" | "crisis_enforcement" | "crisis_charter" | "production_subsidy"

@@ -249,3 +249,40 @@ impl MacroEconomy {
         self.local.get(center)?.civic_upkeep.get(government)
     }
 }
+
+/// One installed district network per utility. No orders, payment history or daily series
+/// are retained here; the canonical ledger owns the actual transfers.
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct TownWorks {
+    pub(crate) stage: [u8; 4],
+    pub(crate) blocks: [u8; 4],
+    pub(crate) last_review: Option<i64>,
+    pub(crate) service_day: Option<i64>,
+    pub(crate) served: [u32; 4],
+    // Election of a coal-gas retort or an isolated steam-electric lighting plant
+    // is made when construction starts. Either must actually purchase its fuel.
+    pub(crate) electric_lamps: bool,
+}
+
+impl TownWorks {
+    pub(crate) const STAGES: [u8; 4] = [3, 4, 4, 2];
+    pub(crate) fn valid(&self, day: i64) -> bool {
+        self.last_review.is_some_and(|d| (1..=day).contains(&d))
+            && self.service_day.is_none_or(|d| Some(d) == self.last_review)
+            && (!self.electric_lamps || self.stage[3] > 0)
+            && self.stage.iter().any(|&stage| stage > 0)
+            && (0..4).all(|i| self.stage[i] <= Self::STAGES[i]
+                && self.blocks[i] <= 16 && (self.blocks[i] == 0) == (self.stage[i] == 0)
+                && self.served[i] <= u32::from(self.blocks[i]) * 500
+                && (self.served[i] == 0 || self.service_day.is_some() && self.stage[i] == Self::STAGES[i]))
+    }
+
+    /// Daily provision [litres drawn, sewer residents, available tram places, lit lamps].
+    /// A missing renewal expires even if the district is no longer reviewed.
+    pub(crate) fn deliveries(&self, day: i64) -> [u64; 4] {
+        if !self.service_day.is_some_and(|d| (0..28).contains(&(day-d))) { return [0; 4]; }
+        let [water, sewer, tram, light] = self.served.map(u64::from);
+        [water * 14, sewer, tram, light]
+    }
+}

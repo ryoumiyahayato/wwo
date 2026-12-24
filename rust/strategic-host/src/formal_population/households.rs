@@ -51,11 +51,20 @@ pub struct ClassNeeds {
     pub needs: Vec<HouseholdNeed>,
 }
 
+#[derive(Clone, Copy, Serialize)]
+pub struct MunicipalSupply {
+    pub piped_water_litres: u64,
+    pub tram_places: u64,
+}
+
 #[derive(Serialize)]
 pub struct HouseholdNeeds {
     pub residents: u64,
     /// Common observation stamp for the per-good receipts. No extrapolation from day zero.
     pub last_checkout_hour: Option<i64>,
+    /// Public infrastructure supply; never counted as private purchases or actual tram ridership.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub municipal_supply: Option<MunicipalSupply>,
     pub needs: Vec<HouseholdNeed>,
     pub by_class: Vec<ClassNeeds>,
     pub unclassified_residents: u64,
@@ -222,7 +231,7 @@ impl Population {
             need.quantity = total_quantity;
         }
         HouseholdNeeds {
-            residents: total, last_checkout_hour: None, needs, by_class, unclassified_residents, unclassified_needs,
+            residents: total, last_checkout_hour: None, municipal_supply: None, needs, by_class, unclassified_residents, unclassified_needs,
             age_unclassified_residents: total.saturating_sub(segments.values().map(Residents::age_known).sum::<f64>().round() as u64),
             basis: "地区家庭需求",
             staples: &[
