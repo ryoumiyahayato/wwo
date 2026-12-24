@@ -260,6 +260,8 @@ fn groups_for(social: Option<&SocialDistribution<'_>>, dimension: &str, total: u
 }
 
 struct Need {
+    category: population_views::NeedCategory,
+    mean_centimes: Option<f64>,
     label: String,
     service: Option<Words>,
     unit: String,
@@ -272,14 +274,28 @@ struct Need {
 #[derive(Default)]
 struct Needs {
     checkout_hour: Option<i64>,
+    quote_minute: Option<i64>,
     rows: Vec<Need>,
     classes: Vec<Group>,
     by_class: BTreeMap<String, Vec<Need>>,
 }
 
 impl Needs {
-    fn from_report(needs: &HouseholdNeeds, market: &MacroEconomy) -> Self {
+    fn from_report(needs: &HouseholdNeeds, market: &MacroEconomy, quote_minute: Option<i64>) -> Self {
+        // Use only published domestic quotes in this same population read.
+        // Compute once per commodity, shared by every class, never on hover.
+        let markets = market.markets();
+        let means: BTreeMap<_, _> = needs.needs.iter().filter_map(|row| {
+            let id = row.commodity_id?;
+            let (sum, count) = markets.values()
+                .filter_map(|m| m.commodities.get(id))
+                .filter(|row| row.price_centimes > 0)
+                .fold((0., 0usize), |(sum, count), row| (sum + row.price_centimes as f64, count + 1));
+            (count > 0).then(|| (id, sum / count as f64))
+        }).collect();
         let build = |rows: &[HouseholdNeed]| rows.iter().map(|row| Need {
+            category: population_views::NeedCategory::for_item(row.id),
+            mean_centimes: row.commodity_id.and_then(|id| means.get(id).copied()),
             label: row.commodity_id.and_then(|id| market.commodity_info(id))
                 .map_or(row.id, |(name, _, _)| name).into(),
             service: match row.id {
@@ -314,7 +330,7 @@ impl Needs {
             classes.push(Group { name: name.into(), count: needs.unclassified_residents, unknown: false });
             by_class.insert(name.into(), build(&needs.unclassified_needs));
         }
-        Self { rows: build(&needs.needs), classes, by_class, checkout_hour: needs.last_checkout_hour }
+        Self { rows: build(&needs.needs), classes, by_class, checkout_hour: needs.last_checkout_hour, quote_minute }
     }
 }
 
@@ -701,6 +717,8 @@ pub struct Panel {
     details_open: bool,
     dimension: usize,
     class: usize,
+    need_category: population_views::NeedCategory,
+    need_order: population_views::NeedOrder,
     mobility_open: bool,
     failed: bool,
     max_scroll: Cell<usize>,
@@ -717,7 +735,8 @@ impl Default for Panel {
             structure: Arc::default(), needs: Arc::default(), days: Arc::default(),
             chart_cursor: None, ui_press: None, details_open: false,
             dimension: DIMENSIONS.iter().position(|&(key, _)| key == "class").unwrap_or(0),
-            class: 0, mobility_open: false, failed: false, max_scroll: Cell::new(0),
+            class: 0, need_category: Default::default(), need_order: Default::default(),
+            mobility_open: false, failed: false, max_scroll: Cell::new(0),
             market: MarketMonitor::default(),
         }
     }
@@ -943,7 +962,8 @@ impl Panel {
                     report.structure.as_ref().map(|groups|
                         Structure::from_report(groups, social.as_ref(), labour.as_ref(), market)).unwrap_or_default()))),
                 needs: prior_needs.or_else(|| read_needs.then(|| Arc::new(
-                    usage.as_ref().map(|rows| Needs::from_report(rows, market)).unwrap_or_default()))),
+                    usage.as_ref().map(|rows| Needs::from_report(rows, market, Some(clock.snapshot().total_minutes)))
+                        .unwrap_or_default()))),
             };
             let cash = market_dashboard::CashRead::capture(world, world.ledger().cash_difference_centimes());
             let _ = send.send(Box::new(move |current| {
@@ -1002,7 +1022,7 @@ impl Panel {
                 .map(|structure| Structure::from_report(structure, social, labour, market)).unwrap_or_default());
         }
         if self.page == Page::Needs {
-            self.needs = Arc::new(needs.map(|needs| Needs::from_report(needs, market)).unwrap_or_default());
+            self.needs = Arc::new(needs.map(|needs| Needs::from_report(needs, market, None)).unwrap_or_default());
             self.class = self.class.min(self.needs.classes.len());
         }
         self.days = Arc::new(days);
@@ -1122,16 +1142,7 @@ impl Panel {
                     self.scroll = 0;
                 }
             }
-            Page::Needs if !self.needs.classes.is_empty() => {
-                let count = self.needs.classes.len() + 1;
-                if inside([x + w - 63., y, 30., 28.], point) {
-                    self.class = (self.class + count - 1) % count;
-                    self.scroll = 0;
-                } else if inside([x + w - 30., y, 30., 28.], point) {
-                    self.class = (self.class + 1) % count;
-                    self.scroll = 0;
-                }
-            }
+            Page::Needs => self.click_needs(self.body(size), point),
             Page::Changes if inside(population_chart::mobility_button(self.body(size)), point) => {
                 self.mobility_open = !self.mobility_open;
                 self.scroll = 0;

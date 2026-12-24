@@ -1,12 +1,86 @@
 //! Population charts and their optional detailed tables use the same published report.
 use super::*;
 
-fn chart_rows(panel: &Panel, ui: &mut Surface<'_>, [x,y,w,h]: [f32;4], count: usize) -> (usize,usize,f32) {
-    let visible = ((h / 29.).floor().max(1.) as usize).min(count);
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum NeedCategory { #[default] All, Food, Energy, Daily, Industry }
+
+impl NeedCategory {
+    pub(super) fn for_item(id: &str) -> Self {
+        match id {
+            "bread" | "flour" | "rice" | "maize" | "potatoes" | "rye" | "pulses" | "vegetables"
+            | "meat" | "fish" | "milk" | "butter" | "vegetable_oil" | "salt" | "sugar"
+            | "preserved_food" | "tea" | "coffee" | "cocoa" => Self::Food,
+            "coal" | "kerosene" | "wood_fuel" | "electricity_service" | "candles_matches" => Self::Energy,
+            "glass" | "copper" | "fine_clothing" | "silk_goods" | "jewelry_watches" | "porcelain_fine_glass"
+            | "perfume_cosmetics" | "cigars" | "tobacco" | "fine_wine_spirits" => Self::Industry,
+            // Ordinary clothes, household goods and non-market daily services.
+            _ => Self::Daily,
+        }
+    }
+}
+
+const CATEGORIES: [(NeedCategory, Words); 5] = [
+    (NeedCategory::All, ("全部", "All")),
+    (NeedCategory::Food, ("主食与食品", "Staples & food")),
+    (NeedCategory::Energy, ("能源与燃料", "Energy & fuel")),
+    (NeedCategory::Daily, ("衣着与日用", "Clothing & daily use")),
+    (NeedCategory::Industry, ("工业与高档", "Industry & luxury")),
+];
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum NeedOrder { #[default] Basket, LeastMet, MostMet, Demand }
+
+impl NeedOrder {
+    fn compare(self, a: &Need, b: &Need) -> std::cmp::Ordering {
+        let key = |row: &Need| match self {
+            Self::Demand => row.checkout.map(|c| c.daily_demand),
+            Self::LeastMet | Self::MostMet => row.checkout.and_then(|c| c.fulfillment_bp).map(f64::from),
+            Self::Basket => None,
+        };
+        // Unreported observations follow genuine zeros in either direction.
+        match (key(a), key(b)) {
+            (Some(a), Some(b)) if self == Self::LeastMet => a.total_cmp(&b),
+            (Some(a), Some(b)) => b.total_cmp(&a),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => std::cmp::Ordering::Equal,
+        }
+    }
+}
+
+const NEED_HEADER: f32 = 85.;
+const SCROLL_GUTTER: f32 = 7.;
+const DETAIL_WIDTHS: [f32; 6] = [0.18, 0.17, 0.17, 0.17, 0.17, 0.14];
+
+fn class_arrows([x,y,w,_]: [f32;4]) -> [[f32;4];2] {
+    [[x+w-63.,y,30.,28.], [x+w-30.,y,30.,28.]]
+}
+
+fn category_button([x,y,w,_]: [f32;4], i: usize) -> [f32;4] {
+    section_rect(x,y+32.,w,i,CATEGORIES.len())
+}
+
+fn sort_buttons([x,y,w,_]: [f32;4], details: bool) -> [[f32;4];2] {
+    let w = if details { w - SCROLL_GUTTER } else { w };
+    let column = |left: f32, span: f32| [x+w*left,y+NEED_HEADER,w*span-2.,ROW_H-1.];
+    if details {
+        [3,5].map(|i| column(DETAIL_WIDTHS[..i].iter().sum(),DETAIL_WIDTHS[i]))
+    } else {
+        [column(0.38,0.18),column(0.56,0.44)]
+    }
+}
+
+fn chart_rows(panel: &Panel, ui: &mut Surface<'_>, area: [f32;4], count: usize) -> (usize,usize,f32) {
+    visible_rows(panel,ui,area,count,29.,45.)
+}
+
+fn visible_rows(panel: &Panel, ui: &mut Surface<'_>, [x,y,w,h]: [f32;4], count: usize,
+    min_height: f32, max_height: f32) -> (usize,usize,f32) {
+    let visible = ((h / min_height).floor().max(1.) as usize).min(count);
     let limit = count - visible;
     panel.max_scroll.set(limit);
     let first = panel.scroll.min(limit);
-    let step = (h / visible.max(1) as f32).min(45.);
+    let step = (h / visible.max(1) as f32).min(max_height);
     if limit > 0 {
         let thumb = (h * visible as f32 / count as f32).max(10.).min(h);
         ui.fill.rect(x+w-4., y, 3., h, palette().line);
@@ -139,88 +213,139 @@ impl Panel {
         if let Some((point,lines)) = hint { tooltip(ui,area,point,&lines); }
     }
 
-    pub(super) fn draw_needs(&self, ui: &mut Surface<'_>, [x,y,w,h]: [f32;4]) {
+    pub(super) fn click_needs(&mut self, area: [f32;4], point: [f64;2]) {
+        if area[3] < 28. { return; }
+        let [back, next] = class_arrows(area);
+        let [demand, rate] = sort_buttons(area, self.details_open);
+        let count = self.needs.classes.len() + 1;
+        if count > 1 && inside(back, point) {
+            self.class = (self.class + count - 1) % count;
+        } else if count > 1 && inside(next, point) {
+            self.class = (self.class + 1) % count;
+        } else if area[3] < 59. {
+            return;
+        } else if let Some(i) = (0..CATEGORIES.len()).find(|&i| inside(category_button(area,i),point)) {
+            self.need_category = CATEGORIES[i].0;
+        } else if area[3] >= NEED_HEADER + ROW_H && inside(demand, point) {
+            self.need_order = NeedOrder::Demand;
+        } else if area[3] >= NEED_HEADER + ROW_H && inside(rate, point) {
+            self.need_order = if self.need_order == NeedOrder::LeastMet { NeedOrder::MostMet }
+                else { NeedOrder::LeastMet };
+        } else { return; }
+        self.scroll = 0;
+        self.max_scroll.set(0);
+    }
+
+    pub(super) fn draw_needs(&self, ui: &mut Surface<'_>, area @ [x,y,w,h]: [f32;4]) {
+        if h < 28. { return; }
         let classes = &self.needs.classes;
         let group = self.class.checked_sub(1).and_then(|i| classes.get(i));
         let filter = group.map_or(ui.word(("全部人口","All residents")),|group| group.label(ui.skin));
         let theme = palette();
+        let skin = ui.skin;
         ui.fill.rect(x,y,w,28.,theme.shade);
         ui.label(("阶层","Class"),[x+7.,y+3.,60.,20.],theme.muted);
-        ui.market_note(filter,[x+68.,y+3.,w-245.,20.],theme.ivory);
+        let count_w = if group.is_some() { (w*0.2).min(108.) } else { 0. };
+        ui.market_note(filter,[x+68.,y+3.,w-140.-count_w,20.],theme.ivory);
         if let Some(group) = group {
-            ui.right(&compact(group.count as f64,ui.skin,0),[x+w-174.,y+3.,102.,20.],theme.muted);
+            ui.market_note(&compact(group.count as f64,skin,0),[x+w-70.-count_w,y+3.,count_w,20.],theme.muted);
         }
         if !classes.is_empty() {
-            ui.button(("‹","‹"),[x+w-63.,y,30.,28.],false);
-            ui.button(("›","›"),[x+w-30.,y,30.,28.],false);
+            let [back,next] = class_arrows(area);
+            ui.button(("‹","‹"),back,false);
+            ui.button(("›","›"),next,false);
         }
-        let rows = match group {
+        if h < 59. { return; }
+        for (i, &(category, label)) in CATEGORIES.iter().enumerate() {
+            ui.button(label, category_button(area,i), category == self.need_category);
+        }
+        if h < NEED_HEADER { return; }
+        let source = match group {
             None => self.needs.rows.as_slice(),
             Some(g) => self.needs.by_class.get(&g.name).map_or(&[][..], Vec::as_slice),
         };
-        if rows.is_empty() {
-            ui.label(("暂无需求资料","No needs data"),[x,y+34.,w,20.],theme.muted);
-            return;
+        let mut rows: Vec<_> = source.iter()
+            .filter(|row| self.need_category == NeedCategory::All || row.category == self.need_category).collect();
+        if self.need_order != NeedOrder::Basket {
+            rows.sort_by(|a,b| self.need_order.compare(a,b));
         }
         let stamp = self.needs.checkout_hour.map_or_else(
             || ui.word(("暂无可归属的日结记录","No attributable checkout")).to_owned(),
             |hour| format!("{}  {}", ui.word(("最近日结","Last checkout")), sample_time(hour*MINUTES_PER_HOUR)));
-        ui.market_note(&stamp,[x,y+33.,w*0.5,21.],theme.muted);
-        let area = [x,y+59.,w,(h-59.).max(0.)];
-        let skin = ui.skin;
-        if self.details_open {
-            let values = rows.iter().map(|need| {
-                let per = (need.eligible > 0).then(|| need.quantity / need.eligible as f64);
-                vec![need.title(skin).into(),quantity(per,&need.unit,need.period,true,skin),
-                    quantity(Some(need.quantity),&need.unit,need.period,false,skin),
-                    need.daily(skin,false),need.daily(skin,true),need.rate()]
-            });
-            self.table(ui,area,&[("商品或服务","Item"),("人均需求","Per person"),("总需求","Total need"),
-                ("日结需求","Daily demand"),("实际消费","Consumed"),("满足率","Fulfilled")],
-                &[0.19,0.17,0.18,0.175,0.175,0.11],rows.len(),values);
-            return;
-        }
-        if area[3] < 53. { return; }
+        ui.market_note(&stamp,[x,y+62.,w*0.52,21.],theme.muted);
         for (i,(label,color)) in [(("已满足","Fulfilled"),TEAL),(("缺口","Shortfall"),ALERT)].into_iter().enumerate() {
             let left = x+w*(0.55+0.22*i as f32);
-            ui.fill.rect(left,y+39.,12.,10.,color);
-            ui.label(label,[left+17.,y+33.,w*0.2-18.,21.],theme.ivory);
+            ui.fill.rect(left,y+68.,12.,10.,color);
+            ui.market_note(ui.word(label),[left+17.,y+62.,w*0.2-18.,21.],theme.ivory);
         }
-        for (label,frac,span) in [(("品项","Item"),0.,0.19),(("实际消费","Daily use"),0.2,0.17),
-            (("日结需求","Daily demand"),0.38,0.17),(("满足率","Fulfilled"),0.56,0.4)] {
-            ui.market_note(ui.word(label),[x+w*frac,area[1],w*span,20.],theme.muted);
+        if h < NEED_HEADER + ROW_H { return; }
+        let top = y + NEED_HEADER;
+        if self.details_open {
+            let headers = [("商品或服务","Item"),("人均需求","Per person"),("总需求","Total need"),
+                ("",""),("实际消费","Consumed"),("","")].map(|label| ui.word(label).to_owned());
+            ui.row(&headers,&DETAIL_WIDTHS,[x,top,w-SCROLL_GUTTER,ROW_H],true);
+        } else {
+            ui.market_note(ui.word(("品项","Item")),[x+6.,top+3.,w*0.19-6.,20.],theme.muted);
+            ui.market_note(ui.word(("实际消费","Daily use")),[x+w*0.20,top+3.,w*0.17,20.],theme.muted);
         }
-        let (first,visible,step) = chart_rows(self,ui,[x,area[1]+24.,w,area[3]-24.],rows.len());
+        let [demand, rate] = sort_buttons(area, self.details_open);
+        let by_demand = self.need_order == NeedOrder::Demand;
+        ui.button(if by_demand { ("日结需求 ↓","Demand ↓") } else { ("日结需求","Daily demand") },demand,by_demand);
+        let rate_label = match self.need_order {
+            NeedOrder::LeastMet => ("满足率 ↑","Fulfilled ↑"),
+            NeedOrder::MostMet => ("满足率 ↓","Fulfilled ↓"),
+            _ => ("满足率","Fulfilled"),
+        };
+        ui.button(rate_label,rate,matches!(self.need_order,NeedOrder::LeastMet | NeedOrder::MostMet));
+        let body_h = h - NEED_HEADER - ROW_H;
+        if body_h < ROW_H { return; }
+        if rows.is_empty() {
+            let message = if source.is_empty() { ("暂无需求资料","No needs data") }
+                else { ("此分类暂无品项","No items in this category") };
+            ui.label(message,[x,top+ROW_H+3.,w,20.],theme.muted);
+            return;
+        }
+        let body = [x,top+ROW_H,w,body_h];
+        let (first,visible,step) = if self.details_open {
+            visible_rows(self,ui,body,rows.len(),ROW_H,ROW_H)
+        } else { chart_rows(self,ui,body,rows.len()) };
         let mut hint = None;
         for (i,need) in rows.iter().skip(first).take(visible).enumerate() {
-            let yy = area[1]+24.+step*i as f32;
+            let yy = body[1]+step*i as f32;
             let ty = yy+(step-19.)*0.5;
-            ui.market_note(need.title(skin),[x,ty,w*0.19,19.],theme.ivory);
-            ui.market_note(&need.daily(skin,true),[x+w*0.20,ty,w*0.17,19.],theme.ivory);
-            ui.market_note(&need.daily(skin,false),[x+w*0.38,ty,w*0.17,19.],theme.ivory);
-            if let Some(bp) = need.checkout.and_then(|c| c.fulfillment_bp) {
-                let span = w*0.29;
-                let good = span*f32::from(bp)/10_000.;
-                let left = x+w*0.56;
-                if good > 0. { ui.fill.rect(left,yy+7.,good,step-14.,TEAL); }
-                if span > good { ui.fill.rect(left+good,yy+7.,span-good,step-14.,ALERT); }
-                ui.market_note(&need.rate(),[x+w*0.86,ty,w*0.14-10.,19.],theme.ivory);
+            let short = need.gap().is_some_and(|v| v > 0.);
+            let ink = if short { ALERT } else { theme.ivory };
+            if self.details_open {
+                let per = (need.eligible > 0).then(|| need.quantity / need.eligible as f64);
+                let cells = [need.title(skin).into(),quantity(per,&need.unit,need.period,true,skin),
+                    quantity(Some(need.quantity),&need.unit,need.period,false,skin),
+                    need.daily(skin,false),need.daily(skin,true),need.rate()];
+                ui.row(&cells,&DETAIL_WIDTHS,[x,yy,w-SCROLL_GUTTER,step],false);
             } else {
-                let basket = quantity(Some(need.quantity),&need.unit,need.period,false,skin);
-                ui.market_note(&format!("{}  {basket}",ui.word(("需求","Need"))),[x+w*0.56,ty,w*0.44-10.,19.],theme.muted);
-            }
-            if let Some(point) = self.chart_cursor.filter(|&p| inside([x,yy,w,step],p)) {
-                let mut lines = vec![need.title(skin).to_owned(),format!("{}  {} {}",
-                    ui.word(("适用人口","Eligible")),number(need.eligible),ui.word(("人","people")))];
-                if let Some(c) = need.checkout {
-                    lines.push(format!("{}  {} {}",ui.word(("日结需求","Daily demand")),c.daily_demand,need.unit));
-                    lines.push(format!("{}  {} {}",ui.word(("实际消费","Consumed")),c.actual_consumption,need.unit));
-                    lines.push(format!("{}  {}",ui.word(("满足率","Fulfilled")),need.rate()));
+                ui.market_note(need.title(skin),[x+6.,ty,w*0.19-6.,19.],ink);
+                ui.market_note(&need.daily(skin,true),[x+w*0.20,ty,w*0.17,19.],theme.ivory);
+                ui.market_note(&need.daily(skin,false),[x+w*0.38,ty,w*0.17,19.],theme.ivory);
+                if let Some(bp) = need.checkout.and_then(|c| c.fulfillment_bp) {
+                    let span = w*0.29;
+                    let good = span*f32::from(bp)/10_000.;
+                    let left = x+w*0.56;
+                    if good > 0. { ui.fill.rect(left,yy+7.,good,step-14.,TEAL); }
+                    if span > good { ui.fill.rect(left+good,yy+7.,span-good,step-14.,ALERT); }
+                    ui.market_note(&need.rate(),[x+w*0.86,ty,w*0.14-10.,19.],ink);
                 } else {
-                    lines.push(format!("{}  {}",ui.word(("需求","Need")),
-                        quantity(Some(need.quantity),&need.unit,need.period,false,skin)));
+                    let basket = quantity(Some(need.quantity),&need.unit,need.period,false,skin);
+                    ui.market_note(&format!("{}  {basket}",ui.word(("需求","Need"))),[x+w*0.56,ty,w*0.44-10.,19.],theme.muted);
                 }
-                hint = Some((point,lines));
+            }
+            if short {
+                ui.fill.rect(x,yy+1.,3.,step-3.,ALERT);
+                if self.details_open { ui.fill.rect(rate[0],yy,rate[2],step-1.,[104,49,38,255]); }
+            } else if self.details_open && need.checkout.and_then(|c| c.fulfillment_bp).is_some() {
+                ui.fill.rect(x,yy+1.,3.,step-3.,TEAL);
+            }
+            if let Some(point) = self.chart_cursor.filter(|&p| inside([x,yy,w-SCROLL_GUTTER,step],p)) {
+                ui.fill.rect(x,yy+step-2.,w-SCROLL_GUTTER,1.,theme.gold);
+                hint = Some((point,need.summary(ui,self.needs.quote_minute,self.needs.checkout_hour)));
             }
         }
         if let Some((point,lines)) = hint { tooltip(ui,area,point,&lines); }
@@ -257,6 +382,36 @@ impl Panel {
 }
 
 impl Need {
+    fn gap(&self) -> Option<f64> {
+        self.checkout.map(|c| (c.daily_demand - c.actual_consumption).max(0.))
+    }
+
+    fn summary(&self, ui: &Surface<'_>, quote_minute: Option<i64>, checkout_hour: Option<i64>) -> Vec<String> {
+        let mut lines = vec![format!("{}  ·  {} {} {}",self.title(ui.skin),
+            ui.word(("适用人口","Eligible")),number(self.eligible),ui.word(("人","people")))];
+        if let Some(mean) = self.mean_centimes {
+            let when = quote_minute.map(sample_time).unwrap_or_default();
+            lines.push(format!("{}  {when}",ui.word(("全球各国市场等权均价","Global equal-weight domestic quotes"))));
+            lines.push(format!("{:.4} Fr / {}",mean / 100.,self.unit));
+        } else {
+            lines.push(ui.word(("均价  ·  暂无市场报价","Mean price  ·  No market quote")).into());
+        }
+        if let (Some(c), Some(gap)) = (self.checkout, self.gap()) {
+            if let Some(hour) = checkout_hour {
+                lines.push(format!("{}  {}",ui.word(("居民日结","Household checkout")),sample_time(hour*MINUTES_PER_HOUR)));
+            }
+            lines.push(format!("{}  {} {}",ui.word(("日结需求","Daily demand")),c.daily_demand,self.unit));
+            lines.push(format!("{}  {} {}",ui.word(("实际消费","Consumed")),c.actual_consumption,self.unit));
+            lines.push(format!("{}  {gap} {}   ·   {}  {}",ui.word(("日结缺口","Unmet daily demand")),self.unit,
+                ui.word(("满足率","Fulfilled")),self.rate()));
+        } else {
+            lines.push(format!("{}  {}",ui.word(("需求","Need")),
+                quantity(Some(self.quantity),&self.unit,self.period,false,ui.skin)));
+            lines.push(ui.word(("缺口  ·  暂无可归属的日结记录","Shortfall  ·  No attributable checkout")).into());
+        }
+        lines
+    }
+
     fn title(&self, skin: &Skin) -> &str {
         self.service.map_or(self.label.as_str(), |(zh,en)| skin.choose(zh,en))
     }
