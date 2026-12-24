@@ -18,6 +18,15 @@ impl TradeCarriage {
 }
 
 impl MacroEconomy {
+    /// The enterprise shelf was debited at shipment; a merchant casualty is a
+    /// write-off of the buyer's booked cargo, not a new debit to that shelf.
+    pub(crate) fn record_arsenal_cargo_loss(&mut self, center:&str, good:&str, milli:i64, invoice:i64) {
+        let loss=self.local.get_mut(center).expect("validated destination warehouse").cargo_losses
+            .entry(good.into()).or_default();
+        loss.units+=milli as f64/1000.;
+        loss.centimes+=i128::from(invoice);
+    }
+
     pub(super) fn close_detention(&mut self, position: u64, transport: &mut Operations) {
         let row = self.shipments.remove(&position).unwrap();
         #[cfg(test)]

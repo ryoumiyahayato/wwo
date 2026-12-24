@@ -247,6 +247,7 @@ impl InitialWorld {
                 if self.diplomatic_actor(owner) && !self.player_directs(owner) && reviewed.insert(owner.clone()) {
                     let districts = controlled.get(owner).map(Vec::as_slice).unwrap_or_default();
                     self.review_government(owner, area, districts)?;
+                    self.review_foreign_arms(owner)?;
                     self.review_autonomous_minerals(owner, districts)?;
                     if !self.fiscal_standing(owner).is_some_and(|s| s.under_pressure)
                         && self.discretionary_cash(owner) > 0

@@ -70,6 +70,17 @@ pub(in crate::formal_bootstrap) struct ArsenalOffer {
 pub(super) struct Muster { modern:i64, old:i64, national:i64 }
 
 impl InitialWorld {
+    // Landed foreign stores keep their actual district rather than teleporting to the capital.
+    pub(super) fn room_for_foreign_arms(&self, owner:&str, d:AdminId, good:&str, n:i64)->bool {
+        let kind=match good { "small_arms"=>Lot::Older, "ammunition"=>Lot::Rounds, _=>return false };
+        let stock=self.armies.local_arsenals.get(owner).and_then(|r|r.get(&d)).copied().unwrap_or_default();
+        n>0 && n<=MAX_AMOUNT-stock.total(kind)
+    }
+    pub(super) fn unload_foreign_arms(&mut self,owner:&str,d:AdminId,good:&str,n:i64) {
+        let kind=if good=="small_arms"{Lot::Older}else{Lot::Rounds};
+        let stock=self.armies.local_arsenals.entry(owner.into()).or_default().entry(d).or_default();
+        *stock.channel(kind)+=n;
+    }
     pub(super) fn valid_local_arsenals(&self) -> bool {
         self.armies.local_arsenals.iter().all(|(owner, sites)| self.political_organization(owner).is_some()
             && sites.iter().all(|(d,s)| self.administration().get(*d).is_some() && s.valid()))
