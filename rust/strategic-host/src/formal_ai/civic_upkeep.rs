@@ -9,6 +9,8 @@ use wwo_sim::p1_recovered_modules::{Housing, ServiceLoad, procurement_budget};
 
 #[path = "municipal_works.rs"]
 mod municipal_works;
+#[path = "housing_works.rs"]
+mod housing_works;
 
 type Residents = (u64, u64); // rural, urban
 

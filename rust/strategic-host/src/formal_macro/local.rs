@@ -235,6 +235,8 @@ pub(crate) struct LocalMarket {
     pub(crate) town_works: BTreeMap<crate::administrative::AdminId, super::civic_upkeep::TownWorks>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) farm_fields: BTreeMap<crate::administrative::AdminId, super::ag_modernization::Field>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) housing: Option<super::housing::HousingBook>,
     // Derived once at restoration or the market unit's 28-day review. The
     // existing daily health close reads one total; it never walks all works.
     #[serde(skip)]
@@ -856,7 +858,7 @@ impl MacroEconomy {
                     private_exports: BTreeMap::new(),
                     cargo_losses: BTreeMap::new(),
                     civic_upkeep: BTreeMap::new(),
-            civic_health: Default::default(), town_works: Default::default(), farm_fields: Default::default(), town_service: None,
+            civic_health: Default::default(), town_works: Default::default(), housing: None, farm_fields: Default::default(), town_service: None,
                     history: history::TradeHistory::new(&self.inputs),
                     relief_food: BTreeMap::new(),
                     seasonal: Default::default(), opening_float_share: None,
@@ -1030,6 +1032,18 @@ impl MacroEconomy {
                 if !crate::administrative::registered_district_ids()?.contains(district) || !field.valid(as_of) {
                     return Err(invalid("invalid agricultural improvement"));
                 }
+            }
+            if node.housing.is_none() {
+                // Legacy slots carry no property census; initialize from the original
+                // opening footprint, not from today's potentially migrated population.
+                node.housing = self.local[id].housing.clone();
+            }
+            if let Some(h) = &mut node.housing {
+                let ids = crate::administrative::registered_district_ids()?;
+                if h.districts.iter().any(|(d,s)| !ids.contains(d) || !s.valid(as_of)) {
+                    return Err(invalid("invalid district housing stock"));
+                }
+                h.crowded_residents = h.districts.values().map(|s|s.crowded_residents()).fold(0_u64,u64::saturating_add);
             }
             let mut restored = None;
             for work in node.town_works.values() {
@@ -2977,7 +2991,7 @@ mod migration_cash_tests {
             private_exports: BTreeMap::new(),
             cargo_losses: BTreeMap::new(),
             civic_upkeep: BTreeMap::new(),
-            civic_health: Default::default(), town_works: Default::default(), farm_fields: Default::default(), town_service: None,
+            civic_health: Default::default(), town_works: Default::default(), housing: None, farm_fields: Default::default(), town_service: None,
             history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(),
             seasonal: Default::default(), opening_float_share: None,

@@ -15,6 +15,7 @@ mod purchase_budget;
 pub(crate) use purchase_budget::DailyBuyer;
 mod service;
 pub(crate) mod civic_upkeep;
+pub(crate) mod housing;
 pub(crate) mod ag_modernization;
 pub use civic_upkeep::CivicUpkeep;
 mod detention;
