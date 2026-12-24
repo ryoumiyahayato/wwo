@@ -27,6 +27,9 @@ use propensity::HORIZON;
 struct ReviewInputs {
     unpaid: Option<BTreeMap<String, u64>>,
     crisis: Option<super::dynamic_crises::IndustryEffects>,
+    // Negative filter only. A successful purchase must become visible to later
+    // sites in this round; positives always read the current freight book.
+    kit_organizations: Option<BTreeSet<String>>,
 }
 
 // Supply gates affect the projected margin, not the cost of restarting.
@@ -305,13 +308,6 @@ impl InitialWorld {
         if !(1..=1000).contains(&lines) || cash <= 0 {
             return Ok(());
         }
-        let pending = self.pending_kit(&org);
-        if pending
-            .as_ref()
-            .is_some_and(|o| !o.ready || i64::from(o.lines) != lines)
-        {
-            return Ok(());
-        }
         let scale = plant.batch_scale();
         let mut family = catalog()
             .methods()
@@ -320,6 +316,19 @@ impl InitialWorld {
             m.unlocked(clock, known)
                 && i64::from(m.retrofit_centimes) * lines <= cash * i64::from(scale)
         }) {
+            return Ok(());
+        }
+        let kit_organizations = inputs.kit_organizations
+            .get_or_insert_with(|| self.pending_kit_organizations());
+        let pending = if kit_organizations.contains(&org) {
+            self.pending_kit(&org)
+        } else {
+            None
+        };
+        if pending
+            .as_ref()
+            .is_some_and(|o| !o.ready || i64::from(o.lines) != lines)
+        {
             return Ok(());
         }
 
@@ -552,6 +561,9 @@ impl InitialWorld {
             }
             if let Some((kit, loan)) = best {
                 self.checkout_kit(kit, &payer, loan)?;
+                // Every lot in this quote belongs to plant.organization().
+                // A stale/no-op checkout gives only a harmless false positive.
+                kit_organizations.insert(org);
             }
             return Ok(());
         };
