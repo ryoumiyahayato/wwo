@@ -17,6 +17,7 @@ impl InitialWorld {
         self.auctions().bank_auction_carry(&bank.account,sheet);
         sheet.remittance_fees += self.ledger.settled_family_bank_fees(&bank.account);
         sheet.other_settlements_net -= self.ledger.settled_factory_bank_premiums(&bank.account);
+        sheet.other_settlements_net -= self.ledger.settled_bank_distributions(&bank.account).0;
         let balance = bank.balance(&self.ledger).ok_or_else(|| invalid("bank account missing"))?;
         sheet.loans.banks += 1;
         sheet.reserved_cash += i128::from(balance.reserved);
@@ -183,6 +184,11 @@ impl InitialWorld {
             let mut sheet = BankCreditReconciliation::default();
             self.add_bank_credit_receipts(bank, &mut sheet)?;
             let coupons = sheet.corridor_interest;
+            let (distributed, last_distribution_minute) = self.ledger.settled_bank_distributions(&bank.account);
+            if distributed != i128::from(bank.dividends_paid) || !(0..=MAX_AMOUNT).contains(&bank.dividends_paid)
+                || last_distribution_minute / MINUTES_PER_DAY != bank.dividend_day {
+                return Err(invalid("bank dividends differ from settled receipts"));
+            }
             if !(0..=MAX_AMOUNT).contains(&bank.corridor_face) || sheet.corridor_principal_outstanding!=i128::from(bank.corridor_face) || !(0..=MAX_AMOUNT).contains(&bank.closed_corridor_coupons)
                 || sheet.calculated_balance() + sheet.derived_deposit_liability != i128::from(cash.cash) || cash.reserved != expected_reserve
                 || i128::from(bank.capital_paid) != inflow("bank_capital") + inflow("bank_rescue")

@@ -54,13 +54,17 @@ pub struct CommercialBank {
     pub deposit_haircuts: i64,
     pub deposit_haircut_claims: BTreeMap<String, i64>,
     pub equity_returned: i64,
+    #[serde(default, skip_serializing_if = "zero_fee")]
+    pub(super) dividends_paid: i64,
+    #[serde(default, skip_serializing_if = "zero_fee")]
+    pub(super) dividend_day: i64,
     pub status: BankStatus,
     pub ever_in_crisis: bool,
 }
 fn zero_fee(amount: &i64) -> bool { *amount == 0 }
 impl CommercialBank {
     pub fn deposit_total(&self) -> i64 { self.deposits.values().sum() }
-    pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received + self.remittance_fees - self.principal_written_off + self.deposit_haircuts - self.equity_returned - self.rediscount_charges }
+    pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received + self.remittance_fees - self.principal_written_off + self.deposit_haircuts - self.equity_returned - self.rediscount_charges - self.dividends_paid }
     // The advance left cash on issue, losses reduce capital (and the single-name
     // limit), and available already excludes reserved cash. No second loss hold.
     pub(super) fn cash_for_new_risk(&self, available: i64) -> i64 {
@@ -521,11 +525,41 @@ impl PrivateCredit {
     pub(crate) fn register_bank(&mut self, ledger: &mut Ledger, org: &str, policy: BankPolicy) -> io::Result<()> {
         if !policy.valid() || self.banks.contains_key(org) { return Err(invalid("invalid or duplicate commercial bank")); }
         let account = ledger.open_private_bank(org)?;
-        self.banks.insert(org.into(), CommercialBank { organization: org.into(), account, policy, capital_paid: 0,
+        self.install_new_bank(org, account, policy, 0);
+        Ok(())
+    }
+    fn install_new_bank(&mut self, org: &str, account: String, policy: BankPolicy, capital: i64) {
+        self.banks.insert(org.into(), CommercialBank { organization: org.into(), account, policy, capital_paid: capital,
             interest_received: 0, remittance_fees: 0, rediscount_charges: 0, corridor_face:0, closed_corridor_coupons:0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
             withdrawal_batch: 0,
-            deposit_haircuts: 0, deposit_haircut_claims: BTreeMap::new(), equity_returned: 0,
+            deposit_haircuts: 0, deposit_haircut_claims: BTreeMap::new(), equity_returned: 0, dividends_paid: 0, dividend_day: 0,
             status: BankStatus::Operating, ever_in_crisis: false });
+    }
+
+    pub(super) fn register_subscribed_bank(&mut self, ledger: &mut Ledger, bank: &str, payer: &str,
+        capital: i64, minute: i64) -> io::Result<()> {
+        let policy = BankPolicy::default();
+        let order = format!("ai_subscription:{bank}");
+        if self.banks.contains_key(bank) || capital < policy.minimum_cash || capital > MAX_AMOUNT {
+            return Err(invalid("invalid subscribed bank licence"));
+        }
+        if self.external_orders.contains_key(&order) || self.flows.get(&format!("private_credit:{order}"))
+            .is_some_and(|f| matches!(f.kind.as_str(), "bank_capital" | "bank_deposit" | "bank_rescue")) {
+            return Err(invalid("bank subscription order already claimed"));
+        }
+        let from = ledger.default_account(payer).ok_or_else(|| invalid("unknown founding subscriber"))?.account_id.to_owned();
+        let base = format!("private_credit:external:{order}");
+        let mut id = base.clone();
+        let mut suffix = 0u64;
+        while self.flows.contains_key(&id) || ledger.payment_minute(&id).is_some() {
+            suffix = suffix.checked_add(1).ok_or_else(|| invalid("bank subscription order sequence exhausted"))?;
+            id = format!("{base}:{suffix}");
+        }
+        let account = ledger.open_subscribed_bank(bank, &id, &from, capital, policy.minimum_cash, minute)?;
+        self.external_orders.insert(order, id.clone());
+        self.flows.insert(id.clone(), Cashflow { id, from, to: account.clone(), amount: capital,
+            minute, kind: "bank_capital".into(), reference: bank.into(), external_order: true });
+        self.install_new_bank(bank, account, policy, capital);
         Ok(())
     }
     pub(crate) fn update_reserve(&mut self, ledger: &mut Ledger, bank: &str) -> io::Result<()> {

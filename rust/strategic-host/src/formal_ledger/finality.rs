@@ -167,6 +167,8 @@ pub(super) struct Carry {
     family_fees: BTreeMap<String, i64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     factory_bank_premiums: BTreeMap<String, i128>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    bank_distributions: BTreeMap<String, (i64, i64)>,
     // Compacted actual loan disbursement, principal return and discount receipts, by bank.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     ocean_bills: BTreeMap<String, [i128; 3]>,
@@ -356,6 +358,13 @@ impl Ledger {
             .map(|r|i128::from(r.amount)).sum::<i128>()
     }
 
+    pub(crate) fn settled_bank_distributions(&self, account: &str) -> (i128, i64) {
+        let (sum, minute) = self.carry.as_ref().and_then(|c| c.bank_distributions.get(account)).copied().unwrap_or_default();
+        self.receipts_for_account(self.accounts.get_key_value(account).map(|(id,_)|id.as_str()))
+            .filter(|r| !r.incoming && r.kind == "dividend" && r.id.starts_with("bank-dividend:"))
+            .fold((i128::from(sum),minute), |(n,at),r| (n+i128::from(r.amount),at.max(r.minute)))
+    }
+
     pub(crate) fn ocean_bill_receipts(&self, account: &str) -> [i128;3] {
         let mut sum = self.carry.as_ref().and_then(|c|c.ocean_bills.get(account)).copied().unwrap_or_default();
         for r in self.receipts_for_account(self.accounts.get_key_value(account).map(|(id,_)|id.as_str()))
@@ -481,6 +490,8 @@ impl Ledger {
             || c.fund_orders.iter().any(|id| !id.starts_with("organization_fund:")) {
             return Err(bad());
         }
+        if c.bank_distributions.iter().any(|(id,(n,minute))| !self.is_corridor_bank(id)
+            || !(1..=MAX_AMOUNT).contains(n) || !(0..c.cutoff).contains(minute)) { return Err(bad()); }
         if c.factory_bank_premiums.iter().any(|(id,n)| !self.is_corridor_bank(id) || *n <= 0 || *n > i128::from(MAX_AMOUNT)*i128::from(c.cutoff.max(1))) { return Err(bad()); }
         if c.family_fees.iter().any(|(id, n)| !self.is_corridor_bank(id) || !(1..=MAX_AMOUNT).contains(n)) {
             return Err(bad());
@@ -638,6 +649,13 @@ impl Ledger {
                 let value = carry.family_fees.entry(r.to.to_string()).or_default();
                 *value = value.checked_add(r.amount).filter(|n| *n <= MAX_AMOUNT)
                     .ok_or_else(|| invalid("household exchange fees exceed denomination limit"))?;
+            }
+            if r.kind.as_ref() == "dividend" && r.id.starts_with("bank-dividend:") {
+                if self.accounts[&*r.from].role != "commercial_bank" { return Err(invalid("invalid bank dividend source")); }
+                let proof = carry.bank_distributions.entry(r.from.to_string()).or_default();
+                proof.0 = proof.0.checked_add(r.amount).filter(|n| *n <= MAX_AMOUNT)
+                    .ok_or_else(||invalid("bank dividend carry exceeds denomination limit"))?;
+                proof.1 = proof.1.max(r.minute);
             }
             if r.kind.as_ref()=="insurance_contribution" && r.id.starts_with("mutual-premium:")
                 && self.accounts[&*r.from].role=="commercial_bank" {

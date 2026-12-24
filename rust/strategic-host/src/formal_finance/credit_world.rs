@@ -33,15 +33,18 @@ impl InitialWorld {
     }
     pub fn subscribe_bank_capital(&mut self, id: &str, bank: &str, investor: &str, amount: i64) -> io::Result<()> {
         if !self.credit_private_owner(investor) { return Err(invalid("unknown private bank investor")); }
-        if self.private_credit().loans().any(|l| self.estate_owner(&l.order.borrower) == investor && !l.closed)
-            || self.finance.private_credit.sites.values().any(|site| site.firm == investor
-                && self.finance.private_credit.loans.values().any(|l| l.order.borrower == site.organization && !l.closed)) {
+        if self.has_active_investor_loan(investor) {
             return Err(invalid("borrowed funds cannot count as bank regulatory capital"));
         }
         let result = self.finance.private_credit.fund(&mut self.ledger, id, bank, investor, amount,
             self.clock.snapshot().total_minutes, false, false);
         self.publish_liquidity_notices();
         result
+    }
+    fn has_active_investor_loan(&self, investor: &str) -> bool {
+        self.private_credit().loans().any(|l| self.estate_owner(&l.order.borrower) == investor && !l.closed)
+            || self.finance.private_credit.sites.values().any(|site| site.firm == investor
+                && self.finance.private_credit.loans.values().any(|l| l.order.borrower == site.organization && !l.closed))
     }
     pub fn deposit_in_bank(&mut self, id: &str, bank: &str, depositor: &str, amount: i64) -> io::Result<()> {
         if !self.credit_private_owner(depositor) { return Err(invalid("unknown private depositor")); }
@@ -486,9 +489,10 @@ impl InitialWorld {
                 groups.entry(org.unit.clone()).or_insert_with(|| org.id.clone());
             }
         }
-        // Only open the first domestic bank. Never replace a restricted or
-        // wound-down bank, or take over an existing organization's mandate.
-        for bank in self.private_credit().banks() {
+        // A restricted or winding-down bank still serves this jurisdiction.
+        // A closed estate retains its own account, claims and recoveries; its
+        // identity stays excluded above, but it no longer holds a monopoly.
+        for bank in self.private_credit().banks().filter(|b| b.status != BankStatus::Closed) {
             if let Some(org) = self.organization(&bank.organization) { groups.remove(&org.unit); }
         }
         groups
@@ -496,12 +500,20 @@ impl InitialWorld {
 
     pub(super) fn capitalize_first_banks(&mut self, day: i64) -> io::Result<()> {
         let groups = self.eligible_domestic_banks();
-        if groups.is_empty() { return Ok(()); }
+        let mut closed_only = std::collections::BTreeSet::new();
+        for bank in self.private_credit().banks().filter(|b| b.status == BankStatus::Closed) {
+            if let Some(org) = self.organization(&bank.organization) { closed_only.insert(org.unit.clone()); }
+        }
+        for bank in self.private_credit().banks().filter(|b| b.status != BankStatus::Closed) {
+            if let Some(org) = self.organization(&bank.organization) { closed_only.remove(&org.unit); }
+        }
+        if groups.is_empty() && closed_only.is_empty() { return Ok(()); }
+        let busy = self.private_credit().unavailable_industrial_operators(day);
         let mut subscribers = BTreeMap::new();
         for (firm, plant) in &self.enterprise_opening.industry {
-            if !groups.contains_key(&plant.polity) { continue; }
+            if !groups.contains_key(&plant.polity) && !closed_only.contains(&plant.polity) { continue; }
             let id = plant.organization();
-            if self.player_directs(&id) || self.private_credit().sites.contains_key(&id)
+            if busy.contains(&id) || self.player_directs(&id) || self.private_credit().sites.contains_key(&id)
                 || self.private_credit().banks.contains_key(&id) || self.enterprises.stopped.contains(firm)
                 || self.enterprises.industry_restart_limits.contains_key(firm) {
                 continue;
@@ -511,15 +523,90 @@ impl InitialWorld {
             // Same cash and earnings ceilings as the AI consortium review.
             let capital = (balance.available / 8).min(earnings.clamp(0, 100_000) as i64 / 4);
             if capital >= 1_000 {
-                let candidate = (capital, firm.clone());
+                // When the last domestic consortium licence has closed, a solvent
+                // registered enterprise can subscribe from its industrial wallet
+                // to a distinct new bank account. Never relabel the old estate.
+                let bank = groups.get(&plant.polity).unwrap_or(&id);
+                let Ok(org_id) = crate::formal_bootstrap::market_party::OrgId::new(bank.as_str()) else { continue };
+                if self.ledger.default_account(bank).is_some_and(|a|
+                    self.ledger.org_fund(&org_id).is_none_or(|fund| a.account_id != fund.account_id))
+                    || self.private_credit().sites.contains_key(bank)
+                    || self.organization(bank).is_none()
+                    || !self.credit_private_owner(firm) || self.has_active_investor_loan(firm)
+                    || self.private_credit().external_orders.contains_key(&format!("ai_subscription:{bank}"))
+                    || self.private_credit().flows.get(&format!("private_credit:ai_subscription:{bank}"))
+                        .is_some_and(|f| matches!(f.kind.as_str(), "bank_capital" | "bank_deposit" | "bank_rescue")) { continue; }
+                let candidate = (capital, firm.clone(), bank.clone());
                 let best = subscribers.entry(plant.polity.clone()).or_default();
                 if candidate > *best { *best = candidate; }
             }
         }
-        for (unit, (capital, investor)) in subscribers {
-            let bank = &groups[&unit];
-            self.register_commercial_bank(bank, BankPolicy::default())?;
-            self.subscribe_bank_capital(&format!("ai_subscription:{bank}"), bank, &investor, capital)?;
+        for (_, (capital, investor, bank)) in subscribers {
+            self.finance.private_credit.register_subscribed_bank(&mut self.ledger, &bank, &investor, capital,
+                self.clock.snapshot().total_minutes)?;
+        }
+        Ok(())
+    }
+
+    // Only a dividend charter with unambiguous paid-in equity can declare a cash
+    // distribution. A rescue, parent title, live rediscount or acquired works
+    // is not an instruction to pay the original subscribers.
+    fn review_bank_dividends(&mut self, day: i64) -> io::Result<()> {
+        use crate::{formal_bootstrap::market_party::OrgId, formal_ledger::{MAX_AMOUNT, PaymentLeg},
+            formal_population::ethos::regional_review_slot, org_core::{Distribution, Owner, Status}};
+        let date = self.clock.current_date();
+        if date.day > 28 { return Ok(()); }
+        let minute = self.clock.snapshot().total_minutes;
+        let ids: Vec<_> = self.private_credit().banks().filter(|b| b.status == BankStatus::Operating
+            && b.dividend_day < day && i64::from(regional_review_slot(&b.organization))+1 == i64::from(date.day))
+            .map(|b| b.organization.clone()).collect();
+        for id in ids {
+            let b = &self.private_credit().banks[&id];
+            let org_id = OrgId::new(&id)?;
+            if self.player_directs(&id) || !self.org_registry.get(&org_id).is_ok_and(|org|
+                org.charter().distribution == Distribution::Dividends && matches!(org.owner(),Owner::Independent)
+                    && org.status() == Status::Active)
+                || self.private_credit().operator_assets.get(&id).is_some_and(|assets| !assets.is_empty())
+                || self.enterprises.equity.contains_key(&id)
+                || self.private_credit().clearings.values().any(|c| c.unmatured_for(&id))
+                || b.equity_returned != 0 || b.deposit_haircuts != 0 { continue; }
+            let paid = i128::from(b.dividends_paid);
+            let net = i128::from(b.interest_received) + i128::from(b.remittance_fees)
+                - i128::from(b.principal_written_off) - i128::from(b.rediscount_charges)
+                - self.ledger.settled_factory_bank_premiums(&b.account) - paid;
+            if net <= 0 { continue; }
+            let cash = b.balance(&self.ledger).ok_or_else(|| invalid("unknown dividend payer"))?;
+            // Reserved deposits are already part of deposit_total; apply two
+            // independent ceilings, not two charges on the same liability.
+            let free = (i128::from(cash.cash) - i128::from(b.capital_paid) - i128::from(b.deposit_total())
+                - i128::from(self.ledger.derived_deposits(&b.account)) - i128::from(b.policy.minimum_cash))
+                .min(i128::from(cash.available));
+            let amount = net.min(free).min(i128::from(MAX_AMOUNT)-paid);
+            if amount <= 0 { continue; }
+            let mut shares = BTreeMap::<String,i64>::new();
+            let mut room = BTreeMap::new();
+            for f in self.private_credit().flows.values().filter(|f| f.kind == "bank_capital" && f.to == b.account) {
+                let Some(owner) = self.ledger.payment_party(&f.id,true) else { break };
+                let title = self.estate_owner(owner);
+                let Some(payee) = self.ledger.default_account(title) else { break };
+                if (title == owner && payee.account_id != f.from) || self.ledger.is_corridor_bank(payee.account_id) { break; }
+                room.insert(payee.account_id.to_owned(), MAX_AMOUNT - payee.cash);
+                *shares.entry(payee.account_id.into()).or_default() += f.amount;
+            }
+            if shares.is_empty() || shares.len() > 60
+                || shares.values().map(|n| i128::from(*n)).sum::<i128>() != i128::from(b.capital_paid) { continue; }
+            let from = b.account.clone();
+            let split = weighted_split(&shares, amount as i64);
+            if split.iter().any(|(to,n)| *n > room[to]) { continue; }
+            let batch = format!("bank-dividend:{}:{id}:{day}", id.len());
+            let payments: Vec<_> = split.into_iter().filter(|(_,n)| *n>0)
+                .map(|(to,n)| (format!("{batch}:{to}"),to,n)).collect();
+            let legs: Vec<_> = payments.iter().map(|(ref_id,to,n)| PaymentLeg {id:ref_id,
+                from:&from,to,amount:*n,kind:"dividend",reference:&id}).collect();
+            self.ledger.batch_payment(&batch,&legs,minute,&BTreeMap::new())?;
+            let bank = self.finance.private_credit.banks.get_mut(&id).unwrap();
+            bank.dividends_paid += amount as i64;
+            bank.dividend_day = day;
         }
         Ok(())
     }
@@ -643,6 +730,7 @@ impl InitialWorld {
         }
         // Repayments and resolutions must post before any fresh exposure.
         self.review_rolling_credit(day)?;
+        self.review_bank_dividends(day)?;
         self.finance.private_credit.settled_day = day;
         self.publish_liquidity_notices();
         Ok(())

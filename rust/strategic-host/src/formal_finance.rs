@@ -791,15 +791,25 @@ impl InitialWorld {
 
     pub(super) fn upcoming_debt(&self, government: &str, days: i64) -> i64 {
         let today = self.clock.current_day();
-        self.finance
-            .debts
-            .values()
-            .filter(|d| d.government == government && !d.inactive_reparation(today))
-            .fold(0i64, |total, d| {
-                let due = d.due(today + days);
-                total
-                    .saturating_add(due.interest.saturating_sub(d.paid.interest).max(0))
-                    .saturating_add(due.principal.saturating_sub(d.paid.principal).max(0))
+        self.finance.debts.iter()
+            .filter(|(_, d)| d.government == government && !d.inactive_reparation(today))
+            .fold(0i64, |total, (reference, d)| {
+                let due = d.due(today.saturating_add(days));
+                let unpaid = (due.interest - d.paid.interest).max(0)
+                    .saturating_add((due.principal - d.paid.principal).max(0));
+                if unpaid == 0 { return total; }
+                // Available treasury cash already excludes all liens. Only this
+                // contract's uncovered part needs a second, discretionary reserve.
+                let held = reference.strip_prefix("bond:").map_or(0, |id| {
+                    let customs = self.finance.customs_pledges.get(government)
+                        .filter(|p| p.bond == id).map_or(0, |p| p.held);
+                    let corridor = if d.defaulted && id.starts_with("corridor_") {
+                        self.finance.works.values().filter(|w| w.government == government)
+                            .find_map(|w| w.earmarked.get(id)).copied().unwrap_or(0)
+                    } else { 0 };
+                    customs + corridor
+                });
+                total.saturating_add((unpaid - held).max(0))
             })
     }
 
@@ -830,20 +840,27 @@ impl InitialWorld {
         let mut dues = BTreeMap::<String, i64>::new();
         for (reference, debt) in self.finance.debts.iter().filter(|(_, d)| d.late(day)) {
             let due = debt.due(day);
-            let interest = due.interest - debt.paid.interest;
-            let principal = due.principal - debt.paid.principal;
-            let mut need = interest.saturating_add(principal);
-            if let Some(pledge) = self.finance.customs_pledges.get(&debt.government)
-                .filter(|p|reference.strip_prefix("bond:")==Some(&*p.bond)) {
-                let bank = self.finance.bonds.get(&pledge.bond)
-                    .and_then(|b|self.finance.private_credit.banks.get(&b.order.investor))
-                    .filter(|b|b.account==debt.creditor_account);
-                let capacity = bank.map_or(need, |bank| interest.min(MAX_AMOUNT-bank.interest_received)
-                    .saturating_add(principal.min(bank.corridor_face)))
-                    .min(self.ledger.room_for_receipt(&debt.creditor_account).unwrap_or(0));
-                let held = pledge.held + secured.get(reference).map_or(0, |(_,_,n)| *n);
-                need = capacity.saturating_sub(held).max(0);
-            }
+            // Each dated interest/principal leg has a single receipt, including
+            // partial payments. A retry may not fund or post that leg twice.
+            let from = format!("account:treasury:{}", debt.government);
+            let remaining = |kind: &str, amount| {
+                if self.ledger.posted_amount(&format!("{kind}:{reference}:{day}"),
+                    &from, &debt.creditor_account, kind, reference).is_some() { 0 } else { amount }
+            };
+            let interest = remaining("bond_interest", due.interest - debt.paid.interest);
+            let principal = remaining(debt.principal_kind(), due.principal - debt.paid.principal);
+            let bond = reference.strip_prefix("bond:");
+            let bank = bond.and_then(|id| self.finance.bonds.get(id))
+                .and_then(|b| self.finance.private_credit.banks.get(&b.order.investor))
+                .filter(|b| b.account == debt.creditor_account);
+            let capacity = bank.map_or(interest + principal, |b| {
+                interest.min(MAX_AMOUNT - b.interest_received) + principal.min(b.corridor_face)
+            }).min(self.ledger.room_for_receipt(&debt.creditor_account)
+                .unwrap_or(if debt.creditor_account.starts_with("account:treasury:") { MAX_AMOUNT } else { 0 }));
+            let customs = self.finance.customs_pledges.get(&debt.government)
+                .filter(|p| bond == Some(p.bond.as_str())).map_or(0, |p| p.held);
+            let carrier = secured.get(reference).map_or(0, |(_, _, n)| *n);
+            let need = (capacity - customs - carrier).max(0);
             let total = dues.entry(debt.government.clone()).or_default();
             *total = total.saturating_add(need);
         }
@@ -860,25 +877,20 @@ impl InitialWorld {
             let mut pledge = self.finance.customs_pledges.get_mut(&debt.government)
                 .filter(|p|reference.strip_prefix("bond:")==Some(&*p.bond));
             let mut carrier = secured.get(reference).map_or(0, |(_,_,n)| *n);
-            if pledge.is_none() {
-                // Keep the pre-existing right-of-way-only path unchanged.
-                if let Some((edge,id,n))=secured.get(reference) {
-                    self.ledger.release(&format!("corridor-lien:{id}"),*n)?;
-                    self.finance.works.get_mut(edge).unwrap().earmarked.remove(id);
-                    carrier = 0;
-                }
-            }
             let mut cash = self.ledger.default_account(&debt.government).map_or(0, |a| a.available);
+            let from = format!("account:treasury:{}", debt.government);
             for (kind, outstanding) in [
                 ("bond_interest", due.interest - debt.paid.interest),
                 (debt.principal_kind(), due.principal - debt.paid.principal),
             ] {
+                if outstanding == 0 { continue; }
+                let receipt = format!("{kind}:{reference}:{day}");
+                if self.ledger.posted_amount(&receipt, &from, &debt.creditor_account, kind, reference).is_some() { continue; }
                 let bank=self.finance.bonds.get(reference.strip_prefix("bond:").unwrap_or(""))
                     .and_then(|issued|self.finance.private_credit.banks.get_mut(&issued.order.investor)).filter(|b|b.account==debt.creditor_account);
                 let customs = pledge.as_ref().map_or(0, |p| p.held);
-                let room=if pledge.is_some() || bank.is_some() {
-                    self.ledger.room_for_receipt(&debt.creditor_account).unwrap_or(0)
-                } else {MAX_AMOUNT};
+                let room = self.ledger.room_for_receipt(&debt.creditor_account)
+                    .unwrap_or(if debt.creditor_account.starts_with("account:treasury:") { MAX_AMOUNT } else { 0 });
                 let amount=outstanding.min(cash + carrier + customs).min(room).min(bank.as_ref().map_or(MAX_AMOUNT,|b| if kind=="bond_interest" {MAX_AMOUNT-b.interest_received} else {b.corridor_face}));
                 if amount == 0 {
                     continue;
@@ -886,14 +898,12 @@ impl InitialWorld {
                 if let Some(owner) = debt.creditor_account.strip_prefix("account:treasury:") {
                     self.ledger.treasury_account(owner)?;
                 }
-                let from = format!("account:treasury:{}", debt.government);
-                let receipt = format!("{kind}:{reference}:{day}");
                 let from_carrier = amount.min(carrier);
                 let from_customs = (amount - from_carrier).min(customs);
                 if from_carrier > 0 || from_customs > 0 {
                     // Any release is exactly covered by a same-batch debit
                     // to the contract's creditor; the unused lien stays reserved.
-                    let bond = reference.strip_prefix("bond:").expect("named customs-backed bond");
+                    let bond = reference.strip_prefix("bond:").expect("named secured bond");
                     let customs_hold = format!("customs-lien:{bond}");
                     let carrier_hold = format!("corridor-lien:{bond}");
                     let mut releases = BTreeMap::new();

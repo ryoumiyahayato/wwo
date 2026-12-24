@@ -413,6 +413,26 @@ impl Ledger {
         self.open_special_org_account(&org, "commercial_bank")
     }
 
+    /// A new institution cannot leave an empty licence behind if its subscriber
+    /// cannot settle. The reserve is booked only against this same cash receipt.
+    pub(crate) fn open_subscribed_bank(&mut self, organization: &str, payment: &str, payer: &str,
+        capital: i64, reserve: i64, minute: i64) -> io::Result<String> {
+        let hold = format!("private_credit:reserve:{organization}");
+        if !(1..=capital).contains(&reserve) || self.regional.as_ref().is_some_and(|r| r.reservations.contains_key(&hold)) {
+            return Err(invalid("invalid opening reserve for a subscribed bank"));
+        }
+        let had_regional = self.regional.is_some();
+        let account = self.open_private_bank(organization)?;
+        if let Err(error) = self.transfer(payment, payer, &account, capital, minute, "bank_capital", organization) {
+            self.remove_account(&account);
+            if !had_regional { self.regional = None; }
+            return Err(error);
+        }
+        self.reserve_checked(&hold, &account, reserve)
+            .expect("new bank account and fresh reserve key are funded by the posted subscription");
+        Ok(account)
+    }
+
     pub(crate) fn is_corridor_bank(&self,id:&str)->bool {self.accounts.get(id).is_some_and(|a|a.role=="commercial_bank")}
 
     pub(crate) fn private_bank_owners(&self) -> impl Iterator<Item = &str> {
