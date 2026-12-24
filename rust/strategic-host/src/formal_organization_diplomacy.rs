@@ -86,6 +86,19 @@ pub enum Conflict {
     Armistice { until_day: Option<u32> },
 }
 
+// One Boolean fact per side and warring pair is sufficient for the existing
+// review. The first deliverable unreviewed report represents it, not a sum of casualties.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct OwnLossReceipt {
+    battle: u64,
+    filed: i64,
+    arrives: i64,
+    #[serde(default)]
+    reviewed: bool,
+}
+fn no_loss_receipts(receipts: &[Option<OwnLossReceipt>; 2]) -> bool { receipts == &[None, None] }
+
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BilateralRelation {
@@ -93,6 +106,8 @@ pub struct BilateralRelation {
     pub conflict: Conflict,
     /// The last conflict transition; opening conflicts start on world day zero.
     pub conflict_changed_day: Option<i64>,
+    #[serde(default, skip_serializing_if = "no_loss_receipts")]
+    own_loss_receipts: [Option<OwnLossReceipt>; 2],
     pub crisis: Option<BilateralCrisis>,
     // Only new signed bilateral alliances promise automatic defensive accession.
     // Historical instruments retain their particular conditions.
@@ -243,6 +258,10 @@ fn elapsed(until: Option<u32>, day: i64) -> bool {
 }
 
 impl BilateralRelation {
+    pub(super) fn delivered_own_loss(&self, issuer: &str, other: &str, minute: i64) -> bool {
+        self.conflict == Conflict::War && self.own_loss_receipts[usize::from(issuer > other)]
+            .is_some_and(|r| !r.reviewed && r.arrives <= minute)
+    }
     fn expire(&mut self, day: i64) -> Option<i64> {
         self.treaties.retain(|t| !elapsed(t.until_day, day));
         if self.crisis.is_some_and(|crisis| elapsed(Some(crisis.until_day), day)) { self.crisis = None; }
@@ -251,6 +270,7 @@ impl BilateralRelation {
         if let Conflict::Armistice { until_day: Some(end) } = self.conflict {
             if i64::from(end) <= day {
                 self.conflict = Conflict::War;
+                self.own_loss_receipts = [None; 2];
                 self.conflict_changed_day = Some(i64::from(end));
                 return Some(i64::from(end));
             }
@@ -328,11 +348,13 @@ impl BilateralRelation {
                 self.crisis = None;
                 self.suzerain = None;
                 self.conflict = Conflict::War;
+                self.own_loss_receipts = [None; 2];
                 self.conflict_changed_day = Some(day);
                 self.score = -100;
             }
             Armistice { until_day } if self.conflict == Conflict::War && !elapsed(*until_day, day) => {
                 self.conflict = Conflict::Armistice { until_day: *until_day };
+                self.own_loss_receipts = [None; 2];
                 self.conflict_changed_day = Some(day);
             }
             MakePeace { .. } | MakePeaceWithReparations { .. } | ConcludePeace { .. }
@@ -342,6 +364,7 @@ impl BilateralRelation {
                     return Err(invalid("无效的一次性战争赔款"));
                 }
                 self.conflict = Conflict::Peace;
+                self.own_loss_receipts = [None; 2];
                 self.conflict_changed_day = Some(day);
                 self.treaties.retain(|t| t.kind != TreatyKind::Blockade);
                 if let ConcludePeace { commerce: Some(commerce), .. } = &order.decision {
@@ -442,11 +465,29 @@ impl Diplomacy {
 
     fn relation(&self, a: &str, b: &str) -> &BilateralRelation {
         static NEUTRAL: BilateralRelation = BilateralRelation {
-            score: 0, conflict: Conflict::Peace, conflict_changed_day: None, crisis: None,
+            score: 0, conflict: Conflict::Peace, conflict_changed_day: None, own_loss_receipts: [None; 2], crisis: None,
             defensive_pact: false, peace_mfn: false, port_grants: BTreeMap::new(), suzerain: None, treaties: Vec::new(),
         };
         let (left, right) = sorted(a, b);
         self.pairs.get(left).and_then(|r| r.get(right)).unwrap_or(&NEUTRAL)
+    }
+
+    pub(super) fn file_own_loss(&mut self, side: &str, opponent: &str, battle: u64, filed: i64, arrives: i64) {
+        let (left, right) = sorted(side, opponent);
+        let Some(pair) = self.pairs.get_mut(left).and_then(|r| r.get_mut(right)) else { return };
+        if pair.conflict != Conflict::War { return; }
+        let slot = &mut pair.own_loss_receipts[usize::from(side == right)];
+        if slot.is_none_or(|old| battle > old.battle && (old.reviewed || arrives < old.arrives)) {
+            *slot = Some(OwnLossReceipt { battle, filed, arrives, reviewed: false });
+        }
+    }
+
+    pub(super) fn acknowledge_own_loss(&mut self, side: &str, opponent: &str, minute: i64) {
+        let (left, right) = sorted(side, opponent);
+        if let Some(r) = self.pairs.get_mut(left).and_then(|r| r.get_mut(right))
+            .and_then(|p| p.own_loss_receipts[usize::from(side == right)].as_mut()) {
+            if r.arrives <= minute { r.reviewed = true; }
+        }
     }
 
     fn next(&self, order: &DiplomaticOrder, minute: i64) -> io::Result<BilateralRelation> {
@@ -1138,6 +1179,10 @@ impl InitialWorld {
                 if left >= right || !known(right, now) || !(-100..=100).contains(&pair.score)
                     || pair.suzerain.as_ref().is_some_and(|id| id != left && id != right)
                     || pair.conflict_changed_day.is_some_and(|date| !(0..=day).contains(&date))
+                    || pair.own_loss_receipts.iter().flatten().any(|r| pair.conflict != Conflict::War
+                        || r.battle == 0 || !(0..=now).contains(&r.filed)
+                        || r.filed / MINUTES_PER_DAY < pair.conflict_changed_day.unwrap_or(0)
+                        || r.arrives <= r.filed || (r.reviewed && r.arrives > now))
                     || (pair.defensive_pact && pair.treaty_index(TreatyKind::Alliance, "").is_none())
                     || pair.port_grants.len() > 64 || (!pair.port_grants.is_empty() &&
                         (pair.conflict != Conflict::Peace || pair.treaty_index(TreatyKind::TradeAgreement, "").is_none()))

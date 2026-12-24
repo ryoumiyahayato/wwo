@@ -1033,6 +1033,9 @@ impl InitialWorld {
                 .saturating_sub(survivors);
             if casualties > 0 {
                 self.record_battle_casualties(&side.id, casualties)?;
+                if let Some(state) = self.land_battle.as_mut().filter(|b| b.id == contact.battle_id) {
+                    state.note_settled_loss(team);
+                }
             }
         }
         Ok(())

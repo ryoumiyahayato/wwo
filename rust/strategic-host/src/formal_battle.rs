@@ -80,6 +80,9 @@ pub struct WorldLandBattle {
     #[serde(default, skip_serializing_if = "is_zero_minutes")]
     pending_minutes: i64,
     pub battle: LandBattle,
+    // Positions follow the tactical team, not the ordering of diplomatic parties.
+    #[serde(default, skip_serializing_if = "no_settled_losses")]
+    settled_losses: [bool; 2],
     #[serde(default, skip_serializing_if = "Option::is_none")]
     engagement: Option<LandEngagement>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
@@ -95,7 +98,12 @@ pub struct WorldLandBattle {
 fn is_zero_millis(n: &u16) -> bool { *n == 0 }
 fn is_zero_minutes(n: &i64) -> bool { *n == 0 }
 
+fn no_settled_losses(losses: &[bool; 2]) -> bool { *losses == [false; 2] }
+fn team_index(team: LandTeam) -> usize { usize::from(team == LandTeam::Opposing) }
+
 impl WorldLandBattle {
+    pub(super) fn note_settled_loss(&mut self, team: LandTeam) { self.settled_losses[team_index(team)] = true; }
+    pub(super) fn has_settled_loss(&self, team: LandTeam) -> bool { self.settled_losses[team_index(team)] }
     pub(super) fn active_parties(&self) -> Option<(&str, &str, LandTeam, MilitaryCell, AdminId)> {
         if self.battle.outcome.is_some() { return None; }
         let e = self.engagement.as_ref()?;
@@ -396,6 +404,7 @@ impl InitialWorld {
             id,
             region: cell.region(),
             deployment_cell: Some(cell),
+            settled_losses: [false; 2],
             started_minute: Some(self.clock.snapshot().total_minutes),
             ended_minute: None,
             ended_subminute_millis: 0,
@@ -417,6 +426,7 @@ impl InitialWorld {
                 state.battle.conclude();
                 state.record_end(self.clock);
                 Self::clear_battle_contests(state, &mut self.administrative_state);
+                self.file_bilateral_battle_result();
                 self.end_army_contact(LandBattleOutcome::Disengaged);
             }
         }
@@ -487,6 +497,7 @@ impl InitialWorld {
     }
 
     fn finish_army_battle(&mut self, outcome: LandBattleOutcome) -> io::Result<()> {
+        self.file_bilateral_battle_result();
         self.report_settled_land_battle(outcome);
         self.record_command_service(outcome);
         let result = match outcome {
@@ -504,6 +515,34 @@ impl InitialWorld {
         self.end_army_contact(outcome);
         self.refresh_naval_access()?;
         self.start_pending_army_battle()
+    }
+
+    // Only a participating formation can attest to its own settled loss. The
+    // player newspaper, the opponent's damage and inactive roster slots are not evidence.
+    fn file_bilateral_battle_result(&mut self) {
+        let Some(state) = self.land_battle_record() else { return };
+        let id = state.id;
+        if no_settled_losses(&state.settled_losses) || self.armies.contact_battle_id() != Some(id) { return; }
+        let Some((start, end)) = state.started_minute.zip(state.ended_minute) else { return };
+        let Some((a, b)) = self.battle_army(LandTeam::Friendly).zip(self.battle_army(LandTeam::Opposing)) else { return };
+        let (a, b) = (a.government.clone(), b.government.clone());
+        let Some(pair) = self.bilateral_relation(&a, &b) else { return };
+        if pair.conflict != super::organization_diplomacy::Conflict::War
+            || start / super::MINUTES_PER_DAY < pair.conflict_changed_day.unwrap_or(0) { return; }
+        let district = state.engagement.as_ref().map(|e| e.admin_id)
+            .or_else(|| self.administrative_opening.district_at(state.cell().center_lon_lat()));
+        let Some(from) = district.and_then(|d| self.administration().get(d)?.market_id.as_deref()) else { return };
+        let receipts = [(LandTeam::Friendly, &a, &b), (LandTeam::Opposing, &b, &a)].map(|(team, side, other)| {
+            if !state.has_settled_loss(team) { return None; }
+            let polity = self.political_organization(side)?.opening_polity_id.as_deref()?;
+            let capital = self.transport.network().capital_node(polity.trim_start_matches("state:"))?;
+            let to = self.market_center_at(capital)?;
+            let arrival = end.checked_add(self.market_quote_delay_minutes(&to, from)?.max(1))?;
+            Some((side, other, arrival))
+        });
+        for (side, other, arrival) in receipts.into_iter().flatten() {
+            self.diplomacy.file_own_loss(side, other, id, end, arrival);
+        }
     }
 
     fn report_settled_land_battle(&mut self, outcome: LandBattleOutcome) {
@@ -1018,6 +1057,7 @@ mod tests {
             id: 1,
             region: cell,
             deployment_cell: Some(cell),
+            settled_losses: [false; 2],
             started_minute: Some(0),
             ended_minute: None,
             ended_subminute_millis: 0,
