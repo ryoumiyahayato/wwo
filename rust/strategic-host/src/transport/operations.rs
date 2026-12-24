@@ -1717,9 +1717,7 @@ impl Operations {
                     self.release_unused(id);
                 } else if r.status == Status::Moving {
                     if r.freight { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
-                    if r.freight {
-                        self.state.fleet.completed_leg(&r.plan, r.leg);
-                    }
+                    self.state.fleet.completed_leg(&r.plan, r.leg, r.freight);
                     r.leg += 1;
                     // Hold at the safe terminal as soon as the next sea leg is
                     // blocked, including a future sailing. Restoring the same

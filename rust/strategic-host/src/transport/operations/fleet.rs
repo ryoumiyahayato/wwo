@@ -20,7 +20,13 @@ pub(super) struct Fleet {
 struct Line {
     // Actual carriage since the last review, including short trips between ticks.
     slot_minutes: BTreeMap<String, u64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    seat_minutes: BTreeMap<String, u64>,
     busy: u8,
+    // Old saves record only the greatest load, not which end was busy.
+    // Keep their aggregate readable, but start a new directional run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    busy_directions: Option<[u8; 2]>,
     idle: u8,
     retained: i64,
     supplier: String,
@@ -77,7 +83,7 @@ impl Fleet {
         self.lines.is_empty() && self.through == 0
     }
 
-    fn record(&mut self, plan: &Plan, i: usize, until: i64) {
+    fn record(&mut self, plan: &Plan, i: usize, until: i64, freight: bool) {
         let leg = &plan.route.legs[i];
         if !eligible(leg.mode) {
             return;
@@ -87,12 +93,13 @@ impl Fleet {
             return;
         }
         let line = self.lines.entry(leg.segment_id.clone()).or_default();
-        let work = line.slot_minutes.entry(leg.from.clone()).or_default();
+        let book = if freight { &mut line.slot_minutes } else { &mut line.seat_minutes };
+        let work = book.entry(leg.from.clone()).or_default();
         *work = work.saturating_add((until - start) as u64 * u64::from(plan.load));
     }
 
-    pub(super) fn completed_leg(&mut self, plan: &Plan, i: usize) {
-        self.record(plan, i, plan.windows[i].ends);
+    pub(super) fn completed_leg(&mut self, plan: &Plan, i: usize, freight: bool) {
+        self.record(plan, i, plan.windows[i].ends, freight);
     }
 }
 
@@ -207,10 +214,14 @@ impl Operations {
                 || delta > i128::from(n - base)
                 || !(0..=MAX_AMOUNT).contains(&line.retained)
                 || line.busy > 7
+                || line.busy_directions.is_some_and(|[a, b]| {
+                    a.max(b) != line.busy || (!edge.bidirectional && b != 0)
+                })
                 || line.idle > 14
                 || line
                     .slot_minutes
                     .keys()
+                    .chain(line.seat_minutes.keys())
                     .any(|key| key != &edge.from && key != &edge.to)
             {
                 return Err(invalid("invalid freight fleet"));
@@ -387,10 +398,11 @@ impl Operations {
             .state
             .reservations
             .values()
-            .filter(|r| r.freight && r.status == Status::Moving)
+            .filter(|r| r.status == Status::Moving)
         {
-            fleet.record(&r.plan, r.leg, now);
+            fleet.record(&r.plan, r.leg, now, r.freight);
         }
+        let single_day = now - fleet.through == MINUTES_PER_DAY;
         fleet.through = now;
         let day = now / MINUTES_PER_DAY;
         let mut changed = Vec::new();
@@ -401,33 +413,46 @@ impl Operations {
             let base = ServiceCapacity::nominal(n).cargo_limit;
             let delta = self.network.freight_slots[i];
             let work = std::mem::take(&mut line.slot_minutes);
+            let seats = std::mem::take(&mut line.seat_minutes);
             if !self.network.availability[i].supports(n) {
+                line.busy = 0;
+                line.busy_directions = None;
                 continue;
             }
-            let mut load = 0.0_f64;
-            let mut used = 0.;
+            let carried = [&edge.from, &edge.to].map(|from| work.get(from).copied().unwrap_or(0));
+            let passengers = [&edge.from, &edge.to].map(|from| seats.get(from).copied().unwrap_or(0));
+            let minutes = MINUTES_PER_DAY as u64;
+            let used = (carried[0] as f64 + carried[1] as f64) / minutes as f64;
+            let mut streak = line.busy_directions.unwrap_or_default();
             let mut room = 0;
-            for (from, cargo) in [&edge.from, &edge.to].into_iter().zip(self.fleet_limits[i]) {
-                if from == &edge.to && !edge.bidirectional {
-                    continue;
-                }
-                let slots =
-                    work.get(from).copied().unwrap_or_default() as f64 / MINUTES_PER_DAY as f64;
-                used += slots;
-                load = load.max(slots / f64::from(cargo));
-                if slots > 0. {
-                    room = room.max(n - cargo);
+            for (dir, cargo) in self.fleet_limits[i].into_iter().enumerate() {
+                // Both directions share the physical passage. Do not use high
+                // load at one end to justify unused cargo allowance at the other.
+                let headroom = (u64::from(n - cargo) * minutes)
+                    .saturating_sub(carried[1 - dir]).saturating_sub(passengers[0])
+                    .saturating_sub(passengers[1]) / minutes;
+                // A small equipment purchase must actually relax the class
+                // or directional service limit, even if the till permits only
+                // one slot. It cannot displace occupied passenger places.
+                let service = u64::from(n - n / 4) * minutes;
+                let class = u64::from(cargo) * minutes;
+                let effective = |c: u64| c.min(service.max(c).saturating_sub(passengers[dir]));
+                if single_day && (dir == 0 || edge.bidirectional) && headroom > 0
+                    && effective(class + minutes) > effective(class)
+                    && u128::from(carried[dir]) * 100 >= u128::from(cargo) * u128::from(minutes) * 85 {
+                    streak[dir] = (streak[dir] + 1).min(7);
+                    if streak[dir] == 7 {
+                        room = room.max(headroom as u32);
+                    }
+                } else {
+                    streak[dir] = 0;
                 }
             }
-            load = load.max(used / f64::from(n));
             // Development assumptions: a week above 85% justifies a 5% tranche.
             // Fourteen empty days cannot cover depreciation. Never invalidate
             // existing reservations or retire the last half of the opening fleet.
-            line.busy = if load >= 0.85 {
-                (line.busy + 1).min(7)
-            } else {
-                0
-            };
+            line.busy = streak[0].max(streak[1]);
+            line.busy_directions = (line.busy > 0).then_some(streak);
             line.idle = if used == 0. {
                 (line.idle + 1).min(14)
             } else {
@@ -479,6 +504,7 @@ impl Operations {
             });
             self.network.freight_slots[i] += slots as i32;
             line.busy = 0;
+            line.busy_directions = None;
             changed.push(i);
         }
         for (line, reference) in repair_requests {

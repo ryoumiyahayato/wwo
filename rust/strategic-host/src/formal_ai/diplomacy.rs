@@ -230,7 +230,13 @@ impl InitialWorld {
                     return (
                         ours.operational > theirs.operational,
                         ours.operational < theirs.operational,
-                        ours.destroyed > 0,
+                        if self.armies.contact_battle_id() == Some(battle.id) {
+                            self.battle_army(left).is_some_and(|unit| unit.government == a)
+                                && self.battle_army(right).is_some_and(|unit| unit.government == b)
+                                && battle.has_settled_loss(left)
+                        } else {
+                            ours.destroyed > 0
+                        },
                     );
                 }
             }
@@ -291,6 +297,8 @@ impl InitialWorld {
                 continue;
             }
             let mut best = None;
+            let mut read_receipts = Vec::new();
+            let minute = self.clock.snapshot().total_minutes;
             for (other, ..) in &roster {
                 let Some(relation) = self.bilateral_relation(issuer, other) else { continue };
                 let neighbor = borders.get(issuer).is_some_and(|adjacent| adjacent.contains(other));
@@ -299,7 +307,10 @@ impl InitialWorld {
                 }
                 let own = &governments[issuer.as_str()];
                 let target = &governments[other.as_str()];
-                let (stronger, weaker, losses) = self.force_balance(issuer, other, own, target);
+                let (stronger, weaker, live_losses) = self.force_balance(issuer, other, own, target);
+                let received = relation.delivered_own_loss(issuer, other, minute);
+                if received { read_receipts.push(other.as_str()); }
+                let losses = live_losses || received;
                 let encounter = Encounter {
                     issuer,
                     relation,
@@ -330,14 +341,22 @@ impl InitialWorld {
                     }
                 }
             }
-            if let Some((_, other, decision)) = best {
+            let reviewed = if let Some((_, other, decision)) = best {
                 self.apply_ai_diplomatic_order(day, *index, DiplomaticOrder {
                     id: self.next_diplomatic_order_id(),
                     issuer: issuer.clone(),
                     counterparty: other.clone(),
                     decision,
-                })?;
+                })
+            } else { Ok(()) };
+            // A rejected submission which changed nothing may be retried. If a
+            // post-commit hook failed, the existing issuer watermark is authoritative.
+            if reviewed.is_ok() || self.reviewed_ai_diplomacy(day, issuer) {
+                for other in read_receipts {
+                    self.diplomacy.acknowledge_own_loss(issuer, other, minute);
+                }
             }
+            reviewed?;
             // Decide after the diplomatic order, against the actual current
             // conflict. The calls above can just have begun an armistice.
             self.review_first_ai_army(issuer)?;
