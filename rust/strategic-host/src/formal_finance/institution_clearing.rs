@@ -114,7 +114,7 @@ impl InitialWorld {
             minimum_ratio_bp:bank.policy.reserve_bp,deposits:bank.deposit_total(),cash:cash.cash,
             held:cash.reserved,required:bank.reserve_commitment(),available:cash.available})
     }
-    fn institution_order(&self,id:&str,bank:&str) -> io::Result<String> {
+    pub(in crate::formal_bootstrap) fn institution_order(&self,id:&str,bank:&str) -> io::Result<String> {
         if self.finance.private_credit.clearings.contains_key(id) {return Err(invalid("duplicate clearing order"));}
         let b=self.finance.private_credit.banks.get(bank).ok_or_else(||invalid("unknown institution"))?;
         if b.status!=BankStatus::Operating || b.capital()<=0 || self.crisis_bank_restricted(bank) {

@@ -162,6 +162,8 @@ pub(super) struct Carry {
     balances: BTreeMap<String, i64>,
     #[serde(default, skip_serializing_if = "ReserveCash::is_empty")]
     reserve_cash: ReserveCash,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    family_fees: BTreeMap<String, i64>,
     base: i64,
     deposits: BTreeMap<String, i64>,
     subscriptions: bool,
@@ -331,6 +333,14 @@ impl Ledger {
         self.exceptions.contains_key(id)
     }
 
+    // Current proof plus the retired receipt prefix; never retain a monthly order for life.
+    pub(crate) fn settled_family_bank_fees(&self, account: &str) -> i128 {
+        let carry = self.carry.as_ref().and_then(|c| c.family_fees.get(account)).copied().unwrap_or(0);
+        i128::from(carry) + self.receipts_for_account(self.accounts.get_key_value(account).map(|(id,_)|id.as_str()))
+            .filter(|r| r.incoming && r.kind == "fx_fee" && r.id.starts_with("family-draft-fee:"))
+            .map(|r| i128::from(r.amount)).sum::<i128>()
+    }
+
     pub(crate) fn final_reserve_cash(&self) -> (u64, Option<&BTreeMap<String, i128>>) {
         self.carry.as_ref().map_or((0, None), |c| (c.reserve_cash.receipts, Some(&c.reserve_cash.net)))
     }
@@ -441,6 +451,9 @@ impl Ledger {
         }
         if c.contributed.iter().any(|(id, n)| *n <= 0 || !self.accounts.contains_key(id))
             || c.fund_orders.iter().any(|id| !id.starts_with("organization_fund:")) {
+            return Err(bad());
+        }
+        if c.family_fees.iter().any(|(id, n)| !self.is_corridor_bank(id) || !(1..=MAX_AMOUNT).contains(n)) {
             return Err(bad());
         }
         if (c.reserve_cash.receipts == 0 && !c.reserve_cash.net.is_empty()) ||
@@ -590,6 +603,12 @@ impl Ledger {
                 } else if r.id.starts_with("contribution:") {
                     *carry.contributed.entry(r.to.to_string()).or_default() += i128::from(r.amount);
                 }
+            }
+            if r.kind.as_ref() == "fx_fee" && r.id.starts_with("family-draft-fee:")
+                && self.accounts[&*r.to].role == "commercial_bank" {
+                let value = carry.family_fees.entry(r.to.to_string()).or_default();
+                *value = value.checked_add(r.amount).filter(|n| *n <= MAX_AMOUNT)
+                    .ok_or_else(|| invalid("household exchange fees exceed denomination limit"))?;
             }
             carry.reserve_cash.record(&r, &self.accounts)?;
             carry.record_fiscal(&r, &self.accounts);

@@ -175,6 +175,12 @@ impl InitialWorld {
         Some((issuer, premium))
     }
 
+    pub(in crate::formal_bootstrap) fn stopped_family_exchanges(&self) -> BTreeSet<String> {
+        self.finance.currency.iter().flat_map(|book| self.currency_units().into_iter()
+            .filter(|(id, _)| book.issuers.get(id).is_some_and(|b| b.suspension.is_some()))
+            .map(|(_, unit)| unit)).collect()
+    }
+
     pub(in crate::formal_bootstrap) fn discount_rates(&self) -> BTreeMap<String, i64> {
         let Some(book) = &self.finance.currency else { return BTreeMap::new() };
         self.currency_units().into_iter().filter_map(|(id, unit)| {

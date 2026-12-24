@@ -325,6 +325,10 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
+    pub(crate) fn paid_class_work_since(&self, since: i64) -> [i128; 5] {
+        self.background_wages.paid_class_work_since(since)
+    }
+
     pub(super) fn note_owner_wages(&mut self, ledger: &Ledger, center: &str, minute: i64,
         account: &str, site: &str, wages: i64) -> io::Result<()> {
         self.background_wages.accept_private_payment(ledger, center, minute, account, site, wages)

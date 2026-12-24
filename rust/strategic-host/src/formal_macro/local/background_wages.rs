@@ -100,6 +100,19 @@ fn row(source: Source, hours: f64, amounts: Shares) -> Accrual {
 impl BackgroundWages {
     /// Settled cents per worked hour in the recent observed farm/industry
     /// books. Income draws, proposed job offers and unpaid claims are not wages.
+    pub(super) fn paid_class_work_since(&self, since: i64) -> [i128; GROUPS] {
+        let mut cents = [0; GROUPS];
+        for p in self.remittances.iter().rev().take_while(|p| p.minute > since) {
+            for a in &p.allocations {
+                if self.accruals.get(&a.work_minute).and_then(|rows| rows.get(a.row))
+                    .is_some_and(|w| matches!(w.source.kind, WorkKind::Farm | WorkKind::Mine | WorkKind::Workshop | WorkKind::Factory)) {
+                    for (sum, n) in cents.iter_mut().zip(a.amount) { *sum += i128::from(n); }
+                }
+            }
+        }
+        cents
+    }
+
     pub(super) fn paid_sector_work(&self, minute: i64) -> [(Option<i64>, u64); 2] {
         let since = minute - 7 * crate::formal_clock::MINUTES_PER_DAY;
         let sector = |kind| match kind {
