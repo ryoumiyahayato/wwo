@@ -1093,6 +1093,7 @@ impl InitialWorld {
         self.validate_customs_pledges(&book)?;
         book.peace_terms = Some(peace);
         self.finance = book;
+        self.restore_clearing_index()?;
         self.restore_banknotes()?;
         self.restore_private_credit_resolution()
     }

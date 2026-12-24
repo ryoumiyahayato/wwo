@@ -264,6 +264,18 @@ pub(crate) struct Cashflow {
     #[serde(default)]
     pub external_order: bool,
 }
+impl Cashflow {
+    /// Receipt IDs already encode the instrument, including in legacy saves.
+    /// The unqualified reference is caller supplied and is not a cross-book key.
+    pub(super) fn institution_receipt(&self) -> bool {
+        self.id.starts_with("private_credit:institution:")
+    }
+    pub(super) fn funded_loan_ref(&self) -> Option<&str> {
+        (!self.institution_receipt() && !self.id.starts_with("private_credit:claim:")
+            && matches!(self.kind.as_str(), "loan_issue" | "loan_repayment" | "private_loan_interest"))
+            .then_some(self.reference.as_str())
+    }
+}
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SiteCarry {
@@ -371,8 +383,9 @@ impl PrivateCredit {
             && l.remaining_principal == 0 && l.paid_interest == l.accrued_interest
             && !self.cases.contains_key(&l.order.borrower)).map(|(id,_)| id.clone()).collect();
         for flow in self.flows.values() {
+            let Some(contract) = flow.funded_loan_ref() else { continue };
             if flow.minute >= cutoff || ledger.disputed(&flow.id) || flow.id.starts_with("private_credit:recovery:") {
-                closed.remove(&flow.reference);
+                closed.remove(contract);
             }
         }
         for id in &closed {
@@ -383,8 +396,7 @@ impl PrivateCredit {
             let first = c.borrowers.entry(loan.order.borrower).or_insert_with(|| id.clone());
             if id < first { first.clone_from(id); }
         }
-        self.flows.retain(|_,f| !matches!(f.kind.as_str(), "loan_issue" | "loan_repayment" | "private_loan_interest")
-            || !closed.contains(&f.reference));
+        self.flows.retain(|_,f| f.funded_loan_ref().is_none_or(|contract| !closed.contains(contract)));
         self.investments.retain(|id, inv| {
             let payment = format!("private_credit:investment:{id}");
             if id.starts_with("equipment-import:") || inv.minute >= cutoff || ledger.disputed(&payment) ||

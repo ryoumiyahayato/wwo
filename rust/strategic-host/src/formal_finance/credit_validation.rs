@@ -43,7 +43,7 @@ impl InitialWorld {
                 "loan_issue" | "loan_repayment" => {
                     if f.kind == "loan_issue" { add_principal(&mut sheet.loans.principal_issued, -signed)?; }
                     else { add_principal(&mut sheet.loans.principal_repaid, signed)?; }
-                    if f.id.starts_with("private_credit:institution:") {
+                    if f.institution_receipt() {
                         sheet.discounted_bill_principal_net -= signed;
                     } else if credit.retrofits.contains_key(&f.reference) {
                         sheet.retrofit_principal_net -= signed;
@@ -74,6 +74,21 @@ impl InitialWorld {
         Ok(())
     }
 
+    // The historical book stores the original borrower, not today's operator/heir.
+    // Its two borrower classes have disjoint, authoritative registrations. A
+    // paid personal facility need not still own the collateral or be alive.
+    fn valid_carried_borrower(&self, borrower: &str, order: &str) -> bool {
+        if !super::local_id(order) || order.len() > 160 { return false; }
+        if let Some(site) = self.finance.private_credit.sites.get(borrower) {
+            return self.organization(borrower).and_then(|org| org.account.as_deref()).is_some_and(|account|
+                self.ledger.default_account(&site.firm).is_some_and(|a| a.account_id == account));
+        }
+        let Some(person) = borrower.strip_prefix("person:").filter(|s| !s.is_empty()) else { return false; };
+        self.identities.contains_key(borrower)
+            && order.strip_prefix("personal_").is_some_and(|id| id.len() <= 128 && super::local_id(id))
+            && self.ledger.default_account(borrower).is_some_and(|a| a.account_id.strip_prefix("account:personal:") == Some(person))
+    }
+
     pub(crate) fn validate_private_credit(&self) -> io::Result<()> {
         let credit = &self.finance.private_credit;
         let day = self.clock.current_day();
@@ -96,7 +111,8 @@ impl InitialWorld {
             !(0..=MAX_AMOUNT).contains(&c.batches) || !(0..=1000).contains(&c.capacity)
             || !(0..=MAX_AMOUNT).contains(&c.equipment) || c.used.values().chain(c.purchased.values()).any(|n| !(1..=MAX_AMOUNT).contains(n)))
             || credit.loan_carry.iter().any(|(id,c)| !credit.banks.contains_key(id) || c.principal <= 0
-                || !(0..=MAX_AMOUNT).contains(&c.interest) || c.borrowers.keys().any(|b| !credit.sites.contains_key(b))) {
+                || !(0..=MAX_AMOUNT).contains(&c.interest) || c.borrowers.is_empty()
+                || c.borrowers.iter().any(|(borrower, order)| !self.valid_carried_borrower(borrower, order))) {
             return Err(invalid("invalid private credit carry"));
         }
         let receipts: BTreeSet<_> = self.ledger.private_credit_receipts().map(|(id, ..)| id).collect();
@@ -125,7 +141,7 @@ impl InitialWorld {
             }
             if flow.id.starts_with("private_credit:claim:") && self.auctions().claims()
                 .any(|(key,c)| *key==flow.reference && c.kind.payment()==flow.kind) {continue}
-            if flow.id.starts_with("private_credit:institution:") { continue; } // Checked against its exact signed terms above.
+            if flow.institution_receipt() { continue; } // Checked against its exact signed terms above.
             let linked = match flow.kind.as_str() {
                 "loan_issue" | "loan_repayment" | "private_loan_interest" => credit.loans.contains_key(&flow.reference)
                     || credit.retrofits.contains_key(&flow.reference),
@@ -226,7 +242,7 @@ impl InitialWorld {
                 || issue.kind != "loan_issue" || issue.reference != *id || issue.minute != loan.issued_minute {
                 return Err(invalid("loan issue differs from its contract"));
             }
-            let paid = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.reference == *id && f.kind == kind
+            let paid = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.funded_loan_ref() == Some(id.as_str()) && f.kind == kind
                 && f.to == bank.account && (f.from == loan.borrower_account
                     || loan.personal.is_some() && f.id == format!("private_credit:payoff:{kind}:{id}")
                         && self.ledger.payment_party(&f.id, true).is_some_and(|payer|
@@ -241,7 +257,7 @@ impl InitialWorld {
             let mut principal = o.principal;
             let mut accrued: i128 = 0;
             let mut paid_by_day = BTreeMap::<i64, i64>::new();
-            for f in credit.flows.values().filter(|f| f.reference == *id && f.kind == "loan_repayment") {
+            for f in credit.flows.values().filter(|f| f.funded_loan_ref() == Some(id.as_str()) && f.kind == "loan_repayment") {
                 *paid_by_day.entry(f.minute / MINUTES_PER_DAY).or_default() += f.amount;
             }
             for d in loan.issued_day + 1..=loan.last_accrual_day {

@@ -605,7 +605,7 @@ impl InitialWorld {
         // might have been repaid since a historical double pledge.
         let paid_before = |key: &str, issuing_day: i64| {
             credit.flows.values()
-                .filter(|flow| flow.reference == key && flow.kind == "loan_repayment"
+                .filter(|flow| flow.funded_loan_ref() == Some(key) && flow.kind == "loan_repayment"
                     && flow.minute / MINUTES_PER_DAY <= issuing_day)
                 .map(|flow| i128::from(flow.amount)).sum::<i128>()
         };
@@ -805,7 +805,7 @@ impl InitialWorld {
                         != credit
                             .flows
                             .values()
-                            .filter(|f| f.reference == *key)
+                            .filter(|f| f.funded_loan_ref() == Some(key.as_str()))
                             .count()
                     || loan.default_day.is_some() && !self.ledger.has_default(&loan.issue_id())
                 {
