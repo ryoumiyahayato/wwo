@@ -18,7 +18,9 @@ impl InitialWorld {
             let urban = pop.urban_residents;
             // Census concentration is used where there is no measured city footprint;
             // never treat an unobserved water supply or clinic as deficient by default.
-            let concentrated = urban >= 1000 && u128::from(urban) * 4 >= u128::from(pop.residents);
+            let concentrated = market.housing.as_ref().is_some_and(|h|
+                h.crowded_residents >= 1000 && u128::from(h.crowded_residents)*4 >= u128::from(urban))
+                || urban >= 1000 && u128::from(urban) * 4 >= u128::from(pop.residents);
             let poor = market.class_accounts.as_ref().is_some_and(|wallets|
                 wallets[..2].iter().zip(&pop.classes[..2]).any(|(w,&n)| n > 0 &&
                     w.basic_cost_centimes.is_some_and(|cost| cost > 0 && w.cash < cost as f64)));

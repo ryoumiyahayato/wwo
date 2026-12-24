@@ -6,6 +6,7 @@ use std::{collections::BTreeMap, io, sync::OnceLock};
 
 const MAX: usize = 60;
 const RAIL: u8 = 1;
+const REGAUGE:u8=8;
 const MEASURES: u8 = 2;
 const CODE: u8 = 4;
 
@@ -48,7 +49,7 @@ impl Registry {
             *id==key(&p.units[0],&p.units[1]) && p.units[0]!=p.units[1] &&
             p.units.iter().all(|u|sources.polities.contains_key(u)) &&
             p.governments[0]!=p.governments[1] && p.governments.iter().all(|g|!g.is_empty() && g.len()<=512) &&
-            p.instruments.iter().all(|bits|*bits<=7) && p.exhibit_budget.iter().all(|&c|(0..=crate::formal_ledger::MAX_AMOUNT).contains(&c)) &&
+            p.instruments.iter().all(|bits|*bits<=15) && p.exhibit_budget.iter().all(|&c|(0..=crate::formal_ledger::MAX_AMOUNT).contains(&c)) &&
             (0..=now).contains(&p.first_dispatch) && p.interval_years<=10 &&
             p.held_year.is_none_or(|y|(1900..=clock.current_date().year).contains(&y)) &&
             p.sample.as_ref().is_none_or(|r|r.fare>=2 && (p.first_dispatch..=now).contains(&r.minute) &&
@@ -87,6 +88,7 @@ impl InitialWorld {
     /// commits the other government. Acts on the appointed government's behalf only.
     pub fn sign_industrial_protocol(&mut self,host:&str,guest:&str,protocol:&str)->io::Result<bool>{
         let (bit,headline)=match protocol{"rail_interchange"=>(RAIL,"铁路联运规程议定"),
+            "rail_regauging"=>(REGAUGE,"两国改轨工程议定"),
             "metric_measures"=>(MEASURES,"共用度量规程议定"),"wire_code"=>(CODE,"电报码本议定"),
             _=>return Err(invalid("未知工约。"))};
         let (p,side)=self.accord_entry(host,guest)?;
@@ -106,6 +108,9 @@ impl InitialWorld {
         if p.interval_years!=0 && p.interval_years!=years {return Err(invalid("两方会期不合。"));}
         if p.exhibit_budget[side]!=ceiling {p.sample=None;p.first_dispatch=now;}
         p.interval_years=years;p.exhibit_budget[side]=ceiling;Ok(())
+    }
+    pub(in crate::formal_bootstrap) fn gauge_conversion_mandated(&self,id:&str)->bool {
+        rail_book().mixed.get(id).is_some_and(|[a,b]|self.protocol_in_force(a,b,REGAUGE))
     }
     fn protocol_in_force(&self,a:&str,b:&str,bit:u8)->bool {
         self.technology_v2.standards.signed(a,b,bit,|p|self.bilateral_relation(&p.governments[0],&p.governments[1])
@@ -187,7 +192,7 @@ impl InitialWorld {
         if previous==next{return}
         self.technology_v2.standards.pairs.get_mut(id).unwrap().instruments=next;
         let ratified=(next[0]&next[1]) & !(previous[0]&previous[1]);
-        for (flag,label) in [(RAIL,"铁路联运规程议定"),(MEASURES,"共用度量规程议定"),(CODE,"电报码本议定")] {
+        for (flag,label) in [(REGAUGE,"两国改轨工程议定"),(RAIL,"铁路联运规程议定"),(MEASURES,"共用度量规程议定"),(CODE,"电报码本议定")] {
             if ratified&flag!=0{self.report_technical_exchange(&host,&guest,label,minute);}
         }
     }
@@ -228,9 +233,9 @@ impl InitialWorld {
 
 #[derive(Deserialize)] struct RailBook {nodes:Vec<Station>,edges:Vec<Line>}
 #[derive(Deserialize)] struct Station {id:String,coordinate_id:String,name_1900:String}
-#[derive(Deserialize)] struct Line {kind:String,path:Vec<String>,jurisdictions_1900:Vec<String>,gauge_mm:Vec<u16>,gauge_handling:String}
+#[derive(Deserialize)] struct Line {id:String,kind:String,path:Vec<String>,jurisdictions_1900:Vec<String>,gauge_mm:Vec<u16>,gauge_handling:String}
 #[derive(Deserialize)] struct InstalledRail {id:String,origin_entity_id:String,destination_entity_id:String,origin_city:String,destination_city:String}
-#[derive(Default)] struct BorderBook {segments:BTreeMap<String,[String;2]>, endpoints:BTreeMap<String,BTreeMap<String,[String;2]>>}
+#[derive(Default)] struct BorderBook {mixed:BTreeMap<String,[String;2]>,segments:BTreeMap<String,[String;2]>, endpoints:BTreeMap<String,BTreeMap<String,[String;2]>>}
 fn rail_book()->&'static BorderBook{
     static BOOK:OnceLock<BorderBook>=OnceLock::new();
     BOOK.get_or_init(||{
@@ -242,6 +247,11 @@ fn rail_book()->&'static BorderBook{
         ].into_iter().flat_map(|s| serde_json::from_str::<Vec<InstalledRail>>(s).expect("invalid registered rail catalog")).collect();
         let mut map=BorderBook::default();
         for e in book.edges{
+            if e.kind=="cross_border" && e.gauge_handling=="transship" {
+                if let [a,b]=e.jurisdictions_1900.as_slice(){
+                    map.mixed.insert(format!("interchange:{}",e.id),[a.clone(),b.clone()]);
+                }
+            }
             if e.kind!="cross_border" || e.gauge_handling!="continuous" || e.gauge_mm.len()!=1 || e.gauge_mm[0]==0{continue}
             let [a,b]=e.jurisdictions_1900.as_slice() else{continue};
             let (Some(x),Some(y))=(e.path.first().and_then(|s|stations.get(s)),e.path.last().and_then(|s|stations.get(s))) else{continue};

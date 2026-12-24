@@ -4,7 +4,7 @@ use super::*;
 use crate::formal_ledger::MAX_AMOUNT;
 use crate::formal_macro::PRICE_SCALE;
 
-pub const MILITARY_GOODS: [&str; 8] = ["small_arms", "ammunition", "coal", "coke", "pig_iron", "steel", "crude_petroleum", "machinery"];
+pub const MILITARY_GOODS: [&str; 10] = ["small_arms", "ammunition", "coal", "coke", "pig_iron", "steel", "crude_petroleum", "machinery", "maize", "preserved_food"];
 const EQUIPMENT: [&str; 3] = ["small_arms", "steel", "machinery"];
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -16,6 +16,10 @@ pub struct ArmyOrdnance {
     pub equipment_bp: u16,
     pub ammunition_bp: u16,
     pub maintenance_bp: u16,
+    /// Current head of separately accounted pack animals; old rosters have
+    /// no such register and must not infer mules from infantry headcount.
+    #[serde(default,skip_serializing_if="is_zero_heads")]
+    pub pack_animals:u32,
     pub rail_supported: bool,
     pub last_day: Option<i64>,
     pub last_demand_milli: BTreeMap<String, i64>,
@@ -40,9 +44,10 @@ pub struct ArmyOrdnance {
     pub demobilized: u64,
     march_credit: u64,
 }
+fn is_zero_heads(n:&u32)->bool{*n==0}
 impl Default for ArmyOrdnance {
     fn default() -> Self {
-        Self { equipment_milli: BTreeMap::new(), pattern_issue: Default::default(), equipment_bp: 0, ammunition_bp: 0, maintenance_bp: 0,
+        Self { pack_animals:0, equipment_milli: BTreeMap::new(), pattern_issue: Default::default(), equipment_bp: 0, ammunition_bp: 0, maintenance_bp: 0,
             rail_supported: false, last_day: None, last_demand_milli: BTreeMap::new(), last_bought_milli: BTreeMap::new(),
             last_allocated_milli: BTreeMap::new(), last_delayed_milli: BTreeMap::new(), field_stores_milli: BTreeMap::new(), rations: None, last_spending: 0, mobilized: false, peacetime: false, demobilized: 0, march_credit: 0 }
     }
@@ -106,6 +111,7 @@ impl StrategicArmy {
         let (i,k,a,t) = (u128::from(c.infantry),u128::from(c.cavalry),u128::from(c.artillery),u128::from(c.armor));
         let intensity = if war { 10 } else { 1 };
         [("ammunition", (i * 5 + k * 3 + a * 150 + t * 100) * intensity / 1000),
+         ("maize", (k + u128::from(self.ordnance.pack_animals)) * 4),
          ("coal", (a * 2 + t * 8) * intensity / 10),
          ("coke", (a + t * 4) * intensity / 20),
          ("pig_iron", (a + t * 5) * intensity / 20),
@@ -148,7 +154,7 @@ impl InitialWorld {
             .min_by(|(a,x),(b,y)| x.total_cmp(y).then_with(|| a.cmp(b))).map(|(station,_)| station)
     }
 
-    fn supply_from_military_depot(&mut self, id: &str, good: &str, limit: i64) -> io::Result<(i64, i64)> {
+    pub(super) fn supply_from_military_depot(&mut self, id: &str, good: &str, limit: i64) -> io::Result<(i64, i64)> {
         let army = &self.armies.units[id];
         if !self.military_counter_public(army) || army.destination.is_some() {
             return Ok((0, 0));
@@ -296,7 +302,7 @@ impl InitialWorld {
         self.rearm_present_unit(id);
         let owner = self.armies.units[id].government.clone();
         let war = self.active_opponent(&owner).is_some() && !self.armies.units[id].ordnance.peacetime;
-        let mut demand = self.armies.units[id].daily_military_demand(war);
+        let mut demand = self.armies.units[id].daily_military_demand(war && self.armies.engaged(id));
         let consumables = demand.clone();
         let targets = self.armies.units[id].equipment_targets();
         let sources = self.local_army_supply_sources(id, sites);
@@ -389,7 +395,7 @@ impl InitialWorld {
         army.ordnance.field_stores_milli.clear();
         for (good, n) in &consumables {
             let got = issued(good).min(*n);
-            if got > 0 {
+            if got > 0 && good != "maize" {
                 army.ordnance.field_stores_milli.insert(good.clone(), got);
             }
             let ratio = (i128::from(got) * 10_000 / i128::from(*n)) as u16;

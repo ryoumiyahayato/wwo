@@ -755,6 +755,11 @@ pub(super) fn load(
     for (id, historical) in super::profile_history::port_profiles()? {
         b.catalogue.remember_profile(id, historical);
     }
+    // Add late to leave previously released port and catchment allocations intact.
+    b.import_sea(Maritime {corridor_id:"sea:canal:hamburg_kiel".into(),origin_port:"Hamburg".into(),
+        destination_port:"Kiel".into(),origin_entity_id:"german_empire".into(),destination_entity_id:"german_empire".into(),
+        duration_days:1,capacity_index:30,mode:"steamship".into(),confidence_bp:6500},"Kaiser-Wilhelm-Kanal")?;
+    b.import_gauge_interchanges()?;
     b.import_map_identities(sources)?;
     // Bind census identities to the final physical stops too.
     b.bind_local_stations()?;
@@ -791,6 +796,47 @@ pub(super) fn load(
     Ok(network)
 }
 impl Builder {
+    /// Use the observed break and its two terminals; do not turn a long
+    /// multi-station corridor into a fictitious direct border crossing.
+    fn import_gauge_interchanges(&mut self)->io::Result<()> {
+        #[derive(Deserialize)]struct Book{nodes:Vec<Station>,edges:Vec<Edge>}
+        #[derive(Deserialize)]struct Station{id:String,name_1900:String,lon_lat:[f64;2]}
+        #[derive(Deserialize)]struct Edge{id:String,path:Vec<String>,jurisdictions_1900:Vec<String>,gauge_mm:Vec<u16>,gauge_handling:String,transfer_minutes_model:u32}
+        let book:Book=serde_json::from_str(crate::transport_v2::RAIL_JSON)?;
+        let mut nodes:BTreeMap<_,_>=book.nodes.into_iter().map(|n|(n.id.clone(),n)).collect();
+        // The R4 through-corridor names the Russian transfer terminal but omits the
+        // opposite station. Use the actual adjacent border town, not Berlin or Königsberg.
+        // Kume delegation diary, 29 March 1873 (A Survey of Russian Railways);
+        // town centroid: GeoNames 568533, consistent with the other catalogue nodes.
+        let east_prussia=String::from("de_eydtkuhnen");
+        nodes.insert(east_prussia.clone(),Station{id:east_prussia.clone(),name_1900:"Eydtkuhnen".into(),lon_lat:[22.73306,54.63889]});
+        for e in book.edges {
+            if e.gauge_handling!="transship" || e.gauge_mm.windows(2).all(|w|w[0]==w[1]){continue}
+            let [a,b]=e.jurisdictions_1900.as_slice() else{continue};
+            if !self.catalogue.areas.contains_key(a) || !self.catalogue.areas.contains_key(b){continue}
+            let border=match e.path.as_slice() {
+                [x,y]=>Some((x,y)),
+                _ if e.id=="rail:de_berlin__ru_saint_petersburg"=>e.path.iter().find(|id|*id=="lt_kybartai").map(|id|(&east_prussia,id)),
+                _=>e.path.windows(2).find(|w|matches!((w[0].as_str(),w[1].as_str()),
+                    ("us_laredo","mx_nuevo_laredo")|("ua_pidvolochysk","ua_volochysk"))).map(|w|(&w[0],&w[1]))
+            };
+            let Some((x,y))=border else{continue};
+            let (Some(x),Some(y))=(nodes.get(x),nodes.get(y)) else{return Err(invalid("跨境换装站资料缺失。"))};
+            let has_x=self.cities.contains_key(&(a.clone(),key(&x.name_1900)));
+            let has_y=self.cities.contains_key(&(b.clone(),key(&y.name_1900)));
+            let from=self.city(a,Some(a),&x.name_1900,Some(x.lon_lat));
+            let to=self.city(b,Some(b),&y.name_1900,Some(y.lon_lat));
+            if !has_x{self.attach_domestic(a,&from,false)}
+            if !has_y{self.attach_domestic(b,&to,false)}
+            if self.segments.iter().any(|s|s.mode==TransportMode::Rail && ((s.from==from && s.to==to)||(s.from==to && s.to==from))){continue}
+            // One transshipment gang shares both directions. A loaded lot holds
+            // the transfer track for the full catalogue handling time, not just a timer.
+            self.add(format!("interchange:{}",e.id),&from,&to,TransportMode::Rail,
+                SegmentProfile{travel_minutes:e.transfer_minutes_model.max(1),capacity_units:24,cost_units:4,risk_points:2},
+                evidence(NetworkLayer::Detailed,"international_rail_1900_expanded.json: gauge interchange".into(),None));
+        }
+        Ok(())
+    }
     fn import_naval_extensions(&mut self) -> io::Result<()> {
         use crate::formal_bootstrap::navy::catalogue;
         let catalogue = catalogue()?;

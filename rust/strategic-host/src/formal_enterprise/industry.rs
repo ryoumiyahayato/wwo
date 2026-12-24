@@ -229,6 +229,7 @@ impl IndustrialPlant {
     }
 
     pub fn remaining_material_milli(&self, good: &str) -> i64 {
+        if good == "electricity_service" { return 0; }
         self.opening_stock_milli.get(good).copied().unwrap_or_default()
     }
 
@@ -267,6 +268,7 @@ impl IndustrialPlant {
         mut financed: Option<&mut BTreeMap<String, i64>>) -> BTreeMap<String, i64> {
         let mut used = BTreeMap::new();
         for (id, per_batch) in &self.inputs {
+            if id == "electricity_service" { continue; }
             let mut need = batches * per_batch;
             if let Some(left) = opening.get_mut(id) {
                 let take = need.min(*left);

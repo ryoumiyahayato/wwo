@@ -154,6 +154,7 @@ impl FreightLot {
 
     pub(super) fn arbitrage_hold(&self) -> Option<(String, i64)> {
         let order = self.arbitrage.as_ref()?;
+        if self.quantity_milli==0 {return None;}
         if self.dispatches.len() != 1 || !order.fills.is_empty() { return None; }
         if order.duties.is_some() {
             matches!(self.state, FreightState::InTransit { .. } | FreightState::Delivered { .. })
@@ -165,7 +166,7 @@ impl FreightLot {
     }
 
     pub(super) fn auto_sale_pending(&self) -> bool {
-        self.arbitrage.is_some()
+        self.quantity_milli>0 && self.arbitrage.is_some()
             && self.dispatches.len() == 1
             && matches!(self.state, FreightState::Delivered { .. })
     }
@@ -291,6 +292,7 @@ impl InitialWorld {
     }
 
     pub(super) fn try_arbitrage_sale(&mut self, id: u64, policy: &TradePolicy) -> io::Result<()> {
+        self.retire_expired_quayside(id)?;
         let lot = &self.freight.lots[&id];
         let Ok((price, amount, quantity)) = self.lot_sale_quote(lot, policy) else { return Ok(()) };
         if lot.arbitrage.as_ref().is_some_and(|order| order.duties.is_some()) {
@@ -320,7 +322,9 @@ impl InitialWorld {
             let to = &dispatch.to;
             if let Some(unit) = self.market_unit_at(to) {
                 *incoming.entry((self.stock_center(unit, to), lot.good.clone())).or_default() +=
-                    lot.quantity_milli as f64 / 1000.;
+                    (lot.quantity_milli as f64 / 1000.).min(lot.purchase_quantity() as f64 / 1000.
+                        * self.uncooled_named_yield(lot,self.transport.plan(dispatch.reservation_id)
+                            .map_or(self.clock.snapshot().total_minutes,|p|p.arrival_minute())));
             }
         }
     }
@@ -919,6 +923,7 @@ impl InitialWorld {
         let buyer = Ledger::market_account_id(buyer_market);
         self.ledger.ensure_market_seller(buyer_market)?;
         let Order { good, quantity, terms, ask, plan, funding, .. } = order;
+        if crate::formal_macro::fresh_yield(&good,plan.arrival_minute()-self.clock.snapshot().total_minutes)==0. {return Ok(None);}
         let crossing = (funding.supplier.unit != funding.customer.unit && plan.route().legs.iter()
             .any(|leg| leg.mode == crate::transport::TransportMode::Shipping))
             .then(|| plan.arrival_minute());

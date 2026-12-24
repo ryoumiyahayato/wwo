@@ -63,6 +63,8 @@ pub struct StorageDay {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Warehouse {
+    #[serde(default)]
+    pub(super) cold: super::cold_chain::Plant,
     pub capacity_slots: f64,
     protection: f64,
     site_penalty: f64,
@@ -81,6 +83,7 @@ impl Warehouse {
         // subsequent deliveries, population loss or the current inventory.
         let protection = (industry as f64 / 100.).clamp(0., 1.);
         Self {
+            cold: Default::default(),
             capacity_slots: 25. + residents as f64 * (0.04 + 0.06 * protection),
             protection,
             site_penalty: 0.,
@@ -116,7 +119,7 @@ impl Warehouse {
 
     pub(super) fn validate(&self, goods: &BTreeMap<String, CommodityState>) -> io::Result<()> {
         let day = &self.last_day;
-        if !self.capacity_slots.is_finite()
+        if !self.cold.valid() || !self.capacity_slots.is_finite()
             || self.capacity_slots < 0.
             || !(0. ..=1.).contains(&self.protection)
             || !(0. ..=1.).contains(&self.site_penalty)
@@ -165,9 +168,16 @@ impl MacroEconomy {
     }
 
     pub(super) fn settle_warehouses(&mut self, minute: i64, ledger: &mut Ledger) -> io::Result<()> {
+        self.refrigerate(ledger,minute)?;
         for (id, node) in &mut self.local {
             let occupied = occupancy(node, &self.inputs, node.warehouse.as_ref().unwrap());
+            let perishable = ["milk","meat","fish","butter","potatoes"].into_iter().filter_map(|g|{
+                Some(FreightMass(self.inputs.commodities[*self.inputs.indexes.get(g)?].unit_mass_kg).tonnes(node.goods.get(g)?.inventory))
+            }).sum::<f64>();
             let store = node.warehouse.as_mut().unwrap();
+            let cold_share=if store.cold.running_until>minute && perishable>0. {
+                (f64::from(super::cold_chain::HOLD_TONNES)/perishable).min(1.)
+            } else {0.};
             let outside = (occupied - store.capacity_slots).max(0.);
             // One centime per started hundred outdoor slot-days per node.
             let fee = (outside / 100.).ceil() as i64;
@@ -211,7 +221,9 @@ impl MacroEconomy {
                 if rate == 0. {
                     continue;
                 }
-                let shelf_loss = row.inventory * rate;
+                let shelf_rate=super::cold_chain::limits(good).map_or(rate,|(ambient,chilled)|
+                    rate*(1.-cold_share*(1.-ambient as f64/chilled as f64)));
+                let shelf_loss = row.inventory * shelf_rate;
                 #[cfg(test)]
                 l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, shelf_loss, row.inventory);
                 row.inventory -= shelf_loss;

@@ -91,10 +91,17 @@ impl InitialWorld {
             let km = km.ceil() as u32;
             let mut p = hull.passage(km, u32::MAX).ok_or_else(|| invalid("至下一补给港的燃料舱容不足。"))?;
             if let Some((coal,payload)) = self.transport.catalogued_passage(plan,km)? {
-                if hull.fuel() != "coal" { return Err(invalid("指定船型与已装燃料舱不符。")); }
-                p.fuel_kg = p.fuel_kg.max(coal);
+                // Vessel profiles give the coal-fired heat duty. Only the
+                // physically installed boiler chooses the fuel to quote and burn.
+                use crate::formal_macro::fuel_energy::{mj_per_tonne, rounded_replacement};
+                let burn = mj_per_tonne("coal").zip(mj_per_tonne(hull.fuel()))
+                    .and_then(|(a,b)| rounded_replacement(u64::from(coal),u64::from(a),u64::from(b)))
+                    .and_then(|q|u32::try_from(q).ok()).ok_or_else(||invalid("船用燃料热量无效。"))?;
+                p.fuel_kg = p.fuel_kg.max(burn);
+                let profile_space = payload.checked_add(coal).and_then(|d|d.checked_sub(p.fuel_kg))
+                    .ok_or_else(||invalid("燃料超出船型载重。"))?;
                 p.payload_kg = hull.payload_with_fuel(p.fuel_kg).ok_or_else(|| invalid("燃料舱容不足。"))?
-                    .min(payload.saturating_sub(p.fuel_kg - coal));
+                    .min(profile_space);
             }
             if !mass.fits_payload_kg(milli,p.payload_kg) { return Err(invalid("货物与燃料合重超出船舶载重。")); }
             stops.push((unit,center,i64::from(p.fuel_kg)));

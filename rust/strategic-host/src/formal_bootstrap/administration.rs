@@ -105,7 +105,14 @@ impl InitialWorld {
                             / districts.len() as f64)
                     });
                 let pop = &node.population;
-                let store = self.macro_economy.local.get_mut(id).unwrap().warehouse.as_mut().unwrap();
+                let local = self.macro_economy.local.get_mut(id).unwrap();
+                let mut houses = crate::formal_macro::housing::HousingBook::default();
+                for (&d,&people) in &pop.district_residents {
+                    let urban=pop.district_urban_residents.get(&d).copied().unwrap_or(0);
+                    houses.districts.insert(d,crate::formal_macro::housing::Houses::opening(people,urban));
+                }
+                local.housing=Some(houses);
+                let store = local.warehouse.as_mut().unwrap();
                 store.set_site(latitude);
                 store.set_shares(pop.classes.map(|n| n as f64 / pop.residents.max(1) as f64));
             }

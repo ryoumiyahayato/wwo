@@ -31,6 +31,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn settle_municipal_works(&mut self, day: i64, minute: i64,
         inputs: &mut BTreeMap<String,LocalInputs>) -> io::Result<()> {
         if day < 1 { return Ok(()); }
+        self.settle_district_housing(day, minute, inputs)?;
         let Some(book) = self.administrative_market_book.as_ref() else { return Ok(()) };
         let calendar = Arc::clone(&self.ai_calendar);
         let slot = (day - 1).rem_euclid(REVIEW_DAYS) as usize;
