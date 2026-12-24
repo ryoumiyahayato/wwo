@@ -222,8 +222,9 @@ pub struct AdminRegistration {
     polity_id: String,
     pub source_id: String,
     pub source_title: String,
-    #[serde(default)]
-    pub source_year: Option<u16>,
+    // Retain the provenance year for source checks, including fallback registrations.
+    #[serde(default, rename = "source_year")]
+    pub _source_year: Option<u16>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -602,7 +603,7 @@ impl World {
                             polity_id: polity_id.clone(),
                             source_id: source.source_id.clone(),
                             source_title: source.title.clone(),
-                            source_year: source.access_metadata.year.as_ref()
+                            _source_year: source.access_metadata.year.as_ref()
                                 .and_then(HistoricalAdminSourceYear::numeric_year),
                         });
                     }

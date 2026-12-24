@@ -16,7 +16,8 @@ pub struct Session {
     #[serde(default)] pub clock_ack:u64,
     pub hour:u32, pub minute:u32, pub paused:bool, pub speed:u32,
     #[serde(default)] pub total_minutes:u64,
-    #[serde(default)] pub rust_clock: Option<RustClock>,
+    // Keep validating the optional legacy clock record on snapshot input.
+    #[serde(default, rename = "rust_clock")] pub _rust_clock: Option<RustClock>,
     pub finance:Finance, pub technology:Technology, pub messages:Vec<Message>,
     #[serde(default)] pub activities: Option<Activities>,
     pub slots:Vec<Slot>, pub slot_open:bool, pub slot_error:String,
@@ -89,8 +90,8 @@ impl Activities {
 
 #[derive(Deserialize)]
 pub struct RustClock {
-    pub world: String,
-    pub tick_ack: u64,
+    #[serde(rename = "world")] pub _world: String,
+    #[serde(rename = "tick_ack")] pub _tick_ack: u64,
 }
 #[derive(Default, Deserialize)]
 pub struct Finance {pub summary:String,pub page:usize,pub more:bool,pub rows:Vec<Receipt>}
