@@ -98,14 +98,24 @@ impl MacroEconomy {
     pub(crate) fn open_previous_harvest(&mut self, populations: &BTreeMap<String, LocalInputs>,
         committed: &BTreeMap<String, BTreeMap<String, f64>>) {
         let cereals = ["wheat", "rye", "rice", "maize"];
-        let cash_crops = ["pulses", "oilseeds", "tobacco", "raw_cotton", "jute"];
+        let cash_crops = ["pulses", "oilseeds", "tobacco", "raw_cotton", "jute", "potatoes", "sugar"];
         let specification = |id: &str| {
             let i = self.inputs.indexes[id];
             let hours = self.inputs.processes.iter().find_map(|p| p.primary_hours(i)).unwrap_or(f64::INFINITY);
             (i, hours)
         };
         let specs = cereals.map(specification);
-        let market_specs = cash_crops.map(specification);
+        let (coal, pit_hours) = specification("coal");
+        let sugar = self.inputs.indexes["sugar"];
+        let mill = self.inputs.processes.iter().find(|p| p.recipe == Some(SUGAR_REFINERY))
+            .expect("opening uses the validated crop-gated refinery");
+        let fuel_per_unit = mill.inputs.iter().find(|(i, _)| *i == coal)
+            .expect("refinery fuel").1 / mill.outputs[0].1;
+        let market_specs = cash_crops.map(|id| if id == "sugar" {
+            // Mill shifts already include harvesting the fresh cane/beet;
+            // the previous-season pit crew must also fit this labor budget.
+            (sugar, mill.hours / mill.outputs[0].1 + fuel_per_unit * pit_hours)
+        } else { specification(id) });
         for (center, node) in &mut self.local {
             let pop = &populations[center];
             if pop.people <= 0. { continue; }
@@ -118,7 +128,15 @@ impl MacroEconomy {
                 let batches = needs[out] / units;
                 for &(i, q) in &process.inputs { needs[i] += batches * q; }
             }
-            let (crop, lots) = pop.resources.previous_crop(&specs, &market_specs, pop.classes[SMALLHOLDER]);
+            let pending = node.short_legs.pending_replenishment(&self.inputs, &pop.resources);
+            let claimed = |id: &str| node.goods[id].inventory + pending[self.inputs.indexes[id]]
+                + node.seasonal.private(id) + node.relief_food.get(id).copied().unwrap_or_default()
+                + committed.get(center).and_then(|m| m.get(id)).copied().unwrap_or_default();
+            let existing = cash_crops.map(claimed);
+            let refinery = super::super::resources::PreviousRefinery { sugar, coal, fuel_per_unit,
+                other_daily_coal: (needs[coal] - needs[sugar] * fuel_per_unit).max(0.),
+                claimed_coal: claimed("coal") };
+            let (crop, lots) = pop.resources.previous_crop(&specs, &market_specs, pop.classes[SMALLHOLDER], &refinery);
             // Never back a second store with goods already sold, eaten, lost,
             // earmarked, or installed as a named plant's paid opening kit.
             for (n, id) in cash_crops.iter().copied().enumerate() {
@@ -126,24 +144,35 @@ impl MacroEconomy {
                 let daily = needs[idx];
                 if daily <= 0. { continue; }
                 let loss = f64::from(warehouse::base_loss_bp(id).expect("stored crop")) / 10_000.;
-                let gross: f64 = lots.iter().map(|(_, output, _)| output[n]).sum();
+                let gross: f64 = lots.iter().map(|lot| lot.quantity[n]).sum();
                 if gross <= 0. { continue; }
-                let market = &node.goods[id];
-                let claimed = market.inventory + node.relief_food.get(id).copied().unwrap_or_default()
-                    + committed.get(center).and_then(|m| m.get(id)).copied().unwrap_or_default();
-                // Deduct all catchment use once, even if loss consumed the
-                // older district's entire crop. Then distribute only the net.
-                let survived = |q: f64, age: f64| q * (1. - loss).powf(age);
-                let survivors: f64 = lots.iter().map(|(_, q, age)| survived(q[n], *age)).sum();
-                let consumed: f64 = lots.iter().map(|(_, q, age)| (q[n] / gross) * daily * age).sum();
-                let net = (survivors - consumed).max(0.);
-                if net <= claimed { continue; }
-                let goal = daily * self.inputs.commodities[idx].target_stock_days.min(30.);
-                let unsold = (net - claimed).min((goal - claimed).max(0.));
-                if unsold <= 0. { continue; }
-                for (district, q, age) in &lots {
-                    let qty = survived(q[n], *age) * (unsold / survivors);
-                    if qty > 0. { node.short_legs.open_producer_stock(*district, id, qty); }
+                let closed_season = matches!(id, "potatoes" | "sugar" | "pulses" | "tobacco");
+                let ordinary_days = self.inputs.commodities[idx].target_stock_days.min(30.);
+                let mut available = Vec::new();
+                let mut gross_surplus = 0.;
+                for lot in &lots {
+                    if lot.quantity[n] <= 0. { continue; }
+                    let use_per_day = daily * (lot.quantity[n] / gross);
+                    let log_retention = (-loss).ln_1p();
+                    let survival = (lot.age * log_retention).exp();
+                    // Age past withdrawals too: goods eaten in October can
+                    // neither be sold today nor continue spoiling in store.
+                    let past_days = if loss > 0. { -(lot.age * log_retention).exp_m1() / loss }
+                        else { lot.age };
+                    let net = (lot.quantity[n] * survival - use_per_day * past_days).max(0.);
+                    let days = if closed_season { grain_days(id, Horizon { days: lot.to_harvest, stocking: false }) }
+                        else { ordinary_days };
+                    let q = net.min(use_per_day * days);
+                    gross_surplus += q;
+                    available.push((lot.district, q));
+                }
+                // Paid factory kits, private/public stores, sale shelves and
+                // both cart custody stages are already physical claims. Only
+                // the residual can enter origin bins; no sale, cash or D1 flow.
+                if gross_surplus <= existing[n] { continue; }
+                let fraction = (gross_surplus - existing[n]) / gross_surplus;
+                for (district, qty) in available {
+                    node.short_legs.open_producer_stock(district, id, qty * fraction);
                 }
             }
             for ((id, (idx, _)), (gross, age_sum)) in cereals.into_iter().zip(specs).zip(crop) {
