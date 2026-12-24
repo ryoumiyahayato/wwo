@@ -505,6 +505,13 @@ impl InitialWorld {
 
     /// Called only for an actually completed charter transition, never a
     /// proposed reform or a growing faction bar.
+    pub(in crate::formal_bootstrap) fn report_technical_exchange(&mut self, host: &str, guest: &str, what: &str, minute:i64) {
+        self.transmit(Science, Brief, Attribution {
+            source: format!("industrial_exchange:{host}:{guest}:{what}:{minute}"),
+            orgs: vec![host.to_owned(),guest.to_owned()], ..Default::default()
+        }, format!("{}与{}：{what}",self.org_label(host),self.org_label(guest)), what.to_owned(), minute);
+    }
+
     pub(in crate::formal_bootstrap) fn report_budget_ruling(&mut self, government: &str, bill: &str,
         ruling: crate::org_core::parliament::Ruling)
     {
