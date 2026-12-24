@@ -10,13 +10,36 @@ use std::{
 
 const DIRECTORY: &str = r"D:\programs\WWO\logs";
 const SPIKE: Duration = Duration::from_millis(30);
-static OUT: OnceLock<SyncSender<Event>> = OnceLock::new();
+static OUT: OnceLock<SyncSender<Message>> = OnceLock::new();
 static MINUTE: AtomicU64 = AtomicU64::new(u64::MAX);
 static SPEED: AtomicU64 = AtomicU64::new(0);
 static FRAMES: AtomicU64 = AtomicU64::new(0);
 static MAX_FRAME_US: AtomicU64 = AtomicU64::new(0);
 static SIM_US: AtomicU64 = AtomicU64::new(0);
 static LOST: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Default)]
+pub(crate) struct AuctionSummary {
+    pub(crate) initial_candidates: u64,
+    pub(crate) dequeued: u64,
+    pub(crate) early_exits: u64,
+    pub(crate) adopted: u64,
+    pub(crate) recomputed: u64,
+    pub(crate) quote_stock_calls: u64,
+    pub(crate) requeued: u64,
+    pub(crate) dispatched: u64,
+    pub(crate) recompute_heap: u64,
+    pub(crate) recompute_sea: u64,
+    pub(crate) recompute_budget: u64,
+    pub(crate) recompute_stale: u64,
+    pub(crate) quote_stock_time: Duration,
+    pub(crate) dispatch_order_time: Duration,
+}
+
+enum Message {
+    Event(Event),
+    Auction { at: SystemTime, minute: u64, summary: Box<AuctionSummary> },
+}
 
 struct Event {
     at: SystemTime,
@@ -43,6 +66,20 @@ impl Event {
     }
 }
 
+impl AuctionSummary {
+    fn write(&self, out: &mut impl Write, at: SystemTime, minute: u64) -> io::Result<()> {
+        prefix(out, at, minute)?;
+        writeln!(out, concat!(
+            " auction_summary initial_candidates={} dequeued={} early_exits={} adopted={} recomputed={}",
+            " recompute_heap={} recompute_sea={} recompute_budget={} recompute_stale={}",
+            " quote_stock_calls={} quote_stock_ms={:.3} requeued={} dispatched={} dispatch_order_ms={:.3}",
+        ), self.initial_candidates, self.dequeued, self.early_exits, self.adopted, self.recomputed,
+            self.recompute_heap, self.recompute_sea, self.recompute_budget, self.recompute_stale,
+            self.quote_stock_calls, self.quote_stock_time.as_secs_f64() * 1000., self.requeued,
+            self.dispatched, self.dispatch_order_time.as_secs_f64() * 1000.)
+    }
+}
+
 fn heartbeat(out: &mut impl Write, threads: usize, elapsed: Duration) -> io::Result<()> {
     prefix(out, SystemTime::now(), MINUTE.load(Relaxed))?;
     writeln!(out, " heartbeat fps={:.1} speed={} sim_ms={:.3} rayon={} max_frame_ms={:.3} dropped={}",
@@ -51,7 +88,7 @@ fn heartbeat(out: &mut impl Write, threads: usize, elapsed: Duration) -> io::Res
         MAX_FRAME_US.swap(0, Relaxed) as f64 / 1000., LOST.swap(0, Relaxed))
 }
 
-fn consume(rx: mpsc::Receiver<Event>, threads: usize) -> io::Result<()> {
+fn consume(rx: mpsc::Receiver<Message>, threads: usize) -> io::Result<()> {
     let directory = Path::new(DIRECTORY);
     fs::create_dir_all(directory)?;
     let latest = directory.join("wwo-perf-latest.log");
@@ -63,10 +100,11 @@ fn consume(rx: mpsc::Receiver<Event>, threads: usize) -> io::Result<()> {
     loop {
         let timeout = Duration::from_secs(1).saturating_sub(last.elapsed());
         match rx.recv_timeout(timeout) {
-            Ok(event) => {
+            Ok(Message::Event(event)) => {
                 event.write(&mut out)?;
                 if event.kind == "spike" || event.stage == "window_close" { out.flush()?; }
             }
+            Ok(Message::Auction { at, minute, summary }) => summary.write(&mut out, at, minute)?,
             Err(mpsc::RecvTimeoutError::Disconnected) => return out.flush(),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
@@ -98,11 +136,25 @@ pub fn clock(session: Option<(u64, u32)>) {
     SPEED.store(speed.into(), Relaxed);
 }
 
+fn try_send(tx: &SyncSender<Message>, message: Message) {
+    if tx.try_send(message).is_err() {
+        LOST.fetch_add(1, Relaxed);
+    }
+}
+
 fn send(kind: &'static str, stage: &'static str, minute: u64, elapsed: Duration) {
     if let Some(tx) = OUT.get() {
-        if tx.try_send(Event { at: SystemTime::now(), minute, kind, stage, elapsed }).is_err() {
-            LOST.fetch_add(1, Relaxed);
-        }
+        try_send(tx, Message::Event(Event { at: SystemTime::now(), minute, kind, stage, elapsed }));
+    }
+}
+
+pub(crate) fn auction_summary_enabled() -> bool { OUT.get().is_some() }
+
+pub(crate) fn auction_summary(minute: i64, summary: AuctionSummary) {
+    if let Some(tx) = OUT.get() {
+        try_send(tx, Message::Auction {
+            at: SystemTime::now(), minute: minute as u64, summary: Box::new(summary),
+        });
     }
 }
 
