@@ -103,6 +103,7 @@ impl InitialWorld {
         // Also releases personally/company-owned cargo awaiting permitted delivery
         // when the last restriction has just been lifted.
         self.hold_restricted_freight(policy)?;
+        self.hold_restricted_specie(policy)?;
         if policy.is_empty() { return Ok(()); }
         for row in self.macro_economy.fulfillable_shipments() {
             let Some(c) = &row.carriage else { continue };
@@ -112,7 +113,8 @@ impl InitialWorld {
             }
         }
         let first = self.macro_economy.last_arrivals().len();
-        self.macro_economy.settle_transport(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, self.clock.snapshot().total_minutes)?;
+        self.macro_economy.settle_transport_with_rail(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, self.clock.snapshot().total_minutes,
+            &mut |plan,ledger,id,carrier,now|self.finance.divide_rail_fares(plan,ledger,id,carrier,now))?;
         self.assess_arrivals(first)
     }
 
@@ -660,6 +662,7 @@ impl LotLimit {
     fn quote_departure(&self, world: &InitialWorld, path: &BulkRoute, now: i64, duties: impl Fn(i64) -> i64,
         full: &mut bool) -> io::Result<Option<Lot>> {
         let latest = now + MINUTES_PER_DAY - 1;
+        let ready = now + world.rail_interchange_wait(&path.route);
         let base = path.route.cost_units;
         let slots = if base == 0 { path.ceiling } else {
             (self.budget.max(0) as u64 / base).min(u64::from(path.ceiling)) as u32
@@ -681,7 +684,7 @@ impl LotLimit {
             if value as f64 > self.capital || value > MAX_AMOUNT { return Ok(None); }
             let slots = self.mass.slots(units)?;
             if last.as_ref().is_none_or(|(load, _)| *load != slots) {
-                last = Some((slots, world.transport.quote_bulk(path, slots, now, latest).ok()));
+                last = Some((slots, world.transport.quote_bulk(path, slots, ready, latest).ok()));
             }
             let Some(plan) = &last.as_ref().unwrap().1 else {
                 // This clearing only adds reservations. A failed one-slot

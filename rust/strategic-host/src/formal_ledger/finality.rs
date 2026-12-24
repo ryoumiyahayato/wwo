@@ -164,6 +164,9 @@ pub(super) struct Carry {
     reserve_cash: ReserveCash,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     family_fees: BTreeMap<String, i64>,
+    // Compacted actual loan disbursement, principal return and discount receipts, by bank.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    ocean_bills: BTreeMap<String, [i128; 3]>,
     base: i64,
     deposits: BTreeMap<String, i64>,
     subscriptions: bool,
@@ -339,6 +342,19 @@ impl Ledger {
         i128::from(carry) + self.receipts_for_account(self.accounts.get_key_value(account).map(|(id,_)|id.as_str()))
             .filter(|r| r.incoming && r.kind == "fx_fee" && r.id.starts_with("family-draft-fee:"))
             .map(|r| i128::from(r.amount)).sum::<i128>()
+    }
+
+    pub(crate) fn ocean_bill_receipts(&self, account: &str) -> [i128;3] {
+        let mut sum = self.carry.as_ref().and_then(|c|c.ocean_bills.get(account)).copied().unwrap_or_default();
+        for r in self.receipts_for_account(self.accounts.get_key_value(account).map(|(id,_)|id.as_str()))
+            .filter(|r| r.id.starts_with("ocean-bill:")) {
+            let slot = match (r.incoming, r.kind) {
+                (false,"loan_issue") => 0, (true,"loan_repayment") => 1,
+                (true,"bill_discount_interest") => 2, _ => continue,
+            };
+            sum[slot] = sum[slot].saturating_add(i128::from(r.amount));
+        }
+        sum
     }
 
     pub(crate) fn final_reserve_cash(&self) -> (u64, Option<&BTreeMap<String, i128>>) {
@@ -609,6 +625,18 @@ impl Ledger {
                 let value = carry.family_fees.entry(r.to.to_string()).or_default();
                 *value = value.checked_add(r.amount).filter(|n| *n <= MAX_AMOUNT)
                     .ok_or_else(|| invalid("household exchange fees exceed denomination limit"))?;
+            }
+            if r.id.starts_with("ocean-bill:") {
+                let leg = match r.kind.as_ref() {
+                    "loan_issue" => Some((r.from.as_ref(),0)),
+                    "loan_repayment" => Some((r.to.as_ref(),1)),
+                    "bill_discount_interest" => Some((r.to.as_ref(),2)), _ => None,
+                };
+                if let Some((bank,slot))=leg {
+                    if self.accounts[bank].role!="commercial_bank" { return Err(invalid("海运票据对应行无效")); }
+                    let row=carry.ocean_bills.entry(bank.to_owned()).or_default();
+                    row[slot]=row[slot].checked_add(i128::from(r.amount)).ok_or_else(||invalid("海运票据累计金额超限"))?;
+                }
             }
             carry.reserve_cash.record(&r, &self.accounts)?;
             carry.record_fiscal(&r, &self.accounts);

@@ -68,6 +68,24 @@ impl Ledger {
         Ok(())
     }
 
+    /// An issuer pays only the actual freight and mutual premium; reserve bullion
+    /// is neither a merchandise purchase nor a new cash account.
+    pub(crate) fn book_bullion_carriage(&mut self, trip: u64, payer: &str, fare: i64, premium: i64, now: i64) -> io::Result<()> {
+        let id = format!("transport:{trip}");
+        if fare <= 0 || premium < 0 || !self.accounts.get(payer).is_some_and(|a| a.role == "public_treasury") {
+            return Err(invalid("invalid specie shipment"));
+        }
+        let new_pool = premium > 0 && !self.accounts.contains_key(MARINE_MUTUAL);
+        if new_pool { self.insert_account(MARINE_MUTUAL.into(), Account::new(MUTUAL_OWNER, MUTUAL_ROLE, 0)); }
+        let legs = [
+            PaymentLeg { id: &format!("bullion-fare:{trip}"), from: payer, to: TRANSPORT_ACCOUNT, amount: fare, kind: "freight", reference: &id },
+            PaymentLeg { id: &format!("marine-premium:{id}"), from: payer, to: MARINE_MUTUAL, amount: premium, kind: "marine_premium", reference: &id },
+        ];
+        let result=self.batch_payment(&format!("bullion-contract:{trip}"), &legs[..1+usize::from(premium>0)], now, &BTreeMap::new());
+        if result.is_err() && new_pool { self.remove_account(MARINE_MUTUAL); }
+        result
+    }
+
     /// Mutual cover is explicitly limited to the fund's currently paid-in cash.
     /// An unpaid or uninsured invoice, detention, a tariff or spoiled inventory
     /// does not generate a claim. The caller owns the one physical loss event.

@@ -525,6 +525,7 @@ impl InitialWorld {
             person != &self.player && self.population.unit_for_person(person).is_some() && known_place(place)
         });
         if !known_place(self.last_station()) || !valid_player || !valid_named
+            || !self.specie_reservations().all(|id| reservations.insert(id))
             || !self.macro_economy.reservation_ids().all(|id| reservations.insert(id))
             || !self.validate_migrations(&mut reservations)
             || !self.transport.reservation_ids().eq(reservations)

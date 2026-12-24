@@ -919,6 +919,9 @@ impl InitialWorld {
         let buyer = Ledger::market_account_id(buyer_market);
         self.ledger.ensure_market_seller(buyer_market)?;
         let Order { good, quantity, terms, ask, plan, funding, .. } = order;
+        let crossing = (funding.supplier.unit != funding.customer.unit && plan.route().legs.iter()
+            .any(|leg| leg.mode == crate::transport::TransportMode::Shipping))
+            .then(|| plan.arrival_minute());
         let standing = terms.standing_route;
         if standing.is_some() && (funding.capital != 0 || funding.restock != 0) {
             return Err(invalid("standing order cannot draw a merchant advance"));
@@ -1044,8 +1047,12 @@ impl InitialWorld {
         if let Some((fuel,bills)) = bunker {
             for b in bills { self.macro_economy.withdraw_paid_bunker(&b.unit,&b.center,fuel.good,b.kg,b.cost); }
         }
+        let invoice = lot.purchase_centimes;
         self.freight.lots.insert(id, lot);
         self.record_dispatch(id, reservation);
+        if let Some(arrival) = crossing {
+            self.offer_sea_discount(id, &owner.party.firm, &unit, invoice, bid, arrival)?;
+        }
         Ok(Some(id))
     }
 }

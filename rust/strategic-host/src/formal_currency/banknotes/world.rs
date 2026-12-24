@@ -404,6 +404,7 @@ impl InitialWorld {
             }
         }
         let mut movements = self.reserve_movements(b)?;
+        gold += self.validate_specie_shipping(b, &mut movements)?;
         // The gold pledged to the specie counter remains part of global
         // metal, but it is not freely available to the issuing bank or dealer.
         for (issuer,amount) in self.pledged_rediscount_gold()? {

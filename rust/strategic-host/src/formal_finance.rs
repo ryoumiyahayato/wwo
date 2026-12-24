@@ -29,6 +29,8 @@ pub mod auction;
 mod bankruptcy;
 #[path = "formal_finance/institution_clearing.rs"]
 pub mod institution_clearing;
+#[path = "formal_finance/trade_bills.rs"]
+mod trade_bills;
 #[path = "formal_finance/credit_world.rs"]
 mod credit_world;
 #[path = "formal_finance/rolling_credit.rs"]
