@@ -51,6 +51,7 @@ impl Axes {
             .chain(self.roads.iter().map(|&line| (line, false)))
     }
 
+    #[cfg(test)]
     pub(super) fn nearest(&self, p: Geo) -> (Option<DVec2>, Option<DVec2>) {
         let [east, north, up] = camera::frame(p).map(DVec3::from_array);
         let nearest = |lines: &[(DVec3, DVec3)], distance: f64| {

@@ -387,6 +387,7 @@ impl<'a> Plan<'a> {
         true
     }
 
+    #[cfg(test)]
     pub(super) fn place(
         &mut self,
         asset: Asset,

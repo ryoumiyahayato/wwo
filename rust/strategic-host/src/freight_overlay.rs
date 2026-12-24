@@ -567,6 +567,7 @@ impl Polyline {
 }
 
 /// Arc-length interpolation of the stored polyline, including dateline spans.
+#[cfg(test)]
 pub fn interpolate_path(points: &[[f64;2]], progress: f64, reversed: bool) -> Option<PathSample> {
     Polyline::new(points)?.sample(progress, reversed)
 }
