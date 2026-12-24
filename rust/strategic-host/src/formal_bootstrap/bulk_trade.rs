@@ -192,7 +192,7 @@ impl InitialWorld {
             let seller = &self.macro_economy.local[&bid.origin.pool.stock];
             let stock = &seller.goods[bid.good.as_str()];
             let (_, days, _) = self.macro_economy.center_terms(&bid.good).expect("freight bid");
-            let spare = (stock.inventory - available_reserve(&bid.good, seller.funded_daily_orders(&bid.good), stock.produced, days).max(seller.reserve_shelf(&bid.good))).max(0.);
+            let spare = (stock.inventory - available_reserve(&bid.good, seller.funded_daily_orders(&bid.good), seller.public_flows(&bid.good).1, days).max(seller.reserve_shelf(&bid.good))).max(0.);
             // The warehouse target can span months. Commission only the
             // uncovered spot window or one shift's net replacement today.
             let buyer = &self.macro_economy.local[&bid.destination.pool.stock];
@@ -212,7 +212,7 @@ impl InitialWorld {
                 let gap = open - forwarded + assets - stock.inventory - incoming;
                 gap.min(bid.need - incoming).min(bid.route_units)
             } else {
-                let replenish = (daily - stock.produced).max(urgent - near).max(0.);
+                let replenish = (daily - buyer.public_flows(&bid.good).1).max(urgent - near).max(0.);
                 uncovered(bid.need, urgent, incoming, near).min(bid.route_units).min(replenish) - spare
             };
             if amount < 0.001 { continue; }
@@ -609,6 +609,12 @@ impl InitialWorld {
             if eta <= cutoff { *orders.soon.entry(key.clone()).or_default() += expected; }
             *orders.all.entry(key).or_default() += expected;
         }
+        self.macro_economy.expected_cart_arrivals(self.clock.current_day(), cutoff / MINUTES_PER_DAY,
+            |center, good, units| {
+                let key = (center.to_owned(), good.to_owned());
+                *orders.all.entry(key.clone()).or_default() += units;
+                *orders.soon.entry(key).or_default() += units;
+            });
         self.add_arbitrage_inbound(&mut orders.all, i64::MAX);
         self.add_arbitrage_inbound(&mut orders.soon, cutoff);
         orders
@@ -1119,14 +1125,10 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let local_price = quote(key, good, q.unit_centimes);
             // A recurring, funded material requirement can pay a delivered
             // price above the ordinary quote up to its real operating margin.
-            let industrial = if orders.is_some() {
-                world.macro_economy.industrial_freight_bid(key, good)
-                    .filter(|&(_, bid)| bid >= local_price)
-                    .and_then(|(daily, bid)| {
-                        let restock = (daily * days.min(7.) - q.allocated_stock_units).min(need);
-                        (restock >= 0.001).then_some((restock, bid))
-                    })
-            } else { None };
+            let industrial = if want_orders {
+                world.macro_economy.industrial_freight_curve(key, good, local_price,
+                    days.min(7.), q.allocated_stock_units, need)
+            } else { Vec::new() };
             // The same weekly wholesale window applies to funded retail and
             // workshop replenishment. Neither can exceed spot without a factory bid.
             let restock = if funded_only {
@@ -1164,7 +1166,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 let ordinary = indicative && ask < local_price;
                 let available = indicative && restock >= 0.001 && supply >= 0.001 && wholesale < local_price;
                 let quote_stock = seek_quote && supply >= 0.001;
-                if from == *to || !ordinary && industrial.is_none() && !available && !quote_stock { continue; }
+                if from == *to || !ordinary && industrial.is_empty() && !available && !quote_stock { continue; }
                 // Economic sanctions decide whether these parties may trade. Only
                 // the transport network's actual naval control closes sea routes.
                 // Cache local-only routes separately. A cheap ferry must not
@@ -1237,13 +1239,13 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     let units = supply.min(uncovered(quantity, urgent, incoming, near));
                     can_pay_freight(units, price, bid, mass, rate.fare, duty_bp)
                 };
-                if available && viable(wholesale, local_price, restock) && (!ordinary || wholesale < ask) && industrial.is_none_or(|(quantity, _)| quantity < restock)
+                if available && viable(wholesale, local_price, restock) && (!ordinary || wholesale < ask) && industrial.last().is_none_or(|&(quantity, _)| quantity < restock)
                     && local_price - wholesale - mass.tonnes(1.) * rate.fare as f64 > 0. {
                     if let Some(list) = orders.as_mut() {
                         list.push(offer(wholesale, local_price, restock));
                     }
                 }
-                for (is_restock, (quantity, bid)) in industrial.into_iter().map(|o| (true, o))
+                for (is_restock, (quantity, bid)) in industrial.iter().copied().map(|o| (true, o))
                     .chain(ordinary.then_some((false, (need, local_price))))
                 {
                     // New output must stand on its own prices. Surplus discounts

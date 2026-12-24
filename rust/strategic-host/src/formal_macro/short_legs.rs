@@ -34,6 +34,9 @@ struct Stock { since:i64, units:f64 }
 #[serde(deny_unknown_fields)]
 pub(crate) struct Book {
     last_day: Option<i64>,
+    // Capacity for an unloading shift, observed before dock/crew hours are spent.
+    #[serde(default)]
+    unload_tonnes_per_shift: f64,
     origin: BTreeMap<AdminId,BTreeMap<String,Stock>>,
     arrivals: BTreeMap<i64,BTreeMap<String,f64>>,
     pub(crate) paid_centimes: i64,
@@ -70,7 +73,7 @@ impl Book {
         let ok=|id:&str,q:f64|q.is_finite() && q>0. && catalog.indexes.get(id)
             .is_some_and(|&i|catalog.commodities[i].unit_mass_kg>0);
         let day=self.last_day.unwrap_or(0);
-        day>=0 && self.paid_centimes>=0
+        day>=0 && self.paid_centimes>=0 && self.unload_tonnes_per_shift.is_finite() && self.unload_tonnes_per_shift>=0.
             && (self.last_day.is_some() || (self.paid_centimes==0 && self.origin.is_empty()&&self.arrivals.is_empty()))
             && self.origin.values().all(|v|!v.is_empty() && v.iter().all(|(g,s)|s.since>=0&&s.since<=day&&ok(g,s.units)))
             && self.arrivals.iter().all(|(due,v)|*due>0&&!v.is_empty()&&v.iter().all(|(g,q)|ok(g,*q)))
@@ -102,6 +105,7 @@ impl Book {
         if self.last_day.is_some_and(|d|d>day) {return Err(invalid("short haul day reversed"))}
         if self.last_day==Some(day) {return Ok((0,BTreeMap::new()))}
         self.last_day=Some(day);
+        self.unload_tonnes_per_shift = dock.min(input.hours / 0.25).max(0.);
         let opening=cash;
         let mut received=BTreeMap::<String,f64>::new();
         for (_,goods) in self.arrivals.range_mut(..=day) {
@@ -165,6 +169,38 @@ impl Book {
 }
 
 impl MacroEconomy {
+    /// Only paid cart loads likely to be unloaded within the spot window are
+    /// incoming cover. FIFO and shared dock/crew capacity match Book::step;
+    /// an origin pile with a route but no booked cart is not an arrival.
+    pub(crate) fn expected_cart_arrivals(&self, today: i64, through: i64,
+        mut add: impl FnMut(&str, &str, f64)) {
+        let through = through.min(today.saturating_add(super::SPOT_DAYS as i64));
+        for (center,node) in &self.local {
+            let book = &node.short_legs;
+            if book.arrivals.is_empty() { continue; }
+            let capacity = book.unload_tonnes_per_shift
+                .min(node.warehouse.as_ref().map_or(0., |w| w.transfer_tonnes()));
+            if capacity <= 0. { continue; }
+            let mut loads = book.arrivals.range(..=through)
+                .flat_map(|(due, goods)| goods.iter().map(move |(good,q)| (*due, good, *q)));
+            let mut next = loads.next();
+            // A processed shift cannot be used again, even if overdue carts wait.
+            let first = today.max(book.last_day.unwrap_or(today).saturating_add(1));
+            for day in first..=through {
+                let mut room = capacity;
+                while let Some((due, good, units)) = next {
+                    if due > day || room <= 0. { break; }
+                    let mass = f64::from(self.inputs.commodities[self.inputs.indexes[good]].unit_mass_kg)/1000.;
+                    let unload = units.min(room / mass);
+                    add(center, good, unload);
+                    if unload < units { next = Some((due,good,units-unload)); break; }
+                    room = (room-unload*mass).max(0.);
+                    next = loads.next();
+                }
+            }
+        }
+    }
+
     pub(crate) fn collect_short_legs(&mut self,minute:i64,inputs:&mut BTreeMap<String,LocalInputs>,
         ledger:&mut Ledger, carriers:&BTreeMap<String,String>)->io::Result<()> {
         let day=minute/crate::formal_clock::MINUTES_PER_DAY;

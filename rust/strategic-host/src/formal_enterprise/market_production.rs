@@ -446,7 +446,7 @@ impl MacroEconomy {
                     let good = &input.commodity_id;
                     if quantity <= 0. || bids.contains_key(good) { continue; }
                     let limit = node.goods[good].input_price() + allowance / input.units;
-                    bids.insert(good.clone(), IndustrialBid { units_per_day: quantity, landed_limit: limit });
+                    bids.insert(good.clone(), vec![IndustrialBid { units_per_day: quantity, landed_limit: limit }]);
                     cash -= quantity * limit;
                 }
             }
@@ -815,10 +815,8 @@ impl MacroEconomy {
                 // half may cover freight and duties even above the local quote.
                 let landed_limit = stock(good).input_price() + 500. * replacement_margin.max(0.)
                     / (scarce as f64 * *per_batch as f64);
-                let bid = self.industrial_bids.entry(center.to_owned()).or_default()
-                    .entry(good.clone()).or_insert(IndustrialBid { units_per_day: 0., landed_limit });
-                bid.units_per_day += order;
-                bid.landed_limit = bid.landed_limit.min(landed_limit);
+                self.industrial_bids.entry(center.to_owned()).or_default().entry(good.clone())
+                    .or_default().push(IndustrialBid { units_per_day: order, landed_limit });
             }
             batches = batches.min(reserve.saturating_add(market_milli) / per_batch);
         }

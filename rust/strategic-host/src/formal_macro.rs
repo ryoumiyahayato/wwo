@@ -216,7 +216,7 @@ pub struct MacroEconomy {
     producer_receipts: BTreeMap<String, i128>,
     industrial_output_milli: BTreeMap<String, BTreeMap<String, i64>>,
     industrial_orders: BTreeMap<String, BTreeMap<String, MaterialOrder>>,
-    industrial_bids: BTreeMap<String, BTreeMap<String, IndustrialBid>>,
+    industrial_bids: BTreeMap<String, BTreeMap<String, Vec<IndustrialBid>>>,
     // Same-boundary quote ceilings only. The original cash is never moved
     // until the carrier and stock are committed, and never via a voucher.
     reorders: BTreeMap<String, crate::formal_ledger::producer_clearing::Reorder>,
@@ -700,9 +700,25 @@ impl MacroEconomy {
         }
     }
 
-    pub(crate) fn industrial_freight_bid(&self, center: &str, good: &str) -> Option<(f64, f64)> {
-        let bid = self.industrial_bids.get(center)?.get(good)?;
-        Some((bid.units_per_day, bid.landed_limit))
+    /// Descending delivered-price ceilings; each volume is cumulative, not a
+    /// second independent order. All tranches share one auction destination.
+    pub(crate) fn industrial_freight_curve(&self, center: &str, good: &str,
+        minimum: f64, days: f64, shelf: f64, need: f64) -> Vec<(f64, f64)> {
+        let Some(bids) = self.industrial_bids.get(center).and_then(|m| m.get(good)) else {
+            return Vec::new();
+        };
+        let mut tiers: Vec<_> = bids.iter().filter(|b| b.landed_limit >= minimum).collect();
+        tiers.sort_by(|a,b| b.landed_limit.total_cmp(&a.landed_limit));
+        let mut curve = Vec::new();
+        let mut volume = 0.;
+        for (i,b) in tiers.iter().enumerate() {
+            volume += b.units_per_day * days;
+            if tiers.get(i+1).is_some_and(|next| next.landed_limit == b.landed_limit) { continue; }
+            let quantity = (volume - shelf).min(need);
+            if quantity >= 0.001 { curve.push((quantity, b.landed_limit)); }
+            if quantity >= need { break; }
+        }
+        curve
     }
 
     /// Ex-works price for a funded order against surplus stock. Keep
@@ -1699,7 +1715,7 @@ impl MacroEconomy {
                 (node.funded_daily_orders(id), node.funded_household_orders(id)[1])
             };
             let assets = if id == "machinery" { machines } else { 0. };
-            let target = pending + (SPOT_DAYS * (daily - stock.produced).max(0.) + assets - stock.inventory).max(0.);
+            let target = pending + (SPOT_DAYS * (daily - node.public_flows(id).1).max(0.) + assets - stock.inventory).max(0.);
             if target <= QUANTITY_EPSILON { return None; }
             let due = inbound.get(&(market.clone(), id.clone())).copied().unwrap_or_default();
             let unmet = target.min(liquidity) - due;
