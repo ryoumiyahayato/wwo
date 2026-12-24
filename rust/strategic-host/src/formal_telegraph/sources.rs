@@ -787,6 +787,15 @@ impl InitialWorld {
         );
     }
 
+    pub(in crate::formal_bootstrap) fn report_career_change(&mut self, person:&str, serial:u64,
+        code:&str, title:&str, detail:&str){
+        let minute=self.clock.snapshot().total_minutes;
+        self.transmit(Society, Brief, Attribution {
+            source:format!("world_major:career:{person}:{code}:{serial}"), actors:vec![person.to_owned()],
+            ..Default::default()
+        }, title.to_owned(), detail.to_owned(), minute);
+    }
+
     pub(in crate::formal_bootstrap) fn report_campaign(
         &mut self,
         id: u64,

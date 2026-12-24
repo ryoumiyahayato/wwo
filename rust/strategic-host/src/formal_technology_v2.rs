@@ -50,7 +50,7 @@ pub(super) struct HostTechnology {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     workshops: BTreeMap<String, exchange::Workshop>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    license_offers: BTreeSet<String>,
+    pub(super) license_offers: BTreeSet<String>,
     // Saturating values and a small, stable set of connected stations, never
     // one row per delivery or clock tick. Omit sites that have no evidence.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

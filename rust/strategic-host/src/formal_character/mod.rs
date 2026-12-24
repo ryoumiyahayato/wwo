@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, fs, io, path::Path};
 
 pub mod career;
+pub mod career_events;
 pub(crate) mod decisions;
 pub mod growth;
 pub mod levers;
