@@ -3,9 +3,12 @@
 use super::*;
 use crate::{
     formal_clock::MINUTES_PER_DAY,
-    formal_ledger::{Ledger, MAX_AMOUNT, TRANSPORT_ACCOUNT},
+    formal_ledger::{Ledger, CURRENCY, MAX_AMOUNT, TRANSPORT_ACCOUNT},
     formal_macro::MacroEconomy,
 };
+
+// Existing operator ID for the named service procurement and receipt APIs.
+const PUBLIC_TRANSPORT_SERVICE: &str = "service:formal_transport";
 
 #[derive(Default, Serialize, Deserialize)]
 pub(super) struct Fleet {
@@ -111,34 +114,63 @@ impl TransportNetwork {
 }
 
 impl Operations {
-    // Only the line's own completed contracts can fund equipment. Named
-    // agents get their full fare elsewhere. No passenger or refundable cash.
+    // Bullion and other separately settled trade use the same completed-fare
+    // operating book. A scheduled, returned or named-carrier fare is not ours.
     pub(crate) fn earn_line_fare(&mut self, id: u64, supplier: &str) {
-        let trip = &self.state.reservations[&id];
-        let plan = &trip.plan;
-        if trip.status != Status::Arrived
-            || trip.traffic != Traffic::Trade
-            || plan.route.carrier_account_id.is_some()
-        {
-            return;
-        }
-        for (i, leg) in plan.route.legs.iter().enumerate() {
-            if !eligible(leg.mode) {
-                continue;
-            }
-            let line = self
-                .state
-                .fleet
-                .lines
-                .entry(leg.segment_id.clone())
-                .or_default();
-            // Scenario assumption: keep three quarters for operation and renewal.
-            line.retained = line
-                .retained
-                .saturating_add((plan.leg_fare(i)-plan.gate_due(i)) / 4)
-                .min(MAX_AMOUNT);
+        self.earn_net_line_fare(id, supplier, None);
+    }
+
+    pub(crate) fn earn_settled_line_fare(&mut self, id: u64, supplier: &str, ledger: &Ledger) {
+        self.earn_net_line_fare(id, supplier, Some(ledger));
+    }
+
+    fn earn_net_line_fare(&mut self, id: u64, supplier: &str, ledger: Option<&Ledger>) {
+        let Some(trip) = self.state.reservations.get(&id).filter(|trip| {
+            trip.status == Status::Arrived && trip.traffic == Traffic::Trade
+                && trip.plan.route.carrier_account_id.is_none() && !trip.public_fare_earned
+        }) else { return };
+        let net: Vec<_> = trip.plan.route.legs.iter().enumerate().filter_map(|(i, leg)| {
+            if !eligible(leg.mode) { return None; }
+            let fuel = ledger.map_or(0, |book| self.pooled_fuel_paid_on(id, i, book));
+            let net = (trip.plan.leg_fare(i) - trip.plan.gate_due(i) - fuel).max(0);
+            (net > 0).then(|| (leg.segment_id.clone(), net))
+        }).collect();
+        self.state.reservations.get_mut(&id).unwrap().public_fare_earned = true;
+        for (segment, amount) in net {
+            let line = self.state.fleet.lines.entry(segment).or_default();
+            // This ceiling permits actual repair and renewal inputs. It is
+            // not a cash credit, transfer, or a mechanical profit distribution.
+            line.retained = line.retained.saturating_add(amount).min(MAX_AMOUNT);
             line.supplier = supplier.to_owned();
         }
+    }
+
+    fn public_fare_commitment(&self, id: u64, trip: &Reservation, ledger: &Ledger) -> i128 {
+        let paid = |key: String, debited: bool| {
+            ledger.payment(&key).filter(|row| row.denomination == CURRENCY
+                && ledger.payment_party(&key, debited) == Some(PUBLIC_TRANSPORT_SERVICE))
+                .map_or(0, |row| i128::from(row.amount))
+        };
+        let gross = ["carriage", "transport:fare", "bullion-fare", "arms-carriage"]
+            .into_iter().map(|key| paid(format!("{key}:{id}"), false)).sum::<i128>()
+            + if trip.traffic == Traffic::Migration {
+                (0..5).map(|c| paid(format!("population-ticket:{id}:{c}"), false)).sum::<i128>()
+            } else { 0 };
+        if gross == 0 { return 0; }
+        let remitted = ["held-refund", "transport:refund", "bullion-refund", "arms-refund",
+            "carriage-earned", "transport:carrier", "depot-freight:carrier"]
+            .into_iter().map(|key| paid(format!("{key}:{id}"), true)).sum::<i128>();
+        let via_gates = (0..trip.plan.route.legs.len()).map(|i| {
+            let canal = if trip.plan.gate_due(i) != 0 { paid(format!("canal:{id}:{i}"), true) } else { 0 };
+            let concession = if trip.traffic == Traffic::Migration {
+                paid(format!("rail-rent:{id}:{i}:host"), true)
+                    + paid(format!("rail-rent:{id}:{i}:investor"), true)
+            } else { 0 };
+            canal + concession + i128::from(self.pooled_fuel_paid_on(id, i, ledger))
+        }).sum::<i128>();
+        // Arrived but unclosed bookings still count. A held booking keeps its
+        // unverified remainder until finality; the exact refund is not held twice.
+        (gross - remitted - via_gates).max(0)
     }
 
     pub(super) fn restore_fleet(&mut self, now: i64) -> io::Result<()> {
@@ -288,7 +320,7 @@ impl Operations {
         if retained
             > i128::from(
                 ledger
-                    .default_account("service:formal_transport")
+                    .default_account(PUBLIC_TRANSPORT_SERVICE)
                     .map_or(0, |a| a.cash),
             )
         {
@@ -334,10 +366,17 @@ impl Operations {
         ledger: &mut Ledger,
     ) -> io::Result<()> {
         self.prepare_fleet_limits();
-        let fleet = &mut self.state.fleet;
-        if now <= fleet.through || now % MINUTES_PER_DAY != 0 {
+        if now <= self.state.fleet.through || now % MINUTES_PER_DAY != 0 {
             return Ok(());
         }
+        let commitments = self.state.reservations.iter().map(|(&id, trip)|
+            self.public_fare_commitment(id, trip, ledger)).sum::<i128>();
+        let cash = ledger.opening_cash_available(TRANSPORT_ACCOUNT).unwrap_or(0);
+        // Ledger holds (for example, warehouse operations) have already
+        // been subtracted from available. Do not spend still-unperformed fare.
+        let mut free = (i128::from(cash) - commitments).max(0) as i64;
+        let mut repair_requests = Vec::new();
+        let fleet = &mut self.state.fleet;
         // Count idle days from opening, including lines with no previous booking.
         if fleet.through == 0 {
             for edge in self.network.segments.iter().filter(|e| eligible(e.mode)) {
@@ -397,32 +436,31 @@ impl Operations {
             if line.idle == 14 && delta > -((base / 2) as i32) && !self.occupied.contains_key(id) {
                 self.network.freight_slots[i] -= 1;
                 line.retired += 1;
-                // Old receipts remain cash but no longer justify new investment.
-                line.retained = 0;
+                // Resting equipment does not perform work. The previously
+                // paid balance is still available for a real restart, not a write-off.
                 line.idle = 0;
                 changed.push(i);
             }
             // Routine running repairs, never an expansion or a capacity
             // bonus. Only active, fare-earning lines buy at the recorded
             // supplier, out of their own remaining share of completed fares.
-            if used > 0. && line.retained > 0 && !line.supplier.is_empty() {
+            if used > 0. && line.retained > 0 && free > 0 && !line.supplier.is_empty() {
+                let reference = format!("line-service:{day}:{id}");
                 let parts = running_parts(edge.mode, used);
                 let cost = economy.service_consumables(ledger, &line.supplier,
-                    "service:formal_transport", line.retained, &format!("line-service:{day}:{id}"),
-                    now, &parts)?;
+                    PUBLIC_TRANSPORT_SERVICE, line.retained.min(free), &reference, now, &parts)?;
                 line.retained -= cost;
+                free -= cost;
+                repair_requests.push((id.clone(), reference));
             }
-            if line.busy < 7 || room == 0 || line.retained == 0 {
+            if line.busy < 7 || room == 0 || line.retained == 0 || free == 0 {
                 continue;
             }
             let slots = room.min(n.div_ceil(20));
-            let cash = ledger
-                .default_account("service:formal_transport")
-                .map_or(0, |a| a.available);
             let Some((slots, market, good, cost)) = economy.buy_freight_equipment(
                 &line.supplier,
                 slots,
-                line.retained.min(cash),
+                line.retained.min(free),
                 ledger,
                 now,
                 &format!("fleet:{day}:{id}"),
@@ -431,7 +469,7 @@ impl Operations {
                 continue;
             };
             line.retained -= cost;
-            economy.cap_service_request(&format!("line-service:{day}:{id}"), line.retained);
+            free -= cost;
             line.purchases.push(Purchase {
                 day,
                 slots,
@@ -442,6 +480,10 @@ impl Operations {
             self.network.freight_slots[i] += slots as i32;
             line.busy = 0;
             changed.push(i);
+        }
+        for (line, reference) in repair_requests {
+            let limit = fleet.lines[&line].retained.min(free);
+            free -= economy.cap_public_repair_bid(&reference, limit);
         }
         if !changed.is_empty() {
             let previous = changed.into_iter().map(|i| (i, self.fleet_limits[i])).collect();

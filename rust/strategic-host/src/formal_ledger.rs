@@ -1106,6 +1106,32 @@ impl Ledger {
         self.regional.as_ref().and_then(|r|r.reservations.get(id)).map_or(amount==0,|h|h.account_id==account && h.amount==amount)
     }
 
+    pub(crate) fn public_transport_operating_cash(&self, hold: &str) -> i64 {
+        self.regional.as_ref().and_then(|r| r.reservations.get(hold))
+            .filter(|h| h.account_id == TRANSPORT_ACCOUNT).map_or(0, |h| h.amount)
+    }
+
+    /// Collect proven operating income into the existing transport account,
+    /// then earmark just that posting. Freight refunds cannot draw this hold.
+    pub(crate) fn collect_transport_operating_cash(&mut self, receipt: &str, payer: &str,
+        hold: &str, amount: i64, minute: i64, reference: &str,
+    ) -> io::Result<()> {
+        if protected_payment(hold) || hold.is_empty() || payer == TRANSPORT_ACCOUNT
+            || self.regional.as_ref().is_none_or(|r|
+                r.reservations.get(hold).is_some_and(|h| h.account_id != TRANSPORT_ACCOUNT))
+            || self.transaction_indexes.contains_key(receipt)
+        {
+            return Err(invalid("invalid or repeated transport operating receipt"));
+        }
+        self.transfer(receipt, payer, TRANSPORT_ACCOUNT, amount, minute, "service_fee", reference)?;
+        // The new cash has already passed the receipt-cap, account and
+        // currency validations. Booking this exact credit cannot consume
+        // a pre-existing free centime or touch a different hold.
+        self.add_corridor_security(hold, TRANSPORT_ACCOUNT, amount)
+            .expect("new transport operating proceeds fund the new hold");
+        Ok(())
+    }
+
     pub(crate) fn can_refresh_reserve(&self, id: &str, account: &str) -> bool {
         let (Some(regional), Some(row)) = (&self.regional, self.accounts.get(account)) else { return false };
         match regional.reservations.get(id) {
