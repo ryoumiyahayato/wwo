@@ -1,5 +1,5 @@
 use super::development::Development;
-use super::{social::MobileSocial, ethos::PopulationEthosState, CohortBirthYears, CohortDefinition, CohortId, CohortProvenance, Population, MAX_POPULATION};
+use super::{social::MobileSocial, ethos::PopulationEthosState, CohortBirthYears, CohortDefinition, CohortId, CohortProvenance, CohortSex, Population, MAX_POPULATION};
 use crate::{formal_clock::{GameClock, MINUTES_PER_DAY}, formal_save::invalid};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io};
@@ -71,7 +71,13 @@ enum Change {
     Arrival { person: String, unit: String },
     Move { person: String, destination: String },
     NamedBirth { person: String, unit: String },
-    AnonymousBirths { unit: String, members: u64 },
+    AnonymousBirths {
+        unit: String,
+        members: u64,
+        // Old journals recorded the combined count and used a shared cohort ID.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        male_members: Option<u64>,
+    },
     NamedDeath { person: String },
     AnonymousDeaths { unit: String, cohort: Option<CohortId>, members: u64 },
 }
@@ -99,12 +105,39 @@ impl RecordedPopulationDay {
     }
 }
 
-fn simulation_definition(earliest: i64, latest: i64) -> CohortDefinition {
+const SIMULATION_BIRTH_SOURCES: [(Option<CohortSex>, &str); 3] = [
+    (None, "simulation_births"),
+    (Some(CohortSex::Male), "simulation_births_male"),
+    (Some(CohortSex::Female), "simulation_births_female"),
+];
+
+fn simulation_birth_source(id: &CohortId) -> Option<Option<CohortSex>> {
+    SIMULATION_BIRTH_SOURCES.into_iter().find_map(|(sex, source)| (id.source() == source).then_some(sex))
+}
+
+pub(super) fn is_simulation_birth(id: &CohortId) -> bool {
+    simulation_birth_source(id).is_some()
+}
+
+fn simulation_birth_id(year: i64, sex: Option<CohortSex>) -> CohortId {
+    let source = SIMULATION_BIRTH_SOURCES.into_iter().find(|(s, _)| *s == sex).unwrap().1;
+    CohortId::new(source, year.to_string()).expect("valid generated birth cohort key")
+}
+
+fn simulation_definition(earliest: i64, latest: i64, sex: Option<CohortSex>) -> CohortDefinition {
     CohortDefinition {
         provenance: CohortProvenance::Simulation,
-        sex: None,
+        sex,
         birth_years: Some(CohortBirthYears { earliest, latest }),
     }
+}
+
+// Physical sex ratio at birth, not an adult census ratio. Vary the rounding
+// threshold across sites/days so one birth at a time does not always pick male.
+fn male_births(unit: &str, minute: i64, members: u64) -> u64 {
+    let phase = unit.bytes().fold(minute as u64 ^ 0xcbf29ce484222325, |h, b|
+        (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
+    ((u128::from(members) * 105 + u128::from(phase % 205)) / 205) as u64
 }
 
 impl Population {
@@ -167,7 +200,7 @@ impl Population {
             let origin = || self.history.named_event_origins.get(&index).is_some_and(|place| in_scope(place));
             match &event.change {
                 Change::NamedBirth { unit, .. } if in_scope(unit) => row.births += 1,
-                Change::AnonymousBirths { unit, members } if in_scope(unit) => row.births += members,
+                Change::AnonymousBirths { unit, members, .. } if in_scope(unit) => row.births += members,
                 Change::NamedDeath { .. } if origin() => row.deaths += 1,
                 Change::AnonymousDeaths { unit, members, .. } if in_scope(unit) => row.deaths += members,
                 Change::Arrival { unit, .. } if in_scope(unit) => row.immigration += 1,
@@ -216,7 +249,7 @@ impl Population {
                 Change::Arrival { unit, .. } => ("arrival", Some(unit.as_str()), None, 1, None),
                 Change::Move { destination, .. } => ("move", origin(), Some(destination.as_str()), 1, None),
                 Change::NamedBirth { unit, .. } => ("birth", Some(unit.as_str()), None, 1, None),
-                Change::AnonymousBirths { unit, members } => ("birth", Some(unit.as_str()), None, *members, None),
+                Change::AnonymousBirths { unit, members, .. } => ("birth", Some(unit.as_str()), None, *members, None),
                 Change::NamedDeath { .. } => ("death", origin(), None, 1, None),
                 Change::AnonymousDeaths { unit, cohort, members } => ("death", Some(unit.as_str()), None, *members, cohort.as_ref()),
             };
@@ -431,8 +464,10 @@ impl Population {
     }
 
     pub(crate) fn record_anonymous_births(&mut self, unit: &str, members: u64, minute: i64) -> io::Result<()> {
+        let male_members = self.opening_version().is_some_and(|version| version >= 2)
+            .then(|| male_births(unit, minute, members));
         self.apply_event(PopulationEvent {
-            minute, change: Change::AnonymousBirths { unit: unit.to_owned(), members },
+            minute, change: Change::AnonymousBirths { unit: unit.to_owned(), members, male_members },
         })
     }
 
@@ -520,15 +555,23 @@ impl Population {
                 self.add_population(unit, 1)?;
                 self.insert_claim(person, unit);
             }
-            Change::AnonymousBirths { unit, members } => {
-                if self.opening_version().is_some_and(|version| version >= 2) {
+            Change::AnonymousBirths { unit, members, male_members } => {
+                let cohort_opening = self.opening_version().is_some_and(|version| version >= 2);
+                if male_members.is_some_and(|n| !cohort_opening || n > *members) {
+                    return Err(invalid("newborn sex count exceeds cohort births"));
+                }
+                if cohort_opening {
                     let mut clock = GameClock::default();
                     clock.advance_minutes(event.minute)?;
                     let year = clock.current_date().year;
-                    let id = CohortId::new("simulation_births", year.to_string())?;
                     self.add_population(unit, *members)?;
-                    self.cohort_definitions.entry(id.clone()).or_insert(simulation_definition(year, year));
-                    self.add_cohort_members(unit, &id, *members);
+                    let counts = male_members.map_or([*members, 0, 0], |n| [0, n, members - n]);
+                    for ((sex, _), count) in SIMULATION_BIRTH_SOURCES.into_iter().zip(counts) {
+                        if count == 0 { continue; }
+                        let id = simulation_birth_id(year, sex);
+                        self.cohort_definitions.entry(id.clone()).or_insert(simulation_definition(year, year, sex));
+                        self.add_cohort_members(unit, &id, count);
+                    }
                 } else {
                     self.add_population(unit, *members)?;
                 }

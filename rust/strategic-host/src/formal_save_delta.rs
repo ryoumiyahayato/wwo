@@ -443,7 +443,8 @@ pub(super) fn load(
     {
         return Err(bad());
     }
-    let opening = bootstrap.native_opening_for_slot(&header.opening, place.as_deref(), version, office, layout)?;
+    let opening = bootstrap.native_opening_for_slot(&header.opening, place.as_deref(), version, office,
+        layout, header.economic_opening)?;
     let mut snapshot = expand(body[3].take(), &opening.native_opening)?;
     if snapshot["opening_place"].as_str() != place.as_deref()
         || snapshot["population"]["opening_version"] != json!(version)
@@ -459,5 +460,6 @@ pub(super) fn load(
         serde_json::from_value(snapshot)?,
         Some(header.written_access.unwrap_or(true)),
         Some((layout, base)),
+        header.economic_opening,
     )
 }

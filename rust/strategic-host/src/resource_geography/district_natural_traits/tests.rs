@@ -46,12 +46,13 @@ fn coverage_matches_legacy_districts_including_all_zero_rows() {
     let mut mapped = 0;
     let mut overlap = Vec::new();
     let mut unresolved = 0;
+    let rollback = crate::formal_bootstrap::pre_batch_x_zeros().unwrap();
     for entry in legacy["districts"].as_array().unwrap() {
         let columns = entry.as_array().unwrap();
         let id: AdminId = serde_json::from_value(columns[0].clone()).unwrap();
         assert!(ids.insert(id), "duplicate legacy {id:?}");
         let row = district_natural_traits(id).unwrap();
-        if columns[4..8].iter().all(|v| v.as_f64() == Some(0.0)) {
+        if rollback.districts.contains(&id) || columns[4..8].iter().all(|v| v.as_f64() == Some(0.0)) {
             zeros += 1;
             match row.coverage {
                 Coverage::ZeroMapped => mapped += 1,

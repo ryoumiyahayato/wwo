@@ -285,17 +285,20 @@ impl WorldBootstrap {
         self.restore_native_with_access(saved, None)
     }
 
+    #[cfg(test)]
     pub(crate) fn restore_native_with_access(&self, saved: WorldSnapshot, written_access: Option<bool>) -> io::Result<InitialWorld> {
-        self.restore_using_opening(saved, written_access, None)
+        self.restore_using_opening(saved, written_access, None, EconomicOpening::BatchX)
     }
 
     pub(crate) fn native_opening_for_slot(&self, source: &str, place: Option<&str>,
-        version: Option<u32>, office: bool, layout: MarketLayout) -> io::Result<InitialWorld> {
-        self.opening_with_controller(source, place, None, None, version, office, None, layout)
+        version: Option<u32>, office: bool, layout: MarketLayout,
+        economic_opening: EconomicOpening) -> io::Result<InitialWorld> {
+        self.opening_with_economic_revision(source, place, None, None, version, office,
+            None, layout, 0, economic_opening)
     }
 
     pub(crate) fn restore_using_opening(&self, saved: WorldSnapshot, written_access: Option<bool>,
-        base: Option<(MarketLayout, Arc<Value>)>) -> io::Result<InitialWorld> {
+        base: Option<(MarketLayout, Arc<Value>)>, economic_opening: EconomicOpening) -> io::Result<InitialWorld> {
         let WorldSnapshot(saved) = saved;
         // Reconstruct firms and their subscription centers with the saved layout.
         // restore_local still validates the complete key set, units and stocks.
@@ -314,12 +317,12 @@ impl WorldBootstrap {
             return Err(invalid("legacy market catalogue conflicts with the population opening version"));
         }
         let mut ledger = Ledger::restore(&saved.ledger, true)?;
-        let mut world = self.opening_with_controller(&saved.opening, saved.opening_place.as_deref(), None, None, version,
-            saved.opening_appointment.is_some(), Some(&ledger), layout)?;
+        let mut world = self.opening_with_economic_revision(&saved.opening, saved.opening_place.as_deref(),
+            None, None, version, saved.opening_appointment.is_some(), Some(&ledger), layout, 0, economic_opening)?;
         world.native_opening = match base {
             Some((_, value)) => value,
             None => self.native_opening_for_slot(&saved.opening, saved.opening_place.as_deref(), version,
-                saved.opening_appointment.is_some(), layout)?.native_opening,
+                saved.opening_appointment.is_some(), layout, economic_opening)?.native_opening,
         };
         if world.opening_appointment != saved.opening_appointment { return Err(invalid("unknown opening appointment")); }
         if let Some(members) = &saved.organization_members {
@@ -367,7 +370,8 @@ impl WorldBootstrap {
             return Err(invalid("population and character death dates differ"));
         }
         let market_seed = legacy_market_seed.as_ref().unwrap_or(&self.market_opening_population);
-        world.macro_economy = MacroEconomy::restore(Arc::clone(&self.markets), market_seed, &saved.markets, clock)?;
+        world.macro_economy = MacroEconomy::restore(Arc::clone(self.markets_for_economic_revision(economic_opening)),
+            market_seed, &saved.markets, clock)?;
         match saved.mineral_version {
             0 if saved.minerals.is_empty() => {} // Legacy saves predate mineral accounting.
             1 => world.macro_economy.minerals = crate::mineral_lifecycle::MineralBook::restore_formal(

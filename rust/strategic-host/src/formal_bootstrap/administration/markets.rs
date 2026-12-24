@@ -1262,7 +1262,7 @@ mod tests {
 
         let legacy = WorldBootstrap::finish_opening(bootstrap.native_opening_for_slot(
             "united_states_1900", None, Some(bootstrap.historical_population.version()),
-            false, MarketLayout::Legacy,
+            false, MarketLayout::Legacy, crate::formal_bootstrap::EconomicOpening::BatchX,
         ).unwrap()).unwrap();
         assert_eq!(legacy.market_layout, MarketLayout::Legacy);
         let book = legacy.administrative_market_book().unwrap();

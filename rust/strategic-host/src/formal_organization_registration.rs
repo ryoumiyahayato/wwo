@@ -1318,7 +1318,8 @@ mod tests {
         }
         old_snapshot["work"].as_object_mut().unwrap().remove("referrals");
         old_snapshot["enterprises"].as_object_mut().unwrap().retain(|field, _| matches!(field.as_str(), "settled_day" | "sites"));
-        let summary = NativeSlotSummary { opening: "german_empire".into(), clock: old.clock.snapshot(), written_access: None };
+        let summary = NativeSlotSummary { opening: "german_empire".into(), clock: old.clock.snapshot(),
+            written_access: None, economic_opening: crate::formal_bootstrap::EconomicOpening::BatchX };
         let mut slot = serde_json::to_vec(&("wwo_rust_formal_world_v1", summary)).unwrap();
         slot.push(b'\n');
         serde_json::to_writer(&mut slot, &old_snapshot).unwrap();

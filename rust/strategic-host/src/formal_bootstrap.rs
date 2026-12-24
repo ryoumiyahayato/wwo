@@ -50,6 +50,7 @@ pub(crate) mod market_stability_soak;
 mod historical_places;
 pub mod ideology;
 mod opening;
+pub(crate) use opening::pre_batch_x_zeros;
 #[cfg(feature = "visual-audit")]
 pub mod visual_audit;
 mod administration;
@@ -316,6 +317,10 @@ impl RuntimePerson {
     }
 }
 
+pub(crate) fn historical_person_birth(id: &str) -> Option<(crate::formal_population::CohortSex, u16)> {
+    organization_registration::opening_office_for(id).map(|office| (office.sex, office.birth_year))
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct OpeningArea {
     pub id: String,
@@ -331,8 +336,21 @@ pub struct OpeningSite {
     pub unavailable: Option<String>,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum EconomicOpening {
+    #[default]
+    Legacy,
+    BatchX,
+}
+
+impl EconomicOpening {
+    pub(crate) fn is_legacy(&self) -> bool { *self == Self::Legacy }
+}
+
 pub struct WorldBootstrap {
     district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
+    legacy_district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     ai_calendar: Arc<ai::Calendar>,
     technology_catalog: Arc<tech::TechnologyCatalog>,
     administrative_opening: Arc<AdministrativeOpening>,
@@ -344,6 +362,7 @@ pub struct WorldBootstrap {
     market_opening_population: BTreeMap<String, u64>,
     historical_population: Arc<HistoricalOpening>,
     markets: Arc<MarketInputs>,
+    legacy_markets: Arc<MarketInputs>,
     residents: BTreeMap<String, i64>,
     opening_people: BTreeMap<String, Arc<OpeningPerson>>,
     opening_place_names: BTreeMap<String, String>,
@@ -404,6 +423,7 @@ impl MarketLayout {
 
 pub struct InitialWorld {
     pub(crate) native_opening: Arc<Value>,
+    pub(crate) economic_opening: EconomicOpening,
     market_layout: MarketLayout,
     district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     ai_calendar: Arc<ai::Calendar>,
