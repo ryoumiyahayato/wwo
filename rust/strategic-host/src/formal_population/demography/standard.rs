@@ -54,12 +54,10 @@ impl Population {
         let Some((o, basis)) = self.opening.as_deref().and_then(|o| o.census_basis.as_ref().map(|b| (o,b))) else {
             return Some(report);
         };
-        let mut named = BTreeMap::<&str, Vec<(&CohortId, &CohortDefinition)>>::new();
-        for (person, id) in &self.named_cohorts {
-            if let (Some(pool), Some(def)) = (self.unit_for_person(person), self.cohort_definitions.get(id)) {
-                if scope.is_none_or(|s| self.pool_in_scope(pool, s)) {
-                    named.entry(pool).or_default().push((id, def));
-                }
+        let mut named = BTreeMap::<&str, Vec<(&str, Option<&CohortId>)>>::new();
+        for (person, pool) in &self.named {
+            if scope.is_none_or(|s| self.pool_in_scope(pool, s)) {
+                named.entry(pool).or_default().push((person, self.named_cohorts.get(person)));
             }
         }
         // Only iterate the selected pools once. Never materialize a pseudo
@@ -86,11 +84,25 @@ impl Population {
             for (id, def, n) in self.cohorts_in(pool) { add(n, def.sex, self.cohort_age_at(id, def, clock)); }
             // Materialized named residents are no longer in the anonymous
             // cohort row. Preserve the recorded sex and birth band if known.
-            let known_named = named.get(pool.as_str()).map_or(0, Vec::len) as u64;
-            for &(id, def) in named.get(pool.as_str()).into_iter().flatten() {
-                add(1, def.sex, self.cohort_age_at(id, def, clock));
+            let mut observed_named = 0;
+            for &(person, cohort) in named.get(pool.as_str()).into_iter().flatten() {
+                let (sex, age) = if let Some((sex, born)) = crate::formal_bootstrap::historical_person_birth(person) {
+                    let date = clock.current_date();
+                    let age = u16::try_from(date.year - i64::from(born)).ok().map(|oldest| AgeYears {
+                        youngest: oldest.saturating_sub(u16::from(date.month != 12 || date.day != 31)),
+                        oldest: Some(oldest),
+                    });
+                    (Some(sex), age)
+                } else {
+                    cohort.and_then(|id| self.cohort_definitions.get(id).map(|def|
+                        (def.sex, self.cohort_age_at(id, def, clock)))).unwrap_or_default()
+                };
+                if sex.is_some() || age.is_some() {
+                    add(1, sex, age);
+                    observed_named += 1;
+                }
             }
-            let residual = self.unclassified(pool)? + self.named_in_pool(pool).checked_sub(known_named)?;
+            let residual = self.unclassified(pool)? + self.named_in_pool(pool).checked_sub(observed_named)?;
             add(residual, None, None);
             if covered != count || cells.iter().flatten().sum::<u64>() != count { return None; }
             for (s, row) in cells.iter().enumerate() {

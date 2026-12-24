@@ -442,10 +442,8 @@ impl Population {
             unclassified_residents: 0,
             cohort_residents: 0,
             residents_with_cohort_age_and_sex: 0,
-            named_residents_with_cohort_sex: self.named_cohorts.keys().filter(|person| {
-                self.sex_for_person(person).is_some() && self.unit_for_person(person).is_some_and(|pool| {
-                    unit.is_none_or(|unit| self.pool_in_scope(pool, unit))
-                })
+            named_residents_with_cohort_sex: self.named.iter().filter(|(person, pool)| {
+                unit.is_none_or(|unit| self.pool_in_scope(pool, unit)) && self.sex_for_person(person).is_some()
             }).count() as u64,
             cohorts: Vec::new(),
             published_energy_reference: EnergyReferenceCoverage::default(),

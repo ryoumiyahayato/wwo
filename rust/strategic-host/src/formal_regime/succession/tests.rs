@@ -114,6 +114,7 @@ fn formal_regime_berlin_partners_estate_preserves_payer_and_stock_owner() {
     let summary = NativeSlotSummary {
         opening: "german_empire".into(), clock: resumed.clock().snapshot(),
         written_access: Some(former_written_access),
+        economic_opening: crate::formal_bootstrap::EconomicOpening::BatchX,
     };
     let mut bytes = serde_json::to_vec(&("wwo_rust_formal_world_v1", summary)).unwrap();
     bytes.push(b'\n');

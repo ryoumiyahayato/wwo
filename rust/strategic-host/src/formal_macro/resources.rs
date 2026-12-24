@@ -154,6 +154,12 @@ pub(crate) struct ResourceOpening {
 
 impl ResourceOpening {
     pub fn load(catalog: &MarketInputs, registry: &BTreeMap<String, AdminId>) -> io::Result<Self> {
+        Self::load_with_area_rollback(catalog, registry, &BTreeSet::new())
+    }
+
+    pub(crate) fn load_with_area_rollback(catalog: &MarketInputs, registry: &BTreeMap<String, AdminId>,
+        historical_zero_areas: &BTreeSet<AdminId>,
+    ) -> io::Result<Self> {
         static DATA: OnceLock<io::Result<Opening>> = OnceLock::new();
         let data = DATA.get_or_init(|| Ok(serde_json::from_slice(include_bytes!(
             "../../../../data/world_map/historical/district_resources_1900.json"
@@ -214,6 +220,11 @@ impl ResourceOpening {
             {
                 return Err(invalid("invalid district resource areas"));
             }
+            let [crops, forest, pasture, coast] = if historical_zero_areas.contains(&id) {
+                [0.; 4]
+            } else {
+                [crops, forest, pasture, coast]
+            };
             let has_land = |good| crate::resource_geography::endowments::background_site_has_land(
                 good, crops, forest, pasture,
             );

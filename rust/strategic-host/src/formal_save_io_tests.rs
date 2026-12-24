@@ -27,6 +27,7 @@ fn summary() -> NativeSlotSummary {
         opening: "country_fra".to_owned(),
         clock: GameClock::default().snapshot(),
         written_access: Some(false),
+        economic_opening: EconomicOpening::Legacy,
     }
 }
 

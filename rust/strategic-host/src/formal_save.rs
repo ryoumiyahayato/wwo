@@ -1,4 +1,4 @@
-use crate::formal_bootstrap::{local_id, InitialWorld, WorldBootstrap, WorldSnapshot};
+use crate::formal_bootstrap::{local_id, EconomicOpening, InitialWorld, WorldBootstrap, WorldSnapshot};
 use crate::formal_character::{self, Identity};
 use crate::formal_clock::{ClockSnapshot, GameClock};
 use crate::formal_ledger::{Balance, Ledger, CURRENCY};
@@ -67,6 +67,8 @@ pub struct NativeSlotSummary {
     pub clock: ClockSnapshot,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub written_access: Option<bool>,
+    #[serde(default, skip_serializing_if = "EconomicOpening::is_legacy")]
+    pub(crate) economic_opening: EconomicOpening,
 }
 
 impl NativeSlotSummary {
@@ -236,7 +238,8 @@ pub fn read_native_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<I
         delta::load(read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?, bootstrap, &summary)?
     } else {
         let saved: WorldSnapshot = read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?;
-        bootstrap.restore_native_with_access(saved, Some(summary.written_access.unwrap_or(true)))?
+        bootstrap.restore_using_opening(saved, Some(summary.written_access.unwrap_or(true)),
+            None, summary.economic_opening)?
     };
     if world.clock() != clock || world.opening_source() != summary.opening {
         return Err(invalid("native slot header and world do not match"));
@@ -285,6 +288,7 @@ pub fn write_native_slot(path: &Path, world: &InitialWorld) -> io::Result<()> {
         opening: world.opening_source().to_owned(),
         clock: world.clock().snapshot(),
         written_access: Some(world.can_read_opening_language()),
+        economic_opening: world.economic_opening,
     };
     write_native_container(path, &summary, &delta::pack(world)?, NATIVE_LIMITS)
 }

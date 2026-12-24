@@ -91,6 +91,7 @@ pub(crate) fn fresh_yield(good: &str, minutes: i64) -> f64 {
     cold_chain::retention(good,minutes,0)
 }
 
+#[derive(Clone)]
 pub(crate) struct CountryInputs {
     pub income: u64,
     pub confidence: u64,

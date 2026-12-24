@@ -1,6 +1,7 @@
 //! Opening geography only. The census owns people and household identities; the
 //! atlas owns district slots. Join the two once, in their common economic unit.
 use super::*;
+use crate::formal_bootstrap::{pre_batch_x_zeros, EconomicOpening};
 
 type DistrictMarkets = BTreeMap<AdminId, (String, Arc<MarketScope>)>;
 type Centers = BTreeMap<AdminId, String>;
@@ -20,7 +21,7 @@ struct Sources {
     unlocated_leaves: BTreeSet<String>,
 }
 
-fn sources() -> &'static Sources {
+fn sources(revision: EconomicOpening) -> &'static Sources {
     use serde::Deserialize;
     use std::sync::OnceLock;
     #[derive(Deserialize)]
@@ -54,14 +55,23 @@ fn sources() -> &'static Sources {
         #[serde(default)]
         geographically_unlocated: bool,
     }
-    static CACHE: OnceLock<Sources> = OnceLock::new();
-    CACHE.get_or_init(|| {
+    static LEGACY: OnceLock<Sources> = OnceLock::new();
+    static BATCH_X: OnceLock<Sources> = OnceLock::new();
+    let cache = if revision.is_legacy() { &LEGACY } else { &BATCH_X };
+    cache.get_or_init(|| {
         let mut source = Sources::default();
         let area: Areas = serde_json::from_slice(include_bytes!(
             "../../../../../../data/world_map/historical/district_resources_1900.json"
         ))
         .expect("validated regional land registry");
+        let rollback = revision.is_legacy().then(|| pre_batch_x_zeros()
+            .expect("validated legacy baselines"));
         for (id, _, _, _, crops, forest, pasture, coast) in area.districts {
+            let [crops, forest, pasture, coast] = if rollback.is_some_and(|row| row.districts.contains(&id)) {
+                [0.; 4]
+            } else {
+                [crops, forest, pasture, coast]
+            };
             source.areas.insert(id, (crops, crops + forest + pasture + coast));
             if let Some(weight) = settlement_weight(id, crops, forest, pasture) {
                 source.settlement.insert(id, weight);
@@ -144,7 +154,7 @@ fn district_weights(
         }) {
             continue;
         }
-        if let Some(&weight) = sources().settlement.get(&id) {
+        if let Some(&weight) = sources(world.economic_opening).settlement.get(&id) {
             result.entry(centers[&id].clone()).or_default().push((id, weight));
         }
     }
@@ -169,8 +179,8 @@ pub(super) fn district_portions(total: u64, rows: &[(AdminId, u64)]) -> impl Ite
     })
 }
 
-fn usable(id: AdminId) -> bool {
-    sources().areas.get(&id).is_some_and(|&(_, land)| land > 0.)
+fn usable(world: &InitialWorld, id: AdminId) -> bool {
+    sources(world.economic_opening).areas.get(&id).is_some_and(|&(_, land)| land > 0.)
 }
 
 fn routed(world: &InitialWorld, unit: &str, place: &str) -> bool {
@@ -240,7 +250,7 @@ fn locate(
         .map(|p| format!("market:center:{p}"));
     let seat = capital.as_ref().and_then(|center| {
         let point = *sites.get(center.as_str())?;
-        ids.iter().copied().filter(|id| usable(*id))
+        ids.iter().copied().filter(|id| usable(world, *id))
             .min_by(|a,b| distance_order(slots[a].point, point).total_cmp(&distance_order(slots[b].point, point)))
     });
     let atlas = &world.administrative_opening;
@@ -311,7 +321,7 @@ fn locate(
             .iter()
             .filter_map(|id| {
                 let old = &centers[id];
-                if counts[old] <= 1 || !usable(*id) {
+                if counts[old] <= 1 || !usable(world, *id) {
                     return None;
                 }
                 if old
@@ -421,7 +431,7 @@ impl Crosswalk {
             }
         }
         for &(key, _) in path.iter().rev() {
-            if let Some(ids) = sources()
+            if let Some(ids) = sources(world.economic_opening)
                 .historical
                 .get(key)
                 .and_then(|name| self.labels.get(name))
@@ -443,10 +453,10 @@ impl Crosswalk {
 
 // Integer area weights, not synthetic persons. A non-arable fishing, mining
 // or pastoral catchment retains its recorded physical endowment.
-fn weights(ids: &[AdminId], centers: &Centers) -> Vec<(String, u64)> {
+fn weights(world: &InitialWorld, ids: &[AdminId], centers: &Centers) -> Vec<(String, u64)> {
     let mut areas = BTreeMap::<&str, (f64, f64)>::new();
     for &id in ids {
-        let (crop, land) = sources().areas[&id];
+        let (crop, land) = sources(world.economic_opening).areas[&id];
         let area = areas.entry(&centers[&id]).or_default();
         area.0 += crop;
         area.1 += land;
@@ -522,7 +532,7 @@ pub(super) fn align(
                     }) {
                         let local = ids
                             .iter()
-                            .filter(|id| centers[*id] == center && usable(**id))
+                            .filter(|id| centers[*id] == center && usable(world, **id))
                             .map(|&id| {
                                 (
                                     id,
@@ -555,7 +565,7 @@ pub(super) fn align(
                 .population
                 .opening_geography(pool)
                 .iter()
-                .any(|(id, _)| sources().historical.contains_key(*id))
+                .any(|(id, _)| sources(world.economic_opening).historical.contains_key(*id))
             {
                 continue;
             }
@@ -583,7 +593,7 @@ pub(super) fn align(
         // A residual population is not a second national census. Prefer the
         // as-yet unclaimed land of the unit. No state- or city-specific rule.
         let residual: Vec<_> = ids.iter().copied().filter(|id| !observed.contains(id)).collect();
-        let mut fallback = weights(&residual, centers);
+        let mut fallback = weights(world, &residual, centers);
         let share = |rows: &[(String, u64)]| rows.iter().map(|(_, w)| u128::from(*w)).sum::<u128>();
         let total = rows.iter().map(|(_, n)| u128::from(*n)).sum::<u128>();
         let unplaced = plan
@@ -591,7 +601,7 @@ pub(super) fn align(
             .filter(|(_, _, land)| land.is_none())
             .map(|(_, n, _)| u128::from(*n))
             .sum::<u128>();
-        let entire = weights(&ids, centers);
+        let entire = weights(world, &ids, centers);
         // A tiny unclaimed sliver is not evidence that all unlocated residents
         // live there. Fall back to the complete in-country support footprint.
         if fallback.is_empty() || share(&fallback) * total < share(&entire) * unplaced {
@@ -608,12 +618,12 @@ pub(super) fn align(
             }
         }
         for (pool, n, mut territory) in plan {
-            let residual_leaf = GAP_UNITS.contains(&unit) && sources().unlocated_leaves.contains(pool);
+            let residual_leaf = GAP_UNITS.contains(&unit) && sources(world.economic_opening).unlocated_leaves.contains(pool);
             let path = residual_leaf.then(|| world.population.opening_geography(pool));
             let statistical_parent = path.as_ref().and_then(|path| path.iter().rev().nth(1));
             let mut row = territory
                 .as_deref()
-                .map(|ids| weights(ids, centers))
+                .map(|ids| weights(world, ids, centers))
                 .unwrap_or_default();
             let net = world.transport.network();
             let station = net
@@ -628,7 +638,7 @@ pub(super) fn align(
                         .iter()
                         .filter_map(|id| {
                             let slot = &world.district_resources.districts[id];
-                            usable(*id).then_some((id, distance_order(slot.point, point)))
+                            usable(world, *id).then_some((id, distance_order(slot.point, point)))
                         })
                         .min_by(|a, b| a.1.total_cmp(&b.1))
                     {
@@ -646,7 +656,7 @@ pub(super) fn align(
                 if let Some((scope, _)) = statistical_parent {
                     territory = sibling_districts.get(scope).map(|ids| ids.iter().copied().collect());
                     if let Some(ids) = &territory {
-                        let scoped = weights(ids, centers);
+                        let scoped = weights(world, ids, centers);
                         if !scoped.is_empty() { row = scoped; }
                     }
                 }
@@ -777,7 +787,7 @@ impl MarketBook {
 
     #[cfg(test)]
     pub(in crate::formal_bootstrap) fn p73_land(id: AdminId) -> (f64, f64) {
-        sources().areas[&id]
+        sources(EconomicOpening::BatchX).areas[&id]
     }
 
     /// Read the same local scenario rates the unsplit census pool would see.
