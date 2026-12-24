@@ -105,6 +105,10 @@ struct WorldSnapshotData {
     work: WorkState,
     wages: BTreeMap<String, Claim>,
     #[serde(default)]
+    wage_evidence: BTreeMap<String, Claim>,
+    #[serde(default)]
+    wage_loss_opening: crate::formal_wages::WageLossOpening,
+    #[serde(default)]
     enterprises: Option<Enterprises>,
     #[serde(default)]
     production_methods: Option<BTreeMap<String, crate::tech_pm::FacilitySnapshot>>,
@@ -231,6 +235,8 @@ impl InitialWorld {
             "navy": self.navy,
             "land_battle_history": self.land_battle_history,
         });
+        if !self.wages.evidence().is_empty() { snapshot["wage_evidence"] = serde_json::json!(self.wages.evidence()); }
+        if !self.wages.loss_opening().is_empty() { snapshot["wage_loss_opening"] = serde_json::json!(self.wages.loss_opening()); }
         snapshot["technology_v2"] = serde_json::json!(&self.technology_v2);
         if !self.retired_land_battles.is_empty() {
             snapshot["retired_land_battles"] = serde_json::json!(&self.retired_land_battles);
@@ -419,7 +425,7 @@ impl WorldBootstrap {
         // Keep the input slot's header migration evidence before other domain
         // migrations register residents and replace the typed character state.
         let legacy_written_access = world.character.legacy_written_access();
-        world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor), &saved.armies.units)?;
+        world.wages = WageClaims::restore_shifts(saved.wages, saved.wage_evidence, saved.wage_loss_opening, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor), &saved.armies.units)?;
         world.resource_hoards = crate::resource_layers::hoards_treasures::HoardBook::restore(
             saved.resource_hoards, &ledger, clock.snapshot().total_minutes,
         )?;

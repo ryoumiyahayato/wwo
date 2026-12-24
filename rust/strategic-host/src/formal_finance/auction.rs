@@ -911,7 +911,7 @@ impl InitialWorld {
                     return Err(fail());
                 }
                 if key.starts_with("work:") && b.written_off > 0 {
-                    losses.insert(key.as_str(), b.written_off);
+                    losses.insert(key.as_str(), (lot.firm.as_str(), b.creditor.as_str(), b.written_off));
                 }
                 let paid: i128 = credit
                     .flows
@@ -960,9 +960,7 @@ impl InitialWorld {
                 }
             }
         }
-        if losses != self.wages.wage_losses().collect() {
-            return Err(fail());
-        }
+        self.wages.validate_estate_losses(&losses, &Default::default())?;
         Ok(())
     }
 }

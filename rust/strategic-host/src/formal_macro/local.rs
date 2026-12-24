@@ -2614,6 +2614,7 @@ impl LocalMarket {
     }
 
     fn close_retail_income(&mut self, ledger: &mut Ledger, center: &str, market: &str, minute: i64) -> io::Result<()> {
+        self.background_wages.compact(minute)?;
         let accounts = self.class_accounts.as_mut().unwrap();
         if accounts.iter().all(|a| a.spending == 0.) { return Ok(()); }
         let due = accounts.map(|a| a.unpaid_income.unwrap_or_default().floor().min(MAX_AMOUNT as f64) as i64);
