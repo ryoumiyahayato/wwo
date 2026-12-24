@@ -111,6 +111,22 @@ impl Ledger {
         Ok(books)
     }
 
+    /// At the first retail close the ordinary checkout owns the same purses.
+    /// Release their carry-in bids before pricing and paying actual deliveries.
+    pub(crate) fn release_opening_retail_bids(&mut self) -> io::Result<()> {
+        const PREFIX: &str = "opening-retail-bid:";
+        let mut releases = Vec::new();
+        for (id, hold) in self.regional.iter().flat_map(|r| r.reservations.range(PREFIX.to_owned()..))
+            .take_while(|(id, _)| id.starts_with(PREFIX)) {
+            if id.strip_prefix(PREFIX) != Some(hold.account_id.as_str()) || !hold.account_id.starts_with("account:cohort:producers:") {
+                return Err(invalid("invalid carried retail bid owner"));
+            }
+            releases.push((id.clone(), hold.amount));
+        }
+        for (id, amount) in releases { self.release(&id, amount)?; }
+        Ok(())
+    }
+
     /// The collector remits the full invoice immediately. LocalMarket already
     /// recognizes these sales, so they must never also enter receipts_due.
     pub(crate) fn pay_household_orders(

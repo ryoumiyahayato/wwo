@@ -1,0 +1,75 @@
+//! Carried retail requisitions for the first shift of a new world.
+//! A bid encumbers the buyer's purse. It is neither a sale nor producer income.
+use super::*;
+use crate::formal_household::demand::{self, Account, Good, Tier};
+
+impl MacroEconomy {
+    pub(crate) fn open_carried_retail_orders(
+        &mut self, people: &BTreeMap<String, LocalInputs>, ledger: &mut Ledger,
+    ) -> io::Result<()> {
+        let goods = &self.inputs.commodities;
+        for (center, node) in &mut self.local {
+            let pop = &people[center];
+            if pop.people <= 0. { continue; }
+            let wallets = ledger.household_wallets(center, 0)?;
+            let classes = node.class_accounts.ok_or_else(|| invalid("missing opening household purses"))?;
+            let mut budgets = std::array::from_fn(|c| Account {
+                cash: wallets[c].available.saturating_sub(pop.reserved_household_cash[c].ceil() as i64).max(0) as u64,
+                income: wallets[c].income.max(0) as u64,
+                spending: 0,
+            });
+            let quotes: Vec<_> = goods.iter().map(|g| Good {
+                tier: if g.category == "local_service" { Tier::Ordinary }
+                    else { demand::tier(&g.commodity_id).unwrap_or(Tier::Affluent) },
+                staple: staple(&g.commodity_id),
+                price: node.goods[&g.commodity_id].ask_ticks() as u64,
+                reference_price: (g.base_price_centimes.max(1) * PRICE_SCALE) as u64,
+            }).collect();
+
+            // Ask for a *budget allocation*, without requiring the ordered goods
+            // to exist beforehand. This scratch limit is quote capacity, not a
+            // shelf; nothing here posts purchases or changes physical inventory.
+            let mut offer_room = vec![MAX_AMOUNT as u64; goods.len()];
+            let (offers, _) = demand::settle_precise(&quotes, &mut offer_room, &mut budgets, |i, c, factor| {
+                let id = &goods[i].commodity_id;
+                let need = pop.basket.get(id.as_str()).copied().unwrap_or_default() * pop.classes[c];
+                // Food already owned by the family is not a wholesale order.
+                let need = (need - node.seasonal.holding(id, c)).max(0.);
+                carryover::order(&mut 0, need, classes[c].living.scale(quotes[i].tier, factor))
+            });
+
+            let mut holds = [0i64; 5];
+            let mut bids = Vec::new();
+            for (i, g) in goods.iter().enumerate() {
+                let id = &g.commodity_id;
+                // These already schedule straight from the subsistence/service basket.
+                if essential(id) || g.target_stock_days <= 0. || offers.bought[i] == 0 { continue; }
+                let desired = offers.bought[i] as f64 / 1000.;
+                let on_shelf = node.goods[id].inventory;
+                let uncovered = (desired * g.target_stock_days.max(1.) - on_shelf).clamp(0., desired);
+                let already_ordered = node.funded_daily_orders(id)
+                    + node.paid_orders.get(id).map_or(0., |o| o[0])
+                    + node.export_bids.get(id).copied().unwrap_or_default();
+                let milli = ((uncovered - already_ordered).max(0.) * 1000.).floor() as u64;
+                let allocated = demand::allocate_stock(milli.min(offers.bought[i]), offers.by_class[i]);
+                let total = allocated.iter().sum::<u64>();
+                if total == 0 { continue; }
+                for (hold, quantity) in holds.iter_mut().zip(allocated) {
+                    let cost = i64::try_from(demand::precise_expense(quantity, quotes[i].price))
+                        .map_err(|_| invalid("opening retail bid exceeds cash limit"))?;
+                    *hold = hold.checked_add(cost).filter(|&n| n <= MAX_AMOUNT)
+                        .ok_or_else(|| invalid("opening retail purse exceeds cash limit"))?;
+                }
+                bids.push((id, total));
+            }
+            for (c, amount) in holds.into_iter().enumerate().filter(|(_, n)| *n > 0) {
+                let account = ledger.opening_class_account(center, c)?;
+                ledger.reserve(&format!("opening-retail-bid:{account}"), &account, amount)?;
+            }
+            for (id, milli) in bids {
+                node.funded_household.entry(id.clone()).or_default()[1] += milli as f64 / 1000.;
+            }
+        }
+        Ok(())
+    }
+}

@@ -9,6 +9,7 @@ use crate::formal_bootstrap::market_party::LocalPopulation;
 use crate::formal_ledger::producer_clearing::PlantInvoice;
 
 mod carryover;
+mod opening_orders;
 mod living;
 mod farming;
 mod seasonal;
@@ -1244,6 +1245,7 @@ impl MacroEconomy {
 
     pub(crate) fn finish_resident_settlement(&mut self, clock: GameClock, inputs: &BTreeMap<String, LocalInputs>,
         ledger: &mut Ledger) -> io::Result<()> {
+        if self.last_settlement_hour == 0 { ledger.release_opening_retail_bids()?; }
         self.clear_local_markets(inputs, Some((ledger, clock.snapshot().total_minutes)))?;
         self.last_settlement_hour = clock.current_hour();
         self.stock_revision += 1;

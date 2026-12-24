@@ -756,6 +756,7 @@ impl InitialWorld {
         self.capitalize_opening_banks()?;
         self.macro_economy.refresh_opening_wallets(&self.ledger)?;
         self.check_opening_institution_cash()?;
+        self.macro_economy.open_carried_retail_orders(&inputs, &mut self.ledger)?;
         self.refresh_administrative_markets();
         Ok(())
     }
