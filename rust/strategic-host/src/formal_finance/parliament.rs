@@ -17,7 +17,8 @@ impl InitialWorld {
         let mut residents = Votes::default();
         let book = self.administrative_market_book();
         for (pool, n) in self.population.resident_pools().filter(|(_, n)| *n > 0) {
-            let local = match book.and_then(|b| b.fixed_residence_district(pool)).and_then(|d| self.administrative_state.get(d)) {
+            let district = book.and_then(|b| b.fixed_residence_district(pool));
+            let local = match district.and_then(|d| self.administrative_state.get(d)) {
                 Some(d) => d.controlling_government_org_id.as_deref() == Some(government),
                 None => country.is_some_and(|root| self.population.pool_in_scope(pool, root)),
             };
@@ -31,7 +32,20 @@ impl InitialWorld {
             let mobilization = axis(SocialTraitAxis::CivicMobilization);
             let [nonreaders, readers] = self.population.observed_literacy(pool);
             let turnout = 5_000 + u128::from(readers) * 5_000 / (u128::from(readers) + u128::from(nonreaders)).max(1);
+            // Broad census pools vote only with the apportioned population reached by each local press.
+            let printed = if self.telegraph.press.is_empty() { Vec::new() } else if let Some(d) = district {
+                self.telegraph.press.get(&d).map(|row| vec![(n, row)]).unwrap_or_default()
+            } else {
+                book.and_then(|b| Some(b.district_resident_portions(pool, b.pool_markets.get(pool)?, n, self.population.named_in_pool(pool))))
+                    .into_iter().flatten().filter_map(|(d, count)| {
+                        let row = self.telegraph.press.get(&d)?;
+                        (self.administrative_state.get(d)?.controlling_government_org_id.as_deref() == Some(government))
+                            .then_some((count, row))
+                    }).collect()
+            };
             for (class, count) in self.population.market_classes(pool, n).into_iter().enumerate() {
+                let editorial = printed.iter().map(|(readers, row)| i128::from(*readers) * i128::from(row.ballot(bill, class))).sum::<i128>()
+                    / i128::from(n);
                 let inclination = match bill {
                     Bill::Rates { domestic_delta, customs_delta } => {
                         // Duties divide wage earners buying provisions and the owners of protected trades.
@@ -41,7 +55,7 @@ impl InitialWorld {
                     Bill::WarDebt(_) => (mobilization - saving) / 3,
                     Bill::Army(_) | Bill::Navy(_) => (mobilization - 5_000) / 2,
                 };
-                residents.add(u128::from(count) * turnout, 5_800 + (trust - radical) / 2 + inclination);
+                residents.add(u128::from(count) * turnout, 5_800 + (trust - radical) / 2 + inclination + editorial as i32);
             }
         }
         let mut institutions = Votes::default();

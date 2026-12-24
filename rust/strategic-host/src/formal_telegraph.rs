@@ -62,6 +62,10 @@ pub struct DispatchQuery<'a> {
 pub struct WorldTelegraph {
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     cable_outages: std::collections::BTreeMap<subsea_cable::CivilCircuit, subsea_cable::Outage>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub(super) press: std::collections::BTreeMap<AdminId, crate::org_core::public_opinion::DistrictPress>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    last_refused_bill: std::collections::BTreeMap<String, i64>,
     rows: VecDeque<TelegraphDispatch>,
     /// Keep consumption separate from the bounded newspaper window.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
@@ -179,6 +183,12 @@ impl WorldTelegraph {
         };
         let day = world.clock.current_day();
         let now = world.clock.snapshot().total_minutes;
+        if self.press.iter().any(|(id, p)| world.administration().get(*id).is_none() || !p.valid(day)
+            || p.government.as_ref().is_some_and(|g| world.political_organization(g).is_none()))
+            || self.last_refused_bill.iter().any(|(g, d)| world.political_organization(g).is_none() || !(0..=day).contains(d))
+        {
+            errors.push(error("world_telegraph", "press", "地方报务日期或属地失实"));
+        }
         if self.cable_outages.values().any(|outage| !outage.valid(now)) {
             errors.push(error("world_telegraph", "cable_outages", "电路停报时间无效"));
         }

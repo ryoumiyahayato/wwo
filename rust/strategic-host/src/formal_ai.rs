@@ -74,6 +74,7 @@ struct Batch {
     enterprises: Vec<String>,
     plants: Vec<String>,
     groups: Vec<String>,
+    civic_publishers: Vec<String>,
 }
 
 #[derive(Default)]
@@ -158,6 +159,11 @@ impl Calendar {
         }
         for (i, group) in directory.rows.values().filter(|o| o.kind == OrganizationKind::Conglomerate).enumerate() {
             days[i % PERIOD].groups.push(group.id.clone());
+        }
+        // Build the appointment book once; no daily walk over the organization registry.
+        for org in directory.rows.values().filter(|o| o.kind.is_civic()) {
+            let slot = crate::formal_population::ethos::regional_review_slot(&org.id);
+            days[usize::from(slot)].civic_publishers.push(org.id.clone());
         }
         let places = firms.iter().map(|o| o.place.as_str()).collect();
         let borders = diplomacy::Borders::open(sources, admin, models)?;
@@ -259,6 +265,9 @@ impl InitialWorld {
                     self.close_imperial_revenue(&area.unit, &owner, day, &area.districts)?;
                 }
             }
+        }
+        for civic in &batch.civic_publishers {
+            self.review_association_press(civic, day)?;
         }
         self.review_autonomous_logistics(day)?;
         crate::formal_bootstrap::step::mark("government_logistics");
