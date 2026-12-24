@@ -115,9 +115,12 @@ impl MacroEconomy {
     }
 
     pub(super) fn salvage_goods(&mut self, row: &Shipment, station: &str, transport: &Operations,
-        ledger: &mut Ledger, now: i64) -> io::Result<()> {
-        self.salvage_goods_to(row, station, transport, ledger, now, None)?;
-        row.carriage.as_ref().unwrap().cancel_duty_hold(&row.id, &self.markets[&row.destination].id, ledger)
+        ledger: &mut Ledger, now: i64) -> io::Result<bool> {
+        if !self.salvage_goods_to(row, station, transport, ledger, now, None)? {
+            return Ok(false);
+        }
+        row.carriage.as_ref().unwrap().cancel_duty_hold(&row.id, &self.markets[&row.destination].id, ledger)?;
+        Ok(true)
     }
 
     pub(crate) fn last_allocation_id(&self) -> &str {
@@ -148,7 +151,7 @@ impl MacroEconomy {
     }
 
     fn salvage_goods_to(&mut self, row: &Shipment, station: &str, transport: &Operations,
-        ledger: &mut Ledger, now: i64, store: Option<&mut i64>) -> io::Result<()> {
+        ledger: &mut Ledger, now: i64, store: Option<&mut i64>) -> io::Result<bool> {
         if let Some(receiver) = store {
             let milli = (row.units * 1000.).round() as i64;
             if !matches!(row.settlement(), SettlementMode::DirectAllocation)
@@ -159,11 +162,13 @@ impl MacroEconomy {
                 .ok_or_else(|| invalid("allotment store overflow"))?;
             #[cfg(test)]
             l1_split_ledger::transit(self, row, "recipient_inventory", row.units);
-            return Ok(());
+            return Ok(true);
         }
+        let remaining = row.net_at(now);
         let Some(unit) = transport.freight_unit(station).filter(|u| self.markets.contains_key(*u)) else {
+            if remaining > 0. { return Ok(false); }
             self.write_off(row, 0, true);
-            return Ok(());
+            return Ok(true);
         };
         let mut key = format!("market:center:{station}");
         if !self.local.get(&key).is_some_and(|m| m.unit == unit) {
@@ -174,13 +179,15 @@ impl MacroEconomy {
         if let Some(payee) = row.settlement().payer(&self.markets[&row.destination].id) {
             // Distress sale at half of the lower of invoice and local value.
             let local = &self.local[&key];
-            let value = (local.goods[&row.commodity].unit_price() * row.net_at(now)).floor() as i64;
+            let value = (local.goods[&row.commodity].unit_price() * remaining).floor() as i64;
             let price = value.min(row.value_centimes) / 2;
             let payer = Ledger::market_account_id(&self.markets[unit].id);
             let internal = payer == payee;
             if price <= 0 || local.producer_cash < price as f64 || (!internal && self.trade_budget(unit, ledger) < price) {
+                // No funded sale is not a physical casualty. Keep the existing lot and lien.
+                if remaining > 0. { return Ok(false); }
                 self.write_off(row, 0, true);
-                return Ok(());
+                return Ok(true);
             }
             if !internal {
                 let due = Self::producer_receipts_due(&self.producer_receipts, unit);
@@ -203,6 +210,6 @@ impl MacroEconomy {
         // public price print, customs claim or arrival at the original buyer.
         self.release_detained(row, &key, unit, now);
         self.write_off(row, recovered, false);
-        Ok(())
+        Ok(true)
     }
 }

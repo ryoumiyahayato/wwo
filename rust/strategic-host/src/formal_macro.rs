@@ -1775,8 +1775,8 @@ impl MacroEconomy {
             let row = self.shipments[&position].clone();
             if at_home {
                 self.return_goods(&row, ledger, now)?;
-            } else {
-                self.salvage_goods(&row, &station, transport, ledger, now)?;
+            } else if !self.salvage_goods(&row, &station, transport, ledger, now)? {
+                continue;
             }
             self.close_detention(position, transport);
         }
