@@ -2,7 +2,7 @@
 use super::*;
 use super::market_chart::Trend;
 use std::f32::consts::{FRAC_PI_2,TAU};
-use wwo_map_lab::formal_macro::TradeBar;
+use wwo_map_lab::formal_macro::{MarketScope, TradeBar};
 
 #[derive(Clone,Copy)]
 pub(super) struct CashRead {
@@ -30,14 +30,28 @@ pub(super) struct PhysicalGood {
     loss:Option<f64>,
 }
 
-pub(super) fn physical_goods(world:&InitialWorld, global:&BTreeMap<String,MarketDebugQuote>, day:i64) -> Vec<PhysicalGood> {
+pub(super) fn physical_goods(world:&InitialWorld, global:&BTreeMap<String,MarketDebugQuote>, day:i64,
+    scope: MarketScope<'_>) -> Vec<PhysicalGood> {
     let economy=world.macro_economy();
-    let trades=economy.global_trade_day(day);
-    let previous=economy.global_trade_day(day-1);
+    let (trades, previous) = if scope == MarketScope::Global {
+        (economy.global_trade_day(day), economy.global_trade_day(day-1))
+    } else {
+        let (mut current, mut prior) = (BTreeMap::new(), BTreeMap::new());
+        for id in global.keys() {
+            for (date, bar) in economy.daily_trades(scope, id).into_iter().rev().take(2) {
+                if date == day { current.insert(id.clone(), bar); }
+                if date == day - 1 { prior.insert(id.clone(), bar); }
+            }
+        }
+        (Some(current), Some(prior))
+    };
     let mut losses=BTreeMap::<&str,f64>::new();
-    let mut complete=day>0;
-    for (id,_,_) in world.observer_local_markets() {
+    let mut complete=false;
+    for (id,unit,_) in world.observer_local_markets() {
+        if matches!(scope, MarketScope::Domestic(key) if unit != key)
+            || matches!(scope, MarketScope::Local(key) if id != key) { continue; }
         let Some(store)=economy.warehouse(id) else { complete=false; break; };
+        complete=day>0;
         for (good,units) in &store.last_day.lost_units {
             *losses.entry(good.as_str()).or_default()+=units;
         }
@@ -270,10 +284,11 @@ impl Panel {
                 }
             }
             MarketSection::Physical=>{
-                let goods=&data.physical;
+                let goods=self.market.area.as_ref().and_then(|a|a.physical.as_ref()).unwrap_or(&data.physical);
                 let sum:Option<f64>=goods.iter().map(|g|g.amount).sum();
                 let amount=sum.map_or_else(||"—".into(),|v|format!("{v:.2}"));
-                ui.market_note(&format!("{} {} Fr   ·   {} {}",ui.word(("全球日成交额","Daily turnover")),amount,goods.len(),
+                let label=if self.market.area.is_some() {("日成交额","Daily turnover")} else {("全球日成交额","World daily turnover")};
+                ui.market_note(&format!("{} {} Fr   ·   {} {}",ui.word(label),amount,goods.len(),
                     ui.word(("种商品 · 悬停查成交量和仓损 · 点击看行情","goods · Hover for volume and loss · Click for quotes"))),heading,palette().gold);
                 if self.details_open {
                     let rows=goods.iter().map(|g|vec![g.name[en as usize].clone(),g.unit.clone(),
@@ -311,20 +326,22 @@ impl Panel {
             }
             MarketSection::Freight=>{
                 let f=&data.freight;
+                let congested=self.market.area.as_ref().map_or(&f.congested_nodes,|a|&a.congested);
+                let blocked=self.market.area.as_ref().map_or(&f.blocked_nodes,|a|&a.blocked);
                 cards(ui,[x,y+60.,w,50.],&[
-                    (("上日到达货位","Slots arrived last day"),option_number(f.arrived_slots),TEAL),
-                    (("压港节点","Congested nodes"),f.congested_nodes.len().to_string(),GOLD),
-                    (("封锁节点","Blockaded nodes"),f.blocked_nodes.len().to_string(),ALERT)]);
-                let sets=[(("压港","Congestion"),&f.congested_nodes,GOLD),(("封锁","Blockade"),&f.blocked_nodes,ALERT)];
+                    (("全球上日到达货位","Global slots arrived last day"),option_number(f.arrived_slots),TEAL),
+                    (("压港节点","Congested nodes"),congested.len().to_string(),GOLD),
+                    (("封锁节点","Blockaded nodes"),blocked.len().to_string(),ALERT)]);
+                let sets=[(("压港","Congestion"),congested,GOLD),(("封锁","Blockade"),blocked,ALERT)];
                 let names=|id:&String|world.map_or_else(||id.clone(),|world|world.place_display_name(id,en).to_string());
                 if self.details_open {
                     let rows=sets.iter().flat_map(|(key,ids,_)|ids.iter().map(move |id|vec![skin.choose(key.0,key.1).to_owned(),names(id),id.clone()]));
                     self.table(ui,[x,y+115.,w,h-115.],&[("状态","Status"),("节点","Place"),("节点编号","Node ID")],
-                        &[0.18,0.36,0.46],f.congested_nodes.len()+f.blocked_nodes.len(),rows);
+                        &[0.18,0.36,0.46],congested.len()+blocked.len(),rows);
                     return;
                 }
                 let available=((h-149.)/ROW_H).floor().max(0.) as usize;
-                let limit=f.congested_nodes.len().max(f.blocked_nodes.len()).saturating_sub(available);
+                let limit=congested.len().max(blocked.len()).saturating_sub(available);
                 self.max_scroll.set(limit);
                 for (i,(key,ids,ink)) in sets.into_iter().enumerate() {
                     let left=x+i as f32*w*0.5;
@@ -342,8 +359,7 @@ impl Panel {
                 let Some(world)=world else {ui.label(("正在更新行情","Updating quotes"),heading,MUTED);return;};
                 let Some(good)=self.market.products.get(self.market.product) else {return;};
                 let local=self.market.section==MarketSection::Local;
-                let markets=observer_rows(world,local);
-                let count=markets.len();
+                let (count,markets)=self.market_rows(world,local);
                 let (label,_,unit)=world.macro_economy().commodity_info(good).unwrap_or((good,"",""));
                 let [prev,next]=product_arrows(x,y,w);
                 ui.button(("<","<"),prev,false);
@@ -371,12 +387,12 @@ impl Panel {
             }
             MarketSection::Ranking=>{
                 ui.market_note(ui.word(("涨跌幅对比目录基价 · 缺口按有资金需求计算","Change vs catalogue · Gaps relative to funded demand")),heading,MUTED);
-                let visible=range(data.goods.len());
+                let goods=self.market.area.as_ref().map_or(&data.goods, |a| &a.goods);
+                let visible=range(goods.len());
                 ui.market_note(ui.word(("商品  ·  点击查看行情","Goods · Click for quotes")),[x,y+85.,w,20.],GOLD);
-                let rows:Vec<_>=data.goods[visible].iter().map(|item| {
-                    let q=&data.global[&item.id];
+                let rows:Vec<_>=goods[visible].iter().map(|item| {
                     let gap=item.group.1=="Gap";
-                    let metric=if gap {unfilled_share(q).unwrap_or_default()*100.} else {q.change_bp as f64/100.};
+                    let metric=item.metric;
                     let name=format!("{}  {}",ui.word(item.group),market_name(&item.id,&item.name,en));
                     Bar{name:name.clone(),metric,label:format!("{metric:.2}%"),color:if gap {GOLD}else if metric<0. {BLUE}else{ALERT},
                         detail:vec![name,format!("{} Fr",item.price),format!("{} {}  ·  {} {}",ui.word(("涨跌","Change")),item.change,ui.word(("缺口","Gap")),item.gap)]}

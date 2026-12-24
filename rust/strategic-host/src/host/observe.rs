@@ -218,8 +218,18 @@ impl Host {
         self.dirty = true;
     }
 
+    pub(super) fn remember_area(&self, object: Object) {
+        if self.state.session.is_some() && self.available(object) && !matches!(object,Object::Place(_)) {
+            self.dashboard_cache.remember(object, ui::object_name(&self.world,&self.skin,object));
+        }
+    }
+
     pub(super) fn population_location(&mut self, object: Option<Object>) {
-        if self.population_debug.as_ref().is_some_and(|panel| panel.page == pop_debug_ui::Page::Market) { return; }
+        if let Some(object) = object { self.remember_area(object); }
+        self.initial_population_location(object);
+    }
+
+    pub(super) fn initial_population_location(&mut self, object: Option<Object>) {
         let (query, name) = object.map(|object| {
             let name = ui::object_name(&self.world, &self.skin, object);
             (self.id(object), Some(name.to_owned()))
@@ -230,16 +240,15 @@ impl Host {
                 .position(|country| self.world.admin[i].belongs_to(country)),
             Object::Place(i) => self.object_at(self.world.places[i].coordinates).0,
         });
-        if let Some(panel) = &mut self.population_debug {
-            panel.observer_polity = polity;
-            panel.place_name = name;
-            panel.reset_location();
-        }
         let query = query.strip_prefix("state:").unwrap_or(&query);
-        if self.population_debug.as_ref().is_some_and(|panel| panel.query == query) {
+        if let Some(panel) = &mut self.population_debug {
+            let country = polity.map(|i| self.world.polities[i].id.clone());
+            let district = object.and_then(|o| match o {
+                Object::Administration(i) => self.world.admin[i].admin_id,
+                _ => None,
+            });
+            panel.jump_to(query, name, polity, country, district);
             self.dirty = true;
-        } else {
-            self.inspect_population(query.to_owned());
         }
     }
 

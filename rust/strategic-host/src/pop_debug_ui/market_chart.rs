@@ -213,6 +213,14 @@ pub(super) struct Chart {
 }
 
 impl Chart {
+    pub(super) fn level(&self) -> Words {
+        match self.scope {
+            Scope::World => ("全球", "Global"),
+            Scope::Polity(_) => ("所属国内市场", "Domestic market"),
+            Scope::Center(..) => ("所属本地市场", "Local market"),
+        }
+    }
+
     pub(super) fn invalidate(&mut self) {
         self.rows.take();
         self.bars.take();
@@ -396,12 +404,14 @@ fn row_at([x, y, w, h]: [f32; 4], p: [f64; 2], scroll: usize, len: usize) -> Opt
 }
 
 impl Panel {
-    pub(super) fn reset_market_scope(&mut self) {
-        let section = self.market.section;
-        self.open_scope(Scope::World);
-        if !matches!(section, MarketSection::Local | MarketSection::Domestic | MarketSection::Ranking) {
-            self.market.section = section;
-        }
+    pub(super) fn apply_market_scope(&mut self) {
+        self.market.chart.scope = match self.market.area.as_ref() {
+            Some(MarketArea { unit: Some(unit), center: Some(id), .. }) => Scope::Center(id.clone(), unit.clone()),
+            Some(MarketArea { unit: Some(unit), .. }) => Scope::Polity(unit.clone()),
+            _ => Scope::World,
+        };
+        self.market.chart.invalidate();
+        self.market.chart.reset_window();
     }
 
     fn open_scope(&mut self, scope: Scope) {
@@ -428,7 +438,9 @@ impl Panel {
                 } else {None};
                 if let Some(i)=index.filter(|&i|i<count) {
                     market.product=i;
-                    self.open_scope(Scope::World);
+                    market.section = MarketSection::Goods;
+                    self.scroll = 0;
+                    self.apply_market_scope();
                 }
             }
             MarketSection::Local | MarketSection::Domestic => {
@@ -441,9 +453,13 @@ impl Panel {
                 }
                 let Some(data) = market.report() else { return; };
                 let scope = if market.section == MarketSection::Local {
-                    let Some(i) = row_at(table, p, self.scroll, data.locals.len()) else { return; };
-                    let (id, unit) = &data.locals[i];
+                    let locals = market.area.as_ref().map_or(&data.locals, |a| &a.locals);
+                    let Some(i) = row_at(table, p, self.scroll, locals.len()) else { return; };
+                    let (id, unit) = &locals[i];
                     Scope::Center(id.clone(), unit.clone())
+                } else if let Some(unit) = market.area.as_ref().and_then(|a| a.unit.as_ref()) {
+                    if row_at(table, p, self.scroll, 1).is_none() { return; }
+                    Scope::Polity(unit.clone())
                 } else {
                     let Some(i) = row_at(table, p, self.scroll, data.domestic.len()) else { return; };
                     Scope::Polity(data.domestic.keys().nth(i).unwrap().clone())
@@ -452,17 +468,20 @@ impl Panel {
             }
             MarketSection::Ranking => {
                 let Some(data) = market.report() else { return; };
-                if let Some(i) = row_at(table, p, self.scroll, data.goods.len()) {
-                    if let Ok(product) = market.products.binary_search(&data.goods[i].id) {
+                let goods = market.area.as_ref().map_or(&data.goods, |a| &a.goods);
+                if let Some(i) = row_at(table, p, self.scroll, goods.len()) {
+                    if let Ok(product) = market.products.binary_search(&goods[i].id) {
                         market.product = product;
-                        self.open_scope(Scope::World);
+                        market.section = MarketSection::Goods;
+                        self.scroll = 0;
+                        self.apply_market_scope();
                     }
                 }
             }
             MarketSection::Goods => {
                 let layout = Layout::new(area);
                 if let Some(i) = layout.tools.iter().position(|&rect| inside(rect, p)) {
-                    if i == 0 { self.open_scope(Scope::World); return; }
+                    if i == 0 { self.show_world(); return; }
                     market.section = [MarketSection::Goods, MarketSection::Domestic,
                         MarketSection::Local, MarketSection::Ranking][i];
                     self.scroll = 0;

@@ -772,10 +772,12 @@ impl Host {
     fn open_overview(&mut self, page: pop_debug_ui::Page) {
         if self.population_debug.is_none() {
             let observer = self.observing();
-            self.population_debug = Some(pop_debug_ui::Panel::with_cache(observer, self.dashboard_cache.clone()));
+            let mut panel = pop_debug_ui::Panel::with_cache(observer, self.dashboard_cache.clone());
+            panel.load_powers(&self.world, &self.state.date.to_string());
+            self.population_debug = Some(panel);
             // Initialise the population scope even when the market opens first.
             if self.selected.is_some() {
-                self.population_location(self.selected);
+                self.initial_population_location(self.selected);
             } else if !observer {
                 let id = self.written_world().map(|world| {
                     world.player_current_place().unwrap_or_else(|| world.last_station()).to_owned()

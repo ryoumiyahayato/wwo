@@ -74,6 +74,7 @@ impl Host {
         self.country=Some(CountryPanel{polity,view});
     }
     fn click_country(&mut self,polity:usize,point:[f64;2]) {
+        self.remember_area(Object::Polity(polity));
         let now=Instant::now();
         if self.country_click.take().is_some_and(|first|first.polity==polity && now<=first.deadline &&
             (point[0]-first.point[0]).hypot(point[1]-first.point[1])<=8.) {
@@ -105,7 +106,13 @@ impl Host {
                 let last=count.saturating_sub(1)/panel.rows(self.size);
                 CountryView::Directory(page.saturating_add_signed(step as isize).min(last))
             }
-            (Go::Region(index),CountryView::Directory(_)) if index<count=>CountryView::Region{page:index/panel.rows(self.size),index},
+            (Go::Region(index),CountryView::Directory(_)) if index<count=>{
+                if let Some(i) = self.skin.admin_record(&self.world, &self.world.polities[panel.polity], index)
+                    .and_then(|row| row.boundary) {
+                    self.remember_area(Object::Administration(i));
+                }
+                CountryView::Region{page:index/panel.rows(self.size),index}
+            }
             (Go::Boundary(index),view @ CountryView::Region{..})=>{
                 let target = self.world.admin.get(index)
                     .filter(|admin| admin.belongs_to(&self.world.polities[panel.polity]))
@@ -139,6 +146,7 @@ impl Host {
         self.dirty=true;
     }
     fn locate_object(&mut self,object:Object) {
+        self.remember_area(object);
         let landmark=match object {
             Object::Place(index)=>self.landmarks.as_ref().and_then(|models|models.focus(index)),
             _=>None,
@@ -219,6 +227,7 @@ impl Host {
             Action::DeskSurface | Action::Floating(_)=>{},
             Action::Locate=>if let Some(o)=self.selected{self.locate_object(o);},
             Action::Select(o)=>if self.search.is_some(){self.locate_object(o);}else{
+                self.remember_area(o);
                 self.select(Some(o));
                 if let Object::Place(i)=o {
                     if self.hud.page==HudPage::Market {
@@ -469,6 +478,15 @@ impl Host {
             let frame = crate::pop_debug_ui::placement(&self.hud, self.size);
             if frame.contains(p) {
                 let p = frame.local(p);
+                match panel.quick_hit(self.size,p) {
+                    crate::pop_debug_ui::QuickHit::Select(object) => {
+                        self.dirty = true;
+                        if self.available(object) { self.population_location(Some(object)); }
+                        return;
+                    }
+                    crate::pop_debug_ui::QuickHit::Handled => { self.dirty = true; return; }
+                    crate::pop_debug_ui::QuickHit::Pass => {}
+                }
                 if panel.close_at(self.size, p) { self.population_debug = None; self.dirty = true; }
                 else if let Some(page) = panel.page_at(self.size, p) { self.population_page(page); }
                 else { panel.click_control(self.size, p); self.dirty=true; }
@@ -657,12 +675,15 @@ impl Host {
             // the same country record / double-click focus as nameplate hits.
             if !self.observing() && self.fixed_administrative_view() && self.hud.menu == HudMenu::None {
                 self.country_click = None;
-                self.select(map_hit.and_then(|hit| hit.1).map(Object::Administration));
+                let selected = map_hit.and_then(|hit| hit.1).map(Object::Administration);
+                if let Some(object) = selected { self.remember_area(object); }
+                self.select(selected);
                 return;
             }
             if let Some(i)=polity.filter(|_|self.hud.menu==HudMenu::None){self.click_country(i,p);return;}
         }
         self.country_click=None;
+        if let Some(i)=polity { self.remember_area(Object::Polity(i)); }
         self.select(polity.map(Object::Polity));
     }
 
@@ -773,6 +794,7 @@ impl Host {
             return false;
         }
         panel.point_at(self.size, [-1.; 2]);
+        panel.dismiss_quick();
         self.hud.floating.begin_title(ui::floating::Kind::Dashboard, frame.rect, self.cursor, frame.rect[2], 42.)
     }
 

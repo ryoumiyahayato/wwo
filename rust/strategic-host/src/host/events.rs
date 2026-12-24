@@ -120,6 +120,7 @@ impl Host {
         if let Some(panel)=&mut self.population_debug {
             if panel.page != pop_debug_ui::Page::Market { panel.invalidate_input(); }
             match key {
+                Key::Named(NamedKey::Escape) if panel.dismiss_quick()=>{},
                 Key::Named(NamedKey::Escape)=>self.population_debug=None,
                 Key::Named(NamedKey::Enter) if panel.page == pop_debug_ui::Page::Market => self.read_market_debug(),
                 Key::Named(NamedKey::Enter)=>{
