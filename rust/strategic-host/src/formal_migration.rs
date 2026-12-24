@@ -590,7 +590,8 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn arrival_cash_mirrors(&self, source: &str, dest: &str, cash: [f64;5], ledger_backed: bool, minute: i64)
+    fn arrival_cash_mirrors(&self, source: &str, dest: &str, cash: [f64;5], ledger_backed: bool,
+        other_inflight: [f64;5], minute: i64)
         -> io::Result<Option<([[f64;5];2], [f64;2])>> {
         let from = self.macro_economy.local.get(source)
             .ok_or_else(|| invalid("迁移源市场缺失。"))?;
@@ -628,25 +629,28 @@ impl InitialWorld {
             (residue < 1. && (!ledger_backed || residue == 0.)).then_some((after, totals))
         })();
         let amounts = cash.map(|n| n as i64);
-        if ledger_backed && cash_mirrors.is_some() {
+        if let (true, Some((after, _))) = (ledger_backed, &cash_mirrors) {
             let origin = self.ledger.household_wallets(source, minute)?;
             let destination = self.ledger.household_wallets(dest, minute)?;
-            if (0..5).any(|c| amounts[c] > origin[c].available
-                || amounts[c] > crate::formal_ledger::MAX_AMOUNT - destination[c].cash) {
+            if (0..5).any(|c| amounts[c] > 0 && (amounts[c] > origin[c].available
+                .saturating_sub(other_inflight[c].ceil() as i64)
+                || after[0][c] < other_inflight[c]
+                || amounts[c] > crate::formal_ledger::MAX_AMOUNT - destination[c].cash)) {
                 cash_mirrors = None;
             }
         }
         Ok(cash_mirrors)
     }
 
-    fn retry_landed_savings(&mut self, minute: i64) -> io::Result<()> {
+    fn retry_landed_savings(&mut self, minute: i64, inflight: &BTreeMap<String,[f64;5]>) -> io::Result<()> {
         if self.migration.landed_savings.is_empty() || minute % MINUTES_PER_DAY != 0 { return Ok(()); }
         let day = minute / MINUTES_PER_DAY;
         let due: Vec<_> = self.migration.landed_savings.iter().flat_map(|(source,rows)| rows.iter()
             .filter(move |(_,r)| r.last_attempt_day < day)
             .map(move |(dest,r)| (source.clone(), dest.clone(), r.booking, r.amounts))).collect();
         for (source,dest,booking,amounts) in due {
-            let mirrors = self.arrival_cash_mirrors(&source,&dest,amounts.map(|n| n as f64),true,minute)?;
+            let protected = inflight.get(&source).copied().unwrap_or_default();
+            let mirrors = self.arrival_cash_mirrors(&source,&dest,amounts.map(|n| n as f64),true,protected,minute)?;
             let rows = self.migration.landed_savings.get_mut(&source).expect("outstanding source");
             let Some((after,totals)) = mirrors else {
                 rows.get_mut(&dest).expect("outstanding destination").last_attempt_day = day;
@@ -666,17 +670,31 @@ impl InitialWorld {
     }
 
     pub(super) fn settle_background_migrations(&mut self, minute: i64) -> io::Result<()> {
-        self.retry_landed_savings(minute)?;
         let completed: Vec<_> = self.migration.pending.iter().filter_map(|(source, row)| {
             self.transport.completed(row.reservation).map(|_| source.clone())
         }).collect();
+        if completed.is_empty() && (self.migration.landed_savings.is_empty() || minute % MINUTES_PER_DAY != 0) {
+            return Ok(());
+        }
+        // The ledger's spendable balance excludes legal holds, but passenger
+        // savings are reserved by the manifests. Price all arrivals against
+        // the same starting holds, releasing each manifest only as it lands.
+        let mut inflight = BTreeMap::<String,[f64;5]>::new();
+        for funds in self.migration.pending.values().filter_map(|r| r.funds.as_ref()) {
+            let held = inflight.entry(funds.source_market.clone()).or_default();
+            for (sum, own) in held.iter_mut().zip(funds.cash) { *sum += own; }
+        }
+        self.retry_landed_savings(minute, &inflight)?;
         for source in completed {
             let row = &self.migration.pending[&source];
             let funds = row.funds.as_ref().ok_or_else(|| invalid("迁移现金记录缺失。"))?.clone();
             if !funds.valid(row.members) {
                 return Err(invalid("迁移现金记录无效。"));
             }
-            let cash_mirrors = self.arrival_cash_mirrors(&funds.source_market, &funds.destination_market, funds.cash, funds.ledger_backed, minute)?;
+            let held = inflight.get_mut(&funds.source_market).expect("pending source");
+            for (sum, own) in held.iter_mut().zip(funds.cash) { *sum = (*sum - own).max(0.); }
+            let cash_mirrors = self.arrival_cash_mirrors(&funds.source_market, &funds.destination_market,
+                funds.cash, funds.ledger_backed, *held, minute)?;
             let amounts = funds.cash.map(|n| n as i64);
             // A pre-ledger fractional slot has no posted integer entitlement.
             // Keep Y1's original source balance rather than inventing a debt.
