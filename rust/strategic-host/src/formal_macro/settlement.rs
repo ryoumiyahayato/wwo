@@ -68,6 +68,8 @@ impl Shipment {
     }
 
     pub(super) fn valid_invoice(&self) -> bool {
+        if self.carriage.as_ref().is_some_and(|c|c.refrigerated_hold && (!cold_chain::refrigerated(&self.commodity)
+            || !c.mass_slots.is_some_and(|s|(1..=cold_chain::HOLD_TONNES).contains(&s)))) {return false}
         if self.carriage.as_ref().is_some_and(|c|c.locally_made_equipment)
             && !matches!(self.commodity.as_str(),"machinery"|"railway_equipment") {return false;}
         if let Some(premium) = self.carriage.as_ref().and_then(|c| c.marine_premium_centimes) {
@@ -284,7 +286,7 @@ impl MacroEconomy {
         let row = &self.last_arrivals[index];
         let key = self.receiving_market(row);
         let stock = self.local.get_mut(&key).unwrap().goods.get_mut(&row.commodity).unwrap();
-        if stock.inventory > 0. {
+        if row.received_units()>0. && stock.inventory > 0. {
             *stock.landed_unit_cost.as_mut().expect("costed import") += duty as f64 / stock.inventory;
         }
     }
@@ -295,10 +297,11 @@ impl MacroEconomy {
         let fare = shipment.carriage.as_ref().map_or(0, |carriage| carriage.fare_centimes);
         let premium = shipment.carriage.as_ref().and_then(|c| c.marine_premium_centimes).unwrap_or(0);
         let value = shipment.value_centimes as f64 + fare as f64 + premium as f64;
-        stock.landed_unit_cost = Some(
-            (stock.inventory * stock.landed_unit_cost.unwrap_or_else(|| stock.unit_price()) + value)
-                / (stock.inventory + shipment.received_units()),
-        );
+        let net=shipment.received_units();
+        if net>0. {
+            stock.landed_unit_cost=Some((stock.inventory*stock.landed_unit_cost.unwrap_or_else(||stock.unit_price())+value)
+                /(stock.inventory+net));
+        }
         self.markets.get_mut(&shipment.destination).unwrap().trade_balance_centimes -= shipment.value_centimes;
         self.markets.get_mut(&shipment.origin).unwrap().trade_balance_centimes += shipment.value_centimes;
     }

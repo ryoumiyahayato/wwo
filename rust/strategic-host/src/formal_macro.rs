@@ -10,6 +10,7 @@ pub(crate) mod l1_split_ledger;
 mod catalog;
 pub(crate) mod opening_money;
 pub mod warehouse;
+pub(crate) mod cold_chain;
 mod settlement;
 mod purchase_budget;
 pub(crate) use purchase_budget::DailyBuyer;
@@ -85,9 +86,7 @@ pub(crate) const FRESH_MODES: crate::transport::ModeSet = {
 };
 
 pub(crate) fn fresh_yield(good: &str, minutes: i64) -> f64 {
-    if fresh_terms(good).is_none() { return 1.; }
-    let bp = warehouse::base_loss_bp(good).expect("fresh custody rate");
-    (1. - f64::from(bp) / 10000.).powf(minutes.max(0) as f64 / MINUTES_PER_DAY as f64)
+    cold_chain::retention(good,minutes,0)
 }
 
 pub(crate) struct CountryInputs {
@@ -382,6 +381,8 @@ pub struct Shipment {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct TradeCarriage {
+    #[serde(default,skip_serializing_if="std::ops::Not::not")]
+    refrigerated_hold:bool,
     #[serde(default, skip_serializing_if = "SettlementMode::public")]
     pub settlement: SettlementMode,
     /// None denotes a legacy shipment without a dispatch assessment or
@@ -1332,6 +1333,7 @@ impl MacroEconomy {
         let premium = if settlement.public() && origin != receiver && import_duties.is_some() {
             marine_premium(transport.marine_cover_bp(plan.route()), value)
         } else { 0 };
+        let cooled=self.voyage_cooling(&source,commodity,&plan,now)>0;
         let booking = transport.prepare_trade(plan)?;
         let plan = booking.plan();
         let arrival = plan.arrival_minute();
@@ -1340,6 +1342,7 @@ impl MacroEconomy {
             commodity: commodity.into(), units, value_centimes: value, dispatch_hour: now / MINUTES_PER_HOUR,
             arrival_hour: (arrival + 59) / 60, route_id: carriage_corridor(plan).into(),
             carriage: Some(TradeCarriage {
+                refrigerated_hold:cooled,
                 marine_premium_centimes: (premium > 0).then_some(premium),
                 locally_made_equipment: matches!(commodity,"machinery"|"railway_equipment")
                     && self.local[&source].goods[commodity].manufactured_here,
@@ -1350,6 +1353,7 @@ impl MacroEconomy {
         if !shipment.valid_invoice() { return Err(invalid("invalid dispatch invoice")); }
         self.settle_dispatch(&shipment, &source, &destination, ledger, now, budget)?;
         booking.commit();
+        if cooled {self.local.get_mut(&source).unwrap().warehouse.as_mut().unwrap().cold.bunkered=false;}
         self.release_stock(&source, shipment);
         Ok(())
     }
@@ -1393,6 +1397,7 @@ impl MacroEconomy {
             loss.units += shipment.units - net;
             loss.centimes += (shipment.value_centimes as f64 * (1. - net / shipment.units)).round() as i128;
         }
+        self.unload_hold(&key,&shipment);
         self.record_arrival_cost(&shipment, &key);
         #[cfg(test)]
         {
@@ -1641,7 +1646,7 @@ impl MacroEconomy {
             let mut quote = |target: &str, returning: bool| {
                 let modes = if returning { policy.modes_for_good(&from, target, None, &row.commodity) }
                     else { policy.modes_for_good(&row.origin, &row.destination, c.centers.as_ref(), &row.commodity) }?;
-                let modes = if c.settlement.public() && fresh_terms(&row.commodity).is_some() {
+                let modes = if !c.refrigerated_hold && c.settlement.public() && fresh_terms(&row.commodity).is_some() {
                     modes.intersection(FRESH_MODES)
                 } else { modes };
                 let plan = transport.quote_held_trade(c.reservation, &from, target, modes, slots, now).ok()?;
@@ -1731,13 +1736,14 @@ impl Shipment {
     // Wholesale clears on the hour. Waits and rebookings extend the
     // original exposure. Preserve the gross load for invoices and bookings.
     pub(crate) fn received_units(&self) -> f64 {
-        let Some(c) = &self.carriage else { return self.units };
-        self.net_at(c.arrival_minute)
+        self.net_at(self.carriage.as_ref().map_or(self.arrival_hour*MINUTES_PER_HOUR,|c|c.arrival_minute))
     }
 
     fn net_at(&self, minute: i64) -> f64 {
-        if !self.settlement().public() { return self.units; }
-        self.units * fresh_yield(&self.commodity, minute - self.dispatch_hour * MINUTES_PER_HOUR)
+        let elapsed=minute.saturating_sub(self.dispatch_hour.saturating_mul(MINUTES_PER_HOUR));
+        if self.carriage.as_ref().is_some_and(|c|c.refrigerated_hold) {
+            self.units*cold_chain::retention(&self.commodity,elapsed,cold_chain::BUNKER_MINUTES)
+        } else {self.units*fresh_yield(&self.commodity,elapsed)}
     }
 }
 
@@ -2092,6 +2098,7 @@ impl Shipment {
             carriage: lookup(row, "carriage").map(|value| -> io::Result<_> {
                 let fields = map(value)?;
                 Ok(TradeCarriage {
+                    refrigerated_hold:lookup(fields,"refrigerated_hold").map(|v|v.as_bool().ok_or_else(||invalid("invalid cold carriage"))).transpose()?.unwrap_or(false),
                     settlement: lookup(fields, "settlement").map(|v| serde_json::from_value(v.clone())).transpose()?.unwrap_or_default(),
                     locally_made_equipment: lookup(fields,"locally_made_equipment").map(|v|v.as_bool()
                         .ok_or_else(||invalid("invalid equipment origin"))).transpose()?.unwrap_or(false),
@@ -2136,6 +2143,7 @@ impl Shipment {
             let mut carriage = vec![("reservation", typed_int(c.reservation as i64)), ("from", json!(c.from)),
                 ("fare", typed_int(c.fare_centimes)), ("arrival", typed_int(c.arrival_minute)), ("held", json!(c.held))];
             if !c.settlement.public() { carriage.push(("settlement", json!(c.settlement))); }
+            if c.refrigerated_hold {carriage.push(("refrigerated_hold",json!(true)));}
             if c.locally_made_equipment {carriage.push(("locally_made_equipment", json!(true)));}
             if let Some(premium) = c.marine_premium_centimes { carriage.push(("marine_premium", typed_int(premium))); }
             if let Some(dues) = &c.import_duties { carriage.push(("import_duties", json!(dues))); }

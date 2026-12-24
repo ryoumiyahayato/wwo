@@ -237,7 +237,7 @@ impl InitialWorld {
             let Some(lot) = limit.quote_at(self, &path, next, |value| bid.duties(value)
                 .saturating_add(crate::formal_macro::marine_premium(rate, value)))? else { continue };
             if lot.plan.arrival_minute() > self.spot_cutoff() && lot.units > bid.need - incoming { continue; }
-            if lot.landed as f64 >= bid.bid * lot.units * saleable(&bid.good, &lot.plan, next) { continue; }
+            if lot.landed as f64 >= bid.bid * lot.units * saleable_at(self,&bid.origin.pool.stock,&bid.good, &lot.plan, next) { continue; }
             if alternatives { assigned.insert(bid.target); }
             *cash -= lot.value as f64;
             let dedicated = lot.value.min(separate);
@@ -448,7 +448,8 @@ impl InitialWorld {
                 if !timely && units > offer.need - incoming[offer.target] {
                     return Err(crate::formal_save::invalid("stale delivery window at dispatch"));
                 }
-                let yield_ratio = saleable(&offer.good, &plan, self.clock.snapshot().total_minutes);
+                let yield_ratio = saleable_at(self,&offer.origin.pool.stock,&offer.good, &plan, self.clock.snapshot().total_minutes);
+                if yield_ratio<=0. || offer.bid*yield_ratio*units <= landed as f64 {continue;}
                 candidate.net = offer.bid * yield_ratio - (landed - value) as f64 / units;
                 if queue.peek().is_some_and(|next| next > &candidate)
                     || pending.peek().is_some_and(|((next, ..), _)| next > &candidate) {
@@ -773,6 +774,9 @@ impl Offer {
         // These caps can only fall during this clearing. A new receipt
         // cannot rescue an exhausted grant, even on a serial re-quote.
         if !buyer.has_room() { return None; }
+        let amount = if crate::formal_macro::cold_chain::limits(&self.good).is_some_and(|(a,b)|b>a)
+            && world.macro_economy.cold_hold_available(&self.origin.pool.stock,world.clock.snapshot().total_minutes)
+            { amount.min(self.mass.units_fitting(130)) } else { amount };
         let amount = amount.min(inventory);
         if !self.can_cover_fare(amount) { return None; }
         let d = &self.destination.pool;
@@ -796,7 +800,7 @@ impl Offer {
         } else { 0 };
         let duties = |value| self.duties(value).saturating_add(crate::formal_macro::marine_premium(rate, value));
         let Some(lot) = limit.quote_departure(world, route, now, duties, full)? else { return Ok(None); };
-        let accepts = |lot: &Lot| (lot.landed as f64) < self.bid * lot.units * saleable(&self.good, &lot.plan, now) && window.admits(lot);
+        let accepts = |lot: &Lot| (lot.landed as f64) < self.bid * lot.units * saleable_at(world,&self.origin.pool.stock,&self.good, &lot.plan, now) && window.admits(lot);
         if accepts(&lot) { return Ok(Some(lot)); }
 
         // An affordable lot can have negative margin just above a whole-slot
@@ -885,13 +889,19 @@ pub(super) fn available_reserve(good: &str, daily: f64, produced: f64, days: f64
 }
 
 fn saleable(good: &str, plan: &Plan, now: i64) -> f64 {
-    let Some((_, horizon, _)) = fresh_terms(good) else { return 1. };
+    let Some((_, horizon, _)) = fresh_terms(good) else { return fresh_yield(good,plan.arrival_minute()-now) };
     let minutes = plan.arrival_minute() - now;
     if minutes <= 0 || minutes > horizon
         || plan.route().legs.iter().any(|leg| !FRESH_MODES.contains(leg.mode)) {
         return 0.;
     }
     fresh_yield(good, minutes)
+}
+
+fn saleable_at(world:&InitialWorld,center:&str,g:&str,plan:&Plan,now:i64)->f64 {
+    let cold=world.macro_economy.voyage_cooling(center,g,plan,now);
+    if cold>0 {crate::formal_macro::cold_chain::retention(g,plan.arrival_minute()-now,cold)}
+    else {saleable(g,plan,now)}
 }
 
 pub(super) fn export_reserve(daily: f64, produced: f64, days: f64) -> f64 {
@@ -1149,7 +1159,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             if pricing && !seek_quote { continue; }
             let offset = world.macro_economy.commodity_index(good).unwrap() * indices.len();
             for &(index, from, route, ask, wholesale, supply, potential) in sources {
-                if let Some((radius, _, _)) = fresh_terms(good) {
+                let cooled=crate::formal_macro::cold_chain::limits(good).is_some_and(|(a,b)| b>a)
+                    && world.macro_economy.cold_hold_available(centers[index].0,world.clock.snapshot().total_minutes);
+                if let Some((radius, _, _)) = fresh_terms(good).filter(|_| !cooled) {
                     let Some(a) = world.place_coordinates(from) else { continue };
                     let Some(b) = world.place_coordinates(to) else { continue };
                     if crate::transport::map_data::distance_km(a, b) > radius { continue; }
@@ -1171,7 +1183,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 // the transport network's actual naval control closes sea routes.
                 // Cache local-only routes separately. A cheap ferry must not
                 // mask a viable railway, or leak into the next fresh booking.
-                let fresh = usize::from(fresh_terms(good).is_some());
+                let fresh = usize::from(fresh_terms(good).is_some() && !cooled);
                 let modes = if fresh == 1 { FRESH_MODES } else { ModeSet::ALL };
                 let source_index = fresh * centers.len() + index;
                 let cost = |rate: u64| ask + mass.tonnes(1.) * rate as f64;
@@ -1196,7 +1208,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     }
                 });
                 let Some(rate) = access.as_ref() else { continue };
-                if fresh_terms(good).is_some_and(|(_, horizon, _)| rate.minutes > horizon as u64) { continue; }
+                if !cooled && fresh_terms(good).is_some_and(|(_, horizon, _)| rate.minutes > horizon as u64) { continue; }
                 let landed = cost(rate.fare);
                 if want_premiums { open_saving = open_saving.max(saving(rate)); }
                 if !pricing && orders.is_none() && bids.is_none() { continue; }

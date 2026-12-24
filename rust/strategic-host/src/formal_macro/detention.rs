@@ -65,6 +65,7 @@ impl MacroEconomy {
                 l1_split_ledger::transit(self, row, "explicit_org_arrival", net);
             }
         }
+        self.unload_hold(key,row);
         self.receive_stock(key, &row.commodity, unit, net);
     }
 
