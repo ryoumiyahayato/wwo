@@ -670,7 +670,7 @@ pub struct Hud {
     pub waiting_slot:bool,pub fullscreen:bool,pub clock_drag:Option<f32>,pub military_grid:bool,
     pub market_offset:usize,pub market_chooser:Option<&'static str>,pub quantity:Option<String>,pub purchase_token:Option<u64>,
     pub contacts_open: bool,
-    pub(crate) crisis_badge: std::cell::Cell<bool>,
+    pub(crate) crisis_badge: std::cell::Cell<usize>,
     pub transport_detail_expanded: bool,
     pub transport_steps: bool,
     pub market_map: bool,
@@ -838,11 +838,8 @@ impl Display<'_> {
             x+width+18.
         } else {148.};
         let mut right = w - clock_radius(w) - 36.;
-        if let Some(world) = self.written_world {
-            self.hud.crisis_badge.set(world.player_active_crises().next().is_some());
-        }
         if self.native_session && self.hud.page == Page::Map && self.hud.menu == Menu::None
-            && self.hud.crisis_badge.get() {
+            && self.hud.crisis_badge.get() > 0 {
             right = right.min(gameplay::crisis_badge_bounds(w)[0] - 12.);
         }
         let right = right.max(left + 80.);
@@ -1138,24 +1135,24 @@ impl Display<'_> {
         }
     }
 
-    pub(crate) fn floating_menu(&self,layers:&mut Vec<(Mesh,crate::ui::Ink)>,hits:&mut Vec<Hit>){
+    pub(crate) fn floating_menu(&self,windows:&mut crate::ui::floating::Stack,hits:&mut Vec<Hit>){
         use crate::ui::Ink;
         let size=self.size.map(|v|v as f32);
         let center=((size[1]+16.)*0.5).max(190.);
         if self.hud.messages {
             let (mut surface,mut text)=(Mesh::default(),Mesh::default());
             self.messages(&mut surface,&mut text,hits,center);
-            layers.extend([(surface,Ink::Solid),(text,Ink::HudText)]);
+            windows.capture(vec![(surface,Ink::Solid),(text,Ink::HudText)],hits);
         }
         if self.hud.menu!=Menu::None {
             let (mut surface,mut text)=(Mesh::default(),Mesh::default());
             self.menu(&mut surface,&mut text,hits);
-            layers.extend([(surface,Ink::Solid),(text,Ink::HudText)]);
+            windows.capture(vec![(surface,Ink::Solid),(text,Ink::HudText)],hits);
         }
     }
 
     pub(crate) fn diagnostics(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,left:f32,right:f32,
-        finish:&mut impl FnMut(&mut Mesh,&mut Mesh)){
+        finish:&mut impl FnMut(&mut Mesh,&mut Mesh,&mut Vec<Hit>)){
         use crate::ui::floating::Kind;
         if self.hud.page!=Page::Map || self.hud.menu!=Menu::None{return;}
         let [w,h]=self.size.map(|v|v as f32);
@@ -1193,12 +1190,14 @@ impl Display<'_> {
         let (left_x, left_width) = if self.native_session && self.hud.desk.drawer != gameplay::Drawer::Closed {
             let [x, _, drawer_width, _] = self.hud.drawer_bounds(self.size);
             let start = x + drawer_width + 16.;
-            (start, (right_x - start - 12.).clamp(24., width))
+            if x >= width+24. { (12., width) }
+            else { (start, (right_x - start - 12.).clamp(24., width)) }
         } else { (12., width) };
         let lines=right_rows.iter().flat_map(|row|self.skin.wrapped_lines_raw(row,0,width-14.,1.)).collect::<Vec<_>>();
         let build_lines=left_rows.iter().flat_map(|row|self.skin.wrapped_lines_raw(row,0,left_width-14.,1.)).collect::<Vec<_>>();
         for (kind,x,y,span,bottom,rows) in [(Kind::BuildInfo,left_x,left,left_width,h-173.,build_lines.as_slice()),
             (Kind::RendererInfo,right_x,right,width,h-90.,lines.as_slice())] {
+            if self.hud.floating.hidden(kind) {continue;}
             let y=y.min(bottom-46.);
             let count=(((bottom-y-12.)/17.).floor().max(0.) as usize).min(rows.len());
             if count<2 {continue;}
@@ -1208,7 +1207,7 @@ impl Display<'_> {
             for (i,row) in rows.iter().take(count).enumerate(){
                 self.skin.text_raw(t,row,0,[x+7.,y+5.+i as f32*17.],span-14.,if i==0{palette().ivory}else{palette().muted});
             }
-            finish(m,t);
+            finish(m,t,hits);
         }
     }
 

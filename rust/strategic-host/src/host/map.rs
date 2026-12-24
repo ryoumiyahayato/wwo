@@ -44,6 +44,7 @@ impl Host {
         self.select_transport(None);
         self.country=None;
         self.details=false;
+        self.hud.floating.restore(ui::floating::Kind::Selection);
         self.selected=object.filter(|o|self.available(*o));
         if self.gameplay_visible() && !self.gameplay_modal() {
             use formal_ui::gameplay::Drawer;
@@ -183,6 +184,12 @@ impl Host {
         self.feedback.clear();
         match action {
             Action::Mode(mode)=>{
+                use ui::floating::Kind;
+                self.hud.floating.restore(Kind::Legend(mode));
+                if mode == Mode::Economic {
+                    self.hud.floating.restore(Kind::Logistics);
+                    self.hud.floating.restore(Kind::LogisticsLegend);
+                }
                 if self.hud.page==HudPage::Market{self.market_command("close",0);}
                 self.hud.military_grid = mode == Mode::Military;
                 if self.mode!=mode {
@@ -222,7 +229,13 @@ impl Host {
                 if self.search.is_some() { self.population_debug=None; }
             }
             Action::Close=>self.select(None),
-            Action::Details=>self.details=!self.details,
+            Action::Details=>{
+                self.details=!self.details;
+                if !self.details && self.hud.floating.hidden(ui::floating::Kind::Selection) {
+                    self.selected=None;
+                    self.hud.floating.restore(ui::floating::Kind::Selection);
+                }
+            }
             Action::Country(go)=>self.country_action(go),
             Action::DeskSurface | Action::Floating(_)=>{},
             Action::Locate=>if let Some(o)=self.selected{self.locate_object(o);},
@@ -474,7 +487,8 @@ impl Host {
         if self.loading(){return;}
         let seal = self.hits.iter().rev().any(|hit| matches!(hit.action,Action::Hud(HudCommand::MapSeal(_)))
             && formal_ui::compass::contains(hit,p));
-        if let Some(panel)=self.population_debug.as_mut() {
+        let floating=self.floating_at(p);
+        if let Some(panel)=self.population_debug.as_mut().filter(|_|matches!(floating,Some((ui::floating::Kind::Dashboard,_,_)))) {
             let frame = crate::pop_debug_ui::placement(&self.hud, self.size);
             if frame.contains(p) {
                 let p = frame.local(p);
@@ -527,7 +541,7 @@ impl Host {
         }
         let [x,y]=p.map(|v|v as f32);
         let contains=|[a,b,w,h]:[f32;4]| x>=a&&x<=a+w&&y>=b&&y<=b+h;
-        if let Some((kind,_,action))=self.floating_at(p) {
+        if let Some((kind,_,action))=floating {
             if kind==ui::floating::Kind::Staff {
                 self.staff_map.click(p);
                 self.dirty=true;
@@ -546,6 +560,7 @@ impl Host {
             #[cfg(windows)]
             if !self.is_panel(p) && self.published_projection_matches(false) {
                 if let Some(hit)=self.logistics.pick(p) {
+                    self.hud.floating.restore(ui::floating::Kind::Logistics);
                     let observer=self.observing();
                     self.select(None);
                     if observer {
@@ -802,21 +817,36 @@ impl Host {
     // of an upper panel must also stop hits and wheel events for the lower one.
     pub(super) fn floating_at(&self, p:[f64;2])->Option<(ui::floating::Kind,[f32;4],Action)> {
         let mut top=None;
-        for hit in self.hits.iter().rev().filter(|hit|lobby::contains(hit.area,p)) {
+        for hit in self.hits.iter().rev() {
             if let Action::Floating(kind)=hit.action {
-                return Some((kind,hit.area,top.unwrap_or(hit.action)));
+                // A dropdown can extend beyond its frame. Keep its action with its own window.
+                if top.is_some() || lobby::contains(hit.area,p) {
+                    return Some((kind,hit.area,top.unwrap_or(hit.action)));
+                }
+            } else if top.is_none() && lobby::contains(hit.area,p) {
+                top=Some(hit.action);
             }
-            if top.is_none() {top=Some(hit.action);}
         }
         None
+    }
+
+    pub(super) fn point_dashboard(&mut self) {
+        if self.population_debug.is_none() {return;}
+        let point=if matches!(self.floating_at(self.cursor),Some((ui::floating::Kind::Dashboard,_,_))) {
+            crate::pop_debug_ui::placement(&self.hud,self.size).local(self.cursor)
+        } else {[-1.;2]};
+        if let Some(panel)=&mut self.population_debug {panel.point_at(self.size,point);}
     }
 
     pub(super) fn begin_panel_move(&mut self) -> bool {
         use ui::floating::Kind;
         if self.in_lobby() || self.loading() { return false; }
-        let captured=if self.population_debug.is_some() {
+        let Some((kind,rect,action))=self.floating_at(self.cursor) else {return false};
+        self.hud.floating.pressed=Some(kind);
+        self.dirty |= self.hud.floating.raise(kind);
+        let captured=if kind==Kind::Dashboard {
             self.begin_dashboard_move()
-        } else if let Some((kind,rect,Action::Floating(_)))=self.floating_at(self.cursor) {
+        } else if matches!(action,Action::Floating(_)) {
             let height=match kind {
                 Kind::Menu(HudMenu::Settings)=>88.*rect[3]/596.,
                 Kind::Menu(_) | Kind::Messages | Kind::Desk(_) | Kind::Drawer=>48.,

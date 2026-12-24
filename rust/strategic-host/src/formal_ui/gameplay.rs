@@ -281,7 +281,6 @@ impl Display<'_> {
             self.event_dialog(world,event,m,t,hits);
             return;
         }
-        self.crisis_badge(world.player_active_crises().count(), m, t, hits);
         if desk.drawer == Drawer::Closed { return; }
         let mut list = List::default();
         let title = match desk.drawer {
@@ -350,7 +349,7 @@ impl Display<'_> {
         *desk.published_list.borrow_mut() = Some((desk.drawer, title.to_owned(), list));
     }
 
-    fn crisis_badge(&self, active: usize, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
+    pub(crate) fn crisis_badge(&self, active: usize, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
         if active == 0 { return; }
         let bounds = crisis_badge_bounds(self.size[0] as f32);
         let radius = bounds[2] * 0.5;

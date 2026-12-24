@@ -138,7 +138,7 @@ impl Host {
     pub(super) fn gameplay_visible(&self) -> bool {
         !self.observing() && self.native_session_active() && self.hud.page == Page::Map && self.hud.menu == Menu::None
             && !self.hud.messages && self.country.is_none() && self.search.is_none() && !self.details
-            && !self.hud.market_map && self.population_debug.is_none()
+            && !self.hud.market_map
     }
     pub(super) fn gameplay_modal(&self) -> bool {
         !self.observing() && self.written_world().map_or_else(
@@ -159,25 +159,20 @@ impl Host {
         self.velocity=[0.;2];
     }
     pub(super) fn dismiss_gameplay(&mut self) {
-        if self.hud.desk.drawer == Drawer::Commerce {
-            let back = self.hud.desk.commerce_back();
-            self.gameplay_action(back);
-            return;
-        }
+        // These are navigation changes only. No world access is needed while
+        // a settlement owns the simulation or a negotiation is being closed.
+        self.dirty = true;
+        self.published_desk = None;
         let desk = &mut self.hud.desk;
-        if desk.operations.dismiss() || desk.briefings.dismiss()
-            || desk.operations.dismiss_detail(desk.drawer) || std::mem::take(&mut desk.select_cession) {
-            desk.offset = 0;
-            desk.message.clear();
-            self.dirty = true;
-        } else if desk.proposal.is_some() {
-            self.gameplay_action(Control::Dismiss);
-        } else if desk.drawer == Drawer::Diplomacy && desk.partner.is_some() {
-            self.gameplay_action(Control::Partners);
-        } else {
-            let parent = if desk.drawer == Drawer::Register { Drawer::Closed } else { Drawer::Register };
-            self.gameplay_action(Control::Open(parent));
-        }
+        let nested = desk.operations.dismiss() || desk.proposal.take().is_some()
+            || desk.briefings.dismiss() || desk.operations.dismiss_detail(desk.drawer)
+            || std::mem::take(&mut desk.select_cession)
+            || desk.drawer == Drawer::Diplomacy && desk.partner.take().is_some()
+            || matches!(desk.drawer, Drawer::Region(_)) && desk.selected_region_org.take().is_some()
+            || desk.drawer == Drawer::Commerce && desk.dismiss_commerce_detail();
+        if !nested { desk.open(Drawer::Closed); }
+        desk.offset = 0;
+        desk.message.clear();
     }
     pub(super) fn scroll_gameplay(&mut self, point:[f64;2], steps:f64)->bool {
         if !self.gameplay_visible() {return false;}

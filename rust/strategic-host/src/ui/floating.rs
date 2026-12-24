@@ -1,3 +1,5 @@
+use super::{Action, Hit, Ink, Mesh};
+
 /// Coordinates are in the same physical-window pixels as the overlay meshes and winit input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -14,6 +16,54 @@ struct Capture { kind: Kind, grab: [f32; 2], dimensions: [f32; 2] }
 pub(crate) struct Layout {
     origins: Vec<(Kind, [f32; 2])>,
     capture: Option<Capture>,
+    pub(crate) pressed: Option<Kind>,
+    hidden: Vec<Kind>,
+    order: Vec<Kind>,
+}
+
+// Keep every surface, flag, glyph and hit together from composition to submission.
+// Map markers and base HUD controls remain in their original buffers below the stack.
+#[derive(Default)]
+pub(crate) struct Stack(Vec<Window>);
+
+struct Window {
+    kind: Option<Kind>,
+    layers: Vec<(Mesh, Ink)>,
+    hits: Vec<Hit>,
+}
+
+impl Stack {
+    pub fn capture(&mut self, layers: Vec<(Mesh, Ink)>, hits: &mut Vec<Hit>) {
+        let marker = hits.iter().rposition(|h|matches!(h.action,Action::Floating(_)));
+        if marker.is_none() && layers.iter().all(|(mesh,_)|mesh.indices.is_empty()) { return; }
+        let controls = marker.map_or_else(Vec::new, |start|hits.split_off(start));
+        let kind = controls.first().and_then(|hit|match hit.action {
+            Action::Floating(kind)=>Some(kind),
+            _=>None,
+        });
+        self.0.push(Window {kind,layers,hits:controls});
+    }
+
+    pub fn hits(&self) -> impl Iterator<Item=Hit> + '_ {
+        self.0.iter().flat_map(|w|w.hits.iter().copied())
+    }
+
+    pub fn publish(mut self, layout:&mut Layout, layers:&mut Vec<(Mesh, Ink)>, hits:&mut Vec<Hit>) {
+        layout.order.retain(|kind|self.0.iter().any(|w|w.kind==Some(*kind)));
+        for kind in self.0.iter().filter_map(|w|w.kind) {
+            if !layout.order.contains(&kind) {layout.order.push(kind);}
+        }
+        if layout.order.contains(&Kind::Event) {layout.raise(Kind::Event);}
+        self.0.sort_by_key(|window|match window.kind {
+            None=>0,
+            Some(kind)=>1+layout.order.iter().position(|&k|k==kind).unwrap_or_default(),
+        });
+        for window in self.0 {
+            if window.kind==Some(Kind::Event) {hits.clear();}
+            layers.extend(window.layers);
+            hits.extend(window.hits);
+        }
+    }
 }
 
 fn clamp(size: [u32; 2], dimensions: [f32; 2], origin: [f32; 2]) -> [f32; 2] {
@@ -21,8 +71,32 @@ fn clamp(size: [u32; 2], dimensions: [f32; 2], origin: [f32; 2]) -> [f32; 2] {
 }
 
 impl Layout {
+    pub fn top(&self) -> Option<Kind> { self.order.last().copied() }
+    pub fn raise(&mut self, kind:Kind) -> bool {
+        if self.order.last()==Some(&kind) {return false;}
+        self.order.retain(|&k|k!=kind);
+        self.order.push(kind);
+        true
+    }
+    pub fn hide(&mut self, kind:Kind) {
+        if !self.hidden(kind) {self.hidden.push(kind);}
+        if self.captured()==Some(kind) {self.release();}
+        if self.pressed==Some(kind) {self.pressed=None;}
+        self.order.retain(|&k|k!=kind);
+    }
+    pub fn hidden(&self, kind:Kind) -> bool {self.hidden.contains(&kind)}
+    pub fn restore(&mut self, kind:Kind) {self.hidden.retain(|&k|k!=kind);}
     pub fn bounds(&self, kind: Kind, size: [u32; 2], [x,y,w,h]: [f32; 4]) -> [f32; 4] {
-        let origin=self.origins.iter().find(|row|row.0==kind).map_or([x,y],|row|row.1);
+        // Leave the station card at the left and the search bar above the market map.
+        // A user placement always wins, including after a window resize.
+        let origin=self.origins.iter().find(|row|row.0==kind).map_or_else(||match kind {
+            Kind::Drawer | Kind::Desk(_) => [((size[0] as f32-w)*0.48).clamp(22.,332.),96.],
+            Kind::PlaceDetails => [(size[0] as f32-w)*0.62,154.],
+            Kind::MarketMap => [x,124.],
+            Kind::Resources => [x+54.,y+27.],
+            Kind::Transport => [x+82.,y+30.],
+            _ => [x,y],
+        },|row|row.1);
         let [l,t] = clamp(size, [w,h], origin);
         [l,t,w,h]
     }

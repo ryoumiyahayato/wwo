@@ -3,7 +3,7 @@ use crate::{
     battle_view, camera::{Camera, Level}, compact::Raster,
     formal_ui::{self, Command as HudCommand, Hud, Menu as HudMenu, Page as HudPage},
     lobby, map_release, politics::PoliticalVisuals, pop_debug_ui, render::{self, Renderer},
-    terrain, terrain_detail, timeline::Date, ui::{self, Action, CountryAction, Mode, Object},
+    terrain, terrain_detail, timeline::Date, ui::{self, Action, CountryAction, Mode},
 };
 #[cfg(windows)]
 use crate::native_start;
@@ -14,6 +14,8 @@ use winit::{
     event_loop::{ActiveEventLoop, ControlFlow}, keyboard::{Key, NamedKey}, window::{Window, WindowId},
 };
 use wwo_map_lab::diagnostics::{self, Diagnostic};
+
+mod escape;
 
 const ACTIVE_FRAME: Duration = Duration::from_nanos(16_666_667);
 const IDLE_FRAME: Duration = Duration::from_nanos(33_333_334);
@@ -54,6 +56,7 @@ impl Host {
 
     fn cancel_panel_move(&mut self) {
         if self.hud.floating.release() {
+            self.hud.floating.pressed=None;
             self.map_pointer_release=true;
             self.panel_pointer_press=false;
             self.dirty=true;
@@ -64,17 +67,21 @@ impl Host {
         self.country_click=None;
         if self.hud.floating.moving() {
             self.cancel_panel_move();
-            if key==Key::Named(NamedKey::Escape) {return;}
         }
         if self.meeting_active() {
-            if key==Key::Named(NamedKey::Escape) {self.gameplay_action(formal_ui::gameplay::Control::Dismiss);}
+            if key==Key::Named(NamedKey::Escape) {self.dismiss_gameplay();}
             if key==Key::Named(NamedKey::F12) {self.queue_screenshot();}
             return;
         }
         if key==Key::Named(NamedKey::F8){self.hud.mechanical.hidden=!self.hud.mechanical.hidden;self.dirty=true;return;}
         if key==Key::Named(NamedKey::F12){self.queue_screenshot();return;}
         if key==Key::Named(NamedKey::F10){
-            self.debug=!self.debug;self.perf_at=Instant::now();self.perf_frames=0;self.perf.rate=0.;self.dirty=true;return;
+            use ui::floating::Kind;
+            self.debug = !self.debug || self.hud.floating.hidden(Kind::BuildInfo)
+                || self.hud.floating.hidden(Kind::RendererInfo);
+            self.hud.floating.restore(Kind::BuildInfo);
+            self.hud.floating.restore(Kind::RendererInfo);
+            self.perf_at=Instant::now();self.perf_frames=0;self.perf.rate=0.;self.dirty=true;return;
         }
         if self.debug && key==Key::Named(NamedKey::F11) {self.reload_debug_resources();return;}
         if self.battle_view.is_some() && key==Key::Named(NamedKey::F5) {
@@ -91,7 +98,7 @@ impl Host {
         }
         if self.hud.clock_drag.is_some() && matches!(&key,Key::Named(NamedKey::Escape|NamedKey::Space)) {
             self.hud.clock_drag=None;
-            self.hud.clock_origin=None;
+            if self.hud.clock_origin.take().is_some() {self.map_pointer_release=true;}
             if key==Key::Named(NamedKey::Space){let speed=self.state.session.as_ref().map_or(0,|s|if s.paused{s.speed}else{0});self.hud_action(HudCommand::Clock(speed));}
             self.dirty=true;return;
         }
@@ -100,12 +107,11 @@ impl Host {
             return;
         }
         if self.loading(){return;}
+        if !self.in_lobby() && key==Key::Named(NamedKey::Escape) {
+            self.escape_window();
+            return;
+        }
         if self.gameplay_visible() && self.gameplay_modal() {
-            use formal_ui::gameplay::Control;
-            if key==Key::Named(NamedKey::Escape) {
-                let pending=self.written_world().and_then(|w|self.hud.desk.pending(w));
-                self.gameplay_action(pending.map_or(Control::Dismiss,Control::Later));
-            }
             return;
         }
         if matches!(key, Key::Named(NamedKey::F6 | NamedKey::F7)) && !self.in_lobby()
@@ -117,11 +123,10 @@ impl Host {
             self.dirty = true;
             return;
         }
-        if let Some(panel)=&mut self.population_debug {
+        let top = self.keyboard_window();
+        if let Some(panel)=self.population_debug.as_mut().filter(|_|top==Some(ui::floating::Kind::Dashboard)) {
             if panel.page != pop_debug_ui::Page::Market { panel.invalidate_input(); }
             match key {
-                Key::Named(NamedKey::Escape) if panel.dismiss_quick()=>{},
-                Key::Named(NamedKey::Escape)=>self.population_debug=None,
                 Key::Named(NamedKey::Enter) if panel.page == pop_debug_ui::Page::Market => self.read_market_debug(),
                 Key::Named(NamedKey::Enter)=>{
                     let query=if panel.input.trim().is_empty() {panel.query.clone()} else {panel.input.trim().to_owned()};
@@ -194,12 +199,11 @@ impl Host {
             }
             return;
         }
-        if key==Key::Named(NamedKey::Escape)&&self.hud.menu==HudMenu::Departure{
-            self.hud_action(HudCommand::Departure("departure:cancel"));self.dirty=true;return;
-        }
-        if self.hud.quantity.is_some() {
+        if self.hud.menu.modal() {return;}
+        let market_keys = matches!(top, Some(ui::floating::Kind::International | ui::floating::Kind::Regional
+            | ui::floating::Kind::Page(HudPage::Market)));
+        if market_keys && self.hud.quantity.is_some() {
             match &key {
-                Key::Named(NamedKey::Escape)=>self.hud.quantity=None,
                 Key::Named(NamedKey::Enter)=>self.market_command("requote",0),
                 Key::Named(NamedKey::Backspace)=>{self.hud.quantity.as_mut().unwrap().pop();},
                 Key::Character(value)=>{
@@ -210,12 +214,8 @@ impl Host {
             }
             self.dirty=true;return;
         }
-        if let Some(query)=self.hud.market_search.as_mut() {
+        if let Some(query)=self.hud.market_search.as_mut().filter(|_|market_keys) {
             match key {
-                Key::Named(NamedKey::Escape)=>{
-                    self.hud.market_search=None;
-                    if let Some(window)=&self.window {window.set_ime_allowed(false);}
-                },
                 Key::Named(NamedKey::Backspace)=>{query.pop();self.hud.market_offset=0;}
                 Key::Named(NamedKey::Space)=>self.type_market_search(" "),
                 Key::Character(value)=>self.type_market_search(&value),
@@ -224,17 +224,8 @@ impl Host {
             self.dirty=true;
             return;
         }
-        if self.hud.market_map && key==Key::Named(NamedKey::Escape) {
-            self.market_command("market_back",0);
-            self.dirty=true;
-            return;
-        }
-        if self.hud.transport_directory.is_some() && !self.hud.menu.modal() {
+        if self.hud.transport_directory.is_some() && top==Some(ui::floating::Kind::Page(HudPage::Travel)) {
             match key {
-                Key::Named(NamedKey::Escape)=>{
-                    self.hud.transport_directory=None;
-                    if let Some(window)=&self.window {window.set_ime_allowed(false);}
-                },
                 Key::Named(NamedKey::Backspace)=>{
                     self.hud.transport_directory.as_mut().unwrap().pop();
                     self.transport_search();
@@ -247,9 +238,8 @@ impl Host {
             self.dirty=true;
             return;
         }
-        if self.search.is_some() {
+        if self.search.is_some() && top==Some(ui::floating::Kind::Search) {
             match key {
-                Key::Named(NamedKey::Escape)=>self.search=None,
                 Key::Named(NamedKey::Backspace)=>{self.search.as_mut().unwrap().pop();}
                 Key::Named(NamedKey::Enter)=>self.accept_search(),
                 Key::Character(value) if self.search.as_ref().unwrap().len()<60=>self.search.as_mut().unwrap().push_str(&value),
@@ -257,7 +247,6 @@ impl Host {
             }
             self.dirty=true;return;
         }
-        if self.hud.menu.modal() && !matches!(&key,Key::Named(NamedKey::Escape)){return;}
         let military_input = self.gameplay_visible()
             && self.hud.desk.drawer == formal_ui::gameplay::Drawer::Closed && self.hud.clock_drag.is_none();
         #[cfg(windows)]
@@ -300,53 +289,10 @@ impl Host {
             if matches!(&key,Key::Named(NamedKey::F1|NamedKey::F2|NamedKey::F3|NamedKey::F4|NamedKey::F6|NamedKey::F7)){return;}
         }
         // R68 keeps the formal clock shortcuts in the system menu; map actions stay out.
-        if self.hud.menu!=HudMenu::None && !matches!(&key,Key::Named(NamedKey::Escape|NamedKey::Space)){return;}
+        if self.hud.menu!=HudMenu::None && !matches!(&key,Key::Named(NamedKey::Space)){return;}
         let year=self.state.date.year;
         match key {
             Key::Named(NamedKey::Home)=>self.action(Action::Home),
-            Key::Named(NamedKey::Escape)=>{
-                if self.hud.clock_drag.take().is_some(){
-                    self.hud.clock_origin=None;
-                }else if self.hud.menu!=HudMenu::None{
-                    self.hud_action(HudCommand::Menu(HudMenu::None));
-                }else if self.country.is_some(){
-                    self.country_action(CountryAction::Close);
-                }else if self.gameplay_visible() && self.hud.desk.drawer!=formal_ui::gameplay::Drawer::Closed{
-                    if matches!(self.hud.desk.drawer,formal_ui::gameplay::Drawer::Region(_)) {
-                        if self.hud.desk.operations.dismiss()
-                            || self.hud.desk.briefings.dismiss()
-                            || self.hud.desk.operations.dismiss_detail(self.hud.desk.drawer)
-                            || std::mem::take(&mut self.hud.desk.select_cession)
-                        {
-                            self.hud.desk.offset=0;
-                            self.hud.desk.message.clear();
-                        } else {
-                            self.hud.desk.open(formal_ui::gameplay::Drawer::Closed);
-                            if matches!(self.selected,Some(Object::Administration(_))) {
-                                self.select(None);
-                            }
-                        }
-                    } else {
-                        self.dismiss_gameplay();
-                    }
-                }else if self.hud.messages{
-                    self.hud.messages=false;
-                }else if self.hud.page!=HudPage::Map{
-                    self.hud_action(HudCommand::Page(HudPage::Map));
-                }else if self.details{
-                    self.details=false;
-                }else if self.mode==Mode::Economic && self.logistics_ui.active(){
-                    self.logistics_ui.reset();
-                }else if self.selected.is_some(){
-                    self.select(None);
-                }else if self.transport_selection.is_some(){
-                    self.select_transport(None);
-                }else if self.hud.compass.open(){
-                    self.hud_action(HudCommand::Compass);
-                }else{
-                    self.hud.menu=HudMenu::System;
-                }
-            },
             Key::Named(NamedKey::Backspace) if self.country.is_some()=>self.country_action(CountryAction::Back),
             Key::Named(NamedKey::Backspace) if self.hud.page==HudPage::Relations=>{
                 let has_detail=self.state.session.as_ref().and_then(|s|s.relations.as_ref())
@@ -1191,10 +1137,7 @@ impl ApplicationHandler<HostEvent> for Host {
                     self.camera.set_scale(self.camera.mpp*resized/previous);
                 }
                 self.size=s.into();self.camera.constrain_region(self.size);
-                if let Some(panel) = &mut self.population_debug {
-                    let frame = pop_debug_ui::placement(&self.hud, self.size);
-                    panel.point_at(self.size, frame.local(self.cursor));
-                }
+                self.point_dashboard();
                 self.dirty=true;
             }
             WindowEvent::RedrawRequested if self.renderer.is_some()=>{
@@ -1216,8 +1159,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 if let Err(e)=result {self.set_fatal("render.frame",&e);event_loop.exit();}
                 // A world update can open a decision or change the active view mid-drag.
                 if let Some(kind)=self.hud.floating.captured() {
-                    let visible=if self.population_debug.is_some() {kind==ui::floating::Kind::Dashboard}
-                        else {self.hits.iter().any(|h|matches!(h.action,Action::Floating(k) if k==kind))};
+                    let visible=self.hits.iter().any(|h|matches!(h.action,Action::Floating(k) if k==kind));
                     if !visible || self.meeting_active() || self.battle_view.is_some() || self.loading() {
                         self.cancel_panel_move();
                     }
@@ -1249,10 +1191,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.cursor=next;
                 self.trial.pointer_moves+=1;
                 if self.hud.floating.motion(self.size,next) {self.dirty=true;return;}
-                if let Some(panel) = self.population_debug.as_mut() {
-                    let frame = pop_debug_ui::placement(&self.hud, self.size);
-                    panel.point_at(self.size, frame.local(next));
-                }
+                self.point_dashboard();
                 if self.meeting_active() {
                     let at=wwo_map_lab::negotiation_balance::meeting::logical(self.size,next);
                     self.meeting_mut().unwrap().motion(at); self.dirty=true; return;
@@ -1297,17 +1236,24 @@ impl ApplicationHandler<HostEvent> for Host {
             WindowEvent::MouseInput{state,button,..} if matches!(button,MouseButton::Left|MouseButton::Right)=>{
                 if self.hud.floating.moving() {
                     if button==MouseButton::Left && state==ElementState::Released {
-                        self.hud.floating.release(); self.panel_pointer_press=false; self.map_pointer_release=false; self.dirty=true;
+                        self.hud.floating.release(); self.hud.floating.pressed=None;
+                        self.panel_pointer_press=false; self.map_pointer_release=false; self.dirty=true;
                     }
                     return;
                 }
                 if button == MouseButton::Left {
                     if state == ElementState::Pressed {
+                        self.hud.floating.pressed=None;
                         self.battle_pointer_release=false;self.map_pointer_release=false;self.panel_pointer_press=false;
                     } else {
+                        let pressed=self.hud.floating.pressed.take();
                         let blocked=std::mem::take(&mut self.battle_pointer_release) | std::mem::take(&mut self.map_pointer_release);
                         let from_panel=std::mem::take(&mut self.panel_pointer_press);
                         if blocked || from_panel && !self.is_panel(self.cursor) {return;}
+                        // A release over another window must never activate that window's controls.
+                        if (from_panel || pressed.is_some()) && pressed!=self.floating_at(self.cursor).map(|hit|hit.0) {
+                            return;
+                        }
                     }
                 }
                 if self.meeting_active() {
@@ -1436,12 +1382,12 @@ impl ApplicationHandler<HostEvent> for Host {
                     if battle_view::battlefield_at(self.cursor, self.size) { view.zoom(steps); }
                     self.dirty = true; return;
                 }
-                if self.scroll_population_debug(self.cursor,steps) {return;}
-                if self.scroll_gameplay(self.cursor,steps) {return;}
                 if self.scroll_countries(self.cursor,steps) {return;}
                 if let Some((kind,_,_))=self.floating_at(self.cursor) {
                     use ui::floating::Kind;
                     match kind {
+                        Kind::Dashboard=>{self.scroll_population_debug(self.cursor,steps);}
+                        Kind::Desk(_) | Kind::Drawer | Kind::Event=>{self.scroll_gameplay(self.cursor,steps);}
                         Kind::Resources=>{self.scroll_resources(self.cursor,steps);}
                         Kind::Messages=>self.action(Action::Hud(HudCommand::MessageScroll(-(steps.signum() as i32)))),
                         Kind::International | Kind::Regional | Kind::Page(HudPage::Market | HudPage::Property | HudPage::Relations)=>
@@ -1454,9 +1400,13 @@ impl ApplicationHandler<HostEvent> for Host {
                     self.last_camera_input=Some(Instant::now());self.zoom(self.cursor,steps);
                 }
             }
-            WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.hud.market_search.is_some()=>self.type_market_search(&text),
-            WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.hud.transport_directory.is_some()=>self.type_transport_search(&text),
+            WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.hud.market_search.is_some()
+                && self.keyboard_window()==Some(self.hud.page_kind(self.state.session.as_ref()))=>self.type_market_search(&text),
+            WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.hud.transport_directory.is_some()
+                && self.keyboard_window()==Some(ui::floating::Kind::Page(HudPage::Travel))=>self.type_transport_search(&text),
             WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.country_directory.search_active=>self.type_country_search(&text),
+            WindowEvent::KeyboardInput {event, is_synthetic:true, ..}
+                if event.logical_key==Key::Named(NamedKey::Escape) => {}
             WindowEvent::KeyboardInput {event, ..} if self.battle_view.is_some() => {
                 self.dirty=true;
                 if matches!(event.logical_key, Key::Named(NamedKey::F5 | NamedKey::F10 | NamedKey::F12)) {

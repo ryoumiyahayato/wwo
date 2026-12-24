@@ -67,6 +67,22 @@ impl Desk {
     pub(crate) fn commerce_back(&self) -> Control {
         self.commerce.back()
     }
+
+    pub(crate) fn dismiss_commerce_detail(&mut self) -> bool {
+        match self.commerce_back() {
+            Control::Commerce(Order::Home) => self.commerce = State::default(),
+            Control::Commerce(Order::New) => {
+                self.commerce.draft = None;
+                self.commerce.destinations.clear();
+                self.commerce.page = 0;
+            }
+            Control::Commerce(Order::Page(_)) => {
+                if let Some(draft) = &mut self.commerce.draft { draft.destination.clear(); }
+            }
+            _ => return false,
+        }
+        true
+    }
 }
 
 impl State {

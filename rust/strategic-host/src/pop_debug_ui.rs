@@ -1916,7 +1916,11 @@ impl Placement {
 
 pub(crate) fn placement(hud: &crate::formal_ui::Hud, size: [u32; 2]) -> Placement {
     let base = bounds(size);
-    let rect = hud.floating.bounds(crate::ui::floating::Kind::Dashboard, size, base);
+    // Expose the upper title bars and a strip of the right-hand key and messages.
+    // Keep the report's cached local coordinates and content dimensions unchanged.
+    let [x,y,w,h]=base;
+    let anchor=[(x-54.).max(x.min(18.)),y+38.,w,h];
+    let rect = hud.floating.bounds(crate::ui::floating::Kind::Dashboard, size, anchor);
     Placement { rect, offset: [rect[0] - base[0], rect[1] - base[1]] }
 }
 
