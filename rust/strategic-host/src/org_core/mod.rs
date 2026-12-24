@@ -7,6 +7,7 @@ use crate::{
 };
 use std::{collections::BTreeMap, io};
 
+pub mod labor_law;
 mod charter;
 mod demands;
 pub mod ethos_bridge;

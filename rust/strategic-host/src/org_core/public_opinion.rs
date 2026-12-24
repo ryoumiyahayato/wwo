@@ -62,6 +62,7 @@ impl DistrictPress {
                 -domestic_delta.signum() * (reform + labor * if class <= 1 { 2 } else { 1 } + conservative) / 24
                     + customs_delta.signum() * (national - labor) / 24
             }
+            Bill::Labor(_) => (labor + reform - conservative) / 16,
             Bill::WarDebt(_) => (national - conservative - labor) / 16,
             Bill::Army(_) | Bill::Navy(_) => (national - reform - labor) / 16,
         }

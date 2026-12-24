@@ -71,6 +71,7 @@ impl FirmSummary {
                 | "service_fee"
                 | "lease_rent"
                 | "dividend"
+                | "insurance_contribution"
                 | "market_levy"
                 | "import_duty"
                 | "private_loan_interest"
@@ -164,6 +165,8 @@ pub(super) struct Carry {
     reserve_cash: ReserveCash,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     family_fees: BTreeMap<String, i64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    factory_bank_premiums: BTreeMap<String, i128>,
     // Compacted actual loan disbursement, principal return and discount receipts, by bank.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     ocean_bills: BTreeMap<String, [i128; 3]>,
@@ -344,6 +347,15 @@ impl Ledger {
             .map(|r| i128::from(r.amount)).sum::<i128>()
     }
 
+    // A bank which actually operates an acquired factory pays its premiums
+    // from the same operating account as wages. Reconcile its posted expense.
+    pub(crate) fn settled_factory_bank_premiums(&self, account: &str) -> i128 {
+        let carry=self.carry.as_ref().and_then(|c| c.factory_bank_premiums.get(account)).copied().unwrap_or_default();
+        carry + self.receipts_for_account(self.accounts.get_key_value(account).map(|(id,_)| id.as_str()))
+            .filter(|r| !r.incoming && r.kind=="insurance_contribution" && r.id.starts_with("mutual-premium:"))
+            .map(|r|i128::from(r.amount)).sum::<i128>()
+    }
+
     pub(crate) fn ocean_bill_receipts(&self, account: &str) -> [i128;3] {
         let mut sum = self.carry.as_ref().and_then(|c|c.ocean_bills.get(account)).copied().unwrap_or_default();
         for r in self.receipts_for_account(self.accounts.get_key_value(account).map(|(id,_)|id.as_str()))
@@ -469,6 +481,7 @@ impl Ledger {
             || c.fund_orders.iter().any(|id| !id.starts_with("organization_fund:")) {
             return Err(bad());
         }
+        if c.factory_bank_premiums.iter().any(|(id,n)| !self.is_corridor_bank(id) || *n <= 0 || *n > i128::from(MAX_AMOUNT)*i128::from(c.cutoff.max(1))) { return Err(bad()); }
         if c.family_fees.iter().any(|(id, n)| !self.is_corridor_bank(id) || !(1..=MAX_AMOUNT).contains(n)) {
             return Err(bad());
         }
@@ -625,6 +638,11 @@ impl Ledger {
                 let value = carry.family_fees.entry(r.to.to_string()).or_default();
                 *value = value.checked_add(r.amount).filter(|n| *n <= MAX_AMOUNT)
                     .ok_or_else(|| invalid("household exchange fees exceed denomination limit"))?;
+            }
+            if r.kind.as_ref()=="insurance_contribution" && r.id.starts_with("mutual-premium:")
+                && self.accounts[&*r.from].role=="commercial_bank" {
+                let sum=carry.factory_bank_premiums.entry(r.from.to_string()).or_default();
+                *sum=sum.checked_add(i128::from(r.amount)).ok_or_else(||invalid("保险累计缴费超限。"))?;
             }
             if r.id.starts_with("ocean-bill:") {
                 let leg = match r.kind.as_ref() {

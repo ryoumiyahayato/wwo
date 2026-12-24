@@ -785,6 +785,12 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(in crate::formal_bootstrap) fn registered_site_owner(&self, org:&Organization, person:&str)->bool {
+        let subscription=format!("partnership:{}",org.id);
+        org.officer.as_ref().is_some_and(|o|o.person==person && o.role==OrganizationRole::Owner)
+            && self.ledger.payment_minute(&subscription).is_none() && self.ledger.partnership(&subscription).is_none()
+    }
+
     fn organization_role(&self, org: &Organization, person: &str) -> Option<OrganizationRole> {
         self.population.unit_for_person(person)?;
         if let Some(chapter) = self.civic_chapter(&org.id) {

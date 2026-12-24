@@ -233,6 +233,8 @@ pub(crate) struct LocalMarket {
     pub(crate) civic_health: crate::formal_population::sanitation::CivicHealth,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) town_works: BTreeMap<crate::administrative::AdminId, super::civic_upkeep::TownWorks>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) farm_fields: BTreeMap<crate::administrative::AdminId, super::ag_modernization::Field>,
     // Derived once at restoration or the market unit's 28-day review. The
     // existing daily health close reads one total; it never walks all works.
     #[serde(skip)]
@@ -336,6 +338,9 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
+    pub(crate) fn factory_payroll_since(&self, since: i64, starts: &BTreeMap<String,i64>) -> BTreeMap<String,[i128;5]> {
+        self.background_wages.factory_payroll_since(since, starts)
+    }
     pub(crate) fn paid_class_work_since(&self, since: i64) -> [i128; 5] {
         self.background_wages.paid_class_work_since(since)
     }
@@ -851,7 +856,7 @@ impl MacroEconomy {
                     private_exports: BTreeMap::new(),
                     cargo_losses: BTreeMap::new(),
                     civic_upkeep: BTreeMap::new(),
-            civic_health: Default::default(), town_works: Default::default(), town_service: None,
+            civic_health: Default::default(), town_works: Default::default(), farm_fields: Default::default(), town_service: None,
                     history: history::TradeHistory::new(&self.inputs),
                     relief_food: BTreeMap::new(),
                     seasonal: Default::default(), opening_float_share: None,
@@ -1021,6 +1026,11 @@ impl MacroEconomy {
         for (id, node) in &mut local {
             node.background_wages.restore(ledger, id, minute)?;
             let as_of = minute / MINUTES_PER_DAY;
+            for (district, field) in &node.farm_fields {
+                if !crate::administrative::registered_district_ids()?.contains(district) || !field.valid(as_of) {
+                    return Err(invalid("invalid agricultural improvement"));
+                }
+            }
             let mut restored = None;
             for work in node.town_works.values() {
                 if !work.valid(as_of) { return Err(invalid("invalid municipal work")); }
@@ -2967,7 +2977,7 @@ mod migration_cash_tests {
             private_exports: BTreeMap::new(),
             cargo_losses: BTreeMap::new(),
             civic_upkeep: BTreeMap::new(),
-            civic_health: Default::default(), town_works: Default::default(), town_service: None,
+            civic_health: Default::default(), town_works: Default::default(), farm_fields: Default::default(), town_service: None,
             history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(),
             seasonal: Default::default(), opening_float_share: None,

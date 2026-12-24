@@ -458,6 +458,12 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(in crate::formal_bootstrap) fn report_arms_detention(&mut self, id:u64, at:&str, buyer:&str, seller:&str, minute:i64) {
+        self.transmit(Military, Brief, Attribution { source:format!("world_major:arms_detention:{id}"),
+            locations:vec![at.into()],orgs:vec![buyer.into(),seller.into()],..Default::default()
+        },"军需货轮受扣".into(),"到站军需货物已扣留，原订军库未获交付。".into(),minute);
+    }
+
     pub(in crate::formal_bootstrap) fn report_rail_grant(&mut self,host:&str,foreign:&str,edge:&str,label:&str,note:&str,minute:i64){
         self.transmit(Economy,Brief,Attribution{
             source:format!("world_major:rail_grant:{edge}:{label}:{minute}"),
@@ -785,6 +791,15 @@ impl InitialWorld {
             format!("{name}{action}"),
             body,
         );
+    }
+
+    pub(in crate::formal_bootstrap) fn report_career_change(&mut self, person:&str, serial:u64,
+        code:&str, title:&str, detail:&str){
+        let minute=self.clock.snapshot().total_minutes;
+        self.transmit(Society, Brief, Attribution {
+            source:format!("world_major:career:{person}:{code}:{serial}"), actors:vec![person.to_owned()],
+            ..Default::default()
+        }, title.to_owned(), detail.to_owned(), minute);
     }
 
     pub(in crate::formal_bootstrap) fn report_campaign(

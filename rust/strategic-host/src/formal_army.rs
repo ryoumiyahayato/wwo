@@ -34,6 +34,8 @@ mod player_service;
 pub use player_service::{ArmyDirective, ArmyPosture, SupplyPriority, ArmyBargain, ArmyMandate, Desertion};
 #[path = "formal_army/composition.rs"]
 mod composition;
+#[path = "formal_army/arms_trade.rs"]
+mod arms_trade;
 #[path = "formal_army/ordnance.rs"]
 mod ordnance;
 #[path = "formal_army/rearm.rs"]
@@ -132,6 +134,8 @@ pub(super) struct ArmyBook {
     local_arsenals: BTreeMap<String, BTreeMap<AdminId, rearm::Arsenal>>,
     #[serde(default)]
     depots: BTreeMap<String, BTreeMap<String, i64>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    arms_contracts: BTreeMap<u64, arms_trade::Consignment>,
     #[serde(default, skip_serializing_if = "battlefield_salvage::SalvageBook::is_empty")]
     salvage: battlefield_salvage::SalvageBook,
     pub(super) pending: VecDeque<String>,
@@ -966,6 +970,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_armies(&self) -> io::Result<()> {
+        self.validate_arms_contracts()?;
         self.validate_war_state()?;
         self.validate_occupation_ledger()?;
         self.validate_troop_transits()?;

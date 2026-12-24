@@ -48,6 +48,8 @@ mod industry;
 pub(crate) mod asset_depreciation;
 #[path = "formal_ai/civic_upkeep.rs"]
 mod civic_upkeep;
+#[path = "formal_ai/agriculture.rs"]
+mod agriculture;
 #[path = "formal_ai/government.rs"]
 mod government;
 #[path = "formal_ai/enterprise_lifecycle.rs"]
@@ -247,6 +249,7 @@ impl InitialWorld {
                 if self.diplomatic_actor(owner) && !self.player_directs(owner) && reviewed.insert(owner.clone()) {
                     let districts = controlled.get(owner).map(Vec::as_slice).unwrap_or_default();
                     self.review_government(owner, area, districts)?;
+                    self.review_foreign_arms(owner)?;
                     self.review_autonomous_minerals(owner, districts)?;
                     if !self.fiscal_standing(owner).is_some_and(|s| s.under_pressure)
                         && self.discretionary_cash(owner) > 0

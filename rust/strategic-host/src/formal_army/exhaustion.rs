@@ -34,6 +34,26 @@ pub(super) struct WarBook {
     last_day: Option<i64>,
 }
 impl InitialWorld {
+    /// Personal military roll and government demographic stock refer to the
+    /// same wounded officer. No anonymous cohort is credited on release.
+    pub(in crate::formal_bootstrap) fn release_wounded_commander(&mut self,id:&str)->io::Result<()> {
+        let army=self.armies.units.get(id).ok_or_else(||invalid("所部不在册"))?;
+        let government=army.government.clone();
+        let wounded=army.condition.wounded.checked_sub(1).ok_or_else(||invalid("伤兵名册不符"))?;
+        let retired=army.ordnance.demobilized.checked_add(1).ok_or_else(||invalid("退役人数超限"))?;
+        let total=self.armies.war.countries.get(&government).map_or(0,|s|s.demobilized)
+            .checked_add(1).ok_or_else(||invalid("退役总数超限"))?;
+        let army=self.armies.units.get_mut(id).unwrap();
+        army.condition.wounded=wounded;
+        army.ordnance.demobilized=retired;
+        if army.strength==0 && wounded==0{
+            army.ordnance.close_field_issue(); army.ordnance.peacetime=true;
+            self.armies.pending.retain(|key|key!=id);
+        }
+        self.armies.war.countries.entry(government).or_default().demobilized=total;
+        self.administrative_market_book=None;
+        Ok(())
+    }
     pub fn demobilize_player_army(&mut self, id: &str, proportion_bp: u16) -> io::Result<u64> {
         let owner = self.armies().get(id).map(|army| army.government.clone())
             .ok_or_else(|| invalid("军团已不存在"))?;

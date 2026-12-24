@@ -569,6 +569,7 @@ impl InitialWorld {
     }
 
     pub(super) fn hold_restricted_freight(&mut self, policy: &TradePolicy) -> io::Result<()> {
+        self.hold_restricted_arms(policy)?;
         for (&reservation, &id) in &self.freight.moving {
             let lot = &self.freight.lots[&id];
             let dispatch = lot.dispatches.last().expect("dispatched freight lot");
@@ -592,6 +593,7 @@ impl InitialWorld {
     pub(crate) fn settle_freight(&mut self) -> io::Result<()> {
         if !self.freight.army_orders.is_empty() { self.settle_army_allocations()?; }
         if !self.freight.depot_lots.is_empty() { self.settle_depot_freight()?; }
+        self.settle_foreign_arms()?;
         self.settle_troop_transits()?;
         let policy = std::cell::OnceCell::new();
         // At midnight the market has posted the day's receipts. Give arrived
@@ -894,7 +896,7 @@ impl InitialWorld {
     }
 
     pub(crate) fn freight_reservation_ids(&self) -> impl Iterator<Item = u64> + '_ {
-        self.freight.moving.keys().copied().chain(self.troop_reservation_ids())
+        self.freight.moving.keys().copied().chain(self.troop_reservation_ids()).chain(self.arms_reservation_ids())
             .chain(self.freight.depot_lots.values().filter_map(|lot| match lot.state {
                 FreightState::InTransit { reservation_id, .. } => Some(reservation_id),
                 _ => None,

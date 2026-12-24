@@ -8,6 +8,15 @@ use crate::{formal_enterprise::EnterpriseEquity, formal_population::CohortSex};
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct EstateBook {
+    // An adopted domestic duty applies only to future private estates.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    duties_bp: BTreeMap<String,u16>,
+    // Single original certificate only. The live company register, or its
+    // liquidation, takes precedence. Late earnings follow the same estate title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) certificate: Option<(String,String,u16)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) certificate_day: Option<u32>,
     children: BTreeMap<String, BTreeMap<String, CohortSex>>,
     titles: BTreeMap<String, Title>,
 }
@@ -24,13 +33,22 @@ pub(super) struct Title {
     // Repeated late receipts (unpaid wages, refunds, bonds, deposits) must
     // not collide with an earlier payout, even within the same minute.
     sequence: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    duty: Option<EstateDuty>,
     // Maximum estate cash still available to service inherited debt. The
     // treasury never guarantees an insolvent resident out of public funds.
     debt_limit: i64,
 }
 
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EstateDuty {
+    government:String, bp:u16, // Frozen statute and net cash assessment at death.
+    taxable:i64, paid:i64,
+}
+
 impl EstateBook {
-    pub(super) fn is_empty(&self) -> bool { self.children.is_empty() && self.titles.is_empty() }
+    pub(super) fn is_empty(&self) -> bool { self.children.is_empty() && self.titles.is_empty() && self.duties_bp.is_empty() && self.certificate.is_none() && self.certificate_day.is_none() }
     pub(super) fn settled(&self, id: &str) -> bool { self.titles.contains_key(id) }
 
     fn resolve<'a>(&'a self, mut id: &'a str, stock: bool) -> &'a str {
@@ -88,6 +106,40 @@ impl EstateBook {
 }
 
 impl InitialWorld {
+    /// No universal tax is inferred from the ordinary domestic or customs rate.
+    /// A legislature must actually adopt it; old saves have no statutory duty.
+    pub fn propose_estate_duty(&mut self, government:&str,bp:u16)->io::Result<()>{
+        self.ensure_no_incomplete_day()?;
+        if !self.player_directs(government) || !self.diplomatic_actor(government) || bp>9_999 {
+            return Err(invalid("无权议定该项遗产税"));
+        }
+        let prior=self.estates.duties_bp.get(government).copied().unwrap_or(0);
+        if prior==bp{return Ok(())}
+        self.review_budget_bill(government,crate::org_core::parliament::Bill::Rates{
+            domestic_delta:i32::from(bp)-i32::from(prior),customs_delta:0})?;
+        if bp==0 {self.estates.duties_bp.remove(government);}else{self.estates.duties_bp.insert(government.to_owned(),bp);}
+        Ok(())
+    }
+
+    /// A completed factory parcel remains a single going-concern asset. An
+    /// heir receives the predecessor's actual beneficial interest, not a
+    /// duplicate physical site, nor a manager's or tenant's house by inference.
+    pub fn inherited_industrial_property_bp(&self,project:&str,person:&str)->Option<u16>{
+        use super::ConstructionPhase;
+        let r=self.construction_records().find(|r|r.project.id==project && r.phase()==ConstructionPhase::Completed)?;
+        let commissioned=r.economy.as_ref().map(|e|e.plant.organization());
+        let (mut issuer, mut registered)=(r.project.organization.as_str(),false);
+        if let Some(site)=commissioned.as_deref(){
+            let operator=self.private_credit().active_operator(site)?;
+            if operator!=site || self.enterprise_equity(site).is_some(){issuer=operator; registered=true;}
+        }
+        let owner=if registered{issuer}else{self.private_credit().active_operator(issuer)?};
+        let org=self.organization(owner)?;
+        if let Some(eq)=self.enterprise_equity(owner){return eq.shares.get(person).copied();}
+        let p=org.principal()?;
+        (self.registered_site_owner(org,p) && self.estate_owner(p)==person).then_some(10_000)
+    }
+
     /// Scenario / named-birth registration only. The anonymous census and
     /// people sharing a residence supply neither parentage nor assumed sex.
     pub fn register_estate_child(&mut self, parent: &str, child: &str, sex: CohortSex) -> io::Result<()> {
@@ -168,7 +220,17 @@ impl InitialWorld {
             }
             None => self.estate_government(person)?,
         };
-        Ok(Title { minute, recipient, public: named.is_none(),
+        let duty=if named.is_some() && !self.estates.duties_bp.is_empty() {
+            self.estate_government(person).ok().and_then(|government|{
+                let bp=*self.estates.duties_bp.get(&government)?;
+                let unpaid:i128=self.private_credit().loans().filter(|l|l.personal.is_some() && !l.closed && l.order.borrower==person)
+                    .map(|l|i128::from(l.remaining_principal)+i128::from(l.accrued_interest)).sum();
+                let taxable=(i128::from(self.ledger.default_account(person)?.available)-unpaid).max(0) as i64;
+                let paid=(i128::from(taxable)*i128::from(bp)/10_000) as i64;
+                (paid>0).then_some(EstateDuty{government,bp,taxable,paid})
+            })
+        }else{None};
+        Ok(Title { minute, recipient, duty, public: named.is_none(),
             nominated: child.is_none() && named.is_some(), sequence: 0, debt_limit: 0 })
     }
 
@@ -177,6 +239,7 @@ impl InitialWorld {
         if title.public {
             self.ledger.treasury_account(&title.recipient)?;
         }
+        if let Some(d)=&title.duty { self.ledger.treasury_account(&d.government)?; }
         self.estates.titles.insert(person.to_owned(), title);
         self.pay_estate(person, minute)?;
         let target = self.estates.stock_custodian(person).to_owned();
@@ -193,6 +256,9 @@ impl InitialWorld {
         for equity in self.enterprises.equity.values_mut() {
             self.estates.vest_shares(equity, minute)?;
         }
+        if person==self.player {
+            self.report_career_change(person,minute as u64,"estate","遗产交割","本地遗产依有效权属移交，账房已结清可付现款。");
+        }
         Ok(())
     }
 
@@ -207,10 +273,19 @@ impl InitialWorld {
             .ok_or_else(|| invalid("estate recipient account missing"))?.account_id.to_owned();
         let n = self.estates.titles[person].sequence.checked_add(1)
             .ok_or_else(|| invalid("estate voucher sequence exhausted"))?;
-        self.ledger.transfer(&format!("inheritance:{person}:{n}"), &from, &to, amount, minute, "inheritance", person)?;
+        let distribution=format!("inheritance:{person}:{n}");
+        let net=if let Some(d)=self.estates.titles[person].duty.as_ref().filter(|_|n==1){
+            let treasury=self.ledger.default_account(&d.government).ok_or_else(||invalid("遗产税收款国库缺失"))?.account_id.to_owned();
+            let net=amount.checked_sub(d.paid).filter(|x|*x>0).ok_or_else(||invalid("遗产税额超过个人净现款"))?;
+            let levy=format!("estate-duty:{person}");
+            let legs=[crate::formal_ledger::PaymentLeg{id:&distribution,from:&from,to:&to,amount:net,kind:"inheritance",reference:person},
+                crate::formal_ledger::PaymentLeg{id:&levy,from:&from,to:&treasury,amount:d.paid,kind:"market_levy",reference:person}];
+            self.ledger.batch_payment(&format!("estate-close:{person}"),&legs,minute,&BTreeMap::new())?;
+            net
+        }else{self.ledger.transfer(&distribution,&from,&to,amount,minute,"inheritance",person)?;amount};
         let title = self.estates.titles.get_mut(person).unwrap();
         title.sequence = n;
-        title.debt_limit = title.debt_limit.saturating_add(amount).min(MAX_AMOUNT);
+        title.debt_limit = title.debt_limit.saturating_add(net).min(MAX_AMOUNT);
         Ok(())
     }
 
@@ -285,6 +360,15 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_estates(&self) -> io::Result<()> {
+        if self.estates.duties_bp.iter().any(|(id,bp)| self.political_organization(id).is_none() || !(1..=9999).contains(bp)){
+            return Err(invalid("invalid estate duty statute"));
+        }
+        if self.estates.certificate.as_ref().is_some_and(|(original,org,shares)|{
+            self.person(original).is_none() || self.organization(org).is_none() || !(1..=10_000).contains(shares)
+                || self.character_engine.starter_equity_org.is_some()
+        }) || self.estates.certificate_day.is_some_and(|d|self.estates.certificate.is_none() || i64::from(d)>self.clock.current_day()){
+            return Err(invalid("invalid inherited opening certificate"));
+        }
         let mut sexes = BTreeMap::new();
         for (parent, row) in &self.estates.children {
             for (child, &sex) in row {
@@ -310,6 +394,17 @@ impl InitialWorld {
                     } else { child != Some(t.recipient.as_str()) }
                 } {
                 return Err(invalid("estate title differs from recorded death or successor"));
+            }
+            if let Some(d)=&t.duty{
+                let from=self.ledger.default_account(old);
+                let to=self.ledger.default_account(&d.government);
+                if t.public || t.sequence==0 || !(1..=9999).contains(&d.bp) || !(1..=MAX_AMOUNT).contains(&d.taxable)
+                    || d.paid<=0 || i128::from(d.paid)!=i128::from(d.taxable)*i128::from(d.bp)/10_000
+                    || self.political_organization(&d.government).is_none()
+                    || from.zip(to).is_none_or(|(a,b)|!self.ledger.before_window(t.minute)
+                        && !self.ledger.has_payment(&format!("estate-duty:{old}"),a.account_id,b.account_id,d.paid,"market_levy",old)){
+                    return Err(invalid("invalid estate duty receipt"));
+                }
             }
             self.verify_estate_payments(old, t)?;
         }

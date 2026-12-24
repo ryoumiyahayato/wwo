@@ -10,6 +10,7 @@ struct Workplaces {
     sites: BTreeSet<String>,
     mines: BTreeSet<String>,
     has_pit: bool,
+    unsafe_watch: bool,
 }
 
 pub(super) struct LaborReading {
@@ -17,6 +18,7 @@ pub(super) struct LaborReading {
     pub wage: Option<i64>,
     pub ration: Option<i64>,
     pub radical_bp: u16,
+    pub unsafe_watch: bool,
 }
 
 impl LaborReading {
@@ -50,7 +52,11 @@ impl InitialWorld {
         if union_at.is_empty() { return BTreeMap::new(); }
         let mut works: BTreeMap<_, _> = union_at.keys().map(|&d| (d, Workplaces::default())).collect();
         for (p, _) in self.industrial_plants() {
-            if let Some(w) = works.get_mut(&p.district_id) { w.sites.insert(p.site()); }
+            if let Some(w) = works.get_mut(&p.district_id) {
+                w.sites.insert(p.site());
+                w.unsafe_watch |= self.enterprises.insurance.sites.get(&p.firm())
+                    .is_some_and(|r| r.day==self.clock.current_day() && r.long_watch && r.absent_next>0);
+            }
         }
         let mut mine_origins = BTreeMap::<(&str, &str), Option<AdminId>>::new();
         for (id, good, pit) in self.minerals().iter() {
@@ -78,7 +84,7 @@ impl InitialWorld {
             });
             let axis = SocialTraitAxis::Radicalization;
             let radical_bp = self.district_ethos_profile(d).map_or(5000, |p| p.axis(axis).get());
-            Some((d, LaborReading { union_id: union_at[&d].into(), wage, ration, radical_bp }))
+            Some((d, LaborReading { union_id: union_at[&d].into(), wage, ration, radical_bp, unsafe_watch:w.unsafe_watch }))
         }).collect()
     }
 }

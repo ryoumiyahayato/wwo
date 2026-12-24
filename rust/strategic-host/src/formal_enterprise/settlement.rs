@@ -192,6 +192,10 @@ impl InitialWorld {
             .chain(self.enterprises.workshops.values().map(|workshop| &workshop.plant))
             .chain(self.enterprises.construction.registered_plants()) {
             if !labor.contains_key(&plant.labor_pool) { labor.insert(plant.labor_pool.clone(), (0, 0, 0)); }
+            if let (Some(absence),Some(pool)) = (self.enterprises.insurance.sites.get(&plant.firm())
+                .filter(|s|s.day + 1 == day), labor.get_mut(&plant.labor_pool)) {
+                pool.0=pool.0.saturating_sub(absence.absent_next).max(0);
+            }
             let recruiting = private_distribution::hiring_bid(previous_stops.get(&plant.firm()), day)
                 && !public.contains(&plant.account()) && !self.enterprises.stopped.contains(&plant.firm());
             shifts.push((plant, recruiting));
@@ -287,7 +291,14 @@ impl InitialWorld {
                 .expect("registered industrial catchment");
             let (adults, unclassified, recruitable) = labor.get_mut(plant.labor_pool.as_str())
                 .expect("registered industrial labor pool");
-            let documented = (*unclassified).min(i64::from(plant.crew_from_unclassified));
+            let government = self.administrative_state.get(plant.district_id)
+                .and_then(|d| d.controlling_government_org_id.as_deref());
+            let act = government.and_then(|g| self.enterprises.insurance.acts.get(g))
+                .map(|r| r.act).unwrap_or_default();
+            // An age-undocumented crew entry cannot serve as proof of adulthood.
+            let documented = if act.certified_adults_only { 0 } else {
+                (*unclassified).min(i64::from(plant.crew_from_unclassified)) };
+
             let inputs = local.get_mut(&center).expect("industrial market");
             let alternative = self.macro_economy.shift_recipe(plant, &center, Some(&inputs.resources));
             let plant = alternative.as_ref().unwrap_or(plant);
@@ -315,10 +326,13 @@ impl InitialWorld {
             let eligible = certified.entry(plant.labor_pool.clone()).or_default();
             let skilled_slots=plant.method.as_ref().map_or(0,|m|m.labor.iter()
                 .filter(|l|l.occupation_id=="skilled_worker").map(|l|i64::from(l.workers)).sum::<i64>()).clamp(0,crew);
+            let watches=act.watches(shift_hours);
+            let roster_crew=crew * watches;
+            let skilled_slots=skilled_slots * watches;
             let classified=*adults+documented;
-            let regular=if skilled_slots==0 { classified/crew } else {
-                let offered=(classified+(*eligible).min(*recruitable))/crew;
-                if crew>skilled_slots {offered.min(classified/(crew-skilled_slots))}else{offered}
+            let regular=if skilled_slots==0 { classified/roster_crew } else {
+                let offered=(classified+(*eligible).min(*recruitable))/roster_crew;
+                if roster_crew>skilled_slots {offered.min(classified/(roster_crew-skilled_slots))}else{offered}
             }.min(hours_limit);
             let private = !public.contains(&plant.account()) && !self.finance.auctions.state_owned(&firm);
             let base_bp = crisis.wage_bp(plant.district_id);
@@ -337,7 +351,7 @@ impl InitialWorld {
             } else { base_bp };
             // The premium competes for the same pool and market hours.
             let labor_batches = if wage_bp > base_bp {
-                ((*adults + documented + *recruitable) / crew).min(hours_limit)
+                ((*adults + documented + *recruitable) / roster_crew).min(hours_limit)
             } else { regular };
             // Review private retained earnings before the scheduling decision.
             // A missed shift is not a cancellation of prior sales. Exclude
@@ -381,7 +395,7 @@ impl InitialWorld {
                 shift.limit(0, StopReason::Strike);
             }
             if let Some(s) = union_shift.filter(|s| s.striking > 0) {
-                shift.limit(s.batch_limit(crew as u64).unwrap_or(0).min(i64::MAX as u64) as i64, StopReason::Strike);
+                shift.limit(s.batch_limit(roster_crew as u64).unwrap_or(0).min(i64::MAX as u64) as i64, StopReason::Strike);
             }
             if stopped { shift.batches = shift.batches.min(1); }
             let mut costs = Vec::new();
@@ -485,6 +499,13 @@ impl InitialWorld {
                 if assigned >= 40 {
                     service.push((center.clone(), operating_firm.to_owned(), firm.clone(), assigned));
                 }
+                let injured = self.enterprises.insurance.sites.entry(firm.clone()).or_default()
+                    .record(day, assigned, shift_hours, act);
+                if let Some(g) = government.filter(|_| act.accident_cover && injured > 0) {
+                    let f=self.enterprises.insurance.funds.entry(center.clone()).or_default().entry(g.into()).or_default();
+                    f.injured=f.injured.checked_add(injured).ok_or_else(|| crate::formal_save::invalid("工伤登记数超限。"))?;
+                }
+                let assigned = completed * roster_crew;
                 let classified = assigned.min(*adults);
                 let registered = (assigned - classified).min(documented);
                 *remaining -= worked;

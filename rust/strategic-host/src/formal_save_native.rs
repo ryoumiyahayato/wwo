@@ -659,6 +659,7 @@ impl WorldBootstrap {
         world.restore_finance_mode(saved.finance, compact_diplomacy)?;
         // Validate the reservation union after restoring any bullion in transit.
         world.validate_travel()?;
+        world.validate_career_visits()?;
         world.validate_equipment_books()?;
         world.validate_private_credit()?;
         let factory_sites = world.factory_roster().into_iter()

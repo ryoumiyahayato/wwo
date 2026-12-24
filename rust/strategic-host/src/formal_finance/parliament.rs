@@ -52,6 +52,7 @@ impl InitialWorld {
                         let weight = [2, 1, 2, -1, 1][class];
                         -(domestic_delta / 4 + weight * customs_delta / 4).clamp(-2_000, 3_000)
                     }
+                    Bill::Labor(_) => match class { 0 => 900 + radical / 12, 3 => -900, _ => 0 },
                     Bill::WarDebt(_) => (mobilization - saving) / 3,
                     Bill::Army(_) | Bill::Navy(_) => (mobilization - 5_000) / 2,
                 };

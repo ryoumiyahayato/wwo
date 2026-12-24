@@ -335,7 +335,15 @@ impl InitialWorld {
         book.deputy = Some(deputy);
         book.last_office = office;
         self.character_engine.career = Default::default();
-        self.character_engine.starter_equity_org = None;
+        self.character_engine.commission = None;
+        self.character_engine.field_career = None;
+        if let Some(org)=self.character_engine.starter_equity_org.take(){
+            let stake=self.character_engine.starter_equity_share_bps;
+            if self.character_engine.starter==Some(crate::formal_character::StarterItem::Equity) && stake>0 && !self.enterprises.equity.contains_key(&org) {
+                self.estates.certificate=Some((self.player.clone(),org,stake));
+                self.estates.certificate_day=Some(self.clock.current_day() as u32);
+            }
+        }
         self.character_engine.starter_equity_share_bps = 0;
         self.player = next;
         self.player_origin = Arc::new(origin);
