@@ -38,16 +38,20 @@ use crate::formal_bootstrap::market_party::OrgId;
 
 const CIVIC_FUND_ROLE: &str = "organization_fund";
 
-fn payment_batch_limit(id: &str) -> usize {
+fn payment_batch_limit(id: &str, account_count: usize) -> usize {
     // Each beneficiary owns at least one of the estate's 10,000 basis points.
     if id.starts_with("estate_equity:") { 10_000 }
     // A day's funded coupons must commit together, regardless of loan count.
     else if id.starts_with("private_credit:service:") { usize::MAX }
+    // The market's close has one debit source and one leg per distinct
+    // treasury or military fund; its maximum is derived from actual accounts.
+    else if id.starts_with("domestic-levy-close:") { account_count.saturating_sub(1) }
     else { 512 }
 }
 
 fn valid_batch_kind(id: &str, kind: &str) -> bool {
     if id.starts_with("arrival-duty:") { kind == "import_duty" }
+    else if id.starts_with("domestic-levy-close:") { kind == "market_levy" }
     else if id.starts_with("estate_equity:") { kind == "estate_equity_return" }
     else if id.starts_with("private_credit:service:estate:") {
         matches!(kind, "loan_repayment" | "private_loan_interest" | "goods" | "wage" | "market_levy")
@@ -1175,7 +1179,7 @@ impl Ledger {
     ) -> io::Result<()> {
         let regional = self.regional.as_ref().ok_or_else(|| invalid("regional ledger support is unavailable"))?;
         if id.is_empty() || self.carry.as_ref().is_some_and(|c| minute < c.cutoff)
-            || self.retired_order(id) || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id)
+            || self.retired_order(id) || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id, self.accounts.len())
             || legs.iter().any(|leg| !valid_batch_kind(id, leg.kind))
             || (legs.is_empty() && !releases.is_empty()) || !(self.last_minute..=MAX_AMOUNT).contains(&minute)
         {
@@ -1396,7 +1400,7 @@ impl Ledger {
             }).collect::<io::Result<Vec<_>>>()?;
             let releases = map(field(row, "releases")?)?;
             let minute = amount(field(row, "minute")?)?;
-            if row.len() != 3 || ids.len() > payment_batch_limit(id) || ids.is_empty() && !releases.is_empty() {
+            if row.len() != 3 || ids.len() > payment_batch_limit(id, ledger.accounts.len()) || ids.is_empty() && !releases.is_empty() {
                 return Err(invalid("invalid ledger batch fields"));
             }
             for release in releases {

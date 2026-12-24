@@ -656,6 +656,9 @@ impl InitialWorld {
         checkpoint()?;
         let arsenal_offers=self.arsenal_shift_offers();
         phase!("finish_resident_settlement", self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger))?;
+        // The market posted retail and input-sale money under the current
+        // authority. Scheduled territorial orders below cannot reassign it.
+        phase!("accrue_domestic_sales_tax", self.accrue_domestic_sales_tax(minute))?;
         phase!("receive_arsenal_batches", self.receive_arsenal_batches(boundary.current_day(),boundary.snapshot().total_minutes,arsenal_offers))?;
         mark("residents");
         checkpoint()?;

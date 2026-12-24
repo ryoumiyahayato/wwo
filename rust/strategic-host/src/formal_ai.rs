@@ -230,6 +230,9 @@ impl InitialWorld {
     pub(super) fn review_ai_economy_day(&mut self) -> io::Result<()> {
         let calendar = Arc::clone(&self.ai_calendar);
         let day = self.clock.current_day();
+        // Existing spot reorders have closed. Protect only collected cash
+        // after paying senior wages, before the staggered reviews spend it.
+        self.fund_domestic_sales_tax(self.clock.snapshot().total_minutes)?;
         let batch = &calendar.days[((day - 1) % PERIOD as i64) as usize];
         if batch.taxes.iter().any(|unit| !calendar.jurisdictions[unit].districts.is_empty()) {
             self.refresh_administrative_markets();

@@ -5,8 +5,11 @@ use crate::{
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::MAX_AMOUNT,
     formal_work::Job,
-    org_core::{ Alignment, DemandKind, Outcome, Owner, Payment, Showdown, Side},
+    org_core::{ Alignment, DemandKind, Outcome, Owner, Showdown, Side},
 };
+
+#[cfg(test)]
+use crate::org_core::Payment;
 
 const SOLDIERS: usize = 1;
 
@@ -79,21 +82,10 @@ impl InitialWorld {
         self.ledger.open_org_account(unit, false)
     }
 
-    /// Route an existing assessment, never levy a second tax. Each eligible
-    /// district receives one slice at most; multiple commands in a district
-    /// split its slice by enrolled strength. All rounding remains central.
-    pub(in crate::formal_bootstrap) fn remit_garrison_levy(
-        &mut self,
-        market: &str,
-        districts: &[AdminId],
-        government: &str,
-        day: i64,
-        amount: i64,
-    ) -> io::Result<()> {
-        let treasury = self.ledger.treasury_account(government)?;
-        if amount == 0 {
-            return Ok(());
-        }
+    /// Locate the participating garrisons once, preserving the existing
+    /// municipal share and force-strength split. No army is created here.
+    fn levy_garrisons(&self, districts: &[AdminId], government: &str)
+        -> io::Result<(usize, BTreeMap<AdminId, Vec<(OrgId, u64)>>)> {
         let controlled: BTreeSet<_> = districts
             .iter()
             .copied()
@@ -105,6 +97,7 @@ impl InitialWorld {
             })
             .collect();
         let mut garrisons: BTreeMap<AdminId, Vec<(OrgId, u64)>> = BTreeMap::new();
+        if controlled.is_empty() { return Ok((1, garrisons)); }
         for (id, army) in self.armies() {
             if army.government != government
                 || army.strength == 0
@@ -132,7 +125,68 @@ impl InitialWorld {
                     .push((army.organization.clone(), army.strength));
             }
         }
-        let slice = amount / controlled.len().max(1) as i64;
+        Ok((controlled.len().max(1), garrisons))
+    }
+
+    /// Preflight the existing division of a funded levy without crediting an
+    /// intermediate account. The market close atomically posts the retained
+    /// military shares and the treasury's remainder from the same cash hold.
+    pub(in crate::formal_bootstrap) fn split_funded_garrison_levy(
+        &mut self,
+        districts: &[AdminId],
+        government: &str,
+        amount: i64,
+        recipients: &mut BTreeMap<String, i64>,
+    ) -> io::Result<()> {
+        let treasury = self.ledger.treasury_account(government)?;
+        let (controlled, garrisons) = self.levy_garrisons(districts, government)?;
+        let slice = amount / controlled as i64;
+        let mut central = amount;
+        for units in garrisons.values() {
+            let total = units.iter().map(|(_, n)| i128::from(*n)).sum::<i128>();
+            for (unit, strength) in units {
+                let due = (i128::from(slice) * i128::from(*strength) / total) as i64;
+                if due == 0 { continue; }
+                // Remit under the current registry, but only from garrisons of
+                // the government already owed this tax. An inactive superior
+                // cannot redirect the claimant's money to a different one.
+                let row = self.org_registry.live(unit)?;
+                let Owner::Parent { org, control } = row.owner() else { continue; };
+                if org.as_str() != government { continue; }
+                let retain = due - (i128::from(due) * i128::from(control.get()) / 100) as i64;
+                if retain == 0 { continue; }
+                let account = self.military_account(unit)?;
+                let planned = recipients.get(&account).copied().unwrap_or(0);
+                let room = self.ledger.room_for_receipt(&account).unwrap_or(0);
+                let paid = retain.min((room - planned).max(0));
+                if paid > 0 {
+                    *recipients.entry(account).or_default() += paid;
+                    central -= paid;
+                }
+            }
+        }
+        if central > 0 { *recipients.entry(treasury).or_default() += central; }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    /// Route an existing assessment, never levy a second tax. Each eligible
+    /// district receives one slice at most; multiple commands in a district
+    /// split its slice by enrolled strength. All rounding remains central.
+    pub(in crate::formal_bootstrap) fn remit_garrison_levy(
+        &mut self,
+        market: &str,
+        districts: &[AdminId],
+        government: &str,
+        day: i64,
+        amount: i64,
+    ) -> io::Result<()> {
+        let treasury = self.ledger.treasury_account(government)?;
+        if amount == 0 {
+            return Ok(());
+        }
+        let (controlled, garrisons) = self.levy_garrisons(districts, government)?;
+        let slice = amount / controlled as i64;
         let mut central = amount;
         for units in garrisons.values() {
             let total = units.iter().map(|(_, n)| i128::from(*n)).sum::<i128>();
