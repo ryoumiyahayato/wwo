@@ -47,6 +47,34 @@ pub(super) fn remove_named_captive(condition: &mut ArmyCondition) {
 }
 
 impl InitialWorld {
+    /// Bilateral peace discharges district assignments, not neutral garrisons.
+    /// Pending field contacts have no independent personnel or allocation.
+    pub(in crate::formal_bootstrap) fn withdraw_bilateral_duties(&mut self, parties: &[String; 2], withdrawals: &[BTreeSet<AdminId>; 2]) {
+        let states = &self.administrative_state;
+        self.armies.occupation_duties.retain(|district, duty| duty.colonial_unrest.is_some()
+            || !parties.contains(&duty.controller) || states.get(*district).is_some_and(|s|
+                s.occupation == crate::administrative::Occupation::Occupied && s.controlling_government_org_id.as_ref() == Some(&duty.controller)));
+        let units = &self.armies.units;
+        self.armies.contact.retain(|_, c| c.battle_id != 0 || !c.defender.as_ref().is_some_and(|d|
+            parties.contains(&units[&c.attacker.id].government) && parties.contains(&units[&d.id].government)
+            && units[&c.attacker.id].government != units[&d.id].government));
+        // Withdraw the old garrison mandate immediately. Surviving field units
+        // use normal movement; a missing/overseas itinerary never teleports them.
+        let leaving: Vec<_> = self.armies.units.iter().filter_map(|(id, a)| {
+            let side = parties.iter().position(|p| p == &a.government)?;
+            let district = self.deployed_district(a)?;
+            (withdrawals[side].contains(&district) && !self.armies.engaged(id)
+                && !self.army_unavailable_for_land(id)).then(||
+                (id.clone(), a.government.clone(), self.place_coordinates(&a.recruiting_place)
+                    .and_then(|p| MilitaryCell::at(p, a.cell.size_km))))
+        }).collect();
+        for (id, owner, home) in leaving {
+            self.armies.pending.retain(|p| p != &id);
+            self.armies.units.get_mut(&id).unwrap().destination = None;
+            if let Some(cell) = home { let _ = self.order_army_march(&owner, &id, cell); }
+        }
+    }
+
     pub(in crate::formal_bootstrap) fn record_custody_from_report(&mut self, id: &str, other: &str,
         count: u64, prior_named: Option<DutyCondition>) {
         if count == 0 { return }
@@ -64,8 +92,9 @@ impl InitialWorld {
 
     /// Transfer only people whose actual captor was recorded. Anonymous legacy
     /// capture totals cannot be attributed to an arbitrary peace agreement.
-    pub(in crate::formal_bootstrap) fn repatriate_camps(&mut self, parties: &[String; 2]) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn repatriate_camps(&mut self, parties: &[String; 2], final_peace: bool) -> io::Result<()> {
         for (home, holder) in [(&parties[0], &parties[1]), (&parties[1], &parties[0])] {
+            let stand_down = final_peace && self.country_can_stand_down(home);
             let key = pair_key(home, holder);
             let ids: Vec<_> = self.armies.units.iter().filter(|(_,a)| a.condition.camps.contains_key(&key))
                 .map(|(id,_)|id.clone()).collect();
@@ -76,7 +105,8 @@ impl InitialWorld {
                 let wounded: u64 = camps.values().map(|c|c.wounded).sum();
                 let named_origin = camps.values().find_map(|c|c.named_origin);
                 let named = named_origin.and_then(|o| self.service.serving_in(&id).map(|p|(p.to_owned(),o)));
-                let return_to_unit = &a.government == home && self.political_successor(home).is_none()
+                let return_to_unit = !stand_down && !a.ordnance.peacetime
+                    && &a.government == home && self.political_successor(home).is_none()
                     && self.military_organization(&a.organization).and_then(|o|o.parent()).is_some_and(|p|p.as_str() == home)
                     && !self.army_unavailable_for_land(&id) && !self.armies.engaged(&id);
                 if !return_to_unit {
@@ -107,6 +137,15 @@ impl InitialWorld {
                     army.strength += active;
                     army.condition.wounded += wounded;
                     army.resize_composition();
+                } else {
+                    // These residents never left the population pool. Releasing service
+                    // is their sole return to civilian life; no population credit.
+                    army.ordnance.demobilized = army.ordnance.demobilized.saturating_add(active + wounded);
+                    let war = self.armies.war.countries.entry(home.clone()).or_default();
+                    war.demobilized = war.demobilized.saturating_add(active + wounded);
+                    if stand_down && army.strength == 0 && army.condition.wounded == 0 {
+                        army.ordnance.peacetime = true;
+                    }
                 }
             }
         }
