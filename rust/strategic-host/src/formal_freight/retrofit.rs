@@ -2,6 +2,7 @@
 //! covers every cargo, carrier and duty. Only delivered lots can be installed.
 use super::*;
 use crate::formal_bootstrap::bulk_trade::export_reserve;
+use crate::formal_bootstrap::finance::CustomsEndpoint;
 use crate::formal_bootstrap::finance::retrofit_loan::{fund, RetrofitLoan};
 use crate::{
     formal_enterprise::IndustrialPlant,
@@ -195,6 +196,10 @@ impl InitialWorld {
         // Each wave owns real stock and a distinct dispatch. Keep the quote
         // read-only until every wave can be paid and booked together.
         let mut receipts = BTreeMap::<String, i64>::new();
+        // The receiving polity and terminal stay fixed within this quote. A
+        // pooled offer uses the unlocated destination instead of the station.
+        let mut destinations = [None, None];
+        let mut source_tariffs = BTreeMap::new();
         for (good, mut qty) in bill(plant.method.as_ref().unwrap(), target, works) {
             let Some((mass, days, _)) = self.macro_economy.freight_terms(&good) else {
                 return Ok(None);
@@ -246,9 +251,14 @@ impl InitialWorld {
                     }
                     let located = source.starts_with("market:center:")
                         && center.starts_with("market:center:");
-                    let origin =
-                        self.customs_endpoint(&node.unit, if located { &from } else { "" });
-                    let dest = self.customs_endpoint(&plant.polity, if located { &to } else { "" });
+                    let dest = destinations[usize::from(located)].get_or_insert_with(||
+                        self.customs_endpoint(&plant.polity, if located { &to } else { "" }));
+                    let domestic = node.unit == plant.polity;
+                    let (origin, uniform) = source_tariffs.entry(source.as_str()).or_insert_with(|| {
+                        let origin = self.customs_endpoint(&node.unit, if located { &from } else { "" });
+                        let uniform = dest.uniform_rate(&origin, domestic);
+                        (origin, uniform)
+                    });
                     let room =
                         MAX_AMOUNT - node.receipts_due - receipts.get(source).copied().unwrap_or(0);
                     let mut seller = Supply {
@@ -302,7 +312,10 @@ impl InitialWorld {
                         if value <= 0 || value > room || value > limit {
                             break;
                         }
-                        let duty = dest.duty_from(&origin, node.unit == plant.polity, value);
+                        let duty = match *uniform {
+                            Some(rate) => CustomsEndpoint::duty(value, rate),
+                            None => dest.duty_from(origin, domestic, value),
+                        };
                         let cost = value.saturating_add(fare).saturating_add(duty);
                         if i128::from(cost) * i128::from(seller.floor.1)
                             < i128::from(seller.floor.0) * i128::from(q)
