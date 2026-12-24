@@ -331,6 +331,9 @@ impl InitialWorld {
         self.macro_economy.approve_buyers(day, &mut plan, &self.ledger);
         for (target, buyer) in plan { buyers[target] = Some(buyer); }
         queue.par_sort_unstable();
+        let mut summary = crate::runtime_perf::auction_summary_enabled().then(|| crate::runtime_perf::AuctionSummary {
+            initial_candidates: queue.len() as u64, ..Default::default()
+        });
         let mut queue = Auction { initial: queue, revised: BinaryHeap::new() };
         super::step::mark("priorities");
         let mut paths = vec![DispatchPath::default(); pairs];
@@ -344,11 +347,15 @@ impl InitialWorld {
             let mut batch = Vec::with_capacity(4096);
             for _ in 0..4096 {
                 let Some(candidate) = queue.pop() else { break };
+                if let Some(s) = &mut summary { s.dequeued += 1; }
                 let offer = &offers[candidate.index];
                 let covered = if candidate.spot { near[offer.target] } else { incoming[offer.target] };
                 let amount = (offer.supply - used[offer.source]).min(candidate.need - covered);
                 let path = &mut paths[offer.pair];
-                if !offer.can_cover_fare(amount) || (path.full && (!candidate.spot || path.wider_full)) { continue; }
+                if !offer.can_cover_fare(amount) || (path.full && (!candidate.spot || path.wider_full)) {
+                    if let Some(s) = &mut summary { s.early_exits += 1; }
+                    continue;
+                }
                 if path.primary.is_none() {
                     path.primary = self.transport.station_route(offer.origin.station, offer.destination.station, offer.modes, 1);
                 }
@@ -416,37 +423,63 @@ impl InitialWorld {
             let mut occupied = vec![false; self.transport.line_count()];
             let mut pending = batch.into_iter().zip(quotes).peekable();
             while let Some(((next, ..), _)) = pending.peek() {
-                let (mut candidate, prepared) = if queue.peek().is_some_and(|top| top > next) {
-                    (queue.pop().unwrap(), BatchQuote::Requote)
+                let (mut candidate, prepared, from_heap) = if queue.peek().is_some_and(|top| top > next) {
+                    let candidate = queue.pop().unwrap();
+                    if let Some(s) = &mut summary { s.dequeued += 1; }
+                    (candidate, BatchQuote::Requote, true)
                 } else {
                     let ((candidate, ..), prepared) = pending.next().unwrap();
                     // An absent route stays absent for the clearing. A failed
                     // lot limit can improve only if the buyer receives cash.
                     let offer = &offers[candidate.index];
-                    if matches!(prepared, BatchQuote::Unavailable) && !touched[offer.destination.budget_index] { continue; }
-                    (candidate, prepared)
+                    if matches!(prepared, BatchQuote::Unavailable) && !touched[offer.destination.budget_index] {
+                        if let Some(s) = &mut summary { s.early_exits += 1; }
+                        continue;
+                    }
+                    (candidate, prepared, false)
                 };
                 let offer = &offers[candidate.index];
                 let path = &mut paths[offer.pair];
-                if path.full && (!candidate.spot || path.wider_full) { continue; }
+                if path.full && (!candidate.spot || path.wider_full) {
+                    if let Some(s) = &mut summary { s.early_exits += 1; }
+                    continue;
+                }
                 let clean = |p: &BulkRoute| p.lines.iter().all(|&i| !occupied[i]);
                 let result = match prepared {
                     BatchQuote::Priced { lot, full, wider_full, compare }
                         if !sold[offer.source] && !touched[offer.destination.budget_index]
                             && clean(path.primary.as_ref().unwrap())
                             && (!compare || path.wider.as_deref().is_none_or(clean)) => {
+                        if let Some(s) = &mut summary { s.adopted += 1; }
                         path.full |= full;
                         path.wider_full |= wider_full;
                         lot?
                     }
-                    _ => {
+                    original => {
+                        if let Some(s) = &mut summary {
+                            s.recomputed += 1;
+                            match original {
+                                BatchQuote::Requote if from_heap => s.recompute_heap += 1,
+                                BatchQuote::Requote => s.recompute_sea += 1,
+                                BatchQuote::Unavailable => s.recompute_budget += 1,
+                                BatchQuote::Priced { .. } => s.recompute_stale += 1,
+                            }
+                        }
                         let covered = if candidate.spot { near[offer.target] } else { incoming[offer.target] };
                         let amount = (offer.supply - used[offer.source]).min(candidate.need - covered);
                         let budget = *budgets[offer.destination.budget_index]
                             .get_or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.pool.unit, &self.ledger));
                         let Some(limit) = offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], amount, budget, buyers[offer.target].as_ref().expect("queued buyer")) else { continue };
                         let window = DeliveryWindow { cutoff, ordinary: offer.need - incoming[offer.target] };
-                        offer.quote_stock(self, limit, candidate.spot, path, window)?
+                        let started = summary.as_mut().map(|s| {
+                            s.quote_stock_calls += 1;
+                            std::time::Instant::now()
+                        });
+                        let result = offer.quote_stock(self, limit, candidate.spot, path, window)?;
+                        if let (Some(started), Some(s)) = (started, &mut summary) {
+                            s.quote_stock_time += started.elapsed();
+                        }
+                        result
                     }
                 };
                 #[cfg(test)] super::step::settlement_tests::count(3, 1);
@@ -463,6 +496,7 @@ impl InitialWorld {
                 if queue.peek().is_some_and(|next| next > &candidate)
                     || pending.peek().is_some_and(|((next, ..), _)| next > &candidate) {
                     queue.revised.push(candidate);
+                    if let Some(s) = &mut summary { s.requeued += 1; }
                     continue;
                 }
                 sold[offer.source] = true;
@@ -486,9 +520,14 @@ impl InitialWorld {
                 }
                 let cargo = Cargo { origin, receiver, commodity: &offer.good, units, centers,
                     stock_markets: (!offer.aggregate).then(|| [offer.origin.pool.stock.clone(), offer.destination.pool.stock.clone()]) };
+                let started = summary.as_ref().map(|_| std::time::Instant::now());
                 self.macro_economy.dispatch_order(cargo, plan, SettlementMode::OpenMarket, value,
                     &mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, self.clock.snapshot().total_minutes,
                     Some(duties), buyers[offer.target].as_mut())?;
+                if let (Some(started), Some(s)) = (started, &mut summary) {
+                    s.dispatch_order_time += started.elapsed();
+                    s.dispatched += 1;
+                }
                 budgets[offer.destination.budget_index] = None;
                 budgets[offer.origin.budget_index] = None;
                 let seller = &self.macro_economy.local[&offer.origin.pool.stock];
@@ -513,6 +552,9 @@ impl InitialWorld {
         #[cfg(test)]
         eprintln!("auction day={} primary/wider/quote/commit_ms={:.3?}", self.clock.current_day(),
             phases.map(|d| d.as_secs_f64() * 1000.));
+        if let Some(summary) = summary {
+            crate::runtime_perf::auction_summary(self.clock.snapshot().total_minutes - 15, summary);
+        }
         Ok(())
     }
 
