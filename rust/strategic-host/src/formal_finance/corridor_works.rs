@@ -258,6 +258,7 @@ impl InitialWorld {
                 work.last_day=day;
                 if work.completed(){
                     self.transport.install_expanded_capacity(&edge,capacity);
+                    if self.gauge_conversion_mandated(&edge){self.transport.commission_regauged(&edge);}
                     self.refresh_administrative_markets();
                 }
             } else {

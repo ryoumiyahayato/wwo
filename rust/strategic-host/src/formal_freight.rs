@@ -490,6 +490,7 @@ impl InitialWorld {
 
     pub fn dispatch_quoted_freight(&mut self, id: u64, plan: Plan) -> io::Result<u64> {
         let (location, units) = self.freight_departure(id)?;
+        if !plan.canal_dues_allowed(&self.ledger,true){return Err(invalid("运河经营方无法收款。"));}
         if self.transport.network().routing_node(location) != Some(plan.route().from.as_str()) || units != plan.load_units() {
             return Err(invalid("运输报价与本批货物的所在地或载荷不符。"));
         }
@@ -673,6 +674,8 @@ impl InitialWorld {
                             self.clock.snapshot().total_minutes, "freight", &reference)?;
                     }
                 }
+                let plan=self.transport.plan(reservation_id).expect("arrived freight");
+                plan.pay_canal_dues(&mut self.ledger,reservation_id,lot.carrier_account_id.as_deref().unwrap_or(TRANSPORT_ACCOUNT),self.clock.snapshot().total_minutes)?;
                 self.settle_pledged_carrier_fare(reservation_id)?;
                 FreightState::Delivered {
                     destination: place.clone(),
@@ -1870,10 +1873,18 @@ impl InitialWorld {
         }
         let Some(modes) = self.trade_policy().modes_for_good(from, to, None, good) else { return Ok(0) };
         let mass = self.macro_economy.freight_mass(good)?;
-        let slots = mass.slots_milli(milli)?;
         let now = self.clock.snapshot().total_minutes;
-        let Ok(plan) = self.transport.quote_service(from, to, modes, slots, now, Traffic::PlayerFreight)
-            else { return Ok(0) };
+        let quote=|transport:&mut crate::transport::operations::Operations,qty|transport.quote_service(from,to,modes,mass.slots_milli(qty)?,now,Traffic::PlayerFreight);
+        let (milli,plan)=if let Ok(p)=quote(&mut self.transport,milli){(milli,p)}else{
+            let Ok(one)=quote(&mut self.transport,1) else{return Ok(0)};
+            let ceiling=one.route().legs.iter().filter_map(|l|self.transport.service_capacity(&l.segment_id,&l.from))
+                .map(|c|c.line_limit.min(c.service_limit).min(c.cargo_limit)).min().unwrap_or(0);
+            let part=milli.min((mass.units_fitting(ceiling)*1000.).floor() as i64);
+            if part<=0 || part==milli{return Ok(0)}
+            let Ok(p)=quote(&mut self.transport,part) else{return Ok(0)}; (part,p)
+        };
+        if !plan.canal_dues_allowed(&self.ledger,true){return Ok(0)}
+        let slots=plan.load_units();
         let carrier = plan.route().carrier_account_id.clone();
         let fare = plan.fare_centimes();
         if fare <= 0 || carrier.as_deref().is_some_and(|id| !self.ledger.is_carrier_account(id))
@@ -1928,6 +1939,8 @@ impl InitialWorld {
                             "freight", &reference)?;
                     }
                 }
+                let plan=self.transport.plan(reservation).expect("arrived depot freight");
+                plan.pay_canal_dues(&mut self.ledger,reservation,lot.carrier_account_id.as_deref().unwrap_or(TRANSPORT_ACCOUNT),self.clock.snapshot().total_minutes)?;
             } else { self.refund_passage(&owner, refund, reservation)?; }
             let lot = self.freight.depot_lots.get_mut(&id).expect("indexed depot freight");
             let leg = lot.dispatches.last_mut().expect("paid depot dispatch");

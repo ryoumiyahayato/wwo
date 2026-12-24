@@ -135,7 +135,7 @@ impl Operations {
             // Scenario assumption: keep three quarters for operation and renewal.
             line.retained = line
                 .retained
-                .saturating_add(plan.leg_fare(i) / 4)
+                .saturating_add((plan.leg_fare(i)-plan.gate_due(i)) / 4)
                 .min(MAX_AMOUNT);
             line.supplier = supplier.to_owned();
         }

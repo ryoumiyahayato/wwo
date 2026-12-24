@@ -265,12 +265,18 @@ impl MacroEconomy {
         }
         if let Some(carrier) = plan.route().carrier_account_id.as_deref() {
             if !ledger.is_carrier_account(carrier) { return Err(invalid("invalid carrier")); }
-            ledger.transfer(&format!("carriage-earned:{}", c.reservation),
-                TRANSPORT_ACCOUNT, carrier, c.fare_centimes, now, "freight", &row.id)?;
+            let earned=format!("carriage-earned:{}",c.reservation);
+            if !ledger.has_payment(&earned,TRANSPORT_ACCOUNT,carrier,c.fare_centimes,"freight",&row.id){
+                ledger.transfer(&earned,TRANSPORT_ACCOUNT,carrier,c.fare_centimes,now,"freight",&row.id)?;
+            }
         } else {
+            plan.pay_canal_dues(ledger,c.reservation,TRANSPORT_ACCOUNT,now)?;
             let supplier = c.stock_markets.as_ref().map_or(&self.markets[&row.origin].id, |pair| &pair[0]);
             transport.earn_line_fare(c.reservation, supplier);
+            return Ok(());
         }
+        let plan=transport.plan(c.reservation).expect("completed trade");
+        plan.pay_canal_dues(ledger,c.reservation,plan.route().carrier_account_id.as_deref().unwrap_or(TRANSPORT_ACCOUNT),now)?;
         Ok(())
     }
 

@@ -12,6 +12,8 @@ pub struct RationIssue {
     pub payer: String,
     pub personnel: u64,
     pub required_milli: i64,
+    #[serde(default, skip_serializing_if="zero")]
+    pub depot_food_milli:i64,
     pub linked: bool,
     pub lots: Vec<RationLot>,
 }
@@ -27,9 +29,10 @@ pub struct RationLot {
     pub paid: i64,
 }
 
+fn zero(n:&i64)->bool{*n==0}
 impl RationIssue {
     pub fn issued_milli(&self) -> i64 {
-        self.lots.iter().map(|l| l.quantity_milli).sum()
+        self.depot_food_milli + self.lots.iter().map(|l| l.quantity_milli).sum::<i64>()
     }
 
     pub fn shortfall_milli(&self) -> i64 {
@@ -55,7 +58,7 @@ impl RationIssue {
     }
 
     pub(super) fn valid_for_day(&self, world: &InitialWorld, id: &str, day: i64, paid_limit: i64) -> bool {
-        if self.personnel == 0
+        if self.lots.len()>60 || !(0..=self.required_milli).contains(&self.depot_food_milli) || self.personnel == 0
             || !(1..=MAX_AMOUNT).contains(&self.required_milli)
             || i128::from(self.personnel) * i128::from(world.staple_weight_target())
                 != i128::from(self.required_milli)
@@ -105,7 +108,7 @@ impl RationIssue {
             quantity += i128::from(lot.quantity_milli);
             spending += i128::from(lot.paid);
         }
-        quantity <= i128::from(self.required_milli) && spending <= i128::from(paid_limit)
+        quantity + i128::from(self.depot_food_milli) <= i128::from(self.required_milli) && spending <= i128::from(paid_limit)
     }
 }
 
@@ -135,11 +138,21 @@ impl InitialWorld {
             .checked_add(army.condition.wounded)
             .ok_or_else(|| invalid("army ration headcount overflow"))?;
         let owner = army.government.clone();
-        self.purchase_staple_issue(id, sources, payer, owner, personnel)
+        let requirement=i64::try_from(i128::from(personnel)*i128::from(self.staple_weight_target()))
+            .ok().filter(|n|(1..=MAX_AMOUNT).contains(n)).ok_or_else(||invalid("口粮需求超限。"))?;
+        let landed=self.take_army_allocation(id,"preserved_food",requirement);
+        // A forward store can issue immediately; a distant store only issues
+        // after its addressed, paid, capacity-reserved freight actually arrives.
+        let (local,_) = self.supply_from_military_depot(id,"preserved_food",requirement-landed)?;
+        self.purchase_staple_balance(id,sources,payer,owner,personnel,landed+local)
     }
 
     pub(super) fn purchase_staple_issue(&mut self, id: &str, sources: &[(String, String, bool)],
         payer: &str, owner: String, personnel: u64) -> io::Result<RationIssue> {
+        self.purchase_staple_balance(id,sources,payer,owner,personnel,0)
+    }
+    fn purchase_staple_balance(&mut self,id:&str,sources:&[(String,String,bool)],payer:&str,
+        owner:String,personnel:u64,depot_food_milli:i64)->io::Result<RationIssue>{
         let required_milli =
             i64::try_from(i128::from(personnel) * i128::from(self.staple_weight_target()))
                 .ok()
@@ -148,7 +161,7 @@ impl InitialWorld {
         let mut issue = RationIssue {
             payer: owner,
             personnel,
-            required_milli,
+            required_milli, depot_food_milli,
             linked: !sources.is_empty(),
             lots: Vec::new(),
         };
@@ -157,7 +170,7 @@ impl InitialWorld {
         }
         let minute = self.clock.snapshot().total_minutes;
         let day = self.clock.current_day();
-        let mut remaining = required_milli;
+        let mut remaining = required_milli-depot_food_milli;
         // A poor treasury can buy a partial issue. Compare only reachable,
         // stocked staples at their actual local prices, with route order as tie-breaker.
         let mut offers = Vec::new();

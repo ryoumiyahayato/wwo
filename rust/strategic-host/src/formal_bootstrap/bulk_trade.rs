@@ -699,6 +699,7 @@ impl LotLimit {
                 if slots == 1 { *full = true; }
                 return Ok(None);
             };
+            if !plan.canal_dues_allowed(&world.ledger,true){return Ok(None)}
             // The dispatch invoice locks this assessment; arrival settles the same hold.
             let fees = plan.fare_centimes().saturating_add(duties(value));
             let landed = value.saturating_add(fees);

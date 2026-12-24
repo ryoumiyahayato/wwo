@@ -1299,6 +1299,7 @@ impl MacroEconomy {
         value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
         import_duties: Option<Vec<(String, i64)>>, budget: Option<&mut DailyBuyer>,
     ) -> io::Result<()> {
+        if !plan.canal_dues_allowed(ledger,!matches!(settlement,SettlementMode::DirectAllocation)){return Err(invalid("运河通行须有承运经费与收款账户。"));}
         if settlement.public() != budget.is_some() {
             return Err(invalid("dispatch mode and buyer voucher disagree"));
         }
