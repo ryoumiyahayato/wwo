@@ -423,6 +423,7 @@ impl Population {
     }
 
     /// The caller must first account for any obligations attached to the transferred residents.
+    #[cfg(test)]
     pub(crate) fn transfer_cohort(
         &mut self, source: &str, destination: &str, id: &CohortId, amount: u64, minute: i64,
     ) -> io::Result<()> {
@@ -433,6 +434,17 @@ impl Population {
         self.apply_event(PopulationEvent { minute, change: Change::Transfer {
             source: source.to_owned(), destination: destination.to_owned(), cohort, members,
         } })
+    }
+
+    /// Post the arrival's atomic cash batch after all population validation and
+    /// before applying the already validated population transfer.
+    pub(crate) fn transfer_arrival(
+        &mut self, source: &str, destination: &str, cohort: Option<&CohortId>,
+        members: u64, minute: i64, settle_cash: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<()> {
+        self.apply_event_with_transfer(PopulationEvent { minute, change: Change::Transfer {
+            source: source.to_owned(), destination: destination.to_owned(), cohort: cohort.cloned(), members,
+        } }, settle_cash)
     }
 
     /// Claim a person already counted in the source group. Identity creation belongs to the caller.
@@ -490,6 +502,12 @@ impl Population {
     }
 
     fn apply_event(&mut self, event: PopulationEvent) -> io::Result<()> {
+        self.apply_event_with_transfer(event, || Ok(()))
+    }
+
+    fn apply_event_with_transfer(
+        &mut self, event: PopulationEvent, settle_cash: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<()> {
         if event.minute < 0 || self.history.journal.last().is_some_and(|last| last.minute > event.minute) {
             return Err(invalid("population event precedes the recorded timeline"));
         }
@@ -518,6 +536,7 @@ impl Population {
             Change::Transfer { source, destination, cohort, members } => {
                 self.check_background(source, cohort.as_ref(), *members)?;
                 self.check_destination(source, destination)?;
+                settle_cash()?;
                 self.apply_transfer(source, destination, *members, true);
                 if let Some(id) = cohort {
                     self.remove_cohort_members(source, id, *members);

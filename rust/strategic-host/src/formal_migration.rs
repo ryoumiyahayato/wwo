@@ -545,46 +545,52 @@ impl InitialWorld {
         for source in completed {
             let row = &self.migration.pending[&source];
             let funds = row.funds.as_ref().ok_or_else(|| invalid("迁移现金记录缺失。"))?.clone();
-            let source_accounts = self.macro_economy.local.get(&funds.source_market)
-                .and_then(|node| node.class_accounts).ok_or_else(|| invalid("迁移源账户缺失。"))?;
-            let destination_accounts = self.macro_economy.local.get(&funds.destination_market)
-                .and_then(|node| node.class_accounts).ok_or_else(|| invalid("迁移目的账户缺失。"))?;
-            if !funds.valid(row.members) || funds.cash.iter().enumerate().any(|(c, cash)| {
-                *cash > source_accounts[c].cash + source_accounts[c].cash.max(1.) * f64::EPSILON * 8.
-            }) {
-                return Err(invalid("迁移现金无法守恒结算。"));
+            if !funds.valid(row.members) {
+                return Err(invalid("迁移现金记录无效。"));
             }
-            let mut source_cash = source_accounts.map(|account| account.cash);
-            let mut destination_cash = destination_accounts.map(|account| account.cash);
-            // Balances can grow while the group is travelling. Release the
-            // now-unsettleable booking before moving any residents or cash.
-            if (0..5).any(|c| below_cash_resolution(funds.cash[c], source_cash[c], destination_cash[c])) {
-                self.transport.finish(row.reservation);
-                self.migration.pending.remove(&source);
-                self.migration.revision += 1;
-                continue;
+            let from = self.macro_economy.local.get(&funds.source_market)
+                .ok_or_else(|| invalid("迁移源市场缺失。"))?;
+            let to = self.macro_economy.local.get(&funds.destination_market)
+                .ok_or_else(|| invalid("迁移目的市场缺失。"))?;
+            let before = [from.class_accounts.ok_or_else(|| invalid("迁移源账户缺失。"))?.map(|a| a.cash),
+                to.class_accounts.ok_or_else(|| invalid("迁移目的账户缺失。"))?.map(|a| a.cash)];
+            if before.iter().flatten().chain([&from.household_cash, &to.household_cash])
+                .any(|&n| !n.is_finite() || n < 0.) {
+                return Err(invalid("迁移家庭账户余额无效。"));
             }
-            let mut residue = 0.;
-            for c in 0..5 {
-                let (source_balance, destination_balance, tail) = represented_migration_cash(source_cash[c], destination_cash[c], funds.cash[c])
-                    .ok_or_else(|| invalid("迁移现金超出原生余额可表示的精度。"))?;
-                source_cash[c] = source_balance;
-                destination_cash[c] = destination_balance;
-                residue += tail;
-            }
-            if funds.source_market != funds.destination_market {
-                for (market, before, after) in [
-                    (&funds.source_market, source_accounts, source_cash),
-                    (&funds.destination_market, destination_accounts, destination_cash),
-                ] {
-                    residue += household_transfer_residue(self.macro_economy.local[market].household_cash,
-                        after.iter().sum(), before.map(|account| account.cash), after)
-                        .ok_or_else(|| invalid("迁移家庭总现金超出原生余额可表示的精度。"))?;
+            // A completed trip is a population fact, not a successful savings
+            // transfer. Prepare both mirrors without writing. If the reservation
+            // cannot settle, leave the savings with their original households.
+            let mut cash_mirrors = (|| {
+                if funds.source_market == funds.destination_market || funds.cash == [0.; 5] { return None; }
+                let mut after = before;
+                let mut residue = 0.;
+                for (c, &reserved) in funds.cash.iter().enumerate() {
+                    if reserved > before[0][c] + before[0][c].max(1.) * f64::EPSILON * 8.
+                        || below_cash_resolution(reserved, before[0][c], before[1][c]) {
+                        return None;
+                    }
+                    let (debit, credit, tail) = represented_migration_cash(before[0][c], before[1][c], reserved)?;
+                    after[0][c] = debit;
+                    after[1][c] = credit;
+                    residue += tail;
                 }
-            }
-            if residue >= 1. || !source_cash.iter().sum::<f64>().is_finite()
-                || !destination_cash.iter().sum::<f64>().is_finite() {
-                return Err(invalid("迁移现金无法守恒结算。"));
+                let totals = after.map(|class| class.iter().sum());
+                for (i, node) in [from, to].into_iter().enumerate() {
+                    residue += household_transfer_residue(node.household_cash, totals[i], before[i], after[i])?;
+                }
+                // Integer cash must mirror the centime batch exactly. Retain
+                // the existing strictly sub-centime tolerance for legacy saves.
+                (residue < 1. && (!funds.ledger_backed || residue == 0.)).then_some((after, totals))
+            })();
+            let amounts = funds.cash.map(|n| n as i64);
+            if funds.ledger_backed && cash_mirrors.is_some() {
+                let origin = self.ledger.household_wallets(&funds.source_market, minute)?;
+                let destination = self.ledger.household_wallets(&funds.destination_market, minute)?;
+                if (0..5).any(|c| amounts[c] > origin[c].available
+                    || amounts[c] > crate::formal_ledger::MAX_AMOUNT - destination[c].cash) {
+                    cash_mirrors = None;
+                }
             }
             // The paid ticket already contains the five passenger classes.
             // Move trained members only from the salaried subgroup; clerks
@@ -603,23 +609,27 @@ impl InitialWorld {
                 Some((from,to,trained-travelling,trained_to+travelling,travelling,
                     pop.observed_literacy(&row.destination)[1]))
             }).flatten();
-            if let Some(cohort) = &row.cohort {
-                if self.migration_available(&source, Some(cohort)) < u64::from(row.members) {
-                    return Err(invalid("在途人口分组超过原居地可用人口。"));
-                }
-                self.population.transfer_cohort(&source, &row.destination, cohort, u64::from(row.members), minute)?;
-            } else {
-                self.population.transfer_unmanaged(&source, &row.destination, u64::from(row.members), 0, minute)?;
+            if self.migration_available(&source, row.cohort.as_ref()) < u64::from(row.members) {
+                return Err(invalid("在途人口分组超过原居地可用人口。"));
             }
-            if funds.source_market != funds.destination_market {
-                if funds.ledger_backed {
-                    self.ledger.move_household_savings(&funds.source_market, &funds.destination_market,
-                        row.reservation, minute, funds.cash.map(|n| n as i64))?;
-                }
-                for (market, cash) in [(&funds.source_market, source_cash), (&funds.destination_market, destination_cash)] {
+            let ledger = &mut self.ledger;
+            self.population.transfer_arrival(&source, &row.destination, row.cohort.as_ref(),
+                u64::from(row.members), minute, || {
+                    if funds.ledger_backed && cash_mirrors.is_some() {
+                        ledger.move_household_savings(&funds.source_market, &funds.destination_market,
+                            row.reservation, minute, amounts)?;
+                    }
+                    Ok(())
+                })?;
+            if let Some((after, totals)) = cash_mirrors {
+                for ((market, classes), total) in [&funds.source_market, &funds.destination_market]
+                    .into_iter().zip(after).zip(totals)
+                {
                     let node = self.macro_economy.local.get_mut(market).unwrap();
-                    for (account, cash) in node.class_accounts.as_mut().unwrap().iter_mut().zip(cash) { account.cash = cash; }
-                    node.household_cash = cash.iter().sum();
+                    for (account, cash) in node.class_accounts.as_mut().unwrap().iter_mut().zip(classes) {
+                        account.cash = cash;
+                    }
+                    node.household_cash = total;
                 }
             }
             // Only distinct, physically arrived markets on actually booked rail or
@@ -1317,7 +1327,7 @@ mod tests {
     }
 
     #[test]
-    fn migration_releases_an_unrepresentable_subcentime_manifest_without_moving_anything() {
+    fn migration_lands_once_with_unrepresentable_subcentime_savings_left_at_origin() {
         let (bootstrap, mut world, source, destination, cohort) = cash_fixture();
         let set_cash = |w: &mut InitialWorld, market: &str, cash: f64| {
             let node = w.macro_economy.local.get_mut(market).unwrap();
@@ -1339,7 +1349,10 @@ mod tests {
         world.clock.advance_minutes(arrival).unwrap();
         world.transport.advance(arrival);
         world.settle_background_migrations(arrival).unwrap();
-        assert_eq!([SOURCE, DESTINATION].map(|p| world.population.resident_pool(p)), people);
+        let arrived = [people[0].map(|n| n - 3), people[1].map(|n| n + 3)];
+        assert_eq!([SOURCE, DESTINATION].map(|p| world.population.resident_pool(p)), arrived);
+        world.settle_background_migrations(arrival).unwrap();
+        assert_eq!([SOURCE, DESTINATION].map(|p| world.population.resident_pool(p)), arrived);
         assert_eq!(world.macro_economy.local[&source].household_cash, 0.6180834633705672);
         assert_eq!(world.macro_economy.local[&destination].household_cash, 700092.5405911187);
         assert!(!world.migration.pending.contains_key(SOURCE));
@@ -1348,7 +1361,7 @@ mod tests {
     }
 
     #[test]
-    fn migration_cash_rejects_household_rounding_loss_before_population_moves() {
+    fn migration_arrival_does_not_round_away_household_cash() {
         let (bootstrap, mut world, source, destination, cohort) = cash_fixture();
         legacy_manifest(&mut world, &cohort);
         set_fixed_cash_manifest(&mut world);
@@ -1369,56 +1382,46 @@ mod tests {
         let reservation = world.migration.pending[SOURCE].reservation;
         let arrival = world.background_migration(SOURCE).unwrap().arrival_minute;
         world.transport.advance(arrival);
-        assert!(world.settle_background_migrations(arrival).is_err());
-        assert_eq!(world.population.resident_pool(SOURCE), source_people);
-        assert_eq!(world.population.resident_pool(DESTINATION), destination_people);
+        world.settle_background_migrations(arrival).unwrap();
+        assert_eq!(world.population.resident_pool(SOURCE), source_people.map(|n| n - 3));
+        assert_eq!(world.population.resident_pool(DESTINATION), destination_people.map(|n| n + 3));
         for market in [&source, &destination] {
             assert_eq!(world.macro_economy.local[market].household_cash, 4_503_599_627_370_498.);
             assert_eq!(world.macro_economy.local[market].class_accounts.unwrap().map(|a| a.cash),
                 [1.5, 4_503_599_627_370_496., 0., 0., 0.]);
         }
-        assert!(world.migration.pending.contains_key(SOURCE));
-        assert!(world.transport.completed(reservation).is_some());
+        assert!(!world.migration.pending.contains_key(SOURCE));
+        assert!(world.transport.plan(reservation).is_none());
     }
 
     #[test]
-    fn migration_cash_rejects_swallowed_or_rounded_up_payments_before_population_moves() {
-        let (_, mut world, source, destination, cohort) = cash_fixture();
-        legacy_manifest(&mut world, &cohort);
-        set_fixed_cash_manifest(&mut world);
-        world.migration.pending.get_mut(SOURCE).unwrap().funds.as_mut().unwrap().cash[0] = 100.;
-        let node = world.macro_economy.local.get_mut(&source).unwrap();
-        node.class_accounts.as_mut().unwrap()[0].cash = 100.;
-        node.household_cash = 100.;
-        let source_people = world.population.resident_pool(SOURCE);
-        let destination_people = world.population.resident_pool(DESTINATION);
-        let reservation = world.migration.pending[SOURCE].reservation;
-        let arrival = world.background_migration(SOURCE).unwrap().arrival_minute;
-        world.transport.advance(arrival);
+    fn migration_arrival_leaves_all_cash_when_a_payment_cannot_be_represented() {
         for cash in [1e18, 1e20] {
+            let (_, mut world, source, destination, cohort) = cash_fixture();
+            legacy_manifest(&mut world, &cohort);
+            set_fixed_cash_manifest(&mut world);
+            world.migration.pending.get_mut(SOURCE).unwrap().funds.as_mut().unwrap().cash[0] = 100.;
+            let node = world.macro_economy.local.get_mut(&source).unwrap();
+            node.class_accounts.as_mut().unwrap()[0].cash = 100.;
+            node.household_cash = 100.;
             let node = world.macro_economy.local.get_mut(&destination).unwrap();
             node.class_accounts.as_mut().unwrap()[0].cash = cash;
             node.household_cash = cash;
-            assert!(world.settle_background_migrations(arrival).is_err());
-            assert_eq!(world.population.resident_pool(SOURCE), source_people);
-            assert_eq!(world.population.resident_pool(DESTINATION), destination_people);
-            assert_eq!(world.macro_economy.local[&source].household_cash, 100.);
-            assert_eq!(world.macro_economy.local[&destination].household_cash, cash);
-            assert!(world.migration.pending.contains_key(SOURCE));
-            assert!(world.transport.completed(reservation).is_some());
+            let source_people = world.population.resident_pool(SOURCE);
+            let destination_people = world.population.resident_pool(DESTINATION);
+            let reservation = world.migration.pending[SOURCE].reservation;
+            let arrival = world.background_migration(SOURCE).unwrap().arrival_minute;
+            world.transport.advance(arrival);
+            for _ in 0..2 {
+                world.settle_background_migrations(arrival).unwrap();
+                assert_eq!(world.population.resident_pool(SOURCE), source_people.map(|n| n - 3));
+                assert_eq!(world.population.resident_pool(DESTINATION), destination_people.map(|n| n + 3));
+                assert_eq!(world.macro_economy.local[&source].household_cash, 100.);
+                assert_eq!(world.macro_economy.local[&destination].household_cash, cash);
+                assert!(!world.migration.pending.contains_key(SOURCE));
+                assert!(world.transport.plan(reservation).is_none());
+            }
         }
-        let node = world.macro_economy.local.get_mut(&destination).unwrap();
-        node.class_accounts.as_mut().unwrap()[0].cash = 200.;
-        node.household_cash = 200.;
-        world.settle_background_migrations(arrival).unwrap();
-        assert_eq!(world.macro_economy.local[&source].household_cash, 0.);
-        assert_eq!(world.macro_economy.local[&destination].household_cash, 300.);
-        assert_eq!(world.population.resident_pool(SOURCE), source_people.map(|n| n - 3));
-        assert_eq!(world.population.resident_pool(DESTINATION), destination_people.map(|n| n + 3));
-        assert!(!world.migration.pending.contains_key(SOURCE));
-        world.settle_background_migrations(arrival).unwrap();
-        assert_eq!(world.macro_economy.local[&destination].household_cash, 300.);
-        assert_eq!(world.population.resident_pool(DESTINATION), destination_people.map(|n| n + 3));
     }
 
     #[test]
