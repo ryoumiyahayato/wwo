@@ -1007,16 +1007,20 @@ impl MarketBook {
     fn recalculate(&mut self, world: &InitialWorld) {
         self.collect_population(world);
         let economy = &world.macro_economy;
+        // The national baskets use the entire catalogue in the same order;
+        // a local basket below includes only goods with an actual quote.
+        let goods: Vec<_> = economy.district_commodities().collect();
+        let catalogue_base = goods.iter().fold(0.0, |base, good|
+            base + good.basket_weight * good.base_price_centimes as f64);
         self.domestic_prices = economy
             .markets()
             .iter()
             .filter_map(|(unit, market)| {
-                let (mut cost, mut base_cost) = (0.0, 0.0);
-                for good in economy.district_commodities() {
+                let mut cost = 0.0;
+                for good in &goods {
                     cost += good.basket_weight * market.commodities[good.id].price_centimes as f64;
-                    base_cost += good.basket_weight * good.base_price_centimes as f64;
                 }
-                price_index(cost, base_cost).map(|index| (unit.clone(), index))
+                price_index(cost, catalogue_base).map(|index| (unit.clone(), index))
             })
             .collect();
         self.nodes.par_iter_mut().for_each(|(center, node)| {
@@ -1030,12 +1034,12 @@ impl MarketBook {
             population.cumulative_famine_deaths = settled.famine_deaths;
             let mut cost = 0.;
             let mut base_cost = 0.;
-            for good in economy.district_commodities() {
+            for good in &goods {
                 if node.population.residents == 0 && settled.goods[good.id].inventory == 0. {
                     node.quotes.remove(good.id);
                     continue;
                 }
-                let Some(quote) = Self::base_quote(world, center, node, &good) else { node.quotes.remove(good.id); continue; };
+                let Some(quote) = Self::base_quote(world, center, node, good) else { node.quotes.remove(good.id); continue; };
                 cost += good.basket_weight * quote.unit_centimes as f64;
                 base_cost += good.basket_weight * good.base_price_centimes as f64;
                 if let Some(previous) = node.quotes.get_mut(good.id) {
@@ -1055,7 +1059,7 @@ impl MarketBook {
             for (center, changes) in premiums {
                 let node = self.nodes.get_mut(&center).expect("quoted center");
                 let (mut cost, mut base) = (0., 0.);
-                for good in economy.district_commodities() {
+                for good in &goods {
                     let Some(q) = node.quotes.get_mut(good.id) else { continue };
                     if let Some(premium) = changes.get(good.id) {
                         let q = Arc::make_mut(q);

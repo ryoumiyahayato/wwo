@@ -266,7 +266,13 @@ impl InitialWorld {
     }
 
     pub(super) fn verify_exchange_shifts(&mut self,day:u32){
-        let mut mentors=BTreeMap::<String,u64>::new();
+        // A world-close retry must not allocate a used mentor to a different
+        // firm. Old saves have only the parent close watermark.
+        if self.technology_v2.last_closed_day.is_some_and(|d| d >= day)
+            || self.technology_v2.last_workshop_shift_day.is_some_and(|d| d >= day) { return; }
+        // Engineer credentials and salaried technician headcounts are not
+        // disjoint cohorts. Keep one shared usage count for each labor pool.
+        let mut mentors=BTreeMap::<String,(u64,u64,u64)>::new();
         let ids=countries(&self.sources).map(|(i,s)|(s.to_owned(),i)).collect::<BTreeMap<_,_>>();
         for (firm,&count) in &self.enterprises.industry_daily_batches {
             if count<=0 {continue;}
@@ -276,19 +282,31 @@ impl InitialWorld {
                 !p.inputs.get("steel").is_some_and(|q|*q>0) || !p.method.as_ref().is_some_and(|m|m.hours_per_worker>0 &&
                     m.labor.iter().any(|l|l.workers>0 && l.occupation_id=="skilled_worker")) {continue;}
             let org=p.organization();
-            let needs_mentor=self.technology_v2.workshops.get(&org).is_none_or(|w|
-                w.school_supervised && w.verified.is_none() && !w.demonstration && w.license.is_none() && !w.sample);
-            if needs_mentor {
-                let n=mentors.entry(p.labor_pool.clone()).or_insert_with(||
-                    self.population.school_qualifications(&p.labor_pool)[1]
-                        .saturating_sub(self.migration_reserved_at(&p.labor_pool)));
-                if *n==0 {continue;}
-                *n-=1;
+            let existing=self.technology_v2.workshops.get(&org);
+            if existing.is_some_and(|w|w.verified.is_some() || w.trade!=t)
+                || self.enterprises.industry_staffed_positions.get(firm).copied().unwrap_or(0)<2 {
+                continue;
             }
+            let pool=&p.labor_pool;
+            let (school,trained,used)=mentors.entry(pool.clone()).or_insert_with(|| {
+                let residents=self.population.resident_pool(pool).unwrap_or(0);
+                let salaried=self.population.market_classes(pool,residents)[2];
+                let school_claims=self.population.industrial_school_claims(pool,i64::from(day));
+                let away=self.migration_reserved_at(pool).saturating_add(school_claims);
+                (self.population.school_qualifications(pool)[1].saturating_sub(away),
+                    self.population.workforce_technicians(pool,salaried).min(salaried).saturating_sub(away),0)
+            });
+            // A delivered sample or drawings shorten the necessary trials, not
+            // the staffing requirement. An actual visiting demonstration lets
+            // a currently resident trained technician supervise follow-up work.
+            let available=if existing.is_some_and(|w|w.demonstration) {
+                (*school).max(*trained)
+            } else { *school };
+            if *used>=available {continue;}
+            *used+=1;
             let w=self.technology_v2.workshops.entry(org).or_insert_with(|| {
                 let mut w=Workshop::new(t); w.independent=true; w.school_supervised=true; w
             });
-            if w.verified.is_some() || t!=w.trade {continue;}
             w.shift_days=w.shift_days.saturating_add(1);
             if w.shift_days>=w.required() {
                 w.verified=Some(day);
@@ -298,6 +316,7 @@ impl InitialWorld {
                 }
             }
         }
+        self.technology_v2.last_workshop_shift_day=Some(day);
     }
 }
 

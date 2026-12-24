@@ -49,6 +49,18 @@ macro_rules! phase {
     }};
 }
 
+// Child elapsed times overlap their legacy parent mark. Never move its cursor.
+// A failing `?` in the body exits settlement before a completion event is sent.
+macro_rules! timed_detail {
+    ($name:literal, $body:block) => {{
+        let timer = TIMING.get().map(|(minute, _)| (minute, std::time::Instant::now()));
+        $body
+        if let Some((minute, start)) = timer {
+            crate::runtime_perf::stage(minute, $name, start.elapsed());
+        }
+    }};
+}
+
 fn stage_error(error: io::Error, minute: i64, incomplete: bool) -> io::Error {
     let stage = PHASE.get();
     let mut report = crate::diagnostics::DiagnosticReport::from_error(stage, &error);
@@ -574,11 +586,17 @@ impl InitialWorld {
             && day.wrapping_mul(17).wrapping_add(9) % period == 0)
             .then_some((self.activities.work_injury_damage, self.activities.work_injury_permanent_loss));
         let player_active = !self.service.field_duty(&self.player).is_some_and(|d| d.condition == crate::formal_service::DutyCondition::Captured);
-        phase!("record_volunteer_watch", self.record_volunteer_watch(i64::from(day), |army| !army.condition.conscripted, player_active))?;
+        timed_detail!("prep_wages.volunteer_watch", {
+            phase!("record_volunteer_watch", self.record_volunteer_watch(i64::from(day), |army| !army.condition.conscripted, player_active))?;
+        });
         let listed: BTreeSet<_> = self.finance.auctions.active.values()
             .map(|lot| lot.firm.as_str()).collect();
-        phase!("settle_due", self.wages.settle_due(&mut self.ledger, boundary, |firm| listed.contains(firm)))?;
-        phase!("post_military_mood", self.post_military_mood(i64::from(day)))?;
+        timed_detail!("prep_wages.settle_due", {
+            phase!("settle_due", self.wages.settle_due(&mut self.ledger, boundary, |firm| listed.contains(firm)))?;
+        });
+        timed_detail!("prep_wages.military_mood", {
+            phase!("post_military_mood", self.post_military_mood(i64::from(day)))?;
+        });
         mark("prep_wages");
         checkpoint()?;
         #[cfg(any(test, feature = "baseline-profile"))]
@@ -715,16 +733,26 @@ impl InitialWorld {
         phase!("settle_research_day", self.settle_research_day(boundary));
         mark("settle_research_day");
         self.clock = boundary;
-        phase!("service_retrofits", self.service_retrofits())?;
-        phase!("close_technology_v2_evidence", self.close_technology_v2_evidence(boundary, rail_evidence))?;
+        timed_detail!("research_succession.service_retrofits", {
+            phase!("service_retrofits", self.service_retrofits())?;
+        });
+        timed_detail!("research_succession.technology_evidence", {
+            phase!("close_technology_v2_evidence", self.close_technology_v2_evidence(boundary, rail_evidence))?;
+        });
         // Conversion remains a shift-close decision: use the actual completed
         // shift's inputs, wages, and outputs rather than rewriting them.
-        phase!("settle_production_methods", self.settle_production_methods())?;
-        phase!("recover_character_exposure", self.recover_character_exposure());
-        phase!("settle_character_engine_day", self.settle_character_engine_day());
-        phase!("settle_player_career_day", self.settle_player_career_day(day, player_worked))?;
-        phase!("settle_will_succession", self.settle_will_succession())?;
-        phase!("expire_diplomacy_day", self.expire_diplomacy_day());
+        timed_detail!("research_succession.production_methods", {
+            phase!("settle_production_methods", self.settle_production_methods())?;
+        });
+        timed_detail!("research_succession.character_to_inheritance", {
+            phase!("recover_character_exposure", self.recover_character_exposure());
+            phase!("settle_character_engine_day", self.settle_character_engine_day());
+            phase!("settle_player_career_day", self.settle_player_career_day(day, player_worked))?;
+            phase!("settle_will_succession", self.settle_will_succession())?;
+        });
+        timed_detail!("research_succession.diplomacy_expiry", {
+            phase!("expire_diplomacy_day", self.expire_diplomacy_day());
+        });
         mark("research_succession");
         phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute))?;
         phase!("advance_commute", self.advance_commute(minute));

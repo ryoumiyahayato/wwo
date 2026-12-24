@@ -196,8 +196,16 @@ impl InitialWorld {
                 .filter(|s|s.day + 1 == day), labor.get_mut(&plant.labor_pool)) {
                 pool.0=pool.0.saturating_sub(absence.absent_next).max(0);
             }
-            let recruiting = private_distribution::hiring_bid(previous_stops.get(&plant.firm()), day)
-                && !public.contains(&plant.account()) && !self.enterprises.stopped.contains(&plant.firm());
+            let firm = plant.firm();
+            let recruiting = private_distribution::hiring_bid(previous_stops.get(&firm), day)
+                && !self.enterprises.stopped.contains(&firm)
+                && !self.finance.auctions.state_owned(&firm)
+                && match self.finance.private_credit.sites.get(&plant.organization()) {
+                    None => !public.contains(&plant.account()),
+                    Some(site) => self.finance.private_credit.active_operator(&site.operator)
+                        .is_some_and(|id| !public.contains(self.organization_directory.rows.get(id)
+                            .and_then(|o| o.account.as_ref()).unwrap_or(&site.settlement_account))),
+                };
             shifts.push((plant, recruiting));
         }
         // A profitable unfilled job bids first next morning. Keep the original
@@ -222,8 +230,16 @@ impl InitialWorld {
             let prior = self.enterprises.industry_batches.as_ref().unwrap().get(&firm).copied().unwrap_or(0);
             let operator = if let Some(state) = self.finance.private_credit.sites.get(&plant.organization()) {
                 let Some(operator) = self.finance.private_credit.active_operator(&state.operator) else {
-                    if !measuring { self.enterprises.industry_restart_limits.remove(&firm); }
-                    if !measuring { self.enterprises.industry_daily_stops.insert(firm, excluded(StopReason::InactiveOperator)); }
+                    if !measuring {
+                        self.enterprises.industry_restart_limits.remove(&firm);
+                        // A self-operated plant under administration is held by its
+                        // own credit case, not by a separate inactive operator.
+                        let reason = if state.operator == state.organization
+                            && state.status == super::finance::private_credit::EnterpriseStatus::Administration {
+                            StopReason::CreditSuspension
+                        } else { StopReason::InactiveOperator };
+                        self.enterprises.industry_daily_stops.insert(firm, excluded(reason));
+                    }
                     continue;
                 };
                 operator.to_owned()

@@ -1534,12 +1534,7 @@ impl MacroEconomy {
                 // payments. No transfer, deduction or new collection is needed.
                 market.reserve_staples(book, due, gap);
             }
-            let totals = market.daily_totals.as_mut().unwrap();
-            totals.fulfillment_bp = if totals.demanded > 0. {
-                (10000. * totals.consumed / totals.demanded).round() as i64
-            } else {
-                BASIS_POINTS
-            };
+            market.daily_totals.as_mut().unwrap().refresh_fulfillment();
             for (i, g) in catalog.commodities.iter().enumerate() {
                 market
                     .commodities
@@ -1582,6 +1577,16 @@ impl MacroEconomy {
             }
         }
         Ok(())
+    }
+}
+
+impl DailyTotals {
+    fn refresh_fulfillment(&mut self) {
+        self.fulfillment_bp = if self.demanded > 0. {
+            (10000. * self.consumed / self.demanded).round() as i64
+        } else {
+            BASIS_POINTS
+        };
     }
 }
 
@@ -3508,10 +3513,16 @@ impl MacroEconomy {
         if basic_target > 0. && essential(good) {
             node.satisfaction = (node.satisfaction + delivered * item.base_price_centimes as f64 / basic_target / 10.).min(1.);
         }
-        let domestic = self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap();
+        let market = self.markets.get_mut(unit).unwrap();
+        let domestic = market.commodities.get_mut(good).unwrap();
         for row in [node.goods.get_mut(good).unwrap(), domestic] {
             row.consumed += delivered;
             row.unmet = (row.unmet - delivered).max(0.);
+        }
+        if let Some(totals) = &mut market.daily_totals {
+            totals.consumed += delivered;
+            totals.unmet = (totals.unmet - delivered).max(0.);
+            totals.refresh_fulfillment();
         }
         Ok(bill)
     }

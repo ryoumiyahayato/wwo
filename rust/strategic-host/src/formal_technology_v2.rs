@@ -44,6 +44,8 @@ fn catalogs() -> io::Result<&'static Catalogs> {
 pub(super) struct HostTechnology {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_closed_day: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_workshop_shift_day: Option<u32>,
     state: TechV2State,
     #[serde(default, skip_serializing_if="standards::Registry::empty")]
     standards: standards::Registry,
@@ -94,12 +96,13 @@ impl HostTechnology {
         for (i, stable) in countries(sources) {
             state.bind_country(i, stable).map_err(core_error)?;
         }
-        Ok(Self { last_closed_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
+        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
             furnace_remainder_kg: BTreeMap::new() })
     }
 
     pub(super) fn validate_clock(&self, clock: GameClock, sources: &WorldSources) -> io::Result<()> {
         if !self.standards.valid(clock, sources) || self.last_closed_day.is_some_and(|d| i64::from(d) != clock.current_day())
+            || self.last_workshop_shift_day.is_some_and(|d| Some(d) != self.last_closed_day)
             || !self.state.closed_on(self.last_closed_day)
             || !self.state.matches_countries(countries(sources))
             || self.rail_evidence.values().any(|r| r.regions.len() > REGION_TARGET

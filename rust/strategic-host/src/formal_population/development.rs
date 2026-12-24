@@ -175,6 +175,22 @@ impl Population {
         booked
     }
 
+    /// Staff whose time the existing school can still claim this shift. Theory
+    /// uses the hours actually reserved; a partially completed practical seat
+    /// still needs one paired mentor. No attendance or credentials are issued.
+    pub(crate) fn industrial_school_claims(&self, pool: &str, day: i64) -> u64 {
+        let Some(course) = self.history.development.get(pool).and_then(|r| r.course.as_ref()) else { return 0; };
+        let Some(term) = &course.term else { return 0; };
+        if day <= course.due - TERM || term.attendance.last_day.is_some_and(|d| d >= day) { return 0; }
+        let teaching = term.attendance.reservation.filter(|&(d, _)| d == day)
+            .map_or(0, |(_, hours)| hours.div_ceil(LESSON_HOURS_PER_DAY));
+        (0..2).fold(teaching, |used, i| {
+            let seats = term.vocational[i];
+            let hours = (seats * TERM_HOURS).saturating_sub(term.attendance.practical_hours[i]);
+            used.saturating_add(seats.min(hours.div_ceil(LESSON_HOURS_PER_DAY)))
+        })
+    }
+
     pub(crate) fn school_practice_sponsor(&self, pool: &str, day: i64) -> Option<&str> {
         let course = self.history.development.get(pool)?.course.as_ref()?;
         let term = course.term.as_ref()?;
