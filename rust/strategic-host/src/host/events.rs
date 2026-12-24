@@ -470,6 +470,7 @@ impl Host {
             self.thematic.invalidate();
             self.population_debug = None;
             self.dashboard_cache = Default::default();
+            self.district_hover = Default::default();
         }
         if self.config.managed&&(had_session!=connected||loaded){
             self.battle_pointer_release |= self.battle_view.is_some();
@@ -1216,7 +1217,8 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.cursor = [-1.; 2];
                 self.dirty = true;
             }
-            WindowEvent::CursorLeft{..} if self.military_grid_active() && self.drag.is_none()=>{
+            WindowEvent::CursorLeft{..} if self.drag.is_none() && (self.military_grid_active()
+                || matches!(self.mode, Mode::Political | Mode::Economic) && !self.in_lobby())=>{
                 self.cursor=[-1.;2];self.dirty=true;
             }
             WindowEvent::CursorMoved{position,..}=>{

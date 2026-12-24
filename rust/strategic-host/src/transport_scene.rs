@@ -30,13 +30,13 @@ use wwo_map_lab::{
 const MODEL_BUDGET: usize = 48;
 const MARKER_BUDGET: usize = 48;
 const DARK: [u8; 4] = [23, 32, 39, 244];
-const BLOCKED: [u8; 4] = [245, 110, 81, 250];
-const RESTRICTED: [u8; 4] = [249, 171, 102, 244];
+pub(crate) const BLOCKED: [u8; 4] = [245, 110, 81, 250];
+pub(crate) const RESTRICTED: [u8; 4] = [249, 171, 102, 244];
 const RIVER: [u8; 4] = [77, 152, 204, 202];
 const SELECTED: [u8; 4] = [255, 219, 131, 252];
 const FLOW: [u8; 4] = [255, 191, 88, 254];
-const SUPPLY_LAND: [u8; 4] = [255, 232, 94, 255];
-const SUPPLY_SEA: [u8; 4] = [65, 245, 255, 255];
+pub(crate) const SUPPLY_LAND: [u8; 4] = [255, 232, 94, 255];
+pub(crate) const SUPPLY_SEA: [u8; 4] = [65, 245, 255, 255];
 const SEA_RELATION_INK: [u8; 4] = [183, 154, 110, 126];
 const SEA_GEOMETRY: &[u8] = include_bytes!("../../../data/world_map/shipping_geometry.json");
 const CELL_COUNT: usize = 12;

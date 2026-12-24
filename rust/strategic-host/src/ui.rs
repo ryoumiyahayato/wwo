@@ -1,6 +1,7 @@
 mod city_nameplates;
 pub(crate) mod country_labels;
 pub(crate) mod floating;
+mod legend;
 
 use crate::{camera::Camera,overlay::{Atlas,Mesh},world::{Place,World}};
 use std::cmp::Ordering;
@@ -403,6 +404,10 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(Ve
     occupied.extend_from_slice(ui.logistics_station_bounds);
     let map_page=ui.formal.hud.page==crate::formal_ui::Page::Map && !ui.formal.hud.market_map
         && !ui.formal.population_debug;
+    let map_key = (map_page && ui.formal.hud.menu==crate::formal_ui::Menu::None && ui.search.is_none()
+        && ui.country.is_none() && !ui.details && ui.transport_detail.is_none())
+        .then(|| legend::Key::new(&ui,world)).flatten();
+    if let Some(key)=&map_key { occupied.push(key.area); }
     if resource_detail {
         occupied.push(crate::resource_map::panel_bounds(ui.formal.hud,ui.size));
         crate::resource_map::draw_layer(ui.resources,&ui.formal,ui.year,&mut map,&mut marker_type,&mut hits);
@@ -565,18 +570,21 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(Ve
     }
     finish_window(&mut panels,&mut hud_type);
     let mut debug_right=145.;
-    if logistics {
+    if let Some(key)=map_key {
+        debug_right=key.area[1]+key.area[3]+10.;
+        key.draw(&ui,&mut panels,&mut hud_type,&mut hits);
+    } else if logistics {
         if resource_detail {
             crate::resource_map::draw_panel(ui.resources,world,&ui.formal,ui.size,ui.year,&mut panels,&mut hud_type,&mut hits);
         } else {
-            ui.logistics.legend(&ui.formal,&mut panels,&mut hud_type,&mut hits);
+            ui.logistics.legend(&ui.formal,ui.econ_label,ui.econ_legend,&mut panels,&mut hud_type,&mut hits);
         }
         finish_window(&mut panels,&mut hud_type);
         ui.logistics_ui.draw(&ui.formal,ui.logistics,resource_detail,&mut panels,&mut hud_type,&mut hits);
         let [_,y,_,height]=ui.logistics_ui.panel_bounds(ui.formal.hud,ui.size);
         debug_right=y+height+6.;
     } else if crate::resource_map::available(ui.mode,ui.formal.hud.page,ui.formal.hud.menu,ui.formal.hud.market_map,ui.transport_detail.is_some())
-        && ui.thematic.layer(ui.mode).is_none() {
+        && (ui.mode==Mode::Geographic || (!ui.formal.native_session && !ui.econ_label.is_empty())) {
         let geographic=ui.mode==Mode::Geographic;
         let title=if geographic {skin.choose("自然资源","Natural resources")} else {ui.econ_label};
         let legend=if geographic {&[][..]} else {ui.econ_legend};

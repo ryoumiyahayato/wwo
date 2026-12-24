@@ -1,4 +1,5 @@
 mod config;
+mod district_hover;
 mod events;
 mod map;
 mod menus;
@@ -163,6 +164,7 @@ struct Host {
     debug:bool,perf_at:Instant,perf_frames:u32,perf:Diagnostics,
     population_debug:Option<pop_debug_ui::Panel>,
     dashboard_cache: pop_debug_ui::DashboardCache,
+    district_hover: district_hover::Cache,
     published_desk: Option<(formal_ui::gameplay::Drawer, [u32; 2], Vec<(crate::overlay::Mesh, ui::Ink)>, Vec<ui::Hit>)>,
     screenshot:Option<PathBuf>,screenshot_status:Option<(Instant,String)>,
     last_frame_start:Instant,last_activity:Instant,jump_started:Option<Instant>,
@@ -410,6 +412,7 @@ impl Host {
             #[cfg(windows)]
             opening_job:None,
             debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,dashboard_cache:Default::default(),published_desk:None,
+            district_hover:Default::default(),
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,jump_started:None,last_present:started,employment,market_focus_serial:0,
             surface_hidden:false,surface_retry_at:started,
@@ -1303,8 +1306,8 @@ impl Host {
             view.selection[1]=count as f32;
         }
         let center=self.camera.coordinates();
-        let hover_admin = coord.filter(|_| active).and_then(|point| self.object_at(point).1)
-            .and_then(|index| self.world.admin.get(index));
+        let (hover_owner, hover_index) = coord.filter(|_| active).map(|point| self.object_at(point)).unwrap_or_default();
+        let hover_admin = hover_index.and_then(|index| self.world.admin.get(index));
         let admin = hover_admin.map_or_else(String::new, |area| self.administrative_label(area));
         let mut source=if self.renderer.as_ref().unwrap().packed_terrain() {
             self.skin.choose("SRTM15+ V2.5.5 · ESA · HydroRIVERS（现代参照）","SRTM15+ V2.5.5 · ESA · HydroRIVERS (modern reference)").to_owned()
@@ -1313,7 +1316,6 @@ impl Host {
         if source=="Paris" {source.push_str(" / APUR, IGN, (c) OpenStreetMap contributors / modern");}
         if self.mode!=Mode::Geographic && !active {source.push_str(" / historical boundaries unavailable");}
         if let Some(model)=&self.state.timeline {source=format!("SIMULATION   {} / {}",model.sites[self.site].label,model.at(self.site).label());}
-        let (econ_label,econ_legend)=self.state.legend(self.hud.english,fixed_administrative);
         let search=self.search_results();
         let flag_index = if self.in_lobby() {
             Some(self.lobby_country)
@@ -1412,6 +1414,14 @@ impl Host {
             && self.logistics.snapshot().is_some()) {
             view.settings[2] = 0.;
         }
+        // apply_prices replaces the fixed district palette with delivered
+        // trades. The older administrative quote legend no longer describes it.
+        let prices_visible = economic && fixed_administrative && view.settings[2] > 0.5;
+        let (econ_label,econ_legend) = if prices_visible {
+            self.logistics.price_legend(self.hud.english)
+        } else if self.mode == Mode::Economic && view.settings[2] > 0.5 {
+            self.state.legend(self.hud.english, fixed_administrative)
+        } else { Default::default() };
         crate::map_timing::stage_end("transport_map",routes_start);
         let show_transport_detail=!economic && self.transport_detail_visible();
         if let (Some(world),Some(scene),Some(selected))=(transport_world,self.transport_scene.as_ref(),
@@ -1465,6 +1475,19 @@ impl Host {
             transport_detail:self.transport_detail.as_ref().filter(|_|show_transport_detail).map(|(_, detail)|detail),
         },&mut shown_markers)};
         crate::map_timing::stage_end("ui_inclusive",ui_start);
+        if on_map && matches!(self.mode, Mode::Political | Mode::Economic)
+            && self.hud.page == HudPage::Map && self.hud.menu == HudMenu::None && !self.hud.messages
+            && self.population_debug.is_none() && !self.hud.market_map && !show_transport_detail
+            && self.drag.is_none() && self.focus.is_none() && self.wheel_zoom.is_none()
+            && !self.hud.floating.moving() && !self.is_panel(self.cursor)
+            && self.cursor.into_iter().zip(self.size).all(|(n, limit)| n >= 0. && n < f64::from(limit))
+        {
+            if let Some(area) = hover_admin {
+                let state = area.admin_id.and_then(|id| self.state.administration(id));
+                self.district_hover.draw(&formal, &self.world, area, state, hover_owner,
+                    scope_debug, &hits, &mut meshes);
+            }
+        }
         self.shown_markers=shown_markers;
         if !loading && self.map_detail_active() && self.mode!=Mode::Military {
             crate::overlay::canal_reaches(&self.camera,self.size,self.state.date,&mut meshes[0].0);
