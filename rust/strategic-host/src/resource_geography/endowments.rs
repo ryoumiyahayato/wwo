@@ -59,12 +59,19 @@ pub fn renewable_profile(id: u16, good: &str) -> Option<&'static Renewable> {
     });
     profiles.get(&id)?.get(good).copied()
 }
+/// The cultivated site budget includes plantation crops and the mulberry
+/// land supporting raw silk. Crop seasonality is a separate property.
+pub(crate) fn uses_cropland(good: &str) -> bool {
+    matches!(good, "wheat" | "rye" | "potatoes" | "maize" | "rice"
+        | "pulses" | "oilseeds" | "raw_cotton" | "tobacco" | "raw_silk"
+        | "jute" | "tea" | "coffee" | "cocoa")
+}
+
 /// A documented renewable operating site does not substitute for the land
 /// that makes the selected background activity physically possible.
 pub(crate) fn background_site_has_land(good: &str, cropland: f64, forest: f64, pasture: f64) -> bool {
     match good {
-        "rice" | "pulses" | "coffee" | "tea" | "cocoa" | "tobacco" | "oilseeds" | "raw_silk" | "jute" =>
-            cropland > 0.,
+        _ if uses_cropland(good) => cropland > 0.,
         "wool" => pasture > 0.,
         "natural_rubber" => forest > 0.,
         // Salt may be a documented rock-salt mine or coastal evaporation.

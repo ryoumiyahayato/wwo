@@ -194,7 +194,7 @@ impl Operations {
     pub(crate) fn merchant_casualty_debit(&self, id: u64) -> Option<(usize, u32)> {
         let r = self.state.reservations.get(&id)?;
         if !r.merchant_casualty || r.status != Status::Held || r.intercepted_at.is_none()
-            || r.traffic != Traffic::Trade { return None; }
+            || !r.claimable_merchant() { return None; }
         let leg = r.plan.route.legs.get(r.leg)?;
         let i = *self.network.segment_ids.get(&leg.segment_id)?;
         let edge = &self.network.segments[i];

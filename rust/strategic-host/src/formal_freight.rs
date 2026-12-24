@@ -98,6 +98,8 @@ pub struct FreightLot {
 struct Dispatch {
     #[serde(default)]
     lost_milli:i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ordinary_marine_loss: Option<i64>,
     reservation_id: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     carrier_account_id: Option<String>,
@@ -169,6 +171,20 @@ impl FreightLot {
     fn purchase_quantity(&self) -> i64 {
         if matches!(self.state, FreightState::Sold { .. }) { return self.quantity_milli; }
         self.dispatches.iter().fold(self.fills().iter().fold(self.quantity_milli, |q, f| q.saturating_add(f.quantity)),|q,d|q.saturating_add(d.lost_milli))
+    }
+
+    fn marine_contract(&self, ledger: &Ledger) -> Option<(String, String, i64)> {
+        let reference = format!("freight-lot:{}",self.id);
+        let receipt = format!("marine-premium:{reference}");
+        let owner = ledger.payment_party(&receipt,true)?;
+        let payer = ledger.default_account(owner)?.account_id.to_owned();
+        let premium = ledger.posted_amount(&receipt,&payer,crate::formal_ledger::MARINE_MUTUAL,
+            "marine_premium",&reference)?;
+        Some((reference,payer,premium))
+    }
+
+    fn marine_premium(&self, ledger: &Ledger) -> i64 {
+        self.marine_contract(ledger).map_or(0,|(_,_,premium)|premium)
     }
 
     pub fn owner(&self) -> &str { &self.owner }
@@ -273,9 +289,19 @@ impl InitialWorld {
         live.references.extend(self.transport.reservation_ids().map(|id| format!("transport:{id}")));
         live.references.extend(self.freight.depot_lots.keys().map(|id| format!("transport:{id}")));
         let ledger = &self.ledger;
+        let pending_ocean_bills = self.pending_ocean_bills();
+        let transport = &self.transport;
         let retired = &mut self.freight.settled;
         self.freight.lots.retain(|id, lot| {
             let mut ids = vec![format!("purchase:{}", lot.purchase_reference()), format!("arbitrage-funding:{id}")];
+            if lot.marine_premium(ledger) > 0 {
+                ids.extend([format!("marine-premium:freight-lot:{id}"), format!("marine-claim:freight-lot:{id}")]);
+            }
+            if let FreightState::InTransit {reservation_id,..} = lot.state {
+                ids.extend(transport.booked_bunker_calls(reservation_id)
+                    .filter(|(_,_,_,_,boarded)| *boarded).map(|(index,_,_,_,_)|
+                        format!("marine_bunker_call:{reservation_id}:{index}")));
+            }
             if let Some(dues) = lot.arbitrage.as_ref().and_then(|terms| terms.duties.as_ref()) {
                 ids.push(format!("spot-freight:{id}"));
                 ids.extend((0..dues.len()).map(|i| format!("arrival-duty:freight-lot:{id}:{i}")));
@@ -305,6 +331,11 @@ impl InitialWorld {
                     *retired += 1;
                     return false;
                 }
+            }
+            if lot.dispatches.first().and_then(|d|d.ordinary_marine_loss).is_some_and(|at| at < now-WINDOW)
+                && !pending_ocean_bills.contains(id) && !ids.iter().any(|id|ledger.disputed(id)) {
+                *retired += 1;
+                return false;
             }
             live.ids.extend(ids);
             true
@@ -538,6 +569,11 @@ impl InitialWorld {
             Some((duty_id, hold, account, bid))
         } else { None };
         let fuel = self.marine_manifest(&plan, &lot.good, lot.quantity_milli)?;
+        let plan = plan.with_merchant_cover(false);
+        let plan = if let Some(ref bunker) = fuel {
+            let calls = self.bunker_calls(bunker,plan.quoted_bunker_fare());
+            plan.with_bunker_calls(calls)
+        } else { plan.with_bunker_calls(BTreeMap::new()) };
         let reservation_id = self.transport.reserve_freight(plan)?;
         let payer = self.freight.lots[&id].owner.clone();
         let paid = if let Some(fuel) = fuel {
@@ -564,7 +600,7 @@ impl InitialWorld {
         self.freight.awaiting_bid.remove(&id);
         let lot = self.freight.lots.get_mut(&id).expect("quoted owned lot");
         lot.dispatches.push(Dispatch {
-            lost_milli:0,
+            lost_milli:0, ordinary_marine_loss:None,
             reservation_id,
             carrier_account_id: carrier_account_id.clone(),
             mass_slots: Some(units),
@@ -629,6 +665,11 @@ impl InitialWorld {
         Ok(())
     }
 
+    fn named_cover_premium(&self, plan:&Plan, good:&str, invoice:i64) -> i64 {
+        if matches!(good, "small_arms" | "ammunition") {return 0}
+        crate::formal_macro::marine_premium(self.transport.marine_cover_bp(plan.route()),invoice)
+    }
+
     pub(crate) fn settle_freight(&mut self) -> io::Result<()> {
         if !self.freight.army_orders.is_empty() { self.settle_army_allocations()?; }
         if !self.freight.depot_lots.is_empty() { self.settle_depot_freight()?; }
@@ -685,7 +726,11 @@ impl InitialWorld {
             // The purchase and insurance receipts remain gross. Decay is settled
             // once per landed leg, including time spent waiting for a departure.
             let retained=self.uncooled_named_yield(lot,now);
-            let lost=if retained>=1. {0} else {
+            let casualty = if refund.is_some() && self.transport.plan(reservation_id).is_some_and(Plan::merchant_cover) {
+                self.transport.merchant_casualty_debit(reservation_id)
+            } else {None};
+            let lost=if casualty.is_some() {lot.quantity_milli}
+            else if retained>=1. {0} else {
                 let original=lot.purchase_quantity();
                 let prior=lot.dispatches.iter().map(|l| l.lost_milli).sum::<i64>();
                 let sold=lot.fills().iter().map(|f| f.quantity).sum::<i64>();
@@ -698,7 +743,11 @@ impl InitialWorld {
                 if amount > 0 {
                     let payer = self.ledger.payment_party(&format!("transport:fare:{reservation_id}"), true)
                         .ok_or_else(|| invalid("freight refund lacks original payer"))?.to_owned();
-                    self.refund_passage(&payer, amount, reservation_id)?;
+                    let account = self.ledger.default_account(&payer).ok_or_else(||invalid("货主账户缺失。"))?;
+                    if !self.ledger.has_payment(&format!("transport:refund:{reservation_id}"),TRANSPORT_ACCOUNT,
+                        account.account_id,amount,"transport_refund",&format!("transport:{reservation_id}")) {
+                        self.refund_passage(&payer, amount, reservation_id)?;
+                    }
                     if self.estates.settled(&payer) {
                         self.sweep_estate_receipts(self.clock.snapshot().total_minutes)?;
                     }
@@ -732,6 +781,16 @@ impl InitialWorld {
                     destination: place.clone(),
                 }
             };
+            let loss_at = if casualty.is_some() {
+                let lot = &self.freight.lots[&id];
+                let (contract,payer,premium) = lot.marine_contract(&self.ledger)
+                    .ok_or_else(||invalid("海损货单没有实付保费。"))?;
+                // The signed claim is idempotent even if a subsequent release
+                // detects an inconsistent customs hold. Do not apply the ship
+                // or cargo write-off until all releases have succeeded.
+                self.ledger.settle_marine_loss(&contract,&payer,premium,lot.purchase_centimes,now)?;
+                Some(self.ledger.payment_minute(&format!("marine-claim:{contract}")).unwrap_or(now))
+            } else { None };
             if let Some((key, amount)) = hold {
                 let lot = &self.freight.lots[&id];
                 if let Some(terms) = lot.arbitrage.as_ref().filter(|t| t.duties.is_some()) {
@@ -765,9 +824,11 @@ impl InitialWorld {
                     self.finance.trade_ledger(&mut self.ledger)?.release(&key, amount)?;
                 }
             }
+            if let Some((edge, slots)) = casualty { self.transport.apply_merchant_casualty(edge,slots); }
             let lot = self.freight.lots.get_mut(&id).expect("indexed freight lot");
             let leg = lot.dispatches.last_mut().expect("dispatched freight lot");
             leg.lost_milli=lost;
+            leg.ordinary_marine_loss=loss_at;
             lot.quantity_milli-=lost;
             leg.refund_centimes = refund.unwrap_or(0);
             leg.landed = Some(place);
@@ -936,7 +997,7 @@ impl InitialWorld {
             self.finance.trade_ledger(&mut self.ledger)?.transfer(&supplement, &payer, carrier, extra, self.clock.snapshot().total_minutes,
                 "cargo_extra_freight", &reference)?;
         }
-        let net = cumulative - lot.purchase_centimes - lot.freight_centimes - extra - tax;
+        let net = cumulative - lot.purchase_centimes - lot.freight_centimes - extra - tax - lot.marine_premium(&self.ledger);
         self.record_duties(&unit, duties);
         let sold = self.freight.lots.get_mut(&id).unwrap();
         sold.freight_centimes += extra;
@@ -986,8 +1047,8 @@ impl InitialWorld {
             if company.is_some() && lot.equipment.is_none() { self.market_firm_by_alias(&lot.owner)?; }
             let mass = self.macro_economy.freight_mass(&lot.good)?;
             let wasted=lot.dispatches.iter().try_fold(0_i64,|sum,l|{
-                (l.lost_milli>=0 && (l.lost_milli==0 || l.landed.is_some() &&
-                    crate::formal_macro::cold_chain::limits(&lot.good).is_some())).then_some(())?;
+                (l.lost_milli>=0 && (l.lost_milli==0 && l.ordinary_marine_loss.is_none() || l.landed.is_some() &&
+                    (l.ordinary_marine_loss.is_some() || crate::formal_macro::cold_chain::limits(&lot.good).is_some()))).then_some(())?;
                 sum.checked_add(l.lost_milli).filter(|v|*v<=MAX_AMOUNT)
             }).ok_or_else(||invalid("invalid perishable freight loss"))?;
             let exhausted=lot.quantity_milli==0 && wasted>0 && matches!(lot.state,FreightState::Delivered{..}|FreightState::Interrupted{..});
@@ -1070,6 +1131,24 @@ impl InitialWorld {
                 )
             {
                 return Err(invalid("货批与正式购货凭证不符。"));
+            }
+            let marine = lot.marine_contract(&self.ledger);
+            if marine.as_ref().is_some_and(|(reference, payer, premium)| {
+                !lot.spot_contract(&self.ledger) || payer != purchase_account.account_id
+                    || !(1..=lot.purchase_centimes).contains(premium)
+                    || self.ledger.payment_minute(&format!("marine-premium:{reference}")) != purchased_at
+                    || self.ledger.posted_amount(&format!("marine-claim:{reference}"), crate::formal_ledger::MARINE_MUTUAL,
+                        payer,"marine_claim",reference).is_some_and(|paid|
+                            !(1..=lot.purchase_centimes).contains(&paid)
+                            || lot.dispatches.first().and_then(|d|d.ordinary_marine_loss)
+                                != self.ledger.payment_minute(&format!("marine-claim:{reference}")))
+            }) || lot.dispatches.iter().enumerate().any(|(index, d)| d.ordinary_marine_loss.is_some_and(|at| at < purchased_at.unwrap_or(i64::MAX) || at > self.clock.snapshot().total_minutes
+                    || index != 0 || marine.is_none() || lot.quantity_milli != 0 || !lot.fills().is_empty()
+                        || lot.dispatches.len() != 1 || !matches!(lot.state,FreightState::Interrupted{..}))) {
+                return Err(invalid("货批海险与实付凭证不符。"));
+            }
+            if let FreightState::InTransit {reservation_id,..} = lot.state {
+                self.validate_bunker_calls(reservation_id)?;
             }
             let node = |place: &str| self.transport.network().routing_node(place);
             let mut place = node(&lot.origin);
@@ -1207,6 +1286,7 @@ impl InitialWorld {
                                 && Some(plan.route().from.as_str()) == node(&dispatch.from)
                                 && Some(plan.route().to.as_str()) == node(destination)
                                 && plan.route().carrier_account_id == dispatch.carrier_account_id
+                                && plan.merchant_cover() == (lot.dispatches.len() == 1 && lot.marine_premium(&self.ledger) > 0)
                                 && plan.fare_centimes() == dispatch.fare_centimes
                                 && i64::from(plan.load_units()) == dispatch.mass_slots.map_or((lot.quantity_milli + 999) / 1000, i64::from)
                         })
@@ -1231,7 +1311,7 @@ impl InitialWorld {
                     place == node(destination) && place.is_some()
                         && last.is_some_and(|d| !interrupted || d.landed.as_ref() == Some(destination))
                         && (1..=MAX_AMOUNT).contains(revenue_centimes)
-                        && *net_centimes == *revenue_centimes - lot.purchase_centimes - total - lot.merchant_tax(&self.ledger)?
+                        && *net_centimes == *revenue_centimes - lot.purchase_centimes - total - lot.merchant_tax(&self.ledger)? - lot.marine_premium(&self.ledger)
                         && buyer.is_some_and(|market| {
                             self.ledger.has_payment(
                                 &format!("sale:{sale_ref}"),
@@ -1551,7 +1631,7 @@ mod tests {
         let reservation = world.transport.reserve_freight(old).unwrap();
         world.pay_transport(fare, reservation).unwrap();
         let lot = world.freight.lots.get_mut(&heavy).unwrap();
-        lot.dispatches.push(Dispatch { lost_milli:0, reservation_id: reservation, carrier_account_id: None, from: from.into(), to: to.into(),
+        lot.dispatches.push(Dispatch { lost_milli:0, ordinary_marine_loss:None, reservation_id: reservation, carrier_account_id: None, from: from.into(), to: to.into(),
             fare_centimes: fare, refund_centimes: 0, landed: None, mass_slots: None });
         lot.freight_centimes = fare;
         lot.state = FreightState::InTransit { reservation_id: reservation, destination: to.into() };
@@ -1977,7 +2057,7 @@ impl InitialWorld {
             consignee_army: Some(army.into()), purchase_unit_price: 0, purchase_centimes: 0,
             freight_centimes: fare, carrier_account_id: carrier.clone(), arbitrage: None,
             equipment: None, state: FreightState::InTransit { reservation_id: id, destination: to.clone() },
-            dispatches: vec![Dispatch { lost_milli:0, reservation_id: id, carrier_account_id: carrier, from, to,
+            dispatches: vec![Dispatch { lost_milli:0, ordinary_marine_loss:None, reservation_id: id, carrier_account_id: carrier, from, to,
                 mass_slots: Some(slots), fare_centimes: fare, refund_centimes: 0, landed: None }],
         };
         self.freight.depot_lots.insert(id, lot);

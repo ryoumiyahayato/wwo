@@ -19,6 +19,7 @@ struct Opening {
 struct DailyLimit {
     base: f64,
     crop: bool,
+    uses_cropland: bool,
     renewable: RenewableSeason,
 }
 
@@ -82,6 +83,7 @@ pub(crate) struct DistrictSlots {
     pub parent: Option<Arc<str>>,
     pub point: [f64; 2],
     pub(crate) land: f64,
+    cropland_m2: u64,
     limits: Vec<(usize, DailyLimit)>,
     pub(crate) sea_salt_milli: u64,
     sugar_crop: DailyLimit,
@@ -268,7 +270,7 @@ impl ResourceOpening {
                         .indexes
                         .get(good)
                         .copied()
-                        .map(|index| (index, DailyLimit { base: cap, crop, renewable }))
+                        .map(|index| (index, DailyLimit { base: cap, crop, uses_cropland: crate::resource_geography::endowments::uses_cropland(good), renewable }))
                         .ok_or_else(|| invalid(format!("unknown resource {good}")))
                 })
                 .collect::<io::Result<Vec<_>>>()?;
@@ -285,6 +287,7 @@ impl ResourceOpening {
                         } else {
                             1.
                         }),
+                        cropland_m2: (crops * 1_000_000.).floor() as u64,
                         limits,
                         sea_salt_milli,
                         sugar_crop: DailyLimit {
@@ -292,6 +295,7 @@ impl ResourceOpening {
                                 (lat * 1000.).round() as i32, crops,
                             ),
                             crop: true,
+                            uses_cropland: true,
                             renewable: RenewableSeason::Steady,
                         },
                         natural_crop_factor: natural_crop_factor(
@@ -408,6 +412,9 @@ pub(crate) struct ResourceDay {
     unlocated_hours: f64,
     non_extractive_hours: f64,
     used: BTreeMap<(AdminId, ResourceKey), f64>,
+    // One budget per district and shift, shared by all cultivated outputs.
+    // Quotes and direct-delivery trials already clone the rest of this shift.
+    cropland_remaining_m2: Vec<u64>,
     // Clones used for quotes and failed deliveries never reach the book.
     mines: BTreeMap<usize, Vec<MineShift>>,
 }
@@ -529,6 +536,7 @@ impl ResourceDay {
             non_extractive_hours: non_extractive_hours
                 + if unpartitioned == 0 && unlocated_available { remaining } else { 0. },
             used: BTreeMap::new(),
+            cropland_remaining_m2: slots.districts.iter().map(|slot| slot.cropland_m2).collect(),
             mines: BTreeMap::new(),
         }
     }
@@ -633,7 +641,7 @@ impl ResourceDay {
         if added <= 0. { return; }
         let entries = Arc::make_mut(&mut self.slots).by_resource.entry(ResourceKey::Commodity(good)).or_default();
         if let Some((_, cap)) = entries.iter_mut().find(|(j, _)| *j == i) { cap.base += added; }
-        else { entries.push((i, DailyLimit { base: added, crop: false, renewable: RenewableSeason::Steady })); }
+        else { entries.push((i, DailyLimit { base: added, crop: false, uses_cropland: false, renewable: RenewableSeason::Steady })); }
     }
 
     pub(crate) fn district_budget(&mut self, id: AdminId) -> Option<&mut f64> {
@@ -771,7 +779,14 @@ impl ResourceDay {
     fn remaining_limit(&self, i: usize, good: ResourceKey, limit: DailyLimit) -> f64 {
         let id = self.slots.districts[i].id;
         let cap = self.site_ceiling(i, good, limit);
-        (cap - self.used.get(&(id, good)).copied().unwrap_or_default()).max(0.)
+        let remaining = (cap - self.used.get(&(id, good)).copied().unwrap_or_default()).max(0.);
+        if !limit.uses_cropland { return remaining; }
+        let total = self.slots.districts[i].cropland_m2;
+        if total == 0 { return 0.; }
+        // A single-good ceiling is the yield at this district's whole
+        // suitable area, not an independent plot granted to the crop.
+        let area_share = self.cropland_remaining_m2[i] as f64 / total as f64;
+        remaining.min(cap * area_share)
     }
 
     pub fn capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
@@ -936,11 +951,23 @@ impl ResourceDay {
                 continue;
             }
             let limit = self.remaining_limit(i, good, cap);
-            let hours = self.district_hours[i].as_mut().unwrap_or(&mut self.unlocated_hours);
-            let units = (requested - extracted).min(limit).min(*hours / hours_per_unit);
+            let hours = self.district_hours[i].unwrap_or(self.unlocated_hours);
+            let units = (requested - extracted).min(limit).min(hours / hours_per_unit);
             if units > 0. {
+                if cap.uses_cropland {
+                    // Price, labor, and the seasonal per-area yield set this
+                    // lot's size. Round its area up so tiny lots cannot reuse it.
+                    let full_area_yield = self.site_ceiling(i, good, cap);
+                    let occupied = (units / full_area_yield * self.slots.districts[i].cropland_m2 as f64)
+                        .ceil().max(1.) as u64;
+                    let remaining = &mut self.cropland_remaining_m2[i];
+                    // The quote already bounded units by the remaining area.
+                    // Clamp only the inverse conversion's floating-point tail.
+                    *remaining -= occupied.min(*remaining);
+                }
                 *self.used.entry((id, good)).or_default() += units;
-                *hours = (*hours - units * hours_per_unit).max(0.);
+                let remaining_hours = self.district_hours[i].as_mut().unwrap_or(&mut self.unlocated_hours);
+                *remaining_hours = (hours - units * hours_per_unit).max(0.);
                 self.last_draw.push((id,units));
                 extracted += units;
                 if extracted >= requested {
@@ -960,8 +987,8 @@ mod tests {
     fn district(id: u16, land: f64, limits: &[(usize, f64)]) -> Arc<DistrictSlots> {
         Arc::new(DistrictSlots {
             id: AdminId::from_pixel(id).unwrap(), polity: "fixture".into(), parent: None,
-            point: [0., 0.], land, limits: limits.iter().map(|&(i, base)| (i, DailyLimit { base, crop: false, renewable: RenewableSeason::Steady })).collect(),
-            sugar_crop: DailyLimit { base: 0., crop: false, renewable: RenewableSeason::Steady }, sea_salt_milli: 0, natural_crop_factor: 1.0, eligible_limits_milli: BTreeMap::new(),
+            point: [0., 0.], land, cropland_m2: 0, limits: limits.iter().map(|&(i, base)| (i, DailyLimit { base, crop: false, uses_cropland: false, renewable: RenewableSeason::Steady })).collect(),
+            sugar_crop: DailyLimit { base: 0., crop: false, uses_cropland: false, renewable: RenewableSeason::Steady }, sea_salt_milli: 0, natural_crop_factor: 1.0, eligible_limits_milli: BTreeMap::new(),
         })
     }
 
@@ -1487,8 +1514,8 @@ mod tests {
         let external = AdminId::from_pixel(2).unwrap();
         let slots = Arc::new(Catchment::from(vec![Arc::new(DistrictSlots {
             id: extraction, polity: "fixture".into(), parent: None, point: [0., 0.],
-            land: 1., limits: vec![(0, DailyLimit { base: 1_000., crop: false, renewable: RenewableSeason::Steady })],
-            sugar_crop: DailyLimit { base: 0., crop: false, renewable: RenewableSeason::Steady }, sea_salt_milli: 0, natural_crop_factor: 1.0, eligible_limits_milli: BTreeMap::new(),
+            land: 1., cropland_m2: 0, limits: vec![(0, DailyLimit { base: 1_000., crop: false, uses_cropland: false, renewable: RenewableSeason::Steady })],
+            sugar_crop: DailyLimit { base: 0., crop: false, uses_cropland: false, renewable: RenewableSeason::Steady }, sea_salt_milli: 0, natural_crop_factor: 1.0, eligible_limits_milli: BTreeMap::new(),
         })]));
 
         // Ten located extraction hours, twenty located workshop hours, and
