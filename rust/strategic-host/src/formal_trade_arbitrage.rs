@@ -135,6 +135,10 @@ pub(super) struct Consignment {
     /// The signed dispatch assessment. None is an older, unreserved lot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) duties: Option<Vec<(String, i64)>>,
+    // Old contracts already followed their original bank terms. Only new
+    // signed export consignments queue an offer upon physical sea departure.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    sea_discount_pending: bool,
 }
 
 impl FreightLot {
@@ -624,7 +628,7 @@ impl InitialWorld {
             let risk = expected_loss(good, bid, &plan)?.max(1);
             Some(Order {
                 merchant: owner.party.org.clone(), good: good.into(), quantity,
-                terms: Consignment { ticks, bid, standing_route: None, standing_owner: None, duties: Some(dues), fills: Vec::new() },
+                terms: Consignment { ticks, bid, standing_route: None, standing_owner: None, duties: Some(dues), fills: Vec::new(), sea_discount_pending: false },
                 ask, plan: plan.clone(), profit: bid - landed - risk, premium,
                 funding: Funding {
                     supplier: BackgroundPool { stock: from_stock.clone(), unit: source.clone() },
@@ -804,7 +808,7 @@ impl InitialWorld {
         };
         let order = Order {
             merchant: owner.party.org.clone(), good: good.to_owned(), quantity,
-            terms: Consignment { ticks, bid, standing_route: None, standing_owner: None, duties: Some(dues), fills: Vec::new() },
+            terms: Consignment { ticks, bid, standing_route: None, standing_owner: None, duties: Some(dues), fills: Vec::new(), sea_discount_pending: false },
             ask, plan, profit, premium,
             funding: Funding {
                 supplier: BackgroundPool { stock: from_stock, unit: source },
@@ -927,12 +931,11 @@ impl InitialWorld {
         let buyer_market = &self.macro_economy.markets()[&target].id;
         let buyer = Ledger::market_account_id(buyer_market);
         self.ledger.ensure_market_seller(buyer_market)?;
-        let Order { good, quantity, terms, ask, plan, funding, premium, .. } = order;
+        let Order { good, quantity, mut terms, ask, plan, funding, premium, .. } = order;
         if premium != self.named_cover_premium(&plan, &good, ask.amount_centimes) { return Ok(None); }
         if crate::formal_macro::fresh_yield(&good,plan.arrival_minute()-self.clock.snapshot().total_minutes)==0. {return Ok(None);}
-        let crossing = (funding.supplier.unit != funding.customer.unit && plan.route().legs.iter()
-            .any(|leg| leg.mode == crate::transport::TransportMode::Shipping))
-            .then(|| plan.arrival_minute());
+        terms.sea_discount_pending = funding.supplier.unit != funding.customer.unit && plan.route().legs.iter()
+            .any(|leg| leg.mode == crate::transport::TransportMode::Shipping);
         let standing = terms.standing_route;
         if standing.is_some() && (funding.capital != 0 || funding.restock != 0) {
             return Err(invalid("standing order cannot draw a merchant advance"));
@@ -1062,13 +1065,33 @@ impl InitialWorld {
         if let Some((fuel,bills)) = bunker {
             for b in bills { self.macro_economy.withdraw_paid_bunker(&b.unit,&b.center,fuel.good,b.kg,b.cost); }
         }
-        let invoice = lot.purchase_centimes;
         self.freight.lots.insert(id, lot);
         self.record_dispatch(id, reservation);
-        if let Some(arrival) = crossing {
-            self.offer_sea_discount(id, &owner.party.firm, &unit, invoice, bid, arrival)?;
-        }
         Ok(Some(id))
+    }
+
+    pub(super) fn fund_departed_consignment_bills(&mut self) -> io::Result<()> {
+        let ready: Vec<_> = self.freight.moving.iter().filter_map(|(&reservation,&id)| {
+            let row = &self.freight.lots[&id];
+            let order = row.arbitrage.as_ref().filter(|t| t.sea_discount_pending)?;
+            let info = self.transport.plan(reservation)?;
+            if row.dispatches.len() != 1 || self.transport.held(reservation).is_some()
+                || !self.transport.has_sailed(reservation) { return None; }
+            Some((id,row.owner.clone(),self.market_unit_at(&row.origin)?.to_owned(),row.purchase_centimes,
+                order.bid,info.arrival_minute()))
+        }).collect();
+        for (id, owner, unit, invoice, bid, arrival) in ready {
+            self.offer_sea_discount(id,&owner,&unit,invoice,bid,arrival)?;
+            self.freight.lots.get_mut(&id).and_then(|row|row.arbitrage.as_mut())
+                .expect("departed consignment").sea_discount_pending=false;
+        }
+        Ok(())
+    }
+
+    pub(super) fn cancel_unissued_sea_discount(&mut self, id:u64) {
+        if let Some(order) = self.freight.lots.get_mut(&id).and_then(|row| row.arbitrage.as_mut()) {
+            order.sea_discount_pending=false;
+        }
     }
 }
 

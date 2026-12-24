@@ -77,6 +77,7 @@ impl Auction {
 // Prefer a terminal merchant, then a registered agent on the actual route.
 // Without an agent the line itself earns its posted fare.
 fn assign_carrier(plan: Plan, carriers: &BTreeMap<String, String>) -> Plan {
+    if plan.pooled_steam() { return plan; }
     let route = plan.route();
     let account = carriers.get(&route.to).or_else(|| carriers.get(&route.from))
         .or_else(|| route.legs.iter().find_map(|leg| carriers.get(&leg.to)));
@@ -423,7 +424,10 @@ impl InitialWorld {
                 let path = &mut paths[offer.pair];
                 if path.full && (!candidate.spot || path.wider_full) { continue; }
                 let result = if let Some((lot, full, wider_full, _)) = prepared.filter(|(_, _, _, compare)| {
-                    let clean = |p: &BulkRoute| p.lines.iter().all(|&i| !occupied[i]);
+                    // Different sea routes can occupy the same bunker quay.
+                    // Validate those quotes against the serial calendar.
+                    let clean = |p: &BulkRoute| p.lines.iter().all(|&i| !occupied[i])
+                        && !p.route.legs.iter().any(|leg| leg.mode == crate::transport::TransportMode::Shipping);
                     !sold[offer.source] && !touched[offer.destination.budget_index]
                         && clean(path.primary.as_ref().unwrap())
                         && (!*compare || path.wider.as_deref().is_none_or(clean))
@@ -691,7 +695,10 @@ impl LotLimit {
             if value as f64 > self.capital || value > MAX_AMOUNT { return Ok(None); }
             let slots = self.mass.slots(units)?;
             if last.as_ref().is_none_or(|(load, _)| *load != slots) {
-                last = Some((slots, world.transport.quote_bulk(path, slots, ready, latest).ok()));
+                let plan = world.transport.quote_bulk(path, slots, ready, latest).and_then(|plan|
+                    world.macro_economy.quote_pooled_sea(&world.transport, plan,
+                        crate::transport::operations::Traffic::Trade, latest)).ok();
+                last = Some((slots, plan));
             }
             let Some(plan) = &last.as_ref().unwrap().1 else {
                 // This clearing only adds reservations. A failed one-slot

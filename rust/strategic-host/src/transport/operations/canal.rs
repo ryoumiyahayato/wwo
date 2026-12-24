@@ -60,6 +60,13 @@ impl Operations {
             }
         }
     }
+    /// Settlement of a stopped cargo pays only its completed passages.
+    pub(crate) fn pay_completed_canal_dues(&self, ledger:&mut Ledger, id:u64, carrier:&str,
+        minute:i64) -> io::Result<()> {
+        let r = self.state.reservations.get(&id).ok_or_else(||invalid("运河凭证缺少运输预约。"))?;
+        r.plan.pay_canal_prefix(ledger, id, carrier, minute, r.leg)
+    }
+
     pub(super) fn gate_window(&self, leg:&RouteLeg,start:i64,load:u32)->Option<i64>{
         let Some(g)=passage(leg) else{return Some(start)};
         let (ships,tons)=g.limits();
@@ -96,8 +103,12 @@ impl Plan {
             ledger.default_account(g.operator()).and_then(|a|ledger.room_for_receipt(a.account_id)).is_some_and(|room|room>=amounts[g.index()])))
     }
     pub(crate) fn pay_canal_dues(&self,ledger:&mut Ledger,id:u64,carrier:&str,minute:i64)->io::Result<()>{
+        self.pay_canal_prefix(ledger,id,carrier,minute,self.route.legs.len())
+    }
+
+    fn pay_canal_prefix(&self,ledger:&mut Ledger,id:u64,carrier:&str,minute:i64,completed:usize)->io::Result<()>{
         if !self.freight_gates{return Ok(())}
-        for (i,leg) in self.route.legs.iter().enumerate(){
+        for (i,leg) in self.route.legs.iter().enumerate().take(completed){
             let Some(g)=passage(leg) else{continue};
             let target=ledger.default_account(g.operator()).ok_or_else(||invalid("运河经营账户未登记。"))?.account_id.to_owned();
             let amount=g.dues(self.load); let key=format!("canal:{id}:{i}");

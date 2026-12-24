@@ -22,6 +22,8 @@ pub struct Plan {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     bunker_calls: BTreeMap<usize, BunkerCall>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pooled_steam: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     tier_berths: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     insured_merchant: bool,
@@ -82,6 +84,7 @@ impl Plan {
         self
     }
     pub(crate) fn merchant_cover(&self) -> bool { self.insured_merchant }
+    pub(crate) fn pooled_steam(&self) -> bool { self.pooled_steam }
     fn with_quay_at(&self, leg: usize) -> bool {
         self.liner_fuel_fare.is_some() || self.bunker_calls.contains_key(&leg)
     }
@@ -89,6 +92,11 @@ impl Plan {
     /// Bind a carrier to this booking only. Quoting never posts a payment.
     pub fn with_carrier_account(mut self, account_id: impl Into<String>) -> Self {
         Arc::make_mut(&mut self.route).carrier_account_id = Some(account_id.into());
+        if self.pooled_steam {
+            // A separately selected named vessel must tender its own real bunker.
+            self.pooled_steam = false;
+            self.bunker_calls.clear();
+        }
         self
     }
 
@@ -128,13 +136,14 @@ impl Plan {
         let supplement = if self.congestion_tariff && duration > 0 && wait > 0 {
             (i128::from(base) * i128::from(wait) / (4 * i128::from(duration))) as i64
         } else { 0 };
-        let bunker = self.liner_fuel_fare.map_or(0, |total| {
+        let bunker = if self.pooled_steam { self.bunker_calls.get(&index).map_or(0, |c| c.estimate) }
+            else { self.liner_fuel_fare.map_or(0, |total| {
             if first_liner_leg {
                 total - self.bunker_calls.values().map(|call| call.estimate).sum::<i64>()
             } else {
                 self.bunker_calls.get(&index).map_or(0, |call| call.estimate)
             }
-        });
+        }) };
         base.saturating_add(supplement).saturating_add(bunker).saturating_add(self.gate_due(index))
     }
 
@@ -242,6 +251,10 @@ struct Reservation {
     // technology allowance. Store that provenance on the occupied leg only.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     booked_legacy_bp: BTreeMap<usize, u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    public_bunker_paid: Option<(usize, i64)>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) public_fare_earned: bool,
 }
 
 impl Reservation {
@@ -281,13 +294,19 @@ impl Reservation {
     }
 
     fn spent_return_fare(&self) -> i64 {
-        let Some(returns) = self.return_minute() else { return 0 };
+        let loaded = self.public_bunker_paid.filter(|&(index, _)| index == self.leg)
+            .map_or(0, |(_, amount)| amount);
+        let Some(returns) = self.return_minute() else { return loaded };
         let window = self.plan.windows[self.leg];
         let duration = window.ends - window.starts;
         // Pay for the outward and return travel at the booked rate, up to the
         // prepaid leg fare. No refund is due before the ship actually docks.
         let used = (returns - window.starts).min(duration);
-        ((i128::from(self.plan.leg_fare(self.leg)) * i128::from(used)
+        let bunker_cap = if self.plan.pooled_steam {
+            self.plan.bunker_calls.get(&self.leg).map_or(0, |c| c.estimate)
+        } else { 0 };
+        let earned = self.plan.leg_fare(self.leg) - bunker_cap;
+        loaded + ((i128::from(earned) * i128::from(used)
             + i128::from(duration) - 1) / i128::from(duration)) as i64
     }
 
@@ -736,7 +755,15 @@ impl Operations {
                 Status::Held => reservation.leg < count,
                 Status::Arrived => reservation.leg == count && reservation.plan.arrival_minute() <= now,
             };
-            if id == 0 || id >= operations.state.next_id || !status_valid || !interception_valid
+            let valid_bunker = match reservation.public_bunker_paid {
+                Some((index, amount)) => reservation.plan.pooled_steam && index <= reservation.leg
+                    && reservation.plan.bunker_calls.get(&index).is_some_and(|call| (1..=call.estimate).contains(&amount)),
+                None => !reservation.plan.pooled_steam || reservation.plan.bunker_calls.keys().all(|&i|
+                    i > reservation.leg || i == reservation.leg
+                        && !reservation.status.aboard() && reservation.intercepted_at.is_none()),
+            };
+            if id == 0 || id >= operations.state.next_id || !status_valid || !interception_valid || !valid_bunker
+                || reservation.public_fare_earned && (reservation.status != Status::Arrived || reservation.traffic != Traffic::Trade)
                 || (reservation.merchant_casualty && (!reservation.claimable_merchant()
                     || reservation.intercepted_at.is_none()))
                 || (reservation.stop_at_next && reservation.status != Status::Moving)
@@ -1145,7 +1172,7 @@ impl Operations {
 
     pub(crate) fn import_journey(&mut self, segment: &str, from: &str, to: &str, starts: i64, ends: i64) -> io::Result<u64> {
         let route = self.direct_route(segment, from, to)?;
-        let plan = Plan { freight_gates:false, route: Arc::new(route), naval_origin: None, steam_vessel: None, liner_fuel_fare: None, bunker_calls: BTreeMap::new(), tier_berths: false, insured_merchant: false, load: 1, departure: starts, windows: vec![Window { starts, ends }], congestion_tariff: false, service_limits: false };
+        let plan = Plan { freight_gates:false, route: Arc::new(route), naval_origin: None, steam_vessel: None, liner_fuel_fare: None, bunker_calls: BTreeMap::new(), pooled_steam: false, tier_berths: false, insured_merchant: false, load: 1, departure: starts, windows: vec![Window { starts, ends }], congestion_tariff: false, service_limits: false };
         self.validate_plan(&plan)?;
         let limits = self.directional_limits(segment, from, plan.route.legs[0].profile.capacity_units);
         if !(starts <= self.now && self.now < ends)
@@ -1174,7 +1201,7 @@ impl Operations {
     // A failed slot search needs no owned copy of the stations and legs.
     fn schedule_nominal(&self, route: Arc<Route>, load: u32, departure: i64,
         traffic: Traffic, latest: i64, naval_origin: Option<&str>, path: Option<&BulkRoute>) -> io::Result<Plan> {
-        self.schedule_itinerary(route,load,departure,traffic,latest,naval_origin,path,None)
+        self.schedule_itinerary(route,load,departure,traffic,latest,naval_origin,path,None,None)
     }
 
     /// No timer or daily fleet scan: price and date the liner when its existing
@@ -1182,13 +1209,56 @@ impl Operations {
     pub(crate) fn weekly_liner(&self, plan:Plan, carrier:&str, fuel:i64)->io::Result<Plan>{
         let route=plan.with_carrier_account(carrier);
         let mut booked = self.schedule_itinerary(Arc::clone(&route.route), route.load, route.departure,
-            Traffic::PlayerFreight, i64::MAX, route.naval_origin.as_deref(), None, Some(fuel))?;
+            Traffic::PlayerFreight, i64::MAX, route.naval_origin.as_deref(), None, Some(fuel), None)?;
         booked.steam_vessel = route.steam_vessel;
         Ok(booked)
     }
 
+    /// The public line licenses space in the existing scheduled steam service.
+    /// It is not an extra named ship, and does not infer sail power from the
+    /// absence of a company. Every fueled leg has a real loading quay and cap.
+    pub(crate) fn price_pooled_steam(&self, plan: Plan, traffic: Traffic, latest: i64,
+        mut quote: impl FnMut(&str, i64) -> io::Result<BunkerCall>) -> io::Result<Plan> {
+        if !plan.route.legs.iter().any(|l| l.mode == TransportMode::Shipping) { return Ok(plan); }
+        if traffic.seats() || plan.steam_vessel.is_some() || plan.liner_fuel_fare.is_some() {
+            return Err(invalid("班轮动力报价与运输种类不符。"));
+        }
+        if plan.pooled_steam { return Ok(plan); }
+        let mut calls = BTreeMap::new();
+        for (index, leg) in plan.route.legs.iter().enumerate().filter(|(_, leg)| leg.mode == TransportMode::Shipping) {
+            let shore = self.bunker_shore(&leg.from).ok_or_else(||invalid("出发港没有供船装料的码头。"))?;
+            let kg = self.pooled_steam_kg(plan.load, leg.profile.travel_minutes)
+                .ok_or_else(||invalid("货物与燃料超过班轮载重。"))?;
+            calls.insert(index, quote(shore, kg)?);
+            if calls.len() >= 60 { return Err(invalid("本次联运停靠港过多。")); }
+        }
+        let mut route = plan.route;
+        // Forwarding agents cannot substitute for the line's physical operator.
+        if route.carrier_account_id.is_some() {
+            Arc::make_mut(&mut route).carrier_account_id = None;
+        }
+        self.schedule_itinerary(route, plan.load, plan.departure, traffic, latest,
+            plan.naval_origin.as_deref(), None, None, Some(calls))
+    }
+
+    fn pooled_steam_kg(&self, cargo_slots: u32, travel_minutes: u32) -> Option<i64> {
+        // Use the smallest applicable loaded steam profile. A pooled contract
+        // books tonne slots rather than buying a ship. It loads enough bunker
+        // for the outward leg and a possible return to the loading quay.
+        // Unused bunkers remain with the carrier, not the saleable cargo.
+        let cargo_kg = u128::from(cargo_slots) * 1_000;
+        self.steam.sea_passage_profiles.iter().filter_map(|ship| {
+            let fuel = (u128::from(ship.coal_kg_per_24h_underway) * u128::from(travel_minutes) * 2)
+                .div_ceil(MINUTES_PER_DAY as u128);
+            let payload = u128::from(ship.deadweight_kg).checked_sub(fuel)?;
+            (fuel > 0 && cargo_kg <= payload).then_some((ship, fuel, payload))
+        }).min_by_key(|(ship, _, _)| (ship.deadweight_kg, ship.passage_speed_milli_knots))
+            .and_then(|(_, fuel, payload)| i64::try_from((fuel * cargo_kg).div_ceil(payload)).ok())
+    }
+
     fn schedule_itinerary(&self, route: Arc<Route>,load:u32,departure:i64,traffic:Traffic,latest:i64,
-        naval_origin:Option<&str>,path:Option<&BulkRoute>,liner_fuel:Option<i64>)->io::Result<Plan>{
+        naval_origin:Option<&str>,path:Option<&BulkRoute>,liner_fuel:Option<i64>,
+        public_calls:Option<BTreeMap<usize,BunkerCall>>)->io::Result<Plan>{
         if self.network.has_naval_restrictions() {
             let blocked = self.network.blocked_for_trip(naval_origin.unwrap_or(&route.from), &route.to);
             if route.legs.iter().any(|l| blocked.contains(&l.segment_id)) { return Err(invalid("belligerent cargo blocked at sea")); }
@@ -1211,7 +1281,8 @@ impl Operations {
             let bonus = self.freight_technology.get(node).copied().unwrap_or_default();
             let mut limits = self.network.freight_limits(line, leg.profile.capacity_units, bonus);
             limits.line_limit = access.capacity_units;
-            let mut ready=at;
+            let public_call = public_calls.as_ref().is_some_and(|calls| calls.contains_key(&i));
+            let mut ready=if public_call { at.max(self.now.saturating_add(1)) } else { at };
             if liner_fuel.is_some() && leg.mode == TransportMode::Shipping && first_sea {
                 first_sea=false;
                 ready = next_liner_sailing(&route, at).ok_or_else(||invalid("班轮时刻超限。"))?;
@@ -1223,7 +1294,7 @@ impl Operations {
                     let next=self.gate_window(leg,sail,load).ok_or_else(||invalid("货载超出运河日限额。"))?;
                     if next!=sail {ready=next;continue}
                 }
-                if liner_fuel.is_none(){break sail}
+                if liner_fuel.is_none() && !public_call {break sail}
                 let Some((pier,working))=self.liner_pier(leg) else {break sail};
                 let quay=self.quay_window(pier,sail,working,latest_start,load,false,true)
                     .ok_or_else(||invalid("码头暂无装煤泊位。"))?;
@@ -1238,7 +1309,7 @@ impl Operations {
             }
             windows.push(window);
         }
-        let plan = Plan { freight_gates:!traffic.seats(), route, naval_origin: naval_origin.map(str::to_owned), steam_vessel: None, liner_fuel_fare: liner_fuel, bunker_calls: BTreeMap::new(), tier_berths: true, insured_merchant: false, load, departure, windows, congestion_tariff: true, service_limits: true };
+        let plan = Plan { freight_gates:!traffic.seats(), route, naval_origin: naval_origin.map(str::to_owned), steam_vessel: None, liner_fuel_fare: liner_fuel, pooled_steam: public_calls.is_some(), bunker_calls: public_calls.unwrap_or_default(), tier_berths: true, insured_merchant: false, load, departure, windows, congestion_tariff: true, service_limits: true };
         self.validate_plan_profiles(&plan, false, path)?;
         Ok(plan)
     }
@@ -1280,7 +1351,7 @@ impl Operations {
         if plan.merchant_cover() && traffic != Traffic::PlayerFreight {
             return Err(invalid("海运保单与托运种类不符。"));
         }
-        if plan.steam_vessel.is_some() && traffic.seats() {
+        if (plan.steam_vessel.is_some() || plan.pooled_steam) && traffic.seats() {
             return Err(invalid("该船型货运预约不能用作客运。"));
         }
         if self.network.has_naval_restrictions() {
@@ -1331,7 +1402,7 @@ impl Operations {
         }
         if traffic.visible() { self.visible.insert(id); }
         let reservation = Reservation { plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false,
-            intercepted_at: None, merchant_casualty: false, booked_legacy_bp: BTreeMap::new() };
+            intercepted_at: None, merchant_casualty: false, booked_legacy_bp: BTreeMap::new(), public_bunker_paid: None, public_fare_earned: false };
         if reservation.freight {
             self.freight_booking_revision = self.freight_booking_revision.wrapping_add(1);
         }
@@ -1349,10 +1420,27 @@ impl Operations {
     }
 
     pub fn plan(&self, id: u64) -> Option<&Plan> { Some(&self.state.reservations.get(&id)?.plan) }
+    pub(super) fn pooled_fuel_paid_on(&self, id: u64, index: usize, ledger: &crate::formal_ledger::Ledger) -> i64 {
+        let Some(trip) = self.state.reservations.get(&id).filter(|r| r.plan.pooled_steam) else { return 0 };
+        if !trip.plan.bunker_calls.contains_key(&index) { return 0; }
+        ledger.payment(&format!("marine_bunker_call:{id}:{index}")).map_or(0, |p| p.amount)
+    }
+
+    pub(crate) fn cached_public_bunker_payment(&self, id: u64) -> Option<(usize,i64)> {
+        self.state.reservations.get(&id)?.public_bunker_paid
+    }
+
+    pub(crate) fn has_sailed(&self, id: u64) -> bool {
+        self.state.reservations.get(&id).is_some_and(|r|
+            r.plan.route.legs.iter().enumerate().any(|(i,l)| l.mode == TransportMode::Shipping
+                && (i < r.leg || i == r.leg && (r.status.aboard() || r.intercepted_at.is_some()))))
+    }
+
     pub(crate) fn booked_bunker_calls(&self, id: u64)
         -> impl Iterator<Item=(usize, &RouteLeg, &BunkerCall, i64, bool)> {
         self.state.reservations.get(&id).into_iter().flat_map(|r| r.plan.bunker_calls.iter().map(move |(&index,call)| {
-            let boarded = index < r.leg || index == r.leg && (r.status.aboard() || r.intercepted_at.is_some());
+            let boarded = index < r.leg || index == r.leg
+                && (r.status.aboard() || r.intercepted_at.is_some() || r.public_bunker_paid.is_some_and(|(i,_)| i==index));
             (index,&r.plan.route.legs[index],call,r.plan.windows[index].starts,boarded)
         }))
     }
@@ -1608,11 +1696,11 @@ impl Operations {
     }
 
     pub fn advance(&mut self, now: i64) {
-        self.advance_with_bunkering(now, |_, _, _, _, _| false);
+        self.advance_with_bunkering(now, |_, _, _, _, _, _| None);
     }
 
     pub(crate) fn advance_with_bunkering(&mut self, now: i64,
-        mut load_bunker: impl FnMut(u64, usize, &str, &BunkerCall, i64) -> bool) {
+        mut load_bunker: impl FnMut(u64, usize, &Plan, &BunkerCall, i64, Traffic) -> Option<i64>) {
         while let Some(at) = self.next_event().filter(|&at| at <= now) {
             self.advance_access(at);
             let mut ready = Vec::new();
@@ -1662,14 +1750,16 @@ impl Operations {
             // only when access cuts prevent fulfilling simultaneous reservations.
             ready.sort_by_key(|id| (self.state.reservations[id].traffic != Traffic::PriorityFreight, *id));
             for id in ready {
-                let allowed = self.can_start(id) && {
+                let paid = self.can_start(id).then(|| {
                     let r = &self.state.reservations[&id];
-                    r.plan.bunker_calls.get(&r.leg).is_none_or(|call|
-                        r.plan.route.carrier_account_id.as_deref().is_some_and(|carrier|
-                            load_bunker(id, r.leg, carrier, call, at)))
-                };
-                if allowed {
+                    match r.plan.bunker_calls.get(&r.leg) {
+                        Some(call) => load_bunker(id, r.leg, &r.plan, call, at, r.traffic),
+                        None => Some(0),
+                    }
+                }).flatten();
+                if let Some(amount) = paid {
                     let r = self.state.reservations.get_mut(&id).unwrap();
+                    if r.plan.pooled_steam && amount > 0 { r.public_bunker_paid = Some((r.leg, amount)); }
                     r.status = Status::Moving;
                     Self::board_gate(&mut self.state.canal_passages,r);
                     Self::adjust_aboard(&self.network, &mut self.aboard, r, true);
@@ -2078,6 +2168,12 @@ impl Operations {
     // the start of that leg (not the entire ocean crossing).
     pub(crate) fn has_bunker_terminal(&self, leg: &RouteLeg) -> bool { self.liner_pier(leg).is_some() }
 
+    pub(crate) fn bunker_shore(&self, port: &str) -> Option<&str> {
+        let pier = self.network.segment(&format!("transfer:{port}"))
+            .or_else(||self.network.segment(&format!("transfer:{}",port.trim_start_matches("place:"))))?;
+        (pier.mode == TransportMode::PortTransfer && pier.to == port).then_some(pier.from.as_str())
+    }
+
     fn liner_pier(&self,leg:&RouteLeg)->Option<(usize,i64)> {
         (leg.mode==TransportMode::Shipping).then_some(())?;
         let i=*self.network.segment_ids.get(&format!("transfer:{}",leg.from))
@@ -2179,16 +2275,27 @@ impl Operations {
         let initial_sea = route.legs.iter().position(|leg| leg.mode == TransportMode::Shipping);
         let calls_valid = plan.bunker_calls.len() < 60
             && plan.bunker_calls.iter().all(|(&index, call)|
-                initial_sea.is_some_and(|first| first < index)
-                && route.legs.get(index).is_some_and(|leg| leg.mode == TransportMode::Shipping
-                    && self.liner_pier(leg).is_some())
+                route.legs.get(index).is_some_and(|leg| leg.mode == TransportMode::Shipping
+                    && self.liner_pier(leg).is_some()
+                    && if plan.pooled_steam {
+                        call.good == "coal" && call.estimate > 0
+                            && self.pooled_steam_kg(plan.load, leg.profile.travel_minutes) == Some(call.kg)
+                    } else {
+                        initial_sea.is_some_and(|first| first < index) && matches!(call.good.as_str(), "coal" | "crude_petroleum")
+                    })
                 && !call.unit.is_empty() && !call.center.is_empty()
-                && matches!(call.good.as_str(), "coal" | "crude_petroleum")
                 && (1..=i64::from(u32::MAX)).contains(&call.kg)
                 && (0..=crate::formal_ledger::MAX_AMOUNT).contains(&call.estimate))
-            && (plan.bunker_calls.is_empty() || route.carrier_account_id.is_some())
-            && plan.bunker_calls.values().map(|call| i128::from(call.estimate)).sum::<i128>()
-                <= i128::from(plan.liner_fuel_fare.unwrap_or(0));
+            && if plan.pooled_steam {
+                initial_sea.is_some() && route.carrier_account_id.is_none() && plan.steam_vessel.is_none()
+                    && plan.liner_fuel_fare.is_none()
+                    && route.legs.iter().enumerate().all(|(i,l)|
+                        l.mode != TransportMode::Shipping || plan.bunker_calls.contains_key(&i))
+            } else {
+                (plan.bunker_calls.is_empty() || route.carrier_account_id.is_some())
+                    && plan.bunker_calls.values().map(|call| i128::from(call.estimate)).sum::<i128>()
+                        <= i128::from(plan.liner_fuel_fare.unwrap_or(0))
+            };
         if !calls_valid || plan.insured_merchant && initial_sea.is_none()
             || plan.load == 0 || plan.departure < 0 || route.from == route.to || route.legs.is_empty()
             || plan.naval_origin.as_ref().is_some_and(|p|self.network.routing_node(p).is_none())
@@ -2302,12 +2409,12 @@ mod tests {
             route.cost_units = u64::from(profile.cost_units);
             route.risk_points = u64::from(profile.risk_points);
             route.capacity_units = Some(profile.capacity_units);
-            let plan = Plan { freight_gates:false, route: Arc::new(route), naval_origin: None, steam_vessel: None, liner_fuel_fare: None, bunker_calls: BTreeMap::new(), tier_berths: false, insured_merchant: false, load, departure,
+            let plan = Plan { freight_gates:false, route: Arc::new(route), naval_origin: None, steam_vessel: None, liner_fuel_fare: None, bunker_calls: BTreeMap::new(), pooled_steam: false, tier_berths: false, insured_merchant: false, load, departure,
                 windows: vec![Window { starts: departure, ends: departure + i64::from(profile.travel_minutes) }],
                 congestion_tariff: true, service_limits: true };
             state.reservations.insert(state.next_id, Reservation { plan, freight: !traffic.seats(), traffic, leg: 0,
                 status: if departure == 0 { Status::Moving } else { Status::Scheduled }, stop_at_next: false, intercepted_at: None, merchant_casualty: false,
-                booked_legacy_bp: BTreeMap::new() });
+                booked_legacy_bp: BTreeMap::new(), public_bunker_paid: None, public_fare_earned: false });
             state.next_id += 1;
         }
         state

@@ -36,6 +36,7 @@ impl InitialWorld {
 
     pub(super) fn marine_manifest(&self, plan: &Plan, good: &str, milli: i64) -> io::Result<Option<Bunker>> {
         let route = plan.route();
+        if plan.pooled_steam() { return Ok(None); }
         let named_vessel = plan.steam_vessel().is_some();
         if !route.legs.iter().any(|l| l.mode == TransportMode::Shipping) {
             return if named_vessel { Err(invalid("该托运单没有蒸汽船海运航段。")) } else { Ok(None) };
@@ -130,6 +131,7 @@ impl InitialWorld {
 
     pub(super) fn validate_bunker_calls(&self, id: u64) -> io::Result<()> {
         let plan = self.transport.plan(id).ok_or_else(||invalid("货运预约缺失。"))?;
+        if plan.pooled_steam() { return self.macro_economy.validate_pooled_bunkers(&self.ledger, &self.transport, id); }
         for (index,leg,call,when,boarded) in self.transport.booked_bunker_calls(id) {
             let carrier = plan.route().carrier_account_id.as_deref().ok_or_else(||invalid("燃料付款方缺失。"))?;
             let shore = self.liner_shore(&leg.from);
@@ -149,15 +151,36 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn advance_paid_transport(&mut self, minute: i64) {
         let ledger = &mut self.ledger;
         let economy = &mut self.macro_economy;
-        self.transport.advance_with_bunkering(minute, |ticket,index,carrier,call,at| {
-            // This runs only at the next physical departure, after checking
-            // the reservation can board. A failed sale leaves the ship held.
-            let Some(market) = economy.markets().get(&call.unit).map(|m|m.id.clone()) else {return false};
+        self.transport.advance_with_bunkering(minute, |ticket,index,plan,call,at,traffic| {
+            // Only after berth/route checks. The pooled operator can draw only
+            // this prepaid leg's fuel allowance; it cannot spend another bill's
+            // principal, refund, canal due, or warehouse appropriation.
+            use crate::transport::operations::Traffic;
+            let (carrier, cap) = if plan.pooled_steam() {
+                let financed = |fare:String| ledger.payment(&fare)
+                    .is_some_and(|p| p.amount == plan.fare_centimes() && p.minute <= at)
+                    && ledger.payment_party(&fare, false).and_then(|owner| ledger.default_account(owner))
+                        .is_some_and(|account| account.account_id == TRANSPORT_ACCOUNT);
+                let financed = if traffic == Traffic::Trade {
+                    financed(format!("carriage:{ticket}")) || financed(format!("bullion-fare:{ticket}"))
+                } else { financed(format!("transport:fare:{ticket}")) };
+                if !financed { return None; }
+                (TRANSPORT_ACCOUNT, call.estimate)
+            } else { (plan.route().carrier_account_id.as_deref()?, MAX_AMOUNT) };
+            let market = economy.markets().get(&call.unit)?.id.clone();
             let seller = Ledger::market_account_id(&market);
             let reference = format!("marine_bunker_call:{ticket}:{index}");
-            economy.purchase_construction_inputs(&call.unit,&call.center,&[(&call.good,call.kg)], |costs|
+            let mut paid = None;
+            economy.purchase_construction_inputs(&call.unit,&call.center,&[(&call.good,call.kg)], |costs| {
+                if costs[0] <= 0 || costs[0] > cap || ledger.payment(&reference).is_some() {
+                    return Err(invalid("装船燃料超出实付运费或已有装料凭证。"));
+                }
                 ledger.with_market_seller(&market, |l| l.transfer(&reference, carrier, &seller,
-                    costs[0], at, "goods", &call.good))).is_ok()
+                    costs[0], at, "goods", &call.good))?;
+                paid = Some(costs[0]);
+                Ok(())
+            }).ok()?;
+            paid
         });
     }
 
@@ -168,7 +191,10 @@ impl InitialWorld {
         use super::logistics::DenyReason;
         let Some(sea)=plan.route().legs.iter().find(|l|l.mode==TransportMode::Shipping) else{return Ok(plan)};
         let net=self.transport.network();
-        let Some(district)=self.administrative_opening.station_district(net,self.liner_shore(&sea.from)) else{return Ok(plan)};
+        let public = |plan| self.macro_economy.quote_pooled_sea(&self.transport, plan,
+            crate::transport::operations::Traffic::PlayerFreight, i64::MAX)
+            .map_err(|err| if err.kind() == io::ErrorKind::WouldBlock {DenyReason::NoStock} else {DenyReason::Blocked});
+        let Some(district)=self.administrative_opening.station_district(net,self.liner_shore(&sea.from)) else{return public(plan)};
         let mut reason=None;
         for key in tech_pm::industrial::registered_shipyards() {
             let Some(line)=self.enterprises.lines.get(&format!("firm:{key}")) else{continue};
@@ -192,7 +218,7 @@ impl InitialWorld {
                 Ok(scheduled)=>return Ok(scheduled),Err(_)=>{reason.get_or_insert(DenyReason::Blocked);}
             }
         }
-        reason.map_or(Ok(plan),Err)
+        public(plan).map_err(|err|reason.unwrap_or(err))
     }
 
     pub(super) fn settle_marine_passage(&mut self, owner: &str, fare: i64, ticket: u64, fuel: Bunker) -> io::Result<()> {
