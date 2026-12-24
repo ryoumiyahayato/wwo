@@ -6,9 +6,9 @@ impl super::super::Finance {
     /// speculative gold-to-ore yield, size the fuel and wear allowance.
     pub(in crate::formal_bootstrap) fn fund_bullion_lift(
         &mut self, economy: &mut crate::formal_macro::MacroEconomy, ledger: &mut Ledger,
-        center: &str, reference: &str, minute: i64, depth: u8, mg_per_hour: f64, wanted: u64,
+        center: &str, reference: &str, minute: i64, scale: f64, mg_per_hour: f64, wanted: u64,
     ) -> io::Result<u64> {
-        if wanted == 0 || depth == 0 { return Ok(wanted); }
+        if wanted == 0 || scale <= 0. { return Ok(wanted); }
         let book = self.currency.as_mut().ok_or_else(|| invalid("missing currency book"))?;
         if book.cash != ledger.market_cash(DEALER) { return Err(invalid("specie counter cash mismatch")); }
         if book.cash <= 0 || ledger.has_payment_batch(reference) { return Ok(0); }
@@ -19,7 +19,6 @@ impl super::super::Finance {
         let counter = Ledger::market_account_id(DEALER);
         let cart = |n: u64| {
             let shifts = n as f64 / (8. * mg_per_hour);
-            let scale = if depth == 1 { 1. } else { 3. };
             [("coal", (shifts * scale * 4.).ceil() as i64),
              ("machinery", (shifts * scale * 0.1).ceil() as i64)]
         };

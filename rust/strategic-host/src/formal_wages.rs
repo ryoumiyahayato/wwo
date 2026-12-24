@@ -21,8 +21,18 @@ pub(crate) struct Claim {
     paid: i64,
     #[serde(default)]
     written_off: i64,
+    // Validated historical payments remain receipt proofs during the ordinary
+    // cash-ledger retention window. The debt itself moved to the unit roll.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    rolled_to_army: bool,
     from: String,
     to: String,
+}
+
+impl Claim {
+    fn remaining(&self) -> i64 {
+        if self.rolled_to_army { 0 } else { self.amount - self.paid - self.written_off }
+    }
 }
 
 pub struct WageClaims {
@@ -59,14 +69,14 @@ impl WageClaims {
         self.claims.entry(id).or_insert_with(|| Claim {
             worker: worker.into(), job: job.id.clone(), employer: job.employer.clone(), denomination: CURRENCY.into(),
             work_day: day, due_day: day + job.wage_delay, hours: job.hours, amount: job.hours * job.wage_per_hour,
-            paid: 0, written_off: 0, from: from.account_id.into(), to: to.account_id.into(),
+            paid: 0, written_off: 0, rolled_to_army: false, from: from.account_id.into(), to: to.account_id.into(),
         });
         Ok(())
     }
 
     pub(crate) fn arrears(&self, day: i64) -> impl Iterator<Item=(&str,&str,&str,i64)> {
-        self.claims.iter().filter(move |(_, c)| c.due_day <= day && c.amount > c.paid + c.written_off)
-            .map(|(id,c)| (id.as_str(), c.employer.as_str(), c.worker.as_str(), c.amount - c.paid))
+        self.claims.iter().filter(move |(_, c)| c.due_day <= day && c.remaining() > 0)
+            .map(|(id,c)| (id.as_str(), c.employer.as_str(), c.worker.as_str(), c.remaining()))
     }
 
     pub(crate) fn settle_insolvent_work(&mut self, id: &str, paid: i64) {
@@ -84,7 +94,7 @@ impl WageClaims {
     pub(crate) fn close_history(&mut self, cutoff: i64, days: &std::collections::BTreeSet<i64>,
         live: &mut crate::formal_ledger::Retention) {
         self.claims.retain(|id, c| {
-            if c.paid < c.amount || c.due_day * MINUTES_PER_DAY >= cutoff || days.contains(&c.work_day) {
+            if (!c.rolled_to_army && c.paid < c.amount) || c.due_day * MINUTES_PER_DAY >= cutoff || days.contains(&c.work_day) {
                 live.references.insert(id.clone());
             }
             live.references.contains(id)
@@ -93,7 +103,7 @@ impl WageClaims {
 
     pub(crate) fn unpaid_for(&self, account: &str) -> u64 {
         self.claims.values().filter(|c| c.from == account)
-            .map(|c| (c.amount - c.paid - c.written_off) as u64)
+            .map(|c| c.remaining() as u64)
             .fold(0, u64::saturating_add)
     }
 
@@ -102,7 +112,7 @@ impl WageClaims {
     pub(crate) fn unpaid_by_account(&self) -> BTreeMap<&str, u64> {
         let mut by_account = BTreeMap::<&str, u64>::new();
         for c in self.claims.values() {
-            let unpaid = (c.amount - c.paid - c.written_off) as u64;
+            let unpaid = c.remaining() as u64;
             if unpaid != 0 {
                 let total = by_account.entry(&c.from).or_default();
                 *total = total.saturating_add(unpaid);
@@ -111,33 +121,32 @@ impl WageClaims {
         by_account
     }
 
-    pub(crate) fn military_pay_due(&self, day: i64) -> BTreeMap<String, i64> {
-        let mut due = BTreeMap::<String, i64>::new();
-        for c in self.claims.values().filter(|c| c.due_day <= day && c.from.starts_with("account:treasury:")
-            && crate::formal_work::Job::volunteer_terms(&c.job).is_some()) {
-            let amount = due.entry(c.employer.clone()).or_default();
-            *amount = amount.saturating_add(c.amount - c.paid - c.written_off);
+    /// After restore_shifts checked work terms, payee, posting and actual paid
+    /// amounts, transfer only outstanding principal. No new cash is posted.
+    pub(crate) fn collect_old_military_watches(&mut self)
+        -> io::Result<BTreeMap<(String,String,String),(i128,i64)>> {
+        let mut balances = BTreeMap::new();
+        for c in self.claims.values_mut() {
+            let Some((unit,_)) = crate::formal_work::Job::volunteer_terms(&c.job) else { continue };
+            if c.rolled_to_army { continue; }
+            let unpaid = c.remaining();
+            if unpaid > 0 {
+                let row = balances.entry((unit.to_owned(),c.employer.clone(),c.worker.clone()))
+                    .or_insert((0i128,c.due_day));
+                row.0 = row.0.checked_add(i128::from(unpaid)).ok_or_else(|| invalid("military arrears overflow"))?;
+                row.1 = row.1.min(c.due_day);
+                c.rolled_to_army = true;
+            }
         }
-        due
-    }
-
-    pub(crate) fn military_pay_overdue(&self, government: &str, day: i64) -> bool {
-        self.claims.values().any(|c| c.employer == government && c.paid < c.amount - c.written_off
-            && c.due_day <= day && crate::formal_work::Job::volunteer_terms(&c.job).is_some())
+        // Partial historical payments must retain the original claim until
+        // ledger finality can retire the receipt and its proof together.
+        self.claims.retain(|_,c| !c.rolled_to_army || c.paid != 0);
+        Ok(balances)
     }
 
     pub(crate) fn oldest_unpaid_day(&self, person: &str, employer: &str) -> Option<i64> {
-        self.claims.values().filter(|claim| claim.worker == person && claim.employer == employer && claim.paid < claim.amount - claim.written_off)
+        self.claims.values().filter(|claim| claim.worker == person && claim.employer == employer && claim.remaining() > 0)
             .map(|claim| claim.due_day).min()
-    }
-
-    /// A household wallet may receive several formations' pay. One formation
-    /// must never mutiny over a different unit's overdue claim at that wallet.
-    pub(crate) fn oldest_volunteer_arrears(&self, worker: &str, employer: &str, unit: &str) -> Option<i64> {
-        self.oldest_unpaid_day(worker, employer)?;
-        self.claims.values().filter(|c| c.worker == worker && c.employer == employer
-            && c.paid < c.amount - c.written_off && crate::formal_work::Job::volunteer_terms(&c.job).is_some_and(|(id, _)| id == unit))
-            .map(|c| c.due_day).min()
     }
 
     /// Real, fully settled contracts used to observe local occupational rates.
@@ -168,7 +177,7 @@ impl WageClaims {
                 denomination: &claim.denomination,
                 accrued_wages: claim.amount,
                 paid_wages: claim.paid,
-                unpaid_wages: claim.amount - claim.paid - claim.written_off,
+                unpaid_wages: claim.remaining(),
             }).collect()
     }
 
@@ -212,6 +221,7 @@ impl WageClaims {
                 || !unique
                 || !(1..=clock.current_day()).contains(&claim.work_day)
                 || claim.employer != job.employer || claim.denomination != CURRENCY
+                || claim.rolled_to_army && (military_job.is_none() || claim.paid == 0)
                 || claim.hours != job.hours || claim.amount != job.hours * job.wage_per_hour
                 || claim.due_day != claim.work_day + job.wage_delay || !(0..=claim.amount).contains(&claim.paid)
                 || !(0..=claim.amount - claim.paid).contains(&claim.written_off)
@@ -313,7 +323,7 @@ impl WageClaims {
             }
             let claim = Claim {
                 worker: worker.to_owned(), job: job.to_owned(), employer: employer.to_owned(),
-                denomination: denomination.to_owned(), work_day, due_day, hours, amount, paid, written_off: 0,
+                denomination: denomination.to_owned(), work_day, due_day, hours, amount, paid, written_off: 0, rolled_to_army: false,
                 from: from.account_id.to_owned(), to: to.account_id.to_owned(),
             };
             if claims.insert(id.to_owned(), claim).is_some() {
@@ -327,14 +337,14 @@ impl WageClaims {
     }
 
     pub fn open_count(&self) -> usize {
-        self.claims.values().filter(|claim| claim.amount - claim.written_off > claim.paid).count()
+        self.claims.values().filter(|claim| claim.remaining() > 0).count()
     }
 
     pub fn snapshot(&self) -> Value {
         typed_map(self.claims.iter().map(|(id, claim)| (id, typed_map([
             ("id", json!(id)), ("worker", json!(claim.worker)), ("employer", json!(claim.employer)),
             ("hours", typed_int(claim.hours)), ("amount", typed_int(claim.amount)),
-            ("remaining", typed_int(claim.amount - claim.paid - claim.written_off)), ("work_day", typed_int(claim.work_day)),
+            ("remaining", typed_int(claim.remaining())), ("work_day", typed_int(claim.work_day)),
             ("due_day", typed_int(claim.due_day)), ("paid", typed_int(claim.paid)),
             ("denomination", json!(claim.denomination)),
         ]))))
@@ -350,7 +360,7 @@ impl WageClaims {
             return Err(invalid("wage settlement cannot move the formal clock backwards"));
         }
         let mut due: Vec<_> = self.claims.iter_mut().filter(|(_, claim)| {
-            claim.due_day <= clock.current_day() && claim.amount - claim.written_off > claim.paid && !manual_wind_down(&claim.employer)
+            claim.due_day <= clock.current_day() && claim.remaining() > 0 && !manual_wind_down(&claim.employer)
         }).collect();
         due.sort_by(|(id_a, a), (id_b, b)| {
             (a.work_day, &a.worker, &a.job, id_a).cmp(&(b.work_day, &b.worker, &b.job, id_b))
@@ -359,7 +369,7 @@ impl WageClaims {
         for (id, claim) in due {
             let payer = ledger.account_for(&claim.employer, &claim.denomination)
                 .filter(|account| account.account_id == claim.from).ok_or_else(|| invalid("wage payer account changed"))?;
-            let amount = (claim.amount - claim.paid - claim.written_off).min(payer.available);
+            let amount = claim.remaining().min(payer.available);
             if amount > 0 {
                 let transaction = format!("r1:wage:{id}:{}", claim.paid);
                 ledger.transfer(&transaction, &claim.from, &claim.to, amount, minute, "wage", id)?;

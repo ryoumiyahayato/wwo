@@ -245,6 +245,8 @@ impl Drop for DaySettlement {
 pub(super) struct Intraday {
     // One terminal failure; never serialize transient diagnostics.
     pub(super) failure: Option<crate::diagnostics::DiagnosticReport>,
+    // Immutable terminal-to-edge incidence; availability and ownership are read live.
+    pub(super) review_edges: Option<(u64, BTreeMap<String, Vec<String>>)>,
     pub(super) migration_links: Option<(u64, BTreeMap<String, std::collections::BTreeSet<String>>)>,
     pub(super) exposure: Option<super::economic_population::ExposurePlan>,
     pub(super) civic: BTreeMap<crate::administrative::AdminId, [u16; 5]>,
@@ -571,9 +573,6 @@ impl InitialWorld {
             .then_some((self.activities.work_injury_damage, self.activities.work_injury_permanent_loss));
         let player_active = !self.service.field_duty(&self.player).is_some_and(|d| d.condition == crate::formal_service::DutyCondition::Captured);
         phase!("record_volunteer_watch", self.record_volunteer_watch(i64::from(day), |army| !army.condition.conscripted, player_active))?;
-        for (issuer, due) in self.wages.military_pay_due(i64::from(day)) {
-            phase!("finance_shortfall", self.finance_shortfall(&issuer, due, minute, "military-pay", false))?;
-        }
         let listed: BTreeSet<_> = self.finance.auctions.active.values()
             .map(|lot| lot.firm.as_str()).collect();
         phase!("settle_due", self.wages.settle_due(&mut self.ledger, boundary, |firm| listed.contains(firm)))?;
@@ -676,6 +675,7 @@ impl InitialWorld {
         let rail_evidence = phase!("settle_technology_v2_contacts", self.settle_technology_v2_contacts(boundary))?;
         mark("technology_diffusion");
         let mut local = phase!("local_economic_inputs", self.local_economic_inputs(&managed));
+        self.reserve_school_hours(&mut local);
         phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
         phase!("settle_corridor_works", self.settle_corridor_works(boundary.current_day(), minute, &mut local))?;
         let carriers=self.bulk_carriers();

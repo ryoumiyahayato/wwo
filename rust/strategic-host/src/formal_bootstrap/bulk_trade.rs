@@ -1089,6 +1089,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
         let mut live = [None, None];
         let mut by_source = vec![None; 2 * centers.len()];
         let mut duty_rates = vec![None; centers.len()];
+        let mut civil_sheets = vec![None; centers.len()];
         let mut nominal = [None, None];
         for (good, q) in quotes {
             let Some(sources) = sellers.get(good) else { continue };
@@ -1148,8 +1149,17 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     let Some(b) = world.place_coordinates(to) else { continue };
                     if crate::transport::map_data::distance_km(a, b) > radius { continue; }
                 }
-                let ordinary = ask < local_price;
-                let available = restock >= 0.001 && supply >= 0.001 && wholesale < local_price;
+                // Speculative exchange orders may not trade on a foreign ask
+                // before it arrives. Still settle at the live executable ask;
+                // dedicated, funded industrial supply orders remain contracts.
+                let indicative = if (want_orders || want_bids) && centers[target_index].3.unit != centers[index].3.unit {
+                    let sheet=*civil_sheets[index].get_or_insert_with(||world.civil_market_sheet(key,centers[index].0));
+                    sheet.map_or(true,|rows|world.macro_economy.trade_index(good)
+                        .and_then(|i|rows.get(i)).and_then(Option::as_ref)
+                        .is_some_and(|q|quote(centers[index].0,good,q.unit_centimes)<local_price))
+                } else { true };
+                let ordinary = indicative && ask < local_price;
+                let available = indicative && restock >= 0.001 && supply >= 0.001 && wholesale < local_price;
                 let quote_stock = seek_quote && supply >= 0.001;
                 if from == *to || !ordinary && industrial.is_none() && !available && !quote_stock { continue; }
                 // Economic sanctions decide whether these parties may trade. Only

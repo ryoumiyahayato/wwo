@@ -180,6 +180,10 @@ impl InitialWorld {
             .map(|(id, node)| (id.clone(), node.hours))
             .collect();
         let mut labor = self.shift_labor(boundary);
+        let mut certified:BTreeMap<_,_>=labor.keys().filter_map(|pool| {
+            let workers=self.population.school_qualifications(pool)[0];
+            (workers>0).then(||(pool.clone(),workers.saturating_sub(self.migration_reserved_at(pool)) as i64))
+        }).collect();
         crate::formal_bootstrap::step::mark("shift_labor");
         // Reservations remain residents at the origin until arrival. They are
         // absent from its workforce even when another pool supplies market hours.
@@ -306,7 +310,16 @@ impl InitialWorld {
             let hours_limit = primary.map_or(*remaining / nominal_hours, |(good, units)| {
                 inputs.resources.mine_batches(plant.district_id, good, units, *remaining, nominal_hours)
             }).floor() as i64;
-            let regular = ((*adults + documented) / crew).min(hours_limit);
+            // Graduates can fill a real skilled post without waiting for a wage bid.
+            // They still belong to the same catchment and compete for paid hours.
+            let eligible = certified.entry(plant.labor_pool.clone()).or_default();
+            let skilled_slots=plant.method.as_ref().map_or(0,|m|m.labor.iter()
+                .filter(|l|l.occupation_id=="skilled_worker").map(|l|i64::from(l.workers)).sum::<i64>()).clamp(0,crew);
+            let classified=*adults+documented;
+            let regular=if skilled_slots==0 { classified/crew } else {
+                let offered=(classified+(*eligible).min(*recruitable))/crew;
+                if crew>skilled_slots {offered.min(classified/(crew-skilled_slots))}else{offered}
+            }.min(hours_limit);
             let private = !public.contains(&plant.account()) && !self.finance.auctions.state_owned(&firm);
             let base_bp = crisis.wage_bp(plant.district_id);
             let cash = self.ledger.default_account(operating_firm)
@@ -477,7 +490,9 @@ impl InitialWorld {
                 *remaining -= worked;
                 *adults -= classified;
                 *unclassified -= registered;
-                *recruitable -= assigned - classified - registered;
+                let recruited=assigned - classified - registered;
+                *recruitable -= recruited;
+                *eligible=eligible.saturating_sub(recruited);
                 self.enterprises.industry_batches.as_mut().unwrap().insert(firm, prior + completed);
             }
         }

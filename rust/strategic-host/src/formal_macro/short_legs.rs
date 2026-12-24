@@ -40,6 +40,26 @@ pub(crate) struct Book {
 }
 impl Book {
     pub(crate) fn started(&self)->bool{self.last_day.is_some()}
+    pub(super) fn open_producer_stock(&mut self, district: AdminId, good: &str, qty: f64) {
+        // Opening only; physical origin lots take the normal paid cart and
+        // unloading path. They are not saleable at the hub on day zero.
+        self.last_day.get_or_insert(0);
+        self.add(district, good, qty);
+    }
+
+    pub(super) fn pending_replenishment(&self, catalog: &MarketInputs,
+        resources: &super::resources::ResourceDay) -> Vec<f64> {
+        let mut pending = vec![0.; catalog.commodities.len()];
+        for (district, stock) in &self.origin {
+            if resources.short_leg(*district).is_none() { continue; }
+            for (good, s) in stock { pending[catalog.indexes[good]] += s.units; }
+        }
+        for stock in self.arrivals.values() {
+            for (good, &q) in stock { pending[catalog.indexes[good]] += q; }
+        }
+        pending
+    }
+
     pub(super) fn add(&mut self, id:AdminId, good:&str, qty:f64) {
         if qty<=0. {return}
         let lot=self.origin.entry(id).or_default().entry(good.to_owned())
@@ -97,16 +117,31 @@ impl Book {
             goods.retain(|_,q|*q>0.);
         }
         self.arrivals.retain(|_,items|!items.is_empty());
-        let mut order:Vec<_>=self.origin.iter().flat_map(|(&origin,goods)|goods.iter()
-            .map(move |(good,s)|(s.since,origin,good.clone()))).collect();
+        // Keep FIFO across days. Within one vintage dispatch the short-lived
+        // goods first, then short hauls: a graph/commodity ID isn't a priority.
+        // Split a vintage's dock shift between eligible lots. Unused capacity
+        // passes to the remaining lots; each cart still pays once for its load.
+        let mut order = Vec::new();
+        for (&origin, goods) in &self.origin {
+            let Some(leg) = input.resources.short_leg(origin) else { continue };
+            for (good, s) in goods {
+                order.push((s.since, std::cmp::Reverse(super::warehouse::base_loss_bp(good)
+                    .unwrap_or(0)), leg.days(), origin, good.clone()));
+            }
+        }
         order.sort_unstable();
-        for (_,origin,good) in order {
+        let mut waiting = BTreeMap::<i64, usize>::new();
+        for (since, _, _, _, _) in &order { *waiting.entry(*since).or_default() += 1; }
+        for (since, _, _, origin, good) in order {
             if dock<=0.||cash<=0||input.hours<=0. {break}
+            let peers = waiting.get_mut(&since).expect("listed haulage vintage");
+            let dock_share = dock / (*peers as f64);
+            *peers -= 1;
             let Some(leg)=input.resources.short_leg(origin) else {continue};
             let Some(site_hours)=input.resources.district_budget(origin) else {continue};
             let stock=self.origin.get_mut(&origin).unwrap().get_mut(&good).unwrap();
             let mass=f64::from(catalog.commodities[catalog.indexes[&good]].unit_mass_kg)/1000.;
-            let tonnes=dock.min(input.hours.min(*site_hours)/leg.cart_hours())
+            let tonnes=dock_share.min(input.hours.min(*site_hours)/leg.cart_hours())
                 .min(cash as f64/leg.fee_per_tonne());
             let qty=stock.units.min(tonnes/mass);
             if qty<=0. {continue}

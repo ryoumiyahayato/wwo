@@ -1,6 +1,7 @@
 mod canonical;
 mod demography;
 pub(crate) mod development;
+pub(crate) mod skill_pipeline;
 pub mod ethos;
 mod historical;
 pub mod historical_food;
@@ -208,8 +209,8 @@ impl Population {
         &self.ethos
     }
 
-    pub(crate) fn begin_ethos_month(&mut self, month: i64) -> bool {
-        self.ethos.begin_month(month)
+    pub(crate) fn begin_ethos_review_slots(&mut self, day: i64) -> std::ops::Range<u8> {
+        self.ethos.begin_review_slots(day)
     }
 
     pub(crate) fn review_ethos(&mut self, pool: &str, target: &ethos::EthosProfile) {

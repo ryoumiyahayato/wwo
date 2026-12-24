@@ -664,8 +664,15 @@ impl MacroEconomy {
         let own_cash = ledger.operating_cash(&account, &plant.firm());
         let workers_room = ledger.room_for_receipt(&format!("account:cohort:producers:{center}:0")).unwrap_or(0);
         let sellers_room = ledger.room_for_receipt(crate::formal_ledger::SOURCE).unwrap_or(0);
+        let pending = local.and_then(|node| node.factory_payables.get(&site));
+        let outstanding = pending.map_or(0, |bill| bill.remaining);
+        // An unpaid centime must not veto tomorrow's independently funded shift.
+        // Supplier credit is finite, non-transferable, and never spendable cash.
+        let invoice_ceiling = (revenue * plant.shift_capacity().max(1) as f64 * 7.)
+            .round().clamp(0., super::MAX_AMOUNT as f64) as i64;
         let may_front = operating && mandate.is_none() && commission.is_some_and(|n| n > 0)
-            && local.is_some_and(|node| node.factory_payables.len() < 4096 && !node.factory_payables.contains_key(&site))
+            && local.is_some_and(|node| pending.map_or(node.factory_payables.len() < 4096,
+                |bill| bill.account == account && bill.minute < minute))
             && workers_room > 0;
         let outlay = |n:i64| {
             let materials = spot_value(n).ceil() as i64;
@@ -675,7 +682,8 @@ impl MacroEconomy {
             if !may_front || n <= 0 { return false; }
             let (materials,pay) = outlay(n);
             let gross = settlement(n).0;
-            pay > 0 && pay <= workers_room && (0..=sellers_room).contains(&materials) && materials.checked_add(pay).is_some_and(|cost|
+            gross > 0 && gross <= invoice_ceiling.saturating_sub(outstanding)
+                && pay > 0 && pay <= workers_room && (0..=sellers_room).contains(&materials) && materials.checked_add(pay).is_some_and(|cost|
                 cost <= own_cash && cost <= gross && gross <= super::MAX_AMOUNT)
                 && plant.inputs.iter().all(|(id,q)| n.saturating_mul(*q) <=
                     plant.remaining_material_milli(id).saturating_add(market_stock_milli(id)))
@@ -890,12 +898,14 @@ impl MacroEconomy {
         let own_funded = can_front(batches) && direct.is_empty();
         if own_funded {
             let (materials, pay) = outlay(batches);
-            let receivable = settlement(batches).0;
+            let receivable = outstanding.checked_add(settlement(batches).0)
+                .filter(|v| (1..=invoice_ceiling).contains(v))
+                .ok_or_else(|| crate::formal_save::invalid("factory receivable ceiling exceeded"))?;
             ledger.fund_factory_shift(&account, &plant.firm(), &site, center, minute, materials, pay)?;
             let node = self.local.get_mut(center).expect("self-funded local plant");
             node.note_owner_wages(ledger, center, minute, &account, &site, pay)?;
             node.factory_payables.insert(site.clone(), super::local::FactoryPayable {
-                account, minute, remaining: receivable,
+                account, minute, remaining: receivable, prior: outstanding,
             });
         } else if local.is_some() {
             let reference = plant.production_payment_reference(minute);

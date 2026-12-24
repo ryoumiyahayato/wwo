@@ -54,13 +54,32 @@ impl InitialWorld {
                 Err(error) => return Err(error),
             }
         }
-        if day % 7 == 0 {
-            self.review_transport_bottlenecks()?;
+        if day >= 7 {
+            self.review_transport_bottlenecks(day)?;
         }
         Ok(())
     }
 
-    fn review_transport_bottlenecks(&mut self) -> io::Result<()> {
+    fn review_transport_bottlenecks(&mut self, day: i64) -> io::Result<()> {
+        // Only topology is cached. A restored world reconstructs it; current owner,
+        // cash, damage, reservations and capacity are still read at the appointment.
+        let revision = self.network_geometry_revision();
+        if self.intraday.review_edges.as_ref().is_none_or(|(r, _)| *r != revision) {
+            let net = self.transport.network();
+            let mut edges = BTreeMap::<String, Vec<String>>::new();
+            for edge in net.segments().filter(|e| !e.prototype_only && matches!(e.mode,
+                TransportMode::Rail | TransportMode::PortTransfer | TransportMode::InlandWaterway)) {
+                for place in [&edge.from, &edge.to] {
+                    edges.entry(place.clone()).or_default().push(edge.id.clone());
+                    if let Some(transfer) = net.segment(&format!("transfer:{place}")) {
+                        if &transfer.from != place {
+                            edges.entry(transfer.from.clone()).or_default().push(edge.id.clone());
+                        }
+                    }
+                }
+            }
+            self.intraday.review_edges = Some((revision, edges));
+        }
         let carriers = self.bulk_carriers();
         if carriers.is_empty() { return Ok(()); }
         let owners: BTreeMap<_, _> = self.organizations().filter_map(|org| {
@@ -73,10 +92,12 @@ impl InitialWorld {
             Some((account.account_id, (org.id.as_str(), actor)))
         }).collect();
         let now = self.clock.snapshot().total_minutes;
-        let candidates: Vec<_> = self.transport.network().segments().filter_map(|edge| {
-            if edge.prototype_only || !matches!(edge.mode, TransportMode::Rail | TransportMode::PortTransfer | TransportMode::InlandWaterway) {
-                return None;
-            }
+        let (_, index) = self.intraday.review_edges.as_ref().expect("transport review index");
+        let edges: BTreeSet<_> = carriers.iter().filter(|(_, account)|
+            owners.get(account.as_str()).is_some_and(|(owner, _)| appointment(owner, day)))
+            .filter_map(|(station, _)| index.get(station)).flatten().collect();
+        let candidates: Vec<_> = edges.into_iter().filter_map(|id| {
+            let edge = self.transport.network().segment(id)?;
             let access = self.transport.network().availability(&edge.id)?;
             if !access.open || access.cause.is_some() || access.capacity_units != edge.profile.capacity_units {
                 return None;
@@ -87,6 +108,8 @@ impl InitialWorld {
             let &(owner, actor) = [&edge.from, &edge.to].into_iter().find_map(|place|
                 carriers.get(place).or_else(||self.transport.network().segment(&format!("transfer:{place}")).and_then(|e|carriers.get(&e.from)))
                     .and_then(|account| owners.get(account.as_str())))?;
+            // A second-end carrier cannot claim the first owner's weekly review.
+            if !appointment(owner, day) { return None; }
             let available = |from: &str| self.transport.service_capacity(&edge.id, from).map(|c|
                 c.line_limit.saturating_sub(c.line_used)
                     .min(c.service_limit.saturating_sub(c.service_used))
@@ -108,7 +131,9 @@ impl InitialWorld {
         let mut candidates = candidates;
         candidates.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
         let mut committed = BTreeSet::new();
-        for (_, edge, owner, actor, mode, stage, slots) in candidates.into_iter().take(16) {
+        // Preserve the former ceiling of sixteen proposals per week.
+        let quota = if day.rem_euclid(7) < 2 { 3 } else { 2 };
+        for (_, edge, owner, actor, mode, stage, slots) in candidates.into_iter().take(quota) {
             if committed.contains(&owner) { continue; }
             let amount = i64::from(slots) * 1000;
             let required = if mode == TransportMode::Rail { "railway_equipment" } else { "cement" };
@@ -137,11 +162,14 @@ impl InitialWorld {
             self.minerals().district(district.index() as u16).filter_map(move |(good, mine)| {
                 let total = mine.shallow_total_milli();
                 let shallow = mine.shallow_remaining_milli();
-                if !mine.discovered() || total == 0 || shallow > total / 10 { return None; }
+                if !mine.discovered() || total == 0 { return None; }
+                // A paid discovery opens a construction opportunity, not a working mine.
+                let greenfield=mine.working_capacity_milli()==0 && shallow>0;
+                if !greenfield && shallow > total / 10 {return None}
                 // Specie directly administered by the treasury are not private
                 // investment opportunities. Consider only recognized market minerals.
                 if !crate::mineral_lifecycle::market_mineral(good) { return None; }
-                let target = if mine.deep_surveyed() {
+                let target = if greenfield { Some(mine.capacity_milli()) } else if mine.deep_surveyed() {
                     let capacity = mine.working_capacity_milli();
                     let limit = mine.capacity_milli();
                     if mine.reserve_milli() == 0 || capacity >= limit
@@ -163,7 +191,7 @@ impl InitialWorld {
             };
             match stage {
                 Ok(_) => break,
-                Err(error) if declined(&error) => {},
+                Err(error) if declined(&error) || error.kind()==io::ErrorKind::WouldBlock => {},
                 Err(error) => return Err(error),
             }
         }

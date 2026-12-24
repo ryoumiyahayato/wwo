@@ -287,6 +287,9 @@ pub(super) struct FactoryPayable {
     pub(super) account: String,
     pub(super) minute: i64,
     pub(super) remaining: i64,
+    /// Part of remaining already delivered before the most recent shift.
+    #[serde(default)]
+    pub(super) prior: i64,
 }
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -983,7 +986,8 @@ impl MacroEconomy {
             let expected = &self.local[id];
             if node.factory_payables.len() > 4096 || node.factory_payables.iter().any(|(site,bill)|
                 !site.starts_with("site:") || !ledger.operating_payee(&bill.account) ||
-                !(1..=MAX_AMOUNT).contains(&bill.remaining) || !(0..=minute).contains(&bill.minute)) {
+                !(1..=MAX_AMOUNT).contains(&bill.remaining) || !(0..=bill.remaining).contains(&bill.prior)
+                || !(0..=minute).contains(&bill.minute)) {
                 return Err(invalid("invalid delivered factory invoice"));
             }
             if let Some(store) = &node.warehouse {
@@ -1144,8 +1148,10 @@ impl MacroEconomy {
             // unencumbered proceeds. Today's self-funded output is never sold to itself.
             let senior: i128 = classes.iter().copied().chain(bills.iter().map(|b| b.surplus)).map(i128::from).sum();
             let free = (i128::from(budget) - senior).clamp(0, i128::from(MAX_AMOUNT)) as i64;
-            let asks: BTreeMap<_,_> = node.factory_payables.iter().filter(|(_,bill)| bill.minute < minute)
-                .map(|(site,bill)| (site.clone(),bill.remaining.min(ledger.room_for_receipt(&bill.account).unwrap_or(0)))).collect();
+            let asks: BTreeMap<_,_> = node.factory_payables.iter().filter_map(|(site,bill)| {
+                let mature = if bill.minute < minute { bill.remaining } else { bill.prior };
+                (mature > 0).then(|| (site.clone(), mature.min(ledger.room_for_receipt(&bill.account).unwrap_or(0))))
+            }).collect();
             let allocated = crate::formal_ledger::split_budget(free,&asks,minute/MINUTES_PER_DAY);
             for (site, &n) in &allocated {
                 if n == 0 { continue; }
@@ -1181,6 +1187,7 @@ impl MacroEconomy {
                 if n == 0 { continue; }
                 let bill = node.factory_payables.get_mut(&site).expect("allocated supplier");
                 bill.remaining -= n;
+                bill.prior = (bill.prior - n).max(0);
                 if bill.remaining == 0 { node.factory_payables.remove(&site); }
             }
             node.background_wages.accrue(minute, operating_income("weekly_residual"), 0., reserve_draw)?;
@@ -1717,8 +1724,11 @@ impl LocalMarket {
             for process in &mut processes {
                 // The first ingredient is feedstock. Change only the heat
                 // input, and plan, price and withdraw the same physical kit.
-                let Some(i) = process.inputs.iter().skip(1).position(|&(j,_)| j == fuel)
-                    .map(|n| n+1) else { continue };
+                // In the refinery the feedstock is a same-shift field draw,
+                // not an inventory ID. Its first warehouse input is boiler fuel.
+                let feed_slots = usize::from(process.recipe != Some(SUGAR_REFINERY));
+                let Some(i) = process.inputs.iter().skip(feed_slots).position(|&(j,_)| j == fuel)
+                    .map(|n| n + feed_slots) else { continue };
                 let qty = process.inputs[i].1;
                 if rows[fuel].inventory >= qty + household[fuel] { continue; }
                 if let ([(feed, units), _], [(product, out)]) =
@@ -1731,6 +1741,9 @@ impl LocalMarket {
                 if !local_alt || rows[fuel].inventory >= qty &&
                     rows[alt].inventory < household[alt] + qty * rule.units_per_fuel as f64 { continue; }
                 let replacement = qty * rule.units_per_fuel as f64;
+                if process.recipe == Some(SUGAR_REFINERY) &&
+                    (rows[alt].inventory - household[alt]).max(0.) / replacement
+                        <= rows[fuel].inventory / qty { continue; }
                 process.inputs.remove(i);
                 if let Some((_, q)) = process.inputs.iter_mut().find(|(j,_)| *j == alt) {
                     *q += replacement;
@@ -2145,6 +2158,9 @@ impl LocalMarket {
             let room = (shift * days - rows[i].inventory).max(0.);
             requirements[i] = requirements[i].max(shift.min(room));
         }
+        // At-origin and paid-in-transit lots cannot be bought or fed into a
+        // recipe, but they already count towards its stock replenishment goal.
+        let pending = self.short_legs.pending_replenishment(catalog, &pop.resources);
         let mut resources = pop.resources.clone();
         let mut plans = vec![(0., 0.); processes.len()];
         let mut material_gap = vec![None::<f64>; goods.len()];
@@ -2163,7 +2179,10 @@ impl LocalMarket {
                 && matches!(g.category.as_str(), "mineral_raw" | "energy_raw")
             {
                 (country.industry as f64 / 100.).max(0.03)
-            } else if g.commodity_id == "timber" {
+            } else if g.commodity_id == "timber" || process.inputs.is_empty()
+                && matches!(process.recipe, Some("farm_livestock" | "fishery")) {
+                // Milking and inshore landings are primary work. The retail
+                // category "processed food" is not a local factory prerequisite.
                 (country.agriculture as f64 / 100.).max(0.05)
             } else {
                 country.production_factor(g)
@@ -2265,7 +2284,10 @@ impl LocalMarket {
                     let days = if market_production::industrial_buffer(id) {
                         7.
                     } else { goods[j].target_stock_days.max(1.) };
-                    ((days * requirements[j]).max(self.reserve_shelf(id)) - rows[j].inventory).max(0.) / qty
+                    // Caloric crops also supply on-farm meals before the cart
+                    // arrives. Do not close those harvest shifts on a haulage quote.
+                    let inbound = if staple(id) { 0. } else { pending[j] };
+                    ((days * requirements[j]).max(self.reserve_shelf(id)) - rows[j].inventory - inbound).max(0.) / qty
                 }).fold(0., f64::max);
                 batches = batches.min(remaining.max(machines));
             }

@@ -688,7 +688,17 @@ impl InitialWorld {
     fn settle_opening_carry_and_capital(&mut self) -> io::Result<()> {
         let managed = self.population.named_counts().clone();
         let inputs = self.local_economic_inputs(&managed);
-        self.macro_economy.open_previous_harvest(&inputs);
+        let mut committed = BTreeMap::<String, BTreeMap<String, f64>>::new();
+        let markets = self.administrative_market_book.as_ref().ok_or_else(|| invalid("missing harvest market book"))?;
+        for (plant, _) in self.industrial_plants() {
+            let domestic = &self.macro_economy.markets()[&plant.polity].id;
+            let center = markets.plant_market(plant, domestic).unwrap_or(domestic);
+            let stock = committed.entry(center.to_owned()).or_default();
+            for (good, &milli) in plant.initial_materials() {
+                *stock.entry(good.clone()).or_default() += milli as f64 / 1000.;
+            }
+        }
+        self.macro_economy.open_previous_harvest(&inputs, &committed);
         self.allocate_opening_levies()?;
         let book = self.administrative_market_book.as_ref().ok_or_else(|| invalid("missing opening market book"))?;
         let public: BTreeSet<_> = self.organizations()
@@ -710,6 +720,8 @@ impl InitialWorld {
         self.macro_economy.allocate_opening_savings(plans, &mut self.ledger)?;
         self.allocate_opening_currency_stock(&inputs)?;
         self.capitalize_opening_banks()?;
+        self.macro_economy.refresh_opening_wallets(&self.ledger)?;
+        self.check_opening_institution_cash()?;
         self.refresh_administrative_markets();
         Ok(())
     }
@@ -724,10 +736,24 @@ impl InitialWorld {
             Ok(())
         };
         let turnover = self.macro_economy.opening_turnover();
+        let circulation = self.macro_economy.opening_cash_by_unit(&self.ledger)?;
+        let mut public_outgoings = BTreeMap::<String,i128>::new();
+        for (id, army) in self.armies() {
+            if army.strength == 0 || self.military_organization(&army.organization)
+                .and_then(|row| row.parent()).is_none() { continue; }
+            let job=crate::formal_work::Job::volunteer(id,&army.government,&army.recruiting_place,army.strength)?;
+            *public_outgoings.entry(army.government.clone()).or_default() += i128::from(job.hours) * i128::from(job.wage_per_hour);
+        }
+        for person in self.named_people() {
+            if let (Some(government),Some(ration))=(self.regime_office_for(person),self.official_food_allowance(person)) {
+                *public_outgoings.entry(government.to_owned()).or_default() += i128::from(ration);
+            }
+        }
         let mut sales = BTreeMap::<String,i128>::new();
         for (id, n) in &self.macro_economy.local {
             *sales.entry(n.unit.clone()).or_default() += i128::from(turnover[id]);
         }
+        let mut fiscal = BTreeMap::<(String,String),i128>::new();
         for (unit, daily) in sales {
             let shares = self.jurisdiction_shares(&unit,None,true);
             let total = shares.values().copied().map(i128::from).sum::<i128>();
@@ -735,12 +761,28 @@ impl InitialWorld {
             for (owner,weight) in shares {
                 let Some(owner) = owner else {continue};
                 let Some(rates) = self.tax_rates(&owner) else {continue};
-                let amount = daily * 28 * i128::from(weight) * i128::from(rates.domestic_bp) / (total * 10_000);
-                let amount = i64::try_from(amount).map_err(|_| invalid("opening treasury target overflow"))?;
-                let account = self.ledger.treasury_account(&owner)?;
-                let cash = self.ledger.opening_cash_available(&account)?;
-                record(&unit,&account,amount,cash)?;
+                // The treasury's initial funds are a balance, not a new tax on households.
+                let tax_float = daily * 90 * i128::from(rates.domestic_bp) / 10_000;
+                let jurisdiction = tax_float.max(i128::from(circulation[&unit]) / 20) * i128::from(weight) / total;
+                fiscal.insert((unit.clone(),owner),jurisdiction);
             }
+        }
+        // Charge the establishment's home, not the first foreign jurisdiction
+        // that happens to remit a share to the same treasury.
+        for (owner, per_day) in public_outgoings {
+            let Some(unit) = self.political_organization(&owner)
+                .and_then(|org| org.opening_polity_id.as_deref())
+                .and_then(|polity| polity.strip_prefix("state:"))
+                .and_then(|polity| self.sources.polity_population_bindings().get(polity))
+                .filter(|unit| circulation.contains_key(*unit)) else { continue };
+            let goal = fiscal.entry((unit.clone(),owner)).or_default();
+            *goal = (*goal).max(90 * per_day);
+        }
+        for ((unit,owner),goal) in fiscal {
+            let amount = i64::try_from(goal).map_err(|_| invalid("opening treasury target overflow"))?;
+            let account = self.ledger.treasury_account(&owner)?;
+            let cash = self.ledger.opening_cash_available(&account)?;
+            record(&unit,&account,amount,cash)?;
         }
         let book = self.administrative_market_book.as_ref().ok_or_else(||invalid("missing opening market book"))?;
         for (plant,_) in self.industrial_plants() {
@@ -748,12 +790,16 @@ impl InitialWorld {
             let center = book.plant_market(plant,national).unwrap_or(national);
             let account = self.ledger.default_account(&plant.firm()).ok_or_else(|| invalid("missing opening plant owner"))?;
             let working = plant.opening_working_target(&self.macro_economy,center)?;
-            // Capital subscription can draw on this extra eighth, never the operating target.
-            let target = working.checked_add(working/8).ok_or_else(||invalid("opening factory capital overflow"))?;
-            record(&plant.polity,account.account_id,target,account.available)?;
+            record(&plant.polity,account.account_id,working,account.available)?;
         }
-        let claims = goals.into_iter().map(|(u,rows)| (u,rows.into_iter().map(|(a,(target,cash))|
-            (a,(target-cash).max(0))).collect())).collect();
+        // A shared owner's existing cash can cover a claim only once across all jurisdictions.
+        let mut prior = BTreeMap::new();
+        let claims = goals.into_iter().map(|(u,rows)| (u,rows.into_iter().map(|(a,(target,cash))| {
+            let unused = prior.entry(a.clone()).or_insert(cash);
+            let funded = target.min(*unused);
+            *unused -= funded;
+            (a,target-funded)
+        }).collect())).collect();
         self.macro_economy.open_currency_stock(&mut self.ledger, &turnover, &claims, people)
     }
 

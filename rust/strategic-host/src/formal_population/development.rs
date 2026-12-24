@@ -12,6 +12,15 @@ pub(crate) struct Course {
     pub(crate) graduates: u64,
     pub(crate) due: i64,
     pub(crate) paid_centimes: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) term: Option<SchoolTerm>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SchoolTerm {
+    #[serde(default)] pub(crate) vocational: [u64;3],
+    #[serde(default)] pub(crate) instructors: u64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -28,12 +37,14 @@ pub(super) struct Development {
     military_losses: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     course: Option<Course>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    school: Option<super::skill_pipeline::School>,
 }
 
 impl Default for Development {
     fn default() -> Self {
         Self { technicians: [0; 2], staple_centimes: 0, staple_index: 0, social: [[NEUTRAL; 3]; 5],
-            military_losses: 0, course: None }
+            military_losses: 0, course: None, school: None }
     }
 }
 
@@ -44,8 +55,12 @@ impl Development {
             && (self.staple_centimes > 0) == (self.staple_index > 0)
             && self.social.iter().flatten().all(|&n| n <= 10_000)
             && self.military_losses <= MAX_POPULATION
+            && self.school.as_ref().is_none_or(|s| s.valid())
             && self.course.as_ref().is_none_or(|c| !c.government.is_empty() && c.graduates > 0 && c.graduates <= MAX_POPULATION
-                && c.paid_centimes > 0 && (day..=day.saturating_add(COURSE_DAYS)).contains(&c.due))
+                && c.term.as_ref().is_none_or(|t| t.instructors > 0 && t.instructors <= MAX_POPULATION
+                    && t.vocational.iter().map(|n| u128::from(*n)).sum::<u128>() <= u128::from(c.graduates)
+                    && c.graduates <= t.instructors.saturating_mul(24))
+                && c.paid_centimes > 0 && (day..=day.saturating_add(if c.term.is_some() {super::skill_pipeline::TERM} else {COURSE_DAYS})).contains(&c.due))
     }
 }
 
@@ -74,6 +89,15 @@ impl Population {
             [technicians.min(salaried), salaried];
     }
 
+    pub(crate) fn school_qualifications(&self, pool: &str) -> [u64;3] {
+        self.history.development.get(pool).and_then(|r|r.school.as_ref())
+            .map_or([0;3],|s|s.completed(self.resident_pool(pool).unwrap_or(0)))
+    }
+    pub(crate) fn school_teaching_hours(&self,pool:&str)->u64 {
+        self.history.development.get(pool).and_then(|r|r.course.as_ref())
+            .and_then(|c|c.term.as_ref()).map_or(0,|t|t.instructors.saturating_mul(2))
+    }
+
     pub(crate) fn instruction_busy(&self, pool: &str) -> bool {
         self.history.development.get(pool).is_some_and(|row| row.course.is_some())
     }
@@ -82,11 +106,33 @@ impl Population {
         self.history.development.entry(pool.to_owned()).or_default().course = Some(course);
     }
 
+    pub(super) fn move_school_credentials(&mut self,source:&str,dest:&str,leaving:u64){
+        let Some(s)=self.history.development.get(source).and_then(|r|r.school.as_ref()) else{return};
+        let incoming=s.travelling(leaving,self.resident_pool(source).unwrap_or(0));
+        if incoming!=[0;3] {
+            let prior=self.resident_pool(dest).unwrap_or(0);
+            self.history.development.entry(dest.into()).or_default().school.get_or_insert_with(Default::default).join(incoming,prior);
+        }
+        // change_total_inner removes exactly this share from the sending residence.
+    }
     pub(super) fn lose_instruction_attendance(&mut self, pool: &str, leaving: u64) {
         let number = self.resident_pool(pool).unwrap_or(0);
         if leaving == number {
             self.history.development.remove(pool);
-        } else if let Some(course) = self.history.development.get_mut(pool).and_then(|r| r.course.as_mut()) {
+        } else if let Some(row) = self.history.development.get_mut(pool) {
+            if let Some(s) = &mut row.school { s.scale(number.saturating_sub(leaving),number); }
+            let Some(course) = row.course.as_mut() else {return};
+            if let Some(t) = &mut course.term {
+                let mut prefix=0u64;
+                let gone=|n:u64| (u128::from(n)*u128::from(leaving)/u128::from(number.max(1))) as u64;
+                for n in &mut t.vocational {
+                    let after=prefix+*n;
+                    *n-=gone(after)-gone(prefix);prefix=after;
+                }
+                course.graduates-=gone(course.graduates);
+                if course.graduates==0 {row.course=None;}
+                return;
+            }
             let lost = (u128::from(course.graduates) * u128::from(leaving) / u128::from(number.max(1))) as u64;
             course.graduates -= lost;
         }
@@ -94,15 +140,23 @@ impl Population {
 
     pub(crate) fn recent_instruction_spend(&self, government: &str, day: i64, since: i64) -> i64 {
         self.history.development.values().filter_map(|r| r.course.as_ref())
-            .filter(|c| c.government == government && (since + 1..=day).contains(&(c.due - COURSE_DAYS)))
+            .filter(|c| c.government == government && (since + 1..=day).contains(&(c.due - if c.term.is_some() {super::skill_pipeline::TERM} else {COURSE_DAYS})))
             .fold(0_i64, |sum, c| sum.saturating_add(c.paid_centimes))
     }
 
     pub(crate) fn mature_instruction(&mut self, pool: &str, day: i64) {
-        let Some(row) = self.history.development.get_mut(pool) else { return; };
-        if row.course.as_ref().is_some_and(|c| c.due <= day) {
+        if !self.history.development.get(pool).and_then(|r| r.course.as_ref()).is_some_and(|c| c.due <= day) {
+            return;
+        }
+        let people=self.resident_pool(pool).unwrap_or(0);
+        if let Some(row) = self.history.development.get_mut(pool) {
             let course = row.course.take().unwrap();
-            self.grant_completed_literacy(pool, course.graduates);
+            let mut basic=course.graduates;
+            if let Some(t)=course.term {
+                basic=basic.saturating_sub(t.vocational.iter().sum::<u64>());
+                basic=row.school.get_or_insert_with(Default::default).finish(basic,t.vocational,course.due,people);
+            }
+            if basic>0 { self.grant_completed_literacy(pool, basic); }
         }
     }
 

@@ -637,6 +637,7 @@ impl WorldBootstrap {
         )?;
         world.restore_army_supply()?;
         world.migrate_legacy_army_organizations()?;
+        world.migrate_military_payroll()?;
         world.validate_military_finance()?;
         world.validate_armies()?;
         world.validate_military_freight()?;

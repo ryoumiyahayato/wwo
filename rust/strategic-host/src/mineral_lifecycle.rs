@@ -149,7 +149,16 @@ impl Deposit {
         else { 0 }
     }
 
-    /// Limit one shift to its current seam; tomorrow uses the new material tariff.
+    /// Pump and winding load rises continuously through the shallow workings and
+    /// the deeper reserve. Use original geological quantities, not survey dates.
+    pub(crate) fn lift_scale(&self) -> f64 {
+        let fraction = self.extracted_milli() as f64 / self.shallow.max(1) as f64;
+        if fraction <= 0.25 { 0. } else if fraction <= 0.5 { (fraction - 0.25) * 4. }
+        else if fraction < 1. { 1. + (fraction - 0.5) * 4. }
+        else { 3. + self.extracted_milli().saturating_sub(self.shallow) as f64 / self.deep.max(1) as f64 }
+    }
+
+    /// Stop at physical layer boundaries; higher-cost material is quoted separately.
     pub(crate) fn seam_allowance(&self) -> u64 {
         let end = match self.working_depth() {
             0 => self.shallow.div_ceil(2), 1 => self.shallow, _ => self.shallow + self.deep,

@@ -506,6 +506,17 @@ mod tests {
 /// sum for its roster, not an increase in a single soldier's hours.
 impl Job {
     pub(crate) fn volunteer(unit: &str, employer: &str, place: &str, members: u64) -> io::Result<Self> {
+        let daily = Self::watch_centimes(members)?;
+        let hours = 4;
+        if !unit.starts_with("army:") || employer.is_empty() || place.is_empty() {
+            return Err(invalid("invalid volunteer payroll assignment"));
+        }
+        Ok(Self { id: format!("job:volunteer:{members}:{unit}"), label: None,
+            employer: employer.to_owned(), place: place.to_owned(), positions: 1,
+            hours, wage_per_hour: daily / hours, wage_delay: 0, skill: 0, notice_delay: 0 })
+    }
+
+    pub(crate) fn watch_centimes(members: u64) -> io::Result<i64> {
         // Scenario contract: one four-hour watch, one centime/hour above
         // the 6-centime opening port shift. Paid only by the employer.
         const HOURS: i64 = 4;
@@ -513,14 +524,7 @@ impl Job {
         let rate = i64::try_from(members).ok().and_then(|n| n.checked_mul(RATE))
             .filter(|n| (1..=MAX_AMOUNT / HOURS).contains(n))
             .ok_or_else(|| invalid("invalid volunteer payroll headcount"))?;
-        if !unit.starts_with("army:") || employer.is_empty() || place.is_empty() {
-            return Err(invalid("invalid volunteer payroll assignment"));
-        }
-        Ok(Self {
-            id: format!("job:volunteer:{members}:{unit}"),
-            label: None, employer: employer.to_owned(), place: place.to_owned(),
-            positions: 1, hours: HOURS, wage_per_hour: rate, wage_delay: 0, skill: 0, notice_delay: 0,
-        })
+        Ok(rate * HOURS)
     }
 
     pub(crate) fn volunteer_terms(job: &str) -> Option<(&str, u64)> {
