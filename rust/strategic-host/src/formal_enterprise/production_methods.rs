@@ -21,6 +21,14 @@ use std::{
 mod propensity;
 use propensity::HORIZON;
 
+// One shift-close pass only. Reviewing a method can change cash, stock,
+// credit and freight, but never wage claims or the day's crisis decisions.
+#[derive(Default)]
+struct ReviewInputs {
+    unpaid: Option<BTreeMap<String, u64>>,
+    crisis: Option<super::dynamic_crises::IndustryEffects>,
+}
+
 // Supply gates affect the projected margin, not the cost of restarting.
 // Only paid plant stock offsets purchases. Market inventory belongs to sellers.
 fn operating_week(
@@ -190,18 +198,30 @@ impl InitialWorld {
                     .insert(firm.clone());
             }
         }
+        let mut inputs = ReviewInputs::default();
         let result = lines
             .iter_mut()
-            .try_for_each(|(firm, line)| self.review_method(firm, line, &suppliers));
+            .try_for_each(|(firm, line)| self.review_method_in_round(firm, line, &suppliers, &mut inputs));
         self.enterprises.lines = lines;
         result
     }
 
+    #[cfg(test)]
     fn review_method(
         &mut self,
         firm: &str,
         line: &mut Line,
         suppliers: &BTreeMap<(String, String), BTreeSet<String>>,
+    ) -> io::Result<()> {
+        self.review_method_in_round(firm, line, suppliers, &mut ReviewInputs::default())
+    }
+
+    fn review_method_in_round(
+        &mut self,
+        firm: &str,
+        line: &mut Line,
+        suppliers: &BTreeMap<(String, String), BTreeSet<String>>,
+        inputs: &mut ReviewInputs,
     ) -> io::Result<()> {
         let plant = &line.plant;
         let clock = self.clock;
@@ -306,7 +326,10 @@ impl InitialWorld {
         // P73-B settles the actual bill, including substitutions. Do not
         // reconstruct prepaid balances from nominal completed batch counts.
         let paid_stock = plant.shift_stock(self.enterprises.material_stock(firm), site);
-        let unpaid = self.wages.unpaid_for(&payer);
+        let unpaid = inputs.unpaid.get_or_insert_with(|| {
+            self.wages.unpaid_by_account().into_iter()
+                .map(|(account, amount)| (account.to_owned(), amount)).collect()
+        }).get(&payer).copied().unwrap_or_default();
         if unpaid != 0 {
             return Ok(());
         }
@@ -325,9 +348,8 @@ impl InitialWorld {
                 .get(id)
                 .map_or(0, |g| (g.inventory * 1000.).floor() as u64)
         };
-        let wage_bp = self
-            .dynamic_crises
-            .industry_effects(clock.current_day())
+        let wage_bp = inputs.crisis
+            .get_or_insert_with(|| self.dynamic_crises.industry_effects(clock.current_day()))
             .wage_bp(plant.district_id);
         let wages = self.macro_economy.pm_wages(&center, &plant.recipe, wage_bp);
         let options = catalog().site_options(&plant.recipe, lines as u32, scale);
