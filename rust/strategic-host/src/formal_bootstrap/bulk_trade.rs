@@ -391,17 +391,23 @@ impl InitialWorld {
             let quotes: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).map(|((candidate, ..), limit)| {
                 let offer = &offers[candidate.index];
                 let path = &paths[offer.pair];
-                let route = path.primary.as_ref()?;
-                let limit = limit.as_ref()?;
+                let (Some(route), Some(limit)) = (path.primary.as_ref(), limit.as_ref()) else {
+                    return BatchQuote::Unavailable;
+                };
                 let compare = candidate.spot &&
                     limit.mass.tonnes(limit.amount.min(limit.capital / limit.ask)) > f64::from(route.ceiling);
-                if compare && !path.wider_full && path.wider.is_none() { return None; }
-                let (mut full, mut wider_full) = (path.full, path.wider_full);
+                if compare && !path.wider_full && path.wider.is_none() { return BatchQuote::Unavailable; }
                 #[cfg(test)] super::step::settlement_tests::worker(2);
+                let wider = path.wider.as_deref().filter(|_| compare);
+                // Distinct sea routes can share a bunker quay. The auction must
+                // re-quote even when neither the buyer nor a line was touched.
+                let has_sea = |p: &BulkRoute| p.route.legs.iter()
+                    .any(|leg| leg.mode == crate::transport::TransportMode::Shipping);
+                if has_sea(route) || wider.is_some_and(has_sea) { return BatchQuote::Requote; }
+                let (mut full, mut wider_full) = (path.full, path.wider_full);
                 let window = DeliveryWindow { cutoff, ordinary: offer.need - incoming[offer.target] };
-                let lot = offer.quote_routes(self, limit, route, &mut full,
-                    path.wider.as_deref().filter(|_| compare), &mut wider_full, window);
-                Some((lot, full, wider_full, compare))
+                let lot = offer.quote_routes(self, limit, route, &mut full, wider, &mut wider_full, window);
+                BatchQuote::Priced { lot, full, wider_full, compare }
             }).collect();
             phases[2] += start.elapsed();
             let start = std::time::Instant::now();
@@ -411,38 +417,37 @@ impl InitialWorld {
             let mut pending = batch.into_iter().zip(quotes).peekable();
             while let Some(((next, ..), _)) = pending.peek() {
                 let (mut candidate, prepared) = if queue.peek().is_some_and(|top| top > next) {
-                    (queue.pop().unwrap(), None)
+                    (queue.pop().unwrap(), BatchQuote::Requote)
                 } else {
                     let ((candidate, ..), prepared) = pending.next().unwrap();
                     // An absent route stays absent for the clearing. A failed
                     // lot limit can improve only if the buyer receives cash.
                     let offer = &offers[candidate.index];
-                    if prepared.is_none() && !touched[offer.destination.budget_index] { continue; }
+                    if matches!(prepared, BatchQuote::Unavailable) && !touched[offer.destination.budget_index] { continue; }
                     (candidate, prepared)
                 };
                 let offer = &offers[candidate.index];
                 let path = &mut paths[offer.pair];
                 if path.full && (!candidate.spot || path.wider_full) { continue; }
-                let result = if let Some((lot, full, wider_full, _)) = prepared.filter(|(_, _, _, compare)| {
-                    // Different sea routes can occupy the same bunker quay.
-                    // Validate those quotes against the serial calendar.
-                    let clean = |p: &BulkRoute| p.lines.iter().all(|&i| !occupied[i])
-                        && !p.route.legs.iter().any(|leg| leg.mode == crate::transport::TransportMode::Shipping);
-                    !sold[offer.source] && !touched[offer.destination.budget_index]
-                        && clean(path.primary.as_ref().unwrap())
-                        && (!*compare || path.wider.as_deref().is_none_or(clean))
-                }) {
-                    path.full |= full;
-                    path.wider_full |= wider_full;
-                    lot?
-                } else {
-                    let covered = if candidate.spot { near[offer.target] } else { incoming[offer.target] };
-                    let amount = (offer.supply - used[offer.source]).min(candidate.need - covered);
-                    let budget = *budgets[offer.destination.budget_index]
-                        .get_or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.pool.unit, &self.ledger));
-                    let Some(limit) = offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], amount, budget, buyers[offer.target].as_ref().expect("queued buyer")) else { continue };
-                    let window = DeliveryWindow { cutoff, ordinary: offer.need - incoming[offer.target] };
-                    offer.quote_stock(self, limit, candidate.spot, path, window)?
+                let clean = |p: &BulkRoute| p.lines.iter().all(|&i| !occupied[i]);
+                let result = match prepared {
+                    BatchQuote::Priced { lot, full, wider_full, compare }
+                        if !sold[offer.source] && !touched[offer.destination.budget_index]
+                            && clean(path.primary.as_ref().unwrap())
+                            && (!compare || path.wider.as_deref().is_none_or(clean)) => {
+                        path.full |= full;
+                        path.wider_full |= wider_full;
+                        lot?
+                    }
+                    _ => {
+                        let covered = if candidate.spot { near[offer.target] } else { incoming[offer.target] };
+                        let amount = (offer.supply - used[offer.source]).min(candidate.need - covered);
+                        let budget = *budgets[offer.destination.budget_index]
+                            .get_or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.pool.unit, &self.ledger));
+                        let Some(limit) = offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], amount, budget, buyers[offer.target].as_ref().expect("queued buyer")) else { continue };
+                        let window = DeliveryWindow { cutoff, ordinary: offer.need - incoming[offer.target] };
+                        offer.quote_stock(self, limit, candidate.spot, path, window)?
+                    }
                 };
                 #[cfg(test)] super::step::settlement_tests::count(3, 1);
                 let Some(Lot { units, value, landed, plan }) = result else { continue };
@@ -644,6 +649,12 @@ struct Lot {
     value: i64,
     landed: i64,
     plan: Plan,
+}
+
+enum BatchQuote {
+    Unavailable,
+    Requote,
+    Priced { lot: io::Result<Option<Lot>>, full: bool, wider_full: bool, compare: bool },
 }
 
 #[derive(Clone, Copy)]

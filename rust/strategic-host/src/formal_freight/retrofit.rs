@@ -79,6 +79,10 @@ impl OwnedEquipment {
     pub(super) fn is_conversion(&self) -> bool {
         self.hold.starts_with(PREFIX)
     }
+
+    fn pending_organization(&self) -> Option<&str> {
+        (self.installed_minute.is_none() && self.is_conversion()).then_some(&self.organization)
+    }
 }
 
 // A slot rounds up, while duty rounds down per invoice. A greedy unit-price
@@ -625,15 +629,20 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(in crate::formal_bootstrap) fn pending_kit_organizations(&self) -> BTreeSet<String> {
+        self.freight.lots.values()
+            .filter_map(|lot| lot.equipment.as_ref()?.pending_organization())
+            .map(str::to_owned)
+            .collect()
+    }
+
     pub(in crate::formal_bootstrap) fn pending_kit(&self, org: &str) -> Option<Order> {
         let mut lots = self
             .freight
             .lots
             .values()
             .filter(|lot| {
-                lot.equipment.as_ref().is_some_and(|e| {
-                    e.organization == org && e.is_conversion() && e.installed_minute.is_none()
-                })
+                lot.equipment.as_ref().and_then(OwnedEquipment::pending_organization) == Some(org)
             })
             .peekable();
         let key = lots.peek()?.equipment.as_ref()?.hold.clone();

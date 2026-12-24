@@ -1291,6 +1291,9 @@ impl Operations {
                 first_sea=false;
                 ready = next_liner_sailing(&route, at).ok_or_else(||invalid("班轮时刻超限。"))?;
             }
+            // A quay delay changes the candidate time, not this leg's transfer
+            // edge or loading duration. Never reuse the old availability window.
+            let mut retry_pier = None;
             let starts=loop {
                 let sail=self.first_slot(line,&leg.from,traffic,load,limits,true,ready,duration,latest_start,true)
                     .ok_or_else(||invalid("线路容量不足。"))?;
@@ -1299,10 +1302,11 @@ impl Operations {
                     if next!=sail {ready=next;continue}
                 }
                 if liner_fuel.is_none() && !public_call {break sail}
-                let Some((pier,working))=self.liner_pier(leg) else {break sail};
+                let Some((pier,working))=retry_pier.or_else(||self.liner_pier(leg)) else {break sail};
                 let quay=self.quay_window(pier,sail,working,latest_start,load,false,true)
                     .ok_or_else(||invalid("码头暂无装煤泊位。"))?;
                 if quay==sail {break sail}
+                retry_pier = Some((pier, working));
                 ready=quay;
             };
             latest_start = latest_start.saturating_add(duration);
