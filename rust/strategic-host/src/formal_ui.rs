@@ -115,7 +115,18 @@ pub struct Slot {
     pub can_read: bool,
     pub description: String,
     #[serde(default)]
+    pub preview: Option<SlotPreview>,
+    #[serde(default)]
     pub diagnostic: Option<SlotDiagnostic>,
+}
+
+#[derive(Clone, Deserialize, serde::Serialize)]
+pub struct SlotPreview {
+    pub game_time: String,
+    pub polity: String,
+    pub country: String,
+    pub player_country: bool,
+    pub build: Option<u64>,
 }
 
 #[derive(Clone, Deserialize, serde::Serialize)]
@@ -654,6 +665,7 @@ pub struct Hud {
     pub page:Page,pub menu:Menu,pub messages:bool,pub message_offset:usize,pub message_line:usize,pub tech:Tech,pub milestone:usize,
     pub(crate) compass:compass::Compass,
     pub clock_origin:Option<[f64;2]>,
+    pub(crate) day_closing:bool,
     pub mechanical:crate::mechanical::Mechanical,
     pub waiting_slot:bool,pub fullscreen:bool,pub clock_drag:Option<f32>,pub military_grid:bool,
     pub market_offset:usize,pub market_chooser:Option<&'static str>,pub quantity:Option<String>,pub purchase_token:Option<u64>,
@@ -811,6 +823,14 @@ pub struct Display<'a> {
     pub search_open:bool,
 }
 impl Display<'_> {
+    // The crisis seal ends at y=59. The shortest dashboard header starts at
+    // y=83. Keep the indicator in the gap, outside the clock's hit sector.
+    fn close_badge(&self) -> [f32; 4] {
+        let w = self.size[0] as f32;
+        let width = if self.skin.english() { 104. } else { 72. };
+        [w - clock_radius(w) - width - 5., 60., width, 21.]
+    }
+
     fn history_rect(&self)->[f32;4] {
         let w=self.size[0] as f32;
         let left = if self.session.is_some_and(|s| !s.observer) {
@@ -891,6 +911,12 @@ impl Display<'_> {
         // The clock is a time control. Its readings are independent of access to written records.
         if let Some(session)=self.session {
             let [year,day,time]=clock_readings(self.date,session,self.skin.english());
+            if self.hud.day_closing {
+                let [x,y,width,height] = self.close_badge();
+                let label = self.skin.choose("日结中…", "Closing day…");
+                clock.rect(x,y,width,height,[13,23,29,224]);
+                self.skin.tab_label(text,label,[x,y,width,height],palette().muted);
+            }
             // The atlas is a quarter dial. Leave the top-right winding gear and the outer ticks clear.
             for (value,font,inset,top) in [(year,1,54.,4.),
                 (day,3,46.,30.),(time,0,41.,49.)] {
@@ -935,7 +961,8 @@ impl Display<'_> {
                 "Drag to set speed · Top to pause · Space to toggle");
             let width=visual.width(hint,0)+28.;
             let x=(w-clock_radius(w)-width-12.).max(12.);
-            let y=(self.cursor[1] as f32+16.).min(h-48.);
+            let mut y=(self.cursor[1] as f32+16.).min(h-48.);
+            if self.hud.day_closing && y < 81. && y+34. > 60. { y=83.; }
             skin1900::panel(panels,[x,y,width,34.]);
             visual.text(text,hint,0,[x+14.,y+6.],width-28.,palette().ivory);
         }
@@ -1050,7 +1077,8 @@ impl Display<'_> {
         let count = feedback.iter().flatten().count();
         if count>0 && self.hud.menu==Menu::None {
             let x=left.max((w-680.)*0.5);
-            let width=(w-clock_radius(w)-x-24.).min(680.);
+            let right = if self.hud.day_closing { self.close_badge()[0] - 6. } else { w-clock_radius(w)-24. };
+            let width=(right-x).min(680.);
             let notice = [x,59.,width,12.+20.*count as f32];
             skin1900::panel(panels,notice);
             if self.population_debug { hits.push(Hit {area: notice, action: Action::DeskSurface}); }
@@ -1323,6 +1351,46 @@ impl Display<'_> {
             self.skin.text(t,label,0,[x+9.,top],w-18.,color);
         }
         if let Some(action)=action{hits.push(Hit{area:a,action});}
+    }
+
+    pub(crate) fn slot_row(&self, m:&mut Mesh, t:&mut Mesh, hits:&mut Vec<Hit>,
+        area:[f32;4], slot:&Slot, label:&str, action:Option<Action>) {
+        let [x,y,w,h] = area;
+        let p = palette();
+        let preview = slot.preview.as_ref().filter(|_| slot.can_read && !slot.empty);
+        if let Some(preview) = preview {
+            // Native saves always resume as a player. The header keeps the opening
+            // country even when succession has changed the controlled character.
+            let title = format!("{label} · {}",self.skin.choose("扮演","Player"));
+            let color = if action.is_some() {p.ivory} else {p.muted};
+            self.row(m,t,hits,area,"",action,false);
+            let date_width = self.skin.width(&preview.game_time,0)+2.;
+            let available = w-date_width-32.;
+            let scale = ((available-1.)/self.skin.width(&title,0).max(1.)).clamp(0.,1.);
+            self.skin.text_scaled(t,&title,0,[x+9.,y+3.+9.*(1.-scale),available],color,scale,false);
+            self.skin.text_scaled(t,&preview.game_time,0,[x+w-9.,y+3.,date_width],p.gold,1.,true);
+        } else {
+            self.row(m,t,hits,area,label,action,false);
+        }
+        let top = y+h+2.;
+        if slot.empty || !slot.can_read {
+            self.skin.text(t,&slot.description,0,[x+8.,top],w-16.,p.muted);
+            return;
+        }
+        let build = preview.and_then(|info|info.build).filter(|&n|n>0)
+            .map(|n|format!("Build {n}"))
+            .unwrap_or_else(||self.skin.choose("Build 未记录","Build unrecorded").into());
+        let build_width = self.skin.width(&build,0)+2.;
+        self.skin.text_scaled(t,&build,0,[x+w-9.,top,build_width],p.muted,1.,true);
+        let role = if let Some(info) = preview {
+            let country = names::entity_or("political_units",&info.polity,&info.country,self.skin.english());
+            let label = if info.player_country { self.skin.choose("所属国","Player country") }
+                else { self.skin.choose("开局国","Starting country") };
+            format!("{label} · {country}")
+        } else { slot.description.clone() };
+        let space = w-build_width-36.;
+        let scale = ((space-1.)/self.skin.width(&role,0).max(1.)).clamp(0.,1.);
+        self.skin.text_scaled(t,&role,0,[x+9.,top+9.*(1.-scale),space],p.ivory,scale,false);
     }
 
     pub(crate) fn settings(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],back:Command,slider:bool){
@@ -1894,12 +1962,11 @@ impl Display<'_> {
                         let label=if show_diagnostic {format!("{} · 查看诊断",row.name)}else{row.name.clone()};
                         let side_diagnostic=menu==Menu::Save&&row.diagnostic.is_some();
                         let row_width=width-28.-if side_diagnostic {80.}else{0.};
-                        self.row(m,t,hits,[x+14.,top,row_width,28.],&label,enabled.then_some(Action::Hud(command)),false);
+                        self.slot_row(m,t,hits,[x+14.,top,row_width,28.],row,&label,enabled.then_some(Action::Hud(command)));
                         if side_diagnostic {
                             self.row(m,t,hits,[x+width-87.,top,73.,28.],"诊断",
                                 (!self.hud.waiting_slot).then_some(Action::Hud(Command::SlotDiagnostic(row.slot))),false);
                         }
-                        self.skin.text(t,&row.description,0,[x+18.,top+27.],width-36.,palette().muted);
                         top+=55.;
                     }
                     let error = &session.slot_error;

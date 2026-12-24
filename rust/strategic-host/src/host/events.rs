@@ -462,12 +462,21 @@ impl Host {
         // Ordinary ticks use the day and administration revision as the palette key.
         if loaded || had_session!=connected {
             self.cancel_panel_move();
+            if !connected { self.state.restore_opening_administration(&self.world); }
+            self.hud.day_closing=false;
             self.hud.floating=Default::default();
             self.published_desk=None;
             self.logistics=Default::default();
             self.logistics_ui=Default::default();
             self.last_palette=None;
-            self.thematic.invalidate();
+            self.thematic=Default::default();
+            self.resources.invalidate();
+            self.country_click=None;
+            self.hits.clear();
+            self.shown_markers.clear();
+            self.market_focus_serial=0;
+            // Detach the old receiver together with its panel. A retired
+            // WorldReady only wakes the loop and carries no report to publish.
             self.population_debug = None;
             self.dashboard_cache = Default::default();
             self.district_hover = Default::default();
@@ -497,8 +506,8 @@ impl Host {
             }
             self.prologue = None;
             self.hud=Hud{fullscreen:self.hud.fullscreen,volume:self.hud.volume,english:self.hud.english,reduce_opening_motion:self.hud.reduce_opening_motion,map_style_theme:self.hud.map_style_theme,..Hud::default()};
-            self.selected=None;self.details=false;self.country=None;self.country_click=None;
-            self.search=None;self.history.clear();self.focus=None;self.velocity=[0.;2];self.hits.clear();
+            self.selected=None;self.details=false;self.country=None;
+            self.search=None;self.history.clear();self.focus=None;self.velocity=[0.;2];
             self.mode=Mode::Political;
             self.wheel_zoom=None;
             self.camera.reset(self.size);
@@ -606,14 +615,15 @@ impl Host {
         if now.duration_since(self.last_input_check)>=Duration::from_millis(120) {
             self.last_input_check=now;
             if let Some(path)=&self.config.world {
-                if self.config.managed&&path.with_file_name("bridge-exited").exists(){
+                let exited=self.config.managed&&path.with_file_name("bridge-exited").exists();
+                let version=if exited {None} else {fs::metadata(path).and_then(|m|m.modified()).ok()};
+                if exited {
                     if self.departure_requested{event_loop.exit();return;}
+                    let had_session=self.state.session.is_some();
                     self.state.session=None;self.state.lobby=None;self.lobby_page=lobby::Page::Home;
+                    if had_session { self.world_view_changed(true,false,now); }
                     self.feedback="R68 兼容进程已退出。".into();self.dirty=true;
-                }
-                let version=if self.config.managed&&path.with_file_name("bridge-exited").exists(){None}
-                    else{fs::metadata(path).and_then(|m|m.modified()).ok()};
-                if version.is_some()&&version!=self.version {
+                } else if version.is_some()&&version!=self.version {
                     let had_session=self.state.session.is_some();
                     match self.state.input(path,&self.world){
                         Ok(())=>{
@@ -694,6 +704,7 @@ impl Host {
                     || self.battle_view.is_some() || native.exit || self.hud.menu==HudMenu::Departure)
             };
             if needs_tick {
+                let had_session=self.state.session.is_some();
                 let profile=self.trial.timing && self.trial.profile_frames;
                 let tick_start=profile.then(Instant::now);
                 let (same_battle, can_command, before) = native.active_world().map_or_else(|| {
@@ -717,6 +728,13 @@ impl Host {
                     palette: Some(&mut self.last_palette),
                 };
                 let advanced=native.tick(now,terrain,controls,&mut self.state,panels);
+                // Only a day boundary owns the indicator. Ordinary clock steps
+                // and the subsequent dashboard read use the same worker.
+                let closing = native.closing_market_day();
+                if self.hud.day_closing != closing {
+                    self.hud.day_closing = closing;
+                    self.dirty = true;
+                }
                 drop(wait);
                 if let Some(start)=tick_start { self.trial.tick_time+=start.elapsed(); }
                 let result=advanced.and_then(|changed| {
@@ -737,7 +755,6 @@ impl Host {
                     Ok(changed)
                 });
                 self.exit_requested |= native.exit;
-                let left = self.state.session.is_none() && self.hud.menu == HudMenu::Departure;
                 let flush_battle = matches!(result, Ok(true));
                 match result {
                     Ok(changed)=>self.dirty|=changed,
@@ -750,7 +767,9 @@ impl Host {
                         }
                     }
                 }
-                if left { self.world_view_changed(true, false, now); }
+                if had_session && self.state.session.is_none() {
+                    self.world_view_changed(true, false, now);
+                }
                 if flush_battle {
                     if let Some(view) = &mut self.battle_view {
                         let pending = std::mem::take(&mut view.pending);

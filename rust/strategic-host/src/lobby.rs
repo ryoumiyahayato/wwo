@@ -757,9 +757,8 @@ impl Display<'_> {
                         let label=if diagnostic {format!("{} · 查看诊断",slot.name)}else{slot.name.clone()};
                         let command=if diagnostic {Action::Hud(formal_ui::Command::SlotDiagnostic(slot.slot))}
                             else {action(Command::Load(slot.slot))};
-                        self.row(&mut panels,&mut text,&mut hits,[x+20.,top,width-40.,28.],&label,
-                            ((slot.can_read||diagnostic)&&!busy).then_some(command),false);
-                        self.skin.text(&mut text,&slot.description,0,[x+23.,top+29.],width-46.,MUTED);
+                        self.slot_row(&mut panels,&mut text,&mut hits,[x+20.,top,width-40.,28.],slot,&label,
+                            ((slot.can_read||diagnostic)&&!busy).then_some(command));
                     }
                 }
             }

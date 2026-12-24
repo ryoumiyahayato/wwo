@@ -194,6 +194,14 @@ impl State {
         self.publish_administration(AdministrationUpdate::prepare(&self.admin_state, world));
     }
 
+    pub(crate) fn restore_opening_administration(&mut self, map: &World) {
+        // Returning to the lobby must also release the previous day's
+        // district quotations and government labels held by the palette.
+        self.admin_state = Arc::new(map.initial_admin_state.clone());
+        self.government_display.clear();
+        self.administration_revision = self.administration_revision.wrapping_add(1);
+    }
+
     #[cfg(windows)]
     pub fn current_administration(&self) -> Arc<AdminStateTable> {
         Arc::clone(&self.admin_state)

@@ -1432,18 +1432,16 @@ impl Panel {
             let space = balance_rect(size)[0] - x - 5.;
             if space <= 0. { return; }
             let area = [x, top + 4., space, 19.];
-            if self.page == Page::Market {
-                if self.market.settling || self.pending() || self.market.attempted.is_none() {
-                    ui.market_note(ui.word(("刷新中", "Refreshing")), area, palette().muted);
-                }
-            } else {
+            // The clock owns daily progress. A daily re-read of the same
+            // report must not replace the scope label with a transient message.
+            if self.page != Page::Market {
                 let title = match self.overview.name.as_str() {
                     "world" => skin.choose("全球", "World"),
                     "unmapped" | "" => skin.choose("未选地区", "No area selected"),
                     name => name,
                 };
                 let prior = self.published_scope.as_ref().filter(|(query, _)| {
-                    self.market.settling || self.pending() || self.failed || query != &self.query
+                    self.failed || query != &self.query
                         || self.reported_page != Some(self.page) || self.revision.is_none()
                 });
                 if let Some((_, minute)) = prior {

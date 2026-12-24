@@ -85,11 +85,7 @@ impl Preferences {
     }
 
     pub fn save(&self,path:&Path)->io::Result<()> {
-        let mut text=match fs::read_to_string(path) {
-            Ok(value)=>value,
-            Err(error) if error.kind()==io::ErrorKind::NotFound=>String::new(),
-            Err(error)=>return Err(error),
-        };
+        let mut text=read_settings(path)?;
         set(&mut text,"[display]","fullscreen",&self.fullscreen.to_string());
         set(&mut text,"[display]","reduce_opening_motion",&self.reduce_opening_motion.to_string());
         set(&mut text,"[display]","interface_theme",&format!("\"{}\"",self.interface_theme.id()));
@@ -98,13 +94,49 @@ impl Preferences {
         set(&mut text,"[audio]","volume",&format!("{:.2}",f64::from(self.volume)/100.));
         set(&mut text,"[menu]","fixed",&format!("\"{}\"",self.fixed_painting.as_deref().unwrap_or("")));
         set(&mut text,"[menu]","last",&format!("\"{}\"",self.last_painting.as_deref().unwrap_or("")));
-        if let Some(parent)=path.parent().filter(|path|!path.as_os_str().is_empty()) {
-            fs::create_dir_all(parent)?;
-        }
-        let temporary=path.with_extension("cfg.rust-tmp");
-        fs::write(&temporary,text)?;
-        fs::rename(temporary,path)
+        write_settings(path,text)
     }
+}
+
+fn read_settings(path:&Path)->io::Result<String> {
+    match fs::read_to_string(path) {
+        Err(error) if error.kind()==io::ErrorKind::NotFound=>Ok(String::new()),
+        other=>other,
+    }
+}
+
+fn write_settings(path:&Path,text:String)->io::Result<()> {
+    if let Some(parent)=path.parent().filter(|path|!path.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+    }
+    let temporary=path.with_extension("cfg.rust-tmp");
+    fs::write(&temporary,text)?;
+    fs::rename(temporary,path)
+}
+
+#[cfg(windows)]
+pub(crate) fn load_slot_previews<T:serde::de::DeserializeOwned>(path:&Path)->[Option<T>;5] {
+    let mut slots = std::array::from_fn(|_| None);
+    let mut active = false;
+    for line in read_settings(path).unwrap_or_default().lines().map(str::trim) {
+        if line.starts_with('[') {
+            active = line == "[slot_previews]";
+        } else if active {
+            let Some((key, value)) = line.split_once('=') else {continue};
+            let Ok(index) = key.trim().parse::<usize>() else {continue};
+            if let Some(slot) = slots.get_mut(index) {
+                *slot = serde_json::from_str(value).ok();
+            }
+        }
+    }
+    slots
+}
+
+#[cfg(windows)]
+pub(crate) fn save_slot_preview(path:&Path,slot:u8,preview:&impl serde::Serialize)->io::Result<()> {
+    let mut text = read_settings(path)?;
+    set(&mut text,"[slot_previews]",&slot.to_string(),&serde_json::to_string(preview)?);
+    write_settings(path,text)
 }
 
 fn painting_id(raw:&str)->Option<String> {

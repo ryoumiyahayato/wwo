@@ -170,12 +170,12 @@ impl Panel {
         // A balanced result is a complete reading too. Painting only compares
         // inexpensive revision metadata, never traverses the live ledger.
         let reading = self.cache.cash.get();
-        let current = reading.zip(world).is_some_and(|(read, world)|
+        let current = !self.market.settling && reading.zip(world).is_some_and(|(read, world)|
             read.minute == world.clock().snapshot().total_minutes
                 && read.position == world.ledger().cash_book_position());
         let difference = reading.map(|read| read.difference);
         let (label,ink,background)=match difference {
-            None=>(ui.word(("现金待核","Checking cash")),MUTED,palette().shade),
+            None=>(ui.word(("现金 —","Cash —")),MUTED,palette().shade),
             Some(0)=>(ui.word(("现金守恒","Cash balanced")),BALANCED,[14,61,43,255]),
             Some(_)=>(ui.word(("现金告警","Cash alert")),[255,222,205,255],[155,24,28,255]),
         };
@@ -186,9 +186,17 @@ impl Panel {
             [x+13.+6.*a.cos(),y+h*0.5+6.*a.sin()]
         });
         ui.fill.shape(&points,light);
-        let prefix=if !current && difference.is_some() {ui.word(("上次 ","Last "))} else {""};
+        // Keep the amount, warning colour and type size fixed across the
+        // handoff. Only the small annotation in its own slot changes.
+        let tag = (w * 0.20).min(39.);
+        let top = y + (h - 18.) * 0.5;
         let amount=difference.map_or_else(String::new,|d|format!(" {} Fr",cash_number(d,false)));
-        ui.market_note(&format!("{prefix}{label}{amount}"),[x+23.,y+(h-18.)*0.5,w-28.,18.],ink);
+        ui.market_note(&format!("{label}{amount}"),[x+23.,top,w-28.-tag,18.],ink);
+        if !current && difference.is_some() {
+            let last = ui.word(("上次","Last"));
+            let muted = if difference == Some(0) { [153,185,162,255] } else { [255,196,176,255] };
+            ui.skin.tab_label(ui.text,last,[x+w-tag-3.,y,tag,h],muted);
+        }
     }
 
     pub(super) fn draw_market_dashboard(&self,ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],data:&MarketReport,world:Option<&InitialWorld>) {

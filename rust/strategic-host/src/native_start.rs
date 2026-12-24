@@ -2,7 +2,7 @@ mod organizations;
 
 use crate::{
     desktop_start::{lock_profile, TICK_INTERVAL},
-    formal_ui::{OralWorkFeedback, Session, Slot, SlotDiagnostic},
+    formal_ui::{OralWorkFeedback, Session, Slot, SlotDiagnostic, SlotPreview},
     lobby::Lobby,
     state::{Request, State},
     timeline::Date,
@@ -14,7 +14,7 @@ use wwo_map_lab::{
     battlefield_terrain::BattlefieldTerrain,
     diagnostics::{self, Diagnostic, DiagnosticReport, Severity},
     formal_bootstrap::{freight::FreightState, mode_name, DaySettlement, InitialWorld, PersonalActivity, WorldBootstrap},
-    formal_clock::{GameClock, TimeControl, MINUTES_PER_DAY},
+    formal_clock::{ClockSnapshot, GameClock, TimeControl, MINUTES_PER_DAY},
     formal_save::{native_slot_summary_with_format, read_native_slot, write_native_slot},
     land_battle::{self, LandBattleControls},
     military_grid::MilitaryCell,
@@ -147,6 +147,63 @@ struct Quote {
     price: i64,
     quantity: i64,
     amount: Result<i64, String>,
+}
+
+// Local UI records only. A native save replaces the file at a fixed path, so
+// even two saves at the same game time must be distinguished by file identity.
+#[derive(serde::Serialize, serde::Deserialize, PartialEq)]
+struct SlotFile {
+    volume: u32,
+    index: u64,
+    modified: u64,
+    size: u64,
+}
+
+impl SlotFile {
+    fn read(path: &Path) -> io::Result<Self> {
+        use std::os::windows::io::{AsRawHandle, RawHandle};
+        #[repr(C)]
+        #[derive(Default)]
+        struct ByHandleFileInformation {
+            attributes: u32,
+            creation: [u32; 2],
+            access: [u32; 2],
+            write: [u32; 2],
+            volume: u32,
+            size_high: u32,
+            size_low: u32,
+            links: u32,
+            index_high: u32,
+            index_low: u32,
+        }
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetFileInformationByHandle(handle: RawHandle, info: *mut ByHandleFileInformation) -> i32;
+        }
+        let file = File::open(path)?;
+        let mut info = ByHandleFileInformation::default();
+        // SAFETY: file owns the live handle. info matches BY_HANDLE_FILE_INFORMATION,
+        // with each FILETIME represented as its low and high DWORDs.
+        if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let join = |high: u32, low: u32| (u64::from(high) << 32) | u64::from(low);
+        let index = join(info.index_high, info.index_low);
+        if index == 0 { return Err(io::Error::other("无法识别存档文件")); }
+        Ok(Self {
+            volume: info.volume, index, modified: join(info.write[1], info.write[0]),
+            size: join(info.size_high, info.size_low),
+        })
+    }
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SavedSlotPreview {
+    file: SlotFile,
+    opening: String,
+    clock: ClockSnapshot,
+    player_polity: String,
+    build: u64,
 }
 
 fn slot_diagnostic(path: &Path, stage: &str, error: &io::Error) -> SlotDiagnostic {
@@ -340,6 +397,7 @@ impl NativeSession {
     }
 
     fn refresh_slots(&mut self) {
+        let saved = crate::interface::load_slot_previews::<SavedSlotPreview>(&self.preferences);
         let mut slots: Vec<Slot> = (0..=4).map(|slot| {
             let name = if slot == 0 { "自动存档".into() } else { format!("手动存档 {slot}") };
             let path = self.slot_path(slot);
@@ -360,17 +418,32 @@ impl NativeSession {
                 let date = GameClock::restore(row.clock).map_err(|error| Diagnostic::error(
                     "save.slot.clock", "save.native", "save.slot", "无法读取该槽位的时间", error,
                 ).with_path(&path).with_record(row.opening.clone()).with_actual(format).into_io())?.current_date();
-                let country = names::entity_or("political_units", &row.opening, &polity.name_zh, false);
-                Ok(format!("{country} · {}-{:02}-{:02} {:02}:{:02}",
-                    date.year, date.month, date.day, date.hour, date.minute))
+                let game_time = format!("{}-{:02}-{:02} {:02}:{:02}",
+                    date.year, date.month, date.day, date.hour, date.minute);
+                let record = saved[slot as usize].as_ref().filter(|info| {
+                    info.opening == row.opening && info.clock == row.clock
+                        && SlotFile::read(&path).is_ok_and(|file| file == info.file)
+                });
+                let player = record.and_then(|info| {
+                    let id = info.player_polity.strip_prefix("state:")?;
+                    self.bootstrap.sources().polities().get(id)
+                });
+                let country = player.unwrap_or(polity);
+                Ok(SlotPreview {
+                    game_time, polity: country.id.clone(), country: country.name_zh.clone(),
+                    player_country: player.is_some(), build: record.map(|info| info.build),
+                })
             });
-            let (empty, can_read, description, diagnostic) = match preview {
-                Ok(description) => (false, true, description, None),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => (true, false, "空".into(), None),
-                Err(error) => (false, false, "存档文件不可读取 · 点击查看诊断".into(),
+            let (empty, can_read, description, preview, diagnostic) = match preview {
+                Ok(info) => {
+                    let country = names::entity_or("political_units", &info.polity, &info.country, false);
+                    (false, true, format!("{country} · {}", info.game_time), Some(info), None)
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => (true, false, "空".into(), None, None),
+                Err(error) => (false, false, "存档文件不可读取 · 点击查看诊断".into(), None,
                     Some(slot_diagnostic(&path, "save.slot", &error))),
             };
-            Slot { slot, name, empty, can_read, description, diagnostic }
+            Slot { slot, name, empty, can_read, description, preview, diagnostic }
         }).collect();
         if slots.iter().any(|slot| slot.diagnostic.is_some()) {
             for slot in &slots {
@@ -407,6 +480,7 @@ impl NativeSession {
                 let details = diagnostic.details();
                 if let Some(row) = self.slots.iter_mut().find(|row| row.slot == slot) {
                     row.can_read = false;
+                    row.preview = None;
                     row.description = "存档文件不可读取 · 点击查看诊断".into();
                     row.diagnostic = Some(diagnostic);
                 }
@@ -494,7 +568,17 @@ impl NativeSession {
 
     fn save(&mut self, slot: u8) -> io::Result<()> {
         let world = self.world.as_ref().ok_or_else(|| io::Error::other("世界尚未创建。"))?;
-        write_native_slot(&self.slot_path(slot), world)?;
+        let path = self.slot_path(slot);
+        write_native_slot(&path, world)?;
+        // The game is already saved. A missing UI record only limits its preview.
+        if let Err(error) = SlotFile::read(&path).and_then(|file| {
+            crate::interface::save_slot_preview(&self.preferences, slot, &SavedSlotPreview {
+                file, opening: world.opening_source().to_owned(), clock: world.clock().snapshot(),
+                player_polity: world.player().polity_id.clone(), build: crate::build_identity::get().number,
+            })
+        }) {
+            eprintln!("存档 {slot} 已保存，未能记录列表信息：{error}");
+        }
         self.refresh_slots();
         Ok(())
     }
