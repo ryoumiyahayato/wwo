@@ -234,9 +234,14 @@ impl InitialWorld {
             // operator, including decisions to restart its acquired plants.
             let operating_firm = self.organization_directory.rows.get(&operator)
                 .and_then(|o| o.firm.as_deref()).unwrap_or(&firm);
-            let stopped = self.enterprises.stopped.contains(operating_firm);
+            let player_directs = self.player_directs(&operator);
+            // An AI operator's own factory can be idle while a separately
+            // acquired site can work. A player-directed operator's stop is
+            // still binding across its portfolio.
+            let stopped = self.enterprises.stopped.contains(&firm)
+                || player_directs && self.enterprises.stopped.contains(operating_firm);
             let removed = self.enterprises.construction.removed(&firm);
-            if stopped && self.player_directs(&operator) || removed {
+            if stopped && player_directs || removed {
                 if !measuring { self.enterprises.industry_restart_limits.remove(&firm); }
                 let reason = if removed { StopReason::Removed } else { StopReason::OperatorStopped };
                 if !measuring { self.enterprises.industry_daily_stops.insert(firm, excluded(reason)); }
@@ -250,21 +255,21 @@ impl InitialWorld {
             // inactive operator and credit suspension still take precedence.
             let stopped = stopped && mandate.is_none();
             // A funded order can arrive between capital reviews. Allow
-            // one trial batch for the original AI operator. The shift below
+            // one trial batch for the active AI operator. The shift below
             // checks net margin with today's productive crew, not the nominal
             // headcount used in capital reviews. Only production reopens it.
             // The capital review checks shelf stock only. A trial may also
             // source a real missing lot at the mine today. The shift enforces
             // contest, crew, resources, margin, demand and payment before
             // extracting anything, and only a completed batch reopens it.
-            let trial = stopped && operator == plant.organization()
+            let trial = stopped && !player_directs
                 && !crisis.strikes(plant.district_id)
                 && self.industrial_opportunity(plant, &crisis).is_some_and(|s| s.gap > 0.);
-            let autonomous = review && !self.player_directs(&operator)
+            let autonomous = review && !player_directs
                 && !self.enterprises.equity.contains_key(&operator)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm)
                 && operator == plant.organization();
-            let delegated = !self.player_directs(&operator);
+            let delegated = !player_directs;
             let union_shift = self.union_shift(&operator);
             let mut credit = self.finance.private_credit.sites.get_mut(&plant.organization());
             if let Some(state) = credit.as_ref() {
