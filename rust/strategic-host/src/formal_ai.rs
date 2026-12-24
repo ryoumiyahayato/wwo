@@ -48,6 +48,8 @@ mod industry;
 pub(crate) mod asset_depreciation;
 #[path = "formal_ai/civic_upkeep.rs"]
 mod civic_upkeep;
+#[path = "formal_ai/agriculture.rs"]
+mod agriculture;
 #[path = "formal_ai/government.rs"]
 mod government;
 #[path = "formal_ai/enterprise_lifecycle.rs"]

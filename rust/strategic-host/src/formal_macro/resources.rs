@@ -386,6 +386,8 @@ pub(crate) struct ResourceDay {
     slots: CatchmentSlots,
     pub(super) last_draw: Vec<(AdminId,f64)>,
     harvest: Arc<[f64]>,
+    crop_day_number: i64,
+    improved_tonnes: BTreeMap<(AdminId, ResourceKey), f64>,
     renewable: Arc<[RenewableDay]>,
     crop_windows: [crate::l0_seasons::reserve::Horizon; 3],
     pub(crate) ice_window: crate::l0_seasons::reserve::Horizon,
@@ -503,7 +505,7 @@ impl ResourceDay {
                 crate::l0_seasons::reserve::horizon(day, |d|
                     crate::l0_seasons::harvest_month(crate::calendar::date_at_day(d).1, lat), 93)),
             ice_window: Default::default(),
-            last_draw: Vec::new(),
+            last_draw: Vec::new(), crop_day_number: day, improved_tonnes: BTreeMap::new(),
             harvest: slots.districts.iter().map(|slot| {
                 let seasonal = slot.crop_day(day).map_or(1., |crop| f64::from(crop.output_bp) / 10_000.);
                 seasonal * slot.natural_crop_factor
@@ -719,7 +721,7 @@ impl ResourceDay {
             if !limit.crop && matches!(limit.renewable, RenewableSeason::Steady) { return 1.; }
             if self.district_hours[i].unwrap_or(self.unlocated_hours) > 0. {
                 base += limit.base;
-                harvest += limit.base * self.season_factor(i, limit);
+                harvest += self.site_ceiling(i, good, limit);
             }
         }
         if base > 0. { harvest / base } else { 0. }
@@ -729,9 +731,35 @@ impl ResourceDay {
         if limit.crop { self.harvest[i] } else { self.renewable[i].factor(limit.renewable) }
     }
 
+    fn site_ceiling(&self, i: usize, good: ResourceKey, limit: DailyLimit) -> f64 {
+        limit.base * self.season_factor(i, limit)
+            + if limit.crop { self.improved_tonnes.get(&(self.slots.districts[i].id, good)).copied().unwrap_or(0.) } else { 0. }
+    }
+
+    pub(crate) fn bind_farm_fields(&mut self, day: i64, fields: &BTreeMap<AdminId, super::ag_modernization::Field>, grain: &[usize; 4]) {
+        if fields.is_empty() { return; }
+        for (i, site) in self.slots.districts.iter().enumerate() {
+            let Some(field) = fields.get(&site.id) else { continue };
+            let Some(&good) = grain.get(usize::from(field.crop)) else { continue };
+            let Some((_, limit)) = site.limits.iter().find(|(index, lim)| *index == good && lim.crop) else { continue };
+            let Some(crop) = site.crop_day(self.crop_day_number) else { continue };
+            if crop.output_bp == 0 || crop.yield_bp == 0 { continue; }
+            let base = limit.base * self.harvest[i];
+            // Water can recover only the measured dry-weather shortfall, not a frost loss.
+            let dry_loss = if matches!(crop.shock, crate::l0_seasons::Shock::Drought | crate::l0_seasons::Shock::WeakMonsoon) {
+                base * (10_000. / f64::from(crop.yield_bp) - 1.).max(0.)
+            } else { 0. };
+            // Fertilized grain still fails in proportion to the surviving crop in this field.
+            let soil = field.soil.daily(day) / 1000. * (f64::from(crop.yield_bp) / 10_000.).min(1.);
+            let water = field.water.daily(day) / 1000.; // one kg of recoverable grain per cubic metre
+            let tonnes = soil + water.min(dry_loss);
+            if tonnes > 0. { self.improved_tonnes.insert((site.id, ResourceKey::Commodity(good)), tonnes); }
+        }
+    }
+
     fn remaining_limit(&self, i: usize, good: ResourceKey, limit: DailyLimit) -> f64 {
         let id = self.slots.districts[i].id;
-        let cap = limit.base * self.season_factor(i, limit);
+        let cap = self.site_ceiling(i, good, limit);
         (cap - self.used.get(&(id, good)).copied().unwrap_or_default()).max(0.)
     }
 
