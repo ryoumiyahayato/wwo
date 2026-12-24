@@ -12,6 +12,7 @@ impl InitialWorld {
     ) -> io::Result<()> {
         let credit = &self.finance.private_credit;
         let id = &bank.organization;
+        credit.sea_bills.add_receipts(id, sheet);
         sheet.remittance_fees += self.ledger.settled_family_bank_fees(&bank.account);
         let balance = bank.balance(&self.ledger).ok_or_else(|| invalid("bank account missing"))?;
         sheet.loans.banks += 1;
@@ -116,6 +117,7 @@ impl InitialWorld {
             return Err(invalid("external private finance orders differ from their receipts"));
         }
         self.validate_institution_clearing()?;
+        self.validate_sea_bills()?;
         for flow in credit.flows.values() {
             if flow.external_order && (!flow.id.starts_with("private_credit:external:")
                 || !matches!(flow.kind.as_str(), "bank_capital" | "bank_deposit" | "bank_rescue")) {
@@ -162,9 +164,9 @@ impl InitialWorld {
             if !(0..=MAX_AMOUNT).contains(&bank.corridor_face) || sheet.corridor_principal_outstanding!=i128::from(bank.corridor_face) || !(0..=MAX_AMOUNT).contains(&bank.closed_corridor_coupons)
                 || sheet.calculated_balance() + sheet.derived_deposit_liability != i128::from(cash.cash) || cash.reserved != expected_reserve
                 || i128::from(bank.capital_paid) != inflow("bank_capital") + inflow("bank_rescue")
-                || i128::from(bank.interest_received) != interest + coupons + inflow("private_loan_interest") + inflow("bill_discount_interest")
+                || i128::from(bank.interest_received) != i128::from(credit.sea_bills.income(id)) + interest + coupons + inflow("private_loan_interest") + inflow("bill_discount_interest")
                 || i128::from(bank.remittance_fees) != inflow("fx_fee") + self.ledger.settled_family_bank_fees(&bank.account)
-                || i128::from(bank.principal_written_off) != loss
+                || i128::from(bank.principal_written_off) != loss + i128::from(credit.sea_bills.loss(id))
                 || i128::from(bank.equity_returned) != outflow("bank_equity_return")
                 || i128::from(bank.deposit_total()) + i128::from(bank.deposit_haircuts)
                     != inflow("bank_deposit") - outflow("bank_withdrawal") - outflow("bank_liquidation")

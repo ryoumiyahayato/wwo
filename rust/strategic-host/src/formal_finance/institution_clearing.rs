@@ -197,6 +197,7 @@ impl InitialWorld {
         book.update_reserve(&mut self.ledger,bank)
     }
     pub(super) fn settle_time_drafts(&mut self,day:i64)->io::Result<()> {
+        self.settle_sea_recourse(day)?;
         let due:Vec<_>=self.finance.private_credit.clearings.iter().filter_map(|(id,c)|match c {
             Contract::Draft{opened,term,collected:None,..} if opened/MINUTES_PER_DAY+i64::from(*term)<=day=>Some((id.clone(),c.clone())),_=>None
         }).collect();

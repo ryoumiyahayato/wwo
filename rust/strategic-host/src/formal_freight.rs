@@ -879,6 +879,7 @@ impl InitialWorld {
         if let Some(part) = fill {
             sold.quantity_milli -= quantity;
             sold.arbitrage.as_mut().unwrap().fills.push(part);
+            self.collect_sea_sale(id, &reference, cumulative, (value - extra).max(0))?;
             return Ok(value - extra);
         }
         self.freight.awaiting_bid.remove(&id);
@@ -888,6 +889,7 @@ impl InitialWorld {
             revenue_centimes: cumulative,
             net_centimes: net,
         };
+        self.collect_sea_sale(id, &reference, cumulative, (value - extra).max(0))?;
         Ok(net)
     }
 

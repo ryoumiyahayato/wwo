@@ -297,6 +297,8 @@ pub struct PrivateCredit {
     pub(crate) liquidity_notices: Vec<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) clearings: BTreeMap<String, super::institution_clearing::Contract>,
+    #[serde(default, skip_serializing_if = "super::trade_bills::BillBook::empty")]
+    pub(super) sea_bills: super::trade_bills::BillBook,
     pub(crate) banks: BTreeMap<String, CommercialBank>,
     pub(crate) loans: BTreeMap<String, EnterpriseLoan>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -319,7 +321,7 @@ pub struct PrivateCredit {
 }
 impl Default for PrivateCredit {
     fn default() -> Self {
-        Self { clearings: Default::default(), site_carry: Default::default(), loan_carry: Default::default(), liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
+        Self { sea_bills: Default::default(), clearings: Default::default(), site_carry: Default::default(), loan_carry: Default::default(), liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
             retrofits: BTreeMap::new(), banks: BTreeMap::new(), loans: BTreeMap::new(), sites: BTreeMap::new(), cases: BTreeMap::new(),
             flows: BTreeMap::new(), external_orders: BTreeMap::new(), investments: BTreeMap::new(), production: Vec::new(), settled_day: 0,
             insolvency_review_day: 0 }
