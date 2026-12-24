@@ -7,6 +7,9 @@ use crate::{
 };
 use wwo_sim::p1_recovered_modules::{Housing, ServiceLoad, procurement_budget};
 
+#[path = "municipal_works.rs"]
+mod municipal_works;
+
 type Residents = (u64, u64); // rural, urban
 
 fn district_households(

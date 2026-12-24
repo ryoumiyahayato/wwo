@@ -1,4 +1,6 @@
 use super::*;
+#[path = "formal_finance/remittances.rs"]
+mod remittances;
 use crate::transport::{ModeSet, NodeCoverage, operations::Traffic};
 
 // Reviews rank aggregate candidate pools, not individual intentions. No
@@ -35,6 +37,8 @@ pub(super) struct MigrationState {
     #[serde(skip)]
     pub(super) revision: u64,
     pending: BTreeMap<String, Migration>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    family_links: BTreeMap<String, BTreeMap<String, remittances::FamilyLink>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     community_pressure: BTreeMap<String, CommunityPressure>,
 }
@@ -639,9 +643,14 @@ impl InitialWorld {
                     .saturating_sub(read_before).min(u64::from(row.members));
                 teach=funds.source_market!=funds.destination_market && travelling+readers>u64::from(row.members);
             }
+            let family_stations = row.ticket.as_ref().and_then(|_| Some((
+                self.migration_node(&source)?.to_owned(), self.migration_node(&row.destination)?.to_owned())));
             self.transport.finish(row.reservation);
             self.migration.revision += 1;
             self.migration.pending.remove(&source);
+            if let Some((origin, destination)) = family_stations.filter(|_| funds.ledger_backed) {
+                self.record_family_arrival(&funds, origin, destination, minute);
+            }
             if teach {
                 self.receive_workshop_technicians(&funds.source_market,&funds.destination_market);
             }
@@ -995,7 +1004,7 @@ impl InitialWorld {
     pub(super) fn validate_migrations(&self, reservations: &mut BTreeSet<u64>) -> bool {
         let network = self.transport.network();
         let mut ticket_ids = BTreeSet::new();
-        self.migration.community_pressure.iter().all(|(government, rule)| {
+        self.valid_family_links() && self.migration.community_pressure.iter().all(|(government, rule)| {
             self.political_organization(government).is_some() && !rule.is_empty() &&
                 rule.iter().all(|(dimension, labels)| !labels.is_empty() && labels.iter().all(|(label, &bp)|
                     bp > 0 && valid_community_pressure(dimension, label, bp)))

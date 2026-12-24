@@ -226,6 +226,12 @@ pub(crate) struct LocalMarket {
     pub(crate) civic_upkeep: BTreeMap<String, super::civic_upkeep::CivicUpkeep>,
     #[serde(default, skip_serializing_if = "crate::formal_population::sanitation::CivicHealth::empty")]
     pub(crate) civic_health: crate::formal_population::sanitation::CivicHealth,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) town_works: BTreeMap<crate::administrative::AdminId, super::civic_upkeep::TownWorks>,
+    // Derived once at restoration or the market unit's 28-day review. The
+    // existing daily health close reads one total; it never walks all works.
+    #[serde(skip)]
+    pub(crate) town_service: Option<(i64, [u64; 5])>,
     pub unit: String,
     pub goods: BTreeMap<String, CommodityState>,
     #[serde(default)]
@@ -325,6 +331,21 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
+    pub(crate) fn paid_class_work_since(&self, since: i64) -> [i128; 5] {
+        self.background_wages.paid_class_work_since(since)
+    }
+
+    pub(crate) fn active_town_service(&self, day: i64) -> [u64; 5] {
+        self.town_service.filter(|(d, _)| (0..28).contains(&(day-d)))
+            .map_or([0;5], |(_, published)| published)
+    }
+
+    pub(crate) fn register_town_service(&mut self, day: i64, offered: [u64; 4]) {
+        let prev = self.town_service.filter(|(d,_)| *d == day).map_or([0;5], |(_, sums)| sums);
+        let offered = [offered[0], offered[1], offered[2], offered[3], (offered[0]/14).min(offered[1])];
+        self.town_service = Some((day, std::array::from_fn(|i| prev[i] + offered[i])));
+    }
+
     pub(super) fn note_owner_wages(&mut self, ledger: &Ledger, center: &str, minute: i64,
         account: &str, site: &str, wages: i64) -> io::Result<()> {
         self.background_wages.accept_private_payment(ledger, center, minute, account, site, wages)
@@ -820,7 +841,7 @@ impl MacroEconomy {
                     private_exports: BTreeMap::new(),
                     cargo_losses: BTreeMap::new(),
                     civic_upkeep: BTreeMap::new(),
-            civic_health: Default::default(),
+            civic_health: Default::default(), town_works: Default::default(), town_service: None,
                     history: history::TradeHistory::new(&self.inputs),
                     relief_food: BTreeMap::new(),
                     seasonal: Default::default(), opening_float_share: None,
@@ -983,6 +1004,19 @@ impl MacroEconomy {
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
         for (id, node) in &mut local {
             node.background_wages.restore(ledger, id, minute)?;
+            let as_of = minute / MINUTES_PER_DAY;
+            let mut restored = None;
+            for work in node.town_works.values() {
+                if !work.valid(as_of) { return Err(invalid("invalid municipal work")); }
+                if let Some(stamp) = work.service_day.filter(|d| (0..28).contains(&(as_of-d))) {
+                    let (day, totals) = restored.get_or_insert((stamp, [0_u64;5]));
+                    if *day != stamp { return Err(invalid("inconsistent municipal billing period")); }
+                    let services = work.deliveries(as_of);
+                    for (v, qty) in totals.iter_mut().zip(services) { *v += qty; }
+                    totals[4]+=(services[0]/14).min(services[1]);
+                }
+            }
+            node.town_service = restored;
             let expected = &self.local[id];
             if node.factory_payables.len() > 4096 || node.factory_payables.iter().any(|(site,bill)|
                 !site.starts_with("site:") || !ledger.operating_payee(&bill.account) ||
@@ -995,7 +1029,9 @@ impl MacroEconomy {
             } else {
                 node.warehouse = expected.warehouse.clone();
             }
-            if !node.civic_health.valid(self.last_settlement_hour() / 24) || node.civic_upkeep.iter().any(|(owner, review)| owner.is_empty()
+            if node.town_works.keys().any(|district|
+                !crate::administrative::registered_district_ids().is_ok_and(|ids| ids.contains(district)))
+                || !node.civic_health.valid(self.last_settlement_hour() / 24) || node.civic_upkeep.iter().any(|(owner, review)| owner.is_empty()
                 || !review.valid(self.last_settlement_hour() / 24))
                 || node.staffed_jobs.is_some_and(|jobs| jobs.iter().any(|&n| n > crate::formal_population::MAX_POPULATION))
                 || !node.short_legs.valid(&self.inputs)
@@ -2901,7 +2937,7 @@ mod migration_cash_tests {
             private_exports: BTreeMap::new(),
             cargo_losses: BTreeMap::new(),
             civic_upkeep: BTreeMap::new(),
-            civic_health: Default::default(),
+            civic_health: Default::default(), town_works: Default::default(), town_service: None,
             history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(),
             seasonal: Default::default(), opening_float_share: None,

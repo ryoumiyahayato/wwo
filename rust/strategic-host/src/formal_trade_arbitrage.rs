@@ -640,6 +640,18 @@ impl InitialWorld {
         }
         if order.profit <= 0 { return None; }
         if let Some(account) = &carrier.agent { order.plan = order.plan.with_carrier_account(account); }
+        let base=order.plan.fare_centimes();
+        let risk=expected_loss(good,order.terms.bid,&order.plan)?.max(1);
+        order.plan=self.quote_liner(order.plan,good,order.quantity,source,from_stock,order.ask.amount_centimes).ok()?;
+        let extra=order.plan.fare_centimes().checked_sub(base)?;
+        let revised_risk=expected_loss(good,order.terms.bid,&order.plan)?.max(1);
+        order.profit=order.profit.checked_sub(extra)?.checked_add(risk)?.checked_sub(revised_risk)?;
+        if order.profit<=0 || order.landed().ok()?>cash
+            || order.plan.arrival_minute()>cutoff && order.quantity as f64/1000.>regular_need{return None}
+        if seed {
+            order.funding.capital=order.landed().ok()?;
+            if order.funding.capital.checked_add(order.funding.restock)?>clearing{return None}
+        }
         Some(order)
     }
 
@@ -747,6 +759,8 @@ impl InitialWorld {
             .ok().filter(|n| (1..=super::MAX_AMOUNT).contains(n)).ok_or(DenyReason::LowMargin)?;
         let dues = policy.duties(self, (&source, &target), (&owner.place, to), good, bid);
         let duty = Ledger::import_quote_total(&dues).map_err(|_| DenyReason::InvalidRoute)?;
+        if let Some(account) = self.bulk_carriers().get(to) { plan = plan.with_carrier_account(account); }
+        plan=self.quote_liner(plan,good,quantity,&source,&from_stock,ask.amount_centimes)?;
         let fare = plan.fare_centimes();
         let landed = ask.amount_centimes.checked_add(fare).and_then(|n| n.checked_add(duty))
             .ok_or(DenyReason::NoCash)?;
@@ -768,7 +782,6 @@ impl InitialWorld {
             sale.demand, &book.all, &book.soon);
         let need = if plan.arrival_minute() <= self.spot_cutoff() { near } else { regular };
         if quantity > (need * 1000.).floor() as i64 { return Err(DenyReason::NoFundedDemand); }
-        if let Some(account) = self.bulk_carriers().get(to) { plan = plan.with_carrier_account(account); }
         let preview = ShipmentPreview {
             request: request.clone(),
             legs: plan.route().legs.iter().map(|leg|
@@ -926,18 +939,17 @@ impl InitialWorld {
             Err(_) => return Ok(None),
             Ok(None) => None,
             Ok(Some(fuel)) => {
-                let Some(cost) = self.macro_economy.consignment_bunker_quote(&fuel.unit, &fuel.center,
-                    fuel.good, fuel.fuel_kg, &unit, &funding.supplier.stock, &good, quantity, ask.amount_centimes)
-                else { return Ok(None); };
+                let Ok(bills) = self.bunker_invoices(&fuel, Some((&unit,&funding.supplier.stock,
+                    &good,quantity,ask.amount_centimes))) else {return Ok(None)};
+                let Some(cost) = bills.iter().try_fold(0i64,|n,b|n.checked_add(b.cost)) else {return Ok(None)};
                 let spendable = self.ledger.default_account(&fuel.owner).map_or(0, |b| b.available);
                 let other = if fuel.carrier == owner.party.account {
                     ask.amount_centimes.checked_add(plan.fare_centimes()).and_then(|x| x.checked_add(duty))
                         .ok_or_else(|| invalid("货款与运费超额。"))?.saturating_sub(funding.capital).max(0)
                 } else {0};
                 if spendable < cost || spendable-cost < other { return Ok(None); }
-                let fuel_market = self.macro_economy.markets()[&fuel.unit].id.clone();
-                self.ledger.ensure_market_seller(&fuel_market)?;
-                Some((fuel, cost, Ledger::market_account_id(&fuel_market)))
+                for b in &bills { self.ledger.ensure_market_seller(&self.macro_economy.markets()[&b.unit].id)?; }
+                Some((fuel,bills))
             }
         };
         let id = self.freight.next_id()?;
@@ -988,7 +1000,8 @@ impl InitialWorld {
         let reservation = self.transport.reserve_freight(plan)?;
         let purchase = self.macro_economy.settle_consignment(
             &unit, &market, ask, lot.purchase_unit_price, &advances, |amount| {
-                let fuel_id = format!("marine_bunker:{reservation}");
+                let fuel_ids: Vec<_> = (0..bunker.as_ref().map_or(0,|(_,bs)|bs.len()))
+                    .map(|i|super::marine_propulsion::FuelInvoice::id(reservation,i)).collect();
                 let purchase_id = format!("purchase:{reference}");
                 let fare_id = format!("transport:fare:{reservation}");
                 let fare_ref = format!("transport:{reservation}");
@@ -1005,9 +1018,9 @@ impl InitialWorld {
                         reference: &fare_ref,
                     },
                 ];
-                if let Some((ref fuel, cost, ref seller)) = bunker {
-                    legs.push(PaymentLeg { id:&fuel_id, from:&fuel.carrier, to:seller, amount:cost,
-                        kind:"goods", reference:fuel.good });
+                if let Some((ref fuel, ref bills)) = bunker {
+                    legs.extend(bills.iter().zip(&fuel_ids).map(|(b,id)|PaymentLeg { id, from:&fuel.carrier,
+                        to:&b.seller, amount:b.cost,kind:"goods",reference:fuel.good }));
                 }
                 ledger.with_merchant_advances(&funding_id, &advances, now, |ledger| {
                     ledger.lock_destination_order(&duty_id, &hold, &buyer,
@@ -1028,8 +1041,8 @@ impl InitialWorld {
             self.transport.finish(reservation);
             return Err(err);
         }
-        if let Some((fuel,cost,_)) = bunker {
-            self.macro_economy.withdraw_paid_bunker(&fuel.unit,&fuel.center,fuel.good,fuel.fuel_kg,cost);
+        if let Some((fuel,bills)) = bunker {
+            for b in bills { self.macro_economy.withdraw_paid_bunker(&b.unit,&b.center,fuel.good,b.kg,b.cost); }
         }
         self.freight.lots.insert(id, lot);
         self.record_dispatch(id, reservation);

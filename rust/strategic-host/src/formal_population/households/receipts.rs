@@ -17,6 +17,9 @@ pub struct DailyHouseholdUse {
 pub struct SettledHouseholdGoods {
     pub hour: i64,
     pub markets: usize,
+    /// Services offered by funded public works, not a household cash receipt or proof of ridership.
+    pub municipal_water_litres: u64,
+    pub municipal_tram_places: u64,
     /// Includes substitutes not necessarily present in the regional basket.
     pub all: BTreeMap<String, DailyHouseholdUse>,
     /// Sparse by attribution, not by sales: a genuine zero sale remains visible.
@@ -44,6 +47,10 @@ fn read_rows(rows: &mut [HouseholdNeed], goods: &BTreeMap<String, DailyHousehold
 impl SettledHouseholdGoods {
     pub(super) fn apply(&self, needs: &mut HouseholdNeeds) {
         needs.last_checkout_hour = Some(self.hour);
+        needs.municipal_supply = Some(super::MunicipalSupply {
+            piped_water_litres: self.municipal_water_litres,
+            tram_places: self.municipal_tram_places,
+        });
         read_rows(&mut needs.needs, &self.all);
         read_rows(&mut needs.unclassified_needs, &self.wallets[4]);
         for class in &mut needs.by_class {
@@ -74,6 +81,7 @@ impl InitialWorld {
         let centers = self.population_receipt_centers(scope)?;
         let markets = centers.len();
         let mut totals = BTreeMap::<&str, ([f64; 2], Option<[[f64; 2]; 5]>)>::new();
+        let (mut water, mut tram) = (0_u64, 0_u64);
         for center in centers {
             let node = macro_book.local.get(center)?;
             // Historical-opening numbers on an unvisited/newly migrated market
@@ -81,6 +89,9 @@ impl InitialWorld {
             if !node.class_accounts.as_ref().is_some_and(|accounts| accounts[0].basic_cost_centimes.is_some()) {
                 return None;
             }
+            let [litres, _, seats, _, _] = node.active_town_service(hour / 24);
+            water += litres;
+            tram += seats;
             for (id, row) in &node.goods {
                 let (total, wallets) = totals.entry(id).or_insert(([0.; 2], Some([[0.; 2]; 5])));
                 total[0] += row.demanded;
@@ -100,7 +111,7 @@ impl InitialWorld {
                 }
             }
         }
-        let mut out = SettledHouseholdGoods { hour, markets, all: BTreeMap::new(), wallets: Default::default() };
+        let mut out = SettledHouseholdGoods { hour, markets, municipal_water_litres: water, municipal_tram_places: tram, all: BTreeMap::new(), wallets: Default::default() };
         for (id, (total, by_wallet)) in totals {
             out.all.insert(id.to_owned(), usage(total));
             if let Some(rows) = by_wallet {

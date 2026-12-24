@@ -25,6 +25,10 @@ impl InitialWorld {
             let hungry = market.nutrition < 0.8;
             let (water, care, short) = market.civic_upkeep.values().map(|r| r.health_service(day))
                 .fold((0u64,0u64,false), |(a,b,c),(w,m,g)| (a.saturating_add(w),b.saturating_add(m),c||g));
+            // Only commissioned, operating municipal works provide these services;
+            // ordinary medical deliveries and the underlying health formula remain unchanged.
+            let [_, _, _, _, protected] = market.active_town_service(day);
+            let water = water.saturating_add(protected.min(urban) / 1000);
             if market.civic_health.advance(day, urban, concentrated, poor, hungry,
                     contested.contains(center), short, water, care) {
                 notices.push((center.clone(), pop.district_residents.keys().next().copied()));

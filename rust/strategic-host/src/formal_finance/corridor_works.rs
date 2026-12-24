@@ -194,6 +194,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn settle_corridor_works(&mut self,day:i64,minute:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()>{
+        self.settle_municipal_works(day, minute, local)?;
         self.settle_rail_recovery(day, minute, local)?;
         self.settle_civil_wire_repairs(minute, local)?;
         let keys=self.finance.works.keys().cloned().collect::<Vec<_>>();

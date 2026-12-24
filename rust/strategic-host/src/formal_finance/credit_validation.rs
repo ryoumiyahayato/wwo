@@ -12,6 +12,7 @@ impl InitialWorld {
     ) -> io::Result<()> {
         let credit = &self.finance.private_credit;
         let id = &bank.organization;
+        sheet.remittance_fees += self.ledger.settled_family_bank_fees(&bank.account);
         let balance = bank.balance(&self.ledger).ok_or_else(|| invalid("bank account missing"))?;
         sheet.loans.banks += 1;
         sheet.reserved_cash += i128::from(balance.reserved);
@@ -162,7 +163,7 @@ impl InitialWorld {
                 || sheet.calculated_balance() + sheet.derived_deposit_liability != i128::from(cash.cash) || cash.reserved != expected_reserve
                 || i128::from(bank.capital_paid) != inflow("bank_capital") + inflow("bank_rescue")
                 || i128::from(bank.interest_received) != interest + coupons + inflow("private_loan_interest") + inflow("bill_discount_interest")
-                || i128::from(bank.remittance_fees) != inflow("fx_fee")
+                || i128::from(bank.remittance_fees) != inflow("fx_fee") + self.ledger.settled_family_bank_fees(&bank.account)
                 || i128::from(bank.principal_written_off) != loss
                 || i128::from(bank.equity_returned) != outflow("bank_equity_return")
                 || i128::from(bank.deposit_total()) + i128::from(bank.deposit_haircuts)

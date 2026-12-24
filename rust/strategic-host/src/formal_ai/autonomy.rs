@@ -138,7 +138,7 @@ impl InitialWorld {
             let amount = i64::from(slots) * 1000;
             let required = if mode == TransportMode::Rail { "railway_equipment" } else { "cement" };
             let project = format!("ai-expansion-{:016x}-{stage}", project_key(&edge));
-            let inputs = [(required, amount), ("steel", amount / 2)];
+            let inputs = [(required, amount), ("steel", amount / 2), ("lumber", amount / 4)];
             let result = if matches!(mode, TransportMode::Rail | TransportMode::InlandWaterway) {
                 self.propose_carrier_works(&edge, &owner, &actor, slots)
             } else { self.commission_logistics_capacity(&project, &edge, &owner, &actor, slots, &inputs) };

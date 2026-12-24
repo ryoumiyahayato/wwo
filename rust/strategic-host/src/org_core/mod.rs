@@ -14,6 +14,7 @@ mod finance;
 mod leaders;
 mod permissions;
 pub(crate) mod parliament;
+pub(crate) mod public_opinion;
 mod presets;
 mod reform;
 mod standing_route;
