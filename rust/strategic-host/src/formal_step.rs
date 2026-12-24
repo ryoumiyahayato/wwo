@@ -421,6 +421,7 @@ impl InitialWorld {
                 mark("plan_household_orders");
                 phase!("settle_organization_employment", self.settle_organization_employment())?;
                 mark("settle_organization_employment");
+                phase!("settle_factory_insurance", self.settle_factory_insurance())?;
                 phase!("settle_family_remittances", self.settle_family_remittances())?;
                 phase!("settle_civic_closes", self.settle_civic_closes())?;
                 mark("settle_civic_closes");

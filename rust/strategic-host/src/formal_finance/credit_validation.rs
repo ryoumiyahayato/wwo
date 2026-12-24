@@ -14,6 +14,7 @@ impl InitialWorld {
         let id = &bank.organization;
         credit.sea_bills.add_receipts(id, sheet);
         sheet.remittance_fees += self.ledger.settled_family_bank_fees(&bank.account);
+        sheet.other_settlements_net -= self.ledger.settled_factory_bank_premiums(&bank.account);
         let balance = bank.balance(&self.ledger).ok_or_else(|| invalid("bank account missing"))?;
         sheet.loans.banks += 1;
         sheet.reserved_cash += i128::from(balance.reserved);

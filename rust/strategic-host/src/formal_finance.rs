@@ -35,6 +35,8 @@ mod trade_bills;
 mod credit_world;
 #[path = "formal_finance/rolling_credit.rs"]
 mod rolling_credit;
+#[path = "formal_finance/labor_insurance.rs"]
+mod labor_insurance;
 #[path = "formal_finance/parliament.rs"]
 mod parliament;
 #[path = "formal_finance/credit_liquidation.rs"]
@@ -917,6 +919,7 @@ impl InitialWorld {
                 }
             }
         }
+        self.validate_factory_insurance()?;
         self.validate_corridor_works(&book.works)?;
         self.validate_resource_development(&book.resource_works)?;
         book.government_stores_milli = self.restore_government_stores()?;

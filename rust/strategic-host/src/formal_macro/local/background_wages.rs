@@ -113,6 +113,22 @@ impl BackgroundWages {
         cents
     }
 
+    pub(super) fn factory_payroll_since(&self, since: i64, starts: &BTreeMap<String,i64>) -> BTreeMap<String, [i128; GROUPS]> {
+        let mut sites: BTreeMap<String, [i128; GROUPS]> = BTreeMap::new();
+        for p in self.remittances.iter().rev().take_while(|p| p.minute > since) {
+            for a in &p.allocations {
+                let Some(row) = self.accruals.get(&a.work_minute).and_then(|r| r.get(a.row)) else {continue};
+                if row.source.kind != WorkKind::Factory || starts.get(&row.source.operation).is_none_or(|t| a.work_minute <= *t) {continue;}
+                let sums=sites.entry(row.source.operation.clone()).or_default();
+                for (sum, paid) in sums.iter_mut().zip(a.amount) { *sum+=i128::from(paid); }
+            }
+        }
+        for p in self.private_payments.values().filter(|p|p.minute>since && starts.get(&p.site).is_some_and(|t|p.minute>*t)) {
+            sites.entry(p.site.clone()).or_default()[0]+=i128::from(p.paid);
+        }
+        sites
+    }
+
     pub(super) fn paid_sector_work(&self, minute: i64) -> [(Option<i64>, u64); 2] {
         let since = minute - 7 * crate::formal_clock::MINUTES_PER_DAY;
         let sector = |kind| match kind {

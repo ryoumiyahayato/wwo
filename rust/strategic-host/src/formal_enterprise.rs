@@ -73,6 +73,8 @@ pub(crate) struct Enterprises {
     // Saved separately so restore can validate the ledger and the registered site first.
     #[serde(skip)]
     pub(crate) lines: BTreeMap<String, industry::Line>,
+    #[serde(default)]
+    pub(crate) insurance: crate::org_core::labor_law::Insurance,
     settled_day: i64,
     #[serde(default)]
     pub(crate) workshops: BTreeMap<String, Workshop>,

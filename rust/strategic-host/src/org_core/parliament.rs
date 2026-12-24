@@ -6,6 +6,7 @@ use std::{fmt, io};
 pub(crate) enum Bill {
     Rates { domestic_delta: i32, customs_delta: i32 },
     WarDebt(i64),
+    Labor(super::labor_law::FactoryAct),
     Army(u64),
     Navy(u64),
 }
@@ -17,6 +18,7 @@ impl Bill {
             Self::Rates { customs_delta: 0, .. } => "税赋议案",
             Self::Rates { .. } => "税则总案",
             Self::WarDebt(_) => "战时公债案",
+            Self::Labor(_) => "工厂法与工人保险案",
             Self::Army(_) => "增编陆军案",
             Self::Navy(_) => "造舰预算案",
         }
@@ -30,6 +32,7 @@ impl Bill {
             Self::Rates { domestic_delta, customs_delta } =>
                 (domestic_delta + customs_delta / 2).clamp(-3_000, 5_000),
             Self::WarDebt(principal) => ratio(principal.max(0) as u64, cash.max(0) as u64, 1_000),
+            Self::Labor(act) => 100 * (i32::from(act.accident_cover) + i32::from(act.old_age_cover)),
             Self::Army(members) => ratio(members, people, 100_000),
             Self::Navy(tonnes) => ratio(tonnes, people, 20_000),
         }
