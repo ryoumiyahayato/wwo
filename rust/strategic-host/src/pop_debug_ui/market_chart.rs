@@ -84,7 +84,7 @@ impl History {
         let readings = (0..len).filter_map(get);
         let count = readings.clone().count();
         let coverage = format!("D{first} – D{}   ·   {} {count}   ·   {} {}", self.end,
-            ui.word(("有效天数", "Days recorded")), ui.word(("缺测", "Missing")), len - count);
+            ui.word(("面板采样", "Panel samples")), ui.word(("缺测", "Missing")), len - count);
         ui.market_note(&coverage, [x + 6., y + h - 21., w - 12., 20.], theme.muted);
         let Some(origin) = readings.clone().next() else {
             ui.market_note(ui.word(("无有效记录", "No readings")), [x + 6., y + h * 0.5 - 10., w - 12., 20.], theme.muted);
