@@ -12,7 +12,7 @@ const CATEGORIES: [(Category, &str); 4] = [
     (Category::Military, "军事"),
 ];
 
-pub(super) fn instant(minute: i64) -> String {
+pub(crate) fn instant(minute: i64) -> String {
     let mut clock = wwo_map_lab::formal_clock::GameClock::default();
     if clock.advance_minutes(minute).is_err() {
         return minute.to_string();

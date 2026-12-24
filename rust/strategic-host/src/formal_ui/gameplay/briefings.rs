@@ -6,7 +6,7 @@ use wwo_map_lab::{
     display_names as names,
     formal_bootstrap::{
         dynamic_crises::{CrisisKind, Decision, Occurrence, PlayerCrisisOption, Scope},
-        telegraph::{DispatchQuery, Section, TelegraphDispatch},
+        telegraph::{subsea_cable::CivilCircuit, DispatchQuery, Importance, Section, TelegraphDispatch},
     },
 };
 
@@ -48,6 +48,56 @@ fn section_name(section: Option<Section>) -> &'static str {
         None => "全部", Some(Section::Diplomacy) => "外交", Some(Section::Economy) => "商情",
         Some(Section::Military) => "军情", Some(Section::Science) => "科工", Some(Section::Society) => "社会",
     }
+}
+pub(crate) fn circuit_name(circuit: CivilCircuit) -> &'static str {
+    match circuit {
+        CivilCircuit::Atlantic => "大西洋",
+        CivilCircuit::Channel => "英吉利海峡",
+        CivilCircuit::Mediterranean => "地中海",
+        CivilCircuit::Indian => "印度洋",
+        CivilCircuit::Eastern => "东亚",
+    }
+}
+
+fn civil_wires(list: &mut List, world: &InitialWorld) {
+    list.heading("民用海底电报");
+    let mut open = Vec::new();
+    for (circuit, _, since) in world.civil_wire_status() {
+        let name = circuit_name(circuit);
+        if let Some(minute) = since {
+            list.text(format!("{name}线自 {} 起停报", super::pages::instant(minute)));
+        } else {
+            open.push(name);
+        }
+    }
+    if !open.is_empty() { list.text(format!("畅通 · {}", open.join("、"))); }
+}
+
+fn dispatch_heading(row: &TelegraphDispatch) -> String {
+    let priority = match row.importance { Importance::Headline => "要闻", Importance::Brief => "简讯" };
+    format!("{} · {} · {priority}", row.date, section_name(Some(row.section)))
+}
+
+fn dispatch_summary(world: &InitialWorld, row: &TelegraphDispatch) -> String {
+    // Only translate amounts that the delivered story already discloses.
+    if let Some(definition) = world.historical_event_definition(&row.source_id) {
+        for option in &definition.options {
+            if row.summary.contains(&option.label) {
+                if let Some(copy) = super::decisions::reserve_copy(&row.summary, &option.effect, None) {
+                    return copy;
+                }
+            }
+        }
+    }
+    if row.section == Section::Diplomacy && row.summary.contains("约定赔款分") {
+        if let Some(event) = world.diplomatic_events().iter().rev().find(|e| e.order.id == row.source_id) {
+            if let super::DiplomaticAction::MakePeaceWithReparations { terms, .. } = &event.order.decision {
+                let amount = super::organization_amount(world, &event.order.issuer, terms.installment);
+                return row.summary.replacen(&format!("每期{}分", terms.installment), &format!("每期 {amount}"), 1);
+            }
+        }
+    }
+    row.summary.clone()
 }
 fn crisis_name(kind: CrisisKind) -> &'static str {
     match kind {
@@ -216,25 +266,27 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, world: &
 fn draw_telegraph(state: &State, list: &mut List, map: &World, world: &InitialWorld) {
     if let Some(id) = state.dispatch {
         list.back(super::Control::Briefings(Control::Back));
-        let Some(row) = dispatch(world, id) else { list.note("该电讯已移出近期记录，请重新选择。"); return; };
+        let Some(row) = dispatch(world, id) else { list.note("这则电讯已移出近期记录。"); return; };
         list.heading(row.title.clone());
-        list.note(format!("{} · {}", section_name(Some(row.section)), row.dateline));
-        list.text(row.summary.clone());
+        list.note(dispatch_heading(row));
+        list.note(format!("{} · {}", row.dateline, row.polity_name.as_deref().unwrap_or(&row.place)));
+        list.text(dispatch_summary(world, row));
         if news_point(world, map, row).is_some() { button(list, "定位报道地区", Control::LocateNews(id)); }
         return;
     }
-    list.heading("1900 世界电讯报");
+    civil_wires(list, world);
     for section in [None, Some(Section::Diplomacy), Some(Section::Economy), Some(Section::Military), Some(Section::Science), Some(Section::Society)] {
-        if state.section == section { list.heading(format!("当前分栏：{}", section_name(section))); }
+        if state.section == section { list.heading(format!("当前分栏 · {}", section_name(section))); }
         else { button(list, section_name(section), Control::Section(section)); }
     }
     let mut any = false;
     for row in world.player_telegraph(DispatchQuery { section: state.section, ..Default::default() }) {
         any = true;
-        button(list, row.title.clone(), Control::Read(row.dispatch_id));
-        list.note(format!("{} · {}", row.date, section_name(Some(row.section))));
+        list.entries.push(super::Entry::Headline(row.title.clone(),
+            super::act(super::Control::Briefings(Control::Read(row.dispatch_id)))));
+        list.note(dispatch_heading(row));
     }
-    if !any { list.note("本分栏暂未收到电讯。"); }
+    if !any { list.note("本栏暂无电讯。"); }
 }
 
 pub(crate) fn apply(control: Control, desk: &mut Desk, world: &mut InitialWorld, map: &World) -> io::Result<Option<[f64; 2]>> {

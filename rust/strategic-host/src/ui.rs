@@ -24,14 +24,14 @@ impl Mode {
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Object {Place(usize),Polity(usize),Administration(usize)}
 #[derive(Clone,Copy)]
-pub enum CountryView {Summary,Record,Directory(usize),Region {page:usize,index:usize}}
+pub enum CountryView {Summary,Record,Affairs{page:usize,summary:bool},Directory(usize),Region {page:usize,index:usize}}
 #[derive(Clone,Copy)]
 pub struct CountryPanel {pub polity:usize,pub view:CountryView}
 impl CountryPanel {
     pub fn rect(self,[width,height]:[u32;2])->[f32;4] {
         if matches!(self.view,CountryView::Summary) {return [77.,114.,300.,222.];}
         let w=(width as f32-44.).min(550.);
-        let h:f32=match self.view {CountryView::Directory(_)=>392.,_=>311.};
+        let h:f32=match self.view {CountryView::Affairs{..}=>430.,CountryView::Directory(_)=>392.,_=>311.};
         [(width as f32-w)*0.32,114.,w,h.min(height as f32-126.)]
     }
     pub fn rows(self,size:[u32;2])->usize {
@@ -39,7 +39,7 @@ impl CountryPanel {
     }
 }
 #[derive(Clone,Copy)]
-pub enum CountryAction {Close,Back,Record,Directory,Page(i32),Region(usize),Boundary(usize)}
+pub enum CountryAction {Close,Back,Record,Affairs(usize),Directory,Page(i32),Region(usize),Boundary(usize)}
 #[derive(Clone,Copy)]
 pub enum Action {
     Floating(floating::Kind),

@@ -1,6 +1,7 @@
 use crate::{skin1900::{self, palette}, overlay::Mesh, ui::{Action,CountryAction,CountryPanel,CountryView,Hit,Mode}, camera::Camera,
     world::{Admin,Polity,World}};
 pub(crate) mod compass;
+pub(crate) mod country_affairs;
 pub(crate) mod gameplay;
 pub(crate) mod system_glyphs;
 use serde::Deserialize;
@@ -660,6 +661,7 @@ impl Menu {
 pub enum Tech {#[default] Capacity,Chronicle,Public}
 #[derive(Default)]
 pub struct Hud {
+    pub(crate) affairs: country_affairs::Cache,
     pub(crate) floating: crate::ui::floating::Layout,
     pub desk: gameplay::Desk,
     pub page:Page,pub menu:Menu,pub messages:bool,pub message_offset:usize,pub message_line:usize,pub tech:Tech,pub milestone:usize,
@@ -1226,6 +1228,7 @@ impl Display<'_> {
         let heading=match country.view {
             CountryView::Summary=>say("国家简卡","Country summary"),
             CountryView::Record=>say("国家资料","Country record"),
+            CountryView::Affairs{..}=>say("政务近况","Government affairs"),
             CountryView::Directory(_)=>say("历史行政名录","Historical administrative directory"),
             CountryView::Region{..}=>say("历史行政区资料","Historical division record"),
         };
@@ -1240,7 +1243,7 @@ impl Display<'_> {
                 if !summary && (self.session.is_none_or(|s|s.observer) || crest>=px+pw || y-40.>=py+ph) {
                     skin.sprite(art,"country_crest",[crest,y-40.,206.,44.]);
                 }
-                skin.paragraph(t,name,1,[x+18.,y+38.,w-36.,54.],palette().ivory,1.);
+                skin.person_name(t,name,1,[x+18.,y+38.,w-36.,54.],palette().ivory,1.);
                 let status=polity_status(skin,p);
                 let capital=names::entity_ref("capitals", &p.id, skin.english())
                     .or_else(|| skin.geographic_name(&format!("name:{}",p.capital)))
@@ -1265,10 +1268,15 @@ impl Display<'_> {
                     rows.push(format!("{} · {}",say("资料来源","Source"),if p.display_only && !p.authority_id.is_empty(){&p.authority_id}else{"WWO / CShapes 2.0"}));
                 }
                 for (i,row) in rows.iter().enumerate(){
-                    skin.text(t,row,0,[x+18.,y+96.+i as f32*23.],if i<2{width}else{w-36.},palette().ivory);
+                    let row_width=if i<2 {width} else {w-36.};
+                    skin.person_name(t,row,0,[x+18.,y+96.+i as f32*23.,row_width,23.],palette().ivory,1.);
                 }
+                let affairs = self.native_session && !p.display_only;
                 if summary {
-                    self.row(m,t,hits,[x+18.,bottom,136.,29.],say("完整资料","Full record"),Some(Action::Country(Go::Record)),false);
+                    self.row(m,t,hits,[x+18.,bottom,112.,29.],say("完整资料","Full record"),Some(Action::Country(Go::Record)),false);
+                    if affairs {
+                        self.row(m,t,hits,[x+135.,bottom,68.,29.],say("政务","Gov."),Some(Action::Country(Go::Affairs(0))),false);
+                    }
                 } else {
                     if p.display_only && !p.boundary_kind.is_empty() {
                         let boundary=if p.boundary_kind.starts_with("APPROXIMATE") {
@@ -1285,11 +1293,15 @@ impl Display<'_> {
                     if skin.admin_count(world,p)>0 {
                         self.row(m,t,hits,[x+18.,bottom,300.,29.],say("历史行政名录","Historical administrative directory"),Some(Action::Country(Go::Directory)),false);
                     }
+                    if affairs {
+                        self.row(m,t,hits,[x+326.,bottom,129.,29.],say("政务近况","Government"),Some(Action::Country(Go::Affairs(0))),false);
+                    }
                     if self.session.is_none_or(|s|s.polity!=p.map_id()) {
                         back_button(m,hits,[x+w-67.,bottom,49.,29.],Action::Country(Go::Back));
                     }
                 }
             }
+            CountryView::Affairs{page,..}=>self.country_affairs(m,t,hits,p,area,page),
             CountryView::Directory(page)=>{
                 let limit=country.rows(self.size);
                 let count=skin.admin_count(world,p);

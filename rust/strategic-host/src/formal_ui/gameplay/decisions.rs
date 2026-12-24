@@ -2,34 +2,60 @@ use super::pages::{instant, treaty_name};
 use super::*;
 use wwo_map_lab::display_names as names;
 use wwo_map_lab::formal_bootstrap::{
-    events::{Effect, Outcome},
+    events::{Effect, EventOption, Outcome},
     organization_registration::TerritorialChange,
 };
 
-fn effect_label(w: &InitialWorld, e: &Effect, english: bool) -> String {
+// Some catalogue labels include the ledger amount in addition to the
+// structured reservation. Replace only that option's explicit amount.
+pub(super) fn reserve_copy(text: &str, effect: &Effect, booked: Option<i64>) -> Option<String> {
+    let Effect::MarketReserve { unit, centimes, .. } = effect else { return None; };
+    let token = format!("{centimes} 分");
+    if !text.contains(&token) { return None; }
+    let amount = wwo_map_lab::display_currency::currency(unit)
+        .ledger_amount(i128::from(booked.unwrap_or(*centimes)));
+    Some(text.replacen(&token, &amount, 1))
+}
+
+fn option_label(o: &EventOption, booked: Option<i64>) -> String {
+    if matches!(o.effect, Effect::MarketReserve { .. }) {
+        if let Some((purpose, _)) = o.label.split_once("（预留 ") {
+            // The following line already contains the amount and duration.
+            return purpose.to_owned();
+        }
+    }
+    reserve_copy(&o.label, &o.effect, booked).unwrap_or_else(|| o.label.clone())
+}
+
+fn effect_label(w: &InitialWorld, e: &Effect, english: bool, booked: Option<i64>) -> String {
     match e {
         Effect::Record => "记入历史日志".into(),
         Effect::Procurement {
             organization,
             good,
             quantity_milli,
-        } => format!(
-            "{}采购并使用 {:.3} 单位{}",
-            names::entity_or("civic_organizations", organization,
-                w.organization(organization).map_or("", |o| o.name.as_str()), english),
-            *quantity_milli as f64 / 1000.,
-            names::entity_or("commodities", good,
-                w.macro_economy().commodity_info(good).map_or("", |c| c.0), english)
-        ),
+        } => {
+            let buyer = names::entity_or("civic_organizations", organization,
+                w.organization(organization).map_or("", |o| o.name.as_str()), english);
+            let (name, _, unit) = w.macro_economy().commodity_info(good).unwrap_or(("", "", ""));
+            let goods = names::entity_or("commodities", good, name, english);
+            let quantity = super::commerce::quantity(*quantity_milli, unit);
+            let mut label = format!("{buyer}采购并使用{goods} {quantity}");
+            if let Some(paid) = booked {
+                let amount = super::organization_amount(w, organization, paid);
+                label.push_str(&format!("，实付 {amount}"));
+            }
+            label
+        }
         Effect::MarketReserve {
             unit,
             centimes,
             days,
         } => format!(
-            "{}市场预留 {}，{} 天",
+            "{}市场预留 {}，为期 {} 天",
             names::entity_or("political_units", unit,
                 w.sources().polities().get(unit).map_or("", |p| p.name_zh.as_str()), english),
-            wwo_map_lab::display_currency::currency(unit).amount(*centimes),
+            wwo_map_lab::display_currency::currency(unit).ledger_amount(i128::from(booked.unwrap_or(*centimes))),
             days
         ),
         Effect::Territory { change, .. } => match change {
@@ -57,27 +83,45 @@ fn effect_label(w: &InitialWorld, e: &Effect, english: bool) -> String {
     }
 }
 
+fn lapsed_reason(reason: &str) -> &str {
+    match reason {
+        "historical event conditions have changed" => "事件条件已变。",
+        "territorial decision already recorded" => "领土决议已有记录。",
+        "event purchaser is inactive" => "采购方已停止活动。",
+        "event purchaser has no spending account" => "采购方没有可用的付款账户。",
+        "market has no receipts" => "市场没有可供预留的收款账户。",
+        "reservation exceeds available funds" => "可用资金不足，未能预留款项。",
+        "unknown event market" => "找不到对应市场。",
+        other => names::safe_label(other, false, "到期时未能执行原定方案。"),
+    }
+}
+
 impl Display<'_> {
     pub(super) fn events(&self, list: &mut List, w: &InitialWorld) {
         if w.historical_event_log().is_empty() {
-            list.note("尚无已发生的历史事件");
+            list.note("暂无历史事件。");
         }
         for (i, r) in w.historical_event_log().iter().enumerate().rev() {
             let Some(d) = w.historical_event_definition(&r.event) else {
+                list.note(format!("{} · 事件名称暂无记录", instant(r.opened)));
                 continue;
             };
-            list.heading(format!("{}   {}", instant(r.opened), names::entity_or("events", &r.event, &d.title, self.skin.english())));
+            list.heading(names::entity_or("events", &r.event, &d.title, self.skin.english()));
+            list.note(format!("{} · {}", instant(r.opened), d.region));
             match &r.outcome {
                 None if w.player_event(&r.event) => list.button("待决 · 阅读并选择", Control::Reopen(i)),
-                None => { list.note("世界事件 · 当地待决"); list.text(&d.background); }
-                Some(Outcome::Chosen { option, at, .. }) => {
+                None => { list.note("当地尚未作出决定。"); list.text(&d.background); }
+                Some(Outcome::Chosen { option, at, centimes }) => {
                     if let Some(o) = d.options.iter().find(|o| &o.id == option) {
-                        list.text(format!("{} · {}", instant(*at), o.label));
-                        list.note(effect_label(w, &o.effect, self.skin.english()));
+                        list.text(format!("{} 决定 · {}", instant(*at), option_label(o, Some(*centimes))));
+                        list.note(effect_label(w, &o.effect, self.skin.english(), Some(*centimes)));
+                    } else {
+                        list.note(format!("{} 已决定 · 方案名称暂无记录", instant(*at)));
                     }
                 }
-                Some(Outcome::Lapsed { reason, .. }) => {
-                    list.note(reason.as_deref().unwrap_or("期限已过"))
+                Some(Outcome::Lapsed { at, reason }) => {
+                    list.note(format!("{} 到期，未作决定。", instant(*at)));
+                    if let Some(reason) = reason { list.note(lapsed_reason(reason)); }
                 }
             }
         }
@@ -103,7 +147,7 @@ impl Display<'_> {
         let options: Vec<_> = d
             .options
             .iter()
-            .map(|o| format!("{}  ·  {}", o.label, effect_label(w, &o.effect, self.skin.english())))
+            .map(|o| format!("{}  ·  {}", option_label(o, None), effect_label(w, &o.effect, self.skin.english(), None)))
             .collect();
         blocks.extend(options.iter().map(|s| (s.as_str(), 0)));
         let available = (sh - 52.).max(100.);

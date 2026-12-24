@@ -15,7 +15,7 @@ use wwo_map_lab::{
 
 mod decisions;
 pub(crate) mod commerce;
-mod pages;
+pub(super) mod pages;
 pub(crate) mod operations;
 pub(crate) mod briefings;
 
@@ -165,6 +165,17 @@ impl Terms {
 fn act(c: Control) -> Action {
     Action::Hud(Command::Gameplay(c))
 }
+
+fn organization_amount(world: &InitialWorld, id: &str, centimes: i64) -> String {
+    // A retired buyer's location may no longer be available. The player's
+    // present location cannot establish the currency of an earlier payment.
+    if let Some(unit) = world.regime_legal_polity(id).or_else(|| world.organization(id).map(|org| org.unit.as_str())) {
+        return wwo_map_lab::display_currency::currency(unit).ledger_amount(i128::from(centimes));
+    }
+    let value = centimes.unsigned_abs();
+    format!("{}{}.{:02} 记账法郎", if centimes < 0 { "−" } else { "" }, value / 100, value % 100)
+}
+
 pub fn drawer_rect([w, h]: [u32; 2]) -> [f32; 4] {
     [22., 84., (w as f32 * 0.44).clamp(250., 416.), (h as f32 - 264.).max(120.)]
 }
@@ -184,6 +195,7 @@ fn medallion_disc(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32, color: [u8; 4]
 #[derive(Clone)]
 enum Entry {
     Text(String, [u8; 4]),
+    Headline(String, Action),
     Person(String, [u8; 4]),
     Button(String, Action),
     Category(String, usize),
@@ -442,6 +454,12 @@ impl Display<'_> {
                         entries.push(Entry::Text(line,color));
                     }
                 }
+                Entry::Headline(title,action) => {
+                    // A headline can span pages. Every line opens the same dispatch.
+                    for line in self.skin.wrapped_lines(&title,0,width-18.,1.) {
+                        entries.push(Entry::Headline(line,action));
+                    }
+                }
                 other => entries.push(other),
             }
         }
@@ -451,7 +469,7 @@ impl Display<'_> {
         let mut end=offset;
         for entry in &entries[offset..] {
             let height=match entry {
-                Entry::Text(_,_)=>24.,
+                Entry::Text(_,_) | Entry::Headline(_,_)=>24.,
                 Entry::Person(name,_)=>if self.skin.width(name,0)<=width-1. {24.} else {44.},
                 Entry::Button(_,_) if register=>36.,
                 _=>34.,
@@ -459,7 +477,16 @@ impl Display<'_> {
             if yy+height>bottom {break;}
             let a=[left,yy,width,29.];
             match entry {
+                Entry::Text(s,c) if matches!(desk.drawer,Drawer::Events | Drawer::Telegraph)=>
+                    self.skin.text_raw(t,s,0,[left,yy],width+1.,*c),
                 Entry::Text(s,c)=>self.skin.text(t,s,0,[left,yy],width+1.,*c),
+                Entry::Headline(line,action)=>{
+                    let area=[left,yy,width,height];
+                    let hovered=crate::lobby::contains(area,self.cursor);
+                    m.rect(left,yy,width,height,if hovered {p.accent} else {p.shade});
+                    self.skin.text_raw(t,line,0,[left+9.,yy],width-17.,p.ivory);
+                    hits.push(Hit {area,action:*action});
+                }
                 Entry::Person(name,color)=>{
                     self.skin.person_name(t,name,0,[left,yy,width,height-2.],*color,1.);
                 }

@@ -44,7 +44,7 @@ fn goods(w: &InitialWorld, good: &str, qty: i64) -> String {
     format!("{label} {}", quantity(qty, unit))
 }
 
-fn quantity(qty: i64, unit: &str) -> String {
+pub(super) fn quantity(qty: i64, unit: &str) -> String {
     let value = format!("{}.{:03}", qty / 1000, qty % 1000);
     format!("{}{unit}", value.trim_end_matches('0').trim_end_matches('.'))
 }

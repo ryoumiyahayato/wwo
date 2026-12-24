@@ -40,6 +40,15 @@ pub(super) struct Outage {
 impl Outage { pub(super) fn valid(&self, now:i64)->bool { (0..=now).contains(&self.since) } }
 
 impl InitialWorld {
+    /// Civil service status in backbone order. The optional minute is the
+    /// start of the current outage. The endpoints identify exchange catchments.
+    pub fn civil_wire_status(&self) -> impl Iterator<Item = (CivilCircuit, [&'static str; 2], Option<i64>)> + '_ {
+        CIRCUITS.into_iter().enumerate().map(move |(i, circuit)| {
+            let since = self.telegraph.cable_outages.get(&circuit).map(|fault| fault.since);
+            (circuit, [HUBS[i].0, HUBS[i + 1].0], since)
+        })
+    }
+
     /// Register an externally reported loss of civilian service. Re-reporting
     /// the same disruption cannot restart the waiting period or charge again.
     pub fn record_civil_wire_outage(&mut self, circuit: CivilCircuit) -> bool {

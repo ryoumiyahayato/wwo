@@ -99,6 +99,9 @@ impl Host {
                 return;
             }
             (Go::Back,CountryView::Directory(_))=>CountryView::Record,
+            (Go::Back,CountryView::Affairs{summary,..})=>if summary {CountryView::Summary}else{CountryView::Record},
+            (Go::Affairs(page),view @ (CountryView::Summary|CountryView::Record|CountryView::Affairs{..}))=>
+                CountryView::Affairs{page,summary:matches!(view,CountryView::Summary|CountryView::Affairs{summary:true,..})},
             (Go::Back,CountryView::Region{page,..})=>CountryView::Directory(page),
             (Go::Back,CountryView::Record) if self.player_polity()!=Some(panel.polity)=>CountryView::Summary,
             (Go::Record,CountryView::Summary)=>CountryView::Record,

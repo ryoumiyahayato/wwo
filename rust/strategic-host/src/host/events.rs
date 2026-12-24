@@ -411,6 +411,7 @@ impl Host {
             if !connected { self.state.restore_opening_administration(&self.world); }
             self.hud.day_closing=false;
             self.hud.floating=Default::default();
+            self.hud.affairs=Default::default();
             self.published_desk=None;
             self.logistics=Default::default();
             self.logistics_ui=Default::default();
