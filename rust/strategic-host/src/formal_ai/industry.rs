@@ -1,5 +1,5 @@
 //! Demand and physical feasibility are assessed at the same catchment that settles the plant.
-use super::super::finance::private_credit::{BankPolicy, BankStatus, EnterpriseStatus, LoanOrder, LoanPurpose};
+use super::super::finance::private_credit::{BankPolicy, BankStatus, LoanOrder, LoanPurpose};
 use super::*;
 use crate::formal_enterprise::IndustrialPlant;
 
@@ -33,7 +33,7 @@ impl InitialWorld {
             let placed = parts.next().and_then(|s| s.parse::<i64>().ok()).ok_or_else(bad)?;
             let firm = parts.next().ok_or_else(bad)?;
             let center = parts.next().ok_or_else(bad)?;
-            let plant = self.enterprise_opening.industry.get(firm).ok_or_else(bad)?;
+            let plant = self.funded_site_base(firm).ok_or_else(bad)?;
             if key != format!("machine-order:{placed}|{firm}|{center}")
                 || !(2 * REVIEW_DAYS..=self.clock.current_day()).contains(&placed)
                 || account != plant.account() || plant.firm() != firm
@@ -328,35 +328,39 @@ impl InitialWorld {
         let mut keep = BTreeSet::new();
         // Reconsider outstanding orders alongside normally scheduled investors,
         // with the same eligibility tests, score, physical quote and stock races.
-        for id in batch.plants.iter().chain(pending.keys().filter(|id| !batch.plants.contains(*id))) {
+        let mut due: BTreeSet<String> = batch.plants.iter().chain(pending.keys()).cloned().collect();
+        // The opening appointment book predates workshops and commissioned
+        // builds. Add only the runtime sites in this review slot.
+        due.extend(self.runtime_organizations.values().filter(|org| {
+            i64::from(crate::formal_population::ethos::regional_review_slot(&org.id)) == (day - 1) % REVIEW_DAYS
+                && org.firm.as_ref().is_some_and(|f| self.funded_site_base(f).is_some())
+        }).map(|o| o.id.clone()));
+        for id in &due {
             let held = pending.get(id);
             if held.is_some_and(|r| day - r.placed >= REVIEW_DAYS) { continue; }
-            if self.player_directs(id) || self.has_owned_equipment(id)
-                || self
-                    .private_credit()
-                    .sites
-                    .get(id)
-                    .is_some_and(|s| s.operator != *id || s.status != EnterpriseStatus::Operating)
-            {
+            if self.has_owned_equipment(id) {
                 continue;
             }
             let Some(plant) = self
                 .organization(id)
                 .and_then(|o| o.firm.as_ref())
-                .and_then(|f| self.enterprise_opening.industry.get(f))
+                .and_then(|f| self.funded_site_base(f)).cloned()
             else {
                 continue;
             };
+            let plant = &plant;
+            let Some((operator, payer, account)) = self.industrial_principal(plant) else { continue };
+            if held.is_some() && operator != *id || self.player_directs(&operator) { continue; }
             let Some(signal) = self.industrial_opportunity(plant, &crisis) else {
                 continue;
             };
             let firm = plant.firm();
-            let result = self.ledger.operating_result(&plant.account(), day - REVIEW_DAYS + 1);
+            let result = self.ledger.operating_result(&account, day - REVIEW_DAYS + 1);
             let previous = if day >= 2 * REVIEW_DAYS {
-                self.ledger.operating_result(&plant.account(), day - 2 * REVIEW_DAYS + 1) - result
+                self.ledger.operating_result(&account, day - 2 * REVIEW_DAYS + 1) - result
             } else { 0 };
             let repeated_loss = result < 0 && previous < 0;
-            if self.supply_mandate(plant, id, &signal.center).is_some() {
+            if self.supply_mandate(plant, &operator, &signal.center).is_some() {
                 // The next shift rechecks the appropriation against actual lots.
                 continue;
             }
@@ -373,13 +377,13 @@ impl InitialWorld {
                             && self.sustained_sales(&signal.center, good, price - signal.margin * 1000. / *qty as f64))
                 });
             // An early cancellation is not an extra policy review or closure.
-            if held.is_some_and(|r| busy.contains(id) || self.enterprises.stopped.contains(&firm)
+            if held.is_some_and(|r| busy.contains(&operator) || self.enterprises.stopped.contains(&firm)
                 || self.enterprises.industry_restart_limits.contains_key(&firm)
                 || r.center != signal.center || !(proven || reinvest)
                 || signal.margin <= 0. || !signal.feasible || signal.gap <= 0. || signal.glut) {
                 continue;
             }
-            if repeated_loss && self.ledger.default_account(&firm).is_some_and(|a| a.cash == 0) {
+            if operator == *id && repeated_loss && self.ledger.default_account(&firm).is_some_and(|a| a.cash == 0) {
                 if let Some(shortfall) = self.uncovered_losses(&firm, previous, result) {
                     let recovery = signal.margin > 0. && signal.gap > 0. && signal.can_restart;
                     distressed.push((plant.clone(), shortfall, recovery));
@@ -387,7 +391,7 @@ impl InitialWorld {
                 }
             }
             let eligible = (proven || reinvest) && signal.margin > 0.
-                && !busy.contains(id) && !self.enterprises.stopped.contains(&firm)
+                && !busy.contains(&operator) && !self.enterprises.stopped.contains(&firm)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm);
             let recovery = signal.margin > 0. && signal.gap > 0. && signal.can_restart;
             #[cfg(test)]
@@ -413,7 +417,7 @@ impl InitialWorld {
                 self.enterprises.industry_restart_limits.insert(firm.clone(), 1);
             }
             if !eligible || !signal.feasible || signal.gap <= 0. { continue; }
-            let Some(balance) = self.ledger.default_account(&firm).filter(|b| b.account_id == plant.account()) else { continue };
+            let Some(balance) = self.ledger.default_account(&payer).filter(|b| b.account_id == account) else { continue };
             let cash = balance.available + held.map_or(0, |r| r.cap);
             let projected = if reinvest { signal.margin * 0.5 }
                 else { signal.margin.min(result as f64 / REVIEW_DAYS as f64) };
@@ -434,7 +438,7 @@ impl InitialWorld {
                 if let Some(order) = held {
                     direct_imports.push((id.clone(),order.hold.clone(),order.center.clone(),order.cap));
                 }
-                if day >= 2 * REVIEW_DAYS && held.is_none() && !self.private_credit().banks.contains_key(id)
+                if operator == *id && day >= 2 * REVIEW_DAYS && held.is_none() && !self.private_credit().banks.contains_key(id)
                     && !self.private_credit().investments.contains_key(&machine_id(id, day)) {
                     // One machine at a self-financed limit. A missing shelf is
                     // not a sale. Use at most the normal equipment book value
@@ -447,7 +451,7 @@ impl InitialWorld {
                         && !site.is_some_and(|s| s.equipment_value > crate::formal_ledger::MAX_AMOUNT - cap) {
                         let key = format!("machine-order:{day}|{firm}|{}", signal.center);
                         if !self.ledger.has_payment_batch(&key) {
-                            self.ledger.reserve(&key, &plant.account(), cap)?;
+                            self.ledger.reserve(&key, &account, cap)?;
                         }
                     }
                 }
@@ -472,6 +476,7 @@ impl InitialWorld {
                 price,
                 principal,
                 annual_rate_bp,
+                signal.working_reserve,
             ));
         }
         for (org, order) in &pending {
@@ -497,25 +502,35 @@ impl InitialWorld {
                 banks.entry(org.unit.clone()).or_default().push(org.id.clone());
             }
         }
-        for (_, _, borrower, unit, center, price, principal, annual_rate_bp) in candidates {
+        let mut unavailable = self.private_credit().unavailable_industrial_operators(day);
+        for (_, _, target, unit, center, price, principal, annual_rate_bp, working_reserve) in candidates {
             // Earlier orders in this batch may already have bought the last machine.
             let Ok((_, invoice)) = self.macro_economy.credit_spot_quote(&unit, &center, "machinery", 1000) else {
                 continue;
             };
-            let plant = &self.enterprise_opening.industry[self.organization(&borrower).unwrap().firm.as_ref().unwrap()];
-            let site = self.private_credit().sites.get(&borrower);
-            if invoice != price || site.map_or(plant.daily_capacity, |s| s.daily_capacity) >= 1000
+            let Ok(plant) = self.credit_plant(&target) else { continue };
+            let Some((borrower, payer, _)) = self.industrial_principal(plant) else { continue };
+            let held_cash = pending.get(&target).map_or(0, |r| r.cap);
+            let available = self.ledger.default_account(&payer).map_or(0, |b| b.available);
+            // Ranked proposals are snapshots. A sibling plant may already
+            // have spent this operator's funds or drawn its credit line.
+            if unavailable.contains(&borrower)
+                || i128::from(invoice) + i128::from(working_reserve) > i128::from(available) + i128::from(held_cash) + i128::from(principal)
+            { continue; }
+            let site = self.private_credit().sites.get(&target);
+            if invoice != price || site.map_or(plant.daily_capacity, |s| s.peak_capacity) >= 1000
                 || site.is_some_and(|s| s.equipment_value > crate::formal_ledger::MAX_AMOUNT - invoice)
             {
                 continue;
             }
-            let key = format!("ai_{}_{}", borrower.trim_start_matches("organization:"), day);
+            let key = format!("ai_{}_{}", target.trim_start_matches("organization:"), day);
             if principal == 0 {
-                if let Some(order) = pending.get(&borrower) {
-                    self.fill_machine_order(&machine_id(&borrower, order.placed), &borrower, Some(&order.hold))?;
+                if let Some(order) = pending.get(&target) {
+                    self.fill_machine_order(&machine_id(&target, order.placed), &target, Some(&order.hold))?;
                 } else {
-                    self.expand_with_retained_earnings(&format!("machine:{key}"), &borrower)?;
+                    self.expand_at_operated_site(&format!("machine:{key}"), &borrower, &target)?;
                 }
+                unavailable.insert(borrower);
                 continue;
             }
             let mut offers = banks.get(&unit).into_iter().flatten()
@@ -549,7 +564,8 @@ impl InitialWorld {
                     purpose: LoanPurpose::Expansion,
                 };
                 if self.request_enterprise_loan(order).is_ok() {
-                    self.invest_enterprise_loan(&format!("machine:{key}"), &key, "machinery", 1000)?;
+                    self.invest_at_operated_site(&format!("machine:{key}"), &key, &target, "machinery", 1000)?;
+                    unavailable.insert(borrower.clone());
                     break;
                 }
             }

@@ -689,7 +689,9 @@ impl InitialWorld {
         // Transfer unsold inputs with the plant. Retire exactly the sold
         // offsets from opening lots, then from paid purchases.
         lot.inventory = std::mem::take(&mut site.disposed_materials_milli);
-        let base = &self.enterprise_opening.industry[&firm];
+        let base = self.enterprise_opening.industry.get(&firm)
+            .or_else(|| self.enterprises.workshops.get(&firm).map(|w| &w.plant))
+            .or_else(|| self.enterprises.construction.plant(&firm)).ok_or_else(|| invalid("unknown auctioned facility"))?;
         let plant = self.enterprises.lines.get(&firm).map_or(base, |l| &l.plant);
         let mut remaining = self
             .enterprises
@@ -733,6 +735,7 @@ impl InitialWorld {
             asset.status = EnterpriseStatus::Acquired;
             asset.liquidation_estate = None;
             asset.daily_capacity = (asset.peak_capacity * 7 / 10).max(1);
+            if let Some(carry) = credit.site_carry.get_mut(id) { carry.takeover_peak = None; }
             asset.retained_workers_bp = 6000;
             self.enterprises.stopped.remove(&asset.firm);
             book.owners.insert(asset.firm.clone(), book.sold.len());

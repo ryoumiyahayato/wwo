@@ -447,7 +447,7 @@ impl WorldBootstrap {
         }
         world.character_engine = saved.character_engine;
         world.restore_production_methods(saved.production_methods)?;
-        world.restore_character_enterprises()?;
+        world.restore_character_enterprises(&saved.finance.private_credit)?;
         world.livelihood = saved.livelihood;
         world.households = saved.households;
         let minute = clock.snapshot().total_minutes;
@@ -477,7 +477,7 @@ impl WorldBootstrap {
             world.restore_territory(saved.admin_state, battle_changes())?;
         }
         world.validate_estates()?;
-        world.restore_constructed_enterprises()?;
+        world.restore_constructed_enterprises(&saved.finance.private_credit)?;
         if world.enterprises.industry_materials_milli.is_none() {
             let stocks = world.industrial_plants().filter(|(_, n)| *n > 0)
                 .map(|(plant, n)| (plant.firm(), plant.legacy_materials(n)))
