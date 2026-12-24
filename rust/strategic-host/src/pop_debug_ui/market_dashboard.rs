@@ -107,8 +107,9 @@ const INKS:[Color;6]=[TEAL,GOLD,BLUE,[211,137,157,255],[168,147,219,255],BALANCE
 
 // Use the same row height and origin as the detail table. Clicking a
 // market or ranked product resolves to the same row in either presentation.
-fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>,pie:bool) {
+fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>,section:MarketSection) {
     if h<10. || rows.is_empty() { return; }
+    let pie=matches!(section,MarketSection::Cash | MarketSection::Industry);
     let total=rows.iter().map(|row|row.metric).sum::<f64>();
     let signed=rows.iter().any(|row|row.metric<0.);
     let max=rows.iter().map(|row|row.metric.abs()).fold(0.,f64::max);
@@ -160,7 +161,9 @@ fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>
         }
         let y=y+(row_h-18.)*0.5;
         ui.market_note(&row.name,[left+7.,y,width*0.35-10.,19.],palette().ivory);
-        ui.market_note(&row.label,[left+width*0.74,y,width*0.26-4.,19.],row.color);
+        let label=[left+width*0.74,y,width*0.26-4.,19.];
+        if section==MarketSection::Credit { ui.fitted_right(&row.label,label,row.color); }
+        else { ui.market_note(&row.label,label,row.color); }
     }
     if let (Some(i),Some(p))=(hot,cursor) { tooltip(ui,[x,y,w,h],p,&rows[i].detail); }
 }
@@ -231,7 +234,7 @@ impl Panel {
                     Bar{name:name.clone(),metric:values[i] as f64,label:share.clone(),color:INKS[i],
                         detail:vec![name,format!("{amount} Fr   ·   {share}"),format!("{} {change} Fr",ui.word(("净变动","Change")))]}
                 }).collect();
-                bars(ui,chart,&rows,cursor,true);
+                bars(ui,chart,&rows,cursor,self.market.section);
             }
             MarketSection::Credit=>{
                 let c=&data.credit;
@@ -244,12 +247,13 @@ impl Panel {
                 }).collect();
                 let mut top=chart[1];
                 if chart[3]>=100. {
-                    let height=(chart[3]-6.-ROW_H*rows.len() as f32).max(82.).min(chart[3]-26.);
+                    // Leave room for every line at 720p, down to the trend chart's 68 px minimum.
+                    let height=(chart[3]-5.-ROW_H*rows.len() as f32).max(68.).min(chart[3]-25.);
                     let width=(w-6.)*0.5;
                     let history=self.cache.trends.borrow();
                     history.draw(ui,[x,top,width,height],Trend::Cash,cursor);
                     history.draw(ui,[x+width+6.,top,width,height],Trend::Issued,cursor);
-                    top+=height+6.;
+                    top+=height+5.;
                 }
                 // Keep the reconciliation legible in shorter windows.
                 let space=y+h-top;
@@ -258,7 +262,7 @@ impl Panel {
                 self.max_scroll.set(limit);
                 let first=self.scroll.min(limit);
                 let height=space.min(ROW_H*visible as f32);
-                bars(ui,[x,top,w-5.,height],&rows[first..first+visible],cursor,false);
+                bars(ui,[x,top,w-5.,height],&rows[first..first+visible],cursor,self.market.section);
                 if limit>0 && visible>0 {
                     let step=height/rows.len() as f32;
                     ui.fill.rect(x+w-3.,top,3.,height,palette().line);
@@ -285,10 +289,10 @@ impl Panel {
                 let space=h-116.;
                 if space>=114. {
                     let height=(space*0.44).max(82.).min(space-46.);
-                    bars(ui,[x,y+116.,w,space-height-6.],&rows,cursor,true);
+                    bars(ui,[x,y+116.,w,space-height-6.],&rows,cursor,self.market.section);
                     self.cache.trends.borrow().draw(ui,[x,y+h-height,w,height],Trend::Operating,cursor);
                 } else {
-                    bars(ui,[x,y+116.,w,space],&rows,cursor,true);
+                    bars(ui,[x,y+116.,w,space],&rows,cursor,self.market.section);
                 }
             }
             MarketSection::Physical=>{
@@ -391,7 +395,7 @@ impl Panel {
                     }
                     Bar{name,metric:q.map_or(0.,|r|r.inventory),label:q.map_or_else(||"—".into(),|r|compact(r.inventory,skin,2)),color:TEAL,detail}
                 }).collect();
-                bars(ui,list,&rows,cursor,false);
+                bars(ui,list,&rows,cursor,self.market.section);
             }
             MarketSection::Ranking=>{
                 ui.market_note(ui.word(("涨跌幅对比目录基价 · 缺口按有资金需求计算","Change vs catalogue · Gaps relative to funded demand")),heading,MUTED);
@@ -405,7 +409,7 @@ impl Panel {
                     Bar{name:name.clone(),metric,label:format!("{metric:.2}%"),color:if gap {GOLD}else if metric<0. {BLUE}else{ALERT},
                         detail:vec![name,format!("{} Fr",item.price),format!("{} {}  ·  {} {}",ui.word(("涨跌","Change")),item.change,ui.word(("缺口","Gap")),item.gap)]}
                 }).collect();
-                bars(ui,list,&rows,cursor,false);
+                bars(ui,list,&rows,cursor,self.market.section);
             }
             MarketSection::Goods=>{}
         }

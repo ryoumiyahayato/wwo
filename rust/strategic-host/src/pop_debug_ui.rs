@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::{cell::{Cell, RefCell}, cmp::Reverse, collections::{BTreeMap, VecDeque}, rc::Rc, sync::Arc};
 use wwo_map_lab::{
     formal_bootstrap::{
-        economy_read::{MarketCashPools, MarketDebugCash, MarketDebugCredit, MarketDebugIndustry,
+        economy_read::{BankCreditReconciliation, MarketCashPools, MarketDebugCash, MarketDebugIndustry,
             MarketDebugQuote, MarketDebugSnapshot},
         InitialWorld,
     },
@@ -545,25 +545,34 @@ struct CreditReport {
     banks: usize,
     principal_issued: i128,
     balanced: bool,
-    values: [i128; 7],
-    rows: [(Words, String); 7],
+    values: [i128; 14],
+    rows: [(Words, String); 14],
 }
 
 impl CreditReport {
-    const DIFFERENCE: usize = 6;
+    const RECONCILED: usize = 11;
+    const DIFFERENCE: usize = 13;
 
-    fn new(loans: &MarketDebugCredit, pools: &MarketCashPools, calculated_credit_net: i128,
+    fn new(sheet: &BankCreditReconciliation, pools: &MarketCashPools, calculated_credit_net: i128,
         credit_reconciliation_difference: i128) -> Self {
-        // The four loan lines are memo items. Only the complete bank reconciliation
-        // includes non-loan settlements and the derived deposit liability.
+        // Keep the operators on the labels and the source amounts intact.
+        // Reserved cash and the memo breakdowns are already included.
+        let loans = &sheet.loans;
         let rows = [
-            (("实缴资本", "Paid-in capital"), loans.capital_paid),
-            (("累计放款", "Total loans issued"), loans.principal_issued),
-            (("累计收回本金", "Principal repaid"), loans.principal_repaid),
-            (("累计已收利息", "Interest received"), loans.interest_received),
-            (("完整对账余额", "Reconciled balance"), calculated_credit_net),
-            (("银行账户净余额", "Net bank balance"), pools.banks_and_credit),
-            (("差额（对账余额 - 账户净额）", "Difference (reconciled - net)"), credit_reconciliation_difference),
+            (("业务累计 · 实缴资本（含救助）", "Activity · Capital incl. rescue"), loans.capital_paid),
+            (("业务累计 · - 放款（含改造及票据贴现）", "Activity · - Loans incl. retrofits & bills"), loans.principal_issued),
+            (("业务累计 · + 收回本金", "Activity · + Principal repaid"), loans.principal_repaid),
+            (("业务累计 · + 已收利息（含贴现息和线路债息）", "Activity · + Interest incl. bills & bonds"), loans.interest_received),
+            (("余额核对 · + 金银兑换净额", "Reconcile · + Net specie exchange"), sheet.specie_counter_net),
+            (("余额核对 · + 客户存取净额", "Reconcile · + Net customer deposits"), sheet.customer_deposits_net),
+            (("余额核对 · - 返还股本", "Reconcile · - Capital returned"), sheet.equity_returned),
+            (("余额核对 · + 汇款手续费", "Reconcile · + Remittance fees"), sheet.remittance_fees),
+            (("余额核对 · - 线路债券未收本金", "Reconcile · - Corridor bonds outstanding"), sheet.corridor_principal_outstanding),
+            (("余额核对 · + 其他结算净额", "Reconcile · + Net other settlements"), sheet.other_settlements_net),
+            (("余额核对 · - 派生存款负债", "Reconcile · - Derived deposit liabilities"), sheet.derived_deposit_liability),
+            (("= 完整对账余额", "= Reconciled balance"), calculated_credit_net),
+            (("银行账户净余额（现金 - 派生存款负债）", "Net bank balance (cash - derived deposits)"), pools.banks_and_credit),
+            (("差额（完整对账余额 - 银行账户净余额）", "Difference (reconciled - net)"), credit_reconciliation_difference),
         ];
         let values = rows.map(|(_, value)| value);
         let rows = std::array::from_fn(|i| (rows[i].0, cash_number(values[i], i == Self::DIFFERENCE)));
@@ -576,8 +585,8 @@ impl CreditReport {
     }
 
     fn draw_summary(&self, ui: &mut Surface<'_>, area: [f32; 4]) {
-        let summary = format!("{} {}  ·  {} {} Fr  ·  {} {} Fr", ui.word(("商业银行", "Banks")), self.banks,
-            ui.word(self.rows[4].0), self.rows[4].1, ui.word(("信贷差额", "Credit difference")),
+        let summary = format!("{} {}  ·  {} {} Fr  ·  {} {} Fr", ui.word(("全球商业银行（自建账起）", "World banks since inception")), self.banks,
+            ui.word(("完整对账余额", "Reconciled balance")), self.rows[Self::RECONCILED].1, ui.word(("差额", "Difference")),
             self.rows[Self::DIFFERENCE].1);
         ui.market_note(&summary, area, self.status_color());
     }
@@ -697,7 +706,7 @@ impl MarketReport {
             freight: world.freight_industry_monitor(),
             markets: sample.markets.len(), cash: sample.cash, net_change: sample.net_change,
             baseline_minute: sample.baseline_minute.unwrap_or(sample.cash.minute),
-            credit: CreditReport::new(&sample.credit.loans, &sample.cash.pools,
+            credit: CreditReport::new(&sample.credit, &sample.cash.pools,
                 sample.calculated_credit_net, sample.credit_reconciliation_difference),
             industry, stops, goods: ranked_goods(&sample.global, |id| {
                 market_name(id, economy.commodity_info(id).map_or(id, |(name, _, _)| name), false)
@@ -1714,8 +1723,8 @@ impl Panel {
                 let rows = credit.rows.iter().map(|(label, value)| vec![
                     skin.choose(label.0, label.1).into(), value.clone(),
                 ]);
-                self.table(ui, table, &[("信贷核对", "Credit reconciliation"), ("合计（法郎）", "Total (Fr)")],
-                    &[0.52, 0.48], credit.rows.len(), rows);
+                self.table(ui, table, &[("按行加减", "Apply the signs shown"), ("金额（法郎）", "Amount (Fr)")],
+                    &[0.64, 0.36], credit.rows.len(), rows);
             }
         }
     }
@@ -1778,22 +1787,24 @@ impl Panel {
         &self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4],
         headers: &[Words; N], widths: &[f32; N], len: usize, rows: impl Iterator<Item = Vec<String>>,
     ) {
-        let visible = ((h - ROW_H) / ROW_H).floor().max(0.) as usize;
+        let credit = ui.market && self.market.section == MarketSection::Credit;
+        let step = if credit { (h / (len + 1) as f32).floor().clamp(22., ROW_H) } else { ROW_H };
+        let visible = ((h - step) / step).floor().max(0.) as usize;
         let limit = len.saturating_sub(visible);
         self.max_scroll.set(limit);
-        if h < ROW_H { return; }
+        if h < step { return; }
         let row_w = if limit > 0 { w - 7. } else { w };
         let header = headers.map(|label| ui.word(label).to_owned());
-        ui.row(&header, widths, [x, y, row_w, ROW_H], true);
+        ui.table_row(&header, widths, [x, y, row_w, step], true, credit);
         let first = self.scroll.min(limit);
         for (i, cells) in rows.skip(first).take(visible).enumerate() {
-            ui.row(&cells, widths, [x, y + (i + 1) as f32 * ROW_H, row_w, ROW_H], false);
+            ui.table_row(&cells, widths, [x, y + (i + 1) as f32 * step, row_w, step], false, credit);
         }
         if limit > 0 && visible > 0 {
-            let track = visible as f32 * ROW_H;
+            let track = visible as f32 * step;
             let thumb = (track * visible as f32 / len as f32).max(13.);
-            ui.fill.rect(x + w - 4., y + ROW_H, 3., track, palette().line);
-            ui.fill.rect(x + w - 4., y + ROW_H + (track - thumb) * first as f32 / limit as f32, 3., thumb, palette().gold);
+            ui.fill.rect(x + w - 4., y + step, 3., track, palette().line);
+            ui.fill.rect(x + w - 4., y + step + (track - thumb) * first as f32 / limit as f32, 3., thumb, palette().gold);
         }
     }
 }
@@ -1878,7 +1889,16 @@ impl Surface<'_> {
         self.right(value, [x + w * 0.45, y, w * 0.55 - 5., h], palette().ivory);
     }
 
-    fn row(&mut self, cells: &[String], widths: &[f32], [x, y, w, h]: [f32; 4], header: bool) {
+    fn fitted_right(&mut self, value: &str, [x, y, w, _]: [f32; 4], color: Color) {
+        let scale = ((w - 1.) / self.skin.width(value, 0).max(1.)).clamp(0., 1.);
+        self.skin.text_scaled(self.text, value, 0, [x + w, y + 8. * (1. - scale), w], color, scale, true);
+    }
+
+    fn row(&mut self, cells: &[String], widths: &[f32], area: [f32; 4], header: bool) {
+        self.table_row(cells, widths, area, header, false);
+    }
+
+    fn table_row(&mut self, cells: &[String], widths: &[f32], [x, y, w, h]: [f32; 4], header: bool, credit: bool) {
         let theme = palette();
         self.fill.rect(x, y, w, h - 1., if header { theme.raised } else { theme.shade });
         let mut left = x;
@@ -1886,14 +1906,9 @@ impl Surface<'_> {
             let width = w * fraction;
             let area = [left + 5., y + 3., width - 10., h];
             let color = if header || value == "—" { theme.muted } else { theme.ivory };
-            if i == 0 && self.market && !header { self.text(value, area, color); }
-            else if i == 0 || header { self.market_note(value, area, color); }
-            else {
-                // Keep the complete value visible after compact unit formatting.
-                let scale = ((area[2] - 1.) / self.skin.width(value, 0).max(1.)).clamp(0., 1.);
-                self.skin.text_scaled(self.text, value, 0,
-                    [area[0] + area[2], area[1] + 8. * (1. - scale), area[2]], color, scale, true);
-            }
+            if i == 0 && self.market && !header && !credit { self.text(value, area, color); }
+            else if i == 0 || (header && !credit) { self.market_note(value, area, color); }
+            else { self.fitted_right(value, area, color); }
             left += width;
         }
     }
@@ -2179,21 +2194,25 @@ mod market_debug_tests {
 
     #[test]
     fn credit_reconciliation_keeps_the_independent_net_balance() {
-        let credit = MarketDebugCredit {
-            banks: 12, capital_paid: 10_000, principal_issued: 4_000, principal_repaid: 750, interest_received: 30,
+        let credit = BankCreditReconciliation {
+            loans: wwo_map_lab::formal_bootstrap::economy_read::MarketDebugCredit {
+                banks: 12, capital_paid: 10_000, principal_issued: 4_000, principal_repaid: 750, interest_received: 30,
+            },
+            ..Default::default()
         };
         let pools = MarketCashPools { banks_and_credit: 6_780, ..Default::default() };
         let report = CreditReport::new(&credit, &pools, 6_780, 0);
         assert_eq!(report.banks, 12);
         assert!(report.balanced);
         assert_eq!(report.rows.each_ref().map(|(_, value)| value.as_str()),
-            ["100.00", "40.00", "7.50", "0.30", "67.80", "67.80", "0.00"]);
+            ["100.00", "40.00", "7.50", "0.30", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00",
+             "67.80", "67.80", "0.00"]);
 
         let other = MarketCashPools { banks_and_credit: 6_781, ..pools };
         let mismatch = CreditReport::new(&credit, &other, 6_780, -1);
         assert!(!mismatch.balanced);
-        assert_eq!(mismatch.rows[5].1, "67.81");
-        assert_eq!(mismatch.rows[6].1, "-0.01");
+        assert_eq!(mismatch.rows[12].1, "67.81");
+        assert_eq!(mismatch.rows[CreditReport::DIFFERENCE].1, "-0.01");
     }
 
     #[test]
