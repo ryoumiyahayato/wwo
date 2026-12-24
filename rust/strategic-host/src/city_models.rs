@@ -1,5 +1,5 @@
 use crate::{camera::{self, Camera}, city_kit, landmarks::{FootprintModel, Landmarks, ModelBounds, ModelKey, ModelMesh, ModelPose, ModelVertex, VisibleModel}, HostEvent};
-use crate::{city_plan::{BuildingId, CivilianApproach, FacilitySelection, PageRow, Plan, PlanDraw, PlanPage, PlanSource, Plans, RoadReference}, overlay::Mesh};
+use crate::{city_plan::{CivilianApproach, FacilitySelection, PageRow, Plan, PlanDraw, PlanPage, PlanSource, Plans, RoadReference}, overlay::Mesh};
 use crate::terrain::{ElevationSampler, SharedElevation};
 use glam::{Vec3, Vec4};
 use serde::Deserialize;
@@ -282,8 +282,8 @@ impl BuildingFootprint {
 
 pub(crate) enum CitySelection<'a> {
     Facility(FacilitySelection<'a>),
-    Building { city_id: &'a str, id: BuildingId, role: &'static str },
-    Street { city_id: &'a str, id: &'a str, adjacent: usize },
+    Building { city_id: &'a str, role: &'static str },
+    Street { city_id: &'a str, adjacent: usize },
     CivilianApproach(&'a CivilianApproach),
 }
 
@@ -548,7 +548,7 @@ impl CityPage {
                 let runs = &mut visible[module];
                 let slot = &mut current[module];
                 let last = &mut runs[*slot];
-                if last.is_empty() {
+                if Range::is_empty(last) {
                     *last = rows.clone();
                 } else if rows.start.saturating_sub(last.end) <= 8 || *slot + 1 == MAX_INSTANCE_RUNS {
                     last.end = rows.end;
@@ -997,7 +997,7 @@ impl Catalogue {
                 let scale = METRES_PER_DEGREE * self.tiles[page].anchor()[1].to_radians().cos().max(0.01);
                 if footprint.contains(point, scale) && page_ready(self.revision, page) {
                     return Some(CitySelection::Building {
-                        city_id: &plan.city_id, id, role: city_kit::ROLES[footprint.module - 1],
+                        city_id: &plan.city_id, role: city_kit::ROLES[footprint.module - 1],
                     });
                 }
             }
@@ -1007,7 +1007,7 @@ impl Catalogue {
                 match plan.road_at(point) {
                     Some(RoadReference::Street(id)) => {
                         return Some(CitySelection::Street {
-                            city_id: &plan.city_id, id, adjacent: plan.street_neighbours(id)?.len(),
+                            city_id: &plan.city_id, adjacent: plan.street_neighbours(id)?.len(),
                         });
                     }
                     Some(RoadReference::CivilianApproach(approach)) => {
