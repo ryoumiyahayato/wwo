@@ -334,7 +334,10 @@ impl InitialWorld {
         let terms = LocalTerms {
             unit_centimes: &|id| node.goods.get(id).map(|g| g.price_centimes),
             hourly_wage_milli: &wages,
-            available_electricity_milli: available("electricity_service"),
+            // Feasibility of a future retrofit uses metered local generation;
+            // production itself still needs current, undrawn same-shift power.
+            available_electricity_milli: node.goods.get("electricity_service")
+                .map_or(0, |r| (r.produced.max(r.inventory) * 1000.).floor() as u64),
         };
         let knows: BTreeSet<_> = options
             .methods()

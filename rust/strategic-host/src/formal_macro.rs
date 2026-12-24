@@ -1,5 +1,6 @@
 #[path = "formal_enterprise/market_production.rs"]
 mod market_production;
+pub(crate) mod fuel_energy;
 pub use market_production::{MaterialShortfall, PlantAssessment, StopReason, StoppedPlantAttribution};
 pub(crate) use market_production::{IndustrialRun, ShiftCapacity, CARRIAGE};
 pub(crate) use market_production::{allocate_shift_funding, ShiftBid, ShiftFunding};
@@ -153,11 +154,18 @@ struct TradeRoute {
 struct HeatingSubstitute {
     fuel: String,
     alternative: String,
-    units_per_fuel: i64,
+    // Computed once after catalogue mass units are resolved (common factor of 1000 cancels).
+    #[serde(skip)]
+    energy: [u64; 2],
     crop_residue_recovery_bp: u32,
 }
 
 impl HeatingSubstitute {
+    fn ratio(&self) -> f64 { self.energy[0] as f64 / self.energy[1] as f64 }
+    fn required_milli(&self, milli: i64) -> Option<i64> {
+        i64::try_from(fuel_energy::rounded_replacement(u64::try_from(milli).ok()?, self.energy[0], self.energy[1])?).ok()
+    }
+
     // A dry crop press or mill can burn its own husks. Only the
     // unrepresented mass left after ALL saleable output is deducted
     // qualifies. No fuel or by-product is credited to the warehouse.
@@ -171,7 +179,7 @@ impl HeatingSubstitute {
         let residue = units * input.unit_mass_kg as f64 - yield_units * output.unit_mass_kg as f64;
         let dry = residue * self.crop_residue_recovery_bp as f64 / 10_000.;
         let mass = catalog.commodities[catalog.indexes[&self.alternative]].unit_mass_kg;
-        dry >= fuel * self.units_per_fuel as f64 * mass as f64
+        dry >= fuel * self.ratio() * mass as f64
     }
 }
 
@@ -432,7 +440,9 @@ impl MacroEconomy {
             let commodities = inputs.commodities.iter().map(|commodity| {
                 let demand = commodity.daily_demand(population, country.income);
                 let factor = country.production_factor(commodity);
-                let inventory = (demand * (8.0 + 22.0 * factor)).max(factor * 40.0);
+                let inventory = if commodity.commodity_id == "electricity_service" { 0. } else {
+                    (demand * (8.0 + 22.0 * factor)).max(factor * 40.0)
+                };
                 (commodity.commodity_id.clone(), CommodityState {
                     inventory, price_centimes: commodity.base_price_centimes, ..Default::default()
                 })
@@ -853,7 +863,7 @@ impl MacroEconomy {
         for (row, archived) in arrivals.iter().map(|r| (r,false)).chain(settled.iter().map(|r| (r,true))) {
             let sequence = row.id.strip_prefix("formal_shipment:").and_then(|id| id.parse::<u64>().ok());
             let route = self.inputs.routes.iter().find(|route| route.id == row.route_id);
-            if !ids.insert(&row.id) || !sequence.is_some_and(|id| (1..self.next_shipment).contains(&id))
+            if row.commodity == "electricity_service" || !ids.insert(&row.id) || !sequence.is_some_and(|id| (1..self.next_shipment).contains(&id))
                 || row.dispatch_hour < 0 || row.dispatch_hour >= row.arrival_hour
                 || archived != (row.arrival_hour <= self.last_settlement_hour - HOURS_PER_DAY)
                 || row.carriage.as_ref().map_or(row.arrival_hour > self.last_settlement_hour, |c| c.held || c.arrival_minute < 0 || c.arrival_minute > now || c.arrival_minute.checked_add(59).map(|n| n / 60) != Some(row.arrival_hour))
@@ -1103,7 +1113,7 @@ impl MacroEconomy {
             let valid_route = economy.inputs.routes.iter().any(|route| route.id == shipment.route_id &&
                 ((route.origin == shipment.origin && route.destination == shipment.destination)
                 || (route.destination == shipment.origin && route.origin == shipment.destination)));
-            if !sequence.is_some_and(|id| ids.insert(id))
+            if shipment.commodity == "electricity_service" || !sequence.is_some_and(|id| ids.insert(id))
                 || shipment.dispatch_hour < 0 || shipment.dispatch_hour > clock.current_hour()
                 || shipment.settlement().public() && shipment.dispatch_hour > economy.last_settlement_hour
                 || (shipment.carriage.is_none() && shipment.arrival_hour <= economy.last_settlement_hour) || shipment.arrival_hour <= shipment.dispatch_hour
@@ -2244,15 +2254,21 @@ impl MarketInputs {
                 return Err(invalid("invalid milling grain"));
             }
         }
-        for rule in &goods.heating_substitutes {
+        let mut heating = goods.heating_substitutes;
+        for rule in &mut heating {
+            let energy = |id: &str| -> Option<u64> {
+                let mass = goods.commodities[*indexes.get(id)?].unit_mass_kg;
+                Some(u64::from(mass) * u64::from(fuel_energy::mj_per_tonne(id)?))
+            };
+            rule.energy = [energy(&rule.fuel).unwrap_or(0), energy(&rule.alternative).unwrap_or(0)];
             if !indexes.contains_key(&rule.fuel) || !indexes.contains_key(&rule.alternative)
                 || rule.crop_residue_recovery_bp > 10_000
-                || rule.fuel == rule.alternative || !(1..=1000).contains(&rule.units_per_fuel) {
+                || rule.fuel == rule.alternative || rule.energy.contains(&0) {
                 return Err(invalid("invalid heating substitution"));
             }
         }
         Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes,
-            heating: goods.heating_substitutes, milling_grains: goods.milling_grains })
+            heating, milling_grains: goods.milling_grains })
     }
 }
 

@@ -1166,6 +1166,14 @@ impl MacroEconomy {
                 return Err(invalid("local and consolidated stock disagree"));
             }
         }
+        // Validate both sides of old snapshots above, then expire any legacy
+        // closing service balance without touching physical stocks or cash.
+        for node in local.values_mut() {
+            if let Some(power) = node.goods.get_mut("electricity_service") { power.inventory = 0.; }
+        }
+        for market in self.markets.values_mut() {
+            if let Some(power) = market.commodities.get_mut("electricity_service") { power.inventory = 0.; }
+        }
         self.validate_civic_receipts(&local, ledger, minute)?;
         let mut sequence = 0;
         for node in local.values_mut() {
@@ -1596,7 +1604,7 @@ fn substitute(catalog: &MarketInputs, rows: &[CommodityState], needs: &mut [f64]
     for rule in &catalog.heating {
         let fuel = catalog.indexes[&rule.fuel];
         let other = catalog.indexes[&rule.alternative];
-        let ratio = rule.units_per_fuel as f64;
+        let ratio = rule.ratio();
         let replacement = (needs[fuel] - supply[fuel]).max(0.)
             .min((supply[other] - needs[other]).max(0.) / ratio);
         needs[fuel] -= replacement;
@@ -1720,7 +1728,10 @@ impl LocalMarket {
             free_meals.push(ration);
             household.push(quantity-ration);
             row.produced = plant.get(&g.commodity_id).copied().unwrap_or(0) as f64 / 1000.;
-            if g.category == "local_service" { row.inventory = 0.; }
+            // Named generators inject into this catchment's live bus at dispatch.
+            // Only the residual is still available after named factories draw it.
+            let electric = g.commodity_id == "electricity_service";
+            if g.category == "local_service" && !electric { row.inventory = 0.; }
             let at_source=self.named_origin_milli.remove(&g.commodity_id).unwrap_or(0) as f64/1000.;
             if at_source > 0. { self.off_market_output.insert(g.commodity_id.clone(), at_source); }
             let hub_output = row.produced-at_source;
@@ -1732,7 +1743,7 @@ impl LocalMarket {
             if row.inventory == 0. && hub_output > 0. && matches!(g.commodity_id.as_str(), "cotton_cloth" | "wool_cloth" | "machinery" | "railway_equipment") {
                 row.manufactured_here = true;
             }
-            row.add_local_output(hub_output);
+            if !electric { row.add_local_output(hub_output); }
         }
         // Yesterday's funded discretionary orders guide the next shift and its upstream purchases.
         // Preserve at most one shift of funded replacement inputs. Otherwise
@@ -1805,8 +1816,8 @@ impl LocalMarket {
                     }
                 }
                 if !local_alt || rows[fuel].inventory >= qty &&
-                    rows[alt].inventory < household[alt] + qty * rule.units_per_fuel as f64 { continue; }
-                let replacement = qty * rule.units_per_fuel as f64;
+                    rows[alt].inventory < household[alt] + qty * rule.ratio() { continue; }
+                let replacement = qty * rule.ratio();
                 if process.recipe == Some(SUGAR_REFINERY) &&
                     (rows[alt].inventory - household[alt]).max(0.) / replacement
                         <= rows[fuel].inventory / qty { continue; }
@@ -2052,6 +2063,8 @@ impl LocalMarket {
             quote.clear_price_for(g, traded, open_bids, previous[i], gap, coverage, open);
             row.price_centimes = quote.price_centimes;
             row.precise_price = quote.precise_price;
+            // Metered output/consumption and the price survive. Energy does not.
+            if g.commodity_id == "electricity_service" { row.inventory = 0.; }
         }
         let fulfillment = |[bought, needed]: [f64; 2]| {
             if needed > 0. {

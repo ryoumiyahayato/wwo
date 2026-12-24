@@ -202,7 +202,9 @@ impl InitialWorld {
         }
         // A profitable unfilled job bids first next morning. Keep the original
         // ordering on ties and consume the same pool of people and hours.
-        shifts.sort_by_key(|(_, recruiting)| !*recruiting);
+        // Electricity cannot sit on a shelf waiting for tomorrow. Dispatch
+        // generators ahead of manufacturing on this settlement shift.
+        shifts.sort_by_key(|(p, recruiting)| (p.recipe != "thermal_power", !*recruiting));
         self.enterprises.industry_batches.get_or_insert_with(BTreeMap::new);
         for (plant, recruiting) in shifts {
             let firm = plant.firm();

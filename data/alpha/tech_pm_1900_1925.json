@@ -559,7 +559,7 @@
         {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 35}
       ],
       "hours_per_worker": 8, "batches_per_day": 1,
-      "primary_output": "electricity_service", "outputs_milli": {"electricity_service": 45000},
+      "primary_output": "electricity_service", "outputs_milli": {"electricity_service": 6000},
       "losses_milli": {}, "source_kg": {}, "residue_kg": 5050,
       "retrofit_centimes": 27000, "retrofit_days": 28,
       "equipment_zh": "往复式蒸汽机与发电机", "equipment_milli": {"machinery": 3800}
@@ -574,7 +574,7 @@
         {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 85}
       ],
       "hours_per_worker": 8, "batches_per_day": 2,
-      "primary_output": "electricity_service", "outputs_milli": {"electricity_service": 45000},
+      "primary_output": "electricity_service", "outputs_milli": {"electricity_service": 6500},
       "losses_milli": {}, "source_kg": {}, "residue_kg": 4282,
       "retrofit_centimes": 58000, "retrofit_days": 56,
       "equipment_zh": "汽轮机与凝汽器", "equipment_milli": {"machinery": 7200, "steel": 1200, "copper": 160}
@@ -589,7 +589,7 @@
         {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 65}
       ],
       "hours_per_worker": 8, "batches_per_day": 1,
-      "primary_output": "electricity_service", "outputs_milli": {"electricity_service": 29000},
+      "primary_output": "electricity_service", "outputs_milli": {"electricity_service": 5500},
       "losses_milli": {}, "source_kg": {}, "residue_kg": 1870,
       "retrofit_centimes": 19500, "retrofit_days": 16,
       "equipment_zh": "柴油发电机与滤油设备", "equipment_milli": {"machinery": 2200, "steel": 650, "copper": 160}

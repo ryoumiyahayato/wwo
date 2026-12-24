@@ -311,7 +311,7 @@ impl MacroEconomy {
                 break;
             }
             let alt = &rule.alternative;
-            let required = qty.checked_mul(rule.units_per_fuel)?
+            let required = rule.required_milli(qty)?
                 .checked_add(plant.inputs.get(alt).copied().unwrap_or_default())?;
             if !available(alt, required) { continue; }
             let line = changed.get_or_insert_with(|| plant.clone());
@@ -634,7 +634,8 @@ impl MacroEconomy {
             q.ceiling.min(if q.market { market_cash } else { clearing_cash })
         });
         let stock = |good: &str| local.map_or(&market.commodities[good], |node| &node.goods[good]);
-        let market_stock_milli = |good: &str| (stock(good).inventory.max(0.) * 1000.).floor() as i64;
+        let market_stock_milli = |good: &str| if good == "electricity_service" && local.is_none() { 0 }
+            else { (stock(good).inventory.max(0.) * 1000.).floor() as i64 };
         let revenue = plant.outputs.iter().map(|(good, qty)| {
             let price = mandate.filter(|m| m.good == *good).map_or_else(|| stock(good).unit_price(), |m| m.price);
             price * *qty as f64 / 1000.
@@ -983,6 +984,14 @@ impl MacroEconomy {
                     plant.inputs.iter().map(|(id, q)| (id.clone(), (batches * q) as f64 / 1000.)));
             }
             let quantity=batches*per_batch;
+            if good == "electricity_service" {
+                // The invoice has settled and every input/crew gate passed. Make
+                // power usable now on this bus only. Totals are not another bus.
+                if let Some(node) = self.local.get_mut(center) {
+                    node.goods.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
+                    self.markets.get_mut(&plant.polity).unwrap().commodities.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
+                }
+            }
             if plant.resource_lot().is_some() && self.inputs.commodities[self.inputs.indexes[good]].unit_mass_kg>0 {
                 if let Some(node)=self.local.get_mut(center) {#[cfg(test)]
                     if node.short_legs.started() {
@@ -1105,16 +1114,17 @@ mod tests {
         ledger.open_firm(&plant.firm(), &plant.account(), 0).unwrap();
         let run = |market: &mut MacroEconomy, ledger: &mut crate::formal_ledger::Ledger|
             market.process_industrial_materials(plant, &center, 100, 1, plant.workers_per_batch, ledger, 1440).unwrap();
-        market.set_test_local_inventory(&center, "timber", 1.999);
+        // 1,000 kg of bituminous coal needs at least 1,654 kg of wood.
+        market.set_test_local_inventory(&center, "timber", 1.653);
         assert_eq!(run(&mut market, &mut ledger), 0);
         assert_eq!(market.local[&center].goods["raw_cotton"].inventory, 5.);
-        market.set_test_local_inventory(&center, "timber", 2.);
+        market.set_test_local_inventory(&center, "timber", 1.654);
         assert_eq!(run(&mut market, &mut ledger), 1);
         for id in ["timber", "coal", "raw_cotton"] {
             assert_eq!(market.local[&center].goods[id].inventory, 0.);
         }
         assert_eq!(market.industrial_output_milli[&center]["cotton_cloth"], 4200);
-        assert_eq!(market.industrial_orders[&center]["timber"].taken, 2.);
+        assert_eq!(market.industrial_orders[&center]["timber"].taken, 1.654);
     }
 
     #[test]
