@@ -57,7 +57,7 @@ fn bounded_archive_filters_and_native_roundtrip() {
         };
         w.publish(
             Section::Society,
-            if i == 0 {
+            if i == 0 || i == 400 {
                 Importance::Headline
             } else {
                 Importance::Brief
@@ -75,8 +75,8 @@ fn bounded_archive_filters_and_native_roundtrip() {
         saved["world_telegraph"],
         reloaded.snapshot()["world_telegraph"]
     );
-    assert_eq!(w.telegraph.rows.len(), 400);
-    assert_eq!(w.telegraph.rows[1].dispatch_id, 7);
+    assert_eq!(w.telegraph.rows.len(), 60);
+    assert_eq!(w.telegraph.rows[0].dispatch_id, 346);
     assert_eq!(
         w.telegraph
             .query(DispatchQuery {
@@ -90,7 +90,7 @@ fn bounded_archive_filters_and_native_roundtrip() {
             .next()
             .unwrap()
             .dispatch_id,
-        1
+        401
     );
     assert!(w
         .telegraph

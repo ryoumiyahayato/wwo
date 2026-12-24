@@ -104,8 +104,12 @@ pub struct BilateralRelation {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 struct PortGrant {
+    #[serde(deserialize_with = "crate::formal_save::record_field::id")]
     host: String,
+    #[serde(deserialize_with = "crate::formal_save::record_field::bps")]
     import_cap_bp: u16,
+    // No signed factory concession is the only safe legacy default.
+    #[serde(default)]
     factories: bool,
 }
 

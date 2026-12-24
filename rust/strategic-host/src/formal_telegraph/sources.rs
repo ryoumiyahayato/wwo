@@ -1,4 +1,4 @@
-use super::{chinese, unique, Attribution, Importance::*, InitialWorld, Section, Section::*};
+use super::{NewsWindow, WorldTelegraph, chinese, unique, Attribution, Importance::*, InitialWorld, Section, Section::*};
 use crate::administrative::AdminId;
 use crate::formal_bootstrap::{
     dynamic_crises::{CrisisKind, Scope},
@@ -453,6 +453,11 @@ impl InitialWorld {
                 self.telegraph.reported_armistice_expirations.insert(row.source_id.clone());
             }
         }
+        // All old dispatch IDs have now been validated; collect expiration evidence
+        // before dropping display rows. The newest ID and all cursors survive.
+        let drop = self.telegraph.rows.len().saturating_sub(WorldTelegraph::CAPACITY);
+        self.telegraph.rows.drain(..drop);
+        self.telegraph.window = NewsWindow::Last60;
         self.report_armistice_expirations();
         self.deliver_telegraph(self.clock.snapshot().total_minutes);
         Ok(())

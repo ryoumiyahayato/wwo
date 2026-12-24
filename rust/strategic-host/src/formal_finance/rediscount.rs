@@ -8,9 +8,13 @@ const PENALTY_BP: u16 = 300;
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::formal_bootstrap::finance) struct Endorsement {
+    #[serde(deserialize_with = "crate::formal_save::record_field::id")]
     pub(super) issuer: String,
+    #[serde(deserialize_with = "crate::formal_save::record_field::principal")]
     pub(super) principal: i64,
+    #[serde(deserialize_with = "crate::formal_save::record_field::minute")]
     pub(super) minute: i64,
+    #[serde(deserialize_with = "crate::formal_save::record_field::bps")]
     annual_bp: u16,
 }
 

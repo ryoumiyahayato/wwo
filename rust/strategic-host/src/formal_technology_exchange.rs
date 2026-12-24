@@ -24,6 +24,7 @@ impl Trade {
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Workshop {
+    // A present workshop must identify an actual trade; the enum has no legacy default.
     trade: Trade,
     #[serde(default)] sample: bool,
     #[serde(default)] independent: bool,
@@ -36,7 +37,18 @@ pub(super) struct Workshop {
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct License { grantor: String, payer: String, payee: String, centimes: i64, at: i64 }
+struct License {
+    #[serde(deserialize_with = "crate::formal_save::record_field::id")]
+    grantor: String,
+    #[serde(deserialize_with = "crate::formal_save::record_field::id")]
+    payer: String,
+    #[serde(deserialize_with = "crate::formal_save::record_field::id")]
+    payee: String,
+    #[serde(deserialize_with = "crate::formal_save::record_field::principal")]
+    centimes: i64,
+    #[serde(deserialize_with = "crate::formal_save::record_field::minute")]
+    at: i64,
+}
 impl Workshop {
     fn new(trade: Trade) -> Self {
         Self { trade,sample:false,independent:false,school_supervised:false,demonstration:false,license:None,calibrated_exhibit:false,shift_days:0,verified:None }

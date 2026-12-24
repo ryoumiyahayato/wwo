@@ -707,6 +707,7 @@ impl WorldBootstrap {
         world.restore_negotiations(saved.negotiations, &saved.ledger)?;
         saved.resource_clues.validate(&world, minute)?;
         world.resource_clues = saved.resource_clues;
+        world.resource_clues.finish_post_restore();
         world.telegraph = saved.world_telegraph;
         world.restore_armistice_expiration_dispatches(compact_diplomacy)?;
         if let Some(archive) = saved.market_quotes {
