@@ -1453,17 +1453,17 @@ impl Host {
         let seconds=self.started.elapsed().as_secs_f32();
         let ui_start=crate::map_timing::timer();
         let mut windows=ui::floating::Stack::default();
-        let (mut meshes,mut hits)=if let Some(stage) = &self.selection_warmup {
-            (Vec::from(formal.loading_screen(self.menu_themes.aspect, seconds, stage.progress(&self.skin))), Vec::new())
+        let (mut meshes,mut hits,reference)=if let Some(stage) = &self.selection_warmup {
+            (Vec::from(formal.loading_screen(self.menu_themes.aspect, seconds, stage.progress(&self.skin))), Vec::new(), None)
         }else if flying {
-            (vec![(overlay::Mesh::default(), ui::Ink::Solid)], Vec::new())
+            (vec![(overlay::Mesh::default(), ui::Ink::Solid)], Vec::new(), None)
         }else if loading {
-            (Vec::from(lobby::cloud_cover(self.size,1.,lobby::CLOUD_HOLD)),Vec::new())
+            (Vec::from(lobby::cloud_cover(self.size,1.,lobby::CLOUD_HOLD)),Vec::new(),None)
         }else if self.in_lobby(){
             let (layers, hits) = formal.lobby(&self.world,self.state.lobby.as_ref(),self.lobby_page,self.lobby_country,self.lobby_request,&self.country_directory,self.prologue.as_ref(),
                 lobby::SelectionView { navigation: &self.opening_nav, camera: &self.camera, visuals: &self.visuals, world: &self.world },
                 &self.menu_themes);
-            (Vec::from(layers), hits)
+            (Vec::from(layers), hits, None)
         }else{ui::compose_frame(&self.world,&self.atlas,Ui{
             mode:self.mode,date:&date,camera:&self.camera,size:self.size,selected:self.selected,gameplay_visible:self.gameplay_visible(),admin:&admin,
             details:self.details,country:self.country,
@@ -1492,7 +1492,7 @@ impl Host {
             if let Some(area) = hover_admin {
                 let state = area.admin_id.and_then(|id| self.state.administration(id));
                 self.district_hover.draw(&formal, &self.world, area, state, hover_owner,
-                    scope_debug, &hits, &mut meshes);
+                    scope_debug, reference, &hits, &mut meshes);
             }
         }
         self.shown_markers=shown_markers;

@@ -940,7 +940,7 @@ impl Display<'_> {
         };
         Self::hit(hits,area,command);
     }
-    pub fn draw(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, clock:&mut Mesh, flags:&mut Mesh, instrument:&mut Mesh, hits:&mut Vec<Hit>){
+    pub fn draw(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, clock:&mut Mesh, flags:&mut Mesh, instrument:&mut Mesh, hits:&mut Vec<Hit>) -> Option<[f32; 4]> {
         let [w,h]=self.size.map(|v|v as f32);
         let radius=globe_radius(w);
         let cx=w*0.5;
@@ -948,7 +948,7 @@ impl Display<'_> {
         let observer=s.is_some_and(|s|s.observer);
         let visual=self.skin;
         self.draw_clock(art,clock,text,hits);
-        if self.hud.menu.modal(){self.menu(panels,text,hits);return;}
+        if self.hud.menu.modal(){self.menu(panels,text,hits);return None;}
         if s.is_some_and(|s| !s.observer) {
             self.player_flag(flags,hits);
         } else if let Some(slot)=self.flags {
@@ -1048,9 +1048,10 @@ impl Display<'_> {
             search[1]=h-height-54.;
         }
         self.map_search(panels,text,hits,search);
-        skin1900::panel(panels,[right-width-5.,h-height-10.,width+10.,height+6.]);
+        let reference = [right-width-5.,h-height-10.,width+10.,height+6.];
+        skin1900::panel(panels,reference);
         if self.population_debug {
-            hits.push(Hit {area: [right-width-5.,h-height-10.,width+10.,height+6.], action: Action::DeskSurface});
+            hits.push(Hit {area: reference, action: Action::DeskSurface});
         }
         let right_line=|label:&str|right-visual.width(label,0).min(width-16.)-9.;
         visual.text(text,version,0,[right_line(version),h-66.],width-16.,palette().ivory);
@@ -1111,6 +1112,8 @@ impl Display<'_> {
                 self.row(panels,text,hits,[w-280.,h-114.,87.,25.],"结束训练",Some(Action::Hud(Command::Training("end"))),false);
             }
         }
+        // Reserve the painted panel for hover placement without intercepting map input.
+        Some(reference)
     }
 
     pub(crate) fn draw_page(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, hits:&mut Vec<Hit>) {

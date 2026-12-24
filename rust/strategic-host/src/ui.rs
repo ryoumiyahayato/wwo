@@ -362,13 +362,13 @@ pub type Layers = [(Mesh,Ink);13];
 #[cfg(test)]
 pub fn compose(world:&World,atlas:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(Vec<(Mesh,Ink)>,Vec<Hit>) {
     let mut windows=floating::Stack::default();
-    let (mut layers,mut hits)=compose_frame(world,atlas,ui,markers,&mut windows);
+    let (mut layers,mut hits,_)=compose_frame(world,atlas,ui,markers,&mut windows);
     windows.publish(&mut floating::Layout::default(),&mut layers,&mut hits);
     (layers,hits)
 }
 
 pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>,
-    windows:&mut floating::Stack)->(Vec<(Mesh,Ink)>,Vec<Hit>) {
+    windows:&mut floating::Stack)->(Vec<(Mesh,Ink)>,Vec<Hit>,Option<[f32;4]>) {
     let [w,h]=ui.size.map(|x|x as f32);
     let mut map=Mesh::default();let mut labels_mesh=Mesh::default();
     let mut panels=Mesh::default();let text=Mesh::default();let mut flags=Mesh::default();
@@ -377,9 +377,9 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     let mut marker_type=Mesh::default();
     let mut hits=Vec::new();
     if ui.formal.hud.menu.modal() {
-        ui.formal.draw(&mut panels,&mut hud_art,&mut hud_type,&mut clock,&mut flags,&mut instrument,&mut hits);
+        let reference=ui.formal.draw(&mut panels,&mut hud_art,&mut hud_type,&mut clock,&mut flags,&mut instrument,&mut hits);
         return (vec![(map,Ink::Solid),(instrument,Ink::Instrument),(Mesh::default(),Ink::HistoryLight),
-            (marker_art,Ink::HudArt),(labels_mesh,Ink::CountryText),(marker_type,Ink::HudText),(panels,Ink::Solid),(text,Ink::Text),(flags,Ink::Flag),(ui.formal.clock_gears(),Ink::ClockGears),(hud_art,if ui.formal.hud.mechanical.hidden {Ink::HudArt}else{Ink::HudArtGlass}),(clock,Ink::Solid),(hud_type,Ink::HudText)],hits);
+            (marker_art,Ink::HudArt),(labels_mesh,Ink::CountryText),(marker_type,Ink::HudText),(panels,Ink::Solid),(text,Ink::Text),(flags,Ink::Flag),(ui.formal.clock_gears(),Ink::ClockGears),(hud_art,if ui.formal.hud.mechanical.hidden {Ink::HudArt}else{Ink::HudArtGlass}),(clock,Ink::Solid),(hud_type,Ink::HudText)],hits,reference);
     }
     let mut occupied=vec![[0.,0.,w,55.],[0.,h-51.,w,51.]];
     if ui.formal.session.is_some_and(|s| !s.observer) {
@@ -494,7 +494,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     }
     let history_light=ui.formal.history_light();
     let marker_end=hits.len();
-    crate::map_timing::timed("formal_hud",||ui.formal.draw(&mut panels,&mut hud_art,&mut hud_type,&mut clock,&mut flags,&mut instrument,&mut hits));
+    let reference=crate::map_timing::timed("formal_hud",||ui.formal.draw(&mut panels,&mut hud_art,&mut hud_type,&mut clock,&mut flags,&mut instrument,&mut hits));
     if ui.gameplay_visible {
         ui.formal.crisis_badge(ui.formal.hud.crisis_badge.get(),&mut panels,&mut hud_type,&mut hits);
     }
@@ -695,7 +695,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         ui.formal.draw_country(&mut surface,&mut art,&mut text,&mut flags,&mut hits);
         windows.capture(vec![(surface,Ink::Solid),(flags,Ink::Flag),(art,Ink::HudArt),(text,Ink::HudText)],&mut hits);
     }
-    (layers,hits)
+    (layers,hits,reference)
 }
 
 pub fn object_name<'a>(world:&'a World,skin:&'a crate::formal_ui::Skin,object:Object)->&'a str {

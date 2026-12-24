@@ -4,10 +4,10 @@ use crate::{
     formal_ui::Display,
     overlay::Mesh,
     skin1900,
-    ui::{Action, Hit, Ink},
+    ui::{floating::Kind, Action, Hit, Ink},
     world::{Admin, World},
 };
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::OnceLock};
 use wwo_map_lab::{display_names, formal_bootstrap::InitialWorld, formal_clock::MINUTES_PER_DAY};
 
 #[derive(Default)]
@@ -36,6 +36,7 @@ pub(super) struct Cache {
     reports: BTreeMap<String, Option<Reading>>,
     viewer: Option<(bool, String)>,
     minute: i64,
+    last_side: Option<[bool; 2]>,
 }
 
 impl Cache {
@@ -105,11 +106,14 @@ impl Cache {
     }
 
     pub(super) fn draw(&mut self, ui: &Display<'_>, map: &World, area: &Admin, state: Option<&AdminState>,
-        owner: Option<usize>, observer: bool, hits: &[Hit], layers: &mut Vec<(Mesh, Ink)>) {
-        let Some(rect) = position(ui, hits) else { return };
+        owner: Option<usize>, observer: bool, reference: Option<[f32; 4]>, hits: &[Hit], layers: &mut Vec<(Mesh, Ink)>) {
+        let Some(rect) = position(ui, reference, hits, &mut self.last_side) else { return };
         let skin = ui.skin;
         let missing = skin.choose("暂无资料", "Unavailable");
-        let region = skin.division_name(area);
+        let mut region = skin.division_name(area);
+        if !skin.english() && display_names::safe_label(region, false, "").is_empty() {
+            region = reference_name(&area.id).unwrap_or(region);
+        }
         let id = area.admin_id;
         let state = id.and_then(|id| ui.written_world?.administration().get(id)).or(state);
         let legal = state.and_then(|row| row.legal_polity_id.as_deref());
@@ -140,23 +144,25 @@ impl Cache {
         let market = state.and_then(|row| row.market_id.as_deref());
         let report = market.and_then(|key| self.reports.get(key)?.as_ref());
         let (item, note) = if let Some(reading) = report {
+            let scope = if Some(reading.source.as_str()) == market { skin.choose("所属市场", "Local market") }
+                else { skin.choose("主市场通报", "Main market report") };
             let item = if reading.gap > 0. {
                 let name = display_names::entity_or("commodities", &reading.good, &reading.name, skin.english());
                 let pct = reading.gap * 100.;
-                if pct < 0.01 { format!("{name}  <0.01%") } else { format!("{name}  {pct:.2}%") }
-            } else { skin.choose("无需求缺口", "No unmet demand").into() };
+                let rate = if pct < 0.01 { "<0.01%".to_owned() } else { format!("{pct:.2}%") };
+                if skin.english() { format!("{scope} · {name} shortfall {rate}") }
+                else { format!("{scope} · {name}缺口率 {rate}") }
+            } else { format!("{scope} · {}", skin.choose("无需求缺口", "No unmet demand")) };
             let age = (self.minute - reading.minute) / MINUTES_PER_DAY;
-            let scope = if Some(reading.source.as_str()) == market { skin.choose("所属市场", "Local market") }
-                else { skin.choose("主市场通报", "Main market report") };
-            let mut note = format!("{scope} · {}", skin.choose("未满足量 / 需求量", "Unmet / demand"));
+            let mut note = skin.choose("最高缺口率 · 未满足量 / 需求量", "Highest shortfall · unmet / demand").to_owned();
             if age > 0 {
                 note.push_str(&if skin.english() { format!(" · {age}d ago") } else { format!(" · {age} 日前") });
             }
             (item, note)
         } else {
-            let reason = if !observer && market.is_some() { skin.choose("尚无已送达行情", "No reports received") }
-                else { skin.choose("暂无市场行情", "No market report") };
-            (missing.to_owned(), reason.to_owned())
+            let reason = if market.is_none() { skin.choose("暂无所属市场资料", "Market unavailable") }
+                else { skin.choose("暂无有效需求记录", "No reported positive demand") };
+            (format!("{} · {missing}", skin.choose("市场行情", "Market report")), reason.to_owned())
         };
         let note = if ui.written_world.is_none() {
             format!("{} · {note}", skin.choose("更新中", "Refreshing"))
@@ -165,13 +171,13 @@ impl Cache {
             (skin.choose("所属国", "Country"), country),
             (skin.choose("常住人口", "Residents"), residents.as_str()),
             (skin.choose("日结工厂", "Factories"), plants.as_str()),
-            (skin.choose("最紧缺", "Top shortage"), item.as_str()),
         ];
         let [x, y, w, h] = rect;
         let theme = skin1900::palette();
         let (mut fill, mut text) = (Mesh::default(), Mesh::default());
         skin1900::panel(&mut fill, rect);
         skin1900::rule(&mut fill, x + 12., y + 34., w - 24.);
+        skin1900::rule(&mut fill, x + 12., y + 112., w - 24.);
         let mut line = |value: &str, left: f32, top: f32, width: f32, ink| {
             let scale = ((width - 1.) / skin.width(value, 0).max(1.)).min(1.);
             skin.text_scaled(&mut text, value, 0, [left, top + 8. * (1. - scale), width], ink, scale, false);
@@ -181,11 +187,32 @@ impl Cache {
         for (index, (label, value)) in labels.into_iter().enumerate() {
             let top = y + 41. + index as f32 * 24.;
             line(label, x + 12., top, tag - 6., theme.muted);
-            line(value, x + 12. + tag, top, w - 24. - tag, if index == 3 { theme.gold } else { theme.ivory });
+            line(value, x + 12. + tag, top, w - 24. - tag, theme.ivory);
         }
+        line(&item, x + 12., y + 119., w - 24., theme.gold);
         line(&note, x + 12., y + h - 27., w - 24., theme.muted);
         layers.extend([(fill, Ink::Solid), (text, Ink::HudText)]);
     }
+}
+
+// Modern reference districts can be split by the historical political boundaries.
+// Only retain the source IDs and Chinese labels. Serde skips the geometry.
+fn reference_name(id: &str) -> Option<&'static str> {
+    let source = id.strip_prefix("modern_admin1_fallback:")?.split(':').next()?;
+    #[derive(serde::Deserialize)]
+    struct Region { id: Option<String>, name_zh: Option<String> }
+    #[derive(serde::Deserialize)]
+    struct Catalogue { regions: Vec<Region> }
+    static NAMES: OnceLock<BTreeMap<String, String>> = OnceLock::new();
+    let names = NAMES.get_or_init(|| {
+        let Ok(catalogue) = serde_json::from_str::<Catalogue>(include_str!("../../../../data/world_map/world_admin1.json"))
+            else { return BTreeMap::new() };
+        catalogue.regions.into_iter().filter_map(|row| {
+            let name = row.name_zh?;
+            (!display_names::safe_label(&name, false, "").is_empty()).then_some((row.id?, name))
+        }).collect()
+    });
+    names.get(source).map(String::as_str)
 }
 
 fn shortage(world: &InitialWorld, id: AdminId, market: &str, observer: bool) -> Option<Reading> {
@@ -201,8 +228,9 @@ fn shortage(world: &InitialWorld, id: AdminId, market: &str, observer: bool) -> 
             let Some((source, q)) = world.administrative_market_report(id, good) else { continue };
             (source, q.observed_minute, q.demand_units_per_day, q.unmet_units_per_day)
         };
-        if demand <= 0. { continue; }
+        if !demand.is_finite() || demand <= 0. || !unmet.is_finite() || unmet < 0. { continue; }
         let gap = unmet / demand;
+        if !gap.is_finite() { continue; }
         if best.as_ref().is_none_or(|old| gap > old.gap) {
             let name = world.macro_economy().commodity_info(good).map_or(good.as_str(), |g| g.0);
             best = Some(Reading { minute, source: source.into(), good: good.clone(), name: name.into(), gap });
@@ -221,27 +249,56 @@ fn grouped(n: u64) -> String {
     out
 }
 
-fn position(ui: &Display<'_>, hits: &[Hit]) -> Option<[f32; 4]> {
+fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, hits: &[Hit], last_side: &mut Option<[bool; 2]>)
+    -> Option<[f32; 4]>
+{
     let [width, height] = ui.size.map(|n| n as f32);
     let [px, py] = ui.cursor.map(|n| n as f32);
     let w = (width - 16.).min(if ui.skin.english() { 370. } else { 324. });
-    let h = 165.;
+    let h = 171.;
     if w < 222. || height < h + 16. { return None; }
+    // Use only window bounds, never their child controls or map markers.
+    let windows = hits.iter().filter_map(|hit| match hit.action {
+        Action::Floating(kind) => Some((hit.area, kind == Kind::Country)),
+        _ => None,
+    });
+    let obstacles: Vec<_> = reference.into_iter().map(|r| (r, true)).chain(windows).collect();
+    let right = width - w - 8.;
+    let bottom = height - h - 8.;
+    let mut xs = vec![px + 18., px - w - 18., px - w * 0.5, 8., right];
+    let mut ys = vec![py + 17., py - h - 17., py - h * 0.5, 8., bottom];
+    for &([x, y, width, height], _) in &obstacles {
+        xs.extend([x - w, x + width]);
+        ys.extend([y - h, y + height]);
+    }
     let mut best = None;
-    let mut score = f32::INFINITY;
-    for left in [px + 18., px - w - 18., px - w * 0.5] {
-        for top in [py + 17., py - h - 17., py - h * 0.5] {
-            let x = left.clamp(8., width - w - 8.);
-            let y = top.clamp(8., height - h - 8.);
-            if x <= px && px <= x+w && y <= py && py <= y+h { continue; }
-            let overlap: f32 = hits.iter().filter(|hit| matches!(hit.action, Action::Floating(_)))
-                .map(|hit| {
-                    let [a,b,c,d] = hit.area;
-                    ((a+c).min(x+w) - a.max(x)).max(0.) * ((b+d).min(y+h) - b.max(y)).max(0.)
-                }).sum();
-            if overlap < score { score = overlap; best = Some([x, y, w, h]); }
-            if overlap == 0. { return best; }
+    let mut best_score = (true, f32::INFINITY, f32::INFINITY, f32::INFINITY);
+    for left in xs {
+        let x = left.clamp(8., right);
+        for &top in &ys {
+            let y = top.clamp(8., bottom);
+            let overlap = |[a,b,c,d]: [f32;4]| {
+                ((a+c).min(x+w) - a.max(x)).max(0.) * ((b+d).min(y+h) - b.max(y)).max(0.)
+            };
+            let covers_cursor = x <= px && px <= x+w && y <= py && py <= y+h;
+            let mut priority = overlap([px - 18., py - 17., 36., 34.]);
+            let mut other = 0.;
+            for &(area, important) in &obstacles {
+                if important { priority += overlap(area); } else { other += overlap(area); }
+            }
+            // Prefer a nearby corner. Retain its direction across small pointer movements.
+            let side = [x + w * 0.5 < px, y + h * 0.5 < py];
+            let dx = if side[0] { x + w + 18. - px } else { x - 18. - px };
+            let dy = if side[1] { y + h + 17. - py } else { y - 17. - py };
+            let switch = if last_side.is_some_and(|old| old != side) { 24. } else { 0. };
+            let score = (covers_cursor, priority, other, dx.abs() + dy.abs() + switch);
+            if score < best_score {
+                best_score = score;
+                best = Some(([x, y, w, h], side));
+            }
         }
     }
-    best
+    let (rect, side) = best?;
+    *last_side = Some(side);
+    Some(rect)
 }
