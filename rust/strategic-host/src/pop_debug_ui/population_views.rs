@@ -60,14 +60,34 @@ fn category_button([x,y,w,_]: [f32;4], i: usize) -> [f32;4] {
     section_rect(x,y+32.,w,i,CATEGORIES.len())
 }
 
-fn sort_buttons([x,y,w,_]: [f32;4], details: bool) -> [[f32;4];2] {
-    let w = if details { w - SCROLL_GUTTER } else { w };
+// Item, per-person basket, total basket, checkout demand, consumption, fulfillment.
+fn need_columns([x,y,w,_]: [f32;4], details: bool) -> [[f32;4];6] {
+    let w = w - SCROLL_GUTTER;
     let column = |left: f32, span: f32| [x+w*left,y+NEED_HEADER,w*span-2.,ROW_H-1.];
     if details {
-        [3,5].map(|i| column(DETAIL_WIDTHS[..i].iter().sum(),DETAIL_WIDTHS[i]))
+        std::array::from_fn(|i| column(DETAIL_WIDTHS[..i].iter().sum(),DETAIL_WIDTHS[i]))
     } else {
-        [column(0.38,0.18),column(0.56,0.44)]
+        [column(0.,0.20),[0.;4],[0.;4],column(0.38,0.18),column(0.20,0.18),column(0.56,0.44)]
     }
+}
+
+fn need_number(ui: &mut Surface<'_>, value: &str, [x,_,w,_]: [f32;4], y: f32, color: Color) {
+    let width = w - 8.;
+    let scale = ((width - 1.) / ui.skin.width(value,0).max(1.)).clamp(0.,1.);
+    ui.skin.text_scaled(ui.text,value,0,[x+w-3.,y+8.*(1.-scale),width],color,scale,true);
+}
+
+fn need_tooltip(ui: &mut Surface<'_>, [x,y,w,h]: [f32;4], row: f32, step: f32,
+    point: [f64;2], lines: &[String]) {
+    // Anchor to the row edge so moving the pointer within a row cannot flip the hint vertically.
+    let above = row-y;
+    let below = y+h-row-step;
+    let readable = lines.len() as f32*17. + 10.;
+    // On a short panel, keep at least a readable line height on the side away from the cursor.
+    let height = (above.max(below)-3.).max(readable).min(h+NEED_HEADER+ROW_H);
+    let top = if above >= below { y.min(y+h-height) } else { y+h-height };
+    let edge = if above >= below { top+height } else { top };
+    tooltip(ui,[x,top,w,height],[point[0],f64::from(edge)],lines);
 }
 
 fn chart_rows(panel: &Panel, ui: &mut Surface<'_>, area: [f32;4], count: usize) -> (usize,usize,f32) {
@@ -216,7 +236,7 @@ impl Panel {
     pub(super) fn click_needs(&mut self, area: [f32;4], point: [f64;2]) {
         if area[3] < 28. { return; }
         let [back, next] = class_arrows(area);
-        let [demand, rate] = sort_buttons(area, self.details_open);
+        let [_,_,_,demand,_,rate] = need_columns(area, self.details_open);
         let count = self.needs.classes.len() + 1;
         if count > 1 && inside(back, point) {
             self.class = (self.class + count - 1) % count;
@@ -264,8 +284,19 @@ impl Panel {
             None => self.needs.rows.as_slice(),
             Some(g) => self.needs.by_class.get(&g.name).map_or(&[][..], Vec::as_slice),
         };
-        let mut rows: Vec<_> = source.iter()
-            .filter(|row| self.need_category == NeedCategory::All || row.category == self.need_category).collect();
+        let mut common_unit = None;
+        let mut rows = Vec::new();
+        for row in source {
+            if self.need_category != NeedCategory::All && row.category != self.need_category { continue; }
+            if row.checkout.is_some() {
+                let unit = row.unit.as_str();
+                common_unit = Some(match common_unit {
+                    Some(previous) if previous != unit => "",
+                    _ => unit,
+                });
+            }
+            rows.push(row);
+        }
         if self.need_order != NeedOrder::Basket {
             rows.sort_by(|a,b| self.need_order.compare(a,b));
         }
@@ -280,23 +311,38 @@ impl Panel {
         }
         if h < NEED_HEADER + ROW_H { return; }
         let top = y + NEED_HEADER;
+        let [item,per,total,demand,used,rate] = need_columns(area,self.details_open);
+        let unit = common_unit.filter(|u| !u.is_empty());
+        let header_unit = match unit {
+            Some("吨") => ui.word(("吨/日","t/d")).to_owned(),
+            Some(other) => format!("{other}{}",ui.word(("/日","/d"))),
+            None => ui.word(("单位/日","unit/d")).to_owned(),
+        };
+        let number_width = demand[2]-9.-if unit.is_some() { 0. } else { skin.width(" 吨",0) };
+        let decimals = [("888,888.888",3),("888,888.88",2),("888,888.8",1)]
+            .into_iter().find(|(s,_)| skin.width(s,0) <= number_width).map_or(0,|(_,d)| d);
+        ui.fill.rect(x,top,w-SCROLL_GUTTER,ROW_H-1.,theme.raised);
+        ui.market_note(ui.word(("商品或服务","Item")),[x+5.,top+3.,item[2]-8.,20.],theme.muted);
         if self.details_open {
-            let headers = [("商品或服务","Item"),("人均需求","Per person"),("总需求","Total need"),
-                ("",""),("实际消费","Consumed"),("","")].map(|label| ui.word(label).to_owned());
-            ui.row(&headers,&DETAIL_WIDTHS,[x,top,w-SCROLL_GUTTER,ROW_H],true);
-        } else {
-            ui.market_note(ui.word(("品项","Item")),[x+6.,top+3.,w*0.19-6.,20.],theme.muted);
-            ui.market_note(ui.word(("实际消费","Daily use")),[x+w*0.20,top+3.,w*0.17,20.],theme.muted);
+            let per_title = ui.word(("人均需求","Per person"));
+            let total_title = ui.word(("总需求","Total need"));
+            need_number(ui,per_title,per,top+3.,theme.muted);
+            need_number(ui,total_title,total,top+3.,theme.muted);
         }
-        let [demand, rate] = sort_buttons(area, self.details_open);
+        let used_title = format!("{} ({header_unit})",ui.word(("实际消费","Used")));
+        need_number(ui,&used_title,used,top+3.,theme.muted);
         let by_demand = self.need_order == NeedOrder::Demand;
-        ui.button(if by_demand { ("日结需求 ↓","Demand ↓") } else { ("日结需求","Daily demand") },demand,by_demand);
+        let demand_title = format!("{} ({header_unit}){}",ui.word(("日结需求","Demand")),if by_demand { " ↓" } else { "" });
         let rate_label = match self.need_order {
             NeedOrder::LeastMet => ("满足率 ↑","Fulfilled ↑"),
             NeedOrder::MostMet => ("满足率 ↓","Fulfilled ↓"),
             _ => ("满足率","Fulfilled"),
         };
-        ui.button(rate_label,rate,matches!(self.need_order,NeedOrder::LeastMet | NeedOrder::MostMet));
+        let by_rate = matches!(self.need_order,NeedOrder::LeastMet | NeedOrder::MostMet);
+        for (rect,label,active) in [(demand,demand_title.as_str(),by_demand),(rate,ui.word(rate_label),by_rate)] {
+            crate::skin1900::button(ui.fill,rect,active,true);
+            need_number(ui,label,rect,top+3.,if active { theme.gold } else { theme.ivory });
+        }
         let body_h = h - NEED_HEADER - ROW_H;
         if body_h < ROW_H { return; }
         if rows.is_empty() {
@@ -315,26 +361,29 @@ impl Panel {
             let ty = yy+(step-19.)*0.5;
             let short = need.gap().is_some_and(|v| v > 0.);
             let ink = if short { ALERT } else { theme.ivory };
+            let consumption = need.daily(skin,true,decimals,unit.is_none());
+            let demand_text = need.daily(skin,false,decimals,unit.is_none());
             if self.details_open {
                 let per = (need.eligible > 0).then(|| need.quantity / need.eligible as f64);
-                let cells = [need.title(skin).into(),quantity(per,&need.unit,need.period,true,skin),
-                    quantity(Some(need.quantity),&need.unit,need.period,false,skin),
-                    need.daily(skin,false),need.daily(skin,true),need.rate()];
+                let cells = [need.title(skin).into(),quantity(per,&need.unit,need.period,true,skin,3),
+                    quantity(Some(need.quantity),&need.unit,need.period,false,skin,decimals),
+                    demand_text,consumption,need.rate()];
                 ui.row(&cells,&DETAIL_WIDTHS,[x,yy,w-SCROLL_GUTTER,step],false);
             } else {
-                ui.market_note(need.title(skin),[x+6.,ty,w*0.19-6.,19.],ink);
-                ui.market_note(&need.daily(skin,true),[x+w*0.20,ty,w*0.17,19.],theme.ivory);
-                ui.market_note(&need.daily(skin,false),[x+w*0.38,ty,w*0.17,19.],theme.ivory);
-                if let Some(bp) = need.checkout.and_then(|c| c.fulfillment_bp) {
-                    let span = w*0.29;
-                    let good = span*f32::from(bp)/10_000.;
-                    let left = x+w*0.56;
+                ui.market_note(need.title(skin),[x+5.,ty,item[2]-8.,19.],ink);
+                need_number(ui,&consumption,used,ty,theme.ivory);
+                need_number(ui,&demand_text,demand,ty,theme.ivory);
+                if let Some(c) = need.checkout.filter(|c| c.fulfillment_bp.is_some() && c.daily_demand > 0.) {
+                    let span = rate[2]*0.65;
+                    let good = span*(c.actual_consumption/c.daily_demand).clamp(0.,1.) as f32;
+                    let left = rate[0]+3.;
                     if good > 0. { ui.fill.rect(left,yy+7.,good,step-14.,TEAL); }
                     if span > good { ui.fill.rect(left+good,yy+7.,span-good,step-14.,ALERT); }
-                    ui.market_note(&need.rate(),[x+w*0.86,ty,w*0.14-10.,19.],ink);
+                    need_number(ui,&need.rate(),[left+span,0.,rate[2]-span-3.,0.],ty,theme.ivory);
                 } else {
-                    let basket = quantity(Some(need.quantity),&need.unit,need.period,false,skin);
-                    ui.market_note(&format!("{}  {basket}",ui.word(("需求","Need"))),[x+w*0.56,ty,w*0.44-10.,19.],theme.muted);
+                    let basket = quantity(Some(need.quantity),&need.unit,need.period,false,skin,decimals);
+                    ui.market_note(&format!("{}  {basket}",ui.word(("需求","Need"))),[rate[0],ty,rate[2]-28.,19.],theme.muted);
+                    need_number(ui,"—",rate,ty,theme.muted);
                 }
             }
             if short {
@@ -345,10 +394,10 @@ impl Panel {
             }
             if let Some(point) = self.chart_cursor.filter(|&p| inside([x,yy,w-SCROLL_GUTTER,step],p)) {
                 ui.fill.rect(x,yy+step-2.,w-SCROLL_GUTTER,1.,theme.gold);
-                hint = Some((point,need.summary(ui,self.needs.quote_minute,self.needs.checkout_hour)));
+                hint = Some((point,yy,need.summary(ui,self.needs.quote_minute,self.needs.checkout_hour)));
             }
         }
-        if let Some((point,lines)) = hint { tooltip(ui,area,point,&lines); }
+        if let Some((point,yy,lines)) = hint { need_tooltip(ui,body,yy,step,point,&lines); }
     }
 
     pub(super) fn draw_changes(&self, ui: &mut Surface<'_>, area @ [x,y,w,_]: [f32;4]) {
@@ -381,6 +430,44 @@ impl Panel {
     }
 }
 
+fn need_amount(value: f64, decimals: usize, trim: bool) -> String {
+    if !value.is_finite() { return "—".into(); }
+    let step = [1.,0.1,0.01,0.001][decimals];
+    if value > 0. && value < step { return format!("<{step}"); }
+    let raw = format!("{:.decimals$}",value.abs());
+    let (whole,fraction) = raw.split_once('.').unwrap_or((&raw,""));
+    let fraction = if trim { fraction.trim_end_matches('0') } else { fraction };
+    let mut text = grouped_digits(whole);
+    if value < 0. { text.insert(0,'-'); }
+    if !fraction.is_empty() { text.push('.'); text.push_str(fraction); }
+    text
+}
+
+fn quantity(value: Option<f64>, unit: &str, period: NeedPeriod, per_person: bool, skin: &Skin, decimals: usize) -> String {
+    let Some(mut value) = value else { return "—".into(); };
+    let unit = match (unit, per_person) {
+        ("吨", true) => { value *= 1_000_000.; "g" }
+        ("吨", false) => skin.choose("吨", "t"),
+        ("千件", true) => { value *= 1_000.; skin.choose("件", "items") }
+        ("百件", true) => { value *= 100.; skin.choose("件", "items") }
+        ("百套", true) => { value *= 100.; skin.choose("套", "sets") }
+        ("百匹", true) => { value *= 100.; skin.choose("匹", "bolts") }
+        ("百箱", true) => { value *= 100.; skin.choose("箱", "cases") }
+        ("百万支", true) => { value *= 1_000_000.; skin.choose("支", "pieces") }
+        ("兆瓦时", true) => { value *= 1_000.; "kWh" }
+        ("dwellings", _) => skin.choose("户", "homes"),
+        ("visits" | "trips", _) => skin.choose("次", "trips"),
+        ("places", _) => skin.choose("位", "seats"),
+        _ => unit,
+    };
+    let suffix = match period {
+        NeedPeriod::Day => skin.choose("/日", "/d"),
+        NeedPeriod::Year => skin.choose("/年", "/yr"),
+        NeedPeriod::Occupancy => "",
+    };
+    format!("{} {unit}{suffix}", need_amount(value,decimals,true))
+}
+
 impl Need {
     fn gap(&self) -> Option<f64> {
         self.checkout.map(|c| (c.daily_demand - c.actual_consumption).max(0.))
@@ -400,13 +487,13 @@ impl Need {
             if let Some(hour) = checkout_hour {
                 lines.push(format!("{}  {}",ui.word(("居民日结","Household checkout")),sample_time(hour*MINUTES_PER_HOUR)));
             }
-            lines.push(format!("{}  {} {}",ui.word(("日结需求","Daily demand")),c.daily_demand,self.unit));
-            lines.push(format!("{}  {} {}",ui.word(("实际消费","Consumed")),c.actual_consumption,self.unit));
-            lines.push(format!("{}  {gap} {}   ·   {}  {}",ui.word(("日结缺口","Unmet daily demand")),self.unit,
+            lines.push(format!("{}  {} {}",ui.word(("日结需求","Daily demand")),need_amount(c.daily_demand,3,true),self.unit));
+            lines.push(format!("{}  {} {}",ui.word(("实际消费","Consumed")),need_amount(c.actual_consumption,3,true),self.unit));
+            lines.push(format!("{}  {} {}   ·   {}  {}",ui.word(("日结缺口","Unmet daily demand")),need_amount(gap,3,true),self.unit,
                 ui.word(("满足率","Fulfilled")),self.rate()));
         } else {
             lines.push(format!("{}  {}",ui.word(("需求","Need")),
-                quantity(Some(self.quantity),&self.unit,self.period,false,ui.skin)));
+                quantity(Some(self.quantity),&self.unit,self.period,false,ui.skin,3)));
             lines.push(ui.word(("缺口  ·  暂无可归属的日结记录","Shortfall  ·  No attributable checkout")).into());
         }
         lines
@@ -416,13 +503,21 @@ impl Need {
         self.service.map_or(self.label.as_str(), |(zh,en)| skin.choose(zh,en))
     }
 
-    fn daily(&self, skin: &Skin, used: bool) -> String {
-        let value = self.checkout.map(|row| if used { row.actual_consumption } else { row.daily_demand });
-        quantity(value,&self.unit,NeedPeriod::Day,false,skin)
+    fn daily(&self, skin: &Skin, used: bool, decimals: usize, show_unit: bool) -> String {
+        let Some(row) = self.checkout else { return "—".into(); };
+        let value = if used { row.actual_consumption } else { row.daily_demand };
+        let amount = need_amount(value,decimals,false);
+        if !show_unit { return amount; }
+        let unit = if self.unit == "吨" { skin.choose("吨","t") } else { &self.unit };
+        format!("{amount} {unit}")
     }
 
     fn rate(&self) -> String {
-        self.checkout.and_then(|c| c.fulfillment_bp)
-            .map_or_else(|| "—".into(),|bp| format!("{:.2}%",f64::from(bp)/100.))
+        let Some(c) = self.checkout else { return "—".into(); };
+        match c.fulfillment_bp {
+            Some(_) if c.actual_consumption > 0. && c.actual_consumption < c.daily_demand / 10_000. => "<0.01%".into(),
+            Some(bp) => format!("{:.2}%",f64::from(bp)/100.),
+            None => "—".into(),
+        }
     }
 }

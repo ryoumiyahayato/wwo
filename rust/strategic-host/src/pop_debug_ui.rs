@@ -2002,32 +2002,6 @@ fn share(count: u64, total: u64) -> String {
     if total == 0 { "—".into() } else { format!("{:.1}%", count as f64 / total as f64 * 100.) }
 }
 
-fn quantity(value: Option<f64>, unit: &str, period: NeedPeriod, per_person: bool, skin: &Skin) -> String {
-    let Some(mut value) = value else { return "—".into(); };
-    let unit = match (unit, per_person, value.abs()) {
-        ("吨", true, _) if value >= 0.001 => { value *= 1_000.; "kg" }
-        ("吨", true, _) => { value *= 1_000_000.; "g" }
-        ("吨", false, _) => "t",
-        ("千件", true, _) => { value *= 1_000.; skin.choose("件", "items") }
-        ("百件", true, _) => { value *= 100.; skin.choose("件", "items") }
-        ("百套", true, _) => { value *= 100.; skin.choose("套", "sets") }
-        ("百匹", true, _) => { value *= 100.; skin.choose("匹", "bolts") }
-        ("百箱", true, _) => { value *= 100.; skin.choose("箱", "cases") }
-        ("百万支", true, _) => { value *= 1_000_000.; skin.choose("支", "pieces") }
-        ("兆瓦时", true, _) => { value *= 1_000.; "kWh" }
-        ("dwellings", _, _) => skin.choose("户", "homes"),
-        ("visits" | "trips", _, _) => skin.choose("次", "trips"),
-        ("places", _, _) => skin.choose("位", "seats"),
-        _ => unit,
-    };
-    let suffix = match period {
-        NeedPeriod::Day => skin.choose("/日", "/d"),
-        NeedPeriod::Year => skin.choose("/年", "/yr"),
-        NeedPeriod::Occupancy => "",
-    };
-    format!("{} {unit}{suffix}", magnitude(value, skin))
-}
-
 fn magnitude(value: f64, skin: &Skin) -> String {
     if value == 0. { "0".into() }
         else if value >= 1_000_000_000. { skin.choose(
