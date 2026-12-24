@@ -108,7 +108,11 @@ pub fn renewable_limits(id: u16, lon_milli: i32, lat_milli: i32, areas_centi: [u
         if lat < 16000 { grant("cocoa", crops, 40); grant("natural_rubber", forest, 4); }
     }
     grant("timber", forest, 220);
-    grant("livestock", pasture, 16);
+    // Shared dairy/beef land ceiling in milli herd-lots per km² per day.
+    // The opening basket needs 504161/6 dairy lots plus 112631/12 beef
+    // lots daily. Across 3.425M km², 30 leaves ~10% joint headroom.
+    // A worked lot still costs the full local shift; this grants no stock.
+    grant("livestock", pasture, 30);
     grant("wool", pasture, 45);
     grant("fish", coast, 3000);
     if lat < 45000 { grant("salt", coast, 3000); }
