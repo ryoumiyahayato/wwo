@@ -333,8 +333,8 @@ impl Population {
             return Err(invalid("invalid migration social distribution"));
         }
         self.history.mobile_social = snapshot.mobile_social;
-        if snapshot.development.iter().any(|(pool, row)| !self.pools.contains_key(pool)
-            || !row.valid(minute / MINUTES_PER_DAY))
+        if snapshot.development.iter().any(|(pool, row)| self.resident_pool(pool)
+            .is_none_or(|people| !row.valid(minute / MINUTES_PER_DAY, people)))
         {
             return Err(invalid("invalid live population development snapshot"));
         }
@@ -640,6 +640,7 @@ impl Population {
         self.change_total_inner(source, members, false, !anonymous);
         if self.pools[source] == 0 { self.history.mobile_social.remove(source); }
         self.change_total(destination, members, true);
+        self.reset_school_departures(destination);
     }
 
     fn add_population(&mut self, unit: &str, members: u64) -> io::Result<()> {
@@ -648,6 +649,7 @@ impl Population {
         }
         if !self.pools.contains_key(unit) { return Err(invalid("unknown population unit")); }
         self.change_total(unit, members, true);
+        self.reset_school_departures(unit);
         self.global_total += members;
         Ok(())
     }
