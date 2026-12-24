@@ -205,6 +205,8 @@ impl InitialWorld {
                     let b=self.finance.currency.as_mut().unwrap();
                     b.issuers.get_mut(&from).unwrap().reserves.gold-=amount;
                     b.specie_shipping.invoice(&to,&from,amount)?;
+                    // The next bilateral shipment must price only the gold still in reserve.
+                    quotes.remove(&from);
                 }
             }
         }
