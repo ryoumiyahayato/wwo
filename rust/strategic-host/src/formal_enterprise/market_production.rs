@@ -402,7 +402,7 @@ impl MacroEconomy {
     // the extent that its other ingredients and funded sales cover the lot.
     // Add no new demand: the bulk matcher checks the actual order book again.
     pub(crate) fn price_workshop_shortages(&mut self) {
-        use crate::formal_population::workforce::production_recipes;
+        use crate::formal_population::workforce::opening_recipes;
         for (center, node) in &self.local {
             if node.input_orders.is_empty() { continue; }
             let mut cash = node.producer_cash - self.industrial_payroll.get(center).copied().unwrap_or_default();
@@ -411,7 +411,7 @@ impl MacroEconomy {
                 let taken = node.material_turnover.get(id).copied().unwrap_or_default();
                 (requested - taken).max(0.)
             };
-            for recipe in production_recipes().iter().filter(|r| !r.inputs.is_empty()) {
+            for recipe in opening_recipes().iter().filter(|r| !r.inputs.is_empty()) {
                 if cash <= 0. { break; }
                 // A joint process can replenish any deficient product.
                 // Count receipts only for the part of each output already
