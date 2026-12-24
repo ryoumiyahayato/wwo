@@ -7,6 +7,9 @@ use std::{collections::BTreeMap, io};
 
 #[path = "rediscount.rs"]
 mod window;
+#[path = "clearing_archive.rs"]
+mod finality;
+pub(super) use finality::ClearingArchive;
 use window::Endorsement;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,7 +106,7 @@ impl InitialWorld {
         self.apply_private_finance_order(order)
     }
     pub(in crate::formal_bootstrap) fn has_institution_clearing(&self, id: &str) -> bool {
-        self.finance.private_credit.clearings.contains_key(id)
+        self.finance.private_credit.clearings.contains_key(id) || self.finance.private_credit.clearing_archive.spent(id)
     }
 
     pub fn institution_reserves(&self, id: &str) -> Option<ReservePosition> {
@@ -115,7 +118,7 @@ impl InitialWorld {
             held:cash.reserved,required:bank.reserve_commitment(),available:cash.available})
     }
     pub(in crate::formal_bootstrap) fn institution_order(&self,id:&str,bank:&str) -> io::Result<String> {
-        if self.finance.private_credit.clearings.contains_key(id) {return Err(invalid("duplicate clearing order"));}
+        if self.has_institution_clearing(id) {return Err(invalid("duplicate clearing order"));}
         let b=self.finance.private_credit.banks.get(bank).ok_or_else(||invalid("unknown institution"))?;
         if b.status!=BankStatus::Operating || b.capital()<=0 || self.crisis_bank_restricted(bank) {
             return Err(invalid("institution unavailable for new business"));
@@ -193,7 +196,9 @@ impl InitialWorld {
     fn post_institution(&mut self,id:&str,bank:&str,c:Contract,rows:Vec<Cashflow>)->io::Result<()> {
         let book=&mut self.finance.private_credit;
         for r in rows {book.flows.insert(r.id.clone(),r);}
+        if let Some(minute)=c.final_minute() { book.closed_clearing.insert((minute,id.into())); }
         book.clearings.insert(id.into(),c);
+        book.trim_clearing_history()?;
         book.update_reserve(&mut self.ledger,bank)
     }
     pub(super) fn settle_time_drafts(&mut self,day:i64)->io::Result<()> {
@@ -247,7 +252,8 @@ impl InitialWorld {
     pub(super) fn validate_institution_clearing(&self)->io::Result<()> {
         let book=&self.finance.private_credit;
         let mut count=0;
-        let mut accrued = BTreeMap::<&str,i128>::new();
+        let mut accrued = BTreeMap::<String,i128>::new();
+        book.clearing_archive.validate(self,&mut accrued)?;
         let units = self.rediscount_mandates();
         let mut holds=BTreeMap::new();
         for (id,c) in &book.clearings {
@@ -255,7 +261,7 @@ impl InitialWorld {
             if let Contract::Draft{endorsement:Some(w),opened,term,..}=c {
                 let eligible = self.organization(c.bank()).and_then(|org| units.get(&org.unit));
                 if eligible != Some(&w.issuer) { return Err(invalid("unknown domestic rediscount authority")); }
-                *accrued.entry(c.bank()).or_default() += i128::from(w.fee(opened/MINUTES_PER_DAY+i64::from(*term))?);
+                *accrued.entry(c.bank().into()).or_default() += i128::from(w.fee(opened/MINUTES_PER_DAY+i64::from(*term))?);
             }
             for row in c.flows(id,&b.account)? {
                 if book.flows.get(&row.id)!=Some(&row){return Err(invalid("clearing receipt differs from terms"));}
@@ -270,7 +276,7 @@ impl InitialWorld {
         }
         if book.banks.iter().any(|(id,b)| !(0..=MAX_AMOUNT).contains(&b.rediscount_charges)
             || accrued.get(id.as_str()).copied().unwrap_or(0) != i128::from(b.rediscount_charges))
-            || count!=book.flows.keys().filter(|k|k.starts_with("private_credit:institution:")).count()
+            || count!=book.flows.values().filter(|r| r.institution_receipt() && !book.clearing_archive.spent(&r.reference)).count()
             || holds!=self.ledger.covered_draft_holds().map(|(id,a,n)|(id.into(),(a,n))).collect() {
             return Err(invalid("unmatched clearing receipt or acceptance cover"));
         }

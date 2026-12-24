@@ -13,6 +13,28 @@ use serde_json::{json, Value};
 use std::{collections::{BTreeMap, BTreeSet}, fs, io::{self, BufRead, BufReader, Read, Write}, path::Path, time::{SystemTime, UNIX_EPOCH}};
 use wwo_character_core::SocialFacts;
 
+// Absent optional records are valid legacy saves. Within a present record these
+// fields are assertions of fact: do not synthesize identities, principal or dates.
+pub(crate) mod record_field {
+    use serde::{de::Error, Deserialize, Deserializer};
+    pub(crate) fn id<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+        let v = String::deserialize(d)?;
+        if v.trim().is_empty() { Err(D::Error::custom("empty record identity")) } else { Ok(v) }
+    }
+    pub(crate) fn principal<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
+        let v = i64::deserialize(d)?;
+        if (1..=crate::formal_ledger::MAX_AMOUNT).contains(&v) { Ok(v) } else { Err(D::Error::custom("invalid record principal")) }
+    }
+    pub(crate) fn minute<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
+        let v = i64::deserialize(d)?;
+        if v < 0 { Err(D::Error::custom("negative record timestamp")) } else { Ok(v) }
+    }
+    pub(crate) fn bps<'de, D: Deserializer<'de>>(d: D) -> Result<u16, D::Error> {
+        let v = u16::deserialize(d)?;
+        if v > 10_000 { Err(D::Error::custom("rate exceeds basis-point range")) } else { Ok(v) }
+    }
+}
+
 const TRANSFER_FORMAT: &str = "wwo_formal_transfer_v1";
 #[path = "formal_save_binary.rs"]
 pub(crate) mod binary;

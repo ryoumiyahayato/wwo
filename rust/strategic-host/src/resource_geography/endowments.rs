@@ -6,6 +6,8 @@ use std::{collections::BTreeMap, sync::OnceLock};
 #[serde(deny_unknown_fields)]
 pub struct Mineral {
     pub name: String,
+    #[serde(default)]
+    pub name_zh: Option<String>,
     pub admin_id: u16,
     pub commodity_id: String,
     pub market_polity: String,

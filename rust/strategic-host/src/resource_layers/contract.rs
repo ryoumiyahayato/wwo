@@ -365,8 +365,11 @@ pub enum ForeignPost { MilitaryAttache, Consul }
 #[serde(deny_unknown_fields)]
 pub struct MilitaryBulletin {
     pub district: AdminId,
+    #[serde(deserialize_with = "crate::formal_save::record_field::id")]
     pub government: String,
+    #[serde(deserialize_with = "crate::formal_save::record_field::minute")]
     pub observed_minute: i64,
+    #[serde(deserialize_with = "crate::formal_save::record_field::minute")]
     pub delivered_minute: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")] pub mobilization: Option<MilitarySignal>,
     #[serde(default, skip_serializing_if = "Option::is_none")] pub fleet: Option<MilitarySignal>,

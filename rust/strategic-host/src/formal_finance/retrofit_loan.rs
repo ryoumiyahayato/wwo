@@ -760,13 +760,15 @@ impl InitialWorld {
                     .listings()
                     .map(|(_, lot)| lot)
                     .chain(self.auctions().sales().map(|(lot, _)| lot))
-                    .find(|lot| lot.loans.contains(key));
-                if loan.estate_day != estate.map(|lot| lot.listed) {
+                    .find(|lot| lot.loans.contains(key)).map(|lot| (lot.firm.as_str(),lot.listed,lot.sale.as_ref().map(|s|s.day)))
+                    .or_else(|| { let (org,start,end)=self.auctions().archived_loan_dates(key)?;
+                        Some((credit.sites.get(org)?.firm.as_str(),start,Some(end))) });
+                if loan.estate_day != estate.map(|(_,listed,_)| listed) {
                     return Err(bad());
                 }
-                if let Some(lot) = estate {
+                if let Some((firm,listed,end)) = estate {
                     let default = replay.default_day.ok_or_else(bad)?;
-                    if default > lot.listed || lot.firm != loan.firm {
+                    if default > listed || firm != loan.firm {
                         return Err(bad());
                     }
                     for f in credit.flows.values().filter(|f| {
@@ -777,8 +779,8 @@ impl InitialWorld {
                         let day = f.minute / MINUTES_PER_DAY;
                         if f.from != payer
                             || f.to != bank.account
-                            || day < lot.listed
-                            || lot.sale.as_ref().is_some_and(|s| day > s.day)
+                            || day < listed
+                            || end.is_some_and(|end| day > end)
                         {
                             return Err(bad());
                         }

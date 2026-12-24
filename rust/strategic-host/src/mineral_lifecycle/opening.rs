@@ -76,7 +76,7 @@ pub(super) fn build() -> MineralBook {
             let anchor = [row.longitude_milli, row.latitude_milli].map(|v| f64::from(v) / 1000.);
             let capacity = row.capacity_ceiling_milli;
             let available = capacity * u64::from(row.available_1900_bp) / 10_000;
-            (row.name.clone(), anchor, capacity, available)
+            (row.name_zh.as_ref().unwrap_or(&row.name).clone(), anchor, capacity, available)
         } else {
             let capacity = (data.site_daily_limits[good] * 1000.).round() as u64;
             let (name, anchor) = match site {

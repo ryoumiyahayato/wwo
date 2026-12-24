@@ -252,13 +252,16 @@ impl InitialWorld {
         }
         self.close_counter_history(now - WINDOW);
         self.ledger.wage_dependencies(now - WINDOW, &mut days, &mut live, self.intraday.wages.take());
-        // Estate payments may outlive fully paid shift records.
-        live.references.extend(self.finance.auctions.claims()
-            .filter(|(id, _)| id.starts_with("work:")).map(|(id, _)| id.clone()));
-        self.wages.close_history(now - WINDOW, &days, &mut live);
+        // Open estates may reverse a write-off. A closed, zero-cash award is
+        // not a payment reference and should not pin work detail forever.
+        live.references.extend(self.finance.auctions.active.values().flat_map(|lot|lot.claims.keys())
+            .filter(|id| id.starts_with("work:")).cloned());
+        live.references.extend(self.finance.auctions.sales().flat_map(|(lot,_)|lot.claims.iter())
+            .filter(|(id, c)| c.paid > 0 && id.starts_with("work:")).map(|(id, _)| id.clone()));
+        self.wages.close_history(now - WINDOW, &days, &mut live)?;
         self.finance.close_debts(&self.ledger, now - WINDOW, &mut live);
-        self.finance.private_credit.close_history(now - WINDOW, &self.ledger);
-        live.ids.extend(self.finance.private_credit.flows.keys().cloned());
+        self.finance.private_credit.close_history(now - WINDOW, &self.ledger,&self.finance.auctions);
+        live.ids.extend(self.finance.private_credit.flows.values().filter(|r| self.finance.private_credit.retain_finance_flow(r) && self.finance.auctions.pin_auction_flow(&r.id)).map(|r| r.id.clone()));
         live.references.extend(self.macro_economy.shipment_rows()
             .chain(self.macro_economy.last_arrivals()).chain(self.macro_economy.settled_cargo()).map(|s| s.id.clone()));
         live.references.extend(self.holdings.values().flat_map(|goods| goods.values())
@@ -310,7 +313,11 @@ impl InitialWorld {
         for line in self.enterprises.lines.values() {
             live.ids.extend(line.state.contracts().map(|job| job.receipt(line.state.key())));
         }
+        self.finance.auctions.pin_title_proofs(&mut live);
         self.ledger.close_history(now, live)?;
+        self.finance.auctions.finish_auction_cash(&mut self.finance.private_credit,&self.ledger)?;
+        self.finance.private_credit.finish_clearing_cash(&self.ledger);
+        self.finance.auctions.close_wage_loss_proofs(&self.wages)?;
         self.finance.finalize_reserve_history(&self.ledger)
     }
 

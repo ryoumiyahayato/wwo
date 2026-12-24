@@ -312,6 +312,10 @@ pub struct PrivateCredit {
     pub(super) clearings: BTreeMap<String, super::institution_clearing::Contract>,
     #[serde(default, skip_serializing_if = "super::trade_bills::BillBook::empty")]
     pub(super) sea_bills: super::trade_bills::BillBook,
+    #[serde(default)]
+    pub(super) clearing_archive: super::institution_clearing::ClearingArchive,
+    #[serde(skip)]
+    pub(super) closed_clearing: BTreeSet<(i64,String)>,
     pub(crate) banks: BTreeMap<String, CommercialBank>,
     pub(crate) loans: BTreeMap<String, EnterpriseLoan>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -334,7 +338,7 @@ pub struct PrivateCredit {
 }
 impl Default for PrivateCredit {
     fn default() -> Self {
-        Self { sea_bills: Default::default(), clearings: Default::default(), site_carry: Default::default(), loan_carry: Default::default(), liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
+        Self { clearing_archive: Default::default(), closed_clearing: Default::default(), sea_bills: Default::default(), clearings: Default::default(), site_carry: Default::default(), loan_carry: Default::default(), liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
             retrofits: BTreeMap::new(), banks: BTreeMap::new(), loans: BTreeMap::new(), sites: BTreeMap::new(), cases: BTreeMap::new(),
             flows: BTreeMap::new(), external_orders: BTreeMap::new(), investments: BTreeMap::new(), production: Vec::new(), settled_day: 0,
             insolvency_review_day: 0 }
@@ -372,7 +376,7 @@ impl PrivateCredit {
             || self.loans.values().any(|l| l.order.borrower == borrower && l.order.lender == bank)
     }
 
-    pub(crate) fn close_history(&mut self, cutoff: i64, ledger: &Ledger) {
+    pub(crate) fn close_history(&mut self, cutoff: i64, ledger: &Ledger, auctions:&super::auction::AuctionBook) {
         self.production.retain(|p| {
             if p.day * MINUTES_PER_DAY >= cutoff { return true; }
             let carry = self.site_carry.entry(p.organization.clone()).or_default();
@@ -380,7 +384,7 @@ impl PrivateCredit {
             for (good, n) in &p.prepaid_used { *carry.used.entry(good.clone()).or_default() += n; }
             false
         });
-        let mut closed: BTreeSet<_> = self.loans.iter().filter(|(_,l)| l.closed && l.written_off == 0
+        let mut closed: BTreeSet<_> = self.loans.iter().filter(|(id,l)| !auctions.archived_loan(id) && l.closed && l.written_off == 0
             && l.remaining_principal == 0 && l.paid_interest == l.accrued_interest
             && !self.cases.contains_key(&l.order.borrower)).map(|(id,_)| id.clone()).collect();
         for flow in self.flows.values() {

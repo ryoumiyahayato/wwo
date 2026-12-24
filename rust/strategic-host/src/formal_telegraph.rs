@@ -57,6 +57,10 @@ pub struct DispatchQuery<'a> {
     pub headlines_only: bool,
 }
 
+#[derive(Default, Serialize, Deserialize, PartialEq, Eq)]
+enum NewsWindow { Legacy, #[default] Last60 }
+fn legacy_window() -> NewsWindow { NewsWindow::Legacy }
+
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WorldTelegraph {
@@ -66,6 +70,8 @@ pub struct WorldTelegraph {
     pub(super) press: std::collections::BTreeMap<AdminId, crate::org_core::public_opinion::DistrictPress>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     last_refused_bill: std::collections::BTreeMap<String, i64>,
+    #[serde(default = "legacy_window")]
+    window: NewsWindow,
     rows: VecDeque<TelegraphDispatch>,
     /// Keep consumption separate from the bounded newspaper window.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
@@ -88,7 +94,8 @@ struct WireDispatch {
 }
 
 impl WorldTelegraph {
-    pub const CAPACITY: usize = 400;
+    pub const CAPACITY: usize = 60;
+    const LEGACY_CAPACITY: usize = 400;
     const WIRE_CAPACITY: usize = 60;
 
     pub(super) fn legacy_armistice_sources(&self) -> BTreeSet<String> {
@@ -134,22 +141,7 @@ impl WorldTelegraph {
 
     fn push(&mut self, mut row: TelegraphDispatch) {
         row.dispatch_id = self.rows.back().map_or(1, |r| r.dispatch_id + 1);
-        if row.source_id.starts_with("world_major:") {
-            let mut previous = self.rows.iter().enumerate().filter(|(_, row)| row.source_id.starts_with("world_major:"));
-            if let Some((oldest, _)) = previous.next() {
-                if previous.count() >= Self::WIRE_CAPACITY - 1 { self.rows.remove(oldest); }
-            }
-        }
-        if self.rows.len() == Self::CAPACITY {
-            // Preserve a recent mixed window even after a long run of old headlines.
-            let oldest = self
-                .rows
-                .iter()
-                .take(Self::CAPACITY * 3 / 4)
-                .position(|r| r.importance == Importance::Brief)
-                .unwrap_or(0);
-            self.rows.remove(oldest);
-        }
+        if self.rows.len() >= Self::CAPACITY { self.rows.pop_front(); }
         self.rows.push_back(row);
     }
 
@@ -216,9 +208,10 @@ impl WorldTelegraph {
             last_wire = Some(key);
         }
         let mut last = (0, 0);
-        if self.rows.len() > Self::CAPACITY {
+        let capacity = if self.window == NewsWindow::Legacy { Self::LEGACY_CAPACITY } else { Self::CAPACITY };
+        if self.rows.len() > capacity {
             errors.push(error("world_telegraph", "rows", "电讯报档案超过容量")
-                .with_expected(Self::CAPACITY.to_string()).with_actual(self.rows.len().to_string()));
+                .with_expected(capacity.to_string()).with_actual(self.rows.len().to_string()));
         }
         for (r, on_wire) in self.rows.iter().map(|r| (r, false))
             .chain(self.wire.iter().map(|item| (&item.row, true)))
