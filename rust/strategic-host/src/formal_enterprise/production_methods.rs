@@ -20,6 +20,43 @@ use std::{
 #[path = "retrofit_propensity.rs"]
 mod propensity;
 use propensity::HORIZON;
+use crate::runtime_perf::ProductionMethodsSummary;
+use std::time::{Duration, Instant};
+
+// Select a monomorphized sink once at shift close. The () path neither builds
+// a summary nor evaluates the counter closures (including their observations).
+type Bucket = fn(&mut ProductionMethodsSummary) -> &mut Duration;
+trait ReviewTrace {
+    fn phase(&mut self, _: Bucket) {}
+    fn end(&mut self) {}
+    fn count(&mut self, _: impl FnOnce(&mut ProductionMethodsSummary)) {}
+}
+impl ReviewTrace for () {}
+
+#[derive(Default)]
+struct ReviewRecording {
+    totals: ProductionMethodsSummary,
+    current: Option<(Bucket, Instant)>,
+}
+
+impl ReviewTrace for ReviewRecording {
+    fn phase(&mut self, bucket: Bucket) {
+        let now = Instant::now();
+        if let Some((previous, start)) = self.current.replace((bucket, now)) {
+            *previous(&mut self.totals) += now - start;
+        }
+    }
+
+    fn end(&mut self) {
+        if let Some((bucket, start)) = self.current.take() {
+            *bucket(&mut self.totals) += start.elapsed();
+        }
+    }
+
+    fn count(&mut self, observe: impl FnOnce(&mut ProductionMethodsSummary)) {
+        observe(&mut self.totals);
+    }
+}
 
 // One shift-close pass only. Reviewing a method can change cash, stock,
 // credit and freight, but never wage claims or the day's crisis decisions.
@@ -180,9 +217,28 @@ impl InitialWorld {
     }
 
     pub(super) fn settle_production_methods(&mut self) -> io::Result<()> {
+        if !crate::runtime_perf::production_methods_summary_enabled() {
+            return self.settle_production_methods_traced(&mut ());
+        }
+        let mut trace = ReviewRecording::default();
+        self.settle_production_methods_traced(&mut trace)?;
+        // On a complete pass each reviewed factory is either already converting,
+        // filtered before site_options, or evaluated. No second factory scan.
+        let s = &mut trace.totals;
+        s.eligibility_exits = s.factories_reviewed - s.active_retrofits - s.evaluated;
+        // settle_day assigned this boundary to self.clock. Its enclosing TIMING
+        // cursor uses boundary - 15 even on the first or a multi-day advance.
+        crate::runtime_perf::production_methods_summary(
+            self.clock.snapshot().total_minutes - 15, trace.totals,
+        );
+        Ok(())
+    }
+
+    fn settle_production_methods_traced(&mut self, trace: &mut impl ReviewTrace) -> io::Result<()> {
         // Detach the component while receipts and local stocks change. Firm order
         // settles competing claims on the same last machine deterministically.
         let mut lines = std::mem::take(&mut self.enterprises.lines);
+        trace.phase(|s| &mut s.supplier_index_time);
         let mut suppliers = BTreeMap::new();
         for (firm, line) in &lines {
             if line.state.retrofit().is_some()
@@ -201,10 +257,17 @@ impl InitialWorld {
                     .insert(firm.clone());
             }
         }
+        trace.end();
         let mut inputs = ReviewInputs::default();
         let result = lines
             .iter_mut()
-            .try_for_each(|(firm, line)| self.review_method_in_round(firm, line, &suppliers, &mut inputs));
+            .try_for_each(|(firm, line)| {
+                trace.count(|s| s.factories_reviewed += 1);
+                let result = self.review_method_in_round(firm, line, &suppliers, &mut inputs, trace);
+                // All normal early returns (and Err) close the current phase.
+                trace.end();
+                result
+            });
         self.enterprises.lines = lines;
         result
     }
@@ -216,7 +279,7 @@ impl InitialWorld {
         line: &mut Line,
         suppliers: &BTreeMap<(String, String), BTreeSet<String>>,
     ) -> io::Result<()> {
-        self.review_method_in_round(firm, line, suppliers, &mut ReviewInputs::default())
+        self.review_method_in_round(firm, line, suppliers, &mut ReviewInputs::default(), &mut ())
     }
 
     fn review_method_in_round(
@@ -225,6 +288,7 @@ impl InitialWorld {
         line: &mut Line,
         suppliers: &BTreeMap<(String, String), BTreeSet<String>>,
         inputs: &mut ReviewInputs,
+        trace: &mut impl ReviewTrace,
     ) -> io::Result<()> {
         let plant = &line.plant;
         let clock = self.clock;
@@ -232,8 +296,11 @@ impl InitialWorld {
         let org = plant.organization();
         let known = |id: &str| self.site_pm_known_on(&org, &plant.polity, &plant.recipe, id, clock.current_day());
         if line.state.retrofit().is_some() {
+            trace.phase(|s| &mut s.active_retrofit_time);
+            trace.count(|s| s.active_retrofits += 1);
             line.state.advance(catalog(), clock, known)?;
             if line.state.retrofit().is_none() {
+                trace.count(|s| s.completed_retrofits += 1);
                 let base = self
                     .enterprise_opening
                     .industry
@@ -268,6 +335,7 @@ impl InitialWorld {
             }
             return Ok(());
         }
+        trace.phase(|s| &mut s.eligibility_time);
         let credit = &self.finance.private_credit;
         let site = credit.sites.get(&org);
         if self.enterprises.construction.removed(firm)
@@ -361,6 +429,8 @@ impl InitialWorld {
             .get_or_insert_with(|| self.dynamic_crises.industry_effects(clock.current_day()))
             .wage_bp(plant.district_id);
         let wages = self.macro_economy.pm_wages(&center, &plant.recipe, wage_bp);
+        trace.phase(|s| &mut s.options_time);
+        trace.count(|s| s.evaluated += 1);
         let options = catalog().site_options(&plant.recipe, lines as u32, scale);
         let terms = LocalTerms {
             unit_centimes: &|id| node.goods.get(id).map(|g| g.price_centimes),
@@ -433,6 +503,7 @@ impl InitialWorld {
         if target == line.state.current_id() {
             return Ok(());
         }
+        trace.count(|s| s.recommended += 1);
         let Some(mut order) = pending else {
             let active = options.method(line.state.current_id())?;
             let competitors = plant
@@ -457,6 +528,7 @@ impl InitialWorld {
                     .map(|m| m.id.as_str()).collect()
             };
             if !general_motive && energy_savers.is_empty() { return Ok(()); }
+            trace.phase(|s| &mut s.budget_select_time);
             let owner = owner.to_owned();
             let cushion = operating_week(active, &terms, paid_stock.initial_materials(), |id| {
                 node.goods.get(id).map(|row| row.input_price())
@@ -466,11 +538,21 @@ impl InitialWorld {
                 .flatten();
             let mut best = None;
             let mut surplus = 0;
+            // Separately close an iteration on every continue. The interval
+            // between iterations includes filtering the next candidate.
+            macro_rules! next_candidate {
+                () => {{
+                    trace.phase(|s| &mut s.budget_select_time);
+                    continue;
+                }};
+            }
+            trace.count(|s| s.candidate_factories += 1);
             for estimate in decision
                 .estimates
                 .iter()
                 .filter(|e| e.horizon_gain_milli > 0 && (general_motive || energy_savers.contains(e.method_id)))
             {
+                trace.count(|s| s.procurement_candidates += 1);
                 let method = options.method(estimate.method_id)?;
                 let full = cash - i64::from(method.retrofit_centimes);
                 let own = cushion.map_or(0, |week| (full - week).max(0));
@@ -480,20 +562,35 @@ impl InitialWorld {
                 let budget = offer.as_ref().map_or(full, |o| {
                     full.max(if secured { o.equipment_budget(own) } else { o.budget(own) })
                 });
+                trace.phase(|s| &mut s.quote_kit_time);
                 let quote = self.quote_kit(plant, &center, method, lines as u32, &owner, budget)?;
+                trace.phase(|s| &mut s.budget_select_time);
+                trace.count(|s| {
+                    s.quote_kit_calls += 1;
+                    s.quote_kit_some += u64::from(quote.is_some());
+                });
                 #[cfg(test)]
                 if std::env::var_os("WWO_YEAR_DIR").is_some() {
                     // Match the 493 diagnostic's unrestricted quote, without
                     // reserving capacity or passing it to checkout.
                     let invoice = match &quote {
                         Some(kit) => Some(kit.total),
-                        None => self.quote_kit(plant, &center, method, lines as u32, &owner, MAX_AMOUNT)?.map(|kit| kit.total),
+                        None => {
+                            trace.phase(|s| &mut s.quote_diagnostic_time);
+                            let extra = self.quote_kit(plant, &center, method, lines as u32, &owner, MAX_AMOUNT)?;
+                            trace.phase(|s| &mut s.budget_select_time);
+                            trace.count(|s| {
+                                s.quote_diagnostic_calls += 1;
+                                s.quote_diagnostic_some += u64::from(extra.is_some());
+                            });
+                            extra.map(|kit| kit.total)
+                        }
                     };
                     let limit = offer.as_ref().map_or(0, |o| o.limit());
                     let active_estimate = decision.estimates.iter().any(|e| e.method_id == active.id);
                     eprintln!("P494B candidate day={} firm={firm} target={} active={active_estimate} cushion={cushion:?} own={own} full={full} limit={limit} budget={budget} invoice={invoice:?} quoted={}", clock.current_day(), method.id, quote.is_some());
                 }
-                let Some(mut kit) = quote else { continue };
+                let Some(mut kit) = quote else { next_candidate!() };
                 // Daily accounts already charge fuel. Replace the first day's local cost with its invoice.
                 let fuel = method
                     .starting_fuel(active)
@@ -505,11 +602,11 @@ impl InitialWorld {
                     .sum::<i128>();
                 let transit = |arrival| (arrival - now + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
                 let loan = if kit.total > full {
-                    let Some(o) = offer.as_ref() else { continue };
+                    let Some(o) = offer.as_ref() else { next_candidate!() };
                     let mut contract = o.contract(plant, kit.key(), clock.current_day(), kit.total, own);
                     if contract.is_none() {
                         let Some(pledge) = self.retrofit_equipment_pledge(plant, kit.machinery_purchase()) else {
-                            continue;
+                            next_candidate!();
                         };
                         let days = transit(kit.arrival);
                         contract = o.equipment_contract(plant, kit.key(), clock.current_day(),
@@ -526,8 +623,14 @@ impl InitialWorld {
                                 own, pledge, margin_milli, 0).is_some()
                         {
                             let deadline = now + (PERIOD_DAYS - 1) * MINUTES_PER_DAY;
+                            trace.phase(|s| &mut s.quote_deadline_time);
                             let alternate = self.quote_kit_arriving_by(
                                 plant, &center, method, lines as u32, &owner, budget, deadline)?;
+                            trace.phase(|s| &mut s.budget_select_time);
+                            trace.count(|s| {
+                                s.quote_deadline_calls += 1;
+                                s.quote_deadline_some += u64::from(alternate.is_some());
+                            });
                             #[cfg(test)]
                             if std::env::var_os("WWO_YEAR_DIR").is_some() {
                                 eprintln!("P496B timely quote day={} firm={firm} target={} found={}",
@@ -544,7 +647,7 @@ impl InitialWorld {
                             }
                         }
                     }
-                    let Some(contract) = contract else { continue };
+                    let Some(contract) = contract else { next_candidate!() };
                     Some(contract)
                 } else {
                     None
@@ -558,15 +661,35 @@ impl InitialWorld {
                     surplus = net;
                     best = Some((kit, loan));
                 }
+                trace.phase(|s| &mut s.budget_select_time);
             }
             if let Some((kit, loan)) = best {
+                trace.end();
+                let mut fresh_key = None;
+                trace.count(|s| {
+                    s.checkout_attempts += 1;
+                    let key = kit.key();
+                    if !self.ledger.has_payment_batch(key) {
+                        fresh_key = Some(key.to_owned());
+                    }
+                });
+                trace.phase(|s| &mut s.checkout_time);
                 self.checkout_kit(kit, &payer, loan)?;
+                trace.end();
+                // Ok can be a stale/no-capacity no-op. Count only a NEW signed
+                // kit invoice; membership checks are indexed, never a lot scan.
+                trace.count(|s| {
+                    if fresh_key.as_deref().is_some_and(|key| self.ledger.has_payment_batch(key)) {
+                        s.purchases += 1;
+                    }
+                });
                 // Every lot in this quote belongs to plant.organization().
                 // A stale/no-op checkout gives only a harmless false positive.
                 kit_organizations.insert(org);
             }
             return Ok(());
         };
+        trace.phase(|s| &mut s.verify_time);
         let method = options.method(target)?;
         if crate::tech_pm::industrial::installed_hull(options.method(line.state.current_id())?).is_some()
             && self.occupied_merchant_hulls(&plant.account()) != 0 {
@@ -591,6 +714,8 @@ impl InitialWorld {
             undelivered_output_milli: 0,
             unpaid_centimes: unpaid,
         };
+        trace.count(|s| s.begin_funded_attempts += 1);
+        trace.phase(|s| &mut s.begin_funded_time);
         line.state.begin_funded(
             &options,
             target,
@@ -608,7 +733,13 @@ impl InitialWorld {
             scale,
             0,
         )?;
+        trace.phase(|s| &mut s.install_time);
+        trace.count(|s| { s.funded += 1; s.install_attempts += 1; });
         self.install_kit(order, now);
+        trace.end();
+        // This Order came from nonempty pending lots. begin_funded has paid,
+        // and no operation removed the lots before installation.
+        trace.count(|s| s.installations += 1);
         self.macro_economy
             .record_conversion_fee(&center, i64::from(method.retrofit_centimes));
         Ok(())
