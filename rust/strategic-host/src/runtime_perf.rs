@@ -37,6 +37,7 @@ pub(crate) struct AuctionSummary {
 }
 
 enum Message {
+    DayRolloverUi(SystemTime, u64, String),
     Event(Event),
     Auction { at: SystemTime, minute: u64, summary: Box<AuctionSummary> },
 }
@@ -100,6 +101,10 @@ fn consume(rx: mpsc::Receiver<Message>, threads: usize) -> io::Result<()> {
     loop {
         let timeout = Duration::from_secs(1).saturating_sub(last.elapsed());
         match rx.recv_timeout(timeout) {
+            Ok(Message::DayRolloverUi(at, minute, row)) => {
+                prefix(&mut out, at, minute)?;
+                writeln!(out, " day_rollover_ui {row}")?;
+            }
             Ok(Message::Event(event)) => {
                 event.write(&mut out)?;
                 if event.kind == "spike" || event.stage == "window_close" { out.flush()?; }
@@ -128,6 +133,14 @@ pub fn start_gui() -> io::Result<()> {
     })?;
     let _ = OUT.set(tx);
     Ok(())
+}
+
+/// Small frontend adapter: one fixed-schema row per crossover, same bounded writer as other telemetry.
+pub fn rollover_enabled() -> bool { OUT.get().is_some() }
+pub fn day_rollover_ui(minute: i64, row: String) {
+    if let Some(tx) = OUT.get() {
+        try_send(tx, Message::DayRolloverUi(SystemTime::now(), minute as u64, row));
+    }
 }
 
 pub fn clock(session: Option<(u64, u32)>) {

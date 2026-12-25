@@ -697,6 +697,7 @@ impl Host {
                         let view_start=profile.then(Instant::now);
                         let _view = wwo_map_lab::runtime_perf::span("update_after_tick");
                         native.update_after_tick(&mut self.state, need_full_view)?;
+                        native.rollover.published(self.state.date,self.state.session.as_ref().map(|s|s.total_minutes));
                         if let Some(start)=view_start { self.trial.session_view_time+=start.elapsed(); }
                     }
                     Ok(changed)
@@ -706,6 +707,7 @@ impl Host {
                 match result {
                     Ok(changed)=>self.dirty|=changed,
                     Err(error)=>{
+                        native.rollover.end("tick_error");
                         let _=native.update_view(&mut self.state);
                         native.clear_view_dirty();
                         self.feedback=clock_failure(&error);self.dirty=true;
@@ -913,9 +915,13 @@ impl ApplicationHandler<HostEvent> for Host {
             HostEvent::FrameReady(result,elapsed)=>{
                 if let Some(renderer)=&mut self.renderer {
                     if let Err(error)=renderer.frame_ready(result,elapsed) {
+                        #[cfg(windows)]
+                        if let Some(n)=&mut self.config.native {n.rollover.missing_frame(crate::day_rollover_ui::RENDER_ERROR);}
                         self.set_fatal("render.acquire",&error);
                         event_loop.exit();
                     } else if !renderer.frame_available() {
+                        #[cfg(windows)]
+                        if let Some(n)=&mut self.config.native {n.rollover.missing_frame(crate::day_rollover_ui::SURFACE);}
                         // Lost, outdated and timed-out surfaces can fail immediately.
                         // Retry on a timer instead of chaining acquire events.
                         self.surface_retry_at=Instant::now()+AMBIENT_FRAME;
@@ -1111,12 +1117,14 @@ impl ApplicationHandler<HostEvent> for Host {
                     self.hud.waiting_slot=false;
                 }
                 #[cfg(windows)]
-                if let Some(native) = &self.config.native { native.request_close(); }
+                if let Some(native) = &mut self.config.native { native.rollover.flag(crate::day_rollover_ui::CLOSE); native.request_close(); }
                 if self.battle_view.is_some() { self.battle_command(battle_view::Command::Back); }
                 if self.config.managed&&self.state.session.is_some(){self.hud_action(HudCommand::Departure("system:quit"));self.dirty=true;}
                 else{event_loop.exit();}
             }
             WindowEvent::Occluded(hidden)=>{
+                #[cfg(windows)]
+                if hidden {if let Some(n)=&mut self.config.native {n.rollover.flag(crate::day_rollover_ui::HIDDEN);}}
                 if hidden {self.cancel_panel_move();}
                 self.surface_hidden=hidden;
                 self.dirty=true;
@@ -1125,7 +1133,11 @@ impl ApplicationHandler<HostEvent> for Host {
             WindowEvent::Resized(s)=>{
                 self.cancel_panel_move();
                 self.surface_hidden=s.width==0 || s.height==0;
-                if self.surface_hidden { return; }
+                if self.surface_hidden {
+                    #[cfg(windows)]
+                    if let Some(n)=&mut self.config.native {n.rollover.flag(crate::day_rollover_ui::HIDDEN);}
+                    return;
+                }
                 self.surface_retry_at=Instant::now();
                 if let Some(renderer)=&mut self.renderer {
                     if let Err(error)=renderer.resize(s.into()) {
@@ -1424,7 +1436,10 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.apply_window_mode();
                 self.dirty=true;
             }
-            WindowEvent::Focused(false)=>{if let Some(m)=self.meeting_mut(){m.cancel();self.dirty=true;}
+            WindowEvent::Focused(false)=>{
+                #[cfg(windows)]
+                if let Some(n)=&mut self.config.native {n.rollover.flag(crate::day_rollover_ui::FOCUS);}
+                if let Some(m)=self.meeting_mut(){m.cancel();self.dirty=true;}
                 if let Some(view) = &mut self.battle_view {view.clear_controls();}
                 self.drag=None;self.country_click=None;self.hud.volume_drag=false;self.dirty|=self.hud.clock_drag.take().is_some();
                 self.cancel_panel_move();
@@ -1497,6 +1512,11 @@ impl ApplicationHandler<HostEvent> for Host {
         let timing=!world_busy && self.trial.timing && !self.trial.passive_timing;
         let running=self.state.session.as_ref().is_some_and(|s| !s.paused);
         let focus=self.window.as_ref().is_none_or(|window|window.has_focus());
+        #[cfg(windows)]
+        if let Some(n)=&mut self.config.native {
+            if !focus {n.rollover.flag(crate::day_rollover_ui::FOCUS);}
+            if suspended {n.rollover.flag(crate::day_rollover_ui::HIDDEN);}
+        }
         let opening=map && self.in_lobby() && focus && !suspended && !self.hud.reduce_opening_motion;
         let profile=opening && self.lobby_page==lobby::Page::Selection
             && self.opening_nav.stage==lobby::SelectionStage::Profile && self.opening_choice().is_some()
@@ -1564,6 +1584,8 @@ impl ApplicationHandler<HostEvent> for Host {
                                     schedule(now+ACTIVE_FRAME);
                                 }
                                 Err(error)=>{
+                                    #[cfg(windows)]
+                                    if let Some(n)=&mut self.config.native {n.rollover.missing_frame(crate::day_rollover_ui::RENDER_ERROR);}
                                     self.set_fatal("render.acquire",&error);
                                     event_loop.exit();
                                     return;

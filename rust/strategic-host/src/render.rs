@@ -3912,7 +3912,8 @@ impl Renderer {
                   meshes:&[(Mesh,Ink)],journal:&[(Mesh,Ink)],fade:Option<&crate::ui::Layers>,seconds:f32,show_map:bool,capture:Option<&Path>,models:&[VisibleModel],
                   city_plan:Option<PlanDraw<'_>>,transport:Option<TransportOverlay<'_>>,
                   (camera,landscape_enabled,moving,now):(&Camera,bool,bool,Instant),
-                  battle:Option<BattleFrame<'_>>,timing_frame:Option<usize>)->io::Result<Option<io::Result<()>>> {
+                  battle:Option<BattleFrame<'_>>,timing_frame:Option<usize>,
+                  present_stamp:Option<&std::cell::Cell<Option<Instant>>>)->io::Result<Option<io::Result<()>>> {
         // Keep the software adapter on the world overview, with the regular HUD compositing pass.
         let audit_overview = self.warp_device_loss.is_some();
         let pages = if audit_overview { &[][..] } else { pages };
@@ -4439,7 +4440,10 @@ impl Renderer {
             });
             slot.pending = Some((frame, ready));
         }
-        if let Some(frame)=frame {crate::map_timing::timed("present",||frame.present());}
+        if let Some(frame)=frame {
+            crate::map_timing::timed("present",||frame.present());
+            if let Some(stamp)=present_stamp {stamp.set(Some(Instant::now()));}
+        }
         if self.warp_device_loss.is_some() && readback.is_none() {
             // An offscreen texture has no presentation to pace the next frame.
             let (send, ready) = mpsc::channel();

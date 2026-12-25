@@ -1440,7 +1440,13 @@ impl Host {
         let feedback = military_feedback.as_deref().unwrap_or(self.feedback.as_str());
         let saved_battle_feedback = self.saved_battle_feedback();
         let mut shown_markers=std::mem::take(&mut self.shown_markers);
-        let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,native_session:self.native_session_active(),session:self.state.session.as_ref(),date:season,country,
+        let clock_drawn=std::cell::Cell::new(None);
+        let surface_present=std::cell::Cell::new(None);
+        #[cfg(windows)]
+        let track_rollover=self.config.native.as_ref().is_some_and(|n|n.rollover.active());
+        #[cfg(not(windows))]
+        let track_rollover=false;
+        let formal=formal_ui::Display{clock_drawn:track_rollover.then_some(&clock_drawn),skin:&self.skin,hud:&self.hud,native_session:self.native_session_active(),session:self.state.session.as_ref(),date:season,country,
             camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
             military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
             written_world, modern_terrain:view.map_style[1]>0.,
@@ -1818,8 +1824,19 @@ impl Host {
             || self.velocity[0].hypot(self.velocity[1])>9. || self.last_camera_input.is_some_and(|t|now.saturating_duration_since(t)<Duration::from_millis(180));
         let render_time = wwo_map_lab::runtime_perf::span("wgpu_render");
         let rendered = renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
-            (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,moving,now),None,timing_frame)?;
+            (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,moving,now),None,timing_frame,track_rollover.then_some(&surface_present));
         drop(render_time);
+        #[cfg(windows)]
+        if track_rollover {
+            if let Some(n)=&mut self.config.native {
+                if let Some(at)=surface_present.get() {
+                    if self.trial.season_preview.is_some(){n.rollover.flag(crate::day_rollover_ui::PREVIEW);}
+                    else if fade.is_none(){n.rollover.presented(clock_drawn.get(),at);}
+                } else {n.rollover.missing_frame(if rendered.is_err(){crate::day_rollover_ui::RENDER_ERROR}
+                    else {crate::day_rollover_ui::SURFACE});}
+            }
+        }
+        let rendered=rendered?;
         if let Some((_,layers))=self.published_map.as_mut().and_then(|map|map.staff.as_mut()) {
             journal.truncate(staff_layers);
             *layers=journal;
@@ -1914,7 +1931,7 @@ impl Host {
         let timing_frame=self.trial.timing_frame(has_capture);
         if let Some(result) = renderer.render(&map_view, self.base.as_ref().unwrap(), &[], &meshes, &[], None,
             self.started.elapsed().as_secs_f32(), false, capture, &[], None, None,
-            (&self.camera, false, false, now), Some(battle_frame),timing_frame)?
+            (&self.camera, false, false, now), Some(battle_frame),timing_frame,None)?
         {
             let presented = Instant::now();
             self.last_present = presented;

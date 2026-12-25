@@ -108,6 +108,7 @@ impl Host {
             (&self.camera, false, false, now),
             None,
             None,
+            None,
         )?;
         self.last_present = now;
         self.dirty = result.is_none();

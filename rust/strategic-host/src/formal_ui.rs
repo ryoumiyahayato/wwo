@@ -808,6 +808,8 @@ fn arc(m:&mut Mesh,[x,y]:[f32;2],r:f32,a:f32,b:f32,width:f32,color:[u8;4]){
 
 #[derive(Clone,Copy)]
 pub struct Display<'a> {
+    // Actual values used to compose the clock layer of this frame, never saved.
+    pub clock_drawn: Option<&'a std::cell::Cell<Option<(crate::timeline::Date,u64,bool)>>>,
     pub skin:&'a Skin,pub hud:&'a Hud,pub session:Option<&'a Session>,pub date:crate::timeline::Date,
     pub camera:&'a Camera,pub size:[u32;2],pub mode:Mode,pub flags:Option<u8>,pub cursor:[f64;2],
     pub source:&'a str,pub feedback:&'a str,pub labels:bool,pub modern_terrain:bool,
@@ -911,6 +913,7 @@ impl Display<'_> {
         // The clock is a time control. Its readings are independent of access to written records.
         if let Some(session)=self.session {
             let [year,day,time]=clock_readings(self.date,session,self.skin.english());
+            if let Some(stamp)=self.clock_drawn {stamp.set(Some((self.date,session.total_minutes,self.hud.day_closing)));}
             if self.hud.day_closing {
                 let [x,y,width,height] = self.close_badge();
                 let label = self.skin.choose("日结中…", "Closing day…");

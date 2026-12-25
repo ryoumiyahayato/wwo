@@ -13,6 +13,8 @@ mod city_plan;
 mod desktop_start;
 #[cfg(windows)]
 mod native_start;
+#[cfg(windows)]
+mod day_rollover_ui;
 mod compact;
 mod formal_ui;
 mod market_ui;
