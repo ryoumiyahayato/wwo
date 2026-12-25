@@ -36,8 +36,48 @@ pub(crate) struct AuctionSummary {
     pub(crate) dispatch_order_time: Duration,
 }
 
+/// One completed production-methods pass, never per-site records. Counts are
+/// occurrences, not quantities or currency. Durations stay at native precision
+/// until the logging thread formats them in milliseconds.
+#[derive(Default)]
+pub(crate) struct ProductionMethodsSummary {
+    pub(crate) factories_reviewed: u64,
+    pub(crate) active_retrofits: u64,
+    pub(crate) completed_retrofits: u64,
+    pub(crate) eligibility_exits: u64,
+    pub(crate) evaluated: u64,
+    pub(crate) recommended: u64,
+    pub(crate) candidate_factories: u64,
+    pub(crate) procurement_candidates: u64,
+    pub(crate) quote_kit_calls: u64,
+    pub(crate) quote_kit_some: u64,
+    pub(crate) quote_deadline_calls: u64,
+    pub(crate) quote_deadline_some: u64,
+    pub(crate) quote_diagnostic_calls: u64,
+    pub(crate) quote_diagnostic_some: u64,
+    pub(crate) checkout_attempts: u64,
+    pub(crate) purchases: u64,
+    pub(crate) begin_funded_attempts: u64,
+    pub(crate) funded: u64,
+    pub(crate) install_attempts: u64,
+    pub(crate) installations: u64,
+    pub(crate) supplier_index_time: Duration,
+    pub(crate) active_retrofit_time: Duration,
+    pub(crate) eligibility_time: Duration,
+    pub(crate) options_time: Duration,
+    pub(crate) budget_select_time: Duration,
+    pub(crate) quote_kit_time: Duration,
+    pub(crate) quote_deadline_time: Duration,
+    pub(crate) quote_diagnostic_time: Duration,
+    pub(crate) checkout_time: Duration,
+    pub(crate) verify_time: Duration,
+    pub(crate) begin_funded_time: Duration,
+    pub(crate) install_time: Duration,
+}
+
 enum Message {
     Event(Event),
+    ProductionMethods { at: SystemTime, minute: u64, summary: Box<ProductionMethodsSummary> },
     Auction { at: SystemTime, minute: u64, summary: Box<AuctionSummary> },
 }
 
@@ -80,6 +120,54 @@ impl AuctionSummary {
     }
 }
 
+impl ProductionMethodsSummary {
+    fn write(&self, out: &mut impl Write, at: SystemTime, minute: u64) -> io::Result<()> {
+        prefix(out, at, minute)?;
+        write!(out, " production_methods_summary")?;
+        for (key, count) in [
+            ("factories_reviewed", self.factories_reviewed),
+            ("active_retrofits", self.active_retrofits),
+            ("completed_retrofits", self.completed_retrofits),
+            ("eligibility_exits", self.eligibility_exits),
+            ("evaluated", self.evaluated),
+            ("recommended", self.recommended),
+            ("candidate_factories", self.candidate_factories),
+            ("procurement_candidates", self.procurement_candidates),
+            ("quote_kit_calls", self.quote_kit_calls),
+            ("quote_kit_some", self.quote_kit_some),
+            ("quote_deadline_calls", self.quote_deadline_calls),
+            ("quote_deadline_some", self.quote_deadline_some),
+            ("quote_diagnostic_calls", self.quote_diagnostic_calls),
+            ("quote_diagnostic_some", self.quote_diagnostic_some),
+            ("checkout_attempts", self.checkout_attempts),
+            ("purchases", self.purchases),
+            ("begin_funded_attempts", self.begin_funded_attempts),
+            ("funded", self.funded),
+            ("install_attempts", self.install_attempts),
+            ("installations", self.installations),
+        ] {
+            write!(out, " {key}={count}")?;
+        }
+        for (key, duration) in [
+            ("supplier_index_ms", self.supplier_index_time),
+            ("active_retrofit_ms", self.active_retrofit_time),
+            ("eligibility_ms", self.eligibility_time),
+            ("options_ms", self.options_time),
+            ("budget_select_ms", self.budget_select_time),
+            ("quote_kit_ms", self.quote_kit_time),
+            ("quote_deadline_ms", self.quote_deadline_time),
+            ("quote_diagnostic_ms", self.quote_diagnostic_time),
+            ("checkout_ms", self.checkout_time),
+            ("verify_ms", self.verify_time),
+            ("begin_funded_ms", self.begin_funded_time),
+            ("install_ms", self.install_time),
+        ] {
+            write!(out, " {key}={:.3}", duration.as_secs_f64() * 1000.)?;
+        }
+        writeln!(out)
+    }
+}
+
 fn heartbeat(out: &mut impl Write, threads: usize, elapsed: Duration) -> io::Result<()> {
     prefix(out, SystemTime::now(), MINUTE.load(Relaxed))?;
     writeln!(out, " heartbeat fps={:.1} speed={} sim_ms={:.3} rayon={} max_frame_ms={:.3} dropped={}",
@@ -104,6 +192,7 @@ fn consume(rx: mpsc::Receiver<Message>, threads: usize) -> io::Result<()> {
                 event.write(&mut out)?;
                 if event.kind == "spike" || event.stage == "window_close" { out.flush()?; }
             }
+            Ok(Message::ProductionMethods { at, minute, summary }) => summary.write(&mut out, at, minute)?,
             Ok(Message::Auction { at, minute, summary }) => summary.write(&mut out, at, minute)?,
             Err(mpsc::RecvTimeoutError::Disconnected) => return out.flush(),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
@@ -153,6 +242,16 @@ pub(crate) fn auction_summary_enabled() -> bool { OUT.get().is_some() }
 pub(crate) fn auction_summary(minute: i64, summary: AuctionSummary) {
     if let Some(tx) = OUT.get() {
         try_send(tx, Message::Auction {
+            at: SystemTime::now(), minute: minute as u64, summary: Box::new(summary),
+        });
+    }
+}
+
+pub(crate) fn production_methods_summary_enabled() -> bool { OUT.get().is_some() }
+
+pub(crate) fn production_methods_summary(minute: i64, summary: ProductionMethodsSummary) {
+    if let Some(tx) = OUT.get() {
+        try_send(tx, Message::ProductionMethods {
             at: SystemTime::now(), minute: minute as u64, summary: Box::new(summary),
         });
     }
