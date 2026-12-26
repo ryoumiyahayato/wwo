@@ -1,0 +1,152 @@
+task_id	census_group_id	census_member_id	comparison	census_source	census_opening_persons	economic_opening_persons	economic_minus_census	n_components	methods
+united_states_1900	united_states_1900		root	us_twelfth_census_vol1	75454976	75434505	-20471	1	legacy_weights
+british_isles_1900	british_isles_1900		root	uk_general_census_report_1901	40994912	41591826	596914	7	market_proxy,one_candidate
+german_empire	german_empire		root	de_jahrbuch_1902_census	55619152	55650279	31127	1	one_candidate
+russian_empire	russian_empire		root	ft_world_v5	135382043	135382043	0	2	one_candidate
+qing_empire	qing_empire		root	cao_qing_provincial_reconstruction	400000000	400629137	629137	2	one_candidate
+country_fra	country_fra		root	insee_sgf_censuses	38852748	39211309	358561	4	market_proxy,one_candidate
+austria_hungary	austria_hungary		root	ah_census_fassmann_table7	45000882	45090444	89562	1	legacy_weights
+empire_of_japan	empire_of_japan		root	ft_world_v5	44012686	44012686	0	1	one_candidate
+kingdom_of_italy	kingdom_of_italy		root	ft_world_v5	32296914	32296914	0	1	one_candidate
+ottoman_empire	ottoman_empire		root	ottoman_1897_official_registration	24000000	31224546	7224546	6	market_proxy,one_candidate
+kingdom_of_spain	kingdom_of_spain		root	ft_world_v5	18511807	18539927	28120	3	market_proxy,one_candidate
+dominion_of_canada	dominion_of_canada		root	ca_census_1901_vol1_table1	5304314	5268271	-36043	1	one_candidate
+cshapes_gw_750	cshapes_gw_750		root	india_census_1901_comparable_area	294000000	295470713	1470713	3	market_proxy,one_candidate
+brazil_1900	brazil_1900		root	br_dge_1908_state_table	17021073	17157332	136259	1	one_candidate
+mexican_republic	mexican_republic		root	mx_yearbook_1941_table11	13447810	14636116	1188306	1	one_candidate
+kingdom_of_netherlands	kingdom_of_netherlands		root	nl_cbs_census_1899_age_marital	5104137	5188583	84446	2	market_proxy,one_candidate
+kingdom_of_belgium	kingdom_of_belgium		root	belgium_census_provinces_1890_1900	6631330	6713135	81805	1	one_candidate
+sweden_norway_union	sweden_norway_union		root	se_scb_population_tab5890	7315373	7315799	426	2	one_candidate
+kingdom_of_portugal	kingdom_of_portugal		root	pt_census_1900	5388982	6030047	641065	4	market_proxy,one_candidate
+cshapes_gw_901	australia_colonies_1900	abs_new_south_wales	partition_map	abs_historical_population_2021	1339272	1383044	43772	1	abs_and_balance
+kingdom_of_romania	kingdom_of_romania		root	ro_huber_1913_census_comparison	5956690	6001362	44672	1	one_candidate
+kingdom_of_greece			no_prior_series			2495266		1	one_candidate
+kingdom_of_serbia	kingdom_of_serbia		root	ft_world_v5	2471816	2471816	0	1	one_candidate
+principality_of_bulgaria	principality_of_bulgaria		root	ft_world_v5	3715205	3715205	0	1	one_candidate
+kingdom_of_denmark	kingdom_of_denmark		root	dk_statistics_population_1905_table3	2422217	2475248	53031	2	market_proxy,one_candidate
+swiss_confederation	swiss_confederation		root	swiss_federal_census_comparison_1911	3285131	3300846	15715	1	one_candidate
+persia_qajar			no_prior_series			9594439		1	one_candidate
+korean_empire	korean_empire		root	ft_world_v5	17078033	17078033	0	1	one_candidate
+kingdom_of_siam			no_prior_series			7285011		1	one_candidate
+argentina_1900	argentina_1900		root	ft_world_v5	4624686	4624686	0	1	one_candidate
+chile_1900	chile_1900		root	ft_world_v5	2890099	2890099	0	1	one_candidate
+south_african_republic			no_prior_series			1395224		1	legacy_weights
+orange_free_state			no_prior_series			388669		1	legacy_weights
+ethiopian_empire			no_prior_series			11175771		1	one_candidate
+moroccan_sultanate			no_prior_series			4723473		1	one_candidate
+khedivate_of_egypt	khedivate_of_egypt		root	egypt_historical_census_primary_tables	10000000	10110129	110129	1	one_candidate
+congo_free_state			no_prior_series			9473612		1	one_candidate
+republic_of_colombia_1900	republic_of_colombia_1900		root	ft_world_v5	4124729	4124729	0	2	one_candidate
+venezuela_1900			no_prior_series			1950611		1	one_candidate
+peru_1900	peru_1900		root	pe_inei_historical_population_1900	3383000	3596660	213660	1	one_candidate
+bolivia_1900			no_prior_series			1692478		1	one_candidate
+emirate_of_afghanistan			no_prior_series			4455815		1	one_candidate
+kingdom_of_nepal			no_prior_series			5218337		1	one_candidate
+sultanate_of_zanzibar	sultanate_of_zanzibar		root	zanzibar_statesmans_year_book_1899	200000	198804	-1196	1	one_candidate
+republic_of_liberia			no_prior_series			504635		1	one_candidate
+paraguay_1900			no_prior_series			495903		1	one_candidate
+uruguay_1900	uruguay_1900		root	ft_world_v5	908090	908090	0	1	one_candidate
+cshapes_gw_920	cshapes_gw_920		root	nz_official_yearbook_1900	796359	806326	9967	1	one_candidate
+cuba_occupation_1900	cuba_occupation_1900		root	cu_census_1907_ch4	1585419	1604255	18836	1	one_candidate
+grand_duchy_of_luxembourg	kingdom_of_luxembourg		root	ft_world_v5	231321	231321	0	1	one_candidate
+haiti_1900			no_prior_series			1420323		1	one_candidate
+dominican_republic_1900			no_prior_series			449537		1	one_candidate
+guatemala_1900			no_prior_series			1794023		1	one_candidate
+honduras_1900			no_prior_series			498932		1	one_candidate
+el_salvador_1900			no_prior_series			799415		1	one_candidate
+nicaragua_1900			no_prior_series			557666		1	one_candidate
+costa_rica_1900			no_prior_series			288686		1	one_candidate
+ecuador_1900			no_prior_series			1100787		1	one_candidate
+principality_of_montenegro			no_prior_series			184964		1	one_candidate
+sultanate_of_muscat_oman			no_prior_series			262880		1	one_candidate
+kingdom_of_bhutan			no_prior_series			98729		1	one_candidate
+cshapes_gw_3	cshapes_gw_3		root	us_twelfth_census_vol1	62288	62271	-17	1	legacy_weights
+cshapes_gw_4	cshapes_gw_4		root	us_twelfth_census_vol1	151193	145819	-5374	1	one_candidate
+cshapes_gw_6	cshapes_gw_6		root	ft_world_v5	960208	960208	0	1	one_candidate
+colony_of_newfoundland	colony_of_newfoundland		root	nf_census_1901_table1	218307	217969	-338	1	one_candidate
+cshapes_gw_31	cshapes_gw_31		root	ft_world_v5	54404	54404	0	1	one_candidate
+cshapes_gw_51	cshapes_gw_51		root	ft_world_v5	742520	751583	9063	3	market_proxy,one_candidate
+cshapes_gw_52	cshapes_gw_52		root	ft_world_v5	266739	266739	0	1	one_candidate
+cshapes_gw_53	cshapes_gw_53		root	ft_world_v5	193861	478481	284620	5	market_proxy,one_candidate
+cshapes_gw_65			no_prior_series			180274		2	market_proxy,one_candidate
+cshapes_gw_66	cshapes_gw_66		root	ft_world_v5	212734	212734	0	1	one_candidate
+cshapes_gw_80	cshapes_gw_80		root	ft_world_v5	36671	36671	0	1	one_candidate
+cshapes_gw_110			no_prior_series			294027		1	one_candidate
+cshapes_gw_115			no_prior_series			92224		1	one_candidate
+cshapes_gw_120			no_prior_series			32254		1	one_candidate
+cshapes_gw_338	cshapes_gw_338		root	ft_world_v5	182672	182672	0	1	one_candidate
+iceland_under_denmark	iceland_under_denmark		root	ft_world_v5	78086	78086	0	1	one_candidate
+cshapes_gw_402	cshapes_gw_402		root	ft_world_v5	146008	146008	0	1	one_candidate
+cshapes_gw_404			no_prior_series			298545		1	one_candidate
+cshapes_gw_411			no_prior_series			176698		1	one_candidate
+cshapes_gw_420			no_prior_series			168451		1	one_candidate
+cshapes_gw_430			no_prior_series			10639834		1	area
+cshapes_gw_433			no_prior_series			373327		1	area
+cshapes_gw_434			no_prior_series			221312		1	area
+cshapes_gw_437			no_prior_series			612014		1	area
+cshapes_gw_438			no_prior_series			466796		1	area
+cshapes_gw_451			no_prior_series			1098136		1	one_candidate
+cshapes_gw_452			no_prior_series			2701470		1	one_candidate
+cshapes_gw_460			no_prior_series			746934		1	one_candidate
+cshapes_gw_470			no_prior_series			3218312		1	one_candidate
+cshapes_gw_481			no_prior_series			405473		1	area
+cshapes_gw_484			no_prior_series			3475715		1	area
+cshapes_gw_500			no_prior_series			2872764		1	area
+cshapes_gw_501			no_prior_series			4972658		1	area
+cshapes_gw_510			no_prior_series			8129247		2	one_candidate
+cshapes_gw_521			no_prior_series			264126		1	area
+cshapes_gw_522			no_prior_series			42647		1	one_candidate
+cshapes_gw_531			no_prior_series			534731		1	one_candidate
+cshapes_gw_540			no_prior_series			3226044		1	one_candidate
+cshapes_gw_541			no_prior_series			4190253		1	one_candidate
+cshapes_gw_552			no_prior_series			1058790		1	one_candidate
+cshapes_gw_553			no_prior_series			2091714		1	one_candidate
+cshapes_gw_561	cshapes_gw_561		root	cape_colony_1899_imperial_conference	2265556	2257826	-7730	1	legacy_weights
+cshapes_gw_562	cshapes_gw_562		root	natal_statistical_yearbook_1909_macdonald	929970	926797	-3173	1	legacy_weights
+cshapes_gw_565			no_prior_series			195140		1	one_candidate
+cshapes_gw_570	cshapes_gw_570		root	uk_colonial_tables_35	305255	219865	-85390	1	one_candidate
+cshapes_gw_571			no_prior_series			156945		1	one_candidate
+cshapes_gw_572			no_prior_series			103058		1	one_candidate
+cshapes_gw_580	cshapes_gw_580		root	ft_world_v5	2644620	2644620	0	1	one_candidate
+cshapes_gw_585	cshapes_gw_585		root	league_africa_1932	173254	269843	96589	2	market_proxy,one_candidate
+cshapes_gw_590	cshapes_gw_590		root	mauritius_census_1891	373995	387887	13892	2	market_proxy,one_candidate
+cshapes_gw_610			no_prior_series			7342		1	one_candidate
+cshapes_gw_615			no_prior_series			4882736		1	one_candidate
+beylicate_of_tunis	beylicate_of_tunis		root	ft_world_v5	1713013	1713013	0	1	one_candidate
+cshapes_gw_625			no_prior_series			3997185		1	one_candidate
+trucial_states			no_prior_series			40084		1	one_candidate
+taiwan_under_japan	taiwan_under_japan		root	ft_world_v5	2796343	2796343	0	1	one_candidate
+cshapes_gw_780	cshapes_gw_780		root	ceylon_gazette_5741_q1_1900	3469224	4078392	609168	1	one_candidate
+cshapes_gw_781			no_prior_series			68446		1	one_candidate
+cshapes_gw_811			no_prior_series			3797150		1	area
+cshapes_gw_812			no_prior_series			6701959		1	area
+cshapes_gw_815			no_prior_series			9451248		1	area
+cshapes_gw_821			no_prior_series			1407562		1	area
+cshapes_gw_822			no_prior_series			391460		1	area
+cshapes_gw_823			no_prior_series			196783		1	one_candidate
+cshapes_gw_824			no_prior_series			328534		1	one_candidate
+cshapes_gw_827			no_prior_series			73764		1	area
+sultanate_of_brunei			no_prior_series			17873		1	one_candidate
+cshapes_gw_840	cshapes_gw_840		root	ph_us_census_1900_plehn	6961339	7486031	524692	1	one_candidate
+cshapes_gw_850	cshapes_gw_850		root	ft_world_v5	44363679	44363679	0	1	one_candidate
+cshapes_gw_860			no_prior_series			346512		1	one_candidate
+cshapes_gw_902	australia_colonies_1900	abs_western_australia	partition_map	abs_historical_population_2021	170284	175850	5566	1	abs_and_balance
+cshapes_gw_903	australia_colonies_1900	abs_south_australia	partition_map	abs_historical_population_2021	359306	371049	11743	1	abs_and_balance
+cshapes_gw_904	australia_colonies_1900	abs_victoria	partition_map	abs_historical_population_2021	1188562	1227408	38846	1	abs_and_balance
+cshapes_gw_905	australia_colonies_1900	abs_queensland	partition_map	abs_historical_population_2021	486336	502231	15895	1	abs_and_balance
+cshapes_gw_906	australia_colonies_1900	abs_tasmania	partition_map	abs_historical_population_2021	172363	177996	5633	1	abs_and_balance
+cshapes_gw_911			no_prior_series			660635		1	area
+cshapes_gw_912			no_prior_series			782172		2	area,market_proxy
+cshapes_gw_930			no_prior_series			70460		1	area
+cshapes_gw_940			no_prior_series			79247		1	area
+cshapes_gw_950	cshapes_gw_950		root	british_empire_census_1901	120255	158562	38307	2	area,market_proxy
+cshapes_gw_3461	statistical_area:bosnia_herzegovina_1900		collective_unresolved	bosnia_herzegovina_admin_population_1910		1344338		1	area_subsplit
+cshapes_gw_3462	statistical_area:bosnia_herzegovina_1900		collective_unresolved	bosnia_herzegovina_admin_population_1910		327245		1	area_subsplit
+cshapes_gw_4781			no_prior_series			1470076		1	area
+cshapes_gw_4783			no_prior_series			2676616		1	area
+cshapes_gw_4784			no_prior_series			14935219		1	area
+cshapes_gw_5200			no_prior_series			570375		1	area
+cshapes_gw_5518			no_prior_series			701927		1	area
+cshapes_gw_5519			no_prior_series			908615		1	area
+emirate_of_bukhara			no_prior_series			1167310		1	area
+khanate_of_khiva			no_prior_series			610972		1	area

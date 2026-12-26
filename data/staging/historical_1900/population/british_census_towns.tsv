@@ -23,3 +23,8 @@ cshapes_gw_80		Benque Viejo	1891	438	1901-04-01	543	原表 town or settlement	Cd
 cshapes_gw_80		Progreso	1891	451	1901-04-01	528	原表 town or settlement	Cd.2660 p.211 Table 4
 cshapes_gw_80		San Pedro, Ambergris Cay	1891	519	1901-04-01	468	原表 town or settlement，含 Bacalar Chico	Cd.2660 p.211 Table 4
 cshapes_gw_80		Cayo	1891	303	1901-04-01	395	原表 town or settlement	Cd.2660 p.211 Table 4
+cshapes_gw_821		Ipoh	1891	3184	1901-03-01	12791	霹雳	Cd.2660 p.127 Table 3
+cshapes_gw_821		Taiping	1891	13304	1901-03-01	13331	霹雳	Cd.2660 p.127 Table 3
+cshapes_gw_821	place:kuala_lumpur	Kuala Lumpur	1891	19020	1901-03-01	32381	雪兰莪市镇，不含同名县其他地区	Cd.2660 p.127 Table 3
+cshapes_gw_821		Seremban			1901-03-01	4765	森美兰	Cd.2660 p.127 Table 3
+cshapes_gw_821		Kuala Lipis			1901-03-01	1142	彭亨	Cd.2660 p.127 Table 3

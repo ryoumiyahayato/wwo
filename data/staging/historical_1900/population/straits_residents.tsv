@@ -1,0 +1,21 @@
+task_id	census_date	series	parent	territory	level	persons	male	female	scope	source
+cshapes_gw_827	1901-03-01	residents		Straits Settlements	total	556887	364079	192808	不含圣诞岛和科科斯；马六甲排除 895 名过客，新加坡排除驻军 1245 和过客 673	Cd.2660 p.122 Table 2
+gap:penang	1901-03-01	residents	Straits Settlements	Penang Settlement	subtotal	246598	155250	91348	不含圣诞岛和科科斯；马六甲排除 895 名过客，新加坡排除驻军 1245 和过客 673	Cd.2660 p.122 Table 2
+gap:penang	1901-03-01	residents	Penang Settlement	Penang Island	island	127320	83612	43708	不含圣诞岛和科科斯；马六甲排除 895 名过客，新加坡排除驻军 1245 和过客 673	Cd.2660 p.122 Table 2
+gap:penang	1901-03-01	residents	Penang Settlement	Province Wellesley	province	115185	69041	46144	不含圣诞岛和科科斯；马六甲排除 895 名过客，新加坡排除驻军 1245 和过客 673	Cd.2660 p.122 Table 2
+gap:dindings	1901-03-01	residents	Penang Settlement	Dindings	territory	4093	2597	1496	不含圣诞岛和科科斯；马六甲排除 895 名过客，新加坡排除驻军 1245 和过客 673	Cd.2660 p.122 Table 2
+gap:malacca	1901-03-01	residents	Straits Settlements	Malacca	settlement	94153	50251	43902	不含圣诞岛和科科斯；马六甲排除 895 名过客，新加坡排除驻军 1245 和过客 673	Cd.2660 p.122 Table 2
+gap:singapore	1901-03-01	residents	Straits Settlements	Singapore	settlement	216136	158578	57558	不含圣诞岛和科科斯；马六甲排除 895 名过客，新加坡排除驻军 1245 和过客 673	Cd.2660 p.122 Table 2
+cshapes_gw_827	1901-03-01	town_country		Straits Settlements	town_total	302761	215241	87520	含两离岛，按表 3 合计。马六甲、新加坡排除项同表 2	Cd.2660 p.122 Table 3
+cshapes_gw_827	1901-03-01	town_country		Straits Settlements	country_total	255475	149837	105638	含两离岛，按表 3 合计。马六甲、新加坡排除项同表 2	Cd.2660 p.122 Table 3
+gap:penang	1901-03-01	town_country	Penang Island	Georgetown Municipality	town	94086	63298	30788	含两离岛，按表 3 合计。马六甲、新加坡排除项同表 2	Cd.2660 p.122 Table 3
+gap:penang	1901-03-01	town_country	Penang Island	North East District	country	10606	6926	3680	含两离岛，按表 3 合计。马六甲、新加坡排除项同表 2	Cd.2660 p.122 Table 3
+gap:penang	1901-03-01	town_country	Penang Island	South West District	country	22628	13388	9240	含两离岛，按表 3 合计。马六甲、新加坡排除项同表 2	Cd.2660 p.122 Table 3
+gap:penang	1901-03-01	town_country	Penang Settlement	Province Wellesley	country	115185	69041	46144	含两离岛，按表 3 合计。马六甲、新加坡排除项同表 2	Cd.2660 p.122 Table 3
+gap:dindings	1901-03-01	town_country	Penang Settlement	Dindings	country	4093	2597	1496	含两离岛，按表 3 合计。马六甲、新加坡排除项同表 2	Cd.2660 p.122 Table 3
+gap:malacca	1901-03-01	town_country	Malacca	Municipality of Malacca	town	15586	9302	6284	含两离岛，按表 3 合计。马六甲、新加坡排除项同表 2	Cd.2660 p.122 Table 3
+gap:malacca	1901-03-01	town_country	Malacca	Country and Islands	country	78567	40949	37618	含两离岛，按表 3 合计。马六甲、新加坡排除项同表 2	Cd.2660 p.122 Table 3
+gap:singapore	1901-03-01	town_country	Singapore	Municipality of Singapore	town	193089	142641	50448	含两离岛，按表 3 合计。马六甲、新加坡排除项同表 2	Cd.2660 p.122 Table 3
+gap:singapore	1901-03-01	town_country	Singapore	Country and Islands	country	23047	15937	7110	含两离岛，按表 3 合计。马六甲、新加坡排除项同表 2	Cd.2660 p.122 Table 3
+gap:christmas	1901-03-01	town_country	Straits Settlements	Christmas Island	country	704	695	9	含两离岛，按表 3 合计。马六甲、新加坡排除项同表 2	Cd.2660 p.122 Table 3
+gap:cocos	1901-03-01	town_country	Straits Settlements	Cocos Islands	country	645	304	341	含两离岛，按表 3 合计。马六甲、新加坡排除项同表 2	Cd.2660 p.122 Table 3

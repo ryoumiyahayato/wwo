@@ -1,0 +1,26 @@
+task_id	census_date	district	persons_1891	persons	male	female	scope	source
+gap:perak	1901-03-01	Larut	49350	42474	32546	9928		Cd.2660 p.127 Table 2
+gap:perak	1901-03-01	Matang	10211	14747	10097	4650		Cd.2660 p.127 Table 2
+gap:perak	1901-03-01	Selama	3924	3615	1890	1725		Cd.2660 p.127 Table 2
+gap:perak	1901-03-01	Kinta	58587	122737	103234	19503		Cd.2660 p.127 Table 2
+gap:perak	1901-03-01	Krian	24698	48696	30833	17863		Cd.2660 p.127 Table 2
+gap:perak	1901-03-01	Kuala Kangsar	28915	37112	21878	15234		Cd.2660 p.127 Table 2
+gap:perak	1901-03-01	Lower Perak	25251	30620	17889	12731		Cd.2660 p.127 Table 2
+gap:perak	1901-03-01	Batang Padang	10452	22906	17409	5497		Cd.2660 p.127 Table 2
+gap:perak	1901-03-01	Upper Perak	2866	3921	2183	1738		Cd.2660 p.127 Table 2
+gap:perak	1901-03-01	New Territory		2837	1597	1240		Cd.2660 p.127 Table 2
+gap:selangor	1901-03-01	Kuala Lumpur	43786	77234	63835	13399	雪兰莪各县不含邦总表包含的流动人口 899	Cd.2660 p.127 Table 2
+gap:selangor	1901-03-01	Ulu Selangor	11618	40687	35976	4711	雪兰莪各县不含邦总表包含的流动人口 899	Cd.2660 p.127 Table 2
+gap:selangor	1901-03-01	Klang	6063	18110	13606	4504	雪兰莪各县不含邦总表包含的流动人口 899	Cd.2660 p.127 Table 2
+gap:selangor	1901-03-01	Kuala Langat	4810	7384	4806	2578	雪兰莪各县不含邦总表包含的流动人口 899	Cd.2660 p.127 Table 2
+gap:selangor	1901-03-01	Kuala Selangor	7300	9544	5831	3713	雪兰莪各县不含邦总表包含的流动人口 899	Cd.2660 p.127 Table 2
+gap:selangor	1901-03-01	Ulu Langat	8015	14931	11923	3008	雪兰莪各县不含邦总表包含的流动人口 899	Cd.2660 p.127 Table 2
+gap:negeri_sembilan	1901-03-01	Seremban	14703	31134	24975	6159		Cd.2660 p.127 Table 2
+gap:negeri_sembilan	1901-03-01	Coast	3464	8351	6295	2056		Cd.2660 p.127 Table 2
+gap:negeri_sembilan	1901-03-01	Jelebu	5435	8254	6168	2086		Cd.2660 p.127 Table 2
+gap:negeri_sembilan	1901-03-01	Kuala Pilah	22782	30153	17338	12815		Cd.2660 p.127 Table 2
+gap:negeri_sembilan	1901-03-01	Tampin	18835	18136	9789	8347		Cd.2660 p.127 Table 2
+gap:pahang	1901-03-01	Ulu Pahang	22430	37674	22837	14837		Cd.2660 p.127 Table 2
+gap:pahang	1901-03-01	Temerloh	15247	18710	9014	9696		Cd.2660 p.127 Table 2
+gap:pahang	1901-03-01	Pekan	15056	19930	9500	9033	含未记性别 1397 人	Cd.2660 p.127 Table 2
+gap:pahang	1901-03-01	Kuantan	4711	7799	5395	2404		Cd.2660 p.127 Table 2

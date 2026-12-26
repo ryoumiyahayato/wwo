@@ -705,3 +705,240 @@ gap:kedah	政治	部分有据	正在进行	1909 英暹条约权利转让与北�
 gap:perlis	政治	部分有据	正在进行	1909 英暹条约权利转让与北方四邦	geography/jurisdiction_candidates.tsv#parent_scope	各邦实际行政及岛屿界线待核
 gap:kelantan	政治	部分有据	正在进行	1909 英暹条约权利转让与北方四邦	geography/jurisdiction_candidates.tsv#parent_scope	各邦实际行政及岛屿界线待核
 gap:terengganu	政治	部分有据	正在进行	1909 英暹条约权利转让与北方四邦	geography/jurisdiction_candidates.tsv#parent_scope	各邦实际行政及岛屿界线待核
+cshapes_gw_821	人口	部分有据	正在进行	四邦两期原数、25 县、五市镇	population/malaya_scope.tsv + population/federated_malay_districts.tsv + population/british_census_towns.tsv	不得合入海峡殖民地，经济数额偏高
+gap:perak	人口	部分有据	正在进行	四邦两期原数、25 县、五市镇	population/malaya_scope.tsv + population/federated_malay_districts.tsv + population/british_census_towns.tsv	不得合入海峡殖民地，经济数额偏高
+gap:selangor	人口	部分有据	正在进行	四邦两期原数、25 县、五市镇	population/malaya_scope.tsv + population/federated_malay_districts.tsv + population/british_census_towns.tsv	不得合入海峡殖民地，经济数额偏高
+gap:negeri_sembilan	人口	部分有据	正在进行	四邦两期原数、25 县、五市镇	population/malaya_scope.tsv + population/federated_malay_districts.tsv + population/british_census_towns.tsv	不得合入海峡殖民地，经济数额偏高
+gap:pahang	人口	部分有据	正在进行	四邦两期原数、25 县、五市镇	population/malaya_scope.tsv + population/federated_malay_districts.tsv + population/british_census_towns.tsv	不得合入海峡殖民地，经济数额偏高
+cshapes_gw_827	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
+gap:penang	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
+gap:dindings	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
+gap:singapore	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
+gap:malacca	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
+gap:christmas	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
+gap:cocos	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
+cshapes_gw_822	人口	部分有据	正在进行	柔佛约数，未普查	population/malaya_scope.tsv#johore_state	原经济数范围不明
+cshapes_gw_430	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_433	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_434	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_437	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_438	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_4781	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_4783	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_4784	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_481	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_484	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_500	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_501	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_5200	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_521	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_5518	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_5519	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_811	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_812	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_815	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_821	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_822	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_827	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_911	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_912	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_930	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_940	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_950	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+emirate_of_bukhara	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+khanate_of_khiva	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
+cshapes_gw_3461	人口	直接调查	正在进行	共同统计范围内按面积拆分	population/economic_components.tsv + population/population_controls.tsv	共同统计，不能逐地认作独立实测
+cshapes_gw_3462	人口	直接调查	正在进行	共同统计范围内按面积拆分	population/economic_components.tsv + population/population_controls.tsv	共同统计，不能逐地认作独立实测
+british_isles_1900	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+country_fra	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+cshapes_gw_51	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+cshapes_gw_53	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+cshapes_gw_585	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+cshapes_gw_590	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+cshapes_gw_65	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+cshapes_gw_750	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+cshapes_gw_912	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+cshapes_gw_950	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+kingdom_of_denmark	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+kingdom_of_netherlands	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+kingdom_of_portugal	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+kingdom_of_spain	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+ottoman_empire	人口	直接调查	正在进行	接收其他地区的市场归账	population/economic_components.tsv + population/population_controls.tsv	代收项另有统计边界
+cshapes_gw_901	人口	直接调查	正在进行	统计根按澳洲六项分配余额	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_902	人口	直接调查	正在进行	统计根按澳洲六项分配余额	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_903	人口	直接调查	正在进行	统计根按澳洲六项分配余额	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_904	人口	直接调查	正在进行	统计根按澳洲六项分配余额	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_905	人口	直接调查	正在进行	统计根按澳洲六项分配余额	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_906	人口	直接调查	正在进行	统计根按澳洲六项分配余额	population/economic_components.tsv + population/population_controls.tsv	
+austria_hungary	人口	直接调查	正在进行	多辖区按人口权重分配	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_3	人口	直接调查	正在进行	多辖区按人口权重分配	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_561	人口	直接调查	正在进行	多辖区按人口权重分配	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_562	人口	直接调查	正在进行	多辖区按人口权重分配	population/economic_components.tsv + population/population_controls.tsv	
+orange_free_state	人口	直接调查	正在进行	多辖区按人口权重分配	population/economic_components.tsv + population/population_controls.tsv	
+south_african_republic	人口	直接调查	正在进行	多辖区按人口权重分配	population/economic_components.tsv + population/population_controls.tsv	
+united_states_1900	人口	直接调查	正在进行	多辖区按人口权重分配	population/economic_components.tsv + population/population_controls.tsv	
+argentina_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+beylicate_of_tunis	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+bolivia_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+brazil_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+british_isles_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+chile_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+colony_of_newfoundland	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+congo_free_state	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+costa_rica_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+country_fra	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_110	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_115	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_120	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_31	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_338	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_4	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_402	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_404	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_411	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_420	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_451	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_452	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_460	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_470	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_51	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_510	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_52	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_522	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_53	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_531	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_540	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_541	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_552	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_553	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_565	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_570	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_571	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_572	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_580	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_585	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_590	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_6	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_610	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_615	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_625	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_65	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_66	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_750	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_780	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_781	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_80	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_823	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_824	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_840	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_850	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_860	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cshapes_gw_920	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+cuba_occupation_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+dominican_republic_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+dominion_of_canada	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+ecuador_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+el_salvador_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+emirate_of_afghanistan	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+empire_of_japan	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+ethiopian_empire	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+german_empire	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+grand_duchy_of_luxembourg	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+guatemala_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+haiti_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+honduras_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+iceland_under_denmark	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+khedivate_of_egypt	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+kingdom_of_belgium	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+kingdom_of_bhutan	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+kingdom_of_denmark	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+kingdom_of_greece	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+kingdom_of_italy	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+kingdom_of_nepal	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+kingdom_of_netherlands	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+kingdom_of_portugal	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+kingdom_of_romania	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+kingdom_of_serbia	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+kingdom_of_siam	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+kingdom_of_spain	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+korean_empire	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+mexican_republic	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+moroccan_sultanate	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+nicaragua_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+ottoman_empire	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+paraguay_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+persia_qajar	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+peru_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+principality_of_bulgaria	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+principality_of_montenegro	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+qing_empire	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+republic_of_colombia_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+republic_of_liberia	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+russian_empire	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+sultanate_of_brunei	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+sultanate_of_muscat_oman	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+sultanate_of_zanzibar	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+sweden_norway_union	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+swiss_confederation	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+taiwan_under_japan	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+trucial_states	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+uruguay_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+venezuela_1900	人口	直接调查	正在进行	单一候选接收统计序列	population/economic_components.tsv + population/population_controls.tsv	
+gap:andorra	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:anjouan	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:bermuda	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:cayman	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:ceuta	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:crete	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:curacao	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:cyprus	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:danish_west_indies	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:falklands	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:french_india	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:gibraltar	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:grande_comore	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:grenada	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:hong_kong	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:leeward	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:macau	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:mayotte	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:melilla	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:moheli	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:monaco	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:portuguese_india	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:sao_tome	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:seychelles	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:socotra	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:st_barthelemy	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:st_helena	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:st_lucia	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:st_pierre	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:st_vincent	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+gap:turks_caicos	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+map_authority:arabia_aden_settlement_1900	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+map_authority:arabia_bahrain_1900	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+map_authority:arabia_kuwait_1900	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+map_authority:arabia_qatar_1900	人口	直接调查	正在进行	在其他地区经济根中归账的统计范围	population/economic_components.tsv#parallel_tasks	代收不证明政权归属
+british_isles_1900	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+chile_1900	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+cshapes_gw_338	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+cshapes_gw_51	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+cshapes_gw_561	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+cshapes_gw_750	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+cshapes_gw_780	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+cshapes_gw_901	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+dominion_of_canada	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+empire_of_japan	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+gap:ascension	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+gap:bermuda	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+gap:gibraltar	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+gap:hong_kong	军事	部分有据	正在进行	英国舰队、船厂、岸勤给养、医疗设施	military/royal_navy_establishments.json + military/royal_navy_commands.json + military/royal_navy_vessels.json	驻外编制不归当地部队
+british_isles_1900	人物	部分有据	正在进行	英军及印度海军事务军官	characters/royal_navy.json	未核元旦实到
+cshapes_gw_338	人物	部分有据	正在进行	英军及印度海军事务军官	characters/royal_navy.json	未核元旦实到
+cshapes_gw_51	人物	部分有据	正在进行	英军及印度海军事务军官	characters/royal_navy.json	未核元旦实到
+cshapes_gw_750	人物	部分有据	正在进行	英军及印度海军事务军官	characters/royal_navy.json	未核元旦实到
+cshapes_gw_901	人物	部分有据	正在进行	英军及印度海军事务军官	characters/royal_navy.json	未核元旦实到
+gap:ascension	人物	部分有据	正在进行	英军及印度海军事务军官	characters/royal_navy.json	未核元旦实到
+gap:bermuda	人物	部分有据	正在进行	英军及印度海军事务军官	characters/royal_navy.json	未核元旦实到
+gap:gibraltar	人物	部分有据	正在进行	英军及印度海军事务军官	characters/royal_navy.json	未核元旦实到
+gap:hong_kong	人物	部分有据	正在进行	英军及印度海军事务军官	characters/royal_navy.json	未核元旦实到

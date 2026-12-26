@@ -1,0 +1,15 @@
+task_id	economic_id	research_id	level	basis	persons_1891	return_date	persons_1901	economic_opening	first_date_bracket	opening_early_bound	opening_late_bound	source
+cshapes_gw_821	cshapes_gw_821	federated_malay_states	group	published_comparison	418509	1901-03-01	678595	1407562	1891-01-01/1891-12-31	645647	648879	Cd.2660 p.126 Table 1
+gap:negeri_sembilan	cshapes_gw_821	federated_malay_states_negri_sembilan	component	published_comparison	65219	1901-03-01	96028					Cd.2660 p.126 Table 1
+gap:pahang	cshapes_gw_821	federated_malay_states_pahang	component	published_comparison	57444	1901-03-01	84113					Cd.2660 p.126 Table 1
+gap:perak	cshapes_gw_821	federated_malay_states_perak	component	published_comparison	214254	1901-03-01	329665					Cd.2660 p.126 Table 1
+gap:selangor	cshapes_gw_821	federated_malay_states_selangor	component	published_comparison	81592	1901-03-01	168789					Cd.2660 p.126 Table 1
+cshapes_gw_822	cshapes_gw_822	johore_state	group	estimate_no_census		1901	200000	391460				Cd.2660 p.130 Johore
+cshapes_gw_827	cshapes_gw_827	straits_settlements	group	published_comparison	512905	1901-03-01	573598	73764	1891-04-01/1891-04-30	566434	566491	Cd.2660 p.121 Table 1
+gap:christmas	cshapes_gw_827	straits_settlements_christmas_island	component	published_comparison	9	1901-03-01	704					Cd.2660 p.121 Table 1
+gap:cocos	cshapes_gw_827	straits_settlements_cocos_islands	component	published_comparison	554	1901-03-01	645					Cd.2660 p.121 Table 1
+gap:dindings	cshapes_gw_827	straits_settlements_dindings	component	published_comparison	3615	1901-03-01	4113					Cd.2660 p.121 Table 1
+gap:malacca	cshapes_gw_827	straits_settlements_malacca	component	published_comparison	92170	1901-03-01	95487					Cd.2660 p.121 Table 1
+gap:penang	cshapes_gw_827	straits_settlements_penang_island	component	published_comparison	123886	1901-03-01	128830					Cd.2660 p.121 Table 1
+gap:penang	cshapes_gw_827	straits_settlements_province_wellesley	component	published_comparison	108117	1901-03-01	115264					Cd.2660 p.121 Table 1
+gap:singapore	cshapes_gw_827	straits_settlements_singapore	component	published_comparison	184554	1901-03-01	228555					Cd.2660 p.121 Table 1
