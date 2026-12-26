@@ -1,0 +1,413 @@
+地区	名称	task_id	分类	polity_id	map_authority_id	census_group_id	census_member_id
+西欧	大不列颠及爱尔兰联合王国	british_isles_1900	开局政体	british_isles_1900		british_isles_1900	
+西欧	尼德兰王国	kingdom_of_netherlands	开局政体	kingdom_of_netherlands		kingdom_of_netherlands	
+西欧	比利时王国	kingdom_of_belgium	开局政体	kingdom_of_belgium		kingdom_of_belgium	
+西欧	卢森堡大公国	grand_duchy_of_luxembourg	开局政体	grand_duchy_of_luxembourg		kingdom_of_luxembourg	
+西欧	法兰西第三共和国	country_fra	开局政体	country_fra		country_fra	
+西欧	摩纳哥公国	gap:monaco	待厘定范围				
+西欧	泽西岛	gap:jersey	待厘定范围				
+西欧	根西岛	gap:guernsey	待厘定范围				
+西欧	马恩岛	gap:man	待厘定范围				
+中欧	瑞士联邦	swiss_confederation	开局政体	swiss_confederation		swiss_confederation	
+中欧	德意志帝国	german_empire	开局政体	german_empire		german_empire	
+中欧	奥匈帝国	austria_hungary	开局政体	austria_hungary		austria_hungary	
+中欧	列支敦士登公国	gap:liechtenstein	待厘定范围				
+东欧	保加利亚公国	principality_of_bulgaria	开局政体	principality_of_bulgaria		principality_of_bulgaria	
+东欧	罗马尼亚王国	kingdom_of_romania	开局政体	kingdom_of_romania		kingdom_of_romania	
+东欧	东鲁米利亚	gap:eastern_rumelia	待厘定范围				
+北欧	瑞典—挪威联合王国	sweden_norway_union	开局政体	sweden_norway_union		sweden_norway_union	
+北欧	丹麦王国	kingdom_of_denmark	开局政体	kingdom_of_denmark		kingdom_of_denmark	
+北欧	冰岛	iceland_under_denmark	开局政体	iceland_under_denmark		iceland_under_denmark	
+北欧	法罗群岛	gap:faroe	待厘定范围				
+南欧	西班牙王国	kingdom_of_spain	开局政体	kingdom_of_spain		kingdom_of_spain	
+南欧	葡萄牙王国	kingdom_of_portugal	开局政体	kingdom_of_portugal		kingdom_of_portugal	
+南欧	意大利王国	kingdom_of_italy	开局政体	kingdom_of_italy		kingdom_of_italy	
+南欧	马耳他殖民地	cshapes_gw_338	开局政体	cshapes_gw_338		cshapes_gw_338	
+南欧	塞尔维亚王国	kingdom_of_serbia	开局政体	kingdom_of_serbia		kingdom_of_serbia	
+南欧	黑山公国	principality_of_montenegro	开局政体	principality_of_montenegro			
+南欧	希腊王国	kingdom_of_greece	开局政体	kingdom_of_greece			
+南欧	波斯尼亚占领区	cshapes_gw_3461	开局政体	cshapes_gw_3461		statistical_area:bosnia_herzegovina_1900	
+南欧	黑塞哥维那占领区	cshapes_gw_3462	开局政体	cshapes_gw_3462		statistical_area:bosnia_herzegovina_1900	
+南欧	安道尔	gap:andorra	待厘定范围				
+南欧	圣马力诺共和国	gap:san_marino	待厘定范围				
+南欧	直布罗陀	gap:gibraltar	待厘定范围				
+南欧	克里特自治邦	gap:crete	待厘定范围				
+南欧	萨摩斯公国	gap:samos	待厘定范围				
+南欧	阿索斯山	gap:athos	待厘定范围				
+俄罗斯及北亚	俄罗斯帝国	russian_empire	开局政体	russian_empire		russian_empire	
+俄罗斯及北亚	库页岛流刑聚落	gap:sakhalin_penal	待厘定范围				
+东亚	大清帝国	qing_empire	开局政体	qing_empire		qing_empire	
+东亚	日治台湾	taiwan_under_japan	开局政体	taiwan_under_japan		taiwan_under_japan	
+东亚	大韩帝国	korean_empire	开局政体	korean_empire		korean_empire	
+东亚	大日本帝国	empire_of_japan	开局政体	empire_of_japan		empire_of_japan	
+东亚	香港	gap:hong_kong	待厘定范围				
+东亚	澳门	gap:macau	待厘定范围				
+东亚	胶澳租借地	gap:jiaozhou	待厘定范围				
+东亚	威海卫租借地	gap:weihaiwei	待厘定范围				
+东亚	广州湾租借地	gap:guangzhouwan	待厘定范围				
+东亚	上海公共租界	gap:shanghai_int	待厘定范围				
+东亚	上海法租界	gap:shanghai_fr	待厘定范围				
+东亚	天津各租界	gap:tientsin	待厘定范围				
+东亚	汉口各租界	gap:hankow	待厘定范围				
+东亚	厦门英租界	gap:amoy	待厘定范围				
+东亚	沙面英法租界	gap:shameen	待厘定范围				
+东亚	烟台通商口岸	gap:chefoo	待厘定范围				
+东亚	重庆通商口岸	gap:chongqing	待厘定范围				
+东亚	大东群岛	gap:ryukyu_frontier	待厘定范围				
+东亚	小笠原群岛	gap:bonin	待厘定范围				
+东南亚	暹罗王国	kingdom_of_siam	开局政体	kingdom_of_siam			
+东南亚	柬埔寨保护国	cshapes_gw_811	开局政体	cshapes_gw_811			
+东南亚	老挝保护国	cshapes_gw_812	开局政体	cshapes_gw_812			
+东南亚	安南、东京与交趾支那	cshapes_gw_815	开局政体	cshapes_gw_815			
+东南亚	马来联邦	cshapes_gw_821	开局政体	cshapes_gw_821			
+东南亚	马来属邦汇总范围	cshapes_gw_822	开局政体	cshapes_gw_822			
+东南亚	北婆罗洲	cshapes_gw_823	开局政体	cshapes_gw_823			
+东南亚	砂拉越王国	cshapes_gw_824	开局政体	cshapes_gw_824			
+东南亚	海峡殖民地	cshapes_gw_827	开局政体	cshapes_gw_827			
+东南亚	文莱苏丹国	sultanate_of_brunei	开局政体	sultanate_of_brunei			
+东南亚	菲律宾群岛	cshapes_gw_840	开局政体	cshapes_gw_840		cshapes_gw_840	
+东南亚	荷属东印度	cshapes_gw_850	开局政体	cshapes_gw_850		cshapes_gw_850	
+东南亚	葡属帝汶	cshapes_gw_860	开局政体	cshapes_gw_860			
+东南亚	纳闽	gap:labuan	待厘定范围				
+东南亚	柔佛	gap:johor	待厘定范围				
+东南亚	吉打	gap:kedah	待厘定范围				
+东南亚	吉兰丹	gap:kelantan	待厘定范围				
+东南亚	玻璃市	gap:perlis	待厘定范围				
+东南亚	登嘉楼	gap:terengganu	待厘定范围				
+东南亚	沙敦	gap:setul	待厘定范围				
+东南亚	北大年	gap:patani	待厘定范围				
+东南亚	霹雳	gap:perak	待厘定范围				
+东南亚	雪兰莪	gap:selangor	待厘定范围				
+东南亚	森美兰	gap:negeri_sembilan	待厘定范围				
+东南亚	彭亨	gap:pahang	待厘定范围				
+东南亚	槟榔屿及威省	gap:penang	待厘定范围				
+东南亚	马六甲	gap:malacca	待厘定范围				
+东南亚	新加坡	gap:singapore	待厘定范围				
+东南亚	天定	gap:dindings	待厘定范围				
+东南亚	安南	gap:annam	待厘定范围				
+东南亚	东京保护地	gap:tonkin	待厘定范围				
+东南亚	交趾支那	gap:cochinchina	待厘定范围				
+东南亚	琅勃拉邦	gap:luang_prabang	待厘定范围				
+东南亚	占巴塞	gap:champasak	待厘定范围				
+东南亚	掸邦诸土司	gap:shan	待厘定范围				
+东南亚	克伦尼诸邦	gap:karenni	待厘定范围				
+东南亚	亚齐苏丹国	gap:aceh	待厘定范围				
+东南亚	巴厘诸邦	gap:bali	待厘定范围				
+东南亚	戈瓦	gap:gowa	待厘定范围				
+东南亚	布顿苏丹国	gap:buton	待厘定范围				
+东南亚	瓦焦	gap:wajo	待厘定范围				
+东南亚	日惹苏丹国	gap:yogyakarta	待厘定范围				
+东南亚	梭罗苏丹国	gap:surakarta	待厘定范围				
+东南亚	特尔纳特苏丹国	gap:ternate	待厘定范围				
+东南亚	蒂多雷苏丹国	gap:tidore	待厘定范围				
+东南亚	苏禄苏丹国	gap:sulu	待厘定范围				
+东南亚	菲律宾第一共和国	gap:philippine_republic	待厘定范围				
+东南亚	内格罗斯	gap:negros	待厘定范围				
+南亚	阿富汗酋长国	emirate_of_afghanistan	开局政体	emirate_of_afghanistan			
+南亚	英属印度	cshapes_gw_750	开局政体	cshapes_gw_750		cshapes_gw_750	
+南亚	不丹王国	kingdom_of_bhutan	开局政体	kingdom_of_bhutan			
+南亚	英属锡兰	cshapes_gw_780	开局政体	cshapes_gw_780		cshapes_gw_780	
+南亚	马尔代夫苏丹国	cshapes_gw_781	开局政体	cshapes_gw_781			
+南亚	尼泊尔王国	kingdom_of_nepal	开局政体	kingdom_of_nepal			
+南亚	法属印度	gap:french_india	待厘定范围				
+南亚	葡属印度	gap:portuguese_india	待厘定范围				
+南亚	锡金	gap:sikkim	待厘定范围				
+南亚	安达曼和尼科巴群岛	gap:andaman_and_nicobar	待厘定范围				
+南亚	贝拉尔	gap:berar	待厘定范围				
+南亚	特拉凡哥尔土邦	gap:travancore	待厘定范围				
+南亚	科钦土邦	gap:cochin	待厘定范围				
+南亚	巴罗达土邦	gap:baroda	待厘定范围				
+南亚	瓜廖尔土邦	gap:gwalior	待厘定范围				
+南亚	印多尔土邦	gap:indore	待厘定范围				
+南亚	斋浦尔土邦	gap:jaipur	待厘定范围				
+南亚	比卡内尔土邦	gap:bikaner	待厘定范围				
+南亚	焦特布尔土邦	gap:jodhpur	待厘定范围				
+南亚	乌代布尔土邦	gap:udaipur	待厘定范围				
+南亚	博帕尔土邦	gap:bhopal	待厘定范围				
+南亚	帕蒂亚拉土邦	gap:patiala	待厘定范围				
+南亚	巴哈瓦尔布尔土邦	gap:bahawalpur	待厘定范围				
+南亚	海尔布尔土邦	gap:khairpur	待厘定范围				
+南亚	卡拉特汗国	gap:kalat	待厘定范围				
+中亚	布哈拉酋长国	emirate_of_bukhara	开局政体	emirate_of_bukhara			
+中亚	希瓦汗国	khanate_of_khiva	开局政体	khanate_of_khiva			
+中亚	帕米尔边区	gap:pamir	待厘定范围				
+中亚	突厥斯坦边界争议地	gap:turkestan	待厘定范围				
+西亚	卡扎尔波斯	persia_qajar	开局政体	persia_qajar			
+西亚	奥斯曼帝国	ottoman_empire	开局政体	ottoman_empire		ottoman_empire	
+西亚	特鲁西尔诸酋长国	trucial_states	开局政体	trucial_states			
+西亚	马斯喀特和阿曼苏丹国	sultanate_of_muscat_oman	开局政体	sultanate_of_muscat_oman			
+西亚	拉希德酋长国	map_authority:arabia_rashidi_1900	开局地图管辖项		map_authority:arabia_rashidi_1900		
+西亚	亚丁居留地	map_authority:arabia_aden_settlement_1900	开局地图管辖项		map_authority:arabia_aden_settlement_1900		
+西亚	亚丁条约诸邦	map_authority:arabia_aden_treaty_states_1900	开局地图管辖项		map_authority:arabia_aden_treaty_states_1900		
+西亚	卡迪里苏丹国	map_authority:arabia_kathiri_1900	开局地图管辖项		map_authority:arabia_kathiri_1900		
+西亚	奎提苏丹国	map_authority:arabia_quaiti_1900	开局地图管辖项		map_authority:arabia_quaiti_1900		
+西亚	马赫拉苏丹国	map_authority:arabia_mahra_1900	开局地图管辖项		map_authority:arabia_mahra_1900		
+西亚	科威特酋长国	map_authority:arabia_kuwait_1900	开局地图管辖项		map_authority:arabia_kuwait_1900		
+西亚	卡塔尔	map_authority:arabia_qatar_1900	开局地图管辖项		map_authority:arabia_qatar_1900		
+西亚	巴林酋长国	map_authority:arabia_bahrain_1900	开局地图管辖项		map_authority:arabia_bahrain_1900		
+西亚	塞浦路斯	gap:cyprus	待厘定范围				
+西亚	索科特拉	gap:socotra	待厘定范围				
+西亚	奈季兰	gap:najran	待厘定范围				
+西亚	贝汉	gap:beihan	待厘定范围				
+西亚	达利阿	gap:dhala	待厘定范围				
+西亚	上雅法	gap:yafa_upper	待厘定范围				
+西亚	达西纳	gap:dathina	待厘定范围				
+西亚	上奥拉基	gap:upper_aulaqi	待厘定范围				
+西亚	拉赫季	gap:lahej	待厘定范围				
+西亚	阿布扎比	gap:abu_dhabi	待厘定范围				
+西亚	迪拜	gap:dubai	待厘定范围				
+西亚	沙迦	gap:sharjah	待厘定范围				
+西亚	阿治曼	gap:ajman	待厘定范围				
+西亚	乌姆盖万	gap:uaq	待厘定范围				
+西亚	哈伊马角	gap:rak	待厘定范围				
+西亚	穆罕默拉	gap:muhammara	待厘定范围				
+西亚	西奈边界地带	gap:mount_sinai	待厘定范围				
+北非	摩洛哥苏丹国	moroccan_sultanate	开局政体	moroccan_sultanate			
+北非	西属西非	cshapes_gw_610	开局政体	cshapes_gw_610			
+北非	法属阿尔及利亚	cshapes_gw_615	开局政体	cshapes_gw_615			
+北非	突尼斯贝伊国	beylicate_of_tunis	开局政体	beylicate_of_tunis		beylicate_of_tunis	
+北非	英埃苏丹	cshapes_gw_625	开局政体	cshapes_gw_625			
+北非	埃及赫迪夫国	khedivate_of_egypt	开局政体	khedivate_of_egypt		khedivate_of_egypt	
+北非	休达	gap:ceuta	待厘定范围				
+北非	梅利利亚	gap:melilla	待厘定范围				
+北非	加那利群岛	gap:canary	待厘定范围				
+北非	的黎波里塔尼亚	gap:tripoli	待厘定范围				
+北非	班加西	gap:benghazi	待厘定范围				
+北非	达尔富尔苏丹国	gap:darfur	待厘定范围				
+北非	马萨利特	gap:masalit	待厘定范围				
+西非	佛得角	cshapes_gw_402	开局政体	cshapes_gw_402		cshapes_gw_402	
+西非	葡属几内亚	cshapes_gw_404	开局政体	cshapes_gw_404			
+西非	冈比亚殖民地	cshapes_gw_420	开局政体	cshapes_gw_420			
+西非	法属西非内陆领地	cshapes_gw_430	开局政体	cshapes_gw_430			
+西非	塞内加尔	cshapes_gw_433	开局政体	cshapes_gw_433			
+西非	达荷美	cshapes_gw_434	开局政体	cshapes_gw_434			
+西非	象牙海岸	cshapes_gw_437	开局政体	cshapes_gw_437			
+西非	法属几内亚	cshapes_gw_438	开局政体	cshapes_gw_438			
+西非	利比里亚共和国	republic_of_liberia	开局政体	republic_of_liberia			
+西非	塞拉利昂殖民地	cshapes_gw_451	开局政体	cshapes_gw_451			
+西非	黄金海岸殖民地	cshapes_gw_452	开局政体	cshapes_gw_452			
+西非	德属多哥兰	cshapes_gw_460	开局政体	cshapes_gw_460			
+西非	拉各斯殖民地	cshapes_gw_4781	开局政体	cshapes_gw_4781			
+西非	南尼日利亚保护国	cshapes_gw_4783	开局政体	cshapes_gw_4783			
+西非	北尼日利亚保护国	cshapes_gw_4784	开局政体	cshapes_gw_4784			
+西非	阿散蒂	gap:ashanti	待厘定范围				
+西非	黄金海岸北部诸地	gap:gold_coast_north	待厘定范围				
+西非	索科托哈里发国	gap:sokoto	待厘定范围				
+西非	卡诺酋长国	gap:kano	待厘定范围				
+西非	凯比酋长国	gap:kebbi	待厘定范围				
+西非	阿布贾酋长国	gap:abuja	待厘定范围				
+西非	阿罗邦联	gap:aro	待厘定范围				
+西非	阿博	gap:aboh	待厘定范围				
+西非	奥尼查	gap:onitsha	待厘定范围				
+西非	恩里	gap:nri	待厘定范围				
+西非	伊加拉	gap:igala	待厘定范围				
+西非	伊费	gap:ife	待厘定范围				
+西非	武卡里	gap:wukari	待厘定范围				
+西非	比乌	gap:biu	待厘定范围				
+西非	奥龙	gap:oron	待厘定范围				
+西非	拉菲亚	gap:lafia	待厘定范围				
+西非	波蒂斯库姆	gap:potiskum	待厘定范围				
+西非	阿伊尔苏丹国	gap:air	待厘定范围				
+西非	达马加拉姆	gap:damagaram	待厘定范围				
+西非	登迪	gap:dendi	待厘定范围				
+西非	布拉克纳	gap:brakna	待厘定范围				
+西非	特拉扎	gap:trazra	待厘定范围				
+西非	阿德拉尔	gap:adrar	待厘定范围				
+西非	富塔贾隆	gap:futa_jallon	待厘定范围				
+西非	比热戈斯群岛	gap:bissagos	待厘定范围				
+中非	西属几内亚	cshapes_gw_411	开局政体	cshapes_gw_411			
+中非	德属喀麦隆	cshapes_gw_470	开局政体	cshapes_gw_470			
+中非	加蓬	cshapes_gw_481	开局政体	cshapes_gw_481			
+中非	法属刚果	cshapes_gw_484	开局政体	cshapes_gw_484			
+中非	刚果自由邦	congo_free_state	开局政体	congo_free_state			
+中非	葡属安哥拉	cshapes_gw_540	开局政体	cshapes_gw_540			
+中非	圣多美和普林西比	gap:sao_tome	待厘定范围				
+中非	卡宾达	gap:cabinda	待厘定范围				
+中非	乔奎诸部	gap:chokwe	待厘定范围				
+中非	卡桑杰	gap:kasanje	待厘定范围				
+中非	姆本达	gap:mbunda	待厘定范围				
+中非	瓦达伊	gap:wadai	待厘定范围				
+中非	巴吉尔米	gap:bagirmi	待厘定范围				
+中非	拉比赫政权	gap:rabih	待厘定范围				
+中非	达尔库提	gap:dar_kuti	待厘定范围				
+中非	拉多飞地	gap:lado	待厘定范围				
+中非	木尼河地区	gap:rio_muni	待厘定范围				
+中非	费尔南多波岛	gap:fernando_po	待厘定范围				
+东非	乌干达保护国	cshapes_gw_500	开局政体	cshapes_gw_500			
+东非	东非保护国	cshapes_gw_501	开局政体	cshapes_gw_501			
+东非	德属东非	cshapes_gw_510	开局政体	cshapes_gw_510			
+东非	桑给巴尔苏丹国	sultanate_of_zanzibar	开局政体	sultanate_of_zanzibar		sultanate_of_zanzibar	
+东非	英属索马里兰	cshapes_gw_521	开局政体	cshapes_gw_521			
+东非	法属索马里海岸	cshapes_gw_522	开局政体	cshapes_gw_522			
+东非	埃塞俄比亚帝国	ethiopian_empire	开局政体	ethiopian_empire			
+东非	厄立特里亚殖民地	cshapes_gw_531	开局政体	cshapes_gw_531			
+东非	法属马达加斯加	cshapes_gw_580	开局政体	cshapes_gw_580		cshapes_gw_580	
+东非	留尼汪	cshapes_gw_585	开局政体	cshapes_gw_585		cshapes_gw_585	
+东非	毛里求斯殖民地	cshapes_gw_590	开局政体	cshapes_gw_590		cshapes_gw_590	
+东非	意属索马里兰	cshapes_gw_5200	开局政体	cshapes_gw_5200			
+东非	马约特	gap:mayotte	待厘定范围				
+东非	大科摩罗	gap:grande_comore	待厘定范围				
+东非	昂儒昂苏丹国	gap:anjouan	待厘定范围				
+东非	莫埃利	gap:moheli	待厘定范围				
+东非	塞舌尔群岛	gap:seychelles	待厘定范围				
+东非	罗德里格斯岛	gap:rodrigues	待厘定范围				
+东非	查戈斯群岛	gap:chagos	待厘定范围				
+东非	奔巴岛	gap:pemba	待厘定范围				
+东非	布干达	gap:buganda	待厘定范围				
+东非	布尼奥罗	gap:bunyoro	待厘定范围				
+东非	托罗王国	gap:toro	待厘定范围				
+东非	安科莱	gap:ankole	待厘定范围				
+东非	布索加	gap:busoga	待厘定范围				
+东非	卢旺达王国	gap:rwanda	待厘定范围				
+东非	布隆迪王国	gap:burundi	待厘定范围				
+东非	奥萨苏丹国	gap:aussa	待厘定范围				
+东非	格莱迪苏丹国	gap:geledi	待厘定范围				
+东非	瓦尔桑盖利苏丹国	gap:warsangali	待厘定范围				
+东非	马吉尔廷苏丹国	gap:majeerteen	待厘定范围				
+东非	霍比奥苏丹国	gap:hobyo	待厘定范围				
+东非	索马里托钵僧运动	gap:dervish	待厘定范围				
+南部非洲	葡属莫桑比克	cshapes_gw_541	开局政体	cshapes_gw_541			
+南部非洲	南罗得西亚	cshapes_gw_552	后出快照与开局管辖对照	cshapes_gw_552	map_authority:gw_552		
+南部非洲	英属中非保护地	cshapes_gw_553	开局政体	cshapes_gw_553			
+南部非洲	开普殖民地	cshapes_gw_561	开局政体	cshapes_gw_561		cshapes_gw_561	
+南部非洲	纳塔尔殖民地	cshapes_gw_562	开局政体	cshapes_gw_562		cshapes_gw_562	
+南部非洲	南非共和国	south_african_republic	开局政体	south_african_republic			
+南部非洲	奥兰治自由邦	orange_free_state	开局政体	orange_free_state			
+南部非洲	德属西南非洲	cshapes_gw_565	开局政体	cshapes_gw_565			
+南部非洲	巴苏陀兰	cshapes_gw_570	开局政体	cshapes_gw_570		cshapes_gw_570	
+南部非洲	贝专纳兰	cshapes_gw_571	开局政体	cshapes_gw_571			
+南部非洲	斯威士兰	cshapes_gw_572	开局政体	cshapes_gw_572			
+南部非洲	东北罗得西亚	cshapes_gw_5518	后出快照与开局管辖对照	cshapes_gw_5518	map_authority:gw_5518		
+南部非洲	西北罗得西亚	cshapes_gw_5519	后出快照与开局管辖对照	cshapes_gw_5519	map_authority:gw_5519		
+南部非洲	巴罗策	gap:barotse	待厘定范围				
+南部非洲	安戈谢	gap:angoche	待厘定范围				
+南部非洲	莫桑比克公司辖区	gap:mozambique_company	待厘定范围				
+南部非洲	尼亚萨公司辖区	gap:niassa_company	待厘定范围				
+南部非洲	沃尔维斯湾	gap:walvis_bay	待厘定范围				
+南部非洲	祖鲁兰	gap:zululand	待厘定范围				
+南部非洲	庞多兰	gap:pondoland	待厘定范围				
+北美洲	美利坚合众国	united_states_1900	开局政体	united_states_1900		united_states_1900	
+北美洲	阿拉斯加区	cshapes_gw_3	开局政体	cshapes_gw_3		cshapes_gw_3	
+北美洲	加拿大自治领	dominion_of_canada	开局政体	dominion_of_canada		dominion_of_canada	
+北美洲	纽芬兰殖民地	colony_of_newfoundland	开局政体	colony_of_newfoundland		colony_of_newfoundland	
+北美洲	墨西哥合众国	mexican_republic	开局政体	mexican_republic		mexican_republic	
+北美洲	格陵兰	gap:greenland	待厘定范围				
+北美洲	圣皮埃尔和密克隆	gap:st_pierre	待厘定范围				
+北美洲	百慕大	gap:bermuda	待厘定范围				
+北美洲	查恩圣克鲁斯	gap:cruzob	待厘定范围				
+中美洲及加勒比地区	波多黎各	cshapes_gw_6	开局政体	cshapes_gw_6		cshapes_gw_6	
+中美洲及加勒比地区	巴哈马	cshapes_gw_31	开局政体	cshapes_gw_31		cshapes_gw_31	
+中美洲及加勒比地区	古巴军事占领区	cuba_occupation_1900	开局政体	cuba_occupation_1900		cuba_occupation_1900	
+中美洲及加勒比地区	海地共和国	haiti_1900	开局政体	haiti_1900			
+中美洲及加勒比地区	多米尼加共和国	dominican_republic_1900	开局政体	dominican_republic_1900			
+中美洲及加勒比地区	牙买加	cshapes_gw_51	开局政体	cshapes_gw_51		cshapes_gw_51	
+中美洲及加勒比地区	特立尼达和多巴哥	cshapes_gw_52	开局政体	cshapes_gw_52		cshapes_gw_52	
+中美洲及加勒比地区	巴巴多斯	cshapes_gw_53	开局政体	cshapes_gw_53		cshapes_gw_53	
+中美洲及加勒比地区	瓜德罗普	cshapes_gw_65	开局政体	cshapes_gw_65			
+中美洲及加勒比地区	马提尼克	cshapes_gw_66	开局政体	cshapes_gw_66		cshapes_gw_66	
+中美洲及加勒比地区	英属洪都拉斯	cshapes_gw_80	开局政体	cshapes_gw_80		cshapes_gw_80	
+中美洲及加勒比地区	危地马拉共和国	guatemala_1900	开局政体	guatemala_1900			
+中美洲及加勒比地区	洪都拉斯共和国	honduras_1900	开局政体	honduras_1900			
+中美洲及加勒比地区	萨尔瓦多共和国	el_salvador_1900	开局政体	el_salvador_1900			
+中美洲及加勒比地区	尼加拉瓜共和国	nicaragua_1900	开局政体	nicaragua_1900			
+中美洲及加勒比地区	哥斯达黎加共和国	costa_rica_1900	开局政体	costa_rica_1900			
+中美洲及加勒比地区	巴拿马省	gap:panama	待厘定范围				
+中美洲及加勒比地区	开曼群岛	gap:cayman	待厘定范围				
+中美洲及加勒比地区	特克斯和凯科斯群岛	gap:turks_caicos	待厘定范围				
+中美洲及加勒比地区	丹属西印度群岛	gap:danish_west_indies	待厘定范围				
+中美洲及加勒比地区	库拉索及属岛	gap:curacao	待厘定范围				
+中美洲及加勒比地区	格林纳达	gap:grenada	待厘定范围				
+中美洲及加勒比地区	圣卢西亚	gap:st_lucia	待厘定范围				
+中美洲及加勒比地区	圣文森特及格林纳丁斯	gap:st_vincent	待厘定范围				
+中美洲及加勒比地区	背风群岛联邦	gap:leeward	待厘定范围				
+中美洲及加勒比地区	安提瓜及巴布达	gap:antigua	待厘定范围				
+中美洲及加勒比地区	多米尼克	gap:dominica	待厘定范围				
+中美洲及加勒比地区	蒙特塞拉特	gap:montserrat	待厘定范围				
+中美洲及加勒比地区	圣基茨与尼维斯及安圭拉	gap:st_kitts	待厘定范围				
+中美洲及加勒比地区	英属维尔京群岛	gap:virgin_islands	待厘定范围				
+中美洲及加勒比地区	圣巴泰勒米	gap:st_barthelemy	待厘定范围				
+中美洲及加勒比地区	法属圣马丁	gap:st_martin	待厘定范围				
+中美洲及加勒比地区	纳瓦萨岛	gap:navassa	待厘定范围				
+南美洲	哥伦比亚共和国	republic_of_colombia_1900	开局政体	republic_of_colombia_1900		republic_of_colombia_1900	
+南美洲	委内瑞拉合众国	venezuela_1900	开局政体	venezuela_1900			
+南美洲	英属圭亚那	cshapes_gw_110	开局政体	cshapes_gw_110			
+南美洲	荷属圭亚那	cshapes_gw_115	开局政体	cshapes_gw_115			
+南美洲	法属圭亚那	cshapes_gw_120	开局政体	cshapes_gw_120			
+南美洲	厄瓜多尔共和国	ecuador_1900	开局政体	ecuador_1900			
+南美洲	秘鲁共和国	peru_1900	开局政体	peru_1900		peru_1900	
+南美洲	巴西合众国	brazil_1900	开局政体	brazil_1900		brazil_1900	
+南美洲	玻利维亚共和国	bolivia_1900	开局政体	bolivia_1900			
+南美洲	巴拉圭共和国	paraguay_1900	开局政体	paraguay_1900			
+南美洲	智利共和国	chile_1900	开局政体	chile_1900		chile_1900	
+南美洲	阿根廷共和国	argentina_1900	开局政体	argentina_1900		argentina_1900	
+南美洲	乌拉圭东岸共和国	uruguay_1900	开局政体	uruguay_1900		uruguay_1900	
+南美洲	阿克里共和国	gap:acre	待厘定范围				
+南美洲	福克兰群岛	gap:falklands	待厘定范围				
+南美洲	塔克纳与阿里卡	gap:arica_tacna	待厘定范围				
+南美洲	阿马帕争议地	gap:amapa	待厘定范围				
+南美洲	复活节岛	gap:easter_island	待厘定范围				
+南美洲	胡安·费尔南德斯群岛	gap:juan_fernandez	待厘定范围				
+南美洲	加拉帕戈斯群岛	gap:galapagos	待厘定范围				
+澳大利亚及新西兰	新南威尔士殖民地	cshapes_gw_901	开局政体	cshapes_gw_901		australia_colonies_1900	abs_new_south_wales
+澳大利亚及新西兰	西澳大利亚殖民地	cshapes_gw_902	开局政体	cshapes_gw_902		australia_colonies_1900	abs_western_australia
+澳大利亚及新西兰	南澳大利亚殖民地	cshapes_gw_903	开局政体	cshapes_gw_903		australia_colonies_1900	abs_south_australia
+澳大利亚及新西兰	维多利亚殖民地	cshapes_gw_904	开局政体	cshapes_gw_904		australia_colonies_1900	abs_victoria
+澳大利亚及新西兰	昆士兰殖民地	cshapes_gw_905	开局政体	cshapes_gw_905		australia_colonies_1900	abs_queensland
+澳大利亚及新西兰	塔斯马尼亚殖民地	cshapes_gw_906	开局政体	cshapes_gw_906		australia_colonies_1900	abs_tasmania
+澳大利亚及新西兰	新西兰殖民地	cshapes_gw_920	开局政体	cshapes_gw_920		cshapes_gw_920	
+澳大利亚及新西兰	诺福克岛	gap:norfolk	待厘定范围				
+澳大利亚及新西兰	豪勋爵岛	gap:lord_howe	待厘定范围				
+澳大利亚及新西兰	查塔姆群岛	gap:chatham	待厘定范围				
+澳大利亚及新西兰	澳大利亚北部地区	gap:northern_territory	待厘定范围				
+太平洋岛屿	夏威夷群岛	cshapes_gw_4	开局政体	cshapes_gw_4		cshapes_gw_4	
+太平洋岛屿	英属新几内亚	cshapes_gw_911	开局政体	cshapes_gw_911			
+太平洋岛屿	德属新几内亚	cshapes_gw_912	开局政体	cshapes_gw_912			
+太平洋岛屿	法属新喀里多尼亚	cshapes_gw_930	开局政体	cshapes_gw_930			
+太平洋岛屿	英属所罗门群岛	cshapes_gw_940	开局政体	cshapes_gw_940			
+太平洋岛屿	斐济殖民地	cshapes_gw_950	开局政体	cshapes_gw_950		cshapes_gw_950	
+太平洋岛屿	新几内亚西部	gap:dutch_new_guinea	待厘定范围				
+太平洋岛屿	俾斯麦群岛	gap:bismarck	待厘定范围				
+太平洋岛屿	布干维尔岛	gap:bougainville	待厘定范围				
+太平洋岛屿	萨摩亚群岛	gap:samoa	待厘定范围				
+太平洋岛屿	马努阿群岛	gap:manua	待厘定范围				
+太平洋岛屿	汤加王国	gap:tonga	待厘定范围				
+太平洋岛屿	纽埃	gap:niue	待厘定范围				
+太平洋岛屿	库克群岛	gap:cook	待厘定范围				
+太平洋岛屿	托克劳群岛	gap:tokelau	待厘定范围				
+太平洋岛屿	吉尔伯特群岛	gap:gilbert	待厘定范围				
+太平洋岛屿	埃利斯群岛	gap:ellice	待厘定范围				
+太平洋岛屿	瑙鲁	gap:nauru	待厘定范围				
+太平洋岛屿	马绍尔群岛	gap:marshall	待厘定范围				
+太平洋岛屿	帕劳	gap:palau	待厘定范围				
+太平洋岛屿	加罗林群岛	gap:carolines	待厘定范围				
+太平洋岛屿	北马里亚纳群岛	gap:northern_marianas	待厘定范围				
+太平洋岛屿	关岛	gap:guam	待厘定范围				
+太平洋岛屿	新赫布里底群岛	gap:new_hebrides	待厘定范围				
+太平洋岛屿	瓦利斯和富图纳	gap:wallis_futuna	待厘定范围				
+太平洋岛屿	塔希提及法属大洋洲	gap:tahiti	待厘定范围				
+太平洋岛屿	皮特凯恩群岛	gap:pitcairn	待厘定范围				
+太平洋岛屿	威克岛	gap:wake	待厘定范围				
+太平洋岛屿	中途岛	gap:midway	待厘定范围				
+太平洋岛屿	约翰斯顿环礁	gap:johnston	待厘定范围				
+太平洋岛屿	贝克岛、豪兰岛与贾维斯岛	gap:guano_islands	待厘定范围				
+太平洋岛屿	菲尼克斯群岛	gap:phoenix	待厘定范围				
+太平洋岛屿	莱恩群岛	gap:line	待厘定范围				
+太平洋岛屿	克利珀顿岛	gap:clipperton	待厘定范围				
+其他有人类活动或已有历史资料的地区	圣赫勒拿岛	gap:st_helena	待厘定范围				
+其他有人类活动或已有历史资料的地区	阿森松岛	gap:ascension	待厘定范围				
+其他有人类活动或已有历史资料的地区	特里斯坦-达库尼亚群岛	gap:tristan_da_cunha	待厘定范围				
+其他有人类活动或已有历史资料的地区	亚速尔群岛	gap:azores	待厘定范围				
+其他有人类活动或已有历史资料的地区	马德拉群岛	gap:madeira	待厘定范围				
+其他有人类活动或已有历史资料的地区	科科斯群岛	gap:cocos	待厘定范围				
+其他有人类活动或已有历史资料的地区	圣诞岛	gap:christmas	待厘定范围				
+其他有人类活动或已有历史资料的地区	阿姆斯特丹岛和圣保罗岛	gap:amsterdam_st_paul	待厘定范围				
+其他有人类活动或已有历史资料的地区	凯尔盖朗群岛	gap:kerguelen	待厘定范围				
+其他有人类活动或已有历史资料的地区	克罗泽群岛	gap:crozet	待厘定范围				
+其他有人类活动或已有历史资料的地区	赫德岛和麦克唐纳群岛	gap:heard	待厘定范围				
+其他有人类活动或已有历史资料的地区	南乔治亚岛	gap:south_georgia	待厘定范围				
+其他有人类活动或已有历史资料的地区	南设得兰群岛	gap:south_shetland	待厘定范围				
+其他有人类活动或已有历史资料的地区	南奥克尼群岛	gap:south_orkney	待厘定范围				
+其他有人类活动或已有历史资料的地区	阿代尔角越冬站	gap:cape_adare	待厘定范围				
+其他有人类活动或已有历史资料的地区	法兰士约瑟夫地群岛	gap:franz_josef	待厘定范围				
+其他有人类活动或已有历史资料的地区	斯瓦尔巴群岛	gap:svalbard	待厘定范围				
+其他有人类活动或已有历史资料的地区	扬马延岛	gap:jan_mayen	待厘定范围				
