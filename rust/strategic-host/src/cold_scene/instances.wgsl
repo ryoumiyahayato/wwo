@@ -149,12 +149,13 @@ fn vs(@builtin(vertex_index) vertex:u32,
     } else if site {
         let paint = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
         let value = dot(paint,vec3f(.2126,.7152,.0722));
-        let tone = .60+.66*(value-.42)+.205*(sun-.38)+.20*(ao-1.);
+        let side=smoothstep(-.55,.68,sun);
+        let tone = .56+.74*(value-.42)+.32*(side-.36)+.39*(ao-1.);
         let slope = smoothstep(.32,.87,normal.y);
-        let bounce=mix(vec3f(.94,.96,1.),vec3f(1.07,1.02,.94),slope);
-        let cornice=smoothstep(.54,.96,sun)*smoothstep(.22,.86,ao);
+        let bounce=mix(vec3f(.79,.88,1.03),vec3f(1.10,1.034,.88),max(slope,side));
+        let cornice=(.55*side+.45*slope)*smoothstep(.65,1.,ao);
         let finish=paint*bounce*(max(.04,tone)/max(.09,value));
-        shaded = pow(finish+cornice*vec3f(.073,.063,.042),vec3f(2.2));
+        shaded = pow(min(vec3f(.98),finish+cornice*vec3f(.126,.109,.075)),vec3f(2.2));
     }
     // Linear baseColorFactor * COLOR_0 was packed per primitive at cold upload.
     return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),select(origin.w,1.,architecture),height);

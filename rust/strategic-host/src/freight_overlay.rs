@@ -148,6 +148,10 @@ pub struct CargoInfo {
 pub struct Marker {
     pub position: [f32; 2],
     pub tangent: [f32; 2],
+    /// Earth-fixed course on the installed bed or stored navigable polyline.
+    /// Endpoint-only relations can still have a 2D mark, never a model.
+    #[serde(skip)]
+    pub(crate) model_heading: Option<[f64; 3]>,
     pub lon_lat: [f64; 2],
     pub size: f32,
     pub kind: VehicleKind,
@@ -222,6 +226,7 @@ struct MovingCargo {
 
 struct ProjectedCargo<'a> {
     cargo: &'a MovingCargo,
+    model_heading: Option<[f64; 3]>,
     position: [f32; 2],
     tangent: [f32; 2],
     lon_lat: [f64; 2],
@@ -290,12 +295,15 @@ impl State {
         self.snapshot.minute = minute;
         self.view = Some((camera.clone(), size));
         let alpha = crate::transport_ribbons::logistics_opacity(camera.mpp);
+        (self.mesh, self.frame) = project_map(&self.snapshot, &self.geometry, camera, size, scene);
         if alpha <= 0.01 {
             self.mesh = Mesh::default();
-            self.frame = Frame::default();
+            // The screen network has faded out. Keep only poses that can
+            // hand off to resident meshes; discard hits on faded glyphs.
+            self.frame.markers.retain(|m|m.model_heading.is_some());
+            self.frame.warnings.clear();
             return;
         }
-        (self.mesh, self.frame) = project_map(&self.snapshot, &self.geometry, camera, size, scene);
         for v in &mut self.mesh.vertices {v.color[3] = (f64::from(v.color[3])*alpha).round() as u8;}
     }
 
@@ -621,10 +629,18 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
         let Some(path) = geometry.get(&cargo.segment_id) else { continue; };
         let Some(progress) = cargo.return_progress.or_else(|| normalized_progress(snapshot.minute, cargo.starts, cargo.ends))
             .filter(|progress| progress.is_finite()) else { frame.stats.unsupported_or_unmapped += 1; continue; };
-        let Some(sample) = scene.and_then(|scene| scene.rail_sample(&cargo.segment_id, progress, cargo.reversed))
-            .or_else(||path.path.sample(progress,cargo.reversed)) else { continue; };
+        let rail = scene.and_then(|scene| scene.rail_sample(&cargo.segment_id, progress, cargo.reversed));
+        let Some(sample) = rail.or_else(||path.path.sample(progress,cargo.reversed)) else { continue; };
         let Some((position,tangent)) = projected_pose(sample, camera, size) else { frame.stats.culled_cargo += 1; continue; };
         let Some(kind) = VehicleKind::for_mode(path.mode) else { continue; };
+        let tracked = match kind {
+            VehicleKind::Train => rail.is_some(),
+            VehicleKind::Ship | VehicleKind::RiverBoat => matches!(path.evidence,
+                GeometryEvidence::HistoricalCorridor | GeometryEvidence::EstimatedCorridor | GeometryEvidence::EstimatedSeaTrack),
+            VehicleKind::Convoy => false,
+        };
+        let moving = (cargo.starts..cargo.ends).contains(&snapshot.minute);
+        let model_heading = (tracked && moving).then_some(sample.tangent);
         frame.stats.projected_cargo += 1;
         let bin = ((f64::from(tangent[1]).atan2(f64::from(tangent[0])) + std::f64::consts::TAU) / (std::f64::consts::TAU / 8.)).floor() as u8 % 8;
         let key = ((f64::from(position[0])/lod.cell_pixels()).floor() as i32, (f64::from(position[1])/lod.cell_pixels()).floor() as i32, kind, bin);
@@ -635,7 +651,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
             marker.load_units = marker.load_units.saturating_add(u64::from(cargo.load_units));
             marker.warning |= warning;
         } else {
-            clustered.insert(key, ProjectedCargo { cargo, position, tangent, lon_lat: sample.lon_lat, kind,
+            clustered.insert(key, ProjectedCargo { cargo, position, tangent, model_heading, lon_lat: sample.lon_lat, kind,
                 evidence: path.evidence, progress, aggregate_count: 1, load_units: u64::from(cargo.load_units), warning });
         }
     }
@@ -657,13 +673,16 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
         }
         let marker = Marker {
             position: candidate.position, tangent: candidate.tangent, lon_lat: candidate.lon_lat,
+            model_heading: candidate.model_heading,
             kind: candidate.kind, segment_id: candidate.cargo.segment_id.clone(),
             geometry_evidence: candidate.evidence, progress: candidate.progress,
             aggregate_count: candidate.aggregate_count, load_units: candidate.load_units,
             representative: candidate.cargo.info.clone(), warning: candidate.warning,
             size: volume_size(candidate.load_units, lod),
         };
-        draw_marker(&mut mesh, &marker);
+        if scene.is_none() || camera.mpp > crate::cold_scene::consignments::HANDOFF || marker.model_heading.is_none() {
+            draw_marker(&mut mesh, &marker);
+        }
         frame.stats.represented_cargo += marker.aggregate_count;
         frame.stats.aggregated_cargo += marker.aggregate_count - 1;
         frame.markers.push(marker);

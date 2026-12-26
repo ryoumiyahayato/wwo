@@ -80,6 +80,10 @@ impl Logistics {
     }
     pub(crate) fn has_summary_access(&self) -> bool { self.summary_access }
 
+    pub(crate) fn cargo_markers(&self) -> &[freight_overlay::Marker] {
+        self.cargo.as_ref().map_or(&[], |state| state.frame().markers.as_slice())
+    }
+
     pub(crate) fn edge_visible(&self, id:&str) -> bool {
         self.paths.iter().any(|p|p.id == id) || self.cargo.as_ref().is_some_and(|state|
             state.frame().markers.iter().any(|m| m.segment_id == id) ||
@@ -168,6 +172,7 @@ impl Logistics {
         self.stale = false;
         let changed_scope = self.source.as_ref().is_none_or(|s|
             s.actor != actor || s.place.as_deref()!=place || s.debug != debug || s.good.as_deref() != good);
+        if changed_scope { self.cargo = None; }
         let scope = if debug { ViewerScope::DebugGlobal } else { ViewerScope::Player { actor_id: actor } };
         let data = world.logistics_map_snapshot(scope, LogisticsQuery { good }).ok();
         let refresh_minute = data.as_ref().map_or(i64::MAX,|s|s.refresh_minute);

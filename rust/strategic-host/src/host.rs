@@ -881,8 +881,14 @@ impl Host {
         }
         let selection = self.visible_military_selection()?;
         let mut message = self.military_cell_label(selection.cell);
+        let [w,h] = self.size.map(f64::from);
+        let in_view = self.camera.project(selection.cell.center_lon_lat(), self.size)
+            .is_some_and(|[x,y]| (0.0..w).contains(&x) && (0.0..h).contains(&y));
+        if !in_view {
+            message.push_str(self.skin.choose("  ·  格心在屏外", "  ·  Centre off screen"));
+        }
         if selection.cell.size_km > 1 && !self.observing() {
-            message.push_str(self.skin.choose("  J 征募 100 人 · K 选择军团 · M 行军", "  J Recruit 100 · K Select army · M March"));
+            message.push_str(self.skin.choose("\nJ  征募 100 人      K  选择军团      M  行军", "\nJ  Recruit 100      K  Select army      M  March"));
             if let Some((world, army)) = self.selected_army.as_ref().and_then(|id| {
                 let world = self.written_world()?;
                 Some((world, world.armies().get(id)?))
@@ -1412,6 +1418,16 @@ impl Host {
             self.last_palette = None;
         }
         let show_logistics = economic && !self.hud.market_map && on_map;
+        let close_freight = on_map && self.mode==Mode::Political && !planning_transport
+            && self.camera.mpp < crate::cold_scene::consignments::POLITICAL_MAX;
+        if let Some(world) = transport_world.filter(|_|close_freight) {
+            // Use the same actor projection as the economic map. Do not draw
+            // network labels or change the economic map's commodity filter.
+            self.logistics.update(world,scope_debug,None,self.state.administration_revision);
+            if let Some(scene)=self.transport_scene.as_ref() {
+                self.logistics.prepare_cargo(world,scene,&self.camera,self.size)?;
+            }
+        }
         if let Some(world) = transport_world.filter(|_|show_logistics) {
             self.logistics_ui.sync_viewer(world);
             if self.logistics.update(world,scope_debug,self.logistics_ui.good.as_deref(),self.state.administration_revision) {
@@ -1766,11 +1782,14 @@ impl Host {
                 crate::cold_scene::paired_city(&self.world.places[i].id).is_some()));
         }
         let city_models=&self.city_models;
+        let selected_vehicle=match self.transport_selection.as_ref() {
+            Some(transport_ui::ObjectId::Vehicle { reservation, .. }) if close_freight => Some(*reservation),
+            _=>None,
+        };
         renderer.prepare_cold_instances(&self.camera,self.size,self.mode,show_city_plan && resident_map,
-            written_world.filter(|_|show_city_plan && resident_map).map(|w| {
-                if self.mode==Mode::Political && self.camera.mpp < crate::cold_scene::traffic::MAX_MPP { w.map_freight_network() }
-                else { w.transport() }
-            }),show_logistics.then_some(&self.logistics),self.water_phase,!sim_running,
+            written_world.filter(|_|show_city_plan && resident_map).map(|w| w.transport()),
+            ((show_logistics || close_freight) && transport_world.is_some()).then_some(&self.logistics),
+            selected_vehicle,self.water_phase,!sim_running,
             written_world.map(|w| (w,scope_debug)),
             |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
         let civilian_routes = routes.filter(|_| self.mode!=Mode::Military || planning_transport);

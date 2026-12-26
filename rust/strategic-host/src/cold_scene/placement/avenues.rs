@@ -173,8 +173,11 @@ impl Site<'_> {
                 (y / 1830. + x / 3600.).sin() + 0.49 * (x / 910.).cos(),
                 (x / 2140. - y / 2750.).sin() - 0.41 * (y / 1360.).cos(),
             );
-            p * (1. - 0.18 * district * fringe * trim)
-                + deflection * (45. + 217. * fringe) * district
+            // Walk the outer junctions along a shallow arc. All links at a
+            // node still meet; leave the surveyed main lines untouched.
+            let curve = DVec2::from_angle(0.145 * fringe * district);
+            let inset = 1. - 0.27 * district * fringe * trim;
+            curve.rotate(p * inset) + deflection * (51. + 268. * fringe) * district
         };
         let mut roads = Vec::new();
         for &x in &xs {

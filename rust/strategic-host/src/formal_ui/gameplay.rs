@@ -207,6 +207,9 @@ enum Entry {
 struct List {
     entries: Vec<Entry>,
     back: Option<Control>,
+    // Display-only identifier for the selected, authorised fleet. Reused
+    // when its home port has scrolled out of this list's current page.
+    fleet_heading: Option<(usize, String)>,
 }
 impl List {
     fn back(&mut self, c: Control) {
@@ -488,7 +491,21 @@ impl Display<'_> {
         let width=w-2.*margin;
         hits.push(Hit { area, action: Action::Floating(self.hud.drawer_kind()) });
         skin1900::panel(m,area);
-        self.center(t,title,1,[x+w*0.5,y+21.],w-114.,p.ivory);
+        if let Some((number,port)) = list.filter(|_|desk.drawer==Drawer::Forces)
+            .and_then(|rows|rows.fleet_heading.as_ref()) {
+            let caption = if desk.offset > 3 {
+                format!("舰队 {number} · 母港{port}")
+            } else {
+                format!("{title} · 舰队 {number}")
+            };
+            let span=(w-106.).max(1.);
+            let width=self.skin.width(&caption,1);
+            let scale=(span/(width+1.)).min(1.);
+            self.skin.text_scaled(t,&caption,1,
+                [x+(w-width*scale)*0.5,y+21.+11.*(1.-scale),span],p.ivory,scale,false);
+        } else {
+            self.center(t,title,1,[x+w*0.5,y+21.],w-114.,p.ivory);
+        }
         // Keep the control inside the strip excluded from dragging by ui::floating.
         close_button(m,hits,[x+w-23.,y+21.],act(Control::Open(Drawer::Closed)));
         skin1900::rule(m,left,y+56.,width);

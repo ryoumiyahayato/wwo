@@ -1085,14 +1085,28 @@ impl Display<'_> {
         let feedback = [(!self.feedback.is_empty() && !settlement_error).then_some(self.feedback), self.saved_battle_feedback];
         let count = feedback.iter().flatten().count();
         if count>0 && self.hud.menu==Menu::None {
+            let keys = (self.mode==Mode::Military && self.military_grid_km.is_some())
+                .then(|| self.feedback.split_once('\n')).flatten()
+                .filter(|(_, keys)| keys.starts_with("J  "));
             let x=left.max((w-680.)*0.5);
             let right = if self.hud.day_closing { self.close_badge()[0] - 6. } else { w-clock_radius(w)-24. };
             let width=(right-x).min(680.);
             let notice = [x,59.,width,12.+20.*count as f32];
-            skin1900::panel(panels,notice);
+            let mut surface=notice;
+            if keys.is_some() { surface[3]+=22.; }
+            skin1900::panel(panels,surface);
             if self.population_debug { hits.push(Hit {area: notice, action: Action::DeskSurface}); }
             for (row,line) in feedback.into_iter().flatten().enumerate() {
-                visual.text(text,line,0,[x+12.,66.+20.*row as f32],width-24.,palette().ivory);
+                if let Some((location, shortcuts)) = keys.filter(|_|row==0) {
+                    for (label, y, ink) in [(location,64.,palette().ivory),(shortcuts,86.,palette().gold)] {
+                        let span=(width-24.).max(1.);
+                        let scale=(span/(visual.width(label,0)+1.)).min(1.);
+                        visual.text_scaled(text,label,0,[x+12.,y,span],ink,scale,false);
+                    }
+                } else {
+                    let offset=if keys.is_some(){22.}else{0.};
+                    visual.text(text,line,0,[x+12.,66.+20.*row as f32+offset],width-24.,palette().ivory);
+                }
             }
         }
         if self.hud.page==Page::Map && self.hud.menu==Menu::None {

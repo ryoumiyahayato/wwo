@@ -54,17 +54,6 @@ fn inland_bank(ll:vec2f, metres:vec2f)->bool {
     return false;
 }
 
-// Warp on the unit sphere so neither tile edges nor the date line cut a stand.
-// The two displacements bend both the long meadow edges and smaller gaps.
-fn forest_patch(world:vec3f)->vec2f {
-    let bend=vec2f(woodland_structure(world*.16),woodland_structure(world.zxy*.33))-.5;
-    let warped=world+vec3f(bend,bend.x-bend.y)*(3400./EARTH);
-    let stand=woodland_structure(warped*.12);
-    let edge=woodland_structure(warped*.31);
-    let detail=woodland_structure(warped*.73);
-    return vec2f(.52*stand+.32*edge+.16*detail,edge);
-}
-
 @compute @workgroup_size(8,8,1)
 fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let chunk=grove_in.chunks[id.z];
@@ -90,8 +79,8 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let screen=view.viewport.xy;
     if any(px<vec2f(-32.)) || any(px>screen+32.) {return;}
     let pattern=forest_patch(world);
-    let packing=smoothstep(.435,.624,pattern.x);
-    let cutoff=limit*mix(.012,1.,packing);
+    let packing=smoothstep(.455,.648,pattern.x);
+    let cutoff=limit*packing*mix(.62,1.,packing);
     if rank>=cutoff {return;}
     // At 20 km the atlas can select Z6 for the entire view. Its cover
     // and elevation must use the same physical texel size for slope tests.
@@ -145,20 +134,21 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let broadleaf=solitary || tropical || openWood>.58;
     let mixed=tropical && sparse<.3 && landscape_random(seed+327u)<.24;
     let kind=select(select(0u,1u,pine && !broadleaf),2u,palm || (mixed && !solitary));
-    let variation=mix(.72,1.19,landscape_random(seed+811u))*mix(.80,1.15,pattern.y);
+    let variation=mix(.58,1.26,landscape_random(seed+811u))*mix(.71,1.24,pattern.y);
     let natural=mix(mix(16.,30.,site.moisture),7.5,max(sparse,1.-fringe));
     // Fold the mean canopy area of culled neighbours into surviving
     // stands. A single representative covers at most four lattice cells.
     // Isolated palms and shelter belts keep their own footprint.
     let represented=1.+min(3.,1./density-1.)*woodland*model;
-    let breadth=select(680.*sqrt(represented),1040.,palm);
+    let breadth=select((490.+410.*packing)*sqrt(represented),1040.,palm);
     let unit=vec3f(2.899,3.51,3.274)[kind];
     // At closer stops a grove still represents a stand. Keep
     // at least its 5 km screen footprint down to minimum mpp.
     let stand=min(mpp/62.5,1.)*(1.-.35*smoothstep(86.,260.,mpp));
     let scale=mix(natural/unit,breadth/3.7,stand)*variation;
-    let crown_height=select(552.+95.*woodland,858.,palm);
-    let rise=mix(natural,crown_height,stand)*variation/unit*mix(.71,1.,packing);
+    let crown_height=select(411.+156.*woodland,858.,palm);
+    let rise=mix(natural,crown_height,stand)*variation/unit*mix(.65,1.,packing)
+        *mix(.83,1.14,landscape_random(seed+843u));
     let radius=scale*2.;
     let margin=forest_margin(ll,metres,radius);
     if margin<0. {return;}
@@ -194,7 +184,8 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let z=vec3f(2.*s*inv.x,-2.*c*pitch*inv.y,-c*tilt*inv.y*.25);
     let y=vec3f(0.,2.*tilt,-pitch*.25)*(rise/(screen.y*mpp));
     let pos=vec3f(2.*px.x/screen.x-1.,1.-2.*px.y/screen.y,.5+(.5-px.y/screen.y)*tilt/(4.*pitch));
-    let distance_fade=(1.-.55*smoothstep(43.,140.,mpp)-.15*cap)*(1.-.25*snow);
+    let distance_fade=(1.-.69*smoothstep(43.,140.,mpp)-.095*cap)*(1.-.31*snow)
+        *mix(.60,1.,packing);
     let alpha=page.fade*lod*distance_fade*smoothstep(0.,max(1.,.22*radius),margin-radius)*(1.-smoothstep(.86,1.,rank/cutoff)*smoothstep(25.5,38.,mpp));
     let tint=mix(.91,1.08,landscape_random(seed+301u))+.10*(pattern.y-.5);
     let origin=pos-y*.055;

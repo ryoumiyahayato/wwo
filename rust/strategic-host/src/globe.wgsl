@@ -1196,10 +1196,10 @@ fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
         *smoothstep(0.,.06,min(field,1.-field));
     let shape=mix(field,coarse.x,broader);
     let slope=mix(gradient,coarse.yz/span,broader);
-    let width=clamp(.87*length(slope/cell)*footprint,.015,.45);
+    let width=clamp(select(.87,1.18,basin==2u)*length(slope/cell)*footprint,.024,.48);
     let contour=smoothstep(.5-width,.5+width,shape);
     let confidence=smoothstep(.08,.35,max(length(gradient),length(coarse.yz)));
-    let strength=near*confidence*select(.54,.88,basin==2u);
+    let strength=near*confidence*select(.54,.96,basin==2u);
     return Shore(center,select(max(basin,native.basin),center&3u,wet>0.),
                  mix(native.wet,contour,strength));
 }
@@ -1450,9 +1450,13 @@ fn ground_material_weight(water: f32, mpp: f32) -> f32 {
 
 fn ground_temperature(color:vec3f,earth:vec3f,water:f32,mpp:f32,damp:f32,grade:f32) -> vec3f {
     if water>.001 || mpp>=62.5 {return color;}
-    let field=ground_field(earth*(EARTH/680.));
-    let warmth=clamp(2.75*field+.47*(.45-damp)+.14*grade,-1.,1.);
-    let shift=vec3f(1.,.18,-.81)*warmth*mix(.077,.052,grade);
+    // Keep broad air colour distinct from the much shorter, directional
+    // impasto. A bright snowfield cannot carry a full warm/cool soil shift.
+    let broad=ground_field(earth.zxy*(EARTH/13900.));
+    let drift=ground_field(earth*(EARTH/5340.)+broad*.47);
+    let warmth=clamp(.86*broad+.45*drift+.27*(.45-damp)+.14*grade,-1.,1.);
+    let snow=smoothstep(.52,.8,min(color.r,color.b));
+    let shift=vec3f(1.,.28,-.67)*warmth*mix(mix(.034,.051,grade),.012,snow);
     return color*(1.+shift*(1.-smoothstep(25.5,62.5,mpp)));
 }
 
@@ -1474,18 +1478,18 @@ fn land_pigment(color:vec3f, earth:vec3f, water:f32, mpp:f32) -> vec3f {
         let close=1.-smoothstep(25.5,62.5,mpp);
         let coarse=hash(cell.xy+cell.z*vec2f(.37,.69))-.5;
         let fine=hash(sub.yz+sub.x*vec2f(.71,.41))-.5;
-        let grain=(.044*coarse+.016*fine*close)*close;
+        let grain=(.015*coarse+.006*fine*close)*close;
         ground=color+grain;
     }
     let amount=dry*cover*(1.-smoothstep(2300.,5400.,mpp));
     if amount<=.001 {return ground;}
     let luma=dot(color,vec3f(.24,.65,.11));
     var tone=(color-vec3f(luma))*.17;
-    let p=earth*(EARTH/2170.);
+    let p=earth*(EARTH/6540.);
     if mpp<720. {
         let soil=ground_field(p)*.72
             +ground_field(p.zxy*3.17+vec3f(3.2,1.7,6.8))*.28*(1.-smoothstep(82.,290.,mpp));
-        tone+=soil*vec3f(.085,.057,.022)*(1.-smoothstep(240.,720.,mpp));
+        tone+=soil*vec3f(.055,.045,.036)*(1.-smoothstep(240.,720.,mpp));
     }
     return clamp(ground+tone*amount,vec3f(0.),vec3f(1.));
 }
@@ -1842,8 +1846,10 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
     if (shore.sample&3u)==3u {
         // Sheltered inlets reflect riparian vegetation. The centre of an
         // expansive lake keeps blue sky and can carry resolved whitecaps.
-        let bank_green=mix(vec3f(.237,.385,.347),vec3f(.097,.371,.453),wm.fetch);
-        base=mix(base,bank_green,surface*(.29+.23*wm.land_near));
+        let regional=smoothstep(61.,132.,view.viewport.z*EARTH);
+        let bank_green=mix(vec3f(.192,.405,.431),vec3f(.097,.371,.453),wm.fetch);
+        let sky=mix(bank_green,vec3f(.158,.448,.546),regional*.78);
+        base=mix(base,sky,surface*(.31+.20*wm.land_near+.25*regional));
     }
 
     let time = view.east.w;
@@ -2910,12 +2916,16 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             stroke=max(lines.x,lines.y);
             if !legacy {stroke=max(stroke,1.-smoothstep(.22,.95,seam_px))*polar_fade;}
         }
-        color=mix(color,vec3f(.72,.81,.63),stroke*select(.45,.35,closed)*fade);
+        // Retain the full cell outline while subduing its step over water.
+        let grid_alpha=select(.45,select(.17,.35,dry),closed);
+        color=mix(color,vec3f(.72,.81,.63),stroke*grid_alpha*fade);
         if !dry {return color;}
         let selected=military_mark(view.military_selected,point,u32(chart.z),legacy,pixel_m,clip_px);
         let hover=military_mark(view.military_hover,point,u32(chart.z),legacy,pixel_m,clip_px);
         color=mix(color,vec3f(.72,.81,.63),(.055*hover.x+.52*hover.y)*fade);
-        color=mix(color,vec3f(.93,.72,.38),(.15*selected.x+.84*selected.y)*fade);
+        // An indigo wash and a pale rim separate the pick from ochre roads.
+        color=mix(color,vec3f(.25,.18,.56),(.20*selected.x+.64*selected.y)*fade);
+        color=mix(color,vec3f(.93,.85,1.),smoothstep(.42,1.,selected.y)*fade);
     }
     return color;
 }
@@ -3588,7 +3598,9 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
         *(1.-smoothstep(.22,.57,water))*(1.-surveyed)*distinct;
     let centre=1.-smoothstep(.08,.74,abs(stroke.side));
     let glimmer=centre*(.52+.48*ground_field(world*EARTH/max(480.,view.viewport.z*EARTH*9.)));
-    let stream=stroke.ink.rgb*(.84+.20*centre)+vec3f(.055,.101,.096)*glimmer;
+    let regional=smoothstep(55.,128.,view.viewport.z*EARTH);
+    let stream=stroke.ink.rgb*(.86+.20*centre)+vec3f(.055,.101,.096)*glimmer
+        +vec3f(.023,.092,.119)*regional*centre;
     return vec4f(stream,alpha);
 }
 

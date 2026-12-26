@@ -14,9 +14,9 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, height:f32, s
         // comes from settled shifts, never from district registration.
         let shop=raised*(1.-smoothstep(1.,2.6,height))*(1.-roof);
         let stack=smoothstep(2.6,5.2,height)*(1.-roof);
-        light=vec3f(.92,.189,.025)*load*shop+vec3f(.125,.139,.144)*roof*edge;
-        coat=mix(vec3f(1.47,.83,.61),vec3f(.87,1.13,1.41),roof);
-        coat=mix(coat,vec3f(1.62,.68,.46),stack);
+        light=vec3f(1.25,.245,.032)*load*(shop+.13*edge)+vec3f(.164,.166,.168)*roof*edge;
+        coat=mix(vec3f(1.73,.87,.57),vec3f(.76,1.10,1.42),roof);
+        coat=mix(coat,vec3f(1.78,.64,.39),stack);
     } else if code==2. || code==3. {
         let tower=smoothstep(1.2,4.5,height);
         let ore=select(vec3f(.71,.85,.98),vec3f(1.35,.78,.50),code==3.);
@@ -26,13 +26,14 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, height:f32, s
         coat=mix(vec3f(.91,.74,.67),vec3f(1.28,1.07,.91),roof);
         light=vec3f(.071,.041,.025)*load*edge;
     } else if code==5. {
-        coat=mix(vec3f(.67,.85,.97),vec3f(1.09,1.02,.93),raised);
-        light=vec3f(.100,.128,.151)*edge;
+        let quay=mix(vec3f(.61,.76,.84),vec3f(1.44,1.07,.68),raised);
+        coat=mix(quay,vec3f(.77,.99,1.31),raised*roof);
+        light=vec3f(.188,.174,.151)*edge+vec3f(.060,.044,.029)*(1.-raised)*roof;
     } else if code==6. {
         coat=mix(vec3f(1.16,1.12,.86),vec3f(1.15,.89,.74),roof);
     } else {
-        coat=mix(vec3f(1.12,.94,.80),vec3f(.86,1.01,1.14),roof);
-        light=vec3f(.043,.047,.052)*edge;
+        coat=mix(vec3f(1.37,.88,.66),vec3f(.70,1.05,1.31),roof);
+        light=vec3f(.111,.114,.122)*edge;
     }
     return glaze*coat+light;
 }

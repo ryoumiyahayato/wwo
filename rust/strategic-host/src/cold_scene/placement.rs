@@ -777,6 +777,11 @@ impl<'a> Plan<'a> {
             let [e, n, _] = camera::frame(p).map(DVec3::from_array);
             let v = radial(origin);
             let axis = DVec2::new(v.dot(e), v.dot(n)).normalize_or_zero();
+            // Keep directory positions. Let the roof groups turn locally
+            // rather than aiming the same gable at the urban centre.
+            let bend = (p[0]*67. + p[1]*112.).sin();
+            let variable = (p[0]*103. - p[1]*149.).cos();
+            let bearing = DVec2::from_angle(bend*0.83).rotate(axis);
             // A village is a single multi-house mesh. Retain its surveyed
             // anchor whenever the footprint fits, including on narrow banks.
             let mut found = false;
@@ -790,7 +795,12 @@ impl<'a> Plan<'a> {
                     )
                 };
                 for scale in [29., 19., 11.] {
-                    if self.place_scaled(asset, q, axis, corridors::VILLAGE_MPP, scale)? {
+                    if self.place_scaled(asset, q, bearing, corridors::VILLAGE_MPP, scale)?
+                        || self.place_scaled(asset, q, axis, corridors::VILLAGE_MPP, scale)?
+                    {
+                        // Reduce within the tested parcel; the clearance
+                        // reservation and the source coordinates stay fixed.
+                        self.instances.last_mut().unwrap().scale *= 0.76 + 0.24*variable;
                         placed += 1;
                         found = true;
                         break;
@@ -1760,7 +1770,8 @@ impl<'a> Plan<'a> {
                 } else {
                     DVec2::Y
                 };
-                if self.place_scaled(asset, q, direction, 125., if quay { 39. } else { 53. })?
+                if self.place_scaled(asset, q, direction, 125., if quay { 67. } else { 79. })?
+                    || self.place_scaled(asset, q, direction, 125., if quay { 39. } else { 53. })?
                     || self.place_scaled(asset, q, direction, 125., 29.)?
                     || self.place_scaled(asset, q, direction, 125., 16.)?
                 {

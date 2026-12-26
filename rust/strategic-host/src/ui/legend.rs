@@ -37,7 +37,7 @@ impl Key {
                     // globe.wgsl uses the same pigment for the grid and hover.
                     rows.push((Grid(rgba8([0.72, 0.81, 0.63, 1.]), false),
                         format!("{km} km · {}", skin.choose("格网及悬停", "Grid and hover"))));
-                    rows.push((Grid(rgba8([0.93, 0.72, 0.38, 1.]), true),
+                    rows.push((Grid(rgba8([0.93, 0.85, 1., 1.]), true),
                         skin.choose("选中格", "Selected cell").to_owned()));
                 }
                 skin.choose("图例 · 军事", "Key · Military")
@@ -162,7 +162,8 @@ impl Key {
                     panels.rect(cx - 8., cy - 7., 16., 14., ink);
                     let border = if selected { 2. } else { 1. };
                     panels.rect(cx - 8. + border, cy - 7. + border,
-                        16. - 2. * border, 14. - 2. * border, theme.shade);
+                        16. - 2. * border, 14. - 2. * border,
+                        if selected { rgba8([0.25, 0.18, 0.56, 1.]) } else { theme.shade });
                     if !selected {
                         panels.rect(cx - 0.5, cy - 7., 1., 14., ink);
                         panels.rect(cx - 8., cy - 0.5, 16., 1., ink);

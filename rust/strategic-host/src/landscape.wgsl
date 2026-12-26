@@ -282,6 +282,16 @@ fn woodland_structure(world: vec3f) -> f32 {
     return mix(mix(south,north,weights.y),mix(upper_south,upper_north,weights.y),weights.z);
 }
 
+// Use the same warped stand in the understory and the resident crowns.
+fn forest_patch(world:vec3f)->vec2f {
+    let bend=vec2f(woodland_structure(world*.16),woodland_structure(world.zxy*.33))-.5;
+    let warped=world+vec3f(bend,bend.x-bend.y)*(3400./EARTH);
+    let stand=woodland_structure(warped*.12);
+    let edge=woodland_structure(warped*.31);
+    let detail=woodland_structure(warped*.73);
+    return vec2f(.52*stand+.32*edge+.16*detail,edge);
+}
+
 fn landscape_conifers(latitude: f32, height: f32) -> f32 {
     return smoothstep(34.,67.,abs(latitude)+smoothstep(400.,1950.,height)*20.);
 }
@@ -586,7 +596,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f) -> OilMark 
     let east = oil_unit(vec3f(world.z,0.,-world.x));
     let north = cross(world,east);
     let contour = oil_unit(cross(world,east*slope.x+north*slope.y));
-    let mountain = smoothstep(.025,.29,length(slope))*smoothstep(.035,.23,latitude_support);
+    let mountain = smoothstep(.012,.20,length(slope))*smoothstep(.035,.23,latitude_support);
     let axis = vec3f(.81,.24,.53);
     let projected = axis-world*dot(axis,world);
     let backup = oil_unit(cross(world,vec3f(-.51,.16,.78)));
@@ -595,11 +605,11 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f) -> OilMark 
     let gust=ground_field(world.zxy*(EARTH/(period*5.7)));
     let trade=east+north*(bow+.96*gust);
     let dry_axis=projected+backup*(1.-smoothstep(.02,.16,length(projected)));
-    let flat = oil_unit(mix(dry_axis,trade,brush.z));
+    let flat = oil_unit(mix(dry_axis,trade,brush.z)+(1.-brush.z)*gust*north*.83);
     let flat_side = cross(world,flat);
 
-    let length_scale=mix(.70,.48,brush.x)-.084*brush.z;
-    let width=mix(.29,.371,brush.x)-.056*brush.y-.069*brush.z;
+    let length_scale=mix(.88,.51,brush.x)-.264*brush.z;
+    let width=mix(.244,.363,brush.x)-.043*brush.y-.023*brush.z;
     let p = world*(EARTH/period);
     let eddy=ground_field(p*.37);
     let lower = vec3i(floor(p));
@@ -620,7 +630,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f) -> OilMark 
         // Each grid point identifies the same cell across both sides of a seam.
         // Its center lies at .25 to .75 within that cell.
         let delta = p-(vec3f(cell)-.5+jitter);
-        let bias = (2.*landscape_random(key+109u)-1.)*mix(.59,1.26,brush.x)*(1.-.51*brush.z)+eddy*.95;
+        let bias = (2.*landscape_random(key+109u)-1.)*mix(.27,1.03,brush.x)+eddy*.67;
         let plains = oil_unit(flat+flat_side*bias);
         // Split the outcrop along the local escarpment. A fraction of its
         // load falls down-slope, while woodland takes short changes of hand.
@@ -1258,7 +1268,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let wet=smoothstep(.25,.79,site.rain+.22*drift+.097*fine+.16*country);
     let savanna=mix(vec3f(.728,.568,.301),vec3f(.411,.477,.224),wet);
     let close=1.-smoothstep(80.,190.,mpp);
-    let blade=1.+.14*drift+(.175*fine+.15*grit)*(1.-.54*close);
+    let blade=1.+.155*country+.084*drift+(.12*fine+.08*grit)*(1.-.66*close);
     let riparian=smoothstep(.08,.59,land.damp)*(1.-smoothstep(.03,.19,grade));
     let meadow=mix(grass,vec3f(.55,.465,.268),.37*(1.-wet));
     let herb=mix(mix(meadow,savanna,site.heat),vec3f(.269,.418,.266),riparian*.51)*blade;
@@ -1276,14 +1286,20 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let grove=smoothstep(-.36,.45,drift+.53*fine+.22*country);
     let flatland=1.-smoothstep(.035,.17,grade);
     let sweep=ground_field(world.yzx*(EARTH/6170.)+country*.51);
-    let deep=leaf*(.84+.27*grove+.16*country+.051*fine);
+    let deep=leaf*(.86+.18*grove+.16*country+.11*sweep+.035*fine);
     // The underpainting joins isolated crowns into a continuous stand at
     // regional distance. The forest placement mask still uses surveyed cover.
     let regroup=smoothstep(43.,135.,mpp);
-    let wood=mix(deep,herb,(.15+.40*regroup)*flatland*(1.-.57*land.forest));
+    let wood=mix(deep,herb,(.15+.55*regroup)*flatland*(1.-.57*land.forest));
     let turf=herb*w.open.x+savanna*blade*w.open.y;
+    // A contemporary built-cover cell is not a surveyed street in 1900.
+    // Extend the valley palette through its mixed samples; the historical
+    // town mask and its actual masonry are painted afterwards.
+    let settled=flatland*smoothstep(.015,.45,land.urban+land.crop*.53);
+    let loam=mix(grass,herb,.43)+vec3f(.068,.058,.037)*(country+sweep);
+    let bedrock=mix(base,loam,.80*settled);
     let pigment=turf+sand*w.open.z+stone*w.open.w
-        +high*w.upland.x+wood*w.upland.y+base*w.soil;
+        +high*w.upland.x+wood*w.upland.y+bedrock*w.soil;
     let texture_relief=(.21*fine+.095*grit)*smoothstep(.045,.37,grade);
     let retain=1.-smoothstep(.22,.78,grade+texture_relief);
     let line=h+mix(drift*154.+fine*93.,country*120.+sweep*109.+drift*46.,flatland)
@@ -1297,9 +1313,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let hollow_ice=smoothstep(-.52,.24,.79*sweep+.63*country-.37*ridge);
     let shelf=mix(vec3f(.884,.908,.899),vec3f(.618,.754,.841),hollow_ice);
     let frost_tone=mix(frost_bed,shelf,flatland*ice);
-    let glint=mix(frost_tone,vec3f(.494,.595,.559),(.68-.50*flatland)*fir)
+    let glint=mix(frost_tone,vec3f(.494,.595,.559),(.68-.37*flatland)*fir)
         -crevasse*vec3f(.21,.133,.069)+vec3f(.108,.093,.066)*(country+.79*sweep+.19*drift);
-    var substrate=mix(base,pigment,.87);
+    var substrate=mix(bedrock,pigment,.87);
     let outcrop=smoothstep(.099,.47,grade+.04*drift)*smoothstep(270.,1590.,h);
     if outcrop>.001 {
         // Follow elevation and the observed ridge curvature. A bed changes
@@ -1312,11 +1328,17 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     }
     if farm>.001 {
         let tilled=field_parcels(ll,world,drift,mpp,grass);
-        let valley_bed=mix(grass,herb,.38)+vec3f(.070,.062,.038)*(country+sweep);
         let group=smoothstep(-.59,.21,.56*drift+sweep+.41*country);
-        substrate=mix(substrate,mix(valley_bed,tilled,.29+.65*group),.90*farm);
+        substrate=mix(substrate,mix(loam,tilled,.22+.64*group),.90*farm);
     }
     var material=mix(substrate,glint,snow);
+    if land.forest>.035 && mpp<163. {
+        let stand_shape=forest_patch(world);
+        let stand=smoothstep(.38,.66,stand_shape.x)*smoothstep(.035,.78,land.forest)
+            *(1.-smoothstep(75.,163.,mpp))*(1.-farm)*(1.-ice);
+        let under=mix(deep*.74,vec3f(.358,.453,.449),snow);
+        material=mix(material,under,stand*mix(.42,.69,snow));
+    }
     let visible=1.-smoothstep(32.,79.,mpp);
     if visible>0. {
         let steppe=(1.-site.heat)*(1.-smoothstep(.48,.68,site.moisture))
@@ -1453,11 +1475,11 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // Lay the impasto in grouped passes, leaving broad planes between
         // them. Keep the cut of a steep face strong all the way to its crest.
         let face=smoothstep(.022,.168,grade);
-        let plane=ground_field(world.zxy*(EARTH/max(3630.,47.*mpp)));
-        let slip=ground_field(world.yzx*(EARTH/max(990.,13.*mpp))+.7*plane);
-        let pressure=smoothstep(-.16,.49,plane+.47*slip);
-        let open=mix(.22,.84,pressure)*(1.-.57*mineral);
-        let load=oil_dry(water)*(1.-.69*cover.urban)*(1.-.47*farm)*mix(open,1.,face);
+        let plane=ground_field(world.zxy*(EARTH/max(8730.,67.*mpp)));
+        let slip=ground_field(world.yzx*(EARTH/max(2630.,26.*mpp))+.7*plane);
+        let pressure=smoothstep(-.15,.39,plane+.37*slip+.19*valley);
+        let open=mix(.14,.83,pressure)*(1.-.54*mineral);
+        let load=oil_dry(water)*(1.-.48*cover.urban)*(1.-.39*farm)*mix(open,1.,face);
         return clamp(mix(lit,paint,load),vec3f(0.),vec3f(1.));
     }
     return mix(fallback,lit,ground_gain);

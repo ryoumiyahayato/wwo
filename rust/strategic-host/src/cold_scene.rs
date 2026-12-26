@@ -15,6 +15,7 @@ use wwo_map_lab::{
 };
 
 mod city_walls;
+pub(crate) mod consignments;
 pub(crate) mod corridors;
 mod forests;
 mod frontages;
@@ -342,9 +343,9 @@ fn plume(
     let period = if train { 3.2 } else { 6. };
     for i in 0..3 {
         let t = (clock / period + i as f64 / 3. + cap[2] as f64).rem_euclid(1.) as f32;
-        let radius = 42. + 90. * t;
+        let radius = if train { 42. + 90. * t } else { 67. + 113. * t };
         let mut p = origin;
-        let rise = t * if train { 150. } else { 230. };
+        let rise = t * if train { 150. } else { 396. };
         let trail = if train {
             t * 200.
                 / (view.mpp as f32
@@ -354,10 +355,12 @@ fn plume(
         } else {
             0.
         };
-        p[0] += t * t * 170. / w - z[0] * trail;
+        let drift = if train { 170. } else { 390. };
+        p[0] += t * t * drift / w - z[0] * trail;
         p[1] += 2. * rise / h - z[1] * trail;
         p[2] -= rise / (4. * h) + z[2] * trail;
-        let alpha = 0.21 * (1. - t) * (1. - camera::smooth(camera::MIN_MPP, 2500. / camera::SCALE_TARGET_PIXELS, view.mpp) as f32) * y[3];
+        let opacity = if train { 0.27 } else { 0.48 };
+        let alpha = opacity * (1. - t) * (1. - camera::smooth(camera::MIN_MPP, 2500. / camera::SCALE_TARGET_PIXELS, view.mpp) as f32) * y[3];
         rows.push(Matrix([
             [2. * radius / w, 0., 0., 1.],
             [0., 0., 0., alpha],
@@ -511,6 +514,7 @@ pub(crate) struct Scene {
     supercities: BTreeMap<GpuMeshId, String>,
     clock: Clock,
     traffic: traffic::Traffic,
+    fleet: consignments::Fleet,
     opaque: wgpu::RenderPipeline,
     wake: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
@@ -636,6 +640,7 @@ impl Scene {
             + plan.crossings.models.len()
             + extra_rows
             + MAX_PUFFS
+            + consignments::MAX_ROWS
             + traffic.max_instances())
         .max(1);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -707,6 +712,7 @@ impl Scene {
             finishes,
             heritage,
             traffic,
+            fleet: consignments::Fleet::read(&catalog)?,
             landmarks: plan
                 .landmarks
                 .into_iter()
@@ -809,6 +815,8 @@ impl Scene {
         resident: bool,
         active: Option<&TransportNetwork>,
         logistics: Option<&crate::thematic_map::Logistics>,
+        selected: Option<u64>,
+        water: impl Fn(Geo) -> Option<bool>,
         phase: f64,
         paused: bool,
         activity: Option<(&wwo_map_lab::formal_bootstrap::InitialWorld, bool)>,
@@ -868,20 +876,22 @@ impl Scene {
             }
         }
         for i in start..self.fixed.len() { stage(self.fixed[i], Some(i)); }
-        if mode == crate::ui::Mode::Economic {
-            if let Some(snapshot) = logistics {
-                self.traffic.visit_services(clock, snapshot, false, |pose|stage(pose,None));
-            } else {
-                self.traffic.clear(clock);
-            }
-        } else if let Some(network) = active.filter(|_| mode.transport_overlay() && camera.mpp < traffic::MAX_MPP) {
+        let near_cargo = match mode {
+            crate::ui::Mode::Economic => camera.mpp <= consignments::HANDOFF,
+            crate::ui::Mode::Political => camera.mpp < consignments::POLITICAL_MAX,
+            _ => false,
+        };
+        if let Some(snapshot) = logistics.filter(|_|near_cargo) {
+            self.fleet.project(snapshot.cargo_markers(),camera.mpp,selected,water,|pose|stage(pose,None));
+        }
+        if let Some(network) = active.filter(|_| mode == crate::ui::Mode::Political && camera.mpp < traffic::MAX_MPP) {
             self.traffic.visit_services(
                 clock,
-                &live_traffic::LiveTraffic::new(network),
+                &live_traffic::LiveTraffic::scheduled(network),
                 true,
                 |pose| stage(pose, None),
             );
-        } else if mode.transport_overlay() && camera.mpp < traffic::MAX_MPP {
+        } else if mode == crate::ui::Mode::Political && camera.mpp < traffic::MAX_MPP {
             self.traffic.visit_published(clock, |pose| stage(pose, None));
         } else {
             self.traffic.clear(clock);

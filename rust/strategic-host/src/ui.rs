@@ -1,4 +1,5 @@
 mod city_nameplates;
+mod landmark_callout;
 pub(crate) mod country_labels;
 pub(crate) mod floating;
 mod legend;
@@ -155,6 +156,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
     }
     occupied.extend(ui.landmark_bounds.iter().map(|&(_,area)|area));
     let mut candidates=Vec::new();
+    let mut monuments=Vec::new();
     for (index,place) in world.places.iter().enumerate() {
         let kind=map_facilities::symbol(&place.symbol);
         let facility=Facility::at(place, ui.date);
@@ -166,9 +168,17 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         let eligible=(place.display_symbol || name_only)
             && map_facilities::visible(ui.mode,place,filter_kind,facility);
         let ordinary_marker=ui.labels && eligible;
-        if !ui.labels && eligible && place.selectable && active(ui.date,&place.from_date,&place.to_date) {
+        if eligible && active(ui.date,&place.from_date,&place.to_date) {
             if let Some(area)=landmark_anchor(place,ui) {
-                hits.push(Hit { area, action:Action::Select(Object::Place(index)) });
+                let object=Object::Place(index);
+                let chosen=ui.selected==Some(object);
+                if place.selectable {hits.push(Hit { area, action:Action::Select(object) });}
+                // The GLB already supplies the visible symbol. A caption does
+                // not require a corresponding entry in the icon sprite atlas.
+                if ui.labels && (chosen || ui.camera.mpp<=place.max_mpp) {
+                    monuments.push((chosen,index,area));
+                }
+                continue;
             }
         }
         let population_marker=ui.formal.population_debug && place.selectable &&
@@ -224,14 +234,18 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
     candidates.sort_by(|a,b| b.4.cmp(&a.4).then(b.6.cmp(&a.6)).then(b.5.cmp(&a.5)).then(a.1.id.cmp(&b.1.id)));
     let mut placed=Vec::new();
     previous.clear();
+    monuments.sort_by_key(|&(chosen,i,_)|(!chosen,i));
+    for (chosen,i,anchor) in monuments {
+        let object=Object::Place(i);
+        let name=object_name(world,skin,object);
+        if let Some(area)=landmark_callout::draw(skin,name,[w,h],anchor,chosen,occupied,plates,text) {
+            occupied.push(area);
+            previous.insert(i);
+            if world.places[i].selectable {hits.push(Hit {area,action:Action::Select(object)});}
+        }
+    }
     for (i,place,kind,[x,y,px,_],chosen,_,_,facility,tier,opacity) in candidates {
         if placed.len()>=(if regional {160} else {24}) {break;}
-        if let Some(area)=landmark_anchor(place,ui) {
-            if place.selectable {hits.push(Hit{area,action:Action::Select(Object::Place(i))});}
-            previous.insert(i);
-            placed.push((i,place,area,chosen,tier,opacity));
-            continue;
-        }
         if ui.mode==Mode::Economic && tier.is_some() {
             // A visible freight marker replaces the city's symbol as its caption anchor.
             if let Some(anchor)=city_nameplates::station_anchor([x+px/2.,y+px/2.],ui.logistics_station_bounds) {

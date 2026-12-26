@@ -51,6 +51,12 @@ pub(super) struct LiveTraffic<'a> {
 }
 
 impl<'a> LiveTraffic<'a> {
+    /// Service illustrations use public availability only. The authorised
+    /// overlay independently projects actual consignments at their own times.
+    pub(super) fn scheduled(network: &'a TransportNetwork) -> Self {
+        Self { network, loads: Arc::default() }
+    }
+
     #[cfg(test)]
     pub(super) fn with_loads(network: &'a TransportNetwork, loads: CorridorLoads) -> Self {
         Self {
@@ -59,6 +65,7 @@ impl<'a> LiveTraffic<'a> {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn new(network: &'a TransportNetwork) -> Self {
         Self {
             network,
