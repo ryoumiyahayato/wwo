@@ -1,6 +1,6 @@
 task_id	period	length	unit	rounded_km	reference	scope	source_url
 cshapes_gw_780	1899-12-31	297	mi	478	38 pp.216–217	全岛官营。	https://archive.org/details/statisticalabstr3638grea|https://archive.org/details/ldpd_11897910_001/page/146/mode/1up
-cshapes_gw_590	1899-12-31	104	mi	167	38 p.217	官营。	https://archive.org/details/statisticalabstr3638grea
+cshapes_gw_590	1899	105	mi	169	Mauritius Blue Book HH1	官营四线合计，殖民部名录两版同数。第 38 号摘要第 217 页另记 104 英里。	https://archive.org/details/blue-book-mauritius-1899/page/n520/mode/1up
 cshapes_gw_4781	1899-12-31	60	mi	97	37 p.208 note | 38 p.222 note	两版脚注均指当年已对外开放的路段。交接在后，未计续建段。	https://archive.org/details/statisticalabstr3638grea
 cshapes_gw_451	1899-12-31	32	mi	51	38 p.222 note	5 月 1 日开放公共客货运输，单线，轨距 2 英尺 6 英寸。	https://archive.org/details/statisticalabstr3638grea|https://archive.org/details/ldpd_11897910_001/page/256/mode/1up
 cshapes_gw_562	1899-12-31	534	mi	859	38 p.221	取修订版，旧版 535。	https://archive.org/details/statisticalabstr3638grea

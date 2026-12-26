@@ -1,0 +1,19 @@
+task_id	year	historical_district	related_modern_admin_ids	x1_admin_ids	owner	unit	horses	asses	mules	bullocks	cows	sheep	goats	pigs	source
+cshapes_gw_590	1899	Pamplemousses	6197|6198	6197|6198	sugar_estates	head	20	13	210	554	13	61	1	2	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Pamplemousses	6197|6198	6197|6198	estate_residents	head	6	4	28	69	478		577	205	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Rivière du Rempart	6206|6207	6206|6207	sugar_estates	head	22	7	256	1213	137		90		https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Rivière du Rempart	6206|6207	6206|6207	estate_residents	head	11	5	40	272	557	50	2530	583	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Flacq	6192|6193		sugar_estates	head	43	21	541	1312	660	51	15	11	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Flacq	6192|6193		estate_residents	head	3	5	37	36	431	16	849	1100	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Grand Port	6194|6195	6195	sugar_estates	head	73	14	598	1015	220	18	47	6	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Grand Port	6194|6195	6195	estate_residents	head	6	2	11	104	491	34	796	504	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Savanne	6212|6213		sugar_estates	head	96	5	573	558	178	44	7		https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Savanne	6212|6213		estate_residents	head	5	2	10	93	524	39	435	961	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Black River	6208|6209		sugar_estates	head	2	6	16	281	288		60	20	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Black River	6208|6209		estate_residents	head	1	3	7	47	30		297	31	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Plaines Wilhems	6199|6200		sugar_estates	head	31		208	293	3	12		2	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Plaines Wilhems	6199|6200		estate_residents	head	2		8	37	394	4	39	54	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Moka	6196		sugar_estates	head	20		215	409	6	28	7		https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Moka	6196		estate_residents	head	5	2	43	69	398	14	102	415	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Total			sugar_estates	head	307	66	2617	5635	1505	214	227	41	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up
+cshapes_gw_590	1899	Total			estate_residents	head	39	23	184	727	3303	157	5625	3853	https://archive.org/details/blue-book-mauritius-1899/page/n453/mode/1up

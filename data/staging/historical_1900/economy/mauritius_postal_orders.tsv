@@ -1,0 +1,16 @@
+task_id	year	counterparty	related_task_id	issued_in_mauritius	paid_in_mauritius	unit	source
+cshapes_gw_590	1899	United_Kingdom	british_isles_1900	4738/10/7	2805/5/3	GBP/shilling/pence	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	Cape_of_Good_Hope	cshapes_gw_561	100/6/6	1988/18/0	GBP/shilling/pence	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	Natal	cshapes_gw_562	233/9/11	6375/17/7	GBP/shilling/pence	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	Sydney	cshapes_gw_901	188/4/5	111/1/2	GBP/shilling/pence	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	Melbourne	cshapes_gw_904	53/15/10	3/10/0	GBP/shilling/pence	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	Perth	cshapes_gw_902	4/15/0	21/11/2	GBP/shilling/pence	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	Adelaide	cshapes_gw_903	1/14/9	11/11/0	GBP/shilling/pence	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	Hobart	cshapes_gw_906	15/9/8	14/…/…	GBP/shilling/pence	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	Queensland	cshapes_gw_905		2/2/0	GBP/shilling/pence	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	Total_GBP		5336/6/8	11333/16/2	GBP/shilling/pence	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	India	cshapes_gw_750	134339.44	9987.62	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	Ceylon	cshapes_gw_780	608.20	98.76	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	Rodrigues	gap:rodrigues	11096.64	18375.85	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	Seychelles	gap:seychelles	3708.28	1570.94	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	Total_Rs		149752.56	30033.17	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up

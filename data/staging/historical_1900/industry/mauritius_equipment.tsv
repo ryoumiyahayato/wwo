@@ -1,0 +1,11 @@
+task_id	year	historical_district	related_modern_admin_ids	x1_admin_ids	fibre_extractors	steam_engines	cane_mills	vacuum_pans	triple_effects	wetzels	sugar_centrifuges_or_turbines	manure_establishments	distilleries	source
+cshapes_gw_590	1899	Port Louis	6201|6202|6203|6204	6204								4	1	https://archive.org/details/blue-book-mauritius-1899/page/n452/mode/1up
+cshapes_gw_590	1899	Pamplemousses	6197|6198	6197|6198	11	20	14	15	6	8	89	1	10	https://archive.org/details/blue-book-mauritius-1899/page/n452/mode/1up
+cshapes_gw_590	1899	Rivière du Rempart	6206|6207	6206|6207	10	31	21	23	11	8	126	4	1	https://archive.org/details/blue-book-mauritius-1899/page/n452/mode/1up
+cshapes_gw_590	1899	Flacq	6192|6193		3	49	29	36	11	16	184		6	https://archive.org/details/blue-book-mauritius-1899/page/n452/mode/1up
+cshapes_gw_590	1899	Grand Port	6194|6195	6195	1	47	33	34	18	8	190	7	4	https://archive.org/details/blue-book-mauritius-1899/page/n452/mode/1up
+cshapes_gw_590	1899	Savanne	6212|6213			40	26	29	12	7	149	8	1	https://archive.org/details/blue-book-mauritius-1899/page/n452/mode/1up
+cshapes_gw_590	1899	Black River	6208|6209		26	6	5	4	1	8	19		2	https://archive.org/details/blue-book-mauritius-1899/page/n452/mode/1up
+cshapes_gw_590	1899	Plaines Wilhems	6199|6200		5	23	14	16	6		80	5	2	https://archive.org/details/blue-book-mauritius-1899/page/n452/mode/1up
+cshapes_gw_590	1899	Moka	6196		2	18	10	16	8		77	1	2	https://archive.org/details/blue-book-mauritius-1899/page/n452/mode/1up
+cshapes_gw_590	1899	Total			58	234	152	173	73	55	914	30	29	https://archive.org/details/blue-book-mauritius-1899/page/n452/mode/1up

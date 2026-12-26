@@ -1,0 +1,7 @@
+task_id	station	height_ft	period	basis	rainfall_in	temperature_observation	mean_max_f	mean_min_f	max_f	min_f	annual_mean_f	source
+cshapes_gw_590	Observatory	181	1879–1898	annual_average	47.98								https://archive.org/details/ldpd_11897910_001/page/216/mode/1up
+cshapes_gw_590	Observatory	181	1891–1898	annual_average	49.79								https://archive.org/details/ldpd_11897910_001/page/216/mode/1up
+cshapes_gw_590	Curepipe	1840	1887–1898	annual_average	134.95								https://archive.org/details/ldpd_11897910_001/page/216/mode/1up
+cshapes_gw_590	Observatory	181	1899	year	42.82	large_room_open_windows	79.3	68.8	87.4	55.0	73.5	https://archive.org/details/ldpd_11897910_001/page/216/mode/1up
+cshapes_gw_590	Observatory	181	1899	year		lawn_screen			92.8	51.7	74.3	https://archive.org/details/ldpd_11897910_001/page/216/mode/1up
+cshapes_gw_590	Curepipe	1840	1899	year	124.94	lawn_screen_means_shade_extremes	74.4	61.4	84.0	44.3	67.9	https://archive.org/details/ldpd_11897910_001/page/216/mode/1up

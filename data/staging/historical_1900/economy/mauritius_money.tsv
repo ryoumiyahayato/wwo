@@ -1,0 +1,17 @@
+task_id	organization_id	measure	period_or_edition	value	unit	status	source
+cshapes_gw_590	organization:mu_commercial_bank	deposits	edition_1900	4428928.63	Mauritius_rupee	stated	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:mu_bank_of_mauritius	deposits	1898-12-31	1719495	Mauritius_rupee	stated	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:mu_bank_of_mauritius	paid_in_capital	edition_1900	125550	GBP	conflicting_editions	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:mu_government_savings_bank	deposits	1898-12-31	2791690	Mauritius_rupee	stated	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590		coin_circulation	edition_1900	8000000	Mauritius_rupee	estimate	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590		government_notes_in_circulation	1898-12-31	3404250	Mauritius_rupee	stated	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:mu_commercial_bank	deposits	edition_1901	3895578.46	Mauritius_rupee	stated	https://archive.org/details/ldpd_11897910_001/page/218/mode/1up
+cshapes_gw_590	organization:mu_bank_of_mauritius	deposits	1899-12-31	1673794	Mauritius_rupee	stated	https://archive.org/details/ldpd_11897910_001/page/218/mode/1up
+cshapes_gw_590	organization:mu_bank_of_mauritius	paid_in_capital	edition_1901	125500	GBP	conflicting_editions	https://archive.org/details/ldpd_11897910_001/page/218/mode/1up
+cshapes_gw_590	organization:mu_government_savings_bank	deposits	1899-12-31	2885942	Mauritius_rupee	stated	https://archive.org/details/ldpd_11897910_001/page/218/mode/1up
+cshapes_gw_590		coin_circulation	edition_1901	9000000	Mauritius_rupee	estimate	https://archive.org/details/ldpd_11897910_001/page/218/mode/1up
+cshapes_gw_590		government_notes_in_circulation	1899-12-31	3606000	Mauritius_rupee	stated	https://archive.org/details/ldpd_11897910_001/page/218/mode/1up
+cshapes_gw_590		Port_Louis_municipal_revenue	1899	549166.57	Mauritius_rupee	stated	https://archive.org/details/ldpd_11897910_001/page/216/mode/1up
+cshapes_gw_590		Port_Louis_municipal_expenditure	1899	536221.16	Mauritius_rupee	stated	https://archive.org/details/ldpd_11897910_001/page/216/mode/1up
+cshapes_gw_590		Port_Louis_municipal_debt	edition_1901	130100	GBP	stated	https://archive.org/details/ldpd_11897910_001/page/216/mode/1up
+cshapes_gw_590		Port_Louis_municipal_debt	edition_1901	261052	Mauritius_rupee	stated	https://archive.org/details/ldpd_11897910_001/page/216/mode/1up

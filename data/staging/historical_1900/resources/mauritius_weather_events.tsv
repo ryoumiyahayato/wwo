@@ -1,0 +1,13 @@
+task_id	station	period	observation	value	unit	source
+cshapes_gw_590	Royal Alfred Observatory	1899	bright_sunshine	2958	hour	https://archive.org/details/blue-book-mauritius-1899/page/n511/mode/1up
+cshapes_gw_590	Royal Alfred Observatory	1899	sunshine_fraction	0.673	fraction	https://archive.org/details/blue-book-mauritius-1899/page/n511/mode/1up
+cshapes_gw_590	Royal Alfred Observatory	1899	lawn_screen_mean	75.0	degF	https://archive.org/details/blue-book-mauritius-1899/page/n511/mode/1up
+cshapes_gw_590	Royal Alfred Observatory	1899	precipitation_vs_average	-5.54	inch	https://archive.org/details/blue-book-mauritius-1899/page/n511/mode/1up
+cshapes_gw_590	Royal Alfred Observatory	1899-01	precipitation_vs_average	-4.87	inch	https://archive.org/details/blue-book-mauritius-1899/page/n511/mode/1up
+cshapes_gw_590	Royal Alfred Observatory	1899-03	precipitation_vs_average	3.87	inch	https://archive.org/details/blue-book-mauritius-1899/page/n511/mode/1up
+cshapes_gw_590	Royal Alfred Observatory	1899-03-03/1899-03-08	cyclone_passage			https://archive.org/details/blue-book-mauritius-1899/page/n511/mode/1up
+cshapes_gw_590	Royal Alfred Observatory	1899-03-18	thunderstorm			https://archive.org/details/blue-book-mauritius-1899/page/n511/mode/1up
+cshapes_gw_590	Royal Alfred Observatory	1899-05	comparative_drought			https://archive.org/details/blue-book-mauritius-1899/page/n511/mode/1up
+cshapes_gw_590	Royal Alfred Observatory	1899-12	driest_December_recorded_except_1896	1.31	inch	https://archive.org/details/blue-book-mauritius-1899/page/n511/mode/1up
+cshapes_gw_590	Royal Alfred Observatory	1899	mean_wind_speed	11.0	mph	https://archive.org/details/blue-book-mauritius-1899/page/n511/mode/1up
+cshapes_gw_590	Royal Alfred Observatory	1899-03-06	peak_hourly_wind	43.5	mph	https://archive.org/details/blue-book-mauritius-1899/page/n511/mode/1up

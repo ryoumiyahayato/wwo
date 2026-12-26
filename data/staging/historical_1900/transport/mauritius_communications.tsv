@@ -1,0 +1,14 @@
+task_id	organization_id	period	measure	value	unit	source
+cshapes_gw_590		1899	post_offices	60	office	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590		1899	money_order_offices	60	office	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590		1899	telegraph_offices	51	office	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590		1899	telegraph	135	line_mile	https://archive.org/details/blue-book-mauritius-1899/page/n520/mode/1up
+cshapes_gw_590		edition_1900	rural_post_offices	60	office	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590		edition_1900	Port_Louis_telephone	111	subscriber	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590		edition_1901	rural_post_offices	59	office	https://archive.org/details/ldpd_11897910_001/page/217/mode/1up
+cshapes_gw_590		edition_1901	Port_Louis_telephone	111	subscriber	https://archive.org/details/ldpd_11897910_001/page/217/mode/1up
+gap:rodrigues		edition_1900	Port_Mathurin_post_office	1	office	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:uk_eastern_south_african_telegraph	1893-11-23/1913-11-23	Mauritius_Seychelles_Zanzibar_subsidy	7000	GBP_per_year	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+gap:seychelles	organization:uk_eastern_south_african_telegraph	1893-11-23/1913-11-23	Mauritius_Seychelles_Zanzibar_subsidy	1000	GBP_per_year	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	organization:uk_eastern_south_african_telegraph	edition_1900	UK_to_Mauritius	5	shilling_per_word	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:uk_eastern_south_african_telegraph	edition_1900	Mauritius_to_UK	4.15	Mauritius_rupee_per_word	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up

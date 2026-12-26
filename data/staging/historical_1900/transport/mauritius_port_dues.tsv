@@ -1,0 +1,34 @@
+task_id	year	gateway	charge	tonnage_condition	basis	price_mauritius_cents	scope	source
+cshapes_gw_590	1899	Port Louis	pilotage_inbound_mooring		register_ton	4	每项至少 20 卢比。仅补煤、食物、水的蒸汽船同价。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	pilotage_outbound_unmooring		register_ton	4	每项至少 20 卢比。仅补煤、食物、水的蒸汽船同价。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	pilotage_bell_buoy	<500	vessel	1500	至浮标且不入港。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	pilotage_bell_buoy	500<tons<1500	vessel	2000	至浮标且不入港。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	pilotage_bell_buoy	>1500	vessel	2500	至浮标且不入港。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	towage	<=100	vessel	2000		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	towage	100<tons<=200	vessel	2500		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	towage	200<tons<=400	register_ton	15		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	towage	>400	first_400_tons	6000		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	towage	>400	excess_ton	10		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	anchorage_cargo		register_ton	38	开舱卸货或装货。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	anchorage_no_cargo		register_ton	23	未开舱卸货且未装货。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	anchorage_local_register		register_ton	25	当地登记，贸易于马达加斯加、留尼汪或毛里求斯属地，年度不超过两次。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	berth_transfer	<200	vessel	2000		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	berth_transfer	>200	first_200_register_tons	2000		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	berth_transfer	>200	excess_register_ton	2		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	swing_alongside_hulk		vessel	2000		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	remoor		vessel	2000		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	warp_delay	<100	vessel	1000	超过 24 小时，24 小时届满时因逆风不能离港且获港务长书面证明者超过 48 小时。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	warp_delay	100<tons<1000	vessel	3000	超过 24 小时，24 小时届满时因逆风不能离港且获港务长书面证明者超过 48 小时。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	warp_delay	1000<tons<1500	vessel	6000	超过 24 小时，24 小时届满时因逆风不能离港且获港务长书面证明者超过 48 小时。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	warp_delay	>1500	vessel	7000	超过 24 小时，24 小时届满时因逆风不能离港且获港务长书面证明者超过 48 小时。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	hire_anchor	<=150	item_day	50		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	hire_anchor	>150	item_day	125		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	hire_chain	<=150	item_day	50		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	hire_chain	>150	item_day	125		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	trou_fanfaron_moorings	<=100	vessel_day	50	系泊链或锚。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	trou_fanfaron_moorings	100<tons<=400	vessel_day	100	系泊链或锚。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	trou_fanfaron_moorings	>400	vessel_day	200	系泊链或锚。	https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	manned_launch		day	1500		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	mud_boat		up_to_4_hours	5000		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	mud_boat		hour_beyond_4	1000		https://archive.org/details/blue-book-mauritius-1899/page/n46/mode/1up
+cshapes_gw_590	1899	Port Louis	local_light_dues		register_ton	9	当地沿岸运输船除外。入港或在锚地装卸货、上下移民。每船十二个月内不超过两次。	https://archive.org/details/blue-book-mauritius-1899/page/n47/mode/1up

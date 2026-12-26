@@ -1,0 +1,68 @@
+task_id	period	product	related_commodity_id	currency	quantity	unit	price_low	price_high	quote_basis	source
+cshapes_gw_590	1899-01	wheaten_flour	flour	Mauritius_rupee	50	kg	8.58	8.58	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	wheaten_flour	flour	Mauritius_rupee	50	kg	7.90	7.90	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	wheaten_flour	flour	Mauritius_rupee	50	kg	7.65	7.65	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	wheaten_flour	flour	Mauritius_rupee	50	kg	8.01	8.01	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	wheaten_bread	bread	Mauritius_rupee	0.5	kg	0.10	0.10	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	wheaten_bread	bread	Mauritius_rupee	0.5	kg	0.10	0.10	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	wheaten_bread	bread	Mauritius_rupee	0.5	kg	0.10	0.10	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	wheaten_bread	bread	Mauritius_rupee	0.5	kg	0.10	0.10	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	milk	milk	Mauritius_rupee	1	litre	0.12	0.12	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	milk	milk	Mauritius_rupee	1	litre	0.12	0.12	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	milk	milk	Mauritius_rupee	1	litre	0.12	0.12	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	milk	milk	Mauritius_rupee	1	litre	0.12	0.12	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	fresh_butter	butter	Mauritius_rupee	0.5	kg	2	2	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	fresh_butter	butter	Mauritius_rupee	0.5	kg	2	2	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	fresh_butter	butter	Mauritius_rupee	0.5	kg	2	2	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	fresh_butter	butter	Mauritius_rupee	0.5	kg	2	2	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	salt_butter	butter	Mauritius_rupee	0.5	kg	0.94	0.94	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	salt_butter	butter	Mauritius_rupee	0.5	kg	0.99	0.99	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	salt_butter	butter	Mauritius_rupee	0.5	kg	0.97	0.97	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	salt_butter	butter	Mauritius_rupee	0.5	kg	0.97	0.97	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	cheese		Mauritius_rupee	1	kg	1.35	1.35	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	cheese		Mauritius_rupee	1	kg	1.49	1.49	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	cheese		Mauritius_rupee	1	kg	1.42	1.42	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	cheese		Mauritius_rupee	1	kg	2.20	2.20	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	beef	meat	Mauritius_rupee	150	kg	56.33	56.33	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	beef	meat	Mauritius_rupee	150	kg	67.66	67.66	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	beef	meat	Mauritius_rupee	150	kg	70.83	70.83	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	beef	meat	Mauritius_rupee	150	kg	83.37	83.37	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	pork	meat	Mauritius_rupee	50	kg	61.66	61.66	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	pork	meat	Mauritius_rupee	50	kg	67.72	67.72	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	pork	meat	Mauritius_rupee	50	kg	57.08	57.08	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	pork	meat	Mauritius_rupee	50	kg	69	69	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	rice_bag	rice	Mauritius_rupee	75	kg	9.45	9.45	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	rice_bag	rice	Mauritius_rupee	75	kg	8.90	8.90	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	rice_bag	rice	Mauritius_rupee	75	kg	8.75	8.75	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	rice_bag	rice	Mauritius_rupee	75	kg	9.32	9.32	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	coffee	coffee	Mauritius_rupee	50	kg	30.08	30.08	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	coffee	coffee	Mauritius_rupee	50	kg	28	28	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	coffee	coffee	Mauritius_rupee	50	kg	26.92	26.92	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	coffee	coffee	Mauritius_rupee	50	kg	26.62	26.62	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	tea	tea	Mauritius_rupee	0.5	kg	0.90	0.90	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	tea	tea	Mauritius_rupee	0.5	kg	0.90	0.90	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	tea	tea	Mauritius_rupee	0.5	kg	0.90	0.90	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	tea	tea	Mauritius_rupee	0.5	kg	0.90	0.90	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	salt	salt	Mauritius_rupee	50	kg	2.41	2.41	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	salt	salt	Mauritius_rupee	50	kg	2.96	2.96	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	salt	salt	Mauritius_rupee	50	kg	2.72	2.72	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	salt	salt	Mauritius_rupee	50	kg	2.94	2.94	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	wine		Mauritius_rupee	1	cask	85.61	85.61	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	wine		Mauritius_rupee	1	cask	93.16	93.16	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	wine		Mauritius_rupee	1	cask	100	100	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	wine		Mauritius_rupee	1	cask	101.25	101.25	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	beer		Mauritius_rupee	12	bottle	7.66	7.66	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	beer		Mauritius_rupee	12	bottle	7.50	7.50	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	beer		Mauritius_rupee	12	bottle	7.50	7.50	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	beer		Mauritius_rupee	12	bottle	7.50	7.50	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-01	tobacco	tobacco	Mauritius_rupee	50	kg	171.96	171.96	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-04	tobacco	tobacco	Mauritius_rupee	50	kg	175.55	175.55	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-07	tobacco	tobacco	Mauritius_rupee	50	kg	173.08	173.08	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-10	tobacco	tobacco	Mauritius_rupee	50	kg	118.88	118.88	month_average	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899	horned_cattle	livestock	Mauritius_rupee	1	head	80	90	range	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899	horses		Mauritius_rupee	1	head	300	600	range	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899	sheep	livestock	Mauritius_rupee	1	head	20	25	range	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899	goats	livestock	Mauritius_rupee	1	head	10	15	range	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899	swine	livestock	Mauritius_rupee	1	head	30	40	range	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899	mutton	meat	Mauritius_rupee	1	kg	1.50	1.50	single_quotation	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up
+cshapes_gw_590	1899-08-01	sugar	sugar	Mauritius_rupee	50	kg	7.16	7.16	year_ending_net_all_qualities	https://archive.org/details/blue-book-mauritius-1899/page/n456/mode/1up

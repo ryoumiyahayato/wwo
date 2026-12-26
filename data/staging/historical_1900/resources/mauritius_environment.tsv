@@ -1,0 +1,14 @@
+task_id	geography	field	item	evidence	related_task_id	source
+cshapes_gw_590	island	seasonality	December–April	炎热与热带气旋季节，内陆高地较凉。		https://archive.org/details/ldpd_11897910_001/page/216/mode/1up
+cshapes_gw_590	island	land_use	forest clearance for cane	部分森林改作甘蔗地，林地见鹿。另有野鸭、鹧鸪、鹌鹑、野兔。		https://archive.org/details/ldpd_11897910_001/page/216/mode/1up
+cshapes_gw_590	Port Louis	waterworks	Grande Rivière	市政供水库，早于记载，确切投用日待考。		https://archive.org/details/ldpd_11897910_001/page/216/mode/1up
+cshapes_gw_590	Mare aux Vacoas	waterworks	upland springs	1885 年起修建的公营供水网，包含干支管、水库和水渠。		https://archive.org/details/ldpd_11897910_001/page/216/mode/1up
+cshapes_gw_590	Mare aux Vacoas – Curepipe	waterworks	filtration	1892 年起增建过滤及供水延伸工程，名录已载供水，初供日未详。		https://archive.org/details/ldpd_11897910_001/page/216/mode/1up
+gap:rodrigues	Rodrigues	terrain	volcanic|wooded in parts	沿海珊瑚礁，部分海段伸出五六英里，山地，气旋较毛里求斯频繁、猛烈。		https://archive.org/details/ldpd_11897910_001/page/218/mode/1up
+gap:rodrigues	Rodrigues	hydrology	freshwater springs	淡水泉丰沛。		https://archive.org/details/ldpd_11897910_001/page/218/mode/1up
+gap:rodrigues	Rodrigues	economic_activity	fishing|cattle and goats	渔业、养牛和养山羊为主要产业，有优良牧地。		https://archive.org/details/ldpd_11897910_001/page/218/mode/1up
+gap:rodrigues	Rodrigues	vegetation	sugar cane|cotton|coffee|rice|maize|beans|vanilla	所列作物生长良好，叙述另称航运不定、劳力不足导致栽培衰退，不能推断产量。		https://archive.org/details/ldpd_11897910_001/page/218/mode/1up
+gap:rodrigues	Rodrigues	fruit_and_trees	citrus|mango|banana|guava|pineapple|palmiste|vacoa	按名录节录，未区分野生与栽培。		https://archive.org/details/ldpd_11897910_001/page/218/mode/1up
+gap:rodrigues	Rodrigues	wildlife	guinea fowl|partridge|deer|wild pig	前两种记为丰富。		https://archive.org/details/ldpd_11897910_001/page/218/mode/1up
+gap:amirantes	Amirantes	economic_activity	coconut oil|maize|fishing	珊瑚岛，少量玉米，部分岛屿有捕鱼站。	gap:seychelles	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+gap:st_brandon	St. Brandon or Cargados	economic_activity	salt fish	原书列岛名和今界有出入，记多为沙洲，少量咸鱼。		https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up

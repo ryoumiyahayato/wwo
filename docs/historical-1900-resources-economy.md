@@ -225,6 +225,37 @@
 
 这些表比较的是辖区年度流量、期末债务或设备长度。它们与国库初始余额、港口容量、船队存量、运价或信息时延没有直接换算关系。
 
+## 毛里求斯、罗德里格斯岛和塞舌尔
+
+下列 `mauritius_*.tsv` 取[毛里求斯政府《1899 年蓝皮书》](https://archive.org/details/blue-book-mauritius-1899)及[英国《殖民部名录》1900 版](https://archive.org/details/colonial-office-list-1900/page/n247/mode/1up)第 155–158 页、[1901 版](https://archive.org/details/ldpd_11897910_001/page/216/mode/1up)第 216–218 页。以蓝皮书章节和影印叶号定位。名录中未写明基准日的存量按版次保留，不当作元旦确数。两版与蓝皮书的合计、分项和转载不重复计量。除前述铁路总里程外，以下是历史资料，未接入游戏。价格用卢比或分，1 卢比为 100 分。印刷省略号只在金额中明确表示整数的地方按整数解读，其余缺项不作零。
+
+### 庄园、农作物和地区全零项
+
+- [庄园用地](../data/staging/historical_1900/resources/mauritius_estate_land.tsv)、[分作物面积](../data/staging/historical_1900/resources/mauritius_estate_crops.tsv)、[牲畜](../data/staging/historical_1900/resources/mauritius_livestock.tsv)据 X1–4。原书声明 X1–6 系据部分庄园经理申报的近似数。1 arpent 约合 1.05 英亩。庄园耕地 80,967.89 arpents，另列分成租佃 4,573.86。登记甘蔗 72,318.77 仅是庄园内种植面积。豆类含木豆、菜豆、豌豆、扁豆，香辛料列姜、蒜、番红花或姜黄，Vacoas 作袋料。仅录有数作物，Bénarès 靛蓝与全岛茶园脚注另列。未耕地分牧场、林地与荒地。牲畜分庄园和住户所有。原表合计独列。
+- [庄园经营](../data/staging/historical_1900/industry/mauritius_estates.tsv)、[设备](../data/staging/historical_1900/industry/mauritius_equipment.tsv)和[引种](../data/staging/historical_1900/industry/mauritius_cane_research.tsv)同据 X1–6。年末约有 109 处在耕庄园，其中约 24 处全部或部分分成租佃。X3 记 152 台蔗磨，末两栏才是肥料厂和蒸馏厂数。农业商会前会长 Fred Nash 估计 1899 年糖收成 162,000 吨，未注吨制，另列动态结晶工艺在三处庄园的应用。大型糖厂产五千吨以上是建议。不能按设备数、甘蔗面积、出口量或建议规模任一项推算单厂产能。
+- [分区地点线索](../data/staging/historical_1900/resources/mauritius_district_locators.tsv)沿用前述公开版 WCM、QWG 和边界，逐点区分原书测站、旧址、宅邸和聚落代表点。Pamplemousses 的 6197、6198 及 Rivière du Rempart 的 6206、6207 两组均为 X1 全零，历史同名区的庄园、农地、牧地、林地和设备均有正数。前两区中可定位 6198 的皇家阿尔弗雷德天文台、植物园及 Beau Plan 糖厂旧址。另两区中 Grand Gaube 有水厂预算，但聚落点落海，Goodlands 仅有现代定位。地区有生产活动，尚无根据按现代切片分配面积。1900 年前 Poudre d’Or 工厂停产线索与同名铁路站并存。
+- Grand Port 另有非零片区 6194，6195 有 Rose Belle 地名证据。Port Louis 港点落在 6201，6204 原锚点也归 6201，保留归属疑问。未把港务数据、区统计量或同一植物园的另一坐标重复计给零值片区。英法维基的现代地点及二手历史记载在表内按条引注，未取得原著的留为线索。
+- [环境与供水](../data/staging/historical_1900/resources/mauritius_environment.tsv)把淡水泉、供水工程、作物适宜性、渔牧业及野生动物分开。罗德里格斯岛虽适合多种作物，名录仍称交通、劳力制约种植。Amirantes 同列塞舌尔关联，St. Brandon 单列。Mare aux Vacoas 系统日供水能力 350 万加仑，另列 1892 年起过滤延伸工程的估价，不按此计算农田灌溉量。
+- [两地气候](../data/staging/historical_1900/resources/mauritius_observatories.tsv)、[月度气象](../data/staging/historical_1900/resources/mauritius_monthly_weather.tsv)、[日照、气旋和旱情](../data/staging/historical_1900/resources/mauritius_weather_events.tsv)据名录及蓝皮书 EE1–3、16。测站原报海拔 179 英尺，气压计水银槽 180.86 英尺，名录标 181 英尺。通风房间内年均温 73.5°F，两书相同。草坪百叶箱年均温分别为 75.0 和 74.3°F，原样分列。Curepipe 年均温为近似数，铁路最高点与气象记录海拔不同。测站 1899 年 1 月偏旱、3 月气旋过境，庄园报告所指全季有充足降雨不能取代逐月观测。
+
+### 劳动、物价与支付
+
+- [劳动报酬](../data/staging/historical_1900/economy/mauritius_labour.tsv)按 X5 分年、日、单日任务。年工另列供餐、食宿和医疗，家仆无计件制。[物价](../data/staging/historical_1900/economy/mauritius_prices.tsv)取 X7 四个月均价和单独报价，小麦无报价，牛肉每 150 公斤，羊肉每公斤，糖为截至 1899 年 8 月 1 日的一年各等级扣折让均价。面包、黄油和茶的半公斤据[1898 年 X6](https://archive.org/details/blue-book-mauritius-1898/page/n459/mode/1up)和[1900 年 X5](https://archive.org/details/blue-book-mauritius-1900/page/n450/mode/1up)同栏辨读。相关商品 ID 只作检索，不视为统一品级或全岛零售价。
+- [年出口](../data/staging/historical_1900/economy/mauritius_exports.tsv)据两版名录，糖列重量和估价，不同于收成。1898 年香草、肥皂同值即原书所列。[银行、通货和市财政](../data/staging/historical_1900/economy/mauritius_money.tsv)保留两版差异。[当地银行报表](../data/staging/historical_1900/economy/mauritius_banking_return.tsv)据 U1、FF1，Bank of Mauritius Ltd. 实缴 125,500 镑同后版，前版多 50 镑。政府储蓄银行据 FF1 列 1836 年第 13 号条例和 1837 年 5 月 1 日，名录两版均称 1865 年设立，沿革待厘清。1899 年末余额 2,885,942 卢比两处相合。另列年内存、取、投资、收入和含利息支出，利率自当年 1 月 1 日调低至 3%。
+- 政府纸币按 U1 的发行批次估数与名录年末流通数分列。1876 年批次估计 3,900,250 卢比，名录 1899 年末 3,606,000 卢比，不强行调平。[法偿种类](../data/staging/historical_1900/economy/mauritius_tender.tsv)据 U2，印度银卢比 180 格令、成色 11/12，银辅币按比例。英国铜币同组上限半卢比，1877 年公告银铜辅币同组上限五卢比。政府纸币于发行处例外。未注明的限制留空。
+- [伦敦汇票](../data/staging/historical_1900/economy/mauritius_exchange.tsv)按 U1 见票后 90 日，溢价为百分数，年均报价保留 1 先令以外的便士和分数。不可按英国属地摘要的统计折算替代实际报价。[邮政汇款](../data/staging/historical_1900/economy/mauritius_postal_orders.tsv)按 II2 区分开出、兑付及原币。英镑按镑、先令、便士分列在同格，霍巴特原表略写照录。相关地点不是当地全部跨境汇款。
+
+### 铁路、港务与通信
+
+- [营业铁路](../data/staging/historical_1900/transport/mauritius_rail_lines.tsv)按本地年报 HH1 的四条官营线，合计 105 英里，1900 版第 156 页、1901 版第 216–217 页同数。Midland 多处坡度 1 比 27。[铁路、道路和港务](../data/staging/historical_1900/transport/mauritius_infrastructure.tsv)分客运、糖运和其他货运。1899 年上缴收入 1,876,302 卢比，不含政府运输，计入后为 1,954,652.83。营业开支 1,254,133，另列利息。第 38 号英国属地摘要列 104 英里、183,465 和 125,413 十卢比，收入差额无法仅用政府运输解释。取当地明细更新同一开局统计项，取整至 169 公里。HH1 明载当年未建新路，全岛无可航运河。373 英里仅指政府养护的干路。
+- [车站票价](../data/staging/historical_1900/transport/mauritius_passenger_fares.tsv)与[延长线费距](../data/staging/historical_1900/transport/mauritius_fare_distances.tsv)据 A32–33 合列。包期票表的距离、普通客票的经由均照原表，Pailles 一等往返印 26 分。Moka–Flacq 延长线逐站费距合计 13 英里，端到端 12 英里，不能相加为营业里程。[通勤月票](../data/staging/historical_1900/transport/mauritius_industrial_train.tsv)据 A34，仅限工作日早晨到达 Port Louis 的第一班普通列车及晚上离开的末班，不可升等。
+- [铁路包裹](../data/staging/historical_1900/transport/mauritius_parcel_rates.tsv)据 A31。鲜货含鲜肉、鱼、牡蛎、蟹、禽蛋、果蔬，原表排除私人市场。Port Louis 中央站附近限重 20 磅的预付送达另加 25 分。[铁路货类](../data/staging/historical_1900/transport/mauritius_rail_goods.tsv)按 A37–39 节录。第一类两端自装卸，最低三吨，否则按第二类或第一类三吨起算。机器单件逾一至四吨加五成，逾四至十吨加倍，再重另议。铁路运糖到港的庄园有部分进货优惠，不能按商品类别直接定价。
+- [港费](../data/staging/historical_1900/transport/mauritius_port_dues.tsv)据 A23–24 的 1890 年第 3 号、1897 年第 21 号条例等。引航、拖带、锚地、换泊、器具租用、灯费分开，原文界点未涵盖的吨位不插值。军运和政府船、百吨以下船、浮标处少量作业、仅停靠未入关等豁免条件应逐条参见 A23。正式运输表的 `sea:114`、`sea:115` 仅用于关联 Port Louis，不代表收费航程或新设站点。
+- [邮轮航线](../data/staging/historical_1900/transport/mauritius_mail_steamers.tsv)区分原有邮运、班期和洽谈中的合同。1899 年已有经科伦坡联络伦敦的邮件。1900 年版仍说新合同拟于元旦生效，1901 年版确证四周一班的科伦坡直航，不据此回推另两条途经塞舌尔的航程已在元旦开通。
+- [邮政收支](../data/staging/historical_1900/economy/mauritius_post_finance.tsv)、[邮件量估计](../data/staging/historical_1900/transport/mauritius_estimated_mail.tsv)和[费率](../data/staging/historical_1900/transport/mauritius_post_rates.tsv)据 II1–2。内部电报收发人姓名地址十词内免费，超出计费。五十词以上每增十词或不足十词交替加十二和十三分。名录 1900 版将澳大利亚殖民地另列，费率表保留蓝皮书原组名，不外推给单一地区。[邮包费](../data/staging/historical_1900/transport/mauritius_parcel_post.tsv)据名录 1900 年版第 157 页，经法国另计投寄日汇兑费用。
+- [通信设施](../data/staging/historical_1900/transport/mauritius_communications.tsv)按 1899 年报为 60 个邮局，两版名录农村分局分别为 60、59 个，另有 Port Louis 总局。海缆补助合同起止日期与实际启用日期分开。名录记 1893 年 11 月经塞舌尔、桑给巴尔和亚丁通欧洲，II2 所列补贴段止于桑给巴尔。
+- [毛里求斯与塞舌尔海缆资费](../data/staging/historical_1900/transport/mauritius_seychelles_cable.tsv)据 II3–5，按目的地、发报地及路径分别以分每词计。直接报价不证明物理直连。西非两栏分别经亚丁和马耳他、经开普敦，圣赫勒拿及阿森松首栏经圣文森特。亚洲以后两地共用一对报价。英国直达每词 375 分与两版名录的 415 分有别。南北罗得西亚按原收费区名，开局地图管辖标识另列。波斯湾各站及马来诸邦范围未定，关联 ID 留空。各地名关联均不据资费划分主权或推定该地所有聚落通电报。
+
 ## 旧版重制与现表的差异
 
 下列为数据来源和可能回退的项目。生成工具未改动，未执行。

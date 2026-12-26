@@ -1,0 +1,21 @@
+task_id	organization_id	period	measure	value	unit	source
+cshapes_gw_590	organization:mu_bank_of_mauritius	1899	establishments_in_colony	1	establishment	https://archive.org/details/blue-book-mauritius-1899/page/n338/mode/1up
+cshapes_gw_590	organization:mu_bank_of_mauritius	1899	capital_paid_in	125500	GBP	https://archive.org/details/blue-book-mauritius-1899/page/n338/mode/1up
+cshapes_gw_590	organization:mu_bank_of_mauritius	1899	notes_in_colony	0	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n338/mode/1up
+cshapes_gw_590	organization:mu_bank_of_mauritius	1899	deposits_in_colony	1673794	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n338/mode/1up
+cshapes_gw_590	organization:mu_commercial_bank	1899	establishments_in_colony	1	establishment	https://archive.org/details/blue-book-mauritius-1899/page/n338/mode/1up
+cshapes_gw_590	organization:mu_commercial_bank	1899	capital_paid_in	2000000	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n338/mode/1up
+cshapes_gw_590	organization:mu_commercial_bank	1899	notes_in_colony	0	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n338/mode/1up
+cshapes_gw_590	organization:mu_commercial_bank	1899	deposits_in_colony	3895578.46	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n338/mode/1up
+cshapes_gw_590	organization:mu_government_savings_bank	1899	deposits_during_year	1000142	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n514/mode/1up
+cshapes_gw_590	organization:mu_government_savings_bank	1899	withdrawals_during_year	988628	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n514/mode/1up
+cshapes_gw_590	organization:mu_government_savings_bank	1899	year_end_credit	2885942	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n514/mode/1up
+cshapes_gw_590	organization:mu_government_savings_bank	1899	invested_funds	2763761	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n514/mode/1up
+cshapes_gw_590	organization:mu_government_savings_bank	1899	revenue	91341.14	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n514/mode/1up
+cshapes_gw_590	organization:mu_government_savings_bank	1899	expenditure_including_interest	93117.65	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n514/mode/1up
+cshapes_gw_590	organization:mu_government_savings_bank	1899-12-31	depositors	24784	person	https://archive.org/details/blue-book-mauritius-1899/page/n514/mode/1up
+cshapes_gw_590	organization:mu_government_savings_bank	1899-01-01	interest_rate	3	percent	https://archive.org/details/blue-book-mauritius-1899/page/n514/mode/1up
+cshapes_gw_590		1899	estimated_coin	9000000	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n338/mode/1up
+cshapes_gw_590		1899	estimated_notes_1876_issue	3900250	Mauritius_rupee	https://archive.org/details/blue-book-mauritius-1899/page/n338/mode/1up
+cshapes_gw_590		1899	estimated_notes_1860_issue	3439	GBP	https://archive.org/details/blue-book-mauritius-1899/page/n338/mode/1up
+cshapes_gw_590		1899	estimated_notes_1848_1849_issue	483/16/5	GBP/shilling/pence	https://archive.org/details/blue-book-mauritius-1899/page/n338/mode/1up

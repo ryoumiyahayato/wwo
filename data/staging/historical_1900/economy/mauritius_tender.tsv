@@ -1,0 +1,16 @@
+task_id	year	authority	form	face	denomination	tender_group_limit_rupees	source
+cshapes_gw_590	1899	Ordinance_28_1876	currency_commissioner_note	5	rupee		https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Ordinance_28_1876	currency_commissioner_note	10	rupee		https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Ordinance_28_1876	currency_commissioner_note	50	rupee		https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Order_in_Council_1876-08-12	India_silver	1	rupee		https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Order_in_Council_1876-08-12	India_silver	1/2	rupee		https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Order_in_Council_1876-08-12	India_silver	1/4	rupee		https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Order_in_Council_1876-08-12	India_silver	1/8	rupee		https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Order_in_Council_1876-08-12	British_copper_or_bronze	1	penny	0.5	https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Order_in_Council_1876-08-12	British_copper_or_bronze	1/2	penny	0.5	https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Order_in_Council_1876-08-12	British_copper_or_bronze	1/4	penny	0.5	https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Proclamations_11_12_14_1877	Mauritius_silver	10	cent	5	https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Proclamations_11_12_14_1877	Mauritius_silver	20	cent	5	https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Proclamations_11_12_14_1877	Mauritius_bronze	1	cent	5	https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Proclamations_11_12_14_1877	Mauritius_bronze	2	cent	5	https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up
+cshapes_gw_590	1899	Proclamations_11_12_14_1877	Mauritius_bronze	5	cent	5	https://archive.org/details/blue-book-mauritius-1899/page/n339/mode/1up

@@ -1,0 +1,6 @@
+task_id	year	product	internal	from_uk	to_uk	from_others	to_others	reported_total	source
+cshapes_gw_590	1899	letters	901126	40964	52353	161859	175409	1331711	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	postcards	81185	508	636	592	2044	84965	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	newspapers	975893	99513	41591	209630	121264	1447891	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	parcels		2291	284	7619	599	10793	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	1899	telegrams	64926					64926	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up

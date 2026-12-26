@@ -1,0 +1,4 @@
+task_id	year	class	currency	annual_lower	annual_upper	annual_provisions	daily_lower	daily_upper	per_day_task_approx	source
+cshapes_gw_590	1899	praedial	Mauritius_rupee	66	84	rations_lodging_medical	0.50	0.75	0.60	https://archive.org/details/blue-book-mauritius-1899/page/n454/mode/1up
+cshapes_gw_590	1899	domestic	Mauritius_rupee	120	300	lodging_medical	0.75	0.75		https://archive.org/details/blue-book-mauritius-1899/page/n454/mode/1up
+cshapes_gw_590	1899	trades	Mauritius_rupee	240	240	lodging_rations_medical_on_estates	1	1.50	1.50	https://archive.org/details/blue-book-mauritius-1899/page/n454/mode/1up

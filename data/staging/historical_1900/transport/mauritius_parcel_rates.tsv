@@ -1,0 +1,11 @@
+task_id	year	tariff	quantity	basis	price_mauritius_cents	source
+cshapes_gw_590	1899	parcel	15	kg_ceiling	25	https://archive.org/details/blue-book-mauritius-1899/page/n54/mode/1up
+cshapes_gw_590	1899	parcel	50	kg_ceiling	50	https://archive.org/details/blue-book-mauritius-1899/page/n54/mode/1up
+cshapes_gw_590	1899	parcel	75	kg_ceiling	75	https://archive.org/details/blue-book-mauritius-1899/page/n54/mode/1up
+cshapes_gw_590	1899	parcel	100	kg_ceiling	100	https://archive.org/details/blue-book-mauritius-1899/page/n54/mode/1up
+cshapes_gw_590	1899	fresh_produce	25	kg_ceiling	50	https://archive.org/details/blue-book-mauritius-1899/page/n54/mode/1up
+cshapes_gw_590	1899	fresh_produce	50	kg_ceiling	100	https://archive.org/details/blue-book-mauritius-1899/page/n54/mode/1up
+cshapes_gw_590	1899	fresh_produce	75	kg_ceiling	125	https://archive.org/details/blue-book-mauritius-1899/page/n54/mode/1up
+cshapes_gw_590	1899	fresh_produce	100	kg_ceiling	150	https://archive.org/details/blue-book-mauritius-1899/page/n54/mode/1up
+cshapes_gw_590	1899	oats_bran_gram_sugar_rice	1	bag	50	https://archive.org/details/blue-book-mauritius-1899/page/n54/mode/1up
+cshapes_gw_590	1899	local_delivery_supplement	20	lb_ceiling	25	https://archive.org/details/blue-book-mauritius-1899/page/n54/mode/1up

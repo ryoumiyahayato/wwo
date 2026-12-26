@@ -1,0 +1,12 @@
+task_id	organization_id	period	evidence_type	first_terminal	second_terminal	via	frequency	departure_day	arrival_day_next_month	coverage	source
+cshapes_gw_590	organization:fr_messageries_maritimes	edition_1900	scheduled	Marseilles	Mauritius		twice_monthly	10	9		https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:fr_messageries_maritimes	edition_1900	scheduled	Marseilles	Mauritius		twice_monthly	25	19		https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:fr_messageries_maritimes	edition_1900	scheduled	Mauritius	Marseilles		twice_monthly	14	14		https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:fr_messageries_maritimes	edition_1900	scheduled	Mauritius	Marseilles		twice_monthly	29	25		https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:uk_castle_line	edition_1900	service	England	Mauritius	Cape of Good Hope	four_weekly			航程约六周。	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:uk_british_india_steam	1900-01-01	expected_contract	Colombo	Mauritius		four_weekly			合同尚在洽谈，直航。	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:uk_british_india_steam	1900-01-01	expected_contract	Colombo	Mauritius	Seychelles	four_weekly			合同尚在洽谈。	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:uk_british_india_steam	1900-01-01	expected_contract	Mauritius	Aden	Seychelles	four_weekly			合同尚在洽谈。	https://archive.org/details/colonial-office-list-1900/page/n249/mode/1up
+cshapes_gw_590	organization:uk_british_india_steam	edition_1901	service	Colombo	Mauritius		four_weekly			后版已确认直航，未列开始日期。	https://archive.org/details/ldpd_11897910_001/page/217/mode/1up
+cshapes_gw_590	organization:uk_british_india_steam	1899	mail	Mauritius	London	Colombo				年报记 24 次邮件，不确指合同拟议航程。	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up
+cshapes_gw_590	organization:fr_messageries_maritimes	1899	mail	Mauritius	Marseilles					年报记 48 次邮件，4 万卢比补助全由殖民地承担。	https://archive.org/details/blue-book-mauritius-1899/page/n523/mode/1up

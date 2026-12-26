@@ -1,0 +1,10 @@
+task_id	period	measure	lower	upper	unit	coverage	source
+cshapes_gw_590	1899-12-31	estates_in_cultivation	109	109	estate	估数，仅据部分庄园申报。	https://archive.org/details/blue-book-mauritius-1899/page/n450/mode/1up
+cshapes_gw_590	1899	metairie_all_or_part	24	24	estate	约数，全部或部分实行分成租佃。	https://archive.org/details/blue-book-mauritius-1899/page/n450/mode/1up
+cshapes_gw_590	1899	indigo_benares	15	15	arpent	按脚注，萨凡区 Bénarès，不推定另增面积。	https://archive.org/details/blue-book-mauritius-1899/page/n451/mode/1up
+cshapes_gw_590	1899	tea_island	200	200	acre	全岛约数，另见庄园分作物表。	https://archive.org/details/blue-book-mauritius-1899/page/n451/mode/1up
+cshapes_gw_590	1898	sugar_crop	180000	180000	ton_unspecified	报告回溯，1898 年最后四个月雨量偏低。	https://archive.org/details/blue-book-mauritius-1899/page/n454/mode/1up
+cshapes_gw_590	1899	sugar_crop	162000	162000	ton_unspecified	Fred Nash 估计，1899 年前三个月雨量充沛。	https://archive.org/details/blue-book-mauritius-1899/page/n454/mode/1up
+cshapes_gw_590	1899	former_estate_worker_plots	2	3	acre	作者举例，部分印度裔契约工期满后用积蓄或借款购地，以家庭劳动和日工收入经营，亦有再分割。	https://archive.org/details/blue-book-mauritius-1899/page/n454/mode/1up
+cshapes_gw_590	1899	renewal_offer	5	10	Mauritius_rupee	续订一年或两年契约的奖金范围。	https://archive.org/details/blue-book-mauritius-1899/page/n454/mode/1up
+cshapes_gw_590	1899	crystallisation_in_motion	3	3	estate	已装糖膏动态结晶设备。文中另提五千吨以上大厂为建议。	https://archive.org/details/blue-book-mauritius-1899/page/n455/mode/1up
