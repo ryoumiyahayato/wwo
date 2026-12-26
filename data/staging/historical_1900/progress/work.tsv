@@ -1116,3 +1116,57 @@ gap:french_india	交通	部分有据	正在进行	铁路营业长度及可用分
 kingdom_of_bhutan	组织	部分有据	正在进行	通萨本洛职权与1907年后世袭君主分开	characters/bhutan.json + data/world_map/historical/government_offices_1900.json	起年卒日尚有异说
 kingdom_of_bhutan	人物	部分有据	正在进行	通萨本洛职权与1907年后世袭君主分开	characters/bhutan.json + data/world_map/historical/government_offices_1900.json	起年卒日尚有异说
 cshapes_gw_781	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#cshapes_gw_781 + geography/administrative_seats.tsv#cshapes_gw_781	未重定原有效期，1887年协议签署及批准日未由原件复核
+gap:samoa	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:samoa + geography/administrative_seats.tsv#gap:samoa	以西经171度划分三国间权利主张属后事，不等同诸岛分别割让的日期
+trucial_states	政治	部分有据	正在进行	政体与实控、旗制资料	geography/governments.tsv#trucial_states + geography/flags.tsv#trucial_states	合并政体的阿布扎比单点不能解释成全体真实首府，不延用后来的七个成员
+gap:abu_dhabi	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:abu_dhabi + geography/administrative_seats.tsv#gap:abu_dhabi	英印总督1892-05-12批准该协议，内陆绿洲未据此划入
+gap:dubai	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:dubai + geography/administrative_seats.tsv#gap:dubai	港口1902年以后的贸易增长未前推
+gap:ajman	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:ajman + geography/administrative_seats.tsv#gap:ajman	1900-07-08政变发生于开局之后
+gap:sharjah	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:sharjah + geography/administrative_seats.tsv#gap:sharjah	1900年9月重并哈伊马角，东海岸采邑另核
+gap:rak	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:rak + geography/administrative_seats.tsv#gap:rak	1900-08-02酋长卒，9月城与辖区重归沙迦
+gap:uaq	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:uaq + geography/administrative_seats.tsv#gap:uaq	1904年承袭者未前推，边界不确切
+map_authority:arabia_kuwait_1900	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#map_authority:arabia_kuwait_1900 + geography/administrative_seats.tsv#map_authority:arabia_kuwait_1900	英国享有约定权利，不等于英国直接行政或承认奥斯曼完整主权
+map_authority:arabia_bahrain_1900	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#map_authority:arabia_bahrain_1900 + geography/administrative_seats.tsv#map_authority:arabia_bahrain_1900	1900年后设的英方政治代理机构不前推到元旦，季节治所另列
+map_authority:arabia_qatar_1900	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#map_authority:arabia_qatar_1900 + geography/administrative_seats.tsv#map_authority:arabia_qatar_1900	保留地方实权与奥斯曼驻军两个层次，未计入休战诸邦
+sultanate_of_muscat_oman	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#sultanate_of_muscat_oman + geography/administrative_seats.tsv#sultanate_of_muscat_oman + geography/flags.tsv#sultanate_of_muscat_oman	别于1891-03-19商约；领土限制不等于英国直接行政
+cshapes_gw_821	组织	部分有据	正在进行	铁路、商社、学校、公共部门名录	organizations/malaya.json	基层机构及完整任期待核
+cshapes_gw_822	组织	部分有据	正在进行	铁路、商社、学校、公共部门名录	organizations/malaya.json	基层机构及完整任期待核
+cshapes_gw_827	组织	部分有据	正在进行	铁路、商社、学校、公共部门名录	organizations/malaya.json	基层机构及完整任期待核
+gap:selangor	组织	部分有据	正在进行	铁路、商社、学校、公共部门名录	organizations/malaya.json	基层机构及完整任期待核
+gap:singapore	组织	部分有据	正在进行	铁路、商社、学校、公共部门名录	organizations/malaya.json	基层机构及完整任期待核
+gap:perak	组织	部分有据	正在进行	铁路、商社、学校、公共部门名录	organizations/malaya.json	基层机构及完整任期待核
+gap:negeri_sembilan	组织	部分有据	正在进行	铁路、商社、学校、公共部门名录	organizations/malaya.json	基层机构及完整任期待核
+gap:penang	组织	部分有据	正在进行	铁路、商社、学校、公共部门名录	organizations/malaya.json	基层机构及完整任期待核
+cshapes_gw_821	人物	部分有据	正在进行	英属马来亚与柔佛相关人物	characters/malaya.json	Lee父子汉名待核
+cshapes_gw_822	人物	部分有据	正在进行	英属马来亚与柔佛相关人物	characters/malaya.json	Lee父子汉名待核
+cshapes_gw_827	人物	部分有据	正在进行	英属马来亚与柔佛相关人物	characters/malaya.json	Lee父子汉名待核
+gap:selangor	人物	部分有据	正在进行	英属马来亚与柔佛相关人物	characters/malaya.json	Lee父子汉名待核
+gap:singapore	人物	部分有据	正在进行	英属马来亚与柔佛相关人物	characters/malaya.json	Lee父子汉名待核
+cshapes_gw_821	科技	部分有据	正在进行	交通、测量登记、咖啡机械	technology/malaya.json + milestones/malaya.json	广告不能推定产量
+cshapes_gw_822	科技	部分有据	正在进行	交通、测量登记、咖啡机械	technology/malaya.json + milestones/malaya.json	广告不能推定产量
+cshapes_gw_827	科技	部分有据	正在进行	交通、测量登记、咖啡机械	technology/malaya.json + milestones/malaya.json	广告不能推定产量
+gap:selangor	科技	部分有据	正在进行	交通、测量登记、咖啡机械	technology/malaya.json + milestones/malaya.json	广告不能推定产量
+gap:singapore	科技	部分有据	正在进行	交通、测量登记、咖啡机械	technology/malaya.json + milestones/malaya.json	广告不能推定产量
+gap:perak	科技	部分有据	正在进行	交通、测量登记、咖啡机械	technology/malaya.json + milestones/malaya.json	广告不能推定产量
+cshapes_gw_822	军事	部分有据	正在进行	编制及两艘政府炮艇	military/malaya.json	吨位及元旦驻泊待核
+cshapes_gw_750	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:baroda	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:bhopal	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:bikaner	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:burma	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:cooch_behar	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:french_india	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:gwalior	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:hyderabad	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:jammu_kashmir	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:jodhpur	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:mysore	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:patiala	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:portuguese_india	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+gap:udaipur	交通	部分有据	正在进行	英印线路里程、权属及经营标志	transport/india_railways_1899.tsv	仅线路关联，跨土邦权属另核
+cshapes_gw_901	交通	部分有据	正在进行	澳洲六殖民地实读铁路里程口径	transport/australia_rail_scope.tsv	季末和年度口径再核
+cshapes_gw_902	交通	部分有据	正在进行	澳洲六殖民地实读铁路里程口径	transport/australia_rail_scope.tsv	季末和年度口径再核
+cshapes_gw_903	交通	部分有据	正在进行	澳洲六殖民地实读铁路里程口径	transport/australia_rail_scope.tsv	季末和年度口径再核
+cshapes_gw_904	交通	部分有据	正在进行	澳洲六殖民地实读铁路里程口径	transport/australia_rail_scope.tsv	季末和年度口径再核
+cshapes_gw_905	交通	部分有据	正在进行	澳洲六殖民地实读铁路里程口径	transport/australia_rail_scope.tsv	季末和年度口径再核
+cshapes_gw_906	交通	部分有据	正在进行	澳洲六殖民地实读铁路里程口径	transport/australia_rail_scope.tsv	季末和年度口径再核
+gap:northern_territory	交通	部分有据	正在进行	澳洲六殖民地实读铁路里程口径	transport/australia_rail_scope.tsv	季末和年度口径再核
