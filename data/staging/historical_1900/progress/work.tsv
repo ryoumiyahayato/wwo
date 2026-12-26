@@ -1551,3 +1551,73 @@ gap:ashanti	人口	部分有据	正在进行	1891、1901年比较，保护地、
 gap:gold_coast_north	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
 gap:ibadan	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
 gap:oyo	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
+cshapes_gw_940	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:bougainville	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:buka	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:choiseul	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:fauro	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:isabel	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:manua	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:niue	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:ontong_java	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:samoa	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:shortlands	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:tonga	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:tutuila	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+cshapes_gw_940	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#cshapes_gw_940 + geography/administrative_seats.tsv#cshapes_gw_940 + geography/flags.tsv#cshapes_gw_940	1893年的核心包括新乔治亚、马莱塔、瓜达尔卡纳尔、恩格拉和马基拉等地。北部各岛分期另记
+gap:santa_cruz_solomons	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:santa_cruz_solomons	不将1893年南部保护起始日套用于所有岛屿
+gap:tonga	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#gap:tonga + geography/administrative_seats.tsv#gap:tonga + geography/flags.tsv#gap:tonga	英德双方协议无权代汤加签署保护条约。后出法律汇编合收1903年修改，不将其整体回推
+gap:niue	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#gap:niue + geography/administrative_seats.tsv#gap:niue + geography/flags.tsv#gap:niue	不因1899年英德约或1901年新西兰管理改变开局状态。具体起日另核
+gap:manua	政治	部分有据	正在进行	政体与实控、旗制资料	geography/governments.tsv#gap:manua + geography/flags.tsv#gap:manua	1900-04-17 属德国视角综述，不能据此代填当地让与。1904年确认日另见沿革
+gap:tutuila	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:tutuila	1929年追认基准为1900-04-10，异于现存签署文本。村级延续权不等于全部主权
+gap:samoa	政治	部分有据	正在进行	旗制资料	geography/flags.tsv#gap:samoa	
+gap:cook	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:cook + geography/administrative_seats.tsv#gap:cook	保护与行政监督并不等于已纳入新西兰。北部诸岛与艾图塔基的个别归属另核
+gap:tokelau	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:tokelau	此处仅指名录三岛，不含斯温斯岛，也不倒用后来的新西兰统辖
+gap:ellice	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:ellice	原书两群合列，不据总述判定逐岛均有国王、常设法院或同等税负
+gap:gilbert	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:gilbert	原书两群合列，不据总述判定逐岛均有国王、常设法院或同等税负
+gap:new_hebrides	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:new_hebrides	不得追溯套用后来共管政府的完整司法行政制度
+gap:cook	人口	部分有据	正在进行	邻期岛群估报、传教机构统计及出生死亡登记摘录	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:ellice	人口	部分有据	正在进行	邻期岛群估报、传教机构统计及出生死亡登记摘录	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:gilbert	人口	部分有据	正在进行	邻期岛群估报、传教机构统计及出生死亡登记摘录	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:new_hebrides	人口	部分有据	正在进行	邻期岛群估报、传教机构统计及出生死亡登记摘录	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:niue	人口	部分有据	正在进行	邻期岛群估报、传教机构统计及出生死亡登记摘录	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:samoa	人口	部分有据	正在进行	邻期岛群估报、传教机构统计及出生死亡登记摘录	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:tokelau	人口	部分有据	正在进行	邻期岛群估报、传教机构统计及出生死亡登记摘录	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:tonga	人口	部分有据	正在进行	邻期岛群估报、传教机构统计及出生死亡登记摘录	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+austria_hungary	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+british_isles_1900	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+chile_1900	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+country_fra	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+cshapes_gw_561	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+cshapes_gw_562	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+cshapes_gw_615	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+cshapes_gw_750	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+cshapes_gw_850	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+cshapes_gw_901	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+cshapes_gw_920	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+cuba_occupation_1900	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+dominion_of_canada	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+empire_of_japan	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+german_empire	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+kingdom_of_belgium	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+kingdom_of_greece	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+kingdom_of_italy	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+kingdom_of_netherlands	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+kingdom_of_portugal	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+kingdom_of_spain	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+ottoman_empire	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+russian_empire	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+sweden_norway_union	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+united_states_1900	产业	部分有据	正在进行	煤矿、钢铁与机车相关年度调查	industry/iron_coal_steel_1899_1900.tsv + industry/steel_output_1900.tsv	部分仅分区，订单不代表运力
+argentina_1900	组织	部分有据	正在进行	巴西商业、铁路及银行往来	organizations/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
+brazil_1900	组织	部分有据	正在进行	巴西商业、铁路及银行往来	organizations/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
+british_isles_1900	组织	部分有据	正在进行	巴西商业、铁路及银行往来	organizations/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
+country_fra	组织	部分有据	正在进行	巴西商业、铁路及银行往来	organizations/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
+german_empire	组织	部分有据	正在进行	巴西商业、铁路及银行往来	organizations/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
+kingdom_of_portugal	组织	部分有据	正在进行	巴西商业、铁路及银行往来	organizations/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
+kingdom_of_spain	组织	部分有据	正在进行	巴西商业、铁路及银行往来	organizations/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
+brazil_1900	人物	部分有据	正在进行	巴西商业、铁路及银行往来	characters/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
+british_isles_1900	人物	部分有据	正在进行	巴西商业、铁路及银行往来	characters/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
+argentina_1900	科技	部分有据	正在进行	巴西商业、铁路及银行往来	technology/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
+brazil_1900	科技	部分有据	正在进行	巴西商业、铁路及银行往来	technology/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
+uruguay_1900	科技	部分有据	正在进行	巴西商业、铁路及银行往来	technology/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查

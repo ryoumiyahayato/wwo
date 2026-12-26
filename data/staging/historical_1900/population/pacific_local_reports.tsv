@@ -1,0 +1,25 @@
+task_id	范围键	史料名	统计期	统计范围	指标	所记值	单位	统计方式	出处	定位	限制
+gap:tonga	mission_tonga	Tonga	1900年访问时引用，调查日不明	传教机构统计	人数	19968	人	列报	https://archive.org/details/savageislandacco00thomrich	p.179 脚注	全境总数已含五区。原书未交代埃瓦岛是否计入主岛，另有1901年20677估数
+gap:tonga	mission_tongatabu	Tongatabu	1900年访问时引用，调查日不明	传教机构统计	人数	8454	人	列报	https://archive.org/details/savageislandacco00thomrich	p.179 脚注	全境总数已含五区。原书未交代埃瓦岛是否计入主岛，另有1901年20677估数
+gap:tonga	mission_haapai	Haapai	1900年访问时引用，调查日不明	传教机构统计	人数	5087	人	列报	https://archive.org/details/savageislandacco00thomrich	p.179 脚注	全境总数已含五区。原书未交代埃瓦岛是否计入主岛，另有1901年20677估数
+gap:tonga	mission_vavau	Vavau	1900年访问时引用，调查日不明	传教机构统计	人数	4589	人	列报	https://archive.org/details/savageislandacco00thomrich	p.179 脚注	全境总数已含五区。原书未交代埃瓦岛是否计入主岛，另有1901年20677估数
+gap:tonga	mission_niuatobutabu	Niuatobutabu	1900年访问时引用，调查日不明	传教机构统计	人数	710	人	列报	https://archive.org/details/savageislandacco00thomrich	p.179 脚注	全境总数已含五区。原书未交代埃瓦岛是否计入主岛，另有1901年20677估数
+gap:tonga	mission_niuafoou	Niuafoou	1900年访问时引用，调查日不明	传教机构统计	人数	1128	人	列报	https://archive.org/details/savageislandacco00thomrich	p.179 脚注	全境总数已含五区。原书未交代埃瓦岛是否计入主岛，另有1901年20677估数
+gap:tonga	mission_tonga	Tonga	1900年访问时引用，调查日不明	传教机构统计	男超女数	454	人	性别差	https://archive.org/details/savageislandacco00thomrich	p.179 脚注	以差额保存，非男性总计
+gap:tonga	judiciary_tonga	Tonga	截至1899年12月的九年	首席法官交付的登记摘要	出生率所报高值	26	‰	登记不全	https://archive.org/details/savageislandacco00thomrich	pp.179–180	前两项以全境至少19000人为基准，未给具体年份。作者对登记可靠性及实际增减持疑，不用作模型率
+gap:tonga	judiciary_tonga	Tonga	截至1899年12月的九年	首席法官交付的登记摘要	死亡率所报低值	11	‰	登记不全	https://archive.org/details/savageislandacco00thomrich	pp.179–180	前两项以全境至少19000人为基准，未给具体年份。作者对登记可靠性及实际增减持疑，不用作模型率
+gap:tonga	judiciary_tonga	Tonga	截至1899年12月的九年	首席法官交付的登记摘要	九年增长报数	203	人	登记不全	https://archive.org/details/savageislandacco00thomrich	pp.179–180	前两项以全境至少19000人为基准，未给具体年份。作者对登记可靠性及实际增减持疑，不用作模型率
+gap:niue	niue_visitor	Niué	1900年访问，日期未载	全岛	人数	4576	人	访问文献列值	https://archive.org/details/savageislandacco00thomrich	p.136	正文称人口稳定并指附录，所阅电子版附录未见对应人口表，暂不据此推算
+gap:samoa	samoa_group	Samoan or Navigator Islands	1900年版，具体统计期不明	Samoan or Navigator Islands	群岛人口	25000	人	约数	https://archive.org/details/colonial-office-list-1900/	Western Pacific, Samoan or Navigator Islands	包括各岛，不可拆至马努阿和图图伊拉
+gap:samoa	samoa_apia	Apia	1900年版，具体统计期不明	Apia	欧洲居民	350	人	约数	https://archive.org/details/colonial-office-list-1900/	Western Pacific, Samoan or Navigator Islands	只是一部分居民，不作为阿皮亚全城人口
+gap:tokelau	union_group	Union Group	1900年版，具体统计期不明	Union Group	原书所称本地人口	1000	人	超过	https://archive.org/details/colonial-office-list-1900/	Western Pacific, Union Group	三岛合列，非精确人数
+gap:gilbert	ellice_gilbert	Ellice and Gilbert Groups	1900年版，具体统计期不明	Ellice and Gilbert Groups	原书所称本地人口	30000	人	约数	https://archive.org/details/colonial-office-list-1900/	Western Pacific, Ellice and Gilbert Groups	与gap:ellice合报，不能按群岛切分或双计，另有1901年37600估数
+gap:new_hebrides	nh_group	New Hebrides	1900年版，具体统计期不明	New Hebrides	群岛人口	100000	人	原估区间下界	https://archive.org/details/colonial-office-list-1900/	Western Pacific, New Hebrides	同组另报传教站估值，取数方法不明
+gap:new_hebrides	nh_group	New Hebrides	1900年版，具体统计期不明	New Hebrides	群岛人口	140000	人	原估区间上界	https://archive.org/details/colonial-office-list-1900/	Western Pacific, New Hebrides	与下界成对，不可相加
+gap:new_hebrides	nh_mission	New Hebrides	1900年版，具体统计期不明	New Hebrides	群岛人口	50000	人	传教站报数	https://archive.org/details/colonial-office-list-1900/	Western Pacific, New Hebrides	与传统估计有较大分歧，覆盖面未明
+gap:new_hebrides	nh_european	New Hebrides	1900年版，具体统计期不明	New Hebrides	欧洲居民	180	人	约数	https://archive.org/details/colonial-office-list-1900/	Western Pacific, New Hebrides	多数为英国和法国人，不另加给群岛估算
+gap:cook	rarotonga	Rarotonga	1900年版，具体统计期不明	Rarotonga	当地居民	2000	人	超过	https://archive.org/details/colonial-office-list-1900/	Cook or Hervey Islands, Rarotonga	外侨另列
+gap:cook	rarotonga	Rarotonga	1900年版，具体统计期不明	Rarotonga	外籍成年男性	50	人	约数	https://archive.org/details/colonial-office-list-1900/	Cook or Hervey Islands, Rarotonga	经商种植，不等于全部外籍居民
+gap:cook	mangaia	Mangaia	1900年版，具体统计期不明	Mangaia	人口	2000	人	约数	https://archive.org/details/colonial-office-list-1900/	Cook or Hervey Islands, Mangaia	未明确是否包含欧洲居民
+gap:cook	aitutaki	Aitutaki	1900年版，具体统计期不明	Aitutaki	当地居民	1500	人	列报	https://archive.org/details/colonial-office-list-1900/	Cook or Hervey Islands, Aitutaki	不含外籍商人及传教人员
+gap:cook	atiu_group	Atiu, Mauke and Mitiaro	1900年版，具体统计期不明	Atiu, Mauke and Mitiaro	人口	1800	人	约数	https://archive.org/details/colonial-office-list-1900/	Cook or Hervey Islands, Atiu, Mauke and Mitiaro	原书按阿蒂乌君主辖地合报，未拆分

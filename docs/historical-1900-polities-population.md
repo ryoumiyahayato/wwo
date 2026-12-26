@@ -148,3 +148,14 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 | 拉各斯 | 两处实查按男女合计 41,847。其余估报合入为 1,388,847，编者认为偏高，脚注另估 125 万。1891 年镇港原报总计与男女和差 30。 | 未把联合统计强加给原面积分配的尼日利亚经济根。 |
 
 上述比较都没有变更人口运行版、地理面积和经济重分配。黄金海岸城镇表的欧洲居民已计入原表总人口。阿帕姆合计末位在扫描件不清，取男女和并单独注明。
+
+## 西太平洋分期交接
+
+[太平洋沿革](../data/staging/historical_1900/geography/pacific_transfers.tsv) 以名录中的地区为索引。同一条约对多处岛群的效力可有差别。所有 1900 年 1 月 1 日之后的条目只说明后续变化。条约的签署、换约、在当地公布、实际接管和立法机关事后确认各用本身日期。
+
+- [Die deutsche Kolonial-Gesetzgebung, IV](https://archive.org/details/bub_gb_Zc4BAAAAYAAJ_2/page/130) 第 129–132 页载英德双语协约及附声明。第 130 页英文两处作东经 171 度，1900 年英国名录亦然。1899 年 12 月 2 日签订的三国华盛顿公约第 II 条和德方接收公告均依**西经** 171 度分列。按文件本身记录异文，不用前者作岛群边界。两份公约均于 1900 年 2 月 16 日换约生效。英德协约第 III、IV 条另有领事和劳工招募安排。
+- [德国《帝国法律公报》1900 年卷](https://de.wikisource.org/wiki/Deutsches_Reichsgesetzblatt_1900) 第 37、39、135–138、849 页。德皇 2 月 17 日签署的公告于 3 月 1 日在萨摩亚西部宣读。德国 9 月 25 日第 2719 号公告指东部岛屿于 4 月 17 日转归美国，从该日起停止领事裁判。美方的行政命令和各岛让与不能以德国认定日期代替。
+- [图图伊拉与奥努乌文书](https://asbar.org/historical-documents/cession-of-tutuila-and-aunuu/) 序言引 4 月 2 日先行授予，署日为 4 月 17 日。[马努阿文书](https://asbar.org/historical-documents/cession-of-manua-islands/) 记 1900 年 6 月 15 日升旗，1904 年 7 月 14 日署，附 7 月 16 日法庭证明。[Watson](https://archive.org/details/historyofsamoa00wats) 第 130 页另作 7 月 15 日。[美国国会 1929 年 2 月 20 日联合决议](https://www.govinfo.gov/content/pkg/STATUTE-45/pdf/STATUTE-45-Pg1253.pdf) 第 281 章则按 1900 年 4 月 10 日和 1904 年 7 月 16 日追认。各自保留。
+- 英属所罗门统一为保护地关系。英国名录的 1893 年起始不能外推至每个岛。见 [澳大利亚国立大学出版社第六章](https://press-files.anu.edu.au/downloads/press/p298111/pdf/ch063.pdf) 第 169 页和[第七章](https://press-files.anu.edu.au/downloads/press/p298111/pdf/ch073.pdf) 第 197–198、201–202 页。1898–1899 年扩围、英德协约分配及其后宣告不同步。原地图时间窗和图拉吉地点键没有改变。
+- [汤加法律汇编](https://archive.org/details/lawgovernmentto00britgoog) 附录条约第 VII、VIII 条规定 1900 年 5 月 18 日签署即生效，但须在一年内批准。书载 1901 年 2 月 16 日批准。另参 [1900 年新西兰访团记载](https://archive.org/details/righthonrjseddon00well) 第 16–17 页及 [Basil Thomson, Savage Island](https://archive.org/details/savageislandacco00thomrich) 第 215–216 页。原有条约中的涉英司法条款和 1900 年新保护条约分别处理。
+- [岛群人口及登记摘要](../data/staging/historical_1900/population/pacific_local_reports.tsv) 以同期官书和出访者所见为限。汤加传教统计合报 19,968 人，见 Thomson 第 179 页脚注。作者对所见出生死亡登记持疑。纽埃第 136 页引用附录的分项没有找到，暂按文中所列。新赫布里底的两个估值来源分歧很大。既有[1901 年英国汇编](../data/staging/historical_1900/population/western_pacific_estimates.tsv)另列。不同的调查范围与人口分类均未直接换算成开局值。

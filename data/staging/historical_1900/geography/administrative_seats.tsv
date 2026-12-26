@@ -73,3 +73,9 @@ cshapes_gw_452	1900-01-01	Accra	阿克拉	沿海首府、港口与电讯中心	p
 gap:ashanti	1900-01-01	Kumassi	库马西	阿散蒂政治中心，英国驻员驻地		https://archive.org/details/colonial-office-list-1900/ | https://archive.org/details/mapofafricabytr01hert	Gold Coast p.113 | p.77 Kumasi	后续战时总督一度在此，未因此转为黄金海岸首府
 gap:gold_coast_north	1900-01-01	Gambaga	甘巴加	北部英国行政驻地、贸易中心		https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Gold_Coast | https://archive.org/details/northern-territories-gold-coast-1899 | https://archive.org/details/mapofafricabytr01hert	Gold Coast, Northern Territories | pp.13–15 | p.78	约1897–1907年间为英方治所，别于曼普鲁西王廷
 gap:mamprusi	1900-01-01	Nalierigu	纳莱里古	君主自甘巴加迁往的新驻地		https://archive.org/details/northern-territories-gold-coast-1899 | https://archive.org/details/colonial-office-list-1900/	pp.13、15 | Introduction 英德协约段	英方1899年报告明确称新旧两都，后期通称Nalerigu。名录泛称甘巴加为首府
+cshapes_gw_940	1900-01-01	Tulagi	图拉吉	保护地驻员总部	place:tulaghi	https://archive.org/details/colonial-office-list-1900/ | https://archive.org/details/ldpd_11897910_001	Western Pacific, Southern Solomon Islands | p.296	实读名Tulaghi为同地异写
+cshapes_gw_940	1900-01-01	Ghizo	盖佐	北区拟设的第二行政站		https://archive.org/details/ldpd_11897910_001 | https://press-files.anu.edu.au/downloads/press/p298111/pdf/ch073.pdf	p.296 | pp.201–202	又作Gizo，1900年1月完工，无法确定元旦已开办
+gap:tonga	1900-01-01	Nukualofa	努库阿洛法	首府、王宫、港口及缔约地		https://archive.org/details/righthonrjseddon00well | https://archive.org/details/lawgovernmentto00britgoog	到达汤加段及皇家旗 | 1900年条约签署栏	1900年5月访问记录
+gap:niue	1900-01-01	Tuapa	图阿帕	国王驻村		https://archive.org/details/savageislandacco00thomrich	pp.11–15、王位推举段	与登岸开会的村落分列
+gap:niue	1900-01-01	Alofi	阿洛菲	锚地、会议和签约地点		https://archive.org/details/savageislandacco00thomrich	pp.11–15、30–32	1900年使团来访
+gap:cook	1900-01-01	Avarua	阿瓦鲁阿	拉罗汤加主要村镇、首领及驻员活动地		https://archive.org/details/righthonrjseddon00well | https://archive.org/details/colonial-office-list-1900/	Arrival at Rarotonga | Cook or Hervey Islands Protectorate, Administration	不以首领名义统辖推定所有群岛立法机关所在地
