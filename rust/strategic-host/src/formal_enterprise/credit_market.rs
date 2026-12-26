@@ -1,6 +1,6 @@
 //! Fixed-point financial boundary to the existing statistical spot inventory.
 //! Keep a precise spot rate until the actual invoice is rounded to centimes.
-use super::MacroEconomy;
+use super::{CommodityState, MacroEconomy};
 use crate::{
     formal_bootstrap::{ai::REVIEW_DAYS, finance::private_credit::LoanPurpose},
     formal_enterprise::IndustrialPlant, formal_ledger::MAX_AMOUNT, formal_save::invalid,
@@ -60,15 +60,21 @@ impl MacroEconomy {
         }).max().map(|(principal, good, milli)| (LoanPurpose::WorkingCapital, good, milli, principal))
     }
 
-    pub(crate) fn credit_spot_quote(&self, unit: &str, center: &str, good: &str, milli: i64) -> io::Result<(i64, i64)> {
+    fn credit_stock(&self, unit: &str, center: &str, good: &str) -> io::Result<&CommodityState> {
         let node = self.local.get(center).filter(|n| n.unit == unit).ok_or_else(|| invalid("unregistered local credit market"))?;
-        let stock = node.goods.get(good).ok_or_else(|| invalid("unregistered commodity"))?;
+        node.goods.get(good).ok_or_else(|| invalid("unregistered commodity"))
+    }
+
+    fn credit_stock_quote(stock: &CommodityState, milli: i64) -> io::Result<(i64, i64)> {
         if !(1..=1_000_000_000).contains(&milli) || !stock.inventory.is_finite()
             || milli > (stock.inventory.max(0.) * 1000.).floor() as i64 || stock.price_centimes <= 0 {
             return Err(invalid("insufficient local inventory for funded investment"));
         }
         let amount = stock.quote(milli)?;
         Ok((stock.ask_cap_centimes.map_or(stock.price_centimes, |cap| cap.min(stock.price_centimes)), amount))
+    }
+    pub(crate) fn credit_spot_quote(&self, unit: &str, center: &str, good: &str, milli: i64) -> io::Result<(i64, i64)> {
+        Self::credit_stock_quote(self.credit_stock(unit, center, good)?, milli)
     }
     pub(crate) fn credit_purchase(&mut self, unit: &str, center: &str, good: &str, milli: i64,
         pay: impl FnOnce(i64) -> io::Result<()>) -> io::Result<(i64, i64)> {
@@ -100,14 +106,26 @@ impl MacroEconomy {
     }
 
     pub(crate) fn construction_input_quote(&self, unit: &str, center: &str, good: &str, milli: i64) -> io::Result<i64> {
-        let missing = || io::Error::new(io::ErrorKind::WouldBlock,
-            format!("insufficient construction material: {good} at {center}"));
-        let (_, amount) = self.credit_spot_quote(unit, center, good, milli).map_err(|_| missing())?;
-        let stock = self.markets[unit].commodities.get(good).ok_or_else(missing)?.inventory;
-        if !stock.is_finite() || stock + super::QUANTITY_EPSILON < milli as f64 / 1000. {
-            return Err(missing());
+        let local = self.credit_stock(unit, center, good).ok();
+        self.construction_input_quotes(unit, center, good, local)(milli)
+    }
+
+    /// The caller supplies this center's entry for the good in the given unit.
+    /// Read aggregate inventory only after the first local invoice succeeds.
+    pub(crate) fn construction_input_quotes<'a>(&'a self, unit: &'a str, center: &'a str, good: &'a str,
+        local: Option<&'a CommodityState>) -> impl FnMut(i64) -> io::Result<i64> + 'a {
+        let mut aggregate = None;
+        move |milli| {
+            let missing = || io::Error::new(io::ErrorKind::WouldBlock,
+                format!("insufficient construction material: {good} at {center}"));
+            let (_, amount) = Self::credit_stock_quote(local.ok_or_else(missing)?, milli).map_err(|_| missing())?;
+            let stock = (*aggregate.get_or_insert_with(||
+                self.markets[unit].commodities.get(good).map(|s| s.inventory))).ok_or_else(missing)?;
+            if !stock.is_finite() || stock + super::QUANTITY_EPSILON < milli as f64 / 1000. {
+                return Err(missing());
+            }
+            Ok(amount)
         }
-        Ok(amount)
     }
 
     /// The merchant cargo and the shipowner's bunker may both be coal.

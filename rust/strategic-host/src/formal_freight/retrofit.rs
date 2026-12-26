@@ -273,6 +273,8 @@ impl InitialWorld {
                     };
                     let mut fare = 0;
                     let mut load = 0;
+                    let mut input_quote = self.macro_economy
+                        .construction_input_quotes(&node.unit, source, &good, Some(stock));
                     for q in 1..=cap {
                         let slots = mass.slots_milli(q)?;
                         if slots != load {
@@ -307,10 +309,7 @@ impl InitialWorld {
                             }
                             seller.plans.insert(slots, plan);
                         }
-                        let Ok(value) = self
-                            .macro_economy
-                            .construction_input_quote(&node.unit, source, &good, q)
-                        else {
+                        let Ok(value) = input_quote(q) else {
                             break;
                         };
                         if value <= 0 || value > room || value > limit {
