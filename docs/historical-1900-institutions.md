@@ -153,3 +153,9 @@
 | [Militär](https://historisches-lexikon.li/Milit%C3%A4r) | Fabian Frommelt, Rupert Quaderer，31.12.2011 |
 | [Eisenbahn](https://historisches-lexikon.li/Eisenbahn) | Lothar Beer，31.12.2011 |
 | [Wasserversorgung](https://historisches-lexikon.li/Wasserversorgung) | Werner Steiner，31.12.2011 |
+
+## 印度土邦军队
+
+`military/indian_states_forces.json` 取 Stuart Beatson 1903 年 [A History of the Imperial Service Troops of Native States](https://archive.org/details/in.ernet.dli.2015.278494/page/n182/mode/1up) 附录四第167至170页，逐项回看各邦专章。23 邦共50行，其中41行有1900年前记录、5行是此前已撤销或改编的旧部、4行是此后组建的部队。表中有合列数，例如海得拉巴两团骑兵合列，不能按行数换算团数。主键采用各邦任务编号，英印地域键只用于跨表定位。[Imperial Gazetteer of India IV](https://archive.org/details/imperialgazettee04grea/page/374/mode/1up) 说明土邦出资维持部队，印度政府另派督察人员。该系列也未包括各邦全部地方军警。
+
+`initial_accepted` 是最初接受规模，未必等于提议数。`later_reference` 是1902年4月1日报数。两栏均不得填作1900年元旦实数。马莱尔科特拉改编、克什米尔裁团和斋浦尔车数等异文留在原行。[卡提阿瓦尔行政年报](https://archive.org/details/india.history.resource.109024) 两个年度在包纳加尔、纳瓦纳加尔与朱纳格特提供六条可独立对照的人员记录。`honours_listing` 摘自 [Indian Army List, January 1900, p.675a](https://archive.org/details/in.ernet.dli.2015.284977/page/n691/mode/1up) 的15条长官受勋记载，保留原拼写。名录未能单独确定任期和完整身份，故此栏暂不分配人物键。

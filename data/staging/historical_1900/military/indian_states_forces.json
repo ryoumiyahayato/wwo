@@ -1,0 +1,1358 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "gazetteer_374": "https://archive.org/details/imperialgazettee04grea/page/374/mode/1up",
+    "ial_675a": "https://archive.org/details/in.ernet.dli.2015.284977/page/n691/mode/1up",
+    "beatson_167": "https://archive.org/details/in.ernet.dli.2015.278494/page/n182/mode/1up",
+    "beatson_85": "https://archive.org/details/in.ernet.dli.2015.278494/page/n100/mode/1up",
+    "beatson_125": "https://archive.org/details/in.ernet.dli.2015.278494/page/n140/mode/1up",
+    "beatson_56": "https://archive.org/details/in.ernet.dli.2015.278494/page/n71/mode/1up",
+    "beatson_110": "https://archive.org/details/in.ernet.dli.2015.278494/page/n125/mode/1up",
+    "beatson_61": "https://archive.org/details/in.ernet.dli.2015.278494/page/n76/mode/1up",
+    "beatson_62": "https://archive.org/details/in.ernet.dli.2015.278494/page/n77/mode/1up",
+    "beatson_63": "https://archive.org/details/in.ernet.dli.2015.278494/page/n78/mode/1up",
+    "beatson_4": "https://archive.org/details/in.ernet.dli.2015.278494/page/n19/mode/1up",
+    "beatson_5": "https://archive.org/details/in.ernet.dli.2015.278494/page/n20/mode/1up",
+    "beatson_130": "https://archive.org/details/in.ernet.dli.2015.278494/page/n145/mode/1up",
+    "beatson_31": "https://archive.org/details/in.ernet.dli.2015.278494/page/n46/mode/1up",
+    "beatson_168": "https://archive.org/details/in.ernet.dli.2015.278494/page/n183/mode/1up",
+    "beatson_18": "https://archive.org/details/in.ernet.dli.2015.278494/page/n33/mode/1up",
+    "beatson_43": "https://archive.org/details/in.ernet.dli.2015.278494/page/n58/mode/1up",
+    "beatson_104": "https://archive.org/details/in.ernet.dli.2015.278494/page/n119/mode/1up",
+    "beatson_39": "https://archive.org/details/in.ernet.dli.2015.278494/page/n54/mode/1up",
+    "beatson_13": "https://archive.org/details/in.ernet.dli.2015.278494/page/n28/mode/1up",
+    "beatson_14": "https://archive.org/details/in.ernet.dli.2015.278494/page/n29/mode/1up",
+    "kathiawar_n32": "https://archive.org/details/india.history.resource.109024/page/n32/mode/1up",
+    "kathiawar_n333": "https://archive.org/details/india.history.resource.109024/page/n333/mode/1up",
+    "beatson_113": "https://archive.org/details/in.ernet.dli.2015.278494/page/n128/mode/1up",
+    "beatson_114": "https://archive.org/details/in.ernet.dli.2015.278494/page/n129/mode/1up",
+    "kathiawar_n41": "https://archive.org/details/india.history.resource.109024/page/n41/mode/1up",
+    "kathiawar_n340": "https://archive.org/details/india.history.resource.109024/page/n340/mode/1up",
+    "beatson_66": "https://archive.org/details/in.ernet.dli.2015.278494/page/n81/mode/1up",
+    "kathiawar_n26": "https://archive.org/details/india.history.resource.109024/page/n26/mode/1up",
+    "kathiawar_n323": "https://archive.org/details/india.history.resource.109024/page/n323/mode/1up",
+    "beatson_75": "https://archive.org/details/in.ernet.dli.2015.278494/page/n90/mode/1up",
+    "beatson_77": "https://archive.org/details/in.ernet.dli.2015.278494/page/n92/mode/1up",
+    "beatson_8": "https://archive.org/details/in.ernet.dli.2015.278494/page/n23/mode/1up",
+    "beatson_9": "https://archive.org/details/in.ernet.dli.2015.278494/page/n24/mode/1up",
+    "beatson_26": "https://archive.org/details/in.ernet.dli.2015.278494/page/n41/mode/1up",
+    "beatson_93": "https://archive.org/details/in.ernet.dli.2015.278494/page/n108/mode/1up",
+    "beatson_12": "https://archive.org/details/in.ernet.dli.2015.278494/page/n27/mode/1up",
+    "beatson_169": "https://archive.org/details/in.ernet.dli.2015.278494/page/n184/mode/1up",
+    "beatson_126": "https://archive.org/details/in.ernet.dli.2015.278494/page/n141/mode/1up",
+    "beatson_170": "https://archive.org/details/in.ernet.dli.2015.278494/page/n185/mode/1up",
+    "beatson_132": "https://archive.org/details/in.ernet.dli.2015.278494/page/n147/mode/1up",
+    "beatson_21": "https://archive.org/details/in.ernet.dli.2015.278494/page/n36/mode/1up",
+    "beatson_47": "https://archive.org/details/in.ernet.dli.2015.278494/page/n62/mode/1up",
+    "beatson_48": "https://archive.org/details/in.ernet.dli.2015.278494/page/n63/mode/1up",
+    "beatson_32": "https://archive.org/details/in.ernet.dli.2015.278494/page/n47/mode/1up"
+  },
+  "reference_scope_zh": "土邦自行维持的 Imperial Service Troops，英印督察另计。context_polity_id 仅指印度地理背景。军史 Beatson 1903 年附录四第167至170页按行收录，初次接受数与1902年4月1日报数分列，空值不补零。pre_1900_record 指已有早期记载，不保证元旦齐装或在驻地。ended_before_1900 与 later_only 排除在元旦序列外。行政年报数字仅属于注明的报告期。1900年1月印度陆军名录第675a页的获勋条目单列当时职衔与获勋日，既不认定为到职日，也不推定1900年初仍任该职。",
+  "records": [
+    {
+      "record_id": "history:india_ist_jammu_kashmir_artillery1",
+      "task_id": "gap:jammu_kashmir",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "查谟和克什米尔第一山炮连",
+      "name_original": "1st Kashmir Mountain Battery",
+      "branch": "artillery",
+      "record_type": "battery",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 150
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 153
+      },
+      "scope_zh": "1889年初组两连，每连100名士兵的记述不计驭手。1890年协议在查谟与吉尔吉特各置一连，两年轮换，未能确定本连元旦位置。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_167",
+        "beatson_85"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_jammu_kashmir_artillery2",
+      "task_id": "gap:jammu_kashmir",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "查谟和克什米尔第二山炮连",
+      "name_original": "2nd Kashmir Mountain Battery",
+      "branch": "artillery",
+      "record_type": "battery",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 150
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 152
+      },
+      "scope_zh": "1889年初组两连，每连100名士兵的记述不计驭手。1890年协议在查谟与吉尔吉特各置一连，两年轮换，未能确定本连元旦位置。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_167",
+        "beatson_85"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_patiala_cavalry",
+      "task_id": "gap:patiala",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "帕蒂亚拉枪骑兵",
+      "name_original": "Patiala Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 600
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 592
+      },
+      "honours_listing": {
+        "name_original": "Nand Singh",
+        "rank_or_role": "Comdt.",
+        "award_date": "1897-08-13",
+        "corps_as_listed": "Patiala I. S. Lancers",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "1888年11月杜弗林在帕蒂亚拉的会见中认可方案，随后组织。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_167",
+        "beatson_125",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_jind_cavalry",
+      "task_id": "gap:jind",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "金德枪骑兵",
+      "name_original": "Jind Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 150
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 127
+      },
+      "scope_zh": "1888年连同步兵接受。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_167",
+        "beatson_56"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_nabha_cavalry",
+      "task_id": "gap:nabha",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "纳巴枪骑兵",
+      "name_original": "Nabha Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 150
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 150
+      },
+      "scope_zh": "1889年连同步兵组建。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_167",
+        "beatson_110"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_jodhpur_cavalry1",
+      "task_id": "gap:jodhpur",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "焦特布尔第一枪骑兵",
+      "name_original": "1st Jodhpur Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 600
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 606
+      },
+      "scope_zh": "1889年开始组织600人，1891年扩至两团共1200人，合称 Sardar Rissala。1899年10月其中一团调往马图拉，军史未在此指明番号。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_167",
+        "beatson_61",
+        "beatson_62",
+        "beatson_63"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_jodhpur_cavalry2",
+      "task_id": "gap:jodhpur",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "焦特布尔第二枪骑兵",
+      "name_original": "2nd Jodhpur Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 600
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 326
+      },
+      "scope_zh": "1889年开始组织600人，1891年扩至两团共1200人，合称 Sardar Rissala。1899年10月其中一团调往马图拉，军史未在此指明番号。附表注明须待财力许可方可补足。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_167",
+        "beatson_61",
+        "beatson_62",
+        "beatson_63"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_alwar_cavalry",
+      "task_id": "gap:alwar",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "阿尔瓦尔枪骑兵",
+      "name_original": "Alwar Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 600
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 588
+      },
+      "honours_listing": {
+        "name_original": "Daud Khan",
+        "rank_or_role": "Comdt.",
+        "award_date": "1897-08-13",
+        "corps_as_listed": "Alwar I. S. Lancers",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "1889年邦主提议从原有骑兵中抽出600人。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_167",
+        "beatson_4",
+        "beatson_5",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_rampur_cavalry",
+      "task_id": "gap:rampur",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "拉姆普尔枪骑兵",
+      "name_original": "Rampur Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 300
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 305
+      },
+      "honours_listing": {
+        "name_original": "Nasir Khan",
+        "rank_or_role": "Comdt.",
+        "award_date": "1897-08-13",
+        "corps_as_listed": "Rampur I. S. Lancers",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "所选骑兵分为两个中队。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_167",
+        "beatson_130",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_gwalior_cavalry1",
+      "task_id": "gap:gwalior",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "瓜廖尔第一枪骑兵",
+      "name_original": "1st Gwalior Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 600
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 600
+      },
+      "scope_zh": "1889年提出的步骑混合方案修订为1200名骑兵与200辆运输车，骑兵分两团。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_167",
+        "beatson_31"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_gwalior_cavalry2",
+      "task_id": "gap:gwalior",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "瓜廖尔第二枪骑兵",
+      "name_original": "2nd Gwalior Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 600
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 600
+      },
+      "honours_listing": {
+        "name_original": "Abdul Ghani",
+        "rank_or_role": "Comdt.",
+        "award_date": "1897-08-13",
+        "corps_as_listed": "2nd Regt., Gwalior I. S. Lancers",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "1889年提出的步骑混合方案修订为1200名骑兵与200辆运输车，骑兵分两团。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_31",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_bhopal_cavalry",
+      "task_id": "gap:bhopal",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "博帕尔枪骑兵",
+      "name_original": "Bhopal Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 500
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 401
+      },
+      "honours_listing": {
+        "name_original": "Mirza Karim Beg",
+        "rank_or_role": "Comdt.",
+        "award_date": "1897-08-13",
+        "corps_as_listed": "Bhopal I. S. Lancers",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "1889年沙贾汗贝古姆提议野战炮兵一连、骑兵300与步兵800。叙述称1892年初接受450名骑兵，与附表初额500有别。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_18",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_indore_cavalry",
+      "task_id": "gap:indore",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "印多尔枪骑兵",
+      "name_original": "Indore Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 500
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 483
+      },
+      "honours_listing": {
+        "name_original": "Govind Rao Matkar",
+        "rank_or_role": "Comdt.",
+        "award_date": "1897-08-13",
+        "corps_as_listed": "Indore I. S. Lancers",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "军史称1892年2月邦主提出一个600人的骑兵团，随后获准，与附表初额500有别。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_43",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_mysore_cavalry",
+      "task_id": "gap:mysore",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "迈索尔枪骑兵",
+      "name_original": "Mysore Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 1200
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 519
+      },
+      "scope_zh": "军史称1899年下令从原有两团选编600人，先各立一翼，再合一团并决定驻班加罗尔。合并日期不详。附表另记初额1200及后来改为一团500人和运输队，运输队至1901年才开始筹组。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_104"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_hyderabad_cavalry",
+      "task_id": "gap:hyderabad",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "海得拉巴枪骑兵",
+      "name_original": "Hyderabad Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 800
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 804
+      },
+      "honours_listing": {
+        "name_original": "Mir Hassim Ali",
+        "rank_or_role": "Comdt.",
+        "award_date": "1897-08-13",
+        "corps_as_listed": "2nd Regt., Hyderabad I. S. Lancers",
+        "source_id": "ial_675a"
+      },
+      "regiments": 2,
+      "scope_zh": "1892年11月尼扎姆下令从原有军队中选800名骑兵，由 Nawab Afsar Jang 组建两团。附表为两团合计，受勋栏只涉及第二团。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_39",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_bhavnagar_cavalry",
+      "task_id": "gap:bhavnagar",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "包纳加尔枪骑兵",
+      "name_original": "Bhavnagar Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 342
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 157
+      },
+      "administrative_reports": [
+        {
+          "report_period": "1897/98",
+          "personnel": 280,
+          "source_id": "kathiawar_n32"
+        },
+        {
+          "report_period": "1899/1900",
+          "personnel": 156,
+          "source_id": "kathiawar_n333",
+          "as_of": "1900-03-31",
+          "full_strength": 300
+        }
+      ],
+      "scope_zh": "1891年商定300名骑兵，与军史附表初额有异。1897至1898年报第65节记1898年1月1日引入 silledari 制。1899至1900年报第99节记 Dansinhji 兼领步骑兵，向南非赠马导致减员；报告时有153匹马与80匹驮马，无法据此确定年初马匹数。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_13",
+        "beatson_14",
+        "kathiawar_n32",
+        "kathiawar_n333"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_navanagar_cavalry",
+      "task_id": "gap:navanagar",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "纳瓦纳加尔枪骑兵",
+      "name_original": "Navanagar Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 150
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 101
+      },
+      "administrative_reports": [
+        {
+          "report_period": "1897/98",
+          "personnel": 94,
+          "source_id": "kathiawar_n41",
+          "sanctioned": 102
+        },
+        {
+          "report_period": "1899/1900",
+          "personnel": 102,
+          "source_id": "kathiawar_n340"
+        }
+      ],
+      "scope_zh": "1891年达成出兵安排。两份年报在 Jamnagar 项下列此中队，1897至1898年度第115节分列定额与实数，1899至1900年度第144节称人数与上年相同。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_113",
+        "beatson_114",
+        "kathiawar_n41",
+        "kathiawar_n340"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_junagadh_cavalry",
+      "task_id": "gap:junagadh",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "朱纳格特枪骑兵",
+      "name_original": "Junagarh Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 100
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 100
+      },
+      "administrative_reports": [
+        {
+          "report_period": "1897/98",
+          "personnel": 100,
+          "source_id": "kathiawar_n26"
+        },
+        {
+          "report_period": "1899/1900",
+          "personnel": 98,
+          "source_id": "kathiawar_n323"
+        }
+      ],
+      "scope_zh": "卡提阿瓦尔两份年报分别在 Junagadh 第28与第39节记录一队，后者记有四人赴孟买第五步兵团学习通信。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_66",
+        "kathiawar_n26",
+        "kathiawar_n323"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_kapurthala_cavalry",
+      "task_id": "gap:kapurthala",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "卡普尔塔拉枪骑兵",
+      "name_original": "Kapurthala Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 150
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 100
+      },
+      "scope_zh": "1889年着手改编。撤销该中队作为帝国服役部队的资格于1902年才获批准。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_75",
+        "beatson_77"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_jammu_kashmir_cavalry",
+      "task_id": "gap:jammu_kashmir",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "查谟和克什米尔枪骑兵",
+      "name_original": "Kashmir Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 343
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 148
+      },
+      "station_reported": "Jammu",
+      "scope_zh": "留驻查谟。1896年10月由两中队裁为一中队。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_85"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_bahawalpur_cavalry",
+      "task_id": "gap:bahawalpur",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "巴哈瓦尔布尔枪骑兵",
+      "name_original": "Bahawalpur Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 150
+      },
+      "scope_zh": "1889年组织。1901年1月由步骑兵改编为骆驼运输队与护卫队。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_8",
+        "beatson_9"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_faridkot_cavalry",
+      "task_id": "gap:faridkot",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "法里德科特枪骑兵",
+      "name_original": "Faridkot Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 50
+      },
+      "scope_zh": "1901年4月由步骑兵改编为工兵复式连。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_26"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_maler_kotla_cavalry",
+      "task_id": "gap:maler_kotla",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "马莱尔科特拉枪骑兵",
+      "name_original": "Malerkotla Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "ended_before_1900",
+      "initial_accepted": {
+        "personnel": 50
+      },
+      "scope_zh": "附表记步骑兵于1894年4月改为工兵复式连，军史正文记作1893年秋。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_93"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_bharatpur_cavalry",
+      "task_id": "gap:bharatpur",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "巴拉特普尔枪骑兵",
+      "name_original": "Bharatpur Lancers",
+      "branch": "cavalry",
+      "record_type": "contingent",
+      "time_scope": "ended_before_1900",
+      "initial_accepted": {
+        "personnel": 600
+      },
+      "honours_listing": {
+        "name_original": "Chatru Singh",
+        "rank_or_role": "Comdt.",
+        "award_date": "1897-08-13",
+        "corps_as_listed": "Bhartpur I. S. Lancers",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "1888年提出，次年开始整编，1899年3月已改为运输队。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_168",
+        "beatson_12",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_jammu_kashmir_infantry1",
+      "task_id": "gap:jammu_kashmir",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "查谟和克什米尔第一步兵团",
+      "name_original": "1st Kashmir Infantry",
+      "branch": "infantry",
+      "record_type": "regiment",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 625
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 674
+      },
+      "scope_zh": "1890年六团轮换方案在两团撤销后已变动。余四团扩编定额军史正文记每团704人，附表备注记702人。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_85"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_jammu_kashmir_infantry2",
+      "task_id": "gap:jammu_kashmir",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "查谟和克什米尔第二步枪团",
+      "name_original": "2nd Kashmir Rifles",
+      "branch": "infantry",
+      "record_type": "regiment",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 625
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 646
+      },
+      "scope_zh": "1890年六团轮换方案在两团撤销后已变动。余四团扩编定额军史正文记每团704人，附表备注记702人。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_85"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_jammu_kashmir_infantry4",
+      "task_id": "gap:jammu_kashmir",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "查谟和克什米尔第四步枪团",
+      "name_original": "4th Kashmir Rifles",
+      "branch": "infantry",
+      "record_type": "regiment",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 625
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 704
+      },
+      "scope_zh": "1890年六团轮换方案在两团撤销后已变动。余四团扩编定额军史正文记每团704人，附表备注记702人。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_85"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_jammu_kashmir_infantry5",
+      "task_id": "gap:jammu_kashmir",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "查谟和克什米尔第五轻步兵团",
+      "name_original": "5th Kashmir Light Infantry",
+      "branch": "infantry",
+      "record_type": "regiment",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 625
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 702
+      },
+      "scope_zh": "1890年六团轮换方案在两团撤销后已变动。余四团扩编定额军史正文记每团704人，附表备注记702人。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_85"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_patiala_infantry1",
+      "task_id": "gap:patiala",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "帕蒂亚拉第一步兵",
+      "name_original": "1st Patiala Infantry",
+      "branch": "infantry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 586
+      },
+      "honours_listing": {
+        "name_original": "Sundar Singh",
+        "rank_or_role": "Comdt.",
+        "award_date": "1898-05-20",
+        "corps_as_listed": "1st Regt., Patiala Infantry",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "初额1000人为分团前步兵合计。1891年9月提议增200人，改编为两团各600人。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_125",
+        "beatson_126",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_patiala_infantry2",
+      "task_id": "gap:patiala",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "帕蒂亚拉第二步兵",
+      "name_original": "2nd Patiala Infantry",
+      "branch": "infantry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 589
+      },
+      "scope_zh": "初额1000人为分团前步兵合计。1891年9月提议增200人，改编为两团各600人。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_125",
+        "beatson_126"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_jind_infantry",
+      "task_id": "gap:jind",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "金德步兵",
+      "name_original": "Jind Infantry",
+      "branch": "infantry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 600
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 575
+      },
+      "honours_listing": {
+        "name_original": "Gurnam Singh",
+        "rank_or_role": "Comdt.",
+        "award_date": "1898-05-20",
+        "corps_as_listed": "Jhind Infantry",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "1888年接受，1897年9月参加蒂拉远征。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_56",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_nabha_infantry",
+      "task_id": "gap:nabha",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "纳巴步兵",
+      "name_original": "Nabha Infantry",
+      "branch": "infantry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 600
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 597
+      },
+      "honours_listing": {
+        "name_original": "Sher Singh",
+        "rank_or_role": "Comdt.",
+        "award_date": "1898-05-20",
+        "corps_as_listed": "Nabha Infantry",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "1889年组建，1897年出动。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_110",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_kapurthala_infantry",
+      "task_id": "gap:kapurthala",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "卡普尔塔拉步兵",
+      "name_original": "Kapurthala Infantry",
+      "branch": "infantry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 600
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 598
+      },
+      "scope_zh": "1889年着手改编，1897年赴库拉姆。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_75"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_faridkot_infantry",
+      "task_id": "gap:faridkot",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "法里德科特步兵",
+      "name_original": "Faridkot Infantry",
+      "branch": "infantry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 150
+      },
+      "scope_zh": "1901年4月由步骑兵改编为工兵复式连。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_26"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_alwar_infantry",
+      "task_id": "gap:alwar",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "阿尔瓦尔步兵",
+      "name_original": "Alwar Infantry",
+      "branch": "infantry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 1000
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 875
+      },
+      "scope_zh": "1889年原提议步兵1050人。附表减至850人仍属提案。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_4",
+        "beatson_5"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_bharatpur_infantry",
+      "task_id": "gap:bharatpur",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "巴拉特普尔步兵",
+      "name_original": "Bharatpur Infantry",
+      "branch": "infantry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 650
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 595
+      },
+      "scope_zh": "1888年原提议步兵800人，1889年着手整编。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_12"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_jammu_kashmir_infantry3",
+      "task_id": "gap:jammu_kashmir",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "查谟和克什米尔第三步兵",
+      "name_original": "3rd Kashmir Infantry",
+      "branch": "infantry",
+      "record_type": "contingent",
+      "time_scope": "ended_before_1900",
+      "initial_accepted": {
+        "personnel": 625
+      },
+      "scope_zh": "附表记1894年8月解散，正文称两团于1896年开始解散，月份和年份存在异文。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_85"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_jammu_kashmir_infantry6",
+      "task_id": "gap:jammu_kashmir",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "查谟和克什米尔第六轻步兵团",
+      "name_original": "6th Kashmir Light Infantry",
+      "branch": "infantry",
+      "record_type": "regiment",
+      "time_scope": "ended_before_1900",
+      "initial_accepted": {
+        "personnel": 625
+      },
+      "scope_zh": "附表记1896年12月解散。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_85"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_bahawalpur_infantry",
+      "task_id": "gap:bahawalpur",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "巴哈瓦尔布尔步兵",
+      "name_original": "Bahawalpur Infantry",
+      "branch": "infantry",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 450
+      },
+      "scope_zh": "正文列1889年组织步兵400人。1901年1月由步骑兵改编为骆驼运输队与护卫队。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_8",
+        "beatson_9"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_maler_kotla_infantry",
+      "task_id": "gap:maler_kotla",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "马莱尔科特拉步兵",
+      "name_original": "Malerkotla Infantry",
+      "branch": "infantry",
+      "record_type": "contingent",
+      "time_scope": "ended_before_1900",
+      "initial_accepted": {
+        "personnel": 150
+      },
+      "scope_zh": "附表记步骑兵于1894年4月改为工兵复式连，军史正文记作1893年秋。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_169",
+        "beatson_93"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_sirmur_engineers",
+      "task_id": "gap:sirmur",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "锡尔穆尔工兵",
+      "name_original": "Sirmur Sappers",
+      "branch": "engineers",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 150
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 165
+      },
+      "scope_zh": "1888年提出的方案几经修改，约1890年改为工兵两连各75人。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_170",
+        "beatson_132"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_maler_kotla_engineers",
+      "task_id": "gap:maler_kotla",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "马莱尔科特拉工兵",
+      "name_original": "Malerkotla Sappers",
+      "branch": "engineers",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 174
+      },
+      "honours_listing": {
+        "name_original": "Mehr Muhammad Khan",
+        "rank_or_role": "Comdt.",
+        "award_date": "1898-05-20",
+        "corps_as_listed": "Maler-Kotla Sappers",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "附表记步骑兵于1894年4月改为工兵复式连，军史正文记作1893年秋。正文列改编时150人，1897年参加蒂拉远征。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_170",
+        "beatson_168",
+        "beatson_93",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_faridkot_engineers",
+      "task_id": "gap:faridkot",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "法里德科特工兵",
+      "name_original": "Faridkot Sappers",
+      "branch": "engineers",
+      "record_type": "contingent",
+      "time_scope": "later_only",
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 169
+      },
+      "scope_zh": "1901年4月由步骑兵改编为工兵复式连。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_170",
+        "beatson_168",
+        "beatson_26"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_bikaner_camel_corps",
+      "task_id": "gap:bikaner",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "比卡内尔骆驼兵队",
+      "name_original": "Bikaner Camel Corps",
+      "branch": "camel_corps",
+      "record_type": "contingent",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 500
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 497
+      },
+      "honours_listing": {
+        "name_original": "Thakur Dip Sing",
+        "rank_or_role": "Comdt.",
+        "award_date": "1897-08-13",
+        "corps_as_listed": "Bikanir Camel Corps",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "1889年获准开始筹组。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_170",
+        "beatson_21",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_bahawalpur_mounted_escort",
+      "task_id": "gap:bahawalpur",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "巴哈瓦尔布尔骆驼运输队护卫队",
+      "name_original": "Bahawalpur Camel Corps Escort",
+      "branch": "mounted_escort",
+      "record_type": "contingent",
+      "time_scope": "later_only",
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 120
+      },
+      "scope_zh": "1901年1月由步骑兵改编为骆驼运输队与护卫队。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_170",
+        "beatson_168",
+        "beatson_9"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_jaipur_transport",
+      "task_id": "gap:jaipur",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "斋浦尔运输队",
+      "name_original": "Jaipur Transport Corps",
+      "branch": "transport",
+      "record_type": "transport_corps",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 649,
+        "ponies": 1000,
+        "carts": 400
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 781,
+        "ponies": 1174,
+        "carts": 556
+      },
+      "honours_listing": {
+        "name_original": "Dhanpat Rai",
+        "rank_or_role": "Supdt.",
+        "award_date": "1897-08-13",
+        "corps_as_listed": "Jaipur I. S. Trans. Corps.",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "1889至1891年组建。军史正文记初期500辆车，附表初额400辆。1896年批准增加200匹小马和100辆车，附注列扩后总额1200匹和600辆。军史还记载自设医院、兽医机构及自制、修理装备的工场。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_170",
+        "beatson_47",
+        "beatson_48",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_gwalior_transport",
+      "task_id": "gap:gwalior",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "瓜廖尔运输队",
+      "name_original": "Gwalior Transport Corps",
+      "branch": "transport",
+      "record_type": "transport_corps",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 325,
+        "ponies": 500,
+        "carts": 200
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 357,
+        "ponies": 482,
+        "carts": 200
+      },
+      "honours_listing": {
+        "name_original": "Suraj Pershad",
+        "rank_or_role": "Comdt.",
+        "award_date": "1898-05-20",
+        "corps_as_listed": "Gwalior I. S. Trans. Corps.",
+        "source_id": "ial_675a"
+      },
+      "scope_zh": "邦议政会改提骑兵与200辆运输车。赴奇特拉尔救援时带456匹小马与198辆车，此为一次出动数。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_170",
+        "beatson_31",
+        "beatson_32",
+        "ial_675a"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_bharatpur_transport",
+      "task_id": "gap:bharatpur",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "巴拉特普尔运输队",
+      "name_original": "Bharatpur Transport Corps",
+      "branch": "transport",
+      "record_type": "transport_corps",
+      "time_scope": "pre_1900_record",
+      "initial_accepted": {
+        "personnel": 502,
+        "ponies": 600,
+        "carts": 300
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 422,
+        "ponies": 519,
+        "carts": 300
+      },
+      "scope_zh": "1899年3月由骑兵改编。军史正文称600头骡子，附表将牲畜列在 Ponies 栏下。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_170",
+        "beatson_168",
+        "beatson_12"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_mysore_transport",
+      "task_id": "gap:mysore",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "迈索尔运输队",
+      "name_original": "Mysore Transport Corps",
+      "branch": "transport",
+      "record_type": "transport_corps",
+      "time_scope": "later_only",
+      "initial_accepted": {
+        "personnel": 484,
+        "ponies": 700,
+        "carts": 300
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 170,
+        "ponies": 288,
+        "carts": 481
+      },
+      "scope_zh": "1901年才着手筹组。附表1902年4月车数印作481，正文同年8月检阅时仅48车、228匹，差距未明。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_170",
+        "beatson_104"
+      ]
+    },
+    {
+      "record_id": "history:india_ist_bahawalpur_transport",
+      "task_id": "gap:bahawalpur",
+      "context_polity_id": "cshapes_gw_750",
+      "name_zh": "巴哈瓦尔布尔运输队",
+      "name_original": "Bahawalpur Camel Transport Corps",
+      "branch": "transport",
+      "record_type": "transport_corps",
+      "time_scope": "later_only",
+      "initial_accepted": {
+        "personnel": 407,
+        "camels": 1068
+      },
+      "later_reference": {
+        "date": "1902-04-01",
+        "personnel": 395,
+        "camels": 1013
+      },
+      "scope_zh": "1901年1月由步骑兵改编为骆驼运输队与护卫队。初额人员包括军官，附表尚列组织中。",
+      "source_ids": [
+        "gazetteer_374",
+        "beatson_170",
+        "beatson_168",
+        "beatson_9"
+      ]
+    }
+  ]
+}
