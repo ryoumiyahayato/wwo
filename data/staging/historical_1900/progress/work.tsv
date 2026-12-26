@@ -152,4 +152,19 @@ cshapes_gw_5518	资源	部分有据	正在进行	HYDE 耕牧用地按3月12日�
 cshapes_gw_5519	资源	部分有据	正在进行	HYDE 耕牧用地按3月12日快照分配	resources/hyde_1900_by_territory.tsv#task_id	矿产、气候及缺测待续
 emirate_of_bukhara	资源	部分有据	正在进行	HYDE 耕牧用地按3月12日快照分配	resources/hyde_1900_by_territory.tsv#task_id	矿产、气候及缺测待续
 khanate_of_khiva	资源	部分有据	正在进行	HYDE 耕牧用地按3月12日快照分配	resources/hyde_1900_by_territory.tsv#task_id	矿产、气候及缺测待续
-argentina_1900	资源	部分有据	正在进行	1465 林地与牧场	docs/historical-1900-resources-economy.md	
+argentina_1900	资源	部分有据	正在进行	1465 林地与牧场候选	resources/district_area_candidates.tsv	存档旧基底保持原值
+cshapes_gw_3	政治	部分有据	正在进行	name_zh · 阿拉斯加区	geography/opening_names_and_relations.tsv#name_zh	
+cshapes_gw_4	政治	部分有据	正在进行	name_zh · 夏威夷群岛	geography/opening_names_and_relations.tsv#name_zh	
+russian_empire	政治	部分有据	正在进行	capital.name · Saint Petersburg	geography/opening_names_and_relations.tsv#capital.name	
+cshapes_gw_411	政治	部分有据	正在进行	capital.name · Santa Isabel	geography/opening_names_and_relations.tsv#capital.name	
+cshapes_gw_420	政治	部分有据	正在进行	capital.name · Bathurst	geography/opening_names_and_relations.tsv#capital.name	
+cshapes_gw_541	政治	部分有据	正在进行	capital.name · Lourenço Marques	geography/opening_names_and_relations.tsv#capital.name	
+cshapes_gw_553	政治	部分有据	正在进行	name_zh · 英属中非保护地	geography/opening_names_and_relations.tsv#name_zh	
+cshapes_gw_553	政治	部分有据	正在进行	relationship · protected_territory	geography/opening_names_and_relations.tsv#relationship	
+cshapes_gw_562	政治	部分有据	正在进行	capital.name · Pietermaritzburg	geography/opening_names_and_relations.tsv#capital.name	
+sultanate_of_brunei	政治	部分有据	正在进行	capital.name · Brunei	geography/opening_names_and_relations.tsv#capital.name	
+sultanate_of_brunei	政治	部分有据	正在进行	relationship · protected_state	geography/opening_names_and_relations.tsv#relationship	
+cshapes_gw_850	政治	部分有据	正在进行	capital.name · Batavia	geography/opening_names_and_relations.tsv#capital.name	
+cshapes_gw_912	政治	部分有据	正在进行	capital.name · Herbertshöhe	geography/opening_names_and_relations.tsv#capital.name	
+cshapes_gw_823	政治	部分有据	正在进行	relationship · protected_territory	geography/opening_names_and_relations.tsv#relationship	
+cshapes_gw_824	政治	部分有据	正在进行	relationship · protected_state	geography/opening_names_and_relations.tsv#relationship	

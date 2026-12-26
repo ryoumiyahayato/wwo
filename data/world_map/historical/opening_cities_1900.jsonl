@@ -24,10 +24,10 @@
 {"id":"place:baghdad","name":"Baghdad","city_id":"reba:chandler:111","coordinates":[44.40088,33.34058],"population":145000}
 {"id":"place:baku","name":"Baku","city_id":"reba:chandler:114","coordinates":[49.89201,40.37767],"population":111904}
 {"id":"place:baltimore","name":"Baltimore","city_id":"reba:chandler:118","coordinates":[-76.61219,39.29038],"population":508957}
-{"id":"place:bandar_seri_begawan","name":"Bandar Seri Begawan","name_zh":"斯里巴加湾市","capital_of":"sultanate_of_brunei","coordinates":[114.933,4.88333]}
+{"id":"place:bandar_seri_begawan","name":"Brunei","name_zh":"文莱城","capital_of":"sultanate_of_brunei","coordinates":[114.933,4.88333]}
 {"id":"place:bangalore","name":"Bangalore","city_id":"reba:chandler:123","coordinates":[77.59369,12.97194],"population":159046}
 {"id":"place:bangkok","name":"Bangkok","city_id":"reba:chandler:124","capital_of":"kingdom_of_siam","coordinates":[100.50144,13.75398],"population":267000}
-{"id":"place:banjul","name":"Banjul","name_zh":"班珠尔","capital_of":"cshapes_gw_420","coordinates":[-16.5917,13.4539]}
+{"id":"place:banjul","name":"Bathurst","name_zh":"巴瑟斯特","capital_of":"cshapes_gw_420","coordinates":[-16.5917,13.4539]}
 {"id":"place:barcelona","name":"Barcelona","city_id":"reba:chandler:128","coordinates":[2.15899,41.38879],"population":533000}
 {"id":"place:bareilly","name":"Bareilly","city_id":"reba:chandler:129","coordinates":[79.42193,28.34702],"population":131208}
 {"id":"place:barmen","name":"Barmen","city_id":"landscape:barmen","coordinates":[7.201,51.272],"population":141947}
@@ -176,7 +176,7 @@
 {"id":"place:kingston_upon_hull","name":"Kingston upon Hull","city_id":"reba:chandler:599","coordinates":[-0.33525,53.7446],"population":240259}
 {"id":"place:kishinev","name":"Kishinev","city_id":"reba:chandler:303","coordinates":[28.84155,47.026858],"population":108483}
 {"id":"place:kobe","name":"Kobe","city_id":"reba:chandler:725","coordinates":[135.169982,34.679988],"population":215780}
-{"id":"place:kokopo","name":"Kokopo","name_zh":"科科波","capital_of":"cshapes_gw_912","coordinates":[152.274,-4.35]}
+{"id":"place:kokopo","name":"Herbertshöhe","name_zh":"赫伯茨赫厄","capital_of":"cshapes_gw_912","coordinates":[152.274,-4.35]}
 {"id":"place:kolkata","name":"Calcutta","city_id":"raj_bengal_calcutta","capital_of":"cshapes_gw_750","coordinates":[88.369126,22.569579],"population":847796}
 {"id":"place:konigsberg","name":"Königsberg","city_id":"reba:chandler:734","coordinates":[20.516667,54.716667],"population":187897}
 {"id":"place:krakow","name":"Krakow","city_id":"reba:chandler:742","coordinates":[19.93658,50.06143],"population":108000}
@@ -214,7 +214,7 @@
 {"id":"place:madrid","name":"Madrid","city_id":"reba:chandler:847","capital_of":"kingdom_of_spain","coordinates":[-3.703789,40.416775],"population":539835}
 {"id":"place:madura","name":"Madura","city_id":"reba:chandler:848","coordinates":[78.11962,9.91735],"population":105984}
 {"id":"place:magdeburg","name":"Magdeburg","city_id":"reba:chandler:845","coordinates":[11.628878,52.130808],"population":229663}
-{"id":"place:malabo","name":"Malabo","name_zh":"马拉博","capital_of":"cshapes_gw_411","coordinates":[8.7371,3.75041]}
+{"id":"place:malabo","name":"Santa Isabel","name_zh":"圣伊萨贝尔","capital_of":"cshapes_gw_411","coordinates":[8.7371,3.75041]}
 {"id":"place:malaga","name":"Málaga","city_id":"reba:chandler:859","coordinates":[-4.421267,36.721261],"population":130109}
 {"id":"place:male","name":"Male","name_zh":"马累","capital_of":"cshapes_gw_781","coordinates":[73.505,4.185]}
 {"id":"place:managua","name":"Managua","name_zh":"马那瓜","capital_of":"nicaragua_1900","coordinates":[-86.2683,12.1508]}
@@ -222,7 +222,7 @@
 {"id":"place:mandalay","name":"Mandalay","city_id":"reba:chandler:867","coordinates":[96.08359,21.97473],"population":183816}
 {"id":"place:manila","name":"Manila","city_id":"reba:chandler:872","capital_of":"cshapes_gw_840","coordinates":[120.975,14.591],"population":219928}
 {"id":"place:mannheim","name":"Mannheim","city_id":"reba:chandler:874","coordinates":[8.47955,49.49671],"population":140384}
-{"id":"place:maputo","name":"Maputo","name_zh":"马普托","capital_of":"cshapes_gw_541","coordinates":[32.5892,-25.9653]}
+{"id":"place:maputo","name":"Lourenço Marques","name_zh":"洛伦索马贵斯","capital_of":"cshapes_gw_541","coordinates":[32.5892,-25.9653]}
 {"id":"place:marrakech","name":"Marrakech","city_id":"reba:chandler:885","coordinates":[-7.99994,31.63416],"population":120000}
 {"id":"place:marseille","name":"Marseille","city_id":"reba:chandler:886","coordinates":[5.373064,43.291925],"population":491161}
 {"id":"place:maseru","name":"Maseru","name_zh":"马塞卢","capital_of":"cshapes_gw_570","coordinates":[27.4833,-29.3167]}
