@@ -19,6 +19,7 @@
 北欧	丹麦王国	kingdom_of_denmark	开局政体	kingdom_of_denmark		kingdom_of_denmark	
 北欧	冰岛	iceland_under_denmark	开局政体	iceland_under_denmark		iceland_under_denmark	
 北欧	法罗群岛	gap:faroe	待厘定范围				
+北欧	芬兰大公国	gap:finland	待厘定范围			russian_empire	ft_finland
 南欧	西班牙王国	kingdom_of_spain	开局政体	kingdom_of_spain		kingdom_of_spain	
 南欧	葡萄牙王国	kingdom_of_portugal	开局政体	kingdom_of_portugal		kingdom_of_portugal	
 南欧	意大利王国	kingdom_of_italy	开局政体	kingdom_of_italy		kingdom_of_italy	
@@ -218,6 +219,7 @@
 西亚	哈伊马角	gap:rak	待厘定范围				
 西亚	穆罕默拉	gap:muhammara	待厘定范围				
 西亚	西奈边界地带	gap:mount_sinai	待厘定范围				
+西亚	丕林岛	gap:perim	待厘定范围				
 北非	摩洛哥苏丹国	moroccan_sultanate	开局政体	moroccan_sultanate			
 北非	西属西非	cshapes_gw_610	开局政体	cshapes_gw_610			
 北非	法属阿尔及利亚	cshapes_gw_615	开局政体	cshapes_gw_615			
@@ -233,7 +235,7 @@
 北非	马萨利特	gap:masalit	待厘定范围				
 西非	佛得角	cshapes_gw_402	开局政体	cshapes_gw_402		cshapes_gw_402	
 西非	葡属几内亚	cshapes_gw_404	开局政体	cshapes_gw_404			
-西非	冈比亚殖民地	cshapes_gw_420	开局政体	cshapes_gw_420			
+西非	冈比亚殖民地及保护地	cshapes_gw_420	开局政体	cshapes_gw_420			
 西非	法属西非内陆领地	cshapes_gw_430	开局政体	cshapes_gw_430			
 西非	塞内加尔	cshapes_gw_433	开局政体	cshapes_gw_433			
 西非	达荷美	cshapes_gw_434	开局政体	cshapes_gw_434			
@@ -243,7 +245,7 @@
 西非	塞拉利昂殖民地	cshapes_gw_451	开局政体	cshapes_gw_451			
 西非	黄金海岸殖民地	cshapes_gw_452	开局政体	cshapes_gw_452			
 西非	德属多哥兰	cshapes_gw_460	开局政体	cshapes_gw_460			
-西非	拉各斯殖民地	cshapes_gw_4781	开局政体	cshapes_gw_4781			
+西非	拉各斯殖民地及保护地	cshapes_gw_4781	开局政体	cshapes_gw_4781			
 西非	南尼日利亚保护国	cshapes_gw_4783	开局政体	cshapes_gw_4783			
 西非	北尼日利亚保护国	cshapes_gw_4784	开局政体	cshapes_gw_4784			
 西非	阿散蒂	gap:ashanti	待厘定范围				
@@ -286,6 +288,11 @@
 西非	纳萨拉瓦	gap:nasarawa	待厘定范围				
 西非	努佩	gap:nupe	待厘定范围				
 西非	伊洛林	gap:ilorin	待厘定范围				
+西非	埃格巴	gap:egba	待厘定范围				
+西非	奥约	gap:oyo	待厘定范围				
+西非	伊巴丹	gap:ibadan	待厘定范围				
+西非	伊拉罗	gap:ilaro	待厘定范围				
+西非	曼普鲁西	gap:mamprusi	待厘定范围				
 中非	西属几内亚	cshapes_gw_411	开局政体	cshapes_gw_411			
 中非	德属喀麦隆	cshapes_gw_470	开局政体	cshapes_gw_470			
 中非	加蓬	cshapes_gw_481	开局政体	cshapes_gw_481			

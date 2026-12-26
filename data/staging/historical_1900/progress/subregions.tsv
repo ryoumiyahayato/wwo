@@ -5491,3 +5491,49 @@ taiwan_under_japan	tw_register_tainan			縣	Tainan (colonial administrative dist
 taiwan_under_japan	tw_register_yilan			廳	Yilan (colonial administrative district)	data/historical_population_1900/collections/japan_taiwan	尚未开始
 taiwan_under_japan	tw_register_taitung			廳	Taitung (colonial administrative district)	data/historical_population_1900/collections/japan_taiwan	尚未开始
 taiwan_under_japan	tw_register_penghu			廳	Penghu (colonial administrative district)	data/historical_population_1900/collections/japan_taiwan	尚未开始
+cshapes_gw_420	be_gambia_bathurst		be_gambia_colony	殖民地普查分区	Bathurst	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_420	be_gambia_british_kombo		be_gambia_colony	殖民地普查分区	British Kommbo	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_420	be_gambia_ceded_mile		be_gambia_colony	殖民地普查分区	Ceded Mile	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_420	be_gambia_island		be_gambia_colony	殖民地普查分区	McCarthy Island	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_420	be_gambia_north		be_gambia_protectorate	保护地普查分区	North Bank	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_420	be_gambia_upper		be_gambia_protectorate	保护地普查分区	Upper River	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_420	be_gambia_south		be_gambia_protectorate	保护地普查分区	South Bank	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_420	be_gambia_kombo_fogni		be_gambia_protectorate	保护地普查分区	Kommbo and Fogni	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_420	be_gambia_mccarthy		be_gambia_protectorate	保护地普查分区	McCarthy	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_freetown		be_sierra_peninsula	殖民地普查分区	Freetown	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_kissy		be_sierra_peninsula	殖民地普查分区	Kissy	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_regent		be_sierra_peninsula	殖民地普查分区	Kissy (Regent)	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_wilberforce		be_sierra_peninsula	殖民地普查分区	Wilberforce	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_hastings		be_sierra_peninsula	殖民地普查分区	Hastings	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_mandonkia		be_sierra_peninsula	殖民地普查分区	Mandonkia	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_songo		be_sierra_peninsula	殖民地普查分区	Songo	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_york		be_sierra_peninsula	殖民地普查分区	York	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_kent		be_sierra_peninsula	殖民地普查分区	Kent	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_sherbro		be_sierra_colony	殖民地普查分区	Sherbro District	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_los		be_sierra_colony	殖民地普查分区	Isles de Los	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_tassoh		be_sierra_colony	殖民地普查分区	Tassoh	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_kikonkeh		be_sierra_colony	殖民地普查分区	Kikonkeh	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_ronietta		be_sierra_protectorate	保护地区	Ronietta	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_karene		be_sierra_protectorate	保护地区	Karene	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_bandajuma		be_sierra_protectorate	保护地区	Bandajuma	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_panguma		be_sierra_protectorate	保护地区	Panguma	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_451	be_sierra_koinadugu		be_sierra_protectorate	保护地区	Koinadugu	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_452	be_gold_district_accra		be_gold_colony	普查分区	Accra	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_452	be_gold_district_ada		be_gold_colony	普查分区	Ada	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_452	be_gold_district_axim		be_gold_colony	普查分区	Axim	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_452	be_gold_district_cape_coast_and_elmina		be_gold_colony	普查分区	Cape Coast and Elmina	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_452	be_gold_district_dixcove		be_gold_colony	普查分区	Dixcove	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_452	be_gold_district_kwitta		be_gold_colony	普查分区	Kwitta	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_452	be_gold_district_prampram		be_gold_colony	普查分区	Prampram	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_452	be_gold_district_saltpond		be_gold_colony	普查分区	Saltpond	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_452	be_gold_district_sekondi		be_gold_colony	普查分区	Sekondi	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_452	be_gold_district_volta_river		be_gold_colony	普查分区	Volta River	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_452	be_gold_district_wassaw		be_gold_colony	普查分区	Wassaw	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_452	be_gold_district_winneba		be_gold_colony	普查分区	Winneba	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_4781	be_lagos_western_district		be_lagos_whole	省或区	Western District	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_4781	be_lagos_eastern_district		be_lagos_whole	省或区	Eastern District	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_4781	be_lagos_central_district		be_lagos_whole	省或区	Central District	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_4781	be_lagos_ikorodu_and_shagamu_district		be_lagos_whole	省或区	Ikorodu and Shagamu District	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_4781	be_lagos_province_of_ibadan_and_oyo		be_lagos_whole	省或区	Province of Ibadan and Oyo	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_4781	be_lagos_province_of_ode_ondo		be_lagos_whole	省或区	Province of Ode Ondo	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_4781	be_lagos_province_of_ilesha		be_lagos_whole	省或区	Province of Ilesha	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行

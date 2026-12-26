@@ -1475,3 +1475,79 @@ gap:hong_kong	交通	部分有据	正在进行	香港水塘与企业等分项调
 gap:macau	产业	部分有据	正在进行	青洲英坭澳门厂址	industry/hong_kong_*.tsv	生产情况待续
 brazil_1900	组织	部分有据	正在进行	总统副总统、六部长及学界任职，实读四席姓名和职衔	{organizations,characters,milestones}/brazil_federal.json + data/world_map/historical/{government_offices_1900,display_names_zh}.json	外交部长生年不定，维埃拉于1月27日离任，地方与军政人物待补
 brazil_1900	人物	部分有据	正在进行	总统副总统、六部长及学界任职，实读四席姓名和职衔	{organizations,characters,milestones}/brazil_federal.json + data/world_map/historical/{government_offices_1900,display_names_zh}.json	外交部长生年不定，维埃拉于1月27日离任，地方与军政人物待补
+cshapes_gw_420	政治	部分有据	正在进行	依同期法定名称或官方统计合称补入保护地	geography/opening_names_and_relations.tsv	混合辖区的内陆治理不能依沿岸殖民地判定
+cshapes_gw_4781	政治	部分有据	正在进行	依同期法定名称或官方统计合称补入保护地	geography/opening_names_and_relations.tsv	混合辖区的内陆治理不能依沿岸殖民地判定
+cshapes_gw_451	政治	部分有据	正在进行	保护地范围、英德条约与有条件生效的司法条款	geography/jurisdiction_candidates.tsv	保留开局整区几何和原键
+cshapes_gw_452	政治	部分有据	正在进行	保护地范围、英德条约与有条件生效的司法条款	geography/jurisdiction_candidates.tsv	保留开局整区几何和原键
+cshapes_gw_460	政治	部分有据	正在进行	保护地范围、英德条约与有条件生效的司法条款	geography/jurisdiction_candidates.tsv	保留开局整区几何和原键
+sultanate_of_zanzibar	政治	部分有据	正在进行	保护地范围、英德条约与有条件生效的司法条款	geography/jurisdiction_candidates.tsv	保留开局整区几何和原键
+cshapes_gw_420	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#cshapes_gw_420 + geography/administrative_seats.tsv#cshapes_gw_420	英方记1900年前后巡行约200英里，后出条约汇编约250英里。不能断言所有当地首领已于元旦签约
+cshapes_gw_451	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#cshapes_gw_451 + geography/administrative_seats.tsv#cshapes_gw_451	原记录起期与管辖权枢密令同日，不等于宣告保护。利比里亚一侧1903年经勘界，不倒推
+cshapes_gw_4781	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#cshapes_gw_4781 + geography/administrative_seats.tsv#cshapes_gw_4781	名录沿用约1500平方英里旧估，未能与扩界及普查地域对齐。保护主张不等于当地全面交权
+gap:egba	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:egba + geography/administrative_seats.tsv#gap:egba	英方所称整个约鲁巴地区须按条约特例解读。1900年12月另签租地及适用令在开局之后
+gap:oyo	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:oyo	未将称号解释为奥约实控全部约鲁巴地区
+gap:ibadan	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:ibadan + geography/administrative_seats.tsv#gap:ibadan	铁路条款不证明铁路已经铺设，1900年末租地另计
+gap:ilaro	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:ilaro	不能将早年向埃格巴纳贡延续至开局
+gap:ife	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:ife	未证明该议事机构原样延续至开局，也不以早年承诺推定实际执行
+cshapes_gw_452	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#cshapes_gw_452 + geography/administrative_seats.tsv#cshapes_gw_452	现有范围与单一殖民地不同。行政总称不能倒用1901年阿散蒂与北地枢密令
+gap:ashanti	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:ashanti + geography/administrative_seats.tsv#gap:ashanti	1901年法令所列界线不用作元旦当地边界
+gap:gold_coast_north	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:gold_coast_north + geography/administrative_seats.tsv#gap:gold_coast_north	英德中立带仍待换约。保护和法令管治按时间分层
+gap:mamprusi	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:mamprusi + geography/administrative_seats.tsv#gap:mamprusi	官署名录导言仍以甘巴加为首府，另列异说。英德约定不等同地方转交全部权力
+austria_hungary	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+british_isles_1900	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+country_fra	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+cshapes_gw_561	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+cshapes_gw_750	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+cuba_occupation_1900	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+dominion_of_canada	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+empire_of_japan	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+gap:finland	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+german_empire	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+haiti_1900	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+khedivate_of_egypt	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+kingdom_of_belgium	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+kingdom_of_denmark	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+kingdom_of_greece	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+kingdom_of_italy	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+kingdom_of_netherlands	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+kingdom_of_portugal	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+kingdom_of_romania	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+kingdom_of_serbia	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+kingdom_of_siam	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+kingdom_of_spain	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+mexican_republic	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+ottoman_empire	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+principality_of_bulgaria	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+qing_empire	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+russian_empire	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+south_african_republic	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+sweden_norway_union	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+swiss_confederation	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+united_states_1900	经济	部分有据	正在进行	美国财政部列各地币制及金银纸币估计	economy/treasury_money_stock_1900.tsv	合列不分摊，单项不代表全市场
+austria_hungary	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+british_isles_1900	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+country_fra	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+gap:finland	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+german_empire	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+kingdom_of_belgium	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+kingdom_of_denmark	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+kingdom_of_greece	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+kingdom_of_italy	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+kingdom_of_netherlands	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+kingdom_of_portugal	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+kingdom_of_romania	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+kingdom_of_serbia	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+kingdom_of_spain	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+ottoman_empire	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+principality_of_bulgaria	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+russian_empire	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+sweden_norway_union	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+swiss_confederation	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
+cshapes_gw_420	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
+cshapes_gw_451	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
+cshapes_gw_452	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
+cshapes_gw_4781	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
+gap:ashanti	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
+gap:gold_coast_north	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
+gap:ibadan	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
+gap:oyo	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
