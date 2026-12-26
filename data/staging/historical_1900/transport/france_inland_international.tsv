@@ -1,0 +1,30 @@
+task_id	year	partner_task_id	scope	category	related_commodity_id	france_import_t	france_export_t	source
+country_fra	1899	kingdom_of_belgium	part	Combustibles minéraux		1230135	323518	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	german_empire	part	Combustibles minéraux		299917	144697	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899		total	Combustibles minéraux		1530052	468215	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	kingdom_of_belgium	part	Matériaux de construction, minéraux		494353	140447	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	german_empire	part	Matériaux de construction, minéraux		27845	96358	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899		total	Matériaux de construction, minéraux		522198	236805	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	kingdom_of_belgium	part	Engrais et amendements		59376	25809	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	german_empire	part	Engrais et amendements		7094	1079	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899		total	Engrais et amendements		66470	26888	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	kingdom_of_belgium	part	Bois à brûler et bois de service		2767	69641	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	german_empire	part	Bois à brûler et bois de service		4853	6620	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899		total	Bois à brûler et bois de service		7620	76261	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	german_empire	part	Machines	machinery	10	10	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899		total	Machines	machinery	10	10	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	kingdom_of_belgium	part	Industrie métallurgique		39044	222462	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	german_empire	part	Industrie métallurgique		6329	108355	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899		total	Industrie métallurgique		45373	330817	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	kingdom_of_belgium	part	Produits industriels		14388	117154	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	german_empire	part	Produits industriels		11257	585	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899		total	Produits industriels		25645	117739	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	kingdom_of_belgium	part	Produits agricoles et denrées alimentaires		45832	38962	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	german_empire	part	Produits agricoles et denrées alimentaires			13776	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899		total	Produits agricoles et denrées alimentaires		45832	52738	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	kingdom_of_belgium	part	Bois flottés de toute espèce			409	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	german_empire	part	Bois flottés de toute espèce		455	333	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899		total	Bois flottés de toute espèce		455	742	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	kingdom_of_belgium	part	Total		1885895	938402	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	german_empire	part	Total		357760	371813	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899		total	Total		2243655	1310215	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up

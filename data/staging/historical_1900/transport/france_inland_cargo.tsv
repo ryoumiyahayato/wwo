@@ -1,0 +1,34 @@
+task_id	year	waterways	category	related_commodity_id	descent_tonne_km	ascent_tonne_km	both_tonne_km	source
+country_fra	1899	rivers	Combustibles minéraux		312616566	330571723	643188289	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	rivers	Matériaux de construction, minéraux		263588218	122009671	385597889	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	rivers	Engrais et amendements		32893851	26947200	59841051	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	rivers	Bois à brûler et bois de service		81919498	77771263	159690761	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	rivers	Machines	machinery	2664935	2346830	5011765	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	rivers	Industrie métallurgique		104991800	50845966	155837766	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	rivers	Produits industriels		48612928	69298138	117911066	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	rivers	Produits agricoles et denrées alimentaires		111338354	237056177	348394531	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	rivers	Divers		7782926	17558589	25341515	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	rivers	Bois flottés de toute espèce		13712713	977584	14690297	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	rivers	Total		980121789	935383141	1915504930	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	canals	Combustibles minéraux		690206152	484603025	1174809177	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	canals	Matériaux de construction, minéraux		206894211	189437273	396331484	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	canals	Engrais et amendements		27926396	36768498	64694894	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	canals	Bois à brûler et bois de service		76748514	83703374	160451888	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	canals	Machines	machinery	815259	607045	1422304	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	canals	Industrie métallurgique		232865620	173386738	406252358	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	canals	Produits industriels		90214852	43167587	133382439	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	canals	Produits agricoles et denrées alimentaires		100332462	120795494	221127956	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	canals	Divers		3683822	5338463	9022285	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	canals	Bois flottés de toute espèce		5638643	417323	6055966	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	canals	Total		1435325931	1138224820	2573550751	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	combined	Combustibles minéraux		1002822718	815174748	1817997466	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	combined	Matériaux de construction, minéraux		470482429	311446944	781929373	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	combined	Engrais et amendements		60820247	63715698	124535945	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	combined	Bois à brûler et bois de service		158668012	161474637	320142649	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	combined	Machines	machinery	3480194	2953875	6434069	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	combined	Industrie métallurgique		337857420	224232704	562090124	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	combined	Produits industriels		138827780	112465725	251293505	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	combined	Produits agricoles et denrées alimentaires		211670816	357851671	569522487	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	combined	Divers		11466748	22897052	34363800	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	combined	Bois flottés de toute espèce		19351356	1394907	20746263	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up
+country_fra	1899	combined	Total		2415447720	2073607961	4489055681	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n268/mode/1up

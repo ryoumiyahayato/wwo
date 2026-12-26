@@ -1,0 +1,10 @@
+task_id	year	classification	length_frequented_km	tonne_km	previous_waterway_km	revised_waterway_km	page	source	reprint
+country_fra	1898	principal	6007	4377169186			230	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up	
+country_fra	1898	secondary	6262	199826092			230	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up	
+country_fra	1898	all	12269	4576995278			230	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up	
+country_fra	1899	principal	6007	4307768384			230	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n286/mode/1up
+country_fra	1899	secondary	6128	181287297			230	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n286/mode/1up
+country_fra	1899	all	12135	4489055681			230	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n286/mode/1up
+country_fra	1899	canals	4851	2573550751			229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up	
+country_fra	1899	rivers	7284	1915504930			229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up	
+country_fra	1899	combined	12135	4489055681	8500	12135	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up	

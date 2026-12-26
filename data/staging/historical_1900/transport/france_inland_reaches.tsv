@@ -1,0 +1,193 @@
+task_id	year	class	basin	waterway	first_limit	second_limit	first_place_id	second_place_id	city_section_place_id	length_frequented_km	laden_boats_and_rafts	average_load_t	effective_t	tonne_km	page	source
+country_fra	1899	fleuves_et_rivières	Aa	Aa	Saint-Omer	Gravelines				29	13042	146	1901352	36699833	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Adour	Adour	Midouze	Gaves				69	4478	31	136837	2861312	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Adour	Adour	Gaves	Océan				33	9399	27	257612	5061398	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Adour	Aran	Bardos	Adour				11	698	32	22451	100110	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Adour	Ardanavy	Oyamboure	Adour				3	91	10	918	2754	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Adour	Bidouze	Came	Adour				18	2428	31	75488	604252	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Adour	Douze	Parguet-Réault	Midouze				17	8	20	154	2617	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Adour	Gaves réunis	Peyrehorade	Adour				9	785	21	16863	148311	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Adour	Luy	Portets	Adour				7	4	27	110	550	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Adour	Midouze	Mont-de-Marsan	Adour				43	149	37	5472	101742	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Adour	Nive	Ustaritz	Adour				15	1307	26	34112	295632	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Adour	Nivelle	Ascain	Saint-Jean-de-Luz				7	431	14	5818	40936	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Charente	Autise	Courdault	Sèvre-Niortaise				10	561	15	8578	55637	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Charente	Boutonne	Saint-Jean-d’Angely	Charente				31	26	4	90	1014	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Charente	Charente	Angoulême	Port-du-Lys				66	718	76	54533	1259743	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Charente	Charente	Port-du-Lys	Rochefort				77	932	82	77139	4703916	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Charente	Charente	Rochefort	Océan				21	84	77	6012	107756	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Charente	Mignon	Mauzé	Sèvre-Niortaise				17	1639	6	9708	68198	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Charente	Sèvre-Niortaise	Niort	Marans				54	10904	4	40194	322673	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Charente	Vendée	Fontenay-le-Comte	Sèvre-Niortaise				25	4351	2	7595	38964	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Escaut	Escaut	Cambrai	Étrun	place:cambrai			12	18227	261	4765403	55909549	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Escaut	Escaut	Étrun	Condé				36	8256	241	1990117	39971644	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Escaut	Escaut	Condé	frontière belge				15	3211	244	783404	7836435	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Escaut	Lawe	Béthune	Lys				18	201	78	15689	73493	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Escaut	Lys	Aire	frontière belge				72	4812	169	814619	22994333	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Escaut	Scarpe	Arras	Courchelettes	place:arras			23	1988	154	307024	3375288	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Escaut	Scarpe	Courchelettes	Fort-de-Scarpe				7	1120	227	254533	408589	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Escaut	Scarpe, dérivation autour de Douai					place:douai	8	13585	263	3573767	28422716	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Escaut	Scarpe	Fort-de-Scarpe	Mortagne				36	2667	245	653079	16960665	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Ariège	Cintegabelle	Garonne				38	881	3	2475	28522	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Baïse	Saint-Jean-Poutge	limite Gers / Lot-et-Garonne				41	618	36	22250	388021	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Baïse	limite Gers / Lot-et-Garonne	Buzet				38	1361	43	58251	1216841	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Baïse	Buzet	Garonne				5	415	40	16488	78120	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Ciron	Latrave	Garonne				28	2327	17	38738	897470	225	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n262/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Dordogne	Bort	limite Corrèze / Lot				116	66	20	1343	53787	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Dordogne, traversée du Lot						55	66	20	1343	59455	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Dordogne	limite Lot / Dordogne	Limeuil				65	81	20	1631	91866	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Dordogne	Limeuil	Libourne				137	2103	45	95850	3965364	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Dordogne	Libourne	Gironde				41	9482	44	411519	13320352	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Drot	Eymet	Garonne				64	495	30	14676	138824	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Garonne	Roquefort	Toulouse		place:toulouse		77	1987	11	21576	194454	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Garonne	Toulouse	Tarn	place:toulouse			81	43	3	143	414	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Garonne	Tarn	Agen				45	126	40	5000	42424	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Garonne	Agen	Castets				106	2380	25	60092	851853	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Garonne	Castets	confluent de la Dordogne				78	31483	40	1272993	41571321	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Gironde	confluent de la Dordogne	mer				76	15291	21	322837	7693356	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Isle	Périgueux	Libourne				143	1672	45	75765	4551594	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Leyre	moulin Rotgé	bassin d’Arcachon				96	627	49	30771	1165376	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Lot	Bouquiès	Garonne				256	1521	27	40909	710666	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Tarn	Sault-de-Sabo	Garonne				147	128	44	5595	126497	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Garonne	Vézère	Montignac	Dordogne				40	3	15	45	270	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Acheneau et affluents						61	449	33	14778	266786	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Allier	Dore	Loire				130	3	21	65	8450	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Authion	Pont-Rouge	Loire				29	8	40	321	3471	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Brivet	Rozé	Loire				9	276	44	12121	44430	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Cher canalisé, y compris le canal de jonction	Noyers	Tours		place:tours		62	406	63	25474	1186756	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Dore	Lanaud	Allier				35	3	21	65	2262	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Erdre	Nort	Quiheix				6					226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Layon	Chaudefonds	Loire				6	98	41	3992	4514	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Loir	Port-Gauthier	Sarthe				117	628	11	7158	253376	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Loire	Villerest	Roanne				6	984	8	7500	46500	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Loire	Roanne	Briare				270	1600	19	30001	40761	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Loire	Briare	Vienne				251	275	42	11445	225936	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Loire	Vienne	Maine				62	403	74	29703	1338218	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Loire	Maine	Nantes		place:nantes		84	1510	55	83013	4500357	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Loire	Nantes	Saint-Nazaire	place:nantes			56	5513	99	545294	17960671	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Mayenne	Brives	Loire				135	4176	47	193402	4493053	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Oudon	Segré	Mayenne				19	207	63	13016	212008	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Sarthe	barrage Saint-Gervais	Mayenne				134	610	78	47474	2124188	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Sèvre-Nantaise et affluent						28	477	50	23452	347262	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Loire	Vienne	Creuse	Loire				49	13	96	1254	46350	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Moselle	Moselle	Frouard	frontière allemande				34		211		2882772	226	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n263/mode/1up
+country_fra	1899	fleuves_et_rivières	Rance	Rance	écluse du Châtelier	mer				16	1144	48	54634	592406	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Ain	Condes	limite Jura / Ain				15	68	47	3185	47398	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Ain	limite Jura / Ain	Rhône				77	68	47	3185	245245	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Lac d’Annecy, traversée						18	62	22	1390	16512	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Bienne	Molinges	Ain				18	47	67	3156	23824	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Lac du Bourget et canal de Savières	Bourget	Rhône				22	296	9	2715	11342	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Doubs	Loue	limite Saône-et-Loire / Jura				20	29	46	1334	26680	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Doubs	limite Saône-et-Loire / Jura	Saône				37	26	212	5500	67627	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Durance	Saint-Clément	Rhône				256	8	26	210	16204	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Isère, traversée du département de l’Isère						112	399	46	18445	611901	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Isère	limite Isère / Drôme	Rhône				42	71	101	7207	302694	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Lac Léman	Saint-Gingolph	Hermance				54	3516	72	252026	4455056	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Lez	Montpellier	canal des Étangs				10	212	40	8465	84650	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Loue	Cramans	Doubs				34	29	46	1334	45356	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Rhône	Parc	Lyon		place:lyon		154	7244	35	215144	5316517	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Rhône	Lyon	Arles	place:lyon			287	4922	116	572529	74707630	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Rhône	Arles	Méditerranée				48	1806	168	304162	10121885	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Petit Rhône	Fourques	Méditerranée				58	67	94	6284	191185	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Saône	Corre	Saint-Jean-de-Losne				163	2835	175	497537	49666659	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Saône	Saint-Jean-de-Losne	Île-Barbe				202	8216	110	901509	72371669	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Saône, traversée de Lyon	Île-Barbe	Rhône			place:lyon	9	4400	134	588939	2386016	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Seille	Louhans	Saône				39	187	62	11601	357649	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Rhône	Étang de Thau	Onglous	canal des Étangs				18	3594	42	151628	1691844	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Sambre	Sambre	Landrecies	frontière belge				54	2990	265	791020	36772370	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Aisne	Celles	Oise				57	2586	207	534160	17385423	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Aube	Brienne-la-Vieille	Seine				106	112	16	1812	61059	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Eure	Louviers	Seine				14	48	84	4035	35182	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Marne	Épernay	Seine				183	4711	213	1003845	94976071	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Grand Morin	Tigeaux	Marne				17	81	60	4843	68879	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Oise	Janville	Seine				104	13603	261	3551543	328538865	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Seine	Marcilly	Montereau				74	1009	90	91170	2812779	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Seine	Montereau	limite Seine-et-Marne / Seine-et-Oise				58	11169	159	1772437	72263585	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Seine	limite Seine-et-Marne / Seine-et-Oise	Paris amont		place:paris		40	34390	220	7568117	136154509	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Seine, traversée de Paris					place:paris	12	38058	229	8711254	58054388	227	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n264/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Seine	Paris aval	Briche	place:paris			21	16764	249	4175906	71803442	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Seine	Briche	Oise				42	18196	247	4497356	178035343	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Seine	Oise	Rouen		place:rouen		171	8215	218	1793379	275732369	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Seine	Rouen	Havre	place:rouen	place:le_havre		125	2150	165	355105	33192840	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Yonne	Auxerre	Roche				23	1162	128	148306	3017331	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	fleuves_et_rivières	Seine	Yonne	Roche	Montereau				85	2923	152	445774	33177996	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	fleuves_et_rivières	Vilaine	Aff	Gacilly	canal de Nantes à Brest				9					228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	fleuves_et_rivières	Vilaine	Vilaine	Rennes	Mâlon				52	3499	52	180775	4504609	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	fleuves_et_rivières	Vilaine	Vilaine	Mâlon	Redon				37	913	83	75874	2508159	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	fleuves_et_rivières	Vilaine	Vilaine	Redon	mer				50	77	53	4113	101438	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	fleuves_et_rivières	Vire-et-Taute	Douves	Saint-Sauveur-le-Vicomte	Four-de-Taute				29	961	18	17298	370044	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	fleuves_et_rivières	Vire-et-Taute	Taute	moulin de Saint-André-de-Bohon	Four-de-Taute				15	1723	18	30997	197259	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	fleuves_et_rivières	Vire-et-Taute	Vire	Pont-Farcy	Aure				69	2219	19	42033	828600	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Aire et embranchements de Nœux	Bauvin	Aire				44	14802	233	3453591	90846769	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Latéral à l’Aisne	Vieux-lès-Asfeld	Celles				51	9375	238	2234621	52203425	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Aisne à la Marne	Berry-au-Bac	Condé-sur-Marne				58	7479	241	1801752	89546782	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Ardennes	Meuse	Vieux-lès-Asfeld				88	2587	210	543349	38182917	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Ardennes, embranchement de Vouziers	Vouziers	Rilly				12	245	136	32084	369192	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Arles à Bouc	Arles	port de Bouc				47	1015	72	73576	1014801	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Bergues	Bergues	Dunkerque		place:dunkerque		8	2307	94	216693	1629664	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Berry, première branche	Montluçon	Fontblisse				70	9806	58	570298	33072634	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Berry, deuxième branche	Fontblisse	Noyers				142	7680	54	413998	20518965	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Berry, troisième branche	Fontblisse	Marseille-lès-Aubigny				49	8885	58	511937	19997993	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Blavet	Pontivy	Hennebont				60	3233	45	148706	1817812	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Bourbourg	Guindal	Dunkerque		place:dunkerque		21	8962	144	1295477	24970639	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Bourguidou	Panne-du-Peccais	Aigues-Mortes				11	615	24	14896	163856	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Bourgogne	Roche	Saint-Jean-de-Losne				242	4298	130	558655	53450201	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Briare	Briare	Buges				58	8111	121	979155	47921851	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Calais et embranchements sur Ardres et Guînes	West	Calais		place:calais		43	5332	87	462042	9661216	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Centre et embranchements	Chalon-sur-Saône	Loire				130	10929	114	1245773	59356228	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Charente à la Seudre et embranchement de Brouage	Charente	Marennes				26	64	89	5723	69368	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Haute Colme	Watten	Bergues				25	3381	108	368851	6944052	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Basse Colme et becque d’Hondschoote	Bergues	frontière belge				13	1099	70	76599	458553	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Saint-Denis	Paris (la Villette)	Briche	place:paris			7	7745	226	1749010	9243469	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Haute Deûle	Fort-de-Scarpe	Bauvin				26	19148	256	5009533	78766948	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Haute Deûle et embranchements de Seclin	Bauvin	Marquette				31	7823	203	1584493	33022452	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Basse Deûle	Marquette	Deûlemont				13	3057	182	555842	6210451	228	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n265/mode/1up
+country_fra	1899	canal		Dive	Baffou	Loire				15	183	77	14093	153033	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Est, branche Nord	frontière belge	Troussey				272	6526	228	1486483	225519911	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Est, branche Sud	Toul	Messein				28	3819	244	932327	16789437	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Est, branche Sud et embranchement d’Épinal	Messein	Saône				122	3100	186	576133	49830151	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Est, embranchement de Nancy	Laneuveville	Messein				10	1607	208	334702	3285255	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Furnes	Dunkerque	frontière belge	place:dunkerque			13	1365	69	94362	829482	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Latéral à la Garonne et embranchements	Toulouse	Castets	place:toulouse			213	6045	47	283462	26659529	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Givors	Grand-Croix	Givors				20	12	81	977	977	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Havre à Tancarville	Seine	port du Havre		place:le_havre		25	2201	221	485951	7921481	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Hazebrouck	Hazebrouck	Lys				25	533	71	37725	321069	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Ille et Rance	Rennes	Châtelier				85	2181	41	88664	3573528	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Lens	Eleu	Courrières				11	4090	260	1066210	6127511	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Loing	Buges	Saint-Mammès				50	8176	143	1172071	46430832	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Latéral à la Loire, jonction avec le canal de Briare et embranchements	Digoin (Chassenard)	La Cognardière				219	18293	84	1528793	151657355	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Luçon	Luçon	Pointe aux-Herbes				14	263	25	6570	91980	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Lunel	Lunel	canal de la Radelle				11	509	33	16622	162288	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Marans à la Rochelle	Marans	la Rochelle				24	274	15	3991	78227	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Latéral à la Marne	Vitry-le-François	écluse de Dizy				67	7969	240	1915914	91588243	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Haute Marne	Rouvroy	Vitry-le-François				73	3369	219	739347	23531754	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Haute Marne, embranchement de Vassy	Saint-Dizier	Vassy				23	751	219	164610	2770965	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Marne au Rhin et embranchement d’Houdelaincourt	Vitry-le-François	frontière allemande				210	13670	234	3200382	289366549	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Marne à la Saône	Rouvroy	Heuilley-Cotton				89	614	236	145904	2133508	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Marne à la Saône	Fontaine-Française	Saône				24	116	80	9249	115370	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Saint-Martin	Paris (la Villette)	Seine	place:paris			5	7411	154	1139481	3099438	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Midi	Toulouse	étang de Thau	place:toulouse			242	7423	44	329925	26496361	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Midi, canal de jonction et robine de Narbonne	Cesse	la Nouvelle				37	2334	32	74474	1100823	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Mons à Condé	Condé	frontière belge				5	2097	247	517392	2509254	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Nantes à Brest	Nantes	Redon	place:nantes			95	4857	64	309491	14564203	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Nantes à Brest	Redon	Châteaulin				265	2231	56	124400	7839991	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Neuffossé	Aire	Saint-Omer				18	10728	177	1888028	31810929	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Nivernais et embranchement de Vermenton	Saint-Léger-des-Vignes	Auxerre				178	3037	96	291014	15518200	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Latéral à l’Oise et Manicamp	Janville	Chauny				34	18628	266	4960323	114318412	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Oise à l’Aisne	Abbécourt	Bourg-et-Comin				48	6822	256	1745814	80694984	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Orléans	Combleux	Buges				74	1124	68	75932	3743945	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Ourcq	Port-aux-Perches	Paris (la Villette)		place:paris		108	11124	64	708442	16536531	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Pont-de-Vaux	Pont-de-Vaux	Saône				3	140	57	8002	24006	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Saint-Quentin	Cambrai	Chauny	place:cambrai			93	22916	260	5964544	421485606	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Rhône à Cette et jonctions avec le canal de Lunel, le Lez et l’étang de Thau	Beaucaire	Cette				98	4923	51	252196	13870804	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Rhône au Rhin	Saint-Symphorien	frontière allemande				186	1768	141	250679	10922885	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Roanne à Digoin	Roanne	Digoin				56	4035	102	411891	21455111	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Roubaix et embranchements	Marquette	frontière belge				24	2797	183	510606	6237950	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Sambre à l’Oise	Landrecies	Fargniers				71	3059	267	817060	47917524	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Sauldre	Sablonnière (près Blancafort)	Motte-Beuvron				47	632	56	35361	915848	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Haute Seine	Troyes	Marcilly	place:troyes			44	514	54	27909	751288	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Sensée	Étrun	Courchelettes				25	12933	264	3417382	83354509	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Somme	Saint-Simon	Amiens		place:amiens		93	2200	241	530054	18344749	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Somme	Amiens	Saint-Valery-sur-Somme	place:amiens			63	361	194	70090	1455684	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Sylvéréal	Sylvéréal	Panne-de-Peccais				9	375	28	10395	93555	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up
+country_fra	1899	canal		Vire-et-Taute	Porribet	écluse des Ormes				12	792	18	14239	109488	229	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n266/mode/1up

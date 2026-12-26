@@ -1,0 +1,30 @@
+task_id	year	scope	designation	length_km	embarkations_t	tonne_km	average_over_route_t	source
+country_fra	1899	main	Paris à la frontière belge vers Mons	284	2075432	962733330	3389906	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Embranchement de Paris–Mons sur Charleroi	125	708774	84689894	677519	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Jonction de l’Oise à la Meuse	208	438194	108140957	519908	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Jonction de l’Escaut à la mer du Nord	221	4930272	384942148	1741820	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Embranchements de l’Escaut–mer du Nord vers la frontière belge	250	1184099	103124037	412496	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Embranchement de Paris–Mons vers la baie de la Somme	156	298005	19800433	126926	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Paris à la frontière de l’Est	494	1909737	478813635	969258	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Ligne de l’Est de Givet à Corre	432	1781392	295424754	683853	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Jonction du Rhône au Rhin	186	147337	10922885	58724	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Jonction des lignes du Nord et de l’Est	106	139473	170241766	1606054	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Manche à la Méditerranée par la Bourgogne	1354	9048336	1083794780	800439	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Jonction de Manche–Méditerranée avec la ligne de l’Est	163	125166	49666659	304704	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Jonction de la Marne à la Saône	186	328948	25780632	138605	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Jonction de la Seine à la Loire	182	490870	98096628	538992	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Ligne latérale à la Loire	275	642873	173112466	629500	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Jonction de la Saône à la Loire	116	867121	59356228	456586	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Océan à la Méditerranée	609	1271838	102420567	168178	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Ligne du Rhône à Cette et jonction avec Océan–Méditerranée	116	236218	15565648	134187	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Lignes du Sud-Ouest	221	106316	6364589	28799	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	main	Ligne du Berry	323	702884	74776348	231506	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1898	aggregate	principal	6007	26829344	4377169186	728678	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1898	aggregate	secondary	6262	5697621	199826092	31911	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1898	aggregate	total	12269	32526965	4576995278	373054	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	aggregate	principal	6007	27433285	4307768384	717125	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	aggregate	secondary	6128	5521553	181287297	29583	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	aggregate	total	12135	32954838	4489055681	369926	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	subset	steam_canals	2027	259950	18022647	8891	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	subset	steam_rivers	2530	292591	83040209	32822	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up
+country_fra	1899	subset	steam_total	4557	552541	101062856	22177	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up

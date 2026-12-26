@@ -1,0 +1,378 @@
+task_id	year	quarter	admin_id	registry_id	department	article	related_commodity_id	unit	centimes_per_unit	quantity_sold	reporting_societies	page	source
+country_fra	1899	1	2	administrative_region:france_aisne	Aisne	pain	bread	kg	27			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	2	administrative_region:france_aisne	Aisne	viande fraîche	meat	kg	175			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	2	administrative_region:france_aisne	Aisne	lard		kg	179			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	2	administrative_region:france_aisne	Aisne	beurre	butter	kg	312			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	2	administrative_region:france_aisne	Aisne	pommes de terre	potatoes	quintal	917			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	2	administrative_region:france_aisne	Aisne	vin		litre	38			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	2	administrative_region:france_aisne	Aisne	lait	milk	litre	19			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	2	administrative_region:france_aisne	Aisne	charbon	coal	quintal	305			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	3	administrative_region:france_allier	Allier	pain	bread	kg	28			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	3	administrative_region:france_allier	Allier	viande fraîche	meat	kg	150			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	3	administrative_region:france_allier	Allier	lard		kg	191			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	3	administrative_region:france_allier	Allier	vin		litre	38			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	3	administrative_region:france_allier	Allier	charbon	coal	quintal	315			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	6	administrative_region:france_ardennes	Ardennes	pain	bread	kg	27			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	6	administrative_region:france_ardennes	Ardennes	viande fraîche	meat	kg	170			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	6	administrative_region:france_ardennes	Ardennes	lard		kg	176			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	6	administrative_region:france_ardennes	Ardennes	beurre	butter	kg	345			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	6	administrative_region:france_ardennes	Ardennes	vin		litre	47			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	6	administrative_region:france_ardennes	Ardennes	charbon	coal	quintal	299			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	pain	bread	kg	35			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	lard		kg	202			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	beurre	butter	kg	400			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	pommes de terre	potatoes	quintal	1000			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	vin		litre	39			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	charbon	coal	quintal	298			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	379	administrative_region:france_charente_inferieure	Charente-Inférieure	pain	bread	kg	24			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	388	administrative_region:france_doubs	Doubs	pain	bread	kg	28			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	388	administrative_region:france_doubs	Doubs	lard		kg	214			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	388	administrative_region:france_doubs	Doubs	beurre	butter	kg	284			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	388	administrative_region:france_doubs	Doubs	pommes de terre	potatoes	quintal	633			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	388	administrative_region:france_doubs	Doubs	vin		litre	36			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	388	administrative_region:france_doubs	Doubs	charbon	coal	quintal	446			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	395	administrative_region:france_gironde	Gironde	pain	bread	kg	26			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	395	administrative_region:france_gironde	Gironde	lard		kg	150			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	395	administrative_region:france_gironde	Gironde	beurre	butter	kg	319			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	395	administrative_region:france_gironde	Gironde	pommes de terre	potatoes	quintal	915			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	395	administrative_region:france_gironde	Gironde	vin		litre	32			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	395	administrative_region:france_gironde	Gironde	charbon	coal	quintal	252			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	408	administrative_region:france_isere	Isère	pain	bread	kg	32			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	408	administrative_region:france_isere	Isère	viande fraîche	meat	kg	189			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	408	administrative_region:france_isere	Isère	lard		kg	169			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	408	administrative_region:france_isere	Isère	beurre	butter	kg	280			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	408	administrative_region:france_isere	Isère	pommes de terre	potatoes	quintal	1000			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	408	administrative_region:france_isere	Isère	vin		litre	45			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	408	administrative_region:france_isere	Isère	charbon	coal	quintal	320			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	412	administrative_region:france_loire	Loire	pain	bread	kg	31			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	412	administrative_region:france_loire	Loire	viande fraîche	meat	kg	156			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	412	administrative_region:france_loire	Loire	lard		kg	140			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	412	administrative_region:france_loire	Loire	vin		litre	35			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	420	administrative_region:france_marne	Marne	pain	bread	kg	28			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	420	administrative_region:france_marne	Marne	viande fraîche	meat	kg	171			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	420	administrative_region:france_marne	Marne	lard		kg	131			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	420	administrative_region:france_marne	Marne	beurre	butter	kg	304			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	420	administrative_region:france_marne	Marne	pommes de terre	potatoes	quintal	1043			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	420	administrative_region:france_marne	Marne	vin		litre	43			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	420	administrative_region:france_marne	Marne	lait	milk	litre	25			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	420	administrative_region:france_marne	Marne	charbon	coal	quintal	440			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	pain	bread	kg	29			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	viande fraîche	meat	kg	162			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	lard		kg	186			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	beurre	butter	kg	252			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	pommes de terre	potatoes	quintal	701			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	vin		litre	49			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	lait	milk	litre	20			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	charbon	coal	quintal	300			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	426	administrative_region:france_nord	Nord	pain	bread	kg	32			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	426	administrative_region:france_nord	Nord	lard		kg	242			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	426	administrative_region:france_nord	Nord	beurre	butter	kg	324			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	426	administrative_region:france_nord	Nord	pommes de terre	potatoes	quintal	934			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	426	administrative_region:france_nord	Nord	vin		litre	83			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	426	administrative_region:france_nord	Nord	charbon	coal	quintal	233			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	432	administrative_region:france_rhone	Rhône	pain	bread	kg	33			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	432	administrative_region:france_rhone	Rhône	viande fraîche	meat	kg	162			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	432	administrative_region:france_rhone	Rhône	lard		kg	167			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	432	administrative_region:france_rhone	Rhône	beurre	butter	kg	300			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	432	administrative_region:france_rhone	Rhône	pommes de terre	potatoes	quintal	1000			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	432	administrative_region:france_rhone	Rhône	vin		litre	44			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	432	administrative_region:france_rhone	Rhône	charbon	coal	quintal	373			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	433	administrative_region:france_saone_et_loire	Saône-et-Loire	pain	bread	kg	26			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	433	administrative_region:france_saone_et_loire	Saône-et-Loire	viande fraîche	meat	kg	146			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	433	administrative_region:france_saone_et_loire	Saône-et-Loire	lard		kg	150			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	433	administrative_region:france_saone_et_loire	Saône-et-Loire	vin		litre	42			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	433	administrative_region:france_saone_et_loire	Saône-et-Loire	charbon	coal	quintal	269			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	436	administrative_region:france_seine	Seine	pain	bread	kg	30			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	436	administrative_region:france_seine	Seine	lard		kg	242			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	436	administrative_region:france_seine	Seine	beurre	butter	kg	324			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	436	administrative_region:france_seine	Seine	pommes de terre	potatoes	quintal	774			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	436	administrative_region:france_seine	Seine	vin		litre	55			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	436	administrative_region:france_seine	Seine	lait	milk	litre	29			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1	436	administrative_region:france_seine	Seine	charbon	coal	quintal	386			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	pain	bread	kg	28	14695779	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	viande fraîche	meat	kg	164	320044	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	lard		kg	173	118061	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	beurre	butter	kg	293	60998	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	pommes de terre	potatoes	quintal	818	3174	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	vin		litre	39	2868404	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	lait	milk	litre	25	57655	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	charbon	coal	quintal	313	106330	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	2	administrative_region:france_aisne	Aisne	pain	bread	kg	27			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	2	administrative_region:france_aisne	Aisne	viande fraîche	meat	kg	173			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	2	administrative_region:france_aisne	Aisne	lard		kg	167			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	2	administrative_region:france_aisne	Aisne	beurre	butter	kg	270			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	2	administrative_region:france_aisne	Aisne	pommes de terre	potatoes	quintal	1006			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	2	administrative_region:france_aisne	Aisne	vin		litre	66			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	2	administrative_region:france_aisne	Aisne	lait	milk	litre	20			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	2	administrative_region:france_aisne	Aisne	charbon	coal	quintal	322			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	3	administrative_region:france_allier	Allier	pain	bread	kg	27			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	3	administrative_region:france_allier	Allier	viande fraîche	meat	kg	150			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	3	administrative_region:france_allier	Allier	lard		kg	200			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	3	administrative_region:france_allier	Allier	vin		litre	38			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	3	administrative_region:france_allier	Allier	charbon	coal	quintal	318			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	6	administrative_region:france_ardennes	Ardennes	pain	bread	kg	26			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	6	administrative_region:france_ardennes	Ardennes	viande fraîche	meat	kg	175			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	6	administrative_region:france_ardennes	Ardennes	lard		kg	170			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	6	administrative_region:france_ardennes	Ardennes	beurre	butter	kg	237			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	6	administrative_region:france_ardennes	Ardennes	vin		litre	51			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	6	administrative_region:france_ardennes	Ardennes	charbon	coal	quintal	337			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	pain	bread	kg	33			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	beurre	butter	kg	387			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	pommes de terre	potatoes	quintal	1000			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	vin		litre	40			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	379	administrative_region:france_charente_inferieure	Charente-Inférieure	pain	bread	kg	25			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	379	administrative_region:france_charente_inferieure	Charente-Inférieure	viande fraîche	meat	kg	159			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	379	administrative_region:france_charente_inferieure	Charente-Inférieure	beurre	butter	kg	280			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	379	administrative_region:france_charente_inferieure	Charente-Inférieure	pommes de terre	potatoes	quintal	1000			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	379	administrative_region:france_charente_inferieure	Charente-Inférieure	vin		litre	29			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	388	administrative_region:france_doubs	Doubs	pain	bread	kg	27			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	388	administrative_region:france_doubs	Doubs	viande fraîche	meat	kg	185			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	388	administrative_region:france_doubs	Doubs	lard		kg	215			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	388	administrative_region:france_doubs	Doubs	beurre	butter	kg	224			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	388	administrative_region:france_doubs	Doubs	pommes de terre	potatoes	quintal	633			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	388	administrative_region:france_doubs	Doubs	vin		litre	36			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	395	administrative_region:france_gironde	Gironde	pain	bread	kg	26			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	395	administrative_region:france_gironde	Gironde	lard		kg	140			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	395	administrative_region:france_gironde	Gironde	beurre	butter	kg	279			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	395	administrative_region:france_gironde	Gironde	pommes de terre	potatoes	quintal	914			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	395	administrative_region:france_gironde	Gironde	vin		litre	36			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	395	administrative_region:france_gironde	Gironde	charbon	coal	quintal	320			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	408	administrative_region:france_isere	Isère	pain	bread	kg	31			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	408	administrative_region:france_isere	Isère	viande fraîche	meat	kg	177			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	408	administrative_region:france_isere	Isère	lard		kg	170			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	408	administrative_region:france_isere	Isère	beurre	butter	kg	224			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	408	administrative_region:france_isere	Isère	pommes de terre	potatoes	quintal	982			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	408	administrative_region:france_isere	Isère	vin		litre	44			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	408	administrative_region:france_isere	Isère	charbon	coal	quintal	332			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	412	administrative_region:france_loire	Loire	pain	bread	kg	30			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	412	administrative_region:france_loire	Loire	viande fraîche	meat	kg	154			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	412	administrative_region:france_loire	Loire	lard		kg	137			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	412	administrative_region:france_loire	Loire	vin		litre	32			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	420	administrative_region:france_marne	Marne	pain	bread	kg	30			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	420	administrative_region:france_marne	Marne	viande fraîche	meat	kg	195			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	420	administrative_region:france_marne	Marne	lard		kg	138			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	420	administrative_region:france_marne	Marne	beurre	butter	kg	280			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	420	administrative_region:france_marne	Marne	pommes de terre	potatoes	quintal	999			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	420	administrative_region:france_marne	Marne	vin		litre	49			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	420	administrative_region:france_marne	Marne	lait	milk	litre	25			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	420	administrative_region:france_marne	Marne	charbon	coal	quintal	359			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	pain	bread	kg	30			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	viande fraîche	meat	kg	180			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	lard		kg	188			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	beurre	butter	kg	245			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	pommes de terre	potatoes	quintal	637			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	vin		litre	43			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	lait	milk	litre	20			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	charbon	coal	quintal	250			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	426	administrative_region:france_nord	Nord	pain	bread	kg	28			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	426	administrative_region:france_nord	Nord	viande fraîche	meat	kg	167			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	426	administrative_region:france_nord	Nord	beurre	butter	kg	315			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	426	administrative_region:france_nord	Nord	pommes de terre	potatoes	quintal	1200			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	426	administrative_region:france_nord	Nord	vin		litre	75			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	426	administrative_region:france_nord	Nord	charbon	coal	quintal	233			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	432	administrative_region:france_rhone	Rhône	pain	bread	kg	30			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	432	administrative_region:france_rhone	Rhône	viande fraîche	meat	kg	150			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	432	administrative_region:france_rhone	Rhône	lard		kg	183			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	432	administrative_region:france_rhone	Rhône	beurre	butter	kg	251			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	432	administrative_region:france_rhone	Rhône	pommes de terre	potatoes	quintal	1100			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	432	administrative_region:france_rhone	Rhône	vin		litre	37			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	432	administrative_region:france_rhone	Rhône	charbon	coal	quintal	377			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	433	administrative_region:france_saone_et_loire	Saône-et-Loire	pain	bread	kg	28			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	433	administrative_region:france_saone_et_loire	Saône-et-Loire	viande fraîche	meat	kg	143			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	433	administrative_region:france_saone_et_loire	Saône-et-Loire	lard		kg	154			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	433	administrative_region:france_saone_et_loire	Saône-et-Loire	vin		litre	45			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	433	administrative_region:france_saone_et_loire	Saône-et-Loire	charbon	coal	quintal	274			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	436	administrative_region:france_seine	Seine	pain	bread	kg	30			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	436	administrative_region:france_seine	Seine	viande fraîche	meat	kg	200			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	436	administrative_region:france_seine	Seine	lard		kg	224			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	436	administrative_region:france_seine	Seine	beurre	butter	kg	291			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	436	administrative_region:france_seine	Seine	pommes de terre	potatoes	quintal	945			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	436	administrative_region:france_seine	Seine	vin		litre	51			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	436	administrative_region:france_seine	Seine	lait	milk	litre	30			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2	436	administrative_region:france_seine	Seine	charbon	coal	quintal	437			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2			Ensemble du territoire	pain	bread	kg	27	15908386	555	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2			Ensemble du territoire	viande fraîche	meat	kg	171	374745	555	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2			Ensemble du territoire	lard		kg	159	125876	555	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2			Ensemble du territoire	beurre	butter	kg	259	77861	555	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2			Ensemble du territoire	pommes de terre	potatoes	quintal	917	5308	555	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2			Ensemble du territoire	vin		litre	42	2579821	555	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2			Ensemble du territoire	lait	milk	litre	25	83962	555	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	2			Ensemble du territoire	charbon	coal	quintal	345	193463	555	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	2	administrative_region:france_aisne	Aisne	pain	bread	kg	27			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	2	administrative_region:france_aisne	Aisne	viande fraîche	meat	kg	178			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	2	administrative_region:france_aisne	Aisne	lard		kg	160			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	2	administrative_region:france_aisne	Aisne	beurre	butter	kg	274			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	2	administrative_region:france_aisne	Aisne	pommes de terre	potatoes	quintal	1197			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	2	administrative_region:france_aisne	Aisne	vin		litre	67			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	2	administrative_region:france_aisne	Aisne	lait	milk	litre	20			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	2	administrative_region:france_aisne	Aisne	charbon	coal	quintal	333			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	3	administrative_region:france_allier	Allier	pain	bread	kg	26			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	3	administrative_region:france_allier	Allier	lard		kg	107			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	3	administrative_region:france_allier	Allier	vin		litre	38			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	6	administrative_region:france_ardennes	Ardennes	pain	bread	kg	25			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	6	administrative_region:france_ardennes	Ardennes	lard		kg	139			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	6	administrative_region:france_ardennes	Ardennes	beurre	butter	kg	279			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	6	administrative_region:france_ardennes	Ardennes	vin		litre	50			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	6	administrative_region:france_ardennes	Ardennes	charbon	coal	quintal	333			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	pain	bread	kg	32			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	beurre	butter	kg	350			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	pommes de terre	potatoes	quintal	931			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	vin		litre	39			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	379	administrative_region:france_charente_inferieure	Charente-Inférieure	pain	bread	kg	22			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	388	administrative_region:france_doubs	Doubs	pain	bread	kg	25			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	388	administrative_region:france_doubs	Doubs	viande fraîche	meat	kg	140			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	388	administrative_region:france_doubs	Doubs	lard		kg	199			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	388	administrative_region:france_doubs	Doubs	beurre	butter	kg	184			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	388	administrative_region:france_doubs	Doubs	pommes de terre	potatoes	quintal	564			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	388	administrative_region:france_doubs	Doubs	vin		litre	36			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	395	administrative_region:france_gironde	Gironde	pain	bread	kg	24			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	395	administrative_region:france_gironde	Gironde	beurre	butter	kg	339			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	395	administrative_region:france_gironde	Gironde	vin		litre	39			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	395	administrative_region:france_gironde	Gironde	charbon	coal	quintal	445			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	408	administrative_region:france_isere	Isère	pain	bread	kg	31			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	408	administrative_region:france_isere	Isère	viande fraîche	meat	kg	180			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	408	administrative_region:france_isere	Isère	lard		kg	178			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	408	administrative_region:france_isere	Isère	beurre	butter	kg	209			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	408	administrative_region:france_isere	Isère	vin		litre	45			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	408	administrative_region:france_isere	Isère	charbon	coal	quintal	346			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	412	administrative_region:france_loire	Loire	pain	bread	kg	27			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	412	administrative_region:france_loire	Loire	viande fraîche	meat	kg	149			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	412	administrative_region:france_loire	Loire	lard		kg	140			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	412	administrative_region:france_loire	Loire	vin		litre	32			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	420	administrative_region:france_marne	Marne	pain	bread	kg	26			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	420	administrative_region:france_marne	Marne	viande fraîche	meat	kg	183			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	420	administrative_region:france_marne	Marne	lard		kg	147			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	420	administrative_region:france_marne	Marne	beurre	butter	kg	338			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	420	administrative_region:france_marne	Marne	pommes de terre	potatoes	quintal	749			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	420	administrative_region:france_marne	Marne	vin		litre	49			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	420	administrative_region:france_marne	Marne	lait	milk	litre	25			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	420	administrative_region:france_marne	Marne	charbon	coal	quintal	380			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	pain	bread	kg	28			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	viande fraîche	meat	kg	175			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	lard		kg	186			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	beurre	butter	kg	275			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	pommes de terre	potatoes	quintal	685			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	vin		litre	49			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	charbon	coal	quintal	375			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	426	administrative_region:france_nord	Nord	pain	bread	kg	26			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	426	administrative_region:france_nord	Nord	viande fraîche	meat	kg	167			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	426	administrative_region:france_nord	Nord	lard		kg	190			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	426	administrative_region:france_nord	Nord	beurre	butter	kg	302			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	426	administrative_region:france_nord	Nord	pommes de terre	potatoes	quintal	900			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	426	administrative_region:france_nord	Nord	vin		litre	60			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	426	administrative_region:france_nord	Nord	charbon	coal	quintal	284			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	432	administrative_region:france_rhone	Rhône	pain	bread	kg	30			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	432	administrative_region:france_rhone	Rhône	viande fraîche	meat	kg	145			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	432	administrative_region:france_rhone	Rhône	lard		kg	167			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	432	administrative_region:france_rhone	Rhône	beurre	butter	kg	242			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	432	administrative_region:france_rhone	Rhône	pommes de terre	potatoes	quintal	980			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	432	administrative_region:france_rhone	Rhône	vin		litre	43			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	432	administrative_region:france_rhone	Rhône	charbon	coal	quintal	334			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	433	administrative_region:france_saone_et_loire	Saône-et-Loire	pain	bread	kg	26			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	433	administrative_region:france_saone_et_loire	Saône-et-Loire	viande fraîche	meat	kg	145			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	433	administrative_region:france_saone_et_loire	Saône-et-Loire	lard		kg	144			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	433	administrative_region:france_saone_et_loire	Saône-et-Loire	vin		litre	44			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	433	administrative_region:france_saone_et_loire	Saône-et-Loire	charbon	coal	quintal	292			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	436	administrative_region:france_seine	Seine	pain	bread	kg	30			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	436	administrative_region:france_seine	Seine	viande fraîche	meat	kg	169			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	436	administrative_region:france_seine	Seine	lard		kg	207			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	436	administrative_region:france_seine	Seine	beurre	butter	kg	311			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	436	administrative_region:france_seine	Seine	pommes de terre	potatoes	quintal	992			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	436	administrative_region:france_seine	Seine	vin		litre	53			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	436	administrative_region:france_seine	Seine	lait	milk	litre	27			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3	436	administrative_region:france_seine	Seine	charbon	coal	quintal	426			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3			Ensemble du territoire	pain	bread	kg	26	16168599	519	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3			Ensemble du territoire	viande fraîche	meat	kg	165	413986	519	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3			Ensemble du territoire	lard		kg	167	172826	519	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3			Ensemble du territoire	beurre	butter	kg	294	117873	519	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3			Ensemble du territoire	pommes de terre	potatoes	quintal	729	6676	519	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3			Ensemble du territoire	vin		litre	45	3579814	519	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3			Ensemble du territoire	lait	milk	litre	25	121283	519	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	3			Ensemble du territoire	charbon	coal	quintal	344	51064	519	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	4	2	administrative_region:france_aisne	Aisne	pain	bread	kg	25			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	2	administrative_region:france_aisne	Aisne	viande fraîche	meat	kg	185			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	2	administrative_region:france_aisne	Aisne	lard		kg	160			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	2	administrative_region:france_aisne	Aisne	beurre	butter	kg	320			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	2	administrative_region:france_aisne	Aisne	pommes de terre	potatoes	quintal	816			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	2	administrative_region:france_aisne	Aisne	vin		litre	61			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	2	administrative_region:france_aisne	Aisne	lait	milk	litre	20			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	2	administrative_region:france_aisne	Aisne	charbon	coal	quintal	373			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	3	administrative_region:france_allier	Allier	pain	bread	kg	26			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	3	administrative_region:france_allier	Allier	viande fraîche	meat	kg	150			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	3	administrative_region:france_allier	Allier	lard		kg	209			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	3	administrative_region:france_allier	Allier	vin		litre	37			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	3	administrative_region:france_allier	Allier	charbon	coal	quintal	324			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	6	administrative_region:france_ardennes	Ardennes	pain	bread	kg	26			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	6	administrative_region:france_ardennes	Ardennes	viande fraîche	meat	kg	180			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	6	administrative_region:france_ardennes	Ardennes	lard		kg	153			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	6	administrative_region:france_ardennes	Ardennes	beurre	butter	kg	300			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	6	administrative_region:france_ardennes	Ardennes	pommes de terre	potatoes	quintal	695			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	6	administrative_region:france_ardennes	Ardennes	vin		litre	51			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	6	administrative_region:france_ardennes	Ardennes	charbon	coal	quintal	334			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	pain	bread	kg	31			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	lard		kg	200			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	pommes de terre	potatoes	quintal	625			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	vin		litre	39			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	375	administrative_region:france_bouches_du_rhone	Bouches-du-Rhône	charbon	coal	quintal	233			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	379	administrative_region:france_charente_inferieure	Charente-Inférieure	pain	bread	kg	23			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	388	administrative_region:france_doubs	Doubs	pain	bread	kg	26			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	388	administrative_region:france_doubs	Doubs	viande fraîche	meat	kg	153			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	388	administrative_region:france_doubs	Doubs	lard		kg	210			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	388	administrative_region:france_doubs	Doubs	beurre	butter	kg	273			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	388	administrative_region:france_doubs	Doubs	pommes de terre	potatoes	quintal	523			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	388	administrative_region:france_doubs	Doubs	vin		litre	36			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	395	administrative_region:france_gironde	Gironde	pain	bread	kg	24			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	395	administrative_region:france_gironde	Gironde	lard		kg	139			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	395	administrative_region:france_gironde	Gironde	beurre	butter	kg	342			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	395	administrative_region:france_gironde	Gironde	pommes de terre	potatoes	quintal	935			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	395	administrative_region:france_gironde	Gironde	vin		litre	33			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	395	administrative_region:france_gironde	Gironde	charbon	coal	quintal	249			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	408	administrative_region:france_isere	Isère	pain	bread	kg	30			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	408	administrative_region:france_isere	Isère	viande fraîche	meat	kg	180			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	408	administrative_region:france_isere	Isère	lard		kg	154			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	408	administrative_region:france_isere	Isère	beurre	butter	kg	220			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	408	administrative_region:france_isere	Isère	pommes de terre	potatoes	quintal	600			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	408	administrative_region:france_isere	Isère	vin		litre	44			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	408	administrative_region:france_isere	Isère	charbon	coal	quintal	328			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	412	administrative_region:france_loire	Loire	pain	bread	kg	28			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	412	administrative_region:france_loire	Loire	viande fraîche	meat	kg	149			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	412	administrative_region:france_loire	Loire	lard		kg	140			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	412	administrative_region:france_loire	Loire	vin		litre	33			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	pain	bread	kg	29			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	lard		kg	229			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	beurre	butter	kg	280			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	422	administrative_region:france_meurthe_et_moselle	Meurthe-et-Moselle	vin		litre	52			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	426	administrative_region:france_nord	Nord	pain	bread	kg	32			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	426	administrative_region:france_nord	Nord	viande fraîche	meat	kg	153			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	426	administrative_region:france_nord	Nord	charbon	coal	quintal	240			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	429	administrative_region:france_pas_de_calais	Pas-de-Calais	pain	bread	kg	28			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	429	administrative_region:france_pas_de_calais	Pas-de-Calais	viande fraîche	meat	kg	197			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	429	administrative_region:france_pas_de_calais	Pas-de-Calais	lard		kg	198			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	429	administrative_region:france_pas_de_calais	Pas-de-Calais	beurre	butter	kg	312			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	432	administrative_region:france_rhone	Rhône	pain	bread	kg	29			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	432	administrative_region:france_rhone	Rhône	viande fraîche	meat	kg	157			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	432	administrative_region:france_rhone	Rhône	lard		kg	174			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	432	administrative_region:france_rhone	Rhône	beurre	butter	kg	256			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	432	administrative_region:france_rhone	Rhône	pommes de terre	potatoes	quintal	909			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	432	administrative_region:france_rhone	Rhône	vin		litre	34			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	432	administrative_region:france_rhone	Rhône	charbon	coal	quintal	362			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	433	administrative_region:france_saone_et_loire	Saône-et-Loire	pain	bread	kg	24			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	433	administrative_region:france_saone_et_loire	Saône-et-Loire	lard		kg	149			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	433	administrative_region:france_saone_et_loire	Saône-et-Loire	vin		litre	47			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	433	administrative_region:france_saone_et_loire	Saône-et-Loire	charbon	coal	quintal	304			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	436	administrative_region:france_seine	Seine	pain	bread	kg	30			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	436	administrative_region:france_seine	Seine	viande fraîche	meat	kg	160			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	436	administrative_region:france_seine	Seine	lard		kg	185			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	436	administrative_region:france_seine	Seine	beurre	butter	kg	228			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	436	administrative_region:france_seine	Seine	pommes de terre	potatoes	quintal	903			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	436	administrative_region:france_seine	Seine	vin		litre	52			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	436	administrative_region:france_seine	Seine	lait	milk	litre	30			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4	436	administrative_region:france_seine	Seine	charbon	coal	quintal	500			314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4			Ensemble du territoire	pain	bread	kg	25	14321387	503	314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4			Ensemble du territoire	viande fraîche	meat	kg	159	264926	503	314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4			Ensemble du territoire	lard		kg	168	89748	503	314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4			Ensemble du territoire	beurre	butter	kg	278	52309	503	314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4			Ensemble du territoire	pommes de terre	potatoes	quintal	713	4046	503	314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4			Ensemble du territoire	vin		litre	40	2668629	503	314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4			Ensemble du territoire	lait	milk	litre	26	54806	503	314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up
+country_fra	1899	4			Ensemble du territoire	charbon	coal	quintal	349	108545	503	314	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n351/mode/1up

@@ -1,0 +1,13 @@
+task_id	year	waterways	movement_on_route	descent_tonne_km	ascent_tonne_km	both_tonne_km	source
+country_fra	1899	rivers	within	46836796	29115388	75952184	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	rivers	outgoing	119298474	286296421	405594895	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	rivers	incoming	171325117	107030530	278355647	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	rivers	transit	642661402	512940802	1155602204	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	canals	within	61542627	59245317	120787944	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	canals	outgoing	258780566	254293513	513074079	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	canals	incoming	213235793	219269065	432504858	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	canals	transit	901766945	605416925	1507183870	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	combined	within	108379423	88360705	196740128	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	combined	outgoing	378079040	540589934	918668974	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	combined	incoming	384560910	326299595	710860505	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
+country_fra	1899	combined	transit	1544428347	1118357727	2662786074	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n269/mode/1up
