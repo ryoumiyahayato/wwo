@@ -1,0 +1,9 @@
+task_id	site_key	original_name	event_year	event	gallons	measure_kind	surface_acres_approx	source
+gap:hong_kong	pokfulam	Pokfolum	1866/1869	construction	68000000	reported		https://archive.org/details/directorychina1900/page/302/mode/1up
+gap:hong_kong	tai_tam	Tytam	1883/1888	construction				https://archive.org/details/directorychina1900/page/302/mode/1up
+gap:hong_kong	tai_tam	Tytam	1896	extension_as_dated_by_directory	390000000	approximate_level	29	https://archive.org/details/directorychina1900/page/302/mode/1up
+gap:hong_kong	tai_tam	Tytam	1897	dam_raised	94670000	increment		https://archive.org/details/hist-stat-abstract-hk-1922/page/n41/mode/1up
+gap:hong_kong	city	City Waterworks	1897	combined_capacity	477400000	official_level		https://archive.org/details/hist-stat-abstract-hk-1922/page/n41/mode/1up
+gap:hong_kong	wong_nai_chung	Wong-nai Chung	1899	completion	27000000	directory_level		https://archive.org/details/directorychina1900/page/302/mode/1up
+gap:hong_kong	wong_nai_chung	Wong Nei Cheong	1899	completion	33994000	official_level		https://archive.org/details/hist-stat-abstract-hk-1922/page/n42/mode/1up
+gap:hong_kong	city	City Waterworks	1899	combined_capacity	511394000	official_level		https://archive.org/details/hist-stat-abstract-hk-1922/page/n42/mode/1up

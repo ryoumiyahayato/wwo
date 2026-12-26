@@ -1,0 +1,13 @@
+task_id	organization_id	trading_name	local_general_manager_id	role	period	source
+gap:hong_kong	organization:hk_china_sugar	China Sugar Refining Company, Limited	organization:hk_jardine_matheson	general_agent	1900 directory	https://archive.org/details/directorychina1900/page/316/mode/1up
+gap:hong_kong	organization:hk_taikoo_sugar	Taikoo Sugar Refining Company, Limited	organization:hk_butterfield_swire	general_agent	1900 directory	https://archive.org/details/directorychina1900/page/355/mode/1up
+gap:hong_kong	organization:hk_whampoa_dock	Hongkong and Whampoa Dock Company, Limited			1900 directory	https://archive.org/details/directorychina1900/page/333/mode/1up
+gap:hong_kong	organization:hk_green_island_cement	Green Island Cement Company, Limited	organization:hk_shewan_tomes	general_manager	1900 directory	https://archive.org/details/directorychina1900/page/329/mode/1up
+gap:hong_kong	organization:hk_cotton_spinning	Hongkong Cotton Spinning, Weaving and Dyeing Company, Limited	organization:hk_jardine_matheson	general_manager	1900 directory	https://archive.org/details/directorychina1900/page/331/mode/1up
+gap:hong_kong	organization:hk_rope_mfg	Hongkong Rope Manufacturing Company, Limited	organization:hk_shewan_tomes	general_manager	1900 directory	https://archive.org/details/directorychina1900/page/332/mode/1up
+gap:hong_kong	organization:hk_china_gas	Hongkong and China Gas Co., Limited	organization:hk_jardine_matheson	local_agent	1900 directory	https://archive.org/details/directorychina1900/page/330/mode/1up
+gap:hong_kong	organization:hk_electric	Hongkong Electric Company, Limited			1900 directory	https://archive.org/details/directorychina1900/page/323/mode/1up
+gap:hong_kong	organization:hk_dairy_farm	Dairy Farm Company, Limited			1900 directory	https://archive.org/details/directorychina1900/page/320/mode/1up
+gap:hong_kong	organization:hk_jardine_matheson	Jardine, Matheson & Co.			1900 directory	https://archive.org/details/directorychina1900/page/335/mode/1up
+gap:hong_kong	organization:hk_butterfield_swire	Butterfield & Swire			1900 directory	https://archive.org/details/directorychina1900/page/314/mode/1up
+gap:hong_kong	organization:hk_shewan_tomes	Shewan, Tomes & Co.			1900 directory	https://archive.org/details/directorychina1900/page/353/mode/1up

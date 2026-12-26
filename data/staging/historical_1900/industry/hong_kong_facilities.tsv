@@ -1,0 +1,28 @@
+task_id	site_id	locality	activity	organization_id	period	source
+gap:hong_kong	hk_east_point_sugar	East Point	sugar_refinery	organization:hk_china_sugar	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_bowrington_sugar	Bowrington	sugar_refinery	organization:hk_china_sugar	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_china_sugar_distillery	Hong Kong	rum_distillery	organization:hk_china_sugar	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_quarry_bay_sugar	Quarry Bay	sugar_refinery	organization:hk_taikoo_sugar	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_bowrington_ice	Bowrington	ice_factory		1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_belcher_rope	Belcher’s Bay	rope_factory	organization:hk_rope_mfg	1900 directory	https://archive.org/details/directorychina1900/page/332/mode/1up
+gap:hong_kong	hk_bowrington_sawmills	Bowrington	steam_sawmills		1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_kowloon_glass	Kowloon	glass_manufacture		1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_kowloon_match	Kowloon	match_manufacture		1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_kennedy_feathers	Kennedytown	feather_cleaning_and_packing		1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_shaukiwan_soap	Shaukiwan	soap_factory		1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_deep_water_clay	Deep Water Bay	clay_bricks_and_earthenware_pipes		1900 directory	https://archive.org/details/directorychina1900/page/302/mode/1up
+gap:hong_kong	hk_deep_water_works	Deep Water Bay	works_of_cement_company	organization:hk_green_island_cement	1900 directory	https://archive.org/details/directorychina1900/page/329/mode/1up
+gap:hong_kong	hk_hok_un_cement	Hok Un, Kowloon	cement_manufacture	organization:hk_green_island_cement	1900 directory	https://archive.org/details/directorychina1900/page/329/mode/1up
+gap:macau	hk_macau_green_island	Green Island, Macao	works_listed	organization:hk_green_island_cement	1900 directory	https://archive.org/details/directorychina1900/page/329/mode/1up
+gap:hong_kong	hk_aberdeen_paper	Aberdeen	paper_mill		1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_west_point_gas	West Point	gas_works	organization:hk_china_gas	1900 directory	https://archive.org/details/directorychina1900/page/330/mode/1up
+gap:hong_kong	hk_kowloon_gas	Kowloon	gas_works	organization:hk_china_gas	1900 directory	https://archive.org/details/directorychina1900/page/330/mode/1up
+gap:hong_kong	hk_wanchai_power	Wanchai	electric_works	organization:hk_electric	1900 directory	https://archive.org/details/directorychina1900/page/323/mode/1up
+gap:hong_kong	hk_so_kunpo_mill	So Kunpo	cotton_spinning_weaving_dyeing	organization:hk_cotton_spinning	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_hung_ham_docks	Hung-ham, Kowloon	docks_and_slips	organization:hk_whampoa_dock	1900 directory	https://archive.org/details/directorychina1900/page/307/mode/1up
+gap:hong_kong	hk_tai_kok_tsui_dock	Tai Kok Tsui	dock	organization:hk_whampoa_dock	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_aberdeen_docks	Aberdeen	docks	organization:hk_whampoa_dock	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_naval_yard	Hong Kong Island	naval_machine_and_fitting_shops		1900 directory	https://archive.org/details/directorychina1900/page/306/mode/1up
+gap:hong_kong	hk_pokfulam_dairy	Pokfulum	dairy_farm	organization:hk_dairy_farm	1900 directory	https://archive.org/details/directorychina1900/page/320/mode/1up
+gap:hong_kong	hk_yau_ma_ti_ginger	Yau-ma Ti	preserved_ginger_factory		1900 directory	https://archive.org/details/directorychina1900/page/307/mode/1up
+gap:hong_kong	hk_tsim_tsa_tsui_briquettes	Tsim-tsa Tsui	briquette_factory		1900 directory	https://archive.org/details/directorychina1900/page/307/mode/1up

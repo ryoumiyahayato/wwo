@@ -1,0 +1,15 @@
+task_id	station	date	period_type	mean_pressure_hPa	daily_max_C	mean_C	daily_min_C	rain_mm	source
+gap:hong_kong	Hong Kong Observatory	1899-01	monthly_means_and_total_rain	1020.3	18.1	15.0	12.3	4.6	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1899&m=1
+gap:hong_kong	Hong Kong Observatory	1899-02	monthly_means_and_total_rain	1017.5	18.1	15.3	13.0	55.9	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1899&m=2
+gap:hong_kong	Hong Kong Observatory	1899-03	monthly_means_and_total_rain	1016.9	21.2	18.3	16.1	8.0	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1899&m=3
+gap:hong_kong	Hong Kong Observatory	1899-04	monthly_means_and_total_rain	1012.8	23.4	21.0	19.4	79.7	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1899&m=4
+gap:hong_kong	Hong Kong Observatory	1899-05	monthly_means_and_total_rain	1009.2	28.0	25.3	23.4	181.8	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1899&m=5
+gap:hong_kong	Hong Kong Observatory	1899-06	monthly_means_and_total_rain	1007.3	28.7	26.5	24.5	482.3	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1899&m=6
+gap:hong_kong	Hong Kong Observatory	1899-07	monthly_means_and_total_rain	1002.3	31.0	28.3	26.2	257.6	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1899&m=7
+gap:hong_kong	Hong Kong Observatory	1899-08	monthly_means_and_total_rain	1004.1	29.7	27.2	25.2	507.4	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1899&m=8
+gap:hong_kong	Hong Kong Observatory	1899-09	monthly_means_and_total_rain	1010.3	29.4	26.8	24.8	160.2	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1899&m=9
+gap:hong_kong	Hong Kong Observatory	1899-10	monthly_means_and_total_rain	1015.9	26.4	23.8	21.9	22.5	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1899&m=10
+gap:hong_kong	Hong Kong Observatory	1899-11	monthly_means_and_total_rain	1017.7	23.0	19.9	17.3	41.7	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1899&m=11
+gap:hong_kong	Hong Kong Observatory	1899-12-31	daily	1014.8	22.1	18.5	15.8	0.0	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1899&m=12
+gap:hong_kong	Hong Kong Observatory	1899-12	monthly_means_and_total_rain	1017.5	21.8	19.0	16.9	45.5	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1899&m=12
+gap:hong_kong	Hong Kong Observatory	1900-01-01	daily	1019.1	15.8	12.4	9.7	0.0	https://www.hko.gov.hk/en/cis/dailyExtract.htm?y=1900&m=1

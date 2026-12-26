@@ -1,0 +1,18 @@
+task_id	date	category	scope	observation	value	unit	source
+gap:hong_kong	1895-02-02	silver_dollar	Mexico	currency_recognised	1	dollar	https://archive.org/details/ldpd_11897910_001/page/180/mode/1up
+gap:hong_kong	1895-02-02	dollar	British	currency_recognised	1	dollar	https://archive.org/details/ldpd_11897910_001/page/180/mode/1up
+gap:hong_kong	1895-02-02	copper_cent	England	denomination	0.01	dollar	https://archive.org/details/ldpd_11897910_001/page/180/mode/1up
+gap:hong_kong	1895-02-02	copper_mil	England	denomination	0.001	dollar	https://archive.org/details/ldpd_11897910_001/page/180/mode/1up
+gap:hong_kong	1866/1868	Hong Kong Mint	dollar	pieces_issued	2108054	coin	https://archive.org/details/ldpd_11897910_001/page/180/mode/1up
+gap:hong_kong	1866/1868	Hong Kong Mint	half dollar	pieces_issued	58587	coin	https://archive.org/details/ldpd_11897910_001/page/180/mode/1up
+gap:hong_kong	1866/1868	Hong Kong Mint	20, 10 and 5 cents	nominal_issued	402671	dollar	https://archive.org/details/ldpd_11897910_001/page/180/mode/1up
+gap:hong_kong	through 1898-12-31	subsidiary coins	received from England	nominal_put_in_circulation_cumulative	21778125	dollar	https://archive.org/details/ldpd_11897910_001/page/180/mode/1up
+gap:hong_kong	1901 list	subsidiary coins	received from England	estimated_retained_upper_share	10	percent	https://archive.org/details/ldpd_11897910_001/page/180/mode/1up
+gap:hong_kong	1898-12-31	banknotes	six principal banks	circulation_as_reported	10121597	dollar	https://archive.org/details/ldpd_11897910_001/page/180/mode/1up
+gap:hong_kong	1898	government	colony	annual_revenue	2918159	dollar	https://archive.org/details/ldpd_11897910_001/page/181/mode/1up
+gap:hong_kong	1898	government	colony	annual_expenditure	2841805	dollar	https://archive.org/details/ldpd_11897910_001/page/181/mode/1up
+gap:hong_kong	1898-12-31	exchange	sterling	quotation	23.5625	pence_per_dollar	https://archive.org/details/hist-stat-abstract-hk-1922/page/n42/mode/1up
+gap:hong_kong	1899	exchange	sterling	annual_mean	23.5	pence_per_dollar	https://archive.org/details/hist-stat-abstract-hk-1922/page/n42/mode/1up
+gap:hong_kong	1899-12-27	exchange	sterling	quotation	23.4375	pence_per_dollar	https://archive.org/details/hist-stat-abstract-hk-1922/page/n42/mode/1up
+gap:hong_kong	1900 directory	trade	free port	approx_annual_trade_value	50000000	pound_sterling	https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	1898	Tai Kok Tsui Market	public works	stall_count	32	stall	https://archive.org/details/hist-stat-abstract-hk-1922/page/n42/mode/1up

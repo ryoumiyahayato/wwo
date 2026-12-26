@@ -1,0 +1,26 @@
+task_id	mode	start_node	start_name	end_node	end_name	route_or_service	date_or_reference	value	unit	source
+gap:hong_kong	ferry		Victoria		Tsim-tsa Tsui		1900 directory			https://archive.org/details/directorychina1900/page/307/mode/1up
+gap:hong_kong	ferry		Victoria		Yau-ma Ti		1900 directory			https://archive.org/details/directorychina1900/page/307/mode/1up
+gap:hong_kong	ferry		Victoria		Hung-ham		1900 directory			https://archive.org/details/directorychina1900/page/307/mode/1up
+gap:hong_kong	carriage_road		Victoria		Aberdeen		1900 directory			https://archive.org/details/directorychina1900/page/306/mode/1up
+gap:hong_kong	carriage_road		Victoria		Shau-ki Wan		1900 directory			https://archive.org/details/directorychina1900/page/306/mode/1up
+gap:hong_kong	cable_tramway		St John’s Cathedral vicinity		Victoria Gap	Kennedy Road / Bowen Road / Plantation Road	1888-05-30 opened			https://archive.org/details/directorychina1900/page/306/mode/1up
+gap:hong_kong	signal		Gap Rock lighthouse	hk_hong_kong	Hong Kong	cable and arrival signals to Post Office	1892-04-01 first light			https://archive.org/details/directorychina1900/page/302/mode/1up
+gap:hong_kong	steamer	hk_hong_kong	Hong Kong		Macao		1900 directory	1	day_between_services	https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	steamer	hk_hong_kong	Hong Kong		Canton		1900 directory	1	day_between_services	https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	steamer	hk_hong_kong	Hong Kong		Wuchow	West River	1900 directory	3	services_per_week	https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	steamer	hk_hong_kong	Hong Kong	ph_manila	Manila		1900 directory			https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	steamer	hk_hong_kong	Hong Kong		Saigon		1900 directory			https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	steamer	hk_hong_kong	Hong Kong		Haiphong		1900 directory			https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	steamer	hk_hong_kong	Hong Kong		Tourane		1900 directory			https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	steamer	hk_hong_kong	Hong Kong		Bangkok		1900 directory			https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	steamer	hk_hong_kong	Hong Kong		Hoihow		1900 directory			https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	steamer	hk_hong_kong	Hong Kong	cn_shanghai	Shanghai	coastal service	1900 directory			https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	mail	hk_hong_kong	Hong Kong		Europe	P&O / Messageries Maritimes	1900 directory	7	days_between_services	https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	mail	hk_hong_kong	Hong Kong		Bremen	Norddeutscher Lloyd	1900 directory	14	days_between_services	https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	mail	hk_hong_kong	Hong Kong		San Francisco	Pacific Mail via Yokohama	1901 list	14	days_between_services	https://archive.org/details/ldpd_11897910_001/page/181/mode/1up
+gap:hong_kong	mail	hk_hong_kong	Hong Kong		Europe	Vancouver / Canadian Pacific Railway	1901 list	21	days_between_services	https://archive.org/details/ldpd_11897910_001/page/181/mode/1up
+gap:hong_kong	mail		England	hk_hong_kong	Hong Kong		1901 list	31	approx_days_in_transit	https://archive.org/details/ldpd_11897910_001/page/181/mode/1up
+gap:hong_kong	telegraph_cable	hk_hong_kong	Hong Kong	cn_shanghai	Shanghai	connection onward to Japan and Russia	1901 list			https://archive.org/details/ldpd_11897910_001/page/180/mode/1up
+gap:hong_kong	telegraph_cable	hk_hong_kong	Hong Kong	sg_singapore	Singapore	via Saigon	1901 list			https://archive.org/details/ldpd_11897910_001/page/180/mode/1up
+gap:hong_kong	telegraph_cable	hk_hong_kong	Hong Kong	sg_singapore	Singapore	via Hue	1901 list			https://archive.org/details/ldpd_11897910_001/page/180/mode/1up
