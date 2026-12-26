@@ -1052,3 +1052,12 @@ german_empire	人物	部分有据	正在进行	矿业教育团体、釜石和八
 german_empire	科技	部分有据	正在进行	矿业教育团体、釜石和八幡制铁所建设、德国供应方	{organizations,characters,technology,milestones}/japan_iron_mining.json	
 taiwan_under_japan	组织	部分有据	正在进行	金瓜石、瑞芳矿业	{organizations,technology,milestones}/japan_iron_mining.json	本地人物待查
 taiwan_under_japan	科技	部分有据	正在进行	金瓜石、瑞芳矿业	{organizations,technology,milestones}/japan_iron_mining.json	本地人物待查
+gap:monaco	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#gap:monaco + geography/administrative_seats.tsv#gap:monaco + geography/flags.tsv#gap:monaco	关税另订实施条件，不将1918年保护条约倒推
+gap:liechtenstein	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#gap:liechtenstein + geography/administrative_seats.tsv#gap:liechtenstein + geography/flags.tsv#gap:liechtenstein	与奥地利的关税及司法联系不等于行政并入
+gap:san_marino	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#gap:san_marino + geography/administrative_seats.tsv#gap:san_marino + geography/flags.tsv#gap:san_marino	1906年选制尚未实行。意大利条约权限另核
+gap:andorra	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#gap:andorra + geography/administrative_seats.tsv#gap:andorra + geography/flags.tsv#gap:andorra	乌赫尔主教不等于西班牙政府，不能按1993年宪法填列
+gap:crete	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#gap:crete + geography/administrative_seats.tsv#gap:crete + geography/flags.tsv#gap:crete	以宪法正式生效日为准。年鉴另列二月会议日期，未作并入希腊处理
+gap:samos	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#gap:samos + geography/administrative_seats.tsv#gap:samos + geography/flags.tsv#gap:samos	敕令和1852年规章列年贡40万皮阿斯特，年鉴列30万，未采年贡数
+grand_duchy_of_luxembourg	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#grand_duchy_of_luxembourg + geography/administrative_seats.tsv#grand_duchy_of_luxembourg + geography/flags.tsv#grand_duchy_of_luxembourg	原始条约的荷兰国王兼任用语不能直接描述1900年
+principality_of_bulgaria	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#principality_of_bulgaria + geography/administrative_seats.tsv#principality_of_bulgaria + geography/flags.tsv#principality_of_bulgaria	正式独立国类别用于加载政府，不能直接撤下。未倒推1908年独立
+gap:eastern_rumelia	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:eastern_rumelia + geography/administrative_seats.tsv#gap:eastern_rumelia	1886年界限调整另核，不作为独立国家再次汇总

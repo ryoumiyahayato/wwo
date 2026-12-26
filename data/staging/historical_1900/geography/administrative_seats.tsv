@@ -1,0 +1,12 @@
+task_id	基准日	地名	中文地名	驻地及职能	已有地点键	史料URL	章页及定位	口径与未决
+gap:monaco	1900-01-01	Monaco	摩纳哥	亲王宫、政务中心及港口		https://legimonaco.mc/tnc/ordonnance/1881/04-04-L000701@1881.04.05/ | https://archive.org/details/almanachdegotha00unse_81 | https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Monaco	1881年令第4条 | 第970–971页 | Monaco 首段	城、全境、蒙特卡洛分开
+gap:liechtenstein	1900-01-01	Vaduz	瓦杜兹	首都及亲王驻地行政代表办公地		https://archive.org/details/almanachdegotha00unse_81	第959页 Liechtenstein	
+gap:liechtenstein	1900-01-01	Wien	维也纳	亲王事务机关和上诉机构所在地		https://archive.org/details/almanachdegotha00unse_81	第959页 Chancellerie princière	位于奥匈帝国境内，不能替代瓦杜兹
+gap:san_marino	1900-01-01	San Marino	圣马力诺	市内皮亚内洛广场有政府宫，山脚博尔戈为商业聚落		https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/San_Marino | https://archive.org/details/almanachdegotha00unse_81	第24卷第153页，1894年政府宫 | 第1071页	市和共和国分属不同统计范围
+gap:crete	1900-01-01	La Canée	哈尼亚	政府驻地、上诉法院、海关和领事驻地		https://archive.org/details/almanachdegotha00unse_81 | https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Canea	第1144页 | Canea 首段	当时英文 Canea 或 Khania
+gap:crete	1900-01-01	Candie	坎地亚	省治、东正教都主教及海关驻地		https://archive.org/details/almanachdegotha00unse_81 | https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Canea	第1143–1144页 | Canea	伊拉克利翁的旧称，区别于哈尼亚
+gap:samos	1900-01-01	Vathy	瓦锡	政府驻地、港口、四区之一		https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Samos | https://archive.org/details/almanachdegotha00unse_81	Samos 政府及港口段 | 第1145页四区参议	据后出辞书，具体迁治日未核
+grand_duchy_of_luxembourg	1900-01-01	Luxembourg	卢森堡	宪定首都和政府所在地		https://mjp.univ-perp.fr/constit/lu1868.htm	第109条	政府因重大事由可暂迁
+gap:andorra	1900-01-01	Andorra la Vella	安道尔城	总委员会所在地，山谷之家自1702年担任议事场所		https://www.casadelavall.ad/ca/una-casa-amb-historia | https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Andorra	Una casa amb història 首段 | Andorra 六教区段	六教区内的首府，不另加全境人口
+principality_of_bulgaria	1900-01-01	Sofia	索非亚	亲王宫及外交使团所在地		https://archive.org/details/almanachdegotha00unse_81	第1137、1139页	Sophia 为年鉴另一转写
+gap:eastern_rumelia	1900-01-01	Philippopolis	普罗夫迪夫	东鲁梅利亚旧省会，开局保加利亚地方行政及教会中心		https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Philippopolis | https://archive.org/details/almanachdegotha00unse_81	Philippopolis 首段 | 第1138–1139页	保加利亚语 Plovdiv，同一城市
