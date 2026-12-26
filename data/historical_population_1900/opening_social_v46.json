@@ -27110,6 +27110,26 @@
             "个人服务与未明确职业": 352
           },
           "unknown": 115858
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ag",
+          "observed_scope": "All residents of the canton or half-canton of Aargau on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 206498,
+          "observed_unknown": 293,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 113631,
+            "Catholic": 90605,
+            "Jewish": 985
+          },
+          "unknown": 292
         }
       }
     },
@@ -27161,6 +27181,25 @@
             "个人服务与未明确职业": 32
           },
           "unknown": 6712
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ai",
+          "observed_scope": "All residents of the canton or half-canton of Appenzell I.-Rh. on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 13499,
+          "observed_unknown": 1,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 830,
+            "Catholic": 12621
+          },
+          "unknown": 1
         }
       }
     },
@@ -27212,6 +27251,26 @@
             "个人服务与未明确职业": 54
           },
           "unknown": 28403
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ar",
+          "observed_scope": "All residents of the canton or half-canton of Appenzell A.-Rh. on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 55281,
+          "observed_unknown": 35,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 49717,
+            "Catholic": 5409,
+            "Jewish": 31
+          },
+          "unknown": 35
         }
       }
     },
@@ -27263,6 +27322,26 @@
             "个人服务与未明确职业": 2008
           },
           "unknown": 349336
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_be",
+          "observed_scope": "All residents of the canton or half-canton of Bern on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 589433,
+          "observed_unknown": 702,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 503242,
+            "Catholic": 79940,
+            "Jewish": 1533
+          },
+          "unknown": 697
         }
       }
     },
@@ -27314,6 +27393,26 @@
             "个人服务与未明确职业": 74
           },
           "unknown": 37149
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_bl",
+          "observed_scope": "All residents of the canton or half-canton of Baselland on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 68497,
+          "observed_unknown": 40,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 52378,
+            "Catholic": 15450,
+            "Jewish": 129
+          },
+          "unknown": 40
         }
       }
     },
@@ -27365,6 +27464,26 @@
             "个人服务与未明确职业": 869
           },
           "unknown": 62516
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_bs",
+          "observed_scope": "All residents of the canton or half-canton of Baselstadt on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 112227,
+          "observed_unknown": 166,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 71154,
+            "Catholic": 36131,
+            "Jewish": 1847
+          },
+          "unknown": 162
         }
       }
     },
@@ -27416,6 +27535,26 @@
             "个人服务与未明确职业": 382
           },
           "unknown": 73754
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_fr",
+          "observed_scope": "All residents of the canton or half-canton of Fribourg on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 127951,
+          "observed_unknown": 39,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 19204,
+            "Catholic": 107872,
+            "Jewish": 166
+          },
+          "unknown": 39
         }
       }
     },
@@ -27467,6 +27606,26 @@
             "个人服务与未明确职业": 2085
           },
           "unknown": 66005
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ge",
+          "observed_scope": "All residents of the canton or half-canton of Genève on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 132609,
+          "observed_unknown": 1928,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 61428,
+            "Catholic": 66116,
+            "Jewish": 1101
+          },
+          "unknown": 1898
         }
       }
     },
@@ -27518,6 +27677,26 @@
             "个人服务与未明确职业": 47
           },
           "unknown": 16105
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_gl",
+          "observed_scope": "All residents of the canton or half-canton of Glarus on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 32349,
+          "observed_unknown": 25,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 24488,
+            "Catholic": 7946,
+            "Jewish": 3
+          },
+          "unknown": 25
         }
       }
     },
@@ -27569,6 +27748,26 @@
             "个人服务与未明确职业": 526
           },
           "unknown": 54515
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_gr",
+          "observed_scope": "All residents of the canton or half-canton of Graubünden on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 104520,
+          "observed_unknown": 109,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 54765,
+            "Catholic": 48794,
+            "Jewish": 113
+          },
+          "unknown": 108
         }
       }
     },
@@ -27620,6 +27819,26 @@
             "个人服务与未明确职业": 480
           },
           "unknown": 84241
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_lu",
+          "observed_scope": "All residents of the canton or half-canton of Luzern on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 146519,
+          "observed_unknown": 95,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 12015,
+            "Catholic": 133242,
+            "Jewish": 317
+          },
+          "unknown": 94
         }
       }
     },
@@ -27671,6 +27890,26 @@
             "个人服务与未明确职业": 820
           },
           "unknown": 70219
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ne",
+          "observed_scope": "All residents of the canton or half-canton of Neuchâtel on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 126279,
+          "observed_unknown": 237,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 106117,
+            "Catholic": 17537,
+            "Jewish": 1009
+          },
+          "unknown": 234
         }
       }
     },
@@ -27722,6 +27961,25 @@
             "个人服务与未明确职业": 51
           },
           "unknown": 7694
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_nw",
+          "observed_scope": "All residents of the canton or half-canton of Nidwalden on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 13070,
+          "observed_unknown": 1,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 169,
+            "Catholic": 12859
+          },
+          "unknown": 1
         }
       }
     },
@@ -27773,6 +28031,25 @@
             "个人服务与未明确职业": 56
           },
           "unknown": 8643
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ow",
+          "observed_scope": "All residents of the canton or half-canton of Obwalden on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 15260,
+          "observed_unknown": 2,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 249,
+            "Catholic": 14993
+          },
+          "unknown": 2
         }
       }
     },
@@ -27824,6 +28101,26 @@
             "个人服务与未明确职业": 680
           },
           "unknown": 130020
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_sg",
+          "observed_scope": "All residents of the canton or half-canton of St. Gallen on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 250285,
+          "observed_unknown": 203,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 98447,
+            "Catholic": 149399,
+            "Jewish": 552
+          },
+          "unknown": 202
         }
       }
     },
@@ -27875,6 +28172,26 @@
             "个人服务与未明确职业": 127
           },
           "unknown": 23807
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_sh",
+          "observed_scope": "All residents of the canton or half-canton of Schaffhausen on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 41514,
+          "observed_unknown": 43,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 33813,
+            "Catholic": 7352,
+            "Jewish": 22
+          },
+          "unknown": 43
         }
       }
     },
@@ -27926,6 +28243,26 @@
             "个人服务与未明确职业": 171
           },
           "unknown": 57829
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_so",
+          "observed_scope": "All residents of the canton or half-canton of Solothurn on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 100762,
+          "observed_unknown": 130,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 30657,
+            "Catholic": 68665,
+            "Jewish": 157
+          },
+          "unknown": 129
         }
       }
     },
@@ -27977,6 +28314,26 @@
             "个人服务与未明确职业": 164
           },
           "unknown": 30353
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_sz",
+          "observed_scope": "All residents of the canton or half-canton of Schwyz on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 55385,
+          "observed_unknown": 3,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 1823,
+            "Catholic": 53163,
+            "Jewish": 9
+          },
+          "unknown": 3
         }
       }
     },
@@ -28028,6 +28385,26 @@
             "个人服务与未明确职业": 206
           },
           "unknown": 62001
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_tg",
+          "observed_scope": "All residents of the canton or half-canton of Thurgau on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 113221,
+          "observed_unknown": 74,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 76766,
+            "Catholic": 35618,
+            "Jewish": 112
+          },
+          "unknown": 74
         }
       }
     },
@@ -28079,6 +28456,26 @@
             "个人服务与未明确职业": 437
           },
           "unknown": 69113
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ti",
+          "observed_scope": "All residents of the canton or half-canton of Tessin on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 138638,
+          "observed_unknown": 583,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 2195,
+            "Catholic": 134940,
+            "Jewish": 18
+          },
+          "unknown": 579
         }
       }
     },
@@ -28130,6 +28527,26 @@
             "个人服务与未明确职业": 62
           },
           "unknown": 11332
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ur",
+          "observed_scope": "All residents of the canton or half-canton of Uri on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 19700,
+          "observed_unknown": 2,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 766,
+            "Catholic": 18744,
+            "Jewish": 1
+          },
+          "unknown": 2
         }
       }
     },
@@ -28181,6 +28598,26 @@
             "个人服务与未明确职业": 1672
           },
           "unknown": 156720
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_vd",
+          "observed_scope": "All residents of the canton or half-canton of Vaud on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 281379,
+          "observed_unknown": 512,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 240593,
+            "Catholic": 36642,
+            "Jewish": 1066
+          },
+          "unknown": 508
         }
       }
     },
@@ -28232,6 +28669,26 @@
             "个人服务与未明确职业": 238
           },
           "unknown": 63257
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_vs",
+          "observed_scope": "All residents of the canton or half-canton of Valais on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 114438,
+          "observed_unknown": 219,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 1597,
+            "Catholic": 111650,
+            "Jewish": 25
+          },
+          "unknown": 217
         }
       }
     },
@@ -28283,6 +28740,26 @@
             "个人服务与未明确职业": 28
           },
           "unknown": 13536
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_zg",
+          "observed_scope": "All residents of the canton or half-canton of Zug on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 25093,
+          "observed_unknown": 11,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 1690,
+            "Catholic": 23216,
+            "Jewish": 19
+          },
+          "unknown": 11
         }
       }
     },
@@ -28334,6 +28811,26 @@
             "个人服务与未明确职业": 572
           },
           "unknown": 294195
+        },
+        "religion": {
+          "classification_id": "swiss_1900_reported_confession",
+          "source_ids": [
+            "swiss_yearbook_1903_confession"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_zh",
+          "observed_scope": "All residents of the canton or half-canton of Zürich on 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1903, II.1, printed pp. 6–7, columns 4, 16–19.",
+          "observed_total": 431036,
+          "observed_unknown": 1905,
+          "method": "Apply the three named census categories and the undifferentiated remainder as shares of the resident population by integer largest remainders at the opening date.",
+          "definition": "Protestant and Catholic are broad published categories. Do not subdivide them. The last column combines other religions with unknown, and is left unassigned.",
+          "counts": {
+            "Protestant": 339713,
+            "Catholic": 79412,
+            "Jewish": 2884
+          },
+          "unknown": 1873
         }
       }
     },

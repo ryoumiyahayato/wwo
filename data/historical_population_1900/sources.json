@@ -4003,5 +4003,15 @@
     "rights": "Numerical facts from the public-domain district returns, scanned by Statistics Mauritius.",
     "observed_date": "1901-04-01",
     "collection": "mauritius_districts"
+  },
+  {
+    "id": "swiss_yearbook_1903_confession",
+    "title": "Statistisches Jahrbuch der Schweiz 1903 / Annuaire statistique suisse 1903, II.1",
+    "publisher": "Statistisches Bureau des eidg. Departements des Innern, Bern",
+    "url": "https://istmat.org/files/uploads/53022/statistisches_jahrbuch_der_schweiz_1903.pdf",
+    "locator": "Printed pp. 6–7, Swiss federal census, residence, households, origin, birthplace, religion and mother tongue. Column numbers refer to the table of cantons.",
+    "rights": "Published numerical facts from the public-domain federal yearbook.",
+    "observed_date": "1900-12-01",
+    "collection": "swiss"
   }
 ]

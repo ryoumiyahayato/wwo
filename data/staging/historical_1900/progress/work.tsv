@@ -1043,3 +1043,12 @@ gap:perak	交通	部分有据	正在进行	通信及铁路，正式里程修订�
 gap:selangor	交通	部分有据	正在进行	通信及铁路，正式里程修订仅柔佛和海峡殖民地	transport/{straits_postage,straits_communication,straits_links,malaya_rail_scope,perak_rail_accounts_1899,muar_operations}.tsv	
 gap:negeri_sembilan	交通	部分有据	正在进行	通信及铁路，正式里程修订仅柔佛和海峡殖民地	transport/{straits_postage,straits_communication,straits_links,malaya_rail_scope,perak_rail_accounts_1899,muar_operations}.tsv	
 gap:selangor	交通	部分有据	正在进行	马来联邦分邦铁路口径	transport/malaya_rail_scope.tsv	雪兰莪总里程缺
+swiss_confederation	人口	部分有据	正在进行	常住、在场、户数、国籍、出生地与 25 项正式宗教边际	population/swiss_residents_1900.tsv + data/historical_population_1900/opening_social_v46.json#ch_canton	其他与不详原表合并，按户类型的居住人口另查
+empire_of_japan	组织	部分有据	正在进行	矿业教育团体、釜石和八幡制铁所建设、德国供应方	{organizations,characters,technology,milestones}/japan_iron_mining.json	
+empire_of_japan	人物	部分有据	正在进行	矿业教育团体、釜石和八幡制铁所建设、德国供应方	{organizations,characters,technology,milestones}/japan_iron_mining.json	
+empire_of_japan	科技	部分有据	正在进行	矿业教育团体、釜石和八幡制铁所建设、德国供应方	{organizations,characters,technology,milestones}/japan_iron_mining.json	
+german_empire	组织	部分有据	正在进行	矿业教育团体、釜石和八幡制铁所建设、德国供应方	{organizations,characters,technology,milestones}/japan_iron_mining.json	
+german_empire	人物	部分有据	正在进行	矿业教育团体、釜石和八幡制铁所建设、德国供应方	{organizations,characters,technology,milestones}/japan_iron_mining.json	
+german_empire	科技	部分有据	正在进行	矿业教育团体、釜石和八幡制铁所建设、德国供应方	{organizations,characters,technology,milestones}/japan_iron_mining.json	
+taiwan_under_japan	组织	部分有据	正在进行	金瓜石、瑞芳矿业	{organizations,technology,milestones}/japan_iron_mining.json	本地人物待查
+taiwan_under_japan	科技	部分有据	正在进行	金瓜石、瑞芳矿业	{organizations,technology,milestones}/japan_iron_mining.json	本地人物待查
