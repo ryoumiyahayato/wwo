@@ -13,13 +13,13 @@ use wwo_map_lab::{
 
 pub(crate) const UNKNOWN: [u8; 4] = [102, 107, 111, 210];
 const LOW_HIGH: [[u8; 3]; 5] = [
-    [229, 218, 171], [171, 201, 163], [88, 167, 148], [51, 113, 135], [39, 60, 100],
+    [236, 222, 181], [183, 201, 139], [100, 171, 128], [55, 128, 111], [81, 66, 101],
 ];
 const PRESSURE: [[u8; 3]; 5] = [
     [118, 172, 137], [195, 199, 129], [228, 170, 85], [204, 97, 58], [131, 44, 54],
 ];
 const DIPLOMACY: [[u8; 3]; 5] = [
-    [160, 63, 58], [216, 141, 81], [222, 213, 170], [106, 167, 147], [47, 99, 133],
+    [160, 63, 58], [216, 141, 81], [222, 213, 170], [106, 167, 147], [52, 102, 88],
 ];
 const CLASSES: [[u8; 3]; 12] = [
     [71, 145, 150], [211, 143, 80], [128, 120, 172], [170, 182, 104],
@@ -46,6 +46,7 @@ pub(crate) struct Sheet {
     pub rows: Vec<Option<Reading>>,
     pub range: Option<String>,
     pub missing: usize,
+    pub unavailable: &'static str,
 }
 
 enum Measure {
@@ -78,6 +79,9 @@ fn sequence(topic: Topic) -> [[u8; 3]; 5] {
     use Topic::*;
     match topic {
         Relations => DIPLOMACY,
+        Soil | Forest | Fields | Pasture | Grass => [
+            [230, 202, 155], [209, 191, 115], [166, 179, 99], [93, 147, 92], [49, 100, 74]],
+        Elevation => [[143, 178, 131], [191, 187, 121], [201, 150, 91], [155, 101, 77], [235, 218, 206]],
         Shortage | Fatigue | Draft | Antiwar | Desert | Slope => PRESSURE,
         _ => LOW_HIGH,
     }
@@ -96,7 +100,7 @@ fn category_color(topic: Topic, label: &str, index: usize) -> [u8; 4] {
         (Treaties | WarStatus, "交战" | "War") | (Health, "卫生公告生效" | "Under notice")
         | (Occupied, "争夺中" | "Contested") => PRESSURE[4],
         (Occupied, "占领中" | "Occupied") => PRESSURE[2],
-        (Treaties | Embargo, "参照方" | "Reference") => [237, 202, 103],
+        (Relations | Treaties | Embargo, "参照方" | "Reference") => [243, 196, 81],
         _ => {
             // Vary value after each turn of the hue set. The picker also isolates
             // a named class so the player need not distinguish every polity by hue.
@@ -109,7 +113,15 @@ fn category_color(topic: Topic, label: &str, index: usize) -> [u8; 4] {
 }
 
 fn display(n: f64) -> String {
-    if n.fract() == 0. { format!("{n:.0}") }
+    if n.fract() == 0. {
+        let mut s = format!("{n:.0}");
+        let mut split = s.len();
+        while split > 3 + usize::from(n<0.) {
+            split -= 3;
+            s.insert(split, ',');
+        }
+        s
+    }
     else if n.abs() > 0. && n.abs() < 0.01 { format!("{n:.4}") }
     else { format!("{n:.2}") }
 }
@@ -127,17 +139,36 @@ impl Sheet {
             let unit = tr(unit, english);
             for (i, rgb) in sequence(topic).into_iter().enumerate() {
                 let label = match (i.checked_sub(1).and_then(|j| breaks.get(j)), breaks.get(i)) {
-                    (None, Some(hi)) => format!("< {hi}{unit}"),
-                    (Some(lo), Some(hi)) => format!("{lo} – <{hi}{unit}"),
-                    (Some(lo), None) => format!("≥ {lo}{unit}"),
+                    (None, Some(hi)) if *hi==1. && matches!(topic,Topic::Plants|Topic::Operating|Topic::Firms) => format!("0{unit}"),
+                    (None, Some(hi)) => format!("< {}{unit}",display(*hi)),
+                    (Some(lo), Some(hi)) if matches!(topic,Topic::Plants|Topic::Operating|Topic::Firms|Topic::Relations) => {
+                        if *hi-*lo==1. {format!("{lo}{unit}")} else {format!("{lo} – {}{unit}",*hi-1.)}
+                    }
+                    (Some(lo), Some(hi)) => format!("{} – <{}{unit}",display(*lo),display(*hi)),
+                    (Some(lo), None) => format!("≥ {}{unit}",display(*lo)),
                     _ => continue,
                 };
                 bands.push(Band { color: ink(rgb), label });
             }
         }
+        use Topic::*;
+        let unavailable=tr(match topic {
+            Operating | Turnover | Nutrition | Needs | Health if world.clock().current_day()==0 =>
+                ("尚未日结 · 首次日结后可查","Awaiting the first daily close"),
+            Operating => ("没有当日班次记录","No current shift report"),
+            Fatigue | Draft | Antiwar => ("缺少政区战争影响记录","No district war effects recorded"),
+            Health => ("缺少当日市政卫生记录","No current municipal record"),
+            Nutrition | Needs => ("缺少有效的住户日结记录","No current household close"),
+            Phase | Shock => ("未记录当日种植区农事","No record for active crops"),
+            Culture | Language | Religion => ("缺少当地人口分类记录","No local identity record"),
+            UrbanShare => ("缺少城镇分类或常住人口为零","Missing split or zero residents"),
+            Reach => ("市场或距离资料不全","Missing market or distance"),
+            _ if topic.geography() => ("缺少政区面统计","No district area statistics"),
+            _ => ("未取得本级记录","No record at this level"),
+        },english);
         Self {
             topic, date, reference: None, bands, rows: (0..size).map(|_| None).collect(),
-            range: None, missing: 0,
+            range: None, missing: 0, unavailable,
         }
     }
 
@@ -148,6 +179,9 @@ impl Sheet {
         let source = source::Source::new(topic, world, snapshot, residents, reference, english);
         if topic.diplomatic() {
             sheet.reference = reference.and_then(|id| source.name(id));
+            if sheet.reference.is_none() {
+                sheet.unavailable=tr(("请先选择外交参照政府","Choose a reference government"),english);
+            }
         }
         let mut groups = BTreeMap::new();
         let mut min = f64::INFINITY;
@@ -165,7 +199,7 @@ impl Sheet {
                     max = max.max(n);
                     (breaks.partition_point(|&b| n >= b), format!("{}{}", display(n), tr(unit, english)))
                 }
-                (Measure::Category(label), Scale::Class) => {
+                (Measure::Category(label), _) => {
                     let band = *groups.entry(label.clone()).or_insert_with(|| {
                         let i = sheet.bands.len();
                         sheet.bands.push(Band { color: category_color(topic, &label, i), label: label.clone() });
@@ -179,8 +213,22 @@ impl Sheet {
         }
         if let Scale::Number(_, unit) = topic.scale() {
             if min.is_finite() {
-                sheet.range = Some(format!("{} – {}{}", display(min), display(max), tr(unit, english)));
+                sheet.range = Some(if min==max {format!("{}{}",display(min),tr(unit,english))}
+                    else {format!("{} – {}{}", display(min), display(max), tr(unit, english))});
             }
+            // Retain the same thresholds over time, but never offer an empty filter.
+            let mut used=vec![false;sheet.bands.len()];
+            for row in sheet.rows.iter().flatten() {used[row.band]=true;}
+            let mut new_index=vec![0;sheet.bands.len()];
+            let mut bands=Vec::new();
+            for (i,mut band) in sheet.bands.into_iter().enumerate() {
+                if !used[i] {continue;}
+                if min==max && i<5 {band.label=sheet.range.clone().unwrap_or(band.label);}
+                new_index[i]=bands.len();
+                bands.push(band);
+            }
+            sheet.bands=bands;
+            for row in sheet.rows.iter_mut().flatten() {row.band=new_index[row.band];}
         }
         sheet
     }
@@ -206,6 +254,7 @@ impl Sheet {
 
 #[derive(Clone, Copy)]
 pub(crate) enum Choice {
+    Network(crate::transport_scene::logistics::network::Lens),
     Toggle, Section(usize), Read(Topic), Clear, Resources, Governments, Government(usize),
     RosterPage(usize), LegendPage(usize), Isolate(usize),
 }
@@ -236,7 +285,7 @@ impl Atlas {
                 self.open = false;
                 self.picking = false;
             }
-            Choice::Clear | Choice::Resources => { self.select(None); self.open = false; self.picking = false; }
+            Choice::Clear | Choice::Resources | Choice::Network(_) => { self.select(None); self.open = false; self.picking = false; }
             Choice::Governments => {
                 self.open = true;
                 self.picking = !self.picking;
@@ -282,7 +331,8 @@ impl Atlas {
             let eligible = |id: &str| self.governments.iter().any(|(k, _)| k == id);
             self.reference = self.reference.take().filter(|id| eligible(id))
                 .or_else(|| world.appointed_government().filter(|id| eligible(id)).map(str::to_owned))
-                .or_else(|| self.governments.first().map(|(k, _)| k.clone()));
+                .or_else(|| world.government_scaffold_for_polity(&world.player().polity_id)
+                    .map(|gov| &gov.organization).filter(|id| eligible(id)).cloned());
         }
         if topic.section() == 0 && self.people.as_ref().is_none_or(|(axis, _)| *axis != topic.axis()) {
             self.people = Some((topic.axis(), world.atlas_residents(topic.axis())));

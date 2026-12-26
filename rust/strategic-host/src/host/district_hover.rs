@@ -107,8 +107,8 @@ impl Cache {
 
     pub(super) fn draw(&mut self, ui: &Display<'_>, map: &World, area: &Admin, state: Option<&AdminState>,
         owner: Option<usize>, sheet: Option<&crate::thematic_map::atlas::Sheet>,
-        observer: bool, reference: Option<[f32; 4]>, hits: &[Hit], layers: &mut Vec<(Mesh, Ink)>) {
-        let Some(rect) = position(ui, reference, hits, &mut self.last_side) else { return };
+        observer: bool, reference: Option<[f32; 4]>, stations:&[[f32;4]], hits: &[Hit], layers: &mut Vec<(Mesh, Ink)>) {
+        let Some(rect) = position(ui, reference, stations, hits, &mut self.last_side) else { return };
         let skin = ui.skin;
         let missing = skin.choose("暂无资料", "Unavailable");
         let mut region = skin.division_name(area);
@@ -134,7 +134,13 @@ impl Cache {
             let reading = id.and_then(|id| sheet.read(id));
             let color = reading.map_or(crate::thematic_map::atlas::UNKNOWN, |r| sheet.bands[r.band].color);
             let value = reading.map_or(missing, |r| &r.value);
+            let larger = if reading.is_none() && sheet.topic==crate::thematic_map::atlas::Topic::Residents {
+                id.and_then(|id|ui.written_world?.atlas_parent_population(id))
+                    .map(|(name,n)| if skin.english() {format!("Parent account · {name}  {n} people")}
+                        else {format!("上级统计范围 · {name}  {n} 人")})
+            } else {None};
             let note = reading.map(|r| r.note.as_str()).filter(|s| !s.is_empty())
+                .or(larger.as_deref()).or_else(||reading.is_none().then_some(sheet.unavailable))
                 .or(sheet.reference.as_deref()).unwrap_or("");
             skin.tab_label(&mut text, &format!("{country} · {region}"), [x+8., y+5., w-16., 25.], p.gold);
             skin1900::rule(&mut fill, x+12., y+33., w-24.);
@@ -272,7 +278,7 @@ fn grouped(n: u64) -> String {
     out
 }
 
-fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, hits: &[Hit], last_side: &mut Option<[bool; 2]>)
+fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], hits: &[Hit], last_side: &mut Option<[bool; 2]>)
     -> Option<[f32; 4]>
 {
     let [width, height] = ui.size.map(|n| n as f32);
@@ -309,6 +315,13 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, hits: &[Hit], last_si
             for &(area, important) in &obstacles {
                 if important { priority += overlap(area); } else { other += overlap(area); }
             }
+            if !stations.is_empty() {
+                other += overlap([width*0.33,height*0.3,width*0.34,height*0.4])*0.5;
+                for &[a,b,c,d] in stations {
+                    other += overlap([a-7.,b-7.,c+14.,d+14.])*1.75;
+                }
+            }
+            other += overlap([0.,0.,width,75.])+overlap([0.,height-87.,width,87.]);
             // Prefer a nearby corner. Retain its direction across small pointer movements.
             let side = [x + w * 0.5 < px, y + h * 0.5 < py];
             let dx = if side[0] { x + w + 18. - px } else { x - 18. - px };

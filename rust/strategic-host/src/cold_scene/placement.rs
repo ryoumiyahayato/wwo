@@ -122,7 +122,7 @@ pub(super) fn opening_cities() -> io::Result<Vec<City>> {
 }
 
 // Broad visual kit regions, not an attribution of individual ethnicities.
-fn kit([x, y]: Geo) -> &'static str {
+pub(super) fn kit([x, y]: Geo) -> &'static str {
     if (-170. ..-32.).contains(&x) || x > 110. && y < -12. {
         "americas_frontier"
     } else if x >= 97. && (20. ..55.).contains(&y) {
@@ -156,6 +156,8 @@ fn palette(city: &str, origin: Geo) -> crate::terrain::TownColors {
         Some("London" | "Paris" | "Berlin" | "Vienna" | "Hamburg" | "Liverpool") => western,
         _ if (-118.0..-32.).contains(&lon) && lat < 32. && (lat < 25. || lon < -97.) => clay,
         _ if (-10.0..40.).contains(&lon) && (30.0..44.).contains(&lat) => clay,
+        _ if (-19. ..52.).contains(&lon) && (-35. ..14.).contains(&lat) =>
+            [[155, 103, 60], [142, 80, 54], [130, 112, 75]],
         _ => match kit(origin) {
             "east_asia" => eastern,
             "islamic_mena" => clay,
@@ -306,6 +308,7 @@ pub(super) struct Plan<'a> {
     pub(super) masks: &'a [CityMask],
     occupied: HashMap<[i32; 3], Vec<(DVec3, f64, Option<usize>)>>,
     pub(super) instances: Vec<Pose>,
+    pub(super) worksites: worksites::Worksites,
     pub(super) landmarks: BTreeMap<&'a str, usize>,
     pub(super) elevation: Option<crate::terrain::ElevationSampler<'a>>,
     pub(super) crossings: corridors::Crossings,
@@ -332,6 +335,7 @@ impl<'a> Plan<'a> {
             masks: &[],
             occupied: HashMap::new(),
             instances: Vec::new(),
+            worksites: Default::default(),
             elevation: None,
             landmarks: BTreeMap::new(),
             placed: [0; 5],
@@ -1183,6 +1187,7 @@ impl<'a> Plan<'a> {
                 0
             };
             pose.pigment = colors.pigment(t, finish) | form;
+            if asset != factory { frontages::finish(pose, origin, tier, outer, roll); }
             ground.lot(d, if outer { 0.39 } else { 1. });
             if !outer && t < 0.93 {
                 let mut extend = |f: DVec2, count: u8| {
@@ -1680,6 +1685,7 @@ impl<'a> Plan<'a> {
                         0
                     };
                     pose.pigment = colors.pigment(t, finish) | form;
+                    frontages::finish(pose, center, tier, outer, roll);
                     placed.push(d);
                     succeeded = true;
                     break;
@@ -1727,7 +1733,7 @@ impl<'a> Plan<'a> {
         // Same physical grid as the resource/military overlay. Coalesce only
         // identical activities in one cell. Never move a site into a neighbour.
         let mut cells = std::collections::BTreeSet::new();
-        let mut site = |key: &str, p: Geo, quay: bool| -> io::Result<()> {
+        let mut site = |key: &str, p: Geo, quay: bool, source: Option<worksites::Site>| -> io::Result<()> {
             let Some(cell) = MilitaryCell::at(p, 5) else {
                 return Ok(());
             };
@@ -1753,6 +1759,9 @@ impl<'a> Plan<'a> {
                     || self.place_scaled(asset, q, direction, 125., 16.)?
                 {
                     cells.insert((cell, asset.id));
+                    if let Some(work) = source {
+                        self.worksites.plots.insert(self.instances.len() - 1, work);
+                    }
                     break;
                 }
             }
@@ -1772,13 +1781,19 @@ impl<'a> Plan<'a> {
                         && r.last_production_year.is_none_or(|y| y >= 1900)
                 })
             {
-                site(key, r.geometry.anchor(), false)?;
+                let anchor = r.geometry.anchor();
+                site(key, anchor, false, Some(worksites::Site::Mine {
+                    id: r.resource_id.clone(), anchor,
+                }))?;
             }
         }
         // Dated steelworks in industrial_enterprises_1900.json. Yawata
         // has not opened yet. District totals cannot identify other parcels.
-        for p in [[6.996, 51.462], [-79.916, 40.41]] {
-            site("site_heavy_mill", p, false)?;
+        for (p, firm) in [
+            ([6.996, 51.462], "firm:fried_krupp"),
+            ([-79.916, 40.41], "firm:carnegie_steel"),
+        ] {
+            site("site_heavy_mill", p, false, Some(worksites::Site::Mill(firm)))?;
         }
         for (kind, paths) in [
             ("site_river_wharf", &routes.rivers),
@@ -1786,7 +1801,7 @@ impl<'a> Plan<'a> {
         ] {
             for path in paths.values() {
                 for &p in path.first().into_iter().chain(path.last()) {
-                    site(kind, p, true)?;
+                    site(kind, p, true, None)?;
                 }
             }
         }

@@ -17,7 +17,9 @@ use wwo_map_lab::{
 mod city_walls;
 pub(crate) mod corridors;
 mod forests;
+mod frontages;
 mod great_walls;
+mod worksites;
 pub(crate) mod live_traffic;
 mod placement;
 pub(crate) use placement::CityMask;
@@ -365,7 +367,7 @@ fn plume(
     }
 }
 
-const SHADER: &str = concat!(include_str!("ground_frame.wgsl"),"\n",include_str!("cold_scene/instances.wgsl"),"\n",include_str!("cold_scene/great_walls.wgsl"));
+const SHADER: &str = concat!(include_str!("ground_frame.wgsl"),"\n",include_str!("cold_scene/worksites.wgsl"),"\n",include_str!("cold_scene/instances.wgsl"),"\n",include_str!("cold_scene/great_walls.wgsl"));
 
 fn pipeline(
     device: &wgpu::Device,
@@ -502,6 +504,8 @@ pub(crate) struct Scene {
     city_walls: city_walls::Walls,
     great_walls: great_walls::Walls,
     fixed: Vec<Pose>,
+    worksites: worksites::Worksites,
+    finishes: Vec<f32>,
     landmarks: BTreeMap<String, usize>,
     heritage: Vec<usize>,
     supercities: BTreeMap<GpuMeshId, String>,
@@ -625,14 +629,12 @@ impl Scene {
         }
         eprintln!("supercity resident and placed {}/{}", supercities.len(), crate::glb_cold_loader::SUPERCITIES.len() * 4);
         let mut fixed = plan.instances;
-        let corners = fixed
-            .iter()
-            .filter(|p| p.pigment & !PAINT == CORNER)
-            .count();
+        frontages::stations(&mut fixed, &catalog)?;
+        let extra_rows = fixed.iter().map(frontages::extra_rows).sum::<usize>();
         let capacity = (fixed.len()
             + city_walls.count
             + plan.crossings.models.len()
-            + corners
+            + extra_rows
             + MAX_PUFFS
             + traffic.max_instances())
         .max(1);
@@ -660,6 +662,8 @@ impl Scene {
         )?;
         report(76)?;
         fixed.extend(plan.crossings.models);
+        let materials = worksites::materials(&catalog);
+        let finishes = fixed.iter().map(|pose| materials.get(&pose.asset.id).copied().unwrap_or(0.)).collect();
         // The stationary footprint and finish are independent of camera,
         // simulation time and UI mode. Only the projected axes and centre
         // change. Preserve f32 precision and the original 24-bit pigments.
@@ -699,6 +703,8 @@ impl Scene {
             city_walls,
             great_walls: great_walls::Walls::new(device, format, grid, water, elevation)?,
             fixed,
+            worksites: plan.worksites,
+            finishes,
             heritage,
             traffic,
             landmarks: plan
@@ -769,6 +775,7 @@ impl Scene {
         logistics: Option<&crate::thematic_map::Logistics>,
         phase: f64,
         paused: bool,
+        activity: Option<(&wwo_map_lab::formal_bootstrap::InitialWorld, bool)>,
         covered: impl Fn(Geo) -> bool,
     ) {
         let clock = self.clock.update(phase, paused);
@@ -791,40 +798,30 @@ impl Scene {
                 {
                     return;
                 }
-                if camera.mpp < 2500. / camera::SCALE_TARGET_PIXELS {
+                let finish = fixed_id.map_or(0., |i| self.finishes[i]);
+                let load = match (fixed_id, activity) {
+                    (Some(i), Some((world, observer))) if (1. ..=4.).contains(&finish) =>
+                        self.worksites.activity(i, world, observer),
+                    _ => 0.,
+                };
+                if camera.mpp < 2500. / camera::SCALE_TARGET_PIXELS && (!stationary || load > 0.) {
                     if let Some(&cap) = self.stacks.get(&pose.asset.id) {
-                        plume(&mut self.smoke, &matrix, cap, clock, &view, !stationary);
+                        let mut source = matrix;
+                        if stationary { source.0[1][3] *= 0.38 + 0.62 * load; }
+                        plume(&mut self.smoke, &source, cap, clock, &view, !stationary);
                     }
                 }
                 let batch = buckets.get_mut(&pose.asset.id).unwrap();
-                let mut project = |mut row: Matrix| {
+                let project = |mut row: Matrix| {
                     if let Some(index) = fixed_id {
                         // The negative range -1..-4 belongs to forest variants.
                         row.0[0][3] = -16. - index as f32;
-                        row.0[2][3] = 0.;
-                        row.0[3][3] = 0.;
+                        row.0[2][3] = finish;
+                        row.0[3][3] = load;
                     }
                     batch.push(row);
                 };
-                // Split a reserved plot into two perpendicular wings or one
-                // terrace. Each wing stays inside the land-tested footprint.
-                let wing = |cx: f32, cz: f32, half_x: f32, half_z: f32| {
-                    let mut m = matrix.0;
-                    for i in 0..3 {
-                        m[3][i] += m[0][i] * m[0][3] * cx + m[2][i] * m[2][3] * cz;
-                        m[0][i] *= half_x;
-                        m[2][i] *= half_z;
-                    }
-                    Matrix(m)
-                };
-                match pose.pigment & !PAINT {
-                    ROW => project(wing(0., 0., 1., 0.48 + 0.15 * (pose.forward.y as f32))),
-                    CORNER => {
-                        project(wing(0., -0.61, 1., 0.39));
-                        project(wing(-0.65, 0.39, 0.35, 0.61));
-                    }
-                    _ => project(matrix),
-                }
+                frontages::draw(pose, matrix, project);
             }
         };
         let mut start = 0;

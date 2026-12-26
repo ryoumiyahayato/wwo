@@ -19,7 +19,7 @@ pub(crate) enum Scale {
 use Scale::*;
 
 const PERCENT: Scale = Number(&[20., 40., 60., 80.], ("%", "%"));
-const COUNT: Scale = Number(&[1., 5., 20., 100.], ("家", " firms"));
+const COUNT: Scale = Number(&[1., 2., 3., 5.], ("家", " firms"));
 const PEOPLE: Scale = Number(&[10000., 50000., 250000., 1000000.], ("人", " people"));
 const MONEY: Scale = Number(&[10000., 100000., 1000000., 10000000.], ("货币分", " cents"));
 const LEDGER: Label = ("政区 · 常住人口账", "District · resident ledger");
@@ -28,6 +28,7 @@ const ADMIN: Label = ("政区 · 行政登记", "District · administration");
 const RELATIONS: Label = ("实控政府 · 双边外交记录", "Controller · bilateral record");
 const INDUSTRY: Label = ("政区 · 工厂登记与日结", "District · industrial ledger");
 const MARKET: Label = ("所属市场 · 经济汇总", "Market · economic accounts");
+const COVERAGE: Label = ("政区 · 供给可达模型", "District · modelled reach");
 const HOUSEHOLDS: Label = ("所属市场 · 住户日结", "Market · household close");
 const WAR: Label = ("政区 · 战争影响日结", "District · war effects");
 const LAND: Label = ("政区 · 开局地理资料", "District · opening geography");
@@ -63,13 +64,13 @@ catalogue! {
     Control 1 "实控政府" "Controller" ADMIN Class;
     Occupied 1 "占领与争夺" "Occupation" ADMIN Class;
     Borders 1 "政区界来源" "Boundary source" ADMIN Class;
-    Relations 1 "外交关系值" "Relations" RELATIONS Number(&[-60., -20., 20., 60.], ("分"," pts"));
+    Relations 1 "外交关系值" "Relations" RELATIONS Number(&[-20., 0., 1., 20.], ("分"," pts"));
     Treaties 1 "双边关系" "Bilateral status" RELATIONS Class;
     Embargo 1 "贸易禁运" "Embargoes" RELATIONS Class;
     Plants 2 "登记工厂" "Registered plants" INDUSTRY COUNT;
     Operating 2 "当日开工厂" "Operating plants" INDUSTRY COUNT;
     Capacity 2 "市场能力指数" "Market capacity" MARKET PERCENT;
-    Reach 2 "供给可达度" "Supply reach" MARKET PERCENT;
+    Reach 2 "供给可达度" "Supply reach" COVERAGE Number(&[50., 65., 80., 95.], ("%", "%"));
     Shortage 2 "短缺压力指数" "Shortage pressure" MARKET PERCENT;
     Turnover 2 "市场日销售额" "Daily sales" MARKET MONEY;
     Firms 2 "活跃企业" "Active firms" MARKET COUNT;
@@ -96,14 +97,15 @@ catalogue! {
     Pasture 5 "牧地占比" "Pasture" LAND PERCENT;
     Phase 5 "农事阶段" "Crop phase" CROP Class;
     Shock 5 "农事灾害" "Crop shocks" CROP Class;
+    Markets 6 "市场分布" "Markets" MARKET Class;
 }
 
 impl Topic {
     pub(crate) fn diplomatic(self) -> bool { matches!(self, Relations | Treaties | Embargo) }
     pub(crate) fn market_snapshot(self) -> bool {
-        matches!(self, Capacity | Reach | Shortage | Turnover | Firms | Credit)
+        matches!(self, Markets | Capacity | Reach | Shortage | Turnover | Firms | Credit)
     }
-    pub(crate) fn geography(self) -> bool { self.section() >= 4 && !matches!(self, Phase | Shock) }
+    pub(crate) fn geography(self) -> bool { matches!(self.section(), 4 | 5) && !matches!(self, Phase | Shock) }
     pub(super) fn axis(self) -> Option<&'static str> {
         match self {
             Culture => Some("culture"), Language => Some("language"), Religion => Some("religion"),

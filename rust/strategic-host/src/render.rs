@@ -2538,9 +2538,10 @@ impl Renderer {
     pub(crate) fn prepare_cold_instances(&mut self, camera: &Camera, size: [u32; 2], mode: crate::ui::Mode,
         resident: bool, active: Option<&wwo_map_lab::transport::TransportNetwork>,
         logistics: Option<&crate::thematic_map::Logistics>, phase: f64, paused: bool,
+        activity: Option<(&wwo_map_lab::formal_bootstrap::InitialWorld, bool)>,
         covered: impl Fn([f64; 2]) -> bool) {
         if let Some(scene) = &mut self.cold_scene {
-            scene.prepare(&self.queue, camera, size, mode, resident, active, logistics, phase, paused, covered);
+            scene.prepare(&self.queue, camera, size, mode, resident, active, logistics, phase, paused, activity, covered);
         }
     }
 

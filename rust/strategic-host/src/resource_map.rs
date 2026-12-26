@@ -492,7 +492,7 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
     };
     if let Some(snapshot) = snapshot {
         resource_overlay::draw(&snapshot, map);
-        draw_labels(&snapshot, formal, text, occupied);
+        draw_labels(&snapshot, formal, map, text, occupied);
         return;
     }
     if let Some(category) = state.category {
@@ -565,14 +565,19 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
     }
 }
 
-fn draw_labels(snapshot: &resource_overlay::Snapshot, formal: &Display<'_>, text: &mut Mesh, occupied: &mut Vec<[f32;4]>) {
+fn draw_labels(snapshot: &resource_overlay::Snapshot, formal: &Display<'_>, map: &mut Mesh, text: &mut Mesh, occupied: &mut Vec<[f32;4]>) {
+    let p=crate::skin1900::palette();
     for label in &snapshot.labels {
         let [x,y] = label.position;
-        occupied.push([x-5.,y-4.,label.width+10.,26.]);
+        let area=[x-4.,y-3.,label.width+8.,24.];
+        if occupied.iter().any(|&[a,b,w,h]|a<x+label.width+4. && a+w>x-4. && b<y+21. && b+h>y-3.) {continue;}
+        occupied.push(area);
+        map.rect(x-4.,y-3.,label.width+8.,24.,crate::skin1900::alpha(p.shade,234));
+        map.rect(x-4.,y+20.,label.width+8.,1.,p.edge);
         let value = formal.skin.choose(&label.text_zh, &label.text_en);
         let end = value.char_indices().nth(resource_overlay::MAX_LABEL_GLYPHS)
             .map_or(value.len(), |(offset, _)| offset);
-        formal.skin.text(text, &value[..end], 0, label.position, label.width, INK);
+        formal.skin.text(text, &value[..end], 0, label.position, label.width, p.ivory);
     }
 }
 

@@ -45,7 +45,7 @@ impl Totals {
     }
 
     fn finish(mut self) -> AtlasResidents {
-        self.row.urban = (self.urban_base == self.row.residents && self.urban_base > 0).then_some(self.urban);
+        self.row.urban = (self.urban_base == self.row.residents).then_some(self.urban);
         let base = u128::from(self.literacy_base);
         self.row.literacy_bp = (base > 0).then(|| ((self.literate + base / 2) / base).min(10_000) as u16);
         self.row.leading_group = self.groups.into_iter()
@@ -76,7 +76,15 @@ impl InitialWorld {
         let literacy = |pool: &str| people.ethos_social_shares(pool)[1].map(|v| v.get());
         if let Some(book) = self.administrative_market_book() {
             for (pool, center) in &book.pool_markets {
-                let Some(total) = people.resident_pool(pool).filter(|&n| n > 0) else { continue; };
+                let Some(total) = people.resident_pool(pool) else { continue; };
+                if total == 0 {
+                    // A pool with a known address can be empty. A missing share on a
+                    // weighted projection does not establish a local population of zero.
+                    if let Some(id) = book.fixed_residence_district(pool) {
+                        rows.entry(id).or_default();
+                    }
+                    continue;
+                }
                 let portions = book.district_resident_portions(pool, center, total, people.named_in_pool(pool));
                 if portions.is_empty() { continue; }
                 let urban = if people.urban_household_pool(pool) { total } else { 0 };
@@ -91,13 +99,14 @@ impl InitialWorld {
         }
         // A unique direct census link can cover a district outside the operating
         // market book. Never copy an ancestor account into each of its children.
-        let mut links = BTreeMap::<&str, usize>::new();
-        for unit in self.sources.district_census.values() {
-            *links.entry(unit).or_default() += 1;
-        }
-        for (&id, unit) in &self.sources.district_census {
-            if rows.contains_key(&id) || links.get(unit.as_str()) != Some(&1) { continue; }
-            let Some(total) = people.population_total(unit).filter(|&n| n > 0) else { continue; };
+        let exact = self.administrative_opening.market_regions.keys().filter_map(|&id| {
+            let key = self.administrative_opening.region_id(id)?;
+            people.population_total(key).map(|_| (id,key))
+        });
+        let aliases = self.sources.district_census.iter().map(|(&id,unit)| (id,unit.as_str()));
+        for (id, unit) in exact.chain(aliases) {
+            if rows.contains_key(&id) { continue; }
+            let Some(total) = people.population_total(unit) else { continue; };
             let mut row = Totals::default();
             row.row.census_only = true;
             for pool in people.atlas_census_pools(unit) {
@@ -113,6 +122,21 @@ impl InitialWorld {
             rows.insert(id, row);
         }
         rows.into_iter().map(|(id, row)| (id, row.finish())).collect()
+    }
+
+    /// For a grey district, disclose the containing account separately. It is
+    /// never a map value and cannot affect district statistics or band breaks.
+    pub fn atlas_parent_population(&self, district: AdminId) -> Option<(&str,u64)> {
+        let region = self.administrative_opening.region_id(district)?;
+        let (unit, "containing_population_account") = self.district_population_scope(region).ok()?? else {return None;};
+        let n = self.population.population_total(unit)?;
+        let label = self.population.atlas_account_name(unit).or_else(|| {
+            let mut polities=self.sources.polity_population_bindings().iter().filter(|(_,u)|u.as_str()==unit);
+            let (id,_) = polities.next()?;
+            if polities.next().is_some() {return None;}
+            Some(self.sources.polities().get(id)?.name_zh.as_str())
+        }).unwrap_or("");
+        Some((label,n))
     }
 
     /// Includes active governments with no controlled district, which cannot

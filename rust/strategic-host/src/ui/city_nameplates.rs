@@ -374,24 +374,25 @@ pub(super) fn capital_star(map: &mut Mesh, center: [f32; 2], edge: [u8; 4]) {
 
 fn frame(map: &mut Mesh, area: Rect, tier: Tier, selected: bool, opacity: f32) {
     let [x, y, w, h] = area;
+    let p=crate::skin1900::palette();
     let edge = fade(
         if tier == Tier::Capital || selected {
-            [246, 207, 126, 255]
+            p.gold
         } else {
-            [159, 132, 81, 229]
+            crate::skin1900::alpha(p.edge,229)
         },
         opacity,
     );
     let inside = corners([x + 1., y + 1., w - 2., h - 2.], 3.);
     let outside = corners(area, 3.5);
-    map.shape(&inside, fade([10, 29, 51, 219], opacity));
+    map.shape(&inside, fade(crate::skin1900::alpha(p.shade,232), opacity));
     for i in 0..8 {
         let j = (i + 1) % 8;
         map.shape(&[outside[i], outside[j], inside[j], inside[i]], edge);
     }
     if tier == Tier::Capital {
         capital_star(map, [x + 12., y + h * 0.5], edge);
-        map.rect(x + 22., y + 5., 1., h - 10., fade([206, 172, 104, 144], opacity));
+        map.rect(x + 22., y + 5., 1., h - 10., fade(crate::skin1900::alpha(p.gold,166), opacity));
     }
 }
 
@@ -435,7 +436,7 @@ impl Plate {
         frame(map, area, self.tier, self.chosen, self.opacity);
         let dx = area[0] + 6. + badge;
         let dy = area[1] + (size[1] - height * scale) * 0.5;
-        let ink = fade([251, 240, 211, 255], self.opacity);
+        let ink = fade(crate::skin1900::palette().ivory, self.opacity);
         for Letter {
             rect: [x, y, w, h],
             uv,

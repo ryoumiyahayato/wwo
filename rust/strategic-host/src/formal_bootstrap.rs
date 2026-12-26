@@ -585,6 +585,25 @@ impl InitialWorld {
         Some(districts)
     }
 
+    /// Fraction of a settled shift for a mapped steelworks. Player access
+    /// follows the same permission as the production-method inspection.
+    pub fn visible_mill_workload(&self, firm: &str, observer: bool) -> Option<f32> {
+        let day = self.clock.current_day();
+        if day <= 0 || self.macro_economy.last_settlement_hour() != day * 24
+            || self.enterprises.construction.removed(firm)
+            || self.stopped_plant_attributions().get(firm).is_some_and(|s| s.day == day) {
+            return None;
+        }
+        let line = self.enterprises.lines.get(firm)?;
+        if line.plant.recipe != "steelworks" || line.plant.daily_capacity <= 0 { return None; }
+        let done = if observer {
+            *self.enterprises.industry_daily_batches.get(firm)?
+        } else {
+            self.production_shift(firm)?.batches
+        };
+        (done > 0).then(|| (done as f32 / line.plant.daily_capacity as f32).min(1.))
+    }
+
     pub fn transport_stop_for_reservation(&self, reservation: u64) -> Option<&str> { self.transport.held(reservation) }
     pub fn occupied_transport_units(&self, segment: &str) -> u32 { self.transport.occupied_units(segment) }
 

@@ -72,7 +72,7 @@ impl<'a> Source<'a> {
     fn diplomatic(&self, id: &str) -> Option<Observation> {
         let from = self.reference?;
         if id == from {
-            return (self.topic != Relations).then(|| self.group("参照方", "Reference")).flatten();
+            return self.group("参照方", "Reference");
         }
         let pair = self.world.bilateral_relation(from, id)?;
         let conflict = match pair.conflict {
@@ -115,6 +115,13 @@ impl<'a> Source<'a> {
     fn market(&self, id: AdminId) -> Option<Observation> {
         let snapshot = self.snapshot?;
         let d = snapshot.district(id)?;
+        if self.topic == Markets {
+            let score = d.market_capacity_bps?;
+            let note = if d.market_observed_weight_bps>0 {
+                format!("{} {:.2}%",tr(("能力指数", "Capacity"), self.english),f32::from(score)/100.)
+            } else { tr(("能力缺测", "No capacity data"), self.english).to_owned() };
+            return Some(Observation::category(d.market_name_zh.clone())?.with(note));
+        }
         if d.market_observed_weight_bps == 0 { return None; }
         let mut note = d.market_name_zh.clone();
         let value = match self.topic {
@@ -182,7 +189,8 @@ impl<'a> Source<'a> {
             Jurisdiction => {
                 let polity = state?.legal_polity_id.as_deref()?;
                 let key = polity.strip_prefix("state:").unwrap_or(polity);
-                let country = world.sources().polities().get(key)?;
+                let countries = world.sources().polities();
+                let country = countries.get(polity).or_else(||countries.get(key))?;
                 Observation::category(country.name_zh.clone())
             }
             Control => Observation::category(self.name(owner?)?),

@@ -35,8 +35,8 @@ pub(crate) const RESTRICTED: [u8; 4] = [249, 171, 102, 244];
 const RIVER: [u8; 4] = [77, 152, 204, 202];
 const SELECTED: [u8; 4] = [255, 219, 131, 252];
 const FLOW: [u8; 4] = [255, 191, 88, 254];
-pub(crate) const SUPPLY_LAND: [u8; 4] = [255, 232, 94, 255];
-pub(crate) const SUPPLY_SEA: [u8; 4] = [65, 245, 255, 255];
+pub(crate) const SUPPLY_LAND: [u8; 4] = [244, 196, 107, 255];
+pub(crate) const SUPPLY_SEA: [u8; 4] = [112, 207, 224, 255];
 const SEA_RELATION_INK: [u8; 4] = [183, 154, 110, 126];
 const SEA_GEOMETRY: &[u8] = include_bytes!("../../../data/world_map/shipping_geometry.json");
 const CELL_COUNT: usize = 12;
@@ -1429,10 +1429,10 @@ fn rail_strokes(points: &[Vec2], emit: &mut impl FnMut(Vec2, Vec2)) {
 
 // Reuse the clipped strokes so the dark casing follows even the unconfirmed
 // shipping dashes, without projecting a second path or changing hit geometry.
-const SUPPLY_WIDTH: f32 = 2.8;
+const SUPPLY_WIDTH: f32 = 2.2;
 
 fn route_base(military: bool, width: f32, ink: [u8; 4]) -> (f32, [u8; 4]) {
-    if military { (SUPPLY_WIDTH + 2., with_alpha(DARK, ink[3])) } else { (width, ink) }
+    if military { (SUPPLY_WIDTH + 1.7, with_alpha(DARK, ink[3])) } else { (width, ink) }
 }
 
 fn draw_supply_core(mesh: &mut Mesh, path: &VisiblePath, ink: [u8; 4]) {

@@ -990,6 +990,8 @@ impl Display<'_> {
           for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
             let [cx,cy]=portrait_action_center(i,h);
             let hover=portrait_action_hit(i,h,self.cursor);
+            knob(panels,[cx,cy],20.,if hover {palette().gold} else {palette().edge});
+            knob(panels,[cx,cy],18.5,palette().raised);
             let tint=if hover {[255;4]} else {palette().ivory};
             visual.tinted_sprite(art,key,[cx-19.,cy-21.,38.,42.],tint);
             Self::hit(hits,[cx-19.,cy-20.,38.,40.],Command::PortraitAction(i));
@@ -1018,6 +1020,8 @@ impl Display<'_> {
         let center=((116.+20.+h-120.)*0.5).max(190.);
         if !observer && !matches!(self.hud.menu,Menu::System|Menu::Settings|Menu::Save|Menu::Load|Menu::Overwrite(_)|Menu::Departure){
             let handle=[w-36.,center-61.,36.,122.];
+            panels.shape(&[[w,center-61.],[w,center+61.],[w-32.,center+41.],[w-36.,center],
+                [w-32.,center-41.]],palette().raised);
             visual.tinted_sprite(art,"messages",handle,palette().ivory);
             Self::hit(hits,handle,Command::Messages);
         }

@@ -1,5 +1,7 @@
 //! Scope, data and screen projection have separate lifetimes. Only geometry
 //! and dates come from the physical transport scene.
+pub(crate) mod network;
+use network::Lens;
 use super::*;
 use crate::{
     freight_overlay::{self, DirectionalLoad, Lod},
@@ -37,6 +39,7 @@ struct Source {
 
 #[derive(Default)]
 pub(crate) struct Logistics {
+    network: network::Network,
     source: Option<Source>,
     stale: bool,
     data: Option<LogisticsMapSnapshot>,
@@ -109,6 +112,7 @@ impl Logistics {
 
     #[cfg(windows)]
     pub(crate) fn publish(&mut self, mut next: Self, debug: bool, good: Option<&str>) -> bool {
+        next.network.lens = self.network.lens;
         if next.source.as_ref().is_none_or(|s| s.debug != debug || s.good.as_deref() != good) {
             return false;
         }
@@ -123,6 +127,10 @@ impl Logistics {
             self.source = next.source;
             self.data = next.data;
             self.price_range = next.price_range;
+            if detail {
+                self.network = next.network;
+                self.projection = None;
+            }
             return detail;
         }
         next.cargo = self.cargo.take();
@@ -163,6 +171,10 @@ impl Logistics {
             good: good.map(str::to_owned), refresh_minute, movement, booking, access,
             network_geometry_revision, administration });
         let key = |s: &LogisticsMapSnapshot| (s.revision, s.network_geometry_revision);
+        if changed_scope || refresh_detail || self.data.as_ref().map(key) != data.as_ref().map(key) {
+            self.network.refresh(world, data.as_ref(), scope, LogisticsQuery { good });
+            self.projection = None;
+        }
         if !changed_scope && self.data.as_ref().map(key) == data.as_ref().map(key) {
             if let Some(snapshot) = &mut self.data {snapshot.refresh_minute=refresh_minute;}
             return refresh_detail;
@@ -293,15 +305,23 @@ impl Logistics {
             { continue; }
             let mut visible = VisiblePath { id:e.id.clone(), fragments:Vec::new(),
                 dash_strokes:(schematic || !e.open || e.restricted).then(Vec::new) };
-            let ink = if highlighted { SELECTED } else { edge_color(e,moving) };
-            let width = if highlighted { 4.2 } else { logistics_width(e.mode,moving,far) };
+            let ink = if highlighted { SELECTED } else { self.network.color(e,moving) };
+            let width = if highlighted { 4.2 } else if self.network.lens == Lens::Hubs { 1.6 }
+                else { logistics_width(e.mode,moving,far) + 0.7 };
+            let edged = !far || self.network.lens != Lens::Freight || highlighted;
+            let (base, casing) = if edged { (DARK, width+1.6) } else { (ink, width) };
             let start = (self.lines.vertices.len(), self.lines.indices.len());
             if path.ground_rail && visible.dash_strokes.is_none() {
-                draw_rail(&mut self.lines,camera,size,&reach,path,width,ink,&mut visible);
+                draw_rail(&mut self.lines,camera,size,&reach,path,casing,base,&mut visible);
             } else {
-                draw_path(&mut self.lines,camera,size,&reach,path,width,ink,&mut visible);
+                draw_path(&mut self.lines,camera,size,&reach,path,casing,base,&mut visible);
             }
             if visible.strokes().is_empty() { continue; }
+            if edged {
+                for &(a,b) in visible.strokes() {
+                    self.lines.line(a.to_array(),b.to_array(),width,ink);
+                }
+            }
             if self.lines.vertices.len() > MAX_RIBBON_QUADS*4 {
                 self.lines.vertices.truncate(start.0);
                 self.lines.indices.truncate(start.1);
@@ -338,7 +358,7 @@ impl Logistics {
             let point = Vec2::new(pos[0] as f32,pos[1] as f32);
             if !visible(point,size,0.) {continue;}
             let volume = n.throughput_slots;
-            let degree = scene.incident.get(&n.id).map_or(0,Vec::len);
+            let degree = self.visible_links(&n.id);
             let local = self.station.as_ref()==Some(&n.id);
             if far && !local && volume == 0 && degree < 2 && n.status == NodeStatus::NoData
                 && n.balance.is_none() && !n.has_interruption() {continue;}
@@ -360,13 +380,24 @@ impl Logistics {
                 NodeStatus::Congested => BUSY,
                 NodeStatus::NoData => UNREPORTED,
             }};
-            dot(&mut self.symbols,point,radius+3.,PAPER);
-            dot(&mut self.symbols,point,radius+2.,DARK);
-            dot(&mut self.symbols,point,radius,ink);
-            if local || ink==UNREPORTED {
-                dot(&mut self.symbols,point,if local {3.3} else {2.6},DARK);
-                if local {dot(&mut self.symbols,point,1.8,PAPER);}
-            }
+            let radius = if self.network.lens == Lens::Hubs {
+                self.network.station(&mut self.symbols,&n.id,point,volume,local)
+            } else if self.network.lens != Lens::Freight {
+                let r=if local {5.} else {2.5};
+                dot(&mut self.symbols,point,r+1.5,DARK);
+                dot(&mut self.symbols,point,r,PAPER);
+                if local {dot(&mut self.symbols,point,2.8,DARK);}
+                r
+            } else {
+                dot(&mut self.symbols,point,radius+2.4,DARK);
+                dot(&mut self.symbols,point,radius+1.2,PAPER);
+                dot(&mut self.symbols,point,radius,ink);
+                if local || ink==UNREPORTED {
+                    dot(&mut self.symbols,point,if local {3.3} else {2.6},DARK);
+                    if local {dot(&mut self.symbols,point,1.8,PAPER);}
+                }
+                radius
+            };
             if n.has_interruption() {
                 selection_corners(&mut self.symbols,point,radius+3.);
             }
@@ -500,7 +531,7 @@ impl Logistics {
         let load = if self.source.as_ref().is_some_and(|s|s.debug) {skin.choose("线路 · 在途负荷","Routes · In transit")}
             else {skin.choose("线路 · 可见负荷","Routes · Visible load")};
         label(load,11.,53.,w-22.,style.muted);
-        let lanes=[(IDLE,"空闲","Idle"),(CLEAR,"在途 <75%","Moving <75%"),
+        let lanes=[(IDLE,"未见在途","No flow seen"),(CLEAR,"在途 <75%","Moving <75%"),
             (BUSY,"75% – <100%","75% – <100%"),(FULL,"满载","Full"),
             (BLOCKED,"中断","Closed"),(SELECTED,"选中或预览","Selected / preview")];
         for (i,(ink,zh,en)) in lanes.into_iter().enumerate() {

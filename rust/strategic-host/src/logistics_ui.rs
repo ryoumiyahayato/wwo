@@ -380,6 +380,12 @@ impl State {
         }
         if self.active() {
             d.row(mesh,text,hits,row(span-86.,6.,86.),skin.choose("重选","Reset"),Some(Action::Logistics(Reset)),false);
+        } else {
+            use crate::{thematic_map::{Command as MapCommand,atlas::Choice},transport_scene::logistics::network::Lens};
+            let network=logistics.lens()!=Lens::Freight && !resources;
+            let lens=if network {Lens::Freight} else {Lens::Routes};
+            let title=if network {skin.choose("返回物流","Freight")} else {skin.choose("交通网络","Routes")};
+            d.row(mesh,text,hits,row(span-106.,6.,106.),title,Some(Action::Thematic(MapCommand::Atlas(Choice::Network(lens)))),false);
         }
         d.row(mesh,text,hits,row(0.,38.,76.),skin.choose("综合","All"),Some(Action::Logistics(Overview)),self.good.is_none());
         let info=self.good.as_ref().and_then(|id|w.macro_economy().commodity_info(id));
@@ -467,7 +473,8 @@ impl State {
                         NodeStatus::Normal=>"畅通",NodeStatus::Shortage=>"短缺",
                         NodeStatus::Congested=>"压港",NodeStatus::NoData=>"暂无站报",
                     };
-                    label(text,129.,&format!("{status} · 吞吐 {} 舱位",node.throughput_slots),palette.muted);
+                    let line=format!("{status} · 可见 {} 条 · 吞吐 {} 舱位",logistics.visible_links(id),node.throughput_slots);
+                    skin.tab_label(text,&line,row(0.,126.,span),palette.muted);
                     if let Some(balance)=&node.balance {
                         label(text,153.,&format!("日净供给 {:+.1} · 缺口 {:.1}",balance.net_units_per_day,balance.unmet_units_per_day),palette.gold);
                     }
@@ -503,8 +510,7 @@ impl State {
             let booked=detail.flows.iter().map(|f|f.booked_slots).sum::<u64>();
             let access=if !edge.open{"停运"}else if edge.restricted || !detail.interruptions.is_empty(){"受限"}else{"通行"};
             let load=if self.debug {format!("运力 {}",edge.capacity_slots)} else {
-                match edge.load_bp { None=>"无运报",Some(0..=7499)=>"可见负荷<75%",
-                    Some(7500..=9999)=>"可见负荷≥75%",Some(_)=>"可见负荷满载" }.into()
+                edge.load_bp.map_or_else(||"无运报".to_owned(),|bp|format!("可见占用 {:.2}%",f32::from(bp)/100.))
             };
             let traffic=format!("{mode}{access} · {load} · 在途 {moving} · 预约 {booked}");
             let scale=(span/(skin.width(&traffic,0)+1.)).min(1.);
@@ -519,7 +525,10 @@ impl State {
                     ReducedCapacity=>"运力削减",Embargo=>"双向禁运",ForwardEmbargo=>"去程禁运",
                     ReverseEmbargo=>"返程禁运",NavalRestriction=>"海军局部封锁",
                 }).collect::<Vec<_>>().join(" · ");
-                label(text,y+88.,&reasons,palette.gold);
+                skin.tab_label(text,&reasons,row(0.,y+85.,span),palette.gold);
+            } else if logistics.lens()!=crate::transport_scene::logistics::network::Lens::Freight {
+                let capacity=edge.capacity.map_or_else(||"余舱未公开".to_owned(),|v|format!("可用货舱 {} 个",v.available_cargo_slots));
+                label(text,y+88.,&capacity,palette.gold);
             }
         }
     }

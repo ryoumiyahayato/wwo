@@ -592,13 +592,14 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f) -> OilMark 
     let backup = oil_unit(cross(world,vec3f(-.51,.16,.78)));
     let wind=ground_field(world*vec3f(6.,9.,6.));
     let bow=sin(world.y*9.3)*.26+wind*.81;
-    let trade=east+north*bow;
+    let gust=ground_field(world.zxy*(EARTH/(period*5.7)));
+    let trade=east+north*(bow+.96*gust);
     let dry_axis=projected+backup*(1.-smoothstep(.02,.16,length(projected)));
     let flat = oil_unit(mix(dry_axis,trade,brush.z));
     let flat_side = cross(world,flat);
 
-    let length_scale=mix(.70,.48,brush.x)-.026*brush.z;
-    let width=mix(.29,.371,brush.x)-.056*brush.y-.111*brush.z;
+    let length_scale=mix(.70,.48,brush.x)-.084*brush.z;
+    let width=mix(.29,.371,brush.x)-.056*brush.y-.069*brush.z;
     let p = world*(EARTH/period);
     let eddy=ground_field(p*.37);
     let lower = vec3i(floor(p));
@@ -701,7 +702,9 @@ fn oil_paint(base: vec3f, slope: vec2f, mark: OilMark, zoom: vec3f,
     let sheen=dot(raised,sun)-sun.z;
     let highlight=smoothstep(.09,.345,sheen);
     let hue=mix(vec3f(1.16,.94,.68),vec3f(.97,1.17,.54),brush.x);
-    let paint=deposit*hue+sheen*vec3f(.106,.113,.129)+highlight*vec3f(.084,.071,.051);
+    let snow=smoothstep(.61,.87,min(base.r,base.b))*(1.-smoothstep(.015,.22,length(slope)));
+    let paint=deposit*hue*(1.-.38*snow)+sheen*vec3f(.106,.113,.129)*(1.-.53*snow)
+        +highlight*vec3f(.084,.071,.051)*(1.-.78*snow);
     let diffuse_fill=vec3f(.043,.061,.08)*smoothstep(.22,.61,brush.y)*(1.-smoothstep(.025,.29,y));
     return diffuse+diffuse_fill+paint*overlay_gain;
 }
@@ -1112,14 +1115,18 @@ fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f)->vec3f
     let plot=row+bitcast<u32>(i32(lot.x))*24133u;
     let interior=smoothstep(0.,1.14*mpp,min(strip.y,lot.y));
     let seam=smoothstep(0.,.00043*mpp,second-nearest);
-    let ripeness=.57*landscape_random(plot+111u)+.43*landscape_random(district+99u)+.13*bend;
+    let ripeness=.47*landscape_random(plot+111u)+.33*landscape_random(district+99u)
+        +.20*landscape_random(row+439u)+.13*bend;
     var tint=mix(vec3f(.201,.388,.171),vec3f(.548,.656,.282),smoothstep(.12,.62,ripeness));
     tint=mix(tint,vec3f(.919,.706,.291),smoothstep(.54,.81,ripeness));
     let fallow=smoothstep(.78,.96,landscape_random(plot+57u)+.09*drift);
     tint=mix(tint,vec3f(.743,.568,.384),fallow);
     let verge=mix(season,vec3f(.346,.453,.219),.58);
-    return mix(verge,mix(season,tint,.68),(.80+.20*interior)*seam)
-        *(1.+.14*drift-.028*(1.-interior));
+    let furrow=ground_field(vec3f(local.x/463.,local.y/124.,bend*1.4));
+    let stubble=smoothstep(.08,.52,furrow+.29*drift)*(1.-smoothstep(29.,97.,mpp));
+    let crop=mix(season,tint,.59)+vec3f(.086,.067,.028)*stubble;
+    return mix(verge,crop,(.74+.26*interior)*seam)
+        *(1.+.123*drift-.042*(1.-interior));
 }
 
 // Dual of the triangular lattice. Each vertex owns a hexagonal region.

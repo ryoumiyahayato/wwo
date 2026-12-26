@@ -730,8 +730,25 @@ fn draw_marker(mesh: &mut Mesh, [x,y]: [f32;2], r: f32, kind: ResourceKind, unde
         _ => kind.color(),
     };
     let diamond = |r: f32| [[x, y-r], [x+r, y], [x, y+r], [x-r, y]];
-    mesh.shape(&diamond(r + 1.5), outline);
+    let metal=matches!(kind,ResourceKind::Coal|ResourceKind::Iron|ResourceKind::Copper|ResourceKind::Gold|ResourceKind::Silver);
+    if metal {
+        mesh.shape(&octagon([x,y],r+1.8),outline);
+        mesh.shape(&octagon([x,y],r+0.8),[224,206,158,245]);
+    } else {
+        mesh.shape(&diamond(r+1.6),outline);
+    }
     match kind {
+        ResourceKind::Coal => {
+            mesh.shape(&octagon([x,y],r),color);
+            mesh.shape(&[[x-r,y],[x-r*0.3,y-r],[x+r*0.4,y-r],[x+r*0.18,y-r*0.28]], [195,211,215,146]);
+            mesh.shape(&[[x-r*0.5,y+r*0.3],[x+r,y-r*0.3],[x+r*0.4,y+r]],outline);
+        }
+        ResourceKind::Iron|ResourceKind::Copper|ResourceKind::Gold|ResourceKind::Silver => {
+            mesh.shape(&octagon([x,y],r),outline);
+            mesh.shape(&[[x-r,y+r*0.53],[x-r*0.57,y-r*0.58],[x+r*0.57,y-r*0.58],[x+r,y+r*0.53]],color);
+            mesh.line([x-r*0.54,y-r*0.48],[x+r*0.54,y-r*0.48],1.2,[255,233,185,242]);
+            mesh.line([x+r*0.42,y-r*0.42],[x+r*0.18,y+r*0.5],1.2,[37,33,35,162]);
+        }
         ResourceKind::Forest | ResourceKind::Rubber => {
             mesh.shape(&[[x,y-r], [x+r,y+r*0.6], [x-r,y+r*0.6]], color);
             mesh.rect(x-0.8, y+r*0.4, 1.6, r*0.65, color);

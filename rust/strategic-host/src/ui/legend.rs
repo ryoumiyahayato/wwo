@@ -6,6 +6,7 @@ enum Mark {
     Tint([u8; 4]),
     Line([u8; 4]),
     National,
+    Hatched,
     Crisis,
     Note,
 }
@@ -59,7 +60,7 @@ impl Key {
                 } else if visible {
                     rows.push((Note, skin.choose("旗帜及底色区分政体", "Flags and tints identify polities").to_owned()));
                     if fixed {
-                        rows.push((Note, skin.choose("斜纹表示占领或争议", "Hatching indicates occupation or dispute").to_owned()));
+                        rows.push((Hatched, skin.choose("占领区斜纹", "Occupied territory").to_owned()));
                         // Both the vector stroke and the raster outline can be
                         // visible during their transition between 650 and 800 m/px.
                         if ui.camera.mpp > crate::flag_territory::FLAG_START_MPP && ui.camera.mpp < 800. {
@@ -90,7 +91,7 @@ impl Key {
         }).clamp(212., 340.);
         let height = 45. + 21. * rows.len() as f32;
         let area = ui.formal.hud.floating.bounds(Kind::Legend(ui.mode), ui.size,
-            [ui.size[0] as f32 - width - 17., 121., width, height]);
+            [ui.size[0] as f32 - width - 45., 121., width, height]);
         Some(Self { area, title, rows })
     }
 
@@ -117,9 +118,17 @@ impl Key {
                     // hud.wgsl supplies the same dash-dot pattern and gold rim.
                     panels.image([x + 9., top + 7., 22., 4.], [0., -10., 22., -6.], [107, 40, 42, 255]);
                 }
+                Mark::Hatched => {
+                    panels.rect(x+10.,top+3.,21.,13.,theme.raised);
+                    for i in 0..3 {
+                        let dx=x+10.+i as f32*6.;
+                        panels.line([dx,top+15.],[dx+8.,top+4.],1.7,theme.gold);
+                    }
+                }
                 Mark::Line(ink) => {
-                    panels.rect(x + 10., top + 4., 20., 10., theme.muted);
-                    panels.rect(x + 11., top + 7., 18., 4., ink);
+                    let dark=u16::from(ink[0])+u16::from(ink[1])+u16::from(ink[2])<300;
+                    panels.rect(x+10.,top+6.,21.,6.,if dark {theme.muted} else {theme.shade});
+                    panels.rect(x+10.,top+7.5,21.,3.,ink);
                 }
                 Mark::Crisis => warning(panels, [x + 20., top + 9.], 7.),
                 Mark::Note => {}

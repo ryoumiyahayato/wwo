@@ -117,11 +117,18 @@ fn vs(@builtin(vertex_index) vertex:u32,
             leaves=vec3f(.087,.225,.044)*(.62+1.9*color.g);
         }
         leaves*=vec3f(1.)+warmth*vec3f(.14,.012,-.11);
+        let crown=smoothstep(.42,2.94,height);
+        let tip=crown*smoothstep(-.21,.68,sun);
+        let pine=x.w== -1.;
+        leaves*=mix(.74,1.06,crown);
+        leaves+=select(vec3f(.053,.068,.019),vec3f(.062,.089,.038),pine)*tip;
         let frosted=mix(leaves,vec3f(.49,.556,.584),snow*.79);
         let sky=mix(vec3f(.008,.014,.009),vec3f(.068,.091,.115),z.w);
         shaded=mix(lit,(frosted+sky)*(light*.81+vec3f(.13,.15,.18)),canopy);
     }
-    if district {
+    if raw_x.w<= -16. && raw_z.w>0. {
+        shaded=facility_surface(raw_z.w,raw_origin.w,color.rgb,normal,height,sun);
+    } else if district {
         // The packed finish belongs only to raised, upward-facing facets.
         // Keep the plinth on the same stone swatch as the ground below it.
         let code = u32(origin.w);
@@ -166,7 +173,8 @@ fn solid(input: InstanceOut) -> @location(0) vec4f {
 
 @fragment
 fn wake(input: InstanceOut) -> @location(0) vec4f {
-    return encode(input);
+    let foam=encode(input);
+    return vec4f(mix(foam.rgb,vec3f(.84,.934,.962),.27),min(1.,1.16*foam.a));
 }
 
 @vertex

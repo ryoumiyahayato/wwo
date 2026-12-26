@@ -3,6 +3,8 @@ pub(crate) mod country_labels;
 pub(crate) mod floating;
 mod legend;
 mod atlas;
+mod network;
+mod market_hubs;
 
 use crate::{camera::Camera,overlay::{Atlas,Mesh},world::{Place,World}};
 use std::cmp::Ordering;
@@ -94,7 +96,7 @@ fn labels<'a>(world:&'a World,ui:&Ui<'a>,projection:&crate::camera::PointProject
         for (i,p) in world.polities.iter().enumerate() {
             if !p.active(ui.date) {continue;}
             let territory = world.country_labels.get(i).and_then(Option::as_ref);
-            if p.rank>2 && threshold>=1250. {continue;}
+            if p.rank>2 && threshold>=1250. && ui.thematic.atlas.selected.is_none() {continue;}
             let anchor = territory.map_or_else(|| crate::camera::frame(p.coordinates)[2], |shape| shape.anchor);
             if let Some(xy)=projection.project(anchor) {
                 list.push(Label{object:Object::Polity(i),xy:xy.map(|v|v as f32),name:ui.formal.skin.country_name(p),rank:p.rank+1,territory});
@@ -354,7 +356,7 @@ pub(crate) fn map_card_bounds(world:&World,i:usize,mode:Mode,date:&str,hud:&crat
 }
 
 pub(crate) fn place_detail_bounds(hud:&crate::formal_ui::Hud,size:[u32;2],stations:usize)->[f32;4] {
-    let height=294. + 56.*stations.saturating_sub(1) as f32;
+    let height=if stations==0 {195.} else {294. + 56.*stations.saturating_sub(1) as f32};
     hud.floating.bounds(floating::Kind::PlaceDetails,size,[size[0] as f32*0.5-252.,105.,504.,height])
 }
 
@@ -385,6 +387,9 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     let mut occupied=vec![[0.,0.,w,55.],[0.,h-51.,w,51.]];
     if ui.formal.session.is_some_and(|s| !s.observer) {
         occupied.push(crate::formal_ui::status_plaque(ui.size));
+        occupied.push([29.,h-210.,101.,135.]);
+        occupied.push([8.,h-68.,138.,68.]);
+        occupied.push([w-37.,h*0.5-64.,37.,128.]);
     }
     use floating::Kind;
     let layout=&ui.formal.hud.floating;
@@ -412,6 +417,9 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     // Search hides the controls while the map still draws the stations.
     let label_limit=95+ui.logistics_station_bounds.len();
     if logistics && !layout.hidden(Kind::Logistics) {occupied.push(ui.logistics_ui.panel_bounds(ui.formal.hud,ui.size));}
+    let network_active=logistics && !resource_detail &&
+        ui.logistics.lens()!=crate::transport_scene::logistics::network::Lens::Freight;
+    if network_active && !layout.hidden(Kind::LogisticsLegend) {occupied.push(network::rect(&ui));}
     occupied.extend_from_slice(ui.logistics_station_bounds);
     let map_page=ui.formal.hud.page==crate::formal_ui::Page::Map && !ui.formal.hud.market_map
         && !ui.formal.population_debug;
@@ -439,6 +447,10 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     }
     if map_page {
         ui.thematic.draw_layer(&ui.formal,&mut occupied,&mut map,&mut marker_type);
+        use crate::thematic_map::atlas::Topic;
+        if atlas_sheet.is_some_and(|sheet|matches!(sheet.topic,Topic::Markets|Topic::Capacity)) {
+            market_hubs::draw(&ui,&mut map,&mut marker_type,&mut occupied);
+        }
     }
     let opening_stations = match ui.selected {
         Some(Object::Place(index)) if ui.details && ui.mode == Mode::Military => ui.formal.written_world
@@ -455,6 +467,20 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         let [x,y]=label.xy;
         if x<8. || x>w-8. || y<55. || y>h-51. {continue;}
         let selected=Some(label.object)==ui.selected;
+        if atlas_sheet.is_some() {
+            let skin=ui.formal.skin;
+            let p=crate::skin1900::palette();
+            let name=skin.country_label_text(label.name);
+            let width=(skin.width(&name,0)+16.).clamp(46.,154.);
+            let rect=[x-width*0.5,y-12.,width,24.];
+            if rect[0]<4. || rect[0]+width>w-4. || occupied.iter().any(|&old|intersects(old,rect)) {continue;}
+            map.rect(rect[0],rect[1],width,24.,crate::skin1900::alpha(p.shade,220));
+            map.rect(rect[0]+3.,rect[1]+23.,width-6.,1.,p.edge);
+            skin.tab_label(&mut marker_type,&name,rect,p.ivory);
+            occupied.push(rect);
+            hits.push(Hit{area:rect,action:Action::Select(label.object)});
+            continue;
+        }
         let m=ui.camera.mpp;
         let alpha=(crate::camera::smooth(312.5,375.,m)
             * if label.rank>3 {1.-crate::camera::smooth(1025.,1250.,m)} else {1.}) as f32;
@@ -545,10 +571,13 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
             };
             ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+15.,y+139.,267.,26.],label,Some(Action::Mode(mode)),false);
         }
-        ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+15.,y+103.,123.,28.],skin.choose("定位地点","Focus location"),Some(Action::Locate),false);
+        let focus_width=if transport.is_some(){83.}else{123.};
+        ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+15.,y+103.,focus_width,28.],skin.choose("定位地点","Focus"),Some(Action::Locate),false);
         if let Some(i) = transport {
-            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+147.,y+103.,135.,28.],
-                skin.choose("运往此处","Transport here"),
+            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+104.,y+103.,85.,28.],
+                skin.choose("完整资料","Details"),Some(Action::Details),false);
+            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+195.,y+103.,87.,28.],
+                skin.choose("运往此处","Ship here"),
                 Some(Action::Hud(crate::formal_ui::Command::Transport("city",i))),false);
         } else {
             ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+147.,y+103.,135.,28.],skin.choose("完整资料","Full record"),Some(Action::Details),false);
@@ -602,7 +631,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     if let Some(sheet)=atlas_sheet.filter(|_|!layout.hidden(Kind::Legend(ui.mode))) {
         let [_,y,_,height]=atlas::legend_rect(&ui,sheet);
         debug_right=y+height+10.;
-        atlas::legend(&ui,sheet,&mut panels,&mut hud_type,&mut hits);
+        atlas::legend(&ui,world,sheet,&mut panels,&mut hud_type,&mut hits);
     } else if let Some(key)=map_key {
         debug_right=key.area[1]+key.area[3]+10.;
         key.draw(&ui,&mut panels,&mut hud_type,&mut hits);
@@ -610,7 +639,11 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         if resource_detail {
             crate::resource_map::draw_panel(ui.resources,world,&ui.formal,ui.size,ui.year,&mut panels,&mut hud_type,&mut hits);
         } else if !layout.hidden(Kind::LogisticsLegend) {
-            ui.logistics.legend(&ui.formal,ui.econ_label,ui.econ_legend,&mut panels,&mut hud_type,&mut hits);
+            if network_active {
+                network::draw(&ui,&mut panels,&mut hud_type,&mut hits);
+            } else {
+                ui.logistics.legend(&ui.formal,ui.econ_label,ui.econ_legend,&mut panels,&mut hud_type,&mut hits);
+            }
         }
         finish_window(&mut panels,&mut hud_type,&mut hits);
         if !layout.hidden(Kind::Logistics) {

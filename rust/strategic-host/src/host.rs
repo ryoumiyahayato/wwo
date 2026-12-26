@@ -1503,7 +1503,7 @@ impl Host {
                 let state = area.admin_id.and_then(|id| self.state.administration(id));
                 let sheet = self.thematic.atlas.sheet.as_ref().filter(|_| self.mode == Mode::Political);
                 self.district_hover.draw(&formal, &self.world, area, state, hover_owner, sheet,
-                    scope_debug, reference, &hits, &mut meshes);
+                    scope_debug, reference, if show_logistics {self.logistics.station_bounds()} else {&[]}, &hits, &mut meshes);
             }
         }
         self.shown_markers=shown_markers;
@@ -1752,6 +1752,7 @@ impl Host {
                 if self.mode==Mode::Political && self.camera.mpp < crate::cold_scene::traffic::MAX_MPP { w.map_freight_network() }
                 else { w.transport() }
             }),show_logistics.then_some(&self.logistics),self.water_phase,!sim_running,
+            written_world.map(|w| (w,scope_debug)),
             |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
         let civilian_routes = routes.filter(|_| self.mode!=Mode::Military || planning_transport);
         if let (Some(world),Some(scene),Some(map))=(civilian_routes,self.transport_scene.as_mut(),self.published_map.as_mut()) {

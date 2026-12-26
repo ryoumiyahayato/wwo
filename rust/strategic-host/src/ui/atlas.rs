@@ -12,10 +12,10 @@ fn choose(choice: Choice) -> Action { Action::Thematic(Command::Atlas(choice)) }
 
 pub(super) fn button_rect([width,height]: [u32;2]) -> Rect {
     let w = width as f32;
-    if width >= 1080 {
+    if width >= 1160 {
         [w*0.5 + (w*0.056).clamp(52.,78.) + 76., height as f32-47., 113., 36.]
     } else {
-        [125.,13.,110.,35.]
+        [w*0.5-55.,height as f32-118.,110.,35.]
     }
 }
 
@@ -99,11 +99,13 @@ pub(super) fn selector(ui: &Ui<'_>, m: &mut Mesh, text: &mut Mesh, hits: &mut Ve
         return;
     }
     c.header(Kind::Atlas,area,skin.choose("专题地图","Map atlas"),Choice::Toggle);
+    use crate::transport_scene::logistics::network::Lens;
+    let network=ui.mode==Mode::Economic && ui.logistics.lens()!=Lens::Freight;
     let fourth=(w-15.)/4.;
     for (i,(mode,zh,en)) in [(Mode::Geographic,"地理","Terrain"),(Mode::Political,"政治","Political"),
         (Mode::Economic,"经济物流","Logistics"),(Mode::Military,"军事","Military")].into_iter().enumerate() {
         c.tab([x+i as f32*(fourth+5.),y+45.,fourth,31.],skin.choose(zh,en),Action::Mode(mode),
-            mode==ui.mode && a.selected.is_none() && ui.thematic.layer(ui.mode).is_none());
+            mode==ui.mode && !network && !ui.resources.open && a.selected.is_none() && ui.thematic.layer(ui.mode).is_none());
     }
     let third=(w-10.)/3.;
     skin1900::rule(c.m,x,y+84.,w);
@@ -116,13 +118,17 @@ pub(super) fn selector(ui: &Ui<'_>, m: &mut Mesh, text: &mut Mesh, hits: &mut Ve
         c.tab(row(i,175.,36.),topic.title(skin.english()),choose(Choice::Read(topic)),a.selected==Some(topic));
     }
     skin1900::rule(c.m,x,y+324.,w);
-    c.tab([x,y+334.,third,31.],skin.choose("资源分布","Resources"),choose(Choice::Resources),ui.resources.open);
-    c.tab([x+third+5.,y+334.,third,31.],skin.choose("动荡","Unrest"),
+    let slot=(w-16.)/5.;
+    let footer=|i:f32|[x+i*(slot+4.),y+334.,slot,31.];
+    c.tab(footer(0.),skin.choose("交通网络","Routes"),choose(Choice::Network(Lens::Routes)),network);
+    c.tab(footer(1.),skin.choose("市场分布","Markets"),choose(Choice::Read(Topic::Markets)),a.selected==Some(Topic::Markets));
+    c.tab(footer(2.),skin.choose("资源分布","Resources"),choose(Choice::Resources),ui.resources.open);
+    c.tab(footer(3.),skin.choose("动荡","Unrest"),
         Action::Thematic(Command::Select(ThematicLayer::Unrest)),ui.thematic.layer(ui.mode).is_some());
-    c.tab([x+2.*(third+5.),y+334.,third,31.],skin.choose("清除专题","Clear layer"),choose(Choice::Clear),false);
+    c.tab(footer(4.),skin.choose("清除专题","Clear"),choose(Choice::Clear),false);
 }
 
-pub(super) fn legend(ui: &Ui<'_>, sheet: &Sheet, m: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
+pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
     let a = &ui.thematic.atlas;
     let skin = ui.formal.skin;
     let p = skin1900::palette();
@@ -147,7 +153,23 @@ pub(super) fn legend(ui: &Ui<'_>, sheet: &Sheet, m: &mut Mesh, text: &mut Mesh, 
     let count = sheet.bands.len().div_ceil(PER_PAGE);
     let page = a.legend_page.min(count.saturating_sub(1));
     let start = page*PER_PAGE;
-    for (i,band) in sheet.bands.iter().enumerate().skip(start).take(PER_PAGE) {
+    let mut order=(0..sheet.bands.len()).collect::<Vec<_>>();
+    if order.len()>PER_PAGE {
+        let projection=ui.camera.point_projection(ui.size);
+        let [width,height]=ui.size.map(f64::from);
+        let mut visible=vec![0usize;order.len()];
+        for area in &world.admin {
+            let Some(row)=area.admin_id.and_then(|id|sheet.read(id)) else {continue;};
+            let [west,south,east,north]=area.bounds;
+            let center=[west+(east-west).rem_euclid(360.)*0.5,(south+north)*0.5];
+            if let Some([px,py])=projection.project(crate::camera::frame(center)[2]) {
+                if px>=0. && px<width && py>=0. && py<height {visible[row.band]+=1;}
+            }
+        }
+        order.sort_by_key(|&i|std::cmp::Reverse(visible[i]));
+    }
+    for i in order.into_iter().skip(start).take(PER_PAGE) {
+        let band=&sheet.bands[i];
         let area=[x,top,w,26.];
         let selected=a.isolate==Some(i);
         if selected || crate::lobby::contains(area,ui.formal.cursor) {skin1900::button(c.m,area,selected,true);}
@@ -165,12 +187,16 @@ pub(super) fn legend(ui: &Ui<'_>, sheet: &Sheet, m: &mut Mesh, text: &mut Mesh, 
     let missing=format!("{}  {}",skin.choose("缺测政区","No data · districts"),sheet.missing);
     skin.tab_label(c.text,&missing,[x+31.,top,w-32.,25.],p.muted);
     skin1900::rule(c.m,x,top+26.,w);
-    let tip=if ui.camera.mpp<crate::flag_territory::FLAG_START_MPP {
+    let tip=if sheet.bands.is_empty() {
+        sheet.unavailable
+    } else if ui.camera.mpp<crate::flag_territory::FLAG_START_MPP {
         skin.choose("缩小地图显示政区底色","Zoom out for district fills")
     } else if a.isolate.is_some() {
         skin.choose("再次点选色阶取消筛选","Click selected color to reset")
-    } else if sheet.bands.is_empty() {
-        skin.choose("当前没有可用记录","No records available")
+    } else if sheet.bands.len()==1 {
+        skin.choose("有记录的政区均为同一档","One band across reported districts")
+    } else if matches!(sheet.topic,Topic::Markets|Topic::Capacity) {
+        skin.choose("市集章大小按能力指数 · 点色阶筛选","Symbol size = capacity · filter by color")
     } else {
         skin.choose("点色阶筛选 · 悬停查看数值","Filter by color · hover for values")
     };

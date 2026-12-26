@@ -655,9 +655,9 @@ fn terrain_print(ground:vec3f, pigment:vec3f) -> vec3f {
     // Leave headroom in white ink and retain terrain relief in black ink.
     let high=max(pigment.r,max(pigment.g,pigment.b));
     let low=min(pigment.r,min(pigment.g,pigment.b));
-    let printed=pigment*(.48+.70*light);
-    let white=mix(printed,pigment*(.48+.51*light),smoothstep(.8,1.,low));
-    return mix(vec3f(.08+.20*light),white,smoothstep(0.,.22,high));
+    let printed=pigment*(.62+.48*light);
+    let white=mix(printed,pigment*(.59+.41*light),smoothstep(.8,1.,low));
+    return mix(vec3f(.075+.16*light),white,smoothstep(0.,.22,high));
 }
 // Reserved occupation bits 18..21 select read-only thematic ink.
 // The legal/control fields and the national display slot in bits 24..31 stay intact.
@@ -678,9 +678,10 @@ fn thematic_admin_color(base:vec3f,ll:vec2f,edge:bool,state_edge:bool,state:vec4
         color=mix(color,vec3f(.43,.12,.14),.26*hatch);
     }
     if edge {
-        let boundary=select(mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional),
-            vec3f(.73,.18,.19),crisis);
-        color=mix(color,boundary,width*select(select(.36,.83,state_edge),.92,crisis));
+        let light=dot(color,vec3f(.2126,.7152,.0722));
+        let contrasting=mix(vec3f(.91,.85,.68),vec3f(.24,.21,.18),smoothstep(.34,.64,light));
+        let boundary=select(contrasting,vec3f(.73,.18,.19),crisis);
+        color=mix(color,boundary,width*select(select(.27,.69,state_edge),.92,crisis));
     }
     return color;
 }
@@ -762,7 +763,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         ink=vec3f(.40)+.25*cos(6.283185*(vec3f(hue)+vec3f(0.,.666667,.333333)));
     }
     let form=mix(1.,relief,mix(.22,1.,regional));
-    var color=mix(base,ink*form,.135);
+    var color=mix(base,ink*form,.19);
     let show_flag=display!=0u;
     let occupied=((state.x>>16u)&3u)==2u;
     if show_flag || occupied {
@@ -776,11 +777,15 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
             let point=admin_wrapped_point(bounds,ll);
             let stripe=(point.x*max(.035,cos(radians(point.y)))+point.y)*111195.;
             let pitch=max(2200.,mpp*14.);
-            let hatching=1.-smoothstep(.22,.43,abs(fract(stripe/pitch)-.5));
-            color=mix(color,mix(vec3f(.19,.20,.18),legal.rgb,legal.a*.65),.19*hatching);
+            let distance_to_stripe=abs(fract(stripe/pitch)-.5);
+            let hatching=1.-smoothstep(.10,.20,distance_to_stripe);
+            let ridge=1.-smoothstep(.025,.085,abs(distance_to_stripe-.22));
+            color=mix(color,mix(vec3f(.19,.20,.18),legal.rgb,legal.a*.65),.42*hatching);
+            color=mix(color,vec3f(.95,.84,.63),.32*ridge);
         }
     }
-    var outline=width*(1.-select(0.,.45*country_filter_strength(mpp),state_edge && !own_thematic));
+    var outline=width*(1.-select(0.,.23*country_filter_strength(mpp),state_edge && !own_thematic));
+    var guard=false;
     if !thematic && id!=0u && width>0. && mpp>1025. && !state_edge {
         let ring=adjacent_ids(at,dims,2).pixels;
         var outer=false;
@@ -788,6 +793,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
             if control_boundary(state,fixed_admin_id(ring[i])) { outer=true; break; }
         }
         if outer {
+            guard=true;
             state_edge=true;
             border_id=id;
             outline=width*.78*smoothstep(1025.,1250.,mpp);
@@ -798,7 +804,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
     }
     if border_id!=0u {
         let internal=select(.22,.34,home_admin_lines(display,home));
-        let boundary=select(vec3f(.30,.27,.21),vec3f(.16,.145,.13),state_edge);
+        let boundary=select(select(vec3f(.30,.27,.21),vec3f(.16,.145,.13),state_edge),vec3f(.93,.83,.63),guard);
         color=mix(color,boundary,outline*select(internal,.92,state_edge));
     }
     return color;
@@ -1121,7 +1127,7 @@ fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
     // Its knots stay on the same ground as the camera pans or rotates.
     let parallel=length(earth.xz);
     let cell=vec2f(parallel,1.)*(PI*EARTH/(180.*4096.));
-    let near=1.-smoothstep(.62,1.61,footprint/max(.01,cell.x));
+    let near=1.-smoothstep(.92,1.94,footprint/max(.01,cell.y));
     if near<=0. {return pixel_shore(at,size,center);}
     // Uniform QWG cells are kilometres across. Away from their rim the
     // entire stencil agrees, including the one-pixel filter.
@@ -1184,17 +1190,18 @@ fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
     // Combine the fields before resolving the contour, so each bank has
     // one edge. Opposing banks reduce the coarse gradient on narrow rivers.
     let native=pixel_shore(at,size,center);
-    let span=vec2f(4.,2.);
+    let span=select(vec2f(4.,2.),vec2f(4.,4.),basin==2u);
     let coarse=bank_field(anchor,grid/span,dx*span.x,dy*span.y,size,center);
     let broader=smoothstep(.14,.54,length(coarse.yz))
         *smoothstep(0.,.06,min(field,1.-field));
     let shape=mix(field,coarse.x,broader);
     let slope=mix(gradient,coarse.yz/span,broader);
-    let width=clamp(.72*length(slope/cell)*footprint,.015,.45);
+    let width=clamp(.87*length(slope/cell)*footprint,.015,.45);
     let contour=smoothstep(.5-width,.5+width,shape);
     let confidence=smoothstep(.08,.35,max(length(gradient),length(coarse.yz)));
+    let strength=near*confidence*select(.54,.88,basin==2u);
     return Shore(center,select(max(basin,native.basin),center&3u,wet>0.),
-                 mix(native.wet,contour,near*confidence));
+                 mix(native.wet,contour,strength));
 }
 
 fn city_dry_fraction(ll:vec2f,shore:Shore) -> f32 {
@@ -1770,9 +1777,11 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
         let shelf=ground_field(world*(EARTH/983000.));
         let pack=ground_field(world.zxy*(EARTH/311000.)+shelf*.58);
         let leads=ground_field(world.yzx*(EARTH/167000.)+pack*.87);
-        let fractures=(1.-smoothstep(.014,.118,abs(pack+.18*leads)))*(.37+.34*floe);
+        let splinters=ground_field(world.zxy*(EARTH/68000.)+leads);
+        let fissure=abs(pack+.26*leads+.14*splinters);
+        let fractures=(1.-smoothstep(.01,.105,fissure))*smoothstep(.05,.44,leads-.35*shelf)*(.43+.29*floe);
         let mass=smoothstep(-.82,.60,shelf+.31*pack+.16*leads+.19*(floe-.5));
-        ice=max(ice,polar*(.47+.44*mass-.28*fractures));
+        ice=max(ice,polar*(.45+.48*mass+.078*splinters-.18*fractures));
     }
     let surface = smoothstep(.28,.88,coverage)*(1.-ice)*(1.-smoothstep(6400.,18000.,mpp));
     var base = color;
@@ -1791,10 +1800,29 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
         let crest=smoothstep(.27,.63,broken+.35*mark.stroke);
         let marine=mark.stroke*vec3f(.054,.084,.090)+broken*vec3f(.047,.061,.073)
             +crest*vec3f(.073,.109,.105);
-        base+=marine*(1.-ice)*wet*oil_overlay_gain(mpp)*(1.-.36*distant);
+        let gust=.74+.44*ground_field(world.yzx*(EARTH/max(1380.,mpp*41.)));
+        base+=marine*(1.-ice)*wet*oil_overlay_gain(mpp)*mix(gust,.64,distant);
     }
     if ice > .01 {
-        base = mix(base, vec3f(.68, .78, .82), ice * .79*wet);
+        var ice_pigment=vec3f(.68,.78,.82);
+        let local_pack=polar*(1.-smoothstep(260.,1870.,mpp));
+        if local_pack>.001 {
+            // Axis-free fields avoid bunching meridians near either pole.
+            // Pressure ridges and open leads remain water material only.
+            let bank=ground_field(world.zxy*(EARTH/16700.));
+            let slab=ground_field(world.yzx*(EARTH/3510.)+bank*1.67);
+            let drift=ground_field(world*(EARTH/1140.)+slab*.67);
+            let brash=smoothstep(-.47,.18,bank+.66*slab+.26*drift);
+            let gap=(1.-smoothstep(.008,.084,abs(slab+.12*drift)))*smoothstep(-.12,.31,bank+drift);
+            let snow=mix(vec3f(.385,.567,.658),vec3f(.88,.924,.916),brash)+drift*.083;
+            ice_pigment=mix(ice_pigment,mix(snow,vec3f(.11,.28,.38),gap*.63),local_pack);
+            ice=max(ice,local_pack*(.64+.31*brash-.23*gap));
+            if theme.realistic<.5 {
+                let crest=oil_mark(world,vec2f(0.),mpp,vec3f(0.,1.,0.));
+                ice_pigment+=vec3f(.055,.063,.072)*local_pack*(crest.stroke+crest.ridge.y);
+            }
+        }
+        base = mix(base, ice_pigment, ice * .82*wet);
     }
     if surface <= .001 { return base; }
 
@@ -2370,7 +2398,7 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     let px=min(72.,mpp);
     let aa=max(6.,px*.68);
     let fade=(1.-smoothstep(95.,145.,mpp))*(1.-smoothstep(.01,.48,wet));
-    let rw=select(max(23.,px*.75),max(36.,px*1.03),grade.x==1u);
+    let rw=select(max(24.,px*.83),max(38.,px*1.08),grade.x==1u);
     let twin=grade.y==3u;
     let ballast=select(max(39.,px*1.08),max(58.,px*1.52),twin);
     var road=sqrt(best.x);
@@ -2386,15 +2414,17 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     }
     let edge=1.-smoothstep(rw-aa*.32,rw+aa,road);
     let core=1.-smoothstep(rw*.48,rw*.83+aa*.28,road);
-    let fill=select(vec3f(.53,.408,.304),vec3f(.674,.624,.544),grade.x==1u);
+    let fill=select(vec3f(.623,.505,.364),vec3f(.752,.680,.553),grade.x==1u);
     var color=mix(town,mix(vec3f(.382,.337,.285),fill,core),edge*fade*.93);
     if rail<ballast+aa {
         let bed=1.-smoothstep(ballast-aa*.44,ballast+aa,rail);
         let sleeper=smoothstep(.15,.88,cos(station*.05236))*(1.-smoothstep(34.,64.,mpp));
         let line=abs(rail-select(.0,ballast*.51,twin));
         let track=1.-smoothstep(ballast*.10,ballast*.25+aa*.54,line);
-        let gravel=mix(vec3f(.335,.339,.332),vec3f(.184,.171,.156),sleeper);
-        color=mix(color,mix(gravel,vec3f(.098,.109,.119),track),bed*fade);
+        let gravel=mix(vec3f(.392,.388,.355),vec3f(.173,.154,.129),sleeper);
+        let rim=1.-smoothstep(.0,.48+aa/ballast,abs(line/ballast-.32));
+        let steel=mix(vec3f(.085,.108,.126),vec3f(.656,.686,.67),rim*.31);
+        color=mix(color,mix(gravel,steel,track),bed*fade);
     }
     return color;
 }
@@ -2869,12 +2899,12 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             stroke=max(lines.x,lines.y);
             if !legacy {stroke=max(stroke,1.-smoothstep(.22,.95,seam_px))*polar_fade;}
         }
-        color=mix(color,vec3f(.72,.81,.63),stroke*select(.66,.46,closed)*fade);
+        color=mix(color,vec3f(.72,.81,.63),stroke*select(.45,.35,closed)*fade);
         if !dry {return color;}
         let selected=military_mark(view.military_selected,point,u32(chart.z),legacy,pixel_m,clip_px);
         let hover=military_mark(view.military_hover,point,u32(chart.z),legacy,pixel_m,clip_px);
         color=mix(color,vec3f(.72,.81,.63),(.055*hover.x+.52*hover.y)*fade);
-        color=mix(color,vec3f(.93,.72,.38),(.12*selected.x+.73*selected.y)*fade);
+        color=mix(color,vec3f(.93,.72,.38),(.15*selected.x+.84*selected.y)*fade);
     }
     return color;
 }
@@ -3342,8 +3372,8 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> f32 {
     if block<.08 {return 0.;}
     let groups=ground_field(world.zxy*(EARTH/510.));
     let glints=ground_field(world.yzx*(EARTH/112.));
-    let pools=.116*smoothstep(-.31,.28,groups);
-    let windows=.5*smoothstep(.21,.45,glints+.29*groups)*(1.-smoothstep(46.,136.,mpp));
+    let pools=.078*smoothstep(-.25,.29,groups);
+    let windows=.42*smoothstep(.30,.49,glints+.24*groups)*(1.-smoothstep(46.,136.,mpp));
     return smoothstep(.08,.84,block)*(pools+windows)*(1.-smoothstep(138.,245.,mpp));
 }
 
@@ -3500,9 +3530,13 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
             if before<=coverage {continue;}
             let after=nearby_inland_water(p+along,across_step,adjacent,narrow);
             var overlap=min(before,after);
-            if f32(i)*stride>560. && overlap>coverage {
-                // Require continuous measured water on the more distant match.
-                overlap=min(overlap,nearby_inland_water(p,across_step,adjacent,narrow))*narrow;
+            if overlap>coverage {
+                // A broken run of subpixel samples may have water at both
+                // anchors but no visible ink at this cross-section.
+                let middle=nearby_inland_water(p,across_step,adjacent,narrow);
+                let distant=f32(i)*stride>560.;
+                overlap=min(overlap,mix(select(.24,0.,distant),1.,middle));
+                if distant {overlap*=narrow;}
             }
             coverage=max(coverage,overlap);
             if coverage>=.999 {return 1.;}
@@ -3539,8 +3573,8 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
         // surveyed ground and water while using only its valid footprint.
         surveyed=clamp(1.+close_terrain(ll,mpp,vec4f(0.,0.,0.,-1.)).a,0.,1.);
     }
-    let alpha=stroke.ink.a*(1.-smoothstep(.24,.98,abs(stroke.side)))
-        *(1.-smoothstep(.14,.57,water))*(1.-surveyed)*distinct;
+    let alpha=stroke.ink.a*(1.-smoothstep(.25,.995,abs(stroke.side)))
+        *(1.-smoothstep(.22,.57,water))*(1.-surveyed)*distinct;
     let centre=1.-smoothstep(.08,.74,abs(stroke.side));
     let glimmer=centre*(.52+.48*ground_field(world*EARTH/max(480.,view.viewport.z*EARTH*9.)));
     let stream=stroke.ink.rgb*(.84+.20*centre)+vec3f(.055,.101,.096)*glimmer;

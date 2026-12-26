@@ -3,6 +3,13 @@ use super::{cultural_scenario, label, IdentityIndex, Population};
 use std::collections::BTreeMap;
 
 impl Population {
+    pub(crate) fn atlas_account_name(&self, unit: &str) -> Option<&str> {
+        let data = self.opening.as_ref()?;
+        data.partitions.get(unit).map(|row| row.name.as_str())
+            .or_else(|| data.statistical_aggregates.get(unit).map(|row| row.name.as_str()))
+            .or_else(|| data.collective_scope_name(unit))
+    }
+
     /// A census subtotal may own several non-overlapping resident pools.
     pub(crate) fn atlas_census_pools<'a>(&'a self, unit: &'a str) -> impl Iterator<Item = &'a str> {
         let members = self.opening.as_ref().and_then(|o| o.statistical_aggregates.get(unit));
