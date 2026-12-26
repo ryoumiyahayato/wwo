@@ -1,6 +1,7 @@
 //! Government receipts and debt service in the formal ledger's minor denomination.
 use super::{
     ai::Assessment,
+    bulk_trade::TradePolicy,
     invalid, local_id,
     organization_diplomacy::{DiplomaticOrder, PeacePayment, DIPLOMACY_WINDOW},
     InitialWorld, MINUTES_PER_DAY,
@@ -1467,6 +1468,13 @@ impl InitialWorld {
         places: Option<(&str, &str)>,
         value: i64,
     ) -> Vec<(String, i64)> {
+        self.import_duties_with_policy(None, origin, destination, places, value)
+    }
+
+    /// Reuse only a policy read in this live quote; resolve the actual lot's endpoints below.
+    pub(super) fn import_duties_with_policy(&self, policy: Option<&TradePolicy>,
+        origin: &str, destination: &str, places: Option<(&str, &str)>, value: i64,
+    ) -> Vec<(String, i64)> {
         if origin == destination
             && !places.is_some_and(|(a, b)| {
                 a != b
@@ -1476,17 +1484,27 @@ impl InitialWorld {
         {
             return Vec::new();
         }
-        self.import_duties_at(origin, destination, places, None, value)
+        self.assess_import_duties_at(policy, origin, destination, places, None, value)
     }
 
     pub(super) fn import_duties_at(&self, origin: &str, destination: &str,
+        places: Option<(&str, &str)>, good: Option<&str>, value: i64,
+    ) -> Vec<(String, i64)> {
+        self.assess_import_duties_at(None, origin, destination, places, good, value)
+    }
+
+    fn assess_import_duties_at(&self, policy: Option<&TradePolicy>, origin: &str, destination: &str,
         places: Option<(&str, &str)>, good: Option<&str>, value: i64,
     ) -> Vec<(String, i64)> {
         let mut rates = BTreeMap::new();
         let (from, to) = places.unwrap_or(("", ""));
         let sources = self.cached_customs_endpoint(origin, from, &mut rates);
         let receivers = self.cached_customs_endpoint(destination, to, &mut rates);
-        let policy = self.trade_policy();
+        let fresh;
+        let policy = match policy {
+            Some(policy) => policy,
+            None => { fresh = self.trade_policy(); &fresh }
+        };
         policy.assess_duty(&sources, &receivers, origin == destination, good, value)
     }
 

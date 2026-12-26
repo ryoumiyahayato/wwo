@@ -474,7 +474,7 @@ impl InitialWorld {
                     let places = (source.starts_with("market:center:")
                         && center.starts_with("market:center:"))
                     .then_some((from.as_str(), to.as_str()));
-                    let dues = self.import_duties(unit, &plant.polity, places, value);
+                    let dues = self.import_duties_with_policy(Some(&policy), unit, &plant.polity, places, value);
                     let cost =
                         value + plan.fare_centimes() + dues.iter().map(|(_, a)| a).sum::<i64>();
                     if cost - plan.fare_centimes() + quoted_fare != supplier.costs[qty as usize]
