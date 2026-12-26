@@ -1,0 +1,1083 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "xx": "https://archive.org/details/colonial-office-list-1900/page/n38/mode/1up",
+    "xxi": "https://archive.org/details/colonial-office-list-1900/page/n39/mode/1up",
+    "nz15": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_3710"
+  },
+  "reference_scope_zh": "英国殖民部1900年名录第xx至xxi页。原名保留表中爵称或姓名缩写，略去勋衔。职务与同目录上层 organizations/colonial_offices.json 按 office_id 对应。任命与到任分记。名录不能排除代理、休假或出版前后换任，所有 reported_offices 仅为同期名录记录。蒙特塞拉特、纳闽不据任命推定到任。",
+  "people": [
+    {
+      "person_id": "person:historical_gilbert_minto",
+      "name_zh": "明托伯爵",
+      "name_original": "Earl of Minto",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_canada_governor_general",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1898-07-30",
+          "from": "1898-11-12",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_oliver_mowat",
+      "name_zh": "奥利弗·莫瓦特",
+      "name_original": "Oliver Mowat",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_ontario_lieutenant_governor",
+          "source_ids": [
+            "xx"
+          ],
+          "from": "1897-11-18",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_la_jette",
+      "name_zh": "路易·热泰",
+      "name_original": "L. A. Jetté",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_quebec_lieutenant_governor",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1898-01-20",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_malachy_bowes_daly",
+      "name_zh": "马拉基·鲍斯·戴利",
+      "name_original": "Malachy Bowes Daly",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_nova_scotia_lieutenant_governor",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1890-07-11",
+          "from": "1890-07-14",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_ar_mcclelan",
+      "name_zh": "麦克莱伦",
+      "name_original": "A. R. McClelan",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_new_brunswick_lieutenant_governor",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1896-12-09",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_jc_patterson",
+      "name_zh": "帕特森",
+      "name_original": "J. C. Patterson",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_manitoba_lieutenant_governor",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1895-09-02",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_amedee_emmanuel_forget",
+      "name_zh": "阿梅代·埃马纽埃尔·福尔热",
+      "name_original": "Amédée Emmanuel Forget",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_n_w_territories_lieutenant_governor",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1898-10-04",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_tr_mcinnes",
+      "name_zh": "麦金尼斯",
+      "name_original": "T. R. McInnes",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_british_columbia_lieutenant_governor",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1897-11-18",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_pa_mcintyre",
+      "name_zh": "麦金太尔",
+      "name_original": "P. A. McIntyre",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_prince_edward_is_lieutenant_governor",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1899-05-23",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_he_mccallum",
+      "name_zh": "麦卡勒姆",
+      "name_original": "H. E. McCallum",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_newfoundland_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1898-09-12",
+          "from": "1899-03-03",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_earl_beauchamp",
+      "name_zh": "比彻姆伯爵",
+      "name_original": "Earl Beauchamp",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_new_south_wales_and_norfolk_island_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1899-02-03",
+          "from": "1899-05-18",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_fm_darley",
+      "name_zh": "弗雷德里克·达利",
+      "name_original": "Fred. M. Darley",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_new_south_wales_and_norfolk_island_lieutenant_governor",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1891-11-23",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_john_madden",
+      "name_zh": "约翰·马登",
+      "name_original": "John Madden",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_victoria_lieutenant_governor",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1899-04-29",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_lord_lamington",
+      "name_zh": "拉明顿勋爵",
+      "name_original": "Lord Lamington",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_queensland_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1895-10-09",
+          "from": "1896-04-09",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_sw_griffith",
+      "name_zh": "格里菲思",
+      "name_original": "S. W. Griffith",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_queensland_lieutenant_governor",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1899-09-15",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_viscount_gormanston",
+      "name_zh": "戈曼斯顿子爵",
+      "name_original": "Viscount Gormanston",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_tasmania_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1893-04-10",
+          "from": "1893-08-08",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_lord_tennyson",
+      "name_zh": "丁尼生勋爵",
+      "name_original": "Lord Tennyson",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_south_australia_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1899-02-18",
+          "from": "1899-04-10",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_samuel_j_way",
+      "name_zh": "塞缪尔·韦",
+      "name_original": "Samuel J. Way",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_south_australia_lieutenant_governor",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1891-01-09",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_gerard_smith",
+      "name_zh": "杰拉德·史密斯",
+      "name_original": "Gerard Smith",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_western_australia_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1895-10-05",
+          "from": "1895-12-23",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_uchter_knox",
+      "name_zh": "兰弗利伯爵",
+      "name_original": "Earl of Ranfurly",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_new_zealand_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1897-04-06",
+          "from": "1897-08-10",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx",
+        "nz15"
+      ],
+      "birth_date": "1856-08-14",
+      "personal_names": "Uchter John Mark",
+      "family": {
+        "marriage": {
+          "year": 1880,
+          "spouse": "Constance Elizabeth"
+        }
+      },
+      "career_to_opening_zh": "1895至1897年任王室侍从，1897年8月10日起任新西兰总督兼总司令。"
+    },
+    {
+      "person_id": "person:historical_gtm_obrien",
+      "name_zh": "奥布赖恩",
+      "name_original": "G. T. M. O’Brien",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_fiji_islands_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1897-03-09",
+          "from": "1897-07-10",
+          "evidence": "took_office_recorded"
+        },
+        {
+          "office_id": "office:colonial_western_pacific_high_commissioner",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1897-03-09",
+          "from": "1897-07-10",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_gr_le_hunte",
+      "name_zh": "勒亨特",
+      "name_original": "G. R. Le Hunte",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_british_new_guinea_lieutenant_governor",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1898-08-12",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_augustus_hemming",
+      "name_zh": "奥古斯都·赫明",
+      "name_original": "Augustus W. L. Hemming",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_jamaica_captain_general_and_governor_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1897-12-11",
+          "from": "1898-02-11",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_ej_cameron",
+      "name_zh": "卡梅伦",
+      "name_original": "E. J. Cameron",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_turks_and_caicos_is_chief_commissioner",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1893-12-28",
+          "from": "1894-01-02",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_d_wilson_honduras",
+      "name_zh": "威尔逊",
+      "name_original": "D. Wilson",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_british_honduras_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1897-01-25",
+          "from": "1897-02-16",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_walter_joseph_sendall",
+      "name_zh": "沃尔特·约瑟夫·森德尔",
+      "name_original": "Walter Joseph Sendall",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_british_guiana_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1897-12-11",
+          "from": "1898-03-23",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_gilbert_carter",
+      "name_zh": "吉尔伯特·卡特",
+      "name_original": "Gilbert T. Carter",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_bahama_islands_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1897-12-11",
+          "from": "1898-03-05",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_heh_jerningham",
+      "name_zh": "杰宁厄姆",
+      "name_original": "H. E. H. Jerningham",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_trinidad_and_tobago_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1897-01-25",
+          "from": "1897-06-02",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_js_hay",
+      "name_zh": "海伊",
+      "name_original": "J. S. Hay",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_barbados_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1892-02-12",
+          "from": "1892-04-01",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_ca_moloney",
+      "name_zh": "莫洛尼",
+      "name_original": "C. A. Moloney",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_windward_islands_grenada_governor_and_commander_in_chief",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1897-01-25",
+          "from": "1897-06-01",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_hl_thompson",
+      "name_zh": "汤普森",
+      "name_original": "H. L. Thompson",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_st_vincent_administrator_and_colonial_secretary",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1895-02-16",
+          "from": "1895-03-12",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_ca_king_harman",
+      "name_zh": "金-哈曼",
+      "name_original": "C. A. King-Harman",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_st_lucia_administrator_and_colonial_secretary",
+          "source_ids": [
+            "xx"
+          ],
+          "appointed": "1897-01-29",
+          "from": "1897-11-16",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xx"
+      ]
+    },
+    {
+      "person_id": "person:historical_f_fleming",
+      "name_zh": "弗莱明",
+      "name_original": "F. Fleming",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_leeward_islands_antigua_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1895-02-01",
+          "from": "1895-03-27",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_fh_watkins",
+      "name_zh": "沃特金斯",
+      "name_original": "F. H. Watkins",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_montserrat_commissioner",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1900-01-01",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_ct_cox",
+      "name_zh": "考克斯",
+      "name_original": "C. T. Cox",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_st_christopher_and_nevis_administrator",
+          "source_ids": [
+            "xxi"
+          ],
+          "from": "1893-09-21",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_ng_cookman",
+      "name_zh": "库克曼",
+      "name_original": "N. G. Cookman",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_virgin_islands_commissioner",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1896-08-15",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_hh_joudon_bell",
+      "name_zh": "贝尔",
+      "name_original": "H. H. Joudon Bell",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_dominica_administrator",
+          "source_ids": [
+            "xxi"
+          ],
+          "from": "1899-09-11",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_digby_barker",
+      "name_zh": "迪格比·巴克",
+      "name_original": "G. Digby Barker",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_bermuda_islands_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1896-04-15",
+          "from": "1896-07-06",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_alfred_milner",
+      "name_zh": "阿尔弗雷德·米尔纳",
+      "name_original": "Alfred Milner",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_cape_of_good_hope_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1897-02-27",
+          "from": "1897-05-05",
+          "evidence": "took_office_recorded"
+        },
+        {
+          "office_id": "office:colonial_south_east_africa_high_commissioner",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1897-02-27",
+          "from": "1897-05-05",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_hj_goold_adams",
+      "name_zh": "古尔德-亚当斯",
+      "name_original": "H. J. Goold-Adams",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_bechuanaland_protectorate_resident_commissioner",
+          "source_ids": [
+            "xxi"
+          ],
+          "evidence": "listed_only"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_gy_lagden",
+      "name_zh": "拉格登",
+      "name_original": "G. Y. Lagden",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_basutoland_resident_commissioner",
+          "source_ids": [
+            "xxi"
+          ],
+          "evidence": "listed_only"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_wf_hely_hutchinson",
+      "name_zh": "希利-哈钦森",
+      "name_original": "W. F. Hely-Hutchinson",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_natal_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1893-08-10",
+          "from": "1893-09-28",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_ra_sterndale",
+      "name_zh": "斯特恩代尔",
+      "name_original": "R. A. Sterndale",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_st_helena_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1897-02-27",
+          "from": "1897-06-07",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_f_cardew",
+      "name_zh": "卡迪尤",
+      "name_original": "F. Cardew",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_sierra_leone_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1894-11-12",
+          "from": "1894-12-03",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_rb_llewelyn",
+      "name_zh": "卢埃林",
+      "name_original": "R. B. Llewelyn",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_gambia_administrator",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1891-02-04",
+          "from": "1891-04-20",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_fm_hodgson",
+      "name_zh": "霍奇森",
+      "name_original": "F. M. Hodgson",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_gold_coast_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1898-03-29",
+          "from": "1898-05-02",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_william_macgregor",
+      "name_zh": "威廉·麦格雷戈",
+      "name_original": "William MacGregor",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_lagos_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1899-02-03",
+          "from": "1899-05-15",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_robert_biddulph",
+      "name_zh": "罗伯特·比达尔夫",
+      "name_original": "Robert Biddulph",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_gibraltar_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1893-08-07",
+          "from": "1893-10-10",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_francis_wallace_grenfell",
+      "name_zh": "弗朗西斯·华莱士·格伦费尔",
+      "name_original": "Francis Wallace Grenfell",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_malta_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1898-11-26",
+          "from": "1899-01-06",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_wf_haynes_smith",
+      "name_zh": "海恩斯-史密斯",
+      "name_original": "W. F. Haynes-Smith",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_cyprus_high_commissioner_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1897-12-11",
+          "from": "1898-04-23",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_j_west_ridgeway",
+      "name_zh": "韦斯特·里奇韦",
+      "name_original": "J. West Ridgeway",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_ceylon_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1895-09-23",
+          "from": "1896-02-10",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_ha_blake",
+      "name_zh": "卜力",
+      "name_original": "H. A. Blake",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_hong_kong_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1897-12-11",
+          "from": "1898-11-25",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_charles_bruce",
+      "name_zh": "查尔斯·布鲁斯",
+      "name_original": "Charles Bruce",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_mauritius_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1897-01-25",
+          "from": "1897-05-11",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_eb_sweet_escott",
+      "name_zh": "斯威特-埃斯科特",
+      "name_original": "E. B. Sweet-Escott",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_seychelles_islands_administrator",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1899-08-19",
+          "from": "1899-11-08",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_hc_clifford",
+      "name_zh": "克利福德",
+      "name_original": "H. C. Clifford",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_labuan_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1899-12-05",
+          "evidence": "appointment_only"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    },
+    {
+      "person_id": "person:historical_w_grey_wilson",
+      "name_zh": "格雷-威尔逊",
+      "name_original": "W. Grey-Wilson",
+      "reported_offices": [
+        {
+          "office_id": "office:colonial_falkland_islands_governor_and_commander_in_chief",
+          "source_ids": [
+            "xxi"
+          ],
+          "appointed": "1897-02-07",
+          "from": "1897-10-20",
+          "evidence": "took_office_recorded"
+        }
+      ],
+      "source_ids": [
+        "xxi"
+      ]
+    }
+  ]
+}

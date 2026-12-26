@@ -1,0 +1,1099 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "xx": "https://archive.org/details/colonial-office-list-1900/page/n38/mode/1up",
+    "xxi": "https://archive.org/details/colonial-office-list-1900/page/n39/mode/1up",
+    "nz15": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_3710"
+  },
+  "reference_scope_zh": "英国殖民部1900年名录第xx至xxi页逐职记录。以职务及管辖区辨识职位，不另造法人。listed_residence 为表列驻地。省级单位和兼辖地区的 task_id 只作地区归档，具体管辖区以 jurisdiction_original 为准。government_reference_id 只作政体级对照，不表示该政府直接任命、辖下内阁席位或实际管治层级。district_id 关联现有历史政区。西北地区跨多个分区，暂不指定其中一处。薪额保留表列币符，美元符号和卢比符号须按当地货币理解，不能跨辖区折算或累加。津贴须另读注释。",
+  "offices": [
+    {
+      "office_id": "office:colonial_canada_governor_general",
+      "task_id": "dominion_of_canada",
+      "jurisdiction_zh": "加拿大",
+      "title_zh": "总督",
+      "title_original": "Governor-General",
+      "jurisdiction_original": "Canada",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "dominion_of_canada",
+      "government_reference_id": "organization:gov_dominion_of_canada",
+      "listed_residence": "Ottawa",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 50000
+      },
+      "listed_person_id": "person:historical_gilbert_minto"
+    },
+    {
+      "office_id": "office:colonial_ontario_lieutenant_governor",
+      "task_id": "dominion_of_canada",
+      "jurisdiction_zh": "安大略省",
+      "title_zh": "省督",
+      "title_original": "Lieutenant-Governor",
+      "jurisdiction_original": "Ontario",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "dominion_of_canada",
+      "government_reference_id": "organization:gov_dominion_of_canada",
+      "district_id": "administrative_region:nrcan_ca_ontario",
+      "listed_residence": "Toronto",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 10000
+      },
+      "listed_person_id": "person:historical_oliver_mowat"
+    },
+    {
+      "office_id": "office:colonial_quebec_lieutenant_governor",
+      "task_id": "dominion_of_canada",
+      "jurisdiction_zh": "魁北克省",
+      "title_zh": "省督",
+      "title_original": "Lieutenant-Governor",
+      "jurisdiction_original": "Quebec",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "dominion_of_canada",
+      "government_reference_id": "organization:gov_dominion_of_canada",
+      "district_id": "administrative_region:nrcan_ca_quebec",
+      "listed_residence": "Quebec",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 10000
+      },
+      "listed_person_id": "person:historical_la_jette"
+    },
+    {
+      "office_id": "office:colonial_nova_scotia_lieutenant_governor",
+      "task_id": "dominion_of_canada",
+      "jurisdiction_zh": "新斯科舍省",
+      "title_zh": "省督",
+      "title_original": "Lieutenant-Governor",
+      "jurisdiction_original": "Nova Scotia",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "dominion_of_canada",
+      "government_reference_id": "organization:gov_dominion_of_canada",
+      "district_id": "administrative_region:nrcan_ca_nova_scotia",
+      "listed_residence": "Halifax",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 9000
+      },
+      "listed_person_id": "person:historical_malachy_bowes_daly"
+    },
+    {
+      "office_id": "office:colonial_new_brunswick_lieutenant_governor",
+      "task_id": "dominion_of_canada",
+      "jurisdiction_zh": "新不伦瑞克省",
+      "title_zh": "省督",
+      "title_original": "Lieutenant-Governor",
+      "jurisdiction_original": "New Brunswick",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "dominion_of_canada",
+      "government_reference_id": "organization:gov_dominion_of_canada",
+      "district_id": "administrative_region:nrcan_ca_new_brunswick",
+      "listed_residence": "Frederickton",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 9000
+      },
+      "listed_person_id": "person:historical_ar_mcclelan"
+    },
+    {
+      "office_id": "office:colonial_manitoba_lieutenant_governor",
+      "task_id": "dominion_of_canada",
+      "jurisdiction_zh": "马尼托巴省",
+      "title_zh": "省督",
+      "title_original": "Lieutenant-Governor",
+      "jurisdiction_original": "Manitoba",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "dominion_of_canada",
+      "government_reference_id": "organization:gov_dominion_of_canada",
+      "district_id": "administrative_region:nrcan_ca_manitoba",
+      "listed_residence": "Winnipeg",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 10000
+      },
+      "listed_person_id": "person:historical_jc_patterson"
+    },
+    {
+      "office_id": "office:colonial_n_w_territories_lieutenant_governor",
+      "task_id": "dominion_of_canada",
+      "jurisdiction_zh": "西北地区",
+      "title_zh": "地区副总督",
+      "title_original": "Lieutenant-Governor",
+      "jurisdiction_original": "N. W. Territories",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "dominion_of_canada",
+      "government_reference_id": "organization:gov_dominion_of_canada",
+      "listed_residence": "Regina",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 7000
+      },
+      "listed_person_id": "person:historical_amedee_emmanuel_forget"
+    },
+    {
+      "office_id": "office:colonial_british_columbia_lieutenant_governor",
+      "task_id": "dominion_of_canada",
+      "jurisdiction_zh": "不列颠哥伦比亚省",
+      "title_zh": "省督",
+      "title_original": "Lieutenant-Governor",
+      "jurisdiction_original": "British Columbia",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "dominion_of_canada",
+      "government_reference_id": "organization:gov_dominion_of_canada",
+      "district_id": "administrative_region:nrcan_ca_british_columbia",
+      "listed_residence": "Victoria, V.I.",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 9000
+      },
+      "listed_person_id": "person:historical_tr_mcinnes"
+    },
+    {
+      "office_id": "office:colonial_prince_edward_is_lieutenant_governor",
+      "task_id": "dominion_of_canada",
+      "jurisdiction_zh": "爱德华王子岛省",
+      "title_zh": "省督",
+      "title_original": "Lieutenant-Governor",
+      "jurisdiction_original": "Prince Edward Is.",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "dominion_of_canada",
+      "government_reference_id": "organization:gov_dominion_of_canada",
+      "district_id": "administrative_region:nrcan_ca_prince_edward_island",
+      "listed_residence": "Charlotte Town",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 7000
+      },
+      "notes_zh": "名录到任栏为1894年2月24日，早于本次委任，暂不采作其任期。",
+      "listed_person_id": "person:historical_pa_mcintyre"
+    },
+    {
+      "office_id": "office:colonial_newfoundland_governor_and_commander_in_chief",
+      "task_id": "colony_of_newfoundland",
+      "jurisdiction_zh": "纽芬兰",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Newfoundland",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "colony_of_newfoundland",
+      "government_reference_id": "organization:gov_colony_of_newfoundland",
+      "district_id": "administrative_region:nrcan_ca_newfoundland",
+      "listed_residence": "St. John’s",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 7000
+      },
+      "listed_person_id": "person:historical_he_mccallum"
+    },
+    {
+      "office_id": "office:colonial_new_south_wales_and_norfolk_island_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_901",
+      "jurisdiction_zh": "新南威尔士和诺福克岛",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "New South Wales and Norfolk Island",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_901",
+      "government_reference_id": "organization:gov_cshapes_gw_901",
+      "additional_task_ids": [
+        "gap:norfolk"
+      ],
+      "listed_residence": "Sydney",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 7000
+      },
+      "listed_person_id": "person:historical_earl_beauchamp"
+    },
+    {
+      "office_id": "office:colonial_new_south_wales_and_norfolk_island_lieutenant_governor",
+      "task_id": "cshapes_gw_901",
+      "jurisdiction_zh": "新南威尔士和诺福克岛",
+      "title_zh": "副总督",
+      "title_original": "Lieutenant-Governor",
+      "jurisdiction_original": "New South Wales and Norfolk Island",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_901",
+      "government_reference_id": "organization:gov_cshapes_gw_901",
+      "additional_task_ids": [
+        "gap:norfolk"
+      ],
+      "listed_person_id": "person:historical_fm_darley"
+    },
+    {
+      "office_id": "office:colonial_victoria_lieutenant_governor",
+      "task_id": "cshapes_gw_904",
+      "jurisdiction_zh": "维多利亚",
+      "title_zh": "副总督",
+      "title_original": "Lieutenant-Governor",
+      "jurisdiction_original": "Victoria",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_904",
+      "government_reference_id": "organization:gov_cshapes_gw_904",
+      "notes_zh": "名录总督栏空缺，副总督职务单列。",
+      "listed_person_id": "person:historical_john_madden"
+    },
+    {
+      "office_id": "office:colonial_queensland_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_905",
+      "jurisdiction_zh": "昆士兰",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Queensland",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_905",
+      "government_reference_id": "organization:gov_cshapes_gw_905",
+      "listed_residence": "Brisbane",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 5000
+      },
+      "listed_person_id": "person:historical_lord_lamington"
+    },
+    {
+      "office_id": "office:colonial_queensland_lieutenant_governor",
+      "task_id": "cshapes_gw_905",
+      "jurisdiction_zh": "昆士兰",
+      "title_zh": "副总督",
+      "title_original": "Lieutenant-Governor",
+      "jurisdiction_original": "Queensland",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_905",
+      "government_reference_id": "organization:gov_cshapes_gw_905",
+      "listed_person_id": "person:historical_sw_griffith"
+    },
+    {
+      "office_id": "office:colonial_tasmania_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_906",
+      "jurisdiction_zh": "塔斯马尼亚",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Tasmania",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_906",
+      "government_reference_id": "organization:gov_cshapes_gw_906",
+      "listed_residence": "Hobart",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 3500
+      },
+      "listed_person_id": "person:historical_viscount_gormanston"
+    },
+    {
+      "office_id": "office:colonial_south_australia_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_903",
+      "jurisdiction_zh": "南澳大利亚",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "South Australia",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_903",
+      "government_reference_id": "organization:gov_cshapes_gw_903",
+      "listed_residence": "Adelaide",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 4000
+      },
+      "listed_person_id": "person:historical_lord_tennyson"
+    },
+    {
+      "office_id": "office:colonial_south_australia_lieutenant_governor",
+      "task_id": "cshapes_gw_903",
+      "jurisdiction_zh": "南澳大利亚",
+      "title_zh": "副总督",
+      "title_original": "Lieutenant-Governor",
+      "jurisdiction_original": "South Australia",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_903",
+      "government_reference_id": "organization:gov_cshapes_gw_903",
+      "listed_person_id": "person:historical_samuel_j_way"
+    },
+    {
+      "office_id": "office:colonial_western_australia_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_902",
+      "jurisdiction_zh": "西澳大利亚",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Western Australia",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_902",
+      "government_reference_id": "organization:gov_cshapes_gw_902",
+      "listed_residence": "Perth",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 4000
+      },
+      "notes_zh": "另有1000英镑备用经费。",
+      "listed_person_id": "person:historical_gerard_smith"
+    },
+    {
+      "office_id": "office:colonial_new_zealand_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_920",
+      "jurisdiction_zh": "新西兰",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "New Zealand",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_920",
+      "government_reference_id": "organization:gov_cshapes_gw_920",
+      "listed_residence": "Wellington",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 5000
+      },
+      "listed_person_id": "person:historical_uchter_knox"
+    },
+    {
+      "office_id": "office:colonial_fiji_islands_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_950",
+      "jurisdiction_zh": "斐济群岛",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Fiji Islands",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_950",
+      "government_reference_id": "organization:gov_cshapes_gw_950",
+      "listed_residence": "Suva",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 2200
+      },
+      "notes_zh": "兼西太平洋高级专员，帝国另付300英镑。",
+      "listed_person_id": "person:historical_gtm_obrien"
+    },
+    {
+      "office_id": "office:colonial_western_pacific_high_commissioner",
+      "task_id": "cshapes_gw_950",
+      "jurisdiction_zh": "西太平洋",
+      "title_zh": "高级专员",
+      "title_original": "High Commissioner",
+      "jurisdiction_original": "Western Pacific",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_950",
+      "listed_residence": "Suva",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 300
+      },
+      "notes_zh": "帝国支付，见斐济总督项脚注 a。",
+      "listed_person_id": "person:historical_gtm_obrien"
+    },
+    {
+      "office_id": "office:colonial_british_new_guinea_lieutenant_governor",
+      "task_id": "cshapes_gw_911",
+      "jurisdiction_zh": "英属新几内亚",
+      "title_zh": "副总督",
+      "title_original": "Lieutenant-Governor",
+      "jurisdiction_original": "British New Guinea",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_911",
+      "government_reference_id": "organization:gov_cshapes_gw_911",
+      "listed_residence": "Port Moresby",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 1500
+      },
+      "notes_zh": "另有交际津贴200英镑。",
+      "listed_person_id": "person:historical_gr_le_hunte"
+    },
+    {
+      "office_id": "office:colonial_jamaica_captain_general_and_governor_in_chief",
+      "task_id": "cshapes_gw_51",
+      "jurisdiction_zh": "牙买加",
+      "title_zh": "总督兼统帅",
+      "title_original": "Captain-General and Governor-in-Chief",
+      "jurisdiction_original": "Jamaica",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_51",
+      "government_reference_id": "organization:gov_cshapes_gw_51",
+      "listed_residence": "Kingston",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 5000
+      },
+      "listed_person_id": "person:historical_augustus_hemming"
+    },
+    {
+      "office_id": "office:colonial_turks_and_caicos_is_chief_commissioner",
+      "task_id": "gap:turks_caicos",
+      "jurisdiction_zh": "特克斯和凯科斯群岛",
+      "title_zh": "首席专员",
+      "title_original": "Chief Commissioner",
+      "jurisdiction_original": "Turks and Caicos Is.",
+      "source_ids": [
+        "xx"
+      ],
+      "listed_residence": "Grand Turk",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 500
+      },
+      "listed_person_id": "person:historical_ej_cameron"
+    },
+    {
+      "office_id": "office:colonial_british_honduras_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_80",
+      "jurisdiction_zh": "英属洪都拉斯",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "British Honduras",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_80",
+      "government_reference_id": "organization:gov_cshapes_gw_80",
+      "listed_residence": "Belize",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 8718
+      },
+      "listed_person_id": "person:historical_d_wilson_honduras"
+    },
+    {
+      "office_id": "office:colonial_british_guiana_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_110",
+      "jurisdiction_zh": "英属圭亚那",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "British Guiana",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_110",
+      "government_reference_id": "organization:gov_cshapes_gw_110",
+      "listed_residence": "Georgetown",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 4000
+      },
+      "notes_zh": "另有1000英镑备用经费。",
+      "listed_person_id": "person:historical_walter_joseph_sendall"
+    },
+    {
+      "office_id": "office:colonial_bahama_islands_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_31",
+      "jurisdiction_zh": "巴哈马群岛",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Bahama Islands",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_31",
+      "government_reference_id": "organization:gov_cshapes_gw_31",
+      "listed_residence": "Nassau",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 2000
+      },
+      "notes_zh": "帝国和殖民地各出1000英镑。",
+      "listed_person_id": "person:historical_gilbert_carter"
+    },
+    {
+      "office_id": "office:colonial_trinidad_and_tobago_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_52",
+      "jurisdiction_zh": "特立尼达和多巴哥",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Trinidad and Tobago",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_52",
+      "government_reference_id": "organization:gov_cshapes_gw_52",
+      "listed_residence": "Port of Spain",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 5000
+      },
+      "listed_person_id": "person:historical_heh_jerningham"
+    },
+    {
+      "office_id": "office:colonial_barbados_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_53",
+      "jurisdiction_zh": "巴巴多斯",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Barbados",
+      "source_ids": [
+        "xx"
+      ],
+      "polity_id": "cshapes_gw_53",
+      "government_reference_id": "organization:gov_cshapes_gw_53",
+      "listed_residence": "Bridgetown",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 3000
+      },
+      "notes_zh": "到任栏另载1891年11月21日，早于本次委任。另有膳食津贴600英镑。",
+      "listed_person_id": "person:historical_js_hay"
+    },
+    {
+      "office_id": "office:colonial_windward_islands_grenada_governor_and_commander_in_chief",
+      "task_id": "gap:grenada",
+      "jurisdiction_zh": "向风群岛",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Windward Islands—Grenada",
+      "source_ids": [
+        "xx"
+      ],
+      "listed_residence": "St. George’s",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 2500
+      },
+      "notes_zh": "驻格林纳达。",
+      "listed_person_id": "person:historical_ca_moloney"
+    },
+    {
+      "office_id": "office:colonial_st_vincent_administrator_and_colonial_secretary",
+      "task_id": "gap:st_vincent",
+      "jurisdiction_zh": "圣文森特",
+      "title_zh": "行政长官兼殖民地秘书",
+      "title_original": "Administrator and Colonial Secretary",
+      "jurisdiction_original": "St. Vincent",
+      "source_ids": [
+        "xx"
+      ],
+      "listed_residence": "Kingstown",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 700
+      },
+      "notes_zh": "另有膳食津贴100英镑。",
+      "listed_person_id": "person:historical_hl_thompson"
+    },
+    {
+      "office_id": "office:colonial_st_lucia_administrator_and_colonial_secretary",
+      "task_id": "gap:st_lucia",
+      "jurisdiction_zh": "圣卢西亚",
+      "title_zh": "行政长官兼殖民地秘书",
+      "title_original": "Administrator and Colonial Secretary",
+      "jurisdiction_original": "St. Lucia",
+      "source_ids": [
+        "xx"
+      ],
+      "listed_residence": "Castries",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 800
+      },
+      "notes_zh": "另有膳食津贴200英镑。",
+      "listed_person_id": "person:historical_ca_king_harman"
+    },
+    {
+      "office_id": "office:colonial_leeward_islands_antigua_governor_and_commander_in_chief",
+      "task_id": "gap:leeward",
+      "jurisdiction_zh": "背风群岛",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Leeward Islands—Antigua",
+      "source_ids": [
+        "xxi"
+      ],
+      "additional_task_ids": [
+        "gap:antigua"
+      ],
+      "listed_residence": "St. John’s",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 2000
+      },
+      "notes_zh": "驻安提瓜，帝国出资。",
+      "listed_person_id": "person:historical_f_fleming"
+    },
+    {
+      "office_id": "office:colonial_montserrat_commissioner",
+      "task_id": "gap:montserrat",
+      "jurisdiction_zh": "蒙特塞拉特",
+      "title_zh": "专员",
+      "title_original": "Commissioner",
+      "jurisdiction_original": "Montserrat",
+      "source_ids": [
+        "xxi"
+      ],
+      "listed_residence": "Plymouth",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 400
+      },
+      "notes_zh": "任命恰逢基准日，到任日未载。",
+      "listed_person_id": "person:historical_fh_watkins"
+    },
+    {
+      "office_id": "office:colonial_st_christopher_and_nevis_administrator",
+      "task_id": "gap:st_kitts",
+      "jurisdiction_zh": "圣克里斯托弗和尼维斯",
+      "title_zh": "行政长官",
+      "title_original": "Administrator",
+      "jurisdiction_original": "St. Christopher and Nevis",
+      "source_ids": [
+        "xxi"
+      ],
+      "listed_residence": "Basseterre",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "minimum": 700,
+        "maximum": 900
+      },
+      "listed_person_id": "person:historical_ct_cox"
+    },
+    {
+      "office_id": "office:colonial_virgin_islands_commissioner",
+      "task_id": "gap:virgin_islands",
+      "jurisdiction_zh": "维尔京群岛",
+      "title_zh": "专员",
+      "title_original": "Commissioner",
+      "jurisdiction_original": "Virgin Islands",
+      "source_ids": [
+        "xxi"
+      ],
+      "listed_residence": "Tortola",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 250
+      },
+      "listed_person_id": "person:historical_ng_cookman"
+    },
+    {
+      "office_id": "office:colonial_dominica_administrator",
+      "task_id": "gap:dominica",
+      "jurisdiction_zh": "多米尼克",
+      "title_zh": "行政长官",
+      "title_original": "Administrator",
+      "jurisdiction_original": "Dominica",
+      "source_ids": [
+        "xxi"
+      ],
+      "listed_residence": "Roseau",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "minimum": 700,
+        "maximum": 900
+      },
+      "listed_person_id": "person:historical_hh_joudon_bell"
+    },
+    {
+      "office_id": "office:colonial_bermuda_islands_governor_and_commander_in_chief",
+      "task_id": "gap:bermuda",
+      "jurisdiction_zh": "百慕大群岛",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Bermuda Islands",
+      "source_ids": [
+        "xxi"
+      ],
+      "listed_residence": "Hamilton",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 2946
+      },
+      "notes_zh": "帝国2200英镑、殖民地700英镑及地租46英镑。",
+      "listed_person_id": "person:historical_digby_barker"
+    },
+    {
+      "office_id": "office:colonial_cape_of_good_hope_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_561",
+      "jurisdiction_zh": "开普殖民地",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Cape of Good Hope",
+      "source_ids": [
+        "xxi"
+      ],
+      "polity_id": "cshapes_gw_561",
+      "government_reference_id": "organization:gov_cshapes_gw_561",
+      "listed_residence": "Cape Town",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 5000
+      },
+      "notes_zh": "帝国另付个人津贴1000英镑。",
+      "listed_person_id": "person:historical_alfred_milner"
+    },
+    {
+      "office_id": "office:colonial_south_east_africa_high_commissioner",
+      "task_id": "cshapes_gw_561",
+      "jurisdiction_zh": "南非和东非",
+      "title_zh": "高级专员",
+      "title_original": "High Commissioner",
+      "jurisdiction_original": "South Africa and East Africa",
+      "source_ids": [
+        "xxi"
+      ],
+      "polity_id": "cshapes_gw_561",
+      "listed_residence": "Cape Town",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 3000
+      },
+      "notes_zh": "行政范围按表头转录，开普敦为驻地。",
+      "listed_person_id": "person:historical_alfred_milner"
+    },
+    {
+      "office_id": "office:colonial_bechuanaland_protectorate_resident_commissioner",
+      "task_id": "cshapes_gw_571",
+      "jurisdiction_zh": "贝专纳保护地",
+      "title_zh": "驻地专员",
+      "title_original": "Resident Commissioner",
+      "jurisdiction_original": "Bechuanaland Protectorate",
+      "source_ids": [
+        "xxi"
+      ],
+      "polity_id": "cshapes_gw_571",
+      "government_reference_id": "organization:gov_cshapes_gw_571",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 1000
+      },
+      "notes_zh": "另有差旅津贴200英镑。名录未载到任日。",
+      "listed_person_id": "person:historical_hj_goold_adams"
+    },
+    {
+      "office_id": "office:colonial_basutoland_resident_commissioner",
+      "task_id": "cshapes_gw_570",
+      "jurisdiction_zh": "巴苏陀兰",
+      "title_zh": "驻地专员",
+      "title_original": "Resident Commissioner",
+      "jurisdiction_original": "Basutoland",
+      "source_ids": [
+        "xxi"
+      ],
+      "polity_id": "cshapes_gw_570",
+      "government_reference_id": "organization:gov_cshapes_gw_570",
+      "listed_residence": "Maseru",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 1500
+      },
+      "notes_zh": "另有交通津贴200英镑。",
+      "listed_person_id": "person:historical_gy_lagden"
+    },
+    {
+      "office_id": "office:colonial_natal_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_562",
+      "jurisdiction_zh": "纳塔尔",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Natal",
+      "source_ids": [
+        "xxi"
+      ],
+      "polity_id": "cshapes_gw_562",
+      "government_reference_id": "organization:gov_cshapes_gw_562",
+      "listed_residence": "Pietermaritzburg",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 5000
+      },
+      "listed_person_id": "person:historical_wf_hely_hutchinson"
+    },
+    {
+      "office_id": "office:colonial_st_helena_governor_and_commander_in_chief",
+      "task_id": "gap:st_helena",
+      "jurisdiction_zh": "圣赫勒拿岛",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "St. Helena",
+      "source_ids": [
+        "xxi"
+      ],
+      "listed_residence": "Plantation House",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 500
+      },
+      "listed_person_id": "person:historical_ra_sterndale"
+    },
+    {
+      "office_id": "office:colonial_sierra_leone_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_451",
+      "jurisdiction_zh": "塞拉利昂",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Sierra Leone",
+      "source_ids": [
+        "xxi"
+      ],
+      "polity_id": "cshapes_gw_451",
+      "government_reference_id": "organization:gov_cshapes_gw_451",
+      "listed_residence": "Freetown",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 2000
+      },
+      "notes_zh": "名录另列1894年2月22日委任及3月14日到任。津贴另计500英镑。",
+      "listed_person_id": "person:historical_f_cardew"
+    },
+    {
+      "office_id": "office:colonial_gambia_administrator",
+      "task_id": "cshapes_gw_420",
+      "jurisdiction_zh": "冈比亚",
+      "title_zh": "行政长官",
+      "title_original": "Administrator",
+      "jurisdiction_original": "Gambia",
+      "source_ids": [
+        "xxi"
+      ],
+      "polity_id": "cshapes_gw_420",
+      "government_reference_id": "organization:gov_cshapes_gw_420",
+      "listed_residence": "Bathurst",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 1500
+      },
+      "notes_zh": "另有津贴600英镑。",
+      "listed_person_id": "person:historical_rb_llewelyn"
+    },
+    {
+      "office_id": "office:colonial_gold_coast_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_452",
+      "jurisdiction_zh": "黄金海岸",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Gold Coast",
+      "source_ids": [
+        "xxi"
+      ],
+      "polity_id": "cshapes_gw_452",
+      "government_reference_id": "organization:gov_cshapes_gw_452",
+      "listed_residence": "Accra",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 3000
+      },
+      "notes_zh": "另有津贴500英镑。",
+      "listed_person_id": "person:historical_fm_hodgson"
+    },
+    {
+      "office_id": "office:colonial_lagos_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_4781",
+      "jurisdiction_zh": "拉各斯",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Lagos",
+      "source_ids": [
+        "xxi"
+      ],
+      "polity_id": "cshapes_gw_4781",
+      "government_reference_id": "organization:gov_cshapes_gw_4781",
+      "listed_residence": "Lagos",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 2500
+      },
+      "notes_zh": "另有津贴1000英镑。",
+      "listed_person_id": "person:historical_william_macgregor"
+    },
+    {
+      "office_id": "office:colonial_gibraltar_governor_and_commander_in_chief",
+      "task_id": "gap:gibraltar",
+      "jurisdiction_zh": "直布罗陀",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Gibraltar",
+      "source_ids": [
+        "xxi"
+      ],
+      "listed_residence": "In Fortress",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 4500
+      },
+      "notes_zh": "陆军部另付年度津贴500英镑。",
+      "listed_person_id": "person:historical_robert_biddulph"
+    },
+    {
+      "office_id": "office:colonial_malta_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_338",
+      "jurisdiction_zh": "马耳他",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Malta",
+      "source_ids": [
+        "xxi"
+      ],
+      "polity_id": "cshapes_gw_338",
+      "government_reference_id": "organization:gov_cshapes_gw_338",
+      "listed_residence": "Valletta",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 5000
+      },
+      "notes_zh": "含殖民地3000英镑、帝国1500英镑和统兵膳食津贴500英镑。",
+      "listed_person_id": "person:historical_francis_wallace_grenfell"
+    },
+    {
+      "office_id": "office:colonial_cyprus_high_commissioner_and_commander_in_chief",
+      "task_id": "gap:cyprus",
+      "jurisdiction_zh": "塞浦路斯",
+      "title_zh": "高级专员兼总司令",
+      "title_original": "High Commissioner and Commander-in-Chief",
+      "jurisdiction_original": "Cyprus",
+      "source_ids": [
+        "xxi"
+      ],
+      "listed_residence": "Nicosia",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 3000
+      },
+      "listed_person_id": "person:historical_wf_haynes_smith"
+    },
+    {
+      "office_id": "office:colonial_ceylon_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_780",
+      "jurisdiction_zh": "锡兰",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Ceylon",
+      "source_ids": [
+        "xxi"
+      ],
+      "polity_id": "cshapes_gw_780",
+      "government_reference_id": "organization:gov_cshapes_gw_780",
+      "listed_residence": "Colombo",
+      "salary_as_printed": {
+        "currency_symbol": "Rs",
+        "amount": 80000
+      },
+      "listed_person_id": "person:historical_j_west_ridgeway"
+    },
+    {
+      "office_id": "office:colonial_hong_kong_governor_and_commander_in_chief",
+      "task_id": "gap:hong_kong",
+      "jurisdiction_zh": "香港",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Hong Kong",
+      "source_ids": [
+        "xxi"
+      ],
+      "listed_residence": "Victoria",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 32000
+      },
+      "listed_person_id": "person:historical_ha_blake"
+    },
+    {
+      "office_id": "office:colonial_mauritius_governor_and_commander_in_chief",
+      "task_id": "cshapes_gw_590",
+      "jurisdiction_zh": "毛里求斯",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Mauritius",
+      "source_ids": [
+        "xxi"
+      ],
+      "polity_id": "cshapes_gw_590",
+      "government_reference_id": "organization:gov_cshapes_gw_590",
+      "listed_residence": "Port Louis",
+      "salary_as_printed": {
+        "currency_symbol": "Rs",
+        "amount": 50000
+      },
+      "listed_person_id": "person:historical_charles_bruce"
+    },
+    {
+      "office_id": "office:colonial_seychelles_islands_administrator",
+      "task_id": "gap:seychelles",
+      "jurisdiction_zh": "塞舌尔群岛",
+      "title_zh": "行政长官",
+      "title_original": "Administrator",
+      "jurisdiction_original": "Seychelles Islands",
+      "source_ids": [
+        "xxi"
+      ],
+      "listed_residence": "Port Victoria",
+      "salary_as_printed": {
+        "currency_symbol": "Rs",
+        "amount": 12500
+      },
+      "notes_zh": "另有交际津贴2500卢比。",
+      "listed_person_id": "person:historical_eb_sweet_escott"
+    },
+    {
+      "office_id": "office:colonial_labuan_governor_and_commander_in_chief",
+      "task_id": "gap:labuan",
+      "jurisdiction_zh": "纳闽",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Labuan",
+      "source_ids": [
+        "xxi"
+      ],
+      "listed_residence": "Victoria",
+      "notes_zh": "到任栏仅记1900年，无法确认基准日履职。另按英属北婆罗洲总督职务计薪。",
+      "listed_person_id": "person:historical_hc_clifford"
+    },
+    {
+      "office_id": "office:colonial_falkland_islands_governor_and_commander_in_chief",
+      "task_id": "gap:falklands",
+      "jurisdiction_zh": "福克兰群岛",
+      "title_zh": "总督兼总司令",
+      "title_original": "Governor and Commander-in-Chief",
+      "jurisdiction_original": "Falkland Islands",
+      "source_ids": [
+        "xxi"
+      ],
+      "listed_residence": "Stanley",
+      "salary_as_printed": {
+        "currency_symbol": "£",
+        "amount": 1200
+      },
+      "listed_person_id": "person:historical_w_grey_wilson"
+    }
+  ]
+}
