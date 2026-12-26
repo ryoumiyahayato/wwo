@@ -1146,14 +1146,14 @@ qing_empire	qing_hist_jiangxi_ningdu	qing_hist_jiangxi	宁都州		尚未开始
 qing_empire	qing_hist_jiangxi_nanan	qing_hist_jiangxi	南安府		尚未开始
 republic_of_colombia_1900	ft_colombia		Colombia	hub:republic_of_colombia_1900:bogota	尚未开始
 republic_of_colombia_1900	ft_panama		Panama		尚未开始
-russian_empire	administrative_region:ristat_province_12		Архангельская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_78		Астраханская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_41		Бесарабская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_26		Виленская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_23		Витебская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_17		Владимирская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_15		Вологодская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_38		Волынская губерния		尚未开始
+russian_empire	administrative_region:ristat_province_12		Архангельская губерния		正在进行
+russian_empire	administrative_region:ristat_province_78		Астраханская губерния		正在进行
+russian_empire	administrative_region:ristat_province_41		Бесарабская губерния		正在进行
+russian_empire	administrative_region:ristat_province_26		Виленская губерния		正在进行
+russian_empire	administrative_region:ristat_province_23		Витебская губерния		正在进行
+russian_empire	administrative_region:ristat_province_17		Владимирская губерния		正在进行
+russian_empire	administrative_region:ristat_province_15		Вологодская губерния		正在进行
+russian_empire	administrative_region:ristat_province_38		Волынская губерния		正在进行
 russian_empire	administrative_region:ristat_district_533	administrative_region:ristat_province_57	Воронежский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_540	administrative_region:ristat_province_57	Бирюченский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_535	administrative_region:ristat_province_57	Бобровский уезд		尚未开始
@@ -1166,12 +1166,12 @@ russian_empire	administrative_region:ristat_district_532	administrative_region:r
 russian_empire	administrative_region:ristat_district_536	administrative_region:ristat_province_57	Новохоперский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_541	administrative_region:ristat_province_57	Острогожский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_537	administrative_region:ristat_province_57	Павловский уезд		尚未开始
-russian_empire	administrative_region:ristat_province_24		Вятская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_36		Гродненская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_58		Область Войска Донского		尚未开始
+russian_empire	administrative_region:ristat_province_24		Вятская губерния		正在进行
+russian_empire	administrative_region:ristat_province_36		Гродненская губерния		正在进行
+russian_empire	administrative_region:ristat_province_58		Область Войска Донского		正在进行
 russian_empire	administrative_region:ristat_province_54		Екатеринославская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_75		Казанская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_47		Калужская губерния		尚未开始
+russian_empire	administrative_region:ristat_province_75		Казанская губерния		正在进行
+russian_empire	administrative_region:ristat_province_47		Калужская губерния		正在进行
 russian_empire	administrative_region:ristat_district_344	administrative_region:ristat_province_40	Киевский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_337	administrative_region:ristat_province_40	Бердичевский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_345	administrative_region:ristat_province_40	Васильковский уезд		尚未开始
@@ -1184,22 +1184,22 @@ russian_empire	administrative_region:ristat_district_341	administrative_region:r
 russian_empire	administrative_region:ristat_district_340	administrative_region:ristat_province_40	Уманский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_347	administrative_region:ristat_province_40	Черкасский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_343	administrative_region:ristat_province_40	Чигиринский уезд		尚未开始
-russian_empire	administrative_region:ristat_province_22		Ковенская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_16		Костромская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_21		Курляндская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_51		Курская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_20		Лифляндская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_37		Минская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_45		Могилевская губерния		尚未开始
+russian_empire	administrative_region:ristat_province_22		Ковенская губерния		正在进行
+russian_empire	administrative_region:ristat_province_16		Костромская губерния		正在进行
+russian_empire	administrative_region:ristat_province_21		Курляндская губерния		正在进行
+russian_empire	administrative_region:ristat_province_51		Курская губерния		正在进行
+russian_empire	administrative_region:ristat_province_20		Лифляндская губерния		正在进行
+russian_empire	administrative_region:ristat_province_37		Минская губерния		正在进行
+russian_empire	administrative_region:ristat_province_45		Могилевская губерния		正在进行
 russian_empire	administrative_region:ristat_province_48		Московская губерния	place:moscow	尚未开始
-russian_empire	administrative_region:ristat_province_74		Нижегородская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_3		Новгородская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_11		Олонецкая губерния		尚未开始
-russian_empire	administrative_region:ristat_province_83		Оренбургcкая губерния		尚未开始
-russian_empire	administrative_region:ristat_province_50		Орловская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_73		Пензенская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_84		Пермская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_39		Подольская губерния		尚未开始
+russian_empire	administrative_region:ristat_province_74		Нижегородская губерния		正在进行
+russian_empire	administrative_region:ristat_province_3		Новгородская губерния		正在进行
+russian_empire	administrative_region:ristat_province_11		Олонецкая губерния		正在进行
+russian_empire	administrative_region:ristat_province_83		Оренбургcкая губерния		正在进行
+russian_empire	administrative_region:ristat_province_50		Орловская губерния		正在进行
+russian_empire	administrative_region:ristat_province_73		Пензенская губерния		正在进行
+russian_empire	administrative_region:ristat_province_84		Пермская губерния		正在进行
+russian_empire	administrative_region:ristat_province_39		Подольская губерния		正在进行
 russian_empire	administrative_region:ristat_district_376	administrative_region:ristat_province_43	Полтавский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_373	administrative_region:ristat_province_43	Гадячский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_375	administrative_region:ristat_province_43	Зеньковский уезд		尚未开始
@@ -1215,8 +1215,8 @@ russian_empire	administrative_region:ristat_district_369	administrative_region:r
 russian_empire	administrative_region:ristat_district_370	administrative_region:ristat_province_43	Прилукский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_372	administrative_region:ristat_province_43	Роменский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_368	administrative_region:ristat_province_43	Хорольский уезд		尚未开始
-russian_empire	administrative_region:ristat_province_18		Псковская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_55		Рязанская губерния		尚未开始
+russian_empire	administrative_region:ristat_province_18		Псковская губерния		正在进行
+russian_empire	administrative_region:ristat_province_55		Рязанская губерния		正在进行
 russian_empire	administrative_region:ristat_district_697	administrative_region:ristat_province_79	Самарский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_698	administrative_region:ristat_province_79	Бугульминский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_700	administrative_region:ristat_province_79	Бугурусланский уезд		尚未开始
@@ -1224,59 +1224,59 @@ russian_empire	administrative_region:ristat_district_699	administrative_region:r
 russian_empire	administrative_region:ristat_district_695	administrative_region:ristat_province_79	Николаевский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_694	administrative_region:ristat_province_79	Новоузенский уезд		尚未开始
 russian_empire	administrative_region:ristat_district_696	administrative_region:ristat_province_79	Ставропольский уезд		尚未开始
-russian_empire	administrative_region:ristat_province_2		Санкт-Петербургская губерния	place:st_petersburg	尚未开始
-russian_empire	administrative_region:ristat_province_77		Саратовская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_76		Симбирская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_46		Смоленская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_53		Таврическая губерния		尚未开始
-russian_empire	administrative_region:ristat_province_56		Тамбовская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_13		Тверская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_49		Тульская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_82		Уфимская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_52		Харьковская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_42		Херсонская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_44		Черниговская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_19		Эстляндская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_14		Ярославская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_29		Варшавская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_30		Калишская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_32		Келецкая губерния		尚未开始
-russian_empire	administrative_region:ristat_province_27		Ломжинская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_34		Люблинская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_31		Петроковская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_28		Плоцкая губерния		尚未开始
-russian_empire	administrative_region:ristat_province_33		Радомская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_25		Сувалкская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_107		Седлецкая губерния		尚未开始
-russian_empire	administrative_region:ristat_province_67		Бакинская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_69		Дагестанская область		尚未开始
-russian_empire	administrative_region:ristat_province_66		Елисаветпольская губерния		尚未开始
-russian_empire	ru1897_64		Карская область		尚未开始
-russian_empire	administrative_region:ristat_province_59		Кубанская область		尚未开始
-russian_empire	ru1897_66		Кутаисская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_72		Ставропольская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_71		Терская область		尚未开始
-russian_empire	ru1897_69		Тифлисская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_60		Черноморская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_65		Эриванская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_89		Амурская область		尚未开始
-russian_empire	administrative_region:ristat_province_86		Енисейская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_90		Забайкальская область		尚未开始
-russian_empire	administrative_region:ristat_province_91		Иркутская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_88		Приморская область		尚未开始
-russian_empire	administrative_region:ristat_province_95		остров Сахалин		尚未开始
-russian_empire	administrative_region:ristat_province_85		Тобольская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_87		Томская губерния		尚未开始
-russian_empire	administrative_region:ristat_province_96		Якутская область		尚未开始
-russian_empire	administrative_region:ristat_province_98		Акмолинская область		尚未开始
-russian_empire	administrative_region:ristat_province_102		Закаспийская область		尚未开始
-russian_empire	administrative_region:ristat_province_104		Самаркандская область		尚未开始
-russian_empire	administrative_region:ristat_province_99		Семипалатинская область		尚未开始
-russian_empire	administrative_region:ristat_province_100		Семиреченская область		尚未开始
-russian_empire	administrative_region:ristat_province_101		Сырдарьинская область		尚未开始
-russian_empire	administrative_region:ristat_province_97		Тургайская область		尚未开始
-russian_empire	administrative_region:ristat_province_81		Уральская область		尚未开始
-russian_empire	administrative_region:ristat_province_106		Ферганская область		尚未开始
+russian_empire	administrative_region:ristat_province_2		Санкт-Петербургская губерния	place:st_petersburg	正在进行
+russian_empire	administrative_region:ristat_province_77		Саратовская губерния		正在进行
+russian_empire	administrative_region:ristat_province_76		Симбирская губерния		正在进行
+russian_empire	administrative_region:ristat_province_46		Смоленская губерния		正在进行
+russian_empire	administrative_region:ristat_province_53		Таврическая губерния		正在进行
+russian_empire	administrative_region:ristat_province_56		Тамбовская губерния		正在进行
+russian_empire	administrative_region:ristat_province_13		Тверская губерния		正在进行
+russian_empire	administrative_region:ristat_province_49		Тульская губерния		正在进行
+russian_empire	administrative_region:ristat_province_82		Уфимская губерния		正在进行
+russian_empire	administrative_region:ristat_province_52		Харьковская губерния		正在进行
+russian_empire	administrative_region:ristat_province_42		Херсонская губерния		正在进行
+russian_empire	administrative_region:ristat_province_44		Черниговская губерния		正在进行
+russian_empire	administrative_region:ristat_province_19		Эстляндская губерния		正在进行
+russian_empire	administrative_region:ristat_province_14		Ярославская губерния		正在进行
+russian_empire	administrative_region:ristat_province_29		Варшавская губерния		正在进行
+russian_empire	administrative_region:ristat_province_30		Калишская губерния		正在进行
+russian_empire	administrative_region:ristat_province_32		Келецкая губерния		正在进行
+russian_empire	administrative_region:ristat_province_27		Ломжинская губерния		正在进行
+russian_empire	administrative_region:ristat_province_34		Люблинская губерния		正在进行
+russian_empire	administrative_region:ristat_province_31		Петроковская губерния		正在进行
+russian_empire	administrative_region:ristat_province_28		Плоцкая губерния		正在进行
+russian_empire	administrative_region:ristat_province_33		Радомская губерния		正在进行
+russian_empire	administrative_region:ristat_province_25		Сувалкская губерния		正在进行
+russian_empire	administrative_region:ristat_province_107		Седлецкая губерния		正在进行
+russian_empire	administrative_region:ristat_province_67		Бакинская губерния		正在进行
+russian_empire	administrative_region:ristat_province_69		Дагестанская область		正在进行
+russian_empire	administrative_region:ristat_province_66		Елисаветпольская губерния		正在进行
+russian_empire	ru1897_64		Карская область		正在进行
+russian_empire	administrative_region:ristat_province_59		Кубанская область		正在进行
+russian_empire	ru1897_66		Кутаисская губерния		正在进行
+russian_empire	administrative_region:ristat_province_72		Ставропольская губерния		正在进行
+russian_empire	administrative_region:ristat_province_71		Терская область		正在进行
+russian_empire	ru1897_69		Тифлисская губерния		正在进行
+russian_empire	administrative_region:ristat_province_60		Черноморская губерния		正在进行
+russian_empire	administrative_region:ristat_province_65		Эриванская губерния		正在进行
+russian_empire	administrative_region:ristat_province_89		Амурская область		正在进行
+russian_empire	administrative_region:ristat_province_86		Енисейская губерния		正在进行
+russian_empire	administrative_region:ristat_province_90		Забайкальская область		正在进行
+russian_empire	administrative_region:ristat_province_91		Иркутская губерния		正在进行
+russian_empire	administrative_region:ristat_province_88		Приморская область		正在进行
+russian_empire	administrative_region:ristat_province_95		остров Сахалин		正在进行
+russian_empire	administrative_region:ristat_province_85		Тобольская губерния		正在进行
+russian_empire	administrative_region:ristat_province_87		Томская губерния		正在进行
+russian_empire	administrative_region:ristat_province_96		Якутская область		正在进行
+russian_empire	administrative_region:ristat_province_98		Акмолинская область		正在进行
+russian_empire	administrative_region:ristat_province_102		Закаспийская область		正在进行
+russian_empire	administrative_region:ristat_province_104		Самаркандская область		正在进行
+russian_empire	administrative_region:ristat_province_99		Семипалатинская область		正在进行
+russian_empire	administrative_region:ristat_province_100		Семиреченская область		正在进行
+russian_empire	administrative_region:ristat_province_101		Сырдарьинская область		正在进行
+russian_empire	administrative_region:ristat_province_97		Тургайская область		正在进行
+russian_empire	administrative_region:ristat_province_81		Уральская область		正在进行
+russian_empire	administrative_region:ristat_province_106		Ферганская область		正在进行
 russian_empire	ft_finland		Finland		尚未开始
 sultanate_of_zanzibar	zanzibar_unguja		Unguja	hub:sultanate_of_zanzibar:zanzibar_city	尚未开始
 sultanate_of_zanzibar	zanzibar_pemba		Pemba		尚未开始

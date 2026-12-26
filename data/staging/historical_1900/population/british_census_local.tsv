@@ -52,3 +52,25 @@ cshapes_gw_80	1901-04-01	Orange Walk	district	6550	3646	2904	1764		Cd.2660 p.211
 cshapes_gw_80	1901-04-01	Stann Creek	district	4059	1937	2122	1027		Cd.2660 p.211 Table 3
 cshapes_gw_80	1901-04-01	Toledo	district	4277	2287	1990	997		Cd.2660 p.211 Table 3
 cshapes_gw_80	1901-04-01	Cayo	district	2858	1531	1327	775		Cd.2660 p.211 Table 3
+cshapes_gw_950	1901-04-01	Fiji Islands	all	117866	65818	52048		不含罗图马	Cd.2660 p.268 Table 1
+cshapes_gw_950	1901-04-01	Rotuma	all	2258	1056	1202		另列岛屿，含于斐济根	Cd.2660 p.268 Table 1
+cshapes_gw_823	1901	Sandakan Town, Suburbs, and Bay	district	9541	6131	3410		仅列实计数，不推估漏报	Cd.2660 p.130 Table 1
+cshapes_gw_823	1901	Kinabatangan	district	7562	4703	2859		仅列实计数，不推估漏报	Cd.2660 p.130 Table 1
+cshapes_gw_823	1901	East Coast	district	6194	3804	2390		仅列实计数，不推估漏报	Cd.2660 p.130 Table 1
+cshapes_gw_823	1901	Labuk and Sugut	district	12770	7605	5165		仅列实计数，不推估漏报	Cd.2660 p.130 Table 1
+cshapes_gw_823	1901	Kudat	district	16316	9796	6520		仅列实计数，不推估漏报	Cd.2660 p.130 Table 1
+cshapes_gw_823	1901	West Coast	district	35811	19284	16527		仅列实计数，不推估漏报	Cd.2660 p.130 Table 1
+cshapes_gw_823	1901	Keningau and Tambunan	district	16333	8613	7720		仅列实计数，不推估漏报	Cd.2660 p.130 Table 1
+cshapes_gw_570	1904-04-18	Leribe	district	82201	37380	44821		人数由男女栏相加；战后统计	Cd.2660 p.161 Table 3
+cshapes_gw_570	1904-04-18	Berea	district	40410	18232	22178		人数由男女栏相加；战后统计	Cd.2660 p.161 Table 3
+cshapes_gw_570	1904-04-18	Maseru	district	68409	32602	35807		人数由男女栏相加；战后统计	Cd.2660 p.161 Table 3
+cshapes_gw_570	1904-04-18	Mafeteng	district	57452	27165	30287		人数由男女栏相加；战后统计	Cd.2660 p.161 Table 3
+cshapes_gw_570	1904-04-18	Mohaleshoek	district	51250	24782	26468		人数由男女栏相加；战后统计	Cd.2660 p.161 Table 3
+cshapes_gw_570	1904-04-18	Quthing	district	30505	14646	15859		人数由男女栏相加；战后统计	Cd.2660 p.161 Table 3
+cshapes_gw_570	1904-04-18	Quachas Nek	district	18472	8945	9527		人数由男女栏相加；战后统计	Cd.2660 p.161 Table 3
+cshapes_gw_570	1904-04-18	Gaols	institution	104	98	6		人数由男女栏相加；战后统计	Cd.2660 p.161 Table 3
+cshapes_gw_570	1904-04-18	Hospitals	institution	45	23	22		人数由男女栏相加；战后统计	Cd.2660 p.161 Table 3
+gap:cyprus	1901-04-01	Cyprus	civil	237022	121066	115956	58130	排除军籍 130 人	Cd.2660 p.83 Table 1
+gap:falklands	1901-04-01	Falkland Islands	resident_return	2043	1203	840	359	另有军舰 Nymphe 147 人、海军煤站从阿根廷雇入 63 人不计；面积含南乔治亚不能证明其人口实报	Cd.2660 p.213 Table 1
+gap:bermuda	1901	Bermuda	civil	17535	8606	8929	3267	民籍两组相加。全册另含军籍 1966、海军相关 753 和外来访客 707	Cd.2660 p.197 Table 1–2
+cshapes_gw_110	1901	British Guiana	estimate	295896	157512	138384		按出生、死亡及迁移登记估计，不含内地流动原住民，无当期普查	Cd.2660 p.213 section 51

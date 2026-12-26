@@ -3973,5 +3973,15 @@
     "rights": "Selected numerical facts and bibliographic references.",
     "source_directness": "Dispatch quoted by Ingrams; original dispatch not inspected.",
     "collection": "zanzibar_population"
+  },
+  {
+    "id": "rus_mar_gub_97",
+    "title": "Первая всеобщая перепись населения Российской империи 1897 г. Погубернские итоги. Тт. 1–89. Таблица V.",
+    "publisher": "Central Statistical Committee, St Petersburg. Provincial fascicles, 1900–1905 as indexed by Demoscope Weekly.",
+    "url": "https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php",
+    "locator": "Таблица V, Распределение населения по семейному состоянию и возрастным группам. Whole jurisdiction, all ages, both sexes combined from the transcription. The reg parameter differs from the provincial population table. Each active entry gives its exact query.",
+    "rights": "Facts from historical census totals. Demoscope Weekly numerical transcription consulted. No reproduction of its layout or editorial material.",
+    "observed_date": "1897-02-09",
+    "collection": "russia_marital_1897"
   }
 ]

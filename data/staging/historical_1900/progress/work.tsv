@@ -950,3 +950,73 @@ cshapes_gw_920	产业	部分有据	正在进行	企业历史事件与商号	indu
 dominion_of_canada	产业	部分有据	正在进行	企业历史事件与商号	industry/enterprise_history.tsv	部分企业缺产能
 empire_of_japan	产业	部分有据	正在进行	企业历史事件与商号	industry/enterprise_history.tsv	部分企业缺产能
 german_empire	产业	部分有据	正在进行	企业历史事件与商号	industry/enterprise_history.tsv	部分企业缺产能
+gap:tonga	人口	部分有据	正在进行	英国 1901 汇编西太平洋岛群估计	population/western_pacific_estimates.tsv	无当期普查，不推算开局点值
+gap:tokelau	人口	部分有据	正在进行	英国 1901 汇编西太平洋岛群估计	population/western_pacific_estimates.tsv	无当期普查，不推算开局点值
+gap:ellice	人口	部分有据	正在进行	英国 1901 汇编西太平洋岛群估计	population/western_pacific_estimates.tsv	无当期普查，不推算开局点值
+gap:gilbert	人口	部分有据	正在进行	英国 1901 汇编西太平洋岛群估计	population/western_pacific_estimates.tsv	无当期普查，不推算开局点值
+gap:phoenix	人口	部分有据	正在进行	英国 1901 汇编西太平洋岛群估计	population/western_pacific_estimates.tsv	无当期普查，不推算开局点值
+gap:line	人口	部分有据	正在进行	英国 1901 汇编西太平洋岛群估计	population/western_pacific_estimates.tsv	无当期普查，不推算开局点值
+gap:guano_islands	人口	部分有据	正在进行	英国 1901 汇编西太平洋岛群估计	population/western_pacific_estimates.tsv	无当期普查，不推算开局点值
+gap:pitcairn	人口	部分有据	正在进行	英国 1901 汇编西太平洋岛群估计	population/western_pacific_estimates.tsv	无当期普查，不推算开局点值
+cshapes_gw_911	人口	部分有据	正在进行	英国 1901 汇编西太平洋岛群估计	population/western_pacific_estimates.tsv	无当期普查，不推算开局点值
+cshapes_gw_940	人口	直接调查	正在进行	英属所罗门：原统计人数留空	population/western_pacific_estimates.tsv	待查传教站、行政报告和人口覆盖
+cshapes_gw_950	人口	部分有据	正在进行	斐济与罗图马分岛男女人数	population/british_census_local.tsv	年龄和职业按原殖民表分册，不推广分册比例
+cshapes_gw_823	人口	部分有据	正在进行	北婆罗洲七区与男女人数	population/british_census_local.tsv	内地漏登待查
+cshapes_gw_570	人口	部分有据	正在进行	巴苏陀兰七区、两类机构，宗派和学童	population/british_census_local.tsv + population/basutoland_schools.tsv	战后普查宗教缺 297970 人，未按已报教派推全体
+gap:cyprus	人口	部分有据	正在进行	民籍和非居民、军籍统计界限	population/british_census_local.tsv	
+gap:falklands	人口	部分有据	正在进行	民籍和非居民、军籍统计界限	population/british_census_local.tsv	
+gap:bermuda	人口	部分有据	正在进行	民籍和非居民、军籍统计界限	population/british_census_local.tsv	
+cshapes_gw_110	人口	部分有据	正在进行	英属圭亚那登记流量外推	population/british_census_local.tsv	内地人口不全
+empire_of_japan	交通	部分有据	正在进行	太平洋铁路开通日期	data/alpha/historical_transport_network_1900/named_rail.json + transport/rail_operations_pacific.tsv	元旦运力待补
+cshapes_gw_901	交通	部分有据	正在进行	太平洋铁路开通日期	data/alpha/historical_transport_network_1900/named_rail.json + transport/rail_operations_pacific.tsv	元旦运力待补
+cshapes_gw_903	交通	部分有据	正在进行	太平洋铁路开通日期	data/alpha/historical_transport_network_1900/named_rail.json + transport/rail_operations_pacific.tsv	元旦运力待补
+cshapes_gw_904	交通	部分有据	正在进行	太平洋铁路开通日期	data/alpha/historical_transport_network_1900/named_rail.json + transport/rail_operations_pacific.tsv	元旦运力待补
+cshapes_gw_905	交通	部分有据	正在进行	太平洋铁路开通日期	data/alpha/historical_transport_network_1900/named_rail.json + transport/rail_operations_pacific.tsv	元旦运力待补
+cshapes_gw_920	交通	部分有据	正在进行	太平洋铁路开通日期	data/alpha/historical_transport_network_1900/named_rail.json + transport/rail_operations_pacific.tsv	元旦运力待补
+empire_of_japan	交通	部分有据	正在进行	山阳铁道时刻、票价	transport/sanyo_*.tsv	时刻票价仅限指定时期
+austria_hungary	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+bolivia_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+brazil_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+british_isles_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+chile_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+costa_rica_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+country_fra	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+dominican_republic_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+ecuador_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+el_salvador_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+empire_of_japan	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+german_empire	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+guatemala_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+haiti_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+honduras_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+kingdom_of_belgium	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+kingdom_of_denmark	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+kingdom_of_greece	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+kingdom_of_italy	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+kingdom_of_netherlands	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+kingdom_of_portugal	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+kingdom_of_siam	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+kingdom_of_spain	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+korean_empire	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+mexican_republic	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+nicaragua_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+paraguay_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+persia_qajar	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+peru_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+qing_empire	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+republic_of_colombia_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+republic_of_liberia	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+russian_empire	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+sweden_norway_union	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+swiss_confederation	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+united_states_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+uruguay_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+venezuela_1900	人物	部分有据	正在进行	美国外交人员任职地	characters/us_diplomatic_service.json#people	驻在国并非国籍
+argentina_1900	人物	直接调查	正在进行	使节有效期不含元旦	characters/us_diplomatic_service.json#excluded_assignments	原年鉴可能提前列名或已离任
+khedivate_of_egypt	人物	直接调查	正在进行	使节有效期不含元旦	characters/us_diplomatic_service.json#excluded_assignments	原年鉴可能提前列名或已离任
+kingdom_of_romania	人物	直接调查	正在进行	使节有效期不含元旦	characters/us_diplomatic_service.json#excluded_assignments	原年鉴可能提前列名或已离任
+kingdom_of_serbia	人物	直接调查	正在进行	使节有效期不含元旦	characters/us_diplomatic_service.json#excluded_assignments	原年鉴可能提前列名或已离任
+ottoman_empire	人物	直接调查	正在进行	使节有效期不含元旦	characters/us_diplomatic_service.json#excluded_assignments	原年鉴可能提前列名或已离任
+united_states_1900	组织	部分有据	正在进行	美国国务院本部	organizations/us_department_of_state.json	海外机构待续
+cshapes_gw_822	人口	部分有据	正在进行	1900 年地志中的柔佛全邦、新山和类别约数	population/johor_estimates.tsv	非另一次普查
+russian_empire	人口	部分有据	正在进行	1897 年表 V，86 个原省级范围婚姻边际，83 个直接分区和 3 个统计汇总	population/russia_1897_marital.tsv + data/historical_population_1900/opening_social_v46.json#ru1897	未重录原有三省，未以省代县，芬兰另查

@@ -1,0 +1,12 @@
+task_ids	original_name	persons	category	report_reference_year	scope	source
+cshapes_gw_940	British Solomon Islands		unknown	1901	no census and no number reported	Cd.2660 p.7 Table 2 and p.271
+gap:tonga	Tonga or Friendly Islands	20677	estimate	1901		Cd.2660 p.7 Table 2 and p.271
+gap:tokelau	Union or Tokelau Islands	1050	estimate	1901		Cd.2660 p.7 Table 2 and p.271
+gap:ellice,gap:gilbert	Ellice (or Lagoon) and Gilbert Islands	37600	estimate	1901	joint return, no island split	Cd.2660 p.7 Table 2 and p.271
+gap:phoenix	Phoenix Group	59	estimate	1901		Cd.2660 p.7 Table 2 and p.271
+gap:line	Malden Island	168	estimate	1901		Cd.2660 p.7 Table 2 and p.271
+gap:guano_islands	Jarvis Island	30	estimate	1901	Jarvis only, does not include Baker or Howland	Cd.2660 p.7 Table 2 and p.271
+gap:line	Fanning Island	150	estimate	1901		Cd.2660 p.7 Table 2 and p.271
+gap:pitcairn	Pitcairn Island	126	estimate	1901		Cd.2660 p.7 Table 2 and p.271
+gap:line	Christmas Island	100	estimate	1901	Pacific Christmas Island, not Straits Settlements	Cd.2660 p.7 Table 2 and p.271
+cshapes_gw_911	British New Guinea	350000	estimate	1901	about 250 Europeans included, no census	Cd.2660 p.271 section 61

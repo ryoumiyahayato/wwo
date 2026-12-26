@@ -5929,6 +5929,27 @@
             "Outside census cities": 977128
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_85",
+          "observed_scope": "Семиреченская область",
+          "locator": "First General Census of the Russian Empire, Table V, Средняя Азия: Семиреченская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=336",
+          "observed_total": 987863,
+          "observed_unknown": 960,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 533371,
+            "已婚": 458013,
+            "丧偶": 50464,
+            "离婚": 797
+          },
+          "unknown": 1014
         }
       }
     },
@@ -6077,6 +6098,27 @@
             "Outside census cities": 1344692
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_86",
+          "observed_scope": "Сырдарьинская область",
+          "locator": "First General Census of the Russian Empire, Table V, Средняя Азия: Сыр-Дарьинская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=340",
+          "observed_total": 1478398,
+          "observed_unknown": 2405,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 790589,
+            "已婚": 689252,
+            "丧偶": 78681,
+            "离婚": 837
+          },
+          "unknown": 2541
         }
       }
     },
@@ -6227,6 +6269,27 @@
             "Outside census cities": 359848
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_82",
+          "observed_scope": "Закаспийская область",
+          "locator": "First General Census of the Russian Empire, Table V, Средняя Азия: Закаспийская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=324",
+          "observed_total": 382487,
+          "observed_unknown": 453,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 202390,
+            "已婚": 176817,
+            "丧偶": 24299,
+            "离婚": 106
+          },
+          "unknown": 478
         }
       }
     },
@@ -6368,6 +6431,27 @@
             "Outside census cities": 765640
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_83",
+          "observed_scope": "Самаркандская область",
+          "locator": "First General Census of the Russian Empire, Table V, Средняя Азия: Самаркандская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=328",
+          "observed_total": 860021,
+          "observed_unknown": 1330,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 441881,
+            "已婚": 414323,
+            "丧偶": 50665,
+            "离婚": 322
+          },
+          "unknown": 1405
         }
       }
     },
@@ -6509,6 +6593,27 @@
             "Outside census cities": 1360596
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_89",
+          "observed_scope": "Ферганская область",
+          "locator": "First General Census of the Russian Empire, Table V, Средняя Азия: Ферганская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=352",
+          "observed_total": 1572214,
+          "observed_unknown": 1036,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 739207,
+            "已婚": 837183,
+            "丧偶": 79788,
+            "离婚": 3742
+          },
+          "unknown": 1095
         }
       }
     },
@@ -6641,6 +6746,27 @@
             "Outside census cities": 691411
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_60",
+          "observed_scope": "Седлецкая губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Привислинские губернии: Седлецкая: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=236",
+          "observed_total": 772146,
+          "observed_unknown": 280,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 460711,
+            "已婚": 314006,
+            "丧偶": 40223,
+            "离婚": 522
+          },
+          "unknown": 296
         }
       }
     },
@@ -6760,6 +6886,27 @@
             "Outside census cities": 357775
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_27",
+          "observed_scope": "Олонецкая губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Олонецкая: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=104",
+          "observed_total": 364156,
+          "observed_unknown": 92,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 208804,
+            "已婚": 144988,
+            "丧偶": 30769,
+            "离婚": 66
+          },
+          "unknown": 97
         }
       }
     },
@@ -6891,6 +7038,27 @@
             "Outside census cities": 330142
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_1",
+          "observed_scope": "Архангельская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Архангельская губерния: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=0",
+          "observed_total": 346536,
+          "observed_unknown": 204,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 206189,
+            "已婚": 131404,
+            "丧偶": 28218,
+            "离婚": 82
+          },
+          "unknown": 216
         }
       }
     },
@@ -7028,6 +7196,27 @@
             "Outside census cities": 1705547
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_43",
+          "observed_scope": "Тверская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Тверская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=168",
+          "observed_total": 1769135,
+          "observed_unknown": 1352,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1005115,
+            "已婚": 714186,
+            "丧偶": 147961,
+            "离婚": 368
+          },
+          "unknown": 1428
         }
       }
     },
@@ -7165,6 +7354,27 @@
             "Outside census cities": 977293
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_50",
+          "observed_scope": "Ярославская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Ярославская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=196",
+          "observed_total": 1071355,
+          "observed_unknown": 659,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 614696,
+            "已婚": 414638,
+            "丧偶": 101510,
+            "离婚": 327
+          },
+          "unknown": 696
         }
       }
     },
@@ -7294,6 +7504,27 @@
             "Outside census cities": 1351032
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_7",
+          "observed_scope": "Вологодская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Вологодская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=24",
+          "observed_total": 1341785,
+          "observed_unknown": 687,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 807258,
+            "已婚": 518412,
+            "丧偶": 90863,
+            "离婚": 312
+          },
+          "unknown": 726
         }
       }
     },
@@ -7426,6 +7657,27 @@
             "Outside census cities": 1365661
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_18",
+          "observed_scope": "Костромская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Костромская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=68",
+          "observed_total": 1387015,
+          "observed_unknown": 753,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 781355,
+            "已婚": 572638,
+            "丧偶": 110049,
+            "离婚": 518
+          },
+          "unknown": 796
         }
       }
     },
@@ -7558,6 +7810,27 @@
             "Outside census cities": 1399915
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_6",
+          "observed_scope": "Владимирская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Владимирская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=20",
+          "observed_total": 1515691,
+          "observed_unknown": 776,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 813645,
+            "已婚": 663800,
+            "丧偶": 122749,
+            "离婚": 285
+          },
+          "unknown": 820
         }
       }
     },
@@ -7686,6 +7959,27 @@
             "Outside census cities": 1109009
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_34",
+          "observed_scope": "Псковская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Псковская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=132",
+          "observed_total": 1122317,
+          "observed_unknown": 644,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 697991,
+            "已婚": 409750,
+            "丧偶": 76962,
+            "离婚": 324
+          },
+          "unknown": 680
         }
       }
     },
@@ -7821,6 +8115,27 @@
             "Outside census cities": 354592
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_49",
+          "observed_scope": "Эстляндская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Эстляндская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=192",
+          "observed_total": 412716,
+          "observed_unknown": 417,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 253146,
+            "已婚": 152892,
+            "丧偶": 29247,
+            "离婚": 302
+          },
+          "unknown": 440
         }
       }
     },
@@ -7981,6 +8296,27 @@
             "Outside census cities": 729268
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_37",
+          "observed_scope": "Санкт-Петербургская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Санкт-Петербургская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=144",
+          "observed_total": 2112033,
+          "observed_unknown": 2536,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1266293,
+            "已婚": 793245,
+            "丧偶": 166240,
+            "离婚": 2867
+          },
+          "unknown": 2679
         }
       }
     },
@@ -8124,6 +8460,27 @@
             "Outside census cities": 970467
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_21",
+          "observed_scope": "Лифляндская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Лифляндская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=80",
+          "observed_total": 1299365,
+          "observed_unknown": 965,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 800009,
+            "已婚": 478877,
+            "丧偶": 91045,
+            "离婚": 1804
+          },
+          "unknown": 1020
         }
       }
     },
@@ -8263,6 +8620,27 @@
             "Outside census cities": 547545
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_19",
+          "observed_scope": "Курляндская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Курляндская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=72",
+          "observed_total": 674034,
+          "observed_unknown": 195,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 391864,
+            "已婚": 272004,
+            "丧偶": 47330,
+            "离婚": 700
+          },
+          "unknown": 206
         }
       }
     },
@@ -8409,6 +8787,27 @@
             "Outside census cities": 1480574
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_17",
+          "observed_scope": "Ковенская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Ковенская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=64",
+          "observed_total": 1544564,
+          "observed_unknown": 1064,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 996506,
+            "已婚": 541151,
+            "丧偶": 91532,
+            "离婚": 1490
+          },
+          "unknown": 1124
         }
       }
     },
@@ -8542,6 +8941,27 @@
             "Outside census cities": 1345247
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_5",
+          "observed_scope": "Витебская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Витебская губерния: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=16",
+          "observed_total": 1489246,
+          "observed_unknown": 588,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 965298,
+            "已婚": 525202,
+            "丧偶": 81363,
+            "离婚": 877
+          },
+          "unknown": 621
         }
       }
     },
@@ -8685,6 +9105,27 @@
             "Outside census cities": 3100973
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_10",
+          "observed_scope": "Вятская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Вятская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=36",
+          "observed_total": 3030831,
+          "observed_unknown": 1546,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1716665,
+            "已婚": 1288786,
+            "丧偶": 194203,
+            "离婚": 730
+          },
+          "unknown": 1633
         }
       }
     },
@@ -8828,6 +9269,27 @@
             "Outside census cities": 538029
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_59",
+          "observed_scope": "Сувалкская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Привислинские губернии: Сувалкская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=232",
+          "observed_total": 582913,
+          "observed_unknown": 149,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 369645,
+            "已婚": 213984,
+            "丧偶": 31723,
+            "离婚": 328
+          },
+          "unknown": 157
         }
       }
     },
@@ -8965,6 +9427,27 @@
             "Outside census cities": 1471890
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_4",
+          "observed_scope": "Виленская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Виленская губерния: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=12",
+          "observed_total": 1591207,
+          "observed_unknown": 750,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1016045,
+            "已婚": 576004,
+            "丧偶": 87253,
+            "离婚": 987
+          },
+          "unknown": 792
         }
       }
     },
@@ -9098,6 +9581,27 @@
             "Outside census cities": 533278
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_54",
+          "observed_scope": "Ломжинская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Привислинские губернии: Ломжинская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=212",
+          "observed_total": 579592,
+          "observed_unknown": 425,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 355900,
+            "已婚": 228047,
+            "丧偶": 27643,
+            "离婚": 289
+          },
+          "unknown": 449
         }
       }
     },
@@ -9234,6 +9738,27 @@
             "Outside census cities": 491682
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_57",
+          "observed_scope": "Плоцкая губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Привислинские губернии: Плоцкая: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=224",
+          "observed_total": 553633,
+          "observed_unknown": 194,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 341055,
+            "已婚": 215596,
+            "丧偶": 27573,
+            "离婚": 474
+          },
+          "unknown": 205
         }
       }
     },
@@ -9379,6 +9904,27 @@
             "Outside census cities": 1147998
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_51",
+          "observed_scope": "Варшавская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Привислинские губернии: Варшавская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=200",
+          "observed_total": 1931867,
+          "observed_unknown": 1067,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1197307,
+            "已婚": 743835,
+            "丧偶": 95884,
+            "离婚": 2829
+          },
+          "unknown": 1127
         }
       }
     },
@@ -9519,6 +10065,27 @@
             "Outside census cities": 1353936
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_26",
+          "observed_scope": "Новгородская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Новгородская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=100",
+          "observed_total": 1367022,
+          "observed_unknown": 811,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 838741,
+            "已婚": 502414,
+            "丧偶": 101870,
+            "离婚": 351
+          },
+          "unknown": 857
         }
       }
     },
@@ -9649,6 +10216,27 @@
             "Outside census cities": 765532
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_52",
+          "observed_scope": "Калишская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Привислинские губернии: Калишская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=204",
+          "observed_total": 840597,
+          "observed_unknown": 433,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 524321,
+            "已婚": 324781,
+            "丧偶": 37879,
+            "离婚": 636
+          },
+          "unknown": 458
         }
       }
     },
@@ -9789,6 +10377,27 @@
             "Outside census cities": 942738
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_56",
+          "observed_scope": "Петроковская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Привислинские губернии: Петроковская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=220",
+          "observed_total": 1403901,
+          "observed_unknown": 425,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 882372,
+            "已婚": 540014,
+            "丧偶": 58576,
+            "离婚": 1784
+          },
+          "unknown": 449
         }
       }
     },
@@ -9918,6 +10527,27 @@
             "Outside census cities": 730656
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_53",
+          "observed_scope": "Келецкая губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Привислинские губернии: Келецкая: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=208",
+          "observed_total": 761995,
+          "observed_unknown": 455,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 467194,
+            "已婚": 300750,
+            "丧偶": 36033,
+            "离婚": 576
+          },
+          "unknown": 481
         }
       }
     },
@@ -10048,6 +10678,27 @@
             "Outside census cities": 755085
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_58",
+          "observed_scope": "Радомская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Привислинские губернии: Радомская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=228",
+          "observed_total": 814947,
+          "observed_unknown": 402,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 492772,
+            "已婚": 329438,
+            "丧偶": 37707,
+            "离婚": 634
+          },
+          "unknown": 425
         }
       }
     },
@@ -10191,6 +10842,27 @@
             "Outside census cities": 1056310
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_55",
+          "observed_scope": "Люблинская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Привислинские губернии: Люблинская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=216",
+          "observed_total": 1160662,
+          "observed_unknown": 483,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 687165,
+            "已婚": 480413,
+            "丧偶": 57386,
+            "离婚": 744
+          },
+          "unknown": 510
         }
       }
     },
@@ -10331,6 +11003,27 @@
             "Outside census cities": 1425001
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_11",
+          "observed_scope": "Гродненская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Гродненская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=40",
+          "observed_total": 1603409,
+          "observed_unknown": 565,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 979036,
+            "已婚": 630900,
+            "丧偶": 82366,
+            "离婚": 1073
+          },
+          "unknown": 597
         }
       }
     },
@@ -10472,6 +11165,27 @@
             "Outside census cities": 2031272
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_22",
+          "observed_scope": "Минская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Минская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=84",
+          "observed_total": 2147621,
+          "observed_unknown": 820,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1361639,
+            "已婚": 800628,
+            "丧偶": 104577,
+            "离婚": 1212
+          },
+          "unknown": 866
         }
       }
     },
@@ -10619,6 +11333,27 @@
             "Outside census cities": 2911277
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_8",
+          "observed_scope": "Волынская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Волынская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=28",
+          "observed_total": 2989482,
+          "observed_unknown": 1444,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1811986,
+            "已婚": 1197327,
+            "丧偶": 145177,
+            "离婚": 2316
+          },
+          "unknown": 1526
         }
       }
     },
@@ -10762,6 +11497,27 @@
             "Outside census cities": 2954375
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_32",
+          "observed_scope": "Подольская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Подольская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=124",
+          "observed_total": 3018299,
+          "observed_unknown": 2162,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1772146,
+            "已婚": 1255350,
+            "丧偶": 155991,
+            "离婚": 3006
+          },
+          "unknown": 2284
         }
       }
     },
@@ -11074,6 +11830,27 @@
             "Outside census cities": 1734827
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_3",
+          "observed_scope": "Бесарабская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Бесарабская губерния: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=8",
+          "observed_total": 1935412,
+          "observed_unknown": 2786,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1140113,
+            "已婚": 800036,
+            "丧偶": 99486,
+            "离婚": 2149
+          },
+          "unknown": 2943
         }
       }
     },
@@ -11231,6 +12008,27 @@
             "Outside census cities": 2054489
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_47",
+          "observed_scope": "Херсонская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Херсонская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=184",
+          "observed_total": 2733612,
+          "observed_unknown": 2249,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1667428,
+            "已婚": 1081718,
+            "丧偶": 132175,
+            "离婚": 4314
+          },
+          "unknown": 2376
         }
       }
     },
@@ -11357,6 +12155,27 @@
             "Финские наречия / Эстонское": 24
           },
           "unknown": 97
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_33",
+          "observed_scope": "Полтавская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Полтавская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=128",
+          "observed_total": 2778151,
+          "observed_unknown": 1125,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1680657,
+            "已婚": 1102163,
+            "丧偶": 149589,
+            "离婚": 1467
+          },
+          "unknown": 1189
         }
       }
     },
@@ -11498,6 +12317,27 @@
             "Outside census cities": 2206357
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_48",
+          "observed_scope": "Черниговская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Черниговская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=188",
+          "observed_total": 2297854,
+          "observed_unknown": 1382,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1363065,
+            "已婚": 932804,
+            "丧偶": 129515,
+            "离婚": 796
+          },
+          "unknown": 1460
         }
       }
     },
@@ -11633,6 +12473,27 @@
             "Outside census cities": 1626535
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_23",
+          "observed_scope": "Могилевская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Могилевская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=88",
+          "observed_total": 1686764,
+          "observed_unknown": 475,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1096479,
+            "已婚": 602225,
+            "丧偶": 82022,
+            "离婚": 807
+          },
+          "unknown": 502
         }
       }
     },
@@ -11769,6 +12630,27 @@
             "Outside census cities": 1483706
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_40",
+          "observed_scope": "Смоленская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Смоленская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=156",
+          "observed_total": 1525279,
+          "observed_unknown": 887,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 882964,
+            "已婚": 617710,
+            "丧偶": 109282,
+            "离婚": 536
+          },
+          "unknown": 937
         }
       }
     },
@@ -11905,6 +12787,27 @@
             "Outside census cities": 1096151
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_15",
+          "observed_scope": "Калужская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Калужская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=56",
+          "observed_total": 1132843,
+          "observed_unknown": 691,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 658684,
+            "已婚": 446330,
+            "丧偶": 90808,
+            "离婚": 276
+          },
+          "unknown": 730
         }
       }
     },
@@ -12234,6 +13137,27 @@
             "Outside census cities": 1317935
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_44",
+          "observed_scope": "Тульская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Тульская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=172",
+          "observed_total": 1419456,
+          "observed_unknown": 660,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 776041,
+            "已婚": 613130,
+            "丧偶": 109375,
+            "离婚": 386
+          },
+          "unknown": 697
         }
       }
     },
@@ -12374,6 +13298,27 @@
             "Outside census cities": 1890880
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_29",
+          "observed_scope": "Орловская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Орловская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=112",
+          "observed_total": 2033798,
+          "observed_unknown": 1024,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1153660,
+            "已婚": 849836,
+            "丧偶": 143715,
+            "离婚": 377
+          },
+          "unknown": 1082
         }
       }
     },
@@ -12512,6 +13457,27 @@
             "Outside census cities": 2270891
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_20",
+          "observed_scope": "Курская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Курская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=76",
+          "observed_total": 2371012,
+          "observed_unknown": 1191,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1362892,
+            "已婚": 984449,
+            "丧偶": 155916,
+            "离婚": 415
+          },
+          "unknown": 1258
         }
       }
     },
@@ -12679,6 +13645,27 @@
             "Outside census cities": 2244995
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_46",
+          "observed_scope": "Харьковская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Харьковская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=180",
+          "observed_total": 2492316,
+          "observed_unknown": 1191,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1429043,
+            "已婚": 1066950,
+            "丧偶": 134911,
+            "离婚": 924
+          },
+          "unknown": 1258
         }
       }
     },
@@ -12839,6 +13826,27 @@
             "Outside census cities": 1223906
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_41",
+          "observed_scope": "Таврическая губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Таврическая: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=160",
+          "observed_total": 1447790,
+          "observed_unknown": 801,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 884371,
+            "已婚": 578087,
+            "丧偶": 65343,
+            "离婚": 916
+          },
+          "unknown": 846
         }
       }
     },
@@ -13162,6 +14170,27 @@
             "Outside census cities": 1724518
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_35",
+          "observed_scope": "Рязанская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Рязанская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=136",
+          "observed_total": 1802196,
+          "observed_unknown": 792,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 981941,
+            "已婚": 784756,
+            "丧偶": 136170,
+            "离婚": 283
+          },
+          "unknown": 837
         }
       }
     },
@@ -13310,6 +14339,27 @@
             "Outside census cities": 2596584
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_42",
+          "observed_scope": "Тамбовская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Тамбовская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=164",
+          "observed_total": 2684030,
+          "observed_unknown": 1344,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1439176,
+            "已婚": 1208805,
+            "丧偶": 185289,
+            "离婚": 938
+          },
+          "unknown": 1420
         }
       }
     },
@@ -13431,6 +14481,27 @@
             "Финские наречия / Эстонское": 8
           },
           "unknown": 50
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_9",
+          "observed_scope": "Воронежская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Воронежская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=32",
+          "observed_total": 2531253,
+          "observed_unknown": 980,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1352532,
+            "已婚": 1156553,
+            "丧偶": 163515,
+            "离婚": 587
+          },
+          "unknown": 1035
         }
       }
     },
@@ -13578,6 +14649,27 @@
             "Outside census cities": 2372377
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_12",
+          "observed_scope": "Область Войска Донского",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Донского Войска обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=44",
+          "observed_total": 2564238,
+          "observed_unknown": 2580,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1363776,
+            "已婚": 1193379,
+            "丧偶": 147816,
+            "离婚": 1373
+          },
+          "unknown": 2726
         }
       }
     },
@@ -13729,6 +14821,27 @@
             "Outside census cities": 1793560
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_65",
+          "observed_scope": "Кубанская область",
+          "locator": "First General Census of the Russian Empire, Table V, Кавказ: Кубанская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=256",
+          "observed_total": 1918881,
+          "observed_unknown": 1662,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1101218,
+            "已婚": 826997,
+            "丧偶": 96337,
+            "离婚": 954
+          },
+          "unknown": 1756
         }
       }
     },
@@ -13871,6 +14984,27 @@
             "Outside census cities": 39974
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_70",
+          "observed_scope": "Черноморская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Кавказ: Черноморская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=276",
+          "observed_total": 57478,
+          "observed_unknown": 31,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 32931,
+            "已婚": 24734,
+            "丧偶": 2986,
+            "离婚": 40
+          },
+          "unknown": 33
         }
       }
     },
@@ -14024,6 +15158,27 @@
             "Outside census cities": 778873
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_71",
+          "observed_scope": "Эриванская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Кавказ: Эриванская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=280",
+          "observed_total": 829556,
+          "observed_unknown": 271,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 498154,
+            "已婚": 333406,
+            "丧偶": 43888,
+            "离婚": 677
+          },
+          "unknown": 286
         }
       }
     },
@@ -14171,6 +15326,27 @@
             "Outside census cities": 833729
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_63",
+          "observed_scope": "Елисаветпольская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Кавказ: Елисаветпольская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=248",
+          "observed_total": 878415,
+          "observed_unknown": 533,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 495113,
+            "已婚": 380371,
+            "丧偶": 50944,
+            "离婚": 1038
+          },
+          "unknown": 563
         }
       }
     },
@@ -14326,6 +15502,27 @@
             "Outside census cities": 693813
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_61",
+          "observed_scope": "Бакинская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Кавказ: Бакинская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=240",
+          "observed_total": 826716,
+          "observed_unknown": 821,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 460142,
+            "已婚": 365973,
+            "丧偶": 45627,
+            "离婚": 801
+          },
+          "unknown": 867
         }
       }
     },
@@ -14484,6 +15681,27 @@
             "Outside census cities": 556288
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_62",
+          "observed_scope": "Дагестанская область",
+          "locator": "First General Census of the Russian Empire, Table V, Кавказ: Дагестанская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=244",
+          "observed_total": 571154,
+          "observed_unknown": 777,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 316584,
+            "已婚": 232985,
+            "丧偶": 49304,
+            "离婚": 3720
+          },
+          "unknown": 821
         }
       }
     },
@@ -14641,6 +15859,27 @@
             "Outside census cities": 859858
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_68",
+          "observed_scope": "Терская область",
+          "locator": "First General Census of the Russian Empire, Table V, Кавказ: Терская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=268",
+          "observed_total": 933936,
+          "observed_unknown": 729,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 557850,
+            "已婚": 369142,
+            "丧偶": 56935,
+            "离婚": 1989
+          },
+          "unknown": 770
         }
       }
     },
@@ -14783,6 +16022,27 @@
             "Outside census cities": 834912
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_67",
+          "observed_scope": "Ставропольская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Кавказ: Ставропольская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=264",
+          "observed_total": 873301,
+          "observed_unknown": 427,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 484709,
+            "已婚": 392570,
+            "丧偶": 44709,
+            "离婚": 187
+          },
+          "unknown": 451
         }
       }
     },
@@ -14924,6 +16184,27 @@
             "Outside census cities": 1405793
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_30",
+          "observed_scope": "Пензенская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Пензенская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=116",
+          "observed_total": 1470474,
+          "observed_unknown": 947,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 779929,
+            "已婚": 669326,
+            "丧偶": 102840,
+            "离婚": 434
+          },
+          "unknown": 1000
         }
       }
     },
@@ -15060,6 +16341,27 @@
             "Outside census cities": 1523174
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_25",
+          "observed_scope": "Нижегородская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Нижегородская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=96",
+          "observed_total": 1584774,
+          "observed_unknown": 909,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 821672,
+            "已婚": 727888,
+            "丧偶": 122781,
+            "离婚": 983
+          },
+          "unknown": 960
         }
       }
     },
@@ -15199,6 +16501,27 @@
             "Outside census cities": 2097197
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_14",
+          "observed_scope": "Казанская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Казанская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=52",
+          "observed_total": 2170665,
+          "observed_unknown": 1489,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1262735,
+            "已婚": 891600,
+            "丧偶": 136016,
+            "离婚": 1343
+          },
+          "unknown": 1573
         }
       }
     },
@@ -15346,6 +16669,27 @@
             "Outside census cities": 1499991
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_39",
+          "observed_scope": "Симбирская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Симбирская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=152",
+          "observed_total": 1527848,
+          "observed_unknown": 860,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 839238,
+            "已婚": 667001,
+            "丧偶": 106162,
+            "离婚": 833
+          },
+          "unknown": 909
         }
       }
     },
@@ -15494,6 +16838,27 @@
             "Outside census cities": 2214681
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_38",
+          "observed_scope": "Саратовская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Саратовская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=148",
+          "observed_total": 2405829,
+          "observed_unknown": 1288,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1246073,
+            "已婚": 1126988,
+            "丧偶": 165808,
+            "离婚": 1484
+          },
+          "unknown": 1361
         }
       }
     },
@@ -15636,6 +17001,27 @@
             "Outside census cities": 920238
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_2",
+          "observed_scope": "Астраханская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Астраханская губерния: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=4",
+          "observed_total": 1003542,
+          "observed_unknown": 553,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 541151,
+            "已婚": 452279,
+            "丧偶": 65367,
+            "离婚": 843
+          },
+          "unknown": 584
         }
       }
     },
@@ -15766,6 +17152,27 @@
             "Языки культурн. нар. Крайнего Востока / Корейский": 1
           },
           "unknown": 68
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_36",
+          "observed_scope": "Самарская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Самарская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=140",
+          "observed_total": 2751336,
+          "observed_unknown": 2407,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1484086,
+            "已婚": 1251382,
+            "丧偶": 167281,
+            "离婚": 1444
+          },
+          "unknown": 2543
         }
       }
     },
@@ -15905,6 +17312,27 @@
             "Outside census cities": 622942
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_88",
+          "observed_scope": "Уральская область",
+          "locator": "First General Census of the Russian Empire, Table V, Средняя Азия: Уральская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=348",
+          "observed_total": 645121,
+          "observed_unknown": 294,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 346862,
+            "已婚": 292120,
+            "丧偶": 41719,
+            "离婚": 546
+          },
+          "unknown": 311
         }
       }
     },
@@ -16049,6 +17477,27 @@
             "Outside census cities": 2207348
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_45",
+          "observed_scope": "Уфимская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Уфимская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=176",
+          "observed_total": 2196642,
+          "observed_unknown": 1255,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1289825,
+            "已婚": 917882,
+            "丧偶": 108867,
+            "离婚": 2812
+          },
+          "unknown": 1326
         }
       }
     },
@@ -16200,6 +17649,27 @@
             "Outside census cities": 1529304
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_28",
+          "observed_scope": "Оренбургcкая губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Оренбургская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=108",
+          "observed_total": 1600145,
+          "observed_unknown": 867,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 874988,
+            "已婚": 722363,
+            "丧偶": 91320,
+            "离婚": 937
+          },
+          "unknown": 916
         }
       }
     },
@@ -16351,6 +17821,27 @@
             "Outside census cities": 2973957
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_31",
+          "observed_scope": "Пермская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Европейская Россия: Пермская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=120",
+          "observed_total": 2994302,
+          "observed_unknown": 1589,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1602985,
+            "已婚": 1356852,
+            "丧偶": 200068,
+            "离婚": 1841
+          },
+          "unknown": 1679
         }
       }
     },
@@ -16510,6 +18001,27 @@
             "Outside census cities": 1421698
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_78",
+          "observed_scope": "Тобольская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Сибирь: Тобольская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=308",
+          "observed_total": 1433043,
+          "observed_unknown": 993,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 773600,
+            "已婚": 633453,
+            "丧偶": 104768,
+            "离婚": 1113
+          },
+          "unknown": 1049
         }
       }
     },
@@ -16671,6 +18183,27 @@
             "Outside census cities": 535929
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_73",
+          "observed_scope": "Енисейская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Сибирь: Енисейская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=288",
+          "observed_total": 570161,
+          "observed_unknown": 458,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 319572,
+            "已婚": 240725,
+            "丧偶": 41006,
+            "离婚": 578
+          },
+          "unknown": 484
         }
       }
     },
@@ -16824,6 +18357,27 @@
             "Outside census cities": 1901400
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_79",
+          "observed_scope": "Томская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Сибирь: Томская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=312",
+          "observed_total": 1927679,
+          "observed_unknown": 1564,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 1077211,
+            "已婚": 842269,
+            "丧偶": 114050,
+            "离婚": 1375
+          },
+          "unknown": 1652
         }
       }
     },
@@ -16985,6 +18539,27 @@
             "Outside census cities": 181629
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_76",
+          "observed_scope": "Приморская область",
+          "locator": "First General Census of the Russian Empire, Table V, Сибирь: Приморская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=300",
+          "observed_total": 223336,
+          "observed_unknown": 210,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 132473,
+            "已婚": 92900,
+            "丧偶": 10169,
+            "离婚": 186
+          },
+          "unknown": 222
         }
       }
     },
@@ -17124,6 +18699,27 @@
             "Outside census cities": 92413
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_72",
+          "observed_scope": "Амурская область",
+          "locator": "First General Census of the Russian Empire, Table V, Сибирь: Амурская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=284",
+          "observed_total": 120306,
+          "observed_unknown": 74,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 69908,
+            "已婚": 51027,
+            "丧偶": 6018,
+            "离婚": 70
+          },
+          "unknown": 78
         }
       }
     },
@@ -17273,6 +18869,27 @@
             "Outside census cities": 664801
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_74",
+          "observed_scope": "Забайкальская область",
+          "locator": "First General Census of the Russian Empire, Table V, Сибирь: Забайкальская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=292",
+          "observed_total": 672037,
+          "observed_unknown": 578,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 392835,
+            "已婚": 271140,
+            "丧偶": 42363,
+            "离婚": 3047
+          },
+          "unknown": 610
         }
       }
     },
@@ -17437,6 +19054,27 @@
             "Outside census cities": 476972
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_75",
+          "observed_scope": "Иркутская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Сибирь: Иркутская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=296",
+          "observed_total": 514267,
+          "observed_unknown": 254,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 298728,
+            "已婚": 204916,
+            "丧偶": 38600,
+            "离婚": 802
+          },
+          "unknown": 268
         }
       }
     },
@@ -17570,6 +19208,27 @@
             "Языки культурн. нар. Крайнего Востока / Японский": 240
           },
           "unknown": 5
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_77",
+          "observed_scope": "остров Сахалин",
+          "locator": "First General Census of the Russian Empire, Table V, Сибирь: о-в Сахалин: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=304",
+          "observed_total": 28113,
+          "observed_unknown": 225,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 16019,
+            "已婚": 10589,
+            "丧偶": 2006,
+            "离婚": 849
+          },
+          "unknown": 238
         }
       }
     },
@@ -17714,6 +19373,27 @@
             "Outside census cities": 275422
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_80",
+          "observed_scope": "Якутская область",
+          "locator": "First General Census of the Russian Empire, Table V, Сибирь: Якутская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=316",
+          "observed_total": 269880,
+          "observed_unknown": 51,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 143258,
+            "已婚": 120483,
+            "丧偶": 21086,
+            "离婚": 242
+          },
+          "unknown": 54
         }
       }
     },
@@ -17835,6 +19515,27 @@
             "Outside census cities": 458393
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_87",
+          "observed_scope": "Тургайская область",
+          "locator": "First General Census of the Russian Empire, Table V, Средняя Азия: Тургайская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=344",
+          "observed_total": 453416,
+          "observed_unknown": 141,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 254032,
+            "已婚": 194523,
+            "丧偶": 30089,
+            "离婚": 233
+          },
+          "unknown": 149
         }
       }
     },
@@ -17979,6 +19680,27 @@
             "Outside census cities": 642189
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_81",
+          "observed_scope": "Акмолинская область",
+          "locator": "First General Census of the Russian Empire, Table V, Средняя Азия: Акмолинская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=320",
+          "observed_total": 682608,
+          "observed_unknown": 410,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 385216,
+            "已婚": 297134,
+            "丧偶": 37991,
+            "离婚": 389
+          },
+          "unknown": 433
         }
       }
     },
@@ -18105,6 +19827,27 @@
             "Outside census cities": 665691
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_84",
+          "observed_scope": "Семипалатинская область",
+          "locator": "First General Census of the Russian Empire, Table V, Средняя Азия: Семипалатинская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=332",
+          "observed_total": 684590,
+          "observed_unknown": 487,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 365672,
+            "已婚": 312715,
+            "丧偶": 44016,
+            "离婚": 339
+          },
+          "unknown": 515
         }
       }
     },
@@ -44833,6 +46576,27 @@
             "Outside census cities": 267096
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_64",
+          "observed_scope": "Карская область",
+          "locator": "First General Census of the Russian Empire, Table V, Кавказ: Карсская обл.: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=252",
+          "observed_total": 290654,
+          "observed_unknown": 111,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 173733,
+            "已婚": 120215,
+            "丧偶": 12849,
+            "离婚": 157
+          },
+          "unknown": 117
         }
       }
     },
@@ -44995,6 +46759,27 @@
             "Outside census cities": 1014988
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_66",
+          "observed_scope": "Кутаисская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Кавказ: Кутаисская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=260",
+          "observed_total": 1058241,
+          "observed_unknown": 903,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 643146,
+            "已婚": 403688,
+            "丧偶": 69566,
+            "离婚": 658
+          },
+          "unknown": 954
         }
       }
     },
@@ -45159,6 +46944,27 @@
             "Outside census cities": 872903
           },
           "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "russia_1897_reported_marital_status_zh",
+          "source_ids": [
+            "rus_mar_gub_97"
+          ],
+          "observed_date": "1897-02-09",
+          "observed_unit_id": "ru1897_69",
+          "observed_scope": "Тифлисская губерния",
+          "locator": "First General Census of the Russian Empire, Table V, Кавказ: Тифлисская: во всей губернии, все население. Demoscope Weekly transcription: https://www.demoscope.ru/weekly/ssp/rus_mar_gub_97.php?reg=272",
+          "observed_total": 1051032,
+          "observed_unknown": 903,
+          "method": "Sum men and women by status in the all-ages provincial return. Apply shares to the existing opening count by integer largest remainders including the unreported class. No correction for migration or status change since 1897.",
+          "definition": "Persons present on 28 January 1897 Old Style (9 February Gregorian), including children and persons of unknown age. Never married includes minors. The unreported group has no assigned status. Excludes Finland.",
+          "counts": {
+            "未婚": 626599,
+            "已婚": 409372,
+            "丧偶": 72454,
+            "离婚": 1017
+          },
+          "unknown": 954
         }
       }
     },
