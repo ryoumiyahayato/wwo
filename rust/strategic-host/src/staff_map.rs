@@ -21,8 +21,6 @@ mod tests;
 
 type Rect = [f32; 4];
 type Color = [u8; 4];
-const NAVY: Color = [16, 34, 54, 247];
-const GOLD: Color = [165, 128, 68, 254];
 const IVORY: Color = [248, 232, 193, 255];
 const SIDE: [LandTeam; 2] = [LandTeam::Friendly, LandTeam::Opposing];
 
@@ -338,6 +336,11 @@ fn emblem(c: ArmyComposition) -> Emblem {
 
 // A tactical marker represents a group, never a vehicle count.
 pub(crate) fn tactical_mark(mesh: &mut Mesh, point: [f32; 2], tint: Color, composition: ArmyComposition) {
+    let field = std::array::from_fn::<_, 16, _>(|i| {
+        let a = i as f32 * std::f32::consts::TAU / 16.;
+        [point[0] + 9. * a.cos(), point[1] + 9. * a.sin()]
+    });
+    mesh.shape(&field, crate::skin1900::palette().shade);
     circle(mesh, point, 9., 16, tint);
     mark(mesh, point, 6., emblem(composition));
 }
@@ -353,34 +356,49 @@ fn circle(m: &mut Mesh, [x, y]: [f32; 2], r: f32, n: usize, c: Color) {
 }
 fn mark(m: &mut Mesh, [x, y]: [f32; 2], r: f32, k: Emblem) {
     let p = |a: f32, b: f32| [x + r * a, y + r * b];
+    let stroke = (r * 0.23).clamp(1.3, 1.8);
+    let brass = crate::skin1900::palette().gold;
     match k {
         Emblem::Infantry => {
             for s in [-1., 1.] {
-                m.line(p(-s, 0.9), p(s, -0.9), 1.3, IVORY);
-                m.line(p(-s, 0.9), p(-s * 0.55, 0.5), 2.8, IVORY);
-            }
-        }
-        Emblem::Cavalry => m.line(p(-1., 1.), p(1., -1.), 2.2, IVORY),
-        Emblem::Artillery | Emblem::Rail => {
-            circle(m, [x, y], r * 0.85, 12, IVORY);
-            for i in 0..8 {
-                let a = i as f32 * std::f32::consts::FRAC_PI_4;
-                let point = |d: f32| p(d * a.cos(), d * a.sin());
-                if k == Emblem::Rail {
-                    m.line(point(0.65), point(1.22), 1.7, IVORY);
-                } else {
-                    m.line([x, y], point(0.85), 1., IVORY);
+                m.line(p(-s * 0.85, 0.86), p(s * 0.91, -0.94), stroke, IVORY);
+                m.line(p(-s * 0.92, 0.94), p(-s * 0.43, 0.45), 2.6, brass);
+                if r >= 6. {
+                    m.line(p(s * 0.42, -0.7), p(s * 0.7, -0.42), 1.15, brass);
                 }
             }
         }
-        Emblem::Armor => {
-            for i in 0..12 {
-                let q = |j: f32| {
-                    let a = j * std::f32::consts::TAU / 12.;
-                    p(a.cos(), 0.6 * a.sin())
-                };
-                m.line(q(i as f32), q(i as f32 + 1.), 1.5, IVORY);
+        Emblem::Cavalry => {
+            m.shape(&[p(-0.64,0.38), p(0.36,-0.52), p(0.92,-1.),
+                p(0.78,-0.35), p(-0.36,0.67)], IVORY);
+            m.line(p(-0.86,0.16), p(-0.13,0.9), stroke, brass);
+            m.line(p(-0.5,0.51), p(-0.93,0.96), 2., IVORY);
+        }
+        Emblem::Artillery => {
+            let hub = p(-0.27, 0.28);
+            circle(m, hub, r * 0.61, 12, IVORY);
+            m.line(p(-0.8,-0.24), p(0.96,-0.82), stroke * 1.45, brass);
+            m.line(p(0.82,-1.05), p(0.97,-0.55), stroke, IVORY);
+            if r > 5. {
+                m.line(p(-0.88,0.28), p(0.34,0.28), 1., IVORY);
+                m.line(p(-0.27,-0.33), p(-0.27,0.89), 1., IVORY);
             }
+        }
+        Emblem::Rail => {
+            for dy in [-0.85, 0., 0.85] {
+                m.line(p(-1., dy), p(1., dy), 1.15, brass);
+            }
+            for dx in [-0.54, 0.54] {
+                m.line(p(dx,-1.1), p(dx,1.1), 1.25, IVORY);
+            }
+        }
+        Emblem::Armor => {
+            let track = [p(-1.,0.02), p(1.,0.02), p(0.72,0.66), p(-0.72,0.66)];
+            for i in 0..4 {
+                m.line(track[i], track[(i+1)%4], stroke, IVORY);
+            }
+            m.shape(&[p(-0.64,-0.09), p(-0.42,-0.62), p(0.23,-0.62), p(0.49,-0.09)], brass);
+            m.line(p(0.,-0.45), p(1.,-0.54), stroke, IVORY);
         }
         Emblem::MachineGun => {
             for i in -1..=1 {
@@ -400,19 +418,36 @@ fn counter(
     bars: [Option<f32>; 3],
     selected: bool,
 ) {
-    m.rect(x + 1., y + 2., w, h, [6, 12, 22, 135]);
-    m.rect(x, y, w, h, if selected { IVORY } else { GOLD });
-    m.rect(x + 1., y + 1., w - 2., h - 2., NAVY);
+    let p = crate::skin1900::palette();
+    m.rect(x + 1., y + 2., w, h, [6, 12, 22, 185]);
+    m.rect(x, y, w, h, if selected { p.ivory } else { p.edge });
+    m.rect(x+1., y+1., w-2., h-2., p.shade);
+    m.rect(x+2., y+2., w-4., h-13., if selected { p.accent } else { p.face });
+    if selected {
+        for (dx, sx) in [(x, 1.), (x+w, -1.)] {
+            for (dy, sy) in [(y, 1.), (y+h, -1.)] {
+                m.line([dx, dy+sy], [dx+sx*8., dy+sy], 2., p.gold);
+                m.line([dx+sx, dy], [dx+sx, dy+sy*6.], 2., p.gold);
+            }
+        }
+    }
     let cy = y + (h - 9.) * 0.5;
-    let fw = (w * 0.45).min(24.);
+    let fw = (w * 0.41).min(24.);
+    m.rect(x + 3., cy - fw * 0.25 - 1., fw + 2., fw * 0.5 + 2., p.shade);
     if let Some(slot) = slot {
         flags.flag([x + 4., cy - fw * 0.25, fw, fw * 0.5], slot);
     } else {
-        m.line([x + 5., cy], [x + fw, cy], 1., GOLD);
+        m.line([x + 6., cy], [x + fw + 2., cy], 1.4, p.edge);
     }
-    mark(m, [x + w * 0.74, cy], (h - 12.) * 0.31, k);
-    if rail && w > 47. {
-        mark(m, [x + w - 6., cy], 3., Emblem::Rail);
+    // The rail badge and dominant branch occupy separate compartments.
+    let show_rail = rail && w > 47.;
+    let start = x + fw + 7.;
+    let stop = x + w - if show_rail { 11. } else { 3. };
+    let radius = ((stop - start) * 0.44).min((h - 13.) * 0.43);
+    m.rect(start-1., y+3., 1., h-15., p.line);
+    mark(m, [(start+stop)*0.5, cy], radius, k);
+    if show_rail {
+        mark(m, [x + w - 6., cy], 3.2, Emblem::Rail);
     }
     for (i, (value, color)) in bars
         .into_iter()
@@ -424,10 +459,10 @@ fn counter(
         .enumerate()
     {
         let y = y + h - 10. + i as f32 * 3.;
-        m.rect(x + 4., y, w - 8., 1.7, [64, 76, 86, 255]);
+        m.rect(x + 4., y, w - 8., 2., p.raised);
         if let Some(t) = value {
             if t > 0. {
-                m.rect(x + 4., y, (w - 8.) * t.min(1.), 1.7, color);
+                m.rect(x + 4., y, (w - 8.) * t.min(1.), 2., color);
             }
         } else {
             for j in 0..4 {
@@ -435,8 +470,8 @@ fn counter(
                     x + 5. + j as f32 * (w - 8.) / 4.,
                     y,
                     3.,
-                    1.7,
-                    [155, 157, 160, 255],
+                    2.,
+                    p.muted,
                 );
             }
         }

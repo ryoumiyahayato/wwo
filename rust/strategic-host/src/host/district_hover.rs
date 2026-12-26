@@ -291,7 +291,9 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
         Action::Floating(kind) => Some((hit.area, kind == Kind::Country)),
         _ => None,
     });
-    let obstacles: Vec<_> = reference.into_iter().map(|r| (r, true)).chain(windows).collect();
+    let mut obstacles: Vec<_> = reference.into_iter().map(|r| (r, true)).chain(windows).collect();
+    obstacles.extend([([0.,height-214.,145.,214.],true),([width-125.,0.,125.,117.],true)]);
+    if obstacles.iter().any(|&(area,_)|crate::lobby::contains(area,ui.cursor)) {return None;}
     let right = width - w - 8.;
     let bottom = height - h - 8.;
     let mut xs = vec![px + 18., px - w - 18., px - w * 0.5, 8., right];

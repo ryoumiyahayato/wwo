@@ -115,15 +115,17 @@ impl<'a> Source<'a> {
     fn market(&self, id: AdminId) -> Option<Observation> {
         let snapshot = self.snapshot?;
         let d = snapshot.district(id)?;
+        let key = d.market_id.as_deref()?;
+        let label = super::market_label(self.world, key, &d.market_name_zh, self.english);
         if self.topic == Markets {
             let score = d.market_capacity_bps?;
             let note = if d.market_observed_weight_bps>0 {
                 format!("{} {:.2}%",tr(("能力指数", "Capacity"), self.english),f32::from(score)/100.)
             } else { tr(("能力缺测", "No capacity data"), self.english).to_owned() };
-            return Some(Observation::category(d.market_name_zh.clone())?.with(note));
+            return Some(Observation { measure: super::Measure::Market(key.to_owned(),label), note });
         }
         if d.market_observed_weight_bps == 0 { return None; }
-        let mut note = d.market_name_zh.clone();
+        let mut note = label;
         let value = match self.topic {
             Capacity => f64::from(d.market_capacity_bps?) / 100.,
             Reach => {

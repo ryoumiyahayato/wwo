@@ -50,7 +50,7 @@ pub(super) fn draw(ui:&Ui<'_>, m:&mut Mesh, text:&mut Mesh, occupied:&mut Vec<[f
     for (i,(hub,[x,y],r,over)) in labels.into_iter().enumerate() {
         if !over && (!ui.labels || i>=16) {continue;}
         let name=label(ui,hub);
-        let label=if over {format!("{} · {:.2}%",name,f32::from(hub.capacity_bps)/100.)} else {name};
+        let label=if over {format!("{} · {} {:.2}%",name,skin.choose("能力指数","Capacity"),f32::from(hub.capacity_bps)/100.)} else {name};
         let width=(skin.width(&label,0)+16.).min(210.);
         for dx in [r+5.,-r-5.-width] {
             let area=[x+dx,y-12.,width,24.];
@@ -65,13 +65,6 @@ pub(super) fn draw(ui:&Ui<'_>, m:&mut Mesh, text:&mut Mesh, occupied:&mut Vec<[f
 }
 
 fn label(ui:&Ui<'_>,hub:&MarketHub)->String {
-    if ui.formal.skin.english() {
-        if let Some(place)=hub.market_id.strip_prefix("market:center:") {
-            if let Some(world)=ui.formal.written_world {
-                let name=world.place_display_name(place,true);
-                if !name.is_empty() && name!=place {return name.to_owned();}
-            }
-        }
-    }
-    hub.name_zh.clone()
+    let Some(world)=ui.formal.written_world else {return hub.name_zh.clone();};
+    crate::thematic_map::atlas::market_label(world,&hub.market_id,&hub.name_zh,ui.formal.skin.english())
 }

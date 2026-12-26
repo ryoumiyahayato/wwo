@@ -33,7 +33,7 @@ impl Lens {
     }
     pub(crate) fn note(self, english: bool) -> &'static str {
         let (zh,en)=match self {
-            Self::Routes=>("仅可见通道 · 虚线为示意或受限","Visible routes · dashed where approximate or restricted"),
+            Self::Routes=>("虚线为示意走向 · 颜色标明线路或限制","Dashed geometry · color = mode or restriction"),
             Self::Load=>("在途舱位 / 通道运力 · 不含预约","Visible moving slots / capacity · excludes bookings"),
             Self::Pressure=>("可用货舱与候运记录 · 悬停查原因","Cargo room and waits · hover for cause"),
             Self::Hubs=>("颜色按可见通道条数 · 大小按在途吞吐","Color by visible links · size by moving slots"),
@@ -48,10 +48,10 @@ const ROUTES: [Key;6] = [
     ([86,190,232,255],"海运","Sea"),([97,221,176,255],"内河","River"),
     ([213,147,205,255],"港口转运","Port transfer"),([186,202,126,255],"境内接驳","Domestic"),
 ];
-const LOAD: [Key;5] = [
-    ([133,161,169,255],"未见在途","No traffic seen"),([97,210,182,255],"0 – <50%","0 – <50%"),
+const LOAD: [Key;6] = [
+    ([99,143,186,255],"未见在途","No traffic seen"),([97,210,182,255],"0 – <50%","0 – <50%"),
     ([224,204,118,255],"50 – <75%","50 – <75%"),([247,159,76,255],"75 – <100%","75 – <100%"),
-    ([240,91,65,255],"满载","Full"),
+    ([240,91,65,255],"满载","Full"),([185,181,188,255],"占用未公开","Undisclosed"),
 ];
 const PRESSURE: [Key;4] = [
     ([90,206,169,255],"尚有余量","Available"),([242,176,82,255],"候运","Queue"),
@@ -61,9 +61,10 @@ const HUBS: [Key;4] = [
     ([155,173,180,238],"未见通道","No links seen"),([109,196,183,255],"1 – 2 条","1 – 2 links"),
     ([234,196,113,255],"3 – 5 条","3 – 5 links"),([247,139,85,255],"6 条以上","6+ links"),
 ];
-pub(crate) const INTERRUPTIONS: [Key;4] = [
+pub(crate) const INTERRUPTIONS: [Key;5] = [
     ([203,124,211,255],"封锁","Blockade"),([236,111,150,255],"禁运","Embargo"),
     ([207,64,64,255],"停运","Closed"),([255,222,143,255],"选中或报价","Pick / quote"),
+    ([173,158,216,255],"受限未详","Restricted"),
 ];
 
 #[derive(Default)]
@@ -93,7 +94,7 @@ impl Network {
                 if causes.iter().any(|c| matches!(c,Blockade|NavalRestriction)) {0}
                 else if causes.iter().any(|c| matches!(c,Embargo|ForwardEmbargo|ReverseEmbargo)) {1}
                 else if !edge.open {2}
-                else {continue;}
+                else {4}
             } else {continue;};
             self.interruptions.insert(edge.id.clone(),code);
         }
@@ -110,7 +111,7 @@ impl Network {
                 _=>return PRESSURE[3].0,
             }].0,
             Lens::Load=>match edge.load_bp {
-                None=>PRESSURE[3].0,
+                None=>LOAD[5].0,
                 Some(0) if moving==0=>LOAD[0].0,
                 Some(0..=4999)=>LOAD[1].0,
                 Some(5000..=7499)=>LOAD[2].0,

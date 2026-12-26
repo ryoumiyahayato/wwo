@@ -335,7 +335,7 @@ fn landscape_layers(ll: vec2f) -> LandscapeLayers {
 
 fn blended_landcover(layers: LandscapeLayers, weight: f32, mpp: f32) -> LandCover {
     let regional = regional_scale(mpp);
-    let forest_detail = 1.-smoothstep(95.,230.,mpp);
+    let forest_detail = .79*(1.-smoothstep(36.,128.,mpp));
     // Sample only the contributing levels. Use the same decoder for both.
     let first=select(0,1,layers.fine.weight<=.001);
     let last=select(1,0,first==0 && layers.regional.weight<=.001);
@@ -720,7 +720,11 @@ fn oil_macro(base: vec3f, world: vec3f, water: f32, mpp: f32, theme: MapThemePar
     let brush=vec3f(canopy,smoothstep(.52,.81,base.b),0.);
     let paint = oil_paint(base,flat,oil_mark(world,flat,m,brush),oil_zoom_weights(m),
         brush,oil_overlay_gain(mpp),theme);
-    return clamp(mix(base,paint,oil_dry(water)),vec3f(0.),vec3f(1.));
+    let drift=ground_field(world.zxy*(EARTH/max(4930.,mpp*84.)));
+    let touch=smoothstep(-.02,.56,drift+.3*ground_field(world*(EARTH/max(1630.,mpp*27.))));
+    let press=mix(.59+.41*touch,.18+.58*touch,brush.y);
+    let wash=vec3f(.028,.034,.044)*drift*brush.y;
+    return clamp(base+((paint-base)*press+wash)*oil_dry(water),vec3f(0.),vec3f(1.));
 }
 
 fn natural_arable_variation(world: vec3f, mpp: f32, arable_share: f32, urban_share: f32, slope_len: f32, field_contrast: f32) -> vec2f {
@@ -1105,18 +1109,25 @@ fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f)->vec3f
     let axis=vec2f(cos(angle),sin(angle));
     let metres=delta*vec2f(2.*PI*EARTH/4096.*max(.15,cos(radians(ll.y))),PI*EARTH/2730.);
     let local=vec2f(dot(metres,axis),dot(metres,vec2f(-axis.y,axis.x)));
-    let width=mix(310.,740.,landscape_random(district+31u));
-    let across=local.y/width+.085*drift;
-    let strip=field_division(across,width,district,drift*2.,.13);
+    // Split groups of fields before splitting individual parcels. Neighbouring
+    // holdings share the bend along a valley but not a continuous row seam.
+    let width=mix(235.,596.,landscape_random(district+31u));
+    let lane=ground_field(world.zxy*(EARTH/2380.)+bend*.53);
+    let reach=local.x/(width*4.8)+.13*drift;
+    let estate=field_division(reach,width*4.8,district+1547u,drift,.18);
+    let owner=district+bitcast<u32>(i32(estate.x))*31943u;
+    let step=width*mix(.68,1.34,landscape_random(owner+421u));
+    let across=local.y/step+.16*drift+.21*lane+landscape_random(owner);
+    let strip=field_division(across,step,owner,drift*2.,.34);
     let row=district+bitcast<u32>(i32(strip.x))*12517u;
-    let span=width*mix(1.1,2.85,landscape_random(row+790u));
-    let along=local.x/span+landscape_random(row)+.08*drift;
+    let span=step*mix(.82,2.10,landscape_random(row+790u));
+    let along=local.x/span+landscape_random(row)+.09*drift+.14*lane;
     let lot=field_division(along,span,row+643u,across-strip.x-.5,.24);
     let plot=row+bitcast<u32>(i32(lot.x))*24133u;
-    let interior=smoothstep(0.,1.14*mpp,min(strip.y,lot.y));
-    let seam=smoothstep(0.,.00043*mpp,second-nearest);
-    let ripeness=.47*landscape_random(plot+111u)+.33*landscape_random(district+99u)
-        +.20*landscape_random(row+439u)+.13*bend;
+    let interior=smoothstep(0.,1.14*mpp,min(estate.y,min(strip.y,lot.y)));
+    let seam=smoothstep(0.,.0012*mpp,second-nearest);
+    let ripeness=.32*landscape_random(plot+111u)+.23*landscape_random(district+99u)
+        +.23*landscape_random(owner+31u)+.22*landscape_random(row+439u)+.13*bend;
     var tint=mix(vec3f(.201,.388,.171),vec3f(.548,.656,.282),smoothstep(.12,.62,ripeness));
     tint=mix(tint,vec3f(.919,.706,.291),smoothstep(.54,.81,ripeness));
     let fallow=smoothstep(.78,.96,landscape_random(plot+57u)+.09*drift);
@@ -1124,9 +1135,11 @@ fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f)->vec3f
     let verge=mix(season,vec3f(.346,.453,.219),.58);
     let furrow=ground_field(vec3f(local.x/463.,local.y/124.,bend*1.4));
     let stubble=smoothstep(.08,.52,furrow+.29*drift)*(1.-smoothstep(29.,97.,mpp));
-    let crop=mix(season,tint,.59)+vec3f(.086,.067,.028)*stubble;
-    return mix(verge,crop,(.74+.26*interior)*seam)
-        *(1.+.123*drift-.042*(1.-interior));
+    let broken=smoothstep(-.33,.39,lane+.53*bend+.26*drift);
+    let bed=mix(season,verge,.29+.24*lane)+vec3f(.09,.076,.039)*bend;
+    let crop=mix(bed,tint,.12+.37*broken)+vec3f(.062,.049,.022)*stubble;
+    return mix(bed,crop,(.67+.33*interior)*(.35+.65*seam))
+        *(1.+.094*drift-.034*(1.-interior));
 }
 
 // Dual of the triangular lattice. Each vertex owns a hexagonal region.
@@ -1204,7 +1217,7 @@ fn ground_variants(base:vec3f,world:vec3f,land:LandCover,w:BiomeWeights,
             let pigment=mix(straw,vec3f(luma),fade);
             color+=meadow*(pigment-base);
         } else if i==3 {
-            color+=open*frost*(.27*(art-vec3f(.71,.72,.71))+.029*fine);
+            color+=open*frost*(.118*(art-vec3f(.71,.72,.71))+.013*fine);
         } else {
             color+=weights[i]*select(.47,.43,i==2)*(art-base);
         }
@@ -1261,21 +1274,31 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let evergreen=mix(vec3f(.137,.259,.211),vec3f(.116,.321,.183),site.heat);
     let leaf=mix(deciduous,evergreen,max(conifers,site.heat));
     let grove=smoothstep(-.36,.45,drift+.53*fine+.22*country);
-    let wood=leaf*(.77+.37*grove+.14*country+.13*fine);
+    let flatland=1.-smoothstep(.035,.17,grade);
+    let sweep=ground_field(world.yzx*(EARTH/6170.)+country*.51);
+    let deep=leaf*(.84+.27*grove+.16*country+.051*fine);
+    // The underpainting joins isolated crowns into a continuous stand at
+    // regional distance. The forest placement mask still uses surveyed cover.
+    let regroup=smoothstep(43.,135.,mpp);
+    let wood=mix(deep,herb,(.15+.40*regroup)*flatland*(1.-.57*land.forest));
     let turf=herb*w.open.x+savanna*blade*w.open.y;
     let pigment=turf+sand*w.open.z+stone*w.open.w
         +high*w.upland.x+wood*w.upland.y+base*w.soil;
     let texture_relief=(.21*fine+.095*grit)*smoothstep(.045,.37,grade);
     let retain=1.-smoothstep(.22,.78,grade+texture_relief);
-    let line=h+drift*154.+fine*93.-grade*345.-ridge*85.;
+    let line=h+mix(drift*154.+fine*93.,country*120.+sweep*109.+drift*46.,flatland)
+        -grade*345.-ridge*85.;
     let ice=max(land.snow,smoothstep(site.permanent-140.,site.permanent+260.,line));
     let snow=max(ice,smoothstep(site.snowline-230.,site.snowline+205.,line))*retain;
     farm_site.y=snow;
     let crevasse=smoothstep(.20,.59,-ridge+.22*drift+.32*fine)*ice;
     let frost_bed=mix(vec3f(.912,.897,.858),vec3f(.77,.844,.889),ice);
-    let fir=smoothstep(.12,.8,land.forest)*(1.-ice);
-    let glint=mix(frost_bed,vec3f(.494,.595,.559),.68*fir)
-        -crevasse*vec3f(.21,.133,.069)+vec3f(.102,.088,.058)*ice*(country+.57*drift);
+    let fir=mix(smoothstep(.12,.8,land.forest),land.forest,flatland)*(1.-ice);
+    let hollow_ice=smoothstep(-.52,.24,.79*sweep+.63*country-.37*ridge);
+    let shelf=mix(vec3f(.884,.908,.899),vec3f(.618,.754,.841),hollow_ice);
+    let frost_tone=mix(frost_bed,shelf,flatland*ice);
+    let glint=mix(frost_tone,vec3f(.494,.595,.559),(.68-.50*flatland)*fir)
+        -crevasse*vec3f(.21,.133,.069)+vec3f(.108,.093,.066)*(country+.79*sweep+.19*drift);
     var substrate=mix(base,pigment,.87);
     let outcrop=smoothstep(.099,.47,grade+.04*drift)*smoothstep(270.,1590.,h);
     if outcrop>.001 {
@@ -1289,7 +1312,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     }
     if farm>.001 {
         let tilled=field_parcels(ll,world,drift,mpp,grass);
-        substrate=mix(substrate,tilled,.98*farm);
+        let valley_bed=mix(grass,herb,.38)+vec3f(.070,.062,.038)*(country+sweep);
+        let group=smoothstep(-.59,.21,.56*drift+sweep+.41*country);
+        substrate=mix(substrate,mix(valley_bed,tilled,.29+.65*group),.90*farm);
     }
     var material=mix(substrate,glint,snow);
     let visible=1.-smoothstep(32.,79.,mpp);
@@ -1425,7 +1450,14 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let tilt=mix(slope/weight,form.xy,near)*ground_gain;
         let mark=oil_mark(world,tilt,mpp,brush);
         let paint=oil_paint(lit,tilt,mark,oil_zoom_weights(mpp),brush,oil_overlay_gain(mpp),theme);
-        let load=oil_dry(water)*(1.-.69*cover.urban)*(1.-.37*farm);
+        // Lay the impasto in grouped passes, leaving broad planes between
+        // them. Keep the cut of a steep face strong all the way to its crest.
+        let face=smoothstep(.022,.168,grade);
+        let plane=ground_field(world.zxy*(EARTH/max(3630.,47.*mpp)));
+        let slip=ground_field(world.yzx*(EARTH/max(990.,13.*mpp))+.7*plane);
+        let pressure=smoothstep(-.16,.49,plane+.47*slip);
+        let open=mix(.22,.84,pressure)*(1.-.57*mineral);
+        let load=oil_dry(water)*(1.-.69*cover.urban)*(1.-.47*farm)*mix(open,1.,face);
         return clamp(mix(lit,paint,load),vec3f(0.),vec3f(1.));
     }
     return mix(fallback,lit,ground_gain);

@@ -760,6 +760,42 @@ impl Scene {
         })
     }
 
+    // Match the opening scene's projection and page suppression. Records
+    // without a resident model retain the regular marker.
+    pub(crate) fn landmark_bounds(
+        &self, camera: &Camera, size: [u32; 2], covered: impl Fn(Geo) -> bool,
+    ) -> Vec<(Geo, [f32; 4])> {
+        let view = View::new(camera, size);
+        let [w,h] = size.map(|n| n as f32);
+        let mut result = Vec::new();
+        for &index in &self.heritage {
+            let pose = self.fixed[index];
+            if pose.pigment != SITE_PIGMENT { continue; }
+            let Some(Matrix([x,y,z,o])) = view.matrix(pose) else { continue; };
+            let point = camera::geographic(pose.up.to_array());
+            if covered(point) || y[3] < 0.5 { continue; }
+            let MeshBounds { min, max } = pose.asset.bounds;
+            let mut lo = [f32::INFINITY; 2];
+            let mut hi = [f32::NEG_INFINITY; 2];
+            for u in [min[0],max[0]] {
+                for v in [min[1],max[1]] {
+                    for t in [min[2],max[2]] {
+                        let axis = |i:usize| o[i]+u*x[i]+v*y[i]+t*z[i];
+                        let corner = [(1.+axis(0))*w*0.5,(1.-axis(1))*h*0.5];
+                        for i in 0..2 {
+                            lo[i] = lo[i].min(corner[i]);
+                            hi[i] = hi[i].max(corner[i]);
+                        }
+                    }
+                }
+            }
+            if (hi[0]-lo[0]).max(hi[1]-lo[1]) < 4. { continue; }
+            let area = [lo[0]-2.,lo[1]-2.,hi[0]-lo[0]+4.,hi[1]-lo[1]+4.];
+            result.push((point,area));
+        }
+        result
+    }
+
     pub(crate) fn visible(&self) -> bool {
         !self.rows.is_empty() || self.forest.visible() || self.great_walls.visible()
     }

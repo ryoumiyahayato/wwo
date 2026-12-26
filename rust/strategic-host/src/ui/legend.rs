@@ -5,6 +5,7 @@ use crate::{thematic_map::{rgba8, warning}, transport_scene};
 enum Mark {
     Tint([u8; 4]),
     Line([u8; 4]),
+    Grid([u8; 4], bool),
     National,
     Hatched,
     Crisis,
@@ -34,9 +35,9 @@ impl Key {
                 }
                 if let Some(km) = ui.formal.military_grid_km {
                     // globe.wgsl uses the same pigment for the grid and hover.
-                    rows.push((Line(rgba8([0.72, 0.81, 0.63, 1.])),
+                    rows.push((Grid(rgba8([0.72, 0.81, 0.63, 1.]), false),
                         format!("{km} km · {}", skin.choose("格网及悬停", "Grid and hover"))));
-                    rows.push((Line(rgba8([0.93, 0.72, 0.38, 1.])),
+                    rows.push((Grid(rgba8([0.93, 0.72, 0.38, 1.]), true),
                         skin.choose("选中格", "Selected cell").to_owned()));
                 }
                 skin.choose("图例 · 军事", "Key · Military")
@@ -103,6 +104,37 @@ impl Key {
         crate::skin1900::panel(panels, self.area);
         skin.text(text, self.title, 0, [x + 12., y + 8.], width - 24., theme.gold);
         crate::skin1900::rule(panels, x + 11., y + 31., width - 22.);
+        // Pair route and terminal keys inside the existing draggable bounds.
+        let military = ui.mode == Mode::Military;
+        let split = width * 0.565;
+        if military {
+            use crate::map_markers::{diamond, GOLD};
+            panels.rect(x + split, y + 38., 1., 80., theme.line);
+            for (i, (zh, en)) in [
+                ("补给港", "Port"),
+                ("实体线路", "Direct"),
+                ("仅接驳", "Feeder only"),
+                ("示意线", "Schematic"),
+            ].into_iter().enumerate() {
+                let cy = y + 45. + 21. * i as f32;
+                let cx = x + split + 14.;
+                match i {
+                    0 => {
+                        diamond(panels, [cx, cy], 7., transport_scene::SUPPLY_SEA, true);
+                        diamond(panels, [cx, cy], 2.6, [255; 4], true);
+                    }
+                    1 | 2 => diamond(panels, [cx, cy], 5.8, GOLD, i == 1),
+                    _ => for dx in [-8., 2.] {
+                        panels.rect(cx + dx, cy - 1., 6., 2., theme.ivory);
+                    },
+                }
+                let label = skin.choose(zh, en);
+                let span = width - split - 34.;
+                let scale = (span / (skin.width(label, 0) + 1.)).min(1.);
+                skin.text_scaled(text, label, 0, [cx + 11., cy - 9. * scale, span],
+                    theme.ivory, scale, false);
+            }
+        }
         for (i, (mark, label)) in self.rows.into_iter().enumerate() {
             let top = y + 36. + i as f32 * 21.;
             let note = matches!(mark, Mark::Note);
@@ -125,6 +157,17 @@ impl Key {
                         panels.line([dx,top+15.],[dx+8.,top+4.],1.7,theme.gold);
                     }
                 }
+                Mark::Grid(ink, selected) => {
+                    let (cx, cy) = (x + 20., top + 9.);
+                    panels.rect(cx - 8., cy - 7., 16., 14., ink);
+                    let border = if selected { 2. } else { 1. };
+                    panels.rect(cx - 8. + border, cy - 7. + border,
+                        16. - 2. * border, 14. - 2. * border, theme.shade);
+                    if !selected {
+                        panels.rect(cx - 0.5, cy - 7., 1., 14., ink);
+                        panels.rect(cx - 8., cy - 0.5, 16., 1., ink);
+                    }
+                }
                 Mark::Line(ink) => {
                     let dark=u16::from(ink[0])+u16::from(ink[1])+u16::from(ink[2])<300;
                     panels.rect(x+10.,top+6.,21.,6.,if dark {theme.muted} else {theme.shade});
@@ -134,7 +177,7 @@ impl Key {
                 Mark::Note => {}
             }
             let inset = if note { 12. } else { 36. };
-            let span = width - inset - 12.;
+            let span = if military && i < 4 { split - inset - 4. } else { width - inset - 12. };
             let scale = (span / (skin.width(&label, 0) + 1.)).min(1.);
             skin.text_scaled(text, &label, 0, [x + inset, top + 8. * (1. - scale), span],
                 if note { theme.muted } else { theme.ivory }, scale, false);

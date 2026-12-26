@@ -383,9 +383,11 @@ impl State {
         } else {
             use crate::{thematic_map::{Command as MapCommand,atlas::Choice},transport_scene::logistics::network::Lens};
             let network=logistics.lens()!=Lens::Freight && !resources;
-            let lens=if network {Lens::Freight} else {Lens::Routes};
-            let title=if network {skin.choose("返回物流","Freight")} else {skin.choose("交通网络","Routes")};
-            d.row(mesh,text,hits,row(span-106.,6.,106.),title,Some(Action::Thematic(MapCommand::Atlas(Choice::Network(lens)))),false);
+            if !network || d.hud.floating.hidden(crate::ui::floating::Kind::LogisticsLegend) {
+                let lens=if network {Lens::Freight} else {Lens::Routes};
+                let title=if network {skin.choose("返回物流","Freight")} else {skin.choose("交通网络","Routes")};
+                d.row(mesh,text,hits,row(span-106.,6.,106.),title,Some(Action::Thematic(MapCommand::Atlas(Choice::Network(lens)))),false);
+            }
         }
         d.row(mesh,text,hits,row(0.,38.,76.),skin.choose("综合","All"),Some(Action::Logistics(Overview)),self.good.is_none());
         let info=self.good.as_ref().and_then(|id|w.macro_economy().commodity_info(id));

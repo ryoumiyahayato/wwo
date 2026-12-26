@@ -259,8 +259,16 @@ pub fn bounds([width, height]: [u32; 2]) -> [f32; 4] {
     [15., 110., width, (height as f32 - 202.).clamp(260., 420.)]
 }
 
-pub(crate) fn panel_bounds(hud: &crate::formal_ui::Hud, size: [u32; 2]) -> [f32; 4] {
-    hud.floating.bounds(crate::ui::floating::Kind::Resources,size,bounds(size))
+pub(crate) fn panel_bounds(state:&State,hud: &crate::formal_ui::Hud, size: [u32; 2]) -> [f32; 4] {
+    let mut area=bounds(size);
+    if state.strategic.is_none() && state.agriculture.is_none() && state.kind.is_none() {
+        let height=if let Some(category)=state.category {
+            let n=ResourceType::ALL.iter().filter(|kind|kind.category()==category).count();
+            85.+29.*n.div_ceil(2) as f32
+        } else {84.+29.*category_drawer(size).1 as f32};
+        area[3]=area[3].min(height);
+    }
+    hud.floating.bounds(crate::ui::floating::Kind::Resources,size,area)
 }
 
 const STRATEGIC_ROWS: usize = ResourceKind::ALL.len().div_ceil(2);
@@ -625,7 +633,7 @@ fn format_reserve(precious: bool, milli: u64, english: bool) -> String {
 
 pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32; 2],
     year: i32, panel: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
-    let area @ [x, y, w, h] = panel_bounds(formal.hud,size);
+    let area @ [x, y, w, h] = panel_bounds(state,formal.hud,size);
     hits.push(Hit{area,action:Action::Floating(crate::ui::floating::Kind::Resources)});
     let moved = |([left,top,width,height],rows):([f32;4],usize)| {
         let [ox,oy,_,_]=bounds(size);

@@ -307,6 +307,28 @@ pub struct MapPieces {
 }
 
 impl MapPieces {
+    /// One on-land sample per district in the global overview. Read the complete
+    /// mask before any control, flag size, or label visibility filters.
+    pub(crate) fn overview_anchors(&self, slots: usize) -> Vec<Option<crate::camera::V3>> {
+        let Some(mask) = self.pages.get(&0) else { return Vec::new(); };
+        let mut longest = vec![(0, None); slots];
+        for (y, row) in mask.rows.iter().enumerate() {
+            for span in row {
+                let id = usize::from(self.admins[span.piece as usize]);
+                let Some(best) = longest.get_mut(id) else { continue; };
+                if id != 0 && span.end - span.left > best.0 {
+                    *best = (span.end - span.left, Some((*span, y as u32)));
+                }
+            }
+        }
+        longest.into_iter().map(|(_, sample)| {
+            let (span, y) = sample?;
+            let lon = (mask.longitude(span.left) + mask.longitude(span.end)) * 0.5;
+            let lat = (mask.latitude(y) + mask.latitude(y+1)) * 0.5;
+            Some(crate::camera::frame([lon, lat])[2])
+        }).collect()
+    }
+
     pub fn read(
         &mut self,
         index: usize,

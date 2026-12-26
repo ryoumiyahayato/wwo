@@ -376,6 +376,8 @@ pub struct World {
     pub initial_admin_state: AdminStateTable,
     #[serde(skip)]
     pub(crate) country_labels: Vec<Option<country_label::LabelTerritory>>,
+    #[serde(skip)]
+    pub(crate) atlas_anchors: Vec<Option<crate::camera::V3>>,
 }
 pub struct Pixels {
     pub terrain:Vec<u8>,

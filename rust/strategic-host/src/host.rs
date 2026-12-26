@@ -391,6 +391,7 @@ impl Host {
         }
         let mut pieces = crate::flag_territory::MapPieces::default();
         let (texture, changes) = pieces.read(0, &world.tiles[0], &pixels.ids);
+        world.atlas_anchors = pieces.overview_anchors(world.fixed_admin_slots());
         let mut flag_frames = crate::flag_territory::TerritoryFrames::default();
         flag_frames.use_overview(&pieces);
         flag_frames.extend(changes);
@@ -1463,6 +1464,11 @@ impl Host {
         let seconds=self.started.elapsed().as_secs_f32();
         let ui_start=crate::map_timing::timer();
         let mut windows=ui::floating::Stack::default();
+        let landmark_bounds=if !loading && self.map_detail_active() && self.mode.landmarks() && self.camera.mpp<=65. {
+            self.renderer.as_ref().map(|r|r.landmark_bounds(&self.camera,self.size,|point|
+                self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point))))
+                .unwrap_or_default()
+        } else { Vec::new() };
         let (mut meshes,mut hits,reference)=if let Some(stage) = &self.selection_warmup {
             (Vec::from(formal.loading_screen(self.menu_themes.aspect, seconds, stage.progress(&self.skin))), Vec::new(), None)
         }else if flying {
@@ -1481,6 +1487,7 @@ impl Host {
             resources:&self.resources,resource_controls:self.resources_available(),year:self.state.date.year,
             logistics:&self.logistics,logistics_ui:&self.logistics_ui,
             logistics_station_bounds:if show_logistics {self.logistics.station_bounds()} else {&[]},
+            landmark_bounds:&landmark_bounds,
             terminal_bounds:if show_routes && self.published_map.is_some() {
                 self.transport_scene.as_ref().map_or(&[][..], |scene|scene.terminal_bounds.as_slice())
             } else {&[]},

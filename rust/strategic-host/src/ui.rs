@@ -78,6 +78,7 @@ pub struct Ui<'a> {
     pub resources: &'a crate::resource_map::State,
     pub logistics_ui: &'a crate::logistics_ui::State,
     pub logistics_station_bounds: &'a [[f32;4]],
+    pub landmark_bounds: &'a [([f64;2],[f32;4])],
     pub terminal_bounds: &'a [[f32;4]],
     pub logistics: &'a crate::thematic_map::Logistics,
     pub resource_controls: bool,
@@ -124,6 +125,17 @@ fn fade_new(mesh:&mut Mesh,first:usize,alpha:f32) {
     }
 }
 
+fn landmark_anchor(place:&crate::world::Place,ui:&Ui<'_>)->Option<[f32;4]> {
+    if ui.landmark_bounds.is_empty() || !place.id.starts_with("landmark:") {return None;}
+    let [lon,lat]=place.coordinates;
+    // The atlas and the GLB directory round anchors independently.
+    let cosine=lat.to_radians().cos();
+    ui.landmark_bounds.iter().find_map(|&([x,y],area)| {
+        let d=((lon-x)*cosine).hypot(lat-y)*111195.;
+        (d<=55.).then_some(area)
+    })
+}
+
 fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mut HashSet<usize>,
     art:&mut Mesh,text:&mut Mesh,map:&mut Mesh,plates:&mut Mesh,hits:&mut Vec<Hit>)
 {
@@ -141,6 +153,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
     if !regional && overview && ui.labels {
         if let Some([x,y])=player {occupied.push([x-12.,y-29.,24.,31.]);}
     }
+    occupied.extend(ui.landmark_bounds.iter().map(|&(_,area)|area));
     let mut candidates=Vec::new();
     for (index,place) in world.places.iter().enumerate() {
         let kind=map_facilities::symbol(&place.symbol);
@@ -150,8 +163,14 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         // Unmarked settlements can still have regional names.
         let name_only=regional && urban && !place.reference && facility.is_none() && !place.display_symbol;
         let filter_kind=if kind=="settlement" && facility.is_none() {"town"} else {kind};
-        let ordinary_marker=ui.labels && (place.display_symbol || name_only)
+        let eligible=(place.display_symbol || name_only)
             && map_facilities::visible(ui.mode,place,filter_kind,facility);
+        let ordinary_marker=ui.labels && eligible;
+        if !ui.labels && eligible && place.selectable && active(ui.date,&place.from_date,&place.to_date) {
+            if let Some(area)=landmark_anchor(place,ui) {
+                hits.push(Hit { area, action:Action::Select(Object::Place(index)) });
+            }
+        }
         let population_marker=ui.formal.population_debug && place.selectable &&
             matches!(kind,"capital"|"admin_primary"|"admin_secondary"|"city"|"town"|"village");
         if !(ordinary_marker || population_marker) || !active(ui.date,&place.from_date,&place.to_date) {continue;}
@@ -207,6 +226,12 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
     previous.clear();
     for (i,place,kind,[x,y,px,_],chosen,_,_,facility,tier,opacity) in candidates {
         if placed.len()>=(if regional {160} else {24}) {break;}
+        if let Some(area)=landmark_anchor(place,ui) {
+            if place.selectable {hits.push(Hit{area,action:Action::Select(Object::Place(i))});}
+            previous.insert(i);
+            placed.push((i,place,area,chosen,tier,opacity));
+            continue;
+        }
         if ui.mode==Mode::Economic && tier.is_some() {
             // A visible freight marker replaces the city's symbol as its caption anchor.
             if let Some(anchor)=city_nameplates::station_anchor([x+px/2.,y+px/2.],ui.logistics_station_bounds) {
@@ -303,11 +328,13 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
     }
     if let Some([x,y])=player {
             if x>=0.&&x<w&&y>=0.&&y<h {
-                let cy=y-17.;
+                let gap=if ui.mode==Mode::Economic && ui.logistics.node_at([f64::from(x),f64::from(y)]).is_some()
+                    || ui.mode==Mode::Political && matches!(ui.thematic.atlas.selected,Some(crate::thematic_map::atlas::Topic::Markets | crate::thematic_map::atlas::Topic::Capacity)) {14.} else {0.};
+                let cy=y-17.-gap;
                 let blue=[67,143,227,255];
                 let white=[255;4];
-                map.shape(&[[x,y],[x-8.,cy+4.],[x+8.,cy+4.]],white);
-                map.shape(&[[x,y-3.],[x-6.,cy+3.],[x+6.,cy+3.]],blue);
+                map.shape(&[[x,y-gap],[x-8.,cy+4.],[x+8.,cy+4.]],white);
+                map.shape(&[[x,y-gap-3.],[x-6.,cy+3.],[x+6.,cy+3.]],blue);
                 let circle=|mesh:&mut Mesh,center:[f32;2],radius:f32,color| {
                     let points=std::array::from_fn::<_,24,_>(|i|{
                         let angle=i as f32*std::f32::consts::TAU/24.;
@@ -356,8 +383,31 @@ pub(crate) fn map_card_bounds(world:&World,i:usize,mode:Mode,date:&str,hud:&crat
 }
 
 pub(crate) fn place_detail_bounds(hud:&crate::formal_ui::Hud,size:[u32;2],stations:usize)->[f32;4] {
-    let height=if stations==0 {195.} else {294. + 56.*stations.saturating_sub(1) as f32};
-    hud.floating.bounds(floating::Kind::PlaceDetails,size,[size[0] as f32*0.5-252.,105.,504.,height])
+    let height=if stations==0 {244.} else {335. + 56.*stations.saturating_sub(1) as f32};
+    let width=(size[0] as f32-24.).clamp(280.,504.);
+    hud.floating.bounds(floating::Kind::PlaceDetails,size,[(size[0] as f32-width)*0.5,105.,width,height])
+}
+
+fn place_category(p:&Place,date:&str,skin:&crate::formal_ui::Skin)->&'static str {
+    let (zh,en)=match Facility::at(p,date) {
+        Some(Facility::Industrial)=>("工业设施","Industrial facility"),
+        Some(Facility::Mining)=>("矿业设施","Mining facility"),
+        Some(Facility::Government) if p.reference=>("政务建筑","Civic landmark"),
+        Some(Facility::Government)=>("政府机关","Government building"),
+        Some(Facility::MilitaryBase)=>("军事基地","Military base"),
+        Some(Facility::Aviation)=>("航空设施","Airfield"),
+        None=>match map_facilities::symbol(&p.symbol) {
+            "historic_site"=>("历史遗址","Historic site"), "castle"=>("城堡","Castle"),
+            "fort"=>("要塞","Fort"), "monument"=>("纪念建筑","Monument"),
+            "religious"=>("宗教建筑","Religious landmark"), "eiffel"=>("铁塔","Tower"),
+            "clock_tower"=>("钟楼","Clock tower"), "pyramids"=>("金字塔","Pyramids"),
+            "station"=>("车站","Station"), "bridge"=>("桥梁","Bridge"), "port"=>("港口","Port"),
+            "capital"=>("首都","Capital"), "admin_primary"|"admin_secondary"=>("行政中心","Administrative seat"),
+            "town"|"city"=>("城镇","Town or city"), "village"|"settlement"=>("聚落","Settlement"),
+            _=>("地点","Place"),
+        },
+    };
+    skin.choose(zh,en)
 }
 
 pub type Layers = [(Mesh,Ink);13];
@@ -385,6 +435,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
             (marker_art,Ink::HudArt),(labels_mesh,Ink::CountryText),(marker_type,Ink::HudText),(panels,Ink::Solid),(text,Ink::Text),(flags,Ink::Flag),(ui.formal.clock_gears(),Ink::ClockGears),(hud_art,if ui.formal.hud.mechanical.hidden {Ink::HudArt}else{Ink::HudArtGlass}),(clock,Ink::Solid),(hud_type,Ink::HudText)],hits,reference);
     }
     let mut occupied=vec![[0.,0.,w,55.],[0.,h-51.,w,51.]];
+    occupied.extend([[w-269.,h-98.,269.,98.],[w-130.,0.,130.,112.]]);
     if ui.formal.session.is_some_and(|s| !s.observer) {
         occupied.push(crate::formal_ui::status_plaque(ui.size));
         occupied.push([29.,h-210.,101.,135.]);
@@ -439,7 +490,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         .then(|| legend::Key::new(&ui,world)).flatten();
     if let Some(key)=&map_key { occupied.push(key.area); }
     if resource_detail {
-        occupied.push(crate::resource_map::panel_bounds(ui.formal.hud,ui.size));
+        occupied.push(crate::resource_map::panel_bounds(ui.resources,ui.formal.hud,ui.size));
         crate::resource_map::draw_layer(ui.resources,&ui.formal,ui.year,&mut map,&mut marker_type,&mut hits,&mut occupied);
     } else if atlas_sheet.is_none() && map_page && ui.labels && (!matches!(ui.mode,Mode::Military|Mode::Economic)
         || (ui.mode==Mode::Military && ui.camera.mpp<crate::camera::CITY_INK_MPP && ui.formal.written_world.is_some())) {
@@ -447,6 +498,14 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     }
     if map_page {
         ui.thematic.draw_layer(&ui.formal,&mut occupied,&mut map,&mut marker_type);
+        if network_active {
+            if let Some([lon,lat])=ui.formal.session.map(|s|s.coordinates.as_slice()) {
+                if let Some([x,y])=ui.camera.project([*lon,*lat],ui.size) {
+                    occupied.push([x as f32-13.,y as f32-45.,26.,33.]);
+                }
+            }
+            network::names(&ui,&mut map,&mut marker_type,&mut occupied);
+        }
         use crate::thematic_map::atlas::Topic;
         if atlas_sheet.is_some_and(|sheet|matches!(sheet.topic,Topic::Markets|Topic::Capacity)) {
             market_hubs::draw(&ui,&mut map,&mut marker_type,&mut occupied);
@@ -554,7 +613,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         hits.push(Hit{area:[x,y,width,height],action:Action::Floating(Kind::Selection)});
         panel(&mut panels,x,y,width,height);
         let p=&world.places[i];
-        let label=skin.choose("地点","Place");
+        let label=place_category(p,ui.date,skin);
         let desc=format!("{:.4} / {:.4}",p.coordinates[0],p.coordinates[1]);
         skin.text(&mut hud_type,label,0,[x+15.,y+9.],230.,theme.gold);
         crate::formal_ui::close_button(&mut panels, &mut hits, [x + width - 15., y + 8.], Action::Close);
@@ -590,13 +649,41 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
             let [x,y,width,height]=detail_bounds;
             hits.push(Hit{area:detail_bounds,action:Action::Floating(Kind::PlaceDetails)});
             panel(&mut panels,x,y,width,height);
-            skin.text(&mut hud_type,object_name(world,skin,object),1,[x+22.,y+16.],420.,theme.ivory);
+            let title=object_name(world,skin,object);
+            skin.text(&mut hud_type,title,1,[x+22.,y+16.],width-79.,theme.ivory);
             crate::formal_ui::close_button(&mut panels, &mut hits, [x + width - 15., y + 8.], Action::Details);
             let p=&world.places[i];
-            let mut lines=vec![format!("{}  {:.6}",skin.choose("经度","Longitude"),p.coordinates[0]),
-                format!("{}  {:.6}",skin.choose("纬度","Latitude"),p.coordinates[1])];
-            if ui.formal.debug.is_some() {
-                lines.push(format!("{}  {}",skin.choose("地图标注等级","Map label rank"),p.rank));
+            let mut lines=vec![place_category(p,ui.date,skin).to_owned()];
+            if let Some(alias)=[p.name.as_str(),p.name_zh.as_str()].into_iter()
+                .find(|name|!name.is_empty() && *name!=title && *name!=p.id.as_str()) {
+                lines[0].push_str(&format!("  ·  {alias}"));
+            }
+            let area=ui.formal.written_world.and_then(|host|host.atlas_place_district(&p.id,p.coordinates))
+                .and_then(|id|world.fixed_admin_index(id)).and_then(|i|world.admin.get(i));
+            if let Some(admin)=area {
+                let country=world.admin_parent(admin).map(|c|format!("{} · ",skin.country_name(c))).unwrap_or_default();
+                lines.push(format!("{}   {country}{}",skin.choose("开局所在地","Opening location"),skin.division_name(admin)));
+            }
+            lines.push(format!("{}  {:.6}°    {}  {:.6}°",skin.choose("经度","Longitude"),p.coordinates[0],
+                skin.choose("纬度","Latitude"),p.coordinates[1]));
+            let period=match (p.from_date.as_str(),p.to_date.as_str()) {
+                ("","")=>None,
+                (a,"")=>Some(format!("{} {a}",skin.choose("地图收录自","Mapped from"))),
+                ("",b)=>Some(format!("{} {b}",skin.choose("地图收录至该日之前","Mapped before"))),
+                (a,b)=>Some(format!("{}  {a} — {b} {}",skin.choose("地图收录期","Mapped"),skin.choose("前","(exclusive)"))),
+            };
+            if let Some(period)=period {lines.push(period);}
+            crate::skin1900::rule(&mut panels,x+18.,y+51.,width-36.);
+            if opening_stations.is_empty() {
+                let shipping=ui.formal.written_world.is_some_and(|host|host.player_alive() && host.can_book_transport_to(&p.id));
+                let span=width-44.;
+                let button=if shipping {(span-8.)*0.5} else {span};
+                ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+22.,y+192.,button,31.],
+                    skin.choose("定位地点","Focus"),Some(Action::Locate),false);
+                if shipping {
+                    ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+30.+button,y+192.,button,31.],
+                        skin.choose("运往此处","Ship here"),Some(Action::Hud(crate::formal_ui::Command::Transport("city",i))),false);
+                }
             }
             if !opening_stations.is_empty() {
                 lines.push(skin.choose("团本部驻地 · 1900-01-01", "Regimental central station · 1900-01-01").into());
@@ -607,7 +694,9 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
             }
             for (i,line) in lines.iter().enumerate(){
                 {
-                    skin.text(&mut hud_type,line,0,[x+22.,y+75.+i as f32*28.],460.,theme.ivory);
+                    let scale=((width-44.)/skin.width(line,0).max(1.)).min(1.);
+                    skin.text_scaled(&mut hud_type,line,0,[x+22.,y+63.+i as f32*28.,width-44.],
+                        if i==0 {theme.gold} else {theme.ivory},scale,false);
                 }
             }
         }

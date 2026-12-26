@@ -126,6 +126,8 @@ pub struct DistrictThematic {
     pub unrest_components: Vec<ComponentReadout>,
     pub market_components: Vec<ComponentReadout>,
     pub published_unrest_bps: Option<u16>,
+    #[serde(skip)]
+    pub market_id: Option<String>,
     pub market_name_zh: String,
     pub coverage_bps: Option<u16>,
     pub shortage_bps: Option<u16>,

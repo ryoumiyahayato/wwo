@@ -13,18 +13,21 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, height:f32, s
         // Hot masonry at the foot of a working steel shop. The grade
         // comes from settled shifts, never from district registration.
         let shop=raised*(1.-smoothstep(1.,2.6,height))*(1.-roof);
-        light=vec3f(.76,.155,.023)*load*shop;
-        coat=mix(vec3f(1.16,.89,.72),vec3f(.77,.92,1.13),roof);
+        let stack=smoothstep(2.6,5.2,height)*(1.-roof);
+        light=vec3f(.92,.189,.025)*load*shop+vec3f(.125,.139,.144)*roof*edge;
+        coat=mix(vec3f(1.47,.83,.61),vec3f(.87,1.13,1.41),roof);
+        coat=mix(coat,vec3f(1.62,.68,.46),stack);
     } else if code==2. || code==3. {
         let tower=smoothstep(1.2,4.5,height);
-        coat=mix(vec3f(.81,.89,.93),vec3f(1.14,1.03,.88),tower);
-        light=vec3f(.068,.055,.032)*(edge+.32*load)*tower;
+        let ore=select(vec3f(.71,.85,.98),vec3f(1.35,.78,.50),code==3.);
+        coat=mix(ore,vec3f(1.28,1.12,.88),tower);
+        light=vec3f(.155,.128,.085)*(edge+.32*load)*tower;
     } else if code==4. {
         coat=mix(vec3f(.91,.74,.67),vec3f(1.28,1.07,.91),roof);
         light=vec3f(.071,.041,.025)*load*edge;
     } else if code==5. {
         coat=mix(vec3f(.67,.85,.97),vec3f(1.09,1.02,.93),raised);
-        light=vec3f(.051,.070,.084)*edge;
+        light=vec3f(.100,.128,.151)*edge;
     } else if code==6. {
         coat=mix(vec3f(1.16,1.12,.86),vec3f(1.15,.89,.74),roof);
     } else {

@@ -1233,15 +1233,20 @@ impl<'a> Plan<'a> {
         if tier <= 3 {
             for &[a, b] in &roads {
                 let axis = (b - a).normalize();
-                for k in 1..=(a.distance(b) / 315.) as usize {
-                    let d = a + axis * (315. * k as f64 - 157.5);
-                    let side = if k % 2 == 0 { 1. } else { -1. };
+                let side = if detail.next() < 0.5 { 1. } else { -1. };
+                let mut along = 85. + 390. * detail.next();
+                let length = a.distance(b);
+                while along + 74. < length {
+                    let d = a + axis * along;
+                    let setback = 64. + 48. * detail.next();
                     self.garden(
                         tree,
-                        shifted(origin, d + axis.perp() * side * 84.),
+                        shifted(origin, d + axis.perp() * side * setback),
                         axis,
-                        68.,
+                        49. + 44. * detail.next(),
                     )?;
+                    let gap = if detail.next() < 0.38 { 130. } else { 481. };
+                    along += gap * (0.85 + 0.57 * detail.next());
                 }
             }
         }
@@ -1755,7 +1760,8 @@ impl<'a> Plan<'a> {
                 } else {
                     DVec2::Y
                 };
-                if self.place_scaled(asset, q, direction, 125., 29.)?
+                if self.place_scaled(asset, q, direction, 125., if quay { 39. } else { 53. })?
+                    || self.place_scaled(asset, q, direction, 125., 29.)?
                     || self.place_scaled(asset, q, direction, 125., 16.)?
                 {
                     cells.insert((cell, asset.id));

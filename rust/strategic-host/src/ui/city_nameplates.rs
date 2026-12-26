@@ -738,6 +738,7 @@ mod tests {
                         logistics: &crate::thematic_map::Logistics::default(),
                         logistics_ui: &crate::logistics_ui::State::default(),
                         logistics_station_bounds: &[],
+                        landmark_bounds: &[],
                         terminal_bounds: &[],
                         thematic: &crate::thematic_map::State::default(),
                         year: 1900,

@@ -426,6 +426,57 @@ impl Display<'_> {
         hits.push(Hit {area,action});
     }
 
+    // The three existing Forces tabs occupy their original rows. The current
+    // tab is heading text, so only the other two receive button hit areas.
+    fn force_tab(&self, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>,
+        row: usize, area @ [x,y,w,h]: [f32;4], label: &str, action: Option<Action>) {
+        let p = palette();
+        let (cx, cy) = (x + 18., y + h * 0.5);
+        if let Some(action) = action {
+            self.button_face(m, area, false, true);
+            hits.push(Hit { area, action });
+            for s in [-1., 1.] {
+                m.line([x+w-19.,cy+s*4.], [x+w-15.,cy], 1.3, p.gold);
+            }
+        } else {
+            m.rect(x, y, w, h, p.accent);
+            m.rect(x, y, 3., h, p.gold);
+            super::diamond(m, [x+w-17.,cy], 3.8, p.gold);
+        }
+        let ink = if action.is_some() { p.gold } else { p.ivory };
+        match row {
+            0 => { // crossed sabres
+                for s in [-1., 1.] {
+                    m.shape(&[[cx+6.7*s,cy-7.5],[cx+6.1*s,cy-4.5],
+                        [cx-3.4*s,cy+4.8],[cx-4.8*s,cy+3.4]], ink);
+                    m.line([cx-2.3*s,cy+6.], [cx-6.*s,cy+2.3], 1.4, ink);
+                    m.line([cx-4.*s,cy+4.], [cx-6.6*s,cy+6.6], 2., ink);
+                }
+            }
+            1 => { // anchor
+                m.rect(cx-1.,cy-5.,2.,12.,ink);
+                m.rect(cx-4.5,cy-3.5,9.,1.5,ink);
+                super::diamond(m,[cx,cy-6.],2.3,ink);
+                for s in [-1.,1.] {
+                    m.line([cx,cy+7.], [cx+s*6.,cy+3.5], 2., ink);
+                    m.shape(&[[cx+s*7.,cy+0.2],[cx+s*7.,cy+5.],[cx+s*3.,cy+3.]],ink);
+                }
+            }
+            _ => { // transport on water
+                m.shape(&[[cx-8.,cy],[cx+8.,cy],[cx+4.,cy+4.],[cx-5.,cy+4.]],ink);
+                m.rect(cx-4.,cy-3.5,8.,2.5,ink);
+                m.rect(cx-1.,cy-7.,2.5,4.,ink);
+                for d in [-7.,0.,7.] {
+                    m.line([cx+d-3.,cy+6.8],[cx+d+2.,cy+5.8],1.35,ink);
+                }
+            }
+        }
+        m.rect(x+34.,cy-7.,1.,14.,p.edge);
+        let span = w - 74.;
+        let scale = (span / self.skin.width(label,0).max(1.)).min(1.);
+        self.skin.text_scaled(t, label, 0, [x+45.,cy-10.*scale,span+1.], p.ivory, scale, false);
+    }
+
     fn desk_list(&self, title: &str, list: Option<&List>, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
         let area @ [x, y, w, h] = self.hud.drawer_bounds(self.size);
         let desk=&self.hud.desk;
@@ -464,6 +515,11 @@ impl Display<'_> {
             }
         }
         desk.row_count.set(entries.len());
+        // A confirmation sheet replaces the tabs. Recognise the actual
+        // controls, so no order or message can be styled as a page switch.
+        let force_tabs = desk.drawer == Drawer::Forces && entries.iter().take(3).any(|e|
+            matches!(e, Entry::Button(_, Action::Hud(Command::Gameplay(Control::Operations(
+                operations::Control::Tab(operations::Panel::Forces, _)))))));
         let offset=desk.offset.min(entries.len().saturating_sub(1));
         let mut yy=y+66.;
         let mut end=offset;
@@ -477,6 +533,19 @@ impl Display<'_> {
             if yy+height>bottom {break;}
             let a=[left,yy,width,29.];
             match entry {
+                Entry::Button(label, action) if force_tabs && end < 3 =>
+                    self.force_tab(m,t,hits,end,a,label,Some(*action)),
+                Entry::Text(label, _) if force_tabs && end < 3 =>
+                    self.force_tab(m,t,hits,end,[left,yy,width,height-2.],label,None),
+                Entry::Text(s,c) if desk.drawer == Drawer::Forces => {
+                    if *c == p.gold {
+                        m.rect(left-7.,yy+3.,2.,15.,p.edge);
+                        m.rect(left,yy+21.,width,1.,p.line);
+                    } else if *c == p.muted {
+                        m.rect(left-7.,yy+1.,2.,22.,p.line);
+                    }
+                    self.skin.text(t,s,0,[left,yy],width+1.,*c);
+                }
                 Entry::Text(s,c) if matches!(desk.drawer,Drawer::Events | Drawer::Telegraph)=>
                     self.skin.text_raw(t,s,0,[left,yy],width+1.,*c),
                 Entry::Text(s,c)=>self.skin.text(t,s,0,[left,yy],width+1.,*c),

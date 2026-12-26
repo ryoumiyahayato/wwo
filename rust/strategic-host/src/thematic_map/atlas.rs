@@ -30,6 +30,7 @@ const CLASSES: [[u8; 3]; 12] = [
 pub(crate) struct Band {
     pub color: [u8; 4],
     pub label: String,
+    key: String,
 }
 
 pub(crate) struct Reading {
@@ -43,6 +44,8 @@ pub(crate) struct Sheet {
     pub date: String,
     pub reference: Option<String>,
     pub bands: Vec<Band>,
+    pub charted: Vec<usize>,
+    pub mapped: usize,
     pub rows: Vec<Option<Reading>>,
     pub range: Option<String>,
     pub missing: usize,
@@ -52,6 +55,24 @@ pub(crate) struct Sheet {
 enum Measure {
     Number(f64),
     Category(String),
+    Market(String, String),
+}
+
+pub(crate) fn market_label(world: &InitialWorld, key: &str, fallback: &str, english: bool) -> String {
+    if let Some(place) = key.strip_prefix("market:center:") {
+        if english || fallback.contains("译名待补") {
+            for language in [english, !english] {
+                let name = world.place_display_name(place, language);
+                if !name.is_empty() && name!=place && !name.contains("译名待补") {
+                    return name.to_owned();
+                }
+            }
+            if let Some([lon,lat]) = world.place_coordinates(place) {
+                return format!("{} {lat:.2}° {lon:.2}°", tr(("市场","Market"),english));
+            }
+        }
+    }
+    fallback.to_owned()
 }
 
 struct Observation {
@@ -148,7 +169,7 @@ impl Sheet {
                     (Some(lo), None) => format!("≥ {}{unit}",display(*lo)),
                     _ => continue,
                 };
-                bands.push(Band { color: ink(rgb), label });
+                bands.push(Band { color: ink(rgb), label, key: i.to_string() });
             }
         }
         use Topic::*;
@@ -162,13 +183,17 @@ impl Sheet {
             Phase | Shock => ("未记录当日种植区农事","No record for active crops"),
             Culture | Language | Religion => ("缺少当地人口分类记录","No local identity record"),
             UrbanShare => ("缺少城镇分类或常住人口为零","Missing split or zero residents"),
+            Control => ("本区未登记实控政府", "No registered controller"),
+            Jurisdiction => ("本区未登记法理归属", "No registered legal polity"),
+            Residents => ("未取得本区人口记录", "No district population record"),
+            Relations | Treaties | Embargo => ("缺实控政府或双边记录", "No controller or bilateral record"),
             Reach => ("市场或距离资料不全","Missing market or distance"),
             _ if topic.geography() => ("缺少政区面统计","No district area statistics"),
             _ => ("未取得本级记录","No record at this level"),
         },english);
         Self {
             topic, date, reference: None, bands, rows: (0..size).map(|_| None).collect(),
-            range: None, missing: 0, unavailable,
+            range: None, missing: 0, mapped: 0, charted: Vec::new(), unavailable,
         }
     }
 
@@ -186,29 +211,36 @@ impl Sheet {
         let mut groups = BTreeMap::new();
         let mut min = f64::INFINITY;
         let mut max = f64::NEG_INFINITY;
+        let mut charted = std::collections::BTreeSet::new();
         for area in &map.admin {
             let Some(id) = area.admin_id else { continue; };
             let Some(slot) = sheet.rows.get_mut(id.index()) else { continue; };
+            let mapped = map.atlas_anchors.is_empty() || map.atlas_anchors.get(id.index()).is_some_and(Option::is_some);
+            if mapped { sheet.mapped += 1; }
             let Some(obs) = source.read(area, id) else {
-                sheet.missing += 1;
+                if mapped { sheet.missing += 1; }
                 continue;
             };
             let (band, value) = match (obs.measure, topic.scale()) {
                 (Measure::Number(n), Scale::Number(breaks, unit)) => {
-                    min = min.min(n);
-                    max = max.max(n);
+                    if mapped { min = min.min(n); max = max.max(n); }
                     (breaks.partition_point(|&b| n >= b), format!("{}{}", display(n), tr(unit, english)))
                 }
-                (Measure::Category(label), _) => {
-                    let band = *groups.entry(label.clone()).or_insert_with(|| {
+                (group, _) => {
+                    let (key, label) = match group {
+                        Measure::Category(label) => (label.clone(), label),
+                        Measure::Market(id, label) => (id, label),
+                        Measure::Number(_) => continue,
+                    };
+                    let band = *groups.entry(key.clone()).or_insert_with(|| {
                         let i = sheet.bands.len();
-                        sheet.bands.push(Band { color: category_color(topic, &label, i), label: label.clone() });
+                        sheet.bands.push(Band { color: category_color(topic, &label, i), label: label.clone(), key });
                         i
                     });
                     (band, label)
                 }
-                _ => continue,
             };
+            if mapped { charted.insert(band); }
             *slot = Some(Reading { band, value, note: obs.note });
         }
         if let Scale::Number(_, unit) = topic.scale() {
@@ -216,20 +248,13 @@ impl Sheet {
                 sheet.range = Some(if min==max {format!("{}{}",display(min),tr(unit,english))}
                     else {format!("{} – {}{}", display(min), display(max), tr(unit, english))});
             }
-            // Retain the same thresholds over time, but never offer an empty filter.
-            let mut used=vec![false;sheet.bands.len()];
-            for row in sheet.rows.iter().flatten() {used[row.band]=true;}
-            let mut new_index=vec![0;sheet.bands.len()];
-            let mut bands=Vec::new();
-            for (i,mut band) in sheet.bands.into_iter().enumerate() {
-                if !used[i] {continue;}
-                if min==max && i<5 {band.label=sheet.range.clone().unwrap_or(band.label);}
-                new_index[i]=bands.len();
-                bands.push(band);
+            if min==max && charted.len()==1 {
+                if let Some(&i)=charted.first() {
+                    if i<5 { sheet.bands[i].label=sheet.range.clone().unwrap_or_default(); }
+                }
             }
-            sheet.bands=bands;
-            for row in sheet.rows.iter_mut().flatten() {row.band=new_index[row.band];}
         }
+        sheet.charted = charted.into_iter().collect();
         sheet
     }
 
@@ -342,7 +367,7 @@ impl Atlas {
         let sheet = Sheet::build(topic, map, world, snapshot, rows, self.reference.as_deref(), english);
         // Keep an isolated class through the daily rollover even if rankings changed.
         self.isolate = self.isolate.and_then(|i| self.sheet.as_ref()?.bands.get(i))
-            .and_then(|old| sheet.bands.iter().position(|b| b.label == old.label));
+            .and_then(|old| sheet.charted.iter().copied().find(|&i| sheet.bands[i].key==old.key));
         self.sheet = Some(sheet);
         self.stamp = Some(stamp);
         true

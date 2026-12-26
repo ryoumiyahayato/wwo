@@ -28,9 +28,9 @@ pub(super) fn selector_rect(ui: &Ui<'_>) -> Rect {
 pub(super) fn legend_rect(ui: &Ui<'_>, sheet: &Sheet) -> Rect {
     let [w,h] = ui.size.map(|v| v as f32);
     let width = (w-54.).clamp(206.,282.);
-    let mut height = 150. + sheet.bands.len().min(PER_PAGE) as f32 * 29.;
+    let mut height = 150. + sheet.charted.len().min(PER_PAGE) as f32 * 29.;
     if sheet.topic.diplomatic() { height+=33.; }
-    if sheet.bands.len()>PER_PAGE { height+=33.; }
+    if sheet.charted.len()>PER_PAGE { height+=33.; }
     ui.formal.hud.floating.bounds(Kind::Legend(ui.mode),ui.size,[w-width-45.,112f32.min(h-height-90.),width,height])
 }
 
@@ -150,19 +150,17 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         c.tab([x,top,w,29.],&label,choose(Choice::Governments),a.picking);
         top+=33.;
     }
-    let count = sheet.bands.len().div_ceil(PER_PAGE);
+    let count = sheet.charted.len().div_ceil(PER_PAGE);
     let page = a.legend_page.min(count.saturating_sub(1));
     let start = page*PER_PAGE;
-    let mut order=(0..sheet.bands.len()).collect::<Vec<_>>();
+    let mut order=sheet.charted.clone();
     if order.len()>PER_PAGE {
         let projection=ui.camera.point_projection(ui.size);
         let [width,height]=ui.size.map(f64::from);
-        let mut visible=vec![0usize;order.len()];
-        for area in &world.admin {
-            let Some(row)=area.admin_id.and_then(|id|sheet.read(id)) else {continue;};
-            let [west,south,east,north]=area.bounds;
-            let center=[west+(east-west).rem_euclid(360.)*0.5,(south+north)*0.5];
-            if let Some([px,py])=projection.project(crate::camera::frame(center)[2]) {
+        let mut visible=vec![0usize;sheet.bands.len()];
+        for (anchor,row) in world.atlas_anchors.iter().zip(&sheet.rows) {
+            let (Some(point), Some(row)) = (anchor,row) else {continue;};
+            if let Some([px,py])=projection.project(*point) {
                 if px>=0. && px<width && py>=0. && py<height {visible[row.band]+=1;}
             }
         }
@@ -184,16 +182,17 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         top+=33.;
     }
     c.m.rect(x+4.,top+5.,23.,16.,UNKNOWN);
-    let missing=format!("{}  {}",skin.choose("缺测政区","No data · districts"),sheet.missing);
+    let scope=if world.atlas_anchors.is_empty() {skin.choose("档案","Registry")} else {skin.choose("全球底图","Base map")};
+    let missing=format!("{scope} · {} {}/{}",skin.choose("缺测区","Missing"),sheet.missing,sheet.mapped);
     skin.tab_label(c.text,&missing,[x+31.,top,w-32.,25.],p.muted);
     skin1900::rule(c.m,x,top+26.,w);
-    let tip=if sheet.bands.is_empty() {
+    let tip=if sheet.charted.is_empty() {
         sheet.unavailable
     } else if ui.camera.mpp<crate::flag_territory::FLAG_START_MPP {
         skin.choose("缩小地图显示政区底色","Zoom out for district fills")
     } else if a.isolate.is_some() {
         skin.choose("再次点选色阶取消筛选","Click selected color to reset")
-    } else if sheet.bands.len()==1 {
+    } else if sheet.charted.len()==1 {
         skin.choose("有记录的政区均为同一档","One band across reported districts")
     } else if matches!(sheet.topic,Topic::Markets|Topic::Capacity) {
         skin.choose("市集章大小按能力指数 · 点色阶筛选","Symbol size = capacity · filter by color")

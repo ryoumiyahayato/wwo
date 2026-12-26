@@ -630,7 +630,7 @@ impl Host {
                 &&(!self.transport_panel_at(p)||!matches!(h.action,Action::Select(_)))
                 &&(!resource_map||!matches!(h.action,Action::Select(_)))
                 &&(!matches!(h.action,Action::Resources(crate::resource_map::Command::Site(_)))
-                    || resource_map&&!contains(crate::resource_map::panel_bounds(&self.hud,self.size)))
+                    || resource_map&&!contains(crate::resource_map::panel_bounds(&self.resources,&self.hud,self.size)))
                 &&(!in_country||in_menu||matches!(h.action,Action::Country(_)|Action::Search))
                 &&(!self.details||!matches!(h.action,Action::Select(_))||self.search.is_some())
         }) {

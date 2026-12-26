@@ -2471,6 +2471,12 @@ impl Renderer {
     pub fn cold_meshes(&self) -> &crate::glb_cold_loader::ColdMeshes { &self.cold_meshes }
     pub(crate) fn has_cold_scene(&self) -> bool { self.cold_scene.is_some() }
 
+    pub(crate) fn landmark_bounds(&self, camera: &Camera, size: [u32; 2],
+        covered: impl Fn([f64; 2]) -> bool) -> Vec<([f64;2], [f32;4])> {
+        self.cold_scene.as_ref().map(|scene| scene.landmark_bounds(camera, size, covered))
+            .unwrap_or_default()
+    }
+
     pub(crate) fn reuse_cold_rails(&self, transport: &mut crate::transport_scene::TransportScene) {
         if let Some(scene) = &self.cold_scene { transport.reuse_rails(&scene.rails); }
     }

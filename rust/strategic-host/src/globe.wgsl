@@ -1727,8 +1727,12 @@ fn coastal_profile(world:vec3f, pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f
     }
     let distance_m=bank_distance(pixel,shore,wm,mpp);
     let sea=water_weight(shore.sample)*smoothstep(.20,.94,shore.wet);
-    let shelf_width=min(11.8*mpp,270.+2.*mpp);
-    let shelf=sea*(1.-smoothstep(0.,shelf_width,distance_m))*(1.-smoothstep(155.,820.,mpp));
+    // Harbours and protected bays have a short, quiet shoal. Break the
+    // painted wash into sections without displacing the surveyed bank.
+    let swell=ground_field(world.zxy*(EARTH/1260.));
+    let exposure=smoothstep(.13,.9,wm.fetch+.36*swell);
+    let shelf_width=min(11.8*mpp,270.+2.*mpp)*mix(.33,1.,exposure);
+    let shelf=sea*(1.-smoothstep(0.,shelf_width,distance_m))*(1.-smoothstep(155.,820.,mpp))*mix(.39,.92,exposure);
     // Both the roll and its ragged front disappear before aliasing at
     // regional scales. No camera-relative UVs or wall-clock animation.
     let footprint=mpp/max(.3,view.chart_origin.z);
@@ -1740,13 +1744,13 @@ fn coastal_profile(world:vec3f, pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f
     // Positive phase velocity in distance space moves the crest landward.
     let roll=cos(2.*PI*(fract(view.east.w*.080)+distance_m/180.+.21*curl));
     let broken=smoothstep(-.44,.52,.18+curl*.62+fleck*.82);
-    let foam=surf*(.14+.86*smoothstep(-.76,.88,roll))*(.27+.73*broken);
+    let foam=surf*(.14+.86*smoothstep(-.76,.88,roll))*(.27+.73*broken)*mix(.16,.95,exposure);
     return vec2f(shelf,foam);
 }
 
 fn coastal_pigment(color:vec3f, profile:vec2f, surface:f32, realistic:f32) -> vec3f {
-    let aqua=mix(vec3f(.135,.520,.565),vec3f(.175,.624,.658),realistic);
-    let tinted=mix(color,aqua,.63*surface*profile.x);
+    let aqua=mix(vec3f(.14,.364,.398),vec3f(.175,.524,.558),realistic);
+    let tinted=mix(color,aqua,mix(.39,.59,realistic)*surface*profile.x);
     return mix(tinted,vec3f(.90,.965,.955),profile.y*surface*mix(.53,.68,realistic));
 }
 
@@ -1800,8 +1804,11 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
         let crest=smoothstep(.27,.63,broken+.35*mark.stroke);
         let marine=mark.stroke*vec3f(.054,.084,.090)+broken*vec3f(.047,.061,.073)
             +crest*vec3f(.073,.109,.105);
-        let gust=.74+.44*ground_field(world.yzx*(EARTH/max(1380.,mpp*41.)));
-        base+=marine*(1.-ice)*wet*oil_overlay_gain(mpp)*mix(gust,.64,distant);
+        let current=ground_field(world.yzx*(EARTH/max(3570.,mpp*76.)));
+        let rip=ground_field(world.zxy*(EARTH/max(870.,mpp*19.))+current*.69);
+        let gust=.105+.87*smoothstep(.04,.54,rip+.65*current);
+        let glaze=vec3f(.020,.045,.053)*current+vec3f(.011,.022,.023)*rip;
+        base+=(marine*mix(gust,.64,distant)+glaze*(1.-distant))*(1.-ice)*wet*oil_overlay_gain(mpp);
     }
     if ice > .01 {
         var ice_pigment=vec3f(.68,.78,.82);
@@ -1810,16 +1817,17 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
             // Axis-free fields avoid bunching meridians near either pole.
             // Pressure ridges and open leads remain water material only.
             let bank=ground_field(world.zxy*(EARTH/16700.));
-            let slab=ground_field(world.yzx*(EARTH/3510.)+bank*1.67);
-            let drift=ground_field(world*(EARTH/1140.)+slab*.67);
-            let brash=smoothstep(-.47,.18,bank+.66*slab+.26*drift);
-            let gap=(1.-smoothstep(.008,.084,abs(slab+.12*drift)))*smoothstep(-.12,.31,bank+drift);
-            let snow=mix(vec3f(.385,.567,.658),vec3f(.88,.924,.916),brash)+drift*.083;
-            ice_pigment=mix(ice_pigment,mix(snow,vec3f(.11,.28,.38),gap*.63),local_pack);
-            ice=max(ice,local_pack*(.64+.31*brash-.23*gap));
+            let slab=ground_field(world.yzx*(EARTH/5840.)+bank*.47);
+            let drift=ground_field(world*(EARTH/1530.)+slab*.37);
+            let brash=smoothstep(-.63,.22,bank+.46*slab+.18*drift);
+            let shear=abs(slab+.073*drift+.32*bank);
+            let gap=(1.-smoothstep(.007,.067,shear))*smoothstep(.17,.61,drift-.56*bank);
+            let snow=mix(vec3f(.46,.61,.692),vec3f(.88,.924,.916),brash)+drift*.049;
+            ice_pigment=mix(ice_pigment,mix(snow,vec3f(.135,.31,.413),gap*.54),local_pack);
+            ice=max(ice,local_pack*(.64+.31*brash-.15*gap));
             if theme.realistic<.5 {
                 let crest=oil_mark(world,vec2f(0.),mpp,vec3f(0.,1.,0.));
-                ice_pigment+=vec3f(.055,.063,.072)*local_pack*(crest.stroke+crest.ridge.y);
+                ice_pigment+=vec3f(.044,.052,.061)*local_pack*(crest.stroke+crest.ridge.y)*(.22+.78*smoothstep(.10,.51,slab+drift));
             }
         }
         base = mix(base, ice_pigment, ice * .82*wet);
@@ -1923,7 +1931,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
                 * coast_detail * smoothstep(.08,.83,coverage);
             let keyline = smoothstep(.19,.68,wm.land_near)
                 * (1. - smoothstep(.76,1.,shore.wet)) * coast_detail;
-            water_col = mix(water_col,vec3f(.11,.43,.46),wash * (.48 + granule * .15));
+            water_col = mix(water_col,vec3f(.125,.335,.364),wash * (.22 + granule * .12));
             water_col = mix(water_col,vec3f(.041,.110,.133),
                 keyline * theme.coast_ink * (.78 + granule * .18));
         }
@@ -2329,11 +2337,14 @@ fn fields_1900(base:vec3f,ll:vec2f,world:vec3f,mpp:f32,snow_cover:f32,suitable:f
     let crop=spring*w.x+summer*w.y+harvest*w.z+fallow*w.w;
     let meadow=vec3f(.495,.599,.312)*w.x+vec3f(.329,.492,.245)*w.y
         +vec3f(.57,.55,.301)*w.z+vec3f(.598,.539,.405)*w.w;
-    let snow=snow_cover*smoothstep(-.48,.65,.23+broad+.34*fine);
-    let tint=mix(mix(meadow,crop,arable),vec3f(.835,.822,.778),snow);
+    // In winter the terrain already contains continuous drift and shade.
+    // Let the rows disappear beneath that same snow rather than repainting
+    // individual field cells white a second time.
+    let snow=snow_cover*clamp(.79+.13*broad+.06*fine,.52,.98);
+    let tint=mix(mix(meadow,crop,arable),base,snow);
     let light=clamp(dot(base,vec3f(.28,.57,.15))-.48,-.24,.24);
     let density=smoothstep(.005,.47,amount*(1.+.58*broad+.24*fine));
-    let opacity=.84*density*suitable*(1.-smoothstep(65.,145.,mpp));
+    let opacity=.73*density*suitable*(1.-smoothstep(65.,145.,mpp))*(1.-.63*snow_cover);
     return mix(base,tint*(1.+.63*light+.095*fine+.055*broad),opacity);
 }
 
@@ -2398,9 +2409,9 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     let px=min(72.,mpp);
     let aa=max(6.,px*.68);
     let fade=(1.-smoothstep(95.,145.,mpp))*(1.-smoothstep(.01,.48,wet));
-    let rw=select(max(24.,px*.83),max(38.,px*1.08),grade.x==1u);
+    let rw=select(max(19.,px*.69),max(31.,px*.94),grade.x==1u);
     let twin=grade.y==3u;
-    let ballast=select(max(39.,px*1.08),max(58.,px*1.52),twin);
+    let ballast=select(max(25.,px*.81),max(39.,px*1.12),twin);
     var road=sqrt(best.x);
     let rail=sqrt(best.y);
     // Displace the road only along shared alignments. A crossing keeps its junction.
@@ -2421,9 +2432,9 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
         let sleeper=smoothstep(.15,.88,cos(station*.05236))*(1.-smoothstep(34.,64.,mpp));
         let line=abs(rail-select(.0,ballast*.51,twin));
         let track=1.-smoothstep(ballast*.10,ballast*.25+aa*.54,line);
-        let gravel=mix(vec3f(.392,.388,.355),vec3f(.173,.154,.129),sleeper);
+        let gravel=mix(vec3f(.454,.435,.389),vec3f(.268,.219,.174),sleeper);
         let rim=1.-smoothstep(.0,.48+aa/ballast,abs(line/ballast-.32));
-        let steel=mix(vec3f(.085,.108,.126),vec3f(.656,.686,.67),rim*.31);
+        let steel=mix(vec3f(.17,.19,.20),vec3f(.656,.686,.67),rim*.35);
         color=mix(color,mix(gravel,steel,track),bed*fade);
     }
     return color;

@@ -389,10 +389,10 @@ impl ProfileLayout {
         let y = 14.;
         let title = polity_label(p, opening, skin.english()).unwrap_or_default();
         let title_width = w - 108.;
-        let title_height = skin.wrapped_lines(title, 1, title_width, 0.92).len().max(1) as f32 * 27.;
+        let title_height = skin.wrapped_lines(title, 1, title_width, 1.).len().max(1) as f32 * 27.;
         let summary_y = y + (title_height + 24.).max(58.);
         let summary_width = w - 32.;
-        let summary_lines = skin.wrapped_lines(opening_brief(p), 0, summary_width, 0.92).len();
+        let summary_lines = skin.wrapped_lines(opening_brief(p), 0, summary_width, 1.).len();
         let settings_height = CURRENT_SITE_HEIGHT
             + if opening.is_some_and(|o| o.sovereign) { OFFICEHOLDER_HEIGHT } else { 0. };
         let browse = nav.drawer && opening.is_some_and(|o| o.default_site.is_some());
@@ -894,14 +894,14 @@ impl Display<'_> {
         }
         let say = |zh, en| self.skin.choose(zh, en);
         if let Some(title) = polity_label(polity, opening, self.skin.english()) {
-            self.skin.person_name(text, title, 1, layout.title, palette().ivory, 0.92);
+            self.skin.person_name(text, title, 1, layout.title, palette().ivory, 1.);
         }
         let [left, top, width, height] = layout.summary;
-        let lines = self.skin.wrapped_lines(opening_brief(polity), 0, width, 0.92);
+        let lines = self.skin.wrapped_lines(opening_brief(polity), 0, width, 1.);
         let visible = (height / 21.).floor() as usize;
         let offset = nav.profile_scroll.min(lines.len().saturating_sub(visible));
         for (i, line) in lines.iter().skip(offset).take(visible).enumerate() {
-            self.skin.paragraph(text, line, 0, [left, top + i as f32 * 21., width, 22.], palette().ivory, 0.92);
+            self.skin.paragraph(text, line, 0, [left, top + i as f32 * 21., width, 22.], palette().ivory, 1.);
         }
         let legacy = opening.is_some_and(|row| !row.native);
         let can_enter = !busy && (legacy || opening.is_some_and(|o|

@@ -75,8 +75,8 @@ catalogue! {
     Turnover 2 "市场日销售额" "Daily sales" MARKET MONEY;
     Firms 2 "活跃企业" "Active firms" MARKET COUNT;
     Credit 2 "信贷本金余额" "Credit principal" MARKET MONEY;
-    Nutrition 3 "营养水平" "Nutrition" HOUSEHOLDS PERCENT;
-    Needs 3 "基本需求满足" "Basic needs met" HOUSEHOLDS PERCENT;
+    Nutrition 3 "营养水平" "Nutrition" HOUSEHOLDS Number(&[80.,95.,99.,100.], ("%", "%"));
+    Needs 3 "基本需求满足" "Basic needs met" HOUSEHOLDS Number(&[80.,95.,99.,100.], ("%", "%"));
     Health 3 "市政卫生公告" "Health notices" HOUSEHOLDS Class;
     WarStatus 3 "实控政府交战" "War status" ADMIN Class;
     Fatigue 3 "战争疲劳" "War exhaustion" WAR PERCENT;

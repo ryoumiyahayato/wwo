@@ -243,6 +243,7 @@ impl HudGlyph {
         let pixel = self.scale * scale;
         let x = pen - 2. * pixel;
         let y = top + self.baseline_shift * scale;
+        let (x,y) = if pixel==1. { (x.round(),y.round()) } else { (x,y) };
         let start = x.max(left);
         let end = (x + w * pixel).min(right);
         if end <= start { return; }

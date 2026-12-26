@@ -97,9 +97,14 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // Preserve the original brown trunk and fork geometry. Let light
         // through the crown in winter while retaining snow on upper facets.
         let canopy=smoothstep(.09,.40,height)*select(0.,1.,color.g>color.r);
-        let snow=smoothstep(.08,.78,normal.y)*z.w;
+        // The two static garden values are footprint radii in model
+        // space. Only streamed woodland carries leaf phase and snow.
+        let garden=raw_x.w<= -16.;
+        let snow=smoothstep(.08,.78,normal.y)*select(z.w,0.,garden);
         var leaves=color.rgb;
-        if x.w>=0. {
+        if garden {
+            leaves=vec3f(.066,.126,.039)*(.73+1.17*color.g);
+        } else if x.w>=0. {
             let w=pose_weights(x.w);
             let autumn=mix(vec3f(.49,.29,.041),vec3f(.29,.073,.022),smoothstep(.89,1.10,-origin.w));
             leaves=mat4x3f(vec3f(.144,.292,.055),vec3f(.034,.126,.026),autumn,vec3f(.115,.079,.045))*w;
@@ -122,8 +127,8 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let pine=x.w== -1.;
         leaves*=mix(.74,1.06,crown);
         leaves+=select(vec3f(.053,.068,.019),vec3f(.062,.089,.038),pine)*tip;
-        let frosted=mix(leaves,vec3f(.49,.556,.584),snow*.79);
-        let sky=mix(vec3f(.008,.014,.009),vec3f(.068,.091,.115),z.w);
+        let frosted=mix(leaves,vec3f(.49,.556,.584),snow*.89);
+        let sky=mix(vec3f(.008,.014,.009),vec3f(.083,.113,.137),select(z.w,0.,garden));
         shaded=mix(lit,(frosted+sky)*(light*.81+vec3f(.13,.15,.18)),canopy);
     }
     if raw_x.w<= -16. && raw_z.w>0. {
@@ -144,10 +149,12 @@ fn vs(@builtin(vertex_index) vertex:u32,
     } else if site {
         let paint = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
         let value = dot(paint,vec3f(.2126,.7152,.0722));
-        let tone = .47+.46*(value-.42)+.129*(sun-.38)+.14*(ao-1.);
+        let tone = .60+.66*(value-.42)+.205*(sun-.38)+.20*(ao-1.);
         let slope = smoothstep(.32,.87,normal.y);
         let bounce=mix(vec3f(.94,.96,1.),vec3f(1.07,1.02,.94),slope);
-        shaded = pow(paint*bounce*(tone/max(.09,value)),vec3f(2.2));
+        let cornice=smoothstep(.54,.96,sun)*smoothstep(.22,.86,ao);
+        let finish=paint*bounce*(max(.04,tone)/max(.09,value));
+        shaded = pow(finish+cornice*vec3f(.073,.063,.042),vec3f(2.2));
     }
     // Linear baseColorFactor * COLOR_0 was packed per primitive at cold upload.
     return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),select(origin.w,1.,architecture),height);

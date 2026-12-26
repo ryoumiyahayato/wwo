@@ -55,6 +55,12 @@ impl Totals {
 }
 
 impl InitialWorld {
+    /// The opening gazetteer is geographical only. It does not confer access to
+    /// a company, a garrison or a market at the same location.
+    pub fn atlas_place_district(&self, place: &str, point: [f64;2]) -> Option<AdminId> {
+        self.administrative_opening.district_for_place(place, Some(point))
+    }
+
     /// One pass over the resident ledger, not the one-district inspector per map cell.
     /// Numeric layers share the same pass. Build just one identity marginal on demand.
     pub fn atlas_residents(&self, axis: Option<&str>) -> BTreeMap<AdminId, AtlasResidents> {

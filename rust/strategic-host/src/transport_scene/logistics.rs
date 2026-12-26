@@ -74,6 +74,10 @@ fn edge_color(edge: &LogisticsEdge, moving: u64) -> [u8;4] {
 impl Logistics {
     pub(crate) fn snapshot(&self) -> Option<&LogisticsMapSnapshot> { self.data.as_ref() }
     pub(crate) fn station_bounds(&self) -> &[[f32;4]] { &self.station_bounds }
+    pub(crate) fn hub_labels(&self) -> impl Iterator<Item=(&str,[f32;2],f32,usize,bool)> + '_ {
+        self.dots.iter().map(|(id,point,r)| (id.as_str(),point.to_array(),*r,
+            self.visible_links(id),self.station.as_ref()==Some(id)))
+    }
     pub(crate) fn has_summary_access(&self) -> bool { self.summary_access }
 
     pub(crate) fn edge_visible(&self, id:&str) -> bool {
@@ -304,7 +308,7 @@ impl Logistics {
                 (path.length < camera.mpp * 15. || !matches!(e.mode, TransportMode::Shipping|TransportMode::Rail|TransportMode::InlandWaterway))
             { continue; }
             let mut visible = VisiblePath { id:e.id.clone(), fragments:Vec::new(),
-                dash_strokes:(schematic || !e.open || e.restricted).then(Vec::new) };
+                dash_strokes:(schematic || (self.network.lens==Lens::Freight && (!e.open || e.restricted))).then(Vec::new) };
             let ink = if highlighted { SELECTED } else { self.network.color(e,moving) };
             let width = if highlighted { 4.2 } else if self.network.lens == Lens::Hubs { 1.6 }
                 else { logistics_width(e.mode,moving,far) + 0.7 };
