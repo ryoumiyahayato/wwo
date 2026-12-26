@@ -21,3 +21,8 @@ gap:montserrat	Plymouth	1900年版，具体日期不明	市镇	1500			官书所�
 gap:virgin_islands	Roadtown	1900年版，具体日期不明	市镇	400			官书所记圆数	https://archive.org/details/colonial-office-list-1900/	Virgin Islands	托尔托拉主镇
 gap:st_lucia	Castries	1900年版，具体日期不明	市镇	7000			约数	https://archive.org/details/colonial-office-list-1900/	St. Lucia	另称约1200所房屋，未必全有人居住
 gap:st_lucia	Soufriere	1900年版，具体日期不明	市镇	2300			约数	https://archive.org/details/colonial-office-list-1900/	St. Lucia	另于卡斯特里
+gap:rodrigues	Rodrigues	1898-12-31	毛里求斯属岛	2870			年末估计	https://archive.org/details/colonial-office-list-1900/	Mauritius, Dependencies, Rodrigues	另见mu_rodrigues，不能与本岛九区和属地综合总计重复相加
+gap:rodrigues	Rodrigues	1899-12-31	毛里求斯属岛	3003			年末估计	https://archive.org/details/ldpd_11897910_001	Mauritius, Dependencies, Rodrigues	另见mu_rodrigues，不能与本岛九区和属地综合总计重复相加
+gap:seychelles	Seychelles	1881	塞舌尔属地	14081			普查	https://archive.org/details/ldpd_11897910_001	Seychelles, Population	本岛群与附属小岛覆盖未分别列明，避免再加阿米兰特等属岛
+gap:seychelles	Seychelles	1891	塞舌尔属地	16603			普查	https://archive.org/details/ldpd_11897910_001	Seychelles, Population	本岛群与附属小岛覆盖未分别列明，避免再加阿米兰特等属岛
+gap:seychelles	Seychelles	1899-12-31	塞舌尔属地	19638			估计	https://archive.org/details/ldpd_11897910_001	Seychelles, Population	本岛群与附属小岛覆盖未分别列明，避免再加阿米兰特等属岛

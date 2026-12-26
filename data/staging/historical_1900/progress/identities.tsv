@@ -328,7 +328,7 @@
 东非	昂儒昂苏丹国	gap:anjouan	待厘定范围				
 东非	莫埃利	gap:moheli	待厘定范围				
 东非	塞舌尔群岛	gap:seychelles	待厘定范围				
-东非	罗德里格斯岛	gap:rodrigues	待厘定范围				
+东非	罗德里格斯岛	gap:rodrigues	待厘定范围			cshapes_gw_590	mu_rodrigues
 东非	查戈斯群岛	gap:chagos	待厘定范围				
 东非	奔巴岛	gap:pemba	待厘定范围				
 东非	布干达	gap:buganda	待厘定范围				
@@ -344,6 +344,11 @@
 东非	马吉尔廷苏丹国	gap:majeerteen	待厘定范围				
 东非	霍比奥苏丹国	gap:hobyo	待厘定范围				
 东非	索马里托钵僧运动	gap:dervish	待厘定范围				
+东非	阿米兰特群岛	gap:amirantes	待厘定范围				
+东非	圣布兰登群岛	gap:st_brandon	待厘定范围				
+东非	阿尔达布拉环礁	gap:aldabra	待厘定范围				
+东非	科斯莫莱多环礁	gap:cosmoledo	待厘定范围				
+东非	迪戈加西亚岛	gap:diego_garcia	待厘定范围				
 南部非洲	葡属莫桑比克	cshapes_gw_541	开局政体	cshapes_gw_541			
 南部非洲	南罗得西亚	cshapes_gw_552	后出快照与开局管辖对照	cshapes_gw_552	map_authority:gw_552		
 南部非洲	英属中非保护地	cshapes_gw_553	开局政体	cshapes_gw_553			

@@ -1856,3 +1856,81 @@ gap:barbuda	政治	部分有据	正在进行	政体与实控	geography/governmen
 gap:redonda	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:redonda	地方私人土地及采矿权不同于行政管辖
 gap:anguilla	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:anguilla	无证据将7个名额分到各岛
 gap:sombrero	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:sombrero	灯塔所需金额不能转作岛上人口、经济总量或政权机构
+cshapes_gw_552	政治	部分有据	正在进行	法令签署、公布和效力分项，开局公司管辖与后出快照区别	geography/rhodesia_administration.tsv	东北部一般条款公布日起算。南部修正令原件仍待核
+cshapes_gw_5518	政治	部分有据	正在进行	法令签署、公布和效力分项，开局公司管辖与后出快照区别	geography/rhodesia_administration.tsv	东北部一般条款公布日起算。南部修正令原件仍待核
+cshapes_gw_5519	政治	部分有据	正在进行	法令签署、公布和效力分项，开局公司管辖与后出快照区别	geography/rhodesia_administration.tsv	东北部一般条款公布日起算。南部修正令原件仍待核
+gap:alwar	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:bahawalpur	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:bharatpur	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:bhavnagar	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:bhopal	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:bikaner	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:faridkot	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:gwalior	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:hyderabad	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:indore	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:jaipur	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:jammu_kashmir	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:jind	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:jodhpur	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:junagadh	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:kapurthala	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:maler_kotla	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:mysore	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:nabha	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:navanagar	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:patiala	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:rampur	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+gap:sirmur	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
+cshapes_gw_420	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_420	英方记1900年前后巡行约200英里，后出条约汇编约250英里。不能断言所有当地首领已于元旦签约。各地徽章批准与实际使用范围待查
+cshapes_gw_451	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_451	原记录起期与管辖权枢密令同日，不等于宣告保护。利比里亚一侧1903年经勘界，不倒推。各地徽章批准与实际使用范围待查
+cshapes_gw_452	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_452	现有范围与单一殖民地不同。行政总称不能倒用1901年阿散蒂与北地枢密令。各地徽章批准与实际使用范围待查
+cshapes_gw_4781	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_4781	名录沿用约1500平方英里旧估，未能与扩界及普查地域对齐。保护主张不等于当地全面交权。各地徽章批准与实际使用范围待查
+cshapes_gw_4783	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_4783	拉各斯仍单列。英方接收尼日尔公司行政权不等于各地均已由英国控制。各地徽章批准与实际使用范围待查
+cshapes_gw_4784	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_4784	索科托、卡诺等并未于元旦交出内政。阿萨巴为前公司行政中心，港口福卡多斯位于南部。临时驻地和法定驻地不宜归并
+cshapes_gw_552	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_552	行政在1900-01-29快照前已有，不改变快照有效期或地图公司归属。原始旗令及各站悬用有待补证
+cshapes_gw_5518	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_5518	主站和总部分列，元旦迁驻未明。不能把Fort Young旧址或今日镇中心当作确定的1900年办公地点
+cshapes_gw_5519	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_5519	保留开局管辖补表。利文斯通镇建立于1905年，不得沿用作元旦治所。公司人员在王廷和附近蒙古的具体驻址待核
+cshapes_gw_552	政治	部分有据	正在进行	治所及职能、旗制资料	geography/administrative_seats.tsv#cshapes_gw_552 + geography/flags.tsv#cshapes_gw_552	
+cshapes_gw_5518	政治	部分有据	正在进行	治所及职能	geography/administrative_seats.tsv#cshapes_gw_5518	
+cshapes_gw_5519	政治	部分有据	正在进行	治所及职能	geography/administrative_seats.tsv#cshapes_gw_5519	
+gap:rodrigues	人口	部分有据	正在进行	毛里求斯属岛年末估计与历史普查	population/island_returns.tsv	各小岛点计范围待考，不作九区总额的一部分
+gap:seychelles	人口	部分有据	正在进行	毛里求斯属岛年末估计与历史普查	population/island_returns.tsv	各小岛点计范围待考，不作九区总额的一部分
+cshapes_gw_590	人口	部分有据	正在进行	毛里求斯属岛年末估计与历史普查	population/island_returns.tsv	各小岛点计范围待考，不作九区总额的一部分
+gap:seychelles	人口	部分有据	正在进行	1898、1899受助学校及儿童人数	population/seychelles_education.tsv	政府学校与全岛适龄儿童不在同一分母
+gap:alwar	组织	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	organizations/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:bikaner	组织	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	organizations/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:dholpur	组织	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	organizations/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:jaipur	组织	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	organizations/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:jhalawar	组织	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	organizations/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:jodhpur	组织	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	organizations/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:karauli	组织	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	organizations/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:kota	组织	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	organizations/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:udaipur	组织	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	organizations/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:jaipur	人物	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	characters/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:alwar	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:bharatpur	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:bikaner	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:bundi	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:dholpur	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:gwalior	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:jaipur	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:jhalawar	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:jodhpur	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:karauli	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:kishangarh	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:kota	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:shahpura	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:sirohi	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:tonk	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+gap:udaipur	科技	部分有据	正在进行	拉杰普塔纳地方工程及古纳至巴兰铁路	technology/rajputana_engineering.json + milestones/rajputana_engineering.json	跨年项目元旦进度待考，铁路出资不代表当地技术普及
+cshapes_gw_590	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_590	通用旗规不证明本地徽章的样式和起年。塞舌尔财政和行政权限须分开追溯
+gap:seychelles	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:seychelles + geography/administrative_seats.tsv#gap:seychelles	1901-06-07修订后代理顺序不回填。财政单列不等于开局已成独立殖民地
+gap:rodrigues	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:rodrigues	距本岛344海里。1901年人口统计分区键仅供查找
+gap:amirantes	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:amirantes	正文与附录岛数有别。毛里求斯属地概述另列不表示行政平级
+gap:aldabra	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:aldabra	巨龟产地。不得因缺常住人数推定全年无人活动
+gap:cosmoledo	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:cosmoledo	与查戈斯等并称产油群岛属经济地理称呼，不代表同一行政层级
+gap:st_brandon	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:st_brandon	依当时归组保留。名录所记Tromelin尚未与同名异地岛屿分清
+gap:chagos	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:chagos	不把经济用语作为统一管辖证明，科斯莫莱多另见塞舌尔
+gap:diego_garcia	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:diego_garcia	撤警未充分证明裁判官同时离任，不将煤栈记作军港
+cshapes_gw_590	政治	部分有据	正在进行	治所及职能	geography/administrative_seats.tsv#cshapes_gw_590	

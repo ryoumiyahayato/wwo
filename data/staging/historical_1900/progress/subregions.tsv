@@ -5400,7 +5400,7 @@ cshapes_gw_590	mu_district_plaines_wilhems			district	Plaines Wilhems	data/histo
 cshapes_gw_590	mu_district_grand_port			district	Grand Port	data/historical_population_1900/collections/mauritius_districts	正在进行
 cshapes_gw_590	mu_district_savanne			district	Savanne	data/historical_population_1900/collections/mauritius_districts	正在进行
 cshapes_gw_590	mu_district_black_river			district	Black River	data/historical_population_1900/collections/mauritius_districts	正在进行
-cshapes_gw_590	mu_rodrigues			dependency	Rodrigues island	data/historical_population_1900/collections/mauritius_districts	尚未开始
+cshapes_gw_590	mu_rodrigues			dependency	Rodrigues island	data/historical_population_1900/collections/mauritius_districts	正在进行
 cshapes_gw_840	ph_atlas_1900_antique			province_atlas_1900	Antique	data/historical_population_1900/collections/philippines_opening_1900	尚未开始
 cshapes_gw_840	ph_atlas_1900_batangas			province_atlas_1900	Batangas	data/historical_population_1900/collections/philippines_opening_1900	尚未开始
 cshapes_gw_840	ph_atlas_1900_bohol			province_atlas_1900	Bohol	data/historical_population_1900/collections/philippines_opening_1900	尚未开始
