@@ -23,3 +23,32 @@ gap:cook	rarotonga	Rarotonga	1900年版，具体统计期不明	Rarotonga	外籍
 gap:cook	mangaia	Mangaia	1900年版，具体统计期不明	Mangaia	人口	2000	人	约数	https://archive.org/details/colonial-office-list-1900/	Cook or Hervey Islands, Mangaia	未明确是否包含欧洲居民
 gap:cook	aitutaki	Aitutaki	1900年版，具体统计期不明	Aitutaki	当地居民	1500	人	列报	https://archive.org/details/colonial-office-list-1900/	Cook or Hervey Islands, Aitutaki	不含外籍商人及传教人员
 gap:cook	atiu_group	Atiu, Mauke and Mitiaro	1900年版，具体统计期不明	Atiu, Mauke and Mitiaro	人口	1800	人	约数	https://archive.org/details/colonial-office-list-1900/	Cook or Hervey Islands, Atiu, Mauke and Mitiaro	原书按阿蒂乌君主辖地合报，未拆分
+gap:guam	wheeler_guam	Guam	1900-02 到访	全岛	人数	9000	人	访问估计	https://archive.org/details/reportonislandof00whee	pp.8–9	六地合计8750，全岛亦近似数。农庄兼住不得重复统计
+gap:guam	wheeler_agana	Agana	1900-02 到访	聚落	人数	6400	人	访问估计	https://archive.org/details/reportonislandof00whee	pp.8–9	六地合计8750，全岛亦近似数。农庄兼住不得重复统计
+gap:guam	wheeler_sumai	Sumai	1900-02 到访	聚落	人数	900	人	访问估计	https://archive.org/details/reportonislandof00whee	pp.8–9	六地合计8750，全岛亦近似数。农庄兼住不得重复统计
+gap:guam	wheeler_ynarajan	Ynarajan	1900-02 到访	聚落	人数	550	人	访问估计	https://archive.org/details/reportonislandof00whee	pp.8–9、34	六地合计8750，全岛亦近似数。农庄兼住不得重复统计
+gap:guam	wheeler_agat	Agat	1900-02 到访	聚落	人数	400	人	访问估计	https://archive.org/details/reportonislandof00whee	pp.8–9	六地合计8750，全岛亦近似数。农庄兼住不得重复统计
+gap:guam	wheeler_merizo	Merizo	1900-02 到访	聚落	人数	300	人	访问估计	https://archive.org/details/reportonislandof00whee	pp.8–9	六地合计8750，全岛亦近似数。农庄兼住不得重复统计
+gap:guam	wheeler_umata	Umata	1900-02 到访	聚落	人数	200	人	访问估计	https://archive.org/details/reportonislandof00whee	pp.8–9	六地合计8750，全岛亦近似数。农庄兼住不得重复统计
+gap:guam	wheeler_ynarajan	Ynarajan	1875	聚落	人数	276	人	后述	https://archive.org/details/reportonislandof00whee	p.34	与当年访问估计区别，边界不详
+gap:guam	wheeler_ynarajan	Ynarajan	1900年2月前最近一次普查，年份不详	聚落	人数	518	人	普查转引	https://archive.org/details/reportonislandof00whee	p.34	与当年访问估计区别，边界不详
+gap:northern_marianas	hassert_marianen	Marianen	德国管理初期，早于1900/01年列报，具体日不明	德国辖区，全部	人数	1938	人	邻期列报	https://archive.org/details/dieneuendeutsch00hassgoog	p.19	总数含所列三类，排除关岛，原文分类非法律国籍
+gap:northern_marianas	hassert_marianen	Marianen	德国管理初期，早于1900/01年列报，具体日不明	德国辖区，Chamorro	人数	1253	人	邻期列报	https://archive.org/details/dieneuendeutsch00hassgoog	p.19	总数含所列三类，排除关岛，原文分类非法律国籍
+gap:northern_marianas	hassert_marianen	Marianen	德国管理初期，早于1900/01年列报，具体日不明	德国辖区，Karolinier	人数	650	人	邻期列报	https://archive.org/details/dieneuendeutsch00hassgoog	p.19	总数含所列三类，排除关岛，原文分类非法律国籍
+gap:northern_marianas	hassert_marianen	Marianen	德国管理初期，早于1900/01年列报，具体日不明	德国辖区，Fremde	人数	35	人	邻期列报	https://archive.org/details/dieneuendeutsch00hassgoog	p.19	总数含所列三类，排除关岛，原文分类非法律国籍
+gap:northern_marianas	hassert_marianen	Marianen	1900/01	德国辖区	出生超过死亡人数	50	人	邻期列报	https://archive.org/details/dieneuendeutsch00hassgoog	p.19	作者解释由1938增至2132的变化，起讫不详。不从关岛另一时间点总数扣除
+gap:northern_marianas	hassert_marianen	Marianen	1900/01	德国辖区	关岛迁入	144	人	邻期列报	https://archive.org/details/dieneuendeutsch00hassgoog	p.19	作者解释由1938增至2132的变化，起讫不详。不从关岛另一时间点总数扣除
+gap:northern_marianas	hassert_marianen	Marianen	1900/01	德国辖区	人口	2132	人	邻期列报	https://archive.org/details/dieneuendeutsch00hassgoog	p.19	作者解释由1938增至2132的变化，起讫不详。不从关岛另一时间点总数扣除
+gap:saipan	hassert_garapan	Garapan	1902年成稿前	塞班岛聚落	人口	1032	人	地志列报	https://archive.org/details/dieneuendeutsch00hassgoog	p.22	属德辖马里亚纳部分，调查年月未交代
+gap:saipan	hassert_tanapag	Tanapag	1902年成稿前	塞班岛聚落	人口	205	人	地志列报	https://archive.org/details/dieneuendeutsch00hassgoog	p.22	属德辖马里亚纳部分，调查年月未交代
+gap:carolines	hassert_karolinen	Karolinen	1902年成稿前，资料年代各异	加罗林含帕劳	人口	35000	人	作者推测上限	https://archive.org/details/dieneuendeutsch00hassgoog	p.66	总数已含所列分区，分区不全。并列异说不合计也不取均值
+gap:carolines	hassert_karolinen	Karolinen	1902年成稿前，资料年代各异	加罗林含帕劳	人口	50000	人	转述Christian估值，作者认为偏高	https://archive.org/details/dieneuendeutsch00hassgoog	p.66	总数已含所列分区，分区不全。并列异说不合计也不取均值
+gap:carolines	hassert_karolinen	Karolinen	1902年成稿前，资料年代各异	加罗林含帕劳	人口	25000	人	转述Meinecke估值，作者认为偏低	https://archive.org/details/dieneuendeutsch00hassgoog	p.66	总数已含所列分区，分区不全。并列异说不合计也不取均值
+gap:palau	hassert_palau	Palau	1902	岛或岛群	人口	3823	人	地志列报	https://archive.org/details/dieneuendeutsch00hassgoog	pp.62、66	总数已含所列分区，分区不全。并列异说不合计也不取均值
+gap:yap	hassert_yap	Yap	1902年成稿前，资料年代各异	岛或岛群	人口	8000–9000	人	区间估数	https://archive.org/details/dieneuendeutsch00hassgoog	p.66	总数已含所列分区，分区不全。并列异说不合计也不取均值
+gap:pohnpei	hassert_ponape	Ponape	1902年成稿前，资料年代各异	岛或岛群	人口	3165	人	地志列报	https://archive.org/details/dieneuendeutsch00hassgoog	p.66	总数已含所列分区，分区不全。并列异说不合计也不取均值
+gap:chuuk	hassert_ruk	Ruk	1902年成稿前，资料年代各异	岛或岛群	人口	9000	人	作者所列	https://archive.org/details/dieneuendeutsch00hassgoog	p.66	总数已含所列分区，分区不全。并列异说不合计也不取均值
+gap:chuuk	hassert_ruk	Ruk	1902年成稿前，资料年代各异	岛或岛群	人口	5000	人	引Hahl	https://archive.org/details/dieneuendeutsch00hassgoog	p.66	总数已含所列分区，分区不全。并列异说不合计也不取均值
+gap:chuuk	hassert_ruk	Ruk	1902年成稿前，资料年代各异	岛或岛群	人口	11200	人	引Vahlkampf	https://archive.org/details/dieneuendeutsch00hassgoog	p.66	总数已含所列分区，分区不全。并列异说不合计也不取均值
+gap:kosrae	hassert_kusaie	Kusaie	1902年成稿前，资料年代各异	岛或岛群	人口	400	人	地志列报	https://archive.org/details/dieneuendeutsch00hassgoog	p.66	总数已含所列分区，分区不全。并列异说不合计也不取均值
+gap:carolines	hassert_mortlock	Mortlock	1902年成稿前，资料年代各异	环礁合计	人口	3300	人	地志所列三个环礁	https://archive.org/details/dieneuendeutsch00hassgoog	p.66	总数已含所列分区，分区不全。并列异说不合计也不取均值

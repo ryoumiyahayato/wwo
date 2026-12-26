@@ -1621,3 +1621,135 @@ british_isles_1900	人物	部分有据	正在进行	巴西商业、铁路及银�
 argentina_1900	科技	部分有据	正在进行	巴西商业、铁路及银行往来	technology/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
 brazil_1900	科技	部分有据	正在进行	巴西商业、铁路及银行往来	technology/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
 uruguay_1900	科技	部分有据	正在进行	巴西商业、铁路及银行往来	technology/brazil_trade.json + milestones/brazil_trade.json	海外代理与收付不等于在地全面调查
+gap:carolines	人口	部分有据	正在进行	关岛聚落、德辖马里亚纳自然增量和迁入、加罗林岛群估报与异说	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:chuuk	人口	部分有据	正在进行	关岛聚落、德辖马里亚纳自然增量和迁入、加罗林岛群估报与异说	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:guam	人口	部分有据	正在进行	关岛聚落、德辖马里亚纳自然增量和迁入、加罗林岛群估报与异说	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:kosrae	人口	部分有据	正在进行	关岛聚落、德辖马里亚纳自然增量和迁入、加罗林岛群估报与异说	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:northern_marianas	人口	部分有据	正在进行	关岛聚落、德辖马里亚纳自然增量和迁入、加罗林岛群估报与异说	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:palau	人口	部分有据	正在进行	关岛聚落、德辖马里亚纳自然增量和迁入、加罗林岛群估报与异说	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:pohnpei	人口	部分有据	正在进行	关岛聚落、德辖马里亚纳自然增量和迁入、加罗林岛群估报与异说	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:saipan	人口	部分有据	正在进行	关岛聚落、德辖马里亚纳自然增量和迁入、加罗林岛群估报与异说	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+gap:yap	人口	部分有据	正在进行	关岛聚落、德辖马里亚纳自然增量和迁入、加罗林岛群估报与异说	population/pacific_local_reports.tsv	联合口径不相加，移民、海外居民和小岛缺报待核
+colony_of_newfoundland	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_110	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_31	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_338	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_420	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_451	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_452	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_4781	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_51	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_52	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_53	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_561	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_562	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_590	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_750	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_780	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_80	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_827	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_901	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_902	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_903	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_904	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_905	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_906	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_911	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_920	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+cshapes_gw_950	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+dominion_of_canada	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:antigua	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:bermuda	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:cyprus	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:dominica	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:falklands	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:gibraltar	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:grenada	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:hong_kong	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:labuan	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:montserrat	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:northern_territory	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:seychelles	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:st_helena	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:st_kitts	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:st_lucia	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:st_vincent	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:turks_caicos	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+gap:virgin_islands	经济	部分有据	正在进行	财政收支、负债与币制	economy/british_possessions_accounts.tsv + economy/british_possessions_sterling.tsv	年度差异、税率不详
+colony_of_newfoundland	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_110	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_31	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_338	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_420	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_451	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_452	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_4781	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_51	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_52	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_53	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_561	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_562	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_590	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_750	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_780	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_80	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_827	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_901	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_902	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_903	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_904	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_905	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_906	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_911	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_920	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_950	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+dominion_of_canada	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:antigua	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:bermuda	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:dominica	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:falklands	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:gibraltar	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:grenada	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:hong_kong	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:labuan	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:montserrat	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:northern_territory	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:seychelles	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:st_helena	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:st_kitts	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:st_lucia	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:st_vincent	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:turks_caicos	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+gap:virgin_islands	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
+cshapes_gw_561	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+cshapes_gw_562	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+south_african_republic	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+british_isles_1900	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+united_states_1900	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+german_empire	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+cshapes_gw_561	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+cshapes_gw_562	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+south_african_republic	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+british_isles_1900	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+united_states_1900	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+cshapes_gw_561	科技	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	technology/southern_africa_civic.json + milestones/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+cshapes_gw_562	科技	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	technology/southern_africa_civic.json + milestones/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+cshapes_gw_912	政治	部分有据	正在进行	西班牙让与、德美各岛行政和保护宣告	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:carolines	政治	部分有据	正在进行	西班牙让与、德美各岛行政和保护宣告	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:guam	政治	部分有据	正在进行	西班牙让与、德美各岛行政和保护宣告	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:pohnpei	政治	部分有据	正在进行	西班牙让与、德美各岛行政和保护宣告	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:saipan	政治	部分有据	正在进行	西班牙让与、德美各岛行政和保护宣告	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+gap:yap	政治	部分有据	正在进行	西班牙让与、德美各岛行政和保护宣告	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
+cshapes_gw_912	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#cshapes_gw_912 + geography/administrative_seats.tsv#cshapes_gw_912	Schutzgebiet作为德国殖民地法律称谓，须按实际管治解释。原整区1900-01-01起期并非德国接管日期
+gap:kaiser_wilhelmsland	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:kaiser_wilhelmsland + geography/administrative_seats.tsv#gap:kaiser_wilhelmsland	西部系原新几内亚司法区域，并非西加罗林
+gap:bismarck	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:bismarck + geography/administrative_seats.tsv#gap:bismarck	东部司法区不可直接等同俾斯麦群岛地理范围
+gap:carolines	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:carolines + geography/administrative_seats.tsv#gap:carolines	废止仅及西班牙政府及当地原总督行政命令与指示，自发布之日施行。领事裁判法、婚姻与身份登记另定时间
+gap:palau	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:palau + geography/administrative_seats.tsv#gap:palau	废止仅及西班牙政府及当地原总督行政命令与指示，自发布之日施行。领事裁判法、婚姻与身份登记另定时间
+gap:northern_marianas	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:northern_marianas + geography/administrative_seats.tsv#gap:northern_marianas	废止仅及西班牙政府及当地原总督行政命令与指示，自发布之日施行。领事裁判法、婚姻与身份登记另定时间
+gap:yap	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:yap + geography/administrative_seats.tsv#gap:yap	原书所引各酋长辖区数58或80不一，未作精确总数
+gap:pohnpei	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:pohnpei + geography/administrative_seats.tsv#gap:pohnpei	行政驻在不意味着所有本地首领的内政权力消失
+gap:chuuk	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:chuuk	未逐岛核定德方权力到达时间，不能视为同名单一国家
+gap:marshall	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#gap:marshall + geography/administrative_seats.tsv#gap:marshall + geography/flags.tsv#gap:marshall	包括当时所称Pleasant Island，非仅今日马绍尔群岛疆域
+gap:nauru	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:nauru	不把后续采矿经营当作元旦行政架构
+gap:guam	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:guam + geography/administrative_seats.tsv#gap:guam	不含德属北马里亚纳，也不把军政等同后来的组织法政府
+gap:saipan	政治	部分有据	正在进行	治所及职能	geography/administrative_seats.tsv#gap:saipan	
