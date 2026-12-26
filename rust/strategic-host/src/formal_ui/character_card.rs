@@ -21,8 +21,14 @@ impl CharacterCard {
     }
 }
 
+fn portrait_frame([x, _, w, _]: [f32; 4], height: f32) -> Option<[f32; 4]> {
+    let [_, button_top, _, _] = super::portrait_action_sprite(1, height);
+    let frame_height = 79.;
+    (w >= 244.).then_some([x + 10., button_top - 3. - frame_height, 56., frame_height])
+}
+
 impl Display<'_> {
-    pub(crate) fn character_card_bounds(&self) -> Option<[f32; 4]> {
+    fn character_card_bounds(&self) -> Option<[f32; 4]> {
         self.session.filter(|s| !s.observer)?.character.as_ref()?;
         if self.hud.page != Page::Map || self.hud.menu.modal() || self.population_debug {
             return None;
@@ -33,6 +39,12 @@ impl Display<'_> {
         let width = (w * 0.26).clamp(268., 326.).min(w * 0.5 - super::globe_radius(w) - 76.);
         if width < 180. || h < 266. { return None; }
         Some([12., h - 173., width, 104.])
+    }
+
+    pub(crate) fn reserve_character_card(&self, occupied: &mut Vec<[f32; 4]>) {
+        let Some(area) = self.character_card_bounds() else { return; };
+        occupied.push(area);
+        occupied.extend(portrait_frame(area, self.size[1] as f32));
     }
 
     pub(super) fn draw_character_card(&self, panels: &mut Mesh, art: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
@@ -46,13 +58,20 @@ impl Display<'_> {
         let skin = self.skin;
         let say = |zh, en| skin.choose(zh, en);
         let p = palette();
-        let hover = crate::lobby::contains(area, self.cursor);
+        let height = self.size[1] as f32;
+        let portrait = portrait_frame(area, height);
+        let over_portrait = portrait.is_some_and(|rect| crate::lobby::contains(rect, self.cursor));
+        let over_shortcut = over_portrait && (0..3).any(|i| super::portrait_action_hit(i, height, self.cursor));
+        let hover = crate::lobby::contains(area, self.cursor) || (over_portrait && !over_shortcut);
         skin1900::panel(panels, area);
         if hover {
             panels.line([x+9., y+4.], [x+w-9., y+4.], 2., p.gold);
         }
-        let left = if w >= 244. {
-            skin.sprite(art, "portrait", [x+10., y+12., 56., 79.]);
+        let left = if let Some(rect) = portrait {
+            // Shortcuts are drawn and registered after the card, so their
+            // visible brass and circular hit targets keep priority.
+            skin.sprite(art, "portrait", rect);
+            Self::hit(hits, rect, Command::Player);
             x+74.
         } else { x+12. };
         let span = x+w-12.-left;

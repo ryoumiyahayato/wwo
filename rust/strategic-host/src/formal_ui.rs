@@ -918,7 +918,7 @@ impl Display<'_> {
             let [cx,cy]=portrait_action_center(i,h);
             let hover=portrait_action_hit(i,h,self.cursor);
             let tint=if hover {[255;4]} else {[231,222,206,255]};
-            visual.tinted_sprite(art,key,[cx-19.,cy-21.,38.,42.],tint);
+            visual.tinted_sprite(art,key,portrait_action_sprite(i,h),tint);
             Self::hit(hits,[cx-19.,cy-20.,38.,40.],Command::PortraitAction(i));
             if hover {
                 let label=if label=="商簿" {visual.choose(label,"Trade ledger")} else {label};
@@ -1886,6 +1886,10 @@ pub(crate) fn portrait_actions(native:bool)->[(&'static str,&'static str,Command
 }
 fn portrait_action_center(index:usize,height:f32)->[f32;2] {
     [12.+[23.,66.,109.][index],height-168.+[127.,135.,127.][index]]
+}
+fn portrait_action_sprite(index: usize, height: f32) -> [f32; 4] {
+    let [cx, cy] = portrait_action_center(index, height);
+    [cx - 19., cy - 21., 38., 42.]
 }
 pub fn portrait_action_hit(index:usize,height:f32,[x,y]:[f64;2])->bool {
     let [cx,cy]=portrait_action_center(index,height);
