@@ -159,3 +159,11 @@
 `military/indian_states_forces.json` 取 Stuart Beatson 1903 年 [A History of the Imperial Service Troops of Native States](https://archive.org/details/in.ernet.dli.2015.278494/page/n182/mode/1up) 附录四第167至170页，逐项回看各邦专章。23 邦共50行，其中41行有1900年前记录、5行是此前已撤销或改编的旧部、4行是此后组建的部队。表中有合列数，例如海得拉巴两团骑兵合列，不能按行数换算团数。主键采用各邦任务编号，英印地域键只用于跨表定位。[Imperial Gazetteer of India IV](https://archive.org/details/imperialgazettee04grea/page/374/mode/1up) 说明土邦出资维持部队，印度政府另派督察人员。该系列也未包括各邦全部地方军警。
 
 `initial_accepted` 是最初接受规模，未必等于提议数。`later_reference` 是1902年4月1日报数。两栏均不得填作1900年元旦实数。马莱尔科特拉改编、克什米尔裁团和斋浦尔车数等异文留在原行。[卡提阿瓦尔行政年报](https://archive.org/details/india.history.resource.109024) 两个年度在包纳加尔、纳瓦纳加尔与朱纳格特提供六条可独立对照的人员记录。`honours_listing` 摘自 [Indian Army List, January 1900, p.675a](https://archive.org/details/in.ernet.dli.2015.284977/page/n691/mode/1up) 的15条长官受勋记载，保留原拼写。名录未能单独确定任期和完整身份，故此栏暂不分配人物键。
+
+## 拉贾普塔纳工程与公共服务
+
+`rajputana_engineering.json` 分置于组织、人物、科技和里程碑四个目录。13个机构、2个人物、45条技术记录与5条阶段节点主要依据 [1897至1900年拉贾普塔纳政务报告合订本](https://archive.org/details/india.history.resource.109154) 地方分报告及第五编。补充 [印度灌溉委员会土邦证词](https://archive.org/details/dli.csl.1774) 中回述的实际年份。工程师、地方行政官出席1901年听证，听证时的职衔未据此回填。只见姓名缩写的官员在机构下按原文列职务，未创建同名人物。
+
+斋浦尔公共工程司1899年12月31日的铁路材料、灌溉工程、煤气、棉花打包和城市供水情况见报告第141至144页。巴拉特普尔公共工程第145至146页仅报1899年4月1日至9月20日。比卡内尔帕拉纳煤矿的开工、固定动力机械应用、机车试烧与后续产能分开。科塔段赈工铁路土方于元旦开工，此后至3月31日的土方量不计入元旦。跨邦铁路运营机构与出资方分列。灌溉技术未强配地下暗渠，清运轻轨未推定电力牵引。
+
+斋浦尔大君马多·辛格二世的生年在 [1900年人物辞典](https://archive.org/details/goldenbookofindi00lethrich/page/n149/mode/1up) 与后出的传记中有1861和1862两说。两者均保留，未填单一生日。1890年[建筑图集署名页](https://archive.org/details/india.history.resource.100471/page/n3/mode/1up) 记录大君资助与工程师雅各布的职衔。其出版与公共工程任职分别列出处。

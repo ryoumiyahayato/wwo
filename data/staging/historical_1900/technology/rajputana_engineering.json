@@ -1,0 +1,823 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "j3": "https://archive.org/details/india.history.resource.100471/page/n3/mode/1up",
+    "j5": "https://archive.org/details/india.history.resource.100471/page/n5/mode/1up",
+    "a492": "https://archive.org/details/india.history.resource.109154/page/n492/mode/1up",
+    "a493": "https://archive.org/details/india.history.resource.109154/page/n493/mode/1up",
+    "a323": "https://archive.org/details/india.history.resource.109154/page/n323/mode/1up",
+    "a494": "https://archive.org/details/india.history.resource.109154/page/n494/mode/1up",
+    "a495": "https://archive.org/details/india.history.resource.109154/page/n495/mode/1up",
+    "a322": "https://archive.org/details/india.history.resource.109154/page/n322/mode/1up",
+    "a491": "https://archive.org/details/india.history.resource.109154/page/n491/mode/1up",
+    "a380": "https://archive.org/details/india.history.resource.109154/page/n380/mode/1up",
+    "a381": "https://archive.org/details/india.history.resource.109154/page/n381/mode/1up",
+    "a321": "https://archive.org/details/india.history.resource.109154/page/n321/mode/1up",
+    "a490": "https://archive.org/details/india.history.resource.109154/page/n490/mode/1up",
+    "i36": "https://archive.org/details/dli.csl.1774/page/n36/mode/1up",
+    "i37": "https://archive.org/details/dli.csl.1774/page/n37/mode/1up",
+    "i52": "https://archive.org/details/dli.csl.1774/page/n52/mode/1up",
+    "a286": "https://archive.org/details/india.history.resource.109154/page/n286/mode/1up",
+    "a502": "https://archive.org/details/india.history.resource.109154/page/n502/mode/1up",
+    "a503": "https://archive.org/details/india.history.resource.109154/page/n503/mode/1up",
+    "a504": "https://archive.org/details/india.history.resource.109154/page/n504/mode/1up",
+    "a199": "https://archive.org/details/india.history.resource.109154/page/n199/mode/1up",
+    "a496": "https://archive.org/details/india.history.resource.109154/page/n496/mode/1up",
+    "a497": "https://archive.org/details/india.history.resource.109154/page/n497/mode/1up",
+    "i12": "https://archive.org/details/dli.csl.1774/page/n12/mode/1up",
+    "i13": "https://archive.org/details/dli.csl.1774/page/n13/mode/1up",
+    "a232": "https://archive.org/details/india.history.resource.109154/page/n232/mode/1up",
+    "a231": "https://archive.org/details/india.history.resource.109154/page/n231/mode/1up",
+    "a498": "https://archive.org/details/india.history.resource.109154/page/n498/mode/1up",
+    "i8": "https://archive.org/details/dli.csl.1774/page/n8/mode/1up",
+    "i9": "https://archive.org/details/dli.csl.1774/page/n9/mode/1up",
+    "i18": "https://archive.org/details/dli.csl.1774/page/n18/mode/1up",
+    "a233": "https://archive.org/details/india.history.resource.109154/page/n233/mode/1up",
+    "a395": "https://archive.org/details/india.history.resource.109154/page/n395/mode/1up",
+    "a229": "https://archive.org/details/india.history.resource.109154/page/n229/mode/1up",
+    "a230": "https://archive.org/details/india.history.resource.109154/page/n230/mode/1up",
+    "i14": "https://archive.org/details/dli.csl.1774/page/n14/mode/1up",
+    "i15": "https://archive.org/details/dli.csl.1774/page/n15/mode/1up",
+    "i53": "https://archive.org/details/dli.csl.1774/page/n53/mode/1up",
+    "a241": "https://archive.org/details/india.history.resource.109154/page/n241/mode/1up",
+    "i46": "https://archive.org/details/dli.csl.1774/page/n46/mode/1up",
+    "i44": "https://archive.org/details/dli.csl.1774/page/n44/mode/1up",
+    "i45": "https://archive.org/details/dli.csl.1774/page/n45/mode/1up",
+    "i19": "https://archive.org/details/dli.csl.1774/page/n19/mode/1up",
+    "i20": "https://archive.org/details/dli.csl.1774/page/n20/mode/1up",
+    "i21": "https://archive.org/details/dli.csl.1774/page/n21/mode/1up",
+    "i48": "https://archive.org/details/dli.csl.1774/page/n48/mode/1up",
+    "i49": "https://archive.org/details/dli.csl.1774/page/n49/mode/1up",
+    "a505": "https://archive.org/details/india.history.resource.109154/page/n505/mode/1up",
+    "a500": "https://archive.org/details/india.history.resource.109154/page/n500/mode/1up",
+    "i26": "https://archive.org/details/dli.csl.1774/page/n26/mode/1up",
+    "i27": "https://archive.org/details/dli.csl.1774/page/n27/mode/1up"
+  },
+  "reference_scope_zh": "拉贾普塔纳政务年报以各邦分报告自身的起讫日为准。a 为政务年报，i 为1901至1902年灌溉委员会证词，j 为建筑图集，g 为1900年印度人物辞典，ba 为比特森军史。report_period 标明跨年的资料范围，不能视为元旦前已实施。职责记载只按年报所见。",
+  "records": [
+    {
+      "record_id": "history:raj_architectural_survey",
+      "name_zh": "斋浦尔建筑细部测绘图集",
+      "stage": "publication",
+      "task_id": "gap:jaipur",
+      "date": "1890",
+      "place_original": "Jeypore, Amber, Delhi, Agra",
+      "organization_ids": [
+        "organization:raj_jaipur_pwd"
+      ],
+      "person_ids": [
+        "person:historical_samuel_swinton_jacob",
+        "person:historical_madho_singh_ii_jaipur"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "other_task_ids": [
+        "british_isles_1900"
+      ],
+      "scope_zh": "第一辑收录墙顶与基座构件图，雅各布署名，马多·辛格资助，在伦敦出版。",
+      "source_ids": [
+        "j3",
+        "j5"
+      ]
+    },
+    {
+      "record_id": "history:raj_jaipur_canals",
+      "name_zh": "斋浦尔灌溉工程规模",
+      "stage": "reported_scale",
+      "task_id": "gap:jaipur",
+      "date": "1899-12-31",
+      "place_original": "Jaipur State",
+      "organization_ids": [
+        "organization:raj_jaipur_pwd"
+      ],
+      "person_ids": [
+        "person:historical_samuel_swinton_jacob"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "completed": 148,
+      "under_construction": 13,
+      "main_duct_miles": 745,
+      "distributary_miles": 633,
+      "reported_irrigated_bighas": 99775,
+      "scope_zh": "年度公共工程报告第4节。上期146项完工、8项施工。主渠长度单列，灌溉面积与耕种面积口径不同，未换算当地比加。",
+      "source_ids": [
+        "a492",
+        "a493",
+        "a323"
+      ]
+    },
+    {
+      "record_id": "history:raj_ramgarh",
+      "name_zh": "拉姆格尔水坝工程",
+      "stage": "under_construction",
+      "task_id": "gap:jaipur",
+      "date": "1899-12-31",
+      "place_original": "Ramgarh",
+      "organization_ids": [
+        "organization:raj_jaipur_pwd"
+      ],
+      "person_ids": [
+        "person:historical_samuel_swinton_jacob"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "reported_height_ft": 60,
+      "proposed_height_ft": 90,
+      "scope_zh": "1899年6月两次洪水后继续施工，年末报告记坝高60英尺，拟增至90英尺。未将设计灌溉面积计入实绩。",
+      "source_ids": [
+        "a493",
+        "a494"
+      ]
+    },
+    {
+      "record_id": "history:raj_jaipur_rail",
+      "name_zh": "斋浦尔至萨瓦伊马多普尔铁路铺轨准备",
+      "stage": "under_construction",
+      "task_id": "gap:jaipur",
+      "date": "1899-12-31",
+      "place_original": "Sanganer–Sawai Madhopur",
+      "organization_ids": [
+        "organization:raj_jaipur_pwd"
+      ],
+      "person_ids": [
+        "person:historical_samuel_swinton_jacob"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "route_miles": 73,
+      "ready_for_track_miles": 51,
+      "jaipur_rupees": 319106,
+      "imperial_rupees": 13306,
+      "scope_zh": "前51英里具备铺轨与安装梁材的条件，余22英里仍在施工。钢轨和枕木未安排采购经费。两种货币分列支出。",
+      "source_ids": [
+        "a494",
+        "a495"
+      ]
+    },
+    {
+      "record_id": "history:raj_jaipur_gas",
+      "name_zh": "斋浦尔煤气生产",
+      "stage": "reported_scale",
+      "task_id": "gap:jaipur",
+      "date": "1899",
+      "place_original": "Jaipur",
+      "organization_ids": [
+        "organization:raj_jaipur_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "generated_cubic_feet": 3259990,
+      "scope_zh": "市政工程年报第10节列产气量，并指明逸散或泄漏偏高，未据产量推算交付量。",
+      "source_ids": [
+        "a492",
+        "a495"
+      ]
+    },
+    {
+      "record_id": "history:raj_jaipur_press",
+      "name_zh": "斋浦尔和曼杜尔官办棉花打包",
+      "stage": "reported_scale",
+      "task_id": "gap:jaipur",
+      "date": "1899",
+      "place_original": "Jaipur and Mandur",
+      "organization_ids": [
+        "organization:raj_jaipur_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "bales_pressed": 46123,
+      "scope_zh": "两座官办压棉厂合计，厂别只分列利润。",
+      "source_ids": [
+        "a492",
+        "a495"
+      ]
+    },
+    {
+      "record_id": "history:raj_jaipur_clean",
+      "name_zh": "斋浦尔市政清运轻便铁路",
+      "stage": "local_application",
+      "task_id": "gap:jaipur",
+      "date": "1899-12-31",
+      "place_original": "Jaipur",
+      "organization_ids": [
+        "organization:raj_jaipur_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "市政清运项目列可移式轨道、堆场、车辆和设备。未见牵引方式。",
+      "source_ids": [
+        "a492",
+        "a495"
+      ]
+    },
+    {
+      "record_id": "history:raj_jaipur_water",
+      "name_zh": "斋浦尔城市供水抽送",
+      "stage": "reported_scale",
+      "task_id": "gap:jaipur",
+      "date": "1899",
+      "place_original": "Jaipur",
+      "organization_ids": [
+        "organization:raj_jaipur_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "gallons_pumped": 298409561,
+      "scope_zh": "水量是抽入高位蓄水池的全年总量。扩充方案尚在研究。",
+      "source_ids": [
+        "a492",
+        "a495"
+      ]
+    },
+    {
+      "record_id": "history:raj_jodhpur_sanitation",
+      "name_zh": "焦特布尔市政清运有轨运输",
+      "stage": "reported_scale",
+      "task_id": "gap:jodhpur",
+      "place_original": "Jodhpur",
+      "organization_ids": [
+        "organization:raj_marwar_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1898/99",
+      "miles": 13,
+      "daily_wagonloads": [
+        70,
+        80
+      ],
+      "scope_zh": "1898至1899年报第4节列线路总长13英里，每日约运70至80车。未将清运轨道计作电车。",
+      "source_ids": [
+        "a322"
+      ]
+    },
+    {
+      "record_id": "history:raj_jodhpur_city_tram",
+      "name_zh": "焦特布尔城市客货有轨运输",
+      "stage": "public_operation",
+      "task_id": "gap:jodhpur",
+      "place_original": "Jodhpur",
+      "organization_ids": [
+        "organization:raj_marwar_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1898/99",
+      "scope_zh": "市内客货线与清运线分列。粮食运输增加带来货运收入上升。延至马哈曼迪尔的支出列在次年度。",
+      "source_ids": [
+        "a322",
+        "a491"
+      ]
+    },
+    {
+      "record_id": "history:raj_jodhpur_mill",
+      "name_zh": "焦特布尔面粉和谷物粉碎厂",
+      "stage": "local_application",
+      "task_id": "gap:jodhpur",
+      "place_original": "Jodhpur",
+      "organization_ids": [
+        "organization:raj_marwar_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1898/99",
+      "scope_zh": "1898至1899年报列厂房完工，已运转约两个月。下年报列设备支出与少量收入。",
+      "source_ids": [
+        "a322",
+        "a491"
+      ]
+    },
+    {
+      "record_id": "history:raj_jodhpur_water",
+      "name_zh": "曼多尔井群至焦特布尔管道供水",
+      "stage": "report_period",
+      "task_id": "gap:jodhpur",
+      "place_original": "Mandore–Gulabsagar",
+      "organization_ids": [
+        "organization:raj_marwar_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1899/1900",
+      "wells": 16,
+      "reported_daily_gallons": 160000,
+      "scope_zh": "1899年8月城市水源枯竭后，年报记本年度铺管引入五英里外16口井的水。未注明首次通水日期。",
+      "source_ids": [
+        "a380",
+        "a381",
+        "a491"
+      ]
+    },
+    {
+      "record_id": "history:raj_jodhpur_light",
+      "name_zh": "焦特布尔照明设施扩建",
+      "stage": "report_period",
+      "task_id": "gap:jodhpur",
+      "place_original": "Jodhpur",
+      "organization_ids": [
+        "organization:raj_marwar_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1899/1900",
+      "scope_zh": "报告列电灯扩建费用，未列发电类型、用户范围或确切完工日。",
+      "source_ids": [
+        "a491"
+      ]
+    },
+    {
+      "record_id": "history:raj_jodhpur_rail",
+      "name_zh": "焦特布尔邦铁路运营与分段扩建",
+      "stage": "reported_scale",
+      "task_id": "gap:jodhpur",
+      "technology_id": "steam_railway",
+      "place_original": "Jodhpur",
+      "organization_ids": [
+        "organization:raj_jodhpur_bikaner_railway"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1898/99",
+      "open_miles": 320.5,
+      "other_task_ids": [
+        "gap:mysore"
+      ],
+      "scope_zh": "1898至1899年报在焦特布尔邦项下列已营运320.5英里。迈索尔方面借款支持延伸工程，不能据此认作投资方直接运营。",
+      "source_ids": [
+        "a321",
+        "a322",
+        "a490"
+      ]
+    },
+    {
+      "record_id": "history:raj_dhebar",
+      "name_zh": "杰伊瑟曼德湖蓄水与下游灌溉",
+      "stage": "historical_installation",
+      "task_id": "gap:udaipur",
+      "place_original": "Jai Samand",
+      "organization_ids": [
+        "organization:raj_mewar_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "testimony_year": 1901,
+      "scope_zh": "迈瓦尔工程师呈报的旧蓄水工程，又名 Dhebar。报告中的湖面面积和下游灌地面积分别统计，前者不能代替后者。",
+      "source_ids": [
+        "i36",
+        "i37"
+      ]
+    },
+    {
+      "record_id": "history:raj_khari",
+      "name_zh": "阿杰梅尔与迈瓦尔跨境灌渠勘测",
+      "stage": "survey",
+      "task_id": "gap:udaipur",
+      "date": "1884",
+      "place_original": "Khari River",
+      "context_polity_id": "cshapes_gw_750",
+      "other_task_ids": [
+        "cshapes_gw_750"
+      ],
+      "scope_zh": "迈瓦尔同意阿杰梅尔当局初勘，工程受跨境水权制约，渠道仍在提案中。",
+      "source_ids": [
+        "i37",
+        "i52"
+      ]
+    },
+    {
+      "record_id": "history:raj_palana",
+      "name_zh": "帕拉纳煤矿试采",
+      "stage": "trial_production",
+      "task_id": "gap:bikaner",
+      "date": "1899-02",
+      "place_original": "Palana",
+      "organization_ids": [
+        "organization:raj_bikaner_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "矿井开工。1898至1899年度报告称仍属探索阶段，曾把煤送铁路、工场与工厂试用。下期记录供煤转至第二井。",
+      "source_ids": [
+        "a286",
+        "a502",
+        "a503"
+      ]
+    },
+    {
+      "record_id": "history:raj_palana_stationary",
+      "name_zh": "帕拉纳煤用于固定式动力机械",
+      "stage": "report_period",
+      "task_id": "gap:bikaner",
+      "place_original": "Bikaner",
+      "organization_ids": [
+        "organization:raj_bikaner_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1899/1900",
+      "monthly_handling_capacity_tons": 3000,
+      "scope_zh": "年报记城内固定式动力机械和铁路固定装置已用本地煤，机车仅试烧。每月3000吨为设备处理能力，不能当作产量。",
+      "source_ids": [
+        "a503",
+        "a504"
+      ]
+    },
+    {
+      "record_id": "history:raj_palana_branch",
+      "name_zh": "吉加萨尔至帕拉纳运煤支线",
+      "stage": "report_period",
+      "task_id": "gap:bikaner",
+      "place_original": "Gigasar–Palana",
+      "organization_ids": [
+        "organization:raj_jodhpur_bikaner_railway"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1899/1900",
+      "route_miles": 11,
+      "scope_zh": "上期仍在施工。下期记已修建十一英里支线，以减少原先车辆和骆驼运费，未见正式营业日期。",
+      "source_ids": [
+        "a199",
+        "a286",
+        "a503"
+      ]
+    },
+    {
+      "record_id": "history:raj_palana_kilns",
+      "name_zh": "冈格沙哈尔与帕拉纳砖窑燃料",
+      "stage": "report_period",
+      "task_id": "gap:bikaner",
+      "place_original": "Gangashaher, Palana",
+      "organization_ids": [
+        "organization:raj_bikaner_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1899/1900",
+      "kilns": 4,
+      "scope_zh": "两地共四座改良砖窑使用帕拉纳煤。另拟建的石灰窑未列作已投产。",
+      "source_ids": [
+        "a502"
+      ]
+    },
+    {
+      "record_id": "history:raj_ghaggar",
+      "name_zh": "格格尔渠系旱年灌溉",
+      "stage": "report_period",
+      "task_id": "gap:bikaner",
+      "place_original": "Ghaggar Canals",
+      "organization_ids": [
+        "organization:raj_bikaner_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1899/1900",
+      "kharif_irrigation_acres": 9213,
+      "productive_acres": 1687,
+      "scope_zh": "上期全年灌溉11613英亩。本期雨季作物灌溉9213英亩，二次供水不足，最终仅1687英亩有收成。冬季无水供应。",
+      "source_ids": [
+        "a504"
+      ]
+    },
+    {
+      "record_id": "history:raj_bareta",
+      "name_zh": "巴雷塔坝灌溉支渠",
+      "stage": "local_application",
+      "task_id": "gap:bharatpur",
+      "date": "1899-09-20",
+      "place_original": "Bareta",
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "第一条已使用逾一年，第二条已足供1899至1900年冬季作物灌溉，第三条在建。本期仅涵盖4月1日至9月20日。",
+      "source_ids": [
+        "a496",
+        "a497"
+      ]
+    },
+    {
+      "record_id": "history:raj_ruparel",
+      "name_zh": "鲁帕雷尔河旱年农田灌溉",
+      "stage": "reported_scale",
+      "task_id": "gap:bharatpur",
+      "date": "1899",
+      "place_original": "Ruparel",
+      "context_polity_id": "cshapes_gw_750",
+      "approximately_irrigated_acres": 20000,
+      "scope_zh": "工程师德文尼什答第7问，1899年由该河供水约两万英亩，通常为三万英亩。灌溉涵盖临时拦蓄与渠道供水。",
+      "source_ids": [
+        "i12",
+        "i13"
+      ]
+    },
+    {
+      "record_id": "history:raj_new_hospital",
+      "name_zh": "巴拉特普尔新医院工程",
+      "stage": "under_construction",
+      "task_id": "gap:bharatpur",
+      "date": "1899-09-20",
+      "place_original": "Bharatpur",
+      "context_polity_id": "cshapes_gw_750",
+      "planned_wards": 4,
+      "planned_beds": 48,
+      "scope_zh": "排水与道路已完成，病房仍在施工。四个病房48床属规划容量。",
+      "source_ids": [
+        "a496"
+      ]
+    },
+    {
+      "record_id": "history:raj_stone",
+      "name_zh": "巴拉特普尔采石场开采",
+      "stage": "reported_scale",
+      "task_id": "gap:bharatpur",
+      "date": "1899-09-20",
+      "place_original": "Bharatpur",
+      "context_polity_id": "cshapes_gw_750",
+      "period_start": "1899-04-01",
+      "white_stone_maunds": 34244,
+      "red_stone_maunds": 117262,
+      "scope_zh": "自4月1日起至报告期末的白石与红石开采量，含前期库存的发放量另列。外地需求涉及阿格拉与德里。",
+      "source_ids": [
+        "a496",
+        "a497"
+      ]
+    },
+    {
+      "record_id": "history:raj_telegraph",
+      "name_zh": "库姆赫尔与迪格电报服务",
+      "stage": "public_operation",
+      "task_id": "gap:bharatpur",
+      "technology_id": "civil_telegraph",
+      "date": "1898-11",
+      "place_original": "Kumher, Dig",
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "两地各开办联合电报局。",
+      "source_ids": [
+        "a232"
+      ]
+    },
+    {
+      "record_id": "history:raj_railway_time",
+      "name_zh": "巴拉特普尔城区采用铁路时间",
+      "stage": "institutional_change",
+      "task_id": "gap:bharatpur",
+      "technology_id": "rail_standard_time",
+      "place_original": "Bharatpur",
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1898/99",
+      "scope_zh": "报告年度内城区及驻邦机构采用铁路时间。未说明相对格林尼治时差。",
+      "source_ids": [
+        "a231",
+        "a232"
+      ]
+    },
+    {
+      "record_id": "history:raj_bunds",
+      "name_zh": "阿尔瓦尔旧堤加固与续建",
+      "stage": "local_application",
+      "task_id": "gap:alwar",
+      "date": "1899-08-31",
+      "place_original": "Alwar",
+      "organization_ids": [
+        "organization:raj_alwar_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "works_rupees": 80084,
+      "repairs_rupees": 8922,
+      "scope_zh": "邦财政年度自1898年9月开始。未新开项目，工程用于续完上年土堤与重建加固旧堤。",
+      "source_ids": [
+        "a497",
+        "a498"
+      ]
+    },
+    {
+      "record_id": "history:raj_irrigation_tax",
+      "name_zh": "阿尔瓦尔井灌土地税重估",
+      "stage": "institutional_change",
+      "task_id": "gap:alwar",
+      "technology_id": "tax_assessment",
+      "place_original": "Alwar",
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1898/99",
+      "scope_zh": "邦议会成员在第29至30问说明1895年开始修订，1898至1899年公布重估，既有井灌土地按 chahi 分类。",
+      "source_ids": [
+        "i8",
+        "i9"
+      ]
+    },
+    {
+      "record_id": "history:raj_tala",
+      "name_zh": "道尔普尔储备水塘工程",
+      "stage": "local_application",
+      "task_id": "gap:dholpur",
+      "date": "1898",
+      "place_original": "Dholpur",
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "工程师索普答第18至21问，1896至1897年度编制储备项目，旱后才完成相关水塘，1898年蓄满并耕种池床。",
+      "source_ids": [
+        "i18"
+      ]
+    },
+    {
+      "record_id": "history:raj_city_school",
+      "name_zh": "道尔普尔城市与分区学校教育",
+      "stage": "reported_scale",
+      "task_id": "gap:dholpur",
+      "place_original": "Dholpur",
+      "organization_ids": [
+        "organization:raj_dholpur_city"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1898/99",
+      "scope_zh": "上期城市学校男生179人，五所分区学校合计189人。次期分别为155和140人，未使用次期数倒推。",
+      "source_ids": [
+        "a233",
+        "a395"
+      ]
+    },
+    {
+      "record_id": "history:raj_cotton_seed",
+      "name_zh": "基尚格尔引进埃及棉与土耳其烟草",
+      "stage": "field_trial",
+      "task_id": "gap:kishangarh",
+      "place_original": "Kishangarh",
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1898/99",
+      "scope_zh": "邦政府试种埃及棉和土耳其烟草种子。早期观察只支持试种，未见两者全面推广或稳定产量。",
+      "source_ids": [
+        "a229",
+        "a230"
+      ]
+    },
+    {
+      "record_id": "history:raj_silk",
+      "name_zh": "基尚格尔养蚕试办",
+      "stage": "field_trial",
+      "task_id": "gap:kishangarh",
+      "place_original": "Kishangarh",
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1898/99",
+      "scope_zh": "试办蚕业。无商业化产量和茧丝加工规模。",
+      "source_ids": [
+        "a230"
+      ]
+    },
+    {
+      "record_id": "history:raj_hydraulic_press",
+      "name_zh": "基尚格尔与萨尔瓦尔棉花加工",
+      "stage": "local_application",
+      "task_id": "gap:kishangarh",
+      "place_original": "Kishangarh, Sarwar",
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1898/99",
+      "scope_zh": "水压打包、纺纱和轧棉已有运转记录。Somayoga Mill 扩建仍是计划。",
+      "source_ids": [
+        "a230"
+      ]
+    },
+    {
+      "record_id": "history:raj_wells",
+      "name_zh": "基尚格尔井灌旱年规模",
+      "stage": "report_period",
+      "task_id": "gap:kishangarh",
+      "place_original": "Kishangarh",
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1899/1900",
+      "scope_zh": "听证材料估计常年井灌26000英亩，旱年因井水不足减至9000英亩。未与分区统计或水塘灌溉面积叠加。",
+      "source_ids": [
+        "i14",
+        "i15"
+      ]
+    },
+    {
+      "record_id": "history:raj_housden",
+      "name_zh": "卡劳利灌溉工程踏勘",
+      "stage": "survey",
+      "task_id": "gap:karauli",
+      "place_original": "Karauli",
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1885/86",
+      "proposed_works": 97,
+      "scope_zh": "1885至1886年派 C. E. Housden 调查，提出97项工程计划。此为勘测规模，建成数待考。",
+      "source_ids": [
+        "i53"
+      ]
+    },
+    {
+      "record_id": "history:raj_female_assistant",
+      "name_zh": "卡劳利妇女诊疗所任用女医务助理",
+      "stage": "local_application",
+      "task_id": "gap:karauli",
+      "date": "1899-02",
+      "place_original": "Karauli",
+      "organization_ids": [
+        "organization:raj_karauli_female"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "由驻区医务主管推荐，土邦任用。姓名与受训机构待考。",
+      "source_ids": [
+        "a232",
+        "a233"
+      ]
+    },
+    {
+      "record_id": "history:raj_vernacular",
+      "name_zh": "沙赫布拉地方语言学校补助",
+      "stage": "local_application",
+      "task_id": "gap:shahpura",
+      "place_original": "Phulia, Kothia",
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1898/99",
+      "scope_zh": "两地各一所获助地方语言学校，年报另列女校，未并作同一所。",
+      "source_ids": [
+        "a241"
+      ]
+    },
+    {
+      "record_id": "history:raj_dry_tanks",
+      "name_zh": "沙赫布拉水塘旱年供水中断",
+      "stage": "report_period",
+      "task_id": "gap:shahpura",
+      "place_original": "Shahpura",
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1899/1900",
+      "scope_zh": "旱年蓄水池空竭。证词所称井数和可灌地面积不能代表旱年实际完成灌溉的土地。",
+      "source_ids": [
+        "i46"
+      ]
+    },
+    {
+      "record_id": "history:raj_sirohi_tank",
+      "name_zh": "锡罗希旱年水塘建设",
+      "stage": "report_period",
+      "task_id": "gap:sirohi",
+      "place_original": "Sirohi",
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1899/1900",
+      "scope_zh": "旱中动工，后停工复核计划与预算。与品德瓦拉纪念水塘分列。",
+      "source_ids": [
+        "i44",
+        "i45"
+      ]
+    },
+    {
+      "record_id": "history:raj_tonk_wells",
+      "name_zh": "托恩克井灌调查",
+      "stage": "historical_survey",
+      "task_id": "gap:tonk",
+      "date": "1890",
+      "place_original": "Tonk",
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "1901年证人说明所报井灌面积沿用1890年土地清查资料，后已有衰减。该数列不直接代表元旦实绩。",
+      "source_ids": [
+        "i19",
+        "i20",
+        "i21"
+      ]
+    },
+    {
+      "record_id": "history:raj_bundi_wells",
+      "name_zh": "本迪丘陵区井灌受旱",
+      "stage": "report_period",
+      "task_id": "gap:bundi",
+      "place_original": "Bundi",
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1899/1900",
+      "scope_zh": "旱年丘陵区大量水井干涸。证人以每井平均灌十比加推算全邦井数，未据估算登记独立设施。",
+      "source_ids": [
+        "i48",
+        "i49"
+      ]
+    },
+    {
+      "record_id": "history:raj_jhalawar_tanks",
+      "name_zh": "贾拉瓦尔水塘救济工程",
+      "stage": "report_period",
+      "task_id": "gap:jhalawar",
+      "place_original": "Jhalawar",
+      "organization_ids": [
+        "organization:raj_jhalawar_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1899/1900",
+      "scope_zh": "至1900年3月31日年报列 Khandia Khal 堤与多处水塘，兼作赈灾工程，蓄水效益仍为预期。",
+      "source_ids": [
+        "a504",
+        "a505"
+      ]
+    },
+    {
+      "record_id": "history:raj_kota_machinery",
+      "name_zh": "科塔新宫发电机与煤气机房建设",
+      "stage": "report_period",
+      "task_id": "gap:kota",
+      "place_original": "Kota",
+      "organization_ids": [
+        "organization:raj_kota_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "report_period": "1899/1900",
+      "scope_zh": "上年度已开工，本年度内建成。报告确认机房，未给发电机投运日期。市政工场另列。",
+      "source_ids": [
+        "a500"
+      ]
+    },
+    {
+      "record_id": "history:raj_kota_gauge",
+      "name_zh": "科塔水塘管理与灌地统计",
+      "stage": "administrative_practice",
+      "task_id": "gap:kota",
+      "date": "1899-07",
+      "place_original": "Kota",
+      "organization_ids": [
+        "organization:raj_kota_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "工程竣工交税务部门管理，水费并入地税，未逐库保留水位簿。工程师可提供截至1899年7月的六年平均灌地和收入。",
+      "source_ids": [
+        "i26",
+        "i27"
+      ]
+    }
+  ]
+}

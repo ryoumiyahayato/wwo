@@ -1,0 +1,96 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "swinton": "https://en.wikipedia.org/wiki/Samuel_Swinton_Jacob",
+    "j3": "https://archive.org/details/india.history.resource.100471/page/n3/mode/1up",
+    "j5": "https://archive.org/details/india.history.resource.100471/page/n5/mode/1up",
+    "a324": "https://archive.org/details/india.history.resource.109154/page/n324/mode/1up",
+    "a325": "https://archive.org/details/india.history.resource.109154/page/n325/mode/1up",
+    "a495": "https://archive.org/details/india.history.resource.109154/page/n495/mode/1up",
+    "i6": "https://archive.org/details/dli.csl.1774/page/n6/mode/1up",
+    "madho": "https://en.wikipedia.org/wiki/Madho_Singh_II",
+    "g149": "https://archive.org/details/goldenbookofindi00lethrich/page/n149/mode/1up",
+    "ba62": "https://archive.org/details/in.ernet.dli.2015.278494/page/n62/mode/1up"
+  },
+  "reference_scope_zh": "拉贾普塔纳政务年报以各邦分报告自身的起讫日为准。a 为政务年报，i 为1901至1902年灌溉委员会证词，j 为建筑图集，g 为1900年印度人物辞典，ba 为比特森军史。report_period 标明跨年的资料范围，不能视为元旦前已实施。职责记载只按年报所见。",
+  "people": [
+    {
+      "person_id": "person:historical_samuel_swinton_jacob",
+      "task_id": "gap:jaipur",
+      "name_zh": "塞缪尔·斯温顿·雅各布",
+      "name_original": "Samuel Swinton Jacob",
+      "national_context": "英国",
+      "birth_date": "1841-01-14",
+      "death_date": "1917-12-04",
+      "occupations_zh": [
+        "工程师",
+        "建筑师",
+        "军官"
+      ],
+      "career_to_opening_zh": "在孟买炮兵和公共工程部门任职，1867年赴斋浦尔。设计公共建筑并主持该邦土木工程，1890年刊行建筑细部图集第一辑。1898年10月22日休假结束，次年全年负责公共工程。",
+      "education": [
+        "Cheam School",
+        "East India Company Military College, Addiscombe"
+      ],
+      "family_zh": "父威廉·雅各布，母简·斯温顿，1874年与玛丽·布朗结婚。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:raj_jaipur_pwd",
+          "title_zh": "公共工程总工程师",
+          "title_original": "Superintending Engineer",
+          "period": "1899"
+        }
+      ],
+      "source_ids": [
+        "swinton",
+        "j3",
+        "j5",
+        "a324",
+        "a325",
+        "a495",
+        "i6"
+      ]
+    },
+    {
+      "person_id": "person:historical_madho_singh_ii_jaipur",
+      "task_id": "gap:jaipur",
+      "name_zh": "马多·辛格二世",
+      "name_original": "Sawai Madho Singh II",
+      "national_context": "斋浦尔土邦",
+      "death_date": "1922-09-07",
+      "occupations_zh": [
+        "大君"
+      ],
+      "career_to_opening_zh": "被拉姆·辛格二世收养，1880年9月18日继位，1882年9月取得完整治权。资助雅各布出版建筑图集，支持组建运输队。",
+      "name_at_birth": "Kaim Singh",
+      "birth_date_variants": [
+        {
+          "source_id": "g149",
+          "value": "1861"
+        },
+        {
+          "source_id": "madho",
+          "value": "1862-08-28"
+        }
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:raj_jaipur_darbar",
+          "title_zh": "斋浦尔大君",
+          "title_original": "Maharaja",
+          "from": "1880-09-18"
+        }
+      ],
+      "related_record_ids": [
+        "history:india_ist_jaipur_transport"
+      ],
+      "source_ids": [
+        "madho",
+        "g149",
+        "j3",
+        "ba62"
+      ]
+    }
+  ]
+}

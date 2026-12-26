@@ -1,0 +1,310 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "a324": "https://archive.org/details/india.history.resource.109154/page/n324/mode/1up",
+    "a495": "https://archive.org/details/india.history.resource.109154/page/n495/mode/1up",
+    "g149": "https://archive.org/details/goldenbookofindi00lethrich/page/n149/mode/1up",
+    "a325": "https://archive.org/details/india.history.resource.109154/page/n325/mode/1up",
+    "a492": "https://archive.org/details/india.history.resource.109154/page/n492/mode/1up",
+    "j3": "https://archive.org/details/india.history.resource.100471/page/n3/mode/1up",
+    "a321": "https://archive.org/details/india.history.resource.109154/page/n321/mode/1up",
+    "a489": "https://archive.org/details/india.history.resource.109154/page/n489/mode/1up",
+    "a490": "https://archive.org/details/india.history.resource.109154/page/n490/mode/1up",
+    "i37": "https://archive.org/details/dli.csl.1774/page/n37/mode/1up",
+    "a322": "https://archive.org/details/india.history.resource.109154/page/n322/mode/1up",
+    "a504": "https://archive.org/details/india.history.resource.109154/page/n504/mode/1up",
+    "a285": "https://archive.org/details/india.history.resource.109154/page/n285/mode/1up",
+    "a286": "https://archive.org/details/india.history.resource.109154/page/n286/mode/1up",
+    "a502": "https://archive.org/details/india.history.resource.109154/page/n502/mode/1up",
+    "a497": "https://archive.org/details/india.history.resource.109154/page/n497/mode/1up",
+    "a498": "https://archive.org/details/india.history.resource.109154/page/n498/mode/1up",
+    "a500": "https://archive.org/details/india.history.resource.109154/page/n500/mode/1up",
+    "a501": "https://archive.org/details/india.history.resource.109154/page/n501/mode/1up",
+    "a505": "https://archive.org/details/india.history.resource.109154/page/n505/mode/1up",
+    "a232": "https://archive.org/details/india.history.resource.109154/page/n232/mode/1up",
+    "a233": "https://archive.org/details/india.history.resource.109154/page/n233/mode/1up",
+    "a395": "https://archive.org/details/india.history.resource.109154/page/n395/mode/1up"
+  },
+  "reference_scope_zh": "拉贾普塔纳政务年报以各邦分报告自身的起讫日为准。a 为政务年报，i 为1901至1902年灌溉委员会证词，j 为建筑图集，g 为1900年印度人物辞典，ba 为比特森军史。report_period 标明跨年的资料范围，不能视为元旦前已实施。职责记载只按年报所见。",
+  "organizations": [
+    {
+      "organization_id": "organization:raj_jaipur_darbar",
+      "task_id": "gap:jaipur",
+      "name_zh": "斋浦尔土邦政府",
+      "name_original": "Jaipur Darbar",
+      "kind": "state_government",
+      "seat_original": "Jaipur",
+      "context_polity_id": "cshapes_gw_750",
+      "reported_offices": [
+        {
+          "title_original": "Maharaja",
+          "source_id": "g149",
+          "person_id": "person:historical_madho_singh_ii_jaipur",
+          "from": "1880-09-18"
+        }
+      ],
+      "source_ids": [
+        "a324",
+        "a495",
+        "g149"
+      ]
+    },
+    {
+      "organization_id": "organization:raj_jaipur_pwd",
+      "task_id": "gap:jaipur",
+      "name_zh": "斋浦尔公共工程司",
+      "name_original": "Jaipur Public Works Department",
+      "kind": "public_works_department",
+      "seat_original": "Jaipur",
+      "context_polity_id": "cshapes_gw_750",
+      "parent_id": "organization:raj_jaipur_darbar",
+      "reported_offices": [
+        {
+          "title_original": "Superintending Engineer",
+          "source_id": "a495",
+          "person_id": "person:historical_samuel_swinton_jacob",
+          "period": "1899"
+        },
+        {
+          "name_original": "Stotherd",
+          "title_original": "Acting Superintending Engineer",
+          "period": "1898-04-10/1898-10-22",
+          "source_id": "a325"
+        }
+      ],
+      "source_ids": [
+        "a324",
+        "a325",
+        "a492",
+        "a495",
+        "j3"
+      ]
+    },
+    {
+      "organization_id": "organization:raj_mewar_pwd",
+      "task_id": "gap:udaipur",
+      "name_zh": "迈瓦尔公共工程司",
+      "name_original": "Mewar Public Works Department",
+      "kind": "public_works_department",
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "普通公共工程另设一套人员，与铁路经理分开。",
+      "source_ids": [
+        "a321",
+        "a489",
+        "a490",
+        "i37"
+      ]
+    },
+    {
+      "organization_id": "organization:raj_udaipur_chitor",
+      "task_id": "gap:udaipur",
+      "name_zh": "乌代布尔至奇托尔铁路",
+      "name_original": "Udaipur-Chitor Railway",
+      "kind": "state_railway",
+      "context_polity_id": "cshapes_gw_750",
+      "reported_offices": [
+        {
+          "name_original": "G. E. Lillie",
+          "title_original": "Manager",
+          "period": "1899/1900",
+          "source_id": "a489"
+        }
+      ],
+      "operating_area_original": [
+        "Udaipur",
+        "Debari",
+        "Chitor"
+      ],
+      "source_ids": [
+        "a321",
+        "a489"
+      ]
+    },
+    {
+      "organization_id": "organization:raj_marwar_pwd",
+      "task_id": "gap:jodhpur",
+      "name_zh": "马尔瓦尔公共工程司",
+      "name_original": "Public Works Department in Marwar",
+      "kind": "public_works_department",
+      "context_polity_id": "cshapes_gw_750",
+      "reported_offices": [
+        {
+          "name_original": "W. Home",
+          "title_original": "Superintending Engineer",
+          "period": "1899/1900",
+          "source_id": "a492"
+        }
+      ],
+      "source_ids": [
+        "a322",
+        "a492"
+      ]
+    },
+    {
+      "organization_id": "organization:raj_jodhpur_bikaner_railway",
+      "task_id": "gap:jodhpur",
+      "name_zh": "焦特布尔比卡内尔铁路",
+      "name_original": "Jodhpur-Bikaner Railway",
+      "kind": "railway_administration",
+      "context_polity_id": "cshapes_gw_750",
+      "other_task_ids": [
+        "gap:bikaner"
+      ],
+      "reported_offices": [
+        {
+          "name_original": "W. Home",
+          "title_original": "Manager",
+          "period": "1899/1900",
+          "source_id": "a492"
+        },
+        {
+          "name_original": "R. Todd",
+          "title_original": "Assistant Manager",
+          "period": "1899",
+          "source_id": "a492"
+        }
+      ],
+      "scope_zh": "霍姆于1899年3月22日起休假，9月25日复职，期间托德代理。铁路经理还主持比卡内尔至巴廷达延伸线的建设。",
+      "source_ids": [
+        "a321",
+        "a322",
+        "a492",
+        "a504"
+      ]
+    },
+    {
+      "organization_id": "organization:raj_bikaner_pwd",
+      "task_id": "gap:bikaner",
+      "name_zh": "比卡内尔公共工程司",
+      "name_original": "Bikaner State Public Works Department",
+      "kind": "public_works_department",
+      "context_polity_id": "cshapes_gw_750",
+      "reported_offices": [
+        {
+          "name_original": "R. W. Clarke",
+          "title_original": "In charge",
+          "period": "1899/1900",
+          "source_id": "a504"
+        }
+      ],
+      "scope_zh": "克拉克此前任瓦罗拉煤矿助理工程师，受聘后兼管帕拉纳煤矿。",
+      "source_ids": [
+        "a285",
+        "a286",
+        "a502",
+        "a504"
+      ]
+    },
+    {
+      "organization_id": "organization:raj_alwar_pwd",
+      "task_id": "gap:alwar",
+      "name_zh": "阿尔瓦尔公共工程司",
+      "name_original": "Alwar Public Works Department",
+      "kind": "public_works_department",
+      "context_polity_id": "cshapes_gw_750",
+      "reported_offices": [
+        {
+          "name_original": "R. G. Macdonald",
+          "title_original": "In charge",
+          "period": "1898/99",
+          "source_id": "a498"
+        },
+        {
+          "name_original": "A. G. Bremner",
+          "title_original": "Officiating",
+          "period": "1899",
+          "source_id": "a498"
+        }
+      ],
+      "scope_zh": "麦克唐纳于1899年4月8日休假，11月初复职，期间布雷姆纳代理。保留年报姓名首字母，未强配灌溉听证中的同姓工程师。",
+      "source_ids": [
+        "a497",
+        "a498"
+      ]
+    },
+    {
+      "organization_id": "organization:raj_kota_pwd",
+      "task_id": "gap:kota",
+      "name_zh": "科塔公共工程司",
+      "name_original": "Kota Public Works Department",
+      "kind": "public_works_department",
+      "seat_original": "Kota",
+      "context_polity_id": "cshapes_gw_750",
+      "reported_offices": [
+        {
+          "name_original": "R. H. Tickell",
+          "title_original": "Executive Engineer",
+          "period": "1899/1900",
+          "source_id": "a501"
+        }
+      ],
+      "scope_zh": "蒂克尔兼管贾拉瓦尔公共工程司，科塔司另负责当地救济铁路土方工程。",
+      "source_ids": [
+        "a500",
+        "a501",
+        "a505"
+      ]
+    },
+    {
+      "organization_id": "organization:raj_jhalawar_pwd",
+      "task_id": "gap:jhalawar",
+      "name_zh": "贾拉瓦尔公共工程司",
+      "name_original": "Jhalawar Public Works Department",
+      "kind": "public_works_department",
+      "context_polity_id": "cshapes_gw_750",
+      "reported_offices": [
+        {
+          "name_original": "R. H. Tickell",
+          "title_original": "Executive Engineer",
+          "period": "1899/1900",
+          "source_id": "a505"
+        }
+      ],
+      "source_ids": [
+        "a504",
+        "a505"
+      ]
+    },
+    {
+      "organization_id": "organization:raj_karauli_school",
+      "task_id": "gap:karauli",
+      "name_zh": "卡劳利大君学校",
+      "name_original": "Maharaja’s School",
+      "kind": "school",
+      "seat_original": "Karauli",
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "1898年12月总督代理人视察。",
+      "source_ids": [
+        "a232"
+      ]
+    },
+    {
+      "organization_id": "organization:raj_karauli_female",
+      "task_id": "gap:karauli",
+      "name_zh": "卡劳利妇女诊疗所",
+      "name_original": "Female Dispensary",
+      "kind": "dispensary",
+      "seat_original": "Karauli",
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "应拉贾普塔纳医务主管推荐，邦政府于1899年2月任用女医务助理。",
+      "source_ids": [
+        "a232",
+        "a233"
+      ]
+    },
+    {
+      "organization_id": "organization:raj_dholpur_city",
+      "task_id": "gap:dholpur",
+      "name_zh": "道尔普尔城市学校",
+      "name_original": "City School",
+      "kind": "school",
+      "seat_original": "Dholpur",
+      "context_polity_id": "cshapes_gw_750",
+      "source_ids": [
+        "a233",
+        "a395"
+      ]
+    }
+  ]
+}

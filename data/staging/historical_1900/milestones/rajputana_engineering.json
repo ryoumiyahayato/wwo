@@ -1,0 +1,105 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "a324": "https://archive.org/details/india.history.resource.109154/page/n324/mode/1up",
+    "a321": "https://archive.org/details/india.history.resource.109154/page/n321/mode/1up",
+    "a489": "https://archive.org/details/india.history.resource.109154/page/n489/mode/1up",
+    "a501": "https://archive.org/details/india.history.resource.109154/page/n501/mode/1up",
+    "a325": "https://archive.org/details/india.history.resource.109154/page/n325/mode/1up"
+  },
+  "reference_scope_zh": "拉贾普塔纳政务年报以各邦分报告自身的起讫日为准。a 为政务年报，i 为1901至1902年灌溉委员会证词，j 为建筑图集，g 为1900年印度人物辞典，ba 为比特森军史。report_period 标明跨年的资料范围，不能视为元旦前已实施。职责记载只按年报所见。",
+  "records": [
+    {
+      "record_id": "history:raj_ramgarh_foundation",
+      "name_zh": "拉姆格尔水利工程奠基",
+      "stage": "construction_start",
+      "task_id": "gap:jaipur",
+      "date": "1897-12",
+      "place_original": "Ramgarh",
+      "organization_ids": [
+        "organization:raj_jaipur_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "英印总督驻拉贾普塔纳代理人主持奠基。工程尚需修筑坝体与渠道。",
+      "source_ids": [
+        "a324"
+      ]
+    },
+    {
+      "record_id": "history:raj_rail_sanction",
+      "name_zh": "斋浦尔至萨瓦伊马多普尔铁路获准修建",
+      "stage": "authorization",
+      "task_id": "gap:jaipur",
+      "date": "1898-02-24",
+      "place_original": "Sanganer–Sawai Madhopur",
+      "organization_ids": [
+        "organization:raj_jaipur_darbar",
+        "organization:raj_jaipur_pwd"
+      ],
+      "person_ids": [
+        "person:historical_samuel_swinton_jacob"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "4月9日拨款，先开工首段，第二段待总工程师复职后展开。",
+      "source_ids": [
+        "a324"
+      ]
+    },
+    {
+      "record_id": "history:raj_udaipur_rail",
+      "name_zh": "德巴里至乌代布尔铁路通车",
+      "stage": "opening",
+      "task_id": "gap:udaipur",
+      "technology_id": "steam_railway",
+      "date": "1899-08-25",
+      "place_original": "Debari–Udaipur",
+      "organization_ids": [
+        "organization:raj_udaipur_chitor"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "extension_miles": 6.44,
+      "scope_zh": "上年预计七月开放。新年报列实际开放日和延长里程。",
+      "source_ids": [
+        "a321",
+        "a489"
+      ]
+    },
+    {
+      "record_id": "history:raj_kota_earth",
+      "name_zh": "科塔赈工铁路土方开工",
+      "stage": "construction_start",
+      "task_id": "gap:kota",
+      "date": "1900-01-01",
+      "place_original": "Kota",
+      "organization_ids": [
+        "organization:raj_kota_pwd"
+      ],
+      "context_polity_id": "cshapes_gw_750",
+      "scope_zh": "巴兰至阿杰梅尔、马尔瓦尔铁路中的科塔段开工。其后3月底完成的土方未列为首日成果。",
+      "source_ids": [
+        "a501"
+      ]
+    },
+    {
+      "record_id": "history:raj_guna_baran",
+      "name_zh": "古纳至巴兰宽轨铁路全面通车",
+      "stage": "opening",
+      "task_id": "gap:kota",
+      "technology_id": "steam_railway",
+      "date": "1899-05-15",
+      "place_original": "Guna–Baran",
+      "context_polity_id": "cshapes_gw_750",
+      "other_task_ids": [
+        "gap:gwalior",
+        "gap:tonk"
+      ],
+      "route_miles": 74.12,
+      "scope_zh": "由 Indian Midland Railway Company 经营，瓜廖尔、托恩克和科塔分担建设费。托恩克另从瓜廖尔借款。",
+      "source_ids": [
+        "a325",
+        "a501"
+      ]
+    }
+  ]
+}
