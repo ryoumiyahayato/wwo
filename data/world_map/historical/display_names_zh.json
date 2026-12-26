@@ -4056,23 +4056,31 @@
       },
       "person:historical_walter_hauser": {
         "name_zh": "瓦尔特·豪泽尔",
-        "title_zh": "联邦主席"
+        "title_zh": "联邦主席兼政治部长"
       },
       "person:historical_adolf_deucher": {
         "name_zh": "阿道夫·多伊歇尔",
-        "title_zh": "联邦委员（工商农业部）"
+        "title_zh": "联邦委员兼工商农业部长"
       },
       "person:historical_ernst_brenner": {
         "name_zh": "恩斯特·布伦纳",
-        "title_zh": "联邦委员（司法警察部）"
+        "title_zh": "联邦委员兼司法警察部长"
       },
       "person:historical_eduard_muller": {
         "name_zh": "爱德华·米勒",
-        "title_zh": "联邦委员（军事部）"
+        "title_zh": "联邦委员兼军事部长"
       },
       "person:historical_joseph_zemp": {
         "name_zh": "约瑟夫·曾普",
-        "title_zh": "联邦委员（邮政铁路部）"
+        "title_zh": "联邦委员兼邮政铁路部长"
+      },
+      "person:historical_robert_comtesse": {
+        "name_zh": "罗贝尔·孔泰斯",
+        "title_zh": "联邦委员兼财政关税部长"
+      },
+      "person:historical_marc_ruchet": {
+        "name_zh": "马克·吕谢",
+        "title_zh": "联邦委员兼内政部长"
       },
       "person:historical_tiresias_simon_sam": {
         "name_zh": "蒂雷西亚·西蒙·桑",

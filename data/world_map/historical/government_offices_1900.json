@@ -878,42 +878,56 @@
       "seat": "hub:swiss_confederation:bern",
       "residence_pool": "ch_canton_be",
       "district": "modern_admin1_fallback:CHE-3424:swiss_confederation",
-      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC ; https://en.wikipedia.org/wiki/Ernst_Brenner ; https://en.wikipedia.org/wiki/Eduard_M%C3%BCller_(Swiss_politician) ; https://en.wikipedia.org/wiki/Josef_Zemp",
+      "source": "https://hls-dhs-dss.ch/de/articles/003644/2024-11-11/ ; https://de.wikipedia.org/wiki/Walter_Hauser_(Politiker,_1837) ; https://hls-dhs-dss.ch/de/articles/004056/2005-01-07/ ; https://hls-dhs-dss.ch/de/articles/004434/2004-06-07/ ; https://hls-dhs-dss.ch/de/articles/004619/2009-11-19/ ; https://hls-dhs-dss.ch/de/articles/004218/2024-11-11/ ; https://hls-dhs-dss.ch/de/articles/004460/2020-08-25/ ; https://hls-dhs-dss.ch/fr/articles/004361/2012-05-25/ ; https://de.wikipedia.org/wiki/Liste_der_Mitglieder_des_Schweizerischen_Bundesrates ; https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC ; https://en.wikipedia.org/wiki/Ernst_Brenner ; https://en.wikipedia.org/wiki/Eduard_M%C3%BCller_(Swiss_politician) ; https://en.wikipedia.org/wiki/Josef_Zemp",
       "members": [
         {
           "person": "person:historical_walter_hauser",
           "name": "瓦尔特·豪泽尔",
           "birth_year": 1837,
           "sex": "male",
-          "title": "联邦主席"
+          "title": "联邦主席兼政治部长"
         },
         {
           "person": "person:historical_adolf_deucher",
           "name": "阿道夫·多伊歇尔",
           "birth_year": 1831,
           "sex": "male",
-          "title": "联邦委员（工商农业部）"
+          "title": "联邦委员兼工商农业部长"
         },
         {
           "person": "person:historical_ernst_brenner",
           "name": "恩斯特·布伦纳",
           "birth_year": 1856,
           "sex": "male",
-          "title": "联邦委员（司法警察部）"
+          "title": "联邦委员兼司法警察部长"
         },
         {
           "person": "person:historical_eduard_muller",
           "name": "爱德华·米勒",
           "birth_year": 1848,
           "sex": "male",
-          "title": "联邦委员（军事部）"
+          "title": "联邦委员兼军事部长"
         },
         {
           "person": "person:historical_joseph_zemp",
           "name": "约瑟夫·曾普",
           "birth_year": 1834,
           "sex": "male",
-          "title": "联邦委员（邮政铁路部）"
+          "title": "联邦委员兼邮政铁路部长"
+        },
+        {
+          "person": "person:historical_robert_comtesse",
+          "name": "罗贝尔·孔泰斯",
+          "birth_year": 1847,
+          "sex": "male",
+          "title": "联邦委员兼财政关税部长"
+        },
+        {
+          "person": "person:historical_marc_ruchet",
+          "name": "马克·吕谢",
+          "birth_year": 1853,
+          "sex": "male",
+          "title": "联邦委员兼内政部长"
         }
       ]
     },

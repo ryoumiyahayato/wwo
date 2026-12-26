@@ -1,0 +1,287 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "swiss_confederation",
+  "reference_scope_zh": "姓名与职名沿用政府名簿。elected 是当选联邦委员时间，from 是首次任职时间。所列部门为基准日分工。履历只及基准日，卒日和卒地仅供传记研究。家庭成员只记亲属关系，未另立人口。",
+  "sources": {
+    "council": "https://de.wikipedia.org/wiki/Liste_der_Mitglieder_des_Schweizerischen_Bundesrates",
+    "walter_hauser_hls": "https://hls-dhs-dss.ch/de/articles/003644/2024-11-11/",
+    "walter_hauser_de": "https://de.wikipedia.org/wiki/Walter_Hauser_(Politiker,_1837)",
+    "adolf_deucher_hls": "https://hls-dhs-dss.ch/de/articles/004056/2005-01-07/",
+    "adolf_deucher_de": "https://de.wikipedia.org/wiki/Adolf_Deucher",
+    "ernst_brenner_hls": "https://hls-dhs-dss.ch/de/articles/004434/2004-06-07/",
+    "ernst_brenner_de": "https://de.wikipedia.org/wiki/Ernst_Brenner",
+    "eduard_muller_hls": "https://hls-dhs-dss.ch/de/articles/004619/2009-11-19/",
+    "eduard_muller_de": "https://de.wikipedia.org/wiki/Eduard_Müller_(Politiker,_1848)",
+    "joseph_zemp_hls": "https://hls-dhs-dss.ch/de/articles/004218/2024-11-11/",
+    "joseph_zemp_de": "https://de.wikipedia.org/wiki/Josef_Zemp",
+    "robert_comtesse_hls": "https://hls-dhs-dss.ch/de/articles/004460/2020-08-25/",
+    "robert_comtesse_de": "https://de.wikipedia.org/wiki/Robert_Comtesse",
+    "marc_ruchet_hls": "https://hls-dhs-dss.ch/fr/articles/004361/2012-05-25/",
+    "marc_ruchet_de": "https://de.wikipedia.org/wiki/Marc_Ruchet"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_walter_hauser",
+      "name_zh": "瓦尔特·豪泽尔",
+      "name_original": "Walter Hauser",
+      "birth_date": "1837-05-01",
+      "birth_place": "Wädenswil",
+      "death_date": "1902-10-22",
+      "death_place": "Bern",
+      "national_context": "瑞士",
+      "family": {
+        "father": "Jakob Arnold Hauser",
+        "mother": "Emilie Theiler",
+        "marriage": {
+          "year": 1865,
+          "spouse": "Marie Sophie Wiedemann"
+        }
+      },
+      "education": "韦登斯维尔 Heer 学校、苏黎世中学，后在父亲的制革厂当学徒。",
+      "occupations_zh": [
+        "制革业主",
+        "政治家"
+      ],
+      "opening_office": {
+        "organization_id": "organization:gov_swiss_confederation",
+        "department_id": "organization:ch_political",
+        "title_zh": "联邦主席兼政治部长",
+        "elected": "1888-12-13"
+      },
+      "party_id": "organization:civic_ch_fdp",
+      "career_to_opening_zh": "曾主持家族制革厂，参与筹办铁路与煤气厂。1881至1888年任苏黎世州政府委员，先后主管财政与建设。1892年曾任联邦主席。1900年轮值主席兼管外交。",
+      "sources": [
+        "walter_hauser_hls",
+        "walter_hauser_de",
+        "council"
+      ]
+    },
+    {
+      "person_id": "person:historical_adolf_deucher",
+      "name_zh": "阿道夫·多伊歇尔",
+      "name_original": "Adolf Deucher",
+      "birth_date": "1831-02-15",
+      "birth_place": "Wipkingen",
+      "death_date": "1912-07-10",
+      "death_place": "Bern",
+      "national_context": "瑞士",
+      "family": {
+        "father": "Guntram Arbogast Deucher",
+        "mother": "Katharina Huber",
+        "marriage": {
+          "year": 1860,
+          "spouse": "Paulina Schnebli"
+        }
+      },
+      "education": "1847至1851年在海德堡、布拉格、维也纳和苏黎世学医，获苏黎世医学博士学位。",
+      "occupations_zh": [
+        "医生",
+        "政治家"
+      ],
+      "opening_office": {
+        "organization_id": "organization:gov_swiss_confederation",
+        "department_id": "organization:ch_trade_agriculture",
+        "title_zh": "联邦委员兼工商农业部长",
+        "elected": "1883"
+      },
+      "party_id": "organization:civic_ch_fdp",
+      "career_to_opening_zh": "先后在施特克博恩和弗劳恩费尔德行医。参与图尔高州修宪，1879年进入州政府。1886年和1897年任联邦主席。",
+      "sources": [
+        "adolf_deucher_hls",
+        "adolf_deucher_de",
+        "council"
+      ]
+    },
+    {
+      "person_id": "person:historical_ernst_brenner",
+      "name_zh": "恩斯特·布伦纳",
+      "name_original": "Ernst Brenner",
+      "birth_date": "1856-12-09",
+      "birth_place": "Basel",
+      "death_date": "1911-03-11",
+      "death_place": "Menton",
+      "national_context": "瑞士",
+      "family": {
+        "father": "Heinrich August Brenner",
+        "mother": "Sophie Faesch",
+        "marriage": {
+          "year": 1883,
+          "spouse": "Lina Sturzenegger"
+        }
+      },
+      "education": "在巴塞尔、慕尼黑和莱比锡学习法律，1879年获博士学位。",
+      "occupations_zh": [
+        "律师",
+        "政治家"
+      ],
+      "opening_office": {
+        "organization_id": "organization:gov_swiss_confederation",
+        "department_id": "organization:ch_justice_police",
+        "title_zh": "联邦委员兼司法警察部长",
+        "elected": "1897"
+      },
+      "party_id": "organization:civic_ch_fdp",
+      "previous_roles": [
+        {
+          "organization_id": "organization:civic_ch_fdp",
+          "title_zh": "主席",
+          "years": "1896/1897"
+        }
+      ],
+      "career_to_opening_zh": "1884至1897年任巴塞尔城市州政府委员，主管司法、教育等事务。1885年改组当地法院，1894年任国民院议长。",
+      "sources": [
+        "ernst_brenner_hls",
+        "ernst_brenner_de",
+        "council"
+      ]
+    },
+    {
+      "person_id": "person:historical_eduard_muller",
+      "name_zh": "爱德华·米勒",
+      "name_original": "Eduard Müller",
+      "birth_date": "1848-11-12",
+      "birth_place": "Dresden",
+      "death_date": "1919-11-09",
+      "death_place": "Bern",
+      "national_context": "瑞士",
+      "family": {
+        "father": "Eduard Müller",
+        "mother": "Eleonore Auguste Berthelen",
+        "marriage": {
+          "year": 1873,
+          "spouse": "Emma Vogt"
+        }
+      },
+      "education": "在日内瓦学习神学，后在伯尔尼、莱比锡、海德堡和巴黎学习法律。1872年取得律师资格。",
+      "occupations_zh": [
+        "律师",
+        "法官",
+        "政治家"
+      ],
+      "opening_office": {
+        "organization_id": "organization:gov_swiss_confederation",
+        "department_id": "organization:ch_military",
+        "title_zh": "联邦委员兼军事部长",
+        "elected": "1895"
+      },
+      "party_id": "organization:civic_ch_fdp",
+      "previous_roles": [
+        {
+          "organization_id": "organization:civic_ch_fdp",
+          "title_zh": "中央领导机构成员",
+          "years": "1894/1895"
+        }
+      ],
+      "career_to_opening_zh": "1874至1880年任伯尔尼区法院院长，1888至1895年任伯尔尼市长，1899年任联邦主席。",
+      "sources": [
+        "eduard_muller_hls",
+        "eduard_muller_de",
+        "council"
+      ]
+    },
+    {
+      "person_id": "person:historical_joseph_zemp",
+      "name_zh": "约瑟夫·曾普",
+      "name_original": "Josef Zemp",
+      "birth_date": "1834-09-02",
+      "birth_place": "Entlebuch",
+      "death_date": "1908-12-08",
+      "death_place": "Bern",
+      "national_context": "瑞士",
+      "family": {
+        "father": "Jost Zemp",
+        "mother": "Maria Josefa Meier",
+        "marriage": {
+          "year": 1860,
+          "spouse": "Philomena Widmer"
+        }
+      },
+      "education": "在海德堡与慕尼黑学习法律，1859年获海德堡法学博士学位。",
+      "occupations_zh": [
+        "律师",
+        "政治家"
+      ],
+      "opening_office": {
+        "organization_id": "organization:gov_swiss_confederation",
+        "department_id": "organization:ch_post_rail",
+        "title_zh": "联邦委员兼邮政铁路部长",
+        "elected": "1891-12-17",
+        "from": "1892-01-01"
+      },
+      "career_to_opening_zh": "曾任天主教保守派议会党团主席。1888年任国民院议长。进入联邦委员会后推动铁路回购，1898年方案获公民投票通过。",
+      "sources": [
+        "joseph_zemp_hls",
+        "joseph_zemp_de",
+        "council"
+      ]
+    },
+    {
+      "person_id": "person:historical_robert_comtesse",
+      "name_zh": "罗贝尔·孔泰斯",
+      "name_original": "Robert Comtesse",
+      "birth_date": "1847-08-14",
+      "birth_place": "Valangin",
+      "death_date": "1922-11-17",
+      "death_place": "La Tour-de-Peilz",
+      "national_context": "瑞士",
+      "family": {
+        "father": "Arnold Robert Comtesse",
+        "mother": "Marie-Eliza Cornu"
+      },
+      "education": "在纳沙泰尔、海德堡和巴黎学习法律。",
+      "occupations_zh": [
+        "律师",
+        "预审法官",
+        "政治家"
+      ],
+      "opening_office": {
+        "organization_id": "organization:gov_swiss_confederation",
+        "department_id": "organization:ch_finance_customs",
+        "title_zh": "联邦委员兼财政关税部长",
+        "elected": "1899-12-14",
+        "from": "1900-01-01"
+      },
+      "party_id": "organization:civic_ch_fdp",
+      "career_to_opening_zh": "曾任纳沙泰尔州政府委员，主管警务、内务、农业与工业，起草1888年市镇法。1883至1899年任国民院议员。",
+      "sources": [
+        "robert_comtesse_hls",
+        "robert_comtesse_de",
+        "council"
+      ]
+    },
+    {
+      "person_id": "person:historical_marc_ruchet",
+      "name_zh": "马克·吕谢",
+      "name_original": "Marc Ruchet",
+      "birth_date": "1853-09-14",
+      "birth_place": "Saint-Saphorin-sur-Morges",
+      "death_date": "1912-07-13",
+      "death_place": "Berne",
+      "national_context": "瑞士",
+      "family": {
+        "father": "Charles Ruchet",
+        "mother": "Lina Elise Bäurlin"
+      },
+      "education": "在洛桑和海德堡学习法律，1875年获洛桑法学文凭。",
+      "occupations_zh": [
+        "律师",
+        "政治家"
+      ],
+      "opening_office": {
+        "organization_id": "organization:gov_swiss_confederation",
+        "department_id": "organization:ch_interior",
+        "title_zh": "联邦委员兼内政部长",
+        "elected": "1899-12-14",
+        "from": "1900-01-01"
+      },
+      "party_id": "organization:civic_ch_fdp",
+      "career_to_opening_zh": "1878年取得律师资格后成为路易·吕雄内的合伙人。1894至1899年主管沃州教育和宗教事务，推动幼儿园免费及历史文物保护。",
+      "sources": [
+        "marc_ruchet_hls",
+        "marc_ruchet_de",
+        "council"
+      ]
+    }
+  ]
+}

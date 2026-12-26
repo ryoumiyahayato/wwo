@@ -2,7 +2,7 @@
   "schema_version": 1,
   "effective_date": "1900-01-29",
   "scope": "post_opening_civic_supplement",
-  "coverage_policy": "Only jurisdictions first valid on this date in political_units_1900. The date is the registry boundary, not the founding date of the organizations. Reference data only. The opening loader does not read this supplement. Member estimates and classifications follow the opening file's interpretation.",
+  "coverage_policy": "Only jurisdictions first valid on this date in political_units_1900. The date marks the jurisdiction registry boundary. The organizations have separate founding dates. The formal civic directory excludes this supplement from the January 1 opening. The technology catalogue reads its organization and polity identifiers. Member estimates and classifications follow the opening file's interpretation.",
   "organizations": [
     {
       "organization_kind": "Syndicate",

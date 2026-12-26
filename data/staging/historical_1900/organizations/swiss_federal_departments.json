@@ -1,0 +1,110 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "swiss_confederation",
+  "government_seat_id": "hub:swiss_confederation:bern",
+  "reference_scope_zh": "联邦委员会在1900年初的七个主管部门。伯尔尼指中央政府驻地。各部门的具体办公地址与预算尚待核实。",
+  "sources": {
+    "council": "https://de.wikipedia.org/wiki/Liste_der_Mitglieder_des_Schweizerischen_Bundesrates",
+    "walter_hauser_hls": "https://hls-dhs-dss.ch/de/articles/003644/2024-11-11/",
+    "walter_hauser_de": "https://de.wikipedia.org/wiki/Walter_Hauser_(Politiker,_1837)",
+    "adolf_deucher_hls": "https://hls-dhs-dss.ch/de/articles/004056/2005-01-07/",
+    "adolf_deucher_de": "https://de.wikipedia.org/wiki/Adolf_Deucher",
+    "ernst_brenner_hls": "https://hls-dhs-dss.ch/de/articles/004434/2004-06-07/",
+    "ernst_brenner_de": "https://de.wikipedia.org/wiki/Ernst_Brenner",
+    "eduard_muller_hls": "https://hls-dhs-dss.ch/de/articles/004619/2009-11-19/",
+    "eduard_muller_de": "https://de.wikipedia.org/wiki/Eduard_Müller_(Politiker,_1848)",
+    "joseph_zemp_hls": "https://hls-dhs-dss.ch/de/articles/004218/2024-11-11/",
+    "joseph_zemp_de": "https://de.wikipedia.org/wiki/Josef_Zemp",
+    "robert_comtesse_hls": "https://hls-dhs-dss.ch/de/articles/004460/2020-08-25/",
+    "robert_comtesse_de": "https://de.wikipedia.org/wiki/Robert_Comtesse",
+    "marc_ruchet_hls": "https://hls-dhs-dss.ch/fr/articles/004361/2012-05-25/",
+    "marc_ruchet_de": "https://de.wikipedia.org/wiki/Marc_Ruchet"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:ch_political",
+      "name_zh": "政治部",
+      "name_original": "Politisches Departement",
+      "parent_id": "organization:gov_swiss_confederation",
+      "head_person_id": "person:historical_walter_hauser",
+      "source_ids": [
+        "walter_hauser_hls",
+        "walter_hauser_de",
+        "council"
+      ]
+    },
+    {
+      "organization_id": "organization:ch_trade_agriculture",
+      "name_zh": "商业工业农业部",
+      "name_original": "Handels-, Industrie- und Landwirtschaftsdepartement",
+      "parent_id": "organization:gov_swiss_confederation",
+      "head_person_id": "person:historical_adolf_deucher",
+      "source_ids": [
+        "adolf_deucher_hls",
+        "adolf_deucher_de",
+        "council"
+      ]
+    },
+    {
+      "organization_id": "organization:ch_justice_police",
+      "name_zh": "司法警察部",
+      "name_original": "Justiz- und Polizeidepartement",
+      "parent_id": "organization:gov_swiss_confederation",
+      "head_person_id": "person:historical_ernst_brenner",
+      "source_ids": [
+        "ernst_brenner_hls",
+        "ernst_brenner_de",
+        "council"
+      ]
+    },
+    {
+      "organization_id": "organization:ch_military",
+      "name_zh": "军事部",
+      "name_original": "Militärdepartement",
+      "parent_id": "organization:gov_swiss_confederation",
+      "head_person_id": "person:historical_eduard_muller",
+      "source_ids": [
+        "eduard_muller_hls",
+        "eduard_muller_de",
+        "council"
+      ]
+    },
+    {
+      "organization_id": "organization:ch_post_rail",
+      "name_zh": "邮政铁路部",
+      "name_original": "Post- und Eisenbahndepartement",
+      "parent_id": "organization:gov_swiss_confederation",
+      "head_person_id": "person:historical_joseph_zemp",
+      "source_ids": [
+        "joseph_zemp_hls",
+        "joseph_zemp_de",
+        "council"
+      ]
+    },
+    {
+      "organization_id": "organization:ch_finance_customs",
+      "name_zh": "财政关税部",
+      "name_original": "Finanz- und Zolldepartement",
+      "parent_id": "organization:gov_swiss_confederation",
+      "head_person_id": "person:historical_robert_comtesse",
+      "source_ids": [
+        "robert_comtesse_hls",
+        "robert_comtesse_de",
+        "council"
+      ]
+    },
+    {
+      "organization_id": "organization:ch_interior",
+      "name_zh": "内政部",
+      "name_original": "Département de l’intérieur",
+      "parent_id": "organization:gov_swiss_confederation",
+      "head_person_id": "person:historical_marc_ruchet",
+      "source_ids": [
+        "marc_ruchet_hls",
+        "marc_ruchet_de",
+        "council"
+      ]
+    }
+  ]
+}
