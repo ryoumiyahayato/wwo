@@ -1,0 +1,68 @@
+commodity_id	category	unit_name_zh	unit_mass_kg	base_price_centimes	base_daily_units_per_million	income_elasticity_bp	target_stock_days	trade_class	demand_tier
+wheat	agricultural_food	吨	1000	120	0	100	30	global_bulk	survival
+rye	agricultural_food	吨	1000	105	0	80	25	regional_mass	survival
+maize	agricultural_food	吨	1000	95	0	100	25	global_bulk	survival
+rice	agricultural_food	吨	1000	135	0	120	30	global_bulk	survival
+potatoes	agricultural_food	吨	1000	60	210	200	8	regional_mass	survival
+pulses	agricultural_food	吨	1000	145	22	250	20	international_specialty	survival
+flour	processed_food	吨	1000	185	72	120	15	regional_mass	survival
+bread	processed_food	吨	1000	265	205	80	3	local_perishable	survival
+meat	processed_food	吨	1000	520	72	550	4	local_perishable	ordinary
+fish	processed_food	吨	1000	410	24	450	5	regional_mass	ordinary
+milk	processed_food	吨	1000	110	320	350	2	local_perishable	ordinary
+butter	processed_food	吨	1000	640	16	650	18	international_specialty	ordinary
+preserved_food	processed_food	吨	1000	610	10	600	45	international_specialty	ordinary
+sugar	agricultural_food	吨	1000	300	34	650	40	global_bulk	ordinary
+salt	agricultural_food	吨	1000	55	9	50	60	regional_mass	survival
+coffee	colonial_consumable	吨	1000	920	2	1150	90	international_specialty	ordinary
+tea	colonial_consumable	吨	1000	1100	1	1050	120	international_specialty	ordinary
+cocoa	colonial_consumable	吨	1000	980	0.5	1300	90	international_specialty	affluent
+tobacco	colonial_consumable	吨	1000	760	2	900	90	international_specialty	affluent
+oilseeds	agricultural_raw	吨	1000	180	0	200	40	global_bulk	
+vegetable_oil	processed_food	吨	1000	530	9	650	35	international_specialty	survival
+livestock	agricultural_raw	百头	50000	850	0	300	10	regional_mass	
+raw_cotton	industrial_raw	吨	1000	390	0	250	70	global_bulk	
+wool	industrial_raw	吨	1000	720	0	350	70	global_bulk	
+raw_silk	industrial_raw	吨	1000	2600	0	800	100	international_specialty	
+jute	industrial_raw	吨	1000	260	0	180	80	global_bulk	
+hides	industrial_raw	吨	1000	440	0	300	45	global_bulk	
+natural_rubber	industrial_raw	吨	1000	1550	0	1000	120	international_specialty	
+coal	energy_raw	吨	1000	85	4	100	45	global_bulk	survival
+coke	industrial_intermediate	吨	1000	145	0	80	35	regional_mass	
+iron_ore	mineral_raw	吨	1000	70	0	80	60	global_bulk	
+pig_iron	industrial_intermediate	吨	1000	260	0	100	45	regional_mass	
+steel	industrial_intermediate	吨	1000	570	0	250	50	global_bulk	
+copper_ore	mineral_raw	吨	1000	180	0	100	70	global_bulk	
+copper	industrial_intermediate	吨	1000	980	0	500	90	global_bulk	affluent
+crude_petroleum	energy_raw	吨	1000	130	0	300	75	global_bulk	
+kerosene	mass_manufacture	吨	1000	310	5	450	40	international_specialty	ordinary
+timber	industrial_raw	吨	1000	95	0	100	45	global_bulk	survival
+lumber	industrial_intermediate	吨	1000	180	0	180	40	global_bulk	
+phosphate_guano	mineral_raw	吨	1000	210	0	200	90	global_bulk	
+nitrates	mineral_raw	吨	1000	360	0	500	120	global_bulk	
+sulfur	mineral_raw	吨	1000	250	0	300	100	international_specialty	
+limestone	mineral_raw	吨	1000	38	0	50	40	regional_mass	
+industrial_chemicals	industrial_intermediate	吨	1000	680	0	650	80	international_specialty	
+paper_pulp	industrial_intermediate	吨	1000	350	0	220	55	global_bulk	
+electricity_service	local_service	兆瓦时	0	75	2	700	0	local_service	affluent
+freight_service	local_service	百吨公里	0	90	6	500	0	local_service	
+cotton_cloth	mass_manufacture	吨	1000	760	0	500	80	global_bulk	ordinary
+wool_cloth	mass_manufacture	吨	1000	1180	0	700	90	international_specialty	ordinary
+clothing	mass_manufacture	千件	700	850	2.1	850	50	regional_mass	survival
+leather_goods	mass_manufacture	千件	900	980	0.8	900	70	regional_mass	ordinary
+soap	household_consumable	吨	1000	700	3.2	800	60	regional_mass	ordinary
+candles_matches	household_consumable	吨	1000	470	1.0	650	70	international_specialty	ordinary
+paper	mass_manufacture	吨	1000	620	1.4	900	80	international_specialty	ordinary
+glass	mass_manufacture	吨	1000	540	0.7	900	80	regional_mass	affluent
+cement	mass_manufacture	吨	1000	125	0	500	45	regional_mass	
+machinery	capital_good	标准机组	3500	3550	0	1400	150	international_specialty	
+railway_equipment	capital_good	标准车组	18000	14500	0	1500	180	international_specialty	
+small_arms	military_good	千支	4000	5800	0	1200	240	international_specialty	
+ammunition	military_good	百万发	22000	7600	0	1000	180	international_specialty	
+fine_clothing	luxury	百套	180	1800	0.07	1800	180	luxury	affluent
+silk_goods	luxury	百匹	120	2200	0.05	1700	240	luxury	affluent
+perfume_cosmetics	luxury	百箱	80	2500	0.03	2100	240	luxury	affluent
+jewelry_watches	luxury	百件	40	6800	0.015	2300	300	luxury	affluent
+porcelain_fine_glass	luxury	百箱	220	1700	0.025	1600	240	luxury	affluent
+fine_wine_spirits	luxury	吨	1000	1500	0.08	1700	180	luxury	affluent
+cigars	luxury	百万支	4500	4110	0.025	1800	180	luxury	affluent

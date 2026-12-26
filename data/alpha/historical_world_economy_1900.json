@@ -2,7 +2,7 @@
   "config_version": 1,
   "schema_id": "historical_world_economy_1900_estimates_v1",
   "calibration_date": "1900-01-01",
-  "scope": "50 gameplay entities plus global residual aggregates",
+  "scope": "The original estimates and coverage_summary cover 50 entities plus 8 residual aggregates. The linked compact table now contains 151 economic units with separate population allocations. The original residual populations overlap those units and must not be added to them.",
   "policy": {
     "estimated_values_allowed": true,
     "minimum_formal_confidence_bp": 4500,

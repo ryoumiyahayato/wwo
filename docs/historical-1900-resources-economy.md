@@ -171,3 +171,29 @@
 - [企业](../data/staging/historical_1900/industry/hong_kong_companies.tsv) 分出总经理行及代理，[厂址](../data/staging/historical_1900/industry/hong_kong_facilities.tsv) 保留原地名。无公司名的活动不另造业主。青洲英坭在澳门列有厂址，政府汇编又记鹤园 1899 年开产，未由前者推断两厂同时满负荷生产。[工厂史](../data/staging/historical_1900/industry/hong_kong_works_history.tsv) 将扫杆埔纱厂 1899 年 6 月 1 日开工、当月 1.2 万在转纱锭与名义 5 万锭分列。九龙起重机的 70 吨只指起重能力。
 - [船坞和滑道](../data/staging/historical_1900/transport/hong_kong_docks.tsv) 长、入口宽、槛上或龙骨墩上水深均按英尺，保留潮位和长度基准。[出入港](../data/staging/historical_1900/transport/hong_kong_shipping.tsv) 为 1898 年载货、压载分项，原列吨数属船舶吨位，不能读成货重。《行名录》第 309 页的载货与压载出入吨位合计 16,879,487，和《Colonial Office List》第 181 页 17,265,780 不合，保留来源差异，不混合计算。前者分项与同页旗籍表的统计边界也待核。[通信及航线](../data/staging/historical_1900/transport/hong_kong_services.tsv) 用 `maritime_corridors_1900.json` 中已有的港口键定位。1901 版德国北德意志劳合和奥地利劳合合述月班，保留 1900 版不来梅邮运两周一班的分航线口径。西江轮船的 tri weekly 按一周三班解读，英格兰来信约 31 天指全程。山顶缆车不计入干线铁路。
 - [汇兑、货币和财政](../data/staging/historical_1900/economy/hong_kong_money.tsv) 把英镑旧制每元 1 先令 11 又 7/16 便士等按每先令 12 便士转写。英国输入辅币的累计面值、留存率估计与六大银行发行的流通券是不同口径。原报列香港的国际铸币量不表示造币厂仍在本地营业。自由港每年约五千万英镑的贸易额属估计，不能作为海关实录或政府收入。
+
+## 共同的开局经济参数
+
+[市场参数分区表](../data/staging/historical_1900/economy/market_assumptions_by_unit.tsv) 将 [151 个经济单元](../data/alpha/historical_world_economy_1900/countries_compact.json) 按 `entity_id` 对应到 [国内交通](../data/alpha/historical_transport_network_1900/transport_compact.json)、[信用附表](../data/formal/build494/credit.json) 及下文美国财政部的同名货币统计行。[同值分组](../data/staging/historical_1900/economy/market_shared_inputs.tsv) 按所列字段逐列组合，保留至少两行同值的 26 组，三种分组可交叉。按经济单元定位，不代表政府或货币区与之同境。
+
+- [原始经济目录](../data/alpha/historical_world_economy_1900.json) 的范围和汇总仍描述最初 50 个经济体与 8 项余量。现在链接的是扩展过的 151 行表，不能叠加原来另计的荷属东印度、英属非洲和马来亚等人口。Rust 读表入口为 `formal_bootstrap/opening.rs:1290–1335`，没有按原目录的 4,500 基点门槛或 `formal_simulation_allowed` 筛除市场。
+- 96 行共用每人 600（2011 年国际元口径）、农业指数 10、工业 1、总体置信度 1,000 基点，并带城镇占比 1,000 基点及 `rural_subsistence` 模板。共同低置信度设定来自压缩表 `common_methods.wave1_a_additions`。埃塞俄比亚、尼泊尔与利比里亚也记 600，但组合和来源组不同。原分档由 `tools/build_1900_world_economy_estimates.py` 的 `budget_id` 按收入划分，不能据此断言用同一模板的 104 个市场居民消费结构相同。
+- 原生成资料 `RESOURCE` 无专项记录时取煤 25、铁矿 30、铜矿 20、石油 5、木材 30，当前有 39 行取此组合。另有 28 行五值全零。两组都不能当成矿山调查。新市场零值反映缺校准，地区物理量和开采资格另有出处。原表的钢产量、折煤能耗由 `formal_population/workforce.rs:98–123` 作 1900 年参考值，开局存货取独立的分类指数。锻钢、钢材、钢轨重量、原煤产出和折煤能耗各自独立。
+- 96 行原表的内河公里、港口和商船指数均为零。实际国内交通表中其中 76 行港口指数非零，7 行内河公里非零；`transport/historical.rs` 将港口指数用于接驳和容量分配。港口数量、船舶吨位或水运货重没有与该指数同义的原始计量单位，暂保留两套值。可直接按史实改的是同辖境、同截点、同统计范围的营业铁路长度，见前述铁路分表。
+
+[商品与住户单位](../data/staging/historical_1900/economy/catalogue_and_household_units.tsv) 交叉列出 [67 个商品或服务](../data/alpha/commodity_market_1900.json) 与 [住户需求](../data/alpha/household_demand_1900.json)。单位、重量、每百万人每日量、基础生丁价、收入弹性基点及目标天数由各地共享。40 种列入住户分档（13 生存、15 普通、12 富裕）。其余空栏表示住户表没有这个键。五类住户共同使用 `formal_household/demand.rs` 的七天储蓄摊用期。阶层偏好、保留天数、阈值见原表，均为游戏假定。目录基础价相同的组合有七组，例如玉米和木材同为 95，不能据此合并单位或套用一地零售价。
+
+`formal_macro.rs:438–468` 先用基础价与需求、产能指数给出开局量。随后 `formal_bootstrap/opening.rs:652–669` 与 `formal_macro/local.rs:981–1045` 按地区篮子、作坊投入产出和企业订购等处理部分存量和报价，重汇地方仓库。因而共同输入不能说明实际开局市场完全同价、同库存。旧 `build494/wages.json` 经 `formal_bootstrap/bulk_trade/startup_494.rs` 作首批原料询价和七日支付能力参考，不能将该列解释为个人日工资或普查年薪。
+
+## 货币统计与政府账户
+
+美国财政部 [《Annual Report of the Secretary of the Treasury》1900 财年卷](https://fraser.stlouisfed.org/title/annual-report-secretary-treasury-state-finances-194/annual-report-secretary-treasury-state-finances-fiscal-year-ended-june-30-1900-5546) 的造币局报告第 283–287 页另列两组原始估计。两表数值按原报美元，点线留空，`source_row` 为第 284–285 页横跨两页的行号。各表的来源脚注分别编号。
+
+- [1900 年元旦货币存量](../data/staging/historical_1900/economy/treasury_money_stock_1900.tsv) 按 36 组统计区分别记原报本位与货币单位、银金重量比、估计人口、金、无限法偿银、有限法偿银、银总额和无金属覆盖纸币。银总额和两分项择一使用。本位沿用美国造币局分类，未推定实际兑付能力。金本位分类下仍有银币存量，未列某项也不证明当地没有流通。美国金项包括夏威夷 400 万美元。芬兰、挪威和瑞典单列。南非共和国独立列项，不由表中缩进推断元旦英国管辖。
+- 货币表 `a` 为经美国代表取得的报告，`b` 为造币局估计，`c` 取 1900-01-06 伦敦《Statist》，`d` 取 C. Cramer Frey，`g` 取 1900-01-05《L’Économiste Européen》，`h` 取 1900 年 2 月巴黎《Bulletin de Statistique》，`i` 取纽约《Bankers’ Magazine》1900 年 6 月第 823 页及日本银行 1899 年报，`j` 取英印 1900 年财政商业统计第 194 页。同一格两来源并列时记 `ab`。第 27 行 `e` 指南美金本位归类排除玻利维亚、哥伦比亚和厄瓜多尔，不能据此确定每国金额。第 36 行 `f` 合列亚丁、丕林、锡兰、香港、纳闽及海峡殖民地，不能拿 2.42 亿美元银额代替新加坡的库存。南美、中美、澳大拉西亚及此合计行不作单国匹配。
+- [第 286–287 页](https://fraser.stlouisfed.org/docs/publications/treasar/AR_TREASURY_1900.pdf#page=435) 记西班牙以官方银额替代往年非官方估计。英印金项只指新币法下收存的金，1899 年 9 月 15 日法令按 15 卢比兑 1 金镑，银项更换折价使估算美元值下降，不能全作流出。
+- [欧洲发行行及国库](../data/staging/historical_1900/economy/treasury_european_banks_1899.tsv) 按另表 23 组单位列金铸币及金块，附 1892、1898 年末值。脚注 `a` 仅英格兰银行发行部。`b` 苏格兰、爱尔兰还含辅银，来源同 `f` 的 1900-01-05 及 02-16《L’Économiste Européen》。`c`、`g`、`h` 分别为 12 月 23、22、15 日。`d` 为法国财政部 1900-02-01《Bulletin de Statistique》，`e` 为 1900-01-06《Economist》与《Statist》。意大利三行合计，俄国含国库，德国战争基金另列。希腊行名照录，未将其指向后来成立的同名央行。机构子集与上表国别金项不可相加。
+
+[货币开局](1900-opening-money-and-bakehouses.md) 引用全球总数。当前 `formal_macro/opening_money.rs` 把金属五分之一留作备付，按市场人口及收入权重分配；没有按上述 36 组估算逐国派款。45 个信用发行方的 `formal_currency/banknotes/sovereign.rs:31–52` 仅从 `build494/credit.json` 取 `issuer`、`regime` 和 `rediscount_window`。其中 10 行明示再贴现，另 35 行缺省。K、G、Q、P、L、M 分组及 `gold`、`silver`、`circulating`、`expected` 均不能由上述持有量直接更新。
+
+`formal_finance.rs:70–82,703–709` 未单设政策时取国内 10 基点、进口 500 基点，危机免税、条约及双边规则另见 `formal_trade/bilateral_rules.rs`。不能把财政收入除进口额当成这些税率。旧说明的国库 28 天与当前 `formal_bootstrap/opening.rs:802–856` 有差异。后者在辖区分配前先比较 90 天周转额按国内率计算的目标与当地流通额二十分之一，再考虑政府的 90 天指定开支。只是资金目标，不能据此复原各国年度财政收支、法定税率或即期国库余额。以上共同参数及储备机制均未改动。

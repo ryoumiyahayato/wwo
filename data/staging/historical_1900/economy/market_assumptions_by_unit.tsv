@@ -1,0 +1,152 @@
+task_id	compact_rank	compact_formal_simulation_allowed	gdp_pc_value	gdp_confidence_bp	urban_value_bp	agriculture_capacity_index	industrial_capacity_index	overall_confidence_bp	coal_index	iron_ore_index	copper_index	petroleum_index	timber_index	household_budget_template_id	country_waterway_km	country_port_capacity_index	country_merchant_shipping_index	network_waterway_km	network_port_capacity_index	network_merchant_shipping_index	credit_regime	rediscount_window	treasury_money_stock_rows
+united_states_1900	1	true	5000	6500	4000	43	85	6250	89	100	56	93	73	affluent_industrial	41000	100	92	41000	100	92	G	not_supplied	1
+british_isles_1900	2	true	4600	6500	6200	39	71	6250	100	67	19	7	33	affluent_industrial	5800	100	100	5800	100	100	K	explicit_true	7
+german_empire	3	true	3300	6500	4300	40	59	6250	89	96	28	4	37	lower_middle	7500	88	78	7500	88	78	K	explicit_true	16
+russian_empire	4	true	1200	4500	1300	49	20	5750	54	75	22	100	90	low_income_mixed	65000	63	52	65000	63	52	G	explicit_true	25
+qing_empire	5	true	700	4500	650	79	8	5125	46	46	31	7	53	rural_subsistence	110000	72	38	110000	72	38	L	not_supplied	33
+country_fra	6	true	3400	6500	4100	39	45	6250	46	71	16	4	33	lower_middle	8500	85	70	8500	85	70	K	explicit_true	15
+austria_hungary	7	true	2400	6500	2400	39	31	6250	54	67	16	7	47	lower_middle	9000	56	35	9000	56	35	Q	explicit_true	2
+empire_of_japan	8	true	1200	6500	1400	39	15	6250	36	25	22	4	53	low_income_mixed	26000	75	48	26000	75	48	G	explicit_true	20
+kingdom_of_italy	9	true	1800	6500	2600	38	23	6250	25	30	20	5	30	urban_working	4200	72	45	4200	72	45	P	not_supplied	19
+ottoman_empire	10	true	900	4500	1700	37	12	5125	25	30	20	5	30	low_income_mixed	12000	64	30	12000	64	30	L	not_supplied	31
+kingdom_of_spain	11	true	1800	6500	3200	36	25	6250	25	30	20	5	30	urban_working	5200	68	42	5200	68	42	P	not_supplied	28
+dominion_of_canada	12	true	4000	6500	3700	35	45	6250	25	30	20	5	30	industrial_middle	35000	72	48	35000	72	48			5
+cshapes_gw_750	13	true	850	4500	1000	67	10	5750	25	30	20	5	30	low_income_mixed	62000	78	40	62000	78	40			8
+brazil_1900	14	true	1100	6500	1700	36	14	6250	25	30	20	5	30	low_income_mixed	42000	68	38	42000	68	38	P	not_supplied	
+mexican_republic	15	true	1400	6500	2000	36	18	6250	25	42	47	21	30	urban_working	9800	58	25	9800	58	25	L	not_supplied	34
+kingdom_of_netherlands	16	true	3800	6500	4900	35	47	6250	25	30	20	5	30	industrial_middle	6100	96	92	6100	96	92	G	explicit_true	21
+kingdom_of_belgium	17	true	3600	6500	5600	35	49	6250	71	38	13	1	10	industrial_middle	1500	90	65	1500	90	65	G	explicit_true	3
+sweden_norway_union	18	true	2800	6500	2500	35	32	6250	11	100	44	4	97	lower_middle	17000	72	65	17000	72	65	L	not_supplied	22|29
+kingdom_of_portugal	19	true	1400	6500	2200	35	18	6250	25	30	20	5	30	urban_working	1200	58	40	1200	58	40	P	not_supplied	23
+cshapes_gw_901	20	true	4500	6500	5200	34	54	6250	25	30	20	5	30	affluent_industrial	2343	27	20	2343	27	20			
+kingdom_of_romania	21	true	1200	6500	1600	35	15	6250	25	30	20	5	30	low_income_mixed	2800	42	18	2800	42	18	G	explicit_true	24
+kingdom_of_greece	22	true	1600	6500	2600	34	21	5625	25	30	20	5	30	urban_working	900	55	55	900	55	55	P	not_supplied	17
+kingdom_of_serbia	23	true	1100	6500	1200	34	13	5625	25	30	20	5	30	low_income_mixed	1600	18	5	1600	18	5	L	not_supplied	26
+principality_of_bulgaria	24	true	1100	6500	1500	34	14	5625	25	30	20	5	30	low_income_mixed	2200	38	15	2200	38	15	L	not_supplied	10
+kingdom_of_denmark	25	true	3200	6500	3800	34	38	6250	25	30	20	5	30	lower_middle	900	70	68	900	70	68	G	explicit_true	12
+swiss_confederation	26	true	4000	6500	3900	34	46	6250	25	30	20	5	30	industrial_middle	1200	15	15	1200	15	15	L	not_supplied	30
+persia_qajar	27	true	800	4500	900	35	9	5125	25	30	20	5	30	rural_subsistence	6800	38	12	6800	38	12	L	not_supplied	
+korean_empire	28	true	850	4500	700	36	9	5125	25	30	20	5	30	low_income_mixed	7200	38	12	7200	38	12	L	not_supplied	
+kingdom_of_siam	29	true	900	4500	900	35	10	5125	25	30	20	5	30	low_income_mixed	12000	42	18	12000	42	18	L	not_supplied	35
+argentina_1900	30	true	3800	6500	4500	35	46	6250	25	30	20	5	30	industrial_middle	11000	75	58	11000	75	58	Q	not_supplied	
+chile_1900	31	true	2400	6500	3300	34	30	6250	7	21	88	4	17	lower_middle	1800	68	45	1800	68	45	P	not_supplied	
+south_african_republic	32	true	3000	4500	1800	34	32	5125	46	42	100	4	17	lower_middle	400	18	6	400	18	6	L	not_supplied	9
+orange_free_state	33	true	1800	4500	900	34	18	4500	25	30	20	5	30	urban_working	250	8	2	250	8	2	L	not_supplied	
+ethiopian_empire	34	true	600	4500	400	35	6	5125	25	30	20	5	30	rural_subsistence	7200	12	3	7200	12	3	M	not_supplied	
+moroccan_sultanate	35	true	750	4500	1000	35	9	5125	25	30	20	5	30	rural_subsistence	1200	48	25	1200	48	25	M	not_supplied	
+khedivate_of_egypt	36	true	1100	4500	1900	35	15	5750	25	30	20	5	30	low_income_mixed	3500	82	50	3500	82	50			13
+congo_free_state	37	true	500	4500	300	36	5	4500	4	17	44	1	73	rural_subsistence	13000	32	12	13000	32	12	L	not_supplied	
+republic_of_colombia_1900	38	true	1200	4500	1300	34	14	5125	25	30	20	5	30	low_income_mixed	9800	46	20	9800	46	20	P	not_supplied	
+venezuela_1900	39	true	1200	4500	1200	34	14	5125	25	30	20	5	30	low_income_mixed	7200	45	18	7200	45	18	L	not_supplied	
+peru_1900	40	true	1300	4500	1600	34	16	5125	11	29	53	7	17	low_income_mixed	4300	48	22	4300	48	22	L	not_supplied	
+bolivia_1900	41	true	1100	4500	1000	34	12	5125	7	21	75	4	13	low_income_mixed	3600	8	3	3600	8	3	L	not_supplied	
+emirate_of_afghanistan	42	true	650	4500	500	35	7	5125	25	30	20	5	30	rural_subsistence	3000	5	1	3000	5	1	M	not_supplied	
+kingdom_of_nepal	43	true	600	4500	300	35	6	5125	25	30	20	5	30	rural_subsistence	5000	4	1	5000	4	1	M	not_supplied	
+sultanate_of_zanzibar	44	true	900	4500	1800	34	13	4500	25	30	20	5	30	low_income_mixed	50	48	45	50	48	45			
+republic_of_liberia	45	true	600	4500	500	34	7	5125	25	30	20	5	30	rural_subsistence	2500	20	8	2500	20	8	L	not_supplied	
+paraguay_1900	46	true	900	4500	1000	34	11	5125	25	30	20	5	30	low_income_mixed	3200	8	2	3200	8	2	L	not_supplied	
+uruguay_1900	47	true	3000	4500	4500	34	38	5125	25	30	20	5	30	lower_middle	800	62	48	800	62	48	G	not_supplied	
+cshapes_gw_920	48	true	4500	4500	4500	34	52	5750	25	30	20	5	30	affluent_industrial	1200	65	50	1200	65	50			
+cuba_occupation_1900	49	true	1800	4500	2800	34	23	5750	25	30	20	5	30	urban_working	400	64	35	400	64	35			11
+grand_duchy_of_luxembourg	50	true	3500	4500	3600	34	41	5125	25	30	20	5	30	lower_middle	120	5	2	120	5	2	L	not_supplied	
+haiti_1900	51	false	600	1000	1000	10	1	1000	0	0	0	0	18	rural_subsistence	0	0	0	0	10	3	L	not_supplied	18
+dominican_republic_1900	52	false	600	1000	1000	10	1	1000	0	0	0	0	21	rural_subsistence	0	0	0	0	12	4			
+guatemala_1900	53	false	600	1000	1000	10	1	1000	0	0	0	0	23	rural_subsistence	0	0	0	0	9	3	L	not_supplied	
+honduras_1900	54	false	600	1000	1000	10	1	1000	0	0	0	0	24	rural_subsistence	0	0	0	0	8	2			
+el_salvador_1900	55	false	600	1000	1000	10	1	1000	0	0	0	0	23	rural_subsistence	0	0	0	0	18	6			
+nicaragua_1900	56	false	600	1000	1000	10	1	1000	0	0	0	0	23	rural_subsistence	0	0	0	0	12	4			
+costa_rica_1900	57	false	600	1000	1000	10	1	1000	0	0	0	0	24	rural_subsistence	0	0	0	0	14	4			
+ecuador_1900	58	false	600	1000	1000	10	1	1000	0	0	0	0	23	rural_subsistence	0	0	0	0	18	6			
+principality_of_montenegro	59	false	600	1000	1000	10	1	1000	0	0	0	0	20	rural_subsistence	0	0	0	0	9	3			
+sultanate_of_muscat_oman	60	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	18	6			
+kingdom_of_bhutan	61	false	600	1000	1000	10	1	1000	0	0	0	0	24	rural_subsistence	0	0	0	0	0	0			
+cshapes_gw_3	62	false	600	1000	1000	10	1	1000	0	0	0	0	20	rural_subsistence	0	0	0	0	16	5			
+cshapes_gw_4	63	false	600	1000	1000	10	1	1000	0	0	0	0	21	rural_subsistence	0	0	0	0	32	10			
+cshapes_gw_6	64	false	600	1000	1000	10	1	1000	0	0	0	0	21	rural_subsistence	0	0	0	0	20	6			
+colony_of_newfoundland	65	false	600	1000	1000	10	1	1000	0	10	0	0	24	rural_subsistence	0	0	0	0	17	5			
+cshapes_gw_31	66	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	16	5			
+cshapes_gw_51	67	false	600	1000	1000	10	1	1000	0	0	0	0	21	rural_subsistence	0	0	0	0	25	8			
+cshapes_gw_52	68	false	600	1000	1000	10	1	1000	0	0	0	0	20	rural_subsistence	0	0	0	0	23	7			
+cshapes_gw_53	69	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	15	5			
+cshapes_gw_65	70	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	12	4			
+cshapes_gw_66	71	false	600	1000	1000	10	1	1000	0	0	0	0	6	rural_subsistence	0	0	0	0	14	4			
+cshapes_gw_80	72	false	600	1000	1000	10	1	1000	0	0	0	0	22	rural_subsistence	0	0	0	0	14	4			
+cshapes_gw_110	73	false	600	1000	1000	10	1	1000	0	0	0	0	24	rural_subsistence	0	0	0	0	15	5			
+cshapes_gw_115	74	false	600	1000	1000	10	1	1000	0	0	0	0	24	rural_subsistence	0	0	0	0	9	3			
+cshapes_gw_120	75	false	600	1000	1000	10	1	1000	0	0	0	0	24	rural_subsistence	0	0	0	0	7	2			
+cshapes_gw_338	76	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	36	12			
+iceland_under_denmark	77	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	8	2			
+cshapes_gw_402	78	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	20	6			
+cshapes_gw_404	79	false	600	1000	1000	10	1	1000	0	0	0	0	15	rural_subsistence	0	0	0	0	5	1			
+cshapes_gw_411	80	false	600	1000	1000	10	1	1000	0	0	0	0	23	rural_subsistence	0	0	0	0	9	3			
+cshapes_gw_420	81	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	11	3			
+cshapes_gw_430	82	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	0	0			
+cshapes_gw_433	83	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	28	9			
+cshapes_gw_434	84	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	8	2			
+cshapes_gw_437	85	false	600	1000	1000	10	1	1000	0	0	0	0	13	rural_subsistence	0	0	0	0	12	4			
+cshapes_gw_438	86	false	600	1000	1000	10	1	1000	0	0	0	0	20	rural_subsistence	0	0	0	0	11	3			
+cshapes_gw_451	87	false	600	1000	1000	10	1	1000	0	0	0	0	24	rural_subsistence	0	0	0	0	27	9			
+cshapes_gw_452	88	false	600	1000	1000	10	1	1000	0	0	0	0	1	rural_subsistence	0	0	0	0	12	4			
+cshapes_gw_460	89	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	8	2			
+cshapes_gw_470	90	false	600	1000	1000	10	1	1000	0	0	0	0	22	rural_subsistence	0	0	0	0	9	3			
+cshapes_gw_481	91	false	600	1000	1000	10	1	1000	0	0	0	0	24	rural_subsistence	0	0	0	0	9	3			
+cshapes_gw_484	92	false	600	1000	1000	10	1	1000	0	0	0	0	15	rural_subsistence	0	0	0	0	9	3			
+cshapes_gw_500	93	false	600	1000	1000	10	1	1000	0	0	0	0	8	rural_subsistence	0	0	0	0	0	0			
+cshapes_gw_501	94	false	600	1000	1000	10	1	1000	0	0	0	0	2	rural_subsistence	0	0	0	0	22	7			
+cshapes_gw_510	95	false	600	1000	1000	10	1	1000	0	0	0	0	10	rural_subsistence	0	0	0	0	16	5			
+cshapes_gw_521	96	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	12	4			
+cshapes_gw_522	97	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	20	6			
+cshapes_gw_531	98	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	16	5			
+cshapes_gw_540	99	false	600	1000	1000	10	1	1000	0	0	0	0	13	rural_subsistence	0	0	0	0	14	4			
+cshapes_gw_541	100	false	600	1000	1000	10	1	1000	0	0	0	0	4	rural_subsistence	0	0	0	300	30	10			
+cshapes_gw_552	101	false	600	1000	1000	10	1	1000	0	0	0	0	1	rural_subsistence	0	0	0	0	0	0			
+cshapes_gw_553	102	false	600	1000	1000	10	1	1000	0	0	0	0	2	rural_subsistence	0	0	0	120	0	0			
+cshapes_gw_561	103	false	600	1000	1000	10	1	1000	0	0	1	0	0	rural_subsistence	0	0	0	0	55	18			6
+cshapes_gw_562	104	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	33	11			
+cshapes_gw_565	105	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	10	3			
+cshapes_gw_570	106	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	0	0			
+cshapes_gw_571	107	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	0	0			
+cshapes_gw_572	108	false	600	1000	1000	10	1	1000	0	0	0	0	3	rural_subsistence	0	0	0	0	0	0			
+cshapes_gw_580	109	false	600	1000	1000	10	1	1000	0	0	0	0	19	rural_subsistence	0	0	0	0	14	4			
+cshapes_gw_585	110	false	600	1000	1000	10	1	1000	0	0	0	0	15	rural_subsistence	0	0	0	0	14	4			
+cshapes_gw_590	111	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	24	8			
+cshapes_gw_610	112	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	4	1			
+cshapes_gw_615	113	false	600	1000	1000	10	1	1000	0	13	0	0	0	rural_subsistence	0	0	0	0	48	16			
+beylicate_of_tunis	114	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	24	8			
+cshapes_gw_625	115	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	15	5			
+trucial_states	116	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	0	0			
+taiwan_under_japan	117	false	600	1000	1000	10	1	1000	0	0	0	0	22	rural_subsistence	0	0	0	0	20	6			
+cshapes_gw_780	118	false	600	1000	1000	10	1	1000	0	0	0	0	20	rural_subsistence	0	0	0	0	45	15			
+cshapes_gw_781	119	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	0	0			
+cshapes_gw_811	120	false	600	1000	1000	10	1	1000	0	0	0	0	23	rural_subsistence	0	0	0	350	0	0			
+cshapes_gw_812	121	false	600	1000	1000	10	1	1000	0	0	0	0	24	rural_subsistence	0	0	0	100	0	0			
+cshapes_gw_815	122	false	600	1000	1000	10	1	1000	3	0	0	0	23	rural_subsistence	0	0	0	240	30	10			
+cshapes_gw_821	123	false	600	1000	1000	10	1	1000	0	0	0	0	24	rural_subsistence	0	0	0	0	13	4			
+cshapes_gw_822	124	false	600	1000	1000	10	1	1000	0	0	0	0	23	rural_subsistence	0	0	0	0	0	0			
+cshapes_gw_823	125	false	600	1000	1000	10	1	1000	0	0	0	0	23	rural_subsistence	0	0	0	0	8	2			
+cshapes_gw_824	126	false	600	1000	1000	10	1	1000	0	0	0	0	22	rural_subsistence	0	0	0	0	14	4			
+cshapes_gw_827	127	false	600	1000	1000	10	1	1000	0	0	0	0	19	rural_subsistence	0	0	0	0	52	17			
+sultanate_of_brunei	128	false	600	1000	1000	10	1	1000	0	0	0	0	22	rural_subsistence	0	0	0	0	8	2			
+cshapes_gw_840	129	false	600	1000	1000	10	1	1000	0	0	0	0	22	rural_subsistence	0	0	0	0	30	10			
+cshapes_gw_850	130	false	600	1000	1000	10	1	1000	3	0	0	16	23	rural_subsistence	0	0	0	0	45	15			
+cshapes_gw_860	131	false	600	1000	1000	10	1	1000	0	0	0	0	21	rural_subsistence	0	0	0	0	6	2			
+cshapes_gw_902	132	true	4500	6500	5200	34	54	6250	25	30	20	5	30	affluent_industrial	298	4	2	298	4	2			
+cshapes_gw_903	133	true	4500	6500	5200	34	54	6250	25	30	20	5	30	affluent_industrial	628	7	5	628	7	5			
+cshapes_gw_904	134	true	4500	6500	5200	34	54	6250	25	30	20	5	30	affluent_industrial	2079	24	18	2079	24	18			
+cshapes_gw_905	135	true	4500	6500	5200	34	54	6250	25	30	20	5	30	affluent_industrial	851	10	7	851	10	7			
+cshapes_gw_906	136	true	4500	6500	5200	34	54	6250	25	30	20	5	30	affluent_industrial	301	4	3	301	4	3			
+cshapes_gw_911	137	false	600	1000	1000	10	1	1000	0	0	0	0	24	rural_subsistence	0	0	0	0	12	4			
+cshapes_gw_912	138	false	600	1000	1000	10	1	1000	0	0	0	0	24	rural_subsistence	0	0	0	0	9	3			
+cshapes_gw_930	139	false	600	1000	1000	10	1	1000	0	0	0	0	17	rural_subsistence	0	0	0	0	15	5			
+cshapes_gw_940	140	false	600	1000	1000	10	1	1000	0	0	0	0	18	rural_subsistence	0	0	0	0	7	2			
+cshapes_gw_950	141	false	600	1000	1000	10	1	1000	0	0	0	0	18	rural_subsistence	0	0	0	0	17	5			
+cshapes_gw_3461	142	false	600	1000	1000	10	1	1000	0	0	0	0	20	rural_subsistence	0	0	0	0	0	0			
+cshapes_gw_3462	143	false	600	1000	1000	10	1	1000	0	0	0	0	21	rural_subsistence	0	0	0	0	0	0			
+cshapes_gw_4781	144	false	600	1000	1000	10	1	1000	0	0	0	0	6	rural_subsistence	0	0	0	0	23	7			
+cshapes_gw_4783	145	false	600	1000	1000	10	1	1000	0	0	0	0	20	rural_subsistence	0	0	0	200	14	4			
+cshapes_gw_4784	146	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	300	0	0			
+cshapes_gw_5200	147	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	9	3			
+cshapes_gw_5518	148	false	600	1000	1000	10	1	1000	0	0	0	0	7	rural_subsistence	0	0	0	0	0	0			
+cshapes_gw_5519	149	false	600	1000	1000	10	1	1000	0	0	0	0	8	rural_subsistence	0	0	0	0	0	0			
+emirate_of_bukhara	150	false	600	1000	1000	10	1	1000	0	0	0	0	10	rural_subsistence	0	0	0	0	0	0			
+khanate_of_khiva	151	false	600	1000	1000	10	1	1000	0	0	0	0	0	rural_subsistence	0	0	0	0	0	0			
