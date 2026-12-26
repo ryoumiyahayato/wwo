@@ -1113,3 +1113,6 @@ empire_of_japan	交通	部分有据	正在进行	铁路营业长度及可用分�
 british_isles_1900	交通	部分有据	正在进行	铁路营业长度及可用分项，部分收入支出和开局长度更正	transport/international_railways_1899.tsv + transport/rail_opening_lengths.tsv	线路长度不等于通行能力
 gap:portuguese_india	交通	部分有据	正在进行	铁路营业长度及可用分项，部分收入支出和开局长度更正	transport/rail_opening_lengths.tsv	线路长度不等于通行能力
 gap:french_india	交通	部分有据	正在进行	铁路营业长度及可用分项，部分收入支出和开局长度更正	transport/rail_opening_lengths.tsv	线路长度不等于通行能力
+kingdom_of_bhutan	组织	部分有据	正在进行	通萨本洛职权与1907年后世袭君主分开	characters/bhutan.json + data/world_map/historical/government_offices_1900.json	起年卒日尚有异说
+kingdom_of_bhutan	人物	部分有据	正在进行	通萨本洛职权与1907年后世袭君主分开	characters/bhutan.json + data/world_map/historical/government_offices_1900.json	起年卒日尚有异说
+cshapes_gw_781	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#cshapes_gw_781 + geography/administrative_seats.tsv#cshapes_gw_781	未重定原有效期，1887年协议签署及批准日未由原件复核

@@ -97,3 +97,11 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [各州和半州的人口、家庭和宗教](../data/staging/historical_1900/population/swiss_residents_1900.tsv) 见联邦统计局 [《Statistisches Jahrbuch der Schweiz 1903》](https://istmat.org/files/uploads/53022/statistisches_jahrbuch_der_schweiz_1903.pdf) 第二章表 1 第 6–7 页。第 2 栏为 728,929 户，第 3 栏在场 3,325,023 人，第 4 栏常住 3,315,443 人。第 10 栏外籍常住居民 383,424 人，与第 15 栏国外出生的 309,127 人不可互代。第 12–15 栏的出生地在居住公社、同州其他公社、外州、国外四选一，不能直接用作当期迁移人数。
 
 第 16–19 栏为常住居民的宗教，按原分类取新教、天主教、犹太教。其他与不详 7,358 人合列，保持未分配。各州按本州比例和整数最大余数法折算至 1900 年元旦。沿用当时区划和原来独立的母语分布，不将户数读为住户成员人数。苏黎世市包含在这里的州表中，与职业表口径不同。
+
+## 政体、政府驻地与旗制资料
+
+[政制与实控](../data/staging/historical_1900/geography/governments.tsv)、[驻地](../data/staging/historical_1900/geography/administrative_seats.tsv)、[旗制](../data/staging/historical_1900/geography/flags.tsv) 的多条来源和定位按竖线顺次对应。史料称谓允许采用当时的外文名称或文献转写，不替换正式键。驻地按实际职能记，区分宫室、行政机关、法定首都、季节中心、殖民或保护当局在外地的办公地。旗制只记文字事实，国色不能推导上下次序，亲王旗、王室旗、军舰旗、商船旗不能互换。所有原旗键只作交叉引用，未改美术与装载。
+
+- [《Almanach de Gotha》1900 年版](https://archive.org/details/almanachdegotha00unse_81) 用其 Annuaire diplomatique 分国条目。部分年代和数量在扫描转录中有缺字，凡涉及法律时点优先按法令或条约。法国佩皮尼昂大学 Digithèque MJP 收录法文和译文文本，导言中的事后叙述区别于条款本身。1911 年版《Encyclopædia Britannica》为稍后资料，使用明确可回溯的地名与地理关系。
+- 1900 年不丹的名义双元政制和通萨本洛的实权分别见美国国会图书馆 [Nepal and Bhutan: Country Studies](https://tile.loc.gov/storage-services/master/frd/frdcstdy/ne/nepalbhutancount00sava/nepalbhutancount00sava_djvu.txt) 第 257、261–262 页。John Claude White 的 [Sikhim & Bhutan (1909)](https://archive.org/details/cu31924024155206) 第 220、226–227 页提及夏都及 1907 年 12 月 17 日于普纳卡的世袭君主即位文件。英文文献亦可泛称 kingdom。开局显示名采用“不丹”，保留原名索引、领土、独立政府和廷布挂接点，未将世袭国王提前到任或将廷布说成全年唯一驻地。
+- 美国国会图书馆 [Indian Ocean: Five Island Countries](https://archive.org/details/indianoceanfivei00metz) 第 259 页明确载马尔代夫 1887 年保护关系、苏丹内治和英国对外务及防务的影响。1900 年英国殖民部名录的锡兰条与法文年鉴第 884 页提供同期交叉参照。沿用正式数据已有的受保护类别与原英国联系，避免将马累作为锡兰地方行政中心。协议签署日与各方生效日仍应核对原件。
