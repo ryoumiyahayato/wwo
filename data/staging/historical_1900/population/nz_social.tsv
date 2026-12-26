@@ -1,0 +1,22 @@
+task_id	census_date	dimension	category	printed_components	observed_persons	opening_pre_rebase	source_anchor	table_heading
+cshapes_gw_920	1896-04-12	religion	Church of England or Episcopalian	281166	281166	302411	idchapter_1_167461	Religious Denominations
+cshapes_gw_920	1896-04-12	religion	Presbyterians	159952	159952	172038	idchapter_1_167461	Religious Denominations
+cshapes_gw_920	1896-04-12	religion	Methodist	63373+7041+2893+60	73367	78910	idchapter_1_167461	Religious Denominations
+cshapes_gw_920	1896-04-12	religion	Roman Catholics	97525	97525	104894	idchapter_1_167461	Religious Denominations
+cshapes_gw_920	1896-04-12	religion	Jewish	1549	1549	1666	idchapter_1_167461	Religious Denominations
+cshapes_gw_920	1896-04-12	religion	No denomination	3898	3898	4192	idchapter_1_167461	Religious Denominations
+cshapes_gw_920	1896-04-12	religion	No religion	1490	1490	1603	idchapter_1_167461	Religious Denominations
+cshapes_gw_920	1896-04-12	religion	unassigned		84413	130645	idchapter_1_167461	Religious Denominations
+cshapes_gw_920	1896-04-12	occupation	Professional class	3581+15665	19246	20700	idchapter_1_167461	Occupations
+cshapes_gw_920	1896-04-12	occupation	Domestic and personal service	28810	28810	30987	idchapter_1_167461	Occupations
+cshapes_gw_920	1896-04-12	occupation	Transport and Storage	916+16937	17853	19202	idchapter_1_167461	Occupations
+cshapes_gw_920	1896-04-12	occupation	Primary production	106130	106130	114149	idchapter_1_167461	Occupations
+cshapes_gw_920	1896-04-12	occupation	unassigned		531321	611321	idchapter_1_167461	Occupations
+cshapes_gw_920	1896-04-12	literacy	Read and write	561240	561240	603647	idchapter_1_167461	Education of the People
+cshapes_gw_920	1896-04-12	literacy	Read only	19620	19620	21102	idchapter_1_167461	Education of the People
+cshapes_gw_920	1896-04-12	literacy	Can neither read nor write	31891	31891	34301	idchapter_1_167461	Education of the People
+cshapes_gw_920	1896-04-12	literacy	unassigned		90609	137309	idchapter_1_167461	Education of the People
+cshapes_gw_920	1896-04-12	marital_status	Unmarried	255184+213583	468767	504186	idchapter_1_167461	Conjugal Condition of the People
+cshapes_gw_920	1896-04-12	marital_status	Married	102736+103193	205929	221489	idchapter_1_167461	Conjugal Condition of the People
+cshapes_gw_920	1896-04-12	marital_status	Widowed	9348+15048	24396	26239	idchapter_1_167461	Conjugal Condition of the People
+cshapes_gw_920	1896-04-12	marital_status	unassigned		4268	44445	idchapter_1_167461	Conjugal Condition of the People

@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "current_version": 45,
+  "current_version": 46,
   "market_calibration_version": 4,
   "versions": {
     "1": {
@@ -217,6 +217,11 @@
       "opening": "opening_v45.json",
       "demography": "opening_structure_v42.json",
       "social": "opening_social_v42.json"
+    },
+    "46": {
+      "opening": "opening_v46.json",
+      "demography": "opening_structure_v42.json",
+      "social": "opening_social_v46.json"
     }
   }
 }

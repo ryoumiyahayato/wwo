@@ -1,0 +1,38 @@
+task_id	date_or_year	measure	number	male	female	source_anchor
+cshapes_gw_920	1898-12-31	opening_ex_maori	743463	392124	351339	idchapter_1_18934
+cshapes_gw_920	1899	natural_increase	11155	5260	5895	idchapter_1_18934
+cshapes_gw_920	1899	net_arrivals	1887	1295	592	idchapter_1_18934
+cshapes_gw_920	1899-12-31	closing_ex_maori	756505	398679	357826	idchapter_1_18934
+cshapes_gw_920	1896	maori_census_carried	39854	21673	18181	idchapter_1_18934
+cshapes_gw_920	1899-12-31	closing_all	796359	420352	376007	idchapter_1_18934
+cshapes_gw_920	1890	registered_births	18278			idsect1_1_27237
+cshapes_gw_920	1891	registered_births	18273			idsect1_1_27237
+cshapes_gw_920	1892	registered_births	17876			idsect1_1_27237
+cshapes_gw_920	1893	registered_births	18187			idsect1_1_27237
+cshapes_gw_920	1894	registered_births	18528			idsect1_1_27237
+cshapes_gw_920	1895	registered_births	18546			idsect1_1_27237
+cshapes_gw_920	1896	registered_births	18612			idsect1_1_27237
+cshapes_gw_920	1897	registered_births	18737			idsect1_1_27237
+cshapes_gw_920	1898	registered_births	18955			idsect1_1_27237
+cshapes_gw_920	1899	registered_births	18835			idsect1_1_27237
+cshapes_gw_920	1890	registered_marriages	3797			idsect1_1_27237
+cshapes_gw_920	1891	registered_marriages	3805			idsect1_1_27237
+cshapes_gw_920	1892	registered_marriages	4002			idsect1_1_27237
+cshapes_gw_920	1893	registered_marriages	4115			idsect1_1_27237
+cshapes_gw_920	1894	registered_marriages	4178			idsect1_1_27237
+cshapes_gw_920	1895	registered_marriages	4110			idsect1_1_27237
+cshapes_gw_920	1896	registered_marriages	4843			idsect1_1_27237
+cshapes_gw_920	1897	registered_marriages	4928			idsect1_1_27237
+cshapes_gw_920	1898	registered_marriages	5091			idsect1_1_27237
+cshapes_gw_920	1899	registered_marriages	5461			idsect1_1_27237
+cshapes_gw_920	1890	mean_population_ex_maori	620780			idsect1_1_27237
+cshapes_gw_920	1891	mean_population_ex_maori	629783			idsect1_1_27237
+cshapes_gw_920	1892	mean_population_ex_maori	642245			idsect1_1_27237
+cshapes_gw_920	1893	mean_population_ex_maori	661349			idsect1_1_27237
+cshapes_gw_920	1894	mean_population_ex_maori	679196			idsect1_1_27237
+cshapes_gw_920	1895	mean_population_ex_maori	692417			idsect1_1_27237
+cshapes_gw_920	1896	mean_population_ex_maori	706846			idsect1_1_27237
+cshapes_gw_920	1897	mean_population_ex_maori	721609			idsect1_1_27237
+cshapes_gw_920	1898	mean_population_ex_maori	736260			idsect1_1_27237
+cshapes_gw_920	1899	mean_population_ex_maori	749984			idsect1_1_27237
+cshapes_gw_920	1899	registered_deaths	7680			idsect1_1_31576

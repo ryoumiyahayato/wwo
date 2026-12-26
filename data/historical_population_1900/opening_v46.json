@@ -1,0 +1,26 @@
+{
+  "version": 46,
+  "inherits": 45,
+  "groups": [
+    {
+      "unit_id": "cshapes_gw_920",
+      "date": "1900-01-01",
+      "population_value": 796359,
+      "source_id": "nz_official_yearbook_1900",
+      "locator": "NZOYB 1900, Section I, #idchapter_1_18934, 31 December 1899 totals and #idsect1_1_19485, provincial coverage. Māori component from the 1896 enumeration.",
+      "method": "Carry the official 1899-12-31 year-end estimate across midnight. Includes 756,505 updated non-Māori residents and 39,854 Māori from the 1896 census.",
+      "units": [],
+      "endpoint_dates": [
+        "1899-12-31"
+      ],
+      "country_endpoint_values": [
+        796359
+      ],
+      "partition_source": "collections/eastern/nz_opening.json",
+      "population_lower": null,
+      "population_upper": null,
+      "uncertainty_kind": "1899 intercensal estimate and 1896 Māori enumeration. Departures and internal migration imperfectly recorded. No quantified interval.",
+      "scope": "Colony of New Zealand and adjacent islands. Separate Māori census coverage. No Cook Islands, Niue or Samoa. The year-end population uses 1896 census categories, not the modern national population series."
+    }
+  ]
+}

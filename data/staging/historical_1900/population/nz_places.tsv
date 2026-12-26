@@ -1,0 +1,895 @@
+observation_id	task_id	source_geography	scope_kind	date	population_basis	persons	male	female	source_anchor	scope_note
+nz1900.district.34.001	cshapes_gw_920	Auckland	district	1899-12-31	estimated	165793			idsect1_1_19485	Unobserved internal migration. Published figures may overstate Middle Island and understate North Island.
+nz1900.district.34.002	cshapes_gw_920	Taranaki	district	1899-12-31	estimated	34486			idsect1_1_19485	Unobserved internal migration. Published figures may overstate Middle Island and understate North Island.
+nz1900.district.34.003	cshapes_gw_920	Hawke's Bay	district	1899-12-31	estimated	37139			idsect1_1_19485	Unobserved internal migration. Published figures may overstate Middle Island and understate North Island.
+nz1900.district.34.004	cshapes_gw_920	Wellington	district	1899-12-31	estimated	132420			idsect1_1_19485	Unobserved internal migration. Published figures may overstate Middle Island and understate North Island.
+nz1900.district.34.005	cshapes_gw_920	Marlborough	district	1899-12-31	estimated	13499			idsect1_1_19485	Unobserved internal migration. Published figures may overstate Middle Island and understate North Island.
+nz1900.district.34.006	cshapes_gw_920	Nelson	district	1899-12-31	estimated	38142			idsect1_1_19485	Unobserved internal migration. Published figures may overstate Middle Island and understate North Island.
+nz1900.district.34.007	cshapes_gw_920	Westland	district	1899-12-31	estimated	15042			idsect1_1_19485	Unobserved internal migration. Published figures may overstate Middle Island and understate North Island.
+nz1900.district.34.008	cshapes_gw_920	Canterbury	district	1899-12-31	estimated	145058			idsect1_1_19485	Unobserved internal migration. Published figures may overstate Middle Island and understate North Island.
+nz1900.district.34.009	cshapes_gw_920	Otago	district	1899-12-31	estimated	174664			idsect1_1_19485	Unobserved internal migration. Published figures may overstate Middle Island and understate North Island.
+nz1900.district.34.010	cshapes_gw_920	Chatham Islands	district	1899-12-31	estimated	255			idsect1_1_19485	Unobserved internal migration. Published figures may overstate Middle Island and understate North Island.
+nz1900.district.34.011	cshapes_gw_920	Kermadec Islands	district	1899-12-31	estimated	7			idsect1_1_19485	Unobserved internal migration. Published figures may overstate Middle Island and understate North Island.
+nz1900.county.37.001	cshapes_gw_920	Mongonui	county	1896-04-12	county_ex_boroughs	1889			idsect1_1_19835	
+nz1900.county.37.002	cshapes_gw_920	Whangaroa	county	1896-04-12	county_ex_boroughs	969			idsect1_1_19835	
+nz1900.county.37.003	cshapes_gw_920	Hokianga	county	1896-04-12	county_ex_boroughs	1909			idsect1_1_19835	
+nz1900.county.37.004	cshapes_gw_920	Bay of Islands	county	1896-04-12	county_ex_boroughs	2723			idsect1_1_19835	
+nz1900.county.37.005	cshapes_gw_920	Hobson	county	1896-04-12	county_ex_boroughs	3750			idsect1_1_19835	
+nz1900.county.37.006	cshapes_gw_920	Whangarei	county	1896-04-12	county_ex_boroughs	6847			idsect1_1_19835	Post-census borough split. Do not add the later borough.
+nz1900.county.37.007	cshapes_gw_920	Otamatea	county	1896-04-12	county_ex_boroughs	2483			idsect1_1_19835	
+nz1900.county.37.008	cshapes_gw_920	Rodney	county	1896-04-12	county_ex_boroughs	3464			idsect1_1_19835	
+nz1900.county.37.009	cshapes_gw_920	Waitemata	county	1896-04-12	county_ex_boroughs	6762			idsect1_1_19835	
+nz1900.county.37.010	cshapes_gw_920	Eden	county	1896-04-12	county_ex_boroughs	15940			idsect1_1_19835	
+nz1900.county.37.011	cshapes_gw_920	Manukau	county	1896-04-12	county_ex_boroughs	12185			idsect1_1_19835	
+nz1900.county.37.012	cshapes_gw_920	Coromandel	county	1896-04-12	county_ex_boroughs	4987			idsect1_1_19835	
+nz1900.county.37.013	cshapes_gw_920	Thames	county	1896-04-12	county_ex_boroughs	4515			idsect1_1_19835	
+nz1900.county.37.014	cshapes_gw_920	Ohinemuri	county	1896-04-12	county_ex_boroughs	4761			idsect1_1_19835	
+nz1900.county.37.015	cshapes_gw_920	Piako	county	1896-04-12	county_ex_boroughs	2706			idsect1_1_19835	Post-census borough split. Do not add the later borough.
+nz1900.county.37.016	cshapes_gw_920	Waikato	county	1896-04-12	county_ex_boroughs	2814			idsect1_1_19835	
+nz1900.county.37.017	cshapes_gw_920	Waipa	county	1896-04-12	county_ex_boroughs	3584			idsect1_1_19835	
+nz1900.county.37.018	cshapes_gw_920	Raglan	county	1896-04-12	county_ex_boroughs	1545			idsect1_1_19835	
+nz1900.county.37.019	cshapes_gw_920	Kawhia	county	1896-04-12	county_ex_boroughs	598			idsect1_1_19835	
+nz1900.county.37.020	cshapes_gw_920	West Taupo	county	1896-04-12	county_ex_boroughs	156			idsect1_1_19835	
+nz1900.county.37.021	cshapes_gw_920	East Taupo	county	1896-04-12	county_ex_boroughs	232			idsect1_1_19835	
+nz1900.county.37.022	cshapes_gw_920	Rotorua	county	1896-04-12	county_ex_boroughs	840			idsect1_1_19835	
+nz1900.county.37.023	cshapes_gw_920	Tauranga	county	1896-04-12	county_ex_boroughs	1622			idsect1_1_19835	
+nz1900.county.37.024	cshapes_gw_920	Whakatane	county	1896-04-12	county_ex_boroughs	1988			idsect1_1_19835	County subdivided after census.
+nz1900.county.37.025	cshapes_gw_920	Waiapu	county	1896-04-12	county_ex_boroughs	447			idsect1_1_19835	
+nz1900.county.37.026	cshapes_gw_920	Cook	county	1896-04-12	county_ex_boroughs	5287			idsect1_1_19835	
+nz1900.county.37.027	cshapes_gw_920	Clifton	county	1896-04-12	county_ex_boroughs	1450			idsect1_1_19835	
+nz1900.county.37.028	cshapes_gw_920	Taranaki	county	1896-04-12	county_ex_boroughs	9970			idsect1_1_19835	
+nz1900.county.37.029	cshapes_gw_920	Stratford	county	1896-04-12	county_ex_boroughs	5141			idsect1_1_19835	Post-census borough split. Do not add the later borough.
+nz1900.county.37.030	cshapes_gw_920	Hawera	county	1896-04-12	county_ex_boroughs	6934			idsect1_1_19835	
+nz1900.county.37.031	cshapes_gw_920	Patea	county	1896-04-12	county_ex_boroughs	3084			idsect1_1_19835	
+nz1900.county.37.032	cshapes_gw_920	Waitotara	county	1896-04-12	county_ex_boroughs	2737			idsect1_1_19835	
+nz1900.county.37.033	cshapes_gw_920	Wanganui	county	1896-04-12	county_ex_boroughs	3095			idsect1_1_19835	
+nz1900.county.37.034	cshapes_gw_920	Rangitikei	county	1896-04-12	county_ex_boroughs	6030			idsect1_1_19835	
+nz1900.county.37.035	cshapes_gw_920	Kiwitea	county	1896-04-12	county_ex_boroughs	2428			idsect1_1_19835	
+nz1900.county.37.036	cshapes_gw_920	Oroau	county	1896-04-12	county_ex_boroughs	6450			idsect1_1_19835	
+nz1900.county.37.037	cshapes_gw_920	Pohangina	county	1896-04-12	county_ex_boroughs	1351			idsect1_1_19835	
+nz1900.county.37.038	cshapes_gw_920	Manawatu	county	1896-04-12	county_ex_boroughs	2709			idsect1_1_19835	
+nz1900.county.37.039	cshapes_gw_920	Horowhenua	county	1896-04-12	county_ex_boroughs	3792			idsect1_1_19835	
+nz1900.county.37.040	cshapes_gw_920	Hawke's Bay	county	1896-04-12	county_ex_boroughs	6894			idsect1_1_19835	
+nz1900.county.37.041	cshapes_gw_920	Wairoa	county	1896-04-12	county_ex_boroughs	1490			idsect1_1_19835	
+nz1900.county.37.042	cshapes_gw_920	Waipawa	county	1896-04-12	county_ex_boroughs	8866			idsect1_1_19835	
+nz1900.county.37.043	cshapes_gw_920	Patangata	county	1896-04-12	county_ex_boroughs	2374			idsect1_1_19835	
+nz1900.county.37.044	cshapes_gw_920	Pahiatua	county	1896-04-12	county_ex_boroughs	3208			idsect1_1_19835	
+nz1900.county.37.045	cshapes_gw_920	Wairarapa North	county	1896-04-12	county_ex_boroughs	7209			idsect1_1_19835	County subdivided after census.
+nz1900.county.37.046	cshapes_gw_920	Wairarapa South	county	1896-04-12	county_ex_boroughs	5409			idsect1_1_19835	
+nz1900.county.37.047	cshapes_gw_920	Hutt	county	1896-04-12	county_ex_boroughs	5750			idsect1_1_19835	
+nz1900.county.37.048	cshapes_gw_920	Sounds	county	1896-04-12	county_ex_boroughs	747			idsect1_1_19835	
+nz1900.county.37.049	cshapes_gw_920	Marlborough	county	1896-04-12	county_ex_boroughs	6330			idsect1_1_19835	
+nz1900.county.37.050	cshapes_gw_920	Kaikoura	county	1896-04-12	county_ex_boroughs	1575			idsect1_1_19835	
+nz1900.county.37.051	cshapes_gw_920	Collingwood	county	1896-04-12	county_ex_boroughs	2509			idsect1_1_19835	
+nz1900.county.37.052	cshapes_gw_920	Waimea	county	1896-04-12	county_ex_boroughs	8591			idsect1_1_19835	
+nz1900.county.37.053	cshapes_gw_920	Buller	county	1896-04-12	county_ex_boroughs	4833			idsect1_1_19835	
+nz1900.county.37.054	cshapes_gw_920	Inangahua	county	1896-04-12	county_ex_boroughs	4254			idsect1_1_19835	
+nz1900.county.37.055	cshapes_gw_920	Grey	county	1896-04-12	county_ex_boroughs	4592			idsect1_1_19835	
+nz1900.county.37.056	cshapes_gw_920	Westland	county	1896-04-12	county_ex_boroughs	4723			idsect1_1_19835	
+nz1900.county.37.057	cshapes_gw_920	Amuri	county	1896-04-12	county_ex_boroughs	916			idsect1_1_19835	
+nz1900.county.37.058	cshapes_gw_920	Cheviot	county	1896-04-12	county_ex_boroughs	1042			idsect1_1_19835	
+nz1900.county.37.059	cshapes_gw_920	Ashley	county	1896-04-12	county_ex_boroughs	11913			idsect1_1_19835	
+nz1900.county.37.060	cshapes_gw_920	Selwyn	county	1896-04-12	county_ex_boroughs	30090			idsect1_1_19835	Post-census borough split. Do not add the later borough.
+nz1900.county.37.061	cshapes_gw_920	Akaroa	county	1896-04-12	county_ex_boroughs	3886			idsect1_1_19835	
+nz1900.county.37.062	cshapes_gw_920	Ashburton	county	1896-04-12	county_ex_boroughs	10820			idsect1_1_19835	
+nz1900.county.37.063	cshapes_gw_920	Geraldine	county	1896-04-12	county_ex_boroughs	7499			idsect1_1_19835	
+nz1900.county.37.064	cshapes_gw_920	Levels	county	1896-04-12	county_ex_boroughs	7723			idsect1_1_19835	
+nz1900.county.37.065	cshapes_gw_920	Mackenzie	county	1896-04-12	county_ex_boroughs	1514			idsect1_1_19835	
+nz1900.county.37.066	cshapes_gw_920	Waimate	county	1896-04-12	county_ex_boroughs	4777			idsect1_1_19835	
+nz1900.county.37.067	cshapes_gw_920	Waitaki	county	1896-04-12	county_ex_boroughs	8876			idsect1_1_19835	
+nz1900.county.37.068	cshapes_gw_920	Waihemo	county	1896-04-12	county_ex_boroughs	2148			idsect1_1_19835	
+nz1900.county.37.069	cshapes_gw_920	Waikouaiti	county	1896-04-12	county_ex_boroughs	4389			idsect1_1_19835	
+nz1900.county.37.070	cshapes_gw_920	Peninsula	county	1896-04-12	county_ex_boroughs	2645			idsect1_1_19835	
+nz1900.county.37.071	cshapes_gw_920	Taieri	county	1896-04-12	county_ex_boroughs	6950			idsect1_1_19835	
+nz1900.county.37.072	cshapes_gw_920	Bruce	county	1896-04-12	county_ex_boroughs	4828			idsect1_1_19835	
+nz1900.county.37.073	cshapes_gw_920	Tuapeka	county	1896-04-12	county_ex_boroughs	6477			idsect1_1_19835	
+nz1900.county.37.074	cshapes_gw_920	Clutha	county	1896-04-12	county_ex_boroughs	65			idsect1_1_19835	
+nz1900.county.37.075	cshapes_gw_920	Maniototo	county	1896-04-12	county_ex_boroughs	3742			idsect1_1_19835	
+nz1900.county.37.076	cshapes_gw_920	Vincent	county	1896-04-12	county_ex_boroughs	4090			idsect1_1_19835	
+nz1900.county.37.077	cshapes_gw_920	Lake	county	1896-04-12	county_ex_boroughs	2663			idsect1_1_19835	
+nz1900.county.37.078	cshapes_gw_920	Southland	county	1896-04-12	county_ex_boroughs	21603			idsect1_1_19835	
+nz1900.county.37.079	cshapes_gw_920	Wallace	county	1896-04-12	county_ex_boroughs	6657			idsect1_1_19835	
+nz1900.county.37.080	cshapes_gw_920	Fiord	county	1896-04-12	county_ex_boroughs	151			idsect1_1_19835	
+nz1900.county.37.081	cshapes_gw_920	Stewart Island	county	1896-04-12	county_ex_boroughs	244			idsect1_1_19835	Use the introductory sentence. The HTML last row combines two values.
+nz1900.borough.38.001	cshapes_gw_920	Whangarei	borough	1899	estimated	1500			idsect1_1_20291	
+nz1900.borough.38.002	cshapes_gw_920	Birkenhead	borough	1899	estimated	780			idsect1_1_20291	
+nz1900.borough.38.003	cshapes_gw_920	Devonport	borough	1899	estimated	3430			idsect1_1_20291	
+nz1900.borough.38.004	cshapes_gw_920	Auckland	borough	1899	estimated	38400			idsect1_1_20291	
+nz1900.borough.38.005	cshapes_gw_920	Grey Lynn	borough	1899	estimated	3331			idsect1_1_20291	Formerly Newton.
+nz1900.borough.38.006	cshapes_gw_920	Newmarket	borough	1899	estimated	2170			idsect1_1_20291	
+nz1900.borough.38.007	cshapes_gw_920	Parnell	borough	1899	estimated	4402			idsect1_1_20291	
+nz1900.borough.38.008	cshapes_gw_920	Onehunga	borough	1899	estimated	2913			idsect1_1_20291	
+nz1900.borough.38.009	cshapes_gw_920	To Aroha	borough	1899	estimated	600			idsect1_1_20291	
+nz1900.borough.38.010	cshapes_gw_920	Thames	borough	1899	estimated	5000			idsect1_1_20291	
+nz1900.borough.38.011	cshapes_gw_920	Hamilton	borough	1899	estimated	1250			idsect1_1_20291	
+nz1900.borough.38.012	cshapes_gw_920	Cambridge	borough	1899	estimated	880			idsect1_1_20291	
+nz1900.borough.38.013	cshapes_gw_920	Tauranga	borough	1899	estimated	1050			idsect1_1_20291	
+nz1900.borough.38.014	cshapes_gw_920	Gisborne	borough	1899	estimated	2500			idsect1_1_20291	
+nz1900.borough.38.015	cshapes_gw_920	New Plymouth	borough	1899	estimated	4041			idsect1_1_20291	
+nz1900.borough.38.016	cshapes_gw_920	Stratford	borough	1899	estimated	1700			idsect1_1_20291	
+nz1900.borough.38.017	cshapes_gw_920	Hawera	borough	1899	estimated	2300			idsect1_1_20291	
+nz1900.borough.38.018	cshapes_gw_920	Patea	borough	1899	estimated	800			idsect1_1_20291	
+nz1900.borough.38.019	cshapes_gw_920	Wanganui	borough	1899	estimated	6842			idsect1_1_20291	
+nz1900.borough.38.020	cshapes_gw_920	Marton	borough	1899	estimated	1200			idsect1_1_20291	
+nz1900.borough.38.021	cshapes_gw_920	Feilding	borough	1899	estimated	2150			idsect1_1_20291	
+nz1900.borough.38.022	cshapes_gw_920	Palmerston North	borough	1899	estimated	6263			idsect1_1_20291	
+nz1900.borough.38.023	cshapes_gw_920	Foxton	borough	1898	estimated	1140			idsect1_1_20291	
+nz1900.borough.38.024	cshapes_gw_920	Hastings	borough	1899	estimated	3300			idsect1_1_20291	
+nz1900.borough.38.025	cshapes_gw_920	Napier	borough	1899	estimated	9486			idsect1_1_20291	
+nz1900.borough.38.026	cshapes_gw_920	Dannevirke	borough	1899	estimated	1700			idsect1_1_20291	
+nz1900.borough.38.027	cshapes_gw_920	Woodville	borough	1899	estimated	1150			idsect1_1_20291	
+nz1900.borough.38.028	cshapes_gw_920	Pahiatua	borough	1899	estimated	1200			idsect1_1_20291	
+nz1900.borough.38.029	cshapes_gw_920	Masterton	borough	1899	estimated	3800			idsect1_1_20291	
+nz1900.borough.38.030	cshapes_gw_920	Carterton	borough	1899	estimated	1300			idsect1_1_20291	
+nz1900.borough.38.031	cshapes_gw_920	Greytown	borough	1899	estimated	1120			idsect1_1_20291	
+nz1900.borough.38.032	cshapes_gw_920	Lower Hutt	borough	1899	estimated	1550			idsect1_1_20291	
+nz1900.borough.38.033	cshapes_gw_920	Petone	borough	1899	estimated	3250			idsect1_1_20291	
+nz1900.borough.38.034	cshapes_gw_920	Onslow	borough	1899	estimated	1400			idsect1_1_20291	
+nz1900.borough.38.035	cshapes_gw_920	Wellington	borough	1899	estimated	42986			idsect1_1_20291	
+nz1900.borough.38.036	cshapes_gw_920	Karori	borough	1899	estimated	1096			idsect1_1_20291	
+nz1900.borough.38.037	cshapes_gw_920	Melrose	borough	1899	estimated	2400			idsect1_1_20291	
+nz1900.borough.38.038	cshapes_gw_920	Picton	borough	1899	estimated	870			idsect1_1_20291	
+nz1900.borough.38.039	cshapes_gw_920	Blenheim	borough	1899	estimated	2970			idsect1_1_20291	
+nz1900.borough.38.040	cshapes_gw_920	Nelson	borough	1899	estimated	7120			idsect1_1_20291	
+nz1900.borough.38.041	cshapes_gw_920	Richmond	borough	1899	estimated	610			idsect1_1_20291	
+nz1900.borough.38.042	cshapes_gw_920	Westport	borough	1899	estimated	3200			idsect1_1_20291	
+nz1900.borough.38.043	cshapes_gw_920	Greymouth	borough	1899	estimated	3423			idsect1_1_20291	
+nz1900.borough.38.044	cshapes_gw_920	Brunner	borough	1899	estimated	1200			idsect1_1_20291	
+nz1900.borough.38.045	cshapes_gw_920	Kumara	borough	1899	estimated	1150			idsect1_1_20291	
+nz1900.borough.38.046	cshapes_gw_920	Hokitika	borough	1899	estimated	2463			idsect1_1_20291	
+nz1900.borough.38.047	cshapes_gw_920	Ross	borough	1899	estimated	750			idsect1_1_20291	
+nz1900.borough.38.048	cshapes_gw_920	Rangiora	borough	1899	estimated	1871			idsect1_1_20291	
+nz1900.borough.38.049	cshapes_gw_920	Kaiapoi	borough	1899	estimated	1880			idsect1_1_20291	
+nz1900.borough.38.050	cshapes_gw_920	Christchurch	borough	1899	estimated	18500			idsect1_1_20291	
+nz1900.borough.38.051	cshapes_gw_920	Linwood	borough	1899	estimated	6707			idsect1_1_20291	
+nz1900.borough.38.052	cshapes_gw_920	St. Albans	borough	1899	estimated	6440			idsect1_1_20291	
+nz1900.borough.38.053	cshapes_gw_920	Sydenham	borough	1899	estimated	11388			idsect1_1_20291	
+nz1900.borough.38.054	cshapes_gw_920	Woolston	borough	1899	estimated	2305			idsect1_1_20291	
+nz1900.borough.38.055	cshapes_gw_920	Sumner	borough	1899	estimated	592			idsect1_1_20291	
+nz1900.borough.38.056	cshapes_gw_920	New Brighton	borough	1899	estimated	900			idsect1_1_20291	
+nz1900.borough.38.057	cshapes_gw_920	Lyttelton	borough	1899	estimated	4026			idsect1_1_20291	
+nz1900.borough.38.058	cshapes_gw_920	Akaroa	borough	1899	estimated	630			idsect1_1_20291	
+nz1900.borough.38.059	cshapes_gw_920	Ashburton	borough	1899	estimated	2100			idsect1_1_20291	
+nz1900.borough.38.060	cshapes_gw_920	Timaru	borough	1899	estimated	5795			idsect1_1_20291	
+nz1900.borough.38.061	cshapes_gw_920	Waimate	borough	1899	estimated	1500			idsect1_1_20291	
+nz1900.borough.38.062	cshapes_gw_920	Oamaru	borough	1899	estimated	5411			idsect1_1_20291	
+nz1900.borough.38.063	cshapes_gw_920	Hampden	borough	1899	estimated	320			idsect1_1_20291	
+nz1900.borough.38.064	cshapes_gw_920	Palmerston South	borough	1899	estimated	775			idsect1_1_20291	
+nz1900.borough.38.065	cshapes_gw_920	Hawksbury	borough	1899	estimated	730			idsect1_1_20291	
+nz1900.borough.38.066	cshapes_gw_920	Port Chalmers	borough	1899	estimated	2100			idsect1_1_20291	
+nz1900.borough.38.067	cshapes_gw_920	North-east Valley	borough	1899	estimated	3540			idsect1_1_20291	
+nz1900.borough.38.068	cshapes_gw_920	Maori Hill	borough	1899	estimated	1603			idsect1_1_20291	
+nz1900.borough.38.069	cshapes_gw_920	West Harbour	borough	1899	estimated	1364			idsect1_1_20291	
+nz1900.borough.38.070	cshapes_gw_920	Dunedin	borough	1899	estimated	23560			idsect1_1_20291	
+nz1900.borough.38.071	cshapes_gw_920	Roslyn	borough	1899	estimated	4454			idsect1_1_20291	
+nz1900.borough.38.072	cshapes_gw_920	Mornington	borough	1899	estimated	3854			idsect1_1_20291	
+nz1900.borough.38.073	cshapes_gw_920	Caversham	borough	1899	estimated	4838			idsect1_1_20291	
+nz1900.borough.38.074	cshapes_gw_920	St. Kilda	borough	1899	estimated	1420			idsect1_1_20291	
+nz1900.borough.38.075	cshapes_gw_920	South Dunedin	borough	1899	estimated	5158			idsect1_1_20291	
+nz1900.borough.38.076	cshapes_gw_920	Green Island	borough	1899	estimated	700			idsect1_1_20291	
+nz1900.borough.38.077	cshapes_gw_920	Mosgiel	borough	1899	estimated	1500			idsect1_1_20291	
+nz1900.borough.38.078	cshapes_gw_920	Milton	borough	1899	estimated	1500			idsect1_1_20291	
+nz1900.borough.38.079	cshapes_gw_920	Kaitangata	borough	1899	estimated	1400			idsect1_1_20291	
+nz1900.borough.38.080	cshapes_gw_920	Balclutha	borough	1899	estimated	1000			idsect1_1_20291	
+nz1900.borough.38.081	cshapes_gw_920	Lawrence	borough	1899	estimated	1050			idsect1_1_20291	
+nz1900.borough.38.082	cshapes_gw_920	Roxburgh	borough	1899	estimated	500			idsect1_1_20291	
+nz1900.borough.38.083	cshapes_gw_920	Tapanui	borough	1899	estimated	450			idsect1_1_20291	
+nz1900.borough.38.084	cshapes_gw_920	Naseby	borough	1899	estimated	550			idsect1_1_20291	
+nz1900.borough.38.085	cshapes_gw_920	Cromwell	borough	1899	estimated	580			idsect1_1_20291	
+nz1900.borough.38.086	cshapes_gw_920	Alexandra	borough	1899	estimated	600			idsect1_1_20291	
+nz1900.borough.38.087	cshapes_gw_920	Arrowtown	borough	1899	estimated	400			idsect1_1_20291	
+nz1900.borough.38.088	cshapes_gw_920	Queenstown	borough	1899	estimated	750			idsect1_1_20291	
+nz1900.borough.38.089	cshapes_gw_920	Gore	borough	1899	estimated	2800			idsect1_1_20291	
+nz1900.borough.38.090	cshapes_gw_920	Mataura	borough	1899	estimated	950			idsect1_1_20291	
+nz1900.borough.38.091	cshapes_gw_920	Winton	borough	1899	estimated	400			idsect1_1_20291	
+nz1900.borough.38.092	cshapes_gw_920	Invercargill	borough	1899	estimated	5681			idsect1_1_20291	
+nz1900.borough.38.093	cshapes_gw_920	North Invercargill	borough	1899	estimated	950			idsect1_1_20291	
+nz1900.borough.38.094	cshapes_gw_920	South Invercargill	borough	1899	estimated	1950			idsect1_1_20291	
+nz1900.borough.38.095	cshapes_gw_920	East Invercargill	borough	1899	estimated	985			idsect1_1_20291	
+nz1900.borough.38.096	cshapes_gw_920	Avenal	borough	1899	estimated	350			idsect1_1_20291	
+nz1900.borough.38.097	cshapes_gw_920	Gladstone	borough	1899	estimated	380			idsect1_1_20291	
+nz1900.borough.38.098	cshapes_gw_920	Campbelltown	borough	1899	estimated	1200			idsect1_1_20291	
+nz1900.borough.38.099	cshapes_gw_920	Riverton	borough	1899	estimated	1000			idsect1_1_20291	
+nz1900.city_and_suburbs.41.001	cshapes_gw_920	Auckland and suburbs	city_and_suburbs	1899-12	estimated_overlap	66501			idsect1_1_20291	
+nz1900.city_and_suburbs.41.002	cshapes_gw_920	Wellington and suburbs	city_and_suburbs	1899-12	estimated_overlap	47862			idsect1_1_20291	
+nz1900.city_and_suburbs.41.003	cshapes_gw_920	Christchurch and suburbs	city_and_suburbs	1899-12	estimated_overlap	55441			idsect1_1_20291	
+nz1900.city_and_suburbs.41.004	cshapes_gw_920	Dunedin and suburbs	city_and_suburbs	1899-12	estimated_overlap	49791			idsect1_1_20291	
+nz1900.town_district.42.001	cshapes_gw_920	Kamo	town_district	1896-04-12	inside_county	222			idsect1_1_21297	
+nz1900.town_district.42.002	cshapes_gw_920	Helensville	town_district	1896-04-12	inside_county	564			idsect1_1_21297	
+nz1900.town_district.42.003	cshapes_gw_920	Papakura	town_district	1896-04-12	inside_county	274			idsect1_1_21297	
+nz1900.town_district.42.004	cshapes_gw_920	Te Awamutu	town_district	1896-04-12	inside_county	347			idsect1_1_21297	
+nz1900.town_district.42.005	cshapes_gw_920	Kihikihi	town_district	1896-04-12	inside_county	202			idsect1_1_21297	
+nz1900.town_district.42.006	cshapes_gw_920	Ngaruawahia	town_district	1896-04-12	inside_county	235			idsect1_1_21297	
+nz1900.town_district.42.007	cshapes_gw_920	Rotorua	town_district	1896-04-12	inside_county	499			idsect1_1_21297	
+nz1900.town_district.42.008	cshapes_gw_920	Opotiki	town_district	1896-04-12	inside_county	641			idsect1_1_21297	
+nz1900.town_district.42.009	cshapes_gw_920	Waitara	town_district	1896-04-12	inside_county	517			idsect1_1_21297	Raleigh
+nz1900.town_district.42.010	cshapes_gw_920	Opunake	town_district	1896-04-12	inside_county	400			idsect1_1_21297	
+nz1900.town_district.42.011	cshapes_gw_920	Inglewood	town_district	1896-04-12	inside_county	658			idsect1_1_21297	
+nz1900.town_district.42.012	cshapes_gw_920	Normanby	town_district	1896-04-12	inside_county	396			idsect1_1_21297	
+nz1900.town_district.42.013	cshapes_gw_920	Manaia	town_district	1896-04-12	inside_county	471			idsect1_1_21297	
+nz1900.town_district.42.014	cshapes_gw_920	Waverley	town_district	1896-04-12	inside_county	442			idsect1_1_21297	
+nz1900.town_district.42.015	cshapes_gw_920	Lethbridge	town_district	1896-04-12	inside_county	251			idsect1_1_21297	
+nz1900.town_district.42.016	cshapes_gw_920	Bulls	town_district	1896-04-12	inside_county	521			idsect1_1_21297	
+nz1900.town_district.42.017	cshapes_gw_920	Halcombe	town_district	1896-04-12	inside_county	376			idsect1_1_21297	
+nz1900.town_district.42.018	cshapes_gw_920	Clyde	town_district	1896-04-12	inside_county	579			idsect1_1_21297	Wairoa
+nz1900.town_district.42.019	cshapes_gw_920	Taradale	town_district	1896-04-12	inside_county	807			idsect1_1_21297	
+nz1900.town_district.42.020	cshapes_gw_920	Ormondville	town_district	1896-04-12	inside_county	453			idsect1_1_21297	
+nz1900.town_district.42.021	cshapes_gw_920	Waipawa	town_district	1896-04-12	inside_county	764			idsect1_1_21297	
+nz1900.town_district.42.022	cshapes_gw_920	Kaikora North	town_district	1896-04-12	inside_county	301			idsect1_1_21297	
+nz1900.town_district.42.023	cshapes_gw_920	Featherston	town_district	1896-04-12	inside_county	711			idsect1_1_21297	
+nz1900.town_district.42.024	cshapes_gw_920	Johnsonville	town_district	1896-04-12	inside_county	493			idsect1_1_21297	
+nz1900.town_district.42.025	cshapes_gw_920	Havelock	town_district	1896-04-12	inside_county	365			idsect1_1_21297	
+nz1900.town_district.42.026	cshapes_gw_920	Amberley	town_district	1896-04-12	inside_county	437			idsect1_1_21297	
+nz1900.town_district.42.027	cshapes_gw_920	Southbridge	town_district	1896-04-12	inside_county	494			idsect1_1_21297	
+nz1900.town_district.42.028	cshapes_gw_920	Hampstead	town_district	1896-04-12	inside_county	1214			idsect1_1_21297	
+nz1900.town_district.42.029	cshapes_gw_920	Tinwald	town_district	1896-04-12	inside_county	538			idsect1_1_21297	
+nz1900.town_district.42.030	cshapes_gw_920	Geraldine	town_district	1896-04-12	inside_county	841			idsect1_1_21297	
+nz1900.town_district.42.031	cshapes_gw_920	Temuka	town_district	1896-04-12	inside_county	660			idsect1_1_21297	
+nz1900.town_district.42.032	cshapes_gw_920	Arowhenua	town_district	1896-04-12	inside_county	789			idsect1_1_21297	
+nz1900.town_district.42.033	cshapes_gw_920	Allanton	town_district	1896-04-12	inside_county	274			idsect1_1_21297	formerly Grey
+nz1900.town_district.42.034	cshapes_gw_920	Outram	town_district	1896-04-12	inside_county	452			idsect1_1_21297	
+nz1900.town_district.42.035	cshapes_gw_920	Clinton	town_district	1896-04-12	inside_county	474			idsect1_1_21297	
+nz1900.town_district.42.036	cshapes_gw_920	Wyndham	town_district	1896-04-12	inside_county	483			idsect1_1_21297	
+nz1900.town_district.42.037	cshapes_gw_920	Otautau	town_district	1896-04-12	inside_county	367			idsect1_1_21297	
+nz1900.small_centre.43.001	cshapes_gw_920	Abbotsford, Taieri	small_centre	1896-04-12	unbounded_inside_county	197			idsect1_1_21297	
+nz1900.small_centre.43.002	cshapes_gw_920	Adair, Levels	small_centre	1896-04-12	unbounded_inside_county	127			idsect1_1_21297	
+nz1900.small_centre.43.003	cshapes_gw_920	Adams's Flat, Bruce	small_centre	1896-04-12	unbounded_inside_county	72			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.004	cshapes_gw_920	Adamson's, Southland	small_centre	1896-04-12	unbounded_inside_county	80			idsect1_1_21297	
+nz1900.small_centre.43.005	cshapes_gw_920	Addington, Selwyn	small_centre	1896-04-12	unbounded_inside_county	480			idsect1_1_21297	
+nz1900.small_centre.43.006	cshapes_gw_920	Addison's Flat, Buller	small_centre	1896-04-12	unbounded_inside_county	277			idsect1_1_21297	
+nz1900.small_centre.43.007	cshapes_gw_920	Ahaura, Grey	small_centre	1896-04-12	unbounded_inside_county	252			idsect1_1_21297	
+nz1900.small_centre.43.008	cshapes_gw_920	Albert Town, Vincent	small_centre	1896-04-12	unbounded_inside_county	52			idsect1_1_21297	
+nz1900.small_centre.43.009	cshapes_gw_920	Albury, Mackenzie	small_centre	1896-04-12	unbounded_inside_county	96			idsect1_1_21297	
+nz1900.small_centre.43.010	cshapes_gw_920	Alford Forest, Ashburton	small_centre	1896-04-12	unbounded_inside_county	426			idsect1_1_21297	
+nz1900.small_centre.43.011	cshapes_gw_920	Alfredton, Wairarapa North	small_centre	1896-04-12	unbounded_inside_county	88			idsect1_1_21297	
+nz1900.small_centre.43.012	cshapes_gw_920	Allandale, Waihemo	small_centre	1896-04-12	unbounded_inside_county	93			idsect1_1_21297	
+nz1900.small_centre.43.013	cshapes_gw_920	Allenton, Ashburton	small_centre	1896-04-12	unbounded_inside_county	763			idsect1_1_21297	
+nz1900.small_centre.43.014	cshapes_gw_920	Alma, Waitaki	small_centre	1896-04-12	unbounded_inside_county	158			idsect1_1_21297	
+nz1900.small_centre.43.015	cshapes_gw_920	Alton, Patea	small_centre	1896-04-12	unbounded_inside_county	72			idsect1_1_21297	
+nz1900.small_centre.43.016	cshapes_gw_920	Anderson's Bay, Peninsula	small_centre	1896-04-12	unbounded_inside_county	489			idsect1_1_21297	
+nz1900.small_centre.43.017	cshapes_gw_920	Annat, Selwyn	small_centre	1896-04-12	unbounded_inside_county	72			idsect1_1_21297	
+nz1900.small_centre.43.018	cshapes_gw_920	Antonio's Flat, Inangahua	small_centre	1896-04-12	unbounded_inside_county	59			idsect1_1_21297	
+nz1900.small_centre.43.019	cshapes_gw_920	Aongatete, Tauranga	small_centre	1896-04-12	unbounded_inside_county	33			idsect1_1_21297	
+nz1900.small_centre.43.020	cshapes_gw_920	Apiti, Pohangina	small_centre	1896-04-12	unbounded_inside_county	110			idsect1_1_21297	
+nz1900.small_centre.43.021	cshapes_gw_920	Aratapu, Hobson	small_centre	1896-04-12	unbounded_inside_county	508			idsect1_1_21297	
+nz1900.small_centre.43.022	cshapes_gw_920	Arden, Taieri	small_centre	1896-04-12	unbounded_inside_county	85			idsect1_1_21297	
+nz1900.small_centre.43.023	cshapes_gw_920	Arthurtown, Westland	small_centre	1896-04-12	unbounded_inside_county	51			idsect1_1_21297	
+nz1900.small_centre.43.024	cshapes_gw_920	Arundel, Geraldine	small_centre	1896-04-12	unbounded_inside_county	78			idsect1_1_21297	
+nz1900.small_centre.43.025	cshapes_gw_920	Ashley, Ashley	small_centre	1896-04-12	unbounded_inside_county	70			idsect1_1_21297	
+nz1900.small_centre.43.026	cshapes_gw_920	Ashurst, Oroua	small_centre	1896-04-12	unbounded_inside_county	361			idsect1_1_21297	
+nz1900.small_centre.43.027	cshapes_gw_920	Athol, Southland	small_centre	1896-04-12	unbounded_inside_county	85			idsect1_1_21297	
+nz1900.small_centre.43.028	cshapes_gw_920	Avondale, Eden	small_centre	1896-04-12	unbounded_inside_county	872			idsect1_1_21297	
+nz1900.small_centre.43.029	cshapes_gw_920	Awanui, Waiapu	small_centre	1896-04-12	unbounded_inside_county	43			idsect1_1_21297	
+nz1900.small_centre.43.030	cshapes_gw_920	Bainfield, Southland	small_centre	1896-04-12	unbounded_inside_county	114			idsect1_1_21297	
+nz1900.small_centre.43.031	cshapes_gw_920	Bainham, Collingwood	small_centre	1896-04-12	unbounded_inside_county	106			idsect1_1_21297	
+nz1900.small_centre.43.032	cshapes_gw_920	Bald Hill Flat, Vincent	small_centre	1896-04-12	unbounded_inside_county	242			idsect1_1_21297	
+nz1900.small_centre.43.033	cshapes_gw_920	Ballance, Pahiatua	small_centre	1896-04-12	unbounded_inside_county	93			idsect1_1_21297	
+nz1900.small_centre.43.034	cshapes_gw_920	Bannockburn, Vincent	small_centre	1896-04-12	unbounded_inside_county	410			idsect1_1_21297	
+nz1900.small_centre.43.035	cshapes_gw_920	Barkly, Southland	small_centre	1896-04-12	unbounded_inside_county	146			idsect1_1_21297	
+nz1900.small_centre.43.036	cshapes_gw_920	Bay View, Southland	small_centre	1896-04-12	unbounded_inside_county	38			idsect1_1_21297	
+nz1900.small_centre.43.037	cshapes_gw_920	Beaconsfield, Levels	small_centre	1896-04-12	unbounded_inside_county	141			idsect1_1_21297	
+nz1900.small_centre.43.038	cshapes_gw_920	Beck's Maniototo	small_centre	1896-04-12	unbounded_inside_county	76			idsect1_1_21297	
+nz1900.small_centre.43.039	cshapes_gw_920	Belfast, Selwyn	small_centre	1896-04-12	unbounded_inside_county	600			idsect1_1_21297	
+nz1900.small_centre.43.040	cshapes_gw_920	Belgrove, Waimea	small_centre	1896-04-12	unbounded_inside_county	332			idsect1_1_21297	
+nz1900.small_centre.43.041	cshapes_gw_920	Bendigo, Vincent	small_centre	1896-04-12	unbounded_inside_county	56			idsect1_1_21297	
+nz1900.small_centre.43.042	cshapes_gw_920	Bennett's, Ashley	small_centre	1896-04-12	unbounded_inside_county	150			idsect1_1_21297	
+nz1900.small_centre.43.043	cshapes_gw_920	Berwick, Taieri	small_centre	1896-04-12	unbounded_inside_county	77			idsect1_1_21297	
+nz1900.small_centre.43.044	cshapes_gw_920	Birmingham, Kiwitea	small_centre	1896-04-12	unbounded_inside_county	155			idsect1_1_21297	Kimbolton from 1899-01-05, Gazette as cited in table note.
+nz1900.small_centre.43.045	cshapes_gw_920	Blackball, Grey	small_centre	1896-04-12	unbounded_inside_county	176			idsect1_1_21297	
+nz1900.small_centre.43.046	cshapes_gw_920	Black's Point, Inangahua	small_centre	1896-04-12	unbounded_inside_county	283			idsect1_1_21297	
+nz1900.small_centre.43.047	cshapes_gw_920	Blackwater, Inangahua	small_centre	1896-04-12	unbounded_inside_county	163			idsect1_1_21297	
+nz1900.small_centre.43.048	cshapes_gw_920	Blue Spur, Westland	small_centre	1896-04-12	unbounded_inside_county	53			idsect1_1_21297	
+nz1900.small_centre.43.049	cshapes_gw_920	Bluestone, Tuapeka	small_centre	1896-04-12	unbounded_inside_county	188			idsect1_1_21297	
+nz1900.small_centre.43.050	cshapes_gw_920	Brighton, Taieri	small_centre	1896-04-12	unbounded_inside_county	57			idsect1_1_21297	
+nz1900.small_centre.43.051	cshapes_gw_920	Brightwater, Waimea	small_centre	1896-04-12	unbounded_inside_county	409			idsect1_1_21297	
+nz1900.small_centre.43.052	cshapes_gw_920	Broad Bay, Peninsula	small_centre	1896-04-12	unbounded_inside_county	301			idsect1_1_21297	
+nz1900.small_centre.43.053	cshapes_gw_920	Brockville, Taieri	small_centre	1896-04-12	unbounded_inside_county	44			idsect1_1_21297	
+nz1900.small_centre.43.054	cshapes_gw_920	Buffalo, Coromandel	small_centre	1896-04-12	unbounded_inside_county	146			idsect1_1_21297	
+nz1900.small_centre.43.055	cshapes_gw_920	Bunnythorpe, Oroua	small_centre	1896-04-12	unbounded_inside_county	309			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.056	cshapes_gw_920	Burke's, Mackenzie	small_centre	1896-04-12	unbounded_inside_county	90			idsect1_1_21297	
+nz1900.small_centre.43.057	cshapes_gw_920	Burnside, Taieri	small_centre	1896-04-12	unbounded_inside_county	159			idsect1_1_21297	
+nz1900.small_centre.43.058	cshapes_gw_920	Cabbage Bay, Coromandel	small_centre	1896-04-12	unbounded_inside_county	133			idsect1_1_21297	
+nz1900.small_centre.43.059	cshapes_gw_920	Calcium, Wallace	small_centre	1896-04-12	unbounded_inside_county	31			idsect1_1_21297	
+nz1900.small_centre.43.060	cshapes_gw_920	Callaghan's, Westland	small_centre	1896-04-12	unbounded_inside_county	47			idsect1_1_21297	
+nz1900.small_centre.43.061	cshapes_gw_920	Cambrian's Maniototo	small_centre	1896-04-12	unbounded_inside_county	134			idsect1_1_21297	
+nz1900.small_centre.43.062	cshapes_gw_920	Cambridge West, Waipa	small_centre	1896-04-12	unbounded_inside_county	255			idsect1_1_21297	
+nz1900.small_centre.43.063	cshapes_gw_920	Canvastown, Marlborough	small_centre	1896-04-12	unbounded_inside_county	54			idsect1_1_21297	
+nz1900.small_centre.43.064	cshapes_gw_920	Cape Foulwind, Buller	small_centre	1896-04-12	unbounded_inside_county	223			idsect1_1_21297	
+nz1900.small_centre.43.065	cshapes_gw_920	Capleston, Inangahua	small_centre	1896-04-12	unbounded_inside_county	170			idsect1_1_21297	
+nz1900.small_centre.43.066	cshapes_gw_920	Cardinal, Lake	small_centre	1896-04-12	unbounded_inside_county	176			idsect1_1_21297	
+nz1900.small_centre.43.067	cshapes_gw_920	Castlereagh, Waitotara	small_centre	1896-04-12	unbounded_inside_county	269			idsect1_1_21297	
+nz1900.small_centre.43.068	cshapes_gw_920	Castlepoint, Wairarapa North	small_centre	1896-04-12	unbounded_inside_county	31			idsect1_1_21297	
+nz1900.small_centre.43.069	cshapes_gw_920	Caversham, Levels	small_centre	1896-04-12	unbounded_inside_county	37			idsect1_1_21297	
+nz1900.small_centre.43.070	cshapes_gw_920	Centre Bush, Southland	small_centre	1896-04-12	unbounded_inside_county	66			idsect1_1_21297	
+nz1900.small_centre.43.071	cshapes_gw_920	Charleston Buller	small_centre	1896-04-12	unbounded_inside_county	151			idsect1_1_21297	
+nz1900.small_centre.43.072	cshapes_gw_920	Charlton, Southland	small_centre	1896-04-12	unbounded_inside_county	32			idsect1_1_21297	
+nz1900.small_centre.43.073	cshapes_gw_920	Cheltenham, Kiwitea	small_centre	1896-04-12	unbounded_inside_county	43			idsect1_1_21297	
+nz1900.small_centre.43.074	cshapes_gw_920	Chertsey, Ashburton	small_centre	1896-04-12	unbounded_inside_county	93			idsect1_1_21297	
+nz1900.small_centre.43.075	cshapes_gw_920	Clareville, Wairarapa South	small_centre	1896-04-12	unbounded_inside_county	46			idsect1_1_21297	
+nz1900.small_centre.43.076	cshapes_gw_920	Clifton, Collingwood	small_centre	1896-04-12	unbounded_inside_county	58			idsect1_1_21297	
+nz1900.small_centre.43.077	cshapes_gw_920	Clyde, Vincent	small_centre	1896-04-12	unbounded_inside_county	310			idsect1_1_21297	
+nz1900.small_centre.43.078	cshapes_gw_920	Coalbrookdale, Buller	small_centre	1896-04-12	unbounded_inside_county	165			idsect1_1_21297	
+nz1900.small_centre.43.079	cshapes_gw_920	Coal Creek, Tuapeka	small_centre	1896-04-12	unbounded_inside_county	305			idsect1_1_21297	
+nz1900.small_centre.43.080	cshapes_gw_920	Coalgate, Selwyn	small_centre	1896-04-12	unbounded_inside_county	116			idsect1_1_21297	
+nz1900.small_centre.43.081	cshapes_gw_920	Cobden, Grey	small_centre	1896-04-12	unbounded_inside_county	274			idsect1_1_21297	
+nz1900.small_centre.43.082	cshapes_gw_920	Courtenay, Selwyn	small_centre	1896-04-12	unbounded_inside_county	67			idsect1_1_21297	
+nz1900.small_centre.43.083	cshapes_gw_920	Crofton, Rangitikei	small_centre	1896-04-12	unbounded_inside_county	113			idsect1_1_21297	
+nz1900.small_centre.43.084	cshapes_gw_920	Cromarty, Fiord	small_centre	1896-04-12	unbounded_inside_county	39			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.085	cshapes_gw_920	Crushington, Inangahua	small_centre	1896-04-12	unbounded_inside_county	108			idsect1_1_21297	
+nz1900.small_centre.43.086	cshapes_gw_920	Cullensville, Marlborough	small_centre	1896-04-12	unbounded_inside_county	136			idsect1_1_21297	
+nz1900.small_centre.43.087	cshapes_gw_920	Culverden, Amuri	small_centre	1896-04-12	unbounded_inside_county	40			idsect1_1_21297	
+nz1900.small_centre.43.088	cshapes_gw_920	Cust, Ashley	small_centre	1896-04-12	unbounded_inside_county	117			idsect1_1_21297	
+nz1900.small_centre.43.089	cshapes_gw_920	Dalefield, Wairarapa South	small_centre	1896-04-12	unbounded_inside_county	194			idsect1_1_21297	
+nz1900.small_centre.43.090	cshapes_gw_920	Danieltown, Wallace	small_centre	1896-04-12	unbounded_inside_county	34			idsect1_1_21297	
+nz1900.small_centre.43.091	cshapes_gw_920	Darfield and Horndon, Selwyn	small_centre	1896-04-12	unbounded_inside_county	262			idsect1_1_21297	
+nz1900.small_centre.43.092	cshapes_gw_920	Dargaville, Hobson	small_centre	1896-04-12	unbounded_inside_county	358			idsect1_1_21297	
+nz1900.small_centre.43.093	cshapes_gw_920	Deborah, Waitaki	small_centre	1896-04-12	unbounded_inside_county	60			idsect1_1_21297	
+nz1900.small_centre.43.094	cshapes_gw_920	Deborah Bay, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	131			idsect1_1_21297	
+nz1900.small_centre.43.095	cshapes_gw_920	Denlair, Wanganui	small_centre	1896-04-12	unbounded_inside_county	52			idsect1_1_21297	
+nz1900.small_centre.43.096	cshapes_gw_920	Denniston, Buller	small_centre	1896-04-12	unbounded_inside_county	181			idsect1_1_21297	
+nz1900.small_centre.43.097	cshapes_gw_920	Dillman's, Westland	small_centre	1896-04-12	unbounded_inside_county	467			idsect1_1_21297	
+nz1900.small_centre.43.098	cshapes_gw_920	Dipton, Southland	small_centre	1896-04-12	unbounded_inside_county	86			idsect1_1_21297	
+nz1900.small_centre.43.099	cshapes_gw_920	Doyleston, Selwyn	small_centre	1896-04-12	unbounded_inside_county	241			idsect1_1_21297	
+nz1900.small_centre.43.100	cshapes_gw_920	Dromore, Ashburton	small_centre	1896-04-12	unbounded_inside_county	54			idsect1_1_21297	
+nz1900.small_centre.43.101	cshapes_gw_920	Drummond, Wallace	small_centre	1896-04-12	unbounded_inside_county	213			idsect1_1_21297	
+nz1900.small_centre.43.102	cshapes_gw_920	Dunback, Waihemo	small_centre	1896-04-12	unbounded_inside_county	134			idsect1_1_21297	
+nz1900.small_centre.43.103	cshapes_gw_920	Dunganville, Grey	small_centre	1896-04-12	unbounded_inside_county	125			idsect1_1_21297	
+nz1900.small_centre.43.104	cshapes_gw_920	Dunkeld, Tuapeka	small_centre	1896-04-12	unbounded_inside_county	80			idsect1_1_21297	
+nz1900.small_centre.43.105	cshapes_gw_920	Dunsandel, Selwyn	small_centre	1896-04-12	unbounded_inside_county	153			idsect1_1_21297	
+nz1900.small_centre.43.106	cshapes_gw_920	Duntroon, Waitaki	small_centre	1896-04-12	unbounded_inside_county	195			idsect1_1_21297	
+nz1900.small_centre.43.107	cshapes_gw_920	Durie Town, Wanganui	small_centre	1896-04-12	unbounded_inside_county	172			idsect1_1_21297	
+nz1900.small_centre.43.108	cshapes_gw_920	Duvauchelle's Bay, Akaroa	small_centre	1896-04-12	unbounded_inside_county	89			idsect1_1_21297	
+nz1900.small_centre.43.109	cshapes_gw_920	East Clive, Hawke's Bay	small_centre	1896-04-12	unbounded_inside_county	239			idsect1_1_21297	
+nz1900.small_centre.43.110	cshapes_gw_920	East Dipton, Southland	small_centre	1896-04-12	unbounded_inside_county	162			idsect1_1_21297	
+nz1900.small_centre.43.111	cshapes_gw_920	Eastown, Wanganui	small_centre	1896-04-12	unbounded_inside_county	228			idsect1_1_21297	
+nz1900.small_centre.43.112	cshapes_gw_920	East Winton, Southland	small_centre	1896-04-12	unbounded_inside_county	137			idsect1_1_21297	
+nz1900.small_centre.43.113	cshapes_gw_920	Edendale, Southland	small_centre	1896-04-12	unbounded_inside_county	184			idsect1_1_21297	
+nz1900.small_centre.43.114	cshapes_gw_920	Eketahuna, Wairarapa North	small_centre	1896-04-12	unbounded_inside_county	476			idsect1_1_21297	
+nz1900.small_centre.43.115	cshapes_gw_920	Eltham, Hawera	small_centre	1896-04-12	unbounded_inside_county	306			idsect1_1_21297	
+nz1900.small_centre.43.116	cshapes_gw_920	Enfield, Waitaki	small_centre	1896-04-12	unbounded_inside_county	254			idsect1_1_21297	
+nz1900.small_centre.43.117	cshapes_gw_920	Epworth, Geraldine	small_centre	1896-04-12	unbounded_inside_county	62			idsect1_1_21297	
+nz1900.small_centre.43.118	cshapes_gw_920	Ettrick, Tuapeka	small_centre	1896-04-12	unbounded_inside_county	69			idsect1_1_21297	
+nz1900.small_centre.43.119	cshapes_gw_920	Evansdale, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	45			idsect1_1_21297	
+nz1900.small_centre.43.120	cshapes_gw_920	Eweburn, Maniototo	small_centre	1896-04-12	unbounded_inside_county	166			idsect1_1_21297	
+nz1900.small_centre.43.121	cshapes_gw_920	Fairdown, Buller	small_centre	1896-04-12	unbounded_inside_county	44			idsect1_1_21297	
+nz1900.small_centre.43.122	cshapes_gw_920	Fairfax, Bruce	small_centre	1896-04-12	unbounded_inside_county	171			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.123	cshapes_gw_920	Fairfield, Taieri	small_centre	1896-04-12	unbounded_inside_county	80			idsect1_1_21297	
+nz1900.small_centre.43.124	cshapes_gw_920	Fairlie, Mackenzie	small_centre	1896-04-12	unbounded_inside_county	369			idsect1_1_21297	
+nz1900.small_centre.43.125	cshapes_gw_920	Fendalton, Selwyn	small_centre	1896-04-12	unbounded_inside_county	367			idsect1_1_21297	
+nz1900.small_centre.43.126	cshapes_gw_920	Fernhills, Southland	small_centre	1896-04-12	unbounded_inside_county	67			idsect1_1_21297	
+nz1900.small_centre.43.127	cshapes_gw_920	Fernside, Ashley	small_centre	1896-04-12	unbounded_inside_county	390			idsect1_1_21297	
+nz1900.small_centre.43.128	cshapes_gw_920	Ferntown, Collingwood	small_centre	1896-04-12	unbounded_inside_county	81			idsect1_1_21297	
+nz1900.small_centre.43.129	cshapes_gw_920	Flax Swamp, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	88			idsect1_1_21297	
+nz1900.small_centre.43.130	cshapes_gw_920	Flaxton, Ashley	small_centre	1896-04-12	unbounded_inside_county	138			idsect1_1_21297	
+nz1900.small_centre.43.131	cshapes_gw_920	Fordell, Wanganui	small_centre	1896-04-12	unbounded_inside_county	151			idsect1_1_21297	
+nz1900.small_centre.43.132	cshapes_gw_920	Fortrose, Southland	small_centre	1896-04-12	unbounded_inside_county	140			idsect1_1_21297	
+nz1900.small_centre.43.133	cshapes_gw_920	Frankton, Lake	small_centre	1896-04-12	unbounded_inside_county	156			idsect1_1_21297	
+nz1900.small_centre.43.134	cshapes_gw_920	Frasertown, Wairoa	small_centre	1896-04-12	unbounded_inside_county	176			idsect1_1_21297	
+nz1900.small_centre.43.135	cshapes_gw_920	Galatea, Whakatane	small_centre	1896-04-12	unbounded_inside_county	82			idsect1_1_21297	
+nz1900.small_centre.43.136	cshapes_gw_920	Garfield, Wallace	small_centre	1896-04-12	unbounded_inside_county	41			idsect1_1_21297	
+nz1900.small_centre.43.137	cshapes_gw_920	Georgetown, Geraldine	small_centre	1896-04-12	unbounded_inside_county	34			idsect1_1_21297	
+nz1900.small_centre.43.138	cshapes_gw_920	Georgetown, Waitaki	small_centre	1896-04-12	unbounded_inside_county	119			idsect1_1_21297	
+nz1900.small_centre.43.139	cshapes_gw_920	German Bay, Akaroa	small_centre	1896-04-12	unbounded_inside_county	212			idsect1_1_21297	
+nz1900.small_centre.43.140	cshapes_gw_920	Gibbston, Lake	small_centre	1896-04-12	unbounded_inside_county	155			idsect1_1_21297	
+nz1900.small_centre.43.141	cshapes_gw_920	Gibbstown, Collingwood	small_centre	1896-04-12	unbounded_inside_county	181			idsect1_1_21297	
+nz1900.small_centre.43.142	cshapes_gw_920	Gimmerburn, Maniototo	small_centre	1896-04-12	unbounded_inside_county	178			idsect1_1_21297	
+nz1900.small_centre.43.143	cshapes_gw_920	Glenavy, Waimate	small_centre	1896-04-12	unbounded_inside_county	55			idsect1_1_21297	
+nz1900.small_centre.43.144	cshapes_gw_920	Gleniti, Levels	small_centre	1896-04-12	unbounded_inside_county	111			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.145	cshapes_gw_920	Glenore, Bruce	small_centre	1896-04-12	unbounded_inside_county	91			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.146	cshapes_gw_920	Glentunnel, Selwyn	small_centre	1896-04-12	unbounded_inside_county	189			idsect1_1_21297	
+nz1900.small_centre.43.147	cshapes_gw_920	Goldsborough, Westland	small_centre	1896-04-12	unbounded_inside_county	179			idsect1_1_21297	
+nz1900.small_centre.43.148	cshapes_gw_920	Gordon Special Settlement, Piako	small_centre	1896-04-12	unbounded_inside_county	70			idsect1_1_21297	
+nz1900.small_centre.43.149	cshapes_gw_920	Governor's Bay, Akaroa	small_centre	1896-04-12	unbounded_inside_county	163			idsect1_1_21297	
+nz1900.small_centre.43.150	cshapes_gw_920	Granity Creek, Buller	small_centre	1896-04-12	unbounded_inside_county	193			idsect1_1_21297	
+nz1900.small_centre.43.151	cshapes_gw_920	Grassmere, Southland	small_centre	1896-04-12	unbounded_inside_county	104			idsect1_1_21297	
+nz1900.small_centre.43.152	cshapes_gw_920	Greatford, Rangitikei	small_centre	1896-04-12	unbounded_inside_county	90			idsect1_1_21297	
+nz1900.small_centre.43.153	cshapes_gw_920	Greendale, Selwyn	small_centre	1896-04-12	unbounded_inside_county	370			idsect1_1_21297	
+nz1900.small_centre.43.154	cshapes_gw_920	Green Island Bush, Taieri	small_centre	1896-04-12	unbounded_inside_county	237			idsect1_1_21297	
+nz1900.small_centre.43.155	cshapes_gw_920	Greenpark, Selwyn	small_centre	1896-04-12	unbounded_inside_county	349			idsect1_1_21297	
+nz1900.small_centre.43.156	cshapes_gw_920	Greenstone, Grey	small_centre	1896-04-12	unbounded_inside_county	100			idsect1_1_21297	
+nz1900.small_centre.43.157	cshapes_gw_920	Greerton, Tauranga	small_centre	1896-04-12	unbounded_inside_county	54			idsect1_1_21297	
+nz1900.small_centre.43.158	cshapes_gw_920	Grovetown, Marlborough	small_centre	1896-04-12	unbounded_inside_county	316			idsect1_1_21297	
+nz1900.small_centre.43.159	cshapes_gw_920	Gumtown, Coromandel	small_centre	1896-04-12	unbounded_inside_county	51			idsect1_1_21297	
+nz1900.small_centre.43.160	cshapes_gw_920	Hakaru, Otamatea	small_centre	1896-04-12	unbounded_inside_county	34			idsect1_1_21297	
+nz1900.small_centre.43.161	cshapes_gw_920	Hakataramea, Waimate	small_centre	1896-04-12	unbounded_inside_county	90			idsect1_1_21297	
+nz1900.small_centre.43.162	cshapes_gw_920	Hamilton, Maniototo	small_centre	1896-04-12	unbounded_inside_county	50			idsect1_1_21297	
+nz1900.small_centre.43.163	cshapes_gw_920	Hampden, Waipawa	small_centre	1896-04-12	unbounded_inside_county	188			idsect1_1_21297	
+nz1900.small_centre.43.164	cshapes_gw_920	Hamua, Wairarapa North	small_centre	1896-04-12	unbounded_inside_county	103			idsect1_1_21297	
+nz1900.small_centre.43.165	cshapes_gw_920	Hardie's Taieri	small_centre	1896-04-12	unbounded_inside_county	82			idsect1_1_21297	
+nz1900.small_centre.43.166	cshapes_gw_920	Harwood, Southland	small_centre	1896-04-12	unbounded_inside_county	58			idsect1_1_21297	
+nz1900.small_centre.43.167	cshapes_gw_920	Hastings, Thames	small_centre	1896-04-12	unbounded_inside_county	101			idsect1_1_21297	
+nz1900.small_centre.43.168	cshapes_gw_920	Hastwell, Wairarapa North	small_centre	1896-04-12	unbounded_inside_county	169			idsect1_1_21297	
+nz1900.small_centre.43.169	cshapes_gw_920	Hatter's, or Nelson Creek, Grey	small_centre	1896-04-12	unbounded_inside_county	128			idsect1_1_21297	
+nz1900.small_centre.43.170	cshapes_gw_920	Havelock, Hawke's Bay	small_centre	1896-04-12	unbounded_inside_county	407			idsect1_1_21297	
+nz1900.small_centre.43.171	cshapes_gw_920	Hawarden, Ashley	small_centre	1896-04-12	unbounded_inside_county	32			idsect1_1_21297	
+nz1900.small_centre.43.172	cshapes_gw_920	Hawksbury, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	132			idsect1_1_21297	
+nz1900.small_centre.43.173	cshapes_gw_920	Heddon Bush, Wallace	small_centre	1896-04-12	unbounded_inside_county	119			idsect1_1_21297	
+nz1900.small_centre.43.174	cshapes_gw_920	Henderson, Waitemata	small_centre	1896-04-12	unbounded_inside_county	60			idsect1_1_21297	
+nz1900.small_centre.43.175	cshapes_gw_920	Henley, Taieri	small_centre	1896-04-12	unbounded_inside_county	303			idsect1_1_21297	
+nz1900.small_centre.43.176	cshapes_gw_920	Herbert, Waitaki	small_centre	1896-04-12	unbounded_inside_county	401			idsect1_1_21297	
+nz1900.small_centre.43.177	cshapes_gw_920	Herbertville, Patangata	small_centre	1896-04-12	unbounded_inside_county	113			idsect1_1_21297	
+nz1900.small_centre.43.178	cshapes_gw_920	Heriot, Tuapeka	small_centre	1896-04-12	unbounded_inside_county	163			idsect1_1_21297	and outlying
+nz1900.small_centre.43.179	cshapes_gw_920	Highcliffe, Peninsula	small_centre	1896-04-12	unbounded_inside_county	278			idsect1_1_21297	
+nz1900.small_centre.43.180	cshapes_gw_920	Hikurangi, Whangarei	small_centre	1896-04-12	unbounded_inside_county	354			idsect1_1_21297	
+nz1900.small_centre.43.181	cshapes_gw_920	Hikutaia, Thames	small_centre	1896-04-12	unbounded_inside_county	179			idsect1_1_21297	
+nz1900.small_centre.43.182	cshapes_gw_920	Hillgrove, Waitaki	small_centre	1896-04-12	unbounded_inside_county	93			idsect1_1_21297	
+nz1900.small_centre.43.183	cshapes_gw_920	Hilton, Geraldine	small_centre	1896-04-12	unbounded_inside_county	47			idsect1_1_21297	
+nz1900.small_centre.43.184	cshapes_gw_920	Hindon, Taieri	small_centre	1896-04-12	unbounded_inside_county	117			idsect1_1_21297	
+nz1900.small_centre.43.185	cshapes_gw_920	Hirstfield, Wallace	small_centre	1896-04-12	unbounded_inside_county	169			idsect1_1_21297	
+nz1900.small_centre.43.186	cshapes_gw_920	Hobsonville, Waitemata	small_centre	1896-04-12	unbounded_inside_county	195			idsect1_1_21297	
+nz1900.small_centre.43.187	cshapes_gw_920	Hodgkinson, Wallace	small_centre	1896-04-12	unbounded_inside_county	60			idsect1_1_21297	
+nz1900.small_centre.43.188	cshapes_gw_920	Hororata, Selwyn	small_centre	1896-04-12	unbounded_inside_county	242			idsect1_1_21297	
+nz1900.small_centre.43.189	cshapes_gw_920	Howick, Manukau	small_centre	1896-04-12	unbounded_inside_county	220			idsect1_1_21297	
+nz1900.small_centre.43.190	cshapes_gw_920	Huirangi, Taranaki	small_centre	1896-04-12	unbounded_inside_county	50			idsect1_1_21297	
+nz1900.small_centre.43.191	cshapes_gw_920	Hunterville, Rangitikei	small_centre	1896-04-12	unbounded_inside_county	755			idsect1_1_21297	
+nz1900.small_centre.43.192	cshapes_gw_920	Huntly, Waikato	small_centre	1896-04-12	unbounded_inside_county	512			idsect1_1_21297	
+nz1900.small_centre.43.193	cshapes_gw_920	Hurunui, Ashley	small_centre	1896-04-12	unbounded_inside_county	53			idsect1_1_21297	
+nz1900.small_centre.43.194	cshapes_gw_920	Hyde, Maniototo	small_centre	1896-04-12	unbounded_inside_county	222			idsect1_1_21297	
+nz1900.small_centre.43.195	cshapes_gw_920	Ida Valley, Vincent	small_centre	1896-04-12	unbounded_inside_county	262			idsect1_1_21297	
+nz1900.small_centre.43.196	cshapes_gw_920	Inangahua Junction, Inangahua	small_centre	1896-04-12	unbounded_inside_county	31			idsect1_1_21297	
+nz1900.small_centre.43.197	cshapes_gw_920	Inglewood, Southland	small_centre	1896-04-12	unbounded_inside_county	73			idsect1_1_21297	
+nz1900.small_centre.43.198	cshapes_gw_920	Islington, Selwyn	small_centre	1896-04-12	unbounded_inside_county	207			idsect1_1_21297	
+nz1900.small_centre.43.199	cshapes_gw_920	Jackeytown, Oroua	small_centre	1896-04-12	unbounded_inside_county	72			idsect1_1_21297	
+nz1900.small_centre.43.200	cshapes_gw_920	Kaeo, Whangaroa	small_centre	1896-04-12	unbounded_inside_county	181			idsect1_1_21297	
+nz1900.small_centre.43.201	cshapes_gw_920	Kai Iwi, Waitotara	small_centre	1896-04-12	unbounded_inside_county	64			idsect1_1_21297	
+nz1900.small_centre.43.202	cshapes_gw_920	Kaikohe, Bay of Islands	small_centre	1896-04-12	unbounded_inside_county	134			idsect1_1_21297	
+nz1900.small_centre.43.203	cshapes_gw_920	Kaikoura, Kaikoura	small_centre	1896-04-12	unbounded_inside_county	394			idsect1_1_21297	
+nz1900.small_centre.43.204	cshapes_gw_920	Kaitaia, Mongonui	small_centre	1896-04-12	unbounded_inside_county	114			idsect1_1_21297	
+nz1900.small_centre.43.205	cshapes_gw_920	Kakanui, Waitotara	small_centre	1896-04-12	unbounded_inside_county	163			idsect1_1_21297	North
+nz1900.small_centre.43.206	cshapes_gw_920	Kakanui, Waitotara	small_centre	1896-04-12	unbounded_inside_county	204			idsect1_1_21297	South
+nz1900.small_centre.43.207	cshapes_gw_920	Kakaramea, Patea	small_centre	1896-04-12	unbounded_inside_county	110			idsect1_1_21297	
+nz1900.small_centre.43.208	cshapes_gw_920	Kanieri, Westland	small_centre	1896-04-12	unbounded_inside_county	175			idsect1_1_21297	
+nz1900.small_centre.43.209	cshapes_gw_920	Kapanga, Coromandel	small_centre	1896-04-12	unbounded_inside_county	500			idsect1_1_21297	
+nz1900.small_centre.43.210	cshapes_gw_920	Karangahake, Ohinemuri	small_centre	1896-04-12	unbounded_inside_county	609			idsect1_1_21297	
+nz1900.small_centre.43.211	cshapes_gw_920	Kaukapakapa, Waitemata	small_centre	1896-04-12	unbounded_inside_county	313			idsect1_1_21297	
+nz1900.small_centre.43.212	cshapes_gw_920	Kawakawa, Bay of Islands	small_centre	1896-04-12	unbounded_inside_county	321			idsect1_1_21297	
+nz1900.small_centre.43.213	cshapes_gw_920	Kawarau Gorge, Vincent	small_centre	1896-04-12	unbounded_inside_county	44			idsect1_1_21297	
+nz1900.small_centre.43.214	cshapes_gw_920	Kawhia, Kawhia	small_centre	1896-04-12	unbounded_inside_county	37			idsect1_1_21297	
+nz1900.small_centre.43.215	cshapes_gw_920	Kennedy Bay, Coromandel	small_centre	1896-04-12	unbounded_inside_county	72			idsect1_1_21297	
+nz1900.small_centre.43.216	cshapes_gw_920	Kennington, Southland	small_centre	1896-04-12	unbounded_inside_county	50			idsect1_1_21297	
+nz1900.small_centre.43.217	cshapes_gw_920	Kensington, Levels	small_centre	1896-04-12	unbounded_inside_county	167			idsect1_1_21297	
+nz1900.small_centre.43.218	cshapes_gw_920	Kereru, Horowhenua	small_centre	1896-04-12	unbounded_inside_county	135			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.219	cshapes_gw_920	Killinchy, Selwyn	small_centre	1896-04-12	unbounded_inside_county	54			idsect1_1_21297	
+nz1900.small_centre.43.220	cshapes_gw_920	Kimberley, Selwyn	small_centre	1896-04-12	unbounded_inside_county	162			idsect1_1_21297	
+nz1900.small_centre.43.221	cshapes_gw_920	Kingston, Lake	small_centre	1896-04-12	unbounded_inside_county	47			idsect1_1_21297	
+nz1900.small_centre.43.222	cshapes_gw_920	Kirwee, Selwyn	small_centre	1896-04-12	unbounded_inside_county	74			idsect1_1_21297	
+nz1900.small_centre.43.223	cshapes_gw_920	Kokonga, Maniototo	small_centre	1896-04-12	unbounded_inside_county	111			idsect1_1_21297	
+nz1900.small_centre.43.224	cshapes_gw_920	Kohukohu, Hokianga	small_centre	1896-04-12	unbounded_inside_county	262			idsect1_1_21297	
+nz1900.small_centre.43.225	cshapes_gw_920	Kopu, Thames	small_centre	1896-04-12	unbounded_inside_county	136			idsect1_1_21297	
+nz1900.small_centre.43.226	cshapes_gw_920	Kuaotunu, Coromandel	small_centre	1896-04-12	unbounded_inside_county	424			idsect1_1_21297	
+nz1900.small_centre.43.227	cshapes_gw_920	Kuaotunu Upper, Coromandel	small_centre	1896-04-12	unbounded_inside_county	299			idsect1_1_21297	
+nz1900.small_centre.43.228	cshapes_gw_920	Kumeroa, Waipawa	small_centre	1896-04-12	unbounded_inside_county	104			idsect1_1_21297	
+nz1900.small_centre.43.229	cshapes_gw_920	Kuri Bush, Taieri	small_centre	1896-04-12	unbounded_inside_county	46			idsect1_1_21297	
+nz1900.small_centre.43.230	cshapes_gw_920	Kuriwao, Clutha	small_centre	1896-04-12	unbounded_inside_county	122			idsect1_1_21297	
+nz1900.small_centre.43.231	cshapes_gw_920	Kurow, Waitaki	small_centre	1896-04-12	unbounded_inside_county	271			idsect1_1_21297	
+nz1900.small_centre.43.232	cshapes_gw_920	Kyeburn Diggings, Maniototo	small_centre	1896-04-12	unbounded_inside_county	97			idsect1_1_21297	
+nz1900.small_centre.43.233	cshapes_gw_920	Kyeburn, Lower, Maniototo	small_centre	1896-04-12	unbounded_inside_county	113			idsect1_1_21297	
+nz1900.small_centre.43.234	cshapes_gw_920	Kyeburn, Upper, Maniototo	small_centre	1896-04-12	unbounded_inside_county	72			idsect1_1_21297	
+nz1900.small_centre.43.235	cshapes_gw_920	Lake Hayes, Lake	small_centre	1896-04-12	unbounded_inside_county	104			idsect1_1_21297	
+nz1900.small_centre.43.236	cshapes_gw_920	Lamlash, Peninsula	small_centre	1896-04-12	unbounded_inside_county	31			idsect1_1_21297	
+nz1900.small_centre.43.237	cshapes_gw_920	Lauder, Maniototo	small_centre	1896-04-12	unbounded_inside_county	51			idsect1_1_21297	
+nz1900.small_centre.43.238	cshapes_gw_920	Le Bon's Bay, Akaroa	small_centre	1896-04-12	unbounded_inside_county	271			idsect1_1_21297	
+nz1900.small_centre.43.239	cshapes_gw_920	Leedstown, Rangitikei	small_centre	1896-04-12	unbounded_inside_county	36			idsect1_1_21297	
+nz1900.small_centre.43.240	cshapes_gw_920	Leeston, Selwyn	small_centre	1896-04-12	unbounded_inside_county	573			idsect1_1_21297	
+nz1900.small_centre.43.241	cshapes_gw_920	Leithfield, Ashley	small_centre	1896-04-12	unbounded_inside_county	345			idsect1_1_21297	
+nz1900.small_centre.43.242	cshapes_gw_920	Levin, Horowhenua	small_centre	1896-04-12	unbounded_inside_county	581			idsect1_1_21297	
+nz1900.small_centre.43.243	cshapes_gw_920	Lichfield, Piako	small_centre	1896-04-12	unbounded_inside_county	49			idsect1_1_21297	
+nz1900.small_centre.43.244	cshapes_gw_920	Lime Hills, Southland	small_centre	1896-04-12	unbounded_inside_county	126			idsect1_1_21297	
+nz1900.small_centre.43.245	cshapes_gw_920	Lincoln, Selwyn	small_centre	1896-04-12	unbounded_inside_county	569			idsect1_1_21297	
+nz1900.small_centre.43.246	cshapes_gw_920	Lintley, Southland	small_centre	1896-04-12	unbounded_inside_county	47			idsect1_1_21297	
+nz1900.small_centre.43.247	cshapes_gw_920	Linton, Oroua	small_centre	1896-04-12	unbounded_inside_county	51			idsect1_1_21297	
+nz1900.small_centre.43.248	cshapes_gw_920	Little Akalca, Akaroa	small_centre	1896-04-12	unbounded_inside_county	259			idsect1_1_21297	
+nz1900.small_centre.43.249	cshapes_gw_920	Little River, Akaroa	small_centre	1896-04-12	unbounded_inside_county	137			idsect1_1_21297	
+nz1900.small_centre.43.250	cshapes_gw_920	Livingstone, Waitaki	small_centre	1896-04-12	unbounded_inside_county	110			idsect1_1_21297	
+nz1900.small_centre.43.251	cshapes_gw_920	London, Taieri	small_centre	1896-04-12	unbounded_inside_county	100			idsect1_1_21297	
+nz1900.small_centre.43.252	cshapes_gw_920	Long Bush, Southland	small_centre	1896-04-12	unbounded_inside_county	84			idsect1_1_21297	
+nz1900.small_centre.43.253	cshapes_gw_920	Longridge, Southland	small_centre	1896-04-12	unbounded_inside_county	105			idsect1_1_21297	
+nz1900.small_centre.43.254	cshapes_gw_920	Lowburn, Vincent	small_centre	1896-04-12	unbounded_inside_county	132			idsect1_1_21297	
+nz1900.small_centre.43.255	cshapes_gw_920	Lower Hawea, Vincent	small_centre	1896-04-12	unbounded_inside_county	225			idsect1_1_21297	
+nz1900.small_centre.43.256	cshapes_gw_920	Lower Woodstock, Westland	small_centre	1896-04-12	unbounded_inside_county	57			idsect1_1_21297	
+nz1900.small_centre.43.257	cshapes_gw_920	Lowther, Southland	small_centre	1896-04-12	unbounded_inside_county	28			idsect1_1_21297	
+nz1900.small_centre.43.258	cshapes_gw_920	Luggate, Vincent	small_centre	1896-04-12	unbounded_inside_county	76			idsect1_1_21297	
+nz1900.small_centre.43.259	cshapes_gw_920	Lumsden, Southland	small_centre	1896-04-12	unbounded_inside_county	223			idsect1_1_21297	
+nz1900.small_centre.43.260	cshapes_gw_920	Lumsden Extension, Southland	small_centre	1896-04-12	unbounded_inside_county	154			idsect1_1_21297	
+nz1900.small_centre.43.261	cshapes_gw_920	Lyell, Buller	small_centre	1896-04-12	unbounded_inside_county	159			idsect1_1_21297	
+nz1900.small_centre.43.262	cshapes_gw_920	Macandrew, Southland	small_centre	1896-04-12	unbounded_inside_county	72			idsect1_1_21297	
+nz1900.small_centre.43.263	cshapes_gw_920	Macetown, Lake	small_centre	1896-04-12	unbounded_inside_county	161			idsect1_1_21297	
+nz1900.small_centre.43.264	cshapes_gw_920	Mackaytown, Ohinemuri	small_centre	1896-04-12	unbounded_inside_county	32			idsect1_1_21297	
+nz1900.small_centre.43.265	cshapes_gw_920	Mackenzie, Cheviot	small_centre	1896-04-12	unbounded_inside_county	53			idsect1_1_21297	
+nz1900.small_centre.43.266	cshapes_gw_920	Macrae's, Waihemo	small_centre	1896-04-12	unbounded_inside_county	103			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.267	cshapes_gw_920	Maheno, Waitaki	small_centre	1896-04-12	unbounded_inside_county	206			idsect1_1_21297	
+nz1900.small_centre.43.268	cshapes_gw_920	Mairtown, Whangarei	small_centre	1896-04-12	unbounded_inside_county	177			idsect1_1_21297	
+nz1900.small_centre.43.269	cshapes_gw_920	Makakahi, Pahiatua	small_centre	1896-04-12	unbounded_inside_county	61			idsect1_1_21297	
+nz1900.small_centre.43.270	cshapes_gw_920	Makarewa, Southland	small_centre	1896-04-12	unbounded_inside_county	250			idsect1_1_21297	
+nz1900.small_centre.43.271	cshapes_gw_920	Maketu, Tauranga	small_centre	1896-04-12	unbounded_inside_county	72			idsect1_1_21297	
+nz1900.small_centre.43.272	cshapes_gw_920	Makikihi, Waimate	small_centre	1896-04-12	unbounded_inside_county	57			idsect1_1_21297	
+nz1900.small_centre.43.273	cshapes_gw_920	Makuri, Pahiatua	small_centre	1896-04-12	unbounded_inside_county	93			idsect1_1_21297	
+nz1900.small_centre.43.274	cshapes_gw_920	Makutoku, Waipawa	small_centre	1896-04-12	unbounded_inside_county	175			idsect1_1_21297	
+nz1900.small_centre.43.275	cshapes_gw_920	Mangamahce, Wairarapa North	small_centre	1896-04-12	unbounded_inside_county	35			idsect1_1_21297	
+nz1900.small_centre.43.276	cshapes_gw_920	Mangaonoho, Rangitikei	small_centre	1896-04-12	unbounded_inside_county	166			idsect1_1_21297	
+nz1900.small_centre.43.277	cshapes_gw_920	Mangatainoko, Pahiatua	small_centre	1896-04-12	unbounded_inside_county	106			idsect1_1_21297	
+nz1900.small_centre.43.278	cshapes_gw_920	Mangawai, Otamatea	small_centre	1896-04-12	unbounded_inside_county	272			idsect1_1_21297	
+nz1900.small_centre.43.279	cshapes_gw_920	Mangaweka, Rangitikei	small_centre	1896-04-12	unbounded_inside_county	349			idsect1_1_21297	
+nz1900.small_centre.43.280	cshapes_gw_920	Mangawhare, Hobson	small_centre	1896-04-12	unbounded_inside_county	471			idsect1_1_21297	
+nz1900.small_centre.43.281	cshapes_gw_920	Manakau, Horowhenua	small_centre	1896-04-12	unbounded_inside_county	149			idsect1_1_21297	
+nz1900.small_centre.43.282	cshapes_gw_920	Mandeville, Southland	small_centre	1896-04-12	unbounded_inside_county	108			idsect1_1_21297	
+nz1900.small_centre.43.283	cshapes_gw_920	Mansfordtown, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	380			idsect1_1_21297	
+nz1900.small_centre.43.284	cshapes_gw_920	Manutahi, Patea	small_centre	1896-04-12	unbounded_inside_county	69			idsect1_1_21297	
+nz1900.small_centre.43.285	cshapes_gw_920	Manutahi, Taranaki	small_centre	1896-04-12	unbounded_inside_county	175			idsect1_1_21297	
+nz1900.small_centre.43.286	cshapes_gw_920	Maori Gully, Grey	small_centre	1896-04-12	unbounded_inside_county	58			idsect1_1_21297	
+nz1900.small_centre.43.287	cshapes_gw_920	Marlboroughtown, Marlborough	small_centre	1896-04-12	unbounded_inside_county	148			idsect1_1_21297	
+nz1900.small_centre.43.288	cshapes_gw_920	Marsden, Grey	small_centre	1896-04-12	unbounded_inside_county	44			idsect1_1_21297	
+nz1900.small_centre.43.289	cshapes_gw_920	Marshalltown, Kiwitea	small_centre	1896-04-12	unbounded_inside_county	63			idsect1_1_21297	
+nz1900.small_centre.43.290	cshapes_gw_920	Matakohe, Otamatea	small_centre	1896-04-12	unbounded_inside_county	93			idsect1_1_21297	
+nz1900.small_centre.43.291	cshapes_gw_920	Matamau, Waipawa	small_centre	1896-04-12	unbounded_inside_county	137			idsect1_1_21297	
+nz1900.small_centre.43.292	cshapes_gw_920	Matata, Whakatane	small_centre	1896-04-12	unbounded_inside_county	70			idsect1_1_21297	
+nz1900.small_centre.43.293	cshapes_gw_920	Martinborough, Wairarapa South	small_centre	1896-04-12	unbounded_inside_county	75			idsect1_1_21297	
+nz1900.small_centre.43.294	cshapes_gw_920	Maungatua, Taieri	small_centre	1896-04-12	unbounded_inside_county	63			idsect1_1_21297	
+nz1900.small_centre.43.295	cshapes_gw_920	Mauriceville East, Wairarapa North	small_centre	1896-04-12	unbounded_inside_county	77			idsect1_1_21297	
+nz1900.small_centre.43.296	cshapes_gw_920	Mayfield, Waitemata	small_centre	1896-04-12	unbounded_inside_county	76			idsect1_1_21297	
+nz1900.small_centre.43.297	cshapes_gw_920	Maxwelltown, Waitotara	small_centre	1896-04-12	unbounded_inside_county	153			idsect1_1_21297	
+nz1900.small_centre.43.298	cshapes_gw_920	Meanee, Hawke's Bay	small_centre	1896-04-12	unbounded_inside_county	145			idsect1_1_21297	
+nz1900.small_centre.43.299	cshapes_gw_920	Menzies' Ferry, Southland	small_centre	1896-04-12	unbounded_inside_county	125			idsect1_1_21297	
+nz1900.small_centre.43.300	cshapes_gw_920	Mercer, Manukau	small_centre	1896-04-12	unbounded_inside_county	210			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.301	cshapes_gw_920	Mercury Bay, Coromandel	small_centre	1896-04-12	unbounded_inside_county	472			idsect1_1_21297	
+nz1900.small_centre.43.302	cshapes_gw_920	Merryjigs, Inangahua	small_centre	1896-04-12	unbounded_inside_county	81			idsect1_1_21297	
+nz1900.small_centre.43.303	cshapes_gw_920	Merton, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	753			idsect1_1_21297	
+nz1900.small_centre.43.304	cshapes_gw_920	Methven, Ashburton	small_centre	1896-04-12	unbounded_inside_county	295			idsect1_1_21297	
+nz1900.small_centre.43.305	cshapes_gw_920	Middlemaren, Taieri	small_centre	1896-04-12	unbounded_inside_county	130			idsect1_1_21297	
+nz1900.small_centre.43.306	cshapes_gw_920	Midhirst, Stratford	small_centre	1896-04-12	unbounded_inside_county	248			idsect1_1_21297	
+nz1900.small_centre.43.307	cshapes_gw_920	Milford, Geraldine	small_centre	1896-04-12	unbounded_inside_county	247			idsect1_1_21297	
+nz1900.small_centre.43.308	cshapes_gw_920	Mohaka, Wairoa	small_centre	1896-04-12	unbounded_inside_county	36			idsect1_1_21297	
+nz1900.small_centre.43.309	cshapes_gw_920	Mokau, Kawhia	small_centre	1896-04-12	unbounded_inside_county	108			idsect1_1_21297	
+nz1900.small_centre.43.310	cshapes_gw_920	Mokihinui, Buller	small_centre	1896-04-12	unbounded_inside_county	45			idsect1_1_21297	
+nz1900.small_centre.43.311	cshapes_gw_920	Mongonui, Mongonui	small_centre	1896-04-12	unbounded_inside_county	226			idsect1_1_21297	
+nz1900.small_centre.43.312	cshapes_gw_920	Morley, Wallace	small_centre	1896-04-12	unbounded_inside_county	53			idsect1_1_21297	
+nz1900.small_centre.43.313	cshapes_gw_920	Morrinsville, Piako	small_centre	1896-04-12	unbounded_inside_county	151			idsect1_1_21297	
+nz1900.small_centre.43.314	cshapes_gw_920	Morton, Levels	small_centre	1896-04-12	unbounded_inside_county	235			idsect1_1_21297	
+nz1900.small_centre.43.315	cshapes_gw_920	Motueka, Waimea	small_centre	1896-04-12	unbounded_inside_county	877			idsect1_1_21297	
+nz1900.small_centre.43.316	cshapes_gw_920	Mount Somers, Ashburton	small_centre	1896-04-12	unbounded_inside_county	206			idsect1_1_21297	
+nz1900.small_centre.43.317	cshapes_gw_920	Mount Pisa, Vincent	small_centre	1896-04-12	unbounded_inside_county	49			idsect1_1_21297	
+nz1900.small_centre.43.318	cshapes_gw_920	Murchison, Inangahua	small_centre	1896-04-12	unbounded_inside_county	75			idsect1_1_21297	
+nz1900.small_centre.43.319	cshapes_gw_920	Nenthorn, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	59			idsect1_1_21297	
+nz1900.small_centre.43.320	cshapes_gw_920	Newman, Wairarapa North	small_centre	1896-04-12	unbounded_inside_county	227			idsect1_1_21297	
+nz1900.small_centre.43.321	cshapes_gw_920	Newport, Hobson	small_centre	1896-04-12	unbounded_inside_county	97			idsect1_1_21297	
+nz1900.small_centre.43.322	cshapes_gw_920	Ngahauranga, Hutt	small_centre	1896-04-12	unbounded_inside_county	212			idsect1_1_21297	
+nz1900.small_centre.43.323	cshapes_gw_920	Ngahere, Grey	small_centre	1896-04-12	unbounded_inside_county	137			idsect1_1_21297	
+nz1900.small_centre.43.324	cshapes_gw_920	Ngapara, Waitaki	small_centre	1896-04-12	unbounded_inside_county	233			idsect1_1_21297	
+nz1900.small_centre.43.325	cshapes_gw_920	Nightcaps, Wallace	small_centre	1896-04-12	unbounded_inside_county	167			idsect1_1_21297	
+nz1900.small_centre.43.326	cshapes_gw_920	Normanby, Levels	small_centre	1896-04-12	unbounded_inside_county	36			idsect1_1_21297	
+nz1900.small_centre.43.327	cshapes_gw_920	Norsewood, Waipawa	small_centre	1896-04-12	unbounded_inside_county	898			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.328	cshapes_gw_920	North Heads, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	78			idsect1_1_21297	
+nz1900.small_centre.43.329	cshapes_gw_920	North Taieri, Taieri	small_centre	1896-04-12	unbounded_inside_county	183			idsect1_1_21297	
+nz1900.small_centre.43.330	cshapes_gw_920	No Town, Grey	small_centre	1896-04-12	unbounded_inside_county	80			idsect1_1_21297	
+nz1900.small_centre.43.331	cshapes_gw_920	Nukumaru, Waitotara	small_centre	1896-04-12	unbounded_inside_county	93			idsect1_1_21297	
+nz1900.small_centre.43.332	cshapes_gw_920	Oakura, Taranaki	small_centre	1896-04-12	unbounded_inside_county	46			idsect1_1_21297	
+nz1900.small_centre.43.333	cshapes_gw_920	Oaklands, Peninsula	small_centre	1896-04-12	unbounded_inside_county	52			idsect1_1_21297	
+nz1900.small_centre.43.334	cshapes_gw_920	Oban, Stewart Island	small_centre	1896-04-12	unbounded_inside_county	41			idsect1_1_21297	
+nz1900.small_centre.43.335	cshapes_gw_920	Ohaeawai, Bay of Islands	small_centre	1896-04-12	unbounded_inside_county	92			idsect1_1_21297	
+nz1900.small_centre.43.336	cshapes_gw_920	Ohakune, Wanganui	small_centre	1896-04-12	unbounded_inside_county	40			idsect1_1_21297	
+nz1900.small_centre.43.337	cshapes_gw_920	Ohau, Horowhenua	small_centre	1896-04-12	unbounded_inside_county	256			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.338	cshapes_gw_920	Ohinemutu, Rotorua	small_centre	1896-04-12	unbounded_inside_county	131			idsect1_1_21297	
+nz1900.small_centre.43.339	cshapes_gw_920	Ohingaiti, Rangitikei	small_centre	1896-04-12	unbounded_inside_county	410			idsect1_1_21297	
+nz1900.small_centre.43.340	cshapes_gw_920	Ohoka, Ashley	small_centre	1896-04-12	unbounded_inside_county	654			idsect1_1_21297	
+nz1900.small_centre.43.341	cshapes_gw_920	Okaiawa, Hawera	small_centre	1896-04-12	unbounded_inside_county	107			idsect1_1_21297	
+nz1900.small_centre.43.342	cshapes_gw_920	Okaihau and Omapera, Bay of Islands	small_centre	1896-04-12	unbounded_inside_county	286			idsect1_1_21297	
+nz1900.small_centre.43.343	cshapes_gw_920	Okain's Bay, Akaroa	small_centre	1896-04-12	unbounded_inside_county	222			idsect1_1_21297	
+nz1900.small_centre.43.344	cshapes_gw_920	Okarito, Westland	small_centre	1896-04-12	unbounded_inside_county	62			idsect1_1_21297	
+nz1900.small_centre.43.345	cshapes_gw_920	Okato, Taranaki	small_centre	1896-04-12	unbounded_inside_county	64			idsect1_1_21297	
+nz1900.small_centre.43.346	cshapes_gw_920	Ongaonga, Waipawa	small_centre	1896-04-12	unbounded_inside_county	92			idsect1_1_21297	
+nz1900.small_centre.43.347	cshapes_gw_920	Ophir, Vincent	small_centre	1896-04-12	unbounded_inside_county	266			idsect1_1_21297	
+nz1900.small_centre.43.348	cshapes_gw_920	Opua, Bay of Islands	small_centre	1896-04-12	unbounded_inside_county	57			idsect1_1_21297	
+nz1900.small_centre.43.349	cshapes_gw_920	Oraka, Wallace	small_centre	1896-04-12	unbounded_inside_county	111			idsect1_1_21297	
+nz1900.small_centre.43.350	cshapes_gw_920	Orari, Geraldine	small_centre	1896-04-12	unbounded_inside_county	135			idsect1_1_21297	
+nz1900.small_centre.43.351	cshapes_gw_920	Oropi, Tauranga	small_centre	1896-04-12	unbounded_inside_county	37			idsect1_1_21297	
+nz1900.small_centre.43.352	cshapes_gw_920	Orwell Creek, Grey	small_centre	1896-04-12	unbounded_inside_county	105			idsect1_1_21297	
+nz1900.small_centre.43.353	cshapes_gw_920	Otago Heads, Peninsula	small_centre	1896-04-12	unbounded_inside_county	179			idsect1_1_21297	
+nz1900.small_centre.43.354	cshapes_gw_920	Otahuhu, Manukau	small_centre	1896-04-12	unbounded_inside_county	942			idsect1_1_21297	
+nz1900.small_centre.43.355	cshapes_gw_920	Otaki, Horowhenua	small_centre	1896-04-12	unbounded_inside_county	836			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.356	cshapes_gw_920	Otakia, Taieri	small_centre	1896-04-12	unbounded_inside_county	42			idsect1_1_21297	
+nz1900.small_centre.43.357	cshapes_gw_920	Otara, Southland	small_centre	1896-04-12	unbounded_inside_county	200			idsect1_1_21297	
+nz1900.small_centre.43.358	cshapes_gw_920	Otekaike, Waitaki	small_centre	1896-04-12	unbounded_inside_county	53			idsect1_1_21297	
+nz1900.small_centre.43.359	cshapes_gw_920	Otiahi, Waitaki	small_centre	1896-04-12	unbounded_inside_county	176			idsect1_1_21297	
+nz1900.small_centre.43.360	cshapes_gw_920	Owaka, Clutha	small_centre	1896-04-12	unbounded_inside_county	611			idsect1_1_21297	
+nz1900.small_centre.43.361	cshapes_gw_920	Owharoa, Ohinemuri	small_centre	1896-04-12	unbounded_inside_county	163			idsect1_1_21297	
+nz1900.small_centre.43.362	cshapes_gw_920	Owhiro, Taieri	small_centre	1896-04-12	unbounded_inside_county	38			idsect1_1_21297	
+nz1900.small_centre.43.363	cshapes_gw_920	Oxford East, Ashley	small_centre	1896-04-12	unbounded_inside_county	153			idsect1_1_21297	
+nz1900.small_centre.43.364	cshapes_gw_920	Oxford West, Ashley	small_centre	1896-04-12	unbounded_inside_county	241			idsect1_1_21297	
+nz1900.small_centre.43.365	cshapes_gw_920	Paeroa, Ohinemuri	small_centre	1896-04-12	unbounded_inside_county	779			idsect1_1_21297	
+nz1900.small_centre.43.366	cshapes_gw_920	Pahia, Wallace	small_centre	1896-04-12	unbounded_inside_county	84			idsect1_1_21297	
+nz1900.small_centre.43.367	cshapes_gw_920	Paikakariki, Hutt	small_centre	1896-04-12	unbounded_inside_county	146			idsect1_1_21297	
+nz1900.small_centre.43.368	cshapes_gw_920	Pakawau, Collingwood	small_centre	1896-04-12	unbounded_inside_county	71			idsect1_1_21297	
+nz1900.small_centre.43.369	cshapes_gw_920	Panmure, Eden	small_centre	1896-04-12	unbounded_inside_county	323			idsect1_1_21297	
+nz1900.small_centre.43.370	cshapes_gw_920	Papanui, Selwyn	small_centre	1896-04-12	unbounded_inside_county	479			idsect1_1_21297	
+nz1900.small_centre.43.371	cshapes_gw_920	Paraparaumu, Hutt	small_centre	1896-04-12	unbounded_inside_county	192			idsect1_1_21297	
+nz1900.small_centre.43.372	cshapes_gw_920	Parkville, Wairarapa North	small_centre	1896-04-12	unbounded_inside_county	233			idsect1_1_21297	
+nz1900.small_centre.43.373	cshapes_gw_920	Patangata, Patangata	small_centre	1896-04-12	unbounded_inside_county	103			idsect1_1_21297	
+nz1900.small_centre.43.374	cshapes_gw_920	Patutahi, Cook	small_centre	1896-04-12	unbounded_inside_county	263			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.375	cshapes_gw_920	Peel, Geraldine	small_centre	1896-04-12	unbounded_inside_county	53			idsect1_1_21297	
+nz1900.small_centre.43.376	cshapes_gw_920	Pembroke, Lake	small_centre	1896-04-12	unbounded_inside_county	176			idsect1_1_21297	
+nz1900.small_centre.43.377	cshapes_gw_920	Pigeon Bay, Akaroa	small_centre	1896-04-12	unbounded_inside_county	352			idsect1_1_21297	
+nz1900.small_centre.43.378	cshapes_gw_920	Pihama, Hawera	small_centre	1896-04-12	unbounded_inside_county	37			idsect1_1_21297	
+nz1900.small_centre.43.379	cshapes_gw_920	Piko, Levels	small_centre	1896-04-12	unbounded_inside_county	160			idsect1_1_21297	
+nz1900.small_centre.43.380	cshapes_gw_920	Pine Hill, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	88			idsect1_1_21297	
+nz1900.small_centre.43.381	cshapes_gw_920	Pipiriki, Wanganui	small_centre	1896-04-12	unbounded_inside_county	44			idsect1_1_21297	
+nz1900.small_centre.43.382	cshapes_gw_920	Pirongia East, Waipa	small_centre	1896-04-12	unbounded_inside_county	89			idsect1_1_21297	
+nz1900.small_centre.43.383	cshapes_gw_920	Pleasant Valley, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	34			idsect1_1_21297	
+nz1900.small_centre.43.384	cshapes_gw_920	Plimmerton, Hutt	small_centre	1896-04-12	unbounded_inside_county	49			idsect1_1_21297	
+nz1900.small_centre.43.385	cshapes_gw_920	Pohangina, Pohangina	small_centre	1896-04-12	unbounded_inside_county	163			idsect1_1_21297	
+nz1900.small_centre.43.386	cshapes_gw_920	Point, Levels	small_centre	1896-04-12	unbounded_inside_county	90			idsect1_1_21297	
+nz1900.small_centre.43.387	cshapes_gw_920	Porirua, Hutt	small_centre	1896-04-12	unbounded_inside_county	74			idsect1_1_21297	
+nz1900.small_centre.43.388	cshapes_gw_920	Porangahau, Patangata	small_centre	1896-04-12	unbounded_inside_county	171			idsect1_1_21297	
+nz1900.small_centre.43.389	cshapes_gw_920	Port Albert, Rodney	small_centre	1896-04-12	unbounded_inside_county	56			idsect1_1_21297	
+nz1900.small_centre.43.390	cshapes_gw_920	Port Moeraki, Waitaki	small_centre	1896-04-12	unbounded_inside_county	150			idsect1_1_21297	
+nz1900.small_centre.43.391	cshapes_gw_920	Portobello Town, Peninsula	small_centre	1896-04-12	unbounded_inside_county	37			idsect1_1_21297	
+nz1900.small_centre.43.392	cshapes_gw_920	Pourakino, Wallace	small_centre	1896-04-12	unbounded_inside_county	33			idsect1_1_21297	
+nz1900.small_centre.43.393	cshapes_gw_920	Prebbleton, Selwyn	small_centre	1896-04-12	unbounded_inside_county	330			idsect1_1_21297	
+nz1900.small_centre.43.394	cshapes_gw_920	Prestonville, Southland	small_centre	1896-04-12	unbounded_inside_county	107			idsect1_1_21297	
+nz1900.small_centre.43.395	cshapes_gw_920	Pukerau, Southland	small_centre	1896-04-12	unbounded_inside_county	126			idsect1_1_21297	
+nz1900.small_centre.43.396	cshapes_gw_920	Purakanui, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	47			idsect1_1_21297	
+nz1900.small_centre.43.397	cshapes_gw_920	Puriri, Thames	small_centre	1896-04-12	unbounded_inside_county	143			idsect1_1_21297	
+nz1900.small_centre.43.398	cshapes_gw_920	Raetihi, Wanganui	small_centre	1896-04-12	unbounded_inside_county	83			idsect1_1_21297	
+nz1900.small_centre.43.399	cshapes_gw_920	Rakaia, Ashburton	small_centre	1896-04-12	unbounded_inside_county	458			idsect1_1_21297	
+nz1900.small_centre.43.400	cshapes_gw_920	Rangiriri, Waikato	small_centre	1896-04-12	unbounded_inside_county	47			idsect1_1_21297	
+nz1900.small_centre.43.401	cshapes_gw_920	Rangiwhia, Kiwitea	small_centre	1896-04-12	unbounded_inside_county	63			idsect1_1_21297	Pemberton
+nz1900.small_centre.43.402	cshapes_gw_920	Rangotea, Manawatu	small_centre	1896-04-12	unbounded_inside_county	136			idsect1_1_21297	
+nz1900.small_centre.43.403	cshapes_gw_920	Ranzau, Waimea	small_centre	1896-04-12	unbounded_inside_county	60			idsect1_1_21297	
+nz1900.small_centre.43.404	cshapes_gw_920	Rata Settlement, Rangitikei	small_centre	1896-04-12	unbounded_inside_county	195			idsect1_1_21297	
+nz1900.small_centre.43.405	cshapes_gw_920	Rawene, Hokianga	small_centre	1896-04-12	unbounded_inside_county	120			idsect1_1_21297	
+nz1900.small_centre.43.406	cshapes_gw_920	Redcliffe, Waimate	small_centre	1896-04-12	unbounded_inside_county	227			idsect1_1_21297	
+nz1900.small_centre.43.407	cshapes_gw_920	Reefton, Inangahua	small_centre	1896-04-12	unbounded_inside_county	1591			idsect1_1_21297	
+nz1900.small_centre.43.408	cshapes_gw_920	Reidston, Waitaki	small_centre	1896-04-12	unbounded_inside_county	184			idsect1_1_21297	
+nz1900.small_centre.43.409	cshapes_gw_920	Renwicktown, Marlborough	small_centre	1896-04-12	unbounded_inside_county	324			idsect1_1_21297	
+nz1900.small_centre.43.410	cshapes_gw_920	Reynolds, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	38			idsect1_1_21297	
+nz1900.small_centre.43.411	cshapes_gw_920	Riccarton, Taieri	small_centre	1896-04-12	unbounded_inside_county	99			idsect1_1_21297	
+nz1900.small_centre.43.412	cshapes_gw_920	Riccarton, Lower, Selwyn	small_centre	1896-04-12	unbounded_inside_county	422			idsect1_1_21297	
+nz1900.small_centre.43.413	cshapes_gw_920	Riccarton, Upper, Selwyn	small_centre	1896-04-12	unbounded_inside_county	502			idsect1_1_21297	
+nz1900.small_centre.43.414	cshapes_gw_920	Richmond, Salwyn	small_centre	1896-04-12	unbounded_inside_county	288			idsect1_1_21297	
+nz1900.small_centre.43.415	cshapes_gw_920	Richmond Grove, Southland	small_centre	1896-04-12	unbounded_inside_county	96			idsect1_1_21297	
+nz1900.small_centre.43.416	cshapes_gw_920	Rikiorangi, Hutt	small_centre	1896-04-12	unbounded_inside_county	96			idsect1_1_21297	
+nz1900.small_centre.43.417	cshapes_gw_920	Rimu, Westland	small_centre	1896-04-12	unbounded_inside_county	174			idsect1_1_21297	
+nz1900.small_centre.43.418	cshapes_gw_920	Riversdale, Southland	small_centre	1896-04-12	unbounded_inside_county	265			idsect1_1_21297	
+nz1900.small_centre.43.419	cshapes_gw_920	Riwaka, Waimea	small_centre	1896-04-12	unbounded_inside_county	575			idsect1_1_21297	
+nz1900.small_centre.43.420	cshapes_gw_920	Rockville, Collingwood	small_centre	1896-04-12	unbounded_inside_county	102			idsect1_1_21297	
+nz1900.small_centre.43.421	cshapes_gw_920	Rolleston, Selwyn	small_centre	1896-04-12	unbounded_inside_county	136			idsect1_1_21297	
+nz1900.small_centre.43.422	cshapes_gw_920	Rotheram, Amuri	small_centre	1896-04-12	unbounded_inside_county	132			idsect1_1_21297	
+nz1900.small_centre.43.423	cshapes_gw_920	Rotorua, Rotorua	small_centre	1896-04-12	unbounded_inside_county	499			idsect1_1_21297	
+nz1900.small_centre.43.424	cshapes_gw_920	Round Hill Diggings, Wallace	small_centre	1896-04-12	unbounded_inside_county	225			idsect1_1_21297	
+nz1900.small_centre.43.425	cshapes_gw_920	Ruapekapeka, Bay of Islands	small_centre	1896-04-12	unbounded_inside_county	92			idsect1_1_21297	
+nz1900.small_centre.43.426	cshapes_gw_920	Russell, Bay of Islands	small_centre	1896-04-12	unbounded_inside_county	257			idsect1_1_21297	
+nz1900.small_centre.43.427	cshapes_gw_920	Sandymount, Peninsula	small_centre	1896-04-12	unbounded_inside_county	299			idsect1_1_21297	
+nz1900.small_centre.43.428	cshapes_gw_920	Sanson, Manawatu	small_centre	1896-04-12	unbounded_inside_county	255			idsect1_1_21297	
+nz1900.small_centre.43.429	cshapes_gw_920	Sarau, Waimea	small_centre	1896-04-12	unbounded_inside_county	58			idsect1_1_21297	
+nz1900.small_centre.43.430	cshapes_gw_920	Sawyer's Bay, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	382			idsect1_1_21297	
+nz1900.small_centre.43.431	cshapes_gw_920	Scarborough, Pahiatua	small_centre	1896-04-12	unbounded_inside_county	76			idsect1_1_21297	
+nz1900.small_centre.43.432	cshapes_gw_920	Sefton, Ashley	small_centre	1896-04-12	unbounded_inside_county	270			idsect1_1_21297	
+nz1900.small_centre.43.433	cshapes_gw_920	Selwyn, Selwyn	small_centre	1896-04-12	unbounded_inside_county	55			idsect1_1_21297	
+nz1900.small_centre.43.434	cshapes_gw_920	Shaftesbury, Piako	small_centre	1896-04-12	unbounded_inside_county	44			idsect1_1_21297	
+nz1900.small_centre.43.435	cshapes_gw_920	Shannon, Horowhenua	small_centre	1896-04-12	unbounded_inside_county	262			idsect1_1_21297	
+nz1900.small_centre.43.436	cshapes_gw_920	Sheffield, Selwyn	small_centre	1896-04-12	unbounded_inside_county	176			idsect1_1_21297	
+nz1900.small_centre.43.437	cshapes_gw_920	Shiel Hill, Peninsula	small_centre	1896-04-12	unbounded_inside_county	47			idsect1_1_21297	
+nz1900.small_centre.43.438	cshapes_gw_920	Shortland, Thames	small_centre	1896-04-12	unbounded_inside_county	1191			idsect1_1_21297	
+nz1900.small_centre.43.439	cshapes_gw_920	Silverstream, Mackenzie	small_centre	1896-04-12	unbounded_inside_county	118			idsect1_1_21297	
+nz1900.small_centre.43.440	cshapes_gw_920	Skippers, Lake	small_centre	1896-04-12	unbounded_inside_county	63			idsect1_1_21297	
+nz1900.small_centre.43.441	cshapes_gw_920	Southbrook, Ashley	small_centre	1896-04-12	unbounded_inside_county	352			idsect1_1_21297	
+nz1900.small_centre.43.442	cshapes_gw_920	South Malvern, Selwyn	small_centre	1896-04-12	unbounded_inside_county	92			idsect1_1_21297	
+nz1900.small_centre.43.443	cshapes_gw_920	Spreydon, Selwyn	small_centre	1896-04-12	unbounded_inside_county	354			idsect1_1_21297	
+nz1900.small_centre.43.444	cshapes_gw_920	Springfield, Selwyn	small_centre	1896-04-12	unbounded_inside_county	211			idsect1_1_21297	
+nz1900.small_centre.43.445	cshapes_gw_920	Spring Grove, Waimea	small_centre	1896-04-12	unbounded_inside_county	361			idsect1_1_21297	
+nz1900.small_centre.43.446	cshapes_gw_920	Springston, Selwyn	small_centre	1896-04-12	unbounded_inside_county	584			idsect1_1_21297	
+nz1900.small_centre.43.447	cshapes_gw_920	Stafford, Westland	small_centre	1896-04-12	unbounded_inside_county	140			idsect1_1_21297	
+nz1900.small_centre.43.448	cshapes_gw_920	St. Andrews, Waimate	small_centre	1896-04-12	unbounded_inside_county	201			idsect1_1_21297	
+nz1900.small_centre.43.449	cshapes_gw_920	St. Bathans, Maniototo	small_centre	1896-04-12	unbounded_inside_county	254			idsect1_1_21297	
+nz1900.small_centre.43.450	cshapes_gw_920	Stirling, Bruce	small_centre	1896-04-12	unbounded_inside_county	211			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.451	cshapes_gw_920	Stoke, Waimea	small_centre	1896-04-12	unbounded_inside_county	547			idsect1_1_21297	
+nz1900.small_centre.43.452	cshapes_gw_920	Studholme Junction, Waimate	small_centre	1896-04-12	unbounded_inside_county	93			idsect1_1_21297	
+nz1900.small_centre.43.453	cshapes_gw_920	Swannanoa, Ashley	small_centre	1896-04-12	unbounded_inside_county	161			idsect1_1_21297	
+nz1900.small_centre.43.454	cshapes_gw_920	Swanson, Waitemata	small_centre	1896-04-12	unbounded_inside_county	88			idsect1_1_21297	
+nz1900.small_centre.43.455	cshapes_gw_920	Switzers, Southland	small_centre	1896-04-12	unbounded_inside_county	98			idsect1_1_21297	
+nz1900.small_centre.43.456	cshapes_gw_920	Taiaroa Heads, Peninsula	small_centre	1896-04-12	unbounded_inside_county	40			idsect1_1_21297	
+nz1900.small_centre.43.457	cshapes_gw_920	Tairua, Thames	small_centre	1896-04-12	unbounded_inside_county	141			idsect1_1_21297	
+nz1900.small_centre.43.458	cshapes_gw_920	Taitapu, Selwyn	small_centre	1896-04-12	unbounded_inside_county	376			idsect1_1_21297	
+nz1900.small_centre.43.459	cshapes_gw_920	Takapau, Waipawa	small_centre	1896-04-12	unbounded_inside_county	159			idsect1_1_21297	
+nz1900.small_centre.43.460	cshapes_gw_920	Tauherenikau, Wairarapa South	small_centre	1896-04-12	unbounded_inside_county	71			idsect1_1_21297	
+nz1900.small_centre.43.461	cshapes_gw_920	Taupaki, Waitemata	small_centre	1896-04-12	unbounded_inside_county	276			idsect1_1_21297	
+nz1900.small_centre.43.462	cshapes_gw_920	Taupo, East Taupo	small_centre	1896-04-12	unbounded_inside_county	72			idsect1_1_21297	
+nz1900.small_centre.43.463	cshapes_gw_920	Taupiri, Waikato	small_centre	1896-04-12	unbounded_inside_county	47			idsect1_1_21297	
+nz1900.small_centre.43.464	cshapes_gw_920	Taylorville, Wanganui	small_centre	1896-04-12	unbounded_inside_county	51			idsect1_1_21297	
+nz1900.small_centre.43.465	cshapes_gw_920	Te Aroha West, Piako	small_centre	1896-04-12	unbounded_inside_county	131			idsect1_1_21297	
+nz1900.small_centre.43.466	cshapes_gw_920	Te Aute, Waipawa	small_centre	1896-04-12	unbounded_inside_county	93			idsect1_1_21297	
+nz1900.small_centre.43.467	cshapes_gw_920	Teddington, Akaroa	small_centre	1896-04-12	unbounded_inside_county	103			idsect1_1_21297	
+nz1900.small_centre.43.468	cshapes_gw_920	Te Karaka, Cook	small_centre	1896-04-12	unbounded_inside_county	67			idsect1_1_21297	
+nz1900.small_centre.43.469	cshapes_gw_920	Te Kopuru, Hobson	small_centre	1896-04-12	unbounded_inside_county	184			idsect1_1_21297	
+nz1900.small_centre.43.470	cshapes_gw_920	Templeton, Selwyn	small_centre	1896-04-12	unbounded_inside_county	310			idsect1_1_21297	
+nz1900.small_centre.43.471	cshapes_gw_920	Te Puke, Tauranga	small_centre	1896-04-12	unbounded_inside_county	169			idsect1_1_21297	
+nz1900.small_centre.43.472	cshapes_gw_920	Thornbury, Wallace	small_centre	1896-04-12	unbounded_inside_county	125			idsect1_1_21297	
+nz1900.small_centre.43.473	cshapes_gw_920	Thorpe, Waimea	small_centre	1896-04-12	unbounded_inside_county	67			idsect1_1_21297	
+nz1900.small_centre.43.474	cshapes_gw_920	Tikokino, Waipawa	small_centre	1896-04-12	unbounded_inside_county	39			idsect1_1_21297	
+nz1900.small_centre.43.475	cshapes_gw_920	Tiniroto, Cook	small_centre	1896-04-12	unbounded_inside_county	57			idsect1_1_21297	
+nz1900.small_centre.43.476	cshapes_gw_920	Tinker's, Vincent	small_centre	1896-04-12	unbounded_inside_county	242			idsect1_1_21297	
+nz1900.small_centre.43.477	cshapes_gw_920	Tinui, Wairarapa North	small_centre	1896-04-12	unbounded_inside_county	221			idsect1_1_21297	
+nz1900.small_centre.43.478	cshapes_gw_920	Tokaanu, East Taupo	small_centre	1896-04-12	unbounded_inside_county	59			idsect1_1_21297	
+nz1900.small_centre.43.479	cshapes_gw_920	Toko, Stratford	small_centre	1896-04-12	unbounded_inside_county	134			idsect1_1_21297	
+nz1900.small_centre.43.480	cshapes_gw_920	Tokomaru, Horowhenua	small_centre	1896-04-12	unbounded_inside_county	88			idsect1_1_21297	
+nz1900.small_centre.43.481	cshapes_gw_920	Totara, Whangaroa	small_centre	1896-04-12	unbounded_inside_county	263			idsect1_1_21297	
+nz1900.small_centre.43.482	cshapes_gw_920	Tuakau, Manukau	small_centre	1896-04-12	unbounded_inside_county	377			idsect1_1_21297	
+nz1900.small_centre.43.483	cshapes_gw_920	Tutaekara, Pahiatua	small_centre	1896-04-12	unbounded_inside_county	74			idsect1_1_21297	
+nz1900.small_centre.43.484	cshapes_gw_920	Turua, Thames	small_centre	1896-04-12	unbounded_inside_county	247			idsect1_1_21297	
+nz1900.small_centre.43.485	cshapes_gw_920	Upper Hutt, Hutt	small_centre	1896-04-12	unbounded_inside_county	339			idsect1_1_21297	
+nz1900.small_centre.43.486	cshapes_gw_920	Upper Woodstock, Westland	small_centre	1896-04-12	unbounded_inside_county	167			idsect1_1_21297	
+nz1900.small_centre.43.487	cshapes_gw_920	Urenui, Clifton	small_centre	1896-04-12	unbounded_inside_county	91			idsect1_1_21297	
+nz1900.small_centre.43.488	cshapes_gw_920	Vauxhall, Peninsula	small_centre	1896-04-12	unbounded_inside_county	89			idsect1_1_21297	
+nz1900.small_centre.43.489	cshapes_gw_920	Waddington, Selwyn	small_centre	1896-04-12	unbounded_inside_county	121			idsect1_1_21297	
+nz1900.small_centre.43.490	cshapes_gw_920	Wade, Waitemata	small_centre	1896-04-12	unbounded_inside_county	208			idsect1_1_21297	
+nz1900.small_centre.43.491	cshapes_gw_920	Waianiwa, Southland	small_centre	1896-04-12	unbounded_inside_county	49			idsect1_1_21297	
+nz1900.small_centre.43.492	cshapes_gw_920	Waiau, Amuri	small_centre	1896-04-12	unbounded_inside_county	183			idsect1_1_21297	
+nz1900.small_centre.43.493	cshapes_gw_920	Waihi, Ohinemuri	small_centre	1896-04-12	unbounded_inside_county	1102			idsect1_1_21297	
+nz1900.small_centre.43.494	cshapes_gw_920	Waihola, Bruce	small_centre	1896-04-12	unbounded_inside_county	142			idsect1_1_21297	
+nz1900.small_centre.43.495	cshapes_gw_920	Waihou, Piako	small_centre	1896-04-12	unbounded_inside_county	85			idsect1_1_21297	
+nz1900.small_centre.43.496	cshapes_gw_920	Waikaia, Southland	small_centre	1896-04-12	unbounded_inside_county	256			idsect1_1_21297	
+nz1900.small_centre.43.497	cshapes_gw_920	Waikaka, Southland	small_centre	1896-04-12	unbounded_inside_county	41			idsect1_1_21297	
+nz1900.small_centre.43.498	cshapes_gw_920	Waikanae, Horowhenua	small_centre	1896-04-12	unbounded_inside_county	84			idsect1_1_21297	
+nz1900.small_centre.43.499	cshapes_gw_920	Waikare, Ashley	small_centre	1896-04-12	unbounded_inside_county	258			idsect1_1_21297	
+nz1900.small_centre.43.500	cshapes_gw_920	Waikiwi, Southland	small_centre	1896-04-12	unbounded_inside_county	45			idsect1_1_21297	
+nz1900.small_centre.43.501	cshapes_gw_920	Waikoikoi, Clutha	small_centre	1896-04-12	unbounded_inside_county	215			idsect1_1_21297	
+nz1900.small_centre.43.502	cshapes_gw_920	Waimangaroa, Buller	small_centre	1896-04-12	unbounded_inside_county	399			idsect1_1_21297	
+nz1900.small_centre.43.503	cshapes_gw_920	Waimate, Bay of Islands	small_centre	1896-04-12	unbounded_inside_county	106			idsect1_1_21297	
+nz1900.small_centre.43.504	cshapes_gw_920	Waimatuku, Wallace	small_centre	1896-04-12	unbounded_inside_county	225			idsect1_1_21297	
+nz1900.small_centre.43.505	cshapes_gw_920	Waimea West, Waimea	small_centre	1896-04-12	unbounded_inside_county	293			idsect1_1_21297	
+nz1900.small_centre.43.506	cshapes_gw_920	Wainuiomata, Hutt	small_centre	1896-04-12	unbounded_inside_county	45			idsect1_1_21297	
+nz1900.small_centre.43.507	cshapes_gw_920	Waiomio, Bay of Islands	small_centre	1896-04-12	unbounded_inside_county	76			idsect1_1_21297	
+nz1900.small_centre.43.508	cshapes_gw_920	Waiorongomai, Piako	small_centre	1896-04-12	unbounded_inside_county	201			idsect1_1_21297	
+nz1900.small_centre.43.509	cshapes_gw_920	Waipahi, Clutha	small_centre	1896-04-12	unbounded_inside_county	109			idsect1_1_21297	
+nz1900.small_centre.43.510	cshapes_gw_920	Waipara, Ashley	small_centre	1896-04-12	unbounded_inside_county	48			idsect1_1_21297	
+nz1900.small_centre.43.511	cshapes_gw_920	Waipiro, Waiapu	small_centre	1896-04-12	unbounded_inside_county	73			idsect1_1_21297	
+nz1900.small_centre.43.512	cshapes_gw_920	Waipori, Tuapeka	small_centre	1896-04-12	unbounded_inside_county	157			idsect1_1_21297	
+nz1900.small_centre.43.513	cshapes_gw_920	Waipu Central, Whangarei	small_centre	1896-04-12	unbounded_inside_county	183			idsect1_1_21297	
+nz1900.small_centre.43.514	cshapes_gw_920	Waipukurau, Waipawa	small_centre	1896-04-12	unbounded_inside_county	549			idsect1_1_21297	
+nz1900.small_centre.43.515	cshapes_gw_920	Wairio, Wallace	small_centre	1896-04-12	unbounded_inside_county	81			idsect1_1_21297	
+nz1900.small_centre.43.516	cshapes_gw_920	Waitahuna, Tuapeka	small_centre	1896-04-12	unbounded_inside_county	289			idsect1_1_21297	
+nz1900.small_centre.43.517	cshapes_gw_920	Waitati, Waikouaiti	small_centre	1896-04-12	unbounded_inside_county	339			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.518	cshapes_gw_920	Waitekauri, Ohinemuri	small_centre	1896-04-12	unbounded_inside_county	463			idsect1_1_21297	
+nz1900.small_centre.43.519	cshapes_gw_920	Waitotara, Patea	small_centre	1896-04-12	unbounded_inside_county	207			idsect1_1_21297	
+nz1900.small_centre.43.520	cshapes_gw_920	Waituna, Kiwitea	small_centre	1896-04-12	unbounded_inside_county	37			idsect1_1_21297	
+nz1900.small_centre.43.521	cshapes_gw_920	Waiwera, Clutha	small_centre	1896-04-12	unbounded_inside_county	70			idsect1_1_21297	
+nz1900.small_centre.43.522	cshapes_gw_920	Wakefield, Waimea	small_centre	1896-04-12	unbounded_inside_county	694			idsect1_1_21297	
+nz1900.small_centre.43.523	cshapes_gw_920	Wallacetown, Southland	small_centre	1896-04-12	unbounded_inside_county	159			idsect1_1_21297	
+nz1900.small_centre.43.524	cshapes_gw_920	Wallingford, Patangata	small_centre	1896-04-12	unbounded_inside_county	65			idsect1_1_21297	
+nz1900.small_centre.43.525	cshapes_gw_920	Walton, Taieri	small_centre	1896-04-12	unbounded_inside_county	32			idsect1_1_21297	
+nz1900.small_centre.43.526	cshapes_gw_920	Wanstead, Patangata	small_centre	1896-04-12	unbounded_inside_county	80			idsect1_1_21297	
+nz1900.small_centre.43.527	cshapes_gw_920	Warepa, Clutha	small_centre	1896-04-12	unbounded_inside_county	257			idsect1_1_21297	
+nz1900.small_centre.43.528	cshapes_gw_920	Washdyke, Levels	small_centre	1896-04-12	unbounded_inside_county	494			idsect1_1_21297	
+nz1900.small_centre.43.529	cshapes_gw_920	Waterford, Tauranga	small_centre	1896-04-12	unbounded_inside_county	116			idsect1_1_21297	
+nz1900.small_centre.43.530	cshapes_gw_920	Waterton, Ashburton	small_centre	1896-04-12	unbounded_inside_county	235			idsect1_1_21297	and vicinity
+nz1900.small_centre.43.531	cshapes_gw_920	Watlington, Levels	small_centre	1896-04-12	unbounded_inside_county	39			idsect1_1_21297	
+nz1900.small_centre.43.532	cshapes_gw_920	Wayne's, Waihemo	small_centre	1896-04-12	unbounded_inside_county	38			idsect1_1_21297	
+nz1900.small_centre.43.533	cshapes_gw_920	Weber, Patangata	small_centre	1896-04-12	unbounded_inside_county	108			idsect1_1_21297	
+nz1900.small_centre.43.534	cshapes_gw_920	Weedon's, Selwyn	small_centre	1896-04-12	unbounded_inside_county	43			idsect1_1_21297	
+nz1900.small_centre.43.535	cshapes_gw_920	Wereroa, Horowhenua	small_centre	1896-04-12	unbounded_inside_county	87			idsect1_1_21297	
+nz1900.small_centre.43.536	cshapes_gw_920	West Clive, Hawke's Bay	small_centre	1896-04-12	unbounded_inside_county	428			idsect1_1_21297	
+nz1900.small_centre.43.537	cshapes_gw_920	Weston, Waitaki	small_centre	1896-04-12	unbounded_inside_county	138			idsect1_1_21297	
+nz1900.small_centre.43.538	cshapes_gw_920	Weston Park, Waitaki	small_centre	1896-04-12	unbounded_inside_county	49			idsect1_1_21297	
+nz1900.small_centre.43.539	cshapes_gw_920	Whakakiti, Wairarapa North	small_centre	1896-04-12	unbounded_inside_county	71			idsect1_1_21297	
+nz1900.small_centre.43.540	cshapes_gw_920	Whakatane, Whakatane	small_centre	1896-04-12	unbounded_inside_county	119			idsect1_1_21297	
+nz1900.small_centre.43.541	cshapes_gw_920	Whangapoua, Coromandel	small_centre	1896-04-12	unbounded_inside_county	77			idsect1_1_21297	
+nz1900.small_centre.43.542	cshapes_gw_920	Whangaroa, Whangaroa	small_centre	1896-04-12	unbounded_inside_county	152			idsect1_1_21297	
+nz1900.small_centre.43.543	cshapes_gw_920	Whare Flat Road, Taieri	small_centre	1896-04-12	unbounded_inside_county	64			idsect1_1_21297	
+nz1900.small_centre.43.544	cshapes_gw_920	Whenuakiti, Coromandel	small_centre	1896-04-12	unbounded_inside_county	90			idsect1_1_21297	
+nz1900.small_centre.43.545	cshapes_gw_920	Whitecliffs, Selwyn	small_centre	1896-04-12	unbounded_inside_county	34			idsect1_1_21297	
+nz1900.small_centre.43.546	cshapes_gw_920	Whitmore, Oroua	small_centre	1896-04-12	unbounded_inside_county	75			idsect1_1_21297	
+nz1900.small_centre.43.547	cshapes_gw_920	Whitstone, Waitaki	small_centre	1896-04-12	unbounded_inside_county	84			idsect1_1_21297	
+nz1900.small_centre.43.548	cshapes_gw_920	Wickliffe Bay, Peninsula	small_centre	1896-04-12	unbounded_inside_county	41			idsect1_1_21297	
+nz1900.small_centre.43.549	cshapes_gw_920	Wimbledon, Patangata	small_centre	1896-04-12	unbounded_inside_county	79			idsect1_1_21297	
+nz1900.small_centre.43.550	cshapes_gw_920	Winchester, Geraldine	small_centre	1896-04-12	unbounded_inside_county	212			idsect1_1_21297	
+nz1900.small_centre.43.551	cshapes_gw_920	Windsor, Waitaki	small_centre	1896-04-12	unbounded_inside_county	99			idsect1_1_21297	
+nz1900.small_centre.43.552	cshapes_gw_920	Wingatui, Taieri	small_centre	1896-04-12	unbounded_inside_county	174			idsect1_1_21297	
+nz1900.small_centre.43.553	cshapes_gw_920	Woodbury, Geraldine	small_centre	1896-04-12	unbounded_inside_county	318			idsect1_1_21297	
+nz1900.small_centre.43.554	cshapes_gw_920	Woodend, Ashley	small_centre	1896-04-12	unbounded_inside_county	498			idsect1_1_21297	
+nz1900.small_centre.43.555	cshapes_gw_920	Woodend, Southland	small_centre	1896-04-12	unbounded_inside_county	96			idsect1_1_21297	
+nz1900.small_centre.43.556	cshapes_gw_920	Woodfield, Southland	small_centre	1896-04-12	unbounded_inside_county	46			idsect1_1_21297	
+nz1900.small_centre.43.557	cshapes_gw_920	Woodlands, Taieri	small_centre	1896-04-12	unbounded_inside_county	35			idsect1_1_21297	
+nz1900.small_centre.43.558	cshapes_gw_920	Woodlands, Southland	small_centre	1896-04-12	unbounded_inside_county	218			idsect1_1_21297	
+nz1900.small_centre.43.559	cshapes_gw_920	Woodside, Taieri	small_centre	1896-04-12	unbounded_inside_county	163			idsect1_1_21297	
+nz1900.small_centre.43.560	cshapes_gw_920	Wrey's Bush, Wallace	small_centre	1896-04-12	unbounded_inside_county	123			idsect1_1_21297	
+nz1900.island.44.001	cshapes_gw_920	Rangitoto	island	1896-04-12	island_return	3	3		idsect1_1_24382	
+nz1900.island.44.002	cshapes_gw_920	Great Barrier	island	1896-04-12	island_return	307	193	114	idsect1_1_24382	
+nz1900.island.44.003	cshapes_gw_920	Week's Island	island	1896-04-12	island_return	2	1	1	idsect1_1_24382	
+nz1900.island.44.004	cshapes_gw_920	Waiheke	island	1896-04-12	island_return	166	76	90	idsect1_1_24382	
+nz1900.island.44.005	cshapes_gw_920	Kawau	island	1896-04-12	island_return	10	7	3	idsect1_1_24382	
+nz1900.island.44.006	cshapes_gw_920	Motiti	island	1896-04-12	island_return	9	8	1	idsect1_1_24382	
+nz1900.island.44.007	cshapes_gw_920	Tiritiri	island	1896-04-12	island_return	6	2	4	idsect1_1_24382	
+nz1900.island.44.008	cshapes_gw_920	Ponui	island	1896-04-12	island_return	1	1		idsect1_1_24382	Light
+nz1900.island.44.009	cshapes_gw_920	Ponui Island	island	1896-04-12	island_return	28	13	15	idsect1_1_24382	
+nz1900.island.44.010	cshapes_gw_920	Cuvier	island	1896-04-12	island_return	6	4	2	idsect1_1_24382	
+nz1900.island.44.011	cshapes_gw_920	Moturoa	island	1896-04-12	island_return	2	1	1	idsect1_1_24382	
+nz1900.island.44.012	cshapes_gw_920	Mercury	island	1896-04-12	island_return	7	2	5	idsect1_1_24382	
+nz1900.island.44.013	cshapes_gw_920	Mokohinau	island	1896-04-12	island_return	5	3	2	idsect1_1_24382	
+nz1900.island.44.014	cshapes_gw_920	Motuhora	island	1896-04-12	island_return	8	4	4	idsect1_1_24382	
+nz1900.island.44.015	cshapes_gw_920	Bean Rock	island	1896-04-12	island_return	1	1		idsect1_1_24382	Light
+nz1900.island.44.016	cshapes_gw_920	Motuhihi	island	1896-04-12	island_return	11	6	5	idsect1_1_24382	
+nz1900.island.44.017	cshapes_gw_920	Pahiki	island	1896-04-12	island_return	10	7	3	idsect1_1_24382	
+nz1900.island.44.018	cshapes_gw_920	Rakino	island	1896-04-12	island_return	4	3	1	idsect1_1_24382	
+nz1900.island.44.019	cshapes_gw_920	Motutapu	island	1896-04-12	island_return	11	8	3	idsect1_1_24382	
+nz1900.island.44.020	cshapes_gw_920	Brown's	island	1896-04-12	island_return	1	1		idsect1_1_24382	
+nz1900.island.44.021	cshapes_gw_920	Rotoroa	island	1896-04-12	island_return	15	6	9	idsect1_1_24382	Ruth's
+nz1900.island.44.022	cshapes_gw_920	Slipper	island	1896-04-12	island_return	3	3		idsect1_1_24382	
+nz1900.island.44.023	cshapes_gw_920	Portland	island	1896-04-12	island_return	25	10	15	idsect1_1_24382	
+nz1900.island.44.024	cshapes_gw_920	Kapiti	island	1896-04-12	island_return	1	1		idsect1_1_24382	
+nz1900.island.44.025	cshapes_gw_920	Somes's	island	1896-04-12	island_return	9	3	6	idsect1_1_24382	
+nz1900.island.44.026	cshapes_gw_920	Stephens	island	1896-04-12	island_return	16	7	9	idsect1_1_24382	
+nz1900.island.44.027	cshapes_gw_920	The Brothers	island	1896-04-12	island_return	3	3		idsect1_1_24382	
+nz1900.island.44.028	cshapes_gw_920	Quarantine	island	1896-04-12	island_return	2	1	1	idsect1_1_24382	
+nz1900.island.44.029	cshapes_gw_920	Dog	island	1896-04-12	island_return	13	5	8	idsect1_1_24382	
+nz1900.island.44.030	cshapes_gw_920	Ruapuki	island	1896-04-12	island_return	9	9		idsect1_1_24382	
+nz1900.island.44.031	cshapes_gw_920	Centre	island	1896-04-12	island_return	15	10	5	idsect1_1_24382	
+nz1900.island.44.032	cshapes_gw_920	Chatham	island	1896-04-12	island_return	234	132	102	idsect1_1_24382	
+nz1900.island.44.033	cshapes_gw_920	Kermadec	island	1896-04-12	island_return	7	4	3	idsect1_1_24382	
+nz1900.county_or_island.57.001	cshapes_gw_920	Mongonui	county_or_island	1896-02	separate_maori_return	1616			idsect1_1_26841	
+nz1900.county_or_island.57.002	cshapes_gw_920	Whangaroa	county_or_island	1896-02	separate_maori_return	656			idsect1_1_26841	
+nz1900.county_or_island.57.003	cshapes_gw_920	Hokianga	county_or_island	1896-02	separate_maori_return	1839			idsect1_1_26841	
+nz1900.county_or_island.57.004	cshapes_gw_920	Bay of Islands	county_or_island	1896-02	separate_maori_return	2509			idsect1_1_26841	
+nz1900.county_or_island.57.005	cshapes_gw_920	Hobson	county_or_island	1896-02	separate_maori_return	1011			idsect1_1_26841	
+nz1900.county_or_island.57.006	cshapes_gw_920	Whangarei	county_or_island	1896-02	separate_maori_return	606			idsect1_1_26841	
+nz1900.county_or_island.57.007	cshapes_gw_920	Otamatea	county_or_island	1896-02	separate_maori_return	264			idsect1_1_26841	
+nz1900.county_or_island.57.008	cshapes_gw_920	Rodney	county_or_island	1896-02	separate_maori_return	193			idsect1_1_26841	
+nz1900.county_or_island.57.009	cshapes_gw_920	Waitemata	county_or_island	1896-02	separate_maori_return	260			idsect1_1_26841	
+nz1900.county_or_island.57.010	cshapes_gw_920	Eden	county_or_island	1896-02	separate_maori_return	177			idsect1_1_26841	
+nz1900.county_or_island.57.011	cshapes_gw_920	Great Barrier Island	county_or_island	1896-02	separate_maori_return	60			idsect1_1_26841	
+nz1900.county_or_island.57.012	cshapes_gw_920	Waiheke Island	county_or_island	1896-02	separate_maori_return	58			idsect1_1_26841	
+nz1900.county_or_island.57.013	cshapes_gw_920	Manukau	county_or_island	1896-02	separate_maori_return	676			idsect1_1_26841	
+nz1900.county_or_island.57.014	cshapes_gw_920	Coromandel	county_or_island	1896-02	separate_maori_return	638			idsect1_1_26841	
+nz1900.county_or_island.57.015	cshapes_gw_920	Thames	county_or_island	1896-02	separate_maori_return	1010			idsect1_1_26841	
+nz1900.county_or_island.57.016	cshapes_gw_920	Ohinemuri	county_or_island	1896-02	separate_maori_return	483			idsect1_1_26841	
+nz1900.county_or_island.57.017	cshapes_gw_920	Piako	county_or_island	1896-02	separate_maori_return	291			idsect1_1_26841	
+nz1900.county_or_island.57.018	cshapes_gw_920	Waikato	county_or_island	1896-02	separate_maori_return	324			idsect1_1_26841	
+nz1900.county_or_island.57.019	cshapes_gw_920	Waipa	county_or_island	1896-02	separate_maori_return	294			idsect1_1_26841	
+nz1900.county_or_island.57.020	cshapes_gw_920	Raglan	county_or_island	1896-02	separate_maori_return	1269			idsect1_1_26841	
+nz1900.county_or_island.57.021	cshapes_gw_920	Kawhia	county_or_island	1896-02	separate_maori_return	1444			idsect1_1_26841	
+nz1900.county_or_island.57.022	cshapes_gw_920	West Taupo	county_or_island	1896-02	separate_maori_return	961			idsect1_1_26841	
+nz1900.county_or_island.57.023	cshapes_gw_920	East Taupo	county_or_island	1896-02	separate_maori_return	519			idsect1_1_26841	
+nz1900.county_or_island.57.024	cshapes_gw_920	Rotorua	county_or_island	1896-02	separate_maori_return	1047			idsect1_1_26841	
+nz1900.county_or_island.57.025	cshapes_gw_920	Tauranga	county_or_island	1896-02	separate_maori_return	1099			idsect1_1_26841	
+nz1900.county_or_island.57.026	cshapes_gw_920	Whakatane	county_or_island	1896-02	separate_maori_return	3524			idsect1_1_26841	
+nz1900.county_or_island.57.027	cshapes_gw_920	Waiapu	county_or_island	1896-02	separate_maori_return	2393			idsect1_1_26841	
+nz1900.county_or_island.57.028	cshapes_gw_920	Cook	county_or_island	1896-02	separate_maori_return	1402			idsect1_1_26841	
+nz1900.county_or_island.57.029	cshapes_gw_920	Clifton	county_or_island	1896-02	separate_maori_return	368			idsect1_1_26841	
+nz1900.county_or_island.57.030	cshapes_gw_920	Taranaki	county_or_island	1896-02	separate_maori_return	1069			idsect1_1_26841	
+nz1900.county_or_island.57.031	cshapes_gw_920	Stratford	county_or_island	1896-02	separate_maori_return	226			idsect1_1_26841	
+nz1900.county_or_island.57.032	cshapes_gw_920	Hawera	county_or_island	1896-02	separate_maori_return	816			idsect1_1_26841	
+nz1900.county_or_island.57.033	cshapes_gw_920	Patea	county_or_island	1896-02	separate_maori_return	280			idsect1_1_26841	
+nz1900.county_or_island.57.034	cshapes_gw_920	Waitotara	county_or_island	1896-02	separate_maori_return	293			idsect1_1_26841	
+nz1900.county_or_island.57.035	cshapes_gw_920	Wanganui	county_or_island	1896-02	separate_maori_return	1133			idsect1_1_26841	
+nz1900.county_or_island.57.036	cshapes_gw_920	Rangitikei	county_or_island	1896-02	separate_maori_return	411			idsect1_1_26841	
+nz1900.county_or_island.57.037	cshapes_gw_920	Oroua	county_or_island	1896-02	separate_maori_return	307			idsect1_1_26841	
+nz1900.county_or_island.57.038	cshapes_gw_920	Manawatu	county_or_island	1896-02	separate_maori_return	149			idsect1_1_26841	
+nz1900.county_or_island.57.039	cshapes_gw_920	Horowhenua	county_or_island	1896-02	separate_maori_return	886			idsect1_1_26841	
+nz1900.county_or_island.57.040	cshapes_gw_920	Wairoa	county_or_island	1896-02	separate_maori_return	1766			idsect1_1_26841	
+nz1900.county_or_island.57.041	cshapes_gw_920	Hawke's Bay	county_or_island	1896-02	separate_maori_return	1326			idsect1_1_26841	
+nz1900.county_or_island.57.042	cshapes_gw_920	Waipawa	county_or_island	1896-02	separate_maori_return	325			idsect1_1_26841	
+nz1900.county_or_island.57.043	cshapes_gw_920	Patangata	county_or_island	1896-02	separate_maori_return	170			idsect1_1_26841	
+nz1900.county_or_island.57.044	cshapes_gw_920	Pahiatua	county_or_island	1896-02	separate_maori_return	30			idsect1_1_26841	
+nz1900.county_or_island.57.045	cshapes_gw_920	Wairarapa North	county_or_island	1896-02	separate_maori_return	319			idsect1_1_26841	
+nz1900.county_or_island.57.046	cshapes_gw_920	Wairarapa South	county_or_island	1896-02	separate_maori_return	349			idsect1_1_26841	
+nz1900.county_or_island.57.047	cshapes_gw_920	Hutt	county_or_island	1896-02	separate_maori_return	256			idsect1_1_26841	
+nz1900.county_or_island.57.048	cshapes_gw_920	Sounds	county_or_island	1896-02	separate_maori_return	139			idsect1_1_26841	
+nz1900.county_or_island.57.049	cshapes_gw_920	Marlborough	county_or_island	1896-02	separate_maori_return	167			idsect1_1_26841	
+nz1900.county_or_island.57.050	cshapes_gw_920	Kaikoura	county_or_island	1896-02	separate_maori_return	77			idsect1_1_26841	
+nz1900.county_or_island.57.051	cshapes_gw_920	Collingwood	county_or_island	1896-02	separate_maori_return	32			idsect1_1_26841	
+nz1900.county_or_island.57.052	cshapes_gw_920	Waimea	county_or_island	1896-02	separate_maori_return	98			idsect1_1_26841	
+nz1900.county_or_island.57.053	cshapes_gw_920	Buller	county_or_island	1896-02	separate_maori_return	26			idsect1_1_26841	
+nz1900.county_or_island.57.054	cshapes_gw_920	Westland	county_or_island	1896-02	separate_maori_return	82			idsect1_1_26841	
+nz1900.county_or_island.57.055	cshapes_gw_920	Ashley	county_or_island	1896-02	separate_maori_return	165			idsect1_1_26841	
+nz1900.county_or_island.57.056	cshapes_gw_920	Selwyn	county_or_island	1896-02	separate_maori_return	62			idsect1_1_26841	
+nz1900.county_or_island.57.057	cshapes_gw_920	Akaroa	county_or_island	1896-02	separate_maori_return	238			idsect1_1_26841	
+nz1900.county_or_island.57.058	cshapes_gw_920	Levels	county_or_island	1896-02	separate_maori_return	141			idsect1_1_26841	
+nz1900.county_or_island.57.059	cshapes_gw_920	Waimate	county_or_island	1896-02	separate_maori_return	74			idsect1_1_26841	
+nz1900.county_or_island.57.060	cshapes_gw_920	Waitaki	county_or_island	1896-02	separate_maori_return	180			idsect1_1_26841	
+nz1900.county_or_island.57.061	cshapes_gw_920	Waikouaiti	county_or_island	1896-02	separate_maori_return	168			idsect1_1_26841	
+nz1900.county_or_island.57.062	cshapes_gw_920	Peninsula	county_or_island	1896-02	separate_maori_return	71			idsect1_1_26841	
+nz1900.county_or_island.57.063	cshapes_gw_920	Taieri	county_or_island	1896-02	separate_maori_return	61			idsect1_1_26841	
+nz1900.county_or_island.57.064	cshapes_gw_920	Clutha	county_or_island	1896-02	separate_maori_return	24			idsect1_1_26841	
+nz1900.county_or_island.57.065	cshapes_gw_920	Bruce	county_or_island	1896-02	separate_maori_return	20			idsect1_1_26841	
+nz1900.county_or_island.57.066	cshapes_gw_920	Southland	county_or_island	1896-02	separate_maori_return	121			idsect1_1_26841	
+nz1900.county_or_island.57.067	cshapes_gw_920	Wallace	county_or_island	1896-02	separate_maori_return	261			idsect1_1_26841	
+nz1900.county_or_island.57.068	cshapes_gw_920	Stewart Island	county_or_island	1896-02	separate_maori_return	117			idsect1_1_26841	
+nz1900.county_or_island.57.069	cshapes_gw_920	Chatham Islands	county_or_island	1896-02	separate_maori_return	199			idsect1_1_26841	

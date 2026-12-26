@@ -1,0 +1,8 @@
+task_id	reference_place_id	city	year	scope	mean_population_estimate	births	births_per_1000	deaths	deaths_per_1000	natural_increase	source_anchor
+cshapes_gw_904	place:melbourne	Melbourne	1899	including suburbs	475380	12435	26.16	7317	15.39	5118	idsect1_1_33413
+cshapes_gw_901	place:sydney	Sydney	1899	including suburbs	432625	12239	28.29	5511	12.74	6728	idsect1_1_33413
+cshapes_gw_903	place:adelaide	Adelaide	1899	including suburbs	148644	4165	28.02	2260	15.20	1905	idsect1_1_33413
+cshapes_gw_905	place:brisbane	Brisbane	1899	10-mile radius	119728	3251	27.15	1313	10.97	1938	idsect1_1_33413
+cshapes_gw_902	place:perth	Perth	1899	including suburbs	37105	1266	34.12	607	16.36	659	idsect1_1_33413
+cshapes_gw_906	place:hobart	Hobart	1899	including suburbs	41040	842	20.52	576	14.04	266	idsect1_1_33413
+cshapes_gw_920	place:wellington	Wellington	1899	including suburbs	47535	1187	24.97	516	10.86	671	idsect1_1_33413

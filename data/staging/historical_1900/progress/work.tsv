@@ -181,3 +181,191 @@ cshapes_gw_781	政治	部分有据	正在进行	relationship · protected_state	
 cshapes_gw_6	政治	部分有据	正在进行	relationship · military_occupation	geography/jurisdiction_candidates.tsv#relationship	候选，军政府任期待核
 cshapes_gw_840	政治	部分有据	正在进行	relationship · military_occupation	geography/jurisdiction_candidates.tsv#relationship	候选，军事占领与当地控制需分层
 gap:guam	政治	部分有据	正在进行	jurisdiction · united_states_1900	geography/jurisdiction_candidates.tsv#jurisdiction	候选，无独立开局绑定
+colony_of_newfoundland	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+colony_of_newfoundland	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_110	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_110	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_31	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_31	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_338	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_338	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_420	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_420	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_451	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_451	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_452	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_452	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_4781	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_4781	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_51	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_51	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_52	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_52	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_53	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_53	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_561	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_561	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_562	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_562	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_570	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_570	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_571	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_571	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_590	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_590	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_780	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_780	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_80	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_80	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_901	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_901	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_902	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_902	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_903	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_903	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_904	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_904	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_905	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_905	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_906	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_906	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_911	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_911	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_920	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_920	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_950	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+cshapes_gw_950	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+dominion_of_canada	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+dominion_of_canada	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:antigua	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:antigua	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:bermuda	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:bermuda	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:cyprus	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:cyprus	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:dominica	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:dominica	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:falklands	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:falklands	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:gibraltar	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:gibraltar	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:grenada	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:grenada	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:hong_kong	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:hong_kong	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:labuan	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:labuan	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:leeward	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:leeward	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:montserrat	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:montserrat	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:norfolk	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:norfolk	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:seychelles	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:seychelles	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:st_helena	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:st_helena	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:st_kitts	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:st_kitts	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:st_lucia	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:st_lucia	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:st_vincent	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:st_vincent	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:turks_caicos	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:turks_caicos	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:virgin_islands	组织	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+gap:virgin_islands	人物	部分有据	正在进行	殖民部同期任职名录 xx–xxi	organizations/colonial_offices.json + characters/colonial_officeholders.json	兼辖区与到任缺日待查
+austria_hungary	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+british_isles_1900	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+country_fra	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+cshapes_gw_901	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+cshapes_gw_902	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+cshapes_gw_903	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+cshapes_gw_904	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+cshapes_gw_905	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+cshapes_gw_906	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+cshapes_gw_920	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+german_empire	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+kingdom_of_belgium	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+kingdom_of_denmark	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+kingdom_of_italy	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+kingdom_of_netherlands	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+kingdom_of_spain	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+sweden_norway_union	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+swiss_confederation	人口	部分有据	正在进行	1890年代出版死亡率、婚姻率或出生率	population/nzoyb_comparative_rates.tsv	
+cshapes_gw_901	人口	部分有据	正在进行	1899 首府含郊年均人口、出生死亡与自然变动	population/nzoyb_capitals.tsv	
+cshapes_gw_902	人口	部分有据	正在进行	1899 首府含郊年均人口、出生死亡与自然变动	population/nzoyb_capitals.tsv	
+cshapes_gw_903	人口	部分有据	正在进行	1899 首府含郊年均人口、出生死亡与自然变动	population/nzoyb_capitals.tsv	
+cshapes_gw_904	人口	部分有据	正在进行	1899 首府含郊年均人口、出生死亡与自然变动	population/nzoyb_capitals.tsv	
+cshapes_gw_905	人口	部分有据	正在进行	1899 首府含郊年均人口、出生死亡与自然变动	population/nzoyb_capitals.tsv	
+cshapes_gw_906	人口	部分有据	正在进行	1899 首府含郊年均人口、出生死亡与自然变动	population/nzoyb_capitals.tsv	
+cshapes_gw_920	人口	部分有据	正在进行	1899 首府含郊年均人口、出生死亡与自然变动	population/nzoyb_capitals.tsv	
+cshapes_gw_920	人口	部分有据	正在进行	1896普查及1899估计、县市与岛屿、出入境和人口自然变动	population/nz_places.tsv + population/nz_movement.tsv + population/nz_population_balance.tsv	不同普查范围不累加
+gap:chatham	人口	部分有据	正在进行	1896 两口径及 1899 年末未含毛利人的估计	population/nz_places.tsv	衔接本地人口登记
+cshapes_gw_920	人口	部分有据	正在进行	1896 年宗教、职业、读写、婚姻四项独立边际	data/historical_population_1900/opening_social_v46.json#cshapes_gw_920 + population/nz_social.tsv	另册毛利人口无该四项直接观测，旧经济根总量高 9967 人
+argentina_1900	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+austria_hungary	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+beylicate_of_tunis	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+british_isles_1900	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+chile_1900	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+country_fra	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+cshapes_gw_561	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+cshapes_gw_615	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+cshapes_gw_750	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+cshapes_gw_901	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+cshapes_gw_902	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+cshapes_gw_903	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+cshapes_gw_904	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+cshapes_gw_905	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+cshapes_gw_906	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+cshapes_gw_920	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+dominion_of_canada	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+german_empire	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+khedivate_of_egypt	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+kingdom_of_belgium	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+kingdom_of_denmark	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+kingdom_of_greece	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+kingdom_of_italy	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+kingdom_of_netherlands	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+kingdom_of_portugal	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+kingdom_of_romania	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+kingdom_of_serbia	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+kingdom_of_spain	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+mexican_republic	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+ottoman_empire	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+persia_qajar	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+principality_of_bulgaria	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+russian_empire	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+sweden_norway_union	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+swiss_confederation	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+united_states_1900	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+uruguay_1900	资源	部分有据	正在进行	1893–1897 小麦统计	resources/wheat_1893_1897.tsv	
+cshapes_gw_4	交通	部分有据	正在进行	1899 对新西兰包裹收发	transport/nz_international_parcels_1899.tsv	
+cshapes_gw_780	交通	部分有据	正在进行	1899 对新西兰包裹收发	transport/nz_international_parcels_1899.tsv	
+cshapes_gw_901	交通	部分有据	正在进行	1899 对新西兰包裹收发	transport/nz_international_parcels_1899.tsv	
+cshapes_gw_902	交通	部分有据	正在进行	1899 对新西兰包裹收发	transport/nz_international_parcels_1899.tsv	
+cshapes_gw_903	交通	部分有据	正在进行	1899 对新西兰包裹收发	transport/nz_international_parcels_1899.tsv	
+cshapes_gw_904	交通	部分有据	正在进行	1899 对新西兰包裹收发	transport/nz_international_parcels_1899.tsv	
+cshapes_gw_905	交通	部分有据	正在进行	1899 对新西兰包裹收发	transport/nz_international_parcels_1899.tsv	
+cshapes_gw_906	交通	部分有据	正在进行	1899 对新西兰包裹收发	transport/nz_international_parcels_1899.tsv	
+cshapes_gw_950	交通	部分有据	正在进行	1899 对新西兰包裹收发	transport/nz_international_parcels_1899.tsv	
+dominion_of_canada	交通	部分有据	正在进行	1899 对新西兰包裹收发	transport/nz_international_parcels_1899.tsv	
+gap:cook	交通	部分有据	正在进行	1899 对新西兰包裹收发	transport/nz_international_parcels_1899.tsv	
+gap:samoa	交通	部分有据	正在进行	1899 对新西兰包裹收发	transport/nz_international_parcels_1899.tsv	
+uruguay_1900	交通	部分有据	正在进行	1899 对新西兰包裹收发	transport/nz_international_parcels_1899.tsv	
+cshapes_gw_920	资源	部分有据	正在进行	新西兰分县与天气	resources/nz_county_*.tsv + resources/nz_weather_1899.tsv	
+cshapes_gw_920	产业	部分有据	正在进行	新西兰产业统计	industry/nz_*.tsv	
+cshapes_gw_901	经济	部分有据	正在进行	澳大拉西亚各殖民地统计	economy/australasian_*.tsv	
+cshapes_gw_902	经济	部分有据	正在进行	澳大拉西亚各殖民地统计	economy/australasian_*.tsv	
+cshapes_gw_903	经济	部分有据	正在进行	澳大拉西亚各殖民地统计	economy/australasian_*.tsv	
+cshapes_gw_904	经济	部分有据	正在进行	澳大拉西亚各殖民地统计	economy/australasian_*.tsv	
+cshapes_gw_905	经济	部分有据	正在进行	澳大拉西亚各殖民地统计	economy/australasian_*.tsv	
+cshapes_gw_906	经济	部分有据	正在进行	澳大拉西亚各殖民地统计	economy/australasian_*.tsv	
+cshapes_gw_920	经济	部分有据	正在进行	澳大拉西亚各殖民地统计	economy/australasian_*.tsv	
+cshapes_gw_901	交通	部分有据	正在进行	澳大拉西亚各殖民地统计	transport/australasian_*.tsv + transport/nz_*.tsv	
+cshapes_gw_902	交通	部分有据	正在进行	澳大拉西亚各殖民地统计	transport/australasian_*.tsv + transport/nz_*.tsv	
+cshapes_gw_903	交通	部分有据	正在进行	澳大拉西亚各殖民地统计	transport/australasian_*.tsv + transport/nz_*.tsv	
+cshapes_gw_904	交通	部分有据	正在进行	澳大拉西亚各殖民地统计	transport/australasian_*.tsv + transport/nz_*.tsv	
+cshapes_gw_905	交通	部分有据	正在进行	澳大拉西亚各殖民地统计	transport/australasian_*.tsv + transport/nz_*.tsv	
+cshapes_gw_906	交通	部分有据	正在进行	澳大拉西亚各殖民地统计	transport/australasian_*.tsv + transport/nz_*.tsv	
+cshapes_gw_920	交通	部分有据	正在进行	澳大拉西亚各殖民地统计	transport/australasian_*.tsv + transport/nz_*.tsv	

@@ -1,0 +1,313 @@
+task_id	source_geography	year	event	per_1000	source_anchor	coverage_note
+cshapes_gw_905	Queensland	1890	births	37.15	idsect1_1_27237	
+cshapes_gw_905	Queensland	1891	births	36.35	idsect1_1_27237	
+cshapes_gw_905	Queensland	1892	births	35.84	idsect1_1_27237	
+cshapes_gw_905	Queensland	1893	births	33.73	idsect1_1_27237	
+cshapes_gw_905	Queensland	1894	births	31.86	idsect1_1_27237	
+cshapes_gw_905	Queensland	1895	births	32.85	idsect1_1_27237	
+cshapes_gw_905	Queensland	1896	births	30.06	idsect1_1_27237	
+cshapes_gw_905	Queensland	1897	births	29.92	idsect1_1_27237	
+cshapes_gw_905	Queensland	1898	births	28.28	idsect1_1_27237	
+cshapes_gw_905	Queensland	1899	births	27.31	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1890	births	35.36	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1891	births	34.50	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1892	births	33.89	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1893	births	33.33	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1894	births	31.48	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1895	births	30.66	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1896	births	28.35	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1897	births	28.42	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1898	births	27.14	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1899	births	27.10	idsect1_1_27237	
+cshapes_gw_904	Victoria	1890	births	33.60	idsect1_1_27237	
+cshapes_gw_904	Victoria	1891	births	33.57	idsect1_1_27237	
+cshapes_gw_904	Victoria	1892	births	32.54	idsect1_1_27237	
+cshapes_gw_904	Victoria	1893	births	31.23	idsect1_1_27237	
+cshapes_gw_904	Victoria	1894	births	29.16	idsect1_1_27237	
+cshapes_gw_904	Victoria	1895	births	28.56	idsect1_1_27237	
+cshapes_gw_904	Victoria	1896	births	27.33	idsect1_1_27237	
+cshapes_gw_904	Victoria	1897	births	26.59	idsect1_1_27237	
+cshapes_gw_904	Victoria	1898	births	25.72	idsect1_1_27237	
+cshapes_gw_904	Victoria	1899	births	26.71	idsect1_1_27237	
+cshapes_gw_903	South Australia	1890	births	33.25	idsect1_1_27237	
+cshapes_gw_903	South Australia	1891	births	33.92	idsect1_1_27237	
+cshapes_gw_903	South Australia	1892	births	32.41	idsect1_1_27237	
+cshapes_gw_903	South Australia	1893	births	31.76	idsect1_1_27237	
+cshapes_gw_903	South Australia	1894	births	30.49	idsect1_1_27237	
+cshapes_gw_903	South Australia	1895	births	30.23	idsect1_1_27237	
+cshapes_gw_903	South Australia	1896	births	28.46	idsect1_1_27237	
+cshapes_gw_903	South Australia	1897	births	26.97	idsect1_1_27237	
+cshapes_gw_903	South Australia	1898	births	24.98	idsect1_1_27237	
+cshapes_gw_903	South Australia	1899	births	25.51	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1890	births	34.85	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1891	births	35.63	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1892	births	33.09	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1893	births	34.22	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1894	births	28.27	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1895	births	26.30	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1896	births	22.65	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1897	births	25.82	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1898	births	29.35	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1899	births	30.64	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1890	births	33.49	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1891	births	33.37	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1892	births	32.47	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1893	births	33.92	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1894	births	31.11	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1895	births	30.09	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1896	births	28.16	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1897	births	27.73	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1898	births	26.24	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1899	births	25.98	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1890	births	29.44	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1891	births	29.01	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1892	births	27.83	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1893	births	27.50	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1894	births	27.28	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1895	births	26.78	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1896	births	26.33	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1897	births	25.96	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1898	births	25.74	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1899	births	25.12	idsect1_1_27237	
+cshapes_gw_905	Queensland	1874	marriages	8.62	idsect1_1_27237	
+cshapes_gw_905	Queensland	1886	marriages	8.67	idsect1_1_27237	
+cshapes_gw_905	Queensland	1891	marriages	7.18	idsect1_1_27237	
+cshapes_gw_905	Queensland	1896	marriages	6.05	idsect1_1_27237	
+cshapes_gw_905	Queensland	1898	marriages	6.03	idsect1_1_27237	
+cshapes_gw_905	Queensland	1899	marriages	6.78	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1874	marriages	7.70	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1886	marriages	7.99	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1891	marriages	7.39	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1896	marriages	6.59	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1898	marriages	6.66	idsect1_1_27237	
+cshapes_gw_901	New South Wales	1899	marriages	6.89	idsect1_1_27237	
+cshapes_gw_904	Victoria	1874	marriages	6.33	idsect1_1_27237	
+cshapes_gw_904	Victoria	1886	marriages	7.84	idsect1_1_27237	
+cshapes_gw_904	Victoria	1891	marriages	7.69	idsect1_1_27237	
+cshapes_gw_904	Victoria	1896	marriages	6.48	idsect1_1_27237	
+cshapes_gw_904	Victoria	1898	marriages	6.53	idsect1_1_27237	
+cshapes_gw_903	South Australia	1874	marriages	8.00	idsect1_1_27237	
+cshapes_gw_903	South Australia	1886	marriages	6.24	idsect1_1_27237	
+cshapes_gw_903	South Australia	1891	marriages	7.31	idsect1_1_27237	
+cshapes_gw_903	South Australia	1896	marriages	6.20	idsect1_1_27237	
+cshapes_gw_903	South Australia	1898	marriages	6.18	idsect1_1_27237	
+cshapes_gw_903	South Australia	1899	marriages	6.16	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1874	marriages	6.96	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1886	marriages	7.98	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1891	marriages	8.00	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1896	marriages	8.45	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1898	marriages	9.89	idsect1_1_27237	
+cshapes_gw_902	Western Australia	1899	marriages	9.89	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1874	marriages	6.83	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1886	marriages	7.26	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1891	marriages	6.63	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1896	marriages	5.88	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1898	marriages	6.29	idsect1_1_27237	
+cshapes_gw_906	Tasmania	1899	marriages	6.37	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1874	marriages	8.81	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1886	marriages	5.99	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1891	marriages	6.04	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1896	marriages	6.85	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1898	marriages	6.91	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1899	marriages	7.28	idsect1_1_27237	
+cshapes_gw_920	New Zealand	1890	deaths	9.66	idsect1_1_31576	
+cshapes_gw_920	New Zealand	1891	deaths	10.35	idsect1_1_31576	
+cshapes_gw_920	New Zealand	1892	deaths	10.06	idsect1_1_31576	
+cshapes_gw_920	New Zealand	1893	deaths	10.23	idsect1_1_31576	
+cshapes_gw_920	New Zealand	1894	deaths	10.19	idsect1_1_31576	
+cshapes_gw_920	New Zealand	1895	deaths	9.91	idsect1_1_31576	
+cshapes_gw_920	New Zealand	1896	deaths	9.10	idsect1_1_31576	
+cshapes_gw_920	New Zealand	1897	deaths	9.14	idsect1_1_31576	
+cshapes_gw_920	New Zealand	1898	deaths	9.84	idsect1_1_31576	
+cshapes_gw_920	New Zealand	1899	deaths	10.24	idsect1_1_31576	
+cshapes_gw_905	Queensland	1890	deaths	13.59	idsect1_1_31576	
+cshapes_gw_905	Queensland	1891	deaths	12.77	idsect1_1_31576	
+cshapes_gw_905	Queensland	1892	deaths	12.66	idsect1_1_31576	
+cshapes_gw_905	Queensland	1893	deaths	13.34	idsect1_1_31576	
+cshapes_gw_905	Queensland	1894	deaths	12.08	idsect1_1_31576	
+cshapes_gw_905	Queensland	1895	deaths	11.38	idsect1_1_31576	
+cshapes_gw_905	Queensland	1896	deaths	12.10	idsect1_1_31576	
+cshapes_gw_905	Queensland	1897	deaths	11.33	idsect1_1_31576	
+cshapes_gw_905	Queensland	1898	deaths	12.66	idsect1_1_31576	
+cshapes_gw_905	Queensland	1899	deaths	12.07	idsect1_1_31576	
+cshapes_gw_901	New South Wales	1890	deaths	12.90	idsect1_1_31576	
+cshapes_gw_901	New South Wales	1891	deaths	14.24	idsect1_1_31576	
+cshapes_gw_901	New South Wales	1892	deaths	12.20	idsect1_1_31576	
+cshapes_gw_901	New South Wales	1893	deaths	13.24	idsect1_1_31576	
+cshapes_gw_901	New South Wales	1894	deaths	12.36	idsect1_1_31576	
+cshapes_gw_901	New South Wales	1895	deaths	11.79	idsect1_1_31576	
+cshapes_gw_901	New South Wales	1896	deaths	12.30	idsect1_1_31576	
+cshapes_gw_901	New South Wales	1897	deaths	10.88	idsect1_1_31576	
+cshapes_gw_901	New South Wales	1898	deaths	12.48	idsect1_1_31576	
+cshapes_gw_901	New South Wales	1899	deaths	11.82	idsect1_1_31576	
+cshapes_gw_904	Victoria	1890	deaths	16.10	idsect1_1_31576	
+cshapes_gw_904	Victoria	1891	deaths	16.24	idsect1_1_31576	
+cshapes_gw_904	Victoria	1892	deaths	13.63	idsect1_1_31576	
+cshapes_gw_904	Victoria	1893	deaths	14.11	idsect1_1_31576	
+cshapes_gw_904	Victoria	1894	deaths	13.14	idsect1_1_31576	
+cshapes_gw_904	Victoria	1895	deaths	13.25	idsect1_1_31576	
+cshapes_gw_904	Victoria	1896	deaths	13.35	idsect1_1_31576	
+cshapes_gw_904	Victoria	1897	deaths	12.90	idsect1_1_31576	
+cshapes_gw_904	Victoria	1898	deaths	15.94	idsect1_1_31576	
+cshapes_gw_904	Victoria	1899	deaths	14.28	idsect1_1_31576	
+cshapes_gw_903	South Australia	1890	deaths	12.59	idsect1_1_31576	excludes Northern Territory
+cshapes_gw_903	South Australia	1891	deaths	13.30	idsect1_1_31576	excludes Northern Territory
+cshapes_gw_903	South Australia	1892	deaths	11.41	idsect1_1_31576	excludes Northern Territory
+cshapes_gw_903	South Australia	1893	deaths	13.44	idsect1_1_31576	excludes Northern Territory
+cshapes_gw_903	South Australia	1894	deaths	11.64	idsect1_1_31576	excludes Northern Territory
+cshapes_gw_903	South Australia	1895	deaths	11.25	idsect1_1_31576	excludes Northern Territory
+cshapes_gw_903	South Australia	1896	deaths	11.48	idsect1_1_31576	excludes Northern Territory
+cshapes_gw_903	South Australia	1897	deaths	11.24	idsect1_1_31576	excludes Northern Territory
+cshapes_gw_903	South Australia	1898	deaths	13.06	idsect1_1_31576	excludes Northern Territory
+cshapes_gw_903	South Australia	1899	deaths	12.09	idsect1_1_31576	excludes Northern Territory
+cshapes_gw_902	Western Australia	1890	deaths	12.06	idsect1_1_31576	
+cshapes_gw_902	Western Australia	1891	deaths	17.33	idsect1_1_31576	
+cshapes_gw_902	Western Australia	1892	deaths	16.67	idsect1_1_31576	
+cshapes_gw_902	Western Australia	1893	deaths	15.31	idsect1_1_31576	
+cshapes_gw_902	Western Australia	1894	deaths	14.40	idsect1_1_31576	
+cshapes_gw_902	Western Australia	1895	deaths	17.78	idsect1_1_31576	
+cshapes_gw_902	Western Australia	1896	deaths	16.45	idsect1_1_31576	
+cshapes_gw_902	Western Australia	1897	deaths	16.97	idsect1_1_31576	
+cshapes_gw_902	Western Australia	1898	deaths	16.05	idsect1_1_31576	
+cshapes_gw_902	Western Australia	1899	deaths	13.76	idsect1_1_31576	
+cshapes_gw_906	Tasmania	1890	deaths	14.74	idsect1_1_31576	
+cshapes_gw_906	Tasmania	1891	deaths	15.00	idsect1_1_31576	
+cshapes_gw_906	Tasmania	1892	deaths	13.53	idsect1_1_31576	
+cshapes_gw_906	Tasmania	1893	deaths	13.47	idsect1_1_31576	
+cshapes_gw_906	Tasmania	1894	deaths	12.42	idsect1_1_31576	
+cshapes_gw_906	Tasmania	1895	deaths	11.38	idsect1_1_31576	
+cshapes_gw_906	Tasmania	1896	deaths	11.63	idsect1_1_31576	
+cshapes_gw_906	Tasmania	1897	deaths	11.53	idsect1_1_31576	
+cshapes_gw_906	Tasmania	1898	deaths	13.51	idsect1_1_31576	
+cshapes_gw_906	Tasmania	1899	deaths	12.25	idsect1_1_31576	
+british_isles_1900	England and Wales	1890	deaths	19.5	idsect1_1_31576	
+british_isles_1900	England and Wales	1891	deaths	20.2	idsect1_1_31576	
+british_isles_1900	England and Wales	1892	deaths	19.0	idsect1_1_31576	
+british_isles_1900	England and Wales	1893	deaths	19.2	idsect1_1_31576	
+british_isles_1900	England and Wales	1894	deaths	16.6	idsect1_1_31576	
+british_isles_1900	England and Wales	1895	deaths	18.7	idsect1_1_31576	
+british_isles_1900	England and Wales	1896	deaths	17.1	idsect1_1_31576	
+british_isles_1900	England and Wales	1897	deaths	17.7	idsect1_1_31576	
+british_isles_1900	England and Wales	1898	deaths	17.6	idsect1_1_31576	
+british_isles_1900	Scotland	1890	deaths	19.7	idsect1_1_31576	
+british_isles_1900	Scotland	1891	deaths	20.7	idsect1_1_31576	
+british_isles_1900	Scotland	1892	deaths	18.6	idsect1_1_31576	
+british_isles_1900	Scotland	1893	deaths	19.5	idsect1_1_31576	
+british_isles_1900	Scotland	1894	deaths	17.2	idsect1_1_31576	
+british_isles_1900	Scotland	1895	deaths	19.7	idsect1_1_31576	
+british_isles_1900	Scotland	1896	deaths	16.9	idsect1_1_31576	
+british_isles_1900	Scotland	1897	deaths	18.8	idsect1_1_31576	
+british_isles_1900	Scotland	1898	deaths	18.4	idsect1_1_31576	
+british_isles_1900	Ireland	1890	deaths	18.2	idsect1_1_31576	
+british_isles_1900	Ireland	1891	deaths	18.4	idsect1_1_31576	
+british_isles_1900	Ireland	1892	deaths	19.4	idsect1_1_31576	
+british_isles_1900	Ireland	1893	deaths	17.9	idsect1_1_31576	
+british_isles_1900	Ireland	1894	deaths	18.2	idsect1_1_31576	
+british_isles_1900	Ireland	1895	deaths	18.4	idsect1_1_31576	
+british_isles_1900	Ireland	1896	deaths	16.6	idsect1_1_31576	
+british_isles_1900	Ireland	1897	deaths	18.4	idsect1_1_31576	
+british_isles_1900	Ireland	1898	deaths	18.1	idsect1_1_31576	
+kingdom_of_denmark	Denmark	1890	deaths	19.0	idsect1_1_31576	
+kingdom_of_denmark	Denmark	1891	deaths	20.0	idsect1_1_31576	
+kingdom_of_denmark	Denmark	1892	deaths	19.4	idsect1_1_31576	
+kingdom_of_denmark	Denmark	1893	deaths	18.9	idsect1_1_31576	
+kingdom_of_denmark	Denmark	1894	deaths	17.5	idsect1_1_31576	
+kingdom_of_denmark	Denmark	1895	deaths	16.9	idsect1_1_31576	
+kingdom_of_denmark	Denmark	1896	deaths	15.7	idsect1_1_31576	
+kingdom_of_denmark	Denmark	1897	deaths	16.6	idsect1_1_31576	
+kingdom_of_denmark	Denmark	1898	deaths	15.6	idsect1_1_31576	
+sweden_norway_union	Norway	1890	deaths	17.9	idsect1_1_31576	
+sweden_norway_union	Norway	1891	deaths	17.5	idsect1_1_31576	
+sweden_norway_union	Norway	1892	deaths	17.8	idsect1_1_31576	
+sweden_norway_union	Norway	1893	deaths	16.3	idsect1_1_31576	
+sweden_norway_union	Norway	1894	deaths	16.9	idsect1_1_31576	
+sweden_norway_union	Norway	1895	deaths	15.7	idsect1_1_31576	
+sweden_norway_union	Norway	1896	deaths	15.2	idsect1_1_31576	
+sweden_norway_union	Norway	1897	deaths	15.2	idsect1_1_31576	
+sweden_norway_union	Norway	1898	deaths	15.2	idsect1_1_31576	
+sweden_norway_union	Sweden	1890	deaths	17.1	idsect1_1_31576	
+sweden_norway_union	Sweden	1891	deaths	16.8	idsect1_1_31576	
+sweden_norway_union	Sweden	1892	deaths	17.9	idsect1_1_31576	
+sweden_norway_union	Sweden	1893	deaths	16.8	idsect1_1_31576	
+sweden_norway_union	Sweden	1894	deaths	16.4	idsect1_1_31576	
+sweden_norway_union	Sweden	1895	deaths	15.2	idsect1_1_31576	
+sweden_norway_union	Sweden	1896	deaths	15.6	idsect1_1_31576	
+sweden_norway_union	Sweden	1897	deaths	15.4	idsect1_1_31576	
+austria_hungary	Austria	1890	deaths	29.4	idsect1_1_31576	
+austria_hungary	Austria	1891	deaths	28.2	idsect1_1_31576	
+austria_hungary	Austria	1892	deaths	28.8	idsect1_1_31576	
+austria_hungary	Austria	1893	deaths	27.2	idsect1_1_31576	
+austria_hungary	Austria	1894	deaths	27.8	idsect1_1_31576	
+austria_hungary	Austria	1895	deaths	27.7	idsect1_1_31576	
+austria_hungary	Austria	1896	deaths	26.4	idsect1_1_31576	
+austria_hungary	Austria	1897	deaths	25.6	idsect1_1_31576	
+austria_hungary	Austria	1898	deaths	24.9	idsect1_1_31576	
+austria_hungary	Hungary	1890	deaths	32.4	idsect1_1_31576	
+austria_hungary	Hungary	1891	deaths	33.1	idsect1_1_31576	
+austria_hungary	Hungary	1892	deaths	35.0	idsect1_1_31576	
+austria_hungary	Hungary	1893	deaths	31.1	idsect1_1_31576	
+austria_hungary	Hungary	1894	deaths	30.4	idsect1_1_31576	
+austria_hungary	Hungary	1895	deaths	29.6	idsect1_1_31576	
+austria_hungary	Hungary	1896	deaths	28.8	idsect1_1_31576	
+austria_hungary	Hungary	1897	deaths	28.4	idsect1_1_31576	
+austria_hungary	Hungary	1898	deaths	27.9	idsect1_1_31576	
+swiss_confederation	Switzerland	1890	deaths	21.0	idsect1_1_31576	
+swiss_confederation	Switzerland	1891	deaths	20.6	idsect1_1_31576	
+swiss_confederation	Switzerland	1892	deaths	19.2	idsect1_1_31576	
+swiss_confederation	Switzerland	1893	deaths	20.4	idsect1_1_31576	
+swiss_confederation	Switzerland	1894	deaths	20.5	idsect1_1_31576	
+swiss_confederation	Switzerland	1895	deaths	19.6	idsect1_1_31576	
+swiss_confederation	Switzerland	1896	deaths	18.3	idsect1_1_31576	
+swiss_confederation	Switzerland	1897	deaths	18.2	idsect1_1_31576	
+swiss_confederation	Switzerland	1898	deaths	18.6	idsect1_1_31576	
+german_empire	German Empire	1890	deaths	24.4	idsect1_1_31576	
+german_empire	German Empire	1891	deaths	23.4	idsect1_1_31576	
+german_empire	German Empire	1892	deaths	24.1	idsect1_1_31576	
+german_empire	German Empire	1893	deaths	24.6	idsect1_1_31576	
+german_empire	German Empire	1894	deaths	22.3	idsect1_1_31576	
+german_empire	German Empire	1895	deaths	22.1	idsect1_1_31576	
+german_empire	German Empire	1896	deaths	20.8	idsect1_1_31576	
+german_empire	German Empire	1897	deaths	21.3	idsect1_1_31576	
+german_empire	German Empire	1898	deaths	20.6	idsect1_1_31576	
+kingdom_of_netherlands	Netherlands	1890	deaths	20.5	idsect1_1_31576	
+kingdom_of_netherlands	Netherlands	1891	deaths	20.7	idsect1_1_31576	
+kingdom_of_netherlands	Netherlands	1892	deaths	21.0	idsect1_1_31576	
+kingdom_of_netherlands	Netherlands	1893	deaths	19.2	idsect1_1_31576	
+kingdom_of_netherlands	Netherlands	1894	deaths	18.5	idsect1_1_31576	
+kingdom_of_netherlands	Netherlands	1895	deaths	18.6	idsect1_1_31576	
+kingdom_of_netherlands	Netherlands	1896	deaths	17.2	idsect1_1_31576	
+kingdom_of_netherlands	Netherlands	1897	deaths	16.9	idsect1_1_31576	
+kingdom_of_netherlands	Netherlands	1898	deaths	17.0	idsect1_1_31576	
+country_fra	France	1890	deaths	22.6	idsect1_1_31576	
+country_fra	France	1891	deaths	22.6	idsect1_1_31576	
+country_fra	France	1892	deaths	22.6	idsect1_1_31576	
+country_fra	France	1893	deaths	22.8	idsect1_1_31576	
+country_fra	France	1894	deaths	21.4	idsect1_1_31576	
+country_fra	France	1895	deaths	22.3	idsect1_1_31576	
+country_fra	France	1896	deaths	20.2	idsect1_1_31576	
+country_fra	France	1897	deaths	19.6	idsect1_1_31576	
+country_fra	France	1898	deaths	21.2	idsect1_1_31576	
+kingdom_of_italy	Italy	1890	deaths	26.4	idsect1_1_31576	
+kingdom_of_italy	Italy	1891	deaths	26.2	idsect1_1_31576	
+kingdom_of_italy	Italy	1892	deaths	26.3	idsect1_1_31576	
+kingdom_of_italy	Italy	1893	deaths	25.3	idsect1_1_31576	
+kingdom_of_italy	Italy	1894	deaths	25.1	idsect1_1_31576	
+kingdom_of_italy	Italy	1895	deaths	25.2	idsect1_1_31576	
+kingdom_of_italy	Italy	1896	deaths	24.2	idsect1_1_31576	
+kingdom_of_italy	Italy	1897	deaths	22.1	idsect1_1_31576	
+kingdom_of_italy	Italy	1898	deaths	23.1	idsect1_1_31576	
+german_empire	German Empire	1896	marriages	8.3	idsect1_1_29869	
+kingdom_of_belgium	Belgium	1896	marriages	8.1	idsect1_1_29869	
+austria_hungary	Hungary	1896	marriages	8.1	idsect1_1_29869	
+british_isles_1900	England and Wales	1896	marriages	7.9	idsect1_1_29869	
+austria_hungary	Austria	1896	marriages	7.9	idsect1_1_29869	
+swiss_confederation	Switzerland	1896	marriages	7.8	idsect1_1_29869	
+kingdom_of_spain	Spain	1894	marriages	7.8	idsect1_1_29869	
+country_fra	France	1896	marriages	7.5	idsect1_1_29869	
+kingdom_of_netherlands	Netherlands	1896	marriages	7.5	idsect1_1_29869	
+kingdom_of_denmark	Denmark	1896	marriages	7.3	idsect1_1_29869	
+british_isles_1900	Scotland	1896	marriages	7.2	idsect1_1_29869	
+kingdom_of_italy	Italy	1896	marriages	7.1	idsect1_1_29869	
+sweden_norway_union	Norway	1896	marriages	6.7	idsect1_1_29869	
+sweden_norway_union	Sweden	1895	marriages	5.9	idsect1_1_29869	
+british_isles_1900	Ireland	1896	marriages	5.0	idsect1_1_29869	
