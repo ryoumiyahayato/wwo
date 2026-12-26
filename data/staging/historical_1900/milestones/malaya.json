@@ -1,0 +1,152 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "muar": "https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/MSR.htm",
+    "pnm": "https://web.archive.org/web/20080622075918/https://sejarahmalaysia.pnm.my/portalBM/detail.php?section=sm02&spesifik_id=116&ttl_id=2",
+    "chicago": "https://biblioasia.nlb.gov.sg/all-sections/vol-18-issue-3-oct-dec-2022-johor-chicago-world-fair/",
+    "iseas": "https://iseas.edu.sg/wp-content/uploads/2015/07/Wong_Ah_Fook_Collection-A_Descriptive_Catalogue_website.pdf",
+    "jaafar": "https://en.wikipedia.org/wiki/Jaafar_Muhammad",
+    "straits": "https://www.nlb.gov.sg/main/article-detail?cmsuuid=75443efb-744d-486a-b460-479e031cb322",
+    "lcy": "https://www.nlb.gov.sg/main/article-detail?cmsuuid=c0622c4c-33b7-4ce4-a575-b24088692b38",
+    "gazette": "https://archive.org/details/perak-govt-gazette-1901v14"
+  },
+  "reference_scope_zh": "《Chronicle & Directory》1900 年卷第 476 至 535 页与 Jennings’ Guide 原刊对读。d 后为商政名录印刷页码，j 后为指南印刷页码。名录年份仅作观测期，未据以断定精确就任日或元旦当天行踪。 后日任命仅作时间边界。",
+  "records": [
+    {
+      "record_id": "history:my_muar_decision",
+      "name_zh": "麻坡至巴力爪哇铁路议定",
+      "stage": "planning",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "technology_id": "steam_railway",
+      "date": "1887-11-13",
+      "place_original": "Muar",
+      "organization_ids": [
+        "organization:my_muar_state_railway"
+      ],
+      "person_ids": [
+        "person:historical_muhamad_salleh_perang"
+      ],
+      "scope_zh": "Tungku Sulaiman 与 Dato’ Bentara Luar 商议改善运输。该日期与开工和通车分列。",
+      "source_ids": [
+        "muar",
+        "pnm"
+      ]
+    },
+    {
+      "record_id": "history:my_jo_chicago",
+      "name_zh": "柔佛参加芝加哥世界博览会",
+      "stage": "exhibition",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "date": "1893",
+      "place_original": "Chicago",
+      "person_ids": [
+        "person:historical_abdul_rahman_andak"
+      ],
+      "host_task_id": "united_states_1900",
+      "scope_zh": "柔佛派 Harry Lake 与阿都拉曼·安达共同经办展务。展区位于 Midway Plaisance。",
+      "source_ids": [
+        "chicago"
+      ]
+    },
+    {
+      "record_id": "history:my_jo_batu",
+      "name_zh": "峇株巴辖开埠仪式",
+      "stage": "urban_administration",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "date": "1894-01-01",
+      "place_original": "Batu Pahat",
+      "person_ids": [
+        "person:historical_muhamad_salleh_perang"
+      ],
+      "scope_zh": "1893 年 11 月 11 日苏丹命令筹建。翌年元旦穆罕默德沙烈主持正式开埠，当地此前已有聚落。",
+      "source_ids": [
+        "pnm"
+      ]
+    },
+    {
+      "record_id": "history:my_jo_land",
+      "name_zh": "黄亚福获赐新山市区用地",
+      "stage": "land_grant",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "date": "1892-09-05",
+      "place_original": "Johor Bahru",
+      "place_id": "place:johor_bahru",
+      "person_ids": [
+        "person:historical_wong_ah_fook"
+      ],
+      "locator": "Wong Ah Fook Collection, Chronology, p. xxiii, Folio VI/1",
+      "scope_zh": "王令授予十块地。年表没有给出各地块面积或后来估价。",
+      "source_ids": [
+        "iseas"
+      ]
+    },
+    {
+      "record_id": "history:my_jo_senyum",
+      "name_zh": "惹化宅邸竣工",
+      "stage": "construction",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "date": "1893",
+      "place_original": "Bukit Senyum, Johor Bahru",
+      "place_id": "place:johor_bahru",
+      "person_ids": [
+        "person:historical_wong_ah_fook",
+        "person:historical_jaafar_muhammad"
+      ],
+      "locator": "Wong Ah Fook Collection, Chronology, p. xxiii",
+      "scope_zh": "东南亚研究所编年记黄亚福为首席大臣惹化承建。人物条目另作 1883 年，取馆藏年表，并保留异说。",
+      "source_ids": [
+        "iseas",
+        "jaafar"
+      ]
+    },
+    {
+      "record_id": "history:my_straits_creation",
+      "name_zh": "海峡航运公司创立",
+      "stage": "company_formation",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "date": "1890-01-20",
+      "place_original": "Singapore",
+      "place_id": "place:singapore",
+      "organization_ids": [
+        "organization:my_straits_steamship"
+      ],
+      "person_ids": [
+        "person:historical_theodore_cornelius_bogaardt",
+        "person:historical_tan_jiak_kim",
+        "person:historical_lee_cheng_yan",
+        "person:historical_tan_keong_saik"
+      ],
+      "local_task_id": "gap:singapore",
+      "scope_zh": "创立名为 The Straits Navigation Company。人物仅列图书馆所载的部分发起人。",
+      "source_ids": [
+        "straits",
+        "lcy"
+      ]
+    },
+    {
+      "record_id": "history:my_rail_gm",
+      "name_zh": "马来联邦铁路总经理任命生效",
+      "stage": "later_reference",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "technology_id": "steam_railway",
+      "date": "1901-05-15",
+      "place_original": "Federated Malay States",
+      "person_ids": [
+        "person:historical_charles_edwin_spooner"
+      ],
+      "locator": "Perak Government Gazette, 21 June 1901, Federal, Appointments",
+      "scope_zh": "联邦铁路处任命斯普纳为总经理，公告刊于 1901 年 6 月 21 日。未据此将 1900 年邦营与私营铁路并为一个机构。",
+      "source_ids": [
+        "gazette"
+      ]
+    }
+  ]
+}

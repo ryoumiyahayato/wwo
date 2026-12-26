@@ -1,0 +1,1756 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "d535": "https://archive.org/details/directorychina1900/page/n613/mode/1up",
+    "j36": "https://archive.org/details/jennings-guide-to-singapore-penang-malac/page/36/mode/1up",
+    "j39": "https://archive.org/details/jennings-guide-to-singapore-penang-malac/page/39/mode/1up",
+    "j44": "https://archive.org/details/jennings-guide-to-singapore-penang-malac/page/44/mode/1up",
+    "j45": "https://archive.org/details/jennings-guide-to-singapore-penang-malac/page/45/mode/1up",
+    "j46": "https://archive.org/details/jennings-guide-to-singapore-penang-malac/page/46/mode/1up",
+    "belfield": "https://archive.org/details/handbookoffedera01belf/page/61/mode/1up",
+    "gazette_rail": "https://archive.org/details/perak-govt-gazette-1901v14/page/n706/mode/1up",
+    "d524": "https://archive.org/details/directorychina1900/page/n602/mode/1up",
+    "d526": "https://archive.org/details/directorychina1900/page/n604/mode/1up",
+    "j34": "https://archive.org/details/jennings-guide-to-singapore-penang-malac/page/34/mode/1up",
+    "j35": "https://archive.org/details/jennings-guide-to-singapore-penang-malac/page/35/mode/1up",
+    "d520": "https://archive.org/details/directorychina1900/page/n598/mode/1up",
+    "d522": "https://archive.org/details/directorychina1900/page/n600/mode/1up",
+    "j31": "https://archive.org/details/jennings-guide-to-singapore-penang-malac/page/31/mode/1up",
+    "j33": "https://archive.org/details/jennings-guide-to-singapore-penang-malac/page/33/mode/1up",
+    "gazette_fms": "https://archive.org/details/perak-govt-gazette-1901v14/page/n870/mode/1up",
+    "d514": "https://archive.org/details/directorychina1900/page/n592/mode/1up",
+    "d515": "https://archive.org/details/directorychina1900/page/n593/mode/1up",
+    "muar": "https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/MSR.htm",
+    "d516": "https://archive.org/details/directorychina1900/page/n594/mode/1up",
+    "iseas": "https://iseas.edu.sg/wp-content/uploads/2015/07/Wong_Ah_Fook_Collection-A_Descriptive_Catalogue_website.pdf",
+    "wong_zh": "https://zh.wikipedia.org/wiki/黄亚福",
+    "d525": "https://archive.org/details/directorychina1900/page/n603/mode/1up",
+    "spooner": "https://en.wikipedia.org/wiki/Charles_Edwin_Spooner",
+    "gazette": "https://archive.org/details/perak-govt-gazette-1901v14",
+    "d529": "https://archive.org/details/directorychina1900/page/n607/mode/1up",
+    "d528": "https://archive.org/details/directorychina1900/page/n606/mode/1up",
+    "d477": "https://archive.org/details/directorychina1900/page/n555/mode/1up",
+    "j_ad": "https://archive.org/details/jennings-guide-to-singapore-penang-malac/page/n71/mode/1up",
+    "d489": "https://archive.org/details/directorychina1900/page/n567/mode/1up",
+    "j9": "https://archive.org/details/jennings-guide-to-singapore-penang-malac/page/9/mode/1up",
+    "j30": "https://archive.org/details/jennings-guide-to-singapore-penang-malac/page/30/mode/1up",
+    "straits": "https://www.nlb.gov.sg/main/article-detail?cmsuuid=75443efb-744d-486a-b460-479e031cb322",
+    "lcy": "https://www.nlb.gov.sg/main/article-detail?cmsuuid=c0622c4c-33b7-4ce4-a575-b24088692b38",
+    "d491": "https://archive.org/details/directorychina1900/page/n569/mode/1up",
+    "tan_portrait": "https://www.roots.gov.sg/Collection-Landing/listing/1378367",
+    "tkt": "https://en.wikipedia.org/wiki/Tan_Kim_Tian",
+    "d476": "https://archive.org/details/directorychina1900/page/n554/mode/1up",
+    "tjk": "https://www.nlb.gov.sg/main/article-detail?cmsuuid=89589753-e7d4-45c4-8a36-22c004b8f9a1",
+    "lee_bio": "https://www.nlb.gov.sg/main/article-detail?cmsuuid=b9416945-ab4f-4b00-bb51-bb182b616267",
+    "d484": "https://archive.org/details/directorychina1900/page/n562/mode/1up",
+    "d485": "https://archive.org/details/directorychina1900/page/n563/mode/1up",
+    "ee": "https://en.wikipedia.org/wiki/Ee_Hoe_Hean_Club"
+  },
+  "reference_scope_zh": "《Chronicle & Directory》1900 年卷第 476 至 535 页与 Jennings’ Guide 原刊对读。d 后为商政名录印刷页码，j 后为指南印刷页码。名录年份仅作观测期，未据以断定精确就任日或元旦当天行踪。 reported_offices 为节录，缺少 person_id 的原刊人名保留在职务内。seat_original 含经营处或办公处，注册地有记载时另录。",
+  "organizations": [
+    {
+      "organization_id": "organization:my_perak_railways",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "霹雳邦铁路",
+      "name_original": "Perak State Railways",
+      "kind": "railway_operator",
+      "seat_original": "Taiping",
+      "directory_edition": "1900",
+      "transport_reference": "transport/malaya_rail_scope.tsv",
+      "operating_areas": [
+        "Larut",
+        "Krian",
+        "Kinta Valley",
+        "Province Wellesley"
+      ],
+      "other_task_ids": [
+        "cshapes_gw_827",
+        "gap:penang"
+      ],
+      "scope_zh": "霹雳邦营铁路兼管威省区段。威省价目抬头已有 Federated Malay States Railway 字样，各段时刻表和年报仍由霹雳铁路分别列报。",
+      "reported_offices": [
+        {
+          "title_original": "Resident Engineer",
+          "name_original": "C. R. Hanson"
+        }
+      ],
+      "local_task_id": "gap:perak",
+      "source_ids": [
+        "d535",
+        "j36",
+        "j39",
+        "j44",
+        "j45",
+        "j46",
+        "belfield",
+        "gazette_rail"
+      ]
+    },
+    {
+      "organization_id": "organization:my_selangor_railway",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "雪兰莪政府铁路",
+      "name_original": "Selangor Government Railway",
+      "kind": "railway_operator",
+      "seat_id": "place:kuala_lumpur",
+      "seat_original": "Kwala Lumpur",
+      "directory_edition": "1900",
+      "transport_reference": "transport/malaya_rail_scope.tsv",
+      "operating_areas": [
+        "Klang",
+        "Kwala Lumpur",
+        "Kwala Kubu",
+        "Kajang"
+      ],
+      "scope_zh": "铁路处与公共工程处分别列名。",
+      "reported_offices": [
+        {
+          "title_original": "Resident Engineer",
+          "name_original": "A. J. W. Watkins"
+        },
+        {
+          "title_original": "Accountant and Auditor",
+          "name_original": "H. S. Day"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d524",
+        "d526",
+        "j34",
+        "j35",
+        "belfield"
+      ]
+    },
+    {
+      "organization_id": "organization:my_sungei_ujong_railway",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "双溪芙蓉马来半岛铁路有限公司",
+      "name_original": "Sungei Ujong (Malay Peninsula) Railway Company, Limited",
+      "kind": "railway_operator",
+      "seat_original": "Port Dickson",
+      "directory_edition": "1900",
+      "transport_reference": "transport/malaya_rail_scope.tsv",
+      "operating_areas": [
+        "Port Dickson",
+        "Seremban"
+      ],
+      "operations_from": "1891-07",
+      "scope_zh": "政府担保的私营铁路。营业地为波德申，非据此推定法律注册地址。",
+      "reported_offices": [
+        {
+          "title_original": "Manager",
+          "name_original": "Cree Maitland"
+        },
+        {
+          "title_original": "Assistant Manager, Auditor and Accountant",
+          "name_original": "Jas. McClymont"
+        }
+      ],
+      "local_task_id": "gap:negeri_sembilan",
+      "source_ids": [
+        "d520",
+        "d522",
+        "j31",
+        "j33",
+        "belfield",
+        "gazette_fms"
+      ]
+    },
+    {
+      "organization_id": "organization:my_muar_state_railway",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "麻坡邦铁路",
+      "name_original": "Muar State Railway",
+      "kind": "railway_operator",
+      "seat_original": "Muar",
+      "directory_edition": "1900",
+      "transport_reference": "transport/malaya_rail_scope.tsv",
+      "operating_areas": [
+        "Muar",
+        "Parit Jawa",
+        "Sungai Pulai"
+      ],
+      "operations_from": "1890",
+      "scope_zh": "属柔佛，车务与机车两职由一人兼任。",
+      "reported_offices": [
+        {
+          "title_original": "Traffic Manager and Locomotive Superintendent",
+          "name_original": "J. C. Campbell"
+        }
+      ],
+      "source_ids": [
+        "d514",
+        "d515",
+        "muar"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_council",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛国务会议",
+      "name_original": "Council of State",
+      "kind": "state_council",
+      "seat_id": "place:johor_bahru",
+      "seat_original": "Johore Bharu",
+      "directory_edition": "1900",
+      "scope_zh": "节录有官衔的议员与名誉议员。名单另列 Dato Andak，不与 Abdul Rahman 合并。",
+      "reported_offices": [
+        {
+          "title_original": "Dato Mentri Basar",
+          "name_original": "Jaffar bin Hadji Mohamed",
+          "person_id": "person:historical_jaafar_muhammad"
+        },
+        {
+          "title_original": "Dato Bintara Dalam",
+          "name_original": "Ibrahim bin Hadji Abdullah Moonshee"
+        },
+        {
+          "title_original": "Dato Bintara Luar",
+          "name_original": "Mohamed Salleh bin Prang",
+          "person_id": "person:historical_muhamad_salleh_perang"
+        },
+        {
+          "title_original": "Dato Sri Amar d’Raja",
+          "name_original": "Abdul Rahman b. Andak",
+          "person_id": "person:historical_abdul_rahman_andak"
+        },
+        {
+          "title_original": "Dato Penggawa Timor",
+          "name_original": "Jaafar bin Nong Yahya"
+        },
+        {
+          "title_original": "Dato Penggawa Barat",
+          "name_original": "Abdul-Samad bin Ibrahim"
+        },
+        {
+          "title_original": "Honorary Member",
+          "name_original": "Charles Burton Buckley"
+        }
+      ],
+      "source_ids": [
+        "d514",
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_secretariat",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛秘书处",
+      "name_original": "Secretariat",
+      "kind": "secretariat",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Dato Muntri Besar",
+          "name_original": "Jaffar bin Hadji Mohamed",
+          "person_id": "person:historical_jaafar_muhammad"
+        },
+        {
+          "title_original": "Dato Bintara Dalam",
+          "name_original": "Ibrahim bin Hadji Abdullah Moonshee"
+        },
+        {
+          "title_original": "Dato Sri Amar d’Rajah",
+          "name_original": "Abdul Rahman b. Andak",
+          "person_id": "person:historical_abdul_rahman_andak"
+        },
+        {
+          "title_original": "Auditor",
+          "name_original": "Hadji M. Hassan"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_education",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛宗教教育署",
+      "name_original": "Ecclesiastical and Education Dept.",
+      "kind": "government_department",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "President",
+          "name_original": "Unku M. Khalid"
+        },
+        {
+          "title_original": "Secretary",
+          "name_original": "Inchi M. Khalid b. Abdullah"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_malay_school",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "新山马来文学校",
+      "name_original": "Johore Bahru—Malay",
+      "kind": "school",
+      "seat_id": "place:johor_bahru",
+      "seat_original": "Johore Bahru",
+      "directory_edition": "1900",
+      "listed_under_organization_id": "organization:my_jo_education",
+      "name_basis": "directory_heading",
+      "reported_offices": [
+        {
+          "title_original": "Head Master",
+          "name_original": "Inchi Mahmoud b. Abdullah"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_religious_school",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "新山宗教学校",
+      "name_original": "Johore Bahru—Religious",
+      "kind": "school",
+      "seat_id": "place:johor_bahru",
+      "seat_original": "Johore Bahru",
+      "directory_edition": "1900",
+      "listed_under_organization_id": "organization:my_jo_education",
+      "name_basis": "directory_heading",
+      "reported_offices": [
+        {
+          "title_original": "Master",
+          "name_original": "Haji Yacob"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_english_school",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "新山英文学校",
+      "name_original": "Johore Bahru—English",
+      "kind": "school",
+      "seat_id": "place:johor_bahru",
+      "seat_original": "Johore Bahru",
+      "directory_edition": "1900",
+      "listed_under_organization_id": "organization:my_jo_education",
+      "name_basis": "directory_heading",
+      "reported_offices": [
+        {
+          "title_original": "Head Master",
+          "name_original": "W. N. Gawler"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_chinese_school",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "新山华文学校",
+      "name_original": "Johore Bahru—Chinese School",
+      "kind": "school",
+      "seat_id": "place:johor_bahru",
+      "seat_original": "Johore Bahru",
+      "directory_edition": "1900",
+      "listed_under_organization_id": "organization:my_jo_education",
+      "name_basis": "directory_heading",
+      "reported_offices": [
+        {
+          "title_original": "Teacher",
+          "name_original": "Tan Nguan Ngee"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_printing",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛政府印刷局",
+      "name_original": "Government Printing Office",
+      "kind": "government_printing",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Superintendent",
+          "name_original": "Inchi Khalid b. Abdullah"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_immigration",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛印度移民署",
+      "name_original": "Indian Immigration Department",
+      "kind": "government_department",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Assistant Indian Immigration Agent",
+          "name_original": "T. Rawson Ker"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_marine",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛海事署",
+      "name_original": "Marine Department",
+      "kind": "marine_department",
+      "directory_edition": "1900",
+      "listed_vessel_ids": [
+        "vessel:jo_pulai",
+        "vessel:jo_sayang"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Superintendent",
+          "name_original": "W. J. Graham"
+        },
+        {
+          "title_original": "Chief Engineer",
+          "name_original": "W. Kilgour"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_medical",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛医务署",
+      "name_original": "Medical Department",
+      "kind": "medical_department",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Senior Medical Officer",
+          "name_original": "A. Bremner"
+        },
+        {
+          "title_original": "Junior Medical Officer",
+          "name_original": "G. Chalmers"
+        },
+        {
+          "title_original": "Assistant Medical Officer",
+          "name_original": "Geo. B. Serle"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_muar_hospital",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "麻坡医院",
+      "name_original": "Moar Hospital",
+      "kind": "hospital",
+      "seat_original": "Muar",
+      "directory_edition": "1900",
+      "listed_under_organization_id": "organization:my_jo_medical",
+      "reported_offices": [
+        {
+          "title_original": "Senior Apothecary in charge",
+          "name_original": "J. J. L. Wheatley"
+        }
+      ],
+      "source_ids": [
+        "d515",
+        "d516"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_batu_hospital",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "峇株巴辖医院",
+      "name_original": "Batu Pahat Hospital",
+      "kind": "hospital",
+      "seat_original": "Batu Pahat",
+      "directory_edition": "1900",
+      "listed_under_organization_id": "organization:my_jo_medical",
+      "reported_offices": [
+        {
+          "title_original": "Apothecary in charge",
+          "name_original": "J. J. D’Vaz"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_johore_hospital",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛医院",
+      "name_original": "Johore Hospital",
+      "kind": "hospital",
+      "directory_edition": "1900",
+      "listed_under_organization_id": "organization:my_jo_medical",
+      "reported_offices": [
+        {
+          "title_original": "Apothecary",
+          "name_original": "K. Trutwein"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_police",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛警察署",
+      "name_original": "Police",
+      "kind": "police",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Chief Commissioner",
+          "name_original": "Dato Sri Stia Raja"
+        },
+        {
+          "title_original": "Deputy Commissioner",
+          "name_original": "Inchi Mohamed Taib"
+        },
+        {
+          "title_original": "Chief Inspector",
+          "name_original": "Inchi Awang Chee"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_post",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛邮政局",
+      "name_original": "Post Office",
+      "kind": "postal_service",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Postmaster-General",
+          "name_original": "T. Rawson Ker"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_public_works",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛公共工程与土地署",
+      "name_original": "Public Works and Land Department",
+      "kind": "government_department",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Chief Engineer and Surveyor",
+          "name_original": "Dato Yahya bin Awal"
+        }
+      ],
+      "source_ids": [
+        "d516"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_registration",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛登记署",
+      "name_original": "Registration Department",
+      "kind": "government_department",
+      "directory_edition": "1900",
+      "scope_zh": "登记河流、甘蜜和胡椒种植园及林产。",
+      "reported_offices": [
+        {
+          "title_original": "Registrar",
+          "name_original": "Inchi Ahmad bin Abubakar"
+        }
+      ],
+      "source_ids": [
+        "d516"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_court",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛最高法院",
+      "name_original": "Supreme Courts",
+      "kind": "court",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Chief Judge and Mohamedan Law Adviser",
+          "name_original": "Hadji Abdullah bin Musa"
+        },
+        {
+          "title_original": "Registrar",
+          "name_original": "G. Yahya"
+        }
+      ],
+      "source_ids": [
+        "d516"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_survey",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛测量署",
+      "name_original": "Survey Department",
+      "kind": "survey_department",
+      "directory_edition": "1900",
+      "scope_zh": "名录分列甘蜜和胡椒产区测量、土地工程与作物登记三项机构。",
+      "reported_offices": [
+        {
+          "title_original": "Chief",
+          "name_original": "Dato Bintara Luar",
+          "person_id": "person:historical_muhamad_salleh_perang"
+        },
+        {
+          "title_original": "Chief",
+          "name_original": "Unku Othman"
+        },
+        {
+          "title_original": "Commissioner",
+          "name_original": "Inchi Yusof bin M. Salleh"
+        }
+      ],
+      "source_ids": [
+        "d515",
+        "d516"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_treasury",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛财政署",
+      "name_original": "Treasury",
+      "kind": "treasury",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Treasurer",
+          "name_original": "Unku Ali bin A. Majid"
+        },
+        {
+          "title_original": "Chief Clerk",
+          "name_original": "Hadji Mohamed Yunos"
+        }
+      ],
+      "source_ids": [
+        "d516"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_club",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛俱乐部",
+      "name_original": "Johore Club",
+      "kind": "club",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "President",
+          "name_original": "Jaffar b. Hadji Mohamed",
+          "person_id": "person:historical_jaafar_muhammad"
+        },
+        {
+          "title_original": "Honorary Secretary",
+          "name_original": "T. Rawson Ker"
+        }
+      ],
+      "source_ids": [
+        "d516"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_tebrau",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "地不佬种植有限公司",
+      "name_original": "Tebrau Planting Company, Ld.",
+      "kind": "plantation_company",
+      "directory_edition": "1900",
+      "operating_areas": [
+        "Tebrau"
+      ],
+      "other_task_ids": [
+        "gap:hong_kong"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "General Managers",
+          "name_original": "J. D. Humphreys & Son, Hongkong"
+        },
+        {
+          "title_original": "Manager",
+          "name_original": "M. Larken"
+        }
+      ],
+      "source_ids": [
+        "d516"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_castlewood",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "卡斯尔伍德种植公司",
+      "name_original": "Castlewood Planting Company",
+      "kind": "plantation_company",
+      "directory_edition": "1900",
+      "operating_areas": [
+        "Tebrau"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Manager",
+          "name_original": "M. Larken"
+        }
+      ],
+      "source_ids": [
+        "d516"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_pengerang",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "边佳兰种植公司",
+      "name_original": "Pengerang Planting Co.",
+      "kind": "plantation_company",
+      "directory_edition": "1900",
+      "operating_areas": [
+        "Pengerang",
+        "Tanjong Perlek"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Agent",
+          "name_original": "H. Ritchie"
+        },
+        {
+          "title_original": "Manager",
+          "name_original": "W. W. Bailey"
+        }
+      ],
+      "source_ids": [
+        "d516"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_fibre",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "柔佛纤维与种植有限公司",
+      "name_original": "Johore Fibre and Planting Co., Ld.",
+      "kind": "plantation_company",
+      "directory_edition": "1900",
+      "operating_areas": [
+        "Batu Pahat"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Agents",
+          "name_original": "Paterson, Simons & Co."
+        },
+        {
+          "title_original": "Manager",
+          "name_original": "J. R. Watson"
+        }
+      ],
+      "source_ids": [
+        "d516"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jo_kwong_siew",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "新山广肇会馆",
+      "name_original": "Kwong Siew Wai Kuan",
+      "kind": "community_association",
+      "seat_id": "place:johor_bahru",
+      "seat_original": "Johor Bahru",
+      "founded": "1878",
+      "founder_person_ids": [
+        "person:historical_wong_ah_fook"
+      ],
+      "scope_zh": "黄亚福捐出两间店屋作会址。会馆与柔佛义兴公司分列。",
+      "locator": "Wong Ah Fook Collection, Chronology, p. xxii",
+      "source_ids": [
+        "iseas",
+        "wong_zh"
+      ]
+    },
+    {
+      "organization_id": "organization:my_selangor_public_works",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "雪兰莪公共工程处",
+      "name_original": "Public Works Department",
+      "kind": "public_works",
+      "seat_id": "place:kuala_lumpur",
+      "seat_original": "Kwala Lumpur",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "State Engineer",
+          "name_original": "C. E. Spooner",
+          "person_id": "person:historical_charles_edwin_spooner"
+        },
+        {
+          "title_original": "Deputy State Engineer",
+          "name_original": "H. F. Bellamy"
+        },
+        {
+          "title_original": "Architectural Assistant",
+          "name_original": "T. P. H. King"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d525",
+        "spooner",
+        "gazette"
+      ]
+    },
+    {
+      "organization_id": "organization:my_selangor_council",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "雪兰莪邦议会",
+      "name_original": "Council of State",
+      "kind": "state_council",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "President",
+          "name_original": "The Sultan"
+        },
+        {
+          "title_original": "Member",
+          "name_original": "Towkay Loke Yew",
+          "person_id": "person:historical_loke_yew"
+        },
+        {
+          "title_original": "Member",
+          "name_original": "Yap Kuan Seng"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d524"
+      ]
+    },
+    {
+      "organization_id": "organization:my_kl_sanitary_board",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "吉隆坡卫生委员会",
+      "name_original": "Sanitary Board",
+      "kind": "municipal_board",
+      "seat_id": "place:kuala_lumpur",
+      "seat_original": "Kwala Lumpur",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Chairman",
+          "name_original": "D. G. Campbell"
+        },
+        {
+          "title_original": "Member",
+          "name_original": "E. A. O. Travers"
+        },
+        {
+          "title_original": "Member",
+          "name_original": "Towkay Loke Yew",
+          "person_id": "person:historical_loke_yew"
+        },
+        {
+          "title_original": "Secretary",
+          "name_original": "L. B. von Donop"
+        },
+        {
+          "title_original": "Inspector of Weights and Measures",
+          "name_original": "W. L. Valberg"
+        },
+        {
+          "title_original": "Inspector Waterworks",
+          "name_original": "J. O’Hara"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d526"
+      ]
+    },
+    {
+      "organization_id": "organization:my_selangor_medical",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "雪兰莪医务署",
+      "name_original": "Medical Department",
+      "kind": "medical_department",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "State Surgeon",
+          "name_original": "E. A. O. Travers"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d526"
+      ]
+    },
+    {
+      "organization_id": "organization:my_kl_general_hospital",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "吉隆坡总医院",
+      "name_original": "General Hospital, Kwala Lumpur",
+      "kind": "hospital",
+      "seat_id": "place:kuala_lumpur",
+      "seat_original": "Kwala Lumpur",
+      "directory_edition": "1900",
+      "listed_under_organization_id": "organization:my_selangor_medical",
+      "reported_offices": [
+        {
+          "title_original": "Acting State Surgeon",
+          "name_original": "E. A. O. Travers"
+        },
+        {
+          "title_original": "Matron",
+          "name_original": "Miss C. Hoffmann"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d526"
+      ]
+    },
+    {
+      "organization_id": "organization:my_kl_district_hospital",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "吉隆坡地区医院",
+      "name_original": "District Hospital, Kwala Lumpur",
+      "kind": "hospital",
+      "seat_id": "place:kuala_lumpur",
+      "seat_original": "Kwala Lumpur",
+      "directory_edition": "1900",
+      "listed_under_organization_id": "organization:my_selangor_medical",
+      "reported_offices": [
+        {
+          "title_original": "District Surgeon",
+          "name_original": "S. H. R. Lucy"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d526"
+      ]
+    },
+    {
+      "organization_id": "organization:my_kl_gaol_hospital",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "吉隆坡监狱医院",
+      "name_original": "Gaol Hospital, Kwala Lumpur",
+      "kind": "hospital",
+      "seat_id": "place:kuala_lumpur",
+      "seat_original": "Kwala Lumpur",
+      "directory_edition": "1900",
+      "listed_under_organization_id": "organization:my_selangor_medical",
+      "reported_offices": [
+        {
+          "title_original": "District Surgeon",
+          "name_original": "S. H. R. Lucy"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d526"
+      ]
+    },
+    {
+      "organization_id": "organization:my_victoria_institution",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "吉隆坡维多利亚书院",
+      "name_original": "Victoria Institution",
+      "kind": "school",
+      "seat_id": "place:kuala_lumpur",
+      "seat_original": "Kwala Lumpur",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Chairman, Board of Trustees",
+          "name_original": "R. G. Watson"
+        },
+        {
+          "title_original": "Head Master, absent",
+          "name_original": "B. E. Shaw"
+        },
+        {
+          "title_original": "Acting Head Master",
+          "name_original": "Rev. G. Knight-Clarke"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d525"
+      ]
+    },
+    {
+      "organization_id": "organization:my_selangor_museum",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "雪兰莪博物馆",
+      "name_original": "Museum",
+      "kind": "museum",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Committee Chairman",
+          "name_original": "C. Wray"
+        },
+        {
+          "title_original": "Honorary Secretary",
+          "name_original": "E. J. Roe"
+        },
+        {
+          "title_original": "Curator",
+          "name_original": "A. L. Butler"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d529"
+      ]
+    },
+    {
+      "organization_id": "organization:my_miners_association",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "马来诸邦矿业公会",
+      "name_original": "Malay States Miners’ Association",
+      "kind": "trade_association",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "President",
+          "name_original": "Towkay Lok Yew",
+          "person_id": "person:historical_loke_yew"
+        },
+        {
+          "title_original": "Honorary Secretary",
+          "name_original": "J. C. Pasqual"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d529"
+      ]
+    },
+    {
+      "organization_id": "organization:my_koong_yaik",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "Koong Yaik咖啡加工公司",
+      "name_original": "Koong Yaik Coffee Curing Co.",
+      "kind": "coffee_processor",
+      "seat_original": "Klang",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Proprietor",
+          "name_original": "Loke Yew",
+          "person_id": "person:historical_loke_yew"
+        },
+        {
+          "title_original": "Managing Agent",
+          "name_original": "Chew Boon Hean"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d528"
+      ]
+    },
+    {
+      "organization_id": "organization:my_malay_mail",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "马来邮报",
+      "name_original": "Malay Mail",
+      "kind": "newspaper",
+      "seat_id": "place:kuala_lumpur",
+      "seat_original": "16B, Market St., Kwala Lumpur",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Proprietor and Editor",
+          "name_original": "J. H. M. Robson"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d529"
+      ]
+    },
+    {
+      "organization_id": "organization:my_federated_engineering",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "联邦工程有限公司",
+      "name_original": "Federated Engineering Co., Ld.",
+      "kind": "engineering",
+      "seat_id": "place:kuala_lumpur",
+      "seat_original": "High Street, Kwala Lumpur",
+      "directory_edition": "1900",
+      "registered_office": "13, Battery Road, Singapore",
+      "other_task_ids": [
+        "cshapes_gw_827",
+        "gap:singapore"
+      ],
+      "scope_zh": "工程承包业务在吉隆坡，注册办事处设于新加坡。",
+      "reported_offices": [
+        {
+          "title_original": "Manager",
+          "name_original": "David Robertson"
+        },
+        {
+          "title_original": "Secretary",
+          "name_original": "T. C. B. Miller"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d528"
+      ]
+    },
+    {
+      "organization_id": "organization:my_selangor_ice",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "雪兰莪汽水制冰厂",
+      "name_original": "Selangor Aerated Waters and Ice M’f’g Co.",
+      "kind": "ice_manufacturer",
+      "seat_original": "7, Old Market Sq.",
+      "directory_edition": "1900",
+      "works_original": "Klang River Valley",
+      "reported_offices": [
+        {
+          "title_original": "Managing Proprietor",
+          "name_original": "Samuel Scott"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d529"
+      ]
+    },
+    {
+      "organization_id": "organization:my_selangor_tin_mines",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "马来诸邦锡矿公司",
+      "name_original": "Malay States Tin Mines",
+      "kind": "mining_company",
+      "directory_edition": "1900",
+      "operating_areas": [
+        "Kuchai",
+        "Sungei Getah"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Manager",
+          "name_original": "G. Cumming"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d529"
+      ]
+    },
+    {
+      "organization_id": "organization:my_kl_st_john",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "吉隆坡圣若望天主堂",
+      "name_original": "Catholic Church of St. John",
+      "kind": "church",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Missionary Apostolic",
+          "name_original": "Rev. C. H. Letessier"
+        }
+      ],
+      "local_task_id": "gap:selangor",
+      "source_ids": [
+        "d528"
+      ]
+    },
+    {
+      "organization_id": "organization:my_seremban_st_mark",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "芙蓉圣马可堂",
+      "name_original": "St. Mark’s English Church",
+      "kind": "church",
+      "seat_original": "Seremban",
+      "directory_edition": "1900",
+      "other_task_ids": [
+        "cshapes_gw_827",
+        "gap:malacca"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Priest-in-charge",
+          "name_original": "Rev. W. H. C. Dunkerley, Malacca"
+        }
+      ],
+      "local_task_id": "gap:negeri_sembilan",
+      "source_ids": [
+        "d522"
+      ]
+    },
+    {
+      "organization_id": "organization:my_seremban_straits_trading",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "海峡贸易芙蓉分号",
+      "name_original": "Straits Trading Company, Ld., Seremban",
+      "kind": "branch",
+      "seat_original": "Seremban",
+      "directory_edition": "1900",
+      "agencies": [
+        "Jelebu Mining Company",
+        "Seremban Tin Mining Company"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Manager",
+          "name_original": "E. Cameron"
+        }
+      ],
+      "local_task_id": "gap:negeri_sembilan",
+      "source_ids": [
+        "d522"
+      ]
+    },
+    {
+      "organization_id": "organization:my_jm_lyon",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "J. M. 莱昂公司",
+      "name_original": "J. M. Lyon & Co.",
+      "kind": "engineering",
+      "seat_id": "place:singapore",
+      "seat_original": "6, Flint Street",
+      "directory_edition": "1900",
+      "works_original": "Albion Engine Works, Beach Road, Campong Glam",
+      "scope_zh": "兼营铸铁、工程设计和承包，独立于 15 Battery Road 的 E. M. Lyon & Co.。",
+      "reported_offices": [
+        {
+          "title_original": "Manager",
+          "name_original": "R. J. Hardy"
+        },
+        {
+          "title_original": "Foreman Blacksmith",
+          "name_original": "J. Smith, Sr."
+        },
+        {
+          "title_original": "Shop Foreman",
+          "name_original": "J. Smith, Jr."
+        }
+      ],
+      "local_task_id": "gap:singapore",
+      "source_ids": [
+        "d477",
+        "j_ad"
+      ]
+    },
+    {
+      "organization_id": "organization:my_straits_steamship",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "海峡轮船有限公司",
+      "name_original": "Straits Steamship Co., Ltd.",
+      "kind": "steamship_company",
+      "seat_id": "place:singapore",
+      "seat_original": "9, Collyer Quay",
+      "directory_edition": "1900",
+      "founded": "1890-01-20",
+      "founding_name": "The Straits Navigation Company",
+      "operating_areas": [
+        "Singapore",
+        "Malacca",
+        "Port Dickson",
+        "Kwala Klang",
+        "Teluk Anson",
+        "Penang"
+      ],
+      "other_task_ids": [
+        "gap:malacca",
+        "gap:penang",
+        "cshapes_gw_821",
+        "gap:negeri_sembilan",
+        "gap:selangor",
+        "gap:perak"
+      ],
+      "scope_zh": "沿岸客货轮船公司。初创时有五艘船，不能据此断定十年后的船数。",
+      "reported_offices": [
+        {
+          "title_original": "Chairman",
+          "name_original": "T. C. Bogaardt",
+          "person_id": "person:historical_theodore_cornelius_bogaardt"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Tan Jiak Kim",
+          "person_id": "person:historical_tan_jiak_kim"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Lee Cheng Yan",
+          "person_id": "person:historical_lee_cheng_yan"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Tan Keong Saik",
+          "person_id": "person:historical_tan_keong_saik"
+        },
+        {
+          "title_original": "Director and General Manager",
+          "name_original": "C. W. Laird"
+        },
+        {
+          "title_original": "Sub-manager",
+          "name_original": "Lee Keng Kiat"
+        },
+        {
+          "title_original": "Secretary",
+          "name_original": "P. A. Reutens"
+        },
+        {
+          "title_original": "Marine Superintendent",
+          "name_original": "F. M. Darke"
+        }
+      ],
+      "local_task_id": "gap:singapore",
+      "source_ids": [
+        "d489",
+        "j9",
+        "j30",
+        "straits",
+        "lcy"
+      ]
+    },
+    {
+      "organization_id": "organization:my_tan_kim_tian",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "Tan Kim Tian轮船有限公司",
+      "name_original": "Tan Kim Tian Steamship Company, Ld.",
+      "kind": "steamship_company",
+      "seat_id": "place:singapore",
+      "seat_original": "4 and 5, Raffles Quay, and 8, Telegraph St.",
+      "directory_edition": "1900",
+      "scope_zh": "与海峡轮船有共同董事。新加坡国家文物局所载 1865 年创业名为 Tan Kim Tian and Son Steamship Company，未据此前推股份公司注册时间。",
+      "reported_offices": [
+        {
+          "title_original": "Chairman",
+          "name_original": "T. C. Bogaardt",
+          "person_id": "person:historical_theodore_cornelius_bogaardt"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "C. W. Laird"
+        },
+        {
+          "title_original": "Director and General Manager",
+          "name_original": "Tan Hap Seng"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Tan Hap Leong"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Lee Cheng Yan",
+          "person_id": "person:historical_lee_cheng_yan"
+        },
+        {
+          "title_original": "General Manager",
+          "name_original": "Rudolf Schmidt"
+        }
+      ],
+      "local_task_id": "gap:singapore",
+      "source_ids": [
+        "d491",
+        "j9",
+        "tan_portrait",
+        "tkt"
+      ]
+    },
+    {
+      "organization_id": "organization:my_kim_seng",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "金声公司",
+      "name_original": "Kim Seng & Co.",
+      "kind": "trading_house",
+      "seat_id": "place:singapore",
+      "seat_original": "9, Boat Quay",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Partner",
+          "name_original": "Tan Jiak Kim",
+          "person_id": "person:historical_tan_jiak_kim"
+        },
+        {
+          "title_original": "Signs per pro.",
+          "name_original": "Tan Jiak Lim"
+        }
+      ],
+      "local_task_id": "gap:singapore",
+      "source_ids": [
+        "d476",
+        "tjk"
+      ]
+    },
+    {
+      "organization_id": "organization:my_lee_cheng_yan",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "Lee Cheng Yan商行",
+      "name_original": "Lee Cheng Yan & Co.",
+      "kind": "commission_agent",
+      "seat_id": "place:singapore",
+      "seat_original": "10, Malacca Street",
+      "directory_edition": "1900",
+      "trade_name": "Chin Joo",
+      "founder_person_ids": [
+        "person:historical_lee_cheng_yan"
+      ],
+      "scope_zh": "初设直落亚逸街，后迁马六甲街。父子同见于名录。",
+      "reported_offices": [
+        {
+          "title_original": "Signs per pro.",
+          "name_original": "Lee Keng Tit"
+        }
+      ],
+      "local_task_id": "gap:singapore",
+      "source_ids": [
+        "d476",
+        "lcy",
+        "lee_bio"
+      ]
+    },
+    {
+      "organization_id": "organization:my_straits_settlements_association",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "海峡殖民地协会新加坡分会",
+      "name_original": "Straits Settlements Association, Singapore Branch",
+      "kind": "association_branch",
+      "seat_id": "place:singapore",
+      "seat_original": "Singapore",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "President",
+          "name_original": "J. Anderson"
+        },
+        {
+          "title_original": "Vice-President",
+          "name_original": "W. H. Frizell"
+        },
+        {
+          "title_original": "Honorary Secretary and Treasurer",
+          "name_original": "W. J. Napier"
+        },
+        {
+          "title_original": "Committee",
+          "name_original": "Tan Jiak Kim",
+          "person_id": "person:historical_tan_jiak_kim"
+        },
+        {
+          "title_original": "Committee",
+          "name_original": "Lee Cheng Yan",
+          "person_id": "person:historical_lee_cheng_yan"
+        }
+      ],
+      "local_task_id": "gap:singapore",
+      "source_ids": [
+        "d489"
+      ]
+    },
+    {
+      "organization_id": "organization:my_raffles_library",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "莱佛士图书馆与博物馆",
+      "name_original": "Raffles Library and Museum",
+      "kind": "library_museum",
+      "seat_id": "place:singapore",
+      "seat_original": "Stamford Road",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Curator and Librarian",
+          "name_original": "R. Hanitsch"
+        },
+        {
+          "title_original": "Committee",
+          "name_original": "H. N. Ridley"
+        },
+        {
+          "title_original": "Committee",
+          "name_original": "R. W. Hullett"
+        },
+        {
+          "title_original": "Committee",
+          "name_original": "Lim Boon Keng"
+        }
+      ],
+      "local_task_id": "gap:singapore",
+      "source_ids": [
+        "d484"
+      ]
+    },
+    {
+      "organization_id": "organization:my_raffles_institution",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "莱佛士书院",
+      "name_original": "Raffles Institution",
+      "kind": "school",
+      "seat_id": "place:singapore",
+      "seat_original": "Singapore",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "Principal and Honorary Secretary",
+          "name_original": "R. W. Hullett"
+        },
+        {
+          "title_original": "Trustee",
+          "name_original": "Tan Jiak Kim",
+          "person_id": "person:historical_tan_jiak_kim"
+        },
+        {
+          "title_original": "Trustee",
+          "name_original": "Lim Boon Keng"
+        }
+      ],
+      "local_task_id": "gap:singapore",
+      "source_ids": [
+        "d484",
+        "d485"
+      ]
+    },
+    {
+      "organization_id": "organization:my_riley_hargreaves",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "赖利哈格里夫斯有限公司",
+      "name_original": "Riley, Hargreaves, Ld.",
+      "kind": "shipbuilder",
+      "seat_id": "place:singapore",
+      "seat_original": "Merchant Rd., Kampong Malacca, Tanjong Rhu",
+      "directory_edition": "1900",
+      "operating_areas": [
+        "Singapore",
+        "Kwala Lumpor"
+      ],
+      "other_task_ids": [
+        "cshapes_gw_821",
+        "gap:selangor"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Managing Director",
+          "name_original": "Robert Allan"
+        },
+        {
+          "title_original": "Manager",
+          "name_original": "W. M. Robertson"
+        },
+        {
+          "title_original": "Works Manager",
+          "name_original": "R. Risk"
+        },
+        {
+          "title_original": "Shipyard Manager",
+          "name_original": "R. Wilson"
+        }
+      ],
+      "local_task_id": "gap:singapore",
+      "source_ids": [
+        "d485"
+      ]
+    },
+    {
+      "organization_id": "organization:my_ee_hoe_hean",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "怡和轩俱乐部",
+      "name_original": "Ee Hoe Hean Club",
+      "kind": "club",
+      "seat_id": "place:singapore",
+      "seat_original": "Duxton Hill",
+      "local_task_id": "gap:singapore",
+      "founded": "1895",
+      "founding_members": [
+        "person:historical_lee_cheng_yan",
+        "person:historical_tan_jiak_kim"
+      ],
+      "scope_zh": "据李氏传记节录创会会员，不是完整发起人名单。",
+      "source_ids": [
+        "ee",
+        "lcy"
+      ]
+    },
+    {
+      "organization_id": "organization:my_perak_post",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "霹雳邮电署",
+      "name_original": "Post and Telegraph Department",
+      "kind": "post_and_telegraph",
+      "directory_edition": "1900",
+      "operating_areas": [
+        "Ipoh",
+        "Batu Gajah",
+        "Kwala Kangsa",
+        "Telok Anson",
+        "Tapa",
+        "Parit Buntar",
+        "Port Weld",
+        "Matang",
+        "Lahat",
+        "Gopeng"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Superintendent, Posts and Telegraphs",
+          "name_original": "P. J. Nelson"
+        },
+        {
+          "title_original": "Inspector of Telegraphs",
+          "name_original": "R. Pinkney"
+        }
+      ],
+      "local_task_id": "gap:perak",
+      "source_ids": [
+        "d535"
+      ]
+    },
+    {
+      "organization_id": "organization:my_perak_public_works",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "霹雳公共工程处",
+      "name_original": "Public Works Department",
+      "kind": "public_works",
+      "directory_edition": "1900",
+      "scope_zh": "1901 年联邦任命公告写作 Francis St. George Caulfeild。",
+      "reported_offices": [
+        {
+          "title_original": "State Engineer, absent",
+          "name_original": "F. St. G. Caulfield"
+        },
+        {
+          "title_original": "Assistant to State Engineer",
+          "name_original": "H. Caldicott"
+        },
+        {
+          "title_original": "District Engineer, Larut",
+          "name_original": "E. H. Wallich"
+        }
+      ],
+      "local_task_id": "gap:perak",
+      "source_ids": [
+        "d535",
+        "gazette"
+      ]
+    },
+    {
+      "organization_id": "organization:my_penang_young_men",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "槟城青年协会",
+      "name_original": "Young Men’s Association",
+      "kind": "association",
+      "seat_original": "50A., Penang Road",
+      "directory_edition": "1900",
+      "reported_offices": [
+        {
+          "title_original": "President",
+          "name_original": "J. K. Birch"
+        },
+        {
+          "title_original": "Vice-President",
+          "name_original": "D. Graham"
+        },
+        {
+          "title_original": "President, Literary and Debating Society",
+          "name_original": "P. V. Locke"
+        }
+      ],
+      "local_task_id": "gap:penang",
+      "source_ids": [
+        "d514"
+      ]
+    }
+  ]
+}

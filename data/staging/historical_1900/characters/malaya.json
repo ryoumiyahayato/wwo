@@ -1,0 +1,575 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "ibrahim": "https://en.wikipedia.org/wiki/Ibrahim_of_Johor",
+    "d514": "https://archive.org/details/directorychina1900/page/n592/mode/1up",
+    "d515": "https://archive.org/details/directorychina1900/page/n593/mode/1up",
+    "brookwood": "https://brookwoodcemetery.com/2018/abdul-rahman-andak-1859-1931-2/",
+    "jaafar": "https://en.wikipedia.org/wiki/Jaafar_Muhammad",
+    "d516": "https://archive.org/details/directorychina1900/page/n594/mode/1up",
+    "iseas": "https://iseas.edu.sg/wp-content/uploads/2015/07/Wong_Ah_Fook_Collection-A_Descriptive_Catalogue_website.pdf",
+    "rahman_ms": "https://ms.wikipedia.org/wiki/Abdul_Rahman_Andak",
+    "rahman": "https://en.wikipedia.org/wiki/Abdul_Rahman_Andak",
+    "chicago": "https://biblioasia.nlb.gov.sg/all-sections/vol-18-issue-3-oct-dec-2022-johor-chicago-world-fair/",
+    "pnm": "https://web.archive.org/web/20080622075918/https://sejarahmalaysia.pnm.my/portalBM/detail.php?section=sm02&spesifik_id=116&ttl_id=2",
+    "salleh": "https://en.wikipedia.org/wiki/Muhammad_Salleh_Perang",
+    "muar": "https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/MSR.htm",
+    "wong_zh": "https://zh.wikipedia.org/wiki/黄亚福",
+    "wong": "https://en.wikipedia.org/wiki/Wong_Ah_Fook",
+    "loke": "https://en.wikipedia.org/wiki/Loke_Yew",
+    "loke_zh": "https://zh.wikipedia.org/wiki/陆佑",
+    "d524": "https://archive.org/details/directorychina1900/page/n602/mode/1up",
+    "d526": "https://archive.org/details/directorychina1900/page/n604/mode/1up",
+    "d528": "https://archive.org/details/directorychina1900/page/n606/mode/1up",
+    "d529": "https://archive.org/details/directorychina1900/page/n607/mode/1up",
+    "spooner": "https://en.wikipedia.org/wiki/Charles_Edwin_Spooner",
+    "d525": "https://archive.org/details/directorychina1900/page/n603/mode/1up",
+    "gazette": "https://archive.org/details/perak-govt-gazette-1901v14",
+    "straits": "https://www.nlb.gov.sg/main/article-detail?cmsuuid=75443efb-744d-486a-b460-479e031cb322",
+    "lcy": "https://www.nlb.gov.sg/main/article-detail?cmsuuid=c0622c4c-33b7-4ce4-a575-b24088692b38",
+    "d489": "https://archive.org/details/directorychina1900/page/n567/mode/1up",
+    "d491": "https://archive.org/details/directorychina1900/page/n569/mode/1up",
+    "tjk": "https://www.nlb.gov.sg/main/article-detail?cmsuuid=89589753-e7d4-45c4-8a36-22c004b8f9a1",
+    "d476": "https://archive.org/details/directorychina1900/page/n554/mode/1up",
+    "d484": "https://archive.org/details/directorychina1900/page/n562/mode/1up",
+    "d485": "https://archive.org/details/directorychina1900/page/n563/mode/1up",
+    "tks": "https://en.wikipedia.org/wiki/Tan_Keong_Saik",
+    "lee_bio": "https://www.nlb.gov.sg/main/article-detail?cmsuuid=b9416945-ab4f-4b00-bb51-bb182b616267",
+    "lcg": "https://en.wikipedia.org/wiki/Lee_Choon_Guan"
+  },
+  "reference_scope_zh": "《Chronicle & Directory》1900 年卷第 476 至 535 页与 Jennings’ Guide 原刊对读。d 后为商政名录印刷页码，j 后为指南印刷页码。名录年份仅作观测期，未据以断定精确就任日或元旦当天行踪。 未能确认汉字本名者沿用原刊拼写。资料异说分列。",
+  "people": [
+    {
+      "person_id": "person:historical_ibrahim_of_johor",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "易卜拉欣",
+      "name_original": "Ibrahim ibni Abu Bakar",
+      "national_context": "柔佛",
+      "birth_date": "1873-09-17",
+      "death_date": "1959-05-08",
+      "birth_place": "Istana Bidadari, Singapore",
+      "occupations_zh": [
+        "君主"
+      ],
+      "career_to_opening_zh": "1891 年册立为王储，曾在父亲外出时代理政务，1895 年继位。",
+      "family": {
+        "father": "Abu Bakar",
+        "mother": "Zubaidah binti Abdullah"
+      },
+      "education_zh": "曾在英格兰寄宿学校受教育。",
+      "reported_offices": [
+        {
+          "title_zh": "柔佛苏丹",
+          "title_original": "Sultan of the State and Territory of Johore",
+          "from": "1895"
+        }
+      ],
+      "source_ids": [
+        "ibrahim",
+        "d514",
+        "d515",
+        "brookwood"
+      ]
+    },
+    {
+      "person_id": "person:historical_jaafar_muhammad",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "惹化·穆罕默德",
+      "name_original": "Jaafar bin Haji Muhammad",
+      "national_context": "柔佛",
+      "birth_date": "1838",
+      "death_date": "1919-07-03",
+      "birth_place": "Teluk Belanga, Singapore",
+      "occupations_zh": [
+        "行政长官"
+      ],
+      "career_to_opening_zh": "从见习文书起步，1866 年随阿布巴卡访欧。后主持政务，苏丹在海外时代理行政。",
+      "education_zh": "接受马来文和英文教育。",
+      "aliases": [
+        "Jaffar bin Hadji Mohamed"
+      ],
+      "scope_zh": "英文传记导言与正文就职年相差一年。首席大臣与地方官 Jaafar bin Nong Yahya 分列。",
+      "reported_offices": [
+        {
+          "title_zh": "柔佛首席大臣",
+          "title_original": "Menteri Besar",
+          "start_year_reports": {
+            "lead": "1886",
+            "career": "1885"
+          }
+        },
+        {
+          "organization_id": "organization:my_jo_council",
+          "title_zh": "议员",
+          "title_original": "Dato Mentri Basar",
+          "directory_edition": "1900"
+        },
+        {
+          "organization_id": "organization:my_jo_club",
+          "title_zh": "会长",
+          "title_original": "President",
+          "directory_edition": "1900"
+        }
+      ],
+      "source_ids": [
+        "jaafar",
+        "d515",
+        "d516",
+        "iseas"
+      ]
+    },
+    {
+      "person_id": "person:historical_abdul_rahman_andak",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "阿都拉曼·安达",
+      "name_original": "Abdul Rahman bin Wan Andak",
+      "national_context": "柔佛",
+      "birth_date": "1859-06-13",
+      "birth_place": "Teluk Belanga, Singapore",
+      "occupations_zh": [
+        "官员",
+        "外交代表"
+      ],
+      "career_to_opening_zh": "1878 年进入柔佛行政机关，1885 年参与英柔条约谈判。1893 年与 Harry Lake 同为柔佛参加芝加哥世界博览会的专员。",
+      "family": {
+        "mother": "Hawa binti Abdullah"
+      },
+      "education_zh": "1870 年代在英格兰求学。",
+      "death_date_reports": {
+        "rahman_ms": "1930-09-10",
+        "rahman": "1930-09-10",
+        "brookwood": "1931"
+      },
+      "scope_zh": "马来文及英文传记与布鲁克伍德墓园网页的标题所列卒年不同。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:my_jo_secretariat",
+          "title_zh": "柔佛政府秘书",
+          "title_original": "Setiausaha Kerajaan Negeri Johor",
+          "from": "1893"
+        },
+        {
+          "organization_id": "organization:my_jo_council",
+          "title_zh": "议员",
+          "title_original": "Dato Sri Amar d’Raja",
+          "directory_edition": "1900"
+        }
+      ],
+      "source_ids": [
+        "rahman_ms",
+        "rahman",
+        "d515",
+        "chicago",
+        "brookwood"
+      ]
+    },
+    {
+      "person_id": "person:historical_muhamad_salleh_perang",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "穆罕默德沙烈·柏朗",
+      "name_original": "Muhamad Salleh bin Perang",
+      "national_context": "柔佛",
+      "birth_date": "1841",
+      "death_date": "1915-07",
+      "birth_place": "Teluk Belanga, Singapore",
+      "occupations_zh": [
+        "测量员",
+        "行政官"
+      ],
+      "career_to_opening_zh": "负责柔佛土地管理和测绘，1887 年参加麻坡铁路商议，1893 年受命建设峇株巴辖，次年主持开埠。",
+      "aliases": [
+        "Mohamed Salleh bin Prang",
+        "Dato’ Bentara Luar"
+      ],
+      "scope_zh": "英文传记导言和末段分列 7 月 2 日与 21 日。马来西亚国家图书馆记离任于 1911 年，英文传记作 1912 年。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:my_jo_council",
+          "title_zh": "议员",
+          "title_original": "Dato Bintara Luar",
+          "directory_edition": "1900"
+        },
+        {
+          "organization_id": "organization:my_jo_survey",
+          "title_zh": "测量署主管",
+          "title_original": "Chief",
+          "directory_edition": "1900"
+        },
+        {
+          "title_zh": "峇株巴辖政府专员",
+          "title_original": "Pesuruhjaya Kerajaan Batu Pahat"
+        }
+      ],
+      "source_ids": [
+        "pnm",
+        "salleh",
+        "d515",
+        "d516",
+        "muar"
+      ]
+    },
+    {
+      "person_id": "person:historical_wong_ah_fook",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_zh": "黄亚福",
+      "name_original": "黃亞福",
+      "national_context": "广东移居新加坡，在柔佛承揽工程",
+      "birth_date": "1837",
+      "death_date": "1918-09-12",
+      "birth_place": "广东台山眼镜村",
+      "occupations_zh": [
+        "木匠",
+        "建筑承包商",
+        "园主"
+      ],
+      "career_to_opening_zh": "1854 年赴新加坡习木工，1863 年签建两座货栈，1866 年新山大皇宫落成。1878 年设广肇会馆。1886 至 1891 年分两约承包柔佛胡椒与甘蜜税。1900 年名录记为新山 Michaelstowe 园主。",
+      "aliases": [
+        "Wong Ah Fook",
+        "黃福基",
+        "黃福",
+        "甫田"
+      ],
+      "family": {
+        "spouses": [
+          "Chew Yew",
+          "Madam Pang"
+        ]
+      },
+      "birth_date_reports": [
+        {
+          "original": "道光十七年十月十五日",
+          "reported_gregorian": "1837-03-12",
+          "source_id": "iseas",
+          "locator": "p. xxi"
+        }
+      ],
+      "scope_zh": "东南亚研究所藏品目录年表所载农历十月与公历三月不合。承包与地契据年表及 VI/1、VI/2、VI/6、VI/8。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:my_jo_kwong_siew",
+          "title_zh": "创办人",
+          "from": "1878"
+        }
+      ],
+      "source_ids": [
+        "iseas",
+        "wong_zh",
+        "wong",
+        "d516"
+      ]
+    },
+    {
+      "person_id": "person:historical_loke_yew",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "陆佑",
+      "name_original": "陸佑",
+      "national_context": "广东移居南洋",
+      "death_date": "1917-02-24",
+      "birth_place": "广东鹤山",
+      "occupations_zh": [
+        "商人",
+        "锡矿业者",
+        "咖啡加工业主"
+      ],
+      "career_to_opening_zh": "少年到新加坡经商，后赴霹雳经营锡矿。名录见于雪兰莪邦议会、吉隆坡卫生委员会、矿业公会及巴生咖啡加工公司。",
+      "local_task_id": "gap:selangor",
+      "aliases": [
+        "Loke Yew",
+        "Lok Yew"
+      ],
+      "birth_date_reports": [
+        {
+          "source_id": "loke_zh",
+          "reported_date": "1846-10-09"
+        },
+        {
+          "source_id": "loke",
+          "reported_date": "1845"
+        }
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:my_selangor_council",
+          "title_zh": "议员",
+          "title_original": "Member",
+          "directory_edition": "1900"
+        },
+        {
+          "organization_id": "organization:my_kl_sanitary_board",
+          "title_zh": "委员",
+          "title_original": "Member",
+          "directory_edition": "1900"
+        },
+        {
+          "organization_id": "organization:my_miners_association",
+          "title_zh": "会长",
+          "title_original": "President",
+          "directory_edition": "1900"
+        },
+        {
+          "organization_id": "organization:my_koong_yaik",
+          "title_zh": "业主",
+          "title_original": "Proprietor",
+          "directory_edition": "1900"
+        }
+      ],
+      "source_ids": [
+        "loke",
+        "loke_zh",
+        "d524",
+        "d526",
+        "d528",
+        "d529"
+      ]
+    },
+    {
+      "person_id": "person:historical_charles_edwin_spooner",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "name_zh": "查尔斯·埃德温·斯普纳",
+      "name_original": "Charles Edwin Spooner",
+      "national_context": "英国派驻马来亚",
+      "birth_date": "1853-11-22",
+      "death_date": "1909-05-14",
+      "birth_place": "Hafod Tan y Craig, North Wales",
+      "occupations_zh": [
+        "工程师"
+      ],
+      "career_to_opening_zh": "1874 至 1876 年任北威尔士窄轨铁路驻地工程师，后在锡兰测量和公共工程部门供职，1891 年转任雪兰莪邦工程师。",
+      "local_task_id": "gap:selangor",
+      "family": {
+        "father": "Charles Easton Spooner"
+      },
+      "education_zh": "都柏林三一学院工程教育。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:my_selangor_public_works",
+          "title_zh": "邦工程师",
+          "title_original": "State Engineer",
+          "from": "1891"
+        }
+      ],
+      "source_ids": [
+        "spooner",
+        "d525",
+        "gazette"
+      ]
+    },
+    {
+      "person_id": "person:historical_theodore_cornelius_bogaardt",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "西奥多·科内利乌斯·博加特",
+      "name_original": "Theodore Cornelius Bogaardt",
+      "national_context": "在新加坡经商的荷兰人",
+      "occupations_zh": [
+        "航运商人"
+      ],
+      "career_to_opening_zh": "1890 年与新加坡华商等人创办海峡轮船，1900 年名录列为两家轮船公司董事长。",
+      "local_task_id": "gap:singapore",
+      "reported_offices": [
+        {
+          "organization_id": "organization:my_straits_steamship",
+          "title_zh": "董事长",
+          "title_original": "Chairman",
+          "directory_edition": "1900"
+        },
+        {
+          "organization_id": "organization:my_tan_kim_tian",
+          "title_zh": "董事长",
+          "title_original": "Chairman",
+          "directory_edition": "1900"
+        }
+      ],
+      "source_ids": [
+        "straits",
+        "lcy",
+        "d489",
+        "d491"
+      ]
+    },
+    {
+      "person_id": "person:historical_tan_jiak_kim",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "陈若锦",
+      "name_original": "Tan Jiak Kim",
+      "national_context": "海峡华人",
+      "birth_date": "1859-04-29",
+      "death_date": "1917-10-22",
+      "birth_place": "Singapore",
+      "occupations_zh": [
+        "商人",
+        "公共事务人士"
+      ],
+      "career_to_opening_zh": "1877 年进入家族商行，1888 年成为合伙人。参与轮船公司和怡和轩的创办，并任莱佛士书院信托人。",
+      "local_task_id": "gap:singapore",
+      "family": {
+        "father": "Tan Beng Swee",
+        "paternal_grandfather": "Tan Kim Seng",
+        "paternal_uncle": "Tan Beng Gum"
+      },
+      "education_zh": "在家学习英文，通马来语。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:my_kim_seng",
+          "title_zh": "合伙人",
+          "title_original": "Partner",
+          "from": "1888"
+        },
+        {
+          "organization_id": "organization:my_straits_steamship",
+          "title_zh": "董事",
+          "title_original": "Director",
+          "directory_edition": "1900"
+        },
+        {
+          "organization_id": "organization:my_straits_settlements_association",
+          "title_zh": "委员",
+          "title_original": "Committee",
+          "directory_edition": "1900"
+        },
+        {
+          "organization_id": "organization:my_raffles_institution",
+          "title_zh": "信托人",
+          "title_original": "Trustee",
+          "directory_edition": "1900"
+        }
+      ],
+      "source_ids": [
+        "tjk",
+        "lcy",
+        "d476",
+        "d484",
+        "d485",
+        "d489"
+      ]
+    },
+    {
+      "person_id": "person:historical_tan_keong_saik",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_zh": "陈恭锡",
+      "name_original": "Tan Keong Saik",
+      "national_context": "海峡华人",
+      "death_date": "1909",
+      "birth_place": "Malacca",
+      "occupations_zh": [
+        "商人"
+      ],
+      "career_to_opening_zh": "在槟城受教育，后到新加坡任船务文员，再从事仓储业务。1890 年与当地商人合组轮船公司。",
+      "local_task_id": "gap:singapore",
+      "family": {
+        "father": "Tan Choon Sian"
+      },
+      "birth_year_approx": 1850,
+      "reported_offices": [
+        {
+          "organization_id": "organization:my_straits_steamship",
+          "title_zh": "董事",
+          "title_original": "Director",
+          "directory_edition": "1900"
+        }
+      ],
+      "source_ids": [
+        "tks",
+        "lcy",
+        "d489"
+      ]
+    },
+    {
+      "person_id": "person:historical_lee_cheng_yan",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_original": "Lee Cheng Yan",
+      "national_context": "海峡华人",
+      "birth_date": "1841",
+      "death_date": "1911-05-18",
+      "birth_place": "Malacca",
+      "occupations_zh": [
+        "商人",
+        "慈善家"
+      ],
+      "career_to_opening_zh": "1858 年到新加坡，创办贸易和佣金代理商行。1883 年赴欧洲考察英国制造业城镇。1890 年参与创办海峡轮船。",
+      "local_task_id": "gap:singapore",
+      "aliases": [
+        "Lee Cheng Yam"
+      ],
+      "family": {
+        "son_id": "person:historical_lee_choon_guan"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:my_lee_cheng_yan",
+          "title_zh": "创办人"
+        },
+        {
+          "organization_id": "organization:my_straits_steamship",
+          "title_zh": "董事",
+          "title_original": "Director",
+          "directory_edition": "1900"
+        },
+        {
+          "organization_id": "organization:my_tan_kim_tian",
+          "title_zh": "董事",
+          "title_original": "Director",
+          "directory_edition": "1900"
+        },
+        {
+          "organization_id": "organization:my_straits_settlements_association",
+          "title_zh": "委员",
+          "title_original": "Committee",
+          "directory_edition": "1900"
+        }
+      ],
+      "source_ids": [
+        "lcy",
+        "lee_bio",
+        "d476",
+        "d489",
+        "d491"
+      ],
+      "name_scope_zh": "原刊以南洋读音转写。汉字本名待核。"
+    },
+    {
+      "person_id": "person:historical_lee_choon_guan",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "name_original": "Lee Choon Guan",
+      "national_context": "海峡华人",
+      "birth_date": "1868",
+      "death_date": "1924-08-27",
+      "birth_place": "Singapore",
+      "occupations_zh": [
+        "商人"
+      ],
+      "career_to_opening_zh": "在父亲商行从助理做起，1890 年代接手日常管理。父亲退居幕后，仍与其同列于 1900 年名录。",
+      "local_task_id": "gap:singapore",
+      "family": {
+        "father_id": "person:historical_lee_cheng_yan"
+      },
+      "education_zh": "在家接受私人教师指导。",
+      "scope_zh": "新加坡国家图书馆父子两传分别记日常管理移交与 1911 年独资继承。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:my_lee_cheng_yan",
+          "title_zh": "日常经营负责人"
+        }
+      ],
+      "source_ids": [
+        "lcy",
+        "lee_bio",
+        "lcg",
+        "d476"
+      ],
+      "name_scope_zh": "原刊以南洋读音转写。汉字本名待核。"
+    }
+  ]
+}

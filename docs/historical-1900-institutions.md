@@ -61,3 +61,12 @@
 ## 不丹
 
 [《昆色尔报》人物年表](https://web.archive.org/web/20240724204543/https://kuenselonline.com/gongsar-ugyen-wangchuck/)与[英文人物条目](https://en.wikipedia.org/wiki/Ugyen_Wangchuck)均将世袭王政起点置于 1907 年 12 月 17 日。正式表显示名改为不丹政府，沿用既有组织和人物 ID。廷布仍是登记点。乌颜·旺楚克的职称通萨本洛指地方长官。人物候选 `characters/bhutan.json` 保留帕罗、通萨两次任职的不同起年说法。
+
+## 马来半岛与海峡殖民地
+
+五个专题目录的 `malaya.json` 共用人物和机构 ID，均为候选。[1900 年商政名录](https://archive.org/details/directorychina1900)逐页定位到 `d` 后的印刷页码。[Jennings’ Guide](https://archive.org/details/jennings-guide-to-singapore-penang-malac)的时刻、价目和厂商广告用 `j` 标识。州、城和跨辖区业务分别以 `local_task_id`、`seat_id`、`other_task_ids` 补充。无独立城市键的地点保留原刊地名。
+
+- 霹雳、雪兰莪、双溪芙蓉和麻坡铁路线对照 `transport/malaya_rail_scope.tsv` 的 `operator_id`。霹雳兼管威省部分线路。1901 年 6 月 21 日《霹雳政府公报》刊登斯普纳改任联邦铁路总经理的任命，生效日是 1901 年 5 月 15 日。麻坡机车厂号随订单记录，无法据此确认交货。
+- [名录第 515 页](https://archive.org/details/directorychina1900/page/n593/mode/1up)右栏 J. C. Campbell 兼任麻坡铁路车务和机车主管。左栏 Inchi Mohamed Arif b. Yahya 管王宫。海事署所列两艘炮艇与右栏军事编制各记一次。四所学校按名录栏头和教学类别区分，校名沿革待核。
+- 新加坡两家轮船公司董事有重叠，各自保留经营地址和人员。Lee Cheng Yan 和 Lee Choon Guan 父子未核准汉字本名，暂只录原刊拼法。[父传](https://www.nlb.gov.sg/main/article-detail?cmsuuid=c0622c4c-33b7-4ce4-a575-b24088692b38)所记退居幕后早于[子传](https://www.nlb.gov.sg/main/article-detail?cmsuuid=b9416945-ab4f-4b00-bb51-bb182b616267)所记独资继承。轮船公司初创船额不能用作元旦运力。
+- [黄亚福藏品目录](https://iseas.edu.sg/wp-content/uploads/2015/07/Wong_Ah_Fook_Collection-A_Descriptive_Catalogue_website.pdf)第 xxi 至 xxiii 页，结合原契 VI/1、VI/2、VI/6、VI/8 的编目说明，区分建造、地契、包税、捐赠。目录换算的生辰月日有疑，保留原文。陆佑生年、惹化就任年与阿都拉曼·安达卒年有异说。任职只见缩写时，保留在所属条目，不另建同名人物。

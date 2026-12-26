@@ -1,0 +1,89 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "d515": "https://archive.org/details/directorychina1900/page/n593/mode/1up"
+  },
+  "reference_scope_zh": "《Chronicle & Directory》1900 年卷第 476 至 535 页与 Jennings’ Guide 原刊对读。d 后为商政名录印刷页码，j 后为指南印刷页码。名录年份仅作观测期，未据以断定精确就任日或元旦当天行踪。 军事栏与海事署分列。两艘蒸汽炮艇属海事署名录，未据此另建海军或推定舰级、吨位、武备、驻泊和战备。",
+  "directory_edition": "1900",
+  "commands": [
+    {
+      "command_id": "command:jo_force",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_original": "The Johore Force",
+      "name_zh": "柔佛军",
+      "reported_offices": [
+        {
+          "title_original": "Commandant",
+          "name_original": "Capt. F. Delmar Barry"
+        },
+        {
+          "title_original": "Second in Command",
+          "name_original": "Capt. Daud"
+        },
+        {
+          "title_original": "Garrison Instructor",
+          "name_original": "Subadar Abdul Ghaffor"
+        },
+        {
+          "title_original": "Commanding Artillery",
+          "name_original": "Jemedar Fuzzel Deen"
+        },
+        {
+          "title_original": "Band Master",
+          "name_original": "M. Gallistan"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    }
+  ],
+  "vessels": [
+    {
+      "vessel_id": "vessel:jo_pulai",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_original": "Pulai",
+      "name_zh": "蒲莱号",
+      "kind_original": "Steam Gunboat",
+      "organization_id": "organization:my_jo_marine",
+      "reported_offices": [
+        {
+          "title_original": "Captain",
+          "name_original": "Inchi Yahya bin M. Ali"
+        },
+        {
+          "title_original": "Chief Engineer",
+          "name_original": "Inchi Ahmad b. Othman"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    },
+    {
+      "vessel_id": "vessel:jo_sayang",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "name_original": "Sayang",
+      "name_zh": "沙扬号",
+      "kind_original": "Steam Gunboat",
+      "organization_id": "organization:my_jo_marine",
+      "reported_offices": [
+        {
+          "title_original": "Captain",
+          "name_original": "Inchi Mahomed Amin bin Abdullah"
+        },
+        {
+          "title_original": "Chief Engineer",
+          "name_original": "Inchi Md. bin Abubakar"
+        }
+      ],
+      "source_ids": [
+        "d515"
+      ]
+    }
+  ]
+}

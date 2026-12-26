@@ -1,0 +1,294 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "d514": "https://archive.org/details/directorychina1900/page/n592/mode/1up",
+    "muar": "https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/MSR.htm",
+    "d524": "https://archive.org/details/directorychina1900/page/n602/mode/1up",
+    "d535": "https://archive.org/details/directorychina1900/page/n613/mode/1up",
+    "gazette_rail": "https://archive.org/details/perak-govt-gazette-1901v14/page/n706/mode/1up",
+    "gazette": "https://archive.org/details/perak-govt-gazette-1901v14",
+    "d477": "https://archive.org/details/directorychina1900/page/n555/mode/1up",
+    "j_ad": "https://archive.org/details/jennings-guide-to-singapore-penang-malac/page/n71/mode/1up",
+    "d526": "https://archive.org/details/directorychina1900/page/n604/mode/1up",
+    "d515": "https://archive.org/details/directorychina1900/page/n593/mode/1up",
+    "d516": "https://archive.org/details/directorychina1900/page/n594/mode/1up"
+  },
+  "reference_scope_zh": "《Chronicle & Directory》1900 年卷第 476 至 535 页与 Jennings’ Guide 原刊对读。d 后为商政名录印刷页码，j 后为指南印刷页码。名录年份仅作观测期，未据以断定精确就任日或元旦当天行踪。 广告、订购、建成和在地运行分别记录。",
+  "records": [
+    {
+      "record_id": "history:my_jo_water",
+      "name_zh": "新山引水管网",
+      "stage": "local_application",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "date": "1890-03",
+      "place_original": "Johore Bharu",
+      "place_id": "place:johor_bahru",
+      "scope_zh": "从约十二英里外山中溪流引水。该距离描述水源位置，未给出管道精确长度或全城接入率。",
+      "source_ids": [
+        "d514"
+      ]
+    },
+    {
+      "record_id": "history:my_muar_materials",
+      "name_zh": "麻坡铁路材料引进",
+      "stage": "import",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "technology_id": "steam_railway",
+      "date": "1889",
+      "place_original": "Muar",
+      "organization_ids": [
+        "organization:my_muar_state_railway"
+      ],
+      "scope_zh": "地方铁路史记载材料来自欧洲，1889 年初动工，建设以当地马来工人与来自爪哇的工人为主。",
+      "source_ids": [
+        "muar"
+      ]
+    },
+    {
+      "record_id": "history:my_muar_order_1",
+      "name_zh": "麻坡铁路机车订购",
+      "stage": "procurement",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "technology_id": "steam_railway",
+      "date": "1889-01-28",
+      "place_original": "Muar",
+      "organization_ids": [
+        "organization:my_muar_state_railway"
+      ],
+      "manufacturer_original": "Black Hawthorn",
+      "works_numbers": [
+        962,
+        963
+      ],
+      "scope_zh": "工厂序号随订单保存，交付、首次使用和元旦是否仍在役待考。",
+      "source_ids": [
+        "muar"
+      ]
+    },
+    {
+      "record_id": "history:my_muar_order_2",
+      "name_zh": "麻坡铁路机车订购",
+      "stage": "procurement",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "technology_id": "steam_railway",
+      "date": "1890-07-05",
+      "place_original": "Muar",
+      "organization_ids": [
+        "organization:my_muar_state_railway"
+      ],
+      "manufacturer_original": "Black Hawthorn",
+      "works_numbers": [
+        1017
+      ],
+      "scope_zh": "工厂序号随订单保存，交付、首次使用和元旦是否仍在役待考。",
+      "source_ids": [
+        "muar"
+      ]
+    },
+    {
+      "record_id": "history:my_muar_passenger",
+      "name_zh": "麻坡蒸汽客货列车",
+      "stage": "local_application",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "technology_id": "steam_railway",
+      "date": "1890",
+      "place_original": "Muar – Parit Jawa",
+      "organization_ids": [
+        "organization:my_muar_state_railway"
+      ],
+      "scope_zh": "首期轻便铁路通车。地方铁路史列三等客车服务和货车配置，未据以推算 1900 年车辆保有量。",
+      "source_ids": [
+        "d514",
+        "muar"
+      ]
+    },
+    {
+      "record_id": "history:my_muar_service",
+      "name_zh": "麻坡铁路服务增班",
+      "stage": "service_scale",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "technology_id": "steam_railway",
+      "date": "1894",
+      "place_original": "Muar – Sungai Pulai",
+      "organization_ids": [
+        "organization:my_muar_state_railway"
+      ],
+      "daily_services": 5,
+      "scope_zh": "延线时记为每日五班。没有把这项旧时刻外推到元旦。",
+      "source_ids": [
+        "muar"
+      ]
+    },
+    {
+      "record_id": "history:my_kl_rail",
+      "name_zh": "巴生至吉隆坡米轨铁路",
+      "stage": "local_application",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "technology_id": "steam_railway",
+      "date": "1886-09-15",
+      "place_original": "Klang – Kwala Lumpor",
+      "place_id": "place:kuala_lumpur",
+      "organization_ids": [
+        "organization:my_selangor_railway"
+      ],
+      "local_task_id": "gap:selangor",
+      "gauge_mm": 1000,
+      "scope_zh": "名录记载的正式开通日。1894 年 10 月 6 日延至 Kwala Kubu，1895 年 2 月 28 日开通 Sungei Besi 支线。",
+      "source_ids": [
+        "d524"
+      ]
+    },
+    {
+      "record_id": "history:my_selangor_cable",
+      "name_zh": "雪兰莪铁路沿线电报联络",
+      "stage": "network_connection",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "technology_id": "civil_telegraph",
+      "place_original": "Kwala Lumpor – Sungie Ujong – Malacca",
+      "place_id": "place:kuala_lumpur",
+      "organization_ids": [
+        "organization:my_selangor_railway"
+      ],
+      "local_task_id": "gap:selangor",
+      "other_task_ids": [
+        "gap:negeri_sembilan",
+        "gap:malacca"
+      ],
+      "directory_edition": "1900",
+      "scope_zh": "铁路沿线电报经双溪芙蓉延至马六甲并接入海缆。名录没有说明铁路闭塞、调度制度或全线所有权。",
+      "source_ids": [
+        "d524"
+      ]
+    },
+    {
+      "record_id": "history:my_perak_post",
+      "name_zh": "霹雳邮电合署服务",
+      "stage": "local_application",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "technology_id": "civil_telegraph",
+      "place_original": "Perak",
+      "organization_ids": [
+        "organization:my_perak_post"
+      ],
+      "local_task_id": "gap:perak",
+      "directory_edition": "1900",
+      "scope_zh": "以怡保、华都牙也、安顺、巴里文打及砵威等地的邮电主管职务为据。未将职务数量等同线路或报机数量。",
+      "source_ids": [
+        "d535"
+      ]
+    },
+    {
+      "record_id": "history:my_perak_telegraph",
+      "name_zh": "霹雳铁路电报施工",
+      "stage": "later_reference",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "technology_id": "civil_telegraph",
+      "date": "1900",
+      "place_original": "Perak and Province Wellesley",
+      "organization_ids": [
+        "organization:my_perak_railways"
+      ],
+      "local_task_id": "gap:perak",
+      "other_task_ids": [
+        "gap:penang"
+      ],
+      "length_miles": 22,
+      "locator": "Report on the Perak Government Railways for 1900, Construction, Summary of work done during the year",
+      "scope_zh": "1900 年全年工程合计完工单线电报 22 英里。无法按各施工地拆分，亦不计入 1 月 1 日既有量。",
+      "source_ids": [
+        "gazette_rail",
+        "gazette"
+      ]
+    },
+    {
+      "record_id": "history:my_singapore_coffee",
+      "name_zh": "新加坡咖啡去果肉设备",
+      "stage": "advertised_manufacture",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "place_original": "Albion Engine Works, Beach Road",
+      "place_id": "place:singapore",
+      "organization_ids": [
+        "organization:my_jm_lyon"
+      ],
+      "local_task_id": "gap:singapore",
+      "directory_edition": "1900",
+      "locator": "Jennings’ Guide, advertisement J. M. LYON & CO., PDF p. 72",
+      "scope_zh": "承包商自称生产利比里亚咖啡脱果肉机、脱壳机及蒸汽烘干机。广告所称专利未经专利登记簿印证。",
+      "source_ids": [
+        "d477",
+        "j_ad"
+      ]
+    },
+    {
+      "record_id": "history:my_singapore_machinery",
+      "name_zh": "新加坡米粮与木薯加工机械",
+      "stage": "advertised_manufacture",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "place_original": "Albion Engine Works, Beach Road",
+      "place_id": "place:singapore",
+      "organization_ids": [
+        "organization:my_jm_lyon"
+      ],
+      "local_task_id": "gap:singapore",
+      "directory_edition": "1900",
+      "locator": "Jennings’ Guide, advertisement J. M. LYON & CO., PDF p. 72",
+      "scope_zh": "同一厂商在制造品项下列碾米、木薯加工、木工、泵水与矿用机械。另列库存工具供出售，不能据为本地制造量。",
+      "source_ids": [
+        "d477",
+        "j_ad"
+      ]
+    },
+    {
+      "record_id": "history:my_kl_inspection",
+      "name_zh": "吉隆坡市政检查分工",
+      "stage": "institutional_application",
+      "task_id": "cshapes_gw_821",
+      "polity_id": "cshapes_gw_821",
+      "place_original": "Kwala Lumpur",
+      "place_id": "place:kuala_lumpur",
+      "organization_ids": [
+        "organization:my_kl_sanitary_board"
+      ],
+      "local_task_id": "gap:selangor",
+      "directory_edition": "1900",
+      "scope_zh": "设度量衡、道路与建筑、给水检查职务。单有检查岗位不能证明公制统一或全城接管供水。",
+      "source_ids": [
+        "d526"
+      ]
+    },
+    {
+      "record_id": "history:my_jo_gambier",
+      "name_zh": "柔佛种植区登记与测量",
+      "stage": "institutional_application",
+      "task_id": "cshapes_gw_822",
+      "polity_id": "cshapes_gw_822",
+      "place_original": "Johore",
+      "organization_ids": [
+        "organization:my_jo_registration",
+        "organization:my_jo_survey"
+      ],
+      "person_ids": [
+        "person:historical_muhamad_salleh_perang"
+      ],
+      "directory_edition": "1900",
+      "scope_zh": "登记与测量分别列署。甘蜜、胡椒产区在两署职责范围内，不等于全境已完成地籍。",
+      "source_ids": [
+        "d515",
+        "d516"
+      ]
+    }
+  ]
+}
