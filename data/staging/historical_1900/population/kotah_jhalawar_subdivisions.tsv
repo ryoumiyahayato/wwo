@@ -1,0 +1,23 @@
+task_id	分区	类别	日期	城镇数	村数	人口人	能读写人数	来源URL	印刷页
+gap:kota	Anta	nizamat	1901-03-01	0	79	23658	453	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Baran	nizamat	1901-03-01	1	82	32296	682	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Barod	nizamat	1901-03-01	0	75	15977	396	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Digod	nizamat	1901-03-01	0	77	17494	367	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Etawah	nizamat	1901-03-01	0	61	18019	238	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Ghatoli	nizamat	1901-03-01	0	78	9628	160	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Kanwas	nizamat	1901-03-01	0	112	17554	238	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Khanpur	nizamat	1901-03-01	0	85	18500	234	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Kishanganj	nizamat	1901-03-01	0	105	15206	147	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Kunjer	nizamat	1901-03-01	0	62	15692	212	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Ladpura	nizamat	1901-03-01	1	142	63440	2182	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Mangrol	nizamat	1901-03-01	1	74	27473	362	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Sangod	nizamat	1901-03-01	1	118	23832	382	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Shergarh	nizamat	1901-03-01	0	81	21413	288	https://archive.org/details/dli.ministry.08251	372
+gap:kota	Taraj	nizamat	1901-03-01	0	118	19725	127	https://archive.org/details/dli.ministry.08251	372
+gap:kota	11 tahsils	合列	1901-03-01	0	1103	160359	1213	https://archive.org/details/dli.ministry.08251	372
+gap:kota	7 kotris or estates	合列	1901-03-01	0	157	44613	609	https://archive.org/details/dli.ministry.08251	372
+gap:jhalawar	Patan	tahsil	1901-03-01	2	127	37016	1881	https://archive.org/details/dli.ministry.08251	391
+gap:jhalawar	Pachpahar	tahsil	1901-03-01	0	60	9313	394	https://archive.org/details/dli.ministry.08251	391
+gap:jhalawar	Awar	tahsil	1901-03-01	0	41	9240	154	https://archive.org/details/dli.ministry.08251	391
+gap:jhalawar	Dag	tahsil	1901-03-01	0	71	16167	329	https://archive.org/details/dli.ministry.08251	391
+gap:jhalawar	Gangdhar	tahsil	1901-03-01	0	109	18439	330	https://archive.org/details/dli.ministry.08251	391

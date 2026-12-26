@@ -1,0 +1,15 @@
+task_id	年	史料范围	指标	单位	值	性质	印刷页	限定	来源URL
+cshapes_gw_750	1901	Rajputana	城镇人口	人	1410192	普查	28	含各邦城镇	https://archive.org/details/dli.ministry.08251
+cshapes_gw_750	1901	Rajputana	乡村人口	人	8313109	普查	28	全署与城镇互补	https://archive.org/details/dli.ministry.08251
+cshapes_gw_750	1901	Rajputana	城镇有人居住的房屋	所	288696	普查	28	不同于户数	https://archive.org/details/dli.ministry.08251
+cshapes_gw_750	1901	Rajputana	乡村有人居住的房屋	所	1622787	普查	28	不同于户数	https://archive.org/details/dli.ministry.08251
+gap:kota	1901	Kotah	读写	人	8290	普查	372	原表未另列年龄	https://archive.org/details/dli.ministry.08251
+gap:kota	1901	Kotah	印度教	人	487657	普查	372	宗教只列原文主要项	https://archive.org/details/dli.ministry.08251
+gap:kota	1901	Kotah	伊斯兰教	人	37947	普查	372	宗教只列原文主要项	https://archive.org/details/dli.ministry.08251
+gap:kota	1901	Kotah	万物有灵信仰	人	12603	普查	372	宗教只列原文主要项	https://archive.org/details/dli.ministry.08251
+gap:jhalawar	1901	Jhalawar	读写	人	3088	普查	391	原表未另列年龄	https://archive.org/details/dli.ministry.08251
+gap:jhalawar	1901	Jhalawar	印度教	人	78017	普查	391	宗教只列原文主要项	https://archive.org/details/dli.ministry.08251
+gap:jhalawar	1901	Jhalawar	伊斯兰教	人	8845	普查	391	宗教只列原文主要项	https://archive.org/details/dli.ministry.08251
+gap:jhalawar	1901	Jhalawar	耆那教	人	3129	普查	391	宗教只列原文主要项	https://archive.org/details/dli.ministry.08251
+gap:jhalawar	1900	Jhalawar	登记出生	人	941	年度登记	391	原文提示土邦登记质量有限，不外推全年实数	https://archive.org/details/dli.ministry.08251
+gap:jhalawar	1900	Jhalawar	登记死亡	人	13872	年度登记	391	原文提示土邦登记质量有限，不外推全年实数	https://archive.org/details/dli.ministry.08251

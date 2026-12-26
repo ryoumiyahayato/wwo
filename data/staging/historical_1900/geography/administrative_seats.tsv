@@ -25,3 +25,19 @@ map_authority:arabia_bahrain_1900	1900-01-01	Muharraq	穆哈拉格	酋长通常�
 map_authority:arabia_bahrain_1900	1900-01-01	Manamah	麦纳麦	商业、邮政和海关中心，热季约四个月为酋长治所		https://www.gutenberg.org/cache/epub/63928/pg63928-images.html | https://archive.org/details/in.ernet.dli.2015.206964	pp.99–100 | Bahrain 行政段 pp.248–249	同期商业职能、稍后治所习惯分列
 map_authority:arabia_qatar_1900	1900-01-01	Dohah	多哈	政治中心及奥斯曼驻军地		https://archive.org/details/in.ernet.dli.2015.206962 | https://archive.org/details/in.ernet.dli.2015.206964	pp.824–825 | Dohah 首段及 Political position	旧名 Bida，地志区分城区与酋长个人居处，原地图 Al Bida 不因此改点
 sultanate_of_muscat_oman	1900-01-01	Masqat	马斯喀特	首都、苏丹通常驻地和港口	place:muscat	https://www.gutenberg.org/cache/epub/63928/pg63928-images.html | https://archive.org/details/in.ernet.dli.2015.206964	pp.79–80 | Masqat Town 首段	Muscat 为同期英名
+gap:sikkim	1900-01-01	Gangtak	甘托克	英国政治官驻地和政务中心		https://archive.org/download/cu31924024155206/cu31924024155206_djvu.txt | https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Sikkim	White，Gangtak 驻所及1897年地震 | Sikkim, Government and Population	亦拼 Gangtok，王室实际在地时间另核
+gap:burma	1900-01-01	Rangoon	仰光	司法机构驻地、缅甸主要外贸港	place:rangoon	https://archive.org/details/indiaofficelist1900	pp.39、335	不把省外贸总量并入市内
+gap:hyderabad	1900-01-01	Haidarabad	海得拉巴	尼扎姆辖地首府	place:hyderabad	https://archive.org/details/indiaofficelist1900	p.335 Native States §1	德干土邦，与信德同名城市无涉
+gap:mysore	1900-01-01	Bangalore	班加罗尔	迈索尔驻扎机构和军民区行政、司法机构所在	place:bangalore	https://archive.org/details/indiaofficelist1900	p.34 Mysore	与迈索尔王室驻地分列
+gap:rajkot	1900-01-01	Rajkot	拉杰果德	土邦首府、卡提阿瓦政治代理驻地		https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Rajkot	Rajkot 首段	据稍后地志，名录区分代理与本地君主
+gap:manipur	1900-01-01	Imphal	英帕尔	曼尼普尔首府		https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Manipur	Manipur 末段	1901年城镇口径仅作邻期参照
+gap:jhalawar	1900-01-01	Patan	贾拉帕坦	主要商贸城镇		https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jhalawar | https://archive.org/details/dli.ministry.08251	Jhalawar, The chief town | pp.396–397 Jhalrapatan Town	Patan 为当地称谓，分区治所兼商贸中心。24°32′N，76°10′E；与营城分立
+gap:jaipur	1900-01-01	Jaipur	斋浦尔	本邦首府	place:jaipur	https://archive.org/details/dli.ministry.08251	p.28, Towns	1901年普查附近地志，未据此推断逐季驻地
+gap:jodhpur	1900-01-01	Jodhpur	焦特布尔	本邦首府		https://archive.org/details/dli.ministry.08251	p.28, Towns	1901年普查附近地志，未据此推断逐季驻地
+gap:alwar	1900-01-01	Alwar	阿尔瓦尔	本邦首府		https://archive.org/details/dli.ministry.08251	p.28, Towns	1901年普查附近地志，未据此推断逐季驻地
+gap:bikaner	1900-01-01	Bikaner	比卡内尔	本邦首府		https://archive.org/details/dli.ministry.08251	p.28, Towns	1901年普查附近地志，未据此推断逐季驻地
+gap:udaipur	1900-01-01	Udaipur	乌代布尔	本邦首府		https://archive.org/details/dli.ministry.08251	p.28, Towns	1901年普查附近地志，未据此推断逐季驻地
+gap:bharatpur	1900-01-01	Bharatpur	巴拉特普尔	本邦首府		https://archive.org/details/dli.ministry.08251	p.28, Towns	1901年普查附近地志，未据此推断逐季驻地
+gap:tonk	1900-01-01	Tonk	托恩克	本邦首府		https://archive.org/details/dli.ministry.08251	p.28, Towns	1901年普查附近地志，未据此推断逐季驻地
+gap:kota	1900-01-01	Kotah	科塔	本邦首府		https://archive.org/details/dli.ministry.08251	p.28, Towns	1901年普查附近地志，未据此推断逐季驻地
+gap:jhalawar	1900-01-01	Jhalrapatan Chhaoni	贾拉帕坦营城	新邦行政首府、王宫、法院和官署所在地		https://archive.org/details/dli.ministry.08251	pp.395–396，Jhalrapatan Chhaoni	24°36′N，76°10′E；与贾拉帕坦镇分立

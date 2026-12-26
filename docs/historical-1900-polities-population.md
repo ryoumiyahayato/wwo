@@ -108,3 +108,17 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 - 萨摩亚王位的暂停见 [三国委员会 1899 年 6 月 10 日公告](https://history.state.gov/historicaldocuments/frus1899/d616)，离任后移交领事的权力见[美国委员 8 月 7 日报告](https://history.state.gov/historicaldocuments/frus1899/d620)第 659–660 页。[《美国法律大全》第 31 卷第 1878–1879 页](https://www.govinfo.gov/content/pkg/STATUTE-31/pdf/STATUTE-31-Pg1878.pdf)载 1899 年 12 月 2 日华盛顿公约。第 IV 条规定互换批准书后立即生效，即 1900 年 2 月 16 日。第 II 条处置三国之间的权利主张。图图伊拉与马努阿本地的让与及美方事后确认另见 [48 USC §1661](https://www.law.cornell.edu/uscode/text/48/1661)，两者在本时点均未发生。
 - 波斯湾条约以英印外务部门编订的 [C. U. Aitchison, A Collection of Treaties, Engagements and Sanads, XII](https://archive.org/details/in.ernet.dli.2015.206817)（加尔各答，1909 年）第二、三部为准。第 XLIX 号附注逐个明确了 1892 年 3 月六份同式协议的日期。1902 年禁运军火协议上的五方，以及后来的七个成员，都不适宜直接替代元旦六方。巴林、科威特与马斯喀特各有自己的条款，外交通信、接纳外国代表、让地限制与领土主权分别记录。
 - [J. G. Lorimer, Gazetteer of the Persian Gulf, ’Oman, and Central Arabia, I, Part I](https://archive.org/details/in.ernet.dli.2015.206962)（1915 年）按政治史章节和附录追溯更替时点。[第二卷地志](https://archive.org/details/in.ernet.dli.2015.206964)（1908 年）的地名异写、驻地与当时机构需对读，尤其哈伊马角由沙迦派官驻守的情形发生在重新合并之后。[S. M. Zwemer, Arabia: The Cradle of Islam](https://www.gutenberg.org/cache/epub/63928/pg63928-images.html)（1900 年）序称 1899 年夏在巴林定稿，用于对读地名、实地见闻与六方名录，未采用作者对地方治理的价值判断。
+
+## 英属印度、土邦与边区
+
+英国印度事务部编 [The India List and India Office List 1900](https://archive.org/details/indiaofficelist1900) 第 335–339 页区分总督会同参事会直接监督和地方政府转管的土邦。此处的“转管”指通过省级机构办理政治事务。各邦的自治权、世袭条件、驻扎官与例外的英方代管须另依条约、授权状和实际执行记载判断。第 149–150 页同时列土邦首领、贵族和亚丁周边首领，不能将所有头衔视为独立国家。“通常礼炮”“个人礼炮”“本境礼炮”分别记录身份、当事人或适用地点的待遇，不相加，也不代表军备数量。例见迈索尔君主、王太后摄政的不同待遇。官员表部分职位按实授而非临时代理列名，序言注明收入与编制筛选。
+
+[土邦与管辖](../data/staging/historical_1900/geography/india_princely_relations.tsv) 以现有任务为线索对照 70 处土邦或小辖地，保留礼遇名录与分省说明的拼写差异。Nawanagar 和官表的 Navanagar 共用 `gap:navanagar`。同期另设行政官的纳瓦纳加尔、博尔本德尔没有仅凭头衔推定君主已亲政。其他未列实际行政的留空。布告中的地名等英文拼写用于查书，中文名仅用于研究名录。没有收齐所有小邦、封邑和同名飞地。曼尼普尔的名义君主、英方监督以及阿杰梅尔求学时段见 [Aitchison, Treaties, Engagements and Sanads, II](https://archive.org/details/in.ernet.dli.2015.123757)，第 263–264、269–270 页。锡金的保护条约及议事会情况见同卷第 317、331–332 页。条约签署日与换约日单列，未据法理条款推断各地日常行政一律由英方直接办理。
+
+[年鉴人口与领土面积](../data/staging/historical_1900/population/india_princely_returns.tsv) 原录 65 处，保留年鉴的早年值、估计与缺年。年鉴既有主邦数量与表内列数不同的情况，中印度署正文说六个，表仍列达蒂亚与奥尔恰两项，也有略去小邦的情况。孟买、旁遮普等条目的小计不能用所选主邦之和代替。海得拉巴拨由英国管理的贝拉尔另有地方官和收支安排。缅甸第 334 页面积不含掸邦，第 339 页指世袭土司受缅甸副督管理，不能把 1890–1891 年估计人口额外加给原有可比普查分区。
+
+### 拉杰普塔纳
+
+- [《Imperial Gazetteer of India, Provincial Series, Rajputana》](https://archive.org/details/dli.ministry.08251)（加尔各答，1908 年）第 25–28 页载 18 个邦及两个更小的辖地。[1901 年分区](../data/staging/historical_1900/population/rajputana_1901.tsv) 与 [城镇](../data/staging/historical_1900/population/rajputana_towns_1901.tsv) 都在现有 `raj_rajputana_agency` 统计范围内，直属英方的阿杰梅尔梅尔瓦拉另计。1891 年 12,220,343 人包括若干部落人口的粗估，1901 年 9,723,301 人中有 11,407 人居于瓜廖尔和印多尔在梅瓦尔的飞地。两期都排除托恩克在中印度的三个区。桑巴尔镇由斋浦尔和焦特布尔共管，只计一次。[社会统计](../data/staging/historical_1900/population/rajputana_social.tsv) 区分居住人口与有人居住的房屋，部分宗教项没有列全，未补造尾差。
+- [Aitchison 第三卷](https://archive.org/details/india.history.resource.84884) 第 362、366 页和第 CLXI 号授权状及附表一（第 402–404 页）给出科塔收回旧域和新贾拉瓦尔取得治权的日期、权限和村界。地方志第 395–397 页区分 Jhalrapatan Chhaoni 的官署、王宫和 Patan 的商业职能。两处同名地分列，坐标只存资料，未改地图。
+- [新旧界对读](../data/staging/historical_1900/population/kotah_jhalawar_boundaries.tsv) 中，1891 年两邦合计 869,868 人，按新界回算仍合计相同，但地方志第 28 页明确质疑新贾拉瓦尔的 151,097 人。1899–1900 年饥荒、后续疾病和死亡漏报均影响解释。第 372、391 页的[分区人口和读写](../data/staging/historical_1900/population/kotah_jhalawar_subdivisions.tsv) 保留科塔原表两个合列栏，未给各小辖地平均分配。1900 年登记出生和死亡是当年的流量，不追溯到元旦存量。未重分现有全署官方统计和经济人口。

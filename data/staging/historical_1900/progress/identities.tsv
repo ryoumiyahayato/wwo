@@ -116,12 +116,12 @@
 南亚	法属印度	gap:french_india	待厘定范围				
 南亚	葡属印度	gap:portuguese_india	待厘定范围				
 南亚	锡金	gap:sikkim	待厘定范围				
-南亚	安达曼和尼科巴群岛	gap:andaman_and_nicobar	待厘定范围				
-南亚	贝拉尔	gap:berar	待厘定范围				
-南亚	特拉凡哥尔土邦	gap:travancore	待厘定范围				
-南亚	科钦土邦	gap:cochin	待厘定范围				
-南亚	巴罗达土邦	gap:baroda	待厘定范围				
-南亚	瓜廖尔土邦	gap:gwalior	待厘定范围				
+南亚	安达曼和尼科巴群岛	gap:andaman_and_nicobar	待厘定范围			cshapes_gw_750	raj_andaman_nicobar_comparable
+南亚	贝拉尔	gap:berar	待厘定范围			cshapes_gw_750	raj_berar
+南亚	特拉凡哥尔土邦	gap:travancore	待厘定范围			cshapes_gw_750	raj_travancore_state
+南亚	科钦土邦	gap:cochin	待厘定范围			cshapes_gw_750	raj_cochin_state
+南亚	巴罗达土邦	gap:baroda	待厘定范围			cshapes_gw_750	raj_baroda_state
+南亚	瓜廖尔土邦	gap:gwalior	待厘定范围			cshapes_gw_750	raj_gwalior_state
 南亚	印多尔土邦	gap:indore	待厘定范围				
 南亚	斋浦尔土邦	gap:jaipur	待厘定范围				
 南亚	比卡内尔土邦	gap:bikaner	待厘定范围				
@@ -132,6 +132,58 @@
 南亚	巴哈瓦尔布尔土邦	gap:bahawalpur	待厘定范围				
 南亚	海尔布尔土邦	gap:khairpur	待厘定范围				
 南亚	卡拉特汗国	gap:kalat	待厘定范围				
+南亚	阿尔瓦尔土邦	gap:alwar	待厘定范围				
+南亚	班斯瓦拉土邦	gap:banswara	待厘定范围				
+南亚	巴拉特普尔土邦	gap:bharatpur	待厘定范围				
+南亚	本迪土邦	gap:bundi	待厘定范围				
+南亚	道尔普尔土邦	gap:dholpur	待厘定范围				
+南亚	邓格尔布尔土邦	gap:dungarpur	待厘定范围				
+南亚	杰伊瑟尔梅尔土邦	gap:jaisalmer	待厘定范围				
+南亚	贾拉瓦尔土邦	gap:jhalawar	待厘定范围				
+南亚	卡劳利土邦	gap:karauli	待厘定范围				
+南亚	基尚格尔土邦	gap:kishangarh	待厘定范围				
+南亚	科塔土邦	gap:kota	待厘定范围				
+南亚	拉瓦土邦	gap:lawa	待厘定范围				
+南亚	普拉塔布格尔土邦	gap:pratapgarh	待厘定范围				
+南亚	沙赫布拉土邦	gap:shahpura	待厘定范围				
+南亚	锡罗希土邦	gap:sirohi	待厘定范围				
+南亚	托恩克土邦	gap:tonk	待厘定范围				
+南亚	雷瓦土邦	gap:rewa	待厘定范围				
+南亚	达尔土邦	gap:dhar	待厘定范围				
+南亚	焦拉土邦	gap:jaora	待厘定范围				
+南亚	达蒂亚土邦	gap:datia	待厘定范围				
+南亚	奥尔恰土邦	gap:orchha	待厘定范围				
+南亚	班加纳帕利土邦	gap:banganapalle	待厘定范围			cshapes_gw_750	raj_madras_banganapalle
+南亚	桑杜尔土邦	gap:sandur	待厘定范围			cshapes_gw_750	raj_madras_sandur
+南亚	普杜科泰土邦	gap:pudukkottai	待厘定范围			cshapes_gw_750	raj_madras_pudukkottai
+南亚	包纳加尔土邦	gap:bhavnagar	待厘定范围				
+南亚	德兰格德拉土邦	gap:dhrangadra	待厘定范围				
+南亚	贡达尔土邦	gap:gondal	待厘定范围				
+南亚	伊达尔土邦	gap:idar	待厘定范围				
+南亚	朱纳格特土邦	gap:junagadh	待厘定范围				
+南亚	戈尔哈布尔土邦	gap:kolhapur	待厘定范围				
+南亚	卡奇土邦	gap:kutch	待厘定范围				
+南亚	莫尔维土邦	gap:morvi	待厘定范围				
+南亚	纳瓦纳加尔土邦	gap:navanagar	待厘定范围				
+南亚	拉杰皮普拉土邦	gap:rajpipla	待厘定范围				
+南亚	博尔本德尔土邦	gap:porbandar	待厘定范围				
+南亚	坎贝土邦	gap:cambay	待厘定范围				
+南亚	拉杰果德土邦	gap:rajkot	待厘定范围				
+南亚	山地特里普拉土邦	gap:hill_tipperah	待厘定范围				
+南亚	拉姆普尔土邦	gap:rampur	待厘定范围			cshapes_gw_750	raj_rampur_state
+南亚	特赫里加瓦尔土邦	gap:tehri_garhwal	待厘定范围			cshapes_gw_750	raj_tehri_garhwal_state
+南亚	昌巴土邦	gap:chamba	待厘定范围				
+南亚	法里德科特土邦	gap:faridkot	待厘定范围				
+南亚	金德土邦	gap:jind	待厘定范围				
+南亚	卡普尔塔拉土邦	gap:kapurthala	待厘定范围				
+南亚	马莱尔科特拉土邦	gap:maler_kotla	待厘定范围				
+南亚	曼迪土邦	gap:mandi	待厘定范围				
+南亚	纳巴土邦	gap:nabha	待厘定范围				
+南亚	锡尔穆尔土邦	gap:sirmur	待厘定范围				
+南亚	巴斯塔尔土邦	gap:bastar	待厘定范围				
+南亚	卡拉汉迪土邦	gap:kalahandi	待厘定范围				
+南亚	帕特纳土邦	gap:patna_state	待厘定范围				
+南亚	曼尼普尔土邦	gap:manipur	待厘定范围				
 中亚	布哈拉酋长国	emirate_of_bukhara	开局政体	emirate_of_bukhara			
 中亚	希瓦汗国	khanate_of_khiva	开局政体	khanate_of_khiva			
 中亚	帕米尔边区	gap:pamir	待厘定范围				

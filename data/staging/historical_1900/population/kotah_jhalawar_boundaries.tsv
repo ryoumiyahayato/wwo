@@ -1,0 +1,7 @@
+task_id	年	统计界	人口人	性质	二轮限定	来源URL	印刷页
+gap:kota	1891	交接前	526267	当年口径	低估元旦疆域	https://archive.org/details/dli.ministry.08251	371
+gap:kota	1891	交接后	718771	按新界回算	交接辖地差额须与另一邦联读	https://archive.org/details/dli.ministry.08251	372
+gap:kota	1901	交接后	544879	普查	饥荒和疫病之后	https://archive.org/details/dli.ministry.08251	372
+gap:jhalawar	1891	交接前	343601	当年口径	高估元旦疆域	https://archive.org/details/dli.ministry.08251	391
+gap:jhalawar	1891	交接后	151097	按新界回算	地方志第28页明确怀疑测算有误，不插值	https://archive.org/details/dli.ministry.08251	28
+gap:jhalawar	1901	交接后	90175	普查	饥荒和疫病之后	https://archive.org/details/dli.ministry.08251	391

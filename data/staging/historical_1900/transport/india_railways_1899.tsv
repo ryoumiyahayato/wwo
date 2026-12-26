@@ -52,10 +52,10 @@ cshapes_gw_750		1899-12-31	assisted_company	Ranaghat-Krishnagar		20	138	https://
 cshapes_gw_750		1899-12-31	assisted_company	Powayan Light		39	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:mysore	1899-12-31	native_state	Hindupur-Yesvantpur		51	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:mysore	1899-12-31	native_state	Mysore-Nanjangud	company	15	138	https://archive.org/details/india.history.resource.108757
-cshapes_gw_750		1899-12-31	native_state	Jetalsar-Rajkot		46	138	https://archive.org/details/india.history.resource.108757
+cshapes_gw_750	gap:rajkot	1899-12-31	native_state	Jetalsar-Rajkot		46	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:udaipur	1899-12-31	native_state	Udaipur-Chitor		67	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:bhopal	1899-12-31	native_state	Bhopal-Itarsi	company	44	138	https://archive.org/details/india.history.resource.108757
-cshapes_gw_750		1899-12-31	native_state	Bhavnagar-Gondal-Junagad-Porbandar		333	138	https://archive.org/details/india.history.resource.108757
+cshapes_gw_750	gap:bhavnagar|gap:gondal|gap:junagadh|gap:porbandar	1899-12-31	native_state	Bhavnagar-Gondal-Junagad-Porbandar		333	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:baroda	1899-12-31	native_state	Gaekwar’s Dabhoi	company	79	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750		1899-12-31	native_state	Bina-Goona-Baran	company	145	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:jodhpur|gap:bikaner	1899-12-31	native_state	Jodhpur-Bikaner		475	138	https://archive.org/details/india.history.resource.108757
@@ -63,18 +63,18 @@ cshapes_gw_750		1899-12-31	native_state	Khamgaon	company	8	138	https://archive.o
 cshapes_gw_750		1899-12-31	native_state	Amraoti	company	6	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:hyderabad	1899-12-31	native_state	Nizam’s	company	330	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:patiala	1899-12-31	native_state	Rajpura-Bhatinda	company	107	138	https://archive.org/details/india.history.resource.108757
-cshapes_gw_750		1899-12-31	native_state	Morvi		94	138	https://archive.org/details/india.history.resource.108757
+cshapes_gw_750	gap:morvi	1899-12-31	native_state	Morvi		94	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:baroda	1899-12-31	native_state	Gaekwar’s Mehsana	company	93	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:jammu_kashmir	1899-12-31	native_state	Jammu and Kashmir		16	138	https://archive.org/details/india.history.resource.108757
-cshapes_gw_750		1899-12-31	native_state	Petlad-Cambay	company	13	138	https://archive.org/details/india.history.resource.108757
-cshapes_gw_750		1899-12-31	native_state	Kolhapur	company	29	138	https://archive.org/details/india.history.resource.108757
+cshapes_gw_750	gap:cambay	1899-12-31	native_state	Petlad-Cambay	company	13	138	https://archive.org/details/india.history.resource.108757
+cshapes_gw_750	gap:kolhapur	1899-12-31	native_state	Kolhapur	company	29	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:cooch_behar	1899-12-31	native_state	Cooch Behar		23	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:mysore	1899-12-31	native_state	Kolar Gold Fields	company	10	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750		1899-12-31	native_state	Nagda-Ujjain	company	35	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:bhopal	1899-12-31	native_state	Bhopal-Ujjain	company	113	138	https://archive.org/details/india.history.resource.108757
-cshapes_gw_750		1899-12-31	native_state	Rajpipla	company	37	138	https://archive.org/details/india.history.resource.108757
-cshapes_gw_750		1899-12-31	native_state	Jamnagar		54	138	https://archive.org/details/india.history.resource.108757
-cshapes_gw_750		1899-12-31	native_state	Dhrangadra		21	138	https://archive.org/details/india.history.resource.108757
+cshapes_gw_750	gap:rajpipla	1899-12-31	native_state	Rajpipla	company	37	138	https://archive.org/details/india.history.resource.108757
+cshapes_gw_750	gap:navanagar	1899-12-31	native_state	Jamnagar		54	138	https://archive.org/details/india.history.resource.108757
+cshapes_gw_750	gap:dhrangadra	1899-12-31	native_state	Dhrangadra		21	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:hyderabad	1899-12-31	native_state	Hyderabad-Godavari Valley	company	154	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:mysore	1899-12-31	native_state	Birur-Shimoga	company	38	138	https://archive.org/details/india.history.resource.108757
 cshapes_gw_750	gap:gwalior	1899-12-31	native_state	Gwalior Light	company	126	138	https://archive.org/details/india.history.resource.108757
