@@ -1,0 +1,34 @@
+task_id	reporting_area	period	company_length	state_length	reported_total	unit	edition	table_ref	scope	source_url
+russian_empire	Russia in Europe	1899-12-31	14710	23236		verst	29|30	25	含地方线，不含芬兰和亚洲铁路。详表口径不同。	https://archive.org/details/statisticalabstr2930grea
+sweden_norway_union	Norway	1899-06-30	178	1803		km	29|30	25		https://archive.org/details/statisticalabstr2930grea
+sweden_norway_union	Sweden	1899-12-31	7022	3685		km	29|30	25		https://archive.org/details/statisticalabstr2930grea
+kingdom_of_denmark	Denmark	1899-12-31	971	1783		km	29|30	25		https://archive.org/details/statisticalabstr2930grea
+german_empire	German Empire	1899-04-01/1900-03-31			48989	km	29|30	25	帝国总计，年度从 4 月起算，窄轨另列。	https://archive.org/details/statisticalabstr2930grea
+german_empire	German Empire narrow gauge	1899-04-01/1900-03-31			1713	km	29	24 p.257 note		https://archive.org/details/statisticalabstr2930grea
+kingdom_of_netherlands	Holland	1899-12-31	1211	1559		km	29|30	25	按所有权，国有线委托公司经营。另见第 29 卷第 258–259 页。	https://archive.org/details/statisticalabstr2930grea
+kingdom_of_belgium	Belgium	1899-12-31	531	4059		km	29|30	25	铁路系统口径，境外区段未剔除。	https://archive.org/details/statisticalabstr2930grea
+kingdom_of_belgium	Belgium within frontiers	1899-12-31			4562	km	29	24 p.260	原表明确扣除比利时系统经过邻国的区段。	https://archive.org/details/statisticalabstr2930grea
+country_fra	France	1899-12-31	39710	2727		km	29|30	25	含地方线，与第 29 卷第 262 页全国干线年均数不可混用。	https://archive.org/details/statisticalabstr2930grea
+swiss_confederation	Switzerland	1899-12-31	3859		3859	km	29|30	25	第 29 卷第 263 页单线 3357、复线 502。	https://archive.org/details/statisticalabstr2930grea
+kingdom_of_portugal	Portugal	1899-12-31	1325	834		km	29|30	25	不含地方窄轨。	https://archive.org/details/statisticalabstr2930grea
+kingdom_of_spain	Spain	1899-12-31	13132			km	29|30	25		https://archive.org/details/statisticalabstr2930grea
+kingdom_of_italy	Italy	1899-12-31			15815	km	29|30	25	原表公司及国家两行合并列数。	https://archive.org/details/statisticalabstr2930grea
+austria_hungary	Austria	1899-12-31	10784	8042		km	29|30	25		https://archive.org/details/statisticalabstr2930grea
+austria_hungary	Hungary	1899-12-31	9284	7650		km	29	25		https://archive.org/details/statisticalabstr2930grea
+austria_hungary	Hungary	1899-12-31	9301	7650		km	30	25	后版公司里程多 17 公里。	https://archive.org/details/statisticalabstr2930grea
+principality_of_bulgaria	Bulgaria	1899-12-31 Julian	309	1047		km	29|30	25	原表并列新历 1 月 12 日。	https://archive.org/details/statisticalabstr2930grea
+kingdom_of_serbia	Servia	1899-12-31 Julian		571		km	29|30	25	原表并列新历 1 月 12 日。	https://archive.org/details/statisticalabstr2930grea
+kingdom_of_romania	Roumania	1899-12-31		3099		km	29	25		https://archive.org/details/statisticalabstr2930grea
+kingdom_of_romania	Roumania	1899-12-31		3092		km	30	25	后版减少 7 公里。	https://archive.org/details/statisticalabstr2930grea
+khedivate_of_egypt	Egypt	1899-12-31		2227		km	29|30	25	自 1898 年含 Keneh 至 Assouan。公司铁路不在本数。	https://archive.org/details/statisticalabstr2930grea
+khedivate_of_egypt	Egypt	1903 edition	1010			km	29	24 p.270 note	约数，其中窄轨 989，未列观测年。	https://archive.org/details/statisticalabstr2930grea
+kingdom_of_greece	Greece	1899	1018			km	30	25	第 29 卷此格空白。	https://archive.org/details/statisticalabstr2930grea
+united_states_1900	United States	1899-12-31	307275			km	29|30	25	原表并列 190818 英里。美国本土年表另列较细数字。	https://archive.org/details/statisticalabstr2930grea
+mexican_republic	Mexico	1899-12-31			14860	km	29|30	25		https://archive.org/details/statisticalabstr2930grea
+costa_rica_1900	Costa Rica	1899	328	60		km	29|30	25		https://archive.org/details/statisticalabstr2930grea
+peru_1900	Peru	1899			1681	km	30	25	第 29 卷此格空白。	https://archive.org/details/statisticalabstr2930grea
+chile_1900	Chile	1899-12-31	2300	2286		km	29|30	25		https://archive.org/details/statisticalabstr2930grea
+uruguay_1900	Uruguay	1899	1730			km	29|30	25		https://archive.org/details/statisticalabstr2930grea
+argentina_1900	Argentine Republic	1899			16399	km	29|30	25		https://archive.org/details/statisticalabstr2930grea
+empire_of_japan	Japan	1899-03-31	4271	1335		km	29|30	25	3 月底，离元旦尚有九个月。	https://archive.org/details/statisticalabstr2930grea
+british_isles_1900	United Kingdom	1899-12-31	34944			km	29|30	25	原表并列 21700 英里，与本国年表英里数相同。	https://archive.org/details/statisticalabstr2930grea

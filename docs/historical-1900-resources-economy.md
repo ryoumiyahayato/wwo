@@ -105,3 +105,16 @@
 [货种](../data/staging/historical_1900/economy/straits_trade_1899.tsv) 和[贸易对象](../data/staging/historical_1900/economy/straits_partners_1899.tsv) 包括转口。殖民地主要港埠自由贸易，按注册吨征灯塔费。1 担（pikul）合 100 斤或 133⅓ 英磅，匹、箱、吨不按同值折算。商品 ID 表示种类关系，空白表示未找到同口径商品。[气候](../data/staging/historical_1900/resources/straits_climate.tsv) 将长期均值与 1899 年记录分开。各表中 `district_candidates` 仅指今日地区底图的近似索引，未按现代行政区分摊。
 
 [邮费](../data/staging/historical_1900/transport/straits_postage.tsv)、[船籍、进出港与邮电](../data/staging/historical_1900/transport/straits_communication.tsv)、[邮船、电缆和陆线](../data/staging/historical_1900/transport/straits_links.tsv) 采用殖民部名录第 271–273 页。未列具体年代的描述标 1901 年卷，不能据此认定元旦班次。港口船籍与进出港流量口径相异，后者不含本地传统船只。新加坡港用既有运输节点，`related_segment` 表示同方向关系，往马尼拉的航班经西贡。
+
+## 各国与殖民地的铁路里程
+
+[取值及出处](../data/staging/historical_1900/transport/rail_opening_lengths.tsv) 逐项列原数、单位、参考期和取整值。35 个统计区中，法属印度、葡属印度只有独立史料行，其余 33 个经济体同步更新经济和运输两张紧凑表的三个铁路里程字段。优先用原始本国统计单位，1 英里折 1.609344 公里。如原表已列公里且无更直接的本国表，用其公里数。沿用上节所述模拟上下界。年度资料只给出年份时保留年精度。两端日期间里程相同用作近似，未假定各日无变化。
+
+- [英国贸易委员会殖民地统计摘要合订本](https://archive.org/details/statisticalabstr3638grea) 第 37 卷（1900 年，表 25，第 202–211 页）、第 38 卷（1901 年，Cd. 751，表 26，第 216–225 页）。[官民里程与收支](../data/staging/historical_1900/transport/british_possessions_railways_1899.tsv) 标明卷次和印刷页。以新版为主。第 37 卷印度、锡兰和第 38 卷毛里求斯的 Rx 是十卢比单位。空金额表示未采得同口径金额，较早版与较晚版不相加。
+- 塞拉利昂 1899 年 5 月 1 日公开客货营业，仅取至松戈的首段。延至 Rotifunk 在 1900 年，见[英维铁路史所列里程](https://en.wikipedia.org/wiki/Sierra_Leone_Government_Railway)。拉各斯在两卷脚注中均明确有 60 英里开放交通，旧版另记政府尚未接收。[殖民部名录](https://archive.org/details/ldpd_11897910_001) 导言第 xxix 页说明此后客货已达阿贝奥库塔，第 194 页所述通向伊巴丹的铺轨进度不作当日营业里程。开普殖民地官营 1,990 英里亦见名录第 118 页。战时线路可能无法通行，不用营业长度表示可输送量。
+- 加拿大同年官民划分因租赁调整 169 英里，合计不变。统计截至 6 月，暂保留原开局估值。英属圭亚那 36 英里之外的 18½ 英里在名录中明确从 1897 年初营业，后延线与西海岸线不另加。名录与统计摘要收支统计期间可能相差一个季度，1900 年 3 月报表无法证明 60½ 英里在元旦已全数通车。另见[线路沿革](https://en.wikipedia.org/wiki/Rail_transport_in_Guyana)。牙买加私营线由政府接管的年份为 1900，参见[历史概述](https://en.wikipedia.org/wiki/Rail_transport_in_Jamaica)。纽芬兰按政府所有、租给公司经营登记。
+- 澳大利亚原为按人口分配的里程。昆士兰采用与新西兰年鉴相合的年度数字，塔斯马尼亚按所有权相加，避免把委托政府经营的线路重算。西澳前后两个 6 月底的官营数相同，另加 1899 年末民营里程。新南威尔士、维多利亚、南澳需进一步查明年中至年末增减和官民划分，原分配值仍有较大偏差。新西兰次年 3 月的数值单列。
+- [外国统计摘要合订本](https://archive.org/details/statisticalabstr2930grea) 第 29 卷（1903 年，Cd. 1796，表 24–25，第 252–273 页）、第 30 卷（1904 年，Cd. 2202，表 25，第 260–261 页）。[分国数据](../data/staging/historical_1900/transport/international_railways_1899.tsv) 中共同记载标两卷，有异分别列出。比利时从第 29 卷境内表取值，舍邻国境内 28 公里。德国不含窄轨的财政年度数、仅指欧洲部分的俄国里程、葡萄牙不含地方窄轨的里程、奥匈两部之和、埃及国有铁路等，均不足以直接替换全年末全境数。瑞挪两国年结日期不同。保加利亚、塞尔维亚旧历年终在公历元旦之后。中国 1899 栏未报数，不能据此作零。
+- [英国统计摘要第 48 卷](https://archive.org/details/op1254312-1001) 表 72 及[美国统计摘要 1900 年卷](https://fraser.stlouisfed.org/docs/publications/stat_abstract/sa_1900.pdf) 表 100–101 均以英里计。英国 21,700 英里与外国摘要一致。美国原表引 Poor’s Railroad Manual，列 190,833.41 英里，外国摘要列 190,818 英里，采用本国汇总。两者与截至 6 月底的年度量分列。
+- [英属印度统计摘要合订本](https://archive.org/details/india.history.resource.108757) 第 37 卷表 116–117，第 136–138 页。修订后全印 23,504 英里，含标准宽轨 13,461、米轨 9,404、特殊轨距 639。原表的 5 英尺 6 英寸是印度当地标准。与旧版的差别涉及新增特殊轨距线和扣除加尔各答港务局铁路。先扣除表中外属线路再用作英印含土邦境内的营业里程。葡属和法属部分只计此表单列的线路。
+- 国内网络等级 `network_class` 影响接驳费与运力。早期生成工具曾依里程分级，但原始运输表已存在手动差异，尤其澳大利亚各殖民地沿用全澳等级。更正里程后纽芬兰等地也不必然匹配早期等级界限。等级、线路容量、成本、风险、置信度与港口指数保持原值。

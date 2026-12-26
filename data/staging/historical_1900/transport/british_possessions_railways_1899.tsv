@@ -1,0 +1,44 @@
+task_id	area	edition	table_no	printed_page	reported_period_end_or_span	ownership	open_miles	currency	revenue	working_expenditure	scope	source_url	additional_source
+cshapes_gw_750	India	38	26	216	1899-12-31	combined	23397	GBP	19565359	9263754	含土邦铁路，扣除葡属西印度及 Karaikkal–Peralam、Pondicherry 线。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_750	India	37	25	202	1899-12-31	combined	23405	Rx	29142000	13823000	前版本，里程有异。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_780	Ceylon	38	26	216	1899-12-31	government	297	GBP	510593	273623		https://archive.org/details/statisticalabstr3638grea	https://archive.org/details/ldpd_11897910_001/page/146/mode/1up
+cshapes_gw_780	Ceylon	37	25	202	1899-12-31	government	297	Rx	765889	410435		https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_590	Mauritius	38	26	217	1899-12-31	government	104	Rx	183465	125413	政府部门免费运输不另计入收入。	https://archive.org/details/statisticalabstr3638grea	
+gap:labuan	Labuan	38	26	217	1899-12-31	private	9.5				页下注。1894 年营业，1898 年 9 英里。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_901	New South Wales	38	26	217	1899-06-30	government	2706	GBP	3145273	1690442	新西兰年鉴为 2707。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_901	New South Wales	38	26	217	1899-12-31	private	84	GBP	164205	54345	费用注 f 仅覆盖 81 英里。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_901	New South Wales	37	25	203	1899-12-31	private	84	GBP	154365	55758	前版收支均注 f 仅覆盖 81 英里。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_904	Victoria	38	26	218	1899-06-30	government	3104	GBP	2873729	1797726	新西兰年鉴列 3127，收支相同。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_903	South Australia excluding Northern Territory	38	26	218	1899-06-30	government	1724	GBP	1058397	617380		https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_903	South Australia excluding Northern Territory	38	26	218	1899-12-31	private	13	GBP	24000	16000	两项金额为约数。	https://archive.org/details/statisticalabstr3638grea	
+gap:northern_territory	Northern Territory (South Australia)	38	26	219	1899-12-31	government	146	GBP	14758	17375	仅收支栏注明 6 月底止。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_902	Western Australia	38	26	219	1899-06-30	government	1355	GBP	1004620	712329	1900 年 6 月底相同里程。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_902	Western Australia	38	26	219	1899-12-31	private	495	GBP			1900 年末相同里程。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_906	Tasmania	38	26	220	1899-12-31	government	438	GBP	193158	152798	下列民营线中的 7½ 英里由政府营运，财务合计见官营栏。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_906	Tasmania	38	26	220	1899-12-31	private	109	GBP	65389	34731	不含由政府经营的 7½ 英里线收支。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_906	Tasmania	37	25	206	1899-12-31	government	435	GBP	193158	152798	前版里程。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_906	Tasmania	37	25	206	1899-12-31	private	108	GBP	65389	34731	前版里程。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_905	Queensland	38	26	220	1899-12-31	government	2800	GBP	1373076	844101	新西兰年鉴所列收入异文 1373676，里程与费用相同。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_920	New Zealand	38	26	221	1900-03-31	government	2104	GBP	1623891	1052358		https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_920	New Zealand	38	26	221	1900-03-31	private	167	GBP	116294	63440	含没有收支报告的 4 英里。某一线路按 2 月底截止。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_562	Natal	38	26	221	1899-12-31	government	534	GBP	940100	628942		https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_562	Natal	37	25	207	1899-12-31	government	535	GBP	940100	628942	前版里程。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_561	Cape of Good Hope	38	26	222	1899-12-31	government	1990	GBP	2792975	1830321	不含政府先前营运的奥兰治自由邦铁路。	https://archive.org/details/statisticalabstr3638grea	https://archive.org/details/ldpd_11897910_001/page/118/mode/1up
+cshapes_gw_561	Cape of Good Hope	38	26	222	1899-12-31	private	408	GBP				https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_561	Cape of Good Hope	37	25	208	1899-12-31	private	401	GBP			前版里程。	https://archive.org/details/statisticalabstr3638grea	
+dominion_of_canada	Canada	38	26	222	1899-06-30	government	1543	CAD			新版纳入租给政府的 169 英里，旧版列民营。	https://archive.org/details/statisticalabstr3638grea	
+dominion_of_canada	Canada	38	26	222	1899-06-30	private	15707	CAD			两版官民合计相同。	https://archive.org/details/statisticalabstr3638grea	
+dominion_of_canada	Canada	37	25	208	1899-06-30	government	1374	CAD			新版纳入租给政府的 169 英里，旧版列民营。	https://archive.org/details/statisticalabstr3638grea	
+dominion_of_canada	Canada	37	25	208	1899-06-30	private	15876	CAD			两版官民合计相同。	https://archive.org/details/statisticalabstr3638grea	
+dominion_of_canada	Canada	38	26	222	1899-06-30	combined		CAD	62243785	40766217		https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_4781	Lagos	38	26	222	1899-12-31	government	60				页下注明 1899 年已营运。1900 年末为 123½。	https://archive.org/details/statisticalabstr3638grea	https://archive.org/details/ldpd_11897910_001/page/194/mode/1up
+cshapes_gw_4781	Lagos	37	25	208	1899-12-31	government	60				页下注记 1899 年末已开放交通，尚未正式交给政府。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_451	Sierra Leone	38	26	222	1899-05-01/1899-12-31	government	32	GBP	5445	5489	5 月 1 日开始公共客货运输，弗里敦至 Songo Town。收入两版差一镑。	https://archive.org/details/statisticalabstr3638grea	https://archive.org/details/ldpd_11897910_001/page/256/mode/1up
+cshapes_gw_451	Sierra Leone	37	25	208	1899-05-01/1899-12-31	government	32	GBP	5444	5489	前版。	https://archive.org/details/statisticalabstr3638grea	
+colony_of_newfoundland	Newfoundland	38	26	223	1899-12-31	government	638	Newfoundland_dollar			政府所有，租出经营。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_51	Jamaica	38	26	223	1900-03-31	private	185	GBP	116348	96486	原表 1899，注 h 截至次年 3 月底。1899 年 3 月底里程相同，1900 年政府接管。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_53	Barbados	38	26	224	1899-09-30	private	24	GBP	3432	36600	费用含重建。次年相同里程。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_52	Trinidad	38	26	224	1899-12-31	government	81	GBP	78103	54172	收支项也含 San Fernando Tramway 7½ 英里支线。里程不另加。	https://archive.org/details/statisticalabstr3638grea	
+cshapes_gw_110	British Guiana	38	26	225	1899-12-31	private	36	GBP	33462	22108	不含内陆线。名录列至 1900 年 3 月的收支，收入多 1 镑，较晚叙述长 60½ 英里。	https://archive.org/details/statisticalabstr3638grea	https://archive.org/details/ldpd_11897910_001/page/78/mode/1up
+cshapes_gw_110	British Guiana interior	38	26	225	1899-12-31	separate_return	18.5				脚注另列。1897 年初已营运，连接 Upper Demerara 与 Upper Essequebo。	https://archive.org/details/statisticalabstr3638grea	https://archive.org/details/ldpd_11897910_001/page/78/mode/1up
+cshapes_gw_338	Malta	38	26	225	1899-12-31	government	8	GBP	7318	5366		https://archive.org/details/statisticalabstr3638grea	
