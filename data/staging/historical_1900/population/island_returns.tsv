@@ -1,0 +1,23 @@
+task_id	名称	统计期	范围	人口数	男	女	方式	出处	定位	边界说明
+gap:rotuma	Rotumah	1891	属岛	2219			普查	https://archive.org/details/colonial-office-list-1900/	Fiji, Rotumah	韦斯利宗约三分之二，其余天主教，未换算人数。1901年另见 british_census_local.tsv 的 Rotuma
+gap:cayman	Grand Cayman	1891	单岛	4322			普查	https://archive.org/details/ldpd_11897910_001	Jamaica, Cayman Islands p.191	不含另两岛
+gap:cayman	Little Cayman	1901年版前最近一次点计，年份未明	单岛	60			点计	https://archive.org/details/ldpd_11897910_001	Jamaica, Cayman Islands p.191	不认作1891年同次普查
+gap:cayman	Cayman Brac	1901年版前最近一次点计，年份未明	单岛	528			点计	https://archive.org/details/ldpd_11897910_001	Jamaica, Cayman Islands p.191	不认作1891年同次普查
+gap:turks_caicos	Turks and Caicos Islands	1861	岛群	4372	2128	2244	普查	https://archive.org/details/colonial-office-list-1900/	Turks and Caicos, Population by Census	不含牙买加其余辖地
+gap:turks_caicos	Turks and Caicos Islands	1871	岛群	4725	2274	2449	普查	https://archive.org/details/colonial-office-list-1900/	Turks and Caicos, Population by Census	不含牙买加其余辖地
+gap:turks_caicos	Turks and Caicos Islands	1881	岛群	4782	2232	2500	普查	https://archive.org/details/colonial-office-list-1900/	Turks and Caicos, Population by Census	不含牙买加其余辖地
+gap:turks_caicos	Turks and Caicos Islands	1891	岛群	4744	2211	2533	普查	https://archive.org/details/colonial-office-list-1900/	Turks and Caicos, Population by Census	不含牙买加其余辖地
+cshapes_gw_52	Tobago	1881	单岛	18051	8694	9357	人口列报	https://archive.org/details/colonial-office-list-1900/	Trinidad and Tobago, Tobago, Population	1889年联合、1899年改为一区。1901年另列 british_census_local.tsv
+cshapes_gw_52	Tobago	1891	单岛	18353	8640	9713	人口列报	https://archive.org/details/colonial-office-list-1900/	Trinidad and Tobago, Tobago, Population	1889年联合、1899年改为一区。1901年另列 british_census_local.tsv
+gap:leeward	Leeward Islands	1891	联邦	127723			普查	https://archive.org/details/colonial-office-list-1900/	General Statistics of the Leeward Islands	已含所辖各区
+gap:leeward	Leeward Islands	1898	联邦	139519			年度列报	https://archive.org/details/colonial-office-list-1900/	General Statistics of the Leeward Islands	已含所辖各区
+gap:st_kitts	St. Christopher and Nevis	1891	地方区	47662			普查	https://archive.org/details/colonial-office-list-1900/	St. Christopher and Nevis, Presidency	含安圭拉，已含于联邦总数
+gap:barbuda	Barbuda	1900年版，具体日期不明	属岛	580			列报	https://archive.org/details/colonial-office-list-1900/	Antigua	属安提瓜，年份不详
+gap:redonda	Redonda	1900年版，具体日期不明	属岛	120			列报	https://archive.org/details/colonial-office-list-1900/	Antigua	与矿业雇员不同口径
+gap:antigua	St. John	1900年版，具体日期不明	市镇	10000			官书所记圆数	https://archive.org/details/colonial-office-list-1900/	Antigua	不含安提瓜全岛
+gap:st_kitts	Basseterre	1900年版，具体日期不明	市镇	10000			约数	https://archive.org/details/colonial-office-list-1900/	St. Kitts	圣克里斯托弗地方港市
+gap:dominica	Roseau	1900年版，具体日期不明	市镇	4500			约数	https://archive.org/details/colonial-office-list-1900/	Dominica	另称地方居民约三分之二使用法语方言，勿换算到此镇
+gap:montserrat	Plymouth	1900年版，具体日期不明	市镇	1500			官书所记圆数	https://archive.org/details/colonial-office-list-1900/	Montserrat	仅主镇
+gap:virgin_islands	Roadtown	1900年版，具体日期不明	市镇	400			官书所记圆数	https://archive.org/details/colonial-office-list-1900/	Virgin Islands	托尔托拉主镇
+gap:st_lucia	Castries	1900年版，具体日期不明	市镇	7000			约数	https://archive.org/details/colonial-office-list-1900/	St. Lucia	另称约1200所房屋，未必全有人居住
+gap:st_lucia	Soufriere	1900年版，具体日期不明	市镇	2300			约数	https://archive.org/details/colonial-office-list-1900/	St. Lucia	另于卡斯特里

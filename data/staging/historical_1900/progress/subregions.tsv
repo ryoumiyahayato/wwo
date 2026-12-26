@@ -5537,3 +5537,70 @@ cshapes_gw_4781	be_lagos_ikorodu_and_shagamu_district		be_lagos_whole	省或区	
 cshapes_gw_4781	be_lagos_province_of_ibadan_and_oyo		be_lagos_whole	省或区	Province of Ibadan and Oyo	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
 cshapes_gw_4781	be_lagos_province_of_ode_ondo		be_lagos_whole	省或区	Province of Ode Ondo	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
 cshapes_gw_4781	be_lagos_province_of_ilesha		be_lagos_whole	省或区	Province of Ilesha	data/staging/historical_1900/population/west_africa_returns.tsv	正在进行
+cshapes_gw_338	be1901_338_all_malta			岛屿或地区	Malta	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_338	be1901_338_all_gozo			岛屿或地区	Gozo	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+colony_of_newfoundland	be1901_colony_of_newfoundland_all_newfoundland			岛屿或地区	Newfoundland	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+colony_of_newfoundland	be1901_colony_of_newfoundland_all_labrador			岛屿或地区	Labrador	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_abaco_and_cays			岛屿或岛组	Abaco and Cays	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_acklin_s_island			岛屿或岛组	Acklin’s Island	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_andros_island			岛屿或岛组	Andros Island	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_berry_islands			岛屿或岛组	Berry Islands	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_biminis			岛屿或岛组	Biminis	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_cay_sal_and_cay_lobos			岛屿或岛组	Cay Sal and Cay Lobos	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_crooked_island			岛屿或岛组	Crooked Island	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_eleuthera			岛屿或岛组	Eleuthera	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_exuma_and_cays			岛屿或岛组	Exuma and Cays	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_grand_bahama			岛屿或岛组	Grand Bahama	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_harbour_island			岛屿或岛组	Harbour Island	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_inagua			岛屿或岛组	Inagua	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_long_cay			岛屿或岛组	Long Cay	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_long_island			岛屿或岛组	Long Island	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_mayaguana			岛屿或岛组	Mayaguana	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_new_providence			岛屿或岛组	New Providence	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_ragged_island_and_cays			岛屿或岛组	Ragged Island and Cays	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_rum_cay_and_conception_island			岛屿或岛组	Rum-Cay and Conception Island	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_san_salvador			岛屿或岛组	San Salvador	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_spanish_wells			岛屿或岛组	Spanish Wells	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_31	be1901_31_island_group_watling_s_island			岛屿或岛组	Watling’s Island	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_island_trinidad			岛	Trinidad	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_town_port_of_spain		be1901_52_island_trinidad	市镇	Port of Spain	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_union_st_ann_s		be1901_52_island_trinidad	联合区	St. Ann’s	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_union_diego_martin		be1901_52_island_trinidad	联合区	Diego Martin	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_union_tacarigua		be1901_52_island_trinidad	联合区	Tacarigua	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_borough_arima		be1901_52_island_trinidad	自治市	Arima	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_union_arima		be1901_52_island_trinidad	联合区	Arima	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_union_manzanilla		be1901_52_island_trinidad	联合区	Manzanilla	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_union_mayaro		be1901_52_island_trinidad	联合区	Mayaro	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_union_toco		be1901_52_island_trinidad	联合区	Toco	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_blanchisseuse		be1901_52_island_trinidad	区	Blanchisseuse	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_union_chaguanas		be1901_52_island_trinidad	联合区	Chaguanas	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_union_couva		be1901_52_island_trinidad	联合区	Couva	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_montserrat		be1901_52_island_trinidad	区	Montserrat	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_union_savana_grande		be1901_52_island_trinidad	联合区	Savana Grande	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_borough_san_fernando		be1901_52_island_trinidad	自治市	San Fernando	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_union_naparima		be1901_52_island_trinidad	联合区	Naparima	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_union_oropuche		be1901_52_island_trinidad	联合区	Oropuche	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_ward_union_cedros		be1901_52_island_trinidad	联合区	Cedros	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_52	be1901_52_island_tobago			岛	Tobago	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_80	be1901_80_district_belize			普查分区	Belize	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_80	be1901_80_district_corozal			普查分区	Corozal	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_80	be1901_80_district_orange_walk			普查分区	Orange Walk	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_80	be1901_80_district_stann_creek			普查分区	Stann Creek	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_80	be1901_80_district_toledo			普查分区	Toledo	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_80	be1901_80_district_cayo			普查分区	Cayo	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_950	be1901_950_all_fiji_islands			岛屿或地区	Fiji Islands	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_950	be1901_950_all_rotuma			岛屿或地区	Rotuma	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_823	be1901_823_district_sandakan_town_suburbs_and_bay			普查分区	Sandakan Town, Suburbs, and Bay	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_823	be1901_823_district_kinabatangan			普查分区	Kinabatangan	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_823	be1901_823_district_east_coast			普查分区	East Coast	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_823	be1901_823_district_labuk_and_sugut			普查分区	Labuk and Sugut	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_823	be1901_823_district_kudat			普查分区	Kudat	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_823	be1901_823_district_west_coast			普查分区	West Coast	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_823	be1901_823_district_keningau_and_tambunan			普查分区	Keningau and Tambunan	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_570	be1901_570_district_leribe			普查分区	Leribe	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_570	be1901_570_district_berea			普查分区	Berea	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_570	be1901_570_district_maseru			普查分区	Maseru	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_570	be1901_570_district_mafeteng			普查分区	Mafeteng	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_570	be1901_570_district_mohaleshoek			普查分区	Mohaleshoek	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_570	be1901_570_district_quthing			普查分区	Quthing	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_570	be1901_570_district_quachas_nek			普查分区	Quachas Nek	data/staging/historical_1900/population/british_census_local.tsv	正在进行

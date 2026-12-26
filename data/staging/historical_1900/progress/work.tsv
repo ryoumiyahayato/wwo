@@ -1806,3 +1806,53 @@ cshapes_gw_904	政治	部分有据	正在进行	名称、政体、权限、驻�
 cshapes_gw_905	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_905	分立和首届议会召开不是同一日期。当地徽章样式及使用例外另核
 cshapes_gw_906	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_906	岛外附属小岛属地范围及就地官署待补。当地徽章样式及使用例外另核
 cshapes_gw_920	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_920	殖民地法定权限和毛利地方实况分开。库克群岛、纽埃未加入，勿套用联邦澳洲州制。当地徽章样式及使用例外另核
+gap:liechtenstein	组织	部分有据	正在进行	列支敦士登政府、工商业、通信、教育与裁军资料	organizations/liechtenstein.json	奥瑞任职联系与跨境线路仅计关联，人物早年经历不作元旦任职
+austria_hungary	组织	部分有据	正在进行	列支敦士登政府、工商业、通信、教育与裁军资料	organizations/liechtenstein.json	奥瑞任职联系与跨境线路仅计关联，人物早年经历不作元旦任职
+swiss_confederation	组织	部分有据	正在进行	列支敦士登政府、工商业、通信、教育与裁军资料	organizations/liechtenstein.json	奥瑞任职联系与跨境线路仅计关联，人物早年经历不作元旦任职
+gap:liechtenstein	人物	部分有据	正在进行	列支敦士登政府、工商业、通信、教育与裁军资料	characters/liechtenstein.json	奥瑞任职联系与跨境线路仅计关联，人物早年经历不作元旦任职
+austria_hungary	人物	部分有据	正在进行	列支敦士登政府、工商业、通信、教育与裁军资料	characters/liechtenstein.json	奥瑞任职联系与跨境线路仅计关联，人物早年经历不作元旦任职
+swiss_confederation	人物	部分有据	正在进行	列支敦士登政府、工商业、通信、教育与裁军资料	characters/liechtenstein.json	奥瑞任职联系与跨境线路仅计关联，人物早年经历不作元旦任职
+gap:liechtenstein	科技	部分有据	正在进行	列支敦士登政府、工商业、通信、教育与裁军资料	technology/liechtenstein.json + milestones/liechtenstein.json	奥瑞任职联系与跨境线路仅计关联，人物早年经历不作元旦任职
+austria_hungary	科技	部分有据	正在进行	列支敦士登政府、工商业、通信、教育与裁军资料	technology/liechtenstein.json + milestones/liechtenstein.json	奥瑞任职联系与跨境线路仅计关联，人物早年经历不作元旦任职
+swiss_confederation	科技	部分有据	正在进行	列支敦士登政府、工商业、通信、教育与裁军资料	technology/liechtenstein.json + milestones/liechtenstein.json	奥瑞任职联系与跨境线路仅计关联，人物早年经历不作元旦任职
+gap:liechtenstein	军事	部分有据	正在进行	列支敦士登政府、工商业、通信、教育与裁军资料	military/liechtenstein.json	奥瑞任职联系与跨境线路仅计关联，人物早年经历不作元旦任职
+cshapes_gw_31	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_31	适用引言3b类，英方未保留经枢密令立法的一般权力。旗章样式及例外待专令核定
+cshapes_gw_51	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_51	引言列3b，1866年全委任制不可直接沿用。附属岛屿与牙买加本岛机关另核。旗章样式及例外待专令核定
+cshapes_gw_52	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_52	引言列2a，1898-10-20枢密令经12月8日公告生效。多巴哥原专员裁撤，未另列殖民地。旗章样式及例外待专令核定
+cshapes_gw_53	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_53	引言列3b，有选举不等于普选。旗章样式及例外待专令核定
+cshapes_gw_80	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_80	引言2b。英王任命立法局但无枢密令一般立法保留权。司法上诉与牙买加另有关系。旗章样式及例外待专令核定
+cshapes_gw_110	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_110	引言3a。政策院有解散机制，财政代表不能计入政策院议席。旗章样式及例外待专令核定
+cshapes_gw_338	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_338	引言3a。10个地理选区与3个专门席位选举口径分列，另需调查戈佐岛。旗章样式及例外待专令核定
+cshapes_gw_590	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_590	引言3a。塞舌尔另有行政长官和专设机关，不能按此分配选区。旗章样式及例外待专令核定
+cshapes_gw_780	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_780	引言2a。1833年调整的体制此时仍存，实际代表性及城乡基层权限待补。旗章样式及例外待专令核定
+cshapes_gw_911	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_911	引言2a。实际控制受内陆条件限制，澳大利亚联邦尚未成立。昆士兰、新南威尔士及维多利亚出资不等于领土归属。旗章样式及例外待专令核定
+cshapes_gw_950	政治	部分有据	正在进行	名称、政体、权限、驻地和旗制分项对照	geography/political_review.tsv#cshapes_gw_950	引言2a。1882年由莱武卡移驻。总督兼西太平洋高级专员，权责范围不可按同一土地处理。旗章样式及例外待专令核定
+cshapes_gw_52	人口	部分有据	正在进行	岛屿历次普查及市镇人口，按人计	population/island_returns.tsv	年份、分区嵌套与非普查估数分列
+gap:antigua	人口	部分有据	正在进行	岛屿历次普查及市镇人口，按人计	population/island_returns.tsv	年份、分区嵌套与非普查估数分列
+gap:barbuda	人口	部分有据	正在进行	岛屿历次普查及市镇人口，按人计	population/island_returns.tsv	年份、分区嵌套与非普查估数分列
+gap:cayman	人口	部分有据	正在进行	岛屿历次普查及市镇人口，按人计	population/island_returns.tsv	年份、分区嵌套与非普查估数分列
+gap:dominica	人口	部分有据	正在进行	岛屿历次普查及市镇人口，按人计	population/island_returns.tsv	年份、分区嵌套与非普查估数分列
+gap:leeward	人口	部分有据	正在进行	岛屿历次普查及市镇人口，按人计	population/island_returns.tsv	年份、分区嵌套与非普查估数分列
+gap:montserrat	人口	部分有据	正在进行	岛屿历次普查及市镇人口，按人计	population/island_returns.tsv	年份、分区嵌套与非普查估数分列
+gap:redonda	人口	部分有据	正在进行	岛屿历次普查及市镇人口，按人计	population/island_returns.tsv	年份、分区嵌套与非普查估数分列
+gap:rotuma	人口	部分有据	正在进行	岛屿历次普查及市镇人口，按人计	population/island_returns.tsv	年份、分区嵌套与非普查估数分列
+gap:st_kitts	人口	部分有据	正在进行	岛屿历次普查及市镇人口，按人计	population/island_returns.tsv	年份、分区嵌套与非普查估数分列
+gap:st_lucia	人口	部分有据	正在进行	岛屿历次普查及市镇人口，按人计	population/island_returns.tsv	年份、分区嵌套与非普查估数分列
+gap:turks_caicos	人口	部分有据	正在进行	岛屿历次普查及市镇人口，按人计	population/island_returns.tsv	年份、分区嵌套与非普查估数分列
+gap:virgin_islands	人口	部分有据	正在进行	岛屿历次普查及市镇人口，按人计	population/island_returns.tsv	年份、分区嵌套与非普查估数分列
+gap:rotuma	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:rotuma	有别于斐济其他地区的村区机制。人口在斐济总数内另列
+gap:cayman	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:cayman + geography/administrative_seats.tsv#gap:cayman	后版官员名单未倒推到元旦，1891年大岛人口不能当作全群岛人口
+gap:turks_caicos	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:turks_caicos + geography/administrative_seats.tsv#gap:turks_caicos	与牙买加本岛统计分开，不并入巴哈马。货币、监押等事项另有牙买加立法适用
+gap:grenada	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:grenada + geography/administrative_seats.tsv#gap:grenada	三岛行政组合无统一立法机关，不能按背风群岛联邦录入
+gap:st_lucia	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:st_lucia + geography/administrative_seats.tsv#gap:st_lucia	三岛行政组合无统一立法机关，不能按背风群岛联邦录入
+gap:st_vincent	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:st_vincent + geography/administrative_seats.tsv#gap:st_vincent	三岛行政组合无统一立法机关，不能按背风群岛联邦录入
+gap:leeward	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:leeward + geography/administrative_seats.tsv#gap:leeward	联邦章仍引1882年地方选举规则。安提瓜和多米尼克1898年已改为委任制，不把旧选举规则当作日后地方直选
+gap:antigua	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:antigua + geography/administrative_seats.tsv#gap:antigua	含巴布达、雷东达两属岛
+gap:st_kitts	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:st_kitts + geography/administrative_seats.tsv#gap:st_kitts	安圭拉不作单独联邦选区
+gap:dominica	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:dominica + geography/administrative_seats.tsv#gap:dominica	当地法语方言使用者比例属官书概数
+gap:montserrat	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:montserrat + geography/administrative_seats.tsv#gap:montserrat	区局权限与联邦局分别记载
+gap:virgin_islands	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:virgin_islands + geography/administrative_seats.tsv#gap:virgin_islands	仅英属部分，丹属三岛和英国另管松布雷罗岛均除外。名录将别克斯和库莱布拉仍标作西属，须对照1898年和约
+gap:barbuda	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:barbuda	地方私人土地及采矿权不同于行政管辖
+gap:redonda	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:redonda	地方私人土地及采矿权不同于行政管辖
+gap:anguilla	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:anguilla	无证据将7个名额分到各岛
+gap:sombrero	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:sombrero	灯塔所需金额不能转作岛上人口、经济总量或政权机构

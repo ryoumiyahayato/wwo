@@ -92,3 +92,14 @@ gap:saipan	1900-01-01	Tanapag	塔纳帕格	港湾和锚地		https://archive.org/
 gap:marshall	1900-01-01	Jaluit / Jabwor	贾卢伊特	帝国辖地长官驻地、港务及邮政机构		https://archive.org/details/almanachdegotha00unse_81 | https://archive.org/details/deutscheskoloni06fitzgoog	Iles Marshall | 1904 Ergänzungsband, Jaluit-Jabwor	1900年官书只指环礁。具体驻地雅博尔见稍后手册，1904年人员不倒填
 gap:guam	1900-01-01	San Ignacio de Agana	阿加尼亚	首府、总督府、军械库和学院所在地		https://archive.org/details/reportonislandof00whee	pp.6、31、38	保留当时报称Agana。报告人于1900年2月6日抵达并面见总督
 gap:guam	1900-01-01	Ponto Piti	皮蒂	通往首府的上岸点及小码头		https://archive.org/details/reportonislandof00whee	pp.6、30–31	与内陆总督府分列
+gap:cayman	1900-01-01	Georgetown, Grand Cayman	大开曼乔治敦	市镇及海关征收机构		https://archive.org/details/ldpd_11897910_001	pp.191–192	不与英属圭亚那的乔治敦同一地点
+gap:turks_caicos	1900-01-01	Grand Turk	大特克	注册港、电缆站和邮轮停靠地		https://archive.org/details/colonial-office-list-1900/	Turks and Caicos, Communication	港口不替代专员驻地证据
+gap:grenada	1900-01-01	St. George’s, Grenada	圣乔治	向风群岛总督通常驻地		https://archive.org/details/colonial-office-list-1900/	Windward Islands, Grenada	独立地名，不复用同音的牙买加金斯敦或百慕大旧首府
+gap:st_lucia	1900-01-01	Castries	卡斯特里	首府和港市		https://archive.org/details/colonial-office-list-1900/	Windward Islands, St. Lucia	独立地名，不复用同音的牙买加金斯敦或百慕大旧首府
+gap:st_vincent	1900-01-01	Kingstown	金斯敦	首府，位于圣安德鲁山脚		https://archive.org/details/colonial-office-list-1900/	Windward Islands, St. Vincent	独立地名，不复用同音的牙买加金斯敦或百慕大旧首府
+gap:leeward	1900-01-01	St. John’s, Antigua	安提瓜圣约翰	总督驻地，通常是联邦局会址		https://archive.org/details/colonial-office-list-1900/ | https://archive.org/details/almanachdegotha00unse_81	Leeward Islands, Constitution | Iles sous le Vent	会址按公告决定，不与纽芬兰同名首府合并
+gap:antigua	1900-01-01	St. John / St. John’s	安提瓜圣约翰	主要市镇和注册港		https://archive.org/details/colonial-office-list-1900/	Leeward Islands, Antigua	仅对应本区，不借用其他地区同名市镇
+gap:st_kitts	1900-01-01	Basseterre	巴斯特尔	区立法局会址，圣克里斯托弗首府和注册港		https://archive.org/details/colonial-office-list-1900/	Leeward Islands, St. Christopher and Nevis	仅对应本区，不借用其他地区同名市镇
+gap:dominica	1900-01-01	Roseau	罗索	首府和注册港		https://archive.org/details/colonial-office-list-1900/	Leeward Islands, Dominica	仅对应本区，不借用其他地区同名市镇
+gap:montserrat	1900-01-01	Plymouth	普利茅斯	主要市镇		https://archive.org/details/colonial-office-list-1900/	Leeward Islands, Montserrat	仅对应本区，不借用其他地区同名市镇
+gap:virgin_islands	1900-01-01	Roadtown, Tortola	托尔托拉罗德城	主要市镇和注册港		https://archive.org/details/colonial-office-list-1900/	Leeward Islands, Virgin Islands	仅对应本区，不借用其他地区同名市镇
