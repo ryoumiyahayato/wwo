@@ -258,6 +258,8 @@
 
 ## 旧版重制与现表的差异
 
+- 运输身份表 [map_identities.json](../data/alpha/historical_transport_network_1900/map_identities.json) 的 `polities` 按 [political_units_1900.json](../data/world_map/historical/political_units_1900.json) 同步阿拉斯加区、夏威夷群岛、冈比亚殖民地及保护地、英属中非保护地、不丹、柔佛苏丹国和拉各斯殖民地及保护地七处中文名称。旧地图包中的称谓会随重新提取而回退。`transport/historical.rs` 的 `import_map_identities` 在身份尚未登记时使用第二列标签。该列不参与首府名称派生枢纽键，未动 `places` 或日期区间。
+
 下列为数据来源和可能回退的项目。生成工具未改动，未执行。
 
 - [旧估计工具](../tools/build_1900_world_economy_estimates.py) 仍从 `BASE` 的 50 个经济体产生外层三份文件及 8 个剩余人口集合。[压缩工具](../tools/compact_1900_world_economy_estimates.py) 以尚含 `countries`、`domestic_networks` 的外层文件为输入，按当时字段写两张紧凑表。现存外层文件已经拆表。按旧版重新生成再压缩会覆盖现有扩展与来源信息，不能还原 151 个经济体、人口分配和 Batch X 校准。外层经济文件的 `coverage_summary` 仍指旧快照，重制还会丢失 `scope` 中的区别说明。
