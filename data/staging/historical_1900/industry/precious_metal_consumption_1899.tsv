@@ -1,0 +1,30 @@
+task_id	statistical_area	report_year	mineral_id	fine_kg	coining_value_usd	value_usd	source
+austria_hungary	Austria-Hungary	1899	gold	4302		2859100	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+austria_hungary	Austria-Hungary	1899	silver	58237	2420300	1123400	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+kingdom_of_belgium	Belgium	1899	gold	2543		1690100	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+kingdom_of_belgium	Belgium	1899	silver	20000	831200	385800	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+brazil_1900	Brazil	1899	gold	750		498400	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+khedivate_of_egypt	Egypt	1899	gold	1077		715800	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+khedivate_of_egypt	Egypt	1899	silver	5034	209200	97100	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+british_isles_1900	England	1899	gold	22824		15168800	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+british_isles_1900	England	1899	silver	216650	9004000	4179200	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+country_fra	France	1899	gold	21600		14355400	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+country_fra	France	1899	silver	235000	9766600	4533200	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+german_empire	Germany	1899	gold	10743		7139800	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+german_empire	Germany	1899	silver	150000	6234000	2893500	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+kingdom_of_italy	Italy	1899	gold	5000		3323000	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+kingdom_of_italy	Italy	1899	silver	21000	872800	405100	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+kingdom_of_netherlands	Netherlands	1899	gold	590		392100	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+kingdom_of_netherlands	Netherlands	1899	silver	9473	393700	182700	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+paraguay_1900	Paraguay	1899	gold	3		2000	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+paraguay_1900	Paraguay	1899	silver	100	4200	1900	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+kingdom_of_portugal	Portugal	1899	gold	1162		772300	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+kingdom_of_portugal	Portugal	1899	silver	6618	275000	127700	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+russian_empire	Russia	1899	gold	4259		2830500	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+russian_empire	Russia	1899	silver	114733	4768300	2213200	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+sweden_norway_union	Sweden	1899	gold	505		335600	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+sweden_norway_union	Sweden	1899	silver	5230	217300	100900	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+swiss_confederation	Switzerland	1899	gold	6230		4140400	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+swiss_confederation	Switzerland	1899	silver	55000	2285800	1061000	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+united_states_1900	United States	1899	gold	22739		15112200	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up
+united_states_1900	United States	1899	silver	327962	13630100	6326400	https://archive.org/details/annualreportofdi1899unit_e5s3/page/44/mode/1up

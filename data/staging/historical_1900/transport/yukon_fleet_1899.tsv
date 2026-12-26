@@ -1,0 +1,7 @@
+from_task_id	from_admin_id	from_port	to_task_id	to_admin_id	to_port	river	operator	report_date	status	river_steamers	additional_chartered_steamers	steam_tugs	barges	source
+cshapes_gw_3	9636	St. Michaels	dominion_of_canada	9704	Dawson City	Yukon	Alaska Exploration Company	1899-09-14	projected	6			5	https://archive.org/details/annualreportofdi1899unit_e5s3/page/59/mode/1up
+cshapes_gw_3	9636	St. Michaels	dominion_of_canada	9704	Dawson City	Yukon	Empire Line	1899-09-14	projected	4		1	6	https://archive.org/details/annualreportofdi1899unit_e5s3/page/59/mode/1up
+cshapes_gw_3	9636	St. Michaels	dominion_of_canada	9704	Dawson City	Yukon	Alaska Commercial Company	1899-09-14	projected	8	2		8	https://archive.org/details/annualreportofdi1899unit_e5s3/page/59/mode/1up
+cshapes_gw_3	9636	St. Michaels	dominion_of_canada	9704	Dawson City	Yukon	National Trading and Transportation Company	1899-09-14	projected	6				https://archive.org/details/annualreportofdi1899unit_e5s3/page/59/mode/1up
+cshapes_gw_3	9636	St. Michaels	dominion_of_canada	9704	Dawson City	Yukon	Columbia Navigation Company	1899-09-14	projected	2				https://archive.org/details/annualreportofdi1899unit_e5s3/page/59/mode/1up
+cshapes_gw_3	9636	St. Michaels	dominion_of_canada	9704	Dawson City	Yukon	Seattle-Yukon Transportation Company	1899-09-14	projected	3			3	https://archive.org/details/annualreportofdi1899unit_e5s3/page/59/mode/1up

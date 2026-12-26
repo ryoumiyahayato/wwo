@@ -1,0 +1,12 @@
+task_id	as_of	category	instrument	treasury_usd	outside_treasury_usd	total_usd	source
+united_states_1900	1900-01-01	bullion	gold	143078146		143078146	https://archive.org/details/annualreportofdi1899unit_e5s3/page/35/mode/1up
+united_states_1900	1900-01-01	bullion	silver	79418819	143502	79562321	https://archive.org/details/annualreportofdi1899unit_e5s3/page/35/mode/1up
+united_states_1900	1900-01-01	coin	gold	257306366	615793997	873100363	https://archive.org/details/annualreportofdi1899unit_e5s3/page/35/mode/1up
+united_states_1900	1900-01-01	coin	silver_dollars	413408832	70293871	483702703	https://archive.org/details/annualreportofdi1899unit_e5s3/page/35/mode/1up
+united_states_1900	1900-01-01	coin	subsidiary_silver	2962678	77012277	79974955	https://archive.org/details/annualreportofdi1899unit_e5s3/page/35/mode/1up
+united_states_1900	1900-01-01	paper	legal_tender_old_issue	29944430	316736586	346681016	https://archive.org/details/annualreportofdi1899unit_e5s3/page/35/mode/1up
+united_states_1900	1900-01-01	paper	legal_tender_1890_act	1439728	86880552	88320280	https://archive.org/details/annualreportofdi1899unit_e5s3/page/35/mode/1up
+united_states_1900	1900-01-01	paper	gold_certificates	23315594	161529025	184844619	https://archive.org/details/annualreportofdi1899unit_e5s3/page/35/mode/1up
+united_states_1900	1900-01-01	paper	silver_certificates	6516806	394947698	401464504	https://archive.org/details/annualreportofdi1899unit_e5s3/page/35/mode/1up
+united_states_1900	1900-01-01	paper	national_bank_notes	4283540	241993682	246277222	https://archive.org/details/annualreportofdi1899unit_e5s3/page/35/mode/1up
+united_states_1900	1900-01-01	paper	currency_certificates	370000	12440000	12810000	https://archive.org/details/annualreportofdi1899unit_e5s3/page/35/mode/1up

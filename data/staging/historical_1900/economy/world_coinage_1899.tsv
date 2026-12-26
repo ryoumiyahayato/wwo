@@ -1,0 +1,42 @@
+task_id	statistical_area	period	gold_coinage_usd	silver_coinage_usd	conversion_unit	conversion_usd_per_unit	source
+united_states_1900	United States	1899	111344220	26061520			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+mexican_republic	Mexico	1899	676063	18749740			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+british_isles_1900	Great Britain	1899	43852085	7910885			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+	Australasia	1899	46926487				https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+cshapes_gw_750	India	FY 1899/1900		7221063	rupee	0.3244	https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+country_fra	France	1899	10419111	5211000			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+german_empire	Germany	1899	33628453	4346302			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+russian_empire	Russia	1899	194481077	20967769	ruble	0.5145	https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+austria_hungary	Austria-Hungary	1899	4992663	3176050	florin	0.4052	https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+gap:liechtenstein	Lichtenstein	1899	9178	15322			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+kingdom_of_spain	Spain	1899	4863650	14884262			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+kingdom_of_italy	Italy	1899		485950			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+gap:san_marino	San Marino	1899		28950			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+empire_of_japan	Japan	1899	8705377	4363709			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+kingdom_of_portugal	Portugal	1899		2754000			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+kingdom_of_netherlands	Netherlands	1899	724452	265320			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+sweden_norway_union	Norway	1899		160800			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+sweden_norway_union	Sweden	1899	1537641	248910			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+kingdom_of_denmark	Denmark	1899		136548			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+kingdom_of_belgium	Belgium	1899		96500			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+swiss_confederation	Switzerland	1899	1158000	115800			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+ottoman_empire	Turkey	1899	279871	248330			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+	Arabia	1899		1022			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+ethiopian_empire	Abyssinia	1899		201724			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+gap:hong_kong	Hongkong	1899		34596185			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+	Indo-China	1899		5733397			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+beylicate_of_tunis	Tunis	1899	579232	347			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+dominion_of_canada	Canada	1899		398895			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+colony_of_newfoundland	Newfoundland	1899		100000			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+costa_rica_1900	Costa Rica	1899	698023	10000			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+brazil_1900	Brazil	1899	105673				https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+bolivia_1900	Bolivia	1899		1941532			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+peru_1900	Peru	1899	164658	165000			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+ecuador_1900	Ecuador	1899	964700	50000			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+dominican_republic_1900	Santo Domingo	1899		240395			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+cshapes_gw_510	German East Africa	1899		73567			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+cshapes_gw_827	Straits Settlements	1899		636000			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+moroccan_sultanate	Morocco	1899		443120			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+cshapes_gw_590	Mauritius	1899		9730			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+cshapes_gw_780	Ceylon	1899		97320			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up
+kingdom_of_siam	Siam	1899		4080000			https://archive.org/details/annualreportofdi1899unit_e5s3/page/391/mode/1up

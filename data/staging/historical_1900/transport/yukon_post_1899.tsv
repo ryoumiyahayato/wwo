@@ -1,0 +1,4 @@
+from_task_id	from_admin_id	from_place	to_task_id	to_admin_id	to_place	report_date	measure	value	unit	source
+dominion_of_canada	9704	Dawson City	cshapes_gw_3	9636	Skagway	1899-09-14	postal_dispatches	2	per_month	https://archive.org/details/annualreportofdi1899unit_e5s3/page/59/mode/1up
+dominion_of_canada	9704	Dawson City	cshapes_gw_3	9636	Skagway	1899-09-14	average_mail_transit	15	days	https://archive.org/details/annualreportofdi1899unit_e5s3/page/59/mode/1up
+dominion_of_canada	9704	Dawson City	cshapes_gw_3	9636	Skagway	1899-09-14	single_fast_transit	10	days	https://archive.org/details/annualreportofdi1899unit_e5s3/page/59/mode/1up

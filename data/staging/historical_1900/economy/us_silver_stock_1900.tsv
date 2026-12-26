@@ -1,0 +1,6 @@
+task_id	admin_id	place_id	institution	as_of	mineral_id	coverage	fine_troy_oz	value_usd	valuation	source
+united_states_1900	9675	place:philadelphia	mint	1900-01-01	silver	act_1890_balance	82188475.17	74363679.79	cost	https://archive.org/details/annualreportofdi1899unit_e5s3/page/26/mode/1up
+united_states_1900	9640	place:san_francisco	mint	1900-01-01	silver	act_1890_balance	1388905.12	1256606.87	cost	https://archive.org/details/annualreportofdi1899unit_e5s3/page/26/mode/1up
+united_states_1900	9655	place:new_orleans	mint	1900-01-01	silver	act_1890_balance	3228252.47	2920873.38	cost	https://archive.org/details/annualreportofdi1899unit_e5s3/page/26/mode/1up
+united_states_1900	9671	place:new_york	assay_office	1900-01-01	silver	act_1890_balance	620915.81	561801.43	cost	https://archive.org/details/annualreportofdi1899unit_e5s3/page/26/mode/1up
+united_states_1900	9671	place:new_york	mercantile_safe_deposit_company	1900-01-01	silver	private_deposit	239170	143502	market	https://archive.org/details/annualreportofdi1899unit_e5s3/page/34/mode/1up

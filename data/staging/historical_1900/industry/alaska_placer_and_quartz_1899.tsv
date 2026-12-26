@@ -1,0 +1,20 @@
+task_id	admin_id	resource_id	area	reference_period	measure	value	unit	basis	source
+cshapes_gw_3	9636		Alaska	1899	gold_received	308108.147	standard_troy_oz	mints_assay_offices_refineries_smelters	https://archive.org/details/annualreportofdi1899unit_e5s3/page/51/mode/1up
+cshapes_gw_3	9636		Alaska	1899	gold_coining_value	5602012.04	USD	mints_assay_offices_refineries_smelters	https://archive.org/details/annualreportofdi1899unit_e5s3/page/51/mode/1up
+cshapes_gw_3	9636		Alaska	1899	silver_received	197092.24	standard_troy_oz	mints_assay_offices_refineries_smelters	https://archive.org/details/annualreportofdi1899unit_e5s3/page/51/mode/1up
+cshapes_gw_3	9636		Alaska	1899	silver_coining_value	229343.69	USD	mints_assay_offices_refineries_smelters	https://archive.org/details/annualreportofdi1899unit_e5s3/page/51/mode/1up
+cshapes_gw_3	9636		Alaska quartz mines	1899	combined_output	2704176	USD	mine_returns	https://archive.org/details/annualreportofdi1899unit_e5s3/page/52/mode/1up
+cshapes_gw_3	9636		Alaska placers	1899	combined_output	3127179	USD	residual	https://archive.org/details/annualreportofdi1899unit_e5s3/page/52/mode/1up
+cshapes_gw_3	9636	history:cape-nome-placer-district	Cape Nome	1899	placer_output	2400000	USD	estimate	https://archive.org/details/annualreportofdi1899unit_e5s3/page/52/mode/1up
+cshapes_gw_3	9636		Alaska quartz mines	report 1899/1900	mill_stamps_in_operation	1050	stamp	including_Douglas_and_Unga	https://archive.org/details/annualreportofdi1899unit_e5s3/page/52/mode/1up
+cshapes_gw_3	9636		Alaska quartz mines	report 1899/1900	employment	1308	person	including_Douglas_and_Unga	https://archive.org/details/annualreportofdi1899unit_e5s3/page/52/mode/1up
+cshapes_gw_3	9636		Alaska quartz mines	report 1899/1900	mean_daily_wage	2.50	USD/day	board_additional	https://archive.org/details/annualreportofdi1899unit_e5s3/page/52/mode/1up
+cshapes_gw_3	9636	history:cape-nome-placer-district	Cape Nome	1899	coast_with_beach_claims	40	mile	approximate	https://archive.org/details/annualreportofdi1899unit_e5s3/page/52/mode/1up
+cshapes_gw_3	9636	history:cape-nome-placer-district	Cape Nome	report 1899-09-14	gold_loss_common_rocker	40	percent	estimate_ruby_sand	https://archive.org/details/annualreportofdi1899unit_e5s3/page/58/mode/1up
+cshapes_gw_3	9636	history:cape-nome-placer-district	Cape Nome / creek diggings	1899 season	combined_output	1200000	USD	estimate	https://archive.org/details/annualreportofdi1899unit_e5s3/page/69/mode/1up
+cshapes_gw_3	9636	history:cape-nome-placer-district	Cape Nome / Anvil Creek	1899 season	waged_employment	250	person	approximate	https://archive.org/details/annualreportofdi1899unit_e5s3/page/69/mode/1up
+cshapes_gw_3	9636	history:cape-nome-placer-district	Cape Nome / Glacier and Snow	1899 season	waged_employment	200	person	combined	https://archive.org/details/annualreportofdi1899unit_e5s3/page/69/mode/1up
+cshapes_gw_3	9636	history:cape-nome-placer-district	Cape Nome / other creeks	1899 season	waged_employment	200	person	approximate	https://archive.org/details/annualreportofdi1899unit_e5s3/page/69/mode/1up
+cshapes_gw_3	9636	history:cape-nome-placer-district	Cape Nome / creek diggings	1899 season	daily_wage	5	USD/day	board_additional	https://archive.org/details/annualreportofdi1899unit_e5s3/page/69/mode/1up
+cshapes_gw_3	9636	history:cape-nome-placer-district	Cape Nome / creek diggings	1899 season	end_of_season_bonus	3	USD/day	continuous_service_only	https://archive.org/details/annualreportofdi1899unit_e5s3/page/69/mode/1up
+cshapes_gw_3	9636	history:cape-nome-placer-district	Cape Nome / Snow Gulch	1899 season	output	300000	USD	approximate	https://archive.org/details/annualreportofdi1899unit_e5s3/page/69/mode/1up
