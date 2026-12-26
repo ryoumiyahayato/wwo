@@ -1,0 +1,11 @@
+task_id	period	measure	instrument	amount	unit	scope	source_url
+cshapes_gw_827	1895-02-02	monetary_standard	Mexican silver dollar			Order in Council，名录列为殖民地标准币。	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	legal_tender	British dollar			名录编纂时亦为法偿。	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	legal_tender	Old Hong Kong dollar			名录编纂时亦为法偿。	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	legal_tender_limit	local subsidiary silver	2	local_silver_dollar	名录所列一次法偿上限。	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	legal_tender_limit	local subsidiary copper	1	local_silver_dollar	名录所列一次法偿上限。	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	estimated_circulation	coin	12000000	local_silver_dollar	名录估算，未注明观察时点。	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1899	average_issue	bank notes	8082209	local_silver_dollar	年度平均，勿与年底融通额加总。	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1899-12-31	outstanding	government currency notes	2173604	local_silver_dollar	名录以 1899 年为首次发行年。	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1899-12-31	deposits	government savings banks	431263	local_silver_dollar	各埠官办储蓄银行合计。	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1899	gross_operations	postal money orders	1374520	local_silver_dollar	主要与英国、印度及邻邦往来。	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up

@@ -1,0 +1,18 @@
+task_id	edition_year	origin	destination	mode	via	service_or_time	reported_carriers	related_segment	source_url
+cshapes_gw_827	1901	Singapore	Europe	sea	Ceylon	weekly	P. & O.|Messageries Maritimes|Ocean Company		https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Singapore	China and Japan	sea		weekly	P. & O.|Messageries Maritimes|Ocean Company		https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Singapore	Cochin China	sea		weekly	Messageries Maritimes	sea:128	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Singapore	Manila	sea	Saigon		Messageries Maritimes|Spanish packets	sea:133	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Singapore	Bangkok	sea		weekly	Holt’s and other steamers	sea:127	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Singapore	Batavia and Netherlands India	sea			Messageries Maritimes|Netherlands India Company		https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Singapore	Australian ports	sea	Ceylon and other routes	weekly and other	P. & O.|Messageries Maritimes|British India|China Navigation Company		https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Singapore	Madras and Coromandel Coast	sea	Madras direct	fortnightly	Negapatam steamers		https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Singapore	Rangoon and Calcutta	sea		weekly	Indo-China Steam Navigation Company|British India|Apcar		https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Singapore	Penang and Malacca	sea		frequent	local lines		https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	England	Singapore	mail		21–25 days			https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Penang	Madras	submarine_cable					https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Penang	Malacca	submarine_cable					https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Penang	Singapore	submarine_cable					https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Singapore	Saigon	submarine_cable					https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Singapore	Hué	submarine_cable					https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Penang	Perak, Selangor, Sungei Ujong, Malacca	telegraph	Province Wellesley		government		https://archive.org/details/ldpd_11897910_001/page/272/mode/1up

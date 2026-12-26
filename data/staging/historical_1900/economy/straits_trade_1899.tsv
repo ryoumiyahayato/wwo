@@ -1,0 +1,12 @@
+task_id	year	direction	article	commodity_id	quantity	unit	source_url
+cshapes_gw_827	1899	exports	coffee	coffee	78127	pikul	https://archive.org/details/ldpd_11897910_001/page/271/mode/1up
+cshapes_gw_827	1899	exports	gambier		844814	pikul	https://archive.org/details/ldpd_11897910_001/page/271/mode/1up
+cshapes_gw_827	1899	exports	principal gums		362485	pikul	https://archive.org/details/ldpd_11897910_001/page/271/mode/1up
+cshapes_gw_827	1899	exports	principal spices		897512	pikul	https://archive.org/details/ldpd_11897910_001/page/271/mode/1up
+cshapes_gw_827	1899	exports	tapioca		867880	pikul	https://archive.org/details/ldpd_11897910_001/page/271/mode/1up
+cshapes_gw_827	1899	exports	tin		759551	pikul	https://archive.org/details/ldpd_11897910_001/page/271/mode/1up
+cshapes_gw_827	1899	imports	cotton piece goods	cotton_cloth	5282028	piece	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1899	imports	coal	coal	544787	ton	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1899	imports	rice	rice	6026937	pikul	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1899	imports	opium		15055	chest	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1899	imports	silk piece goods	silk_goods	355534	piece	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up

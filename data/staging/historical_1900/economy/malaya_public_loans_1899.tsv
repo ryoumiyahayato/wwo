@@ -1,0 +1,5 @@
+task_id	component_task_id	district_candidates	as_of	debtor	creditor	credit_task_id	amount	currency	includes_interest	source_url
+cshapes_gw_821	gap:negeri_sembilan	6307	1899-12-31	Negri Sembilan	Perak	cshapes_gw_821	240000	local_silver_dollar		https://archive.org/details/ldpd_11897910_001/page/276/mode/1up
+cshapes_gw_821	gap:pahang	6311	1899-12-31	Pahang	Straits Settlements	cshapes_gw_827	27435	local_silver_dollar		https://archive.org/details/ldpd_11897910_001/page/276/mode/1up
+cshapes_gw_821	gap:pahang	6311	1899-12-31	Pahang	Perak	cshapes_gw_821	322459	local_silver_dollar	yes	https://archive.org/details/ldpd_11897910_001/page/276/mode/1up
+cshapes_gw_821	gap:pahang	6311	1899-12-31	Pahang	Selangor	cshapes_gw_821	3114200	local_silver_dollar	yes	https://archive.org/details/ldpd_11897910_001/page/276/mode/1up

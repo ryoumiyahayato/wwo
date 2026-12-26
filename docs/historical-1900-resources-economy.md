@@ -80,3 +80,28 @@
 - 上野至仙台采日文维基所引《仙台駅百年史》第 24 页判断，1887 年 12 月 15 日通车。仙台经盛冈至青森按[日本国土交通省年表](https://www.mlit.go.jp/common/000227427.pdf)所载上野至青森全通日。新桥至横滨的货运与开通式分别在 1873、1872 年。
 - 澳大利亚依 NSWrail.net [南线](https://www.nswrail.net/lines/show.php?name=NSW:main_south) 和 [北线](https://www.nswrail.net/lines/show.php?name=NSW:main_north) 区间表及英文维基所引遗产登记和线路史。悉尼至奥尔伯里比跨墨累河早两年多。昆士兰线 1887 年已达瓦兰加拉，1888 年新南威尔士线到达边界，1889 年霍克斯伯里河大桥才使悉尼方向陆路连续。本站英文维基信息框与正文的二月日期冲突，采用登记史正文和昆士兰南线正文一致的 14 日。瑟维斯顿两侧以相接日计，未把后来的梅尔顿捷径前推。
 - 新西兰[官方百科](https://teara.govt.nz/en/railways/page-2)载基督城至但尼丁通于 1878 年、但尼丁至因弗卡吉尔通于 1879 年 1 月。日据英文维基铁路史，其中后者引 1 月 23 日《新西兰先驱报》。惠灵顿至朗伯恩，[官方历史网](https://nzhistory.govt.nz/manawatu-rail-link-opened)载 11 月 3 日钉最后一颗道钉，正式典礼日期依英文维基转引 11 月 29 日《晚邮报》。此处两份新西兰报刊未核得原版。
+
+## 马来半岛与海峡殖民地
+
+### 统计范围与经济表
+
+[Federico、Tena-Junguito 的世界人口重建](https://doi.org/10.21950/3SK54X) 第五版（CC BY 4.0）在 [Country series](../data/historical_population_1900/collections/world/raw/world_2026.xlsx) 的 CW2–3 标作 British Malaya、Malaysia and Singapore。CW103、CW104 是 1899、1900 两年名义年中人口，分别约 1,852.190 和 1,893.045 千人。原 [世界账户](../data/historical_population_1900/world_accounts.json) 按 184/365 插至元旦，列 1,872,786 人，范围 1,640,030–2,105,541，质量 D。另有 CX 文莱、DX 英属北婆罗洲、DY 砂拉越，DZ 暹罗的元旦估算为 7,285,011，质量 E。列名中的现代地名不足以划定各年边界。原[对照表](../data/historical_population_1900/collections/world/series_crosswalk.tsv) 将 CW 对应至三个政体，[研究附录](https://hdl.handle.net/10016/45843) 第 65、90 页的定位沿用原库，本次未取得全文，未判定北部诸邦在哪一列。
+
+[经济表](../data/alpha/historical_world_economy_1900/countries_compact.json) 的 `population_allocations` 将同一 `ft_british_malaya` 按[政治单元表](../data/world_map/historical/political_units_1900.json) 的面积作最大余数分摊。既有面积分别为 68,719.7、19,111.8、3,601.28 平方公里。马来联邦 `cshapes_gw_821` 分得 1,407,562 人，柔佛 `cshapes_gw_822` 分得 391,460 人，海峡殖民地 `cshapes_gw_827` 仅 73,764 人。这种方法低估港市人口密度。[1901 年普查汇编](../data/staging/historical_1900/population/malaya_scope.tsv)中海峡殖民地 573,598、马来联邦 678,595，另估柔佛 200,000。相加与开局重建总量相差 420,593 人。年份、估计法和边界同时有差。[英暹条约](https://history.state.gov/historicaldocuments/frus1909/d498) 第一条所列吉兰丹、登嘉楼、吉打、玻璃市的权利移转发生于 1909 年，不能用上述差额推算这四邦人口或把它们计入 1900 年英国属地。
+
+三行经济表都用人均产出 600（2011 年国际元）、城镇占比 10%、农业指数 10、工业指数 1 和 `rural_subsistence`，综合置信度 1,000 基点。港口和商船指数均为零。[运输表](../data/alpha/historical_transport_network_1900/transport_compact.json) 中两项依次为 13/4、0/0、52/17，柔佛经外埠新加坡。这两套指数没有统一的实物换算。1899 年的吨位和税收不能直接替换。人口、产出及物资权重参与存档基底，保留原值。
+
+### 交通
+
+- [英国殖民部名录 1901 年卷](https://archive.org/details/ldpd_11897910_001) 第 272、276 页、[Belfield 1902 年手册](https://archive.org/details/handbookoffedera01belf) 第 61 页、[1900 年远东通商口岸年鉴](https://archive.org/details/cu31924014072791) 第 265–276 页、[Jennings 旅行指南](https://archive.org/details/jennings-guide-to-singapore-penang-malac) 第 34–46 页及 [1901 年《霹雳政府公报》第 14 卷](https://archive.org/details/perak-govt-gazette-1901v14) 互校。[区间与统计范围](../data/staging/historical_1900/transport/malaya_rail_scope.tsv) 分开列出设施、年度总计和各版本差异。公报按 PDF 页序 527、557、707、871 定位，分别为行政报告第 48 节、附录 G 第 49 页、铁路报告与联邦报告第 9 节。
+- 威省线由霹雳铁路经营，联邦报告将线路归殖民地另计。1899 年 11 月 1 日票价表所载北赖至大山脚 7 英里、Krian River 至 Parit Buntar 3 英里，与[财务表](../data/staging/historical_1900/transport/perak_rail_accounts_1899.tsv)当年营业 10 英里相符。年报正文按次年 23 英里减当年新增 14 得 9 英里，财务表次年作 24 英里。两种口径对应 14.484096 和 16.093440 公里，换算位数不表示原始测量精度。采用开局已有营业及计价里程 10 英里。蒸汽渡轮计入收支、不计里程。威省净收益按财务表脚注记负数。马来联邦雪兰莪里程仍有前后年度差异，联邦总里程暂缺校准。
+- 柔佛麻坡线依远东年鉴及 [The Muar State Railway](https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/MSR.htm) 所述 1890 年 8 英里及 1894 年延线 3 英里。新山[早期木轨铁路](https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/JWR.htm)已废止，不计后来联邦干线。[列车资料](../data/staging/historical_1900/transport/muar_operations.tsv) 为首期编组、订购与后续班次，首期所列车费没有独立生效日，均不能视作元旦车辆清册。
+- 两处紧凑表同步修正 `rail_route_km`。柔佛取 18、海峡殖民地取 16，`rail_lower_km` 和 `rail_upper_km` 沿原表取整后乘 0.85、1.15 再取整，分别 15–21、14–18。此为设定的范围。正式运输里程由 `transport/historical.rs` 读取，影响交通服务需求，未改变开局经济基底字段、港口、站点或运输参数。
+
+### 财政、贸易与通信
+
+[年度收支与贸易](../data/staging/historical_1900/economy/malaya_accounts_1899.tsv) 中殖民地与市政分开，联邦与各邦分开。雪兰莪手册第 75 页进出口额与名录第 276 页不合，保留异文。后者四邦合计与手册第 9 页联邦数字相合。[邦间借款](../data/staging/historical_1900/economy/malaya_public_loans_1899.tsv) 只有原表明记连息的两笔标明含息。币种为当地银元。[货币与储蓄](../data/staging/historical_1900/economy/straits_money.tsv) 中银行券年平均数不与政府纸币期末数相加，法偿规则采取名录编纂时所载口径，尚未据各项具体法规逐日还原。
+
+[货种](../data/staging/historical_1900/economy/straits_trade_1899.tsv) 和[贸易对象](../data/staging/historical_1900/economy/straits_partners_1899.tsv) 包括转口。殖民地主要港埠自由贸易，按注册吨征灯塔费。1 担（pikul）合 100 斤或 133⅓ 英磅，匹、箱、吨不按同值折算。商品 ID 表示种类关系，空白表示未找到同口径商品。[气候](../data/staging/historical_1900/resources/straits_climate.tsv) 将长期均值与 1899 年记录分开。各表中 `district_candidates` 仅指今日地区底图的近似索引，未按现代行政区分摊。
+
+[邮费](../data/staging/historical_1900/transport/straits_postage.tsv)、[船籍、进出港与邮电](../data/staging/historical_1900/transport/straits_communication.tsv)、[邮船、电缆和陆线](../data/staging/historical_1900/transport/straits_links.tsv) 采用殖民部名录第 271–273 页。未列具体年代的描述标 1901 年卷，不能据此认定元旦班次。港口船籍与进出港流量口径相异，后者不含本地传统船只。新加坡港用既有运输节点，`related_segment` 表示同方向关系，往马尼拉的航班经西贡。

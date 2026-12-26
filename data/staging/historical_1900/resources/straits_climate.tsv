@@ -1,0 +1,7 @@
+task_id	district_candidates	reporting_area	period	mean_temperature_f	annual_rain_in	annual_wet_days	source_url
+cshapes_gw_827	7579|7581|7584|7586|7588	Singapore	1869/1890		91.79	167	https://archive.org/details/ldpd_11897910_001/page/271/mode/1up
+cshapes_gw_827	7579|7581|7584|7586|7588	Singapore	1899	79.6	108.60		https://archive.org/details/ldpd_11897910_001/page/271/mode/1up
+cshapes_gw_827	6287	Penang	1899	79.8	131.22		https://archive.org/details/ldpd_11897910_001/page/271/mode/1up
+cshapes_gw_827	6287	Province Wellesley	1899	80.9	117.62		https://archive.org/details/ldpd_11897910_001/page/271/mode/1up
+cshapes_gw_827	6305	Malacca	1899	79.7	74.25		https://archive.org/details/ldpd_11897910_001/page/271/mode/1up
+cshapes_gw_827		Dindings	1899		96.91		https://archive.org/details/ldpd_11897910_001/page/271/mode/1up

@@ -1,0 +1,4 @@
+task_id	operator_id	year	section	miles_open	stations	train_miles	gross_local_dollars	working_expenses_local_dollars	net_local_dollars	working_expenses_pct	return_on_capital_pct	capital_per_open_mile_local_dollars	source_url
+cshapes_gw_821	organization:my_perak_railways	1899	Kinta Valley	79	13	222603	646823.36	293637.54	353185.82	45.40	8.19	54605.39	https://archive.org/details/perak-govt-gazette-1901v14/page/n556/mode/1up
+cshapes_gw_821	organization:my_perak_railways	1899	Larut and Krian	29	12	45345	81581.18	60775.71	20805.47	74.50			https://archive.org/details/perak-govt-gazette-1901v14/page/n556/mode/1up
+cshapes_gw_827	organization:my_perak_railways	1899	Province Wellesley	10	5	13976	23037.10	24681.67	-1644.57	107.14			https://archive.org/details/perak-govt-gazette-1901v14/page/n556/mode/1up

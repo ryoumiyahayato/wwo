@@ -1,0 +1,9 @@
+task_id	component_task_id	district_candidates	territory	series	year	currency	revenue	expenditure	imports	exports	source_url
+cshapes_gw_827			Straits Settlements	colony	1899	local_silver_dollar	5200025	5060614	283939452	239054727	https://archive.org/details/ldpd_11897910_001/page/273/mode/1up
+cshapes_gw_827			Singapore, Penang, Malacca	municipalities	1899	local_silver_dollar	1714191	1432049			https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_821			Federated Malay States	federation	1899	local_silver_dollar	14733001	11521977	33765073	54895139	https://archive.org/details/handbookoffedera01belf/page/9/mode/1up
+cshapes_gw_821	gap:perak	6283	Perak	state	1899	local_silver_dollar	6580306	5441692	11615260	25707051	https://archive.org/details/ldpd_11897910_001/page/276/mode/1up
+cshapes_gw_821	gap:selangor	6315|6328|6329	Selangor	state	1899	local_silver_dollar	6692330	3414551	18008485	20894185	https://archive.org/details/ldpd_11897910_001/page/276/mode/1up
+cshapes_gw_821	gap:negeri_sembilan	6307	Negri Sembilan	state	1899	local_silver_dollar	1085015	851704	2609667	6231662	https://archive.org/details/ldpd_11897910_001/page/276/mode/1up
+cshapes_gw_821	gap:pahang	6311	Pahang	state	1899	local_silver_dollar	375350	1814030	1531661	2062241	https://archive.org/details/ldpd_11897910_001/page/276/mode/1up|https://archive.org/details/handbookoffedera01belf/page/112/mode/1up
+cshapes_gw_821	gap:selangor	6315|6328|6329	Selangor	alternative_return	1899	local_silver_dollar	6692330	3414551	17719773	20615597	https://archive.org/details/handbookoffedera01belf/page/75/mode/1up

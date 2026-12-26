@@ -1,0 +1,11 @@
+task_id	period_or_edition	reporting_area	node_id	measure	value	unit	source_url
+cshapes_gw_827	1899-12-31	Singapore	water:cshapes_gw_827:singapore_city	registered_vessels	722	vessel	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1899-12-31	Singapore	water:cshapes_gw_827:singapore_city	registered_tonnage	65495	ton_register_reported	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1899	Straits Settlements		entries_and_clearances	13187010	tonnage_excluding_native_craft	https://archive.org/details/ldpd_11897910_001/page/273/mode/1up
+cshapes_gw_827	1899	Straits Settlements		entries_and_clearances_british	8510929	tonnage_excluding_native_craft	https://archive.org/details/ldpd_11897910_001/page/273/mode/1up
+cshapes_gw_827	1899	Straits Settlements		mail_received	3845788	items	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1899	Straits Settlements		mail_dispatched	4223000	items	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Straits Settlements		telegraph_connected_to_submarine_cables	20	mile	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Straits Settlements		telephone_line	722	mile	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Penang		private_steam_tramway	9	mile	https://archive.org/details/ldpd_11897910_001/page/272/mode/1up
+cshapes_gw_827	1901	Straits Settlements		lighthouse_due_per_register_ton	1	anna	https://archive.org/details/ldpd_11897910_001/page/271/mode/1up

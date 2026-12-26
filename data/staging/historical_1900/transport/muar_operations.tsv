@@ -1,0 +1,9 @@
+task_id	operator_id	period	measure	value	unit	source_url
+cshapes_gw_822	organization:my_muar_state_railway	1889-01-28	Black Hawthorn 962 and 963	2	locomotives_ordered	https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/MSR.htm
+cshapes_gw_822	organization:my_muar_state_railway	1890-07-05	Black Hawthorn 1017	1	locomotive_ordered	https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/MSR.htm
+cshapes_gw_822	organization:my_muar_state_railway	1890	steam engine	1	per_train	https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/MSR.htm
+cshapes_gw_822	organization:my_muar_state_railway	1890	passenger coaches	5	per_train	https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/MSR.htm
+cshapes_gw_822	organization:my_muar_state_railway	1890	goods vans	3	per_train	https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/MSR.htm
+cshapes_gw_822	organization:my_muar_state_railway	1890	other vans	2	per_train	https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/MSR.htm
+cshapes_gw_822	organization:my_muar_state_railway	1890	passenger fare	5	local_cents_per_mile	https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/MSR.htm
+cshapes_gw_822	organization:my_muar_state_railway	1894	train runs	5	daily	https://web.archive.org/web/20080316042220/http://searail.mymalaya.com/Johore/MSR.htm
