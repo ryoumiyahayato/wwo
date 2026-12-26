@@ -1,0 +1,27 @@
+task_id	census_date	area	topic	category	unit	value	scope	locator
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Bishops	persons	4	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Clergymen or Ministers	persons	239	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Teachers	persons	789	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Lawyers	persons	55	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Doctors	persons	83	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Merchants and Traders	persons	1040	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Offices or shop work	persons	2353	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Government service only	persons	739	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Farmers	persons	2475	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Fishermen and others cultivating land	persons	40438	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Mechanics	persons	3111	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Males catching and curing fish	persons	41231	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Females curing fish	persons	21443	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Lumbering	persons	1408	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Mining	persons	1576	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Factories or workshops	persons	626	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	occupation	Otherwise employed	persons	11639	职业项可重叠，尤其渔业与耕地，不作互斥人数	Cd.2660 p.196 Table 6
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	birthplace	Newfoundland and Labrador	persons	214738	出生地非民族或国籍，末项原表脚注	Cd.2660 p.196 Table 7
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	birthplace	England	persons	1082	出生地非民族或国籍，末项原表脚注	Cd.2660 p.196 Table 7
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	birthplace	Scotland	persons	324	出生地非民族或国籍，末项原表脚注	Cd.2660 p.196 Table 7
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	birthplace	Ireland	persons	545	出生地非民族或国籍，末项原表脚注	Cd.2660 p.196 Table 7
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	birthplace	British Colonies	persons	2102	出生地非民族或国籍，末项原表脚注	Cd.2660 p.196 Table 7
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	birthplace	Foreign States	persons	816	出生地非民族或国籍，末项原表脚注	Cd.2660 p.196 Table 7
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	birthplace	Not recorded	persons	1377	出生地非民族或国籍，末项原表脚注	Cd.2660 p.196 Table 7
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	literacy	Able to read	persons	115930	可读与可读写不可相加，年龄下限未明	Cd.2660 p.197 Table 9
+colony_of_newfoundland	1901-12	Newfoundland and Labrador	literacy	Able to read and write	persons	98083	可读与可读写不可相加，年龄下限未明	Cd.2660 p.197 Table 9

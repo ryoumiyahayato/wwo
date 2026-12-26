@@ -1,0 +1,6 @@
+task_id	census_date	area	population_scope	persons	male	female	inhabited_houses	note	locator
+cshapes_gw_338	1901-04-01	Malta	all	187887	104354	83533	32541	含驻军、海军及商船	Cd.2660 p.76 Tables 1–3
+cshapes_gw_338	1901-04-01	Gozo	all	20003	9686	10317	4594	含驻军、海军及商船	Cd.2660 p.76 Tables 1–3
+cshapes_gw_338	1901-04-01	Malta and Gozo	civil	184742	91994	92748		扣除驻军、海军及商船	Cd.2660 p.76 Tables 1–3
+colony_of_newfoundland	1901-12	Newfoundland	all	217037	111311	105726	38950	仅岛上	Cd.2660 p.195 Table 1
+colony_of_newfoundland	1901-12	Labrador	all	3947			469	北部传教站回报缺部分性别年龄	Cd.2660 p.195 Table 1

@@ -1,0 +1,13 @@
+task_id	place_id	name	earlier_year	earlier_persons	census_date	persons	scope	locator
+cshapes_gw_338	place:valletta	Valletta	1891	23799	1901-04-01	22680	民籍	Cd.2660 p.76 Table 4
+cshapes_gw_338		Floriana	1891	6575	1901-04-01	5687	民籍	Cd.2660 p.76 Table 4
+cshapes_gw_338		Three Cities	1891	26737	1901-04-01	26334	民籍，Senglea、Cospicua、Vittoriosa 合计，若按较小的新界，1891 年为 25830 人	Cd.2660 p.76 Table 4
+cshapes_gw_338		Sliema	1891	6376	1901-04-01	10507	民籍	Cd.2660 p.76 Table 4
+cshapes_gw_338		Hamrun	1891	6121	1901-04-01	10393	民籍	Cd.2660 p.76 Table 4
+colony_of_newfoundland	place:st_john_s	St. John's	1891	25738	1901-12	29594	原表 chief towns	Cd.2660 p.195 Table 3
+colony_of_newfoundland		Harbor Grace	1891	6467	1901-12	5184	原表 chief towns	Cd.2660 p.195 Table 3
+colony_of_newfoundland		Carbonear	1891	4127	1901-12	3703	原表 chief towns	Cd.2660 p.195 Table 3
+colony_of_newfoundland		Bonavista	1891	3551	1901-12	3696	原表 chief towns	Cd.2660 p.195 Table 3
+colony_of_newfoundland		Twillingate	1891	3585	1901-12	3542	原表 chief towns	Cd.2660 p.195 Table 3
+colony_of_newfoundland		Burin	1891	2729	1901-12	2719	原表 chief towns	Cd.2660 p.195 Table 3
+colony_of_newfoundland		Bay Roberts	1891	2177	1901-12	2226	原表 chief towns	Cd.2660 p.195 Table 3

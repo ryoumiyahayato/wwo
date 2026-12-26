@@ -220,7 +220,7 @@
     },
     "46": {
       "opening": "opening_v46.json",
-      "demography": "opening_structure_v42.json",
+      "demography": "opening_structure_v46.json",
       "social": "opening_social_v46.json"
     }
   }

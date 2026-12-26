@@ -49413,6 +49413,106 @@
           "unknown": 44445
         }
       }
+    },
+    {
+      "unit_id": "cshapes_gw_338",
+      "opening_total": 182672,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "be_1901_cshapes_gw_338_marital_status",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "cshapes_gw_338",
+          "observed_scope": "Malta and Gozo civil population. Garrison, Royal Navy and merchant shipping excluded (p.76, Table 2).",
+          "locator": "Cd. 2660, p.77 Table 7. Report dates p.71.",
+          "observed_total": 184742,
+          "observed_unknown": 0,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "All ages. Unmarried includes children. The married category counts persons of either sex, not marriages.",
+          "counts": {
+            "未婚": 111969,
+            "已婚": 61288,
+            "丧偶": 9415
+          },
+          "unknown": 0
+        },
+        "religion": {
+          "classification_id": "be_1901_cshapes_gw_338_religion",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "cshapes_gw_338",
+          "observed_scope": "Malta and Gozo civil population. Garrison, Royal Navy and merchant shipping excluded (p.76, Table 2).",
+          "locator": "Cd. 2660, p.83 Table 13. Report dates p.71.",
+          "observed_total": 184742,
+          "observed_unknown": 183,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Selected literal affiliations. Protestant is the printed class distinct from separately returned denominations, Methodist here is Wesleyan. Smaller groups, unspecified churches and unstated responses are unassigned.",
+          "counts": {
+            "Roman Catholics": 181063,
+            "Protestant": 974,
+            "Church of England or Episcopalian": 252,
+            "Presbyterians": 53,
+            "Methodist": 38,
+            "Jewish": 57,
+            "Muslim": 12,
+            "Hindus": 29,
+            "Buddhist": 10,
+            "No religion": 3
+          },
+          "unknown": 181
+        }
+      }
+    },
+    {
+      "unit_id": "colony_of_newfoundland",
+      "opening_total": 218307,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "be_1901_colony_of_newfoundland_marital_status",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-12",
+          "observed_unit_id": "colony_of_newfoundland",
+          "observed_scope": "Newfoundland and Labrador including the northern mission returns. December as printed on p.71, in contrast to the June reference date of the retrospective opening series.",
+          "locator": "Cd. 2660, p.196 Table 5. Report dates p.71.",
+          "observed_total": 220984,
+          "observed_unknown": 1377,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "All ages. The Labrador unmarried cell includes 1,377 people with no particulars. Deduct those from the class and leave their status unknown. Children are included among unmarried persons.",
+          "counts": {
+            "未婚": 133798,
+            "已婚": 73047,
+            "丧偶": 10101
+          },
+          "unknown": 1361
+        },
+        "religion": {
+          "classification_id": "be_1901_colony_of_newfoundland_religion",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-12",
+          "observed_unit_id": "colony_of_newfoundland",
+          "observed_scope": "Newfoundland and Labrador including the northern mission returns. December as printed on p.71, in contrast to the June reference date of the retrospective opening series.",
+          "locator": "Cd. 2660, p.196 Table 8. Report dates p.71.",
+          "observed_total": 220984,
+          "observed_unknown": 9102,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Selected denominations only. Reformed Church of England, Congregationalists, Salvation Army and residual denominations (chiefly Moravians) remain unassigned.",
+          "counts": {
+            "Roman Catholics": 75068,
+            "Church of England or Episcopalian": 72124,
+            "Methodist": 60644,
+            "Presbyterians": 1479
+          },
+          "unknown": 8992
+        }
+      }
     }
   ]
 }

@@ -26,3 +26,14 @@
 3. 宗教只取七类有明确对照的原答复。未声明宗教、拒答与其他未选教派不并入无宗教。职业按人数栏选专业、个人服务、交通仓储、初级生产。该表部分分性别栏有错位，不按性别分派。职业依附人口不等于失业。教育取不含华人的明报五岁起年龄段，可读写、仅能读、不能读分开，低龄、年龄或教育不详者不强作不识字。婚姻表总数 699,649，与常规册差 3,711 人，另有未答 557 人。未婚含儿童，已婚者不是家庭数。
 4. [地区名录](../data/staging/historical_1900/population/nz_places.tsv) 保留 1896 年县、自治市辖外的镇区、无界聚落、离岛与毛利分册，以及 1899 年省区、自治市和含郊区城市估计。镇区在县内，小聚落范围不统一。县表 Stewart Island 末行网页粘连，取同节序文 244 人。年鉴序文称 561 个小中心，电子表仅录 560 行，未补缺项。Foxton 沿用表注 1898 年。估计省区时未掌握内迁，原书提示南岛可能偏高，北岛偏低。相同地名跨层不能直接合计。
 5. [移民流量](../data/staging/historical_1900/population/nz_movement.tsv) 为按往来方向记录的出入境次数，不代表永久移民人数。原书提示 1890、1891 年离境漏记。[跨地区年率](../data/staging/historical_1900/population/nzoyb_comparative_rates.tsv) 按出版年份列明，南澳死亡率不含北部地区。英格兰和威尔士、苏格兰、爱尔兰及奥地利和匈牙利等分列，不能直接平均为帝国率。新西兰逐年登记不覆盖毛利另册，其他殖民地登记亦有遗漏风险。[七首府](../data/staging/historical_1900/population/nzoyb_capitals.tsv) 为含郊的年均估计，布里斯班为十英里半径。地点键仅索引原城，不能替换市界人口。
+
+## 英国普查汇编
+
+英国登记总署编 [Census of the British Empire, 1901](https://wellcomecollection.org/works/mbq6vgjb)，London, HMSO, 1906，Cd. 2660。下表以印刷页码和当地表号定位。[原书扫描](https://www.tradeshouselibrary.org/uploads/4/7/7/2/47723681/census_of_the_british_empire._1901.pdf#page=139) 的 PDF 页号为印刷页码加 68。正式来源键为 `british_empire_census_1901`。
+
+- [普查期](../data/staging/historical_1900/population/british_census_dates.tsv) 依第 71 页，不从标题推定所有地区同一时点。英国 1901 年 3 月 31 日普查夜依该表说明记为 4 月 1 日。原书对午夜人口按次日记，其他地区也保留印刷日期及精度，不补缺月或日。纽芬兰及拉布拉多本表列 12 月，既有开局根据当地资料用另一参考日，二者分别注明。列出的 80 项中 55 项列年或更细日期，24 项明列未普查，诺福克岛依殖民部名录称当年曾普查但未收到回报。未普查不代表无人。太平洋及其他岛屿的合计说明无法逐岛对应，保留空键。多任务键以逗号相隔，表示合并范围或不同时点对照，不分摊到各项。北罗得西亚和南非战后辖界尤其不能直接套入开局。
+- [分区社会资料](../data/staging/historical_1900/population/british_census_social.tsv) 用本地同口径近年观测的相对分布推估开局。分类人数和未选类别余额一起按最大余数分配至历史控制数，余数相同按类别键。年龄性别按 [demography.rs](../rust/strategic-host/src/formal_population/demography.rs) 由完整的 [v46 结构](../data/historical_population_1900/opening_structure_v46.json) 直接提供普查人数，比例在分配时作用于可分类的匿名居民。已有直接观测保留，新增地方普查代替借用的地区参照分布。未报年龄单列，最高龄组按无上界存放。年龄和社会资料各自独立，无法推断交叉分布。
+- 马耳他及戈佐 1901 年民籍 184,742 人。按第 76 页表 2 排除驻军 10,882、海军 11,694、商船 572 人。开局人口系列按居民口径解释，未另计随军家属差异。取第 77 页表 6、7 的年龄性别和婚姻及第 83 页表 13 的宗教。新教原项与另列教派分别保留，卫理宗取 Wesleyans。[房间与家庭人数](../data/staging/historical_1900/population/malta_tenements.tsv) 单位为住所，41,760 处，排除机构。[语言技能](../data/staging/historical_1900/population/malta_language.tsv) 仅计五岁起在当地出生或有当地亲属血统者，各语言及能力可重叠。[登记流量](../data/staging/historical_1900/population/malta_registrations.tsv) 两端不足整年，婚姻按件，出生死亡按人。
+
+- 纽芬兰与拉布拉多合计 220,984 人。北拉布拉多传教站的 1,377 人缺年龄性别，两项可分配的观察分母为 219,607。1,377 人按历史根 218,307 人同比例留出 1,360 人不分类。婚姻原表把无详报的 1,377 人列在拉布拉多未婚 2,950 人内，按表注扣回未知。既有当地人口序列按回溯的 6 月 1 日惯例插值，汇编表间比较保留 12 月。具体年龄性别、婚姻与宗教见第 195–196 页表 4、5、8。职业有渔业兼营耕地的重叠，读写未明统计起始年龄，保留为[分项资料](../data/staging/historical_1900/population/british_census_measures.tsv)。
+- [地方统计](../data/staging/historical_1900/population/british_census_local.tsv) 与[城镇人数](../data/staging/historical_1900/population/british_census_towns.tsv) 可能涵盖同一批居民。住户房屋不等于人口或家庭数，城镇名称对照只作定位，不将镇、岛、辖地或分册重新汇入经济根。

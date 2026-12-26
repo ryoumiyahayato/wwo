@@ -373,3 +373,157 @@ cshapes_gw_920	组织	部分有据	正在进行	总督、政府、军队、灯�
 cshapes_gw_920	人物	部分有据	正在进行	总督、政府、军队、灯塔与议员含毛利四席	organizations/new_zealand.json + characters/new_zealand.json + military/new_zealand.json + technology/new_zealand_coastal_lights.json + milestones/new_zealand_elections.json	地方政府、工业科研、舰历与点名册待补
 cshapes_gw_920	科技	部分有据	正在进行	总督、政府、军队、灯塔与议员含毛利四席	organizations/new_zealand.json + characters/new_zealand.json + military/new_zealand.json + technology/new_zealand_coastal_lights.json + milestones/new_zealand_elections.json	地方政府、工业科研、舰历与点名册待补
 cshapes_gw_920	军事	部分有据	正在进行	总督、政府、军队、灯塔与议员含毛利四席	organizations/new_zealand.json + characters/new_zealand.json + military/new_zealand.json + technology/new_zealand_coastal_lights.json + milestones/new_zealand_elections.json	地方政府、工业科研、舰历与点名册待补
+cshapes_gw_3	资源	部分有据	正在进行	具名矿开局生产状态及投产时间	data/world_map/historical/district_resources_1900.json#9636,4389,6648,6645 + docs/historical-1900-resources-economy.md	矿物储量及产能待查
+cshapes_gw_3	产业	部分有据	正在进行	具名矿开局生产状态及投产时间	data/world_map/historical/district_resources_1900.json#9636,4389,6648,6645 + docs/historical-1900-resources-economy.md	矿物储量及产能待查
+cshapes_gw_850	资源	部分有据	正在进行	具名矿开局生产状态及投产时间	data/world_map/historical/district_resources_1900.json#9636,4389,6648,6645 + docs/historical-1900-resources-economy.md	矿物储量及产能待查
+cshapes_gw_850	产业	部分有据	正在进行	具名矿开局生产状态及投产时间	data/world_map/historical/district_resources_1900.json#9636,4389,6648,6645 + docs/historical-1900-resources-economy.md	矿物储量及产能待查
+cshapes_gw_920	资源	部分有据	正在进行	具名矿开局生产状态及投产时间	data/world_map/historical/district_resources_1900.json#9636,4389,6648,6645 + docs/historical-1900-resources-economy.md	矿物储量及产能待查
+cshapes_gw_920	产业	部分有据	正在进行	具名矿开局生产状态及投产时间	data/world_map/historical/district_resources_1900.json#9636,4389,6648,6645 + docs/historical-1900-resources-economy.md	矿物储量及产能待查
+british_isles_1900	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:gibraltar	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_338	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:cyprus	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_750	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_780	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_781	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_827	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_821	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:johor	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_823	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+sultanate_of_brunei	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+gap:labuan	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_824	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+gap:hong_kong	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:weihaiwei	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_420	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_451	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_452	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:ashanti	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:gold_coast_north	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_4781	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_4784	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_4783	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_561	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_570	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_562	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+gap:zululand	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+orange_free_state	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+south_african_republic	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_572	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_571	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_5518	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_5519	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_552	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_553	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+sultanate_of_zanzibar	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+gap:pemba	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_501	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_500	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_521	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+gap:ascension	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:st_helena	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:tristan_da_cunha	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_590	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:seychelles	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:socotra	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+dominion_of_canada	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+colony_of_newfoundland	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:bermuda	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_31	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_51	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+gap:cayman	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+gap:turks_caicos	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:antigua	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:montserrat	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:st_kitts	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:virgin_islands	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:dominica	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:grenada	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:st_vincent	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+gap:st_lucia	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_53	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_52	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_80	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_110	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+gap:falklands	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_901	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:norfolk	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_904	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_905	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_903	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_902	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_906	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_920	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+gap:cook	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_950	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
+cshapes_gw_911	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_338	人口	部分有据	正在进行	住所房间与家庭人数、语言技能、出生死亡结婚登记	population/malta_tenements.tsv + population/malta_language.tsv + population/malta_registrations.tsv	语言技能可重叠，机构不在家庭表内
+cshapes_gw_338	人口	部分有据	正在进行	英国普查汇编分区原表，年龄性别、婚姻、宗教按本地边际分配	data/historical_population_1900/opening_structure_v46.json#cshapes_gw_338 + data/historical_population_1900/opening_social_v46.json#cshapes_gw_338 + population/british_census_social.tsv	开局与普查相隔期变化未测量
+cshapes_gw_338	人口	部分有据	正在进行	马耳他与戈佐分岛、五城市或城市组	population/british_census_local.tsv + population/british_census_towns.tsv	
+colony_of_newfoundland	人口	部分有据	正在进行	两分区、七镇、职业、出生地与读写	population/british_census_local.tsv + population/british_census_towns.tsv + population/british_census_measures.tsv	普查月与回溯基准日有别，北部传教站资料不全
+argentina_1900	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+austria_hungary	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+brazil_1900	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+british_isles_1900	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+chile_1900	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+country_fra	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+cshapes_gw_750	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+empire_of_japan	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+german_empire	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_belgium	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_denmark	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_greece	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_italy	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_netherlands	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_romania	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_serbia	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_spain	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+mexican_republic	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+ottoman_empire	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+principality_of_bulgaria	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+qing_empire	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+russian_empire	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+sweden_norway_union	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+swiss_confederation	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+venezuela_1900	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，平时陆军人数	military/army_establishments.json	具体驻地、当地军籍及逐舰服役待查
+austria_hungary	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，1897 年兵役调查	military/army_recruitment_1897.json	具体驻地、当地军籍及逐舰服役待查
+country_fra	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，1897 年兵役调查	military/army_recruitment_1897.json	具体驻地、当地军籍及逐舰服役待查
+german_empire	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，1897 年兵役调查	military/army_recruitment_1897.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_italy	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，1897 年兵役调查	military/army_recruitment_1897.json	具体驻地、当地军籍及逐舰服役待查
+russian_empire	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，1897 年兵役调查	military/army_recruitment_1897.json	具体驻地、当地军籍及逐舰服役待查
+argentina_1900	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+austria_hungary	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+brazil_1900	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+british_isles_1900	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+chile_1900	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+country_fra	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+empire_of_japan	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+german_empire	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_belgium	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_denmark	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_greece	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_italy	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_netherlands	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_portugal	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+kingdom_of_spain	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+mexican_republic	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+ottoman_empire	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+peru_1900	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+qing_empire	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+russian_empire	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+sweden_norway_union	军事	部分有据	正在进行	世界年鉴 1900 年版第 352–354 页，海军舰种	military/naval_returns.json	具体驻地、当地军籍及逐舰服役待查
+costa_rica_1900	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+cshapes_gw_824	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+dominion_of_canada	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+ecuador_1900	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+el_salvador_1900	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+haiti_1900	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+khedivate_of_egypt	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+kingdom_of_siam	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+moroccan_sultanate	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+paraguay_1900	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+persia_qajar	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+republic_of_colombia_1900	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+united_states_1900	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+uruguay_1900	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
+colony_of_newfoundland	人口	部分有据	正在进行	英国普查汇编分区原表，年龄性别、婚姻、宗教按本地边际分配	data/historical_population_1900/opening_structure_v46.json#colony_of_newfoundland + data/historical_population_1900/opening_social_v46.json#colony_of_newfoundland + population/british_census_social.tsv	开局与普查相隔期变化未测量

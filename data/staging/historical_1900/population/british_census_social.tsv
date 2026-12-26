@@ -1,0 +1,25 @@
+task_id	census_date	dimension	category	printed_components	observed_persons	opening_pre_rebase	source_id	locator
+cshapes_gw_338	1901-04-01	marital_status	未婚	113238	113238	111969	british_empire_census_1901	p.77 Table 7
+cshapes_gw_338	1901-04-01	marital_status	已婚	61982	61982	61288	british_empire_census_1901	p.77 Table 7
+cshapes_gw_338	1901-04-01	marital_status	丧偶	9522	9522	9415	british_empire_census_1901	p.77 Table 7
+cshapes_gw_338	1901-04-01	marital_status	unassigned		0	0	british_empire_census_1901	p.77 Table 7
+cshapes_gw_338	1901-04-01	religion	Roman Catholics	183115	183115	181063	british_empire_census_1901	p.83 Table 13
+cshapes_gw_338	1901-04-01	religion	Protestant	985	985	974	british_empire_census_1901	p.83 Table 13
+cshapes_gw_338	1901-04-01	religion	Church of England or Episcopalian	255	255	252	british_empire_census_1901	p.83 Table 13
+cshapes_gw_338	1901-04-01	religion	Presbyterians	54	54	53	british_empire_census_1901	p.83 Table 13
+cshapes_gw_338	1901-04-01	religion	Methodist	38	38	38	british_empire_census_1901	p.83 Table 13
+cshapes_gw_338	1901-04-01	religion	Jewish	58	58	57	british_empire_census_1901	p.83 Table 13
+cshapes_gw_338	1901-04-01	religion	Muslim	12	12	12	british_empire_census_1901	p.83 Table 13
+cshapes_gw_338	1901-04-01	religion	Hindus	29	29	29	british_empire_census_1901	p.83 Table 13
+cshapes_gw_338	1901-04-01	religion	Buddhist	10	10	10	british_empire_census_1901	p.83 Table 13
+cshapes_gw_338	1901-04-01	religion	No religion	3	3	3	british_empire_census_1901	p.83 Table 13
+cshapes_gw_338	1901-04-01	religion	unassigned		183	181	british_empire_census_1901	p.83 Table 13
+colony_of_newfoundland	1901-12	marital_status	未婚	133866+2950+-1377	135439	133798	british_empire_census_1901	p.196 Table 5
+colony_of_newfoundland	1901-12	marital_status	已婚	73073+870	73943	73047	british_empire_census_1901	p.196 Table 5
+colony_of_newfoundland	1901-12	marital_status	丧偶	10098+127	10225	10101	british_empire_census_1901	p.196 Table 5
+colony_of_newfoundland	1901-12	marital_status	unassigned		1377	1361	british_empire_census_1901	p.196 Table 5
+colony_of_newfoundland	1901-12	religion	Roman Catholics	75989	75989	75068	british_empire_census_1901	p.196 Table 8
+colony_of_newfoundland	1901-12	religion	Church of England or Episcopalian	73008	73008	72124	british_empire_census_1901	p.196 Table 8
+colony_of_newfoundland	1901-12	religion	Methodist	61388	61388	60644	british_empire_census_1901	p.196 Table 8
+colony_of_newfoundland	1901-12	religion	Presbyterians	1497	1497	1479	british_empire_census_1901	p.196 Table 8
+colony_of_newfoundland	1901-12	religion	unassigned		9102	8992	british_empire_census_1901	p.196 Table 8

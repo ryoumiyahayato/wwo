@@ -1,0 +1,81 @@
+source_row	task_ids	printed_scope	reported_date	census_status	source
+be1901_date_001	british_isles_1900	United Kingdom	1901-04-01	reported	Cd.2660 p.71
+be1901_date_002	gap:gibraltar	Gibraltar	1901-04-01	reported	Cd.2660 p.71
+be1901_date_003	cshapes_gw_338	Malta and Gozo	1901-04-01	reported	Cd.2660 p.71
+be1901_date_004	gap:cyprus	Cyprus	1901-04-01	reported	Cd.2660 p.71
+be1901_date_005	cshapes_gw_750	Indian Empire	1901-03-01	reported	Cd.2660 p.71
+be1901_date_006	cshapes_gw_780	Ceylon	1901-03-01	reported	Cd.2660 p.71
+be1901_date_007	cshapes_gw_781	Maldive Archipelago		no_census	Cd.2660 p.71
+be1901_date_008	cshapes_gw_827	Straits Settlements	1901-03-01	reported	Cd.2660 p.71
+be1901_date_009	cshapes_gw_821	Federated Malay States	1901-03-01	reported	Cd.2660 p.71
+be1901_date_010	gap:johor	Johore		no_census	Cd.2660 p.71
+be1901_date_011	cshapes_gw_823	State of North Borneo	1901	reported	Cd.2660 p.71
+be1901_date_012	sultanate_of_brunei	Brunei		no_census	Cd.2660 p.71
+be1901_date_013	gap:labuan	Labuan	1901	reported	Cd.2660 p.71
+be1901_date_014	cshapes_gw_824	Sarawak		no_census	Cd.2660 p.71
+be1901_date_015	gap:hong_kong	Hong Kong	1901-01-21	reported	Cd.2660 p.71
+be1901_date_016	gap:weihaiwei	Wei-Hai-Wei	1901-04-01	reported	Cd.2660 p.71
+be1901_date_017	cshapes_gw_420	Gambia (Colony and Protectorate)	1901-04-01	reported	Cd.2660 p.71
+be1901_date_018	cshapes_gw_451	Sierra Leone – Colony	1901	reported	Cd.2660 p.71
+be1901_date_019	cshapes_gw_451	Sierra Leone – Protectorate		no_census	Cd.2660 p.71
+be1901_date_020	cshapes_gw_452,gap:ashanti,gap:gold_coast_north	Gold Coast (including Ashanti and Northern Territory)	1901-04-01	reported	Cd.2660 p.71
+be1901_date_021	cshapes_gw_4781	Lagos – Island and Harbour and Ebute Metta	1901-04-01	reported	Cd.2660 p.71
+be1901_date_022	cshapes_gw_4781	Lagos – Other parts of the Colony		no_census	Cd.2660 p.71
+be1901_date_023	cshapes_gw_4781	Lagos – Protectorate		no_census	Cd.2660 p.71
+be1901_date_024	cshapes_gw_4784	Northern Nigeria		no_census	Cd.2660 p.71
+be1901_date_025	cshapes_gw_4783	Southern Nigeria		no_census	Cd.2660 p.71
+be1901_date_026	cshapes_gw_561	Cape of Good Hope	1904-04-18	reported	Cd.2660 p.71
+be1901_date_027	cshapes_gw_570	Basutoland	1904-04-18	reported	Cd.2660 p.71
+be1901_date_028	cshapes_gw_562,gap:zululand	Natal and Zululand	1904-04-18	reported	Cd.2660 p.71
+be1901_date_029	orange_free_state	Orange River Colony	1904-04-18	reported	Cd.2660 p.71
+be1901_date_030	south_african_republic,cshapes_gw_572	Transvaal and Swaziland	1904-04-18	reported	Cd.2660 p.71
+be1901_date_031	cshapes_gw_571	Bechuanaland Protectorate	1904-04-18	reported	Cd.2660 p.71
+be1901_date_032	cshapes_gw_5518,cshapes_gw_5519	Northern Rhodesia		no_census	Cd.2660 p.71
+be1901_date_033	cshapes_gw_552	Southern Rhodesia	1904-04-18	reported	Cd.2660 p.71
+be1901_date_034	cshapes_gw_553	British Central Africa		no_census	Cd.2660 p.71
+be1901_date_035	sultanate_of_zanzibar,gap:pemba	Zanzibar Island and Pemba Island		no_census	Cd.2660 p.71
+be1901_date_036	cshapes_gw_501	East Africa Protectorate		no_census	Cd.2660 p.71
+be1901_date_037	cshapes_gw_500	Uganda Protectorate		no_census	Cd.2660 p.71
+be1901_date_038	cshapes_gw_521	Somaliland Protectorate		no_census	Cd.2660 p.71
+be1901_date_039	gap:ascension	Ascension Island	1901-04-01	reported	Cd.2660 p.71
+be1901_date_040	gap:st_helena	St. Helena	1901-04-08	reported	Cd.2660 p.71
+be1901_date_041	gap:tristan_da_cunha	Tristan da Cunha	1901-11	reported	Cd.2660 p.71
+be1901_date_042	cshapes_gw_590	Mauritius and Dependencies	1901-04-01	reported	Cd.2660 p.71
+be1901_date_043	gap:seychelles	Seychelles Islands	1901-05-31	reported	Cd.2660 p.71
+be1901_date_044	gap:socotra	Socotra		no_census	Cd.2660 p.71
+be1901_date_045	dominion_of_canada	Dominion of Canada	1901-04-01	reported	Cd.2660 p.71
+be1901_date_046	colony_of_newfoundland	Newfoundland and Labrador	1901-12	reported	Cd.2660 p.71
+be1901_date_047	gap:bermuda	Bermudas or Somers Islands	1901	reported	Cd.2660 p.71
+be1901_date_048	cshapes_gw_31	Bahama Islands	1901-04-15	reported	Cd.2660 p.71
+be1901_date_049	cshapes_gw_51	Jamaica		no_census	Cd.2660 p.71
+be1901_date_050	gap:cayman	Cayman Islands		no_census	Cd.2660 p.71
+be1901_date_051	gap:turks_caicos	Turks and Caicos Islands	1901-04-01	reported	Cd.2660 p.71
+be1901_date_052	gap:antigua	Antigua	1901-04-01	reported	Cd.2660 p.71
+be1901_date_053	gap:antigua	Barbuda	1901-04-01	reported	Cd.2660 p.71
+be1901_date_054	gap:antigua	Redonda	1901-04-01	reported	Cd.2660 p.71
+be1901_date_055	gap:montserrat	Montserrat	1901-04-01	reported	Cd.2660 p.71
+be1901_date_056	gap:st_kitts	St. Christopher or St. Kitts	1901-04-01	reported	Cd.2660 p.71
+be1901_date_057	gap:st_kitts	Anguilla	1901-04-01	reported	Cd.2660 p.71
+be1901_date_058	gap:st_kitts	Nevis	1901-04-01	reported	Cd.2660 p.71
+be1901_date_059	gap:virgin_islands	Virgin Islands and Tortola	1901-04-01	reported	Cd.2660 p.71
+be1901_date_060	gap:dominica	Dominica	1901-04-01	reported	Cd.2660 p.71
+be1901_date_061	gap:grenada	Grenada and its Dependencies	1901-04-08	reported	Cd.2660 p.71
+be1901_date_062	gap:st_vincent	St. Vincent		no_census	Cd.2660 p.71
+be1901_date_063	gap:st_lucia	St. Lucia	1901-04-08	reported	Cd.2660 p.71
+be1901_date_064	cshapes_gw_53	Barbados		no_census	Cd.2660 p.71
+be1901_date_065	cshapes_gw_52	Trinidad and Tobago	1901-04-22	reported	Cd.2660 p.71
+be1901_date_066	cshapes_gw_80	British Honduras	1901-04-01	reported	Cd.2660 p.71
+be1901_date_067	cshapes_gw_110	British Guiana		no_census	Cd.2660 p.71
+be1901_date_068	gap:falklands	Falkland Islands	1901-04-01	reported	Cd.2660 p.71
+be1901_date_069	cshapes_gw_901	New South Wales	1901-04-01	reported	Cd.2660 p.71
+be1901_date_070	gap:norfolk	Norfolk Island	1901	returns_not_received	Cd.2660 p.71
+be1901_date_071	cshapes_gw_904	Victoria	1901-04-01	reported	Cd.2660 p.71
+be1901_date_072	cshapes_gw_905	Queensland	1901-04-01	reported	Cd.2660 p.71
+be1901_date_073	cshapes_gw_903	South Australia	1901-04-01	reported	Cd.2660 p.71
+be1901_date_074	cshapes_gw_902	Western Australia	1901-04-01	reported	Cd.2660 p.71
+be1901_date_075	cshapes_gw_906	Tasmania	1901-04-01	reported	Cd.2660 p.71
+be1901_date_076	cshapes_gw_920	New Zealand	1901-04-01	reported	Cd.2660 p.71
+be1901_date_077	gap:cook	Cook Islands and other Dependencies		no_census	Cd.2660 p.71
+be1901_date_078	cshapes_gw_950	Fiji Islands and Rotuma	1901-04-01	reported	Cd.2660 p.71
+be1901_date_079	cshapes_gw_911	British New Guinea		no_census	Cd.2660 p.71
+be1901_date_080		Pacific and other Islands		no_census	Cd.2660 p.71

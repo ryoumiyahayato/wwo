@@ -1,0 +1,9 @@
+task_id	date	language	skill	persons	males	females	base_persons	base_males	base_females	scope	source
+cshapes_gw_338	1901-04-01	English	speak	18922	12984	5938	158767	78838	79929	born in Maltese Islands or of Maltese parentage, age 5+	Cd.2660 p.83 Table 14
+cshapes_gw_338	1901-04-01	English	read	20336	12564	7772	158767	78838	79929	born in Maltese Islands or of Maltese parentage, age 5+	Cd.2660 p.83 Table 14
+cshapes_gw_338	1901-04-01	English	write	17053	10764	6289	158767	78838	79929	born in Maltese Islands or of Maltese parentage, age 5+	Cd.2660 p.83 Table 14
+cshapes_gw_338	1901-04-01	Italian	speak	21027	12279	8748	158767	78838	79929	born in Maltese Islands or of Maltese parentage, age 5+	Cd.2660 p.83 Table 14
+cshapes_gw_338	1901-04-01	Italian	read	27805	15300	12505	158767	78838	79929	born in Maltese Islands or of Maltese parentage, age 5+	Cd.2660 p.83 Table 14
+cshapes_gw_338	1901-04-01	Italian	write	23724	13463	10261	158767	78838	79929	born in Maltese Islands or of Maltese parentage, age 5+	Cd.2660 p.83 Table 14
+cshapes_gw_338	1901-04-01	Maltese	read	37474	19144	18330	158767	78838	79929	born in Maltese Islands or of Maltese parentage, age 5+	Cd.2660 p.83 Table 14
+cshapes_gw_338	1901-04-01	Maltese	write	26706	14689	12017	158767	78838	79929	born in Maltese Islands or of Maltese parentage, age 5+	Cd.2660 p.83 Table 14
