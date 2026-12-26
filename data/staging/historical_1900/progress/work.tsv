@@ -388,7 +388,7 @@ cshapes_gw_780	人口	直接调查	正在进行	英国普查汇编所列统计�
 cshapes_gw_781	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
 cshapes_gw_827	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
 cshapes_gw_821	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
-gap:johor	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
+cshapes_gw_822	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
 cshapes_gw_823	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
 sultanate_of_brunei	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	原表未普查、缺回报与战后统计范围须单列
 gap:labuan	人口	直接调查	正在进行	英国普查汇编所列统计期及分区覆盖	population/british_census_dates.tsv	
@@ -620,3 +620,88 @@ dominion_of_canada	交通	部分有据	正在进行	育空预期客货船及实�
 cshapes_gw_52	人口	部分有据	正在进行	英国普查汇编分区原表，年龄性别、宗教、婚姻、职业按本地边际分配	data/historical_population_1900/opening_structure_v46.json#cshapes_gw_52 + data/historical_population_1900/opening_social_v46.json#cshapes_gw_52 + population/british_census_social.tsv	开局与普查相隔期变化未测量
 cshapes_gw_80	人口	部分有据	正在进行	英国普查汇编分区原表，年龄性别、读写、婚姻、职业按本地边际分配	data/historical_population_1900/opening_structure_v46.json#cshapes_gw_80 + data/historical_population_1900/opening_social_v46.json#cshapes_gw_80 + population/british_census_social.tsv	开局与普查相隔期变化未测量
 cshapes_gw_31	人口	部分有据	正在进行	英国普查汇编分区原表，职业、婚姻按本地边际分配	data/historical_population_1900/opening_social_v46.json#cshapes_gw_31 + population/british_census_social.tsv	开局与普查相隔期变化未测量
+country_fra	组织	部分有据	正在进行	国际局和科研机构所在地、考察站	organizations/international_bureaux.json	国际组织驻地与管辖权有别
+gap:svalbard	组织	部分有据	正在进行	国际局和科研机构所在地、考察站	organizations/international_bureaux.json	国际组织驻地与管辖权有别
+german_empire	组织	部分有据	正在进行	国际局和科研机构所在地、考察站	organizations/international_bureaux.json	国际组织驻地与管辖权有别
+kingdom_of_belgium	组织	部分有据	正在进行	国际局和科研机构所在地、考察站	organizations/international_bureaux.json	国际组织驻地与管辖权有别
+sweden_norway_union	组织	部分有据	正在进行	国际局和科研机构所在地、考察站	organizations/international_bureaux.json	国际组织驻地与管辖权有别
+swiss_confederation	组织	部分有据	正在进行	国际局和科研机构所在地、考察站	organizations/international_bureaux.json	国际组织驻地与管辖权有别
+united_states_1900	组织	部分有据	正在进行	国际局和科研机构所在地、考察站	organizations/international_bureaux.json	国际组织驻地与管辖权有别
+swiss_confederation	人物	部分有据	正在进行	国际局、计量和考察队人物	characters/international_bureaux.json	活动地点或考察队不表示国籍
+german_empire	人物	部分有据	正在进行	国际局、计量和考察队人物	characters/international_bureaux.json	活动地点或考察队不表示国籍
+country_fra	人物	部分有据	正在进行	国际局、计量和考察队人物	characters/international_bureaux.json	活动地点或考察队不表示国籍
+united_states_1900	人物	部分有据	正在进行	国际局、计量和考察队人物	characters/international_bureaux.json	活动地点或考察队不表示国籍
+sweden_norway_union	人物	部分有据	正在进行	国际局、计量和考察队人物	characters/international_bureaux.json	活动地点或考察队不表示国籍
+gap:svalbard	人物	部分有据	正在进行	国际局、计量和考察队人物	characters/international_bureaux.json	活动地点或考察队不表示国籍
+argentina_1900	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+beylicate_of_tunis	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+brazil_1900	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_433	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_561	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_562	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_615	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_750	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_780	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_840	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_850	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_901	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_902	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_903	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_904	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_905	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_906	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_920	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+cshapes_gw_930	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+empire_of_japan	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+gap:canary	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+gap:cochinchina	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+khedivate_of_egypt	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+kingdom_of_siam	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+ottoman_empire	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+persia_qajar	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+qing_empire	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+russian_empire	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+united_states_1900	科技	部分有据	正在进行	电报便利与接入地区	technology/international_telegraph.json	不由接入或计量便利推断制造和掌握技术
+country_fra	科技	部分有据	正在进行	计量研究与局部应用	technology/metrology.json	不由接入或计量便利推断制造和掌握技术
+gap:svalbard	科技	部分有据	正在进行	计量研究与局部应用	technology/metrology.json	不由接入或计量便利推断制造和掌握技术
+german_empire	科技	部分有据	正在进行	计量研究与局部应用	technology/metrology.json	不由接入或计量便利推断制造和掌握技术
+swiss_confederation	科技	部分有据	正在进行	计量研究与局部应用	technology/metrology.json	不由接入或计量便利推断制造和掌握技术
+united_states_1900	科技	部分有据	正在进行	计量研究与局部应用	technology/metrology.json	不由接入或计量便利推断制造和掌握技术
+austria_hungary	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+beylicate_of_tunis	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+brazil_1900	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+british_isles_1900	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+country_fra	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+dominican_republic_1900	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+empire_of_japan	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+gap:monaco	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+german_empire	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+grand_duchy_of_luxembourg	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+haiti_1900	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+kingdom_of_belgium	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+kingdom_of_denmark	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+kingdom_of_italy	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+kingdom_of_netherlands	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+kingdom_of_portugal	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+kingdom_of_serbia	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+kingdom_of_spain	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+russian_empire	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+sweden_norway_union	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+swiss_confederation	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+united_states_1900	组织	直接调查	正在进行	国际协定所列成员或签署者	milestones/international_agreements.json	须分签署、批准、生效及实际执行
+cshapes_gw_821	政治	部分有据	正在进行	四邦的联合保护和驻扎官体系	geography/opening_names_and_relations.tsv	
+cshapes_gw_822	政治	部分有据	正在进行	柔佛单独内治及对外代理	geography/opening_names_and_relations.tsv + geography/jurisdiction_candidates.tsv	1885 年协定的贸易防务条文待核
+cshapes_gw_827	政治	部分有据	正在进行	直辖管辖与政府驻地	geography/opening_names_and_relations.tsv	
+gap:perak	政治	部分有据	正在进行	1895 年订约四邦与 1896 年驻扎官关系	geography/opening_names_and_relations.tsv#cshapes_gw_821	
+gap:selangor	政治	部分有据	正在进行	1895 年订约四邦与 1896 年驻扎官关系	geography/opening_names_and_relations.tsv#cshapes_gw_821	
+gap:negeri_sembilan	政治	部分有据	正在进行	1895 年订约四邦与 1896 年驻扎官关系	geography/opening_names_and_relations.tsv#cshapes_gw_821	
+gap:pahang	政治	部分有据	正在进行	1895 年订约四邦与 1896 年驻扎官关系	geography/opening_names_and_relations.tsv#cshapes_gw_821	
+gap:singapore	政治	部分有据	正在进行	海峡殖民地所辖及驻地	geography/opening_names_and_relations.tsv#cshapes_gw_827	
+gap:penang	政治	部分有据	正在进行	海峡殖民地所辖及驻地	geography/opening_names_and_relations.tsv#cshapes_gw_827	
+gap:dindings	政治	部分有据	正在进行	海峡殖民地所辖及驻地	geography/opening_names_and_relations.tsv#cshapes_gw_827	
+gap:malacca	政治	部分有据	正在进行	海峡殖民地所辖及驻地	geography/opening_names_and_relations.tsv#cshapes_gw_827	
+kingdom_of_siam	政治	部分有据	正在进行	1909 英暹条约权利转让与北方四邦	geography/jurisdiction_candidates.tsv#parent_scope	各邦实际行政及岛屿界线待核
+gap:kedah	政治	部分有据	正在进行	1909 英暹条约权利转让与北方四邦	geography/jurisdiction_candidates.tsv#parent_scope	各邦实际行政及岛屿界线待核
+gap:perlis	政治	部分有据	正在进行	1909 英暹条约权利转让与北方四邦	geography/jurisdiction_candidates.tsv#parent_scope	各邦实际行政及岛屿界线待核
+gap:kelantan	政治	部分有据	正在进行	1909 英暹条约权利转让与北方四邦	geography/jurisdiction_candidates.tsv#parent_scope	各邦实际行政及岛屿界线待核
+gap:terengganu	政治	部分有据	正在进行	1909 英暹条约权利转让与北方四邦	geography/jurisdiction_candidates.tsv#parent_scope	各邦实际行政及岛屿界线待核
