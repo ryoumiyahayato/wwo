@@ -36,3 +36,9 @@
 `milestones/international_agreements.json` 记录邮政、电报、计量、知识产权、禁止奴隶贸易、关税出版和铁路货运的 18 项公约和机构沿革。凡非初签方名单，均按编纂时的列名范围读。`technology/international_telegraph.json` 收 25 处享有条约便利的地区与 4 处另列的接网地区。两类都不能据以确认技术所有权或元旦服务范围。
 
 `technology/metrology.json` 有 12 项研究、制造、标准和应用记录。[迈克耳孙原文及附录](https://archive.org/details/dterminationex00mich)记录从沃尔瑟姆制造到克拉克大学试用、塞夫尔安装和比对的分工。[纪尧姆回忆](https://www.nobelprize.org/uploads/2018/06/guillaume-lecture.pdf)第 464 至 465 页引 1899 年 9 月 13 日的信，记录法国试制的因瓦丝用于斯瓦尔巴考察的基线测量。考察站没有据此取得主权或行政身份。
+
+**英国海军名册**　英国海军部 1900 年 1 月版[扉页](https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n7/mode/1up)明记校订至 1899 年 12 月 18 日。[第 812 页](https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n856/mode/1up)还有生效日期延至 1900 年 1 月中的人事命令。未提前采用接任者。与正式表的五支英国舰队没有一一对应关系。
+
+- `royal_navy_commands.json` 记 15 个指挥范围或单位，`characters/royal_navy.json` 记 32 位新增候选人物。香港、牙买加与马耳他的将官同时见于舰表和岸勤名单。表中将旗、舰长与挂籍是不同关系。
+- `royal_navy_vessels.json` 按[第 216 至 219 页](https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n247/mode/1up)列 188 个独立舰名，Hussar、Nymphe 的返航命令与原编组分列。此数包括训练、接收、测量等用途，远未涵盖全海军。单舰资料另参第 220 页起按字母排序的名录，其编号仅用于找人。各舰职能、编役、制造和元旦所在位置须分别追索。
+- `royal_navy_establishments.json` 收[第 433 至 439 页](https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n467/mode/1up)的 20 个船厂表条目、14 个给养条目和 25 个医疗条目，含皇家印度海军孟买、加尔各答两厂。不同职能可同址。加拿大哈利法克斯只联当地港口，城市表中同英文名的点在英格兰。

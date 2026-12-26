@@ -1,0 +1,1594 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "p216": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n247/mode/1up",
+    "p217": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n248/mode/1up",
+    "p218": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n249/mode/1up",
+    "p219": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n250/mode/1up",
+    "p812": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n856/mode/1up",
+    "title": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n7/mode/1up",
+    "notice": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n8/mode/1up",
+    "p303": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n334/mode/1up",
+    "p220": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n251/mode/1up"
+  },
+  "reference_scope_zh": "英国海军部 The Navy List 1900年1月版。正文任命截止1899年12月18日。第812页补列至12月21日的人事通报，部分所列到职日迟于元旦。名册记载不同于舰艇航海日志，未据此推定元旦当天实到或驻泊。第216至219页旗舰、海外与特勤舰名合并，含接收、测量等非作战舰船。舰名按名册，合字在身份中展开。同一舰可具行政编组、临时划拨和回国命令，不按栏次重复计入。flag_officer_person_id 为将旗对应军官，不代作舰长。commissioned 是表载本次入役或重新编役，并非初次竣工。吨位按该表原载重量，不推算战斗能力。",
+  "register_task_id": "british_isles_1900",
+  "corrected_to": "1899-12-18",
+  "vessels": [
+    {
+      "vessel_id": "vessel:rn1900_andromeda",
+      "name_original": "Andromeda",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_ardent",
+      "name_original": "Ardent",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_astraea",
+      "name_original": "Astræa",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_banshee",
+      "name_original": "Banshee",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_barham",
+      "name_original": "Barham",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_bellona",
+      "name_original": "Bellona",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med",
+      "attachment": "temporary"
+    },
+    {
+      "vessel_id": "vessel:rn1900_boxer",
+      "name_original": "Boxer",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_caesar",
+      "name_original": "Cæsar",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_canopus",
+      "name_original": "Canopus",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_cockatrice",
+      "name_original": "Cockatrice",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_cruiser",
+      "name_original": "Cruiser",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_devastation",
+      "name_original": "Devastation",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_dido",
+      "name_original": "Dido",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_dragon",
+      "name_original": "Dragon",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_dryad",
+      "name_original": "Dryad",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_earnest",
+      "name_original": "Earnest",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_empress_of_india",
+      "name_original": "Empress of India",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med",
+      "temporary_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_fearless",
+      "name_original": "Fearless",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_foam",
+      "name_original": "Foam",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_griffon",
+      "name_original": "Griffon",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_halcyon",
+      "name_original": "Halcyon",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_harrier",
+      "name_original": "Harrier",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med",
+      "notes_zh": "原表注将由 Speedy 接替，未列交接日期，未另记接替舰到站。"
+    },
+    {
+      "vessel_id": "vessel:rn1900_hazard",
+      "name_original": "Hazard",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_hebe",
+      "name_original": "Hebe",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_hibernia",
+      "name_original": "Hibernia",
+      "source_ids": [
+        "p218",
+        "p217"
+      ],
+      "listed_command_id": "command:rn_med",
+      "flag_officer_person_id": "person:historical_rodney_lloyd"
+    },
+    {
+      "vessel_id": "vessel:rn1900_hood",
+      "name_original": "Hood",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_hussar",
+      "name_original": "Hussar",
+      "source_ids": [
+        "p218",
+        "p219"
+      ],
+      "listed_command_id": "command:rn_med",
+      "listed_service": "ordered_home"
+    },
+    {
+      "vessel_id": "vessel:rn1900_illustrious",
+      "name_original": "Illustrious",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_imogene",
+      "name_original": "Imogene",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_isis",
+      "name_original": "Isis",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_melita",
+      "name_original": "Melita",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_nymphe",
+      "name_original": "Nymphe",
+      "source_ids": [
+        "p218",
+        "p219"
+      ],
+      "listed_command_id": "command:rn_med",
+      "listed_service": "ordered_home"
+    },
+    {
+      "vessel_id": "vessel:rn1900_polyphemus",
+      "name_original": "Polyphemus",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_ramillies",
+      "name_original": "Ramillies",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_renown",
+      "name_original": "Renown",
+      "source_ids": [
+        "p218",
+        "p216"
+      ],
+      "listed_command_id": "command:rn_med",
+      "flag_officer_person_id": "person:historical_john_fisher"
+    },
+    {
+      "vessel_id": "vessel:rn1900_revenge",
+      "name_original": "Revenge",
+      "source_ids": [
+        "p218",
+        "p216"
+      ],
+      "listed_command_id": "command:rn_med",
+      "flag_officer_person_id": "person:historical_gerard_noel"
+    },
+    {
+      "vessel_id": "vessel:rn1900_royal_oak",
+      "name_original": "Royal Oak",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_royal_sovereign",
+      "name_original": "Royal Sovereign",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_rupert",
+      "name_original": "Rupert",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_salamander",
+      "name_original": "Salamander",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_scout",
+      "name_original": "Scout",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_surprise",
+      "name_original": "Surprise",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_theseus",
+      "name_original": "Theseus",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_thetis",
+      "name_original": "Thetis",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med",
+      "temporary_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_tyne",
+      "name_original": "Tyne",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_venus",
+      "name_original": "Venus",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_med"
+    },
+    {
+      "vessel_id": "vessel:rn1900_arrogant",
+      "name_original": "Arrogant",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_channel"
+    },
+    {
+      "vessel_id": "vessel:rn1900_diadem",
+      "name_original": "Diadem",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_channel"
+    },
+    {
+      "vessel_id": "vessel:rn1900_furious",
+      "name_original": "Furious",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_channel"
+    },
+    {
+      "vessel_id": "vessel:rn1900_hannibal",
+      "name_original": "Hannibal",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_channel"
+    },
+    {
+      "vessel_id": "vessel:rn1900_jupiter",
+      "name_original": "Jupiter",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_channel"
+    },
+    {
+      "vessel_id": "vessel:rn1900_magnificent",
+      "name_original": "Magnificent",
+      "source_ids": [
+        "p218",
+        "p216"
+      ],
+      "listed_command_id": "command:rn_channel",
+      "flag_officer_person_id": "person:historical_arthur_fanshawe"
+    },
+    {
+      "vessel_id": "vessel:rn1900_majestic",
+      "name_original": "Majestic",
+      "source_ids": [
+        "p218",
+        "p216"
+      ],
+      "listed_command_id": "command:rn_channel",
+      "flag_officer_person_id": "person:historical_harry_rawson"
+    },
+    {
+      "vessel_id": "vessel:rn1900_mars",
+      "name_original": "Mars",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_channel"
+    },
+    {
+      "vessel_id": "vessel:rn1900_niobe",
+      "name_original": "Niobe",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_channel",
+      "temporary_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_pactolus",
+      "name_original": "Pactolus",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_channel"
+    },
+    {
+      "vessel_id": "vessel:rn1900_prince_george",
+      "name_original": "Prince George",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_channel"
+    },
+    {
+      "vessel_id": "vessel:rn1900_pelorus",
+      "name_original": "Pelorus",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_channel",
+      "temporary_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_repulse",
+      "name_original": "Repulse",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_channel"
+    },
+    {
+      "vessel_id": "vessel:rn1900_resolution",
+      "name_original": "Resolution",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_channel"
+    },
+    {
+      "vessel_id": "vessel:rn1900_alert",
+      "name_original": "Alert",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_nawi"
+    },
+    {
+      "vessel_id": "vessel:rn1900_buzzard",
+      "name_original": "Buzzard",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_nawi"
+    },
+    {
+      "vessel_id": "vessel:rn1900_comus",
+      "name_original": "Comus",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_nawi"
+    },
+    {
+      "vessel_id": "vessel:rn1900_crescent",
+      "name_original": "Crescent",
+      "source_ids": [
+        "p218",
+        "p216"
+      ],
+      "listed_command_id": "command:rn_nawi",
+      "flag_officer_person_id": "person:historical_frederick_bedford"
+    },
+    {
+      "vessel_id": "vessel:rn1900_hermes",
+      "name_original": "Hermes",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_nawi"
+    },
+    {
+      "vessel_id": "vessel:rn1900_hotspur",
+      "name_original": "Hotspur",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_nawi"
+    },
+    {
+      "vessel_id": "vessel:rn1900_indefatigable",
+      "name_original": "Indefatigable",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_nawi"
+    },
+    {
+      "vessel_id": "vessel:rn1900_pearl",
+      "name_original": "Pearl",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_nawi"
+    },
+    {
+      "vessel_id": "vessel:rn1900_proserpine",
+      "name_original": "Proserpine",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_nawi"
+    },
+    {
+      "vessel_id": "vessel:rn1900_psyche",
+      "name_original": "Psyche",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_nawi"
+    },
+    {
+      "vessel_id": "vessel:rn1900_quail",
+      "name_original": "Quail",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_nawi"
+    },
+    {
+      "vessel_id": "vessel:rn1900_rocket",
+      "name_original": "Rocket",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_nawi"
+    },
+    {
+      "vessel_id": "vessel:rn1900_terror",
+      "name_original": "Terror",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_nawi"
+    },
+    {
+      "vessel_id": "vessel:rn1900_tribune",
+      "name_original": "Tribune",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_nawi"
+    },
+    {
+      "vessel_id": "vessel:rn1900_urgent",
+      "name_original": "Urgent",
+      "source_ids": [
+        "p218",
+        "p216"
+      ],
+      "listed_command_id": "command:rn_nawi",
+      "flag_officer_person_id": "person:historical_william_henderson"
+    },
+    {
+      "vessel_id": "vessel:rn1900_flora",
+      "name_original": "Flora",
+      "source_ids": [
+        "p218",
+        "p217"
+      ],
+      "listed_command_id": "command:rn_se_america",
+      "flag_officer_person_id": "person:historical_robert_groome"
+    },
+    {
+      "vessel_id": "vessel:rn1900_pegasus",
+      "name_original": "Pegasus",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_se_america"
+    },
+    {
+      "vessel_id": "vessel:rn1900_swallow",
+      "name_original": "Swallow",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_se_america"
+    },
+    {
+      "vessel_id": "vessel:rn1900_arethusa",
+      "name_original": "Arethusa",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_pacific"
+    },
+    {
+      "vessel_id": "vessel:rn1900_icarus",
+      "name_original": "Icarus",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_pacific"
+    },
+    {
+      "vessel_id": "vessel:rn1900_leander",
+      "name_original": "Leander",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_pacific"
+    },
+    {
+      "vessel_id": "vessel:rn1900_liffey",
+      "name_original": "Liffey",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_pacific"
+    },
+    {
+      "vessel_id": "vessel:rn1900_phaeton",
+      "name_original": "Phaeton",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_pacific"
+    },
+    {
+      "vessel_id": "vessel:rn1900_pheasant",
+      "name_original": "Pheasant",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_pacific"
+    },
+    {
+      "vessel_id": "vessel:rn1900_virago",
+      "name_original": "Virago",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_pacific"
+    },
+    {
+      "vessel_id": "vessel:rn1900_warspite",
+      "name_original": "Warspite",
+      "source_ids": [
+        "p218",
+        "p216"
+      ],
+      "listed_command_id": "command:rn_pacific",
+      "flag_officer_person_id": "person:historical_lewis_beaumont"
+    },
+    {
+      "vessel_id": "vessel:rn1900_barracouta",
+      "name_original": "Barracouta",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_barrosa",
+      "name_original": "Barrosa",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_doris",
+      "name_original": "Doris",
+      "source_ids": [
+        "p218",
+        "p217"
+      ],
+      "listed_command_id": "command:rn_cape",
+      "flag_officer_person_id": "person:historical_robert_harris_rn"
+    },
+    {
+      "vessel_id": "vessel:rn1900_dwarf",
+      "name_original": "Dwarf",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_forte",
+      "name_original": "Forte",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_herald",
+      "name_original": "Herald",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_magicienne",
+      "name_original": "Magicienne",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_magpie",
+      "name_original": "Magpie",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_monarch",
+      "name_original": "Monarch",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_mosquito",
+      "name_original": "Mosquito",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_partridge",
+      "name_original": "Partridge",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_philomel",
+      "name_original": "Philomel",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_tartar",
+      "name_original": "Tartar",
+      "source_ids": [
+        "p218",
+        "p303",
+        "p220"
+      ],
+      "listed_command_id": "command:rn_cape",
+      "type_original": "Twin Screw Cruiser, 3rd Class",
+      "weight_tons_as_printed": 1770,
+      "commissioned_at": "Chatham",
+      "commissioned": "1898-05-19",
+      "commissioning_task_id": "british_isles_1900"
+    },
+    {
+      "vessel_id": "vessel:rn1900_widgeon",
+      "name_original": "Widgeon",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_assaye",
+      "name_original": "Assaye",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_east_indies"
+    },
+    {
+      "vessel_id": "vessel:rn1900_eclipse",
+      "name_original": "Eclipse",
+      "source_ids": [
+        "p218",
+        "p217"
+      ],
+      "listed_command_id": "command:rn_east_indies",
+      "flag_officer_person_id": "person:historical_day_bosanquet"
+    },
+    {
+      "vessel_id": "vessel:rn1900_lapwing",
+      "name_original": "Lapwing",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_east_indies"
+    },
+    {
+      "vessel_id": "vessel:rn1900_magdala",
+      "name_original": "Magdala",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_east_indies"
+    },
+    {
+      "vessel_id": "vessel:rn1900_marathon",
+      "name_original": "Marathon",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_east_indies"
+    },
+    {
+      "vessel_id": "vessel:rn1900_melpomene",
+      "name_original": "Melpomene",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_east_indies"
+    },
+    {
+      "vessel_id": "vessel:rn1900_pigeon",
+      "name_original": "Pigeon",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_east_indies"
+    },
+    {
+      "vessel_id": "vessel:rn1900_pomone",
+      "name_original": "Pomone",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_east_indies"
+    },
+    {
+      "vessel_id": "vessel:rn1900_racoon",
+      "name_original": "Racoon",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_east_indies"
+    },
+    {
+      "vessel_id": "vessel:rn1900_sphinx",
+      "name_original": "Sphinx",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_east_indies"
+    },
+    {
+      "vessel_id": "vessel:rn1900_alacrity",
+      "name_original": "Alacrity",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_algerine",
+      "name_original": "Algerine",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_aurora",
+      "name_original": "Aurora",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_barfleur",
+      "name_original": "Barfleur",
+      "source_ids": [
+        "p218",
+        "p217"
+      ],
+      "listed_command_id": "command:rn_china",
+      "flag_officer_person_id": "person:historical_james_bruce_rn"
+    },
+    {
+      "vessel_id": "vessel:rn1900_bonaventure",
+      "name_original": "Bonaventure",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_brisk",
+      "name_original": "Brisk",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_centurion",
+      "name_original": "Centurion",
+      "source_ids": [
+        "p218",
+        "p217"
+      ],
+      "listed_command_id": "command:rn_china",
+      "flag_officer_person_id": "person:historical_edward_seymour"
+    },
+    {
+      "vessel_id": "vessel:rn1900_daphne",
+      "name_original": "Daphne",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_endymion",
+      "name_original": "Endymion",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_esk",
+      "name_original": "Esk",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_fame",
+      "name_original": "Fame",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_hermione",
+      "name_original": "Hermione",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_humber",
+      "name_original": "Humber",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_iphigenia",
+      "name_original": "Iphigenia",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_linnet",
+      "name_original": "Linnet",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_orlando",
+      "name_original": "Orlando",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_peacock",
+      "name_original": "Peacock",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_phoenix",
+      "name_original": "Phoenix",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_pigmy",
+      "name_original": "Pigmy",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_plover",
+      "name_original": "Plover",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_rattler",
+      "name_original": "Rattler",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_redpole",
+      "name_original": "Redpole",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_sandpiper",
+      "name_original": "Sandpiper",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_snipe",
+      "name_original": "Snipe",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_tamar",
+      "name_original": "Tamar",
+      "source_ids": [
+        "p218",
+        "p217",
+        "p303",
+        "p220"
+      ],
+      "listed_command_id": "command:rn_china",
+      "flag_officer_person_id": "person:historical_francis_powell",
+      "type_original": "Receiving Ship",
+      "weight_tons_as_printed": 4650,
+      "commissioned_at": "Hong Kong",
+      "commissioned": "1897-10-01",
+      "commissioning_task_id": "gap:hong_kong",
+      "reported_location_original": "Hong Kong",
+      "station_task_id": "gap:hong_kong",
+      "linked_site_id": "site:rn_yard_hong_kong"
+    },
+    {
+      "vessel_id": "vessel:rn1900_terrible",
+      "name_original": "Terrible",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china",
+      "temporary_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_undaunted",
+      "name_original": "Undaunted",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_victorious",
+      "name_original": "Victorious",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_whiting",
+      "name_original": "Whiting",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_woodcock",
+      "name_original": "Woodcock",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_woodlark",
+      "name_original": "Woodlark",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_china"
+    },
+    {
+      "vessel_id": "vessel:rn1900_karrakatta",
+      "name_original": "Karrakatta",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_australia"
+    },
+    {
+      "vessel_id": "vessel:rn1900_katoomba",
+      "name_original": "Katoomba",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_australia"
+    },
+    {
+      "vessel_id": "vessel:rn1900_lizard",
+      "name_original": "Lizard",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_australia"
+    },
+    {
+      "vessel_id": "vessel:rn1900_mildura",
+      "name_original": "Mildura",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_australia"
+    },
+    {
+      "vessel_id": "vessel:rn1900_mohawk",
+      "name_original": "Mohawk",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_australia"
+    },
+    {
+      "vessel_id": "vessel:rn1900_porpoise",
+      "name_original": "Porpoise",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_australia"
+    },
+    {
+      "vessel_id": "vessel:rn1900_pylades",
+      "name_original": "Pylades",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_australia"
+    },
+    {
+      "vessel_id": "vessel:rn1900_ringdove",
+      "name_original": "Ringdove",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_australia"
+    },
+    {
+      "vessel_id": "vessel:rn1900_royal_arthur",
+      "name_original": "Royal Arthur",
+      "source_ids": [
+        "p218",
+        "p217"
+      ],
+      "listed_command_id": "command:rn_australia",
+      "flag_officer_person_id": "person:historical_hugo_pearson"
+    },
+    {
+      "vessel_id": "vessel:rn1900_tauranga",
+      "name_original": "Tauranga",
+      "source_ids": [
+        "p218",
+        "p303",
+        "p220"
+      ],
+      "listed_command_id": "command:rn_australia",
+      "type_original": "Twin Screw Cruiser, 3rd Class",
+      "weight_tons_as_printed": 2575,
+      "commissioned_at": "Sydney, N.S.W.",
+      "commissioned": "1897-04-01",
+      "commissioning_task_id": "cshapes_gw_901",
+      "notes_zh": "表载在澳大拉西亚水域保护海上贸易。"
+    },
+    {
+      "vessel_id": "vessel:rn1900_torch",
+      "name_original": "Torch",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_australia"
+    },
+    {
+      "vessel_id": "vessel:rn1900_wallaroo",
+      "name_original": "Wallaroo",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_australia"
+    },
+    {
+      "vessel_id": "vessel:rn1900_cambrian",
+      "name_original": "Cambrian",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_training"
+    },
+    {
+      "vessel_id": "vessel:rn1900_highflyer",
+      "name_original": "Highflyer",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_training",
+      "attachment": "temporary"
+    },
+    {
+      "vessel_id": "vessel:rn1900_juno",
+      "name_original": "Juno",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_training"
+    },
+    {
+      "vessel_id": "vessel:rn1900_minerva",
+      "name_original": "Minerva",
+      "source_ids": [
+        "p218"
+      ],
+      "listed_command_id": "command:rn_training"
+    },
+    {
+      "vessel_id": "vessel:rn1900_st_george",
+      "name_original": "St. George",
+      "source_ids": [
+        "p218",
+        "p217"
+      ],
+      "listed_command_id": "command:rn_training",
+      "flag_officer_person_id": "person:historical_edmund_poe"
+    },
+    {
+      "vessel_id": "vessel:rn1900_albacore",
+      "name_original": "Albacore",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "particular_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_calliope",
+      "name_original": "Calliope",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "particular_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_curacoa",
+      "name_original": "Curaçoa",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "particular_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_europa",
+      "name_original": "Europa",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "particular_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_jason",
+      "name_original": "Jason",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "particular_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_latona",
+      "name_original": "Latona",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "particular_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_northampton",
+      "name_original": "Northampton",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "particular_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_raven",
+      "name_original": "Raven",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "particular_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_seagull",
+      "name_original": "Seagull",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "particular_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_seahorse",
+      "name_original": "Seahorse",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "particular_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_vulcan",
+      "name_original": "Vulcan",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "particular_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_wye",
+      "name_original": "Wye",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "particular_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_amphion",
+      "name_original": "Amphion",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "on_passage_home"
+    },
+    {
+      "vessel_id": "vessel:rn1900_beagle",
+      "name_original": "Beagle",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "on_passage_home"
+    },
+    {
+      "vessel_id": "vessel:rn1900_powerful",
+      "name_original": "Powerful",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "on_passage_home",
+      "temporary_command_id": "command:rn_cape"
+    },
+    {
+      "vessel_id": "vessel:rn1900_dart",
+      "name_original": "Dart",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "surveying_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_egeria",
+      "name_original": "Egeria",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "surveying_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_penguin",
+      "name_original": "Penguin",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "surveying_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_rambler",
+      "name_original": "Rambler",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "surveying_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_research",
+      "name_original": "Research",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "surveying_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_triton",
+      "name_original": "Triton",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "surveying_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_waterwitch",
+      "name_original": "Waterwitch",
+      "source_ids": [
+        "p219"
+      ],
+      "listed_service": "surveying_service"
+    },
+    {
+      "vessel_id": "vessel:rn1900_wildfire",
+      "name_original": "Wildfire",
+      "source_ids": [
+        "p216"
+      ],
+      "flag_officer_person_id": "person:historical_nathaniel_bowden_smith"
+    },
+    {
+      "vessel_id": "vessel:rn1900_victory",
+      "name_original": "Victory",
+      "source_ids": [
+        "p216"
+      ],
+      "flag_officer_person_id": "person:historical_michael_culme_seymour"
+    },
+    {
+      "vessel_id": "vessel:rn1900_vivid",
+      "name_original": "Vivid",
+      "source_ids": [
+        "p216"
+      ],
+      "flag_officer_person_id": "person:historical_henry_fairfax"
+    },
+    {
+      "vessel_id": "vessel:rn1900_howe",
+      "name_original": "Howe",
+      "source_ids": [
+        "p216"
+      ],
+      "flag_officer_person_id": "person:historical_atwell_lake"
+    },
+    {
+      "vessel_id": "vessel:rn1900_asia",
+      "name_original": "Asia",
+      "source_ids": [
+        "p217"
+      ],
+      "flag_officer_person_id": "person:historical_pelham_aldrich"
+    },
+    {
+      "vessel_id": "vessel:rn1900_indus",
+      "name_original": "Indus",
+      "source_ids": [
+        "p217"
+      ],
+      "flag_officer_person_id": "person:historical_thomas_jackson_rn"
+    },
+    {
+      "vessel_id": "vessel:rn1900_algiers",
+      "name_original": "Algiers",
+      "source_ids": [
+        "p217"
+      ],
+      "flag_officer_person_id": "person:historical_swinton_holland"
+    },
+    {
+      "vessel_id": "vessel:rn1900_alexandra",
+      "name_original": "Alexandra",
+      "source_ids": [
+        "p217"
+      ],
+      "flag_officer_person_id": "person:historical_compton_domvile"
+    }
+  ]
+}

@@ -1,0 +1,152 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "p216": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n247/mode/1up",
+    "p217": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n248/mode/1up",
+    "p218": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n249/mode/1up",
+    "p812": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n856/mode/1up",
+    "title": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n7/mode/1up",
+    "notice": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n8/mode/1up"
+  },
+  "reference_scope_zh": "英国海军部 The Navy List 1900年1月版。正文任命截止1899年12月18日。第812页补列至12月21日的人事通报，部分所列到职日迟于元旦。名册记载不同于舰艇航海日志，未据此推定元旦当天实到或驻泊。原表的海区、编队及预备役管理机构，名称中的地理范围不代表驻泊地或主权。军官另按 command_id 或船厂 site_id 关联。正式舰队为合并估计，未将历史编制分摊至五个场景舰队。",
+  "register_task_id": "british_isles_1900",
+  "corrected_to": "1899-12-18",
+  "commands": [
+    {
+      "command_id": "command:rn_med",
+      "name_original": "Mediterranean and Red Sea",
+      "name_zh": "地中海与红海舰队",
+      "source_ids": [
+        "p218",
+        "p216"
+      ],
+      "flag_table_heading": "Mediterranean"
+    },
+    {
+      "command_id": "command:rn_channel",
+      "name_original": "Channel Squadron",
+      "name_zh": "海峡分舰队",
+      "source_ids": [
+        "p218",
+        "p216"
+      ]
+    },
+    {
+      "command_id": "command:rn_nawi",
+      "name_original": "North America and West Indies",
+      "name_zh": "北美与西印度群岛舰队",
+      "source_ids": [
+        "p218",
+        "p216"
+      ]
+    },
+    {
+      "command_id": "command:rn_se_america",
+      "name_original": "South East Coast of America",
+      "name_zh": "南美东南岸舰队",
+      "source_ids": [
+        "p218",
+        "p217"
+      ]
+    },
+    {
+      "command_id": "command:rn_pacific",
+      "name_original": "Pacific",
+      "name_zh": "太平洋舰队",
+      "source_ids": [
+        "p218",
+        "p216"
+      ]
+    },
+    {
+      "command_id": "command:rn_cape",
+      "name_original": "Cape of Good Hope and West Coast of Africa",
+      "name_zh": "好望角与非洲西岸舰队",
+      "source_ids": [
+        "p218",
+        "p217"
+      ]
+    },
+    {
+      "command_id": "command:rn_east_indies",
+      "name_original": "East Indies",
+      "name_zh": "东印度舰队",
+      "source_ids": [
+        "p218",
+        "p217"
+      ]
+    },
+    {
+      "command_id": "command:rn_china",
+      "name_original": "China",
+      "name_zh": "中国舰队",
+      "source_ids": [
+        "p218",
+        "p217"
+      ]
+    },
+    {
+      "command_id": "command:rn_australia",
+      "name_original": "Australia",
+      "name_zh": "澳洲舰队",
+      "source_ids": [
+        "p218",
+        "p217"
+      ]
+    },
+    {
+      "command_id": "command:rn_training",
+      "name_original": "Training Squadron",
+      "name_zh": "训练分舰队",
+      "source_ids": [
+        "p218",
+        "p217"
+      ]
+    },
+    {
+      "command_id": "command:rn_nore",
+      "name_original": "Nore",
+      "name_zh": "诺尔海军区",
+      "source_ids": [
+        "p216"
+      ],
+      "station_task_id": "british_isles_1900"
+    },
+    {
+      "command_id": "command:rn_portsmouth",
+      "name_original": "Portsmouth",
+      "name_zh": "朴次茅斯海军区",
+      "source_ids": [
+        "p216"
+      ],
+      "station_task_id": "british_isles_1900"
+    },
+    {
+      "command_id": "command:rn_plymouth",
+      "name_original": "Plymouth",
+      "name_zh": "普利茅斯海军区",
+      "source_ids": [
+        "p216"
+      ],
+      "station_task_id": "british_isles_1900"
+    },
+    {
+      "command_id": "command:rn_queenstown",
+      "name_original": "Queenstown, Ireland",
+      "name_zh": "皇后镇海军区",
+      "source_ids": [
+        "p216"
+      ],
+      "station_task_id": "british_isles_1900"
+    },
+    {
+      "command_id": "command:rn_naval_reserves",
+      "name_original": "Admiral Superintendent of Naval Reserves",
+      "name_zh": "海军预备役管理机构",
+      "source_ids": [
+        "p217"
+      ]
+    }
+  ]
+}

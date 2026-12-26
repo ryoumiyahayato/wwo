@@ -1,0 +1,740 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "p216": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n247/mode/1up",
+    "p217": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n248/mode/1up",
+    "p433": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n467/mode/1up",
+    "p434": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n468/mode/1up",
+    "p435": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n469/mode/1up",
+    "p436": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n470/mode/1up",
+    "p437": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n471/mode/1up",
+    "p438": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n472/mode/1up",
+    "p812": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n856/mode/1up",
+    "title": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n7/mode/1up",
+    "notice": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n8/mode/1up",
+    "p439": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n473/mode/1up",
+    "p303": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n334/mode/1up"
+  },
+  "reference_scope_zh": "英国海军部 The Navy List 1900年1月版。正文任命截止1899年12月18日。第812页补列至12月21日的人事通报，部分所列到职日迟于元旦。名册记载不同于舰艇航海日志，未据此推定元旦当天实到或驻泊。第433至436页 Dockyards 表含船厂、物资库、供应站及海外海军事务机构，yard 仅标来源表。给养与医疗另按名册栏目分别记录。同地各职能可共用主管与建筑，不能按条数统计独立基地。staff_borne_on_vessel_id 指医务人员挂籍，不证明舰艇在港。task_id 是地理对照。nearby_port_id 只联同地港口。",
+  "register_task_id": "british_isles_1900",
+  "corrected_to": "1899-12-18",
+  "sites": [
+    {
+      "site_id": "site:rn_yard_chatham",
+      "task_id": "british_isles_1900",
+      "name_zh": "查塔姆海军船厂",
+      "place_original": "Chatham",
+      "source_heading": "Chatham Yard",
+      "entry_type": "yard",
+      "source_ids": [
+        "p433",
+        "p217"
+      ],
+      "listed_supervisor_person_id": "person:historical_swinton_holland"
+    },
+    {
+      "site_id": "site:rn_yard_sheerness",
+      "task_id": "british_isles_1900",
+      "name_zh": "希尔内斯海军船厂",
+      "place_original": "Sheerness",
+      "source_heading": "Sheerness Yard",
+      "entry_type": "yard",
+      "source_ids": [
+        "p433"
+      ],
+      "listed_supervisor_person_id": "person:historical_reginald_henderson"
+    },
+    {
+      "site_id": "site:rn_yard_portsmouth",
+      "task_id": "british_isles_1900",
+      "name_zh": "朴次茅斯海军船厂",
+      "place_original": "Portsmouth",
+      "source_heading": "Portsmouth Yard",
+      "entry_type": "yard",
+      "source_ids": [
+        "p433",
+        "p217"
+      ],
+      "place_id": "place:portsmouth",
+      "listed_supervisor_person_id": "person:historical_pelham_aldrich"
+    },
+    {
+      "site_id": "site:rn_yard_devonport",
+      "task_id": "british_isles_1900",
+      "name_zh": "德文波特海军船厂",
+      "place_original": "Devonport",
+      "source_heading": "Devonport Yard",
+      "entry_type": "yard",
+      "source_ids": [
+        "p434",
+        "p217"
+      ],
+      "listed_supervisor_person_id": "person:historical_thomas_jackson_rn"
+    },
+    {
+      "site_id": "site:rn_yard_pembroke",
+      "task_id": "british_isles_1900",
+      "name_zh": "彭布罗克海军船厂",
+      "place_original": "Pembroke",
+      "source_heading": "Pembroke Dock Yard",
+      "entry_type": "yard",
+      "source_ids": [
+        "p434"
+      ],
+      "listed_supervisor_person_id": "person:historical_charles_barlow"
+    },
+    {
+      "site_id": "site:rn_yard_wid",
+      "task_id": "british_isles_1900",
+      "name_zh": "西印度码头海军物资仓库",
+      "place_original": "West India Docks",
+      "source_heading": "West India Docks, Naval Store Depôt",
+      "entry_type": "yard",
+      "source_ids": [
+        "p434"
+      ],
+      "notes_zh": "本土物资库，原表以西印度码头为名，不归西印度群岛。"
+    },
+    {
+      "site_id": "site:rn_yard_portland",
+      "task_id": "british_isles_1900",
+      "name_zh": "波特兰海军煤水供应站",
+      "place_original": "Portland",
+      "source_heading": "Portland",
+      "entry_type": "yard",
+      "source_ids": [
+        "p435"
+      ]
+    },
+    {
+      "site_id": "site:rn_yard_gibraltar",
+      "task_id": "gap:gibraltar",
+      "name_zh": "直布罗陀海军设施",
+      "place_original": "Gibraltar",
+      "source_heading": "Gibraltar",
+      "entry_type": "yard",
+      "source_ids": [
+        "p435"
+      ],
+      "listed_supervisor_person_id": "person:historical_william_pigott"
+    },
+    {
+      "site_id": "site:rn_yard_malta",
+      "task_id": "cshapes_gw_338",
+      "name_zh": "马耳他海军船厂",
+      "place_original": "Malta",
+      "source_heading": "Malta",
+      "entry_type": "yard",
+      "source_ids": [
+        "p435",
+        "p217"
+      ],
+      "listed_supervisor_person_id": "person:historical_rodney_lloyd"
+    },
+    {
+      "site_id": "site:rn_yard_halifax",
+      "task_id": "dominion_of_canada",
+      "name_zh": "哈利法克斯海军设施",
+      "place_original": "Halifax",
+      "source_heading": "Halifax",
+      "entry_type": "yard",
+      "source_ids": [
+        "p435"
+      ],
+      "nearby_port_id": "port_halifax",
+      "notes_zh": "港址在加拿大。既有 place:halifax 指英格兰同名城市，此处不关联。"
+    },
+    {
+      "site_id": "site:rn_yard_bermuda",
+      "task_id": "gap:bermuda",
+      "name_zh": "百慕大海军设施",
+      "place_original": "Bermuda",
+      "source_heading": "Bermuda",
+      "entry_type": "yard",
+      "source_ids": [
+        "p435"
+      ],
+      "listed_supervisor_person_id": "person:historical_thomas_macgill"
+    },
+    {
+      "site_id": "site:rn_yard_jamaica",
+      "task_id": "cshapes_gw_51",
+      "name_zh": "牙买加海军设施",
+      "place_original": "Jamaica",
+      "source_heading": "Jamaica",
+      "entry_type": "yard",
+      "source_ids": [
+        "p435",
+        "p216"
+      ],
+      "listed_supervisor_person_id": "person:historical_william_henderson"
+    },
+    {
+      "site_id": "site:rn_yard_cape",
+      "task_id": "cshapes_gw_561",
+      "name_zh": "好望角海军设施",
+      "place_original": "Cape of Good Hope",
+      "source_heading": "Cape of Good Hope",
+      "entry_type": "yard",
+      "source_ids": [
+        "p435",
+        "p436"
+      ]
+    },
+    {
+      "site_id": "site:rn_yard_ascension",
+      "task_id": "gap:ascension",
+      "name_zh": "阿森松岛海军设施",
+      "place_original": "Ascension",
+      "source_heading": "Ascension",
+      "entry_type": "yard",
+      "source_ids": [
+        "p436"
+      ],
+      "listed_supervisor_person_id": "person:historical_george_pollard"
+    },
+    {
+      "site_id": "site:rn_yard_trincomalee",
+      "task_id": "cshapes_gw_780",
+      "name_zh": "亭可马里海军设施",
+      "place_original": "Trincomalee",
+      "source_heading": "Trincomalee",
+      "entry_type": "yard",
+      "source_ids": [
+        "p436"
+      ]
+    },
+    {
+      "site_id": "site:rn_yard_hong_kong",
+      "task_id": "gap:hong_kong",
+      "name_zh": "香港海军船厂",
+      "place_original": "Hong Kong",
+      "source_heading": "Hong Kong",
+      "entry_type": "yard",
+      "source_ids": [
+        "p436",
+        "p217",
+        "p303"
+      ],
+      "listed_supervisor_person_id": "person:historical_francis_powell"
+    },
+    {
+      "site_id": "site:rn_yard_esquimalt",
+      "task_id": "dominion_of_canada",
+      "name_zh": "埃斯奎莫尔特海军设施",
+      "place_original": "Esquimalt, Vancouver’s Island",
+      "source_heading": "Esquimalt, Vancouver’s Island",
+      "entry_type": "yard",
+      "source_ids": [
+        "p436"
+      ]
+    },
+    {
+      "site_id": "site:rn_yard_sydney",
+      "task_id": "cshapes_gw_901",
+      "name_zh": "悉尼海军设施",
+      "place_original": "Sydney",
+      "source_heading": "Sydney",
+      "entry_type": "yard",
+      "source_ids": [
+        "p436"
+      ],
+      "place_id": "place:sydney",
+      "nearby_port_id": "port_sydney",
+      "listed_supervisor_person_id": "person:historical_herbert_gibson"
+    },
+    {
+      "site_id": "site:rn_yard_bombay",
+      "task_id": "cshapes_gw_750",
+      "name_zh": "孟买皇家印度海军船厂",
+      "place_original": "Bombay",
+      "source_heading": "Bombay Dockyard",
+      "entry_type": "yard",
+      "source_ids": [
+        "p436"
+      ],
+      "place_id": "place:bombay",
+      "nearby_port_id": "port_bombay",
+      "service_original": "Royal Indian Marine",
+      "listed_officer_person_id": "person:historical_w_chandler_rim"
+    },
+    {
+      "site_id": "site:rn_yard_calcutta",
+      "task_id": "cshapes_gw_750",
+      "name_zh": "加尔各答皇家印度海军船厂",
+      "place_original": "Calcutta",
+      "source_heading": "Calcutta Dockyard",
+      "entry_type": "yard",
+      "source_ids": [
+        "p436"
+      ],
+      "place_id": "place:kolkata",
+      "service_original": "Royal Indian Marine",
+      "listed_officer_person_id": "person:historical_a_gwyn_rim"
+    },
+    {
+      "site_id": "site:rn_victualling_deptford",
+      "task_id": "british_isles_1900",
+      "name_zh": "德特福德海军给养机构",
+      "place_original": "Deptford",
+      "source_heading": "Deptford",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ],
+      "yard_name_original": "Royal Victoria"
+    },
+    {
+      "site_id": "site:rn_victualling_gosport",
+      "task_id": "british_isles_1900",
+      "name_zh": "戈斯波特海军给养机构",
+      "place_original": "Gosport",
+      "source_heading": "Gosport",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ],
+      "yard_name_original": "Royal Clarence"
+    },
+    {
+      "site_id": "site:rn_victualling_plymouth",
+      "task_id": "british_isles_1900",
+      "name_zh": "普利茅斯海军给养机构",
+      "place_original": "Plymouth",
+      "source_heading": "Plymouth",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ],
+      "place_id": "place:plymouth",
+      "yard_name_original": "Royal William"
+    },
+    {
+      "site_id": "site:rn_victualling_haulbowline",
+      "task_id": "british_isles_1900",
+      "name_zh": "霍尔博林海军给养机构",
+      "place_original": "Haulbowline",
+      "source_heading": "Haulbowline",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ],
+      "yard_name_original": "Royal Alexandra"
+    },
+    {
+      "site_id": "site:rn_victualling_gibraltar",
+      "task_id": "gap:gibraltar",
+      "name_zh": "直布罗陀海军给养机构",
+      "place_original": "Gibraltar",
+      "source_heading": "Gibraltar",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ],
+      "listed_supervisor_person_id": "person:historical_william_pigott"
+    },
+    {
+      "site_id": "site:rn_victualling_malta",
+      "task_id": "cshapes_gw_338",
+      "name_zh": "马耳他海军给养机构",
+      "place_original": "Malta",
+      "source_heading": "Malta",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ],
+      "listed_supervisor_person_id": "person:historical_rodney_lloyd"
+    },
+    {
+      "site_id": "site:rn_victualling_halifax",
+      "task_id": "dominion_of_canada",
+      "name_zh": "哈利法克斯海军给养机构",
+      "place_original": "Halifax",
+      "source_heading": "Halifax",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ],
+      "nearby_port_id": "port_halifax"
+    },
+    {
+      "site_id": "site:rn_victualling_bermuda",
+      "task_id": "gap:bermuda",
+      "name_zh": "百慕大海军给养机构",
+      "place_original": "Bermuda",
+      "source_heading": "Bermuda",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ],
+      "listed_supervisor_person_id": "person:historical_thomas_macgill"
+    },
+    {
+      "site_id": "site:rn_victualling_jamaica",
+      "task_id": "cshapes_gw_51",
+      "name_zh": "牙买加海军给养机构",
+      "place_original": "Jamaica",
+      "source_heading": "Jamaica",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ],
+      "listed_supervisor_person_id": "person:historical_william_henderson"
+    },
+    {
+      "site_id": "site:rn_victualling_cape",
+      "task_id": "cshapes_gw_561",
+      "name_zh": "好望角海军给养机构",
+      "place_original": "Cape of Good Hope",
+      "source_heading": "Cape of Good Hope",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ]
+    },
+    {
+      "site_id": "site:rn_victualling_trincomalee",
+      "task_id": "cshapes_gw_780",
+      "name_zh": "亭可马里海军给养机构",
+      "place_original": "Trincomalee",
+      "source_heading": "Trincomalee",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ]
+    },
+    {
+      "site_id": "site:rn_victualling_hong_kong",
+      "task_id": "gap:hong_kong",
+      "name_zh": "香港海军给养机构",
+      "place_original": "Hong Kong",
+      "source_heading": "Hong Kong",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ],
+      "listed_supervisor_person_id": "person:historical_francis_powell"
+    },
+    {
+      "site_id": "site:rn_victualling_esquimalt",
+      "task_id": "dominion_of_canada",
+      "name_zh": "埃斯奎莫尔特海军给养机构",
+      "place_original": "Esquimalt, Vancouver’s Island",
+      "source_heading": "Esquimalt, Vancouver’s Island",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ]
+    },
+    {
+      "site_id": "site:rn_victualling_sydney",
+      "task_id": "cshapes_gw_901",
+      "name_zh": "悉尼海军给养机构",
+      "place_original": "Sydney",
+      "source_heading": "Sydney",
+      "entry_type": "victualling",
+      "source_ids": [
+        "p437"
+      ],
+      "place_id": "place:sydney",
+      "nearby_port_id": "port_sydney",
+      "listed_supervisor_person_id": "person:historical_herbert_gibson"
+    },
+    {
+      "site_id": "site:rn_hospital_haslar",
+      "task_id": "british_isles_1900",
+      "name_zh": "哈斯拉皇家医院",
+      "place_original": "Haslar",
+      "source_heading": "Royal Hospital, Haslar",
+      "entry_type": "hospital",
+      "source_ids": [
+        "p438"
+      ]
+    },
+    {
+      "site_id": "site:rn_hospital_plymouth",
+      "task_id": "british_isles_1900",
+      "name_zh": "普利茅斯皇家医院",
+      "place_original": "Plymouth",
+      "source_heading": "Royal Hospital, Plymouth",
+      "entry_type": "hospital",
+      "source_ids": [
+        "p438"
+      ],
+      "place_id": "place:plymouth"
+    },
+    {
+      "site_id": "site:rn_hospital_yarmouth",
+      "task_id": "british_isles_1900",
+      "name_zh": "雅茅斯皇家医院",
+      "place_original": "Yarmouth",
+      "source_heading": "Royal Hospital, Yarmouth",
+      "entry_type": "hospital",
+      "source_ids": [
+        "p438"
+      ]
+    },
+    {
+      "site_id": "site:rn_hospital_haulbowline",
+      "task_id": "british_isles_1900",
+      "name_zh": "霍尔博林皇家医院",
+      "place_original": "Haulbowline",
+      "source_heading": "Royal Hospital, Haulbowline",
+      "entry_type": "hospital",
+      "source_ids": [
+        "p438"
+      ]
+    },
+    {
+      "site_id": "site:rn_hospital_chatham",
+      "task_id": "british_isles_1900",
+      "name_zh": "查塔姆皇家医院",
+      "place_original": "Chatham",
+      "source_heading": "Royal Hospital, Chatham",
+      "entry_type": "hospital",
+      "source_ids": [
+        "p438"
+      ]
+    },
+    {
+      "site_id": "site:rn_marine_artillery_infirmary_portsmouth",
+      "task_id": "british_isles_1900",
+      "name_zh": "朴次茅斯皇家海军陆战炮兵医务所",
+      "place_original": "Portsmouth",
+      "source_heading": "Royal Marine Artillery Infirmary, Portsmouth",
+      "entry_type": "marine_artillery_infirmary",
+      "source_ids": [
+        "p438"
+      ],
+      "place_id": "place:portsmouth"
+    },
+    {
+      "site_id": "site:rn_marine_infirmary_portsmouth",
+      "task_id": "british_isles_1900",
+      "name_zh": "朴次茅斯皇家海军陆战队医务所",
+      "place_original": "Portsmouth",
+      "source_heading": "Royal Marine Infirmary, Portsmouth",
+      "entry_type": "marine_infirmary",
+      "source_ids": [
+        "p438"
+      ],
+      "place_id": "place:portsmouth"
+    },
+    {
+      "site_id": "site:rn_marine_infirmary_walmer",
+      "task_id": "british_isles_1900",
+      "name_zh": "沃尔默皇家海军陆战队医务所",
+      "place_original": "Walmer",
+      "source_heading": "Royal Marine Infirmary, Walmer",
+      "entry_type": "marine_infirmary",
+      "source_ids": [
+        "p438"
+      ]
+    },
+    {
+      "site_id": "site:rn_dispensary_plymouth",
+      "task_id": "british_isles_1900",
+      "name_zh": "普利茅斯海军陆战队营房诊所",
+      "place_original": "Plymouth",
+      "source_heading": "Royal Marine Barrack Dispensary, Plymouth",
+      "entry_type": "dispensary",
+      "source_ids": [
+        "p438"
+      ],
+      "place_id": "place:plymouth"
+    },
+    {
+      "site_id": "site:rn_dispensary_sheerness",
+      "task_id": "british_isles_1900",
+      "name_zh": "希尔内斯海军营房诊所",
+      "place_original": "Sheerness",
+      "source_heading": "Sheerness Naval Barracks Dispensary",
+      "entry_type": "dispensary",
+      "source_ids": [
+        "p438"
+      ]
+    },
+    {
+      "site_id": "site:rn_medical_portland",
+      "task_id": "british_isles_1900",
+      "name_zh": "波特兰皇家海军病室",
+      "place_original": "Portland",
+      "source_heading": "Royal Naval Sick Quarters, Portland",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ]
+    },
+    {
+      "site_id": "site:rn_medical_dartmouth",
+      "task_id": "british_isles_1900",
+      "name_zh": "达特茅斯皇家海军学员病室",
+      "place_original": "Dartmouth",
+      "source_heading": "Royal Naval Cadets’ Sick Quarters, Dartmouth",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ]
+    },
+    {
+      "site_id": "site:rn_medical_malta",
+      "task_id": "cshapes_gw_338",
+      "name_zh": "马耳他海军医疗机构",
+      "place_original": "Malta",
+      "source_heading": "Malta",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ],
+      "listed_supervisor_person_id": "person:historical_rodney_lloyd"
+    },
+    {
+      "site_id": "site:rn_medical_gibraltar",
+      "task_id": "gap:gibraltar",
+      "name_zh": "直布罗陀海军医疗机构",
+      "place_original": "Gibraltar",
+      "source_heading": "Gibraltar",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ],
+      "staff_borne_on_vessel_id": "vessel:rn1900_devastation",
+      "listed_supervisor_person_id": "person:historical_william_pigott"
+    },
+    {
+      "site_id": "site:rn_medical_bermuda",
+      "task_id": "gap:bermuda",
+      "name_zh": "百慕大海军医疗机构",
+      "place_original": "Bermuda",
+      "source_heading": "Bermuda",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ],
+      "listed_supervisor_person_id": "person:historical_thomas_macgill"
+    },
+    {
+      "site_id": "site:rn_medical_halifax",
+      "task_id": "dominion_of_canada",
+      "name_zh": "哈利法克斯海军医院",
+      "place_original": "Halifax",
+      "source_heading": "Halifax Hospital",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ],
+      "nearby_port_id": "port_halifax"
+    },
+    {
+      "site_id": "site:rn_medical_jamaica",
+      "task_id": "cshapes_gw_51",
+      "name_zh": "牙买加海军医疗机构",
+      "place_original": "Jamaica",
+      "source_heading": "Jamaica",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ],
+      "listed_supervisor_person_id": "person:historical_william_henderson"
+    },
+    {
+      "site_id": "site:rn_medical_ascension",
+      "task_id": "gap:ascension",
+      "name_zh": "阿森松岛海军医疗机构",
+      "place_original": "Ascension",
+      "source_heading": "Ascension",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ],
+      "staff_borne_on_vessel_id": "vessel:rn1900_monarch",
+      "listed_supervisor_person_id": "person:historical_george_pollard"
+    },
+    {
+      "site_id": "site:rn_medical_cape",
+      "task_id": "cshapes_gw_561",
+      "name_zh": "好望角海军医疗机构",
+      "place_original": "Cape of Good Hope",
+      "source_heading": "Cape of Good Hope",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ]
+    },
+    {
+      "site_id": "site:rn_medical_hong_kong",
+      "task_id": "gap:hong_kong",
+      "name_zh": "香港海军医疗机构",
+      "place_original": "Hong Kong",
+      "source_heading": "Hong Kong",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ],
+      "listed_supervisor_person_id": "person:historical_francis_powell"
+    },
+    {
+      "site_id": "site:rn_medical_yokohama",
+      "task_id": "empire_of_japan",
+      "name_zh": "横滨皇家海军病室",
+      "place_original": "Yokohama",
+      "source_heading": "Royal Naval Sick Quarters, Yokohama",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ],
+      "place_id": "place:yokohama",
+      "staff_borne_on_vessel_id": "vessel:rn1900_centurion"
+    },
+    {
+      "site_id": "site:rn_medical_esquimalt",
+      "task_id": "dominion_of_canada",
+      "name_zh": "埃斯奎莫尔特海军医疗机构",
+      "place_original": "Esquimalt, Vancouver’s Island",
+      "source_heading": "Esquimalt, Vancouver’s Island",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ],
+      "staff_borne_on_vessel_id": "vessel:rn1900_warspite"
+    },
+    {
+      "site_id": "site:rn_medical_coquimbo",
+      "task_id": "chile_1900",
+      "name_zh": "科金博海军医疗机构",
+      "place_original": "Coquimbo",
+      "source_heading": "Coquimbo",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ],
+      "staff_borne_on_vessel_id": "vessel:rn1900_liffey"
+    },
+    {
+      "site_id": "site:rn_medical_trincomalee",
+      "task_id": "cshapes_gw_780",
+      "name_zh": "亭可马里海军医疗机构",
+      "place_original": "Trincomalee",
+      "source_heading": "Trincomalee",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ]
+    },
+    {
+      "site_id": "site:rn_medical_sydney",
+      "task_id": "cshapes_gw_901",
+      "name_zh": "悉尼海军医疗仓库",
+      "place_original": "Sydney",
+      "source_heading": "Sydney Medical Depôt",
+      "entry_type": "medical",
+      "source_ids": [
+        "p439"
+      ],
+      "place_id": "place:sydney",
+      "nearby_port_id": "port_sydney",
+      "staff_borne_on_vessel_id": "vessel:rn1900_royal_arthur"
+    }
+  ]
+}

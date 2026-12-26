@@ -1,0 +1,849 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "p216": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n247/mode/1up",
+    "p217": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n248/mode/1up",
+    "p433": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n467/mode/1up",
+    "p434": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n468/mode/1up",
+    "p435": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n469/mode/1up",
+    "p436": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n470/mode/1up",
+    "p437": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n471/mode/1up",
+    "p812": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n856/mode/1up",
+    "title": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n7/mode/1up",
+    "notice": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n8/mode/1up",
+    "p439": "https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n473/mode/1up"
+  },
+  "reference_scope_zh": "英国海军部 The Navy List 1900年1月版。正文任命截止1899年12月18日。第812页补列至12月21日的人事通报，部分所列到职日迟于元旦。名册记载不同于舰艇航海日志，未据此推定元旦当天实到或驻泊。表内职务包括指挥官、基地主管与皇家印度海军厂务官员。第216至217页明列 appointed 委任与 from 接掌日期，第433至436页只列单项日期，用 recorded_date 保存。仅依据名册列为 reported_offices。姓名保留缩写，略去勋衔。",
+  "register_task_id": "british_isles_1900",
+  "corrected_to": "1899-12-18",
+  "people": [
+    {
+      "person_id": "person:historical_nathaniel_bowden_smith",
+      "name_zh": "纳撒尼尔·鲍登-史密斯",
+      "name_original": "Nathaniel Bowden-Smith",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_nore_wildfire",
+          "title_zh": "总司令",
+          "rank_original": "Admiral",
+          "flagship_id": "vessel:rn1900_wildfire",
+          "appointed": "1899-07-13",
+          "source_ids": [
+            "p216"
+          ],
+          "from": "1899-07-13",
+          "station_task_id": "british_isles_1900",
+          "command_id": "command:rn_nore"
+        }
+      ],
+      "source_ids": [
+        "p216"
+      ]
+    },
+    {
+      "person_id": "person:historical_michael_culme_seymour",
+      "name_zh": "迈克尔·卡尔姆-西摩",
+      "name_original": "Michael Culme-Seymour",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_portsmouth_victory",
+          "title_zh": "总司令",
+          "rank_original": "Admiral",
+          "flagship_id": "vessel:rn1900_victory",
+          "appointed": "1897-08-03",
+          "source_ids": [
+            "p216"
+          ],
+          "from": "1897-08-03",
+          "station_task_id": "british_isles_1900",
+          "command_id": "command:rn_portsmouth"
+        }
+      ],
+      "source_ids": [
+        "p216"
+      ]
+    },
+    {
+      "person_id": "person:historical_henry_fairfax",
+      "name_zh": "亨利·费尔法克斯",
+      "name_original": "Henry Fairfax",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_plymouth_vivid",
+          "title_zh": "总司令",
+          "rank_original": "Admiral",
+          "flagship_id": "vessel:rn1900_vivid",
+          "appointed": "1899-06-16",
+          "source_ids": [
+            "p216"
+          ],
+          "from": "1899-06-16",
+          "station_task_id": "british_isles_1900",
+          "command_id": "command:rn_plymouth"
+        }
+      ],
+      "source_ids": [
+        "p216"
+      ],
+      "notes_zh": "通信地址列德文波特。"
+    },
+    {
+      "person_id": "person:historical_atwell_lake",
+      "name_zh": "阿特韦尔·莱克",
+      "name_original": "Atwell F. M. Lake",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_queenstown_howe",
+          "title_zh": "爱尔兰海岸高级军官",
+          "rank_original": "Rear-Admiral",
+          "flagship_id": "vessel:rn1900_howe",
+          "appointed": "1898-01-06",
+          "source_ids": [
+            "p216"
+          ],
+          "from": "1898-01-06",
+          "station_task_id": "british_isles_1900",
+          "command_id": "command:rn_queenstown"
+        }
+      ],
+      "source_ids": [
+        "p216"
+      ]
+    },
+    {
+      "person_id": "person:historical_harry_rawson",
+      "name_zh": "哈里·罗森",
+      "name_original": "Harry H. Rawson",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_channel_majestic",
+          "title_zh": "分舰队司令",
+          "rank_original": "Vice-Admiral",
+          "flagship_id": "vessel:rn1900_majestic",
+          "appointed": "1898-12-20",
+          "source_ids": [
+            "p216"
+          ],
+          "from": "1898-12-20",
+          "command_id": "command:rn_channel"
+        }
+      ],
+      "source_ids": [
+        "p216"
+      ]
+    },
+    {
+      "person_id": "person:historical_arthur_fanshawe",
+      "name_zh": "阿瑟·范肖",
+      "name_original": "Arthur D. Fanshawe",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_channel_magnificent",
+          "title_zh": "分舰队副司令",
+          "rank_original": "Rear-Admiral",
+          "flagship_id": "vessel:rn1900_magnificent",
+          "appointed": "1899-06-01",
+          "source_ids": [
+            "p216"
+          ],
+          "from": "1899-06-01",
+          "command_id": "command:rn_channel"
+        }
+      ],
+      "source_ids": [
+        "p216"
+      ]
+    },
+    {
+      "person_id": "person:historical_john_fisher",
+      "name_zh": "约翰·费舍尔",
+      "name_original": "John A. Fisher",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_med_renown",
+          "title_zh": "总司令",
+          "rank_original": "Vice-Admiral",
+          "flagship_id": "vessel:rn1900_renown",
+          "appointed": "1899-07-01",
+          "source_ids": [
+            "p216"
+          ],
+          "from": "1899-09-03",
+          "command_id": "command:rn_med"
+        }
+      ],
+      "source_ids": [
+        "p216"
+      ]
+    },
+    {
+      "person_id": "person:historical_gerard_noel",
+      "name_zh": "杰拉德·诺埃尔",
+      "name_original": "Gerard H. U. Noel",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_med_revenge",
+          "title_zh": "舰队将官",
+          "rank_original": "Rear-Admiral",
+          "flagship_id": "vessel:rn1900_revenge",
+          "appointed": "1898-01-12",
+          "source_ids": [
+            "p216"
+          ],
+          "from": "1898-02-04",
+          "command_id": "command:rn_med"
+        }
+      ],
+      "source_ids": [
+        "p216"
+      ],
+      "notes_zh": "未将未载副职的将官推定为副司令。"
+    },
+    {
+      "person_id": "person:historical_frederick_bedford",
+      "name_zh": "弗雷德里克·贝德福德",
+      "name_original": "Frederick G. D. Bedford",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_nawi_crescent",
+          "title_zh": "总司令",
+          "rank_original": "Vice-Admiral",
+          "flagship_id": "vessel:rn1900_crescent",
+          "appointed": "1899-05-01",
+          "source_ids": [
+            "p216"
+          ],
+          "from": "1899-05-30",
+          "command_id": "command:rn_nawi"
+        }
+      ],
+      "source_ids": [
+        "p216"
+      ]
+    },
+    {
+      "person_id": "person:historical_william_henderson",
+      "name_zh": "威廉·亨德森",
+      "name_original": "William H. Henderson",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_nawi_urgent",
+          "title_zh": "牙买加驻区主管",
+          "rank_original": "Commodore",
+          "flagship_id": "vessel:rn1900_urgent",
+          "appointed": "1898-03-31",
+          "source_ids": [
+            "p216"
+          ],
+          "from": "1898-04-26",
+          "station_task_id": "cshapes_gw_51",
+          "command_id": "command:rn_nawi"
+        }
+      ],
+      "source_ids": [
+        "p216"
+      ],
+      "notes_zh": "名册以准将职务列名，另记1899年11月20日升少将。接任者仅列预告。"
+    },
+    {
+      "person_id": "person:historical_lewis_beaumont",
+      "name_zh": "刘易斯·博蒙特",
+      "name_original": "Lewis A. Beaumont",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_pacific_warspite",
+          "title_zh": "总司令",
+          "rank_original": "Rear-Admiral",
+          "flagship_id": "vessel:rn1900_warspite",
+          "appointed": "1899-03-20",
+          "source_ids": [
+            "p216"
+          ],
+          "from": "1899-06-22",
+          "command_id": "command:rn_pacific"
+        }
+      ],
+      "source_ids": [
+        "p216"
+      ]
+    },
+    {
+      "person_id": "person:historical_edward_seymour",
+      "name_zh": "爱德华·西摩",
+      "name_original": "Edward H. Seymour",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_china_centurion",
+          "title_zh": "总司令",
+          "rank_original": "Vice-Admiral",
+          "flagship_id": "vessel:rn1900_centurion",
+          "appointed": "1897-12-12",
+          "source_ids": [
+            "p217"
+          ],
+          "from": "1898-02-19",
+          "command_id": "command:rn_china"
+        }
+      ],
+      "source_ids": [
+        "p217"
+      ]
+    },
+    {
+      "person_id": "person:historical_james_bruce_rn",
+      "name_zh": "詹姆斯·布鲁斯",
+      "name_original": "James A. T. Bruce",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_china_barfleur",
+          "title_zh": "舰队副司令",
+          "rank_original": "Rear-Admiral",
+          "flagship_id": "vessel:rn1900_barfleur",
+          "appointed": "1899-10-26",
+          "source_ids": [
+            "p217"
+          ],
+          "command_id": "command:rn_china"
+        }
+      ],
+      "source_ids": [
+        "p217"
+      ],
+      "notes_zh": "仅载任命，未载接掌日期。"
+    },
+    {
+      "person_id": "person:historical_francis_powell",
+      "name_zh": "弗朗西斯·鲍威尔",
+      "name_original": "Francis Powell",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_china_tamar",
+          "title_zh": "香港驻区主管",
+          "rank_original": "Commodore",
+          "flagship_id": "vessel:rn1900_tamar",
+          "appointed": "1899-01-05",
+          "source_ids": [
+            "p217"
+          ],
+          "from": "1899-03-08",
+          "station_task_id": "gap:hong_kong",
+          "command_id": "command:rn_china"
+        }
+      ],
+      "source_ids": [
+        "p217"
+      ]
+    },
+    {
+      "person_id": "person:historical_day_bosanquet",
+      "name_zh": "戴·博赞基特",
+      "name_original": "Day H. Bosanquet",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_east_indies_eclipse",
+          "title_zh": "总司令",
+          "rank_original": "Rear-Admiral",
+          "flagship_id": "vessel:rn1900_eclipse",
+          "appointed": "1899-06-05",
+          "source_ids": [
+            "p217"
+          ],
+          "from": "1899-07-20",
+          "command_id": "command:rn_east_indies"
+        }
+      ],
+      "source_ids": [
+        "p217"
+      ]
+    },
+    {
+      "person_id": "person:historical_hugo_pearson",
+      "name_zh": "休戈·皮尔逊",
+      "name_original": "Hugo L. Pearson",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_australia_royal_arthur",
+          "title_zh": "总司令",
+          "rank_original": "Rear-Admiral",
+          "flagship_id": "vessel:rn1900_royal_arthur",
+          "appointed": "1897-11-01",
+          "source_ids": [
+            "p217"
+          ],
+          "from": "1898-01-10",
+          "command_id": "command:rn_australia"
+        }
+      ],
+      "source_ids": [
+        "p217"
+      ]
+    },
+    {
+      "person_id": "person:historical_robert_harris_rn",
+      "name_zh": "罗伯特·哈里斯",
+      "name_original": "Robert H. Harris",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_cape_doris",
+          "title_zh": "总司令",
+          "rank_original": "Rear-Admiral",
+          "flagship_id": "vessel:rn1900_doris",
+          "appointed": "1898-04-27",
+          "source_ids": [
+            "p217"
+          ],
+          "from": "1898-06-08",
+          "command_id": "command:rn_cape"
+        }
+      ],
+      "source_ids": [
+        "p217"
+      ]
+    },
+    {
+      "person_id": "person:historical_robert_groome",
+      "name_zh": "罗伯特·格鲁姆",
+      "name_original": "Robert L. Groome",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_se_america_flora",
+          "title_zh": "分舰队司令",
+          "rank_original": "Commodore",
+          "flagship_id": "vessel:rn1900_flora",
+          "appointed": "1899-06-20",
+          "source_ids": [
+            "p217"
+          ],
+          "from": "1899-07-23",
+          "command_id": "command:rn_se_america"
+        }
+      ],
+      "source_ids": [
+        "p217"
+      ]
+    },
+    {
+      "person_id": "person:historical_edmund_poe",
+      "name_zh": "埃德蒙·坡",
+      "name_original": "Edmund S. Poe",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_training_st_george",
+          "title_zh": "分舰队司令",
+          "rank_original": "Commodore",
+          "flagship_id": "vessel:rn1900_st_george",
+          "appointed": "1897-10-10",
+          "source_ids": [
+            "p217"
+          ],
+          "from": "1897-10-10",
+          "command_id": "command:rn_training"
+        }
+      ],
+      "source_ids": [
+        "p217"
+      ]
+    },
+    {
+      "person_id": "person:historical_pelham_aldrich",
+      "name_zh": "佩勒姆·奥尔德里奇",
+      "name_original": "Pelham Aldrich",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_yard_portsmouth_asia",
+          "title_zh": "海军船厂总监",
+          "rank_original": "Rear-Admiral",
+          "flagship_id": "vessel:rn1900_asia",
+          "appointed": "1899-09-01",
+          "source_ids": [
+            "p217"
+          ],
+          "from": "1899-09-01",
+          "station_task_id": "british_isles_1900",
+          "site_id": "site:rn_yard_portsmouth"
+        }
+      ],
+      "source_ids": [
+        "p217"
+      ]
+    },
+    {
+      "person_id": "person:historical_thomas_jackson_rn",
+      "name_zh": "托马斯·杰克逊",
+      "name_original": "Thomas S. Jackson",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_yard_devonport_indus",
+          "title_zh": "海军船厂总监",
+          "rank_original": "Rear-Admiral",
+          "flagship_id": "vessel:rn1900_indus",
+          "appointed": "1899-07-07",
+          "source_ids": [
+            "p217"
+          ],
+          "from": "1899-07-07",
+          "station_task_id": "british_isles_1900",
+          "site_id": "site:rn_yard_devonport"
+        }
+      ],
+      "source_ids": [
+        "p217"
+      ]
+    },
+    {
+      "person_id": "person:historical_swinton_holland",
+      "name_zh": "斯温顿·霍兰德",
+      "name_original": "Swinton C. Holland",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_yard_chatham_algiers",
+          "title_zh": "海军船厂总监",
+          "rank_original": "Rear-Admiral",
+          "flagship_id": "vessel:rn1900_algiers",
+          "appointed": "1899-09-02",
+          "source_ids": [
+            "p217"
+          ],
+          "from": "1899-09-02",
+          "station_task_id": "british_isles_1900",
+          "site_id": "site:rn_yard_chatham"
+        }
+      ],
+      "source_ids": [
+        "p217"
+      ]
+    },
+    {
+      "person_id": "person:historical_rodney_lloyd",
+      "name_zh": "罗德尼·劳埃德",
+      "name_original": "Rodney M. Lloyd",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_yard_malta_hibernia",
+          "title_zh": "海军船厂总监",
+          "rank_original": "Rear-Admiral",
+          "flagship_id": "vessel:rn1900_hibernia",
+          "appointed": "1897-02-01",
+          "source_ids": [
+            "p217"
+          ],
+          "from": "1897-02-21",
+          "station_task_id": "cshapes_gw_338",
+          "site_id": "site:rn_yard_malta"
+        }
+      ],
+      "source_ids": [
+        "p217"
+      ]
+    },
+    {
+      "person_id": "person:historical_compton_domvile",
+      "name_zh": "康普顿·多姆维尔",
+      "name_original": "Compton E. Domvile",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_naval_reserves_alexandra",
+          "title_zh": "海军预备役总监",
+          "rank_original": "Vice-Admiral",
+          "flagship_id": "vessel:rn1900_alexandra",
+          "appointed": "1897-05-10",
+          "source_ids": [
+            "p217"
+          ],
+          "from": "1897-05-10",
+          "command_id": "command:rn_naval_reserves"
+        }
+      ],
+      "source_ids": [
+        "p217"
+      ]
+    },
+    {
+      "person_id": "person:historical_reginald_henderson",
+      "name_zh": "雷金纳德·亨德森",
+      "name_original": "Reginald F. H. Henderson",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_yard_sheerness_officer",
+          "title_zh": "船厂总监",
+          "title_original": "Captain Superintendent",
+          "rank_original": "Captain",
+          "site_id": "site:rn_yard_sheerness",
+          "recorded_date": "1899-06-28",
+          "station_task_id": "british_isles_1900",
+          "source_ids": [
+            "p433"
+          ]
+        }
+      ],
+      "source_ids": [
+        "p433"
+      ]
+    },
+    {
+      "person_id": "person:historical_charles_barlow",
+      "name_zh": "查尔斯·巴洛",
+      "name_original": "Charles J. Barlow",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_yard_pembroke_officer",
+          "title_zh": "船厂总监",
+          "title_original": "Captain Superintendent",
+          "rank_original": "Captain",
+          "site_id": "site:rn_yard_pembroke",
+          "recorded_date": "1899-10-02",
+          "station_task_id": "british_isles_1900",
+          "source_ids": [
+            "p434"
+          ]
+        }
+      ],
+      "source_ids": [
+        "p434"
+      ]
+    },
+    {
+      "person_id": "person:historical_william_pigott",
+      "name_zh": "威廉·皮戈特",
+      "name_original": "William H. Pigott",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_yard_gibraltar_officer",
+          "title_zh": "海军设施主管",
+          "title_original": "Naval Officer in charge of Naval Establishments",
+          "rank_original": "Captain",
+          "site_id": "site:rn_yard_gibraltar",
+          "recorded_date": "1899-09-01",
+          "station_task_id": "gap:gibraltar",
+          "source_ids": [
+            "p435",
+            "p437",
+            "p439"
+          ]
+        }
+      ],
+      "source_ids": [
+        "p435",
+        "p437",
+        "p439"
+      ]
+    },
+    {
+      "person_id": "person:historical_thomas_macgill",
+      "name_zh": "托马斯·麦吉尔",
+      "name_original": "Thomas MacGill",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_yard_bermuda_officer",
+          "title_zh": "海军设施主管",
+          "title_original": "Naval Officer in charge of Naval Establishments",
+          "rank_original": "Captain",
+          "site_id": "site:rn_yard_bermuda",
+          "recorded_date": "1899-06-28",
+          "station_task_id": "gap:bermuda",
+          "source_ids": [
+            "p435",
+            "p437",
+            "p439"
+          ]
+        }
+      ],
+      "source_ids": [
+        "p435",
+        "p437",
+        "p439"
+      ]
+    },
+    {
+      "person_id": "person:historical_george_pollard",
+      "name_zh": "乔治·波拉德",
+      "name_original": "George N. A. Pollard",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_yard_ascension_officer",
+          "title_zh": "海军主管",
+          "title_original": "Naval Officer in charge",
+          "rank_original": "Captain",
+          "site_id": "site:rn_yard_ascension",
+          "recorded_date": "1899-05-30",
+          "station_task_id": "gap:ascension",
+          "source_ids": [
+            "p436",
+            "p439"
+          ]
+        }
+      ],
+      "source_ids": [
+        "p436",
+        "p439"
+      ]
+    },
+    {
+      "person_id": "person:historical_herbert_gibson",
+      "name_zh": "赫伯特·吉布森",
+      "name_original": "Herbert W. S. Gibson",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_yard_sydney_officer",
+          "title_zh": "海军主管",
+          "title_original": "Naval Officer in charge",
+          "rank_original": "Captain",
+          "site_id": "site:rn_yard_sydney",
+          "recorded_date": "1897-12-15",
+          "station_task_id": "cshapes_gw_901",
+          "source_ids": [
+            "p436",
+            "p437"
+          ]
+        }
+      ],
+      "source_ids": [
+        "p436",
+        "p437"
+      ]
+    },
+    {
+      "person_id": "person:historical_w_chandler_rim",
+      "name_zh": "钱德勒",
+      "name_original": "W. Chandler",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_yard_bombay_officer",
+          "title_zh": "助理主任",
+          "title_original": "Assistant Director",
+          "rank_original": "Captain",
+          "site_id": "site:rn_yard_bombay",
+          "recorded_date": "1898-03-27",
+          "station_task_id": "cshapes_gw_750",
+          "source_ids": [
+            "p436"
+          ]
+        }
+      ],
+      "source_ids": [
+        "p436"
+      ],
+      "service_original": "Royal Indian Marine"
+    },
+    {
+      "person_id": "person:historical_a_gwyn_rim",
+      "name_zh": "格温",
+      "name_original": "A. Gwyn",
+      "occupations_zh": [
+        "海军军官"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:rn_yard_calcutta_officer",
+          "title_zh": "副主任",
+          "title_original": "Deputy Director",
+          "rank_original": "Captain",
+          "site_id": "site:rn_yard_calcutta",
+          "recorded_date": "1894-08-01",
+          "station_task_id": "cshapes_gw_750",
+          "source_ids": [
+            "p436"
+          ]
+        }
+      ],
+      "source_ids": [
+        "p436"
+      ],
+      "service_original": "Royal Indian Marine"
+    }
+  ]
+}
