@@ -1028,3 +1028,18 @@ united_states_1900	组织	部分有据	正在进行	西部电气和阿斯彭考�
 united_states_1900	科技	部分有据	正在进行	西部电气和阿斯彭考察	{organizations,technology,milestones}/japan_electric_industry.json	
 russian_empire	人口	部分有据	正在进行	五大区及城市和非城市县的年龄、性别及读字人数	population/russia_1897_reading_regions.tsv	与部分省卷交叠，未以大区比例代县或省
 cshapes_gw_590	人口	部分有据	正在进行	毛里求斯本岛九区年龄男女表，逐区代替借用分布	data/historical_population_1900/opening_structure_v46.json#mu_district + docs/historical-1900-polities-population.md	河区年龄分档短 60 女，另有未报，罗德里格斯另查
+cshapes_gw_590	人口	部分有据	正在进行	附表 8 本岛九区宗教分布	population/mauritius_1901_social.tsv + data/historical_population_1900/opening_social_v46.json#mu_district	帕西人、锡克教分区合计与全岛行出入各三人
+cshapes_gw_821	经济	部分有据	正在进行	1899 岁入支出贸易借贷币制	economy/{malaya_accounts_1899,malaya_public_loans_1899,straits_money,straits_trade_1899,straits_partners_1899}.tsv	未作库存
+cshapes_gw_827	经济	部分有据	正在进行	1899 岁入支出贸易借贷币制	economy/{malaya_accounts_1899,malaya_public_loans_1899,straits_money,straits_trade_1899,straits_partners_1899}.tsv	未作库存
+gap:perak	经济	部分有据	正在进行	1899 岁入支出贸易借贷币制	economy/{malaya_accounts_1899,malaya_public_loans_1899,straits_money,straits_trade_1899,straits_partners_1899}.tsv	未作库存
+gap:selangor	经济	部分有据	正在进行	1899 岁入支出贸易借贷币制	economy/{malaya_accounts_1899,malaya_public_loans_1899,straits_money,straits_trade_1899,straits_partners_1899}.tsv	未作库存
+gap:negeri_sembilan	经济	部分有据	正在进行	1899 岁入支出贸易借贷币制	economy/{malaya_accounts_1899,malaya_public_loans_1899,straits_money,straits_trade_1899,straits_partners_1899}.tsv	未作库存
+gap:pahang	经济	部分有据	正在进行	1899 岁入支出贸易借贷币制	economy/{malaya_accounts_1899,malaya_public_loans_1899,straits_money,straits_trade_1899,straits_partners_1899}.tsv	未作库存
+cshapes_gw_827	资源	部分有据	正在进行	1899 温度雨量	resources/straits_climate.tsv	
+cshapes_gw_821	交通	部分有据	正在进行	通信及铁路，正式里程修订仅柔佛和海峡殖民地	transport/{straits_postage,straits_communication,straits_links,malaya_rail_scope,perak_rail_accounts_1899,muar_operations}.tsv	
+cshapes_gw_822	交通	部分有据	正在进行	通信及铁路，正式里程修订仅柔佛和海峡殖民地	transport/{straits_postage,straits_communication,straits_links,malaya_rail_scope,perak_rail_accounts_1899,muar_operations}.tsv	
+cshapes_gw_827	交通	部分有据	正在进行	通信及铁路，正式里程修订仅柔佛和海峡殖民地	transport/{straits_postage,straits_communication,straits_links,malaya_rail_scope,perak_rail_accounts_1899,muar_operations}.tsv	
+gap:perak	交通	部分有据	正在进行	通信及铁路，正式里程修订仅柔佛和海峡殖民地	transport/{straits_postage,straits_communication,straits_links,malaya_rail_scope,perak_rail_accounts_1899,muar_operations}.tsv	
+gap:selangor	交通	部分有据	正在进行	通信及铁路，正式里程修订仅柔佛和海峡殖民地	transport/{straits_postage,straits_communication,straits_links,malaya_rail_scope,perak_rail_accounts_1899,muar_operations}.tsv	
+gap:negeri_sembilan	交通	部分有据	正在进行	通信及铁路，正式里程修订仅柔佛和海峡殖民地	transport/{straits_postage,straits_communication,straits_links,malaya_rail_scope,perak_rail_accounts_1899,muar_operations}.tsv	
+gap:selangor	交通	部分有据	正在进行	马来联邦分邦铁路口径	transport/malaya_rail_scope.tsv	雪兰莪总里程缺

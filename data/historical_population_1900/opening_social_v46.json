@@ -52227,6 +52227,299 @@
           "unknown": 215647
         }
       }
+    },
+    {
+      "unit_id": "mu_district_port_louis",
+      "opening_total": 53916,
+      "marginal_distributions": {
+        "religion": {
+          "classification_id": "mauritius_1901_reported_religion",
+          "source_ids": [
+            "mu_banbury_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "mu_district_port_louis",
+          "observed_scope": "Port Louis district, including the sugar estates and excluding the separately enumerated dependencies, barracks and ships.",
+          "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 8, p. 116. District controls Appendix 2, p. 61.",
+          "observed_total": 52740,
+          "observed_unknown": 111,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Reported religious categories, including two distinct unspecified Christian groups. Small residual responses include freethought and other non-denominational answers. Not stated is unassigned. Use the district returns. Their Parsi and Sikh totals differ from the island recapitulation on p. 125 by three people each, in opposite directions.",
+          "counts": {
+            "Buddhists": 1341,
+            "Roman Catholics": 31428,
+            "教派未明的基督徒": 120,
+            "Hindus": 11945,
+            "Muslim": 7250,
+            "Anglican": 670,
+            "Presbyterians": 334,
+            "宗派未明的新教徒": 625,
+            "Sikhs": 4,
+            "Parsis": 4,
+            "Other reported religions": 82
+          },
+          "unknown": 113
+        }
+      }
+    },
+    {
+      "unit_id": "mu_district_pamplemousses",
+      "opening_total": 38958,
+      "marginal_distributions": {
+        "religion": {
+          "classification_id": "mauritius_1901_reported_religion",
+          "source_ids": [
+            "mu_banbury_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "mu_district_pamplemousses",
+          "observed_scope": "Pamplemousses district, including the sugar estates and excluding the separately enumerated dependencies, barracks and ships.",
+          "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 8, p. 117. District controls Appendix 2, p. 61.",
+          "observed_total": 39017,
+          "observed_unknown": 1,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Reported religious categories, including two distinct unspecified Christian groups. Small residual responses include freethought and other non-denominational answers. Not stated is unassigned. Use the district returns. Their Parsi and Sikh totals differ from the island recapitulation on p. 125 by three people each, in opposite directions.",
+          "counts": {
+            "Buddhists": 238,
+            "Roman Catholics": 8001,
+            "Hindus": 24909,
+            "Muslim": 5448,
+            "Anglican": 51,
+            "Presbyterians": 129,
+            "宗派未明的新教徒": 152,
+            "Parsis": 27,
+            "Other reported religions": 2
+          },
+          "unknown": 1
+        }
+      }
+    },
+    {
+      "unit_id": "mu_district_riviere_du_rempart",
+      "opening_total": 26364,
+      "marginal_distributions": {
+        "religion": {
+          "classification_id": "mauritius_1901_reported_religion",
+          "source_ids": [
+            "mu_banbury_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "mu_district_riviere_du_rempart",
+          "observed_scope": "Rivière du Rempart district, including the sugar estates and excluding the separately enumerated dependencies, barracks and ships.",
+          "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 8, p. 118. District controls Appendix 2, p. 61.",
+          "observed_total": 26679,
+          "observed_unknown": 12,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Reported religious categories, including two distinct unspecified Christian groups. Small residual responses include freethought and other non-denominational answers. Not stated is unassigned. Use the district returns. Their Parsi and Sikh totals differ from the island recapitulation on p. 125 by three people each, in opposite directions.",
+          "counts": {
+            "Buddhists": 121,
+            "Roman Catholics": 4651,
+            "教派未明的基督徒": 24,
+            "Hindus": 17838,
+            "Muslim": 3401,
+            "Anglican": 81,
+            "Presbyterians": 199,
+            "宗派未明的新教徒": 30,
+            "Sikhs": 6,
+            "Other reported religions": 1
+          },
+          "unknown": 12
+        }
+      }
+    },
+    {
+      "unit_id": "mu_district_flacq",
+      "opening_total": 55381,
+      "marginal_distributions": {
+        "religion": {
+          "classification_id": "mauritius_1901_reported_religion",
+          "source_ids": [
+            "mu_banbury_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "mu_district_flacq",
+          "observed_scope": "Flacq district, including the sugar estates and excluding the separately enumerated dependencies, barracks and ships.",
+          "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 8, p. 119. District controls Appendix 2, p. 61.",
+          "observed_total": 55188,
+          "observed_unknown": 3,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Reported religious categories, including two distinct unspecified Christian groups. Small residual responses include freethought and other non-denominational answers. Not stated is unassigned. Use the district returns. Their Parsi and Sikh totals differ from the island recapitulation on p. 125 by three people each, in opposite directions.",
+          "counts": {
+            "Buddhists": 284,
+            "Roman Catholics": 10745,
+            "教派未明的基督徒": 6,
+            "Hindus": 36391,
+            "Muslim": 7701,
+            "Anglican": 153,
+            "Presbyterians": 15,
+            "宗派未明的新教徒": 60,
+            "Parsis": 11,
+            "Other reported religions": 12
+          },
+          "unknown": 3
+        }
+      }
+    },
+    {
+      "unit_id": "mu_district_grand_port",
+      "opening_total": 49394,
+      "marginal_distributions": {
+        "religion": {
+          "classification_id": "mauritius_1901_reported_religion",
+          "source_ids": [
+            "mu_banbury_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "mu_district_grand_port",
+          "observed_scope": "Grand Port district, including the sugar estates and excluding the separately enumerated dependencies, barracks and ships.",
+          "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 8, p. 120. District controls Appendix 2, p. 61.",
+          "observed_total": 49568,
+          "observed_unknown": 18,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Reported religious categories, including two distinct unspecified Christian groups. Small residual responses include freethought and other non-denominational answers. Not stated is unassigned. Use the district returns. Their Parsi and Sikh totals differ from the island recapitulation on p. 125 by three people each, in opposite directions.",
+          "counts": {
+            "Buddhists": 266,
+            "Roman Catholics": 12876,
+            "Hindus": 32183,
+            "Muslim": 3657,
+            "Anglican": 231,
+            "Presbyterians": 78,
+            "宗派未明的新教徒": 80,
+            "Parsis": 1,
+            "Other reported religions": 4
+          },
+          "unknown": 18
+        }
+      }
+    },
+    {
+      "unit_id": "mu_district_savanne",
+      "opening_total": 34889,
+      "marginal_distributions": {
+        "religion": {
+          "classification_id": "mauritius_1901_reported_religion",
+          "source_ids": [
+            "mu_banbury_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "mu_district_savanne",
+          "observed_scope": "Savanne district, including the sugar estates and excluding the separately enumerated dependencies, barracks and ships.",
+          "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 8, p. 121. District controls Appendix 2, p. 61.",
+          "observed_total": 34876,
+          "observed_unknown": 4,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Reported religious categories, including two distinct unspecified Christian groups. Small residual responses include freethought and other non-denominational answers. Not stated is unassigned. Use the district returns. Their Parsi and Sikh totals differ from the island recapitulation on p. 125 by three people each, in opposite directions.",
+          "counts": {
+            "Buddhists": 206,
+            "Roman Catholics": 7017,
+            "教派未明的基督徒": 159,
+            "Hindus": 23535,
+            "Muslim": 3681,
+            "Anglican": 104,
+            "Presbyterians": 99,
+            "宗派未明的新教徒": 65,
+            "Sikhs": 8,
+            "Other reported religions": 11
+          },
+          "unknown": 4
+        }
+      }
+    },
+    {
+      "unit_id": "mu_district_black_river",
+      "opening_total": 14267,
+      "marginal_distributions": {
+        "religion": {
+          "classification_id": "mauritius_1901_reported_religion",
+          "source_ids": [
+            "mu_banbury_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "mu_district_black_river",
+          "observed_scope": "Black River district, including the sugar estates and excluding the separately enumerated dependencies, barracks and ships.",
+          "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 8, p. 122. District controls Appendix 2, p. 61.",
+          "observed_total": 14063,
+          "observed_unknown": 3,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Reported religious categories, including two distinct unspecified Christian groups. Small residual responses include freethought and other non-denominational answers. Not stated is unassigned. Use the district returns. Their Parsi and Sikh totals differ from the island recapitulation on p. 125 by three people each, in opposite directions.",
+          "counts": {
+            "Buddhists": 100,
+            "Roman Catholics": 4588,
+            "Hindus": 7726,
+            "Muslim": 1512,
+            "Anglican": 120,
+            "Presbyterians": 84,
+            "宗派未明的新教徒": 134
+          },
+          "unknown": 3
+        }
+      }
+    },
+    {
+      "unit_id": "mu_district_plaines_wilhems",
+      "opening_total": 62880,
+      "marginal_distributions": {
+        "religion": {
+          "classification_id": "mauritius_1901_reported_religion",
+          "source_ids": [
+            "mu_banbury_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "mu_district_plaines_wilhems",
+          "observed_scope": "Plaines Wilhems district, including the sugar estates and excluding the separately enumerated dependencies, barracks and ships.",
+          "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 8, p. 123. District controls Appendix 2, p. 61.",
+          "observed_total": 63634,
+          "observed_unknown": 73,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Reported religious categories, including two distinct unspecified Christian groups. Small residual responses include freethought and other non-denominational answers. Not stated is unassigned. Use the district returns. Their Parsi and Sikh totals differ from the island recapitulation on p. 125 by three people each, in opposite directions.",
+          "counts": {
+            "Buddhists": 555,
+            "Roman Catholics": 27758,
+            "教派未明的基督徒": 92,
+            "Hindus": 26865,
+            "Muslim": 5001,
+            "Anglican": 1761,
+            "Presbyterians": 326,
+            "宗派未明的新教徒": 315,
+            "Sikhs": 10,
+            "Parsis": 7,
+            "Other reported religions": 118
+          },
+          "unknown": 72
+        }
+      }
+    },
+    {
+      "unit_id": "mu_district_moka",
+      "opening_total": 34920,
+      "marginal_distributions": {
+        "religion": {
+          "classification_id": "mauritius_1901_reported_religion",
+          "source_ids": [
+            "mu_banbury_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "mu_district_moka",
+          "observed_scope": "Moka district, including the sugar estates and excluding the separately enumerated dependencies, barracks and ships.",
+          "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 8, p. 124. District controls Appendix 2, p. 61.",
+          "observed_total": 35258,
+          "observed_unknown": 27,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Reported religious categories, including two distinct unspecified Christian groups. Small residual responses include freethought and other non-denominational answers. Not stated is unassigned. Use the district returns. Their Parsi and Sikh totals differ from the island recapitulation on p. 125 by three people each, in opposite directions.",
+          "counts": {
+            "Buddhists": 181,
+            "Roman Catholics": 6443,
+            "教派未明的基督徒": 19,
+            "Hindus": 24323,
+            "Muslim": 3608,
+            "Anglican": 144,
+            "Presbyterians": 23,
+            "宗派未明的新教徒": 149,
+            "Parsis": 3
+          },
+          "unknown": 27
+        }
+      }
     }
   ]
 }

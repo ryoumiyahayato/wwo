@@ -1,0 +1,96 @@
+task_id	unit_id	census_date	dimension	category	printed_components	observed_persons	opening_pre_rebase	source_id	locator
+cshapes_gw_590	mu_district_port_louis	1901-04-01	religion	Buddhists	1312	1312	1341	mu_banbury_1901	Appendix 8, p. 116
+cshapes_gw_590	mu_district_port_louis	1901-04-01	religion	Roman Catholics	30743	30743	31428	mu_banbury_1901	Appendix 8, p. 116
+cshapes_gw_590	mu_district_port_louis	1901-04-01	religion	教派未明的基督徒	117	117	120	mu_banbury_1901	Appendix 8, p. 116
+cshapes_gw_590	mu_district_port_louis	1901-04-01	religion	Hindus	11684	11684	11945	mu_banbury_1901	Appendix 8, p. 116
+cshapes_gw_590	mu_district_port_louis	1901-04-01	religion	Muslim	7092	7092	7250	mu_banbury_1901	Appendix 8, p. 116
+cshapes_gw_590	mu_district_port_louis	1901-04-01	religion	Anglican	655	655	670	mu_banbury_1901	Appendix 8, p. 116
+cshapes_gw_590	mu_district_port_louis	1901-04-01	religion	Presbyterians	327	327	334	mu_banbury_1901	Appendix 8, p. 116
+cshapes_gw_590	mu_district_port_louis	1901-04-01	religion	宗派未明的新教徒	611	611	625	mu_banbury_1901	Appendix 8, p. 116
+cshapes_gw_590	mu_district_port_louis	1901-04-01	religion	Sikhs	4	4	4	mu_banbury_1901	Appendix 8, p. 116
+cshapes_gw_590	mu_district_port_louis	1901-04-01	religion	Parsis	4	4	4	mu_banbury_1901	Appendix 8, p. 116
+cshapes_gw_590	mu_district_port_louis	1901-04-01	religion	Other reported religions	5+12+2+5+1+7+3+1+10+29+2+1+2	80	82	mu_banbury_1901	Appendix 8, p. 116
+cshapes_gw_590	mu_district_port_louis	1901-04-01	religion	unassigned		111	113	mu_banbury_1901	Appendix 8, p. 116
+cshapes_gw_590	mu_district_pamplemousses	1901-04-01	religion	Buddhists	239	239	238	mu_banbury_1901	Appendix 8, p. 117
+cshapes_gw_590	mu_district_pamplemousses	1901-04-01	religion	Roman Catholics	8013	8013	8001	mu_banbury_1901	Appendix 8, p. 117
+cshapes_gw_590	mu_district_pamplemousses	1901-04-01	religion	Hindus	24947	24947	24909	mu_banbury_1901	Appendix 8, p. 117
+cshapes_gw_590	mu_district_pamplemousses	1901-04-01	religion	Muslim	5456	5456	5448	mu_banbury_1901	Appendix 8, p. 117
+cshapes_gw_590	mu_district_pamplemousses	1901-04-01	religion	Anglican	51	51	51	mu_banbury_1901	Appendix 8, p. 117
+cshapes_gw_590	mu_district_pamplemousses	1901-04-01	religion	Presbyterians	129	129	129	mu_banbury_1901	Appendix 8, p. 117
+cshapes_gw_590	mu_district_pamplemousses	1901-04-01	religion	宗派未明的新教徒	152	152	152	mu_banbury_1901	Appendix 8, p. 117
+cshapes_gw_590	mu_district_pamplemousses	1901-04-01	religion	Parsis	27	27	27	mu_banbury_1901	Appendix 8, p. 117
+cshapes_gw_590	mu_district_pamplemousses	1901-04-01	religion	Other reported religions	1+1	2	2	mu_banbury_1901	Appendix 8, p. 117
+cshapes_gw_590	mu_district_pamplemousses	1901-04-01	religion	unassigned		1	1	mu_banbury_1901	Appendix 8, p. 117
+cshapes_gw_590	mu_district_riviere_du_rempart	1901-04-01	religion	Buddhists	123	123	121	mu_banbury_1901	Appendix 8, p. 118
+cshapes_gw_590	mu_district_riviere_du_rempart	1901-04-01	religion	Roman Catholics	4707	4707	4651	mu_banbury_1901	Appendix 8, p. 118
+cshapes_gw_590	mu_district_riviere_du_rempart	1901-04-01	religion	教派未明的基督徒	24	24	24	mu_banbury_1901	Appendix 8, p. 118
+cshapes_gw_590	mu_district_riviere_du_rempart	1901-04-01	religion	Hindus	18051	18051	17838	mu_banbury_1901	Appendix 8, p. 118
+cshapes_gw_590	mu_district_riviere_du_rempart	1901-04-01	religion	Muslim	3442	3442	3401	mu_banbury_1901	Appendix 8, p. 118
+cshapes_gw_590	mu_district_riviere_du_rempart	1901-04-01	religion	Anglican	82	82	81	mu_banbury_1901	Appendix 8, p. 118
+cshapes_gw_590	mu_district_riviere_du_rempart	1901-04-01	religion	Presbyterians	201	201	199	mu_banbury_1901	Appendix 8, p. 118
+cshapes_gw_590	mu_district_riviere_du_rempart	1901-04-01	religion	宗派未明的新教徒	30	30	30	mu_banbury_1901	Appendix 8, p. 118
+cshapes_gw_590	mu_district_riviere_du_rempart	1901-04-01	religion	Sikhs	6	6	6	mu_banbury_1901	Appendix 8, p. 118
+cshapes_gw_590	mu_district_riviere_du_rempart	1901-04-01	religion	Other reported religions	1	1	1	mu_banbury_1901	Appendix 8, p. 118
+cshapes_gw_590	mu_district_riviere_du_rempart	1901-04-01	religion	unassigned		12	12	mu_banbury_1901	Appendix 8, p. 118
+cshapes_gw_590	mu_district_flacq	1901-04-01	religion	Buddhists	283	283	284	mu_banbury_1901	Appendix 8, p. 119
+cshapes_gw_590	mu_district_flacq	1901-04-01	religion	Roman Catholics	10708	10708	10745	mu_banbury_1901	Appendix 8, p. 119
+cshapes_gw_590	mu_district_flacq	1901-04-01	religion	教派未明的基督徒	6	6	6	mu_banbury_1901	Appendix 8, p. 119
+cshapes_gw_590	mu_district_flacq	1901-04-01	religion	Hindus	36264	36264	36391	mu_banbury_1901	Appendix 8, p. 119
+cshapes_gw_590	mu_district_flacq	1901-04-01	religion	Muslim	7674	7674	7701	mu_banbury_1901	Appendix 8, p. 119
+cshapes_gw_590	mu_district_flacq	1901-04-01	religion	Anglican	152	152	153	mu_banbury_1901	Appendix 8, p. 119
+cshapes_gw_590	mu_district_flacq	1901-04-01	religion	Presbyterians	15	15	15	mu_banbury_1901	Appendix 8, p. 119
+cshapes_gw_590	mu_district_flacq	1901-04-01	religion	宗派未明的新教徒	60	60	60	mu_banbury_1901	Appendix 8, p. 119
+cshapes_gw_590	mu_district_flacq	1901-04-01	religion	Parsis	11	11	11	mu_banbury_1901	Appendix 8, p. 119
+cshapes_gw_590	mu_district_flacq	1901-04-01	religion	Other reported religions	8+3+1	12	12	mu_banbury_1901	Appendix 8, p. 119
+cshapes_gw_590	mu_district_flacq	1901-04-01	religion	unassigned		3	3	mu_banbury_1901	Appendix 8, p. 119
+cshapes_gw_590	mu_district_grand_port	1901-04-01	religion	Buddhists	267	267	266	mu_banbury_1901	Appendix 8, p. 120
+cshapes_gw_590	mu_district_grand_port	1901-04-01	religion	Roman Catholics	12921	12921	12876	mu_banbury_1901	Appendix 8, p. 120
+cshapes_gw_590	mu_district_grand_port	1901-04-01	religion	Hindus	32297	32297	32183	mu_banbury_1901	Appendix 8, p. 120
+cshapes_gw_590	mu_district_grand_port	1901-04-01	religion	Muslim	3670	3670	3657	mu_banbury_1901	Appendix 8, p. 120
+cshapes_gw_590	mu_district_grand_port	1901-04-01	religion	Anglican	232	232	231	mu_banbury_1901	Appendix 8, p. 120
+cshapes_gw_590	mu_district_grand_port	1901-04-01	religion	Presbyterians	78	78	78	mu_banbury_1901	Appendix 8, p. 120
+cshapes_gw_590	mu_district_grand_port	1901-04-01	religion	宗派未明的新教徒	80	80	80	mu_banbury_1901	Appendix 8, p. 120
+cshapes_gw_590	mu_district_grand_port	1901-04-01	religion	Parsis	1	1	1	mu_banbury_1901	Appendix 8, p. 120
+cshapes_gw_590	mu_district_grand_port	1901-04-01	religion	Other reported religions	2+1+1	4	4	mu_banbury_1901	Appendix 8, p. 120
+cshapes_gw_590	mu_district_grand_port	1901-04-01	religion	unassigned		18	18	mu_banbury_1901	Appendix 8, p. 120
+cshapes_gw_590	mu_district_savanne	1901-04-01	religion	Buddhists	206	206	206	mu_banbury_1901	Appendix 8, p. 121
+cshapes_gw_590	mu_district_savanne	1901-04-01	religion	Roman Catholics	7014	7014	7017	mu_banbury_1901	Appendix 8, p. 121
+cshapes_gw_590	mu_district_savanne	1901-04-01	religion	教派未明的基督徒	159	159	159	mu_banbury_1901	Appendix 8, p. 121
+cshapes_gw_590	mu_district_savanne	1901-04-01	religion	Hindus	23526	23526	23535	mu_banbury_1901	Appendix 8, p. 121
+cshapes_gw_590	mu_district_savanne	1901-04-01	religion	Muslim	3680	3680	3681	mu_banbury_1901	Appendix 8, p. 121
+cshapes_gw_590	mu_district_savanne	1901-04-01	religion	Anglican	104	104	104	mu_banbury_1901	Appendix 8, p. 121
+cshapes_gw_590	mu_district_savanne	1901-04-01	religion	Presbyterians	99	99	99	mu_banbury_1901	Appendix 8, p. 121
+cshapes_gw_590	mu_district_savanne	1901-04-01	religion	宗派未明的新教徒	65	65	65	mu_banbury_1901	Appendix 8, p. 121
+cshapes_gw_590	mu_district_savanne	1901-04-01	religion	Sikhs	8	8	8	mu_banbury_1901	Appendix 8, p. 121
+cshapes_gw_590	mu_district_savanne	1901-04-01	religion	Other reported religions	3+8	11	11	mu_banbury_1901	Appendix 8, p. 121
+cshapes_gw_590	mu_district_savanne	1901-04-01	religion	unassigned		4	4	mu_banbury_1901	Appendix 8, p. 121
+cshapes_gw_590	mu_district_black_river	1901-04-01	religion	Buddhists	99	99	100	mu_banbury_1901	Appendix 8, p. 122
+cshapes_gw_590	mu_district_black_river	1901-04-01	religion	Roman Catholics	4522	4522	4588	mu_banbury_1901	Appendix 8, p. 122
+cshapes_gw_590	mu_district_black_river	1901-04-01	religion	Hindus	7616	7616	7726	mu_banbury_1901	Appendix 8, p. 122
+cshapes_gw_590	mu_district_black_river	1901-04-01	religion	Muslim	1490	1490	1512	mu_banbury_1901	Appendix 8, p. 122
+cshapes_gw_590	mu_district_black_river	1901-04-01	religion	Anglican	118	118	120	mu_banbury_1901	Appendix 8, p. 122
+cshapes_gw_590	mu_district_black_river	1901-04-01	religion	Presbyterians	83	83	84	mu_banbury_1901	Appendix 8, p. 122
+cshapes_gw_590	mu_district_black_river	1901-04-01	religion	宗派未明的新教徒	132	132	134	mu_banbury_1901	Appendix 8, p. 122
+cshapes_gw_590	mu_district_black_river	1901-04-01	religion	unassigned		3	3	mu_banbury_1901	Appendix 8, p. 122
+cshapes_gw_590	mu_district_plaines_wilhems	1901-04-01	religion	Buddhists	562	562	555	mu_banbury_1901	Appendix 8, p. 123
+cshapes_gw_590	mu_district_plaines_wilhems	1901-04-01	religion	Roman Catholics	28091	28091	27758	mu_banbury_1901	Appendix 8, p. 123
+cshapes_gw_590	mu_district_plaines_wilhems	1901-04-01	religion	教派未明的基督徒	93	93	92	mu_banbury_1901	Appendix 8, p. 123
+cshapes_gw_590	mu_district_plaines_wilhems	1901-04-01	religion	Hindus	27187	27187	26865	mu_banbury_1901	Appendix 8, p. 123
+cshapes_gw_590	mu_district_plaines_wilhems	1901-04-01	religion	Muslim	5061	5061	5001	mu_banbury_1901	Appendix 8, p. 123
+cshapes_gw_590	mu_district_plaines_wilhems	1901-04-01	religion	Anglican	1782	1782	1761	mu_banbury_1901	Appendix 8, p. 123
+cshapes_gw_590	mu_district_plaines_wilhems	1901-04-01	religion	Presbyterians	330	330	326	mu_banbury_1901	Appendix 8, p. 123
+cshapes_gw_590	mu_district_plaines_wilhems	1901-04-01	religion	宗派未明的新教徒	319	319	315	mu_banbury_1901	Appendix 8, p. 123
+cshapes_gw_590	mu_district_plaines_wilhems	1901-04-01	religion	Sikhs	10	10	10	mu_banbury_1901	Appendix 8, p. 123
+cshapes_gw_590	mu_district_plaines_wilhems	1901-04-01	religion	Parsis	7	7	7	mu_banbury_1901	Appendix 8, p. 123
+cshapes_gw_590	mu_district_plaines_wilhems	1901-04-01	religion	Other reported religions	2+8+2+2+1+1+98+5	119	118	mu_banbury_1901	Appendix 8, p. 123
+cshapes_gw_590	mu_district_plaines_wilhems	1901-04-01	religion	unassigned		73	72	mu_banbury_1901	Appendix 8, p. 123
+cshapes_gw_590	mu_district_moka	1901-04-01	religion	Buddhists	183	183	181	mu_banbury_1901	Appendix 8, p. 124
+cshapes_gw_590	mu_district_moka	1901-04-01	religion	Roman Catholics	6505	6505	6443	mu_banbury_1901	Appendix 8, p. 124
+cshapes_gw_590	mu_district_moka	1901-04-01	religion	教派未明的基督徒	19	19	19	mu_banbury_1901	Appendix 8, p. 124
+cshapes_gw_590	mu_district_moka	1901-04-01	religion	Hindus	24559	24559	24323	mu_banbury_1901	Appendix 8, p. 124
+cshapes_gw_590	mu_district_moka	1901-04-01	religion	Muslim	3643	3643	3608	mu_banbury_1901	Appendix 8, p. 124
+cshapes_gw_590	mu_district_moka	1901-04-01	religion	Anglican	145	145	144	mu_banbury_1901	Appendix 8, p. 124
+cshapes_gw_590	mu_district_moka	1901-04-01	religion	Presbyterians	23	23	23	mu_banbury_1901	Appendix 8, p. 124
+cshapes_gw_590	mu_district_moka	1901-04-01	religion	宗派未明的新教徒	151	151	149	mu_banbury_1901	Appendix 8, p. 124
+cshapes_gw_590	mu_district_moka	1901-04-01	religion	Parsis	3	3	3	mu_banbury_1901	Appendix 8, p. 124
+cshapes_gw_590	mu_district_moka	1901-04-01	religion	unassigned		27	27	mu_banbury_1901	Appendix 8, p. 124
