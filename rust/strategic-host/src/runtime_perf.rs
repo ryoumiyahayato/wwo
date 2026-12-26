@@ -36,6 +36,17 @@ pub(crate) struct AuctionSummary {
     pub(crate) dispatch_order_time: Duration,
 }
 
+/// Fixed daily aggregate for one outcome of ordinary equipment-kit quotes.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct QuoteKitOutcomePerf {
+    pub(crate) total: Duration,
+    pub(crate) max: Duration,
+    /// Supplier enumeration, combination selection, post-selection recheck.
+    pub(crate) phases: [Duration; 3],
+    /// Entered waves, quantity trials, slot-change quotes, combination candidates.
+    pub(crate) work: [u64; 4],
+}
+
 /// One completed production-methods pass, never per-site records. Counts are
 /// occurrences, not quantities or currency. Durations stay at native precision
 /// until the logging thread formats them in milliseconds.
@@ -73,6 +84,8 @@ pub(crate) struct ProductionMethodsSummary {
     pub(crate) verify_time: Duration,
     pub(crate) begin_funded_time: Duration,
     pub(crate) install_time: Duration,
+    /// Index 0 is Some (a quote, not a sale), index 1 is None.
+    pub(crate) quote_kit_outcomes: [QuoteKitOutcomePerf; 2],
 }
 
 enum Message {
@@ -163,6 +176,24 @@ impl ProductionMethodsSummary {
             ("install_ms", self.install_time),
         ] {
             write!(out, " {key}={:.3}", duration.as_secs_f64() * 1000.)?;
+        }
+        for ((label, has_calls), group) in [
+            ("some", self.quote_kit_some != 0),
+            ("none", self.quote_kit_calls > self.quote_kit_some),
+        ].into_iter().zip(&self.quote_kit_outcomes) {
+            let ms = |d: Duration| d.as_secs_f64() * 1000.;
+            write!(out, " quote_kit_{label}_total_ms={:.3} quote_kit_{label}_max_ms=", ms(group.total))?;
+            if has_calls {
+                write!(out, "{:.3}", ms(group.max))?;
+            } else {
+                write!(out, "NA")?;
+            }
+            for (key, duration) in ["supplier", "combination", "recheck"].into_iter().zip(group.phases) {
+                write!(out, " quote_kit_{label}_{key}_ms={:.3}", ms(duration))?;
+            }
+            for (key, count) in ["waves", "trials", "slot_quotes", "combo_candidates"].into_iter().zip(group.work) {
+                write!(out, " quote_kit_{label}_{key}={count}")?;
+            }
         }
         writeln!(out)
     }
