@@ -210,7 +210,7 @@
 - 法国《Annuaire statistique de la France》1901 年卷第 206 页表 II 把钢按钢轨、商用及特种材、板材统计。其 [制品产量与均价](../data/staging/historical_1900/industry/france_metallurgy_output_1900.tsv) 为 1,226,537 公吨成品钢，另列生铁、熟铁。原报法郎价值与均价分别照录，空栏不倒算。钢类合计和各工艺分项重叠。[投入及设备](../data/staging/historical_1900/industry/france_metallurgy_inputs_1900.tsv) 中 239 家在产厂为全行业合计，工人为平均人数，动力按原书公制马力。熟铁原料数末位欠清，未录。
 - 费城鲍尔温机车厂沿用厂名，1896 年合伙商号与年产见[企业沿革](../data/staging/historical_1900/industry/enterprise_history.tsv)。[海外采购](../data/staging/historical_1900/industry/baldwin_locomotives_1899.tsv) 据《History of the Baldwin Locomotive Works, 1831–1902》第 88 页。英国三笔为合同，法国与阿尔及利亚两笔为订单。巴伐利亚两台样车明确于秋季制造，均未据此推定交付或营业量。
 
-## 英国属地的财政、通信和船运
+## 英国属地的财政、通信、船运与贸易
 
 英国贸易委员会[第 38 号属地统计摘要](https://archive.org/details/statisticalabstr3638grea/page/n638/mode/1up) 于 1901 年编印，以下年数与脚注只适用于本号。影印合订本须加 639 才是网页叶号。各表按刊载统计区，`task_id` 作关联键。独立统计的地区不可并入相邻市场，也不依据统计表的排列推定主权。
 
@@ -220,4 +220,17 @@
 - [船舶进出吨位](../data/staging/historical_1900/transport/british_possessions_ship_tonnage.tsv) 各列依次来自表 7 至 11，对页脚注需同读。一般排除沿海运输，澳洲各殖民地之间的航运仍在内，香港排除中式帆船。海峡殖民地按船籍和总表均不含辖内互航，且不含军舰、运输船和游艇。帆船及蒸汽船两表含辖内互航，所以不能代替总表。该地 1899 年总数尾数可参照[第 37 号第 19 页](https://archive.org/details/statisticalabstr3638grea/page/n332/mode/1up)。加拿大海外贸易与美加湖河运输分别记录。进港与出港都会登记，英国船、外国船和按动力分组的吨位分别与总量有重叠。
 - [经苏伊士运河的蒸汽船和货值](../data/staging/historical_1900/transport/suez_steam_trade.tsv) 据表 12。英印按次年 3 月底，其余按表列年度。海峡殖民地和纳塔尔不含金银条块及铸币价值。锡兰专列补煤停靠船次，不与第一行相加。同一船如停靠多个殖民地会在各地分别登记。只关联合适的既有运河段 `sea:eg_port_said__eg_suez`，不分配到未列明的单个港口、船队或航次。
 
+- [贸易额](../data/staging/historical_1900/economy/british_possessions_trade.tsv) 据表 13–18，第 32–43 页。42 个统计区各分进出口，取 1899 栏。英印、牙买加和英属圭亚那截至次年 3 月，再列 1898 栏供比较。每项链接右页，左页另有部分脚注。总额通常含金银条块和铸币，英国项通常也含，两者与金银项交叉。英国项是当地报告的对英贸易。毛里求斯和塞舌尔按第 7 页用十卢比。没有数字或未分报的栏留空，香港无报表，直布罗陀和马耳他报表不全。
+- 英属新几内亚出口总额不含黄金，金银项另用澳洲从当地输入黄金的价值。纳塔尔把南非内陆经港转运的黄金列为出口且不列进口，另有经港运往内陆的货物列为进口。加拿大金银出口栏未计与含金石英合报的金粉、金块。澳洲各地含殖民地间贸易。安提瓜出口总额数字污损处可对照第 37 号第 37 页。特立尼达含多巴哥，同书第 192 页还说明转船范围。
+
 这些表比较的是辖区年度流量、期末债务或设备长度。它们与国库初始余额、港口容量、船队存量、运价或信息时延没有直接换算关系。
+
+## 旧版重制与现表的差异
+
+下列为数据来源和可能回退的项目。生成工具未改动，未执行。
+
+- [旧估计工具](../tools/build_1900_world_economy_estimates.py) 仍从 `BASE` 的 50 个经济体产生外层三份文件及 8 个剩余人口集合。[压缩工具](../tools/compact_1900_world_economy_estimates.py) 以尚含 `countries`、`domestic_networks` 的外层文件为输入，按当时字段写两张紧凑表。现存外层文件已经拆表。按旧版重新生成再压缩会覆盖现有扩展与来源信息，不能还原 151 个经济体、人口分配和 Batch X 校准。外层经济文件的 `coverage_summary` 仍指旧快照，重制还会丢失 `scope` 中的区别说明。
+- 钢铁以 [钢产量异文与修订](../data/staging/historical_1900/industry/steel_output_1900.tsv) 的 `reference` 行、`rounded_tonnes` 和经济体键定位四处年度参考。旧估计工具直接从 `steel_mt` 计算公吨和产能指数。保留的旧产能设定与更新后的钢产量没有这种推导关系。
+- 铁路以 [里程表](../data/staging/historical_1900/transport/rail_opening_lengths.tsv) 中具有对应经济行的 36 处及[马来半岛两处](../data/staging/historical_1900/transport/malaya_rail_scope.tsv)为准。经济表 `rows` 与运输表 `domestic_rows` 的同一 `entity_id` 下同时保存里程和两个模拟界限。旧工具按 `rail_km` 重算 `network_class`，会连带改变运行参数。另表 `named_rail.json` 的具名线路和通车史不从该总里程展开，按该表原键、引文与上文分段史料对应。
+- [矿点绑定工具](../tools/resource_geography/bind_1900_occurrences.py) 依次读取 `sites-1900.json` 和 `mrds-1900.json`，以有效区间筛点，按传入图形顺序取最后一个相交地区，限登记地区和 14 类矿品，聚合 `development_status`。同一范围和边界顺序下，重制 [矿点汇总](../rust/strategic-host/src/mineral_lifecycle/occurrences_1900.json) 要保留具名目录中 Bonanza 的元旦状态。仅依 `discovered_on` 的年份与 1900 比较会把当年 7 月的发现提前到元旦。独立的地区表 `first_commercial_year` 不从该汇总产生，须保留上列四处开采史及各自的来源。该字段由 `resource_geography/endowments.rs` 读取，原有可用比例与日上限另列。
+- 企业主表的商号、引文与校准文字也独立于旧经济生成工具。四处名称另有展示副本，键见[企业沿革](../data/staging/historical_1900/industry/enterprise_history.tsv)。恢复早期企业资料会造成主表和副本的名称差异。
