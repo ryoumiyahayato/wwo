@@ -1,0 +1,104 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "tokyo": "https://ja.wikipedia.org/wiki/東京電燈",
+    "nec_70": "https://jpn.nec.com/profile/corp/history/pdf/history-70.pdf",
+    "kyoto_supply": "https://crd.ndl.go.jp/reference/entry/index.php?page=ref_view&id=1000170052",
+    "keage_plan": "https://www.kepco.co.jp/corporate/pr/2016/__icsFiles/afieldfile/2016/09/12/0912_1j_02.pdf"
+  },
+  "reference_scope_zh": "基准日以前日本电力、电车与通信产业。日本电气七十年史按书内页码。电厂、工厂和交换局各有不同性质，机构关系和前身沿革按事发年份读。 所列地区事实与既有里程碑主题关联，不据此判定任何地区或组织达成条件。",
+  "records": [
+    {
+      "record_id": "history:jp_kayabacho",
+      "name_zh": "日本桥茅场町直流配电",
+      "stage": "local_operation",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "electric_generators",
+      "date": "1887-11-29",
+      "place_original": "日本橋茅場町 第二電燈局",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_tokyo_dento"
+      ],
+      "related_milestone_id": "public_electric_grid",
+      "scope_zh": "第二电灯局向市内配电。东京电灯此前已开业。",
+      "source_ids": [
+        "tokyo"
+      ]
+    },
+    {
+      "record_id": "history:jp_tokyo_phones",
+      "name_zh": "东京官营电话开通",
+      "stage": "local_operation",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "civil_telephone",
+      "date": "1890-12-16",
+      "place_original": "東京",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_teishin",
+        "organization:jp_tokyo_kokan"
+      ],
+      "applicants": 215,
+      "connected_subscribers": 155,
+      "annual_charge": {
+        "amount": 50,
+        "currency_original": "円"
+      },
+      "related_milestone_id": "public_telephone_network",
+      "locator": "日本電気七十年史 pp.17–19",
+      "scope_zh": "所列为申请人数、开通首日实际接通人数、每处预付年使用费。",
+      "source_ids": [
+        "nec_70"
+      ]
+    },
+    {
+      "record_id": "history:jp_yokohama_phones",
+      "name_zh": "横滨官营电话开通",
+      "stage": "local_operation",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "civil_telephone",
+      "date": "1890-12-16",
+      "place_original": "横浜",
+      "place_id": "place:yokohama",
+      "organization_ids": [
+        "organization:jp_teishin"
+      ],
+      "applicants": 45,
+      "connected_subscribers": 42,
+      "annual_charge": {
+        "amount": 40,
+        "currency_original": "円"
+      },
+      "related_milestone_id": "public_telephone_network",
+      "locator": "日本電気七十年史 pp.17–19",
+      "scope_zh": "所列为申请人数、开通首日实际接通人数、每处预付年使用费。",
+      "source_ids": [
+        "nec_70"
+      ]
+    },
+    {
+      "record_id": "history:jp_keage_reach",
+      "name_zh": "京都市供电区域扩展",
+      "stage": "service_area",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "electric_generators",
+      "date": "1892-06",
+      "place_original": "京都",
+      "place_id": "place:kyoto",
+      "supply_site_id": "jp_keage",
+      "locator": "京都市図書館 回答プロセス 資料11",
+      "related_milestone_id": "public_electric_grid",
+      "scope_zh": "准许供电的地理范围由电站周围二十町扩大到京都全市。并无逐户接线数据。",
+      "source_ids": [
+        "kyoto_supply",
+        "keage_plan"
+      ]
+    }
+  ]
+}

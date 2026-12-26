@@ -46,3 +46,9 @@
 **美国国务院与驻外使节**　`organizations/us_department_of_state.json` 增列国务院这一部门。`characters/us_diplomatic_service.json` 据[国务院历史办公室任免资料](https://github.com/HistoryAtState/pocom)、[同期年鉴薪额表](https://archive.org/details/worldalmanacency1900newy/page/n457/mode/1up)及法文《哥达年鉴》录 35 位新增候选人物和既有国务卿约翰·海。共 41 项职务，含本部 4 项和 37 项驻外职务。另有 6 人关联国会生平编号和开局前议会经历。
 
 同一人兼驻各地只录一笔薪额。哈迪已向希腊履职，同时获派塞尔维亚与罗马尼亚，但后两地在元旦尚未递交国书。另有阿根廷和埃及两地的新任尚未正式履职，奥斯曼宫廷使节于 1899 年 12 月 20 日离任。这五项仅作排除说明，未据此增加人物或推断使馆空缺。
+
+**日本电力与通信**　四个目录下同名的 `japan_electric_industry.json` 录 12 个组织、10 位新增人物、30 项技术及应用、4 项地方里程碑史例。组织包括美国西部电气在内，三吉电机工场只作出售前的历史身份。东京电灯经营供电，东京电气制造灯泡，日本电气以通信设备为业。三者分别登记。
+
+- [日本电气七十年史](https://jpn.nec.com/profile/corp/history/pdf/history-70.pdf)第 17 至 21 页分列电话申请数、实际开通数和交换局设备。第 36、43 至 50 页分别是 1898 年合资会社和 1899 年株式会社。后者创立时西部电气一方的 216 股由两名董事持有，前田武四郎职称按该书而录为监事。
+- [冲电气年史](https://www.oki.com/jp/Home/JIS/Profile/120y/pdf/OkiH1_4.pdf)第 22 至 23 页有扩建记与三年产量。大阪电灯年度表的装灯数和电动机马力分列。两组年度子项均不另计独立对象。前者记在企业改组前的工厂名下，后者未把马力折为电机台数。
+- [蹴上发电所分期表](https://www.kepco.co.jp/corporate/pr/2016/__icsFiles/afieldfile/2016/09/12/0912_1j_02.pdf)将 1891 年部分投运与 1897 年一期竣工分开。上野博览会电车演示与[京都伏见线营业](https://www2.city.kyoto.lg.jp/somu/rekishi/fm/nenpyou/htmlsheet/toshi28.html)另记。伏见线初期车辆数有异说，留缺。技术记录里 `site_id` 是候选厂址，`related_milestone_id` 只对应主题。

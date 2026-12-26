@@ -1,0 +1,362 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "kitagaki": "https://ja.wikipedia.org/wiki/北垣国道",
+    "ndl": "https://www.ndl.go.jp/landmarks/column/kyoto_incline_and_lake_biwa_canal",
+    "tanabe": "https://ja.wikipedia.org/wiki/田辺朔郎",
+    "takagi": "https://ja.wikipedia.org/wiki/高木文平",
+    "tram": "https://ja.wikipedia.org/wiki/京都電気鉄道",
+    "doi": "https://ja.wikipedia.org/wiki/土居通夫",
+    "osaka": "https://ja.wikipedia.org/wiki/大阪電灯",
+    "fujioka": "https://ja.wikipedia.org/wiki/藤岡市助",
+    "fujioka_hist": "https://todaidenki.jp/hist/?p=1456",
+    "toshiba": "https://www.global.toshiba/jp/outline/corporate/history/chronology.html",
+    "miyoshi": "https://ja.wikipedia.org/wiki/三吉正一",
+    "nec_70": "https://jpn.nec.com/profile/corp/history/pdf/history-70.pdf",
+    "oki": "https://ja.wikipedia.org/wiki/沖牙太郎",
+    "oki_1": "https://www.oki.com/global/ja/profile/history/130th/01/",
+    "oki_2": "https://www.oki.com/global/ja/profile/history/130th/02/",
+    "oki_120": "https://www.oki.com/jp/Home/JIS/Profile/120y/pdf/OkiH1_4.pdf",
+    "miyako": "https://www.town.miyako.lg.jp/rekisiminnzoku/kankou/person/iwadarekunihiko.html",
+    "iwa": "https://ja.wikipedia.org/wiki/岩垂邦彦",
+    "maeda": "https://ja.wikipedia.org/wiki/前田武四郎",
+    "carleton": "https://en.wikipedia.org/wiki/Walter_Tenney_Carleton"
+  },
+  "reference_scope_zh": "基准日以前日本电力、电车与通信产业。日本电气七十年史按书内页码。电厂、工厂和交换局各有不同性质，机构关系和前身沿革按事发年份读。 task_id 指本专题中的活动地区。reported_offices 是特定时期的任职记录。卒日仅供传记对照。",
+  "people": [
+    {
+      "person_id": "person:historical_kitagaki_kunimichi",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "北垣国道",
+      "name_original": "北垣国道",
+      "national_context": "日本",
+      "birth_date": "1836-09-17",
+      "death_date": "1916-01-16",
+      "birth_place": "但馬国養父郡能座村",
+      "occupations_zh": [
+        "官员",
+        "议员"
+      ],
+      "career_to_opening_zh": "任京都府知事时延揽田边朔郎主持琵琶湖疏水工程。1892年任北海道厅长官，1896年任拓殖务次官。",
+      "education": "池田草庵的青溪书院",
+      "family": {
+        "daughter": "静子",
+        "son_in_law_id": "person:historical_tanabe_sakuro"
+      },
+      "reported_offices": [
+        {
+          "title_zh": "贵族院敕选议员",
+          "appointed": "1899-08-22",
+          "locator": "官報 第4844号 帝国議会 1899-08-23"
+        }
+      ],
+      "source_ids": [
+        "kitagaki",
+        "ndl",
+        "tanabe"
+      ]
+    },
+    {
+      "person_id": "person:historical_tanabe_sakuro",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "田边朔郎",
+      "name_original": "田辺朔郎",
+      "national_context": "日本",
+      "birth_date": "1861-12-02",
+      "death_date": "1944-09-05",
+      "birth_place": "江戸根津愛染町",
+      "occupations_zh": [
+        "土木工程师",
+        "教师"
+      ],
+      "career_to_opening_zh": "1883年赴京都府主持琵琶湖疏水工程。完工后任教，1891年获工学博士。赴北海道负责铁路建设，1898年任北海道厅铁道部长。",
+      "education": "工部大学校土木科，1883年毕业。",
+      "family": {
+        "father": "田辺孫次郎忠篤",
+        "mother": "ふき子",
+        "marriage": {
+          "year": 1890,
+          "spouse": "静子",
+          "father_in_law_id": "person:historical_kitagaki_kunimichi"
+        }
+      },
+      "scope_zh": "1900年内离任铁道部长，现据年表未定月日。",
+      "source_ids": [
+        "tanabe",
+        "ndl",
+        "takagi"
+      ]
+    },
+    {
+      "person_id": "person:historical_takagi_bunpei",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "高木文平",
+      "name_original": "高木文平",
+      "national_context": "日本",
+      "birth_date": "1843-04-10",
+      "death_date": "1910-09-27",
+      "birth_place": "丹波国桑田郡神吉下村",
+      "occupations_zh": [
+        "商人",
+        "企业家",
+        "地方议员"
+      ],
+      "career_to_opening_zh": "创办京都名产会社，参与组织京都商界，曾任商会会长和府议员。与田边朔郎赴美考察，后筹办有轨电车。",
+      "family": {
+        "father": "正福",
+        "mother": "琴子"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:jp_kyoto_denki_tetsudo",
+          "title_zh": "社长",
+          "title_original": "社長",
+          "from": "1894-02-01"
+        }
+      ],
+      "source_ids": [
+        "takagi",
+        "tram"
+      ]
+    },
+    {
+      "person_id": "person:historical_doi_michio",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "土居通夫",
+      "name_original": "土居通夫",
+      "national_context": "日本",
+      "birth_date": "1837-05-25",
+      "death_date": "1917-09-09",
+      "occupations_zh": [
+        "企业家",
+        "商会会长"
+      ],
+      "career_to_opening_zh": "出身宇和岛藩。调和大阪商界关于煤气和电力照明的争议，创办大阪电灯。1894年曾当选众议院议员。",
+      "education": "宇和岛藩明伦馆习汉学。",
+      "family": {
+        "father": "大塚南平祐紀",
+        "adoptive_father": "松村彦兵衛清武"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:jp_osaka_dento",
+          "title_zh": "社长",
+          "title_original": "社長",
+          "from": "1888"
+        },
+        {
+          "organization_id": "organization:jp_osaka_shogyo",
+          "title_zh": "会长",
+          "title_original": "会頭",
+          "from": "1895"
+        }
+      ],
+      "source_ids": [
+        "doi",
+        "osaka"
+      ]
+    },
+    {
+      "person_id": "person:historical_fujioka_ichisuke",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "藤冈市助",
+      "name_original": "藤岡市助",
+      "national_context": "日本",
+      "birth_date": "1857-04-08",
+      "death_date": "1918-03-05",
+      "birth_place": "周防国岩国",
+      "occupations_zh": [
+        "电气工程师",
+        "教师",
+        "企业家"
+      ],
+      "career_to_opening_zh": "在工部大学校参与弧光灯演示，后任助教授。设计发电机，由三吉工场制造。1886年转任东京电灯技师长，1890年合办白热舍。",
+      "education": "岩国藩养老馆、工部大学校。1891年获工学博士。",
+      "family": {
+        "father": "藤岡喜介",
+        "mother": "ウメ"
+      },
+      "organization_ids": [
+        "organization:jp_tokyo_dento",
+        "organization:jp_tokyo_denki"
+      ],
+      "source_ids": [
+        "fujioka",
+        "fujioka_hist",
+        "toshiba"
+      ]
+    },
+    {
+      "person_id": "person:historical_miyoshi_shoichi",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "三吉正一",
+      "name_original": "三吉正一",
+      "national_context": "日本",
+      "birth_date": "1853-11-28",
+      "death_date": "1906-03-24",
+      "birth_place": "周防国岩国",
+      "occupations_zh": [
+        "技术员",
+        "工厂经营者"
+      ],
+      "career_to_opening_zh": "1877年任工部省电信寮制机科技术员，1883年自办工场。与藤冈市助合作制造发电机和灯泡。1898年出售工场。",
+      "education": "富冈制丝场传习生，后在东京电信修技校学习。",
+      "organization_ids": [
+        "organization:jp_miyoshi_denki",
+        "organization:jp_tokyo_denki"
+      ],
+      "source_ids": [
+        "miyoshi",
+        "fujioka_hist",
+        "nec_70"
+      ]
+    },
+    {
+      "person_id": "person:historical_oki_kibataro",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "冲牙太郎",
+      "name_original": "沖牙太郎",
+      "national_context": "日本",
+      "birth_date": "1848-05-10",
+      "death_date": "1906-05-29",
+      "birth_place": "安芸国沼田郡新庄村",
+      "occupations_zh": [
+        "技工",
+        "企业家"
+      ],
+      "career_to_opening_zh": "1874年到东京，进入工部省电信寮制机所。与三吉正一等人研究电气器械。1881年自办明工舍，1899年与吉田正秀合资改组。",
+      "education": "学过银器制作，在制机所随瑞士技师路易斯·谢弗学习车工。",
+      "family": {
+        "father": "沖太郎",
+        "mother": "ノブ",
+        "spouse": "狩野タケ"
+      },
+      "organization_ids": [
+        "organization:jp_oki_shokai"
+      ],
+      "source_ids": [
+        "oki",
+        "oki_1",
+        "oki_2",
+        "oki_120",
+        "nec_70"
+      ]
+    },
+    {
+      "person_id": "person:historical_iwadare_kunihiko",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "岩垂邦彦",
+      "name_original": "岩垂邦彦",
+      "national_context": "日本",
+      "birth_date": "1857-10-02",
+      "death_date": "1941-12-20",
+      "birth_place": "豊前国",
+      "occupations_zh": [
+        "电气工程师",
+        "企业家"
+      ],
+      "career_to_opening_zh": "工部省任职后赴美，在爱迪生机器厂工作。回国担任大阪电灯技师长，后代理美国西部电气在日业务，与前田武四郎合办日本电气。",
+      "education": "育德馆、工部大学校电气科，1882年毕业。",
+      "family": {
+        "father": "喜田村修蔵",
+        "adoptive_father": "岩垂茂"
+      },
+      "scope_zh": "出生村落存疑。地方史记明治二年迁居丰津，网络传记则作出生于丰津。父名取みやこ町地方史拼写。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:jp_nippon_denki",
+          "title_zh": "专务董事",
+          "title_original": "専務取締役",
+          "from": "1899-07-17"
+        }
+      ],
+      "source_ids": [
+        "miyako",
+        "iwa",
+        "nec_70",
+        "osaka"
+      ]
+    },
+    {
+      "person_id": "person:historical_maeda_takeshiro",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "前田武四郎",
+      "name_original": "前田武四郎",
+      "national_context": "日本",
+      "birth_date": "1867-05-14",
+      "death_date": "1931-01-21",
+      "birth_place": "越後国堀越村大野地",
+      "occupations_zh": [
+        "电气工程师",
+        "企业家"
+      ],
+      "career_to_opening_zh": "曾在递信省、三井物产和三吉电机工场任职。1898年共同创办日本电气合资会社并负责销售。1899年改组时当选监事。",
+      "education": "同人社、电信修技学校。",
+      "family": {
+        "father": "前田武平"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:jp_nippon_denki",
+          "title_zh": "监事",
+          "title_original": "監査役",
+          "from": "1899-07-17"
+        }
+      ],
+      "source_ids": [
+        "maeda",
+        "nec_70"
+      ]
+    },
+    {
+      "person_id": "person:historical_walter_tenney_carleton",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "沃尔特·滕尼·卡尔顿",
+      "name_original": "Walter Tenney Carleton",
+      "national_context": "美国",
+      "birth_date": "1867-12-24",
+      "death_date": "1900-07-06",
+      "birth_place": "South Malden, Massachusetts",
+      "occupations_zh": [
+        "企业经理",
+        "商务代表"
+      ],
+      "career_to_opening_zh": "1892年进入西部电气，1897年赴日本洽谈合资。日本电气改组时当选董事。",
+      "education": "达特茅斯学院毕业。",
+      "family": {
+        "father": "Isaac N. Carleton",
+        "mother": "Laura Tenney Carleton",
+        "marriage": {
+          "year": 1895,
+          "spouse": "Enriqueta Navarro D’Hamel"
+        }
+      },
+      "organization_ids": [
+        "organization:us_western_electric"
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:jp_nippon_denki",
+          "title_zh": "董事",
+          "title_original": "取締役",
+          "from": "1899-07-17"
+        }
+      ],
+      "source_ids": [
+        "carleton",
+        "nec_70"
+      ]
+    }
+  ]
+}

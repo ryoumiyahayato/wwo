@@ -1,0 +1,441 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "tokyo": "https://ja.wikipedia.org/wiki/東京電燈",
+    "fujioka_hist": "https://todaidenki.jp/hist/?p=1456",
+    "miyoshi": "https://ja.wikipedia.org/wiki/三吉正一",
+    "osaka": "https://ja.wikipedia.org/wiki/大阪電灯",
+    "doi": "https://ja.wikipedia.org/wiki/土居通夫",
+    "iwa": "https://ja.wikipedia.org/wiki/岩垂邦彦",
+    "tram": "https://ja.wikipedia.org/wiki/京都電気鉄道",
+    "kyoto_city": "https://www2.city.kyoto.lg.jp/somu/rekishi/fm/nenpyou/htmlsheet/toshi28.html",
+    "kyoto_supply": "https://crd.ndl.go.jp/reference/entry/index.php?page=ref_view&id=1000170052",
+    "toshiba": "https://www.global.toshiba/jp/outline/corporate/history/chronology.html",
+    "shibaura": "https://ja.wikipedia.org/wiki/芝浦製作所",
+    "nec_70": "https://jpn.nec.com/profile/corp/history/pdf/history-70.pdf",
+    "oki_1": "https://www.oki.com/global/ja/profile/history/130th/01/",
+    "oki_2": "https://www.oki.com/global/ja/profile/history/130th/02/",
+    "oki_120": "https://www.oki.com/jp/Home/JIS/Profile/120y/pdf/OkiH1_4.pdf",
+    "we": "https://en.wikipedia.org/wiki/Western_Electric",
+    "carleton": "https://en.wikipedia.org/wiki/Walter_Tenney_Carleton",
+    "nec": "https://jpn.nec.com/profile/corp/history.html",
+    "maeda": "https://ja.wikipedia.org/wiki/前田武四郎"
+  },
+  "reference_scope_zh": "基准日以前日本电力、电车与通信产业。日本电气七十年史按书内页码。电厂、工厂和交换局各有不同性质，机构关系和前身沿革按事发年份读。 资本和股权只反映所列日期。前身资料不增列独立企业，三吉电机工场另保留转手前身份。",
+  "organizations": [
+    {
+      "organization_id": "organization:jp_tokyo_dento",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "东京电灯株式会社",
+      "name_original": "東京電燈株式会社",
+      "kind": "electric_utility",
+      "seat_id": "place:tokyo",
+      "seat_original": "東京",
+      "authorized": "1883-02-15",
+      "operations_from": "1886-07-05",
+      "capital": {
+        "amount": 200000,
+        "currency_original": "円",
+        "as_of": "1886-07-05"
+      },
+      "scope_zh": "首批发起人有藤冈市助。三吉工场曾为公司制造和维修器械。",
+      "reported_offices": [
+        {
+          "person_id": "person:historical_fujioka_ichisuke",
+          "title_original": "技師長",
+          "from": "1886"
+        }
+      ],
+      "source_ids": [
+        "tokyo",
+        "fujioka_hist",
+        "miyoshi"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_osaka_dento",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "大阪电灯株式会社",
+      "name_original": "大阪電灯株式会社",
+      "kind": "electric_utility",
+      "seat_id": "place:osaka",
+      "seat_original": "大阪",
+      "authorized": "1887-12-01",
+      "founded": "1888-02-05",
+      "operations_from": "1889-05-20",
+      "capital": {
+        "amount": 400000,
+        "currency_original": "円",
+        "as_of": "1888-02-05"
+      },
+      "name_history": [
+        {
+          "name_original": "有限責任大阪電灯会社",
+          "until_rename": "1893-07"
+        }
+      ],
+      "reported_offices": [
+        {
+          "person_id": "person:historical_doi_michio",
+          "title_original": "社長",
+          "from": "1888"
+        },
+        {
+          "person_id": "person:historical_iwadare_kunihiko",
+          "title_original": "技師長",
+          "as_of": "1889"
+        }
+      ],
+      "source_ids": [
+        "osaka",
+        "doi",
+        "iwa"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_osaka_shogyo",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "大阪商业会议所",
+      "name_original": "大阪商業会議所",
+      "kind": "chamber_of_commerce",
+      "seat_id": "place:osaka",
+      "seat_original": "大阪",
+      "reported_offices": [
+        {
+          "person_id": "person:historical_doi_michio",
+          "title_original": "会頭",
+          "from": "1895"
+        }
+      ],
+      "source_ids": [
+        "doi"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_kyoto_denki_tetsudo",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "京都电气铁道株式会社",
+      "name_original": "京都電気鉄道株式会社",
+      "kind": "tram_operator",
+      "seat_id": "place:kyoto",
+      "seat_original": "京都",
+      "founded": "1894-02-01",
+      "operations_from": "1895-02-01",
+      "reported_offices": [
+        {
+          "person_id": "person:historical_takagi_bunpei",
+          "title_original": "社長",
+          "as_of": "1894-02-01"
+        },
+        {
+          "name_original": "大澤善助",
+          "title_original": "副社長",
+          "as_of": "1894-02-01"
+        }
+      ],
+      "activity_original": [
+        "京都",
+        "伏見"
+      ],
+      "scope_zh": "私营电车公司，动力取自琵琶湖疏水发电。",
+      "source_ids": [
+        "tram",
+        "kyoto_city",
+        "kyoto_supply"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_shibaura",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "芝浦制作所",
+      "name_original": "芝浦製作所",
+      "kind": "electrical_works",
+      "seat_id": "place:tokyo",
+      "seat_original": "東京",
+      "name_history": [
+        {
+          "name_original": "田中製造所",
+          "until_rename": "1893"
+        }
+      ],
+      "scope_zh": "前身可溯及1875年田中久重的电报器械工场。1893年改称，1904年成立的株式会社不作为元旦组织形式。",
+      "source_ids": [
+        "toshiba",
+        "shibaura"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_tokyo_denki",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "东京电气株式会社",
+      "name_original": "東京電気株式会社",
+      "kind": "lamp_manufacturer",
+      "seat_id": "place:tokyo",
+      "seat_original": "東京",
+      "founded": "1896",
+      "name_history": [
+        {
+          "name_original": "東京白熱電燈球製造株式会社",
+          "until_rename": "1899"
+        }
+      ],
+      "predecessor": {
+        "name_original": "白熱舎",
+        "founded": "1890-04",
+        "capital": {
+          "amount": 2000,
+          "currency_original": "円",
+          "as_of": "1890-04"
+        },
+        "founder_ids": [
+          "person:historical_fujioka_ichisuke",
+          "person:historical_miyoshi_shoichi"
+        ]
+      },
+      "scope_zh": "白热舍试制和生产白炽灯泡。改组后由三吉正一出任社长，1898年离任。东京电灯是另一家公司。",
+      "source_ids": [
+        "toshiba",
+        "fujioka_hist",
+        "miyoshi"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_miyoshi_denki",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "三吉电机工场",
+      "name_original": "三吉電機工場",
+      "kind": "electrical_works",
+      "seat_id": "place:tokyo",
+      "seat_original": "芝区三田四国町",
+      "founded": "1883",
+      "name_history": [
+        {
+          "name_original": "三吉工場",
+          "until_rename": "1887"
+        }
+      ],
+      "founder_ids": [
+        "person:historical_miyoshi_shoichi"
+      ],
+      "status": "pre_opening_transfer",
+      "transfer_year": "1898",
+      "successor_id": "organization:jp_nippon_denki",
+      "scope_zh": "起初在芝区南佐久间町，1887年迁址。1898年厂房设备转手，基准日不作为独立企业。",
+      "locator": "日本電気七十年史 pp.33–36",
+      "source_ids": [
+        "miyoshi",
+        "nec_70"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_oki_shokai",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "冲商会合名会社",
+      "name_original": "合名会社沖商会",
+      "kind": "communications_manufacturer",
+      "seat_id": "place:tokyo",
+      "seat_original": "東京",
+      "founded": "1899-05",
+      "capital": {
+        "amount": 150000,
+        "currency_original": "円",
+        "as_of": "1899-05",
+        "partners": [
+          {
+            "person_id": "person:historical_oki_kibataro",
+            "fraction": "1/2"
+          },
+          {
+            "name_original": "吉田正秀",
+            "fraction": "1/2"
+          }
+        ]
+      },
+      "predecessor": {
+        "name_original": "明工舎",
+        "founded": "1881",
+        "founder_ids": [
+          "person:historical_oki_kibataro"
+        ]
+      },
+      "scope_zh": "明工舍创立于京桥新肴町。1899年冲牙太郎与吉田正秀共同出资，合名会社接收冲电机工场营业权。",
+      "locator": "沖電気年史 第1章 pp.20–26 / 日本電気七十年史 pp.50–51",
+      "source_ids": [
+        "oki_1",
+        "oki_2",
+        "oki_120",
+        "nec_70"
+      ]
+    },
+    {
+      "organization_id": "organization:us_western_electric",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "name_zh": "西部电气公司",
+      "name_original": "Western Electric Company",
+      "kind": "communications_manufacturer",
+      "activity_original": [
+        "Chicago",
+        "New York",
+        "日本"
+      ],
+      "scope_zh": "贝尔系统电话设备制造商。纽约东部总部设在西街463号，派卡尔顿赴日本洽商合作。",
+      "locator": "日本電気七十年史 pp.43–50",
+      "source_ids": [
+        "we",
+        "nec_70",
+        "carleton"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_nippon_denki",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "日本电气株式会社",
+      "name_original": "日本電気株式会社",
+      "kind": "communications_manufacturer",
+      "seat_id": "place:tokyo",
+      "seat_original": "東京",
+      "founded": "1899-07-17",
+      "predecessor": {
+        "name_original": "日本電気合資会社",
+        "registered": "1898-08-31",
+        "seat_original": "東京市芝区三田四国町二番地",
+        "capital": {
+          "amount": 50000,
+          "currency_original": "円",
+          "as_of": "1898-08-31",
+          "partners": [
+            {
+              "person_id": "person:historical_iwadare_kunihiko",
+              "amount": 40000
+            },
+            {
+              "person_id": "person:historical_maeda_takeshiro",
+              "amount": 10000
+            }
+          ]
+        }
+      },
+      "capital": {
+        "amount": 200000,
+        "currency_original": "円",
+        "as_of": "1899-07-17",
+        "shares": 400,
+        "face_value": 500,
+        "shareholder_groups": [
+          {
+            "organization_id": "organization:us_western_electric",
+            "shares": 216,
+            "registered_holders": [
+              {
+                "person_id": "person:historical_walter_tenney_carleton",
+                "shares": 196
+              },
+              {
+                "name_original": "E. W. Clement",
+                "shares": 20
+              }
+            ]
+          },
+          {
+            "name_original": "日本側",
+            "shares": 184,
+            "registered_holders": [
+              {
+                "person_id": "person:historical_iwadare_kunihiko",
+                "shares": 133
+              },
+              {
+                "person_id": "person:historical_maeda_takeshiro",
+                "shares": 27
+              },
+              {
+                "name_original": "増島六一郎",
+                "shares": 20
+              },
+              {
+                "name_original": "藤井諸照",
+                "shares": 2
+              },
+              {
+                "name_original": "福島保三郎",
+                "shares": 2
+              }
+            ]
+          }
+        ]
+      },
+      "reported_offices": [
+        {
+          "person_id": "person:historical_iwadare_kunihiko",
+          "title_original": "専務取締役",
+          "as_of": "1899-07-17"
+        },
+        {
+          "person_id": "person:historical_walter_tenney_carleton",
+          "title_original": "取締役",
+          "as_of": "1899-07-17"
+        },
+        {
+          "person_id": "person:historical_maeda_takeshiro",
+          "title_original": "監査役",
+          "as_of": "1899-07-17"
+        }
+      ],
+      "scope_zh": "章程列名义资本。西部电气一方的股份由卡尔顿与克莱门特持有。创立时实际经营由岩垂、前田和卡尔顿负责。",
+      "locator": "日本電気七十年史 pp.36, 43–50 定款第3至5条、创立总会后董事会",
+      "source_ids": [
+        "nec",
+        "nec_70",
+        "oki_120",
+        "maeda",
+        "carleton"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_teishin",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "递信省",
+      "name_original": "逓信省",
+      "kind": "ministry",
+      "seat_id": "place:tokyo",
+      "seat_original": "東京",
+      "parent_id": "organization:gov_empire_of_japan",
+      "scope_zh": "此处仅录官营电话交换业务及器材采购。",
+      "locator": "日本電気七十年史 pp.16–22",
+      "source_ids": [
+        "nec_70",
+        "oki_120"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_tokyo_kokan",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "东京电话交换局",
+      "name_original": "東京電話交換局",
+      "kind": "telephone_exchange",
+      "seat_id": "place:tokyo",
+      "seat_original": "東京",
+      "operations_from": "1890-12-16",
+      "parent_id": "organization:jp_teishin",
+      "as_of": "1893",
+      "scope_zh": "1890年开业时有话务员11名、技术员2名、其他5名。1893年1月改用钱瓶町新局。此条仅据早期局史。",
+      "locator": "日本電気七十年史 pp.18–21",
+      "source_ids": [
+        "nec_70"
+      ]
+    }
+  ]
+}

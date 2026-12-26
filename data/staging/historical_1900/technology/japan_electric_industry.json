@@ -1,0 +1,736 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "toshiba": "https://www.global.toshiba/jp/outline/corporate/history/chronology.html",
+    "fujioka_hist": "https://todaidenki.jp/hist/?p=1456",
+    "oki_2": "https://www.oki.com/global/ja/profile/history/130th/02/",
+    "miyoshi": "https://ja.wikipedia.org/wiki/三吉正一",
+    "ndl": "https://www.ndl.go.jp/landmarks/column/kyoto_incline_and_lake_biwa_canal",
+    "kyoto_supply": "https://crd.ndl.go.jp/reference/entry/index.php?page=ref_view&id=1000170052",
+    "takagi": "https://ja.wikipedia.org/wiki/高木文平",
+    "tanabe": "https://ja.wikipedia.org/wiki/田辺朔郎",
+    "osaka": "https://ja.wikipedia.org/wiki/大阪電灯",
+    "doi": "https://ja.wikipedia.org/wiki/土居通夫",
+    "nec_70": "https://jpn.nec.com/profile/corp/history/pdf/history-70.pdf",
+    "oki_120": "https://www.oki.com/jp/Home/JIS/Profile/120y/pdf/OkiH1_4.pdf",
+    "keage_plan": "https://www.kepco.co.jp/corporate/pr/2016/__icsFiles/afieldfile/2016/09/12/0912_1j_02.pdf",
+    "fujioka": "https://ja.wikipedia.org/wiki/藤岡市助",
+    "keage": "https://ja.wikipedia.org/wiki/蹴上発電所",
+    "kyoto_city": "https://www2.city.kyoto.lg.jp/somu/rekishi/fm/nenpyou/htmlsheet/toshi28.html",
+    "tram": "https://ja.wikipedia.org/wiki/京都電気鉄道",
+    "tokyo": "https://ja.wikipedia.org/wiki/東京電燈"
+  },
+  "reference_scope_zh": "基准日以前日本电力、电车与通信产业。日本电气七十年史按书内页码。电厂、工厂和交换局各有不同性质，机构关系和前身沿革按事发年份读。 机器设备、试制、供电区域、生产和实际服务分别记录。技术编号仅供主题对应，厂址编号暂为候选。",
+  "records": [
+    {
+      "record_id": "history:jp_tanaka_workshop",
+      "name_zh": "田中电报器械工场设立",
+      "stage": "local_manufacture",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "civil_telegraph",
+      "date": "1875",
+      "place_original": "銀座",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_shibaura"
+      ],
+      "scope_zh": "田中久重先为工部省研制电报器械，因订单增加在银座设厂。机构关联沿用后来芝浦制作所的身份。",
+      "source_ids": [
+        "toshiba"
+      ]
+    },
+    {
+      "record_id": "history:jp_arc_lamp",
+      "name_zh": "工部大学校弧光灯演示",
+      "stage": "demonstration",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "date": "1878",
+      "place_original": "工部大学校",
+      "place_id": "place:tokyo",
+      "person_ids": [
+        "person:historical_fujioka_ichisuke"
+      ],
+      "scope_zh": "在艾尔顿指导下，藤冈市助、中野初子、浅野应辅参与点灯演示。",
+      "source_ids": [
+        "fujioka_hist",
+        "toshiba"
+      ]
+    },
+    {
+      "record_id": "history:jp_kenbionki",
+      "name_zh": "上野劝业博览会电话机展品",
+      "stage": "demonstration",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "civil_telephone",
+      "date": "1881",
+      "place_original": "上野公園",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_oki_shokai"
+      ],
+      "person_ids": [
+        "person:historical_oki_kibataro"
+      ],
+      "scope_zh": "明工舍创立时期，冲牙太郎的电话机「顕微音機」在内国劝业博览会展示。",
+      "source_ids": [
+        "oki_2"
+      ]
+    },
+    {
+      "record_id": "history:jp_miyoshi_generator",
+      "name_zh": "东京银行集会所开馆照明",
+      "stage": "local_manufacture",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "electric_generators",
+      "date": "1885-11",
+      "place_original": "東京銀行集会所",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_miyoshi_denki"
+      ],
+      "person_ids": [
+        "person:historical_fujioka_ichisuke",
+        "person:historical_miyoshi_shoichi"
+      ],
+      "generator_kw": 5,
+      "incandescent_lamps": 40,
+      "scope_zh": "藤冈设计并由三吉工场制成的并励发电机在落成典礼供电。",
+      "source_ids": [
+        "fujioka_hist",
+        "miyoshi"
+      ]
+    },
+    {
+      "record_id": "history:jp_aspen",
+      "name_zh": "京都疏水工程赴美考察",
+      "stage": "technology_survey",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "technology_id": "electric_generators",
+      "place_original": "Aspen, Colorado",
+      "person_ids": [
+        "person:historical_tanabe_sakuro",
+        "person:historical_takagi_bunpei"
+      ],
+      "destination_task_id": "empire_of_japan",
+      "period_start": "1888-10",
+      "period_end": "1889-02",
+      "scope_zh": "田边与高木在美国考察水力发电。返日后疏水工程采纳发电方案。日期为出访范围。",
+      "source_ids": [
+        "ndl",
+        "kyoto_supply",
+        "takagi",
+        "tanabe"
+      ]
+    },
+    {
+      "record_id": "history:jp_nishi_dotonbori",
+      "name_zh": "大阪西道顿堀发电所供电",
+      "stage": "local_operation",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ac_distribution",
+      "date": "1889-05-20",
+      "place_original": "西道頓堀",
+      "place_id": "place:osaka",
+      "organization_ids": [
+        "organization:jp_osaka_dento"
+      ],
+      "person_ids": [
+        "person:historical_doi_michio",
+        "person:historical_iwadare_kunihiko"
+      ],
+      "ac_generator_kw": 30,
+      "installed_lamps": 150,
+      "locator": "大阪電灯 交流式による開業・電灯供給",
+      "scope_zh": "开业时一台交流发电机供灯，另有一台直流发电机供弧光灯用。",
+      "source_ids": [
+        "osaka",
+        "doi"
+      ]
+    },
+    {
+      "record_id": "history:jp_fujioka_bulb_machine",
+      "name_zh": "英国制灯泡设备在日试用",
+      "stage": "imported_equipment",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "place_original": "東京",
+      "place_id": "place:tokyo",
+      "person_ids": [
+        "person:historical_fujioka_ichisuke"
+      ],
+      "by": "1889-12",
+      "origin_task_id": "british_isles_1900",
+      "scope_zh": "藤冈采用此前在英国购得的设备试制灯泡，随后与三吉开办白热舍。",
+      "source_ids": [
+        "fujioka_hist",
+        "miyoshi"
+      ]
+    },
+    {
+      "record_id": "history:jp_oi_telephone",
+      "name_zh": "西部电气交换设备引入",
+      "stage": "imported_equipment",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "civil_telephone",
+      "date": "1889-12",
+      "place_original": "日本",
+      "organization_ids": [
+        "organization:jp_teishin",
+        "organization:us_western_electric"
+      ],
+      "origin_task_id": "united_states_1900",
+      "locator": "日本電気七十年史 pp.16–17",
+      "scope_zh": "大井才太郎赴美考察归来，带回磁石式交换机一台和串联复式交换机两台。",
+      "source_ids": [
+        "nec_70",
+        "oki_120"
+      ]
+    },
+    {
+      "record_id": "history:jp_keage_construction",
+      "name_zh": "蹴上发电所一期动工",
+      "stage": "construction",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "electric_generators",
+      "date": "1890-01",
+      "place_original": "蹴上",
+      "place_id": "place:kyoto",
+      "site_id": "jp_keage",
+      "locator": "蹴上発電所の概要 §2",
+      "scope_zh": "第一疏水工程利用琵琶湖来水，兴建水力发电所。",
+      "source_ids": [
+        "keage_plan",
+        "ndl"
+      ]
+    },
+    {
+      "record_id": "history:jp_ueno_tram",
+      "name_zh": "上野博览会电车演示",
+      "stage": "demonstration",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "electric_tramway",
+      "date": "1890",
+      "place_original": "上野公園",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_tokyo_dento",
+        "organization:jp_miyoshi_denki"
+      ],
+      "person_ids": [
+        "person:historical_fujioka_ichisuke",
+        "person:historical_miyoshi_shoichi"
+      ],
+      "origin_task_id": "united_states_1900",
+      "scope_zh": "藤冈由美国引入电车，三吉工场参与组装，第三届内国劝业博览会期间在展场运行。",
+      "source_ids": [
+        "miyoshi",
+        "fujioka"
+      ]
+    },
+    {
+      "record_id": "history:jp_hakunetsusha",
+      "name_zh": "白热舍灯泡试制",
+      "stage": "pilot_manufacture",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "date": "1890-08",
+      "place_original": "東京",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_tokyo_denki"
+      ],
+      "person_ids": [
+        "person:historical_fujioka_ichisuke",
+        "person:historical_miyoshi_shoichi"
+      ],
+      "lamps": 12,
+      "scope_zh": "白热舍首次成功制出的一批白炽灯泡。",
+      "source_ids": [
+        "fujioka_hist",
+        "miyoshi"
+      ]
+    },
+    {
+      "record_id": "history:jp_ryounkaku",
+      "name_zh": "浅草凌云阁电话展示",
+      "stage": "demonstration",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "civil_telephone",
+      "date": "1890",
+      "place_original": "浅草 凌雲閣",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_oki_shokai"
+      ],
+      "person_ids": [
+        "person:historical_oki_kibataro"
+      ],
+      "locator": "沖電気年史 第1章 p.20",
+      "scope_zh": "冲牙太郎承办塔中电话，供参观者在一层和十二层之间通话。",
+      "source_ids": [
+        "oki_2",
+        "oki_120"
+      ]
+    },
+    {
+      "record_id": "history:jp_tokyo_calls",
+      "name_zh": "东京市内和横滨长途电话业务",
+      "stage": "service_tariff",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "civil_telephone",
+      "date": "1890-12-16",
+      "place_original": "東京",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_teishin",
+        "organization:jp_tokyo_kokan"
+      ],
+      "public_offices": 15,
+      "office_charge_per_call_sen": 5,
+      "tokyo_yokohama_per_five_minutes_sen": 15,
+      "locator": "日本電気七十年史 pp.18–19",
+      "scope_zh": "市内设15处电话所。原书将电话所每通收费和东京至横滨五分钟通话价格分述。",
+      "source_ids": [
+        "nec_70"
+      ]
+    },
+    {
+      "record_id": "history:jp_keage_partial",
+      "name_zh": "蹴上发电所一期部分投运",
+      "stage": "partial_operation",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "electric_generators",
+      "date": "1891-06",
+      "place_original": "蹴上",
+      "place_id": "place:kyoto",
+      "site_id": "jp_keage",
+      "water_turbines": 2,
+      "generators": 2,
+      "output_kw": 160,
+      "locator": "蹴上発電所の概要 §2",
+      "scope_zh": "第一期部分完成时的设备和总出力。",
+      "source_ids": [
+        "keage_plan",
+        "keage"
+      ]
+    },
+    {
+      "record_id": "history:jp_keage_incline",
+      "name_zh": "蹴上倾斜铁路用电",
+      "stage": "local_operation",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "electric_generators",
+      "date": "1891",
+      "place_original": "蹴上インクライン",
+      "place_id": "place:kyoto",
+      "supply_site_id": "jp_keage",
+      "incline_length_m": 587,
+      "scope_zh": "升船斜轨最先得到蹴上水电供应。载船台车运送舟船越过运河高差。",
+      "source_ids": [
+        "ndl",
+        "kyoto_supply"
+      ]
+    },
+    {
+      "record_id": "history:jp_nakanoshima",
+      "name_zh": "大阪中之岛发电所开业",
+      "stage": "network_expansion",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ac_distribution",
+      "date": "1891-06",
+      "place_original": "中之島",
+      "place_id": "place:osaka",
+      "organization_ids": [
+        "organization:jp_osaka_dento"
+      ],
+      "scope_zh": "大阪电灯设立第二座发电所，开始向市区北部供电。",
+      "source_ids": [
+        "osaka"
+      ]
+    },
+    {
+      "record_id": "history:jp_zenigamecho",
+      "name_zh": "东京钱瓶町电话交换局设备",
+      "stage": "local_operation",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "civil_telephone",
+      "date": "1893-01",
+      "place_original": "銭瓶町",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_tokyo_kokan",
+        "organization:us_western_electric"
+      ],
+      "imported_multiple_switchboards": 3,
+      "domestic_single_switchboards": 8,
+      "locator": "日本電気七十年史 pp.20–21",
+      "scope_zh": "新局换接时并用西部电气串联复式交换机与日本制造的单式交换机。第一次扩建期间设备更替，不能据此认定元旦库存。",
+      "source_ids": [
+        "nec_70"
+      ]
+    },
+    {
+      "record_id": "history:jp_osaka_phones",
+      "name_zh": "大阪官营电话交换业务",
+      "stage": "network_expansion",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "civil_telephone",
+      "date": "1893-03",
+      "place_original": "大阪",
+      "place_id": "place:osaka",
+      "organization_ids": [
+        "organization:jp_teishin"
+      ],
+      "locator": "日本電気七十年史 p.21",
+      "scope_zh": "递信省开始当地电话交换业务。",
+      "source_ids": [
+        "nec_70"
+      ]
+    },
+    {
+      "record_id": "history:jp_kobe_phones",
+      "name_zh": "神户官营电话交换业务",
+      "stage": "network_expansion",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "civil_telephone",
+      "date": "1893-03",
+      "place_original": "神戸",
+      "place_id": "place:kobe",
+      "organization_ids": [
+        "organization:jp_teishin"
+      ],
+      "locator": "日本電気七十年史 p.21",
+      "scope_zh": "递信省开始当地电话交换业务。",
+      "source_ids": [
+        "nec_70"
+      ]
+    },
+    {
+      "record_id": "history:jp_fushimi_line",
+      "name_zh": "京都伏见线营业",
+      "stage": "local_operation",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "electric_tramway",
+      "date": "1895-02-01",
+      "place_original": "七条停車場－伏見町下油掛",
+      "place_id": "place:kyoto",
+      "organization_ids": [
+        "organization:jp_kyoto_denki_tetsudo"
+      ],
+      "person_ids": [
+        "person:historical_takagi_bunpei"
+      ],
+      "approximate_length_km": 6.4,
+      "supply_site_id": "jp_keage",
+      "scope_zh": "京都电气铁道开通私人经营的有轨电车，供电取自蹴上发电所。疏水停流时电车随之停运。",
+      "source_ids": [
+        "kyoto_city",
+        "kyoto_supply",
+        "tram"
+      ]
+    },
+    {
+      "record_id": "history:jp_fushimi_trams",
+      "name_zh": "京都电车车辆制造分工",
+      "stage": "mixed_supply",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "electric_tramway",
+      "date": "1895",
+      "place_original": "京都",
+      "place_id": "place:kyoto",
+      "organization_ids": [
+        "organization:jp_kyoto_denki_tetsudo",
+        "organization:jp_miyoshi_denki"
+      ],
+      "locator": "京都電気鉄道 車両・注釈3",
+      "scope_zh": "木制车身由平冈工场制造，车辆采用美国布里尔转向架、通用电气控制器。电动机有通用电气和三吉两种来源。文献对开业车辆数说法不同。",
+      "source_ids": [
+        "tram"
+      ]
+    },
+    {
+      "record_id": "history:jp_kiyamachi_line",
+      "name_zh": "木屋町线通车",
+      "stage": "network_expansion",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "electric_tramway",
+      "date": "1895-04-01",
+      "place_original": "七条－岡崎博覧会場",
+      "place_id": "place:kyoto",
+      "organization_ids": [
+        "organization:jp_kyoto_denki_tetsudo"
+      ],
+      "scope_zh": "初期与伏见线之间隔着官设东海道线，未直接连通。",
+      "source_ids": [
+        "tram"
+      ]
+    },
+    {
+      "record_id": "history:jp_asakusa",
+      "name_zh": "浅草发电所引进交流机组",
+      "stage": "imported_equipment",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ac_distribution",
+      "place_original": "浅草",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_tokyo_dento"
+      ],
+      "origin_task_id": "german_empire",
+      "by": "1896",
+      "maker_original": "AEG",
+      "frequency_hz": 50,
+      "scope_zh": "东京电灯在浅草使用德国通用电气公司制造的50赫兹交流发电机。",
+      "source_ids": [
+        "tokyo"
+      ]
+    },
+    {
+      "record_id": "history:jp_telephone_expansion",
+      "name_zh": "递信省第一次电话扩建计划",
+      "stage": "authorized_plan",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "civil_telephone",
+      "date": "1896",
+      "place_original": "日本",
+      "organization_ids": [
+        "organization:jp_teishin"
+      ],
+      "target_new_exchanges": 40,
+      "target_new_subscribers": 22800,
+      "planned_capital": {
+        "amount": 12700000,
+        "currency_original": "円",
+        "as_of": "1896"
+      },
+      "locator": "日本電気七十年史 pp.22–23",
+      "scope_zh": "以1896年为首年的七年计划经议会通过。资金来源为公债。仅录计划目标。",
+      "source_ids": [
+        "nec_70"
+      ]
+    },
+    {
+      "record_id": "history:jp_saiwaicho_motors",
+      "name_zh": "大阪幸町发电所供应动力电",
+      "stage": "local_operation",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ac_distribution",
+      "date": "1897-06",
+      "place_original": "幸町",
+      "place_id": "place:osaka",
+      "organization_ids": [
+        "organization:jp_osaka_dento"
+      ],
+      "frequency_hz": 60,
+      "scope_zh": "电站1896年9月建成，1897年3月增设可供动力用电的60赫兹发电机，自6月开始供电。",
+      "source_ids": [
+        "osaka"
+      ]
+    },
+    {
+      "record_id": "history:jp_keage_scale",
+      "name_zh": "蹴上发电所一期竣工",
+      "stage": "installed_capacity",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "electric_generators",
+      "date": "1897",
+      "place_original": "蹴上",
+      "place_id": "place:kyoto",
+      "site_id": "jp_keage",
+      "water_turbines": 20,
+      "generators": 19,
+      "output_kw": 1760,
+      "locator": "蹴上発電所の概要 §2",
+      "scope_zh": "一期竣工设备和总出力。用途包括纺织与机械制造等工厂用电。",
+      "source_ids": [
+        "keage_plan",
+        "kyoto_supply"
+      ]
+    },
+    {
+      "record_id": "history:jp_oki_output",
+      "name_zh": "冲电机工场主要制品",
+      "stage": "production_series",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "civil_telephone",
+      "place_original": "東京",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_oki_shokai"
+      ],
+      "person_ids": [
+        "person:historical_oki_kibataro"
+      ],
+      "annual_output": [
+        {
+          "fiscal_year": 1894,
+          "siemens_telegraph_printers": 148,
+          "gower_bell_telephones": 490,
+          "wire_miles": 350
+        },
+        {
+          "fiscal_year": 1895,
+          "siemens_telegraph_printers": 298,
+          "gower_bell_telephones": 1110,
+          "wire_miles": 390
+        },
+        {
+          "fiscal_year": 1896,
+          "siemens_telegraph_printers": 389,
+          "gower_bell_telephones": 1580,
+          "wire_miles": 590
+        }
+      ],
+      "locator": "沖電気年史 第1章 p.23",
+      "scope_zh": "为1899年改组前工场产量。电线计入照明、电话和电报用途。",
+      "source_ids": [
+        "oki_120"
+      ]
+    },
+    {
+      "record_id": "history:jp_oki_equipment",
+      "name_zh": "新荣町工场扩建",
+      "stage": "installed_equipment",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "machine_tools",
+      "date": "1897-07",
+      "place_original": "新栄町",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_oki_shokai"
+      ],
+      "person_ids": [
+        "person:historical_oki_kibataro"
+      ],
+      "site_id": "jp_oki_shineicho",
+      "building_area_tsubo": 340,
+      "lathes": 53,
+      "locator": "沖電気年史 第1章 p.22",
+      "scope_zh": "工场扩建后《电气之友》见学记列出设备。电气检验室配备英制仪器，车床室已有三尺车床50台及较大车床3台。",
+      "source_ids": [
+        "oki_120"
+      ]
+    },
+    {
+      "record_id": "history:jp_mita_transfer",
+      "name_zh": "三田电话器械制造与技术引进",
+      "stage": "mixed_supply",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "civil_telephone",
+      "place_original": "芝区三田四国町",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_nippon_denki",
+        "organization:us_western_electric"
+      ],
+      "person_ids": [
+        "person:historical_iwadare_kunihiko",
+        "person:historical_maeda_takeshiro",
+        "person:historical_walter_tenney_carleton"
+      ],
+      "period_start": "1898",
+      "period_end": "1899",
+      "site_id": "jp_mita_shikokucho",
+      "locator": "日本電気七十年史 pp.38–40, 50–51",
+      "scope_zh": "日本电气接收三吉工场后开展电话机试制。川口市太郎提供指导，西部电气供应材料和制造技术。进口产品销售额与本厂产值须分列。",
+      "source_ids": [
+        "nec_70"
+      ]
+    },
+    {
+      "record_id": "history:jp_osaka_supply",
+      "name_zh": "大阪电灯装灯数及电动机马力",
+      "stage": "service_series",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ac_distribution",
+      "place_original": "大阪",
+      "place_id": "place:osaka",
+      "organization_ids": [
+        "organization:jp_osaka_dento"
+      ],
+      "annual_supply": [
+        {
+          "fiscal_year": 1889,
+          "installed_lamps": 1841
+        },
+        {
+          "fiscal_year": 1890,
+          "installed_lamps": 3054
+        },
+        {
+          "fiscal_year": 1891,
+          "installed_lamps": 6061
+        },
+        {
+          "fiscal_year": 1892,
+          "installed_lamps": 7578
+        },
+        {
+          "fiscal_year": 1893,
+          "installed_lamps": 10184
+        },
+        {
+          "fiscal_year": 1894,
+          "installed_lamps": 13846
+        },
+        {
+          "fiscal_year": 1895,
+          "installed_lamps": 16682
+        },
+        {
+          "fiscal_year": 1896,
+          "installed_lamps": 21353
+        },
+        {
+          "fiscal_year": 1897,
+          "installed_lamps": 26075,
+          "motor_hp": 85
+        },
+        {
+          "fiscal_year": 1898,
+          "installed_lamps": 27690,
+          "motor_hp": 157
+        },
+        {
+          "fiscal_year": 1899,
+          "installed_lamps": 30739,
+          "motor_hp": 255
+        }
+      ],
+      "locator": "大阪電灯 電灯供給・電力供給 年度別供給成績 1889–1899",
+      "scope_zh": "原表为公司各年度供电统计，动力项按用户电动机马力计。1897年度前未列动力数据。",
+      "source_ids": [
+        "osaka"
+      ]
+    }
+  ]
+}
