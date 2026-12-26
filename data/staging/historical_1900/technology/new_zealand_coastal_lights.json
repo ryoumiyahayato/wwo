@@ -1,0 +1,503 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "cshapes_gw_920",
+  "sources": {
+    "lights_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idchapter_1_8241",
+    "lights_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_10127",
+    "marine": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_6718"
+  },
+  "reference_scope_zh": "两版年鉴均列28座在用沿岸灯塔及1座在建灯塔。表列站点和灯器规格证明局部应用或在建计划，未据此推断光学器材本地制造、专利、图纸归属或全境普及。地名按年鉴转录。",
+  "existing_reference": {
+    "organization_id": "organization:gov_cshapes_gw_920",
+    "operating_unit": "marine_department_lighthouse_service",
+    "technology_id": "coastal_lights",
+    "proof_id": "gov_cshapes_gw_920:coastal_lights:knowledge"
+  },
+  "sites": [
+    {
+      "site_id": "site:nz_lighthouse_cape_maria",
+      "name_original": "Cape Maria van Diemen",
+      "name_zh": "玛丽亚范迪门角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 1,
+      "optic_family": "dioptric",
+      "main_light_zh": "旋转",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木",
+      "period_seconds": 60,
+      "auxiliary_light_zh": "红色定光"
+    },
+    {
+      "site_id": "site:nz_lighthouse_moko_hinou",
+      "name_original": "Moko Hinou",
+      "name_zh": "莫科希瑙灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 1,
+      "optic_family": "dioptric",
+      "main_light_zh": "闪光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "石",
+      "period_seconds": 10
+    },
+    {
+      "site_id": "site:nz_lighthouse_tiri_tiri",
+      "name_original": "Tiri-Tiri",
+      "name_zh": "蒂里蒂里灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "定光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "铁"
+    },
+    {
+      "site_id": "site:nz_lighthouse_ponui",
+      "name_original": "Ponui Passage",
+      "name_zh": "波努伊水道灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 5,
+      "optic_family": "dioptric",
+      "main_light_zh": "定光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木"
+    },
+    {
+      "site_id": "site:nz_lighthouse_cuvier",
+      "name_original": "Cuvier Island",
+      "name_zh": "居维叶岛灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 1,
+      "optic_family": "dioptric",
+      "main_light_zh": "旋转",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "铁",
+      "period_seconds": 30
+    },
+    {
+      "site_id": "site:nz_lighthouse_portland",
+      "name_original": "Portland Island",
+      "name_zh": "波特兰岛灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "旋转",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木",
+      "period_seconds": 30,
+      "auxiliary_light_zh": "红色定光"
+    },
+    {
+      "site_id": "site:nz_lighthouse_cape_palliser",
+      "name_original": "Cape Palliser",
+      "name_zh": "帕利瑟角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "闪光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "铁",
+      "notes_zh": "每半分钟闪光两次，间隔三秒。"
+    },
+    {
+      "site_id": "site:nz_lighthouse_pencarrow",
+      "name_original": "Pencarrow Head",
+      "name_zh": "彭卡罗角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "定光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "铁"
+    },
+    {
+      "site_id": "site:nz_lighthouse_egmont",
+      "name_original": "Cape Egmont",
+      "name_zh": "埃格蒙特角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "定光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "铁"
+    },
+    {
+      "site_id": "site:nz_lighthouse_manukau",
+      "name_original": "Manukau Head",
+      "name_zh": "马努考角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 3,
+      "optic_family": "dioptric",
+      "main_light_zh": "定光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木"
+    },
+    {
+      "site_id": "site:nz_lighthouse_kaipara",
+      "name_original": "Kaipara Head",
+      "name_zh": "凯帕拉角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "闪光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木",
+      "period_seconds": 10
+    },
+    {
+      "site_id": "site:nz_lighthouse_brothers",
+      "name_original": "Brothers",
+      "name_zh": "布拉泽斯群岛灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "闪光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木",
+      "period_seconds": 10,
+      "auxiliary_light_zh": "红色定光"
+    },
+    {
+      "site_id": "site:nz_lighthouse_cape_campbell",
+      "name_original": "Cape Campbell",
+      "name_zh": "坎贝尔角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "旋转",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木",
+      "period_seconds": 60
+    },
+    {
+      "site_id": "site:nz_lighthouse_godley",
+      "name_original": "Godley Head",
+      "name_zh": "戈德利角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "定光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "石"
+    },
+    {
+      "site_id": "site:nz_lighthouse_akaroa",
+      "name_original": "Akaroa Head",
+      "name_zh": "阿卡罗阿角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "闪光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木",
+      "period_seconds": 10
+    },
+    {
+      "site_id": "site:nz_lighthouse_moeraki",
+      "name_original": "Moeraki",
+      "name_zh": "摩拉基灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 3,
+      "optic_family": "dioptric",
+      "main_light_zh": "定光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木"
+    },
+    {
+      "site_id": "site:nz_lighthouse_taiaroa",
+      "name_original": "Taiaroa Head",
+      "name_zh": "泰阿罗阿角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 3,
+      "optic_family": "dioptric",
+      "main_light_zh": "定光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "石"
+    },
+    {
+      "site_id": "site:nz_lighthouse_saunders",
+      "name_original": "Cape Saunders",
+      "name_zh": "桑德斯角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "旋转",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木",
+      "period_seconds": 60
+    },
+    {
+      "site_id": "site:nz_lighthouse_nugget",
+      "name_original": "Nugget Point",
+      "name_zh": "纳吉特角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 1,
+      "optic_family": "dioptric",
+      "main_light_zh": "定光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "石"
+    },
+    {
+      "site_id": "site:nz_lighthouse_waipapa",
+      "name_original": "Waipapapa Point",
+      "name_zh": "怀帕帕角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "闪光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木",
+      "period_seconds": 10
+    },
+    {
+      "site_id": "site:nz_lighthouse_dog_island",
+      "name_original": "Dog Island",
+      "name_zh": "多格岛灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 1,
+      "optic_family": "catadioptric",
+      "main_light_zh": "旋转",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "石",
+      "period_seconds": 30
+    },
+    {
+      "site_id": "site:nz_lighthouse_centre_island",
+      "name_original": "Centre Island",
+      "name_zh": "森特岛灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 1,
+      "optic_family": "dioptric",
+      "main_light_zh": "定光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木"
+    },
+    {
+      "site_id": "site:nz_lighthouse_puysegur",
+      "name_original": "Puysegur Point",
+      "name_zh": "皮塞居尔角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 1,
+      "optic_family": "dioptric",
+      "main_light_zh": "闪光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木",
+      "period_seconds": 10
+    },
+    {
+      "site_id": "site:nz_lighthouse_foulwind",
+      "name_original": "Cape Foulwind",
+      "name_zh": "福尔温德角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "旋转",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木",
+      "period_seconds": 30
+    },
+    {
+      "site_id": "site:nz_lighthouse_farewell_spit",
+      "name_original": "Farewell Spit",
+      "name_zh": "费尔韦尔沙嘴灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "旋转",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "木",
+      "period_seconds": 60
+    },
+    {
+      "site_id": "site:nz_lighthouse_nelson",
+      "name_original": "Nelson",
+      "name_zh": "纳尔逊灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 4,
+      "optic_family": "dioptric",
+      "main_light_zh": "定光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "铁"
+    },
+    {
+      "site_id": "site:nz_lighthouse_french_pass",
+      "name_original": "French Pass",
+      "name_zh": "法国水道灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 6,
+      "optic_family": "dioptric",
+      "main_light_zh": "定光",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ]
+    },
+    {
+      "site_id": "site:nz_lighthouse_stephens_island",
+      "name_original": "Stephens Island",
+      "name_zh": "斯蒂芬斯岛灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "local_operation",
+      "optic_order": 1,
+      "optic_family": "dioptric",
+      "main_light_zh": "组闪",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "铁",
+      "notes_zh": "1899版周期30秒，1900版电子文本为80秒，待原图辨读。"
+    },
+    {
+      "site_id": "site:nz_lighthouse_east_cape",
+      "name_original": "East Cape",
+      "name_zh": "东角灯塔",
+      "technology_id": "coastal_lights",
+      "organization_id": "organization:nz_marine",
+      "stage": "under_construction",
+      "optic_order": 2,
+      "optic_family": "dioptric",
+      "main_light_zh": "旋转",
+      "source_ids": [
+        "lights_1899",
+        "lights_1900"
+      ],
+      "tower_material_zh": "铁",
+      "period_seconds": 10,
+      "notes_zh": "两版均记载在建，表中参数为设计资料。"
+    }
+  ]
+}

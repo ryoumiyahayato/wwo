@@ -1,0 +1,270 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "cshapes_gw_920",
+  "sources": {
+    "cabinet_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idchapter_1_3219",
+    "cabinet_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_3736",
+    "ministry": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_2121",
+    "judges": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_1513",
+    "house": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_4259",
+    "maori": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_46393",
+    "seddon": "https://teara.govt.nz/en/biographies/2s11/seddon-richard-john",
+    "ward": "https://teara.govt.nz/en/biographies/2w9/ward-joseph-george",
+    "stout": "https://teara.govt.nz/en/biographies/2s48/stout-robert",
+    "carroll": "https://teara.govt.nz/en/biographies/2c10/carroll-james",
+    "hall_jones": "https://nzhistory.govt.nz/people/william-hall-jones",
+    "labour_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_5059",
+    "labour_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_6107",
+    "marine_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_5556",
+    "marine_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_6718",
+    "stamps_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_5667",
+    "stamps_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_6851",
+    "penton_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect3_1_6162",
+    "penton_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_7601"
+  },
+  "reference_scope_zh": "1899年12月的选举结果与1900年4月议员名册相互印证。卡罗尔的生日据新西兰国家传记辞典为约计。总督另见殖民部名录。未将1月下旬其他入阁者或当年1月11日补选者列作开局任职者。",
+  "people": [
+    {
+      "person_id": "person:historical_richard_john_seddon",
+      "name_zh": "理查德·约翰·塞登",
+      "name_original": "Richard John Seddon",
+      "source_ids": [
+        "seddon",
+        "ministry",
+        "house",
+        "labour_1899",
+        "labour_1900"
+      ],
+      "national_context": "英格兰出生，新西兰殖民地从政",
+      "family": {
+        "father": "Thomas Seddon",
+        "mother": "Jane Lindsay",
+        "marriage": {
+          "date": "1869-01-13",
+          "spouse": "Louisa Jane Spotswood"
+        }
+      },
+      "education": "曾在圣海伦斯 Daglish and Company 工场当学徒。",
+      "occupations_zh": [
+        "矿工",
+        "商人",
+        "政治家"
+      ],
+      "party_id": "organization:civic_nz_liberal",
+      "career_to_opening_zh": "曾任阿拉胡拉道路委员会主席和韦斯特兰省议员。1890年起代表韦斯特兰选区，1899年组织自由党与劳工联合会。",
+      "birth_date": "1845-06-22",
+      "birth_place": "Eccleston, Lancashire",
+      "death_date": "1906-06-10",
+      "death_place": "Oswestry Grange",
+      "opening_office": {
+        "organization_id": "organization:nz_premiers_office",
+        "title_zh": "总理",
+        "from": "1893-05-01"
+      }
+    },
+    {
+      "person_id": "person:historical_robert_stout",
+      "name_zh": "罗伯特·斯托特",
+      "name_original": "Robert Stout",
+      "source_ids": [
+        "stout",
+        "judges"
+      ],
+      "family": {
+        "father": "Thomas Stout",
+        "mother": "Margaret Smith",
+        "marriage": {
+          "date": "1876-12-27",
+          "spouse": "Anna Paterson Logan"
+        }
+      },
+      "education": "1858年参加教师资格考试，1860年取得测量员资格。",
+      "occupations_zh": [
+        "律师",
+        "政治家",
+        "法官"
+      ],
+      "career_to_opening_zh": "曾任总理。1895年在惠灵顿合办律师事务所，1898年退出议会。",
+      "birth_date": "1844-09-28",
+      "birth_place": "Lerwick, Shetland",
+      "death_date": "1930-07-19",
+      "death_place": "Wellington",
+      "opening_office": {
+        "organization_id": "organization:nz_supreme_court",
+        "title_zh": "首席大法官",
+        "from": "1899-06-22"
+      }
+    },
+    {
+      "person_id": "person:historical_joseph_george_ward",
+      "name_zh": "约瑟夫·乔治·沃德",
+      "name_original": "Joseph George Ward",
+      "source_ids": [
+        "ward",
+        "house",
+        "cabinet_1900"
+      ],
+      "family": {
+        "father": "William Ward",
+        "mother": "Hannah Dorney",
+        "marriage": {
+          "year": 1883,
+          "spouse": "Theresa Dorothea De Smidt"
+        }
+      },
+      "occupations_zh": [
+        "商人",
+        "政治家"
+      ],
+      "career_to_opening_zh": "1891年任邮政总长。经历破产后于1897年11月5日获解除破产。1899年12月大选后重返内阁，兼掌邮政及工商。",
+      "associated_organization_ids": [
+        "organization:nz_ward_company"
+      ],
+      "birth_date": "1856-04-26",
+      "birth_place": "North Melbourne",
+      "death_date": "1930-07-08",
+      "death_place": "Wellington",
+      "opening_office": {
+        "organization_id": "organization:nz_colonial_secretary",
+        "title_zh": "殖民地秘书",
+        "from": "1899-12"
+      }
+    },
+    {
+      "person_id": "person:historical_william_hall_jones",
+      "name_zh": "威廉·霍尔-琼斯",
+      "name_original": "William Hall-Jones",
+      "source_ids": [
+        "hall_jones",
+        "house",
+        "cabinet_1899",
+        "cabinet_1900",
+        "marine_1899",
+        "marine_1900"
+      ],
+      "occupations_zh": [
+        "政治家"
+      ],
+      "electorate": "Timaru",
+      "birth_date": "1851-01-16",
+      "death_date": "1936-06-19",
+      "opening_office": {
+        "organization_id": "organization:nz_public_works",
+        "title_zh": "公共工程部长兼海事部长"
+      }
+    },
+    {
+      "person_id": "person:historical_james_carroll",
+      "name_zh": "詹姆斯·卡罗尔",
+      "name_original": "James Carroll",
+      "source_ids": [
+        "carroll",
+        "house",
+        "stamps_1899",
+        "stamps_1900"
+      ],
+      "birth_date_qualifier": "probable",
+      "family": {
+        "father": "Joseph Carroll",
+        "mother": "Tapuke",
+        "marriage": {
+          "date": "1881-07-04",
+          "spouse": "Hēni Materoa"
+        }
+      },
+      "education": "曾在怀罗阿和内皮尔就学。",
+      "national_context": "母系属 Ngāti Kahungunu，父亲生于悉尼，有爱尔兰家世。",
+      "occupations_zh": [
+        "翻译",
+        "政治家"
+      ],
+      "career_to_opening_zh": "1879至1883年任众议院翻译。1893年当选怀阿普选区议员，1896年参与推动乌雷韦拉地区原住民保留地立法。",
+      "birth_date": "1857-08-20",
+      "birth_place": "Wairoa, Hawke’s Bay",
+      "death_date": "1926-10-18",
+      "death_place": "Auckland",
+      "opening_office": {
+        "organization_id": "organization:nz_executive_council",
+        "title_zh": "原住民事务部长",
+        "from": "1899-12"
+      }
+    },
+    {
+      "person_id": "person:historical_hone_heke_nga_pua",
+      "name_zh": "霍内·赫凯",
+      "name_original": "Hone Heke",
+      "source_ids": [
+        "house",
+        "maori"
+      ],
+      "electorate": "Northern Maori",
+      "elected": "1899-12-19",
+      "opening_office": {
+        "organization_id": "organization:nz_house_of_representatives",
+        "title_zh": "众议员"
+      }
+    },
+    {
+      "person_id": "person:historical_wi_pere",
+      "name_zh": "维·佩雷",
+      "name_original": "Wiremu Pere",
+      "source_ids": [
+        "house",
+        "maori"
+      ],
+      "electorate": "Eastern Maori",
+      "elected": "1899-12-19",
+      "opening_office": {
+        "organization_id": "organization:nz_house_of_representatives",
+        "title_zh": "众议员"
+      }
+    },
+    {
+      "person_id": "person:historical_henare_kaihau",
+      "name_zh": "赫纳雷·凯豪",
+      "name_original": "Henare Kaihau",
+      "source_ids": [
+        "house",
+        "maori"
+      ],
+      "electorate": "Western Maori",
+      "elected": "1899-12-19",
+      "opening_office": {
+        "organization_id": "organization:nz_house_of_representatives",
+        "title_zh": "众议员"
+      }
+    },
+    {
+      "person_id": "person:historical_tame_parata",
+      "name_zh": "塔梅·帕拉塔",
+      "name_original": "Tame Parata",
+      "source_ids": [
+        "house",
+        "maori"
+      ],
+      "electorate": "Southern Maori",
+      "elected": "1899-12-19",
+      "opening_office": {
+        "organization_id": "organization:nz_house_of_representatives",
+        "title_zh": "众议员"
+      }
+    },
+    {
+      "person_id": "person:historical_arthur_pole_penton",
+      "name_zh": "阿瑟·波尔·彭顿",
+      "name_original": "Arthur Pole Penton",
+      "source_ids": [
+        "penton_1899",
+        "penton_1900"
+      ],
+      "occupations_zh": [
+        "军官"
+      ],
+      "opening_office": {
+        "organization_id": "organization:nz_defence",
+        "title_zh": "新西兰军队司令"
+      }
+    }
+  ]
+}

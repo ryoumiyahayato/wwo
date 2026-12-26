@@ -51,7 +51,7 @@
       },
       "party_id": "organization:civic_ch_fdp",
       "career_to_opening_zh": "曾主持家族制革厂，参与筹办铁路与煤气厂。1881至1888年任苏黎世州政府委员，先后主管财政与建设。1892年曾任联邦主席。1900年轮值主席兼管外交。",
-      "sources": [
+      "source_ids": [
         "walter_hauser_hls",
         "walter_hauser_de",
         "council"
@@ -87,7 +87,7 @@
       },
       "party_id": "organization:civic_ch_fdp",
       "career_to_opening_zh": "先后在施特克博恩和弗劳恩费尔德行医。参与图尔高州修宪，1879年进入州政府。1886年和1897年任联邦主席。",
-      "sources": [
+      "source_ids": [
         "adolf_deucher_hls",
         "adolf_deucher_de",
         "council"
@@ -130,7 +130,7 @@
         }
       ],
       "career_to_opening_zh": "1884至1897年任巴塞尔城市州政府委员，主管司法、教育等事务。1885年改组当地法院，1894年任国民院议长。",
-      "sources": [
+      "source_ids": [
         "ernst_brenner_hls",
         "ernst_brenner_de",
         "council"
@@ -174,7 +174,7 @@
         }
       ],
       "career_to_opening_zh": "1874至1880年任伯尔尼区法院院长，1888至1895年任伯尔尼市长，1899年任联邦主席。",
-      "sources": [
+      "source_ids": [
         "eduard_muller_hls",
         "eduard_muller_de",
         "council"
@@ -210,7 +210,7 @@
         "from": "1892-01-01"
       },
       "career_to_opening_zh": "曾任天主教保守派议会党团主席。1888年任国民院议长。进入联邦委员会后推动铁路回购，1898年方案获公民投票通过。",
-      "sources": [
+      "source_ids": [
         "joseph_zemp_hls",
         "joseph_zemp_de",
         "council"
@@ -244,7 +244,7 @@
       },
       "party_id": "organization:civic_ch_fdp",
       "career_to_opening_zh": "曾任纳沙泰尔州政府委员，主管警务、内务、农业与工业，起草1888年市镇法。1883至1899年任国民院议员。",
-      "sources": [
+      "source_ids": [
         "robert_comtesse_hls",
         "robert_comtesse_de",
         "council"
@@ -277,7 +277,7 @@
       },
       "party_id": "organization:civic_ch_fdp",
       "career_to_opening_zh": "1878年取得律师资格后成为路易·吕雄内的合伙人。1894至1899年主管沃州教育和宗教事务，推动幼儿园免费及历史文物保护。",
-      "sources": [
+      "source_ids": [
         "marc_ruchet_hls",
         "marc_ruchet_de",
         "council"

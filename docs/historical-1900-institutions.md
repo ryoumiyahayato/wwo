@@ -1,0 +1,30 @@
+# 1900 年元旦的组织、人物、技术与军事史料
+
+## 正式开局的范围
+
+`rust/strategic-host` 的新局由 `formal_bootstrap/opening.rs` 建立。`OrganizationDirectory::load` 读取正式组织和政府席位，`finish_opening` 才会把名簿中的在职者登记为居民。旧 Godot 的人物、试验市场、演习和战场不作这些表的史实来源。
+
+- `data/world_map/historical/government_offices_1900.json` 每人必须有独立 ID，同一政府内职称不能重复。英、日、美另有索尔兹伯里、山县有朋、麦金莱三位首脑，身份在 `formal_organization_registration/historical_offices.rs`。驻地是既有登记节点，不足以证明当日行踪。
+- 恢复时 `formal_save_native.rs` 使用存档居民。`formal_bootstrap.rs` 的 `RuntimePerson::identity` 比对姓名、席位、出生年，`opening.rs` 的 `bind_historical_officer` 要求任职开局的首位人物存在。`formal_regime/governance.rs` 按居民身份筛选开局内阁，`governance/restore.rs` 比对存档中的创始内阁。既有人名与出生年即便有误，也要把更正意见与直接改写存档身份分开。上述为源码阅读，未做运行或存档试验。
+- `civic_organizations_1900.json` 的成员数、法律和职业分类含场景估计。只接纳已登记政体、地区和名簿身份。`civic_organizations_1900.supplement.json` 对应 1 月 29 日的登记范围。正式社会组织入口不读此表，`tech_v2/opening_loader.rs` 会读取组织和政体标识。
+- `navies_1900.json` 的舰队是合并估算，`ports.json` 与 `shipping_routes.json` 另管港口和航线。`data/formal/regimental_opening_stations_1900.json` 原有法国第 157 步兵团驻地。历史军费、兵力和舰历不能直接改成战力、燃料、库存、补给或战备值。
+- `tech_tree_1900.json`、`data/tech_v2/opening_knowledge_1900.json` 和 `milestones_1900.json` 分别涉及技术目录、持有人和游戏达成条件。历史事例仅在有对应主题时关联，不新增达成条件、事件或能力。
+
+## 候选资料的读法
+
+`data/staging/historical_1900/` 下的 `organizations`、`characters`、`technology`、`milestones`、`military` 分别保存机构与职务、人物、技术应用、历史事例和军事记录。这些表不接入启动或存档。各表顶层的 `reference_date` 是研究基准日。编纂、出版、查点、当选和到任日期各有自己的含义。
+
+- `polity_id` 沿用政治单位表。`task_id` 对照同级 `progress/identities.tsv`，含 `gap:` 的任务没有据此取得政体身份。`district_id` 是已登记地区。`government_reference_id` 只作地区归类，不能据以推断任命权或内阁资格。
+- `organization_id`、`person_id`、`office_id`、`site_id`、`record_id` 分别识别组织、个人、职务、地点和观察记录。新 ID 只在候选表内有效。企业优先复用工业表 `sites.key` 对应的 `organization:` 身份。一个人可兼多职，同一职务可有历任人。只有明确记载上下级时才填 `parent_id`。
+- `name_original` 可为当时名录的爵称、缩写或历史拼法。`name_zh` 为中文名称或译名。生卒与亲属信息只作传记资料，家庭成员未按亲属名自动建人。人物的 `opening_office` 表示有基准日前后依据的职务。`reported_offices` 是同期名录所载，仍可能有代理、调动或未到任。`appointed` 是任命，`from` 是开始任职，`elected` 是当选。日期仅知年或月时不补日期。缺项不代表零。
+- 表内 `source_ids` 对应本文件顶层 `sources`，章节锚点、页码及原表行名共同定位资料。各记录优先采用原始事实和当地部门数据。参考书出版于 1900 年不保证记载的是元旦当天。
+
+## 资料批次与遗留
+
+**瑞士**　`swiss_federal_council.json` 和 `swiss_federal_departments.json` 按德、法文《瑞士历史辞典》人物条目、人物传记和德文联邦委员年表关联 7 位委员及 7 个主管部门。原政府表复用 5 人，末尾补入 1899 年 12 月 14 日当选、1900 年 1 月 1 日上任的孔泰斯与吕谢。豪泽尔轮值主席并掌政治部，米勒回掌军事部。同期《哥达年鉴》[瑞士篇](https://archive.org/details/almanachdegotha00unse_81) 的委员会名单明列 1897 至 1899 年，保留为换届前参照。州、市任职及机构预算仍欠。
+
+**英国殖民部名录**　`colonial_offices.json` 与 `colonial_officeholders.json` 据 1900 年第 39 版 [第 xx 页](https://archive.org/details/colonial-office-list-1900/page/n38/mode/1up)和[第 xxi 页](https://archive.org/details/colonial-office-list-1900/page/n39/mode/1up)列 56 位新增候选人物、58 个具名职务。米尔纳和奥布赖恩各兼一职。按原表区分到任有载、仅载委任和只列姓名，薪额与津贴分开。爱德华王子岛一项到任日期早于委任，暂未采用。纳闽只知 1900 年到任，蒙特塞拉特只知元旦委任。两者不能认作元旦已任。维多利亚与海峡殖民地总督姓名空栏，未由副职或相邻行补入。全名、任职终点及代理情况仍需当地档案复核。
+
+**新西兰**　`organizations/new_zealand.json` 和 `characters/new_zealand.json` 详列 19 个机构、10 位新增候选人物，另复用殖民部名录的总督。两次行政会议名册分别为 1899 年 4 月和 1900 年 1 月 23 日，另据国家传记辞典追溯 1899 年 12 月人事变化。众议院两组投票另见 `new_zealand_elections.json`。普通选区投票率的分母排除无竞争选区，毛利选区另有四席，不能以 1896 年普查总人口代替选民数。
+
+`new_zealand_coastal_lights.json` 关联海事部和既有灯塔技术身份，28 个应用地点、1 个在建地点。斯蒂芬斯岛灯光周期两版不一，未采信具体值。`military/new_zealand.json` 分列两版名录中的 11 个部队类别或地区分项、15 个财政年度的实际支出、第一支赴南非分遣队出航记录。常备编制与志愿队所报人数、学员与现役、出航与驻地分读。没有精确元旦点名册或逐舰服役资料。

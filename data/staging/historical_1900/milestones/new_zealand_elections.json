@@ -1,0 +1,75 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "cshapes_gw_920",
+  "related_milestone_id": "mass_electoral_participation",
+  "sources": {
+    "general": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_42811",
+    "maori": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_46393",
+    "house": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_4259",
+    "representatives": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_42748"
+  },
+  "reference_scope_zh": "按年鉴原登记制度分列普通选区与毛利选区。与政治参与主题有关，不推断游戏达成状态。",
+  "observations": [
+    {
+      "record_id": "nz_general_seats_1899",
+      "date": "1899-12-06",
+      "name_zh": "新西兰众议院普通选区大选",
+      "organization_id": "organization:nz_house_of_representatives",
+      "scope_original": "For European Representatives",
+      "seats": 70,
+      "seats_uncontested": 3,
+      "registered": 373744,
+      "registered_in_contested_districts": 360018,
+      "voters": 279330,
+      "men_voting": 159780,
+      "women_voting": 119550,
+      "source_ids": [
+        "general",
+        "representatives"
+      ],
+      "notes_zh": "投票日为通行日期，利特尔顿和朗伊蒂凯分别于12月15日和20日投票。年鉴投票率按有竞争选区的登记人数计算。"
+    },
+    {
+      "record_id": "nz_maori_seats_1899",
+      "date": "1899-12-19",
+      "name_zh": "新西兰众议院毛利选区选举",
+      "organization_id": "organization:nz_house_of_representatives",
+      "scope_original": "For Maori Representatives",
+      "seats": 4,
+      "voters": 13628,
+      "districts": [
+        {
+          "name_original": "Northern Maori",
+          "person_id": "person:historical_hone_heke_nga_pua",
+          "voters": 2265,
+          "winner_votes": 1453
+        },
+        {
+          "name_original": "Eastern Maori",
+          "person_id": "person:historical_wi_pere",
+          "voters": 5661,
+          "winner_votes": 2294
+        },
+        {
+          "name_original": "Western Maori",
+          "person_id": "person:historical_henare_kaihau",
+          "voters": 5096,
+          "winner_votes": 2685
+        },
+        {
+          "name_original": "Southern Maori",
+          "person_id": "person:historical_tame_parata",
+          "voters": 606,
+          "winner_votes": 387
+        }
+      ],
+      "source_ids": [
+        "maori",
+        "house",
+        "representatives"
+      ],
+      "notes_zh": "以选区票表和众议院名册共同确定当选者。年鉴中的人口分母取自1896年普查，不用作1900年选民人数。"
+    }
+  ]
+}

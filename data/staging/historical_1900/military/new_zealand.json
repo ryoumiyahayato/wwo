@@ -1,0 +1,535 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "cshapes_gw_920",
+  "sources": {
+    "preface_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idchapter_1_7042",
+    "preface_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_8816",
+    "districts_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7049",
+    "districts_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_8827",
+    "spent": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7153",
+    "sa": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_154467",
+    "arms_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7117",
+    "arms_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_8916",
+    "penton_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect3_1_6162",
+    "penton_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_7601",
+    "militia_artillery_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7055",
+    "militia_artillery_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_8833",
+    "militia_miners_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7061",
+    "militia_miners_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_8839",
+    "cavalry_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7067",
+    "cavalry_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_8854",
+    "mounted_rifles_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7073",
+    "mounted_rifles_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_8860",
+    "naval_artillery_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7081",
+    "naval_artillery_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_8866",
+    "garrison_north_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7087",
+    "garrison_north_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_8872",
+    "garrison_south_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7087",
+    "garrison_south_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_8872",
+    "field_artillery_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7093",
+    "field_artillery_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_8878",
+    "engineers_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7099",
+    "engineers_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_8884",
+    "rifles_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7105",
+    "rifles_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_8890",
+    "cadets_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_7111",
+    "cadets_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_8898"
+  },
+  "reference_scope_zh": "1899与1900两版官方年鉴第20章。出版年份不等于查点日期，后版仅供比较，不以两版均值推定元旦人数。常备民兵列编制，志愿部队列年鉴所报人数。各地分布只适用于表列单位层级，艇只归水雷队保管。",
+  "department_id": "organization:nz_defence",
+  "command": {
+    "person_id": "person:historical_arthur_pole_penton",
+    "districts": 5,
+    "subdistricts": 2,
+    "source_ids": [
+      "penton_1899",
+      "penton_1900",
+      "districts_1899",
+      "districts_1900"
+    ]
+  },
+  "reported_equipment": {
+    "regular_forts": [
+      "Elswick",
+      "Nordenfeldt",
+      "Hotchkiss",
+      "Maxim"
+    ],
+    "adult_personnel": [
+      "Martini-Enfield",
+      "Martini-Henry"
+    ],
+    "cadets": [
+      "Snider"
+    ],
+    "source_ids": [
+      "arms_1899",
+      "arms_1900"
+    ]
+  },
+  "overseas_departure": {
+    "record_id": "nz_first_contingent",
+    "name_zh": "新西兰第一支赴南非分遣队",
+    "name_original": "1st Contingent",
+    "date": "1899-10-21",
+    "observation": "departure",
+    "personnel": 215,
+    "horses": 250,
+    "vessel_name": "Waiwera",
+    "source_ids": [
+      "sa"
+    ],
+    "notes_zh": "出航时的人员和马匹数，不能用作次年元旦在营人数。"
+  },
+  "annual_expenditure": [
+    {
+      "financial_year": "1884–85",
+      "military": 90816,
+      "harbour_defences": 9601,
+      "reported_total": 100417,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1885–86",
+      "military": 91242,
+      "harbour_defences": 127167,
+      "reported_total": 218409,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1886–87",
+      "military": 89927,
+      "harbour_defences": 139429,
+      "reported_total": 229356,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1887–88",
+      "military": 122061,
+      "harbour_defences": 73458,
+      "reported_total": 195519,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1888–89",
+      "military": 53591,
+      "harbour_defences": 50089,
+      "reported_total": 103680,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1889–90",
+      "military": 63614,
+      "harbour_defences": 15752,
+      "reported_total": 79366,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1890–91",
+      "military": 80891,
+      "harbour_defences": 10798,
+      "reported_total": 91689,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1891–92",
+      "military": 75343,
+      "harbour_defences": 7644,
+      "reported_total": 82987,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1892–93",
+      "military": 59808,
+      "harbour_defences": 11205,
+      "reported_total": 71013,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1893–94",
+      "military": 56570,
+      "harbour_defences": 3976,
+      "reported_total": 60546,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1894–95",
+      "military": 62181,
+      "harbour_defences": 2495,
+      "reported_total": 64676,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1895–96",
+      "military": 84981,
+      "harbour_defences": 3314,
+      "reported_total": 88295,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1896–97",
+      "military": 82443,
+      "harbour_defences": 4690,
+      "reported_total": 87133,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1897–98",
+      "military": 83004,
+      "harbour_defences": 2525,
+      "reported_total": 85529,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    },
+    {
+      "financial_year": "1898–99",
+      "military": 114789,
+      "harbour_defences": 10158,
+      "reported_total": 124947,
+      "currency_symbol": "£",
+      "source_ids": [
+        "spent"
+      ]
+    }
+  ],
+  "branches": [
+    {
+      "record_id": "nz_militia_artillery",
+      "name_zh": "常备民兵炮兵",
+      "name_original": "Permanent Militia — Artillery",
+      "organization_id": "organization:nz_defence",
+      "measure": "establishment_all_ranks",
+      "edition_observations": [
+        {
+          "edition": 1899,
+          "personnel": 217,
+          "source_ids": [
+            "militia_artillery_1899"
+          ]
+        },
+        {
+          "edition": 1900,
+          "personnel": 215,
+          "source_ids": [
+            "militia_artillery_1900"
+          ]
+        }
+      ],
+      "companies": 4,
+      "headquarters": "Wellington",
+      "stations": [
+        "Auckland",
+        "Wellington",
+        "Lyttelton",
+        "Dunedin"
+      ]
+    },
+    {
+      "record_id": "nz_militia_miners",
+      "name_zh": "常备民兵水雷队",
+      "name_original": "Permanent Militia — Submarine Miners",
+      "organization_id": "organization:nz_defence",
+      "measure": "establishment_all_ranks",
+      "edition_observations": [
+        {
+          "edition": 1899,
+          "personnel": 76,
+          "source_ids": [
+            "militia_miners_1899"
+          ]
+        },
+        {
+          "edition": 1900,
+          "personnel": 77,
+          "source_ids": [
+            "militia_miners_1900"
+          ]
+        }
+      ],
+      "stations": [
+        "Auckland",
+        "Wellington",
+        "Lyttelton",
+        "Dunedin"
+      ],
+      "boats_in_custody": [
+        {
+          "type_original": "torpedo-boats",
+          "count": 4
+        },
+        {
+          "type_original": "steam-launches",
+          "count": 4
+        }
+      ]
+    },
+    {
+      "record_id": "nz_cavalry",
+      "name_zh": "志愿骑兵",
+      "name_original": "Volunteers — Cavalry",
+      "organization_id": "organization:nz_defence",
+      "measure": "reported_strength_all_ranks",
+      "edition_observations": [
+        {
+          "edition": 1899,
+          "personnel": 117,
+          "source_ids": [
+            "cavalry_1899"
+          ]
+        },
+        {
+          "edition": 1900,
+          "personnel": 135,
+          "source_ids": [
+            "cavalry_1900"
+          ]
+        }
+      ],
+      "troops_south": 2
+    },
+    {
+      "record_id": "nz_mounted_rifles",
+      "name_zh": "志愿骑乘步枪队",
+      "name_original": "Volunteers — Mounted Rifles",
+      "organization_id": "organization:nz_defence",
+      "measure": "reported_strength_all_ranks",
+      "edition_observations": [
+        {
+          "edition": 1899,
+          "personnel": 974,
+          "source_ids": [
+            "mounted_rifles_1899"
+          ]
+        },
+        {
+          "edition": 1900,
+          "personnel": 1060,
+          "source_ids": [
+            "mounted_rifles_1900"
+          ]
+        }
+      ],
+      "corps_north": 9,
+      "corps_south": 7
+    },
+    {
+      "record_id": "nz_naval_artillery",
+      "name_zh": "志愿海军炮兵",
+      "name_original": "Volunteers — Naval Artillery",
+      "organization_id": "organization:nz_defence",
+      "measure": "reported_strength_all_ranks",
+      "edition_observations": [
+        {
+          "edition": 1899,
+          "personnel": 815,
+          "source_ids": [
+            "naval_artillery_1899"
+          ]
+        },
+        {
+          "edition": 1900,
+          "personnel": 815,
+          "source_ids": [
+            "naval_artillery_1900"
+          ]
+        }
+      ],
+      "batteries_north": 6,
+      "batteries_south": 3
+    },
+    {
+      "record_id": "nz_garrison_north",
+      "name_zh": "北岛志愿守备炮兵",
+      "name_original": "Volunteers — Garrison Artillery",
+      "organization_id": "organization:nz_defence",
+      "measure": "reported_strength_all_ranks",
+      "edition_observations": [
+        {
+          "edition": 1899,
+          "personnel": 102,
+          "source_ids": [
+            "garrison_north_1899"
+          ]
+        },
+        {
+          "edition": 1900,
+          "personnel": 73,
+          "source_ids": [
+            "garrison_north_1900"
+          ]
+        }
+      ],
+      "corps_north": 1
+    },
+    {
+      "record_id": "nz_garrison_south",
+      "name_zh": "南岛志愿守备炮兵",
+      "name_original": "Volunteers — Garrison Artillery",
+      "organization_id": "organization:nz_defence",
+      "measure": "reported_strength_all_ranks",
+      "edition_observations": [
+        {
+          "edition": 1899,
+          "personnel": 54,
+          "source_ids": [
+            "garrison_south_1899"
+          ]
+        },
+        {
+          "edition": 1900,
+          "personnel": 68,
+          "source_ids": [
+            "garrison_south_1900"
+          ]
+        }
+      ],
+      "corps_south": 1
+    },
+    {
+      "record_id": "nz_field_artillery",
+      "name_zh": "志愿野战炮兵",
+      "name_original": "Volunteers — Field Artillery",
+      "organization_id": "organization:nz_defence",
+      "measure": "reported_strength_all_ranks",
+      "edition_observations": [
+        {
+          "edition": 1899,
+          "personnel": 332,
+          "source_ids": [
+            "field_artillery_1899"
+          ]
+        },
+        {
+          "edition": 1900,
+          "personnel": 365,
+          "source_ids": [
+            "field_artillery_1900"
+          ]
+        }
+      ],
+      "batteries_north": 2,
+      "batteries_south": 3,
+      "reported_equipment": [
+        "Armstrong 9-pounder",
+        "Nordenfeldt 6-pounder"
+      ]
+    },
+    {
+      "record_id": "nz_engineers",
+      "name_zh": "志愿工兵",
+      "name_original": "Volunteers — Engineers",
+      "organization_id": "organization:nz_defence",
+      "measure": "reported_strength_all_ranks",
+      "edition_observations": [
+        {
+          "edition": 1899,
+          "personnel": 211,
+          "source_ids": [
+            "engineers_1899"
+          ]
+        },
+        {
+          "edition": 1900,
+          "personnel": 277,
+          "source_ids": [
+            "engineers_1900"
+          ]
+        }
+      ],
+      "corps_north": 1,
+      "corps_south": 2
+    },
+    {
+      "record_id": "nz_rifles",
+      "name_zh": "志愿步枪队",
+      "name_original": "Volunteers — Rifle Corps",
+      "organization_id": "organization:nz_defence",
+      "measure": "reported_strength_all_ranks",
+      "edition_observations": [
+        {
+          "edition": 1899,
+          "personnel": 4646,
+          "source_ids": [
+            "rifles_1899"
+          ]
+        },
+        {
+          "edition": 1900,
+          "personnel": 4794,
+          "source_ids": [
+            "rifles_1900"
+          ]
+        }
+      ],
+      "notes_zh": "含驻防乐队。北岛两版均为35队，南岛两版依次为38队、39队。另列荣誉预备队45人。"
+    },
+    {
+      "record_id": "nz_cadets",
+      "name_zh": "志愿学员队",
+      "name_original": "Volunteers — Cadet Corps",
+      "organization_id": "organization:nz_defence",
+      "measure": "reported_strength_all_ranks",
+      "edition_observations": [
+        {
+          "edition": 1899,
+          "personnel": 2295,
+          "source_ids": [
+            "cadets_1899"
+          ]
+        },
+        {
+          "edition": 1900,
+          "personnel": 2064,
+          "source_ids": [
+            "cadets_1900"
+          ]
+        }
+      ],
+      "corps_north": 15,
+      "corps_south": 26,
+      "notes_zh": "学员另列，不能并入现役兵力。"
+    }
+  ]
+}

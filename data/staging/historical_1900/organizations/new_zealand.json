@@ -1,0 +1,247 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "cshapes_gw_920",
+  "sources": {
+    "cabinet_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idchapter_1_3219",
+    "cabinet_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_3736",
+    "ministry": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_2121",
+    "judges": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_1513",
+    "assembly": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_3785",
+    "house": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_4259",
+    "representatives": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_42748",
+    "maori": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_46393",
+    "seddon": "https://teara.govt.nz/en/biographies/2s11/seddon-richard-john",
+    "ward": "https://teara.govt.nz/en/biographies/2w9/ward-joseph-george",
+    "stout": "https://teara.govt.nz/en/biographies/2s48/stout-robert",
+    "carroll": "https://teara.govt.nz/en/biographies/2c10/carroll-james",
+    "hall_jones": "https://nzhistory.govt.nz/people/william-hall-jones",
+    "premiers_office_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_4258",
+    "premiers_office_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_5023",
+    "colonial_secretary_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_4267",
+    "colonial_secretary_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_5029",
+    "industries_commerce_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_5053",
+    "industries_commerce_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_6098",
+    "labour_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_5059",
+    "labour_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_6107",
+    "public_works_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_5086",
+    "public_works_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_6148",
+    "post_telegraph_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_5252",
+    "post_telegraph_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_6343",
+    "marine_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_5556",
+    "marine_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_6718",
+    "stamps_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_5667",
+    "stamps_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_6851",
+    "defence_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect1_1_6151",
+    "defence_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_7592",
+    "store_1899": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1899/NZOYB_1899.html#idsect3_1_6182",
+    "store_1900": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_7631"
+  },
+  "reference_scope_zh": "交叉参照1899年4月与1900年1月23日行政会议名录、部门名录及传记。约瑟夫·沃德回阁后按传记记载的1899年12月分工列职。国防大臣交接在1900年1月，具体生效日待考。行政会议由总督主持，内阁由总理领导。原文 Middle Island 指今南岛。",
+  "organizations": [
+    {
+      "organization_id": "organization:nz_executive_council",
+      "name_zh": "新西兰行政会议",
+      "name_original": "Executive Council",
+      "source_ids": [
+        "cabinet_1899",
+        "cabinet_1900"
+      ],
+      "chair_title_zh": "总督",
+      "head_person_id": "person:historical_uchter_knox",
+      "parent_id": "organization:gov_cshapes_gw_920"
+    },
+    {
+      "organization_id": "organization:nz_general_assembly",
+      "name_zh": "新西兰议会",
+      "name_original": "General Assembly",
+      "source_ids": [
+        "assembly",
+        "representatives"
+      ]
+    },
+    {
+      "organization_id": "organization:nz_legislative_council",
+      "name_zh": "新西兰立法局",
+      "name_original": "Legislative Council",
+      "source_ids": [
+        "assembly"
+      ],
+      "parent_id": "organization:nz_general_assembly"
+    },
+    {
+      "organization_id": "organization:nz_house_of_representatives",
+      "name_zh": "新西兰众议院",
+      "name_original": "House of Representatives",
+      "source_ids": [
+        "house",
+        "representatives"
+      ],
+      "seats": {
+        "general": 70,
+        "maori": 4
+      },
+      "parent_id": "organization:nz_general_assembly"
+    },
+    {
+      "organization_id": "organization:nz_supreme_court",
+      "name_zh": "新西兰最高法院",
+      "name_original": "Supreme Court",
+      "source_ids": [
+        "judges",
+        "stout"
+      ],
+      "head_person_id": "person:historical_robert_stout"
+    },
+    {
+      "organization_id": "organization:nz_liberal_labour_federation",
+      "name_zh": "新西兰自由党与劳工联合会",
+      "name_original": "Liberal and Labour Federation of New Zealand",
+      "source_ids": [
+        "seddon"
+      ],
+      "founded": "1899",
+      "organizer_person_id": "person:historical_richard_john_seddon",
+      "associated_organization_id": "organization:civic_nz_liberal"
+    },
+    {
+      "organization_id": "organization:nz_north_representation",
+      "name_zh": "北岛选区划分委员会",
+      "name_original": "North Island Representation Commission",
+      "source_ids": [
+        "representatives"
+      ],
+      "statutory_basis": "Representation Act Amendment Act 1896"
+    },
+    {
+      "organization_id": "organization:nz_middle_representation",
+      "name_zh": "南岛选区划分委员会",
+      "name_original": "Middle Island Representation Commission",
+      "source_ids": [
+        "representatives"
+      ],
+      "statutory_basis": "Representation Act Amendment Act 1896"
+    },
+    {
+      "organization_id": "organization:nz_premiers_office",
+      "name_zh": "总理办公室",
+      "name_original": "Premier’s Office",
+      "source_ids": [
+        "premiers_office_1899",
+        "premiers_office_1900"
+      ],
+      "head_person_id": "person:historical_richard_john_seddon",
+      "parent_id": "organization:gov_cshapes_gw_920"
+    },
+    {
+      "organization_id": "organization:nz_colonial_secretary",
+      "name_zh": "殖民地秘书署",
+      "name_original": "Colonial Secretary’s Department",
+      "source_ids": [
+        "colonial_secretary_1899",
+        "colonial_secretary_1900",
+        "ward"
+      ],
+      "head_person_id": "person:historical_joseph_george_ward",
+      "parent_id": "organization:gov_cshapes_gw_920"
+    },
+    {
+      "organization_id": "organization:nz_industries_commerce",
+      "name_zh": "工商部",
+      "name_original": "Department of Industries and Commerce",
+      "source_ids": [
+        "industries_commerce_1899",
+        "industries_commerce_1900",
+        "ward"
+      ],
+      "head_person_id": "person:historical_joseph_george_ward",
+      "parent_id": "organization:gov_cshapes_gw_920"
+    },
+    {
+      "organization_id": "organization:nz_labour",
+      "name_zh": "劳工部",
+      "name_original": "Department of Labour",
+      "source_ids": [
+        "labour_1899",
+        "labour_1900"
+      ],
+      "head_person_id": "person:historical_richard_john_seddon",
+      "parent_id": "organization:gov_cshapes_gw_920"
+    },
+    {
+      "organization_id": "organization:nz_public_works",
+      "name_zh": "公共工程部",
+      "name_original": "Public Works Department",
+      "source_ids": [
+        "public_works_1899",
+        "public_works_1900"
+      ],
+      "head_person_id": "person:historical_william_hall_jones",
+      "parent_id": "organization:gov_cshapes_gw_920"
+    },
+    {
+      "organization_id": "organization:nz_post_telegraph",
+      "name_zh": "邮政电报部",
+      "name_original": "Post and Telegraph Department",
+      "source_ids": [
+        "post_telegraph_1899",
+        "post_telegraph_1900",
+        "ward"
+      ],
+      "head_person_id": "person:historical_joseph_george_ward",
+      "parent_id": "organization:gov_cshapes_gw_920"
+    },
+    {
+      "organization_id": "organization:nz_marine",
+      "name_zh": "海事部",
+      "name_original": "Marine Department",
+      "source_ids": [
+        "marine_1899",
+        "marine_1900"
+      ],
+      "head_person_id": "person:historical_william_hall_jones",
+      "parent_id": "organization:gov_cshapes_gw_920"
+    },
+    {
+      "organization_id": "organization:nz_stamps",
+      "name_zh": "印花税署",
+      "name_original": "Stamp Department",
+      "source_ids": [
+        "stamps_1899",
+        "stamps_1900"
+      ],
+      "head_person_id": "person:historical_james_carroll",
+      "parent_id": "organization:gov_cshapes_gw_920"
+    },
+    {
+      "organization_id": "organization:nz_defence",
+      "name_zh": "国防部",
+      "name_original": "Defence Department",
+      "source_ids": [
+        "defence_1899",
+        "defence_1900"
+      ],
+      "parent_id": "organization:gov_cshapes_gw_920"
+    },
+    {
+      "organization_id": "organization:nz_defence_store",
+      "name_zh": "国防仓储署",
+      "name_original": "Defence Store Department",
+      "source_ids": [
+        "store_1899",
+        "store_1900"
+      ],
+      "parent_id": "organization:nz_defence"
+    },
+    {
+      "organization_id": "organization:nz_ward_company",
+      "name_zh": "沃德商行",
+      "name_original": "J. G. Ward and Company",
+      "source_ids": [
+        "ward"
+      ],
+      "location": "Invercargill",
+      "reported_manager": "Robert Anderson"
+    }
+  ]
+}
