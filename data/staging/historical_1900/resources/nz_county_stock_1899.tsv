@@ -1,0 +1,84 @@
+task_id	reference_period	county	horses_nov	cattle_incl_calves_nov	of_which_dairy_cows_nov	sheep_incl_lambs_apr	pigs_nov	source
+cshapes_gw_920	1899	Mongonui	1806	7902	735	28348	2440	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Whangaroa	550	1735	115	7179	1076	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Hokianga	2607	6592	1783	13498	3359	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Bay of Islands	2205	9705	1600	37190	1833	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Hobson	3166	17960	3476	16628	4636	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Whangarei	3638	26667	7122	45209	1885	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Otamatea	1417	12188	2018	52875	905	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Rodney	1925	11353	2917	73326	926	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Waitemata	2386	12190	3817	38137	1530	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Eden	5887	6942	4253	2387	2707	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Manukau	7802	41671	12892	93873	7310	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Coromandel	709	3256	810	12700	353	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Thames	1785	4304	1749	6782	1485	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Ohinemuri	1482	3569	1097	4654	1205	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Piako	2321	26908	3211	182872	1743	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Waikato	2689	16913	3756	77747	2617	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Waipa	2927	19255	5875	41678	3967	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Raglan	3066	21353	2882	75405	5494	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Kawhia	3300	12458	816	51073	9131	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	West Taupo	1643	5392	349		2255	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	East Taupo				34025		https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Rotorua	888	920	205	34025	960	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Tauranga	2635	13916	2068	7411	2960	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Whakatane	3002	8716	1901	46346	3133	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Waiapu	3137	13952	482	308649	3100	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Cook	6055	29957	3495	824129	2405	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Clifton	1121	14639	4274	23178	2288	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Taranaki	5382	55225	19905	28560	13560	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Stratford	2232	38329	13674	65430	6182	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Hawera	5737	71049	26506	165593	12455	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Patea	2999	23065	5652	225904	2852	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Wairoa	2931	7956	726	548567	961	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Hawke's Bay	7748	29635	4870	1250858	4690	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Waipawa	4829	34729	7053	731597	3822	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Patangata	2816	24788	675	760854	633	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Waitotara	2103	10107	2385	180416	1513	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Wanganui	4017	14871	2935	386845	3931	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Rangitikei	4793	23448	3943	513877	3080	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Oroua	4771	25405	10124	360409	8575	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Kiwitea	1875	13077	4417	262340	3262	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Pohangina	876	5592	2029	101998	1782	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Manawatu	2314	16574	4561	221668	3447	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Horowhenua	2449	15830	4572	161252	4044	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Pahiatua	1762	16186	6267	182493	3843	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Akitio	818	7325	542	132036	272	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Eketahuna	982	5482	2878	58294	1685	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Mauriceville	324	2214	1385	50596	547	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Wairarapa North	4346	23683	2855	646471	1798	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Wairarapa South	4841	41044	7846	604405	5362	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Hutt	4586	13688	8282	207637	3805	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Sounds	613	4615	1306	133011	1379	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Marlborough	3430	6110	2219	472006	1980	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Kaikoura	993	2312	824	146304	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Collingwood	1052	6204	2196	46451	2529	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Waimea	4316	12497	5022	214249	6163	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Buller	452	3860	1599	2074	714	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Inangahua	411	6393	1434	24284	17	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Amuri	1278	3760	308	397474	148	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Cheviot	806	1863	653	175744	818	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Grey	695	5807	1713	10418	965	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Westland	1390	11070	2487	17151	914	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Ashley	7815	14850	6434	747148	7298	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Selwyn	14754	26300	14716	672825	16948	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Akaroa	2604	18726	5320	223410	2916	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Ashburton	8677	9166	3643	752308	4892	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Geraldine	4248	6469	2358		2686	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Levels	3272	5251	2261	692463	1306	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Waimate	4375	6464	2303	558367	2057	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Mackenzie	1359	2016	676	393935	264	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Waitaki	6083	16069	6240	519475	2906	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Waihemo	1295	3974	1498	118682	557	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Waikouaiti	1424	8873	5064	77316	2052	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Peninsula	812	7044	4383	4007	1179	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Taieri	6842	22718	10025	211416	4725	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Bruce	3404	9701	3396	160409	1878	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Clutha	4521	17396	5457	281275	2556	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Tuapeka	3633	6950	2500	371706	1145	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Maniototo	2216	6192	1623	308963	533	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Vincent	2178	5329	1458	307659	1080	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Lake	1453	3714	1006	164719	450	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Southland	15198	58519	20535	765112	10210	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Wallace and Fiord	4643	20260	5028	423715	2077	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669
+cshapes_gw_920	1899	Stewart Island	9	252	91	1031	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_123669

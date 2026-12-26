@@ -30,3 +30,14 @@
 
 - [Klein Goldewijk 等，HYDE 3.2.1，1900 基准层及辅助层](https://doi.org/10.17026/DANS-25G-GEZ3)，CC BY 3.0。[仓内来源与转换口径](../data/resource-geography/README.md)。
 - [Schvitz 等，CShapes 2.0，2022](https://icr.ethz.ch/data/cshapes/)。[边界许可](../data/world_map/historical/CShapes-2.0-ATTRIBUTION.md) 限制商业使用。分区派生附表按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 保留于资料目录，不用于商业发布。
+
+## 新西兰官方年鉴
+
+[1900 年版](https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html) 和 [1901 年版](https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1901/NZOYB_1901.html) 由新西兰统计部门提供。表内链接定位原节，保留原地区和统计年度。空格、点线和排印含混处不算零。只摘取事实，不复制年鉴版面。以下文件名均相对于历史资料目录。
+
+- [小麦产量](../data/staging/historical_1900/resources/wheat_1893_1897.tsv) 包括 41 个统计区，单位千蒲式耳，1893–1897 年。匈牙利和奥地利分列，俄国与波兰合列而高加索另列，奥斯曼在欧洲、亚细亚和叙利亚的范围也分列。只能按原统计区比较，`task_id` 用于检索，不保证与开局政体同境。
+- [农地](../data/staging/historical_1900/resources/nz_county_cultivation_1899.tsv) 取 1899 年 11 月 15 日，Whakatane 与 Opotiki 为合并单元。[牲畜](../data/staging/historical_1900/resources/nz_county_stock_1899.tsv) 的羊含羔羊，取 4 月；其他取 11 月，奶牛是牛总数子项。East Taupo 和 Rotorua 的羊数在数字版均为 34,025，保留原报值不加总。[气象](../data/staging/historical_1900/resources/nz_weather_1899.tsv) 取标题明确为 1899 年的六站逐月表，含查塔姆群岛。只记气温极值、雨日、雨量、气压和主风向，未用比较表中误印的 1399 年，也不据雨量独断洪旱。
+- [省区乳品设施](../data/staging/historical_1900/industry/nz_dairy_1899.tsv) 取 1899 年 10 月，专营与兼营分列。[煤炭](../data/staging/historical_1900/industry/nz_coal_1899.tsv) 分矿区与煤种记录同一产量，不能相加。累计产量不能当储量。原吨制照录，未换作公吨。[具名厂址](../data/staging/historical_1900/industry/nz_establishments.tsv) 中，莫图罗阿冷冻厂有铁路支线，理论日冻 400 只羊，实际仅处理乳品。黄油箱和乳酪箱是接收及转运数。菲茨罗伊腌肉厂按上季实际加工记录。两厂都没有写入模拟企业名册。
+- [价格](../data/staging/historical_1900/economy/nz_prices_1899.tsv) 和 [工资](../data/staging/historical_1900/economy/nz_wages_1899.tsv) 根据 1899 年九个省区年均报价，原价和便士并列。1 英镑等于 20 先令或 240 便士。保留原蒲式耳重量、批零单位、日周月年薪、食宿和计件口径。塔拉纳基羊羔肉按原列的四分体报价；奥塔哥进口奶酪的 1/6- 原文未完，未换算。尼尔森鞋匠的计薪期存疑，收割工仅有脚注且单位不同，未替两列定值。马尔伯勒普工星号所指合作工种另有日均 6 先令 6 便士，不以其覆盖 7 先令主值。
+- [银行、贸易及财政](../data/staging/historical_1900/economy/nz_bank_trade_fiscal.tsv) 区分账户余额与存取流量，含铸币与不含铸币贸易并列。1894 年生活费用含非必需开支，不能充作 1900 年最低口粮成本。[贸易](../data/staging/historical_1900/economy/australasian_trade_1898.tsv) 包含殖民地间贸易与转口，未合计。[公债](../data/staging/historical_1900/economy/australasian_debt_1898_1899.tsv) 使用未扣偿债基金的合计额。
+- [政府铁路](../data/staging/historical_1900/transport/australasian_state_railways_1898_1899.tsv) 分营业里程、在建里程、列车英里、收支和车辆。南澳及其北领地分报；1899 年塔斯马尼亚包括 7.5 英里政府运营的私线。不能直接替换全部铁路里程。[邮运](../data/staging/historical_1900/transport/nz_mail_delivery_1899.tsv) 记录伦敦发往四港的平均交邮天数，包含中转。[包裹](../data/staging/historical_1900/transport/nz_international_parcels_1899.tsv) 的伦敦项含第三国邮局。[通信](../data/staging/historical_1900/transport/nz_communications.tsv) 中 1900 年 3 月的电话、电报数据仅供近年参考。线路英里与导线英里不可混用。

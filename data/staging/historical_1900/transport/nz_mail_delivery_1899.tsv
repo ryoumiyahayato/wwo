@@ -1,0 +1,5 @@
+task_id	reference_period	destination_port	from_london_via_san_francisco_days	from_london_via_p_and_o_days	from_london_via_orient_days	source
+cshapes_gw_920	1899	Auckland	31.54	38.08	38.85	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_135360
+cshapes_gw_920	1899	Wellington	32.77	39.15	39.38	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_135360
+cshapes_gw_920	1899	Dunedin	33.92	40.40	40.48	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_135360
+cshapes_gw_920	1899	Bluff	34.67	39.65	39.73	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_135360

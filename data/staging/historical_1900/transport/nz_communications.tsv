@@ -1,0 +1,16 @@
+task_id	period	scope	measure	amount	unit	source
+cshapes_gw_920	1899	postal traffic	Letters	37380671	items	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	postal traffic	Letter-cards	1103700	items	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	postal traffic	Post-cards	1643051	items	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	postal traffic	Books and pattern-packets	17659858	items	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	postal traffic	Newspapers	15717388	items	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	postal traffic	Parcels	223350	items	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899-12-31	postal network	offices	1620	offices	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899-03-31	electric communications	telephone connections	6203	connections	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_135739
+cshapes_gw_920	1900-03-31	electric communications	telephone connections	7150	connections	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_135739
+cshapes_gw_920	1900-03-31	electric communications	telegraph lines	6910	miles	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_135739
+cshapes_gw_920	1900-03-31	electric communications	telegraph wires	19228	miles	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_135739
+cshapes_gw_920	1900-03-31	electric communications	telephone exchanges	20	exchanges	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_135739
+cshapes_gw_920	1900-03-31	electric communications	telephone sub-exchanges	20	sub-exchanges	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_135739
+cshapes_gw_920	1899-04-01/1900-03-31	electric communications	telegrams sent	3469631	messages	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_135739
+cshapes_gw_920	1899-04-01/1900-03-31	electric communications	private and press telegrams	3159093	messages	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_135739

@@ -1,0 +1,42 @@
+task_id	region	statistical_area	thousand_bushels_1893	thousand_bushels_1894	thousand_bushels_1895	thousand_bushels_1896	thousand_bushels_1897	source
+russian_empire	Europe	Russia and Poland	359873	383862	333479	343877	292000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+country_fra	Europe	France	277980	343113	348280	335881	248000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+austria_hungary	Europe	Hungary	149069	152305	152345	143949	102000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+kingdom_of_italy	Europe	Italy	130355	117958	111960	131953	96000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+german_empire	Europe	Germany	109562	110359	102363	103964	100000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+kingdom_of_spain	Europe	Spain	83968	103964	103964	79972	96000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+kingdom_of_romania	Europe	Romania	58379	42386	65978	68975	40000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+british_isles_1900	Europe	United Kingdom	50383	59176	37986	57978	54000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+principality_of_bulgaria	Europe	Bulgaria	33986	35988	45982	49982	32000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+russian_empire	Europe	Caucasia	65177	59980	63976	43984	28000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+ottoman_empire	Europe	Turkey	31988	27988	35988	39984	28000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+austria_hungary	Europe	Austria	42396	47183	40385	35988	34000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+kingdom_of_belgium	Europe	Belgium	16793	18394	18394	19992	20000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+kingdom_of_serbia	Europe	Servia	8797	7996	9998	13994	6800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+kingdom_of_greece	Europe	Greece	7996	7199	5998	5998	5200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+kingdom_of_netherlands	Europe	Holland	5598	4797	5197	5998	5200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+swiss_confederation	Europe	Switzerland	4400	5197	4797	4797	4000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+kingdom_of_denmark	Europe	Denmark	4477	4000	4400	4000	4000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+sweden_norway_union	Europe	Norway-Sweden	3600	3600	4400	4000	4000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+kingdom_of_portugal	Europe	Portugal	5598	6799	5598	4000	6000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+united_states_1900	America	United States	455838	511818	495822	447842	560000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+dominion_of_canada	America	Canada	47984	43984	53982	33986	56000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+mexican_republic	America	Mexico	11195	11996	11996	9998	12000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+argentina_1900	America	Argentine	82371	59980	45982	31988	48000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+chile_1900	America	Chili	17994	13193	13594	11996	16000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+uruguay_1900	America	Uruguay	6398	7996	9998	5998	8000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+cshapes_gw_750	Asia	India	267104	252710	255108	204729	192000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+ottoman_empire	Asia	Asia Minor	31988	27988	31988	35988	48000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+persia_qajar	Asia	Persia	15992	17994	19992	19992	20000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+ottoman_empire	Asia	Syria	11996	9998	9998	11996	12000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+cshapes_gw_615	Africa	Algeria	14795	19992	17994	19992	16000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+khedivate_of_egypt	Africa	Egypt	9998	9998	9998	7996	8000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+beylicate_of_tunis	Africa	Tunis	3400	5998	5598	5197	4800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+cshapes_gw_561	Africa	Cape Colony	4397	4797	4797	4397	4800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+cshapes_gw_901	Australasia	New South Wales	6503	7041	5195	8854	10560	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+cshapes_gw_904	Australasia	Victoria	15255	11446	5669	7076	10580	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+cshapes_gw_905	Australasia	Queensland	413	545	124	601	1009	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+cshapes_gw_903	Australasia	South Australia	13618	7781	5929	2804	4015	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+cshapes_gw_902	Australasia	Western Australia	520	170	188	244	409	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+cshapes_gw_906	Australasia	Tasmania	834	872	1165	1286	1668	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086
+cshapes_gw_920	Australasia	New Zealand	4892	3613	6844	5927	5670	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_131086

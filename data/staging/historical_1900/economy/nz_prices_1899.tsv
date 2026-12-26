@@ -1,0 +1,502 @@
+task_id	year	district	item	unit	source_quote	low_pence	high_pence	source
+cshapes_gw_920	1899	Auckland	Wheat	bushel (60lb.)	2/8 to 4/	32	48	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Wheat	bushel (60lb.)	3/3	39	39	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Wheat	bushel (60lb.)	3/3	39	39	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Wheat	bushel (60lb.)	2/4 to 2/9	28	33	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Wheat	bushel (60lb.)	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Wheat	bushel (60lb.)	2/7	31	31	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Wheat	bushel (60lb.)	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Wheat	bushel (60lb.)	2/6	30	30	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Wheat	bushel (60lb.)	2/3 to 3/6	27	42	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Barley	bushel (47lb.)	2/3 to 3/	27	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Barley	bushel (47lb.)	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Barley	bushel (47lb.)	2/9	33	33	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Barley	bushel (47lb.)	2/3 to 3/	27	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Barley	bushel (47lb.)	2/10	34	34	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Barley	bushel (47lb.)	2/4	28	28	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Barley	bushel (47lb.)	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Barley	bushel (47lb.)	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Barley	bushel (47lb.)	2/3 to 2/9	27	33	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Oats	bushel (40lb.)	2/ to 2/8	24	32	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Oats	bushel (40lb.)	2/6	30	30	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Oats	bushel (40lb.)	2/6	30	30	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Oats	bushel (40lb.)	2/ to 2/9	24	33	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Oats	bushel (40lb.)	2/3	27	27	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Oats	bushel (40lb.)	1/8	20	20	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Oats	bushel (40lb.)	2/6	30	30	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Oats	bushel (40lb.)	1/10	22	22	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Oats	bushel (40lb.)	1/9 to 2/9	21	33	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Maize	bushel (56lb.)	2/9 to 3/3	33	39	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Maize	bushel (56lb.)	3/6	42	42	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Maize	bushel (56lb.)	3/3	39	39	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Maize	bushel (56lb.)	2/6 to 3/9	30	45	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Maize	bushel (56lb.)	2/8	32	32	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Maize	bushel (56lb.)	4/	48	48	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Maize	bushel (56lb.)	4/	48	48	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Maize	bushel (56lb.)	2/6 to 3/3	30	39	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Bran	bushel (20lb.)	8d. to 1/6	8	18	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Bran	bushel (20lb.)	1/	12	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Bran	bushel (20lb.)	1/	12	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Bran	bushel (20lb.)	9d. to 1/	9	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Bran	bushel (20lb.)	1/	12	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Bran	bushel (20lb.)	10d.	10	10	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Bran	bushel (20lb.)	10d.	10	10	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Bran	bushel (20lb.)	10d.	10	10	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Bran	bushel (20lb.)	9d.	9	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Hay	ton	£3 to £3/10	720	840	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Hay	ton	£4	960	960	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Hay	ton	£4	960	960	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Hay	ton	£2/10 to £5	600	1200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Hay	ton	£3	720	720	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Hay	ton	£2/10	600	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Hay	ton	£3/6	792	792	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Hay	ton	£3 to £4	720	960	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Flour, wholesale	ton of 2,000lb.	£7/10 to £8/10	1800	2040	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Flour, wholesale	ton of 2,000lb.	£7/16/6	1878	1878	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Flour, wholesale	ton of 2,000lb.	£8	1920	1920	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Flour, wholesale	ton of 2,000lb.	£7/10 to £8	1800	1920	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Flour, wholesale	ton of 2,000lb.	£7	1680	1680	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Flour, wholesale	ton of 2,000lb.	£7/10	1800	1800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Flour, wholesale	ton of 2,000lb.	£7/10	1800	1800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Flour, wholesale	ton of 2,000lb.	£7	1680	1680	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Flour, wholesale	ton of 2,000lb.	130/ to 250/	1560	3000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Flour, retail	bag of 50lb.	4/3 to 4/9	51	57	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Flour, retail	bag of 50lb.	5/6	66	66	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Flour, retail	bag of 50lb.	4/9	57	57	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Flour, retail	bag of 50lb.	4/3 to 5/	51	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Flour, retail	bag of 50lb.	4/	48	48	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Flour, retail	bag of 50lb.	4/6	54	54	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Flour, retail	bag of 50lb.	4/6	54	54	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Flour, retail	bag of 50lb.	3/10 1/2	46.5	46.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Flour, retail	bag of 50lb.	4/ to 7/6	48	90	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Bread	4lb. loaf	5d. to 6d	5	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Bread	4lb. loaf	5 1/2d.	5.5	5.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Bread	4lb. loaf	6d.	6	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Bread	4lb. loaf	4d. to 6d.	4	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Bread	4lb. loaf	6d.	6	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Bread	4lb. loaf	5d.	5	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Bread	4lb. loaf	6d.	6	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Bread	4lb. loaf	4 1/2d.	4.5	4.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Bread	4lb. loaf	4d. to 7d.	4	7	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Horses, draught	head	£22 to £35	5280	8400	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Horses, draught	head	£25 to £30	6000	7200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Horses, draught	head	£15 to £50	3600	12000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Horses, draught	head	£27/10 to £45	6600	10800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Horses, draught	head	£25 to £30	6000	7200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Horses, draught	head	£26	6240	6240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Horses, draught	head	£35	8400	8400	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Horses, draught	head	£25	6000	6000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Horses, draught	head	£30 to £45	7200	10800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Horses, saddle and harness	head	£7 to £15	1680	3600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Horses, saddle and harness	head	£12 to £20	2880	4800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Horses, saddle and harness	head	£5 to £15	1200	3600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Horses, saddle and harness	head	£7/10 to £20	1800	4800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Horses, saddle and harness	head	£10 to £15	2400	3600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Horses, saddle and harness	head	£14	3360	3360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Horses, saddle and harness	head	£15 to £30	3600	7200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Horses, saddle and harness	head	£10	2400	2400	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Horses, saddle and harness	head	£7 to £20	1680	4800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Cattle, fat	head	£5/10 to £7/10	1320	1800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Cattle, fat	head	£4/17/6	1170	1170	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Cattle, fat	head	£8	1920	1920	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Cattle, fat	head	£5/10 to £7	1320	1680	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Cattle, fat	head	£5 to £7	1200	1680	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Cattle, fat	head	£4/10	1080	1080	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Cattle, fat	head	£9/10	2280	2280	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Cattle, fat	head	£7	1680	1680	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Cattle, fat	head	£7 to £8	1680	1920	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Cattle, milch cows	head	£4 to £7	960	1680	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Cattle, milch cows	head	£4	960	960	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Cattle, milch cows	head	£7	1680	1680	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Cattle, milch cows	head	£4 to £6	960	1440	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Cattle, milch cows	head	£6 to £7	1440	1680	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Cattle, milch cows	head	£5	1200	1200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Cattle, milch cows	head	£6	1440	1440	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Cattle, milch cows	head	£5 to £10	1200	2400	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Cattle, milch cows	head	£4/10 to £8	1080	1920	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Sheep, fat	head	9/ to 10/	108	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Sheep, fat	head	17/	204	204	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Sheep, fat	head	7/	84	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Sheep, fat	head	10/ to 14/	120	168	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Sheep, fat	head	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Sheep, fat	head	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Sheep, fat	head	16/	192	192	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Sheep, fat	head	14/	168	168	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Sheep, fat	head	12/ to 18/	144	216	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Lambs, fat	head	6/6 to 10/	78	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Lambs, fat	head	13/	156	156	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Lambs, fat	head	6/	72	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Lambs, fat	head	8/ to 8/6	96	102	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Lambs, fat	head	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Lambs, fat	head	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Lambs, fat	head	12/6	150	150	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Lambs, fat	head	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Lambs, fat	head	10/ to 11/	120	132	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Beef	lb.	3 1/2d. to 5d.	3.5	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Beef	lb.	4d.	4	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Beef	lb.	4d.	4	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Beef	lb.	2 1/2d. to 4d.	2.5	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Beef	lb.	4d.	4	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Beef	lb.	4d.	4	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Beef	lb.	5d.	5	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Beef	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Beef	lb.	3d. to 6d.	3	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Mutton	lb.	3 1/2d. to 4 1/2d.	3.5	4.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Mutton	lb.	4d.	4	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Mutton	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Mutton	lb.	2d. to 3d.	2	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Mutton	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Mutton	lb.	3 1/2d.	3.5	3.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Mutton	lb.	5d.	5	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Mutton	lb.	2d.	2	2	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Mutton	lb.	3d. to 4d.	3	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Veal	lb.	4d. to 5d.	4	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Veal	lb.	3 1/2d.	3.5	3.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Veal	lb.	4d.	4	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Veal	lb.	3d. to 4d.	3	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Veal	lb.	5d.	5	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Veal	lb.	4d.	4	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Veal	lb.	6d.	6	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Veal	lb.	2 1/2d.	2.5	2.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Veal	lb.	4d. to 5d.	4	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Pork	lb.	5d.	5	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Pork	lb.	5d.	5	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Pork	lb.	6d.	6	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Pork	lb.	4d. to 6d.	4	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Pork	lb.	5d.	5	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Pork	lb.	5d.	5	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Pork	lb.	6d.	6	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Pork	lb.	4d.	4	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Pork	lb.	5d. to 6d.	5	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Lamb	lb.	4d. to 5d.	4	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Lamb	qr.	3/6 per qr.	42	42	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Lamb	lb.	4 1/2d.	4.5	4.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Lamb	lb.	5d. to 6d.	5	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Lamb	lb.	3 1/2d.	3.5	3.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Lamb	lb.	5d.	5	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Lamb	lb.	6d.	6	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Lamb	lb.	4d.	4	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Lamb	lb.	3d. to 6d.	3	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Butter, fresh	lb.	10d. to 1/	10	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Butter, fresh	lb.	1/	12	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Butter, fresh	lb.	1/	12	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Butter, fresh	lb.	9d. to 1/	9	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Butter, fresh	lb.	1/	12	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Butter, fresh	lb.	8d.	8	8	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Butter, fresh	lb.	1/	12	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Butter, fresh	lb.	9d.	9	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Butter, fresh	lb.	7d. to 1/	7	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Butter, salt	lb.	5d. to 9d.	5	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Butter, salt	lb.	10d.	10	10	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Butter, salt	lb.	7d.	7	7	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Butter, salt	lb.	6d. to 9d.	6	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Butter, salt	lb.	9d.	9	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Butter, salt	lb.	6d.	6	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Butter, salt	lb.	11d.	11	11	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Butter, salt	lb.	7d.	7	7	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Butter, salt	lb.	6d. to 1/	6	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Cheese, colonial	lb.	4d. to 6d.	4	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Cheese, colonial	lb.	6d.	6	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Cheese, colonial	lb.	7d.	7	7	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Cheese, colonial	lb.	5d. to 6d.	5	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Cheese, colonial	lb.	7d.	7	7	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Cheese, colonial	lb.	7d.	7	7	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Cheese, colonial	lb.	7d.	7	7	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Cheese, colonial	lb.	4d.	4	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Cheese, colonial	lb.	4 1/2d. to 8d.	4.5	8	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Cheese, imported	lb.	8d. to 1/9	8	21	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Cheese, imported	lb.	1/6	18	18	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Cheese, imported	lb.	10d.	10	10	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Cheese, imported	lb.	6d. to 8d.	6	8	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Cheese, imported	lb.	9d.	9	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Cheese, imported	lb.	1/3	15	15	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Cheese, imported	lb.	1/	12	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Cheese, imported	lb.	10d.	10	10	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Cheese, imported	lb.	1/6-			https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Milk	quart	2d. to 4d.	2	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Milk	quart	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Milk	quart	4d.	4	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Milk	quart	2d. to 4d.	2	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Milk	quart	4d.	4	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Milk	quart	4d.	4	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Milk	quart	5d.	5	5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Milk	quart	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Milk	quart	2d. to 4d.	2	4	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Geese	pair	5/ to 8/	60	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Geese	pair	6/6	78	78	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Geese	pair	6/	72	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Geese	pair	5/ to 8/	60	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Geese	pair	6/	72	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Geese	pair	6/	72	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Geese	pair	7/	84	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Geese	pair	6/6	78	78	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Geese	pair	5/ to 6/	60	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Ducks	pair	3/ to 5/	36	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Ducks	pair	3/9	45	45	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Ducks	pair	5/6	66	66	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Ducks	pair	4/ to 4/9	48	57	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Ducks	pair	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Ducks	pair	5/6	66	66	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Ducks	pair	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Ducks	pair	4/6	54	54	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Ducks	pair	4/ to 4/6	48	54	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Fowls	pair	3/ to 5/	36	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Fowls	pair	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Fowls	pair	4/	48	48	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Fowls	pair	3/ to 3/9	36	45	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Fowls	pair	2/6	30	30	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Fowls	pair	3/6	42	42	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Fowls	pair	3/6	42	42	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Fowls	pair	3/6	42	42	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Fowls	pair	3/ to 3/6	36	42	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Turkeys	head	5/ to 7/	60	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Turkeys	head	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Turkeys	head	7/	84	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Turkeys	head	5/ to 7/6	60	90	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Turkeys	head	4/6	54	54	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Turkeys	head	6/	72	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Turkeys	head	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Turkeys	head	6/	72	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Turkeys	head	7/ to 10/	84	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Bacon	lb.	5 1/2d. to 9d.	5.5	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Bacon	lb.	8 1/2d.	8.5	8.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Bacon	lb.	8d.	8	8	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Bacon	lb.	6d. to 10d.	6	10	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Bacon	lb.	8 1/2d.	8.5	8.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Bacon	lb.	6 1/2d.	6.5	6.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Bacon	lb.	8d.	8	8	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Bacon	lb.	6d.	6	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Bacon	lb.	6d. to 9d.	6	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Ham	lb.	6 1/2d. to 1/	6.5	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Ham	lb.	9 1/2d.	9.5	9.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Ham	lb.	9d.	9	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Ham	lb.	7d. to 1/	7	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Ham	lb.	9d.	9	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Ham	lb.	7 1/2d.	7.5	7.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Ham	lb.	9d.	9	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Ham	lb.	8d.	8	8	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Ham	lb.	7d. to 11d.	7	11	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Eggs	doz.	8d. to 1/	8	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Eggs	doz.	11d.	11	11	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Eggs	doz.	10d.	10	10	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Eggs	doz.	10d. to 1/	10	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Eggs	doz.	1/	12	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Eggs	doz.	10d.	10	10	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Eggs	doz.	1/3	15	15	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Eggs	doz.	9d.	9	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Eggs	doz.	9d. to 1/6	9	18	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Potatoes, wholesale	ton	£3 to £6/10	720	1560	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Potatoes, wholesale	ton	£2/5	540	540	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Potatoes, wholesale	ton	£4/10	1080	1080	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Potatoes, wholesale	ton	£1 to £3	240	720	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Potatoes, wholesale	ton	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Potatoes, wholesale	ton	£4	960	960	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Potatoes, wholesale	ton	£10	2400	2400	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Potatoes, wholesale	ton	7/6	90	90	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Potatoes, wholesale	ton	£1 to £10	240	2400	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Potatoes, retail	cwt.	3/6 to 8/	42	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Potatoes, retail	cwt.	2/9	33	33	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Potatoes, retail	cwt.	5/6	66	66	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Potatoes, retail	cwt.	2/ to 6/	24	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Potatoes, retail	cwt.	4/	48	48	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Potatoes, retail	cwt.	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Potatoes, retail	cwt.	1/6	18	18	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Potatoes, retail	cwt.	2/6 to 11/	30	132	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Onions	lb.	1d. to 3d.	1	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Onions	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Onions	lb.	2d.	2	2	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Onions	lb.	1d. to 1 1/2d.	1	1.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Onions	lb.	1 1/2d.	1.5	1.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Onions	lb.	2d.	2	2	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Onions	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Onions	lb.	1d.	1	1	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Onions	lb.	1d. to 3d.	1	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Carrots	doz. bnchs.	1/ to 1/6	12	18	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Carrots	doz. bnchs.	1/3	15	15	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Carrots	doz. bnchs.	1/6	18	18	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Carrots	doz. bnchs.	10d. to 1/6	10	18	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Carrots	doz. bnchs.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Carrots	doz. bnchs.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Carrots	doz. bnchs.	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Carrots	doz. bnchs.	1/	12	12	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Carrots	doz. bnchs.	8d. to 2/	8	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Turnips	doz. bnchs.	1/ to 1/6	12	18	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Turnips	doz. bnchs.	1/3	15	15	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Turnips	doz. bnchs.	1/6	18	18	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Turnips	doz. bnchs.	10d. to 1/6	10	18	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Turnips	doz. bnchs.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Turnips	doz. bnchs.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Turnips	doz. bnchs.	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Turnips	doz. bnchs.	9d.	9	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Turnips	doz. bnchs.	8d. to 2/6	8	30	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Cabbages	doz.	1/6 to 2/	18	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Cabbages	doz.	1/6	18	18	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Cabbages	doz.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Cabbages	doz.	1/6 to 2/	18	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Cabbages	doz.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Cabbages	doz.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Cabbages	doz.	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Cabbages	doz.	9d.	9	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Cabbages	doz.	8d. to 3/	8	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Tea	lb.	1/4 to 2/4	16	28	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Tea	lb.	2/ to 2/4	24	28	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Tea	lb.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Tea	lb.	2/ to 2/3	24	27	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Tea	lb.	2/6	30	30	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Tea	lb.	1/10	22	22	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Tea	lb.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Tea	lb.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Tea	lb.	1/3 to 2/6	15	30	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Coffee	lb.	1/8 to 2/1	20	25	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Coffee	lb.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Coffee	lb.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Coffee	lb.	1/6 to 2/	18	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Coffee	lb.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Coffee	lb.	1/8	20	20	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Coffee	lb.	2/	24	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Coffee	lb.	1/8	20	20	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Coffee	lb.	1/8 to 2/	20	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Sugar	lb.	2 1/4d. to 3d.	2.25	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Sugar	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Sugar	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Sugar	lb.	2 1/2d. to 3d.	2.5	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Sugar	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Sugar	lb.	2 1/2d.	2.5	2.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Sugar	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Sugar	lb.	2 1/2d.	2.5	2.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Sugar	lb.	2 1/2d. to 3d.	2.5	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Rice	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Rice	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Rice	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Rice	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Rice	lb.	4 1/2d.	4.5	4.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Rice	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Rice	lb.	3d.	3	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Rice	lb.	2 1/2d.	2.5	2.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Rice	lb.	2 1/2d. to 3d.	2.5	3	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Salt	lb.	3/4d.	0.75	0.75	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Salt	lb.	1d.	1	1	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Salt	lb.	1d.	1	1	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Salt	lb.	1d.	1	1	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Salt	lb.	3/4d.	0.75	0.75	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Salt	lb.	1d.	1	1	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Salt	lb.	1d.	1	1	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Salt	lb.	1d.	1	1	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Salt	lb.	3/4d. to 2d.	0.75	2	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Soap	cwt.	16/ to 25/	192	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Soap	cwt.	27/6	330	330	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Soap	cwt.	16/	192	192	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Soap	cwt.	10/ to 21/	120	252	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Soap	cwt.	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Soap	cwt.	18/	216	216	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Soap	cwt.	18/	216	216	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Soap	cwt.	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Soap	cwt.	11/ to 24/	132	288	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Candles	lb.	6d. to 8d.	6	8	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Candles	lb.	7 1/2d.	7.5	7.5	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Candles	lb.	9d.	9	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Candles	lb.	6d. to 8d.	6	8	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Candles	lb.	7d.	7	7	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Candles	lb.	8d.	8	8	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Candles	lb.	8d.	8	8	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Candles	lb.	6d.	6	6	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Candles	lb.	5d. to 9d.	5	9	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Tobacco	lb.	5/2 to 6/6	62	78	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Tobacco	lb.	6/	72	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Tobacco	lb.	6/	72	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Tobacco	lb.	5/ to 5/6	60	66	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Tobacco	lb.	5/6	66	66	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Tobacco	lb.	5/6	66	66	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Tobacco	lb.	5/6	66	66	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Tobacco	lb.	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Tobacco	lb.	4/10 to 6/	58	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Coal	ton	15/ to 30/	180	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Coal	ton	30/ to 40/	360	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Coal	ton	36/	432	432	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Coal	ton	26/ to 40/	312	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Coal	ton	38/	456	456	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Coal	ton	34/	408	408	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Coal	ton	19/	228	228	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Coal	ton	36/	432	432	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Coal	ton	16/ to 25/	192	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Firewood	cord	14/ to 36/	168	432	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Firewood	cord	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Firewood	cord	30/	360	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Firewood	cord	14/ to 36/	168	432	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Firewood	cord	27/	324	324	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Firewood	cord	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Firewood	cord	26/	312	312	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Firewood	cord	43/	516	516	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Firewood	cord	15/ to 30/	180	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Beer, colonial	hhd.	£4 to £4/10	960	1080	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Beer, colonial	hhd.	£5	1200	1200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Beer, colonial	hhd.	£4	960	960	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Beer, colonial	hhd.	£4 to £5	960	1200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Beer, colonial	hhd.	£4/4	1008	1008	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Beer, colonial	hhd.	£4/5	1020	1020	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Beer, colonial	hhd.	£4/5	1020	1020	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Beer, colonial	hhd.	£3/15	900	900	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Beer, colonial	hhd.	£3/15 to £4/10	900	1080	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Beer, English, bottled	doz. qts.	13/ to 14/6	156	174	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Beer, English, bottled	doz. qts.	16/	192	192	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Beer, English, bottled	doz. qts.	14/6	174	174	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Beer, English, bottled	doz. qts.	13/ to 15/	156	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Beer, English, bottled	doz. qts.	14/	168	168	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Beer, English, bottled	doz. qts.	15/	180	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Beer, English, bottled	doz. qts.	18/	216	216	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Beer, English, bottled	doz. qts.	18/	216	216	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Beer, English, bottled	doz. qts.	12/ to 18/	144	216	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Brandy	gallon	21/ to 30/	252	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Brandy	gallon	35/	420	420	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Brandy	gallon	30/	360	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Brandy	gallon	26/ to 30/	312	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Brandy	gallon	27/	324	324	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Brandy	gallon	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Brandy	gallon	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Brandy	gallon	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Brandy	gallon	21/ to 28/	252	336	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Rum	gallon	25/ to 30/	300	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Rum	gallon	30/	360	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Rum	gallon	24/	288	288	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Rum	gallon	20/ to 27/	240	324	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Rum	gallon	27/	324	324	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Rum	gallon	22/	264	264	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Rum	gallon	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Rum	gallon	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Rum	gallon	20/6 to 24/	246	288	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Whisky	gallon	25/6 to 30/	306	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Whisky	gallon	30/	360	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Whisky	gallon	30/	360	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Whisky	gallon	26/ to 30/	312	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Whisky	gallon	30/	360	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Whisky	gallon	26/	312	312	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Whisky	gallon	30/	360	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Whisky	gallon	24/6	294	294	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Whisky	gallon	22/ to 27/	264	324	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Gin	gallon	20/3 to 30/	243	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Gin	gallon	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Gin	gallon	22/	264	264	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Gin	gallon	20/ to 26/	240	312	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Gin	gallon	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Gin	gallon	24/	288	288	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Gin	gallon	22/6	270	270	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Gin	gallon	22/6	270	270	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Gin	gallon	20/ to 24/	240	288	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Wine, Australian	gallon	13/ to 18/	156	216	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Wine, Australian	gallon	18/	216	216	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Wine, Australian	gallon	14/	168	168	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Wine, Australian	gallon	14/ to 18/	168	216	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Wine, Australian	gallon	15/	180	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Wine, Australian	gallon	15/	180	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Wine, Australian	gallon	17/	204	204	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Wine, Australian	gallon	21/	252	252	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Wine, Australian	gallon	14/ to 18/	168	216	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Wine, European	gallon	16/ to 30/	192	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Wine, European	gallon	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Wine, European	gallon	22/	264	264	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Wine, European	gallon	17/ to 25/	204	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Wine, European	gallon	17/6	210	210	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Wine, European	gallon	18/	216	216	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Wine, European	gallon	19/	228	228	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Wine, European	gallon	26/	312	312	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Wine, European	gallon	14/ to 20/	168	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244

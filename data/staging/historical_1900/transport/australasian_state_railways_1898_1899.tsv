@@ -1,0 +1,14 @@
+task_id	area	year_end	open_miles	construction_miles	train_miles	open_construction_cost_gbp	gross_receipts_gbp	working_expenses_gbp	net_revenue_percent_cost	locomotives	passenger_vehicles	goods_and_livestock_vehicles	scope_note	source
+cshapes_gw_905	Queensland	1898-12-31	2742	58		18455317	1263153	728161	2.90	316	356	5033		https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_134325
+cshapes_gw_901	New South Wales	1899-06-30	2707	183		37992276	3145273	1690442	3.83	491	1044	10806		https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_134325
+cshapes_gw_904	Victoria	1898-06-30	3113			38593205	2608896	1646054	2.49	517	1061	9171		https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_134325
+cshapes_gw_903	South Australia	1898-06-30	1724			12764106	984228	603474	2.98	332	365	6232		https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_134325
+cshapes_gw_903	South Australia, Northern Territory	1898-06-30	146			1155152	14124	20268	-0.53	6	7	134		https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_134325
+cshapes_gw_902	Western Australia	1899-06-30	1355			6427370	1004620	712329	4.55	231	343	4558		https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_134325
+cshapes_gw_906	Tasmania	1898-12-31	438			3585040	178180	141179	1.03	66	161	1212		https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_134325
+cshapes_gw_920	New Zealand	1899-03-31	2090	81		16404076	1469665	929737	3.29	293	550	9792		https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_134325
+cshapes_gw_905	Queensland	1899-12-31	2800		6065939	19110725	1373676	844101	2.77	327	385	5920		https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1901/NZOYB_1901.html#idsect1_1_80765
+cshapes_gw_904	Victoria	1899-06-30	3127	74.75	9714298	38974410	2873729	1797726	2.76	518	1129	9618		https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1901/NZOYB_1901.html#idsect1_1_80765
+cshapes_gw_903	South Australia	1899-06-30	1723.75		3899061	12886359	1058397	617380	3.42	336	372	6196		https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1901/NZOYB_1901.html#idsect1_1_80765
+cshapes_gw_903	South Australia, Northern Territory	1899-06-30	145.5		30657	1155684	14758	17375	-0.23	6	7	134		https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1901/NZOYB_1901.html#idsect1_1_80765
+cshapes_gw_906	Tasmania	1899-12-31	445.25	18	806089	3604222	193159	152798	1.12	67	164	1185	Includes 7.5 private miles under government operation	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1901/NZOYB_1901.html#idsect1_1_80765

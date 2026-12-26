@@ -1,0 +1,15 @@
+task_id	year	partner_id	partner_scope	received_parcels	dispatched_parcels	source
+cshapes_gw_920	1899		United Kingdom and foreign offices viâ London	19719	4524	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	cshapes_gw_904	Victoria	3235	1346	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	cshapes_gw_901	New South Wales	5691	1975	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	cshapes_gw_905	Queensland	327	293	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	cshapes_gw_903	South Australia	258	194	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	cshapes_gw_906	Tasmania	152	315	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	cshapes_gw_902	Western Australia	244	266	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	gap:samoa	Samoa	14	213	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	gap:cook	Rarotonga	10	70	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	cshapes_gw_780	Ceylon	340	166	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	cshapes_gw_4	Hawaiian Islands	56	24	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	uruguay_1900	Uruguay		14	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	dominion_of_canada	Vancouver	132	67	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675
+cshapes_gw_920	1899	cshapes_gw_950	Fiji	29	109	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_134675

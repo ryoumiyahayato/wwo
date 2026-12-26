@@ -1,0 +1,471 @@
+task_id	year	district	labour	board	pay_unit	source_quote	low_pence	high_pence	source
+cshapes_gw_920	1899	Auckland	Farm-labourers	with board	week	15/ to 20/	180	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Farm-labourers	with board	week	15/ to 25/	180	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Farm-labourers	with board	week	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Farm-labourers	with board	week	20/ to 25/	240	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Farm-labourers	with board	week	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Farm-labourers	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Farm-labourers	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Farm-labourers	with board	week	15/ to 17/6	180	210	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Farm-labourers	with board	week	12/6 to 20/	150	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Farm-labourers	without board	day	5/ to 7/	60	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Farm-labourers	without board	day	6/6	78	78	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Farm-labourers	without board	day	7/	84	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Farm-labourers	without board	day	6/	72	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Farm-labourers	without board	day	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Farm-labourers	without board	day	5/ to 6/	60	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Farm-labourers	without board	day	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Ploughmen	with board	week	15/ to 30/	180	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Ploughmen	with board	week	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Ploughmen	with board	week	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Ploughmen	with board	week	20/ to 25/	240	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Ploughmen	with board	week	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Ploughmen	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Ploughmen	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Ploughmen	with board	week	17/6 to 20/	210	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Ploughmen	with board	week	12/6 to 30/	150	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Ploughmen	without board	day	6/ to 7/	72	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Ploughmen	without board	day	7/6	90	90	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Ploughmen	without board	day	7/	84	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Ploughmen	without board	day	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Ploughmen	without board	day	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Ploughmen	without board	day	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Harvesters	with board	week	20/ to 35/	240	420	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Harvesters	with board	week	40/ to 45/	480	540	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Harvesters	with board	week	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Harvesters	with board	week	25/ to 30/	300	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Harvesters	with board	week	30/ to 40/	360	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Harvesters	with board	week	30/ to 40/	360	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Harvesters	without board	day	5/ to 8/	60	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Harvesters	without board	day	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Harvesters	without board	day	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Harvesters	without board	day	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Harvesters	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Men-cooks on farms	with board	week	20/ to 30/	240	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Men-cooks on farms	with board	week	20/ to 25/	240	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Men-cooks on farms	with board	week	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Men-cooks on farms	with board	week	20/ to 25/	240	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Men-cooks on farms	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Men-cooks on farms	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Men-cooks on farms	with board	week	20/ to 25/	240	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Men-cooks on farms	with board	week	20/ to 30/	240	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Female farm-servants	with board	week	8/ to 12/	96	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Female farm-servants	with board	week	10/ to 15/	120	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Female farm-servants	with board	week	12/ to 15/	144	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Female farm-servants	with board	week	10/ to 15/	120	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Female farm-servants	with board	week	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Female farm-servants	with board	week	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Female farm-servants	with board	week	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Female farm-servants	with board	week	8/ to 13/	96	156	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Female farm-servants	with board	week	8/ to 14/	96	168	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Shepherds	with board	annum	£50 to £65	12000	15600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Shepherds	with board	annum	£78	18720	18720	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Shepherds	with board	annum	£65	15600	15600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Shepherds	with board	annum	£52 to £75	12480	18000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Shepherds	with board	week	22/6 per week	270	270	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Shepherds	with board	annum	£60	14400	14400	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Shepherds	with board	annum	£50 to £65	12000	15600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Shepherds	with board	annum	£50 to £65	12000	15600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Stockkeepers	with board	annum	£52	12480	12480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Stockkeepers	with board	annum	£50 to £80	12000	19200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Stockkeepers	with board	annum	£65	15600	15600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Stockkeepers	with board	annum	£52 to £60	12480	14400	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Stockkeepers	with board	week	22/6 per week	270	270	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Stockkeepers	with board	annum	£50	12000	12000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Stockkeepers	with board	week	20/per wk	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Stockkeepers	with board	annum	£52 to £65	12480	15600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Stockkeepers	with board	annum	£52 to £65	12480	15600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Station-labourers	with board	week	15/ to 20/	180	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Station-labourers	with board	annum	£52 to £60 per ann.	12480	14400	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Station-labourers	with board	annum	£65 per ann.	15600	15600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Station-labourers	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Station-labourers	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Station-labourers	with board	annum	£45 per ann.	10800	10800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Station-labourers	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Station-labourers	with board	annum	£45 to £55 per ann.	10800	13200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Station-labourers	with board	week	15/ to 20/	180	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Shearers	with board	100 sheep shorn	16/8 to 20/	200	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Shearers	with board	100 sheep shorn	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Shearers	with board	100 sheep shorn	17/6	210	210	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Shearers	with board	100 sheep shorn	17/6 to 20/	210	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Shearers	with board	100 sheep shorn	18/6	222	222	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Shearers	with board	100 sheep shorn	17/6	210	210	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Shearers	with board	100 sheep shorn	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Shearers	with board	100 sheep shorn	15/ to 16/8	180	200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Shearers	with board	100 sheep shorn	15/ to 20/	180	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Men-cooks on stations	with board	week	20/ to 35/	240	420	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Men-cooks on stations	with board	week	20/ to 25/	240	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Men-cooks on stations	with board	annum	£65 per ann.	15600	15600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Men-cooks on stations	with board	week	20/ to 25/	240	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Men-cooks on stations	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Men-cooks on stations	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Men-cooks on stations	with board	week	20/ to 25/	240	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Men-cooks on stations	with board	week	20/ to 40/	240	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Masons	without board	day	8/6 to 12/	102	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Masons	without board	day	9/ to 11/	108	132	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Masons	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Masons	without board	day	10/ to 12/	120	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Masons	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Masons	without board	day	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Masons	without board	day	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Masons	without board	day	9/ to 11/	108	132	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Masons	without board	day	9/ to 12/	108	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Plasterers	without board	day	8/6 to 12/	102	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Plasterers	without board	day	11/	132	132	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Plasterers	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Plasterers	without board	day	10/ to 12/	120	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Plasterers	without board	day	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Plasterers	without board	day	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Plasterers	without board	day	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Plasterers	without board	day	9/ to 10/6	108	126	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Plasterers	without board	day	10/ to 12/	120	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Bricklayers	without board	day	8/6 to 12/	102	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Bricklayers	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Bricklayers	without board	day	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Bricklayers	without board	day	9/ to 12/	108	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Bricklayers	without board	day	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Bricklayers	without board	day	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Bricklayers	without board	day	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Bricklayers	without board	day	10/ to 12/	120	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Bricklayers	without board	day	10/ to 12/	120	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Carpenters	without board	day	8/6 to 10/	102	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Carpenters	without board	day	7/ to 10/	84	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Carpenters	without board	day	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Carpenters	without board	day	9/4 to 10/	112	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Carpenters	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Carpenters	without board	day	9/6	114	114	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Carpenters	without board	day	11/	132	132	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Carpenters	without board	day	8/ to 10/6	96	126	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Carpenters	without board	day	8/ to 12/	96	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Smiths	without board	day	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Smiths	without board	day	7/ to 10/	84	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Smiths	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Smiths	without board	day	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Smiths	without board	day	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Smiths	without board	day	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Smiths	without board	day	11/	132	132	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Smiths	without board	day	8/ to 9/	96	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Smiths	without board	day	7/ to 10/	84	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Wheelwrights	without board	day	8/6 to 10/	102	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Wheelwrights	without board	day	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Wheelwrights	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Wheelwrights	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Wheelwrights	without board	day	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Wheelwrights	without board	day	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Wheelwrights	without board	day	11/	132	132	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Wheelwrights	without board	day	8/ to 10/6	96	126	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Wheelwrights	without board	day	7/ to 10/	84	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Shipwrights	without board	day	7/ to 9/	84	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Shipwrights	without board	day	9/ to 10/	108	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Shipwrights	without board	day	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Shipwrights	without board	day	10/ to 12/	120	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Shipwrights	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Shipwrights	without board	day	8/ to 11/	96	132	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Shipwrights	without board	day	9/ to 12/	108	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Plumbers	without board	day	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Plumbers	without board	day	8/ to 9/	96	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Plumbers	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Plumbers	without board	day	8/ to 11/	96	132	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Plumbers	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Plumbers	without board	day	9/ to 10/	108	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Plumbers	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Plumbers	without board	day	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Plumbers	without board	day	8/ to 12/	96	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Painters	without board	day	6/6 to 8/	78	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Painters	without board	day	6/ to 8/	72	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Painters	without board	day	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Painters	without board	day	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Painters	without board	day	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Painters	without board	day	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Painters	without board	day	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Painters	without board	day	8/ to 9/	96	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Painters	without board	day	7/ to 12/	84	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Saddlers	without board	day	7/ to 8/	84	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Saddlers	without board	day	6/ to 8/	72	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Saddlers	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Saddlers	without board	day	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Saddlers	without board	day	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Saddlers	without board	week	50/per week.	600	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Saddlers	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Saddlers	without board	day	8/ to 9/	96	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Saddlers	without board	day	6/6 to 10/	78	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Shoemakers	without board	day	6/ to 8/	72	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Shoemakers	without board	day	6/ to 8/	72	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Shoemakers	without board	day	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Shoemakers	without board	day	6/ to 8/	72	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Shoemakers	without board	day	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Shoemakers	without board	uncertain	40/ to 50/	480	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Shoemakers	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Shoemakers	without board	day	7/ to 8/	84	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Shoemakers	without board	day	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Coopers	without board	day	6/6	78	78	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Coopers	without board	day	7/ to 9/	84	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Coopers	without board	day	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Coopers	without board	day	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Coopers	without board	day	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Coopers	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Coopers	without board	day	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Coopers	without board	day	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Coopers	without board	day	7/ to 10/	84	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Watchmakers	without board	day	7/6 to 9/	90	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Watchmakers	without board	day	7/ to 9/	84	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Watchmakers	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Watchmakers	without board	day	7/ to 12/	84	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Watchmakers	without board	day	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Watchmakers	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Watchmakers	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Watchmakers	without board	day	9/ to 12/	108	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Watchmakers	without board	day	9/ to 10/	108	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Married couples without family	with board	annum	£60 to £90	14400	21600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Married couples without family	with board	annum	£78 to £100	18720	24000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Married couples without family	with board	annum	£80	19200	19200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Married couples without family	with board	annum	£70 to £75	16800	18000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Married couples without family	with board	annum	£75	18000	18000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Married couples without family	with board	annum	£75	18000	18000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Married couples without family	with board	annum	£70	16800	16800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Married couples without family	with board	annum	£65 to £70	15600	16800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Married couples without family	with board	annum	£65 to £80	15600	19200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Married couples with family	with board	annum	£56 to £80	13440	19200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Married couples with family	with board	annum	£80	19200	19200	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Married couples with family	with board	annum	£50 to £60	12000	14400	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Married couples with family	with board	annum	£70	16800	16800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Married couples with family	with board	annum	£52 to £60	12480	14400	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Married couples with family	with board	annum	£60 to £70	14400	16800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Grooms	with board	week	10/ to 20/	120	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Grooms	with board	week	15/ to 20/	180	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Grooms	with board	annum	£50 per annum	12000	12000	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Grooms	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Grooms	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Grooms	with board	week	22/6	270	270	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Grooms	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Grooms	with board	week	20/ to 25/	240	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Grooms	with board	week	15/ to 30/	180	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Gardeners	with board	week	13/ to 20/	156	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Gardeners	with board	week	17/6 to 25/	210	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Gardeners	with board	week	35/	420	420	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Gardeners	with board	week	20/ to 25/	240	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Gardeners	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Gardeners	with board	week	30/	360	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Gardeners	with board	week	22/6 to 25/	270	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Gardeners	with board	week	20/ to 30/	240	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Gardeners	without board	day	5/ to 8/	60	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Gardeners	without board	day	7/6 to 9/	90	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Gardeners	without board	day	7/	84	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Gardeners	without board	day	7/	84	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Gardeners	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Gardeners	without board	day	6/6 to 7/	78	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Gardeners	without board	day	6/ to 8/	72	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Cooks	with board	week	15/ to 25/	180	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Cooks	with board	week	15/ to 25/	180	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Cooks	with board	week	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Cooks	with board	week	15/ to 21/	180	252	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Cooks	with board	week	15/	180	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Cooks	with board	week	15/	180	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Cooks	with board	week	15/	180	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Cooks	with board	week	12/6 to 15/	150	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Cooks	with board	week	12/ to 35/	144	420	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Laundresses	with board	week	12/ to 20/	144	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Laundresses	with board	week	12/6 to 18/	150	216	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Laundresses	with board	week	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Laundresses	with board	week	15/ to 20/	180	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Laundresses	with board	week	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Laundresses	with board	day	4s. per day	48	48	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Laundresses	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Laundresses	with board	week	12/6 to 15/	150	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Laundresses	with board	week	12/ to 20/	144	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	General house servants	with board	week	8/ to 12/	96	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	General house servants	with board	week	8/ to 20/	96	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	General house servants	with board	week	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	General house servants	with board	week	10/ to 15/	120	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	General house servants	with board	week	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	General house servants	with board	week	6/ to 12/	72	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	General house servants	with board	week	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	General house servants	with board	week	10/ to 12/6	120	150	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	General house servants	with board	week	8/ to 15/	96	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Housemaids	with board	week	10/ to 14/	120	168	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Housemaids	with board	week	15/ to 20/	180	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Housemaids	with board	week	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Housemaids	with board	week	10/ to 15/	120	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Housemaids	with board	week	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Housemaids	with board	week	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Housemaids	with board	week	12/	144	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Housemaids	with board	week	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Housemaids	with board	week	8/ to 15/	96	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Nursemaids	with board	week	5/ to 8/	60	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Nursemaids	with board	week	5/ to 10/	60	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Nursemaids	with board	week	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Nursemaids	with board	week	5/ to 10/	60	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Nursemaids	with board	week	4/	48	48	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Nursemaids	with board	week	4/ to 6/	48	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Nursemaids	with board	week	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Nursemaids	with board	week	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Nursemaids	with board	week	5/ to 10/	60	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Needlewomen	with board	week	10/ to 15/	120	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Needlewomen	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Needlewomen	with board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Needlewomen	with board	week	10/ to 15/	120	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Needlewomen	with board	week	18/ to 30/	216	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Needlewomen	lunch only	day	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Needlewomen	lunch only	day	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Needlewomen	lunch only	day	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Needlewomen	lunch only	day	2/6 to 3/	30	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Needlewomen	lunch only	day	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Needlewomen	lunch only	day	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Needlewomen	lunch only	day	3/6	42	42	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Needlewomen	lunch only	day	3/ to 5/	36	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Needlewomen	lunch only	day	2/6 to 6/	30	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	General labourers	without board	day	6/ to 8/	72	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	General labourers	without board	day	6/ to 8/	72	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	General labourers	without board	day	7/ to 8/	84	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	General labourers	without board	day	7/ to 8/	84	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	General labourers	without board	day	7/*	84	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	General labourers	without board	day	6/	72	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	General labourers	without board	day	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	General labourers	without board	day	5/ to 7/6	60	90	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	General labourers	without board	day	5/6 to 9/	66	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Stone breakers	without board	cubic yard	2/3 to 3/6	27	42	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Stone breakers	without board	cubic yard	3/3	39	39	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Stone breakers	without board	cubic yard	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Stone breakers	without board	cubic yard	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Stone breakers	without board	cubic yard	1/6 to 3/6	18	42	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Stone breakers	without board	cubic yard	3/ to 3/6	36	42	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Stone breakers	without board	cubic yard	2/ to 4/	24	48	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Seamen	with board	month	£4 to £7	960	1680	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Seamen	with board	month	£5 to £6	1200	1440	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Seamen	with board	month	£7/10	1800	1800	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Seamen	with board	month	£4 to £4/10	960	1080	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Seamen	with board	month	£10	2400	2400	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Seamen	with board	month	£7	1680	1680	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Seamen	with board	month	£6	1440	1440	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Seamen	with board	month	£4 to £5/10	960	1320	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Seamen	with board	month	£5 to £8/10	1200	2040	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Miners	without board	day	8/ to 9/	96	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Miners	without board	day	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Miners	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Miners	without board	day	8/	96	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Miners	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Miners	without board	day	9/ to 12/6	108	150	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Miners	without board	day	9/ to 13/	108	156	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Engine-drivers	without board	day	7/ to 9/	84	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Engine-drivers	without board	day	7/6 to 10/	90	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Engine-drivers	without board	day	11/	132	132	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Engine-drivers	without board	day	10/ to 12/	120	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Engine-drivers	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Engine-drivers	without board	day	6/	72	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Engine-drivers	without board	day	13/	156	156	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Engine-drivers	without board	day	10/6 to 12/6	126	150	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Engine-drivers	without board	day	9/ to 12/	108	144	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Tailors	without board	day	7/ to 10/	84	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Tailors	without board	day	9/	108	108	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Tailors	without board	day	9/ to 10/	108	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Tailors	without board	day	7/	84	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Tailors	without board	day	8/ to 10/	96	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Tailors	without board	day	5/ to 10/	60	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Tailors	without board	week	35/	420	420	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Tailors	without board	week	48/	576	576	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Tailors	without board	week	50/	600	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Tailoresses	without board	day	5/ to 7/	60	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Tailoresses	without board	day	4/	48	48	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Tailoresses	without board	day	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Tailoresses	without board	day	4/ to 5/	48	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Tailoresses	without board	day	3/6 to 6/	42	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Tailoresses	without board	week	14/ to 25/	168	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Tailoresses	without board	week	17/6 to 25/	210	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Tailoresses	without board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Tailoresses	without board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Dressmakers	without board	day	2/6 to 5/	30	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Dressmakers	without board	day	3/	36	36	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Dressmakers	without board	day	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Dressmakers	without board	day	4/ to 5/	48	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Dressmakers	without board	week	13/ to 30/	156	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Dressmakers	without board	week	17/6 to 20/	210	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Dressmakers	without board	week	15/ to 30/	180	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Dressmakers	without board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Dressmakers	without board	week	12/ to 40/	144	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Milliners	without board	day	2/6 to 5/	30	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Milliners	without board	day	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Milliners	without board	day	6/	72	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Milliners	without board	day	5/ to 6/	60	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Milliners	without board	week	16/ to 30/	192	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Milliners	without board	week	25/ to 50/	300	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Milliners	without board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Milliners	without board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Milliners	without board	week	20/ to 30/	240	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Machinists	without board	day	3/ to 4/	36	48	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Machinists	without board	day	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Machinists	without board	day	5/	60	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Machinists	without board	day	4/ to 5/	48	60	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Machinists	without board	week	13/ to 25/	156	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Machinists	without board	week	15/ to 30/	180	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Machinists	without board	week	20/	240	240	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Machinists	without board	week	15/	180	180	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Machinists	without board	week	20/ to 40/	240	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Storekeepers	without board	day	6/ to 8/	72	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Storekeepers	without board	week	50/	600	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Storekeepers	without board	week	45/	540	540	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Storekeepers	without board	week	50/ to 60/	600	720	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Storekeepers	without board	week	42/ to 60/	504	720	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Storekeepers	without board	week	42/	504	504	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Storekeepers	without board	week	20/ to 70/	240	840	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Storekeepers’ assistants	without board	day	5/ to 6/	60	72	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Storekeepers’ assistants	without board	week	30/ to 36/	360	432	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Storekeepers’ assistants	without board	week	35/	420	420	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Storekeepers’ assistants	without board	week	20/ to 40/	240	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Storekeepers’ assistants	without board	week	30/ to 35/	360	420	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Storekeepers’ assistants	without board	week	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Storekeepers’ assistants	without board	week	45/	540	540	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Storekeepers’ assistants	without board	week	20/ to 40/	240	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Drapers' assistants	without board	day	6/ to 7/	72	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Drapers' assistants	without board	week	15/ to 50/	180	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Drapers' assistants	without board	week	30/ to 45/	360	540	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Drapers' assistants	without board	week	40/ to 80/	480	960	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Drapers' assistants	without board	week	40/ to 60/	480	720	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Drapers' assistants	without board	week	42/	504	504	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Drapers' assistants	without board	week	50/	600	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Drapers' assistants	without board	week	50/	600	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Drapers' assistants	without board	week	44/ to 70/	528	840	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Grocers' assistants	without board	day	6/ to 7/	72	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Grocers' assistants	without board	week	15/ to 36/	180	432	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Grocers' assistants	without board	week	30/ to 40/	360	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Grocers' assistants	without board	week	20/ to 40/	240	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Grocers' assistants	without board	week	35/ to 42/	420	504	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Grocers' assistants	without board	week	25/	300	300	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Grocers' assistants	without board	week	40/	480	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Grocers' assistants	without board	week	50/	600	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Grocers' assistants	without board	week	25/ to 50/	300	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Butchers	without board	day	5/ to 7/	60	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Butchers	without board	day	6/ to 7/	72	84	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Butchers	without board	week	40/ to 50/	480	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Butchers	without board	week	45/	540	540	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Butchers	without board	week	35/ to 50/	420	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Butchers	without board	week	30/	360	360	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Butchers	without board	week	40/	480	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Butchers	without board	week	40/	480	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Butchers	without board	week	25/ to 50/	300	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Bakers	without board	day	5/ to 8/	60	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Bakers	without board	day	6/ to 8/	72	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Bakers	without board	week	40/ to 60/	480	720	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Bakers	without board	week	45/ to 60/	540	720	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Bakers	without board	week	25/ to 65/	300	780	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Bakers	without board	week	42/	504	504	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Bakers	without board	week	40/ to 50/	480	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Bakers	without board	week	50/	600	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Bakers	without board	week	40/ to 50/	480	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Storemen	without board	day	6/ to 8/	72	96	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Storemen	without board	week	35/ to 40/	420	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Storemen	without board	week	30/ to 40/	360	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Storemen	without board	week	40/ to 50/	480	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Storemen	without board	week	40/ to 50/	480	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Storemen	without board	week	40/	480	480	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Storemen	without board	week	45/	540	540	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Storemen	without board	week	55/	660	660	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Storemen	without board	week	40/ to 60/	480	720	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Hawke's Bay	Compositors	without board	day	10/	120	120	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Canterbury	Compositors	without board	day	9/ to 10/6	108	126	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Auckland	Compositors	without board	week	30/ to 60/	360	720	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Taranaki	Compositors	without board	week	30/ to 45/	360	540	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Wellington	Compositors	without board	week	30/ to 60/	360	720	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Marlborough	Compositors	without board	week	50/	600	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Nelson	Compositors	without board	week	55/	660	660	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Westland (Goldfield)	Compositors	without board	week	50/	600	600	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244
+cshapes_gw_920	1899	Otago (Part Goldfield)	Compositors	without board	week	35/ to 60/	420	720	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_111244

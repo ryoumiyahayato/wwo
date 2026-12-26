@@ -1,0 +1,13 @@
+task_id	site_id	site	locality	reference	measure	value	unit	source
+cshapes_gw_920	nz_moturoa_freezing	Taranaki Freezing Works	Moturoa	1896-09	work_started	1896-09	month	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_159207
+cshapes_gw_920	nz_moturoa_freezing	Taranaki Freezing Works	Moturoa	1900 yearbook	Paxman engine	40	indicated hp	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_159207
+cshapes_gw_920	nz_moturoa_freezing	Taranaki Freezing Works	Moturoa	1900 yearbook	rated freezing capacity	400	sheep per day	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_159207
+cshapes_gw_920	nz_moturoa_freezing	Taranaki Freezing Works	Moturoa	preceding year in 1900 yearbook	cheese received	13220	cases	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_159207
+cshapes_gw_920	nz_moturoa_freezing	Taranaki Freezing Works	Moturoa	preceding year in 1900 yearbook	butter received	153268	boxes	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_159207
+cshapes_gw_920	nz_moturoa_freezing	Taranaki Freezing Works	Moturoa	preceding year in 1900 yearbook	cheese shipped to UK	12305	cases	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_159207
+cshapes_gw_920	nz_moturoa_freezing	Taranaki Freezing Works	Moturoa	preceding year in 1900 yearbook	butter shipped to UK	136117	boxes	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_159207
+cshapes_gw_920	nz_fitzroy_bacon	Taranaki Bacon Factory	Fitzroy	1900 yearbook	machine power	6	hp	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_159207
+cshapes_gw_920	nz_fitzroy_bacon	Taranaki Bacon Factory	Fitzroy	1900 yearbook	corn finishing before slaughter	14	days	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_159207
+cshapes_gw_920	nz_fitzroy_bacon	Taranaki Bacon Factory	Fitzroy	preceding season in 1900 yearbook	pigs processed	3300	head	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_159207
+cshapes_gw_920	nz_fitzroy_bacon	Taranaki Bacon Factory	Fitzroy	preceding season in 1900 yearbook	pork carcass weight	396000	lb	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_159207
+cshapes_gw_920	nz_fitzroy_bacon	Taranaki Bacon Factory	Fitzroy	preceding season in 1900 yearbook	purchase price per lb carcass	3.5	pence	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_159207

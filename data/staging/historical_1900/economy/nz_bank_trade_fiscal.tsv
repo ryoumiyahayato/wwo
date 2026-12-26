@@ -1,0 +1,32 @@
+task_id	period	scope	measure	amount	unit	source
+cshapes_gw_920	1898-04-01/1899-03-31	ordinary revenue	Customs duties	1965018	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_141045
+cshapes_gw_920	1898-04-01/1899-03-31	ordinary revenue	Railways	1465507	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_141045
+cshapes_gw_920	1898-04-01/1899-03-31	ordinary revenue	Stamps	779399	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_141045
+cshapes_gw_920	1898-04-01/1899-03-31	ordinary revenue	Land-tax	298053	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_141045
+cshapes_gw_920	1898-04-01/1899-03-31	ordinary revenue	Income-tax	115480	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_141045
+cshapes_gw_920	1898-04-01/1899-03-31	ordinary revenue	Beer duty	76213	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_141045
+cshapes_gw_920	1898-04-01/1899-03-31	ordinary revenue	Registration and other fees	73822	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_141045
+cshapes_gw_920	1898-04-01/1899-03-31	ordinary revenue	Marine	25490	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_141045
+cshapes_gw_920	1898-04-01/1899-03-31	ordinary revenue	Miscellaneous	113647	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_141045
+cshapes_gw_920	1898-04-01/1899-03-31	territorial revenue	Cash land sales	81384	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_141291
+cshapes_gw_920	1898-04-01/1899-03-31	territorial revenue	Deferred-payment land sales	21911	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_141291
+cshapes_gw_920	1898-04-01/1899-03-31	territorial revenue	Pastoral runs, rents, miscellaneous	170504	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_141291
+cshapes_gw_920	1899	external trade	imports incl specie	8739633	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_71937
+cshapes_gw_920	1899	external trade	exports incl specie	11938335	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_71937
+cshapes_gw_920	1899	external trade	imports excl specie	8613656	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_71937
+cshapes_gw_920	1899	external trade	exports excl specie	11923422	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect2_1_71937
+cshapes_gw_920	1899-Q4	banks of issue	coin	2511102	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108464
+cshapes_gw_920	1899-Q4	banks of issue	gold and silver bullion	125075	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108464
+cshapes_gw_920	1899-Q1	banks of issue	non-interest-bearing deposits	5769555	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108464
+cshapes_gw_920	1899-Q1	banks of issue	interest-bearing deposits	7837265	GBP	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108464
+cshapes_gw_920	1899-12-31	post office savings bank	post offices with savings service	426	count	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108997
+cshapes_gw_920	1899-12-31	post office savings bank	open accounts	183046	count	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108997
+cshapes_gw_920	1899	post office savings bank	accounts opened	41362	count	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108997
+cshapes_gw_920	1899	post office savings bank	accounts closed	28284	count	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108997
+cshapes_gw_920	1899	post office savings bank	deposits	3644980 9 10	GBP shillings pence	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108997
+cshapes_gw_920	1899	post office savings bank	withdrawals	3417298 19 8	GBP shillings pence	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108997
+cshapes_gw_920	1899-12-31	post office savings bank	balance	5320370 14 10	GBP shillings pence	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108997
+cshapes_gw_920	1899	other savings banks	deposits	547253 3 11	GBP shillings pence	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108997
+cshapes_gw_920	1899	other savings banks	withdrawals	545586 2 8	GBP shillings pence	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108997
+cshapes_gw_920	1899-12-31	other savings banks	balance	807926 13 8	GBP shillings pence	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_108997
+cshapes_gw_920	1894	per capita estimate	annual expenditure incl occasional and discretionary spending	35 6 1	GBP shillings pence	https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_110953
