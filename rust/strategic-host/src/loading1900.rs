@@ -264,7 +264,7 @@ impl Progress {
 // The original 1900 strip keeps its full track while the sweep follows completed work.
 pub(crate) fn draw(mesh: &mut Mesh, seconds: f32, [x, y, w, h]: [f32; 4], done: f32) {
     let [r, g, b, _] = crate::skin1900::palette().edge;
-    mesh.rect(x, y, w, h, [98, 94, 80, 255]);
+    mesh.rect(x, y, w, h, crate::skin1900::palette().line);
     sweep(seconds, [x, y, w * done, h], [r, g, b], |x, y, w, h, rgba| {
         mesh.rect(x as f32, y as f32, w as f32, h as f32, rgba);
     });

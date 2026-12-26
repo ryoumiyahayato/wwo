@@ -730,9 +730,8 @@ pub enum Command {
     PersonalActivity(PersonalActivity),
     Lobby(crate::lobby::Command),Departure(&'static str),
 }
-pub const BRASS:[u8;4]=[167,137,81,255];
+// Fixed contrast for drawing over the world, independent of panel materials.
 pub(crate) const IVORY:[u8;4]=[237,227,202,255];
-pub(crate) const MUTED:[u8;4]=[166,186,183,255];
 
 fn polity_status<'a>(skin:&Skin,p:&'a Polity)->&'a str {
     let (zh,en)=match p.status.as_str() {
@@ -856,7 +855,7 @@ impl Display<'_> {
         if self.session.is_some() && !self.hud.mechanical.hidden {
             let w=self.size[0] as f32;let r=clock_radius(w);
             let phase=(self.hud.mechanical.phase % (std::f64::consts::TAU*72.)) as f32;
-            mesh.image([w-r,0.,r,r],[phase,0.,phase,0.],[255;4]);
+            mesh.image([w-r,0.,r,r],[phase,0.,phase,0.],palette().edge);
         }
         mesh
     }
@@ -872,10 +871,11 @@ impl Display<'_> {
         let radius=clock_radius(w);
         let factor=radius/184.;
         let pivot=[w,0.];
-        let metal=[148,120,74,245];
-        let highlight=[209,184,125,230];
-        let ivory=[237,227,201,255];
-        self.skin.sprite(art,"clock",[w-radius,0.,radius,radius]);
+        let p=palette();
+        let metal=p.edge;
+        let highlight=p.gold;
+        let ivory=p.ivory;
+        self.skin.tinted_sprite(art,"clock",[w-radius,0.,radius,radius],p.ivory);
         let radial=|angle:f32,r:f32,t:f32|{
             let (dy,dx)=angle.to_radians().sin_cos();
             [w+dx*r-dy*t,dy*r+dx*t]
@@ -899,13 +899,13 @@ impl Display<'_> {
             gear.push(radial(angle,gear_radius*reach,0.));
         }
         clock.shape(&gear,if gear_active{highlight}else{metal});
-        arc(clock,pivot,gear_radius*0.59,std::f32::consts::FRAC_PI_2,std::f32::consts::PI,1.3,[59,46,28,245]);
+        arc(clock,pivot,gear_radius*0.59,std::f32::consts::FRAC_PI_2,std::f32::consts::PI,1.3,p.face);
         let circle=|mesh:&mut Mesh,center:[f32;2],r:f32|{
             let points: [[f32;2];16]=std::array::from_fn(|i|{
                 let a=std::f32::consts::TAU*i as f32/16.;
                 [center[0]+a.cos()*r,center[1]+a.sin()*r]
             });
-            mesh.shape(&points,[6,11,16,240]);
+            mesh.shape(&points,p.shade);
         };
         circle(clock,pivot,gear_radius*0.26);
         for angle in [105.,135.,165.] {circle(clock,radial(angle,gear_radius*0.51,0.),gear_radius*0.055);}
@@ -917,7 +917,7 @@ impl Display<'_> {
             if self.hud.day_closing {
                 let [x,y,width,height] = self.close_badge();
                 let label = self.skin.choose("日结中…", "Closing day…");
-                clock.rect(x,y,width,height,[13,23,29,224]);
+                clock.rect(x,y,width,height,skin1900::alpha(p.shade,224));
                 self.skin.tab_label(text,label,[x,y,width,height],palette().muted);
             }
             // The atlas is a quarter dial. Leave the top-right winding gear and the outer ticks clear.
@@ -926,7 +926,7 @@ impl Display<'_> {
                 let x=w-inset*radius/116.;
                 let y=top*radius/116.;
                 for offset in [[-1.,0.],[1.,0.],[0.,-1.],[0.,1.]] {
-                    self.center(text,&value,font,[x+offset[0],y+offset[1]],radius,[5,8,8,230]);
+                    self.center(text,&value,font,[x+offset[0],y+offset[1]],radius,p.shade);
                 }
                 self.center(text,&value,font,[x,y],radius,ivory);
             }
@@ -990,7 +990,7 @@ impl Display<'_> {
           for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
             let [cx,cy]=portrait_action_center(i,h);
             let hover=portrait_action_hit(i,h,self.cursor);
-            let tint=if hover {[255;4]} else {[231,222,206,255]};
+            let tint=if hover {[255;4]} else {palette().ivory};
             visual.tinted_sprite(art,key,[cx-19.,cy-21.,38.,42.],tint);
             Self::hit(hits,[cx-19.,cy-20.,38.,40.],Command::PortraitAction(i));
             if hover {
@@ -1006,7 +1006,7 @@ impl Display<'_> {
           }
         }
         self.draw_compass_seals(panels,text,hits);
-        instrument.rect(cx-radius,h-radius,radius*2.,radius,[255;4]);
+        instrument.rect(cx-radius,h-radius,radius*2.,radius,palette().raised);
         for (r,width,color) in [(radius+14.,8.,palette().edge),(radius+14.,4.,palette().gold),(radius+18.,1.3,palette().ivory),(radius+0.8,2.2,palette().gold)] {
             arc(panels,[cx,h],r,std::f32::consts::PI,std::f32::consts::TAU,width,color);
         }
@@ -1018,7 +1018,7 @@ impl Display<'_> {
         let center=((116.+20.+h-120.)*0.5).max(190.);
         if !observer && !matches!(self.hud.menu,Menu::System|Menu::Settings|Menu::Save|Menu::Load|Menu::Overwrite(_)|Menu::Departure){
             let handle=[w-36.,center-61.,36.,122.];
-            visual.sprite(art,"messages",handle);
+            visual.tinted_sprite(art,"messages",handle,palette().ivory);
             Self::hit(hits,handle,Command::Messages);
         }
         let target=self.camera.mpp*crate::camera::SCALE_TARGET_PIXELS;
@@ -1172,7 +1172,7 @@ impl Display<'_> {
             let width = self.skin.width(&text,0).min((w-32.).max(0.)) + 16.;
             let x = (w-width-16.).max(8.);
             skin1900::panel(m,[x,right,width,29.]);
-            self.skin.text(t,&text,0,[x+8.,right+5.],width-16.,[255,212,176,255]);
+            self.skin.text(t,&text,0,[x+8.,right+5.],width-16.,palette().warning);
         }
         let Some(d)=self.debug else{return;};
         let width=(w*0.24).min(300.);
@@ -1450,7 +1450,7 @@ impl Display<'_> {
             choice(m,t,hits,1.,130.,"＋ 10%",Command::Volume(self.hud.volume.saturating_add(10).min(100)),false);
         }
         let section=|t:&mut Mesh,offset:f32,label:&str| {
-            self.skin.text(t,label,5,[left,top(offset)-20.],span,p.muted);
+            self.skin.text(t,label,0,[left,top(offset)-24.],span,p.gold);
         };
         section(t,203.,say("显示模式","Display mode"));
         choice(m,t,hits,0.,203.,say("窗口","Windowed"),Command::Fullscreen,!self.hud.fullscreen);
@@ -1781,7 +1781,7 @@ impl Display<'_> {
         for (i,row) in s.finance.rows.iter().enumerate(){
             let top=y+110.+i as f32*28.;
             self.skin.text(t,&row.description,0,[x+18.,top],w*0.72,palette().ivory);
-            let ink=if row.amount.starts_with('+'){[195,218,174,255]}else{[235,183,145,255]};
+            let ink=if row.amount.starts_with('+'){palette().success}else{palette().warning};
             self.skin.text(t,&row.amount,0,[x+w-18.-self.skin.width(&row.amount,0),top],120.,ink);
         }
         for (i,(label,page,enabled)) in [("较新记录",s.finance.page.saturating_sub(1),s.finance.page>0),("较早记录",s.finance.page.saturating_add(1),s.finance.more)].into_iter().enumerate(){
@@ -1937,7 +1937,7 @@ impl Display<'_> {
         let area=menu_rect(self.hud,self.size);
         let [x,y,width,height]=area;
         if menu.modal(){
-            m.rect(0.,0.,w,h,[0,0,0,130]);hits.clear();
+            m.rect(0.,0.,w,h,skin1900::alpha(palette().shade,144));hits.clear();
         }
         hits.push(Hit{area,action:Action::Floating(self.hud.menu_kind())});
         skin1900::panel(m,area);

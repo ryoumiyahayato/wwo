@@ -74,14 +74,14 @@ fn layers(active: bool, hover: bool) -> [(f32, [u8;3], [u8;3]); 5] {
     let p=palette();
     let rgb=|[r,g,b,_]:[u8;4]| [r,g,b];
     let (bright,dark) = if active && p.style==crate::skin1900::Style::Staff { (p.gold,p.edge) }
-        else if active || (hover && p.style==crate::skin1900::Style::Enamel) { (p.accent,p.raised) }
+        else if active { (p.accent,p.face) }
         else if hover { (p.raised,p.face) }
         else { (p.raised,p.shade) };
     [
         (-1.,rgb(p.line),rgb(p.shade)),
-        (0.,rgb(p.ivory),rgb(p.edge)),
+        (0.,rgb(if hover {p.ivory} else {p.gold}),rgb(p.edge)),
         (1.5,rgb(p.edge),rgb(p.gold)),
-        (3.,rgb(p.gold),rgb(p.edge)),
+        (3.,rgb(if active {p.gold} else {p.line}),rgb(p.edge)),
         (4.,rgb(bright),rgb(dark)),
     ]
 }
@@ -160,7 +160,14 @@ impl Display<'_> {
             roundel(mesh,center,r,active,hover);
             for sign in [-1.,1.] {
                 let cy = y + sign*(r-9.);
-                mesh.shape(&[[x-2.,cy],[x,cy-1.5],[x+2.,cy],[x,cy+1.5]], ink(active,hover));
+                let color = ink(active,hover);
+                match palette().style {
+                    crate::skin1900::Style::Staff => mesh.line([x-4.,cy],[x+4.,cy],1.,color),
+                    crate::skin1900::Style::Walnut =>
+                        mesh.shape(&[[x-3.,cy],[x,cy-2.],[x+3.,cy],[x,cy+2.]],color),
+                    crate::skin1900::Style::Enamel =>
+                        arc(mesh,[x,y],r-9.,sign*1.57-0.32,sign*1.57+0.32,1.2,color),
+                }
             }
             let label = self.skin.choose(zh,en);
             let width = self.skin.width(label,0).max(1.);

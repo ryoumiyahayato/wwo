@@ -36,7 +36,36 @@ fn output(p: vec2<f32>, v: Input) -> Output {
     return output(v.pos, v);
 }
 @fragment fn solid(o: Output) -> @location(0) vec4f { return solid_color(o); }
+
+// Each band carries local coordinates, so highlights stay on the object when
+// a window moves. Only skin1900::surface emits these bands.
+fn furniture(o: Output) -> vec4f {
+    let material = floor((o.uv.x - 6.) * .5);
+    let p = o.uv - vec2f(6. + 2. * material, 6.);
+    let side = abs(2. * p.x - 1.);
+    let rim = side * side * side * side;
+    var face = o.color.rgb;
+    if material < .5 {
+        // Brushed green steel, with a broad light along its upper lip.
+        let bevel = 1. - smoothstep(.0,.14,p.y);
+        face = face * (1.04 - .15 * rim) + vec3f(.052,.063,.053) * bevel;
+    } else if material < 1.5 {
+        // Warm, curved bands in the varnish over the original walnut grain.
+        let curl = 2.3 * p.y + .30 * sin(6.2 * p.x + p.y) + .21 * p.x;
+        let grain = sin(9.8 * curl) * .011 + sin(3.1 * curl) * .021;
+        face = face * (1.04 - .19 * rim) + vec3f(1.,.54,.30) * grain;
+    } else {
+        // Two reflected bands across a domed, blue enamel surface.
+        let across = p.y + .28 * p.x + .08 * side * side;
+        let glass = 1. - smoothstep(.04,.32,abs(across-.32));
+        let line = 1. - smoothstep(.0,.045,abs(across-.17));
+        face = face * (.97 - .22 * rim) + vec3f(.18,.40,.64) * (.14 * glass + .055 * line);
+    }
+    return vec4f(face, o.color.a);
+}
+
 @fragment fn skin_solid(o: Output) -> @location(0) vec4f {
+    if o.uv.x > 5.5 && o.uv.y > 5.5 { return furniture(o); }
     if o.uv.x >= 4. && o.uv.y >= 4. {
         return textureSampleLevel(atlas, atlas_sampler, o.uv - vec2f(4.), 0.) * o.color;
     }
@@ -149,7 +178,9 @@ fn halo(r: f32) -> f32 {
     let v=clamp(.5-lat/3.14159265,0.,1.);
     let sample=textureSampleLevel(atlas,atlas_sampler,vec2f((.5+u*1023.)/1024.,(400.5+v*511.)/1024.),0.).r;
     let light=.56+.44*max(0.,dot(view,normalize(vec3f(-.30,.65,1.))));
-    var color=mix(vec3f(.065,.155,.165),vec3f(.43,.48,.32),sample)*light;
+    let sea=mix(vec3f(.04,.085,.115),o.color.rgb,.40);
+    let land=mix(vec3f(.62,.57,.38),o.color.rgb,.24);
+    var color=mix(sea,land,sample)*light;
     color*=1.-.24*smoothstep(.65,.985,r);
     let angle=vec2f(lon,lat)/.5235987756;
     let edge=abs(fract(angle+.5)-.5);
@@ -186,7 +217,7 @@ fn brass_gear(p:vec2f,center:vec2f,r:f32,n:f32,angle:f32)->vec4f {
  let spokes=(1.-smoothstep(.13,.22,abs(sin(a*3.))))*(1.-smoothstep(r-3.,r-2.,d));
  let mask=max(rim,max(hub,spokes*.7));
  let shade=.75+.25*cos(a-.8);
- return vec4f(vec3f(.70,.50,.24)*shade,mask*.72);
+ return vec4f(vec3f(shade),mask*.72);
 }
 @fragment fn clock_gears(o:Output)->@location(0) vec4f {
  let radius=min(116.,camera.view.x*.22);let scale=radius/184.;
@@ -200,8 +231,8 @@ fn brass_gear(p:vec2f,center:vec2f,r:f32,n:f32,angle:f32)->vec4f {
  let g0=brass_gear(p,c0,44.*GEAR_PITCH,44.,angles.x);
  let g1=brass_gear(p,c1,32.*GEAR_PITCH,32.,angles.y);
  let g2=brass_gear(p,c2,18.*GEAR_PITCH,18.,angles.z);
- if g0.a>=g1.a && g0.a>=g2.a {return g0;}
- if g1.a>=g2.a {return g1;}return g2;
+ if g0.a>=g1.a && g0.a>=g2.a {return g0*o.color;}
+ if g1.a>=g2.a {return g1*o.color;}return g2*o.color;
 }
 
 fn clock_menu_wheel(o:Output)->vec4f {
@@ -212,7 +243,7 @@ fn clock_menu_wheel(o:Output)->vec4f {
  let alpha=1.-smoothstep(-aa,aa,r-tooth_radius(31.28,32.,a));
  var color=o.color.rgb;
  let ring=1.-smoothstep(.65/scale-aa,.65/scale+aa,abs(r-34.*.59));
- color=mix(color,vec3f(59.,46.,28.)/255.,ring);
+ color=mix(color,o.color.rgb*.34,ring);
  let hole_angle=round(a/(3.141592654/6.))*(3.141592654/6.);
  let hole=length(p-vec2f(cos(hole_angle+train_angles(o.uv.x).w),sin(hole_angle+train_angles(o.uv.x).w))*34.*.51);
  let body=max(1.-smoothstep(34.*.26-aa,34.*.26+aa,r),1.-smoothstep(34.*.055-aa,34.*.055+aa,hole));
@@ -237,7 +268,7 @@ fn clock_original_hand(o:Output)->vec4f {
  var color=mix(vec3f(3.,5.,6.)/255.,o.color.rgb,fill);
  let line=length(p-vec2f(clamp(p.x,31.46,tip-14.3),0.));
  let light=(1.-smoothstep(max(.6/scale,1.)*.5-aa,max(.6/scale,1.)*.5+aa,line))*.9;
- color=mix(color,vec3f(209.,184.,125.)/255.,light);
+ color=mix(color,mix(o.color.rgb,vec3f(1.),.42),light);
  return vec4f(color,edge*.96);
 }
 

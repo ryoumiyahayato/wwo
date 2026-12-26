@@ -178,7 +178,7 @@ impl Panel {
                 && read.position == world.ledger().cash_book_position());
         let difference = reading.map(|read| read.difference);
         let (label,ink,background)=match difference {
-            None=>(ui.word(("现金 —","Cash —")),MUTED,palette().shade),
+            None=>(ui.word(("现金 —","Cash —")),palette().muted,palette().shade),
             Some(0)=>(ui.word(("现金守恒","Cash balanced")),BALANCED,[14,61,43,255]),
             Some(_)=>(ui.word(("现金告警","Cash alert")),[255,222,205,255],[155,24,28,255]),
         };
@@ -266,7 +266,7 @@ impl Panel {
                 if limit>0 && visible>0 {
                     let step=height/rows.len() as f32;
                     ui.fill.rect(x+w-3.,top,3.,height,palette().line);
-                    ui.fill.rect(x+w-3.,top+step*first as f32,3.,step*visible as f32,GOLD);
+                    ui.fill.rect(x+w-3.,top+step*first as f32,3.,step*visible as f32,palette().gold);
                 }
             }
             MarketSection::Industry=>{
@@ -325,7 +325,7 @@ impl Panel {
                     } else {
                         ui.fill.rect(left+1.,y+h-33.,(step-2.).max(1.),3.,MUTED);
                     }
-                    if i%8==0 {ui.market_note(&g.name[en as usize],[left,y+h-24.,(step*8.).min(x+w-left)-4.,20.],MUTED);}
+                    if i%8==0 {ui.market_note(&g.name[en as usize],[left,y+h-24.,(step*8.).min(x+w-left)-4.,20.],palette().muted);}
                 }
                 if let (Some(p),Some(g))=(cursor,hot.and_then(|i|goods.get(i))) {
                     let share=g.amount.zip(sum).map_or_else(||"—".into(),|(v,t)|pct(v,t));

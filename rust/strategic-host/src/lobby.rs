@@ -1,4 +1,4 @@
-use crate::{formal_ui::{self,Display,Slot,IVORY,MUTED},overlay::Mesh,ui::{Action,Hit},world::{Polity,World}};
+use crate::{formal_ui::{self,Display,Slot},overlay::Mesh,ui::{Action,Hit},world::{Polity,World}};
 use serde::Deserialize;
 use std::{collections::BTreeMap, sync::LazyLock, time::Instant};
 use crate::{camera::Camera, politics::PoliticalVisuals};
@@ -637,7 +637,7 @@ impl Display<'_> {
             [0.0096 * phase.sin(), 0.00456 * (2. * phase).sin()]);
         let s = (h / 800.).clamp(0.9, 1.8).min(w / 800.);
         let shade = &mut layers[2].0;
-        shade.rect(0., 0., w, h, [8, 6, 4, 45]);
+        shade.rect(0., 0., w, h, skin1900::alpha(p.shade,45));
         let n = shade.vertices.len();
         shade.rect(0., h - 230. * s, w, 230. * s, [p.shade[0], p.shade[1], p.shade[2], 0]);
         for v in &mut shade.vertices[n + 2..] { v.color = p.shade; }
@@ -673,7 +673,7 @@ impl Display<'_> {
         let mut hits=Vec::new();
         if matches!(page, Page::Load | Page::Settings | Page::Themes) {
             self.painting(&mut background,themes.aspect,1.,[0.;2]);
-            panels.rect(0.,0.,w,h,[3,5,5,75]);
+            panels.rect(0.,0.,w,h,skin1900::alpha(palette().shade,97));
         }
         let busy=waiting||state.is_some_and(|s|s.busy);
         let ready=state.is_some_and(|s|s.ready);
@@ -701,7 +701,7 @@ impl Display<'_> {
                             let scale = 0.86;
                             let width = self.skin.width(hint, 0) * scale;
                             self.skin.text_scaled(&mut text, hint, 0, [(w - width) * 0.5, h - 34., width + 2.],
-                                IVORY, scale, false);
+                                palette().ivory, scale, false);
                         }
                     }
                     SelectionStage::Directory => self.country_directory(&mut panels, &mut text, &mut flags,
@@ -749,7 +749,7 @@ impl Display<'_> {
                 let back=[x+15.,y+13.,34.,30.];
                 skin1900::back(&mut panels,back,!busy);
                 if !busy {hits.push(Hit{area:back,action:action(Command::Page(Page::Home))});}
-                self.skin.text(&mut text,"加载",1,[x+62.,y+15.],width-82.,IVORY);
+                self.skin.text(&mut text,"加载",1,[x+62.,y+15.],width-82.,palette().ivory);
                 if let Some(s)=state {
                     for (i,slot) in s.slots.iter().enumerate(){
                         let top=y+52.+i as f32*55.;
@@ -784,13 +784,18 @@ impl Display<'_> {
                     let left=x+28.+i as f32*165.;
                     let card=[left,y+68.,154.,167.];
                     let chosen=style==skin1900::current();
-                    skin1900::themed_button(&mut panels,card,style,false,true,contains(card,self.cursor));
+                    let preview=skin1900::colors(style);
+                    skin1900::themed_button(&mut panels,card,style,chosen,true,contains(card,self.cursor));
                     skin1900::emblem(&mut panels,style,left+77.,y+197.,118.,1.);
-                    let color=if chosen{p.gold}else{p.ivory};
+                    let color=if chosen{preview.gold}else{preview.ivory};
                     let scale=(144./self.skin.width(label,0)).min(1.);
                     let span=self.skin.width(label,0)*scale;
                     self.skin.text_scaled(&mut text,label,0,[left+77.-span*0.5,y+201.,span+1.],color,scale,false);
-                    if chosen {panels.rect(left+18.,y+231.,118.,3.,p.gold);}
+                    if chosen {
+                        let c=[left+135.,y+86.];
+                        panels.line([c[0]-6.,c[1]],[c[0]-2.,c[1]+4.],2.,preview.gold);
+                        panels.line([c[0]-2.,c[1]+4.],[c[0]+6.,c[1]-5.],2.,preview.gold);
+                    }
                     hits.push(Hit{area:card,action:action(Command::InterfaceTheme(style))});
                 }
                 skin1900::rule(&mut panels,x+28.,y+254.,484.);
@@ -811,7 +816,7 @@ impl Display<'_> {
                 let width = (w - 24.).clamp(40., 640.);
                 let left = (w - width) * 0.5;
                 formal_ui::panel(&mut panels,[left,h-55.,width,41.],palette().face);
-                self.skin.text(&mut text,status,0,[left+16.,h-45.],width-32.,IVORY);
+                self.skin.text(&mut text,status,0,[left+16.,h-45.],width-32.,palette().ivory);
             }
         }
         let panel_layers = if page == Page::Prologue {
@@ -821,7 +826,7 @@ impl Display<'_> {
         };
         let [panel_base, panel_content, panel_finish] = panel_layers;
         let mut matte=Mesh::default();
-        if page==Page::Home { matte.rect(0.,0.,w,h,[16,14,12,255]); }
+        if page==Page::Home { matte.rect(0.,0.,w,h,palette().shade); }
         ([(matte,Ink::Solid),(Mesh::default(),Ink::Text),(Mesh::default(),Ink::Instrument),(Mesh::default(),Ink::ClockGears),
           (Mesh::default(),Ink::HudArt),(Mesh::default(),Ink::HudText),
           (background,Ink::MenuArt),(scenes,Ink::PrologueArt),panel_base,panel_content,panel_finish,(Mesh::default(),Ink::CountryText),(text,Ink::HudText)],hits)
@@ -849,12 +854,12 @@ impl Display<'_> {
                     if px-6.<=bx+bw && py+12.>=by && py-12.<=by+bh {continue;}
                     let area = [px - 6., py - 6., 12., 12.];
                     let enabled = site.unavailable.is_none();
-                    let color = if nav.site == Some(i) { IVORY } else if enabled { formal_ui::BRASS } else { MUTED };
+                    let color = if nav.site == Some(i) { palette().ivory } else if enabled { palette().edge } else { palette().muted };
                     panels.shape(&[[px, py - 4.], [px + 4., py], [px, py + 4.], [px - 4., py]], color);
                     if enabled && !busy { hits.push(Hit { area, action: action(Command::Site(i)) }); }
                     if contains(area, self.cursor) || nav.site == Some(i) || enabled && nav.map_area.is_some() {
                         let label = self.skin.opening_name(view.world, &site.id, &site.label);
-                        self.skin.text(text, label, 0, [px + 9., py - 12.], 184., IVORY);
+                        self.skin.text(text, label, 0, [px + 9., py - 12.], 184., palette().ivory);
                     }
                 }
             }
@@ -878,14 +883,14 @@ impl Display<'_> {
         }
         let say = |zh, en| self.skin.choose(zh, en);
         if let Some(title) = polity_label(polity, opening, self.skin.english()) {
-            self.skin.person_name(text, title, 1, layout.title, IVORY, 0.92);
+            self.skin.person_name(text, title, 1, layout.title, palette().ivory, 0.92);
         }
         let [left, top, width, height] = layout.summary;
         let lines = self.skin.wrapped_lines(opening_brief(polity), 0, width, 0.92);
         let visible = (height / 21.).floor() as usize;
         let offset = nav.profile_scroll.min(lines.len().saturating_sub(visible));
         for (i, line) in lines.iter().skip(offset).take(visible).enumerate() {
-            self.skin.paragraph(text, line, 0, [left, top + i as f32 * 21., width, 22.], IVORY, 0.92);
+            self.skin.paragraph(text, line, 0, [left, top + i as f32 * 21., width, 22.], palette().ivory, 0.92);
         }
         let legacy = opening.is_some_and(|row| !row.native);
         let can_enter = !busy && (legacy || opening.is_some_and(|o|
@@ -921,7 +926,7 @@ impl Display<'_> {
                 format!("{} · {label}", say("出生地", "Birthplace"))
             })
             .unwrap_or_else(|| say("暂无可登记居民的城镇", "No eligible birthplace").to_owned());
-        self.skin.text_scaled(text, &current, 0, [x + 13., y + 8., w - 26.], IVORY, 0.9, false);
+        self.skin.text_scaled(text, &current, 0, [x + 13., y + 8., w - 26.], palette().ivory, 0.9, false);
         if opening.sovereign {
             self.row(panels, text, hits, [x + 12., y + CURRENT_SITE_HEIGHT, w - 24., 27.],
                 say("以任职人物开局", "Play as officeholder"), (!busy).then_some(action(Command::Officeholder)), false);
@@ -940,7 +945,7 @@ impl Display<'_> {
             nav.map_area.and_then(|i| view.world.admin.get(i))
                 .map(|admin| self.skin.division_name(admin))
         }).unwrap_or(&opening.label);
-        self.skin.paragraph(text, path, 0, [x + 13., y + 7., w - 90., 35.], IVORY, 0.9);
+        self.skin.paragraph(text, path, 0, [x + 13., y + 7., w - 90., 35.], palette().ivory, 0.9);
         let up=[x+w-53.,y+7.,36.,25.];
         let enabled=!busy && (!nav.path.is_empty() || nav.map_area.is_some());
         skin1900::back(panels,up,enabled);
@@ -964,16 +969,16 @@ impl Display<'_> {
             panels.rect(left, top + DRAWER_ROW - 1., row_width, 1., palette().line);
             if enabled { hits.push(Hit { area, action: action(entry.command) }); }
             let status_width = self.skin.width(entry.status, 0).min(row_width * 0.48);
-            self.skin.text(text, entry.label, 0, [left + 8., top + 4.], row_width - 22. - status_width, if enabled { IVORY } else { MUTED });
-            self.skin.text(text, entry.status, 0, [left + row_width - status_width - 9., top + 4.], status_width + 2., MUTED);
+            self.skin.text(text, entry.label, 0, [left + 8., top + 4.], row_width - 22. - status_width, if enabled { palette().ivory } else { palette().muted });
+            self.skin.text(text, entry.status, 0, [left + row_width - status_width - 9., top + 4.], status_width + 2., palette().muted);
         }
         if let Some((track, thumb)) = layout.scrollbar(nav.offset) {
             panels.rect(track[0] + 5., track[1], 4., track[3], palette().line);
-            panels.rect(thumb[0] + 4., thumb[1], 6., thumb[3], formal_ui::BRASS);
+            panels.rect(thumb[0] + 4., thumb[1], 6., thumb[3], palette().edge);
         }
         if rows.len() > 1 {
             let [gx, gy, gw, gh] = layout.handle();
-            let color = if contains(layout.handle(), self.cursor) { IVORY } else { MUTED };
+            let color = if contains(layout.handle(), self.cursor) { palette().ivory } else { palette().muted };
             panels.rect(gx + gw / 2. - 14., gy + gh / 2. - 2., 28., 2., color);
             panels.rect(gx + gw / 2. - 14., gy + gh / 2. + 2., 28., 2., color);
         }
@@ -981,7 +986,7 @@ impl Display<'_> {
             let label = if directory.query.is_empty() && !nav.path.is_empty() {
                 nav.area_note.as_deref().unwrap_or(self.skin.choose("该行政区暂无已登记的开局城镇", "No opening town is registered in this district"))
             } else { self.skin.choose("没有匹配地点", "No matching places") };
-            self.skin.paragraph(text, label, 0, [x + 15., y + 74., w - 30., 33.], MUTED, 0.9);
+            self.skin.paragraph(text, label, 0, [x + 15., y + 74., w - 30., 33.], palette().muted, 0.9);
         }
     }
 
@@ -993,7 +998,7 @@ impl Display<'_> {
         let compact = self.size[1] < 560;
         let (heading_font, search_top, search_height) = if compact { (0, 28., 28.) } else { (1, 40., 30.) };
         formal_ui::panel(panels,area,palette().face);
-        self.skin.text(text,self.skin.choose("国家目录", "Countries"),heading_font,[x+18.,y+6.],w-36.,IVORY);
+        self.skin.text(text,self.skin.choose("国家目录", "Countries"),heading_font,[x+18.,y+6.],w-36.,palette().ivory);
         let hint=if directory.query.is_empty() { self.skin.choose("搜索国家或地区", "Search countries") } else { &directory.query };
         let search_width=if directory.query.is_empty(){w-24.}else{w-102.};
         self.row(panels,text,hits,[x+12.,y+search_top,search_width,search_height],hint,
@@ -1015,10 +1020,10 @@ impl Display<'_> {
             flags.flag([left + 8., row_y + 16.5, 24., 12.], visuals.record(index).flag);
             let eligible = opening.is_some_and(|row| state.is_some_and(|state| state.can_open(row)));
             self.skin.paragraph(text, title, 0, [left + 39., row_y + 6., width - 62., row_height - 11.],
-                if eligible { IVORY } else { MUTED }, 0.94);
+                if eligible { palette().ivory } else { palette().muted }, 0.94);
         }
         if directory.entries.is_empty() {
-            self.skin.text(text,self.skin.choose("没有匹配的国家", "No matching countries"),0,[left+9.,top+7.],width-18.,MUTED);
+            self.skin.text(text,self.skin.choose("没有匹配的国家", "No matching countries"),0,[left+9.,top+7.],width-18.,palette().muted);
         }
         if let Some((track,thumb))=directory.scrollbar(self.size) {
             panels.rect(track[0]+5.,track[1],3.,track[3],palette().line);

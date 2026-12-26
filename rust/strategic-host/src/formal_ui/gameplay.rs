@@ -369,7 +369,7 @@ impl Display<'_> {
         let [x, y] = center;
         let hovering = (self.cursor[0] as f32 - x).hypot(self.cursor[1] as f32 - y) <= radius;
         let selected = self.hud.desk.drawer == Drawer::Crises;
-        medallion_disc(m, [x, y + 2.], radius + 1., [5, 8, 12, 210]);
+        medallion_disc(m, [x, y + 2.], radius + 1., skin1900::alpha(palette().shade,210));
         medallion_disc(m, center, radius - 2., if selected || hovering { palette().accent } else { palette().face });
         for (r, w, color) in [(27., 3., palette().edge), (26., 1.2, palette().ivory), (23., 1.4, palette().gold), (20.5, 0.8, palette().edge)] {
             arc(m, center, r, 0., TAU, w, color);
@@ -392,7 +392,7 @@ impl Display<'_> {
         shape(&[[-8., -9.], [-5., -12.], [-3., -8.], [-5., -5.], [-8., -6.]], palette().ivory);
         shape(&[[-9., -5.], [-3., -5.], [-5., 3.], [-7., 3.]], palette().gold);
         shape(&[[-16., 5.], [-8., 5.], [0., 9.], [0., 17.], [-8., 13.], [-16., 13.]], palette().ivory);
-        shape(&[[0., 9.], [8., 5.], [16., 5.], [16., 13.], [8., 13.], [0., 17.]], [203, 174, 113, 255]);
+        shape(&[[0., 9.], [8., 5.], [16., 5.], [16., 13.], [8., 13.], [0., 17.]], palette().edge);
         for offset in [0., 3.] {
             m.line([x - 14., y + 7. + offset], [x - 4., y + 9. + offset], 0.75, palette().edge);
             m.line([x + 4., y + 9. + offset], [x + 14., y + 7. + offset], 0.75, palette().edge);

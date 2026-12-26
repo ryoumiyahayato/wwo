@@ -911,16 +911,17 @@ impl Panel {
         let [x,y,w,h] = layout.area;
         // Text is a separate HUD pass. Only mask underlying dashboard glyphs.
         hide_behind(&mut ui.text.vertices[text_start..],layout.area);
-        ui.fill.rect(x,y,w,h,GOLD);
-        ui.fill.rect(x+1.,y+1.,w-2.,h-2.,[23,32,37,255]);
-        ui.label(("1900 年列强","Great powers · 1900"),[x+7.,y+2.,w-14.,19.],GOLD);
+        let theme=palette();
+        ui.fill.rect(x,y,w,h,theme.edge);
+        ui.fill.rect(x+1.,y+1.,w-2.,h-2.,theme.shade);
+        ui.label(("1900 年列强","Great powers · 1900"),[x+7.,y+2.,w-14.,19.],theme.gold);
         for (i,&(object,label)) in self.powers.iter().enumerate() {
             ui.button(label,layout.power(i),self.observer_polity.map(Object::Polity)==Some(object));
         }
-        ui.label(("最近访问","Recent"),[x+7.,y+24.+layout.row,w-14.,19.],GOLD);
+        ui.label(("最近访问","Recent"),[x+7.,y+24.+layout.row,w-14.,19.],theme.gold);
         let recent = self.cache.recent.borrow();
         if recent.is_empty() {
-            ui.label(("尚未访问政区或国家","No recent areas"),layout.recent(0),MUTED);
+            ui.label(("尚未访问政区或国家","No recent areas"),layout.recent(0),theme.muted);
         }
         for (i,(_,name)) in recent.iter().enumerate() {
             ui.button_text(name,layout.recent(i),self.place_name.as_ref()==Some(name));
@@ -1501,7 +1502,7 @@ impl Panel {
                 let lines = skin.wrapped_lines_raw(&format!("{action} · {cause}"), 0, w - 36., 1.);
                 let visible = lines.len().min(((h - TOP - FOOTER) / 22.).max(1.) as usize);
                 for (i, line) in lines.iter().take(visible).enumerate() {
-                    skin.text_raw(ui.text, line, 0, [x + 16., y + TOP + i as f32 * 22.], w - 32., ALERT);
+                    skin.text_raw(ui.text, line, 0, [x + 16., y + TOP + i as f32 * 22.], w - 32., palette().danger);
                 }
                 self.market.notice_height.set(visible as f32 * 22. + 5.);
             }
@@ -1522,7 +1523,7 @@ impl Panel {
             } else { String::new() };
             if overview_only { message.push_str(ui.word((" · 显示上次人口概况", " · Showing last overview"))); }
             if !message.is_empty() {
-                let ink = if self.failed { ALERT } else { palette().muted };
+                let ink = if self.failed { palette().danger } else { palette().muted };
                 ui.market_note(&message, [x + 12., y + TOP, w - 24., 20.], ink);
                 self.market.notice_height.set(25.);
             }
@@ -1834,12 +1835,12 @@ fn tooltip(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], anchor: [f64; 2], lines
     hide_behind(&mut ui.text.vertices,[left,top,width,height]);
     let theme = palette();
     ui.fill.rect(left, top, width, height, theme.gold);
-    ui.fill.rect(left + 1., top + 1., width - 2., height - 2., [23, 32, 37, 255]);
+    ui.fill.rect(left + 1., top + 1., width - 2., height - 2., theme.shade);
     for (i, text) in lines.iter().enumerate() {
         let scale = ((width - 21.) / ui.skin.width(text, 0).max(1.)).min(line / 22.).min(1.);
         ui.skin.text_scaled(ui.text, text, 0,
             [left + 10., top + 5. + i as f32 * line, width - 20.],
-            if i == 0 { GOLD } else { [241, 237, 218, 255] }, scale, false);
+            if i == 0 { theme.gold } else { theme.ivory }, scale, false);
     }
 }
 

@@ -83,6 +83,12 @@ impl View {
         self.axes[1][3]=month;
     }
 
+    pub fn set_solar_time(&mut self, minutes:u64) {
+        // Keep time out of GroundKey. Light and cloud shadows are composited
+        // after the cached ground, relief, trees and architecture are drawn.
+        self.axes[2][3]=(minutes as f64 / 1440.) as f32;
+    }
+
     pub fn set_terrain_exact(&mut self,exact:bool) {
         self.projection_origin[3]=if exact {1.} else {0.};
     }
@@ -698,6 +704,7 @@ pub struct Renderer {
     survey_arrays: Mutex<Vec<SurveyArray>>,
     globe:wgpu::RenderPipeline,
     political_globe:wgpu::RenderPipeline,
+    atmosphere:wgpu::RenderPipeline,
     map_flag_bytes:usize,
     scenario_pixels:Vec<u8>,
     district_bytes:usize,
@@ -2819,6 +2826,7 @@ impl Renderer {
                 (near,roads,rivers,political_globe)
             },
         );
+        let atmosphere=pipeline(&map_groups,&globe_shader,"triangle","atmosphere",&[]);
         let [stencil_map, stencil_roads] = SurveyStencil::map_pipelines(&device,format,&map_groups,&globe_shader);
         let screen_stencil = |fragment, face| overlay_pipeline(&device,format,&[&screen_layout],&hud_shader,
             "screen_vertex",fragment,&mesh_layout,Some(face));
@@ -2877,7 +2885,7 @@ impl Renderer {
                 map_flag_bytes,scenario_pixels:layout_bytes.to_vec(),district_bytes:0,
                 frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,regional_upload:None,palette,flag_poses,svg_pages:None,suspended_flags:None,fallback,survey_arrays:Mutex::default(),
                 uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
-                political_globe:political_globe.unwrap_or_else(||globe.clone()),globe,near,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
+                political_globe:political_globe.unwrap_or_else(||globe.clone()),globe,atmosphere,near,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
                 solid,skin_solid,skin_art,text,glyph,flag,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
                 country_type,country_glyph,hud_alpha,
                 prologue:None,prologue_scene:None,prologue_paper,opening_cloud,
@@ -2907,6 +2915,7 @@ impl Renderer {
             scenery.as_deref().unwrap_or(include_str!("landscape.wgsl")));
         let map=render_pipeline(device,format,&groups,&shader,"map_triangle","map",&[]);
         let political_globe=render_pipeline(device,format,&groups,&shader,"triangle","political_globe",&[]);
+        let atmosphere=render_pipeline(device,format,&groups,&shader,"triangle","atmosphere",&[]);
         let roads=render_pipeline(device,format,&groups,&shader,"triangle","map_roads",&[]);
         let near=NearGround::new(device,format,&groups,&shader);
         let stencil_maps=SurveyStencil::map_pipelines(device,format,&groups,&shader);
@@ -2920,6 +2929,7 @@ impl Renderer {
         self.near=near;
         self.globe=map;
         self.political_globe=political_globe;
+        self.atmosphere=atmosphere;
         self.roads=roads;
         [self.survey_stencil.map,self.survey_stencil.roads]=stencil_maps;
         if let (Some(layer),Some(pipeline))=(&mut self.rivers,rivers) {layer.pipeline=pipeline;}
@@ -4366,6 +4376,16 @@ impl Renderer {
                     view:&image,resolve_target:None,ops:wgpu::Operations {load,store:wgpu::StoreOp::Store}
                 })],depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None
             });
+            // Leave labels, logistics symbols, and the rest of the UI unlit.
+            if show_map && map_frame && view.projection_origin[3]==0. && view.road_layer[0]==0
+                && (view.settings[1]==0. || camera.mpp>crate::camera::ENTER) {
+                crate::map_timing::pipeline(&mut pass,&self.atmosphere);
+                pass.set_bind_group(0,&self.globals,&[]);
+                pass.set_bind_group(1,&base.group,&[]);
+                pass.set_bind_group(2,&self.close_group,&[]);
+                pass.set_bind_group(3,&self.surface.group,&[]);
+                pass.draw(0..3,0..1);
+            }
             // Logistics uses the same screen coordinates as picking. Do not
             // warp these marks through terrain relief or stencil them out
             // under city models. Keep the network behind place labels and

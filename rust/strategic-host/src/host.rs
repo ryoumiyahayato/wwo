@@ -1246,6 +1246,9 @@ impl Host {
         view.set_water_phase(self.water_phase as f32);
         view.set_water_paused(!sim_running);
         view.set_month(season.month_phase());
+        // The map follows the same clock as the character and transport views.
+        // No session exists on the opening globe, so present that view at noon.
+        view.set_solar_time(self.state.session.as_ref().map_or(720, |s| s.total_minutes));
         view.map_style[1]=self.renderer.as_ref().unwrap().terrain_max_level() as f32;
         let land_detail=self.map_detail_active() && (self.mode==Mode::Geographic || self.camera.mpp<450.);
         if self.config.audit_output.is_none() {
@@ -1656,7 +1659,7 @@ impl Host {
                 {
                     crate::skin1900::panel(background,[x,y,width,28.]);
                 }
-                self.skin.text(&mut text_layers[0].0, status, 0, [x + 9., y + 4.], width - 18., formal_ui::IVORY);
+                self.skin.text(&mut text_layers[0].0, status, 0, [x + 9., y + 4.], width - 18., crate::skin1900::palette().ivory);
             }
         }
         let mut fade=None;

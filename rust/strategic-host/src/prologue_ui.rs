@@ -249,8 +249,6 @@ const SCENES: [Scene; 6] = [
 ];
 
 pub const SCENE_SIZE: [u32; 2] = [1672, 941];
-const INK: [u8; 4] = [54, 33, 22, 255];
-const FAINT_INK: [u8; 4] = [94, 67, 48, 255];
 
 struct Art {
     data: &'static [u8],
@@ -359,19 +357,19 @@ impl Display<'_> {
         let option_count = [3, 2, 4, EXPERIENCES.len(), 4][draft.stage];
         let card_h = header_height + prompt_height + option_count as f32 * stride + 57. * scale;
         let card_y = (height * vertical - card_h * 0.5).clamp(12., (height - card_h - 28.).max(12.));
-        paper.image([card_x, card_y, card_w, card_h], [0., 0., 1., 1.], [255, 255, 255, 148]);
         let theme = crate::skin1900::palette();
+        paper.image([card_x, card_y, card_w, card_h], [0., 0., 1., 1.], theme.paper);
         for y in [card_y + 5., card_y + card_h - 6.] {
             crate::skin1900::rule(surface, card_x + 7., y, card_w - 14.);
         }
         let left = card_x + 21.;
         let (zh, en) = STAGES[draft.stage];
-        skin.paragraph(text, say(zh, en), 1, [left, card_y + 16. * scale, text_width, 36. * scale], INK, 1.08 * scale);
+        skin.paragraph(text, say(zh, en), 1, [left, card_y + 16. * scale, text_width, 36. * scale], theme.ink, 1.08 * scale);
         skin.paragraph(text, &context, 0, [left, card_y + 51. * scale, text_width, 23. * context_lines as f32 * scale],
-            FAINT_INK, scale);
+            theme.faint_ink, scale);
         let paragraph_top = card_y + header_height;
         let menu_top = paragraph_top + prompt_height;
-        let ink = INK;
+        let ink = theme.ink;
         let mut choice = |index, title: &str, enabled: bool, selected| {
             paper_choice(skin, surface, text, hits, [left, menu_top + stride * index as f32, inner, stride - 5.],
                 title, enabled.then_some(Command::PrologueChoice(index)), selected, scale);
