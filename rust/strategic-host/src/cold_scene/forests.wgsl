@@ -146,7 +146,11 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     // at least its 5 km screen footprint down to minimum mpp.
     let stand=min(mpp/62.5,1.)*(1.-.35*smoothstep(86.,260.,mpp));
     let scale=mix(natural/unit,breadth/3.7,stand)*variation;
-    let crown_height=select(411.+156.*woodland,858.,palm);
+    // The same stand field drives the underpainting. The fringe has
+    // shorter, more open crowns than the sheltered centre. Keep the
+    // footprint used for road, water and historic-site clearances.
+    let depth=smoothstep(.29,.82,.57*pattern.y+.43*closure);
+    let crown_height=select((411.+156.*woodland)*mix(.67,1.12,depth),858.,palm);
     let rise=mix(natural,crown_height,stand)*variation/unit*mix(.65,1.,packing)
         *mix(.83,1.14,landscape_random(seed+843u));
     let radius=scale*2.;
@@ -185,9 +189,9 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let y=vec3f(0.,2.*tilt,-pitch*.25)*(rise/(screen.y*mpp));
     let pos=vec3f(2.*px.x/screen.x-1.,1.-2.*px.y/screen.y,.5+(.5-px.y/screen.y)*tilt/(4.*pitch));
     let distance_fade=(1.-.69*smoothstep(43.,140.,mpp)-.095*cap)*(1.-.31*snow)
-        *mix(.60,1.,packing);
+        *mix(.55,1.,packing)*mix(.72,1.,depth);
     let alpha=page.fade*lod*distance_fade*smoothstep(0.,max(1.,.22*radius),margin-radius)*(1.-smoothstep(.86,1.,rank/cutoff)*smoothstep(25.5,38.,mpp));
-    let tint=mix(.91,1.08,landscape_random(seed+301u))+.10*(pattern.y-.5);
+    let tint=mix(.90,1.06,landscape_random(seed+301u))+.13*(depth-.5);
     let origin=pos-y*.055;
     grove_out.rows[kind*16384u+index]=array<f32,15>(x.x,x.y,x.z,foliage,y.y,y.z,alpha,
         z.x,z.y,z.z,snow,origin.x,origin.y,origin.z,-tint);

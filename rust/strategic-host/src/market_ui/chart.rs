@@ -39,9 +39,17 @@ impl Display<'_> {
         let top=y+113.;
         let bottom=(y+h-81.).max(top+18.);
         let span=(v.minute-from).max(1) as f64;
+        // Quotes are integer minor units. Leave headroom and keep a one-unit
+        // move from filling the whole plot. Inventory keeps its own scale.
+        let (floor,ceiling)=if supply {(low,high)} else {
+            let mid=low+(high-low)*0.5;
+            let tick=(((high-low)*1.25).max(mid.abs()*0.04)/4.).ceil().max(2.);
+            let base=(mid-2.*tick).floor().max(0.).min(low);
+            (base,base+4.*tick)
+        };
         let point=|s:&Sample| {
             let u=if v.minute==from {0.5} else {(s.minute-from) as f64/span};
-            let q=if high==low {0.5} else {(s.value-low)/(high-low)};
+            let q=if ceiling==floor {0.5} else {(s.value-floor)/(ceiling-floor)};
             [left+(right-left)*u as f32,bottom-(bottom-top)*q as f32]
         };
         let ink=if supply {p.success} else {p.gold};
@@ -52,16 +60,26 @@ impl Display<'_> {
         }).min_by(|a,b|(point(a)[0]-cursor_x).abs().total_cmp(&(point(b)[0]-cursor_x).abs()));
         let current=picked.unwrap_or(last);
         m.rect(x,top-9.,w,bottom-top+42.,p.shade);
+        let latest_x=point(last)[0];
+        if last.minute<v.minute {
+            // A report may still be in transit. Do not infer publication status.
+            m.rect(latest_x,top,right-latest_x,bottom-top+8.,p.raised);
+            m.rect(latest_x,top,1.,bottom-top+8.,p.edge);
+        }
         let label=format!("{}   {} {unit}",stamp(current.minute),value(current.value));
         self.ledger_text(t,&label,[x,y+74.,w*0.68],ink,false);
         let info=if !supply && current.minute==last.minute {
             format!("{} {}",skin.choose("较前次报价","vs prior"),change(v.change_bp))
         } else {skin.choose("按发布时点","At publication").to_owned()};
         self.ledger_text(t,&info,[x+w*0.69,y+74.,w*0.31],p.muted,true);
-        if high==low {
+        if ceiling==floor {
             self.ledger_text(t,&value(low),[x+3.,(top+bottom)*0.5-10.,80.],p.ivory,true);
         } else {
-            for (y,n) in [(top,high),(bottom,low)] {
+            let divisions=if supply || bottom-top<48. {1} else if bottom-top<100. {2} else {4};
+            for i in 0..=divisions {
+                let fraction=f64::from(i)/f64::from(divisions);
+                let n=floor+(ceiling-floor)*fraction;
+                let y=bottom-(bottom-top)*fraction as f32;
                 self.ledger_text(t,&value(n),[x+3.,y-9.,80.],p.ivory,true);
                 m.rect(left,y,right-left,1.,p.line);
             }
@@ -84,13 +102,17 @@ impl Display<'_> {
         if from==v.minute {
             skin.tab_label(t,&stamp(from),[left,bottom+10.,right-left,22.],p.muted);
         } else {
-            self.ledger_text(t,stamp(from).get(..10).unwrap_or("—"),[left,bottom+11.,w*0.36],p.muted,false);
-            self.ledger_text(t,stamp(v.minute).get(..10).unwrap_or("—"),[right-w*0.36,bottom+11.,w*0.36],p.muted,true);
+            let axis_width=(right-left)*0.48;
+            self.ledger_text(t,&stamp(from),[left,bottom+11.,axis_width],p.muted,false);
+            self.ledger_text(t,&stamp(v.minute),[right-axis_width,bottom+11.,axis_width],p.muted,true);
         }
         let count=rows.len();
-        let explanation=if count==1 {skin.choose("仅有一个发布点，暂无连续变化","Only one observation · no trend yet").to_owned()}
+        let mut explanation=if count==1 {skin.choose("仅有一个发布点，暂无连续变化","Only one observation · no trend yet").to_owned()}
             else if skin.english() {format!("{count} publications · gaps between nonconsecutive dates")}
             else {format!("{count} 个发布点 · 非连续日留空 · 悬停查看数值")};
+        if last.minute<v.minute {
+            explanation.push_str(skin.choose(" · 末点后未收到新报"," · No later report received"));
+        }
         self.ledger_text(t,&explanation,[x,bottom+36.,w],p.ivory,false);
         let note=if supply {
             skin.choose("库存向下取至 0.001 单位 · 仅列已送达且留存的记录","Stock rounded down to 0.001 · retained reports received only")

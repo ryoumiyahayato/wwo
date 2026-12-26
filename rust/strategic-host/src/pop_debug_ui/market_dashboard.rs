@@ -371,9 +371,24 @@ impl Panel {
                     } else {
                         ui.fill.rect(left+1.,y+h-33.,(step-2.).max(1.),3.,MUTED);
                     }
-                    if i%8==0 && x+w-left>=42. {
-                        ui.fill.rect(left+step*0.5,y+h-28.,1.,4.,palette().muted);
-                        ui.market_note(&g.name[en as usize],[left,y+h-23.,(step*8.).min(x+w-left)-4.,20.],palette().muted);
+                }
+                // Reserve the peak caption before placing the sparse axis labels.
+                // Keep every tick at the same centre as its clickable column.
+                let mut captions=Vec::<(f32,f32)>::new();
+                for peak in [true,false] {
+                    for (i,g) in goods.iter().enumerate() {
+                        if (high>0. && g.amount==Some(high))!=peak || (!peak && i%8!=0) {continue;}
+                        let cx=px+(i as f32+0.5)*step;
+                        let name=&g.name[en as usize];
+                        let width=(skin.width(name,0)+5.).min(154.).min(pw);
+                        let left=(cx-width*0.5).clamp(px,px+(pw-width).max(0.));
+                        let right=left+width;
+                        let ink=if peak {palette().gold} else {palette().muted};
+                        if captions.iter().any(|&(l,r)|left<r+9. && right+9.>l) {continue;}
+                        captions.push((left,right));
+                        let line=if peak {3.} else {1.};
+                        ui.fill.rect(cx-line*0.5,y+h-28.,line,5.,ink);
+                        ui.market_note(name,[left,y+h-23.,width,20.],ink);
                     }
                 }
                 if let (Some(p),Some(g))=(cursor,hot.and_then(|i|goods.get(i))) {
@@ -441,7 +456,7 @@ impl Panel {
                 }
             }
             MarketSection::Local | MarketSection::Domestic=>{
-                let Some(world)=world else {ui.label(("正在更新行情","Updating quotes"),heading,MUTED);return;};
+                let Some(world)=world else {ui.label(("正在更新行情","Updating quotes"),heading,palette().muted);return;};
                 let Some(good)=self.market.products.get(self.market.product) else {return;};
                 let local=self.market.section==MarketSection::Local;
                 let (count,markets)=self.market_rows(world,local);
@@ -450,10 +465,10 @@ impl Panel {
                 ui.button(("<","<"),prev,false);
                 ui.button((">",">"),next,false);
                 ui.center(&format!("{}  ·  {} / {}  ·  {unit}",market_name(good,label,en),
-                    self.market.product+1,self.market.products.len()),[x+36.,y+60.,w-72.,20.],GOLD);
+                    self.market.product+1,self.market.products.len()),[x+36.,y+60.,w-72.,20.],palette().gold);
                 let visible=range(count);
                 ui.market_note(&format!("{}  {}–{} / {count}",ui.word(("库存 · 点击查看行情","Stock · Click for quotes")),
-                    visible.start+1,visible.end),[x,y+85.,w,20.],MUTED);
+                    visible.start+1,visible.end),[x,y+85.,w,20.],palette().muted);
                 let rows:Vec<_>=markets.skip(visible.start).take(visible.len()).map(|(id,polity,goods)| {
                     let original=world.sources().polities().get(polity).map_or(polity,|p|p.name_zh.as_str());
                     let country=wwo_map_lab::display_names::entity_or("political_units",polity,original,en);
@@ -471,10 +486,10 @@ impl Panel {
                 bars(ui,list,&rows,cursor,self.market.section);
             }
             MarketSection::Ranking=>{
-                ui.market_note(ui.word(("涨跌幅对比目录基价 · 缺口按有资金需求计算","Change vs catalogue · Gaps relative to funded demand")),heading,MUTED);
+                ui.market_note(ui.word(("涨跌幅对比目录基价 · 缺口按有资金需求计算","Change vs catalogue · Gaps relative to funded demand")),heading,palette().muted);
                 let goods=self.market.area.as_ref().map_or(&data.goods, |a| &a.goods);
                 let visible=range(goods.len());
-                ui.market_note(ui.word(("商品  ·  点击查看行情","Goods · Click for quotes")),[x,y+85.,w,20.],GOLD);
+                ui.market_note(ui.word(("商品  ·  点击查看行情","Goods · Click for quotes")),[x,y+85.,w,20.],palette().gold);
                 let rows:Vec<_>=goods[visible].iter().map(|item| {
                     let gap=item.group.1=="Gap";
                     let metric=item.metric;

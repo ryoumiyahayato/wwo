@@ -140,10 +140,11 @@ fn landmark_anchor(place:&crate::world::Place,ui:&Ui<'_>)->Option<[f32;4]> {
 fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mut HashSet<usize>,
     art:&mut Mesh,text:&mut Mesh,map:&mut Mesh,plates:&mut Mesh,hits:&mut Vec<Hit>)
 {
-    use crate::formal_ui::{Command, IVORY};
+    use crate::formal_ui::Command;
     use city_nameplates::{Plate, Tier, WorldCity};
     let [w,h]=ui.size.map(|n|n as f32);
     let skin=ui.formal.skin;
+    let theme=crate::skin1900::palette();
     let regional=ui.camera.level!=crate::camera::Level::World;
     let overview=ui.mode==Mode::Political && !ui.formal.population_debug;
     let overview_mpp=crate::camera::Camera::overview(ui.size);
@@ -249,7 +250,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         if ui.mode==Mode::Economic && tier.is_some() {
             // A visible freight marker replaces the city's symbol as its caption anchor.
             if let Some(anchor)=city_nameplates::station_anchor([x+px/2.,y+px/2.],ui.logistics_station_bounds) {
-                placed.push((i,place,anchor,chosen,tier,opacity));
+                if opacity>0. {placed.push((i,place,anchor,chosen,tier,opacity.max(0.95)));}
                 continue;
             }
         }
@@ -262,7 +263,15 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
             placed.push((i,place,star,chosen,tier,opacity));
             continue;
         }
-        if (!chosen || ui.search.is_some()) && occupied.iter().any(|&old|intersects([x-2.,y-2.,px+4.,px+4.],old)) {continue;}
+        if (!chosen || ui.search.is_some()) && occupied.iter().any(|&old|intersects([x-2.,y-2.,px+4.,px+4.],old)) {
+            // At city scale a monument caption may occupy the capital's centre.
+            // Keep that model and its pick intact. Try a separate nameplate.
+            if regional && tier==Some(Tier::Capital) && ui.mode==Mode::Geographic
+                && ui.camera.mpp<=125. && ui.search.is_none() {
+                placed.push((i,place,[x+px/2.,y+px/2.,0.,0.],chosen,tier,opacity));
+            }
+            continue;
+        }
         if px==0. {
             placed.push((i,place,[x,y,0.,0.],chosen,tier,opacity));
             continue;
@@ -317,6 +326,11 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         let object=Object::Place(i);
         let name=object_name(world,skin,object);
         if let Some(tier)=tier {
+            // Once a name is admitted to the transport overlay, keep its
+            // lettering readable against the lines until its normal cutoff.
+            let opacity=if ui.mode==Mode::Economic && !ui.logistics_station_bounds.is_empty() {
+                opacity.max(0.89)
+            } else {opacity};
             let anchor=city_nameplates::caption_anchor(anchor,ui.terminal_bounds,ui.camera.mpp);
             let plate=Plate {tier,opacity,anchor,chosen};
             if let Some(area)=plate.draw(skin,name,[w,h],occupied,plates,text) {
@@ -333,9 +347,9 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         if x+width>w || occupied.iter().any(|&old|intersects(area,old)) {continue;}
         occupied.push(area);
         for [dx,dy] in [[-1.,0.],[1.,0.],[0.,-1.],[0.,1.]] {
-            skin.text(text,name,0,[x+dx,y+dy],width+1.,city_nameplates::fade([41,48,43,230],if overview {opacity} else {1.}));
+            skin.text(text,name,0,[x+dx,y+dy],width+1.,city_nameplates::fade(crate::skin1900::alpha(theme.shade,230),if overview {opacity} else {1.}));
         }
-        skin.text(text,name,0,[x,y],width+1.,city_nameplates::fade(IVORY,if overview {opacity} else {1.}));
+        skin.text(text,name,0,[x,y],width+1.,city_nameplates::fade(theme.ivory,if overview {opacity} else {1.}));
         if place.selectable {
             hits.push(Hit { area, action: Action::Select(Object::Place(i)) });
         }
@@ -569,6 +583,9 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
                         layout.clear_capital(point.map(|v|v as f32),map_markers::PLACE_SIZE*0.5+5.);
                     }
                 }
+            }
+            if let Some(territory)=label.territory {
+                layout.fit_ends(territory,ui.camera,ui.size,&occupied);
             }
             let area = layout.area;
             if area[0]<4. || area[0]+area[2]>w-3. || area[1]<0. || area[1]+area[3]>h

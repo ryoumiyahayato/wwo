@@ -62,16 +62,19 @@ fn vs(@builtin(vertex_index) vertex:u32,
     var normal = normalize(n);
     var warmth=0.;
     if grove && vertex>=80u {
-        // Tint is persistent per stand. Rotate each tree slightly around
-        // the stand centre, preserving its radial clearance and ground contact.
+        // The height, footprint and turn are shared by a tree's entire
+        // mesh. Only compress within the surveyed clearance. Garden trees
+        // retain the authored proportions and original rotation range.
         let tree=f32(forest_tree(vertex,x.w));
         let v=fract(vec3f(7.13,11.71,17.43)*(-origin.w)+tree*vec3f(.618,.414,.732))-.5;
-        let a=.36*v.x;
+        let wild=raw_x.w> -16.;
+        let a=select(.36,.84,wild)*v.x;
         let turn=mat2x2f(cos(a),sin(a),-sin(a),cos(a));
-        plan=turn*plan;
-        let size=1.+.34*v.y;
+        let footprint=select(vec2f(1.),vec2f(.83,.88)+vec2f(.33,.23)*v.zx,wild);
+        plan=turn*(plan*footprint);
+        let size=1.+select(.34,.64,wild)*v.y;
         rise=.055+(rise-.055)*size;
-        let facing=turn*normal.xz;
+        let facing=turn*(normal.xz/footprint);
         normal=normalize(vec3f(facing.x,normal.y/size,facing.y));
         warmth=clamp((-origin.w-1.)*4.+v.z,-1.,1.);
     }
@@ -112,7 +115,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
             leaves*=variation;
             opacity*=1.-.63*w.w*canopy*(1.-snow);
         } else if x.w== -1. {
-            leaves=mix(color.rgb,vec3f(.020,.063,.039),.74);
+            leaves=mix(color.rgb,vec3f(.034,.068,.025),.78);
         } else if x.w== -2. {
             leaves=vec3f(.038,.161,.043)*(.68+1.43*color.g);
         } else if x.w== -4. {
@@ -121,14 +124,16 @@ fn vs(@builtin(vertex_index) vertex:u32,
             // Olive date-palm fronds on the mixed tropical cluster.
             leaves=vec3f(.087,.225,.044)*(.62+1.9*color.g);
         }
-        leaves*=vec3f(1.)+warmth*vec3f(.14,.012,-.11);
+        let hue=select(vec3f(.24,.095,-.15),vec3f(.14,.012,-.11),garden);
+        leaves*=vec3f(1.)+warmth*hue;
         let crown=smoothstep(.42,2.94,height);
         let tip=crown*smoothstep(-.21,.68,sun);
         let pine=x.w== -1.;
-        leaves*=mix(.74,1.06,crown);
-        leaves+=select(vec3f(.053,.068,.019),vec3f(.062,.089,.038),pine)*tip;
+        leaves*=mix(select(.60,.74,garden),1.06,crown);
+        leaves+=select(vec3f(.053,.068,.019),vec3f(.074,.086,.025),pine)*tip;
         let frosted=mix(leaves,vec3f(.49,.556,.584),snow*.89);
-        let sky=mix(vec3f(.008,.014,.009),vec3f(.083,.113,.137),select(z.w,0.,garden));
+        let bounce=select(vec3f(.013,.014,.004),vec3f(.008,.014,.009),garden);
+        let sky=mix(bounce,vec3f(.065,.084,.096),select(z.w,0.,garden));
         shaded=mix(lit,(frosted+sky)*(light*.81+vec3f(.13,.15,.18)),canopy);
     }
     if raw_x.w<= -16. && raw_z.w>0. {

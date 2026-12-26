@@ -518,10 +518,10 @@ impl Display<'_> {
         };
         let msg=&desk.message;
         let diplomatic=desk.drawer==Drawer::Diplomacy && msg.contains('\n');
-        let message_scale=if diplomatic {0.96} else {0.84};
+        let message_scale=if diplomatic {1.} else {0.84};
         let message_height=if diplomatic {
-            let lines=self.skin.wrapped_lines(msg,0,width,message_scale).len().max(2);
-            ((lines as f32*(super::HUD_FONT_EMS[0]+5.)+3.)*message_scale).ceil().min((h-149.).max(40.))
+            let lines=self.skin.wrapped_lines(msg,0,width-20.,message_scale).len().max(2);
+            (lines as f32*(super::HUD_FONT_EMS[0]+5.)+15.).ceil().min((h-149.).max(40.))
         } else {40.};
         let bottom=y+h-if msg.is_empty(){51.}else{54.+message_height};
         let mut entries=Vec::new();
@@ -620,7 +620,13 @@ impl Display<'_> {
             yy+=height;
             end+=1;
         }
-        if !msg.is_empty() {
+        if diplomatic {
+            // Keep the recorded outcome beside the controls even on a tall drawer.
+            let top=(yy+6.).min(bottom+2.);
+            m.rect(left,top,width,message_height,p.shade);
+            m.rect(left,top,3.,message_height,p.gold);
+            self.skin.paragraph(t,msg,0,[left+12.,top+6.,width-20.,message_height-6.],p.ivory,message_scale);
+        } else if !msg.is_empty() {
             self.skin.paragraph(t,msg,0,[left,bottom+2.,width,message_height],p.gold,message_scale);
         }
         let footer=y+h-44.;

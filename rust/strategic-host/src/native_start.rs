@@ -1899,9 +1899,18 @@ impl MarketPage {
             let from = label(&shipment.origin);
             let to = label(&shipment.destination);
             let endpoints = match shipment.carriage.as_ref().and_then(|c| c.centers.as_ref()) {
-                Some([a,b]) if shipment.origin == shipment.destination =>
-                    format!("{from} · {} → {}",world.place_name(a),world.place_name(b)),
-                Some([a,b]) => format!("{from} {} → {to} {}",world.place_name(a),world.place_name(b)),
+                Some([a,b]) => {
+                    let (start,end)=(world.place_name(a),world.place_name(b));
+                    if shipment.origin == shipment.destination {
+                        if start==from || end==from {format!("{start} → {end}")}
+                        else {format!("{from} · {start} → {end}")}
+                    } else {
+                        let endpoint=|country:&str,place:&str| if country==place {
+                            country.to_owned()
+                        } else {format!("{country} {place}")};
+                        format!("{} → {}",endpoint(&from,start),endpoint(&to,end))
+                    }
+                }
                 None => format!("{from} → {to}"),
             };
             json!({"name":format!("{endpoints} · {}",

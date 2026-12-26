@@ -796,7 +796,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
             guard=true;
             state_edge=true;
             border_id=id;
-            outline=width*.78*smoothstep(1025.,1250.,mpp);
+            outline=width*.84*smoothstep(1025.,1250.,mpp);
         }
     }
     if thematic {
@@ -804,8 +804,18 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
     }
     if border_id!=0u {
         let internal=select(.22,.34,home_admin_lines(display,home));
-        let boundary=select(select(vec3f(.30,.27,.21),vec3f(.16,.145,.13),state_edge),vec3f(.93,.83,.63),guard);
-        color=mix(color,boundary,outline*select(internal,.92,state_edge));
+        if state_edge {
+            // Use only the existing control edge and its second texel.
+            // Where a dark flag swallows the fine rule, reverse the two
+            // inks. At closer scales the vector stroke takes over as before.
+            let dark=1.-smoothstep(.12,.34,dot(color,vec3f(.24,.66,.10)));
+            let reverse=select(dark,1.-dark,guard);
+            let ink_line=mix(vec3f(.063,.071,.070),vec3f(.962,.869,.691),reverse);
+            let coverage=select(1.-(1.-outline)*(1.-outline),outline*.83,guard);
+            color=mix(color,ink_line,.96*coverage);
+        } else {
+            color=mix(color,vec3f(.30,.27,.21),outline*internal);
+        }
     }
     return color;
 }
@@ -1753,9 +1763,10 @@ fn coastal_profile(world:vec3f, pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f
 }
 
 fn coastal_pigment(color:vec3f, profile:vec2f, surface:f32, realistic:f32) -> vec3f {
-    let aqua=mix(vec3f(.14,.364,.398),vec3f(.175,.524,.558),realistic);
-    let tinted=mix(color,aqua,mix(.39,.59,realistic)*surface*profile.x);
-    return mix(tinted,vec3f(.90,.965,.955),profile.y*surface*mix(.53,.68,realistic));
+    let aqua=mix(vec3f(.157,.326,.341),vec3f(.175,.524,.558),realistic);
+    let tinted=mix(color,aqua,mix(.47,.59,realistic)*surface*profile.x);
+    let foam=profile.y*surface*mix(.21+.24*profile.x,.68,realistic);
+    return mix(tinted,vec3f(.90,.965,.955),foam);
 }
 
 // Older terrain packages still use chart_ocean. Only use QWG on a
@@ -1810,8 +1821,11 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
             +crest*vec3f(.073,.109,.105);
         let current=ground_field(world.yzx*(EARTH/max(3570.,mpp*76.)));
         let rip=ground_field(world.zxy*(EARTH/max(870.,mpp*19.))+current*.69);
-        let gust=.105+.87*smoothstep(.04,.54,rip+.65*current);
-        let glaze=vec3f(.020,.045,.053)*current+vec3f(.011,.022,.023)*rip;
+        // Broad changes in paint load pick out groups of strokes. Let
+        // isolated crests break through the quieter water between them.
+        let run=smoothstep(-.13,.49,current+.36*rip);
+        let gust=.046+(.28+.78*run)*smoothstep(.08,.58,rip+.54*current)+.14*crest;
+        let glaze=vec3f(.022,.055,.064)*current+vec3f(.010,.018,.020)*rip;
         base+=(marine*mix(gust,.64,distant)+glaze*(1.-distant))*(1.-ice)*wet*oil_overlay_gain(mpp);
     }
     if ice > .01 {
@@ -1937,9 +1951,10 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
                 * coast_detail * smoothstep(.08,.83,coverage);
             let keyline = smoothstep(.19,.68,wm.land_near)
                 * (1. - smoothstep(.76,1.,shore.wet)) * coast_detail;
-            water_col = mix(water_col,vec3f(.125,.335,.364),wash * (.22 + granule * .12));
-            water_col = mix(water_col,vec3f(.041,.110,.133),
-                keyline * theme.coast_ink * (.78 + granule * .18));
+            let sheltered=1.-smoothstep(.16,.79,wm.fetch);
+            water_col = mix(water_col,vec3f(.147,.317,.329),wash * (.29 + granule * .11));
+            water_col = mix(water_col,vec3f(.048,.136,.153),
+                keyline * theme.coast_ink * (.55 + granule * .21 - sheltered * .23));
         }
     }
 

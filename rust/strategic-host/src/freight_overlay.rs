@@ -665,8 +665,11 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
         warning_strokes(&mut mesh, &mut warning, &path.path, camera, size);
         if !warning.strokes.is_empty() { frame.warnings.push(warning); }
     }
-    frame.markers.reserve(candidates.len().min(lod.marker_limit()));
-    for candidate in candidates {
+    let visible=candidates.len().min(lod.marker_limit());
+    frame.markers.reserve(visible);
+    // Only compare markers already in the distant view's draw budget.
+    // Keep the projected positions, load ranking and original pick radius.
+    for (index,candidate) in candidates.iter().enumerate() {
         if frame.markers.len() == lod.marker_limit() || mesh.vertices.len() + 40 > MAX_VERTICES {
             frame.stats.budget_omitted_cargo += candidate.aggregate_count;
             continue;
@@ -681,7 +684,14 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
             size: volume_size(candidate.load_units, lod),
         };
         if scene.is_none() || camera.mpp > crate::cold_scene::consignments::HANDOFF || marker.model_heading.is_none() {
-            draw_marker(&mut mesh, &marker);
+            let compact=matches!(lod,Lod::Far) && !marker.warning
+                && matches!(marker.kind,VehicleKind::Train|VehicleKind::Convoy)
+                && candidates[..visible].iter().enumerate().any(|(other,near)| {
+                    let dx=marker.position[0]-near.position[0];
+                    let dy=marker.position[1]-near.position[1];
+                    other!=index && dx*dx+dy*dy < 31.*31.
+                });
+            draw_marker(&mut mesh, &marker, compact);
         }
         frame.stats.represented_cargo += marker.aggregate_count;
         frame.stats.aggregated_cargo += marker.aggregate_count - 1;
@@ -699,12 +709,18 @@ fn volume_size(load: u64, lod: Lod) -> f32 {
     (match lod { Lod::Far => 4.5, Lod::Middle => 5.5, Lod::Near => 6.5 }) + grade
 }
 
-fn draw_marker(mesh: &mut Mesh, marker: &Marker) {
+fn draw_marker(mesh: &mut Mesh, marker: &Marker, compact: bool) {
     let [x,y] = marker.position;
     let [u,v] = marker.tangent;
     let r = marker.size;
     let point = |a: f32,b: f32| [x + (a*u-b*v)*r, y+(a*v+b*u)*r];
     let color = match marker.kind { VehicleKind::Train => TRAIN_RGBA, VehicleKind::Convoy => ROAD_RGBA, _ => SHIP_RGBA };
+    if compact {
+        mesh.shape(&[point(1.4,0.),point(-0.92,0.79),point(-0.92,-0.79)], EDGE);
+        mesh.shape(&[point(0.98,0.),point(-0.65,0.48),point(-0.65,-0.48)],color);
+        if marker.aggregate_count > 1 { mesh.line(point(-1.18,-0.52),point(-1.18,0.52),1.5,color); }
+        return;
+    }
     if matches!(marker.kind, VehicleKind::Ship | VehicleKind::RiverBoat) {
         mesh.shape(&[point(1.6,0.),point(0.55,0.72),point(-1.3,0.65),point(-1.3,-0.65),point(0.55,-0.72)], EDGE);
         mesh.shape(&[point(1.35,0.),point(0.45,0.48),point(-1.05,0.43),point(-1.05,-0.43),point(0.45,-0.48)], color);

@@ -18,6 +18,49 @@ pub(crate) struct LabelTerritory {
     pub area_km2: f64,
     pub clearance: f64,
     pub parallel: [V3; 2],
+    pub(crate) room: Option<LabelRoom>,
+}
+
+// A bounded inset of the anchor's own connected component. Concave shores and
+// interior rings constrain the first and last letters, not just the major axis.
+const SECTORS: usize = 96;
+pub(crate) struct LabelRoom {
+    plane: Plane,
+    origin: Point,
+    reach: [f32; SECTORS],
+}
+
+impl LabelRoom {
+    fn sector(x: f64, y: f64) -> usize {
+        let turn = y.atan2(x) / std::f64::consts::TAU;
+        ((turn.rem_euclid(1.) * SECTORS as f64) as usize) % SECTORS
+    }
+
+    fn new(plane: Plane, origin: Point, boundary: &[Edge]) -> Self {
+        let mut reach = [f32::INFINITY; SECTORS];
+        for &[[ax, ay],[bx, by]] in boundary {
+            let [x,y] = [ax-origin[0],ay-origin[1]];
+            let [dx,dy] = [bx-ax,by-ay];
+            let length = dx*dx+dy*dy;
+            if length == 0. {continue;}
+            let nearest = (-(x*dx+y*dy)/length).clamp(0.,1.);
+            let limit = (x+nearest*dx).hypot(y+nearest*dy) as f32;
+            let (mut a,mut b) = (Self::sector(x,y),Self::sector(x+dx,y+dy));
+            if (b+SECTORS-a)%SECTORS > SECTORS/2 {std::mem::swap(&mut a,&mut b);}
+            for i in 0..=(b+SECTORS-a)%SECTORS {
+                let r = &mut reach[(a+i)%SECTORS];
+                *r = (*r).min(limit);
+            }
+        }
+        Self { plane, origin, reach }
+    }
+
+    pub(crate) fn contains(&self, point: V3) -> bool {
+        let [u,v] = self.plane.project_vector(point);
+        let [x,y] = [u-self.origin[0],v-self.origin[1]];
+        let radius = self.reach[Self::sector(x,y)];
+        radius.is_finite() && x.hypot(y) <= f64::from(radius)*0.98
+    }
 }
 
 #[derive(Deserialize)]
@@ -118,7 +161,10 @@ impl Plane {
     }
 
     fn project(&self, point: Point) -> Point {
-        let v = frame(point)[2];
+        self.project_vector(frame(point)[2])
+    }
+
+    fn project_vector(&self, v: V3) -> Point {
         let factor = RADIUS * (2. / (1. + dot(v, self.0[2])).max(1e-12)).sqrt();
         [dot(v, self.0[0]) * factor, dot(v, self.0[1]) * factor]
     }
@@ -228,6 +274,7 @@ impl Component {
         let parallel = [-arc, arc].map(|offset| frame([lon + offset, lat])[2]);
         Some(LabelTerritory {
             anchor: origin, probes, spans, area_km2: self.moments.area, clearance, parallel,
+            room: Some(LabelRoom::new(self.plane,interior,&self.boundary)),
         })
     }
 

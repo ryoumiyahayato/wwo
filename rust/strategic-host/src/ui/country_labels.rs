@@ -51,6 +51,64 @@ impl Layout {
         }
     }
 
+    // Do this after clearing the capital. Moving the baseline can put either
+    // end on a narrower part of the country. Keep the small-flag callouts.
+    pub(super) fn fit_ends(&mut self, territory: &LabelTerritory, camera: &crate::camera::Camera,
+                           size: [u32; 2], occupied: &[[f32;4]]) {
+        let Some(room) = &territory.room else {return;};
+        let [x,y,w,h] = self.area;
+        if self.compact > 0.5 || w < 52. || self.quads.len() < 2 {return;}
+        let mid = [x+w*0.5,y+h*0.5];
+        let last = self.quads.len()-1;
+        let height = self.quads.iter().map(|q|q.points[2][1]-q.points[0][1]).fold(0_f32,f32::max);
+        // Tighten only spare tracking. Never squash glyphs or reverse their order.
+        let gap = self.quads.windows(2).map(|pair|pair[1].points[0][0]-pair[0].points[1][0])
+            .fold(f32::INFINITY,f32::min);
+        let tighten = (gap-3.).max(0.).min(w*0.16/last as f32);
+        let transform = |[u,v]:Point, i:usize, scale:f32, step:f32, dx:f32| {
+            [mid[0]+dx+(u-mid[0]+(last as f32*0.5-i as f32)*step)*scale,
+             mid[1]+(v-mid[1])*scale]
+        };
+        let fits = |scale:f32, step:f32, dx:f32| {
+            [0,last].into_iter().all(|i| {
+                let p = self.quads[i].points;
+                let side = if i==0 {0} else {1};
+                let outer = [p[side][0],(p[0][1]+p[2][1])*0.5];
+                p.into_iter().chain([outer]).all(|point| {
+                    let [u,v] = transform(point,i,scale,step,dx);
+                    camera.vector([u as f64,v as f64],size).is_some_and(|v|room.contains(v))
+                })
+            })
+        };
+        if fits(1.,0.,0.) {return;}
+        let minimum = (14./height.max(1.)).clamp(0.35,1.);
+        let mut chosen = None;
+        'fit: for scale in [1_f32,0.92,0.84,0.76,0.68,0.6,0.52,0.44,0.35] {
+            let scale = scale.max(minimum);
+            let inset = (w-8.-(w-8.-tighten*last as f32)*scale)*0.5;
+            // Stay within the original box to preserve capital clearance.
+            for dx in [0.,inset*0.75,-inset*0.75] {
+                let area=[x+inset+dx,mid[1]-(h-6.)*scale*0.5-3.,w-2.*inset,(h-6.)*scale+6.];
+                if area[0]<4. || area[0]+area[2]>size[0] as f32-3.
+                    || occupied.iter().any(|&old|super::intersects(area,old)) {continue;}
+                if fits(scale,tighten,dx) {
+                    chosen=Some((scale,dx));
+                    break 'fit;
+                }
+            }
+            if scale<=minimum {break;}
+        }
+        // Long names and narrow islands can be wider than their territory
+        // even at the legibility floor. Keep the name visible in that case.
+        let (scale,dx)=chosen.unwrap_or((minimum.max(0.68),0.));
+        for (i,q) in self.quads.iter_mut().enumerate() {
+            q.points=q.points.map(|p|transform(p,i,scale,tighten,dx));
+        }
+        if let Some([lo,hi])=bounds(&self.quads) {
+            self.area=[lo[0]-4.,lo[1]-3.,hi[0]-lo[0]+8.,hi[1]-lo[1]+6.];
+        }
+    }
+
     pub fn draw(&self, map_type: &mut Mesh, hud_type: &mut Mesh, selected: bool) {
         // Draw every outline before the fill so adjacent glyphs cannot darken one another.
         let stroke = 1. - 0.39 * self.compact;
@@ -256,7 +314,7 @@ mod tests {
         });
         let mut territory = LabelTerritory {
             anchor, probes, spans: [5000., 1600.], clearance: 620., area_km2: 5_000_000.,
-            parallel: [anchor; 2],
+            parallel: [anchor; 2], room: None,
         };
         let a = projected_territory(&territory, &projection).unwrap();
         territory.probes[0].reverse();

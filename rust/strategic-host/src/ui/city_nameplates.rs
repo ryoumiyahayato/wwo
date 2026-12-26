@@ -432,7 +432,40 @@ impl Plate {
             (width * scale).ceil() + badge + 12.,
             (height * scale).ceil().max(16.) + 3.,
         ];
-        let area = locate(self.anchor, size, screen, occupied)?;
+        let area = locate(self.anchor, size, screen, occupied).or_else(|| {
+            if self.tier!=Tier::Capital {return None;}
+            let [x,y,w,h]=self.anchor;
+            let [cx,cy]=[x+w*0.5,y+h*0.5];
+            for gap in [8.,20.,36.,55.] {
+                let dx=size[0]*0.5+w*0.5+gap;
+                let dy=size[1]*0.5+h*0.5+gap;
+                for [u,v] in [[0.,dy],[0.,-dy],[dx,0.],[-dx,0.],[dx,dy],[-dx,dy],[dx,-dy],[-dx,-dy]] {
+                    let left=(cx+u-size[0]*0.5).round();
+                    let top=(cy+v-size[1]*0.5).round();
+                    let pad=[left-3.,top-3.,size[0]+6.,size[1]+6.];
+                    if left<4. || top<4. || left+size[0]>screen[0]-4. || top+size[1]>screen[1]-4.
+                        || occupied.iter().any(|&r|intersects(pad,r)) {continue;}
+                    // Stop the leader at the nearest occupied edge. Do not
+                    // paint on top of buildings or another label's lettering.
+                    let end=[cx.clamp(left,left+size[0]),cy.clamp(top,top+size[1])];
+                    let len=(end[0]-cx).hypot(end[1]-cy).max(1.);
+                    let mut start=end;
+                    for i in 1..len.floor() as usize {
+                        let t=i as f32/len;
+                        let point=[end[0]+(cx-end[0])*t,end[1]+(cy-end[1])*t];
+                        if occupied.iter().any(|&r|intersects([point[0]-1.,point[1]-1.,2.,2.],r)) {break;}
+                        start=point;
+                    }
+                    if start!=end {
+                        let p=crate::skin1900::palette();
+                        map.line(start,end,2.5,fade(p.shade,self.opacity));
+                        map.line(start,end,1.,fade(p.gold,self.opacity));
+                    }
+                    return Some([left,top,size[0],size[1]]);
+                }
+            }
+            None
+        })?;
         frame(map, area, self.tier, self.chosen, self.opacity);
         let dx = area[0] + 6. + badge;
         let dy = area[1] + (size[1] - height * scale) * 0.5;
