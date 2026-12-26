@@ -34,6 +34,20 @@ pub(crate) fn quote_color(range: &MarketPriceRange, price: i64) -> [u8;4] {
     MARKET_HEAT[band]
 }
 
+// Inclusive centime intervals. Short ranges can jump over one or more colors.
+pub(crate) fn price_bands(range: &MarketPriceRange) -> impl Iterator<Item=(i128, i128, [u8;4])> + '_ {
+    (0..MARKET_HEAT.len()).filter_map(move |i| {
+        if range.lowest == range.highest && i != 2 { return None; }
+        let lower = price_band_start(range, i);
+        let upper = if i + 1 == MARKET_HEAT.len() || range.lowest == range.highest {
+            i128::from(range.highest)
+        } else {
+            price_band_start(range, i + 1) - 1
+        };
+        (lower <= upper).then(|| (lower, upper, quote_color(range, lower as i64)))
+    })
+}
+
 fn administrative_market_color(table: &AdminStateTable, state: &AdminState) -> [u8; 4] {
     let index = match state.market_display() {
         MarketDisplay::Unselected => 0,
@@ -180,6 +194,14 @@ impl State {
         self.publish_administration(AdministrationUpdate::prepare(&self.admin_state, world));
     }
 
+    pub(crate) fn restore_opening_administration(&mut self, map: &World) {
+        // Returning to the lobby must also release the previous day's
+        // district quotations and government labels held by the palette.
+        self.admin_state = Arc::new(map.initial_admin_state.clone());
+        self.government_display.clear();
+        self.administration_revision = self.administration_revision.wrapping_add(1);
+    }
+
     #[cfg(windows)]
     pub fn current_administration(&self) -> Arc<AdminStateTable> {
         Arc::clone(&self.admin_state)
@@ -301,12 +323,7 @@ impl State {
             if let Some(range) = range {
                 let money = wwo_map_lab::display_currency::currency(self.session.as_ref().map_or("", |s| s.polity.as_str()));
                 let currency = if english { money.symbol } else { money.name };
-                for (i, color) in MARKET_HEAT.into_iter().enumerate() {
-                    if range.lowest == range.highest && i != 2 { continue; }
-                    let lower = price_band_start(range, i);
-                    let upper = if i + 1 == MARKET_HEAT.len() || range.lowest == range.highest { i128::from(range.highest) }
-                        else { price_band_start(range, i + 1) - 1 };
-                    if upper < lower { continue; }
+                for (lower, upper, color) in price_bands(range) {
                     let label = if lower == upper { money.number(lower) } else { format!("{}–{}", money.number(lower), money.number(upper)) };
                     entries.push((format!("{label} {currency}/{}", range.unit), color));
                 }
@@ -343,6 +360,8 @@ impl State {
 pub enum Request<'a> {
     Inspect { id:&'a str }, Locate { id:&'a str }, SetMapMode { mode:&'static str },
     FinancePage {page:usize}, OpenSlots {mode:&'static str}, CloseSlots, Clock {speed:u32,serial:u64}, HostAction {action:&'a str},
+    // Only the thematic map test constructs this legacy request.
+    #[cfg(test)]
     ClockTick { world: &'a str, serial: u64, expected_minute: u64, speed: u32, minutes: i64 },
     Interface {volume:f64,locale:&'static str},
     Market {verb:&'a str,id:&'a str,site:&'a str,quantity:u64,token:u64,viewport:[u32;2]},
@@ -350,7 +369,7 @@ pub enum Request<'a> {
     Relations {verb:&'a str,id:&'a str},
     Transport {verb:&'a str,id:&'a str},
     Consume { id: &'a str, quantity: i64 },
-    NewPlayer { polity: &'a str, place: &'a str, prologue: wwo_character_core::Prologue, health: Option<wwo_character_core::OpeningHealth>, quick: Option<&'a wwo_map_lab::formal_character::QuickOpeningConfig> },
+    NewPlayer { polity: &'a str, place: &'a str, prologue: wwo_character_core::Prologue, health: Option<wwo_character_core::OpeningHealth> },
     PersonalActivity { activity: wwo_map_lab::formal_bootstrap::PersonalActivity },
     Lobby {verb:&'static str,polity:&'a str,slot:u8},
 }

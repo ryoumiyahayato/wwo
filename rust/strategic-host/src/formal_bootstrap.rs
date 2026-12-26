@@ -552,6 +552,15 @@ impl InitialWorld {
 
     pub fn transport(&self) -> &TransportNetwork { self.transport.network() }
 
+    pub fn district_plant_counts(&self) -> BTreeMap<AdminId, u32> {
+        let mut districts = BTreeMap::new();
+        for (plant, _) in self.industrial_plants() {
+            let entry = districts.entry(plant.district_id).or_insert(0u32);
+            *entry = entry.saturating_add(1);
+        }
+        districts
+    }
+
     pub fn transport_stop_for_reservation(&self, reservation: u64) -> Option<&str> { self.transport.held(reservation) }
     pub fn occupied_transport_units(&self, segment: &str) -> u32 { self.transport.occupied_units(segment) }
 
@@ -1014,11 +1023,6 @@ impl InitialWorld {
                 return format!("实账 {} 撬动 {tail}", self.local_currency().amount(value));
             }
         }
-        if let Some(value) = message.strip_prefix("股权实账分红 +").and_then(|s| s.strip_suffix(" 生丁"))
-            .and_then(|s| s.parse::<i64>().ok())
-        {
-            return format!("股权实账分红 {}", self.local_currency().signed(value));
-        }
         message.to_owned()
     }
 
@@ -1173,7 +1177,7 @@ impl InitialWorld {
             .ok_or_else(|| invalid("尚未接触该组织头目"))?;
         if report.exact_revealed {
             Ok(format!(
-                "已看穿 {} 底牌：物质{} 权力{} 理念{} 把柄{}，门槛 {}%",
+                "已评估 {} 的偏好：物质{} 权力{} 理念{} 把柄{}，门槛 {}%",
                 leader.name,
                 report.preference.material,
                 report.preference.power,
@@ -1251,18 +1255,14 @@ impl InitialWorld {
                 day,
             );
         }
-        if plan.used_golden_surge {
-            self.character_engine.golden_cooldown_until_day = day.saturating_add(5);
-        }
         formal_character::growth::record_amplify_use(
             &mut self.character_engine.player_tags,
             &mut self.character_engine.counters,
             &mut self.character_engine.notices,
             day,
         );
-        let surge = if plan.used_golden_surge { "（金手指强推）" } else { "" };
         Ok(format!(
-            "已放大 {} 的动员推进{surge}（动员 +{:.1}%，摩擦 +{:.1}%，动荡 +{:.1}%，暴露 +{}）",
+            "已加强 {} 的动员（动员 +{:.1}%，摩擦 +{:.1}%，动荡 +{:.1}%，暴露 +{}）",
             leader_name,
             f32::from(plan.mobilization_delta_bp) / 100.,
             f32::from(plan.friction_delta_bp) / 100.,
@@ -1311,18 +1311,14 @@ impl InitialWorld {
         if let Some(district) = district {
             self.adjust_district_unrest(district, -i32::from(plan.unrest_reduce_bp));
         }
-        if plan.used_golden_surge {
-            self.character_engine.golden_cooldown_until_day = day.saturating_add(5);
-        }
         formal_character::growth::record_reduce_use(
             &mut self.character_engine.player_tags,
             &mut self.character_engine.counters,
             &mut self.character_engine.notices,
             day,
         );
-        let surge = if plan.used_golden_surge { "（金手指强压）" } else { "" };
         Ok(format!(
-            "已压制 {} 的内部震荡{surge}（摩擦 -{:.1}%，动荡 -{:.1}%，压险 {}）",
+            "已压制 {} 的内部震荡（摩擦 -{:.1}%，动荡 -{:.1}%，压险 {}）",
             leader_name,
             f32::from(plan.friction_reduction_bp) / 100.,
             f32::from(plan.unrest_reduce_bp) / 100.,
@@ -1383,152 +1379,6 @@ impl InitialWorld {
             f32::from(mob_gain) / 100.,
             f32::from(fric_cut) / 100.
         ))
-    }
-
-    pub fn apply_player_starter_referral(&mut self, org_id: &str) -> io::Result<String> {
-        if self.character_engine.starter_referral_uses == 0 {
-            return Err(invalid("当前没有可用的介绍信"));
-        }
-        if !self.character_engine.pool.active.contains_key(org_id) {
-            let _ = self.contact_organization_leader(org_id)?;
-        }
-        let day = self.clock.current_day().max(0) as u32;
-        self.character_engine.starter_referral_uses -= 1;
-        self.character_engine.referral_orgs.insert(org_id.to_owned());
-        let leader = self.character_engine.pool.active.get_mut(org_id).unwrap();
-        leader.friction_bp = leader.friction_bp.saturating_sub(400);
-        let leader_name = leader.name.clone();
-        formal_character::growth::record_lever_use(
-            &mut self.character_engine.player_tags,
-            &mut self.character_engine.counters,
-            &mut self.character_engine.notices,
-            day,
-        );
-        formal_character::growth::push_short_notice(
-            &mut self.character_engine.notices,
-            day,
-            format!("向 {leader_name} 递交介绍信（门槛 -20%）"),
-        );
-        Ok(format!("已向 {leader_name} 递交介绍信，当前门槛降低 20%"))
-    }
-
-    pub fn apply_player_starter_leverage(&mut self, org_id: &str) -> io::Result<String> {
-        if self.character_engine.starter != Some(formal_character::StarterItem::Leverage)
-            || self.character_engine.starter_leverage_used
-        {
-            return Err(invalid("当前没有可用的起手把柄"));
-        }
-        if !self.character_engine.pool.active.contains_key(org_id) {
-            let _ = self.contact_organization_leader(org_id)?;
-        }
-        let day = self.clock.current_day().max(0) as u32;
-        self.character_engine.starter_leverage_used = true;
-        self.character_engine.leveraged_orgs.insert(org_id.to_owned());
-        let all_tags = self.character_engine.pool.active[org_id].all_tags();
-        let pref = formal_character::traits::aggregate_preferences(&all_tags);
-        let mob_gain = (800_i32 * i32::from(pref.leverage) / 100).clamp(400, 1500) as u16;
-        let leader = self.character_engine.pool.active.get_mut(org_id).unwrap();
-        leader.mobilization_bp = leader.mobilization_bp.saturating_add(mob_gain).min(10_000);
-        leader.friction_bp = leader.friction_bp.saturating_add(650).min(10_000);
-        let leader_name = leader.name.clone();
-        formal_character::growth::record_high_exposure(
-            &mut self.character_engine.player_tags,
-            &mut self.character_engine.counters,
-            &mut self.character_engine.notices,
-            day,
-        );
-        formal_character::growth::record_lever_use(
-            &mut self.character_engine.player_tags,
-            &mut self.character_engine.counters,
-            &mut self.character_engine.notices,
-            day,
-        );
-        formal_character::growth::push_short_notice(
-            &mut self.character_engine.notices,
-            day,
-            format!("亮出把柄强撬 {leader_name}（门槛 -25%，风险上升）"),
-        );
-        Ok(format!(
-            "已强撬 {leader_name}（把柄轴动员 +{:.1}%，摩擦 +6.5%，暴露计数 +1）",
-            f32::from(mob_gain) / 100.
-        ))
-    }
-
-    pub fn apply_player_cross_org_broker(&mut self, org_id: &str) -> io::Result<String> {
-        if self.character_engine.golden_finger != Some(formal_character::GoldenFinger::CrossOrgBroker) {
-            return Err(invalid("需要「跨组织撮合」金手指"));
-        }
-        let day = self.clock.current_day().max(0) as u32;
-        if day < self.character_engine.golden_cooldown_until_day {
-            let left = self.character_engine.golden_cooldown_until_day - day;
-            return Err(invalid(format!("跨组织撮合冷却中，剩余 {left} 天")));
-        }
-        if !self.character_engine.pool.active.contains_key(org_id) {
-            let _ = self.contact_organization_leader(org_id)?;
-        }
-        let Some(first) = self.character_engine.bridge_source_org.clone() else {
-            self.character_engine.bridge_source_org = Some(org_id.to_owned());
-            let name = self.character_engine.pool.active[org_id].name.clone();
-            return Ok(format!("已选定撮合起点：{name}，请接触另一组织后再点一次撮合"));
-        };
-        if first == org_id {
-            self.character_engine.bridge_source_org = None;
-            return Ok("已取消撮合起点".into());
-        }
-        if !self.character_engine.pool.active.contains_key(&first) {
-            self.character_engine.bridge_source_org = Some(org_id.to_owned());
-            let name = self.character_engine.pool.active[org_id].name.clone();
-            return Ok(format!("原起点已失效，已改选 {name} 为撮合起点"));
-        }
-        let shared_a = formal_character::traits::compute_resonance(
-            &self.character_engine.player_tags,
-            &self.character_engine.pool.active[&first].all_tags(),
-        )
-        .shared_tags
-        .len();
-        let shared_b = formal_character::traits::compute_resonance(
-            &self.character_engine.player_tags,
-            &self.character_engine.pool.active[org_id].all_tags(),
-        )
-        .shared_tags
-        .len();
-        if shared_a == 0 && shared_b == 0 {
-            return Err(invalid("至少须与其中一个目标存在共享标签方可作为桥梁"));
-        }
-        let (name_a, name_b) = {
-            let a = self.character_engine.pool.active.get_mut(&first).unwrap();
-            a.friction_bp = a.friction_bp.saturating_sub(500);
-            a.mobilization_bp = a.mobilization_bp.saturating_add(300).min(10_000);
-            let na = a.name.clone();
-            let b = self.character_engine.pool.active.get_mut(org_id).unwrap();
-            b.friction_bp = b.friction_bp.saturating_sub(500);
-            b.mobilization_bp = b.mobilization_bp.saturating_add(300).min(10_000);
-            let nb = b.name.clone();
-            (na, nb)
-        };
-        self.character_engine.bridge_source_org = None;
-        self.character_engine.golden_cooldown_until_day = day.saturating_add(7);
-        self.character_engine
-            .brokered_pairs
-            .retain(|(a, b, until)| *until > day && !((a == &first && b == org_id) || (a == org_id && b == &first)));
-        if self.character_engine.brokered_pairs.len() >= 6 {
-            self.character_engine.brokered_pairs.remove(0);
-        }
-        self.character_engine
-            .brokered_pairs
-            .push((first, org_id.to_owned(), day.saturating_add(30)));
-        formal_character::growth::record_lever_use(
-            &mut self.character_engine.player_tags,
-            &mut self.character_engine.counters,
-            &mut self.character_engine.notices,
-            day,
-        );
-        formal_character::growth::push_short_notice(
-            &mut self.character_engine.notices,
-            day,
-            format!("撮合 {name_a} ↔ {name_b} 合作（30 日）"),
-        );
-        Ok(format!("已撮合 {name_a} 与 {name_b} 达成 30 日合作，双方摩擦 -5.0%"))
     }
 
     pub(in crate::formal_bootstrap) fn on_person_death_update_leaders(&mut self, person: &str) {
@@ -1656,12 +1506,6 @@ impl InitialWorld {
                 );
             }
         }
-
-        // Prune expired brokered pairs.
-        self.character_engine
-            .brokered_pairs
-            .retain(|(_, _, until)| *until > day);
-
 
     }
 
@@ -2057,6 +1901,16 @@ impl InitialWorld {
 impl WorldBootstrap {
     pub fn sources(&self) -> &WorldSources {
         &self.world
+    }
+
+    pub fn opening_cold_inputs(&self) -> io::Result<(TransportNetwork, BTreeMap<AdminId, u32>)> {
+        let network = crate::transport::map_data::load_world_network(&self.world, 0)?;
+        let mut districts = BTreeMap::new();
+        for plant in self.enterprise_opening.industry.values() {
+            let entry = districts.entry(plant.district_id).or_insert(0u32);
+            *entry = entry.saturating_add(1);
+        }
+        Ok((network, districts))
     }
 
     pub(crate) fn restore_markets(

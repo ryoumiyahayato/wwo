@@ -13,10 +13,13 @@ mod city_plan;
 mod desktop_start;
 #[cfg(windows)]
 mod native_start;
+#[cfg(windows)]
+mod day_rollover_ui;
 mod compact;
 mod formal_ui;
 mod market_ui;
 mod lobby;
+mod loading1900;
 mod skin1900;
 mod prologue_ui;
 mod landmarks;

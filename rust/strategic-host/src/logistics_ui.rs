@@ -15,6 +15,7 @@ pub struct State {
     pub hover: Option<ObjectId>,
     pub preview_edges: Vec<String>,
     published: std::cell::RefCell<crate::overlay::PanelBuffer>,
+    published_area: std::cell::Cell<Option<[f32;4]>>,
     viewer: Option<(String,bool,Option<String>)>,
     recheck: bool,
     detail: Option<LogisticsEdgeDetail>,
@@ -59,6 +60,7 @@ impl State {
         self.reset();
         self.viewer=None;
         *self.published.get_mut() = Default::default();
+        self.published_area.set(None);
         self.hover=None;
         self.invalidate_detail();
     }
@@ -326,15 +328,33 @@ impl State {
         [size[0] as f32-width-right,121.,width,height]
     }
 
+    pub(crate) fn panel_bounds(&self,hud:&crate::formal_ui::Hud,size:[u32;2])->[f32;4] {
+        hud.floating.bounds(crate::ui::floating::Kind::Logistics,size,self.bounds(size))
+    }
+
     pub fn draw(&self,d:&Display<'_>,logistics:&crate::thematic_map::Logistics,resources:bool,
         mesh:&mut Mesh,text:&mut Mesh,hits:&mut Vec<Hit>) {
         let mut published = self.published.borrow_mut();
+        let kind=crate::ui::floating::Kind::Logistics;
         if let Some(world) = d.written_world {
+            let area=self.panel_bounds(d.hud,d.size);
+            hits.push(Hit{area,action:Action::Floating(kind)});
             published.update(|fill, text| self.draw_live(d, logistics, resources, world, fill, text, hits));
+            self.published_area.set(Some(area));
+            published.append(mesh, text);
+            return;
         }
         // The panel stays visible during a world step. Its old action targets
         // must not authorize transactions at a new price or for a new owner.
-        published.append(mesh, text);
+        if let Some(old)=self.published_area.get() {
+            let area=d.hud.floating.bounds(kind,d.size,old);
+            hits.push(Hit{area,action:Action::Floating(kind)});
+            let (fill_start,text_start)=(mesh.vertices.len(),text.vertices.len());
+            published.append(mesh,text);
+            let delta=[area[0]-old[0],area[1]-old[1]];
+            crate::ui::floating::shift(&mut mesh.vertices[fill_start..],delta);
+            crate::ui::floating::shift(&mut text.vertices[text_start..],delta);
+        }
     }
 
     fn draw_live(&self,d:&Display<'_>,logistics:&crate::thematic_map::Logistics,resources:bool,
@@ -342,7 +362,7 @@ impl State {
         use Command::*;
         let skin=d.skin;
         let palette=crate::skin1900::palette();
-        let bounds=self.bounds(d.size);
+        let bounds=self.panel_bounds(d.hud,d.size);
         let [left,top,width,_]=bounds;
         let x=left+11.;
         let span=width-22.;

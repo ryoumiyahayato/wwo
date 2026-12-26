@@ -6,11 +6,144 @@ use wwo_map_lab::{
     formal_macro::{MarketScope, TradeBar},
 };
 
-pub(super) fn bounds([w, h]: [u32; 2]) -> [f32; 4] {
-    let (w, h) = (w as f32, h as f32);
-    let width = (w - 36.).clamp(0., 1140.);
-    let top = if h >= 800. { 100. } else { 83. };
-    [(w - width) * 0.5, top, width, (h - top - 96.).max(0.)]
+const TREND_DAYS: usize = 90;
+
+#[derive(Clone, Copy)]
+struct Reading {
+    minute: i64,
+    operating: usize,
+    plants: usize,
+    net_cash: i128,
+    issued: i128,
+}
+
+#[derive(Default)]
+pub(super) struct History {
+    // One slot per calendar day from the first request. Never retain a report
+    // or invent a value when the market was closed or a worker failed.
+    days: VecDeque<Option<Reading>>,
+    end: i64,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Trend { Operating, Cash, Issued }
+
+impl Trend {
+    fn label(self, row: &Reading) -> String {
+        match self {
+            Self::Operating => format!("{:.4}%", row.operating as f64 / row.plants as f64 * 100.),
+            Self::Cash => cash_number(row.net_cash, false),
+            Self::Issued => cash_number(row.issued, false),
+        }
+    }
+}
+
+impl History {
+    pub(super) fn advance(&mut self, day: i64) {
+        if self.days.is_empty() || day < self.end {
+            self.days.clear();
+            self.days.push_back(None);
+        } else if day > self.end {
+            let gap = (day - self.end).min(TREND_DAYS as i64) as usize;
+            let expired = (self.days.len() + gap).saturating_sub(TREND_DAYS);
+            self.days.drain(..expired);
+            self.days.resize(self.days.len() + gap, None);
+        }
+        self.end = day;
+    }
+
+    pub(super) fn record(&mut self, report: &MarketReport) {
+        self.advance(report.day);
+        // Enter refreshes the same day. A failed retry leaves that reading intact.
+        *self.days.back_mut().unwrap() = Some(Reading {
+            minute: report.cash.minute,
+            operating: report.industry.operating,
+            plants: report.industry.operating + report.industry.stopped,
+            net_cash: report.cash.ledger_cash,
+            issued: report.credit.principal_issued,
+        });
+    }
+
+    pub(super) fn draw(&self, ui: &mut Surface<'_>, area @ [x, y, w, h]: [f32; 4],
+        kind: Trend, cursor: Option<[f64; 2]>) {
+        if h < 68. || w < 86. || self.days.is_empty() { return; }
+        let theme = palette();
+        let (name, ink) = match kind {
+            Trend::Operating => (("工业开工率", "Operating rate"), TEAL),
+            Trend::Cash => (("全球净现金", "World net cash"), GOLD),
+            Trend::Issued => (("银行累计放款", "Bank loans issued"), BLUE),
+        };
+        let name = ui.word(name);
+        let unit = if matches!(kind, Trend::Operating) { "" } else { " Fr" };
+        ui.fill.rect(x, y, w, h, theme.shade);
+        ui.market_note(name, [x + 6., y + 1., w * 0.41 - 8., 20.], ink);
+        let len = self.days.len();
+        let first = self.end + 1 - len as i64;
+        let get = |i: usize| self.days[i].as_ref()
+            .filter(|row| !matches!(kind, Trend::Operating) || row.plants > 0);
+        let readings = (0..len).filter_map(get);
+        let count = readings.clone().count();
+        let coverage = format!("D{first} – D{}   ·   {} {count}   ·   {} {}", self.end,
+            ui.word(("面板采样", "Panel samples")), ui.word(("缺测", "Missing")), len - count);
+        ui.market_note(&coverage, [x + 6., y + h - 21., w - 12., 20.], theme.muted);
+        let Some(origin) = readings.clone().next() else {
+            ui.market_note(ui.word(("无有效记录", "No readings")), [x + 6., y + h * 0.5 - 10., w - 12., 20.], theme.muted);
+            return;
+        };
+        // Subtract centimes before converting to plot coordinates so even a
+        // one-centime change in a large balance remains visible.
+        let level = |row: &Reading| match kind {
+            Trend::Operating => row.operating as f64 / row.plants as f64,
+            Trend::Cash => (row.net_cash - origin.net_cash) as f64,
+            Trend::Issued => (row.issued - origin.issued) as f64,
+        };
+        let order = |a: &&Reading, b: &&Reading| level(a).total_cmp(&level(b));
+        let low = readings.clone().min_by(order).unwrap();
+        let high = readings.max_by(order).unwrap();
+        let span = level(high) - level(low);
+        let labels = [kind.label(high), kind.label(low)];
+        let axis = labels.iter().map(|v| ui.skin.width(v, 0)).fold(42_f32, f32::max).min(w * 0.34);
+        let left = x + axis + 14.;
+        let width = w - axis - 24.;
+        let top = y + 30.;
+        let height = h - 60.;
+        let ordinate = |row: &Reading| top + height * if span == 0. { 0.5 }
+            else { ((level(high) - level(row)) / span) as f32 };
+        let abscissa = |i: usize| left + width * if len == 1 { 0.5 } else { i as f32 / (len - 1) as f32 };
+        let hover = cursor.filter(|&p| inside([left - 4., top - 6., width + 8., height + 12.], p));
+        let selected = hover.map_or(len - 1, |p| {
+            (((p[0] as f32 - left) / width * (len - 1) as f32).round() as usize).min(len - 1)
+        });
+        let amount = get(selected).map_or_else(|| ui.word(("缺测", "Missing")).to_owned(),
+            |row| format!("{}{unit}", kind.label(row)));
+        ui.market_note(&amount, [x + w * 0.41, y + 1., w * 0.59 - 6., 20.], theme.ivory);
+        ui.fill.rect(left, top, 1., height, theme.line);
+        for (row, label) in [high, low].into_iter().zip(labels) {
+            let tick = ordinate(row);
+            ui.fill.rect(left, tick, width, 1., theme.line);
+            ui.market_note(&label, [x + 5., tick - 9., axis + 3., 18.], theme.muted);
+            if span == 0. || height < 19. { break; }
+        }
+        ui.fill.rect(abscissa(selected) - 0.5, top, 1., height, theme.muted);
+        let mut previous = None;
+        for i in 0..len {
+            let Some(row) = get(i) else { previous = None; continue };
+            let point = [abscissa(i), ordinate(row)];
+            if let Some(last) = previous { ui.fill.line(last, point, 1.8, ink); }
+            let r = if i == selected { 3.5 } else { 1.8 };
+            ui.fill.rect(point[0] - r, point[1] - r, 2. * r, 2. * r, ink);
+            previous = Some(point);
+        }
+        if let Some(p) = hover {
+            let date = date_label(first + selected as i64);
+            let when = self.days[selected].map_or(date.clone(), |row| format!("{date}  {}", sample_time(row.minute)));
+            let mut lines = vec![when, format!("{name}  {amount}")];
+            if let (Trend::Operating, Some(row)) = (kind, get(selected)) {
+                lines.push(format!("{}  {} / {}", ui.word(("开工", "Running")), row.operating, row.plants));
+            }
+            tooltip(ui, area, p, &lines);
+        }
+    }
 }
 
 #[derive(Default)]
@@ -80,6 +213,14 @@ pub(super) struct Chart {
 }
 
 impl Chart {
+    pub(super) fn level(&self) -> Words {
+        match self.scope {
+            Scope::World => ("全球", "Global"),
+            Scope::Polity(_) => ("所属国内市场", "Domestic market"),
+            Scope::Center(..) => ("所属本地市场", "Local market"),
+        }
+    }
+
     pub(super) fn invalidate(&mut self) {
         self.rows.take();
         self.bars.take();
@@ -154,6 +295,7 @@ struct Candle {
     end: i64,
     bar: Option<Prices>,
     volume: f64,
+    turnover: Option<f64>,
     vwap: Option<f64>,
     color: Color,
 }
@@ -178,7 +320,7 @@ fn candles(days: &[(i64, Option<TradeBar>)], period: Period, scope: MarketScope<
             }
         };
         if last != Some(key) {
-            result.push(Candle { start: day, end: day, bar: None, volume: 0., vwap: None, color: MUTED });
+            result.push(Candle { start: day, end: day, bar: None, volume: 0., turnover: Some(0.), vwap: None, color: MUTED });
             last = Some(key);
         }
         let candle = result.last_mut().unwrap();
@@ -186,6 +328,7 @@ fn candles(days: &[(i64, Option<TradeBar>)], period: Period, scope: MarketScope<
         let Some(trade) = trade else { continue; };
         let first = candle.volume == 0.;
         candle.volume += trade.volume;
+        candle.turnover=candle.turnover.zip(trade.turnover_centimes()).map(|(a,b)|a+b);
         // An unknown legacy VWAP invalidates the period's prices, never its volume.
         let Some(next) = session_prices(trade, scope) else {
             candle.bar = None;
@@ -261,6 +404,16 @@ fn row_at([x, y, w, h]: [f32; 4], p: [f64; 2], scroll: usize, len: usize) -> Opt
 }
 
 impl Panel {
+    pub(super) fn apply_market_scope(&mut self) {
+        self.market.chart.scope = match self.market.area.as_ref() {
+            Some(MarketArea { unit: Some(unit), center: Some(id), .. }) => Scope::Center(id.clone(), unit.clone()),
+            Some(MarketArea { unit: Some(unit), .. }) => Scope::Polity(unit.clone()),
+            _ => Scope::World,
+        };
+        self.market.chart.invalidate();
+        self.market.chart.reset_window();
+    }
+
     fn open_scope(&mut self, scope: Scope) {
         self.market.chart.scope = scope;
         self.market.chart.rows.take();
@@ -277,6 +430,19 @@ impl Panel {
         if count == 0 { return; }
         let chart = &mut market.chart;
         match market.section {
+            MarketSection::Physical => {
+                let index=if self.details_open {
+                    row_at(table,p,self.scroll,count)
+                } else if inside([x,y+83.,w,h-112.],p) {
+                    Some(((p[0] as f32-x)*count as f32/w) as usize)
+                } else {None};
+                if let Some(i)=index.filter(|&i|i<count) {
+                    market.product=i;
+                    market.section = MarketSection::Goods;
+                    self.scroll = 0;
+                    self.apply_market_scope();
+                }
+            }
             MarketSection::Local | MarketSection::Domestic => {
                 let [back, next] = product_arrows(x, y, w);
                 if inside(back, p) || inside(next, p) {
@@ -285,11 +451,15 @@ impl Panel {
                     chart.reset_window();
                     return;
                 }
-                let Some(Ok(data)) = &market.reading else { return; };
+                let Some(data) = market.report() else { return; };
                 let scope = if market.section == MarketSection::Local {
-                    let Some(i) = row_at(table, p, self.scroll, data.locals.len()) else { return; };
-                    let (id, unit) = &data.locals[i];
+                    let locals = market.area.as_ref().map_or(&data.locals, |a| &a.locals);
+                    let Some(i) = row_at(table, p, self.scroll, locals.len()) else { return; };
+                    let (id, unit) = &locals[i];
                     Scope::Center(id.clone(), unit.clone())
+                } else if let Some(unit) = market.area.as_ref().and_then(|a| a.unit.as_ref()) {
+                    if row_at(table, p, self.scroll, 1).is_none() { return; }
+                    Scope::Polity(unit.clone())
                 } else {
                     let Some(i) = row_at(table, p, self.scroll, data.domestic.len()) else { return; };
                     Scope::Polity(data.domestic.keys().nth(i).unwrap().clone())
@@ -297,18 +467,21 @@ impl Panel {
                 self.open_scope(scope);
             }
             MarketSection::Ranking => {
-                let Some(Ok(data)) = &market.reading else { return; };
-                if let Some(i) = row_at(table, p, self.scroll, data.goods.len()) {
-                    if let Ok(product) = market.products.binary_search(&data.goods[i].id) {
+                let Some(data) = market.report() else { return; };
+                let goods = market.area.as_ref().map_or(&data.goods, |a| &a.goods);
+                if let Some(i) = row_at(table, p, self.scroll, goods.len()) {
+                    if let Ok(product) = market.products.binary_search(&goods[i].id) {
                         market.product = product;
-                        self.open_scope(Scope::World);
+                        market.section = MarketSection::Goods;
+                        self.scroll = 0;
+                        self.apply_market_scope();
                     }
                 }
             }
             MarketSection::Goods => {
                 let layout = Layout::new(area);
                 if let Some(i) = layout.tools.iter().position(|&rect| inside(rect, p)) {
-                    if i == 0 { self.open_scope(Scope::World); return; }
+                    if i == 0 { self.show_world(); return; }
                     market.section = [MarketSection::Goods, MarketSection::Domestic,
                         MarketSection::Local, MarketSection::Ranking][i];
                     self.scroll = 0;
@@ -396,18 +569,41 @@ impl Panel {
             ui.word(("涨跌幅", "Move")).into(),
             ui.word(("缺口", "Gap")).into(),
         ];
-        ui.row(&labels, &COLUMNS, [x, y, w - 7., ROW_H], true);
+        if self.details_open {
+            ui.row(&labels, &COLUMNS, [x, y, w - 7., ROW_H], true);
+        } else {
+            ui.market_note(ui.word(("商品涨跌幅 · 较目录基价","Price change vs catalogue")),[x,y+3.,w-7.,ROW_H],theme.gold);
+        }
         let column = match chart.sort { Sort::Name => 0, Sort::Move => 2, Sort::Gap => 3 };
         let arrow_x = x + (w - 7.) * COLUMNS[..=column].iter().sum::<f32>() - 10.;
         let arrow_y = y + ROW_H * 0.5;
         let d = if chart.descending { 3. } else { -3. };
-        ui.fill.shape(&[[arrow_x - 4., arrow_y - d], [arrow_x + 4., arrow_y - d], [arrow_x, arrow_y + d]], theme.gold);
+        if self.details_open {
+            ui.fill.shape(&[[arrow_x - 4., arrow_y - d], [arrow_x + 4., arrow_y - d], [arrow_x, arrow_y + d]], theme.gold);
+        }
+        let scale=rows.iter().map(|r|r.change.unsigned_abs()).max().unwrap_or(0).max(1) as f32;
+        let mut tip=None;
         for (i, row) in rows.iter().skip(first).take(visible).enumerate() {
             let top = y + (i + 1) as f32 * ROW_H;
             let cells = [row.name.clone(), price(money.average(row.price)),
                 format!("{:+.2}%", row.change as f64 / 100.),
                 row.gap.map_or_else(|| "—".to_owned(), |gap| format!("{:.2}%", gap * 100.))];
-            ui.row(&cells, &COLUMNS, [x, top, w - 7., ROW_H], false);
+            if self.details_open {
+                ui.row(&cells, &COLUMNS, [x, top, w - 7., ROW_H], false);
+            } else {
+                let origin=x+w*0.55;
+                let length=row.change.unsigned_abs() as f32/scale*w*0.16;
+                let ink=if row.change<0 {BALANCED}else if row.change>0 {ALERT}else{MUTED};
+                ui.fill.rect(x,top,w-7.,ROW_H-1.,theme.shade);
+                ui.market_note(&row.name,[x+5.,top+3.,w*0.37-6.,20.],theme.ivory);
+                ui.fill.rect(origin,top+2.,1.,ROW_H-4.,theme.line);
+                ui.fill.rect(if row.change<0 {origin-length}else{origin},top+8.,length,8.,ink);
+                ui.market_note(&cells[2],[x+w*0.73,top+3.,w*0.27-9.,20.],ink);
+                if let Some(p)=self.chart_cursor.filter(|&p|inside([x,top,w-7.,ROW_H],p)) {
+                    tip=Some((p,vec![row.name.clone(),format!("{} {denomination}",money.average(row.price)),
+                        format!("{} {}   ·   {} {}",ui.word(("涨跌","Move")),cells[2],ui.word(("缺口","Gap")),cells[3])]));
+                }
+            }
             if row.product == market.product {
                 ui.fill.rect(x, top, 3., ROW_H - 1., theme.gold);
                 let [r, g, b, _] = theme.gold;
@@ -438,11 +634,31 @@ impl Panel {
             chart.scope.label(world, ui.skin.english()), row.name, denomination, unit,
             ui.word(("目录基价", "Base")), money.number(row.base));
         ui.market_note(&title, [x, y + 3., w, 21.], theme.gold);
-        if h < 220. {
+        if h < 112. {
             ui.label(("请放大窗口", "Enlarge window"), [x, y + 30., w, 20.], theme.muted);
             return;
         }
-        draw_candles(ui, layout.plot, &bars[window], chart.selected_day, unit, aggregate && chart.period == Period::Day, money);
+        let days=&bars[window.clone()];
+        draw_candles(ui, layout.plot, days, chart.selected_day, unit, aggregate && chart.period == Period::Day, money);
+        if let Some(p)=self.chart_cursor.filter(|&p|inside([x+6.,y+53.,w-90.,h-77.],p)) {
+            let index=((p[0] as f32-x-6.)/(w-90.)*days.len() as f32) as usize;
+            if let Some(c)=days.get(index) {
+                let mut date=date_label(c.start);
+                if c.end!=c.start {date+=&format!(" – {}",date_label(c.end));}
+                let value=|v:Option<f64>|v.map_or_else(||"—".to_string(),|n|money.average(n).to_string());
+                let previous=(window.start+index).checked_sub(1).and_then(|i|bars.get(i));
+                let close=|bar:&Candle|bar.vwap.or_else(||bar.bar.map(|b|b.close));
+                let change=close(c).zip(previous.and_then(close)).map(|(a,b)|a-b);
+                let mut lines=vec![date,format!("{} {} {unit}",ui.word(("成交量","Volume")),c.volume),
+                    format!("{} {} {denomination}",ui.word(("成交额","Value")),value(c.turnover)),
+                    format!("{} {}   ·   {} {}",if aggregate {"VWAP"}else{ui.word(("收","C"))},value(close(c)),ui.word(("变动","Change")),value(change))];
+                if !aggregate {
+                    if let Some(b)=c.bar {lines.push(format!("{} {} / {} / {}",ui.word(("开高低","O/H/L")),value(Some(b.open)),value(Some(b.high)),value(Some(b.low))));}
+                }
+                tip=Some((p,lines));
+            }
+        }
+        if let Some((p,lines))=tip { tooltip(ui,area,p,&lines); }
     }
 }
 

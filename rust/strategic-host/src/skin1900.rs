@@ -136,6 +136,9 @@ pub fn emblem(m: &mut Mesh, style: Style, cx: f32, bottom: f32, width: f32, reve
         [x+0.5, y+0.5, x+w-0.5, y+0.5+(h-1.)*reveal],
     );
 }
+pub fn loading_train(m: &mut Mesh, area: Rect) {
+    art(m, area, [896.5, 0.5, 1023.5, 127.5]);
+}
 pub fn cover(m: &mut Mesh, area: Rect) {
     let x = match current() {
         Style::Staff => 0.,

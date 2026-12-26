@@ -25,11 +25,8 @@ impl Logistics {
     /// alpha leaves terrain visible where no traded quote was delivered.
     pub(crate) fn apply_prices(&self, state: &crate::state::State, bytes: &mut [u8]) {
         let prices = self.snapshot().map(|s| &s.market_prices);
-        let range = prices.and_then(|p| Some(crate::administrative::MarketPriceRange {
-            lowest: *p.values().min()?, highest: *p.values().max()?, unit: String::new(),
-        }));
         for (i, row) in bytes[LEGACY_PALETTE_BYTES..].chunks_exact_mut(ADMIN_PALETTE_ROW_BYTES).enumerate() {
-            let price = range.as_ref().and_then(|range| {
+            let price = self.price_range.as_ref().and_then(|range| {
                 let id = AdminId::from_pixel(u16::try_from(i).ok()?)?;
                 let source = state.administration(id)?.market_id.as_deref()?;
                 Some(crate::state::quote_color(range,*prices?.get(source)?))
@@ -79,6 +76,10 @@ impl State {
 
     pub fn markers(&self, mode: Mode) -> Option<ThematicLayer> {
         self.layer(mode).filter(|_| self.accents)
+    }
+
+    pub(crate) fn heat_layer(&self, mode: Mode) -> Option<ThematicLayer> {
+        self.layer(mode).filter(|_| self.heat)
     }
 
     pub fn command(&mut self, mode: Mode, command: Command) {
@@ -188,11 +189,11 @@ fn paint_row(row: &mut [u8], color: [f32; 4], heat: bool, crisis: bool) {
     if heat { row[12..16].copy_from_slice(&rgba8(color)); }
 }
 
-fn rgba8(color: [f32; 4]) -> [u8; 4] {
+pub(crate) fn rgba8(color: [f32; 4]) -> [u8; 4] {
     color.map(|value| if value.is_finite() { (value.clamp(0., 1.) * 255.).round() as u8 } else { 0 })
 }
 
-fn warning(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32) {
+pub(crate) fn warning(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32) {
     mesh.shape(&[[x, y - radius], [x + radius, y], [x, y + radius], [x - radius, y]], [211, 73, 57, 240]);
     mesh.line([x, y - radius * 0.48], [x, y + radius * 0.12], 1.4, [255, 237, 192, 255]);
     mesh.rect(x - 0.8, y + radius * 0.35, 1.6, 1.6, [255, 237, 192, 255]);

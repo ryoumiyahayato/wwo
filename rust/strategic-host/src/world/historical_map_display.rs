@@ -273,7 +273,7 @@ fn global_level_two_picks_refresh_district_markets() {
         let area = &map.admin[index];
         assert_eq!(area.id, key, "{place}");
         assert_eq!(area.level, Some(2));
-        assert_eq!(area.registration().unwrap().source_year, Some(year));
+        assert_eq!(area.registration().unwrap()._source_year, Some(year));
         if let Some(tile) = map
             .tiles
             .iter()

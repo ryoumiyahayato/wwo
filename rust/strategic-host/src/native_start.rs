@@ -2,7 +2,7 @@ mod organizations;
 
 use crate::{
     desktop_start::{lock_profile, TICK_INTERVAL},
-    formal_ui::{OralWorkFeedback, Session, Slot, SlotDiagnostic},
+    formal_ui::{OralWorkFeedback, Session, Slot, SlotDiagnostic, SlotPreview},
     lobby::Lobby,
     state::{Request, State},
     timeline::Date,
@@ -14,7 +14,7 @@ use wwo_map_lab::{
     battlefield_terrain::BattlefieldTerrain,
     diagnostics::{self, Diagnostic, DiagnosticReport, Severity},
     formal_bootstrap::{freight::FreightState, mode_name, DaySettlement, InitialWorld, PersonalActivity, WorldBootstrap},
-    formal_clock::{GameClock, TimeControl, MINUTES_PER_DAY},
+    formal_clock::{ClockSnapshot, GameClock, TimeControl, MINUTES_PER_DAY},
     formal_save::{native_slot_summary_with_format, read_native_slot, write_native_slot},
     land_battle::{self, LandBattleControls},
     military_grid::MilitaryCell,
@@ -29,14 +29,23 @@ pub(crate) struct OpeningJob {
     observer: bool,
 }
 
+pub(crate) struct OpeningMap {
+    pub network: wwo_map_lab::transport::TransportNetwork,
+    pub districts: std::collections::BTreeMap<wwo_map_lab::administrative::AdminId, u32>,
+    pub scene: crate::transport_scene::TransportScene,
+}
+
 impl OpeningJob {
     pub fn ready(&self) -> bool { self.worker.is_finished() }
 }
 
 pub struct NativeSession {
     bootstrap: std::sync::Arc<WorldBootstrap>,
+    world_events: Option<winit::event_loop::EventLoopProxy<crate::HostEvent>>,
     world: Option<InitialWorld>,
     closing: Option<DaySettlement>,
+    closes_day: bool,
+    pub(crate) rollover: crate::day_rollover_ui::Trace,
     pending_view: Option<std::sync::mpsc::Receiver<TickView>>,
     pub(crate) published_battle: Option<crate::battle_view::PublishedBattle>,
     save_after_step: bool,
@@ -141,6 +150,63 @@ struct Quote {
     amount: Result<i64, String>,
 }
 
+// Local UI records only. A native save replaces the file at a fixed path, so
+// even two saves at the same game time must be distinguished by file identity.
+#[derive(serde::Serialize, serde::Deserialize, PartialEq)]
+struct SlotFile {
+    volume: u32,
+    index: u64,
+    modified: u64,
+    size: u64,
+}
+
+impl SlotFile {
+    fn read(path: &Path) -> io::Result<Self> {
+        use std::os::windows::io::{AsRawHandle, RawHandle};
+        #[repr(C)]
+        #[derive(Default)]
+        struct ByHandleFileInformation {
+            attributes: u32,
+            creation: [u32; 2],
+            access: [u32; 2],
+            write: [u32; 2],
+            volume: u32,
+            size_high: u32,
+            size_low: u32,
+            links: u32,
+            index_high: u32,
+            index_low: u32,
+        }
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetFileInformationByHandle(handle: RawHandle, info: *mut ByHandleFileInformation) -> i32;
+        }
+        let file = File::open(path)?;
+        let mut info = ByHandleFileInformation::default();
+        // SAFETY: file owns the live handle. info matches BY_HANDLE_FILE_INFORMATION,
+        // with each FILETIME represented as its low and high DWORDs.
+        if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let join = |high: u32, low: u32| (u64::from(high) << 32) | u64::from(low);
+        let index = join(info.index_high, info.index_low);
+        if index == 0 { return Err(io::Error::other("无法识别存档文件")); }
+        Ok(Self {
+            volume: info.volume, index, modified: join(info.write[1], info.write[0]),
+            size: join(info.size_high, info.size_low),
+        })
+    }
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SavedSlotPreview {
+    file: SlotFile,
+    opening: String,
+    clock: ClockSnapshot,
+    player_polity: String,
+    build: u64,
+}
+
 fn slot_diagnostic(path: &Path, stage: &str, error: &io::Error) -> SlotDiagnostic {
     let mut report = DiagnosticReport::from_error(stage, error);
     for diagnostic in &mut report.diagnostics {
@@ -162,17 +228,61 @@ impl NativeSession {
         self.world.as_ref()
     }
 
+    pub fn prepare_opening_map(&self) -> io::Result<std::thread::JoinHandle<io::Result<Box<OpeningMap>>>> {
+        let bootstrap = self.bootstrap.clone();
+        std::thread::Builder::new().name("opening-map".into()).spawn(move || {
+            let (network, districts) = bootstrap.opening_cold_inputs()?;
+            let scene = crate::transport_scene::TransportScene::new(&network)?;
+            Ok(Box::new(OpeningMap { network, districts, scene }))
+        })
+    }
+
     pub fn request_close(&self) {
         if let Some(job) = &self.closing { job.request_close(); }
     }
 
+    pub(crate) fn set_world_events(&mut self, events: winit::event_loop::EventLoopProxy<crate::HostEvent>) {
+        self.world_events = Some(events);
+    }
+
+    fn world_waker(&self) -> impl FnOnce() + Send + 'static {
+        let events = self.world_events.clone();
+        move || {
+            if let Some(events) = events { let _ = events.send_event(crate::HostEvent::WorldReady); }
+        }
+    }
+
+    pub(crate) fn worker_finished(&self) -> bool {
+        self.closing.as_ref().is_some_and(DaySettlement::finished)
+    }
+
     pub fn read_panel(&mut self, read: impl FnOnce(&InitialWorld) + Send + 'static) -> io::Result<()> {
-        self.closing = Some(DaySettlement::read(&mut self.world, read)?);
+        let wake = self.world_waker();
+        let stamp = self.rollover.new_panel();
+        let read_stamp=stamp.clone();
+        self.closing = Some(DaySettlement::read_and_wake(&mut self.world, move |world| {
+            if let Some(s)=&read_stamp {let _=s.enter.set(Instant::now());}
+            read(world);
+            if let Some(s)=&read_stamp {let _=s.leave.set(Instant::now());}
+        }, wake)?);
+        self.rollover.panel_accepted(stamp);
         Ok(())
     }
 
     pub fn settling_day(&self) -> bool {
         self.closing.is_some()
+    }
+
+    // The same worker also handles ordinary clock steps and panel reads.
+    pub(crate) fn closing_market_day(&self) -> bool {
+        self.closes_day && self.closing.as_ref().is_some_and(|job| !job.reading)
+    }
+
+    // Worker completion has its own wakeup. Expose the existing game clock
+    // deadline only while a new step can actually start.
+    pub fn tick_deadline(&self) -> Option<Instant> {
+        (self.world.is_some() && !self.settling_day() && self.departure.is_none()
+            && !self.slot_open && !self.control.paused).then_some(self.next_tick)
     }
 
     pub fn selected_transport_route(&self) -> Option<&Route> {
@@ -211,7 +321,7 @@ impl NativeSession {
     fn from_bootstrap(bootstrap: impl Into<std::sync::Arc<WorldBootstrap>>, save_dir: PathBuf,
                       preferences: PathBuf, lock: impl Into<std::sync::Arc<File>>) -> Self {
         Self {
-            bootstrap: bootstrap.into(), world: None, closing: None, pending_view: None, published_battle: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
+            bootstrap: bootstrap.into(), world_events: None, world: None, closing: None, closes_day: false, rollover: Default::default(), pending_view: None, published_battle: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
             clock_ack: 0, finance_page: 0, slot_open: false, slot_error: String::new(),
             lobby_status: String::new(), departure: None, exit: false, market: None, market_serial: 0,
@@ -238,6 +348,7 @@ impl NativeSession {
         if !world.administrative_markets_cached() {
             world.refresh_administrative_markets();
         }
+        self.rollover.end("world_replaced");
         self.pending_view = None;
         self.published_battle = None;
         self.world = Some(world);
@@ -295,6 +406,7 @@ impl NativeSession {
     }
 
     fn refresh_slots(&mut self) {
+        let saved = crate::interface::load_slot_previews::<SavedSlotPreview>(&self.preferences);
         let mut slots: Vec<Slot> = (0..=4).map(|slot| {
             let name = if slot == 0 { "自动存档".into() } else { format!("手动存档 {slot}") };
             let path = self.slot_path(slot);
@@ -315,17 +427,32 @@ impl NativeSession {
                 let date = GameClock::restore(row.clock).map_err(|error| Diagnostic::error(
                     "save.slot.clock", "save.native", "save.slot", "无法读取该槽位的时间", error,
                 ).with_path(&path).with_record(row.opening.clone()).with_actual(format).into_io())?.current_date();
-                let country = names::entity_or("political_units", &row.opening, &polity.name_zh, false);
-                Ok(format!("{country} · {}-{:02}-{:02} {:02}:{:02}",
-                    date.year, date.month, date.day, date.hour, date.minute))
+                let game_time = format!("{}-{:02}-{:02} {:02}:{:02}",
+                    date.year, date.month, date.day, date.hour, date.minute);
+                let record = saved[slot as usize].as_ref().filter(|info| {
+                    info.opening == row.opening && info.clock == row.clock
+                        && SlotFile::read(&path).is_ok_and(|file| file == info.file)
+                });
+                let player = record.and_then(|info| {
+                    let id = info.player_polity.strip_prefix("state:")?;
+                    self.bootstrap.sources().polities().get(id)
+                });
+                let country = player.unwrap_or(polity);
+                Ok(SlotPreview {
+                    game_time, polity: country.id.clone(), country: country.name_zh.clone(),
+                    player_country: player.is_some(), build: record.map(|info| info.build),
+                })
             });
-            let (empty, can_read, description, diagnostic) = match preview {
-                Ok(description) => (false, true, description, None),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => (true, false, "空".into(), None),
-                Err(error) => (false, false, "存档文件不可读取 · 点击查看诊断".into(),
+            let (empty, can_read, description, preview, diagnostic) = match preview {
+                Ok(info) => {
+                    let country = names::entity_or("political_units", &info.polity, &info.country, false);
+                    (false, true, format!("{country} · {}", info.game_time), Some(info), None)
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => (true, false, "空".into(), None, None),
+                Err(error) => (false, false, "存档文件不可读取 · 点击查看诊断".into(), None,
                     Some(slot_diagnostic(&path, "save.slot", &error))),
             };
-            Slot { slot, name, empty, can_read, description, diagnostic }
+            Slot { slot, name, empty, can_read, description, preview, diagnostic }
         }).collect();
         if slots.iter().any(|slot| slot.diagnostic.is_some()) {
             for slot in &slots {
@@ -345,6 +472,7 @@ impl NativeSession {
     }
 
     fn load(&mut self, slot: u8) -> io::Result<()> {
+        self.rollover.flag(crate::day_rollover_ui::LOAD);
         let path = self.slot_path(slot);
         self.finish_load(slot, read_native_slot(&path, &self.bootstrap))
     }
@@ -362,6 +490,7 @@ impl NativeSession {
                 let details = diagnostic.details();
                 if let Some(row) = self.slots.iter_mut().find(|row| row.slot == slot) {
                     row.can_read = false;
+                    row.preview = None;
                     row.description = "存档文件不可读取 · 点击查看诊断".into();
                     row.diagnostic = Some(diagnostic);
                 }
@@ -377,7 +506,7 @@ impl NativeSession {
         self.install(Ok(world))
     }
 
-    pub(crate) fn begin_opening(&self, request: &Request<'_>) -> io::Result<Option<OpeningJob>> {
+    pub(crate) fn begin_opening(&mut self, request: &Request<'_>) -> io::Result<Option<OpeningJob>> {
         if self.observer || self.closing.is_some() { return Ok(None); }
         let slot=match request {
             Request::Lobby {verb:"load", slot, ..} if self.world.is_none() && *slot<=4 => Some(*slot),
@@ -398,17 +527,15 @@ impl NativeSession {
                     let sovereign=matches!(request, Request::Lobby {verb:"officeholder",..});
                     Box::new(move || if sovereign {bootstrap.create_sovereign(&id)} else {bootstrap.create(&id)})
                 }
-                Request::NewPlayer {polity,place,prologue,health,quick} => {
+                Request::NewPlayer {polity,place,prologue,health} => {
                     let id=polity.trim_start_matches("state:").to_owned();
-                    let (place,prologue,health,quick)=(place.to_string(),*prologue,*health,quick.cloned());
-                    Box::new(move || match quick {
-                        Some(cfg) => bootstrap.create_at_with_quick_opening(&cfg),
-                        None => bootstrap.create_at_with_prologue(&id,&place,prologue,health),
-                    })
+                    let (place,prologue,health)=(place.to_string(),*prologue,*health);
+                    Box::new(move || bootstrap.create_at_with_prologue(&id,&place,prologue,health))
                 }
                 _=>return Ok(None),
             }
         } else { return Ok(None); };
+        if slot.is_some(){self.rollover.flag(crate::day_rollover_ui::LOAD);}
         let worker=std::thread::Builder::new().name("world-opening".into()).stack_size(16*1024*1024).spawn(move || {
             let mut world=prepare()?;
             if !world.administrative_markets_cached() {world.refresh_administrative_markets();}
@@ -428,6 +555,7 @@ impl NativeSession {
             };
             let mut candidate=Self::from_bootstrap(self.bootstrap.clone(),self.save_dir.clone(),
                 self.preferences.clone(),self._lock.clone());
+            candidate.world_events.clone_from(&self.world_events);
             candidate.slots.clone_from(&self.slots);
             candidate.revision=self.revision;
             candidate.work_revision=self.work_revision;
@@ -438,6 +566,8 @@ impl NativeSession {
             // update_view performs its fallible conversions before publishing.
             candidate.update_view(state)?;
             candidate.reset_world_tick();
+            self.rollover.flag(crate::day_rollover_ui::LOAD);
+            self.rollover.end("session_replaced");
             *self=candidate;
             Ok(())
         })();
@@ -450,13 +580,26 @@ impl NativeSession {
     }
 
     fn save(&mut self, slot: u8) -> io::Result<()> {
+        self.rollover.flag(crate::day_rollover_ui::SAVE);
         let world = self.world.as_ref().ok_or_else(|| io::Error::other("世界尚未创建。"))?;
-        write_native_slot(&self.slot_path(slot), world)?;
+        let path = self.slot_path(slot);
+        write_native_slot(&path, world)?;
+        // The game is already saved. A missing UI record only limits its preview.
+        if let Err(error) = SlotFile::read(&path).and_then(|file| {
+            crate::interface::save_slot_preview(&self.preferences, slot, &SavedSlotPreview {
+                file, opening: world.opening_source().to_owned(), clock: world.clock().snapshot(),
+                player_polity: world.player().polity_id.clone(), build: crate::build_identity::get().number,
+            })
+        }) {
+            eprintln!("存档 {slot} 已保存，未能记录列表信息：{error}");
+        }
         self.refresh_slots();
         Ok(())
     }
 
     fn leave(&mut self) {
+        self.rollover.flag(crate::day_rollover_ui::CANCEL);
+        self.rollover.end("session_left");
         self.exit = self.departure.take() == Some(true);
         if let Some(job) = &self.closing { job.cancel(); }
         // A completed reply may already own an entire world. Destructors
@@ -486,6 +629,7 @@ impl NativeSession {
         if let (Some(job), Request::HostAction { action }) = (&self.closing, &request) {
             match *action {
                 "system:quit" | "system:main_menu" => {
+                    self.rollover.flag(crate::day_rollover_ui::CLOSE);
                     job.request_close();
                     self.departure = Some(*action == "system:quit");
                     self.slot_error.clear();
@@ -526,13 +670,10 @@ impl NativeSession {
                 };
                 if let Err(error) = result { self.lobby_status = format!("无法进入世界：{error}"); }
             }
-            Request::NewPlayer { polity, place, prologue, health, quick } if self.world.is_none() => {
+            Request::NewPlayer { polity, place, prologue, health } if self.world.is_none() => {
                 self.lobby_status.clear();
-                let created = match quick {
-                    Some(cfg) => self.bootstrap.create_at_with_quick_opening(cfg),
-                    None => self.bootstrap.create_at_with_prologue(
-                        polity.strip_prefix("state:").unwrap_or(polity), place, prologue, health),
-                };
+                let created = self.bootstrap.create_at_with_prologue(
+                    polity.strip_prefix("state:").unwrap_or(polity), place, prologue, health);
                 if let Err(error) = self.install(created) {
                     self.lobby_status = format!("无法进入世界：{error}");
                 }
@@ -541,7 +682,7 @@ impl NativeSession {
                 if let Some(world) = &mut self.world { world.schedule_personal_activity(activity)?; }
             }
             Request::Clock { speed, serial } if self.world.is_some() || self.closing.is_some() => {
-                if speed == 0 { self.control.paused = true; }
+                if speed == 0 { self.rollover.flag(crate::day_rollover_ui::PAUSE); self.control.paused = true; }
                 else { self.control.set_speed(i64::from(speed)); }
                 self.clock_ack = serial;
                 self.reset_world_tick();
@@ -610,6 +751,9 @@ impl NativeSession {
             let reading = job.reading;
             let ready = job.poll(&mut self.world);
             if matches!(ready, Ok(false)) { return Ok(false); }
+            if self.rollover.active() {
+                if let Some(world)=&self.world { self.rollover.received(self.closes_day && !reading,world.clock(),ready.is_ok()); }
+            }
             self.closing = None;
             self.published_battle = None;
             let pending = self.pending_view.take();
@@ -636,6 +780,7 @@ impl NativeSession {
                     let date = world.clock().current_date();
                     state.date = Date::new(i32::try_from(date.year).map_err(io::Error::other)?, date.month, date.day);
                     state.session = Some(session);
+                    self.rollover.published(state.date,state.session.as_ref().map(|s|s.total_minutes));
                     self.session_view_dirty = false;
                 }
                 let mut recolor = false;
@@ -674,7 +819,11 @@ impl NativeSession {
             let published = if battle && terrain.is_some() {
                 crate::battle_view::PublishedBattle::capture(world)
             } else { None };
+            let stamps = if closes {self.rollover.begin(before,target,self.control.speed,self.revision)} else {None};
+            let advance_stamp = stamps.clone();
+            let notice_stamp = stamps.clone();
             let advance = move |world: &mut InitialWorld| {
+                if let Some(s)=&advance_stamp {let _=s.enter.set(Instant::now());}
                 if battle {
                     world.advance_active_land_battle(steps, terrain.as_ref().map(|(cell, t)| (*cell, t.as_ref())), controls)
                 } else {
@@ -706,9 +855,18 @@ impl NativeSession {
                 });
                 let logistics = logistics.and_then(|build| build(world, administration.revision(revision)));
                 let _ = tx.send(TickView { administration, session, thematic, logistics });
+                if let Some(s)=&stamps {let _=s.publish_done.set(Instant::now());}
             };
-            match DaySettlement::start_with_view(&mut self.world, advance, publish) {
+            let wake = self.world_waker();
+            let notify = move || {
+                // Called by the original completion guard after its finished-store; not a result receipt.
+                if let Some(s)=&notice_stamp {let _=s.ready_notice.set(Instant::now());}
+                wake();
+            };
+            if closes { self.rollover.dispatch(); }
+            match DaySettlement::start_with_view_and_wake(&mut self.world, advance, publish, notify) {
                 Ok(job) => {
+                    self.closes_day = closes;
                     self.closing = Some(job);
                     self.pending_view = Some(rx);
                     self.published_battle = published;
@@ -1057,6 +1215,7 @@ impl NativeSession {
                         id: polity.runtime_id(), label: names::entity_or("political_units", id, &polity.name_zh, false),
                         language: self.bootstrap.opening_language(id),
                         sites: self.bootstrap.opening_sites(id).to_vec(), native: true,
+                        default_site: self.bootstrap.default_opening_site(id),
                         sovereign: self.bootstrap.sovereign_opening(id),
                     }).collect(),
                 },
@@ -1196,7 +1355,6 @@ impl ViewInput {
                         "consume_quantity":if consumable {Some(quantity.min(1000))} else {None}}))
         }).collect();
         let mut character = serde_json::to_value(world.character_for_player())?;
-        character["card"] = serde_json::to_value(crate::formal_ui::CharacterCard::read(world))?;
         character["settled_day"] = json!(clock.current_day());
         character["location"] = json!(world.character_location(&world.player().id).map(|location| {
             character_location_label(world, &location)

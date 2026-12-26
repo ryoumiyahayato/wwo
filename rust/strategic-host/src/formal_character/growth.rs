@@ -137,7 +137,7 @@ pub fn record_amplify_use(
     counters.amplify_uses = counters.amplify_uses.saturating_add(1);
     counters.lever_uses = counters.lever_uses.saturating_add(1);
     if counters.amplify_uses >= 3 && add_tag_with_physical_exclusivity(tags, "crowd_igniter") {
-        push_short_notice(notices, day, "多次放大动员：获得「煽动干才」");
+        push_short_notice(notices, day, "多次加强组织动员：获得「煽动干才」");
     }
     if counters.lever_uses >= 5 && add_tag_with_physical_exclusivity(tags, "pragmatic_broker") {
         push_short_notice(notices, day, "反复撬动组织：获得「纵横撮合者」");

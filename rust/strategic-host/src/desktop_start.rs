@@ -3,8 +3,7 @@ use std::{env, ffi::c_void, fs::{self, File, OpenOptions}, io,
     sync::{Mutex, OnceLock, atomic::{AtomicBool, AtomicIsize, Ordering}},
     thread::{self, JoinHandle}, time::Duration};
 
-#[path = "loading1900.rs"]
-mod loading1900;
+use crate::loading1900;
 
 pub(crate) const TICK_INTERVAL: Duration = Duration::from_millis(250);
 

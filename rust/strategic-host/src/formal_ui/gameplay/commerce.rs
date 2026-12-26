@@ -44,7 +44,7 @@ fn goods(w: &InitialWorld, good: &str, qty: i64) -> String {
     format!("{label} {}", quantity(qty, unit))
 }
 
-fn quantity(qty: i64, unit: &str) -> String {
+pub(super) fn quantity(qty: i64, unit: &str) -> String {
     let value = format!("{}.{:03}", qty / 1000, qty % 1000);
     format!("{}{unit}", value.trim_end_matches('0').trim_end_matches('.'))
 }
@@ -66,6 +66,22 @@ const PAGE: usize = 16;
 impl Desk {
     pub(crate) fn commerce_back(&self) -> Control {
         self.commerce.back()
+    }
+
+    pub(crate) fn dismiss_commerce_detail(&mut self) -> bool {
+        match self.commerce_back() {
+            Control::Commerce(Order::Home) => self.commerce = State::default(),
+            Control::Commerce(Order::New) => {
+                self.commerce.draft = None;
+                self.commerce.destinations.clear();
+                self.commerce.page = 0;
+            }
+            Control::Commerce(Order::Page(_)) => {
+                if let Some(draft) = &mut self.commerce.draft { draft.destination.clear(); }
+            }
+            _ => return false,
+        }
+        true
     }
 }
 

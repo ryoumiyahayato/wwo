@@ -21,8 +21,47 @@ pub struct Opening {
     pub label: String,
     #[serde(default)] pub language: Option<wwo_character_core::Language>,
     #[serde(default)] pub sites: Vec<OpeningSite>,
+    #[serde(default)] pub default_site: Option<usize>,
     #[serde(default)] pub sovereign: bool,
     #[serde(default)] pub native: bool,
+}
+
+impl Opening {
+    pub(crate) fn map_site(&self, world: &World, camera: &Camera, size: [u32; 2],
+        point: [f64; 2], admin: Option<usize>) -> Option<usize>
+    {
+        let division = admin.and_then(|i| world.admin.get(i));
+        let mut nearest = None;
+        let mut candidates = BTreeMap::new();
+        for (index, site) in self.sites.iter().enumerate() {
+            if site.unavailable.is_some() { continue; }
+            let in_division = division.is_some_and(|area| site.path.iter().any(|part| part.id == area.id)
+                || area.contains(site.coordinates));
+            if division.is_some() && !in_division { continue; }
+            let distance = camera.project(site.coordinates, size)
+                .map_or(f64::INFINITY, |[x,y]| (x-point[0]).hypot(y-point[1]));
+            // Keep the centre easy to pick when zoomed into a city.
+            if camera.mpp < 11_000. && distance <= (6_000. / camera.mpp).max(18.)
+                && nearest.is_none_or(|(_, best)| distance < best)
+            {
+                nearest = Some((index, distance));
+            }
+            if in_division {
+                candidates.insert(site.id.as_str(), (index, distance));
+            }
+        }
+        if let Some((index, _)) = nearest { return Some(index); }
+        if candidates.len() <= 1 { return candidates.values().next().map(|v| v.0); }
+        // Prefer the seat of government, then the largest mapped town.
+        world.places.iter().filter_map(|place| {
+            let &(index, distance) = candidates.get(place.id.as_str())?;
+            let priority = (place.symbol == "capital", place.symbol == "admin_primary",
+                place.city_population, std::cmp::Reverse(place.rank));
+            Some((index, priority, distance))
+        }).max_by(|a,b| a.1.cmp(&b.1).then_with(|| b.2.total_cmp(&a.2)))
+            .map(|row| row.0)
+            .or_else(|| candidates.values().min_by(|a,b| a.1.total_cmp(&b.1)).map(|row| row.0))
+    }
 }
 
 impl Lobby {
@@ -72,8 +111,7 @@ pub enum Page {#[default] Home,Selection,Cloud,Prologue,Load,Settings,Themes}
 #[derive(Clone,Copy)]
 pub enum Command {
     Page(Page), Country(usize), Back, Drawer, Area(usize, usize), MapArea(usize), Site(usize),
-    Up, Search, ClearSearch, ChangePainting, FixPainting(bool), InterfaceTheme(Style), Enter, Observe, Officeholder,
-    PrologueRandom, PrologueToggleRemember, PrologueCity(i8), PrologueTag(usize), PrologueStarter(usize), PrologueGolden(usize),
+    Up, Search, ClearSearch, ChangePainting, FixPainting(bool), InterfaceTheme(Style), Enter, Observe, Officeholder, PrologueChoice(usize),
     PrologueNext, PrologueBack, ToggleOpeningMotion, Load(u8), Exit,
 }
 
@@ -137,25 +175,26 @@ impl Default for Selection {
 
 impl Selection {
     pub fn reset_place(&mut self) {
-        self.drawer = false;
+        self.close_drawer();
         self.profile_scroll = 0;
+        self.site = None;
+    }
+
+    pub fn close_drawer(&mut self) {
+        self.drawer = false;
         self.map_area = None;
         self.area_note = None;
         self.path.clear();
-        self.site = None;
         self.offset = 0;
         self.drawer_drag = None;
     }
 
-    pub fn path_label(&self, opening: &Opening, world: &World, skin: &formal_ui::Skin) -> Option<String> {
-        if let Some(site) = self.site.and_then(|i| opening.sites.get(i)) {
-            return Some(site.path.iter().map(|area| skin.opening_name(world, &area.id, &area.label))
-                .chain(std::iter::once(skin.opening_name(world, &site.id, &site.label)))
-                .collect::<Vec<_>>().join(" / "));
+    fn includes_site(&self, site: &OpeningSite, active: Option<&crate::world::Admin>) -> bool {
+        if let Some(area) = active.filter(|area| area.level() == Some(2)) {
+            return site.path.iter().any(|part| part.id == area.id) || area.contains(site.coordinates);
         }
-        let area_idx = self.map_area?;
-        let area = world.admin.get(area_idx)?;
-        Some(skin.division_name(area).to_owned())
+        site.path.iter().map(|area| &area.id).take(self.path.len()).eq(self.path.iter())
+            || (self.path.len() == 1 && active.is_some_and(|area| area.contains(site.coordinates)))
     }
 
     fn rows<'a>(&self, opening: &'a Opening, query: &str, world: &'a World, skin: &'a formal_ui::Skin)
@@ -173,15 +212,11 @@ impl Selection {
             })
         };
         let active_admin = self.map_area.and_then(|i| world.admin.get(i))
-            .filter(|a| self.path.last().is_some_and(|id| &a.id == id))
+            .filter(|a| a.level() == Some(2) || self.path.last().is_some_and(|id| &a.id == id))
             .or_else(|| self.path.last().and_then(|id| world.admin.iter().find(|a| &a.id == id)));
-        let site_in_path = |site: &OpeningSite| -> bool {
-            site.path.iter().map(|area| &area.id).take(self.path.len()).eq(self.path.iter())
-                || (self.path.len() == 1
-                    && active_admin.is_some_and(|admin| admin.contains(site.coordinates)))
-        };
+        let site_in_path = |site: &OpeningSite| self.includes_site(site, active_admin);
         let mut sites = Vec::new();
-        if self.path.is_empty() {
+        if self.path.is_empty() && active_admin.is_none() {
             let has_l1 = world.admin.iter().any(|a| belongs(a) && a.level() == Some(1));
             let top_level = if has_l1 { 1 } else { 2 };
             let mut seen_ids = std::collections::HashSet::new();
@@ -205,6 +240,7 @@ impl Selection {
                         }
                     }
                 }
+                if !has_site && query.is_empty() { continue; }
                 divisions.push((has_avail, has_site, BirthplaceRow {
                     command: Command::MapArea(index),
                     label: skin.division_name(division),
@@ -291,9 +327,20 @@ impl Selection {
                 if !parent.contains(center) {
                     continue;
                 }
-                let has_site = opening.sites.iter().any(|site| {
-                    site.path.iter().any(|a| a.id == division.id) || division.contains(site.coordinates)
-                });
+                // The parent already lists its towns. Keep a child only when
+                // it exposes another town, including polygon-only matches.
+                let mut has_site = false;
+                let mut adds_town = false;
+                for site in &opening.sites {
+                    if site.path.iter().any(|a| a.id == division.id) || division.contains(site.coordinates) {
+                        has_site = true;
+                        if !site_in_path(site) || (!query.is_empty() && !matches(&site.id, &site.label)) {
+                            adds_town = true;
+                            break;
+                        }
+                    }
+                }
+                if !adds_town && (has_site || query.is_empty()) { continue; }
                 areas.entry(division.id.as_str()).or_insert_with(|| BirthplaceRow {
                     command: Command::MapArea(index),
                     label: skin.division_name(division),
@@ -312,7 +359,7 @@ impl Selection {
 pub struct ProfileLayout {
     pub card: Rect,
     pub summary: Rect,
-    pub field: Rect,
+    settings_height: f32,
     pub drawer: Rect,
     pub visible: usize,
     pub rows: usize,
@@ -326,6 +373,8 @@ pub enum DrawerDrag {
     Scroll { grab: f32 },
 }
 
+const CURRENT_SITE_HEIGHT: f32 = 32.;
+const OFFICEHOLDER_HEIGHT: f32 = 34.;
 const DRAWER_HEADER: f32 = 73.;
 const DRAWER_FOOTER: f32 = 23.;
 const DRAWER_ROW: f32 = 30.;
@@ -335,43 +384,36 @@ impl ProfileLayout {
         directory: &Directory, nav: &Selection) -> Self
     {
         let [width, height] = size.map(|value| value as f32);
-        let quick = opening.is_some_and(|row| row.native);
-        let w = if quick { (width * 0.42).clamp(450., 620.) }
-            else { (width * 0.34).clamp(305., 440.) }.min(width - 24.);
+        let w = (width * 0.34).clamp(305., 440.).min(width - 24.);
         let x = width - w - 12.;
         let y = 14.;
-        let title = polity_label(p, opening, skin.english());
+        let title = polity_label(p, opening, skin.english()).unwrap_or_default();
         let title_width = w - 108.;
-        let title_height = if quick { 34. } else {
-            skin.wrapped_lines(title, 1, title_width, 0.92).len().max(1) as f32 * 27.
-        };
+        let title_height = skin.wrapped_lines(title, 1, title_width, 0.92).len().max(1) as f32 * 27.;
         let summary_y = y + (title_height + 24.).max(58.);
         let summary_width = w - 32.;
         let summary_lines = skin.wrapped_lines(opening_brief(p), 0, summary_width, 0.92).len();
-        let field_height = if quick {
-            crate::prologue_ui::quick_height().min((height - summary_y - 98.).max(1.))
-        } else {
-            opening.and_then(|o| nav.path_label(o, world, skin)).map_or(30., |label|
-                (skin.wrapped_lines(&label, 0, w - 64., 0.9).len() as f32 * 20. + 10.).max(30.))
-        };
-        let reserve = if nav.drawer && width < 790. { 147. } else { 15. };
-        let visible_lines = ((height - summary_y - field_height - 82. - reserve) / 21.).floor().max(1.) as usize;
-        let visible_lines = if quick { visible_lines.min(4) } else { visible_lines };
+        let settings_height = CURRENT_SITE_HEIGHT
+            + if opening.is_some_and(|o| o.sovereign) { OFFICEHOLDER_HEIGHT } else { 0. };
+        let browse = nav.drawer && opening.is_some_and(|o| o.default_site.is_some());
+        let drawer_base = settings_height + if browse { DRAWER_HEADER + DRAWER_FOOTER } else { 8. };
+        let min_drawer = drawer_base + if browse { DRAWER_ROW } else { 0. };
+        let reserve = if nav.drawer && width < 790. { min_drawer + 20. } else { 15. };
+        let visible_lines = ((height - summary_y - 54. - reserve) / 21.).floor().max(1.) as usize;
         let summary_height = summary_lines.min(visible_lines) as f32 * 21.;
-        let field_y = summary_y + summary_height + if summary_lines > 0 { 10. } else { 0. };
-        let card = [x, y, w, field_y - y + field_height + if quick { 10. } else if nav.site.is_some() { 42. } else { 72. }];
-        let rows = opening.filter(|_| nav.drawer).map_or_else(Vec::new, |o| nav.rows(o, &directory.query, world, skin));
+        let card = [x, y, w, summary_y - y + summary_height + 52.];
+        let rows = opening.filter(|_| browse).map_or_else(Vec::new, |o| nav.rows(o, &directory.query, world, skin));
         let below = height - card[1] - card[3] - 20.;
-        let side = nav.drawer && below < 172. && width >= 790.;
+        let side = nav.drawer && below < min_drawer + 2. * DRAWER_ROW && width >= 790.;
         let drawer_width = if side { (width * 0.39).clamp(310., 500.) } else { w };
         let max_height = if side { height - 64. } else { below };
-        let max_visible = ((max_height - DRAWER_HEADER - DRAWER_FOOTER) / DRAWER_ROW).floor().max(1.) as usize;
-        let visible = rows.len().max(1).min(nav.drawer_rows).min(max_visible);
-        let height = DRAWER_HEADER + DRAWER_FOOTER + visible as f32 * DRAWER_ROW;
+        let max_visible = ((max_height - drawer_base) / DRAWER_ROW).floor().max(1.) as usize;
+        let visible = if browse { rows.len().max(1).min(nav.drawer_rows).min(max_visible) } else { 0 };
+        let height = drawer_base + visible as f32 * DRAWER_ROW;
         let drawer = if side { [12., 53., drawer_width, height] }
             else { [x, card[1] + card[3] + 8., drawer_width, height] };
         Self { card, summary: [x + 16., summary_y, summary_width, summary_height],
-            field: [x + 14., field_y, w - 28., field_height], drawer, visible,
+            settings_height, drawer, visible,
             rows: rows.len(), summary_lines, title: [x + 94., y + 11., title_width, title_height] }
     }
 
@@ -388,8 +430,9 @@ impl ProfileLayout {
 
     fn scrollbar(&self, offset: usize) -> Option<(Rect, Rect)> {
         let [x, y, w, _] = self.drawer;
+        if self.visible == 0 { return None; }
         let height = self.visible as f32 * DRAWER_ROW - 4.;
-        formal_ui::drawer_scrollbar([x+8.,y+DRAWER_HEADER,w-16.,height],self.visible,self.rows,offset)
+        formal_ui::drawer_scrollbar([x+8.,y+self.settings_height+DRAWER_HEADER,w-16.,height],self.visible,self.rows,offset)
     }
 }
 
@@ -461,12 +504,17 @@ fn opening_brief(polity: &Polity) -> &str {
         .map_or("", |row| if row.opening_brief_zh.is_empty() { &row.brief_zh } else { &row.opening_brief_zh })
 }
 
-fn polity_label<'a>(p: &'a Polity, opening: Option<&'a Opening>, english: bool) -> &'a str {
-    names::entity_ref("political_units", &p.id, english).unwrap_or_else(|| {
-        let original = if english { p.name.as_str() }
-            else { opening.map_or(p.name_zh.as_str(), |row| row.label.as_str()) };
-        names::safe_label(original, english, if english { "Unnamed polity" } else { "未载明政体" })
-    })
+fn polity_label<'a>(p: &'a Polity, opening: Option<&'a Opening>, english: bool) -> Option<&'a str> {
+    let opening = opening.map(|row| row.label.as_str());
+    let [first, second, third] = if english {
+        [Some(p.name.as_str()), Some(p.name_zh.as_str()), opening]
+    } else {
+        [opening, Some(p.name_zh.as_str()), Some(p.name.as_str())]
+    };
+    let preferred = names::entity_ref("political_units", &p.id, english);
+    let alternate = names::entity_ref("political_units", &p.id, !english);
+    [preferred, first, second, third, alternate].into_iter().flatten().map(str::trim)
+        .find(|&name| name != p.id.as_str() && !names::is_placeholder(name) && !names::is_machine_id(name))
 }
 
 #[derive(Default)]
@@ -484,7 +532,7 @@ impl Directory {
         let mut items: Vec<_> = world.polities.iter().enumerate().filter_map(|(index, polity)| {
             if !polity.active(date) { return None; }
             let opening = lobby.and_then(|state| state.opening(polity));
-            let label = polity_label(polity, opening, english).to_lowercase();
+            let label = polity_label(polity, opening, english)?.to_lowercase();
             let aliases = COUNTRY_PROFILES.iter().find(|profile| profile.entity_id == polity.id);
             let short = match polity.id.as_str() {
                 "country_fra" => "法国 france",
@@ -576,6 +624,37 @@ impl Display<'_> {
         mesh.image([0.,0.,w,h],[u-x,v-y,u+x,v+y],[255;4]);
     }
 
+    pub(crate) fn loading_screen(&self, aspect: f32, seconds: f32, (stage, done): (&str, f32)) -> crate::ui::Layers {
+        use crate::ui::Ink;
+        let mut layers = std::array::from_fn(|_| (Mesh::default(), Ink::Solid));
+        let [w, h] = self.size.map(|n| n as f32);
+        let clock = if self.hud.reduce_opening_motion { 0. } else { seconds };
+        let phase = clock * std::f32::consts::TAU / 36.;
+        let p = palette();
+        layers[0].0.rect(0., 0., w, h, p.shade);
+        layers[1].1 = Ink::MenuArt;
+        self.painting(&mut layers[1].0, aspect, 0.964 + 0.014 * phase.cos(),
+            [0.0096 * phase.sin(), 0.00456 * (2. * phase).sin()]);
+        let s = (h / 800.).clamp(0.9, 1.8).min(w / 800.);
+        let shade = &mut layers[2].0;
+        shade.rect(0., 0., w, h, [8, 6, 4, 45]);
+        let n = shade.vertices.len();
+        shade.rect(0., h - 230. * s, w, 230. * s, [p.shade[0], p.shade[1], p.shade[2], 0]);
+        for v in &mut shade.vertices[n + 2..] { v.color = p.shade; }
+        skin1900::loading_train(shade, [40. * s, h - 154. * s, 111. * s, 111. * s]);
+        let x = (178. * s).round();
+        let span = (w - 298. * s).round();
+        crate::loading1900::draw(shade, clock, [x, (h - 50. * s).round(), span, (3. * s).round()], done);
+
+        layers[3].1 = Ink::HudText;
+        let label = &mut layers[3].0;
+        self.skin.text_scaled(label, "WWO · 1900", 2, [x, h - 135. * s, span], p.gold, s, false);
+        self.skin.text_scaled(label, stage, 0, [x, h - 92. * s, span], p.ivory, s, false);
+        self.skin.text_scaled(label, &format!("{:.0}%", done * 100.), 1,
+            [w - 40. * s, h - 92. * s, 76. * s], p.gold, s, true);
+        layers
+    }
+
     pub fn lobby(&self,world:&World,state:Option<&Lobby>,page:Page,selection:usize,waiting:bool,directory:&Directory,
         draft:Option<&crate::prologue_ui::Draft>,view:SelectionView<'_>,themes:&crate::menu_theme::Themes)
         -> (crate::ui::Layers,Vec<Hit>)
@@ -619,9 +698,10 @@ impl Display<'_> {
                         }
                         if status.is_empty() {
                             let hint = self.skin.choose("点击地球，选择国家", "Click the globe to choose a country");
-                            let width = self.skin.width(hint, 0);
-                            skin1900::button(&mut panels,[(w-width)*0.5-22.,h-56.,width+44.,36.],false,true);
-                            self.skin.text(&mut text, hint, 0, [(w - width) * 0.5, h - 48.], width + 2., IVORY);
+                            let scale = 0.86;
+                            let width = self.skin.width(hint, 0) * scale;
+                            self.skin.text_scaled(&mut text, hint, 0, [(w - width) * 0.5, h - 34., width + 2.],
+                                IVORY, scale, false);
                         }
                     }
                     SelectionStage::Directory => self.country_directory(&mut panels, &mut text, &mut flags,
@@ -629,7 +709,7 @@ impl Display<'_> {
                     SelectionStage::Profile => {
                         if let Some(p) = world.polities.get(selection) {
                             self.opening_card(&mut panels, &mut text, &mut flags, &mut hits,
-                                p, state.and_then(|s| s.opening(p)), directory, &view, busy, draft);
+                                p, state.and_then(|s| s.opening(p)), directory, &view, busy);
                         }
                     }
                 }
@@ -639,7 +719,28 @@ impl Display<'_> {
                 if let Some((draft, opening)) = draft.and_then(|draft| {
                     world.polities.get(draft.country).and_then(|polity| state?.opening(polity)).map(|opening| (draft, opening))
                 }) {
+                    let elapsed = draft.changed.elapsed();
+                    let duration = crate::prologue_ui::CHAPTER_FADE;
+                    let previous = draft.previous_stage.filter(|_| !self.hud.reduce_opening_motion && elapsed < duration);
+                    if let Some(stage) = previous {
+                        let mut previous = (*draft).clone();
+                        previous.stage = stage;
+                        self.draw_prologue(&mut Mesh::default(), &mut paper, &mut panels, &mut text,
+                            &mut Vec::new(), &previous, opening, world);
+                    }
+                    let previous_lengths = [paper.vertices.len(), panels.vertices.len(), text.vertices.len()];
                     self.draw_prologue(&mut scenes, &mut paper, &mut panels, &mut text, &mut hits, draft, opening, world);
+                    if previous.is_some() {
+                        let progress = ease_cloud(elapsed.as_secs_f32() / duration.as_secs_f32());
+                        for (mesh, length) in [&mut paper, &mut panels, &mut text].into_iter().zip(previous_lengths) {
+                            for vertex in &mut mesh.vertices[..length] {
+                                vertex.color[3] = (f32::from(vertex.color[3]) * (1. - progress)).round() as u8;
+                            }
+                            for vertex in &mut mesh.vertices[length..] {
+                                vertex.color[3] = (f32::from(vertex.color[3]) * progress).round() as u8;
+                            }
+                        }
+                    }
                 }
             }
             Page::Load=>{
@@ -656,9 +757,8 @@ impl Display<'_> {
                         let label=if diagnostic {format!("{} · 查看诊断",slot.name)}else{slot.name.clone()};
                         let command=if diagnostic {Action::Hud(formal_ui::Command::SlotDiagnostic(slot.slot))}
                             else {action(Command::Load(slot.slot))};
-                        self.row(&mut panels,&mut text,&mut hits,[x+20.,top,width-40.,28.],&label,
-                            ((slot.can_read||diagnostic)&&!busy).then_some(command),false);
-                        self.skin.text(&mut text,&slot.description,0,[x+23.,top+29.],width-46.,MUTED);
+                        self.slot_row(&mut panels,&mut text,&mut hits,[x+20.,top,width-40.,28.],slot,&label,
+                            ((slot.can_read||diagnostic)&&!busy).then_some(command));
                     }
                 }
             }
@@ -730,16 +830,15 @@ impl Display<'_> {
     fn opening_card(
         &self, panels: &mut Mesh, text: &mut Mesh, flags: &mut Mesh, hits: &mut Vec<Hit>,
         polity: &Polity, opening: Option<&Opening>, directory: &Directory, view: &SelectionView<'_>, busy: bool,
-        draft: Option<&crate::prologue_ui::Draft>,
     ) {
         let nav = view.navigation;
         let layout = ProfileLayout::new(self.size, view.world, self.skin, polity, opening, directory, nav);
         let [x, y, w, h] = layout.card;
-        if let Some(opening) = opening {
-            if view.camera.mpp < 11_000. {
+        if let Some(opening) = opening.filter(|_| nav.drawer) {
+            if opening.default_site.is_some() && view.camera.mpp < 11_000. {
                 let mut painted = Vec::<[f64; 2]>::new();
                 for (i, site) in opening.sites.iter().enumerate() {
-                    if !site.path.iter().map(|area| &area.id).take(nav.path.len()).eq(nav.path.iter()) { continue; }
+                    if !nav.includes_site(site, nav.map_area.and_then(|i| view.world.admin.get(i))) { continue; }
                     let Some(point) = view.camera.project(site.coordinates, self.size) else { continue; };
                     if layout.contains(nav, point) || point[0] < 0. || point[1] < 0.
                         || point[0] >= f64::from(self.size[0]) || point[1] >= f64::from(self.size[1]) { continue; }
@@ -759,10 +858,8 @@ impl Display<'_> {
                     }
                 }
             }
-            if nav.drawer {
-                formal_ui::panel(panels, layout.drawer, palette().face);
-                self.birthplace_drawer(panels, text, hits, opening, directory, view, &layout, busy);
-            }
+            formal_ui::panel(panels, layout.drawer, palette().face);
+            self.opening_settings(panels, text, hits, opening, directory, view, &layout, busy);
         }
         formal_ui::panel(panels, layout.card, palette().face);
         if let Some(slot) = self.flags {
@@ -780,8 +877,9 @@ impl Display<'_> {
             }
         }
         let say = |zh, en| self.skin.choose(zh, en);
-        let title = polity_label(polity, opening, self.skin.english());
-        self.skin.person_name(text, title, 1, layout.title, IVORY, 0.92);
+        if let Some(title) = polity_label(polity, opening, self.skin.english()) {
+            self.skin.person_name(text, title, 1, layout.title, IVORY, 0.92);
+        }
         let [left, top, width, height] = layout.summary;
         let lines = self.skin.wrapped_lines(opening_brief(polity), 0, width, 0.92);
         let visible = (height / 21.).floor() as usize;
@@ -789,46 +887,47 @@ impl Display<'_> {
         for (i, line) in lines.iter().skip(offset).take(visible).enumerate() {
             self.skin.paragraph(text, line, 0, [left, top + i as f32 * 21., width, 22.], IVORY, 0.92);
         }
-        if let Some((draft, opening)) = draft.zip(opening).filter(|(draft, row)| row.native && draft.polity_id == row.id) {
-            self.draw_quick_choices(panels, text, hits, draft, opening, view.world, layout.field, busy, Some(nav));
-            return;
-        }
-        let has_sites = opening.is_some_and(|row| !row.sites.is_empty());
         let legacy = opening.is_some_and(|row| !row.native);
-        let field = opening.and_then(|o| nav.path_label(o, view.world, self.skin));
-        self.row(panels, text, hits, layout.field, "",
-            (has_sites && !busy).then_some(action(Command::Drawer)), nav.drawer);
-        let [fx, fy, fw, fh] = layout.field;
-        let field_text = field.as_deref().unwrap_or(say("出生地：点击地图或选择行政区", "Birthplace: click the map or choose a district"));
-        self.skin.paragraph(text, field_text, 0, [fx + 8., fy + 4., fw - 36., fh - 4.], IVORY, 0.9);
-        if has_sites { skin1900::chevron(panels,[fx+fw-32.,fy,28.,fh],nav.drawer); }
-        if opening.is_some_and(|o|o.sovereign) {
-            self.row(panels,text,hits,[x+14.,y+h-40.,((w-36.)*0.54).min(200.),29.],
-                say("以任职人物开局","Play as officeholder"),(!busy).then_some(action(Command::Officeholder)),true);
+        let can_enter = !busy && (legacy || opening.is_some_and(|o|
+            nav.site.and_then(|i| o.sites.get(i)).is_some_and(|site| site.unavailable.is_none())));
+        let begin = if legacy { say("开始", "Start") } else { say("开始人生序章", "Begin prologue") };
+        let button_width = (self.skin.width(begin, 0) + 24.).min((w - 36.) * 0.56);
+        let footer = y + h - 40.;
+        if opening.is_some_and(|o| o.native && (o.sovereign || o.default_site.is_some())) {
+            let settings = say("开局设置", "Start settings");
+            let label_width = self.skin.width(settings, 0);
+            let settings_width = (label_width + 36.).min(w - 36. - button_width);
+            self.row(panels, text, hits, [x + 14., footer, settings_width, 29.], settings,
+                (!busy).then_some(action(Command::Drawer)), nav.drawer);
+            if settings_width >= label_width + 33. {
+                skin1900::chevron(panels, [x + settings_width - 12., footer, 22., 29.], nav.drawer);
+            }
         }
-        let can_enter = !busy && (nav.site.is_some() || legacy);
-        let begin = say("开始", "Start");
-        let button_width = (self.skin.width(begin, 0) + 30.).min((w-36.)*0.46);
-        self.row(panels, text, hits, [x + w - 14. - button_width, y + h - 40., button_width, 29.],
+        self.row(panels, text, hits, [x + w - 14. - button_width, footer, button_width, 29.],
             begin, can_enter.then_some(action(Command::Enter)), can_enter);
-        if !can_enter {
-            let status = if let Some(note) = nav.area_note.as_deref() {
-                note
-            } else if opening.is_some_and(|o|o.sovereign && o.sites.iter().all(|s|s.unavailable.is_some())) {
-                say("可使用本国任职人物开局", "An officeholder is available")
-            } else if !has_sites { say("没有已登记的地点", "No places in the opening directory") }
-                else if opening.is_some_and(|row| row.sites.iter().all(|site| site.unavailable.is_some())) {
-                    say("尚无符合居住条件的地点", "No place has eligible residents")
-                } else { say("请选择可登记居民的城镇", "Choose a town with eligible residents") };
-            self.skin.paragraph(text, status, 0, [x + 17., y + h - 64., w - 34., 22.], MUTED, 0.9);
-        }
     }
 
-    fn birthplace_drawer(&self, panels: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>,
+    fn opening_settings(&self, panels: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>,
         opening: &Opening, directory: &Directory, view: &SelectionView<'_>, layout: &ProfileLayout, busy: bool,
     ) {
         let [x, y, w, _] = layout.drawer;
         let nav = view.navigation;
+        let say = |zh, en| self.skin.choose(zh, en);
+        let current = nav.site.and_then(|i| opening.sites.get(i))
+            .map(|site| {
+                let name = self.skin.opening_name(view.world, &site.id, &site.label);
+                let path = site.path.iter().map(|area| self.skin.opening_name(view.world, &area.id, &area.label));
+                let label = std::iter::once(name).chain(path.rev()).collect::<Vec<_>>().join(" / ");
+                format!("{} · {label}", say("出生地", "Birthplace"))
+            })
+            .unwrap_or_else(|| say("暂无可登记居民的城镇", "No eligible birthplace").to_owned());
+        self.skin.text_scaled(text, &current, 0, [x + 13., y + 8., w - 26.], IVORY, 0.9, false);
+        if opening.sovereign {
+            self.row(panels, text, hits, [x + 12., y + CURRENT_SITE_HEIGHT, w - 24., 27.],
+                say("以任职人物开局", "Play as officeholder"), (!busy).then_some(action(Command::Officeholder)), false);
+        }
+        if layout.visible == 0 { return; }
+        let y = y + layout.settings_height;
         let rows = nav.rows(opening, &directory.query, view.world, self.skin);
         let start = nav.offset.min(layout.max_scroll());
         let path = nav.path.last().and_then(|id| {
@@ -880,7 +979,7 @@ impl Display<'_> {
         }
         if rows.is_empty() {
             let label = if directory.query.is_empty() && !nav.path.is_empty() {
-                self.skin.choose("该行政区暂无已登记的开局城镇", "No opening town is registered in this district")
+                nav.area_note.as_deref().unwrap_or(self.skin.choose("该行政区暂无已登记的开局城镇", "No opening town is registered in this district"))
             } else { self.skin.choose("没有匹配地点", "No matching places") };
             self.skin.paragraph(text, label, 0, [x + 15., y + 74., w - 30., 33.], MUTED, 0.9);
         }
@@ -909,7 +1008,7 @@ impl Display<'_> {
         for (row,&index) in directory.entries.iter().skip(start).take(directory.visible(self.size)).enumerate() {
             let polity=&world.polities[index];
             let opening=state.and_then(|s|s.opening(polity));
-            let title=polity_label(polity,opening,self.skin.english());
+            let Some(title) = polity_label(polity, opening, self.skin.english()) else { continue; };
             let row_y=top+row as f32*row_height;
             self.row(panels,text,hits,[left,row_y,width-16.,row_height-3.],"",
                 (!busy).then_some(action(Command::Country(index))),false);

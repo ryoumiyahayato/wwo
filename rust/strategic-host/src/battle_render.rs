@@ -239,9 +239,80 @@ pub struct Scene {
     original_model: bool,
 }
 
+pub(crate) fn pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
+    let shader = device.create_shader_module(wgpu::include_wgsl!("battle.wgsl"));
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Rust armored battlefield"),
+        layout: None,
+        vertex: wgpu::VertexState {
+            module: &shader, entry_point: Some("vertex_main"), compilation_options: Default::default(),
+            buffers: &[
+                wgpu::VertexBufferLayout {
+                    array_stride: size_of::<Vertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0=>Float32x3, 1=>Float32x3, 2=>Float32x3],
+                },
+                wgpu::VertexBufferLayout {
+                    array_stride: size_of::<Instance>() as u64, step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &wgpu::vertex_attr_array![3=>Float32x4, 4=>Float32x4, 5=>Float32x4, 6=>Float32x4, 7=>Float32x4, 8=>Float32],
+                },
+            ],
+        },
+        primitive: Default::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH, depth_write_enabled: true, depth_compare: wgpu::CompareFunction::Less,
+            stencil: Default::default(), bias: Default::default(),
+        }),
+        multisample: Default::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &shader, entry_point: Some("fragment_main"), compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })],
+        }),
+        multiview: None, cache: None,
+    })
+}
+
+fn viewpoint(
+    device: &wgpu::Device, pipeline: &wgpu::RenderPipeline, view: &wgpu::Buffer, region_color: &wgpu::TextureView,
+) -> wgpu::BindGroup {
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("Battle ground map"), mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear, mipmap_filter: wgpu::FilterMode::Linear, ..Default::default()
+    });
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("Battle viewpoint"), layout: &pipeline.get_bind_group_layout(0),
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: view.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(region_color) },
+            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&sampler) },
+        ],
+    })
+}
+
+pub(crate) fn warmup(
+    device: &wgpu::Device, pass: &mut wgpu::RenderPass<'_>, pipeline: &wgpu::RenderPipeline, texture: &wgpu::TextureView,
+) {
+    // A non-degenerate clip-space triangle exercises the ground texture and depth test.
+    let view = upload(device, "Battle warmup view", &[View {
+        clip: Mat4::IDENTITY.to_cols_array_2d(), camera_center: [0.; 2], span: 4., padding: 0.,
+    }], wgpu::BufferUsages::UNIFORM);
+    let bind = viewpoint(device, pipeline, &view, texture);
+    let vertices = upload(device, "Battle warmup vertices",
+        &[[-1., -1.], [3., -1.], [-1., 3.]].map(|[x, y]|
+            Vertex::new(Vec3::new(x, y, 0.5), Vec3::Y, [1.; 3])),
+        wgpu::BufferUsages::VERTEX);
+    let instances = upload(device, "Battle warmup instance",
+        &[Instance::new(Mat4::IDENTITY, [0.; 4], 0.)], wgpu::BufferUsages::VERTEX);
+    pass.set_pipeline(pipeline);
+    pass.set_bind_group(0, &bind, &[]);
+    pass.set_vertex_buffer(0, vertices.slice(..));
+    pass.set_vertex_buffer(1, instances.slice(..));
+    pass.draw(0..3, 0..1);
+}
+
 impl Scene {
     pub fn new(
         device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, terrain: &BattlefieldTerrain, root: &Path,
+        pipeline: wgpu::RenderPipeline,
     ) -> io::Result<Self> {
         let model = root.join("models/kestrel_scout.glb");
         let (hull, turret, turret_pivot, original_model) = match load_vehicle(&model) {
@@ -252,35 +323,6 @@ impl Scene {
             }
             Err(error) => return Err(error),
         };
-        let shader = device.create_shader_module(wgpu::include_wgsl!("battle.wgsl"));
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Rust armored battlefield"),
-            layout: None,
-            vertex: wgpu::VertexState {
-                module: &shader, entry_point: Some("vertex_main"), compilation_options: Default::default(),
-                buffers: &[
-                    wgpu::VertexBufferLayout {
-                        array_stride: size_of::<Vertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![0=>Float32x3, 1=>Float32x3, 2=>Float32x3],
-                    },
-                    wgpu::VertexBufferLayout {
-                        array_stride: size_of::<Instance>() as u64, step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &wgpu::vertex_attr_array![3=>Float32x4, 4=>Float32x4, 5=>Float32x4, 6=>Float32x4, 7=>Float32x4, 8=>Float32],
-                    },
-                ],
-            },
-            primitive: Default::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH, depth_write_enabled: true, depth_compare: wgpu::CompareFunction::Less,
-                stencil: Default::default(), bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &shader, entry_point: Some("fragment_main"), compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })],
-            }),
-            multiview: None, cache: None,
-        });
         let view = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Battle viewpoint"), size: size_of::<View>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false,
@@ -291,18 +333,7 @@ impl Scene {
             None => (1, vec![0; 4]),
         };
         let region_color = upload_ground_color(device, queue, [width; 2], pixels, color_format);
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("Battle ground map"), mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear, mipmap_filter: wgpu::FilterMode::Linear, ..Default::default()
-        });
-        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Battle viewpoint"), layout: &pipeline.get_bind_group_layout(0),
-            entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: view.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&region_color) },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&sampler) },
-            ],
-        });
+        let bind = viewpoint(device, &pipeline, &view, &region_color);
         let mut tracer = Geometry::default();
         cuboid(&mut tracer, Vec3::new(-0.5, -0.5, 0.), Vec3::new(0.5, 0.5, 1.), [1.; 3]);
         let capacity = 64;

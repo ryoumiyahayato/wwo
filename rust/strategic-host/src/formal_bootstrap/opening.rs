@@ -146,12 +146,13 @@ impl WorldBootstrap {
                 birth_year: 1870,
             }));
         }
-        let opening_place_names = opening_people.values().map(|person| {
+        let opening_place_names = opening_people.values().filter_map(|person| {
             let id = &person.place_id;
-            let original = world.places.get(id).map(|place| place.name.as_str())
-                .or_else(|| network.node_label(id)).unwrap_or("");
-            let label = crate::display_names::entity_or("places", id, original, false);
-            (person.opening_source_id.clone(), label)
+            let label = crate::display_names::place_label(id, false, [
+                world.places.get(id).map(|place| place.name.as_str()),
+                network.node_label(id),
+            ])?;
+            Some((person.opening_source_id.clone(), label.to_owned()))
         }).collect();
         let districts = serde_json::from_slice(include_bytes!("../../../../data/world_map/historical/admin_id_registry.json"))?;
         let district_resources = Arc::new(crate::formal_macro::resources::ResourceOpening::load(&markets, &districts)?);
@@ -278,6 +279,13 @@ impl WorldBootstrap {
         self.opening_sites.get(source).map_or(&[], Vec::as_slice)
     }
 
+    pub fn default_opening_site(&self, source: &str) -> Option<usize> {
+        let sites = self.opening_sites(source);
+        let person = self.opening_people.get(source)?;
+        sites.iter().position(|site| site.id == person.place_id && site.unavailable.is_none())
+            .or_else(|| sites.iter().position(|site| site.unavailable.is_none()))
+    }
+
     pub fn create_at_with_prologue(&self, source: &str, place: &str, prologue: Prologue, health: Option<wwo_character_core::OpeningHealth>) -> io::Result<InitialWorld> {
         if prologue.age != 20 || !self.opening_sites(source).iter().any(|site| site.id == place && site.unavailable.is_none()) {
             return Err(invalid("出生地当前不可开局，或人物年龄无效。"));
@@ -293,8 +301,7 @@ impl WorldBootstrap {
             return Err(invalid("出生地当前不可开局。"));
         }
         let (prologue, health) = config.to_prologue_and_health(self.opening_language(source));
-        let bonus = config.opening_cash_bonus();
-        let world = self.opening_with_controller_and_bonus(
+        let world = self.opening_with_controller(
             source,
             Some(place),
             Some(prologue),
@@ -303,43 +310,9 @@ impl WorldBootstrap {
             false,
             None,
             MarketLayout::Wave1,
-            bonus,
         )?;
         let mut world = Self::finish_opening(world)?;
-        let equity_org = (config.starter == formal_character::StarterItem::Equity)
-            .then(|| {
-                let has_ledger = |org: &super::organization_registration::Organization| {
-                    org.firm.as_deref().is_some_and(|f| world.ledger.default_account(f).is_some())
-                        || world.ledger.default_account(&org.id).is_some()
-                };
-                world.organizations()
-                    .find(|org| {
-                        org.kind == super::organization_registration::OrganizationKind::Enterprise
-                            && org.place == place
-                            && has_ledger(org)
-                    })
-                    .or_else(|| {
-                        world.organizations().find(|org| {
-                            org.kind == super::organization_registration::OrganizationKind::Enterprise
-                                && has_ledger(org)
-                        })
-                    })
-                    .or_else(|| {
-                        world.organizations().find(|org| {
-                            org.kind == super::organization_registration::OrganizationKind::Enterprise
-                        })
-                    })
-                    .map(|org| org.id.clone())
-            })
-            .flatten();
-        let leverage_target = (config.starter == formal_character::StarterItem::Leverage)
-            .then(|| {
-                world.organization_directory.governments
-                    .for_polity(&format!("state:{source}"))
-                    .map(str::to_owned)
-            })
-            .flatten();
-        world.character_engine.initialize_from_opening(config, equity_org, leverage_target);
+        world.character_engine.initialize_from_opening(config);
         world.character_engine.last_cash = world.balance().map(|b| b.cash);
         world.character_engine.last_negotiation_credit = Some(world.negotiation_credit(&world.player));
         Ok(world)
@@ -418,15 +391,8 @@ impl WorldBootstrap {
     pub(super) fn opening_with_controller(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
         saved_ledger: Option<&Ledger>, market_layout: MarketLayout) -> io::Result<InitialWorld> {
-        self.opening_with_controller_and_bonus(source_id, place, prologue, health, version, office, saved_ledger, market_layout, 0)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn opening_with_controller_and_bonus(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
-        health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
-        saved_ledger: Option<&Ledger>, market_layout: MarketLayout, player_cash_bonus: i64) -> io::Result<InitialWorld> {
         self.opening_with_economic_revision(source_id, place, prologue, health, version, office,
-            saved_ledger, market_layout, player_cash_bonus, EconomicOpening::BatchX)
+            saved_ledger, market_layout, EconomicOpening::BatchX)
     }
 
     pub(super) fn markets_for_economic_revision(&self, revision: EconomicOpening) -> &Arc<MarketInputs> {
@@ -439,7 +405,7 @@ impl WorldBootstrap {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn opening_with_economic_revision(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
-        saved_ledger: Option<&Ledger>, market_layout: MarketLayout, player_cash_bonus: i64,
+        saved_ledger: Option<&Ledger>, market_layout: MarketLayout,
         economic_opening: EconomicOpening) -> io::Result<InitialWorld> {
         let requested = version.unwrap_or(1);
         let sources = if requested == self.historical_population.version() {
@@ -498,7 +464,7 @@ impl WorldBootstrap {
         let mut ledger = Ledger::initialize_people(self.residents.iter().map(|(person, &cash)| (person.as_str(), cash))
             .chain(extra.into_iter().map(|person| (person.id.as_str(), self.opening_cash))).map(|(person, cash)| {
             let cash = prologue.filter(|_| person == player)
-                .map_or(cash, |opening| opening.family.opening_cash(cash).saturating_add(player_cash_bonus));
+                .map_or(cash, |opening| opening.family.opening_cash(cash));
             (person, cash)
         }))?;
         self.work.open_accounts(&mut ledger)?;
@@ -673,7 +639,7 @@ impl WorldBootstrap {
             // versioned opening that will be available on another machine.
             world.native_opening = if prologue.is_some() {
                 self.opening_with_economic_revision(source_id, place, None, None, version, office,
-                    None, market_layout, 0, economic_opening)?.native_opening
+                    None, market_layout, economic_opening)?.native_opening
             } else {
                 // Write explicit IDs for every site. A pre-P76 delta must
                 // leave the component absent, including for runtime workshops.
@@ -1159,12 +1125,17 @@ fn opening_sites(
         } else {
             None
         }.map(str::to_owned);
-        let original = network.node_label(id).or_else(|| sources.places.get(id).map(|place| place.name.as_str())).unwrap_or("");
-        let label = crate::display_names::entity_or("places", id, original, false);
+        let Some(label) = crate::display_names::place_label(id, false, [
+            network.node_label(id),
+            sources.places.get(id).map(|place| place.name.as_str()),
+        ]) else { continue };
         let path = pool.into_iter().flat_map(|unit| population.opening_geography(unit))
-            .map(|(id, original)| OpeningArea { id: id.into(), label: crate::display_names::entity_or("places", id, original, false) })
+            .filter_map(|(id, original)| Some(OpeningArea {
+                id: id.into(),
+                label: crate::display_names::place_label(id, false, [Some(original)])?.to_owned(),
+            }))
             .filter(|area| area.label != label).collect();
-        sites.entry(owner.into()).or_default().push(OpeningSite { id: id.into(), label, coordinates, path, unavailable });
+        sites.entry(owner.into()).or_default().push(OpeningSite { id: id.into(), label: label.to_owned(), coordinates, path, unavailable });
     }
     for rows in sites.values_mut() {
         rows.sort_by(|a, b| a.unavailable.is_some().cmp(&b.unavailable.is_some()).then(a.label.cmp(&b.label)));

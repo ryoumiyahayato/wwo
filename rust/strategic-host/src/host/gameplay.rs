@@ -108,6 +108,7 @@ impl Host {
             (&self.camera, false, false, now),
             None,
             None,
+            None,
         )?;
         self.last_present = now;
         self.dirty = result.is_none();
@@ -138,14 +139,15 @@ impl Host {
     pub(super) fn gameplay_visible(&self) -> bool {
         !self.observing() && self.native_session_active() && self.hud.page == Page::Map && self.hud.menu == Menu::None
             && !self.hud.messages && self.country.is_none() && self.search.is_none() && !self.details
-            && !self.hud.market_map && self.population_debug.is_none()
+            && !self.hud.market_map
     }
     pub(super) fn gameplay_modal(&self) -> bool {
         !self.observing() && self.written_world().map_or_else(
             || self.native_session_active() && self.hud.desk.modal.get(), |w| self.hud.desk.pending(w).is_some())
     }
     pub(super) fn hud_clock_hit(&self) -> bool {
-        !(self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != Drawer::Closed
+        self.floating_at(self.cursor).is_none()
+            && !(self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != Drawer::Closed
             && crate::lobby::contains(self.hud.drawer_bounds(self.size),self.cursor)))
             && formal_ui::clock_hit(self.cursor,self.size[0],self.state.session.as_ref(),self.hud.mechanical.angle)
     }
@@ -158,25 +160,20 @@ impl Host {
         self.velocity=[0.;2];
     }
     pub(super) fn dismiss_gameplay(&mut self) {
-        if self.hud.desk.drawer == Drawer::Commerce {
-            let back = self.hud.desk.commerce_back();
-            self.gameplay_action(back);
-            return;
-        }
+        // These are navigation changes only. No world access is needed while
+        // a settlement owns the simulation or a negotiation is being closed.
+        self.dirty = true;
+        self.published_desk = None;
         let desk = &mut self.hud.desk;
-        if desk.operations.dismiss() || desk.briefings.dismiss()
-            || desk.operations.dismiss_detail(desk.drawer) || std::mem::take(&mut desk.select_cession) {
-            desk.offset = 0;
-            desk.message.clear();
-            self.dirty = true;
-        } else if desk.proposal.is_some() {
-            self.gameplay_action(Control::Dismiss);
-        } else if desk.drawer == Drawer::Diplomacy && desk.partner.is_some() {
-            self.gameplay_action(Control::Partners);
-        } else {
-            let parent = if desk.drawer == Drawer::Register { Drawer::Closed } else { Drawer::Register };
-            self.gameplay_action(Control::Open(parent));
-        }
+        let nested = desk.operations.dismiss() || desk.proposal.take().is_some()
+            || desk.briefings.dismiss() || desk.operations.dismiss_detail(desk.drawer)
+            || std::mem::take(&mut desk.select_cession)
+            || desk.drawer == Drawer::Diplomacy && desk.partner.take().is_some()
+            || matches!(desk.drawer, Drawer::Region(_)) && desk.selected_region_org.take().is_some()
+            || desk.drawer == Drawer::Commerce && desk.dismiss_commerce_detail();
+        if !nested { desk.open(Drawer::Closed); }
+        desk.offset = 0;
+        desk.message.clear();
     }
     pub(super) fn scroll_gameplay(&mut self, point:[f64;2], steps:f64)->bool {
         if !self.gameplay_visible() {return false;}
@@ -328,24 +325,6 @@ impl Host {
                     return Err(invalid("请先选择一个组织"));
                 };
                 desk.message = w.apply_player_lever_cash_bribe(&org_id)?;
-            }
-            Control::RegionLeverReferral => {
-                let Some(org_id) = desk.selected_region_org.clone() else {
-                    return Err(invalid("请先选择一个组织"));
-                };
-                desk.message = w.apply_player_starter_referral(&org_id)?;
-            }
-            Control::RegionLeverLeverage => {
-                let Some(org_id) = desk.selected_region_org.clone() else {
-                    return Err(invalid("请先选择一个组织"));
-                };
-                desk.message = w.apply_player_starter_leverage(&org_id)?;
-            }
-            Control::RegionLeverBroker => {
-                let Some(org_id) = desk.selected_region_org.clone() else {
-                    return Err(invalid("请先选择一个组织"));
-                };
-                desk.message = w.apply_player_cross_org_broker(&org_id)?;
             }
             Control::DistrictMineralSurvey(i) | Control::DistrictMineralInvest(i) => {
                 let (district, commodity_id, kind, is_invest) = desk

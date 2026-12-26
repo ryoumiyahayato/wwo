@@ -294,7 +294,7 @@ impl WorldBootstrap {
         version: Option<u32>, office: bool, layout: MarketLayout,
         economic_opening: EconomicOpening) -> io::Result<InitialWorld> {
         self.opening_with_economic_revision(source, place, None, None, version, office,
-            None, layout, 0, economic_opening)
+            None, layout, economic_opening)
     }
 
     pub(crate) fn restore_using_opening(&self, saved: WorldSnapshot, written_access: Option<bool>,
@@ -318,7 +318,7 @@ impl WorldBootstrap {
         }
         let mut ledger = Ledger::restore(&saved.ledger, true)?;
         let mut world = self.opening_with_economic_revision(&saved.opening, saved.opening_place.as_deref(),
-            None, None, version, saved.opening_appointment.is_some(), Some(&ledger), layout, 0, economic_opening)?;
+            None, None, version, saved.opening_appointment.is_some(), Some(&ledger), layout, economic_opening)?;
         world.native_opening = match base {
             Some((_, value)) => value,
             None => self.native_opening_for_slot(&saved.opening, saved.opening_place.as_deref(), version,

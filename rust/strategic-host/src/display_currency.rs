@@ -53,6 +53,17 @@ impl Currency {
         self.localized(centimes, false)
     }
 
+    /// Military obligations can exceed the range of an individual cash posting.
+    pub fn ledger_amount(self, centimes: i128) -> String {
+        if self.symbol == "Fr" || self.symbol == currency("kingdom_of_nepal").symbol
+            || centimes.checked_abs().and_then(|v| v.checked_mul(self.numerator)).is_none() {
+            let n = centimes.unsigned_abs();
+            return format!("{}{}.{:02} 记账法郎", if centimes < 0 { "−" } else { "" }, n / 100, n % 100);
+        }
+        if let Ok(value) = i64::try_from(centimes) { return self.amount(value); }
+        format!("{} {}", self.number(centimes), self.name)
+    }
+
     pub fn signed(self, centimes: impl Into<i128>) -> String {
         let centimes = centimes.into();
         let money = self.denomination(centimes);

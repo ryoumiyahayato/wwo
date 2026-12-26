@@ -34,7 +34,6 @@ const HEADER: usize = 258;
 const DIRECTORY: usize = 36;
 const PACKED: u32 = SLOT / 2;
 const ROWS: u32 = PACKED + 4;
-const SOLID: u32 = 0xff00_0000;
 const RAW: u32 = 1 << 23;
 const UNIT: usize = 1024;
 const WIDTH: u32 = 2048;

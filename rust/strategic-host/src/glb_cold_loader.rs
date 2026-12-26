@@ -182,6 +182,7 @@ pub struct ColdMeshes {
 impl ColdMeshes {
     pub const INDEX_FORMAT: wgpu::IndexFormat = wgpu::IndexFormat::Uint16;
 
+    #[cfg(test)]
     pub fn upload(device: &wgpu::Device) -> io::Result<Self> {
         Self::upload_with_prefix(device,Vec::new()).map(|(_,catalogue)|catalogue)
     }
@@ -262,10 +263,6 @@ impl ColdMeshes {
 
     pub fn manifest(&self, pack: &str) -> Option<&Value> {
         self.manifests.get(pack)
-    }
-
-    pub fn asset_metadata(&self, id: GpuMeshId) -> Option<&Value> {
-        Some(&self.mesh(id)?.metadata)
     }
 
     /// Gate the lock instance, not the preload. Unknown sites fail closed.
