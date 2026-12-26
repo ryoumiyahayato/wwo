@@ -369,3 +369,7 @@ cshapes_gw_904	交通	部分有据	正在进行	澳大拉西亚各殖民地统�
 cshapes_gw_905	交通	部分有据	正在进行	澳大拉西亚各殖民地统计	transport/australasian_*.tsv + transport/nz_*.tsv	
 cshapes_gw_906	交通	部分有据	正在进行	澳大拉西亚各殖民地统计	transport/australasian_*.tsv + transport/nz_*.tsv	
 cshapes_gw_920	交通	部分有据	正在进行	澳大拉西亚各殖民地统计	transport/australasian_*.tsv + transport/nz_*.tsv	
+cshapes_gw_920	组织	部分有据	正在进行	总督、政府、军队、灯塔与议员含毛利四席	organizations/new_zealand.json + characters/new_zealand.json + military/new_zealand.json + technology/new_zealand_coastal_lights.json + milestones/new_zealand_elections.json	地方政府、工业科研、舰历与点名册待补
+cshapes_gw_920	人物	部分有据	正在进行	总督、政府、军队、灯塔与议员含毛利四席	organizations/new_zealand.json + characters/new_zealand.json + military/new_zealand.json + technology/new_zealand_coastal_lights.json + milestones/new_zealand_elections.json	地方政府、工业科研、舰历与点名册待补
+cshapes_gw_920	科技	部分有据	正在进行	总督、政府、军队、灯塔与议员含毛利四席	organizations/new_zealand.json + characters/new_zealand.json + military/new_zealand.json + technology/new_zealand_coastal_lights.json + milestones/new_zealand_elections.json	地方政府、工业科研、舰历与点名册待补
+cshapes_gw_920	军事	部分有据	正在进行	总督、政府、军队、灯塔与议员含毛利四席	organizations/new_zealand.json + characters/new_zealand.json + military/new_zealand.json + technology/new_zealand_coastal_lights.json + milestones/new_zealand_elections.json	地方政府、工业科研、舰历与点名册待补
