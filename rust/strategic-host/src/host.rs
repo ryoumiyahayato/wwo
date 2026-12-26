@@ -879,7 +879,13 @@ impl Host {
             return None;
         }
         let selection = self.visible_military_selection()?;
-        let mut message = self.military_cell_label(selection.cell);
+        let [lon,lat] = selection.cell.center_lon_lat();
+        let km = selection.cell.size_km;
+        let mut message = if self.skin.english() {
+            format!("Selected map cell · {km} km · centre {lon:.2}° lon, {lat:.2}° lat")
+        } else {
+            format!("地图选格 · {km} 公里 · 格心经度 {lon:.2}°、纬度 {lat:.2}°")
+        };
         let [w,h] = self.size.map(f64::from);
         let in_view = self.camera.project(selection.cell.center_lon_lat(), self.size)
             .is_some_and(|[x,y]| (0.0..w).contains(&x) && (0.0..h).contains(&y));
@@ -1289,6 +1295,10 @@ impl Host {
         let mut view=View::new(&self.camera,self.size);
         view.road_layer[0]=self.trial.road_layer;
         view.road_layer[1]=u32::from(self.in_lobby() && !self.selection_globe());
+        view.set_plain_political_ground(self.mode==Mode::Political && !self.in_lobby()
+            && self.camera.mpp<crate::flag_territory::FLAG_START_MPP
+            && self.thematic.layer(self.mode).is_none() && self.thematic.atlas.selected.is_none()
+            && self.thematic.atlas.sheet.is_none());
         let active=World::active_politics(&date);
         let fixed_administrative = self.fixed_administrative_view();
         view.administration[0] = u32::from(self.connected_flag_view());
@@ -1622,6 +1632,7 @@ impl Host {
         let mut journal = Vec::new();
         if let Some(world)=transport_world.filter(|_| self.staff_visible()) {
             let staff=crate::staff_map::View{world,places:&self.world.places,date:&date,camera:&self.camera,size:self.size,skin:&self.skin,
+                selected_army:self.selected_army.as_deref().filter(|_|self.state.session.as_ref().is_some_and(|s|!s.observer)),
                 phase:self.water_phase as f32};
             let mut under=overlay::Mesh::default();
             self.staff_map.draw(staff,&hits,&mut under,&mut journal,|id|{

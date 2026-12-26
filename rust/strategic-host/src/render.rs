@@ -53,6 +53,7 @@ pub struct View {
     pub natural_lod:[[f32;4];2],
     pub close_sample:[f32;3],
     water_clock:u32,
+    // Isolation, lobby, previous ink scale, unprinted political ground.
     pub road_layer:[u32;4],
     military_selected:MilitaryMark,
     military_hover:MilitaryMark,
@@ -77,6 +78,15 @@ impl View {
 
     pub fn set_water_paused(&mut self,paused:bool) {
         self.projection_axes[1][3]=f32::from(paused);
+    }
+
+    pub fn set_plain_political_ground(&mut self, plain:bool) {
+        self.road_layer[3]=u32::from(plain);
+    }
+
+    fn plain_political_ground(&self) -> bool {
+        self.road_layer[3]!=0 && self.settings[1]==1. && self.viewport[3]==1.
+            && self.selection[1]==0. && self.selection[2]==0. && self.road_layer[1]==0
     }
 
     pub fn set_month(&mut self,month:f32) {
@@ -4393,7 +4403,7 @@ impl Renderer {
             });
             // Leave labels, logistics symbols, and the rest of the UI unlit.
             if show_map && map_frame && view.projection_origin[3]==0. && view.road_layer[0]==0
-                && (view.settings[1]==0. || camera.mpp>crate::camera::ENTER) {
+                && (view.settings[1]==0. || camera.mpp>crate::camera::ENTER || view.plain_political_ground()) {
                 crate::map_timing::pipeline(&mut pass,&self.atmosphere);
                 pass.set_bind_group(0,&self.globals,&[]);
                 pass.set_bind_group(1,&base.group,&[]);

@@ -194,13 +194,29 @@ fn force(
         bp(facts.reachable_food_bp, l("待核", "pending"))
     ),if facts.field_rations_bp.is_none() && facts.ration_path_missing {theme.warning} else {ink}));
     let mut row = |s| rows.push((s, ink));
+    // A map pick and an army's recorded cell can differ after marching.
+    // Only the selected player's command may add a position to this report.
+    let station = if facts.defending_objective {
+        l("目标格", "Objective")
+    } else {
+        l("驻地格", "Station")
+    };
+    let location = if v.selected_army == Some(id) && v.world.player_commands_army(id) {
+        let [lon,lat] = a.cell.center_lon_lat();
+        let east = if lon < 0. { "W" } else { "E" };
+        let north = if lat < 0. { "S" } else { "N" };
+        let label = if facts.defending_objective {
+            l("目标格 · 军团格心", "Objective · Corps centre")
+        } else {
+            l("驻地格心", "Station centre")
+        };
+        format!("{label} {}km {:.2}°{east} {:.2}°{north}",a.cell.size_km,lon.abs(),lat.abs())
+    } else {
+        station.to_owned()
+    };
     row(format!(
         "{} · {}   {} {}",
-        if facts.defending_objective {
-            l("目标格", "Objective")
-        } else {
-            l("驻地格", "Station")
-        },
+        location,
         match facts.friendly_fort {
             Some(true) => l("己方要塞", "Friendly fort"),
             Some(false) if facts.fort_on_tile => l("非己方要塞", "No friendly fort"),

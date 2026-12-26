@@ -337,8 +337,11 @@ impl TerritoryFrames {
         ink: &mut Mesh,
     ) {
         let m = camera.mpp;
-        let opacity = smooth(super::FLAG_START_MPP, super::FLAG_END_MPP, m) * (1. - smooth(650., 800., m));
         let flags = super::vector_flags(m);
+        // Flags already carry ink at the 50 km tick. The national stroke
+        // starts with them, then hands off to the raster rule at 650–800.
+        // Districts retain the original gradual fade.
+        let opacity = if flags { 1. - smooth(650., 800., m) } else { 0. };
         if (!flags && opacity <= 0.) || self.owners.is_empty() {
             self.cancel_border_refresh();
             return;
@@ -514,7 +517,7 @@ impl TerritoryFrames {
         for i in 0..2 {
             let alpha = opacity
                 * if i == 0 {
-                    61. * town
+                    61. * town * smooth(super::FLAG_START_MPP, super::FLAG_END_MPP, m)
                 } else {
                     50. + 61. * town + 106. * region
                 };

@@ -32,6 +32,7 @@ pub(crate) struct View<'a> {
     pub camera: &'a Camera,
     pub size: [u32; 2],
     pub skin: &'a Skin,
+    pub selected_army: Option<&'a str>,
     pub phase: f32,
 }
 impl View<'_> {

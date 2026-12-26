@@ -38,7 +38,7 @@ impl Key {
                     rows.push((Grid(rgba8([0.72, 0.81, 0.63, 1.]), false),
                         format!("{km} km · {}", skin.choose("格网及悬停", "Grid and hover"))));
                     rows.push((Grid(rgba8([0.93, 0.85, 1., 1.]), true),
-                        skin.choose("选中格", "Selected cell").to_owned()));
+                        skin.choose("地图选格", "Selected map cell").to_owned()));
                 }
                 skin.choose("图例 · 军事", "Key · Military")
             }

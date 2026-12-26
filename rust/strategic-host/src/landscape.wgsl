@@ -616,10 +616,10 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f) -> OilMark 
     let close=1.-smoothstep(1280.,8300.,period);
     let low=close*(1.-mountain)*(1.-brush.y)*(1.-brush.z);
     let sea=close*brush.z;
-    let reach=length_scale+sea*.32-low*(.26-.19*brush.x);
-    let breadth=width-sea*.095+low*(.17-.135*brush.x);
+    let reach=length_scale+sea*.166-low*(.26-.19*brush.x);
+    let breadth=width-sea*.019+low*(.17-.135*brush.x);
     let scatter=mix(.27,1.03,brush.x)+low*.52-sea*.16;
-    let pull=1.-.62*low-.48*sea;
+    let pull=1.-.62*low-.76*sea;
     let p = world*(EARTH/period);
     let eddy=ground_field(p*.37);
     let lower = vec3i(floor(p));
@@ -653,7 +653,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f) -> OilMark 
         // independent of the frame and the direction of camera motion.
         let along=dot(delta,tangent)/(reach+(.28*low+.61*sea)*(jitter.z-.5));
         let bend=(along*along-.2)*(.26*eddy+.075*bias)*pull;
-        let across=dot(delta,side)/(breadth+(.39*low+.17*sea)*(jitter.x-.5))+bend;
+        let across=dot(delta,side)/(breadth+(.39*low+.134*sea)*(jitter.x-.5))+bend;
         let depth=dot(delta,world)/.76;
         let drag=sin(across*7.1+.64*along+bias*4.);
         let shape=vec2f(along*(1.+.085*drag),across*(1.+.18*along));
@@ -664,7 +664,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f) -> OilMark 
         let weight=w*coverage;
         // The raised lip at the end of a pass has a different normal from
         // the furrows running through its centre.
-        let lip=smoothstep(.45,.83,rim);
+        let lip=smoothstep(.45-.24*sea,.83,rim);
         let pressure=load+.14*drag*pull+.20*along;
         stroke_sum+=weight*pressure;
         let ridge_world=(-tangent*along*(.14+.46*lip)-side*(across*(.64+1.15*lip)+.26*drag*pull))*coverage;
@@ -1373,7 +1373,14 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // stands, their positions and the historical land-use weights intact.
     let transition=plain*smoothstep(.008,.32,land.urban)*(1.-.63*farm);
     let valley_snow=frost_tone+vec3f(.088,.073,.047)*sweep_light;
-    material=mix(material,mix(loam,valley_snow,snow),.91*transition);
+    // A thin winter cover should carry the valley's broad light through
+    // isolated forest and built pixels. Keep the mapped undergrowth and
+    // the alpine snowline; only reduce the colour jump on low ground.
+    let low_snow=plain*(1.-smoothstep(465.,1230.,h))*smoothstep(.08,.78,snow);
+    let blanket=mix(vec3f(.739,.804,.821),valley_snow,.52+.28*sweep);
+    let covered=mix(loam,valley_snow,snow);
+    material=mix(material,covered,.91*transition*(1.-.69*low_snow));
+    material=mix(material,blanket,.54*low_snow);
     let alpine=close*smoothstep(1400.,3400.,h);
     let sharp=alpine*smoothstep(.015,.54,abs(ridge));
     let normal=normalize(vec3f(-slope*(1.35+.78*sharp),1.));

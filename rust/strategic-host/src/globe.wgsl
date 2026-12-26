@@ -14,7 +14,7 @@ struct View {
     natural_lod: array<vec4f, 2>, // opacity indexed by Z, or -1 for per-page blending
     close_sample: vec3f, // detail weight, streamed, historical survey
     water_clock: u32,
-    road_layer: vec4u, // road-layer isolation (x), lobby (y), previous flag mpp bits (z)
+    road_layer: vec4u, // isolation, lobby, previous flag mpp bits, unprinted political ground
     military_selected: MilitaryMark,
     military_hover: MilitaryMark,
     military_legacy: vec4f, // stored Lambert-93 parent, in grid indices
@@ -1816,7 +1816,8 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
     if theme.realistic<.5 && wet>.001 {
         let mark=oil_mark(world,vec2f(0.),mpp,vec3f(0.,0.,1.));
         let broken=dot(mark.ridge,vec2f(-.34,.94));
-        let crest=smoothstep(.27,.63,broken+.35*mark.stroke);
+        let close_water=1.-smoothstep(92.,420.,mpp);
+        let crest=smoothstep(.27-.13*close_water,.63,broken+.35*mark.stroke);
         let marine=mark.stroke*vec3f(.054,.084,.090)+broken*vec3f(.047,.061,.073)
             +crest*vec3f(.073,.109,.105);
         let current=ground_field(world.yzx*(EARTH/max(3570.,mpp*76.)));
@@ -1825,8 +1826,9 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
         // isolated crests break through the quieter water between them.
         let run=smoothstep(-.13,.49,current+.36*rip);
         let gust=.046+(.28+.78*run)*smoothstep(.08,.58,rip+.54*current)+.14*crest;
+        let load=gust+close_water*(.076+.18*run);
         let glaze=vec3f(.022,.055,.064)*current+vec3f(.010,.018,.020)*rip;
-        base+=(marine*mix(gust,.64,distant)+glaze*(1.-distant))*(1.-ice)*wet*oil_overlay_gain(mpp);
+        base+=(marine*mix(load,.64,distant)+glaze*(1.-distant))*(1.-ice)*wet*oil_overlay_gain(mpp);
     }
     if ice > .01 {
         var ice_pigment=vec3f(.68,.78,.82);
@@ -1955,6 +1957,14 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
             water_col = mix(water_col,vec3f(.147,.317,.329),wash * (.29 + granule * .11));
             water_col = mix(water_col,vec3f(.048,.136,.153),
                 keyline * theme.coast_ink * (.55 + granule * .21 - sheltered * .23));
+            // Use the dry fractions already measured around this water
+            // pixel. Reflect the bank in the shallows of open lakes and
+            // bays, leaving narrow channels and dry neighbouring pixels out.
+            let bank_share=wm.land_near*.62+wm.land_mid*.38;
+            let reach=smoothstep(.15,.55,wm.fetch)*smoothstep(.02,.48,bank_share);
+            let fringe=surface*reach*(1.-smoothstep(112.,405.,mpp));
+            let reflectance=mix(vec3f(.315,.445,.403),vec3f(.226,.401,.417),wm.sea_blend);
+            water_col=mix(water_col,reflectance,fringe*(.39+.18*granule));
         }
     }
 
@@ -3376,9 +3386,21 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32)->vec3f {
     let edge=ground_field(front.zxy*8.27+billows*.66)*(1.-smoothstep(22000.,51000.,mpp));
     let density=.59*wide+.42*folded+.28*billows+.15*edge+.32*(wet-.5)
         +.122*belt+.127*tropics-.137;
-    let veil=smoothstep(-.115,.36,density);
-    let cumulus=smoothstep(.06,.51,density+.12*edge);
-    return vec3f(veil,cumulus,clamp(.56+.45*billows+.31*edge+.25*folded,0.,1.));
+    var veil=smoothstep(-.115,.36,density);
+    var cumulus=smoothstep(.06,.51,density+.12*edge);
+    var relief=.56+.45*billows+.31*edge+.25*folded;
+    let nearby=1.-smoothstep(115.,740.,mpp);
+    if nearby>0. && veil+cumulus>.001 {
+        // The orbital edge spans tens of kilometres. Break up its
+        // interior at street scale in the same moving coordinate frame.
+        // Multiplication keeps clear sky clear, even in a wet climate.
+        let roll=ground_field(advected.zxy*1450.+vec3f(curl,wide,billows)*1.7+drift.yzx);
+        let lobes=smoothstep(-.28,.36,roll+.28*edge);
+        veil*=mix(1.,.27+.73*lobes,nearby);
+        cumulus*=mix(1.,.12+.88*lobes,nearby);
+        relief+=nearby*(.68*roll+.15*lobes);
+    }
+    return vec3f(veil,cumulus,clamp(relief,0.,1.));
 }
 
 // Blend after scene geometry so cities, forests and relief inherit one sky.
@@ -3432,15 +3454,23 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> f32 {
     let day=smoothstep(-.19,.14,incidence);
     let dusk=1.-smoothstep(.015,.18,abs(incidence+.013));
     let geographic=view.settings.y<.5;
+    let plain=view.road_layer.w!=0u && view.settings.y==1. && mpp<625.;
+    let local_sky=1.-smoothstep(195.,625.,mpp);
+    let sky_gain=select(1.,.67*local_sky,plain);
     let orbit=1.-t;
     let horizon_light=pow(clamp(r/horizon,0.,1.),8.)*orbit;
-    let night=(1.-day)*select(.22*orbit,mix(.247,.657,oil_s(950.,12700.,mpp)),geographic);
-    var rgb=vec3f(.048,.095,.181)*night;
+    // Preserve chart readability through night. Use solar elevation
+    // rather than a local-hour test for the cooler pre-dawn sky.
+    let deep=1.-smoothstep(-.82,-.12,incidence);
+    let local_night=mix(.325,.493,deep);
+    let strength=mix(mix(.247,.657,oil_s(950.,12700.,mpp)),local_night,local_sky);
+    let night=(1.-day)*select(.22*orbit,strength,geographic || plain);
+    var rgb=mix(vec3f(.048,.095,.181),vec3f(.083,.148,.244),local_sky*(1.-deep))*night;
     var opacity=night;
-    let sunset=dusk*select(.047*orbit,.059+.14*orbit,geographic);
+    let sunset=dusk*select(.047*orbit,.059+.14*orbit+.073*local_sky,geographic || plain);
     rgb=rgb*(1.-sunset)+vec3f(.93,.429,.166)*sunset;
     opacity=opacity+(1.-opacity)*sunset;
-    if geographic {
+    if geographic || plain {
         let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
         if night>.001 && mpp<245. {
             let lamps=lamplight(ll,world,p.xy,mpp)*(1.-day);
@@ -3452,11 +3482,11 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> f32 {
         let weather=weather_bands(world,wet,mpp);
         let broad=oil_s(330.,9000.,mpp);
         let shower=smoothstep(.54,.98,weather.y)*smoothstep(.33,.84,wet);
-        let shade=weather.x*(.088+.06*broad)*day;
+        let shade=weather.x*(.088+.06*broad+.075*local_sky)*day;
         rgb=rgb*(1.-shade)+vec3f(.055,.121,.196)*shade;
         opacity=opacity+(1.-opacity)*shade;
         let tops=.36*weather.x+.55*weather.y;
-        let cloud=tops*mix(.041,.806,broad)+shower*.082*(1.-broad);
+        let cloud=tops*mix(.041+.18*local_sky,.806,broad)+shower*.082*(1.-broad);
         let scatter=mix(vec3f(.475,.578,.68),vec3f(1.07,1.055,1.),weather.z);
         let lit=scatter*mix(vec3f(.185,.268,.415),vec3f(1.),day)
             +dusk*vec3f(.48,.19,.04);
@@ -3467,7 +3497,7 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> f32 {
     let sky_color=mix(vec3f(.126,.259,.506),vec3f(.54,.795,1.),day)+vec3f(.41,.16,.015)*dusk;
     rgb=rgb*(1.-limb)+sky_color*limb;
     opacity=opacity+(1.-opacity)*limb;
-    return vec4f(rgb/max(opacity,.00001),opacity);
+    return vec4f(rgb/max(opacity,.00001),opacity*sky_gain);
 }
 
 struct RiverStroke {
