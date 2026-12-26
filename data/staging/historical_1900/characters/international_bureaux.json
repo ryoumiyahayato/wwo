@@ -1,0 +1,411 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "g1186": "https://archive.org/details/almanachdegotha00unse_81/page/n1228/mode/1up",
+    "g1187": "https://archive.org/details/almanachdegotha00unse_81/page/n1229/mode/1up",
+    "g1188": "https://archive.org/details/almanachdegotha00unse_81/page/n1230/mode/1up",
+    "g1189": "https://archive.org/details/almanachdegotha00unse_81/page/n1231/mode/1up",
+    "g1190": "https://archive.org/details/almanachdegotha00unse_81/page/n1232/mode/1up",
+    "wipo": "https://www.wipo.int/en/web/about-wipo/history",
+    "ruffy": "https://hls-dhs-dss.ch/fr/articles/004363/2024-11-11/",
+    "frey": "https://hls-dhs-dss.ch/de/articles/003823/2009-10-15/",
+    "bier": "https://fr.wikipedia.org/wiki/Bureau_international_des_poids_et_mesures",
+    "helmert": "https://www.deutsche-biographie.de/gnd118773879.html#ndbcontent",
+    "foerster": "https://www.deutsche-biographie.de/gnd118692062.html#ndbcontent",
+    "foerster_de": "https://de.wikipedia.org/wiki/Wilhelm_Foerster",
+    "hirsch": "https://hls-dhs-dss.ch/fr/articles/032026/2024-08-23/",
+    "benoit": "https://en.wikipedia.org/wiki/Jean-René_Benoît",
+    "morel": "https://hls-dhs-dss.ch/fr/articles/004614/2010-01-26/",
+    "michelson": "https://www.lib.uchicago.edu/e/scrc/findingaids/view.php?eadid=ICU.SPCL.MICHELSON",
+    "nobel": "https://www.nobelprize.org/prizes/physics/1907/michelson/biographical/",
+    "michelson_fr": "https://fr.wikipedia.org/wiki/Albert_Abraham_Michelson",
+    "metre1894": "https://archive.org/details/dterminationex00mich",
+    "guillaume": "https://hls-dhs-dss.ch/fr/articles/028841/2013-12-12/",
+    "nobel_guillaume": "https://www.nobelprize.org/prizes/physics/1920/guillaume/biographical/",
+    "invar": "https://www.nobelprize.org/uploads/2018/06/guillaume-lecture.pdf",
+    "edvard": "https://runeberg.org/nfbm/0193.html",
+    "edvard_sv": "https://sv.wikipedia.org/wiki/Edvard_Jäderin",
+    "sv_ru": "https://sv.wikipedia.org/wiki/Svensk-ryska_gradmätningsexpeditionen_1899–1902"
+  },
+  "reference_scope_zh": "《哥达年鉴》1900年版附录 Bureaux internationaux，第1185至1190页。名录于1899年11月排印，不能假定每项同时更新。教育、家庭、职业和先后职务以传记和机构名录作补充。人物可同时在本国大学和国际委员会任职。组织身份对照 organizations/international_bureaux.json，死亡资料只供传记研究，后续升迁与荣誉未作为基准日身份。",
+  "people": [
+    {
+      "person_id": "person:historical_eugene_ruffy",
+      "name_zh": "欧仁·吕菲",
+      "name_original": "Eugène Ruffy",
+      "source_ids": [
+        "g1186",
+        "ruffy"
+      ],
+      "birth_date": "1854-08-02",
+      "birth_place": "Lutry",
+      "death_date": "1919-10-25",
+      "death_place": "Berne",
+      "national_context": "瑞士",
+      "family": {
+        "father": "Victor Ruffy",
+        "marriage": {
+          "spouse": "Alice Mégroz"
+        }
+      },
+      "education": "1877年在洛桑获法学学位，1880年取得律师资格。",
+      "occupations_zh": [
+        "律师",
+        "联邦委员",
+        "国际邮政官员"
+      ],
+      "career_to_opening_zh": "1885年入沃州政府主管教育及宗教事务，参与将洛桑学院升格为大学。1893年当选联邦委员，1898年轮值联邦主席，1899年掌军事部，年底离任。",
+      "previous_department_id": "organization:ch_military",
+      "opening_office": {
+        "organization_id": "organization:intl_upu_bureau",
+        "title_zh": "局长",
+        "from": "1900"
+      }
+    },
+    {
+      "person_id": "person:historical_emil_frey",
+      "name_zh": "埃米尔·弗赖",
+      "name_original": "Emil Frey",
+      "source_ids": [
+        "g1187",
+        "frey"
+      ],
+      "birth_date": "1838-10-24",
+      "birth_place": "Arlesheim",
+      "death_date": "1922-12-24",
+      "death_place": "Arlesheim",
+      "national_context": "瑞士",
+      "family": {
+        "father": "Emil Remigius Frey",
+        "marriage": {
+          "spouse": "Emma Kloss"
+        }
+      },
+      "education": "在巴塞尔就学，后入耶拿农业学院。",
+      "occupations_zh": [
+        "军官",
+        "报刊编辑",
+        "外交官",
+        "联邦委员",
+        "国际电报官员"
+      ],
+      "career_to_opening_zh": "1860年赴美国，南北战争中在北军服役。返瑞后任巴塞尔乡村州政府委员和国民院议员，1882至1888年任瑞士驻华盛顿公使。1891至1897年主持军事部，1894年轮值联邦主席。",
+      "previous_department_id": "organization:ch_military",
+      "opening_office": {
+        "organization_id": "organization:intl_telegraph_bureau",
+        "title_zh": "局长",
+        "from": "1897"
+      }
+    },
+    {
+      "person_id": "person:historical_wilhelm_foerster",
+      "name_zh": "威廉·福斯特",
+      "name_original": "Wilhelm Julius Foerster",
+      "source_ids": [
+        "g1188",
+        "foerster",
+        "foerster_de"
+      ],
+      "birth_date": "1832-12-16",
+      "birth_place": "Grünberg in Schlesien",
+      "death_date": "1921-01-18",
+      "death_place": "Bornim",
+      "national_context": "普鲁士、德意志帝国",
+      "family": {
+        "father": "Friedrich Foerster",
+        "mother": "Hulda Seydel"
+      },
+      "education": "1850年起在柏林学习天文学，1852年转入波恩，1854年获博士学位。",
+      "occupations_zh": [
+        "天文学家",
+        "大学教师",
+        "计量官员"
+      ],
+      "career_to_opening_zh": "1855年任柏林天文台助手，1863年代理台长，1865年正式任职。参与统一德国度量衡工作，1875年任柏林大学天文学正教授。",
+      "opening_office": {
+        "organization_id": "organization:intl_cipm",
+        "title_zh": "主席",
+        "from": "1891"
+      },
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:intl_berlin_observatory",
+          "title_zh": "台长",
+          "from": "1865"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_adolphe_hirsch",
+      "name_zh": "阿道夫·希尔施",
+      "name_original": "Adolphe Hirsch",
+      "source_ids": [
+        "g1188",
+        "hirsch"
+      ],
+      "birth_date": "1830-05-21",
+      "birth_place": "Halberstadt",
+      "death_date": "1901-04-16",
+      "death_place": "Neuchâtel",
+      "national_context": "生于萨克森，任职于瑞士纳沙泰尔",
+      "family": {
+        "father": "Alexis Hirsch",
+        "mother": "Brünette Ilberg"
+      },
+      "education": "曾在海德堡、柏林、维也纳学习天文学。",
+      "occupations_zh": [
+        "天文学家",
+        "大地测量学家",
+        "大学教师"
+      ],
+      "career_to_opening_zh": "1858年创办纳沙泰尔天文台，为钟表业提供精密测时。参与瑞士大地控制网基线和水准测量，1866年起教授地球物理学与天文学。",
+      "opening_office": {
+        "organization_id": "organization:intl_cipm",
+        "title_zh": "秘书"
+      },
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:intl_neuchatel_observatory",
+          "title_zh": "台长",
+          "from": "1858"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_rene_benoit",
+      "name_zh": "勒内·伯努瓦",
+      "name_original": "Jean-René Benoît",
+      "source_ids": [
+        "g1188",
+        "bier",
+        "benoit",
+        "metre1894"
+      ],
+      "birth_date": "1844-11-29",
+      "birth_place": "Montpellier",
+      "death_date": "1922-05-05",
+      "national_context": "法国",
+      "family": {
+        "father": "Justin Benoit"
+      },
+      "education": "先学医学，后转物理，1873年获博士学位。",
+      "occupations_zh": [
+        "物理学家",
+        "计量学家"
+      ],
+      "career_to_opening_zh": "早年研究电阻与温度，曾在工业界工作，后进入国际计量局。1892年参与塞夫尔的光学米长比对。",
+      "notes_zh": "年鉴只列 R. Benoît。名的展开写法另见 Justin-Mirande René Benoit。",
+      "opening_office": {
+        "organization_id": "organization:intl_bipm",
+        "title_zh": "局长",
+        "from": "1889"
+      }
+    },
+    {
+      "person_id": "person:historical_henri_morel",
+      "name_zh": "亨利·莫雷尔",
+      "name_original": "Henri Morel",
+      "source_ids": [
+        "g1188",
+        "morel",
+        "wipo"
+      ],
+      "birth_date": "1838-06-13",
+      "birth_place": "Claye",
+      "death_date": "1912-05-18",
+      "death_place": "Bex",
+      "national_context": "瑞士，出生于法国",
+      "family": {
+        "father": "Henry Morel",
+        "mother": "Marguerite Racine"
+      },
+      "education": "1869年获公证人资格，1871年获律师资格。",
+      "occupations_zh": [
+        "铁路职员",
+        "律师",
+        "法官",
+        "议员",
+        "国际组织官员"
+      ],
+      "career_to_opening_zh": "曾在汝拉工业铁路公司任职。1877至1887年主持拉绍德封法院，1886至1887年任国民院议长。1888年起任国际局秘书，1892年起任局长。",
+      "notes_zh": "个人传记追溯至合并前任职。世界知识产权组织将两秘书机构合并记于1893年，不把1892年直接作联合局成立日期。",
+      "opening_office": {
+        "organization_id": "organization:intl_birpi",
+        "title_zh": "局长"
+      }
+    },
+    {
+      "person_id": "person:historical_jb_lanckman",
+      "name_zh": "朗克曼",
+      "name_original": "J. B. Lanckman",
+      "source_ids": [
+        "g1189"
+      ],
+      "occupations_zh": [
+        "关税官员"
+      ],
+      "career_to_opening_zh": "曾主管比利时外交部关税税则事务。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:intl_customs_bureau",
+          "title_zh": "局长",
+          "source_ids": [
+            "g1189"
+          ]
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_friedrich_helmert",
+      "name_zh": "弗里德里希·罗伯特·赫尔默特",
+      "name_original": "Friedrich Robert Helmert",
+      "source_ids": [
+        "g1190",
+        "helmert"
+      ],
+      "birth_date": "1843-07-31",
+      "birth_place": "Freiberg",
+      "death_date": "1917-06-15",
+      "death_place": "Potsdam",
+      "national_context": "萨克森、德意志帝国",
+      "family": {
+        "father": "Joh. Friedrich Helmert",
+        "mother": "Christiane Frieder. Linke"
+      },
+      "education": "1859至1863年在德累斯顿学习工程，1868年在莱比锡获博士学位。",
+      "occupations_zh": [
+        "大地测量学家",
+        "大学教师"
+      ],
+      "career_to_opening_zh": "参与萨克森测量，1870年赴亚琛任教。1872年出版测量平差著作，1880至1884年出版高等大地测量理论著作两卷。1886年代理研究所所长，1887年正式任职并在柏林任教。",
+      "opening_office": {
+        "organization_id": "organization:intl_pr_geodesy",
+        "title_zh": "所长",
+        "from": "1887"
+      },
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:intl_geodesy",
+          "title_zh": "局长"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_albert_michelson",
+      "name_zh": "阿尔伯特·亚伯拉罕·迈克耳孙",
+      "name_original": "Albert Abraham Michelson",
+      "source_ids": [
+        "michelson",
+        "nobel",
+        "michelson_fr",
+        "metre1894"
+      ],
+      "birth_date": "1852-12-19",
+      "birth_place": "Strelno",
+      "death_date": "1931-05-09",
+      "death_place": "Pasadena",
+      "national_context": "生于普鲁士，幼年移居美国",
+      "family": {
+        "father": "Samuel Michelson",
+        "mother": "Rosalie Przlubska",
+        "marriage": {
+          "year": 1899,
+          "spouse": "Edna Stanton"
+        }
+      },
+      "education": "1873年毕业于美国海军学院，1880年起先后在柏林、海德堡和巴黎进修。",
+      "occupations_zh": [
+        "海军军官",
+        "物理学家",
+        "大学教师"
+      ],
+      "career_to_opening_zh": "曾在海军学院教授物理与化学，1879年在华盛顿航海历书局工作。1881年发明干涉仪，1883年转往克利夫兰任教，1890年赴克拉克大学，两年后出任芝加哥大学物理系首任主任。1892年参与塞夫尔的光学米长比对。",
+      "opening_office": {
+        "organization_id": "organization:intl_chicago_physics",
+        "title_zh": "物理学教授兼系主任",
+        "from": "1892"
+      },
+      "previous_organization_id": "organization:intl_clark"
+    },
+    {
+      "person_id": "person:historical_charles_guillaume",
+      "name_zh": "夏尔·爱德华·纪尧姆",
+      "name_original": "Charles-Édouard Guillaume",
+      "source_ids": [
+        "guillaume",
+        "nobel_guillaume",
+        "invar",
+        "metre1894"
+      ],
+      "birth_date": "1861-02-15",
+      "birth_place": "Fleurier",
+      "death_date": "1938-06-13",
+      "death_place": "Sèvres",
+      "national_context": "瑞士，在法国任职",
+      "family": {
+        "father": "Édouard Guillaume",
+        "mother": "Marianne Émilie Lebet",
+        "marriage": {
+          "year": 1888,
+          "spouse": "Emilie Marie Anne Taufflieb"
+        }
+      },
+      "education": "在纳沙泰尔就学，1878至1882年就读苏黎世联邦理工学院，1883年获苏黎世大学博士学位。",
+      "occupations_zh": [
+        "物理学家",
+        "计量学家"
+      ],
+      "career_to_opening_zh": "1883年进入国际计量局，1889年升任 adjoint。参与迈克耳孙米长测量中的辅助米尺比对，并研究镍钢热膨胀，推动因瓦合金用于测地。",
+      "notes_zh": "卒日采用《瑞士历史辞典》6月13日，诺贝尔奖旧传记记作5月13日。仅录基准日前职务。",
+      "opening_office": {
+        "organization_id": "organization:intl_bipm",
+        "title_zh": "助理研究员",
+        "from": "1889"
+      }
+    },
+    {
+      "person_id": "person:historical_edvard_jaderin",
+      "name_zh": "爱德华·耶德林",
+      "name_original": "Edvard Jäderin",
+      "source_ids": [
+        "edvard",
+        "edvard_sv",
+        "sv_ru",
+        "invar"
+      ],
+      "birth_date": "1852-03-05",
+      "birth_place": "Stockholm",
+      "death_date": "1923-11-24",
+      "death_place": "Stockholm",
+      "national_context": "瑞典",
+      "family": {
+        "siblings": [
+          "Axel Jäderin",
+          "Anna Branting"
+        ]
+      },
+      "education": "1875年获乌普萨拉大学学位。",
+      "occupations_zh": [
+        "大地测量学家",
+        "讲师"
+      ],
+      "career_to_opening_zh": "曾在斯德哥尔摩及乌普萨拉天文台工作。设计测地基线测量仪，赴芬兰、俄国和法国授课，1898年率斯瓦尔巴前期考察队，1899年参加正式测量。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:intl_svalbard_arc",
+          "title_zh": "瑞典分队负责人",
+          "source_ids": [
+            "edvard_sv",
+            "sv_ru"
+          ]
+        }
+      ],
+      "opening_office": {
+        "organization_id": "organization:intl_kth",
+        "title_zh": "大地测量与地形学讲师",
+        "from": "1878"
+      }
+    }
+  ]
+}

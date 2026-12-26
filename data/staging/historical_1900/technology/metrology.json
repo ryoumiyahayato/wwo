@@ -1,0 +1,280 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "g1190": "https://archive.org/details/almanachdegotha00unse_81/page/n1232/mode/1up",
+    "bipm_metre": "https://www.bipm.org/en/history-si/metre",
+    "cgpm": "https://www.bipm.org/en/committees/cg/cgpm/1-1889",
+    "helmert": "https://www.deutsche-biographie.de/gnd118773879.html#ndbcontent",
+    "hirsch": "https://hls-dhs-dss.ch/fr/articles/032026/2024-08-23/",
+    "nobel": "https://www.nobelprize.org/prizes/physics/1907/michelson/biographical/",
+    "bipm_kg": "https://www.bipm.org/en/history-si/kilogram",
+    "metre1894": "https://archive.org/details/dterminationex00mich",
+    "thermo": "https://archive.org/details/philtrans09568870",
+    "guillaume": "https://hls-dhs-dss.ch/fr/articles/028841/2013-12-12/",
+    "invar": "https://www.nobelprize.org/uploads/2018/06/guillaume-lecture.pdf",
+    "edvard": "https://runeberg.org/nfbm/0193.html",
+    "sv_ru": "https://sv.wikipedia.org/wiki/Svensk-ryska_gradmätningsexpeditionen_1899–1902"
+  },
+  "reference_scope_zh": "技术记录按研究、发明、标准、试制、转移和局部应用分记。task_id 指活动地区，by 指已知最晚时间。记录可跨地区指向同一机构或人物。文献在基准日以后出版时仅取对早期工作的回顾。技术目录仅作主题对照，不改变持有人或达成日。",
+  "records": [
+    {
+      "record_id": "history:neuchatel_time",
+      "name_zh": "纳沙泰尔天文测时",
+      "stage": "local_operation",
+      "task_id": "swiss_confederation",
+      "polity_id": "swiss_confederation",
+      "organization_ids": [
+        "organization:intl_neuchatel_observatory"
+      ],
+      "person_ids": [
+        "person:historical_adolphe_hirsch"
+      ],
+      "source_ids": [
+        "hirsch"
+      ],
+      "scope_zh": "天文台服务钟表业所需的精密测时，未推定全瑞士统一授时。",
+      "operations_from": "1858",
+      "place_original": "Neuchâtel"
+    },
+    {
+      "record_id": "history:potsdam_geodesy",
+      "name_zh": "波茨坦天文与重力测量",
+      "stage": "research_programme",
+      "task_id": "german_empire",
+      "polity_id": "german_empire",
+      "organization_ids": [
+        "organization:intl_geodesy",
+        "organization:intl_pr_geodesy"
+      ],
+      "person_ids": [
+        "person:historical_friedrich_helmert"
+      ],
+      "source_ids": [
+        "g1190",
+        "helmert"
+      ],
+      "scope_zh": "研究方向涉及天文经纬度定向、天顶距测定、重力测量、水准与大气折射。",
+      "as_of": "1899",
+      "place_original": "Telegraphenberg près Potsdam"
+    },
+    {
+      "record_id": "history:michelson_interferometer",
+      "name_zh": "迈克耳孙干涉仪",
+      "stage": "invention",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "organization_ids": [],
+      "person_ids": [
+        "person:historical_albert_michelson"
+      ],
+      "source_ids": [
+        "nobel"
+      ],
+      "scope_zh": "1881年发明干涉仪。其后计量局的比较仪是专门用于测量的装置，分开记载。",
+      "as_of": "1881"
+    },
+    {
+      "record_id": "history:sevres_metric",
+      "name_zh": "米原器与千克原器的保管",
+      "stage": "reference_standard",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "organization_ids": [
+        "organization:intl_bipm",
+        "organization:intl_cgpm"
+      ],
+      "source_ids": [
+        "bipm_metre",
+        "bipm_kg",
+        "cgpm"
+      ],
+      "scope_zh": "1889年批准的铂铱原器由国际计量局保管。研究中的光学比较尚未取代实物基准。",
+      "as_of": "1889",
+      "place_original": "Sèvres",
+      "technology_id": "metric_standards",
+      "related_record_id": "history:cgpm_prototypes_1889"
+    },
+    {
+      "record_id": "history:waltham_comparator",
+      "name_zh": "干涉比较仪机械组件制造",
+      "stage": "component_manufacture",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "organization_ids": [
+        "organization:intl_american_watch_tool"
+      ],
+      "person_ids": [
+        "person:historical_albert_michelson"
+      ],
+      "source_ids": [
+        "metre1894"
+      ],
+      "scope_zh": "按项目委托，沃尔瑟姆企业在沃兹沃思监督下承造比较仪的大部分机械组件。",
+      "by": "1892-07",
+      "place_original": "Waltham, Mass.",
+      "locator": "Introduction, pp. 4–5",
+      "technology_id": "metric_standards"
+    },
+    {
+      "record_id": "history:clark_comparator",
+      "name_zh": "干涉比较仪试用",
+      "stage": "prototype_trial",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "organization_ids": [
+        "organization:intl_clark"
+      ],
+      "person_ids": [
+        "person:historical_albert_michelson"
+      ],
+      "source_ids": [
+        "metre1894"
+      ],
+      "scope_zh": "比较仪在克拉克大学组装试用后继续修整。",
+      "by": "1892-07",
+      "place_original": "Worcester, Mass.",
+      "locator": "Introduction, pp. 4–5",
+      "technology_id": "metric_standards",
+      "related_record_id": "history:waltham_comparator"
+    },
+    {
+      "record_id": "history:sevres_comparator",
+      "name_zh": "干涉比较仪安装",
+      "stage": "equipment_transfer",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "organization_ids": [
+        "organization:intl_bipm",
+        "organization:intl_clark"
+      ],
+      "person_ids": [
+        "person:historical_albert_michelson"
+      ],
+      "source_ids": [
+        "metre1894"
+      ],
+      "scope_zh": "经美国试用后，仪器安装在国际计量局观测室第六室。",
+      "as_of": "1892-07",
+      "place_original": "Sèvres",
+      "locator": "Introduction, p. 5",
+      "technology_id": "metric_standards",
+      "related_record_id": "history:clark_comparator"
+    },
+    {
+      "record_id": "history:cadmium_meter",
+      "name_zh": "米原器与镉光波长比对",
+      "stage": "experimental_measurement",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "organization_ids": [
+        "organization:intl_bipm",
+        "organization:intl_cipm"
+      ],
+      "person_ids": [
+        "person:historical_albert_michelson",
+        "person:historical_rene_benoit",
+        "person:historical_charles_guillaume"
+      ],
+      "source_ids": [
+        "metre1894",
+        "nobel"
+      ],
+      "scope_zh": "迈克耳孙与伯努瓦共同观测，纪尧姆接续辅助米尺与原器的比对。原文分别列各人任务，不能据此认定国际米制定义改变。",
+      "observation_period": "1892–1893",
+      "publication_year": 1894,
+      "place_original": "Sèvres",
+      "locator": "Introduction, pp. 3–6, Annexe I, Déterminations métrologiques",
+      "technology_id": "metric_standards",
+      "related_record_id": "history:sevres_comparator"
+    },
+    {
+      "record_id": "history:sevres_thermometry",
+      "name_zh": "铂电阻温度计与气体温度计比对",
+      "stage": "experimental_measurement",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "organization_ids": [
+        "organization:intl_bipm"
+      ],
+      "source_ids": [
+        "thermo"
+      ],
+      "scope_zh": "论文记载国际计量局实验室内的温标比对。报告日不是发明日或应用推广日。",
+      "reported_date": "1899-06-15",
+      "authors_original": [
+        "J. A. Harker",
+        "P. Chappuis"
+      ],
+      "place_original": "Sèvres",
+      "locator": "Proceedings of the Royal Society of London, p. 327 ff."
+    },
+    {
+      "record_id": "history:invar_research",
+      "name_zh": "镍钢低膨胀特性研究",
+      "stage": "materials_research",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "organization_ids": [
+        "organization:intl_bipm"
+      ],
+      "person_ids": [
+        "person:historical_charles_guillaume"
+      ],
+      "source_ids": [
+        "invar",
+        "guillaume"
+      ],
+      "scope_zh": "为寻求低成本的测量基准而进行的合金研究，1896年进入与厂家协作阶段。",
+      "as_of": "1896",
+      "locator": "Invar and elinvar, pp. 444–446, 473"
+    },
+    {
+      "record_id": "history:imphy_wire",
+      "name_zh": "安菲钢厂因瓦测量丝试制",
+      "stage": "component_manufacture",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "organization_ids": [
+        "organization:intl_imphy"
+      ],
+      "person_ids": [
+        "person:historical_charles_guillaume"
+      ],
+      "source_ids": [
+        "invar"
+      ],
+      "scope_zh": "为基线测量试制线材，前期实验后供应斯瓦尔巴考察队。只证明该厂试制和供应。",
+      "by": "1899",
+      "locator": "Invar and elinvar, pp. 464–465",
+      "place_original": "Imphy",
+      "related_record_id": "history:invar_research"
+    },
+    {
+      "record_id": "history:svalbard_wire",
+      "name_zh": "斯瓦尔巴基线实测",
+      "stage": "field_application",
+      "task_id": "gap:svalbard",
+      "organization_ids": [
+        "organization:intl_svalbard_arc",
+        "organization:intl_imphy"
+      ],
+      "person_ids": [
+        "person:historical_edvard_jaderin",
+        "person:historical_charles_guillaume"
+      ],
+      "source_ids": [
+        "invar",
+        "edvard",
+        "sv_ru"
+      ],
+      "scope_zh": "耶德林在1899年9月13日来信中报告夏季基线往返测量。所用因瓦丝来自法国。来信地点不代作基线端点。",
+      "as_of": "1899",
+      "baseline_metres": 10024,
+      "letter_date": "1899-09-13",
+      "letter_place_original": "Treurenberg Bay",
+      "locator": "Invar and elinvar, pp. 464–465",
+      "related_record_id": "history:imphy_wire"
+    }
+  ]
+}

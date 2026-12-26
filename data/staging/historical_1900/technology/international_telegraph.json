@@ -1,0 +1,390 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "g1187": "https://archive.org/details/almanachdegotha00unse_81/page/n1229/mode/1up"
+  },
+  "reference_scope_zh": "《哥达年鉴》1900年版附录 Bureaux internationaux，第1185至1190页。名录于1899年11月排印，不能假定每项同时更新。第1187页分别列举享有电报条约便利的地区、直接接入普通电报网络的其他地区。reported_connection_only 只表示列在后一组，不能据此判断其法律地位。俄罗斯、奥斯曼两项限亚洲部分。原书泛称欧洲、葡属殖民地、英属美洲、西印度群岛等，不代拆至每个政体。未推定线路所有权、各国制造能力、政府持有技术或普及率。",
+  "reported_traffic": {
+    "as_of": "1897",
+    "estimated_more_than_messages": 400000000,
+    "scope_zh": "名录所述全部地区的电报总量估计，含未逐地列名部分。"
+  },
+  "records": [
+    {
+      "record_id": "history:itu1899_in",
+      "task_id": "cshapes_gw_750",
+      "polity_id": "cshapes_gw_750",
+      "area_original": "Indes anglaises",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_id",
+      "task_id": "cshapes_gw_850",
+      "polity_id": "cshapes_gw_850",
+      "area_original": "Indes hollandaises",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_lk",
+      "task_id": "cshapes_gw_780",
+      "polity_id": "cshapes_gw_780",
+      "area_original": "Ceylan",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_si",
+      "task_id": "kingdom_of_siam",
+      "polity_id": "kingdom_of_siam",
+      "area_original": "Siam",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_gap_cochinchina",
+      "task_id": "gap:cochinchina",
+      "area_original": "Cochinchine française",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_ir",
+      "task_id": "persia_qajar",
+      "polity_id": "persia_qajar",
+      "area_original": "Perse",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_jp",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "area_original": "Japon",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_ru",
+      "task_id": "russian_empire",
+      "polity_id": "russian_empire",
+      "area_original": "Russie d’Asie",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_tr",
+      "task_id": "ottoman_empire",
+      "polity_id": "ottoman_empire",
+      "area_original": "Turquie d’Asie",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_eg",
+      "task_id": "khedivate_of_egypt",
+      "polity_id": "khedivate_of_egypt",
+      "area_original": "Égypte",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_tn",
+      "task_id": "beylicate_of_tunis",
+      "polity_id": "beylicate_of_tunis",
+      "area_original": "Tunisie",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_cshapes_gw_561",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "area_original": "colonie du Cap",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_cshapes_gw_562",
+      "task_id": "cshapes_gw_562",
+      "polity_id": "cshapes_gw_562",
+      "area_original": "Natal",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_dz",
+      "task_id": "cshapes_gw_615",
+      "polity_id": "cshapes_gw_615",
+      "area_original": "Algérie",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_cshapes_gw_433",
+      "task_id": "cshapes_gw_433",
+      "polity_id": "cshapes_gw_433",
+      "area_original": "Sénégal",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_ar",
+      "task_id": "argentina_1900",
+      "polity_id": "argentina_1900",
+      "area_original": "Argentine",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_br",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "area_original": "Brésil",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_wa",
+      "task_id": "cshapes_gw_902",
+      "polity_id": "cshapes_gw_902",
+      "area_original": "Australie occidentale",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_sa",
+      "task_id": "cshapes_gw_903",
+      "polity_id": "cshapes_gw_903",
+      "area_original": "Australie méridionale",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_qld",
+      "task_id": "cshapes_gw_905",
+      "polity_id": "cshapes_gw_905",
+      "area_original": "Queensland",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_nsw",
+      "task_id": "cshapes_gw_901",
+      "polity_id": "cshapes_gw_901",
+      "area_original": "Nouv.-Galles du Sud",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_nz",
+      "task_id": "cshapes_gw_920",
+      "polity_id": "cshapes_gw_920",
+      "area_original": "Nouvelle-Zélande",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_tas",
+      "task_id": "cshapes_gw_906",
+      "polity_id": "cshapes_gw_906",
+      "area_original": "Tasmanie",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_nc",
+      "task_id": "cshapes_gw_930",
+      "polity_id": "cshapes_gw_930",
+      "area_original": "Nouvelle-Calédonie",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_vic",
+      "task_id": "cshapes_gw_904",
+      "polity_id": "cshapes_gw_904",
+      "area_original": "Victoria",
+      "relationship": "reported_treaty_benefit",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_cn",
+      "task_id": "qing_empire",
+      "polity_id": "qing_empire",
+      "area_original": "Chine",
+      "relationship": "reported_connection_only",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_ph",
+      "task_id": "cshapes_gw_840",
+      "polity_id": "cshapes_gw_840",
+      "area_original": "Philippines",
+      "relationship": "reported_connection_only",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_us",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "area_original": "États-Unis",
+      "relationship": "reported_connection_only",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    },
+    {
+      "record_id": "history:itu1899_gap_canary",
+      "task_id": "gap:canary",
+      "area_original": "îles Canaries",
+      "relationship": "reported_connection_only",
+      "technology_id": "civil_telegraph",
+      "organization_id": "organization:intl_itu",
+      "treaty_record_id": "history:itu_petersburg_1875",
+      "source_ids": [
+        "g1187"
+      ]
+    }
+  ]
+}

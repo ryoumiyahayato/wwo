@@ -1,0 +1,445 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "g1185": "https://archive.org/details/almanachdegotha00unse_81/page/n1227/mode/1up",
+    "g1186": "https://archive.org/details/almanachdegotha00unse_81/page/n1228/mode/1up",
+    "g1187": "https://archive.org/details/almanachdegotha00unse_81/page/n1229/mode/1up",
+    "g1188": "https://archive.org/details/almanachdegotha00unse_81/page/n1230/mode/1up",
+    "g1189": "https://archive.org/details/almanachdegotha00unse_81/page/n1231/mode/1up",
+    "g1190": "https://archive.org/details/almanachdegotha00unse_81/page/n1232/mode/1up",
+    "upu": "https://www.upu.int/en/universal-postal-union/about-upu/history",
+    "itu": "https://www.itu.int/en/history/Pages/ITUsHistory.aspx",
+    "bipm": "https://www.bipm.org/en/metre-convention",
+    "bipm_metre": "https://www.bipm.org/en/history-si/metre",
+    "cgpm": "https://www.bipm.org/en/committees/cg/cgpm/1-1889",
+    "wipo": "https://www.wipo.int/en/web/about-wipo/history",
+    "droz": "https://hls-dhs-dss.ch/fr/articles/004637/2006-02-14/",
+    "ruffy": "https://hls-dhs-dss.ch/fr/articles/004363/2024-11-11/",
+    "frey": "https://hls-dhs-dss.ch/de/articles/003823/2009-10-15/",
+    "g692": "https://archive.org/details/almanachdegotha00unse_81/page/n734/mode/1up",
+    "bier": "https://fr.wikipedia.org/wiki/Bureau_international_des_poids_et_mesures",
+    "helmert": "https://www.deutsche-biographie.de/gnd118773879.html#ndbcontent",
+    "foerster": "https://www.deutsche-biographie.de/gnd118692062.html#ndbcontent",
+    "foerster_de": "https://de.wikipedia.org/wiki/Wilhelm_Foerster",
+    "hirsch": "https://hls-dhs-dss.ch/fr/articles/032026/2024-08-23/",
+    "benoit": "https://en.wikipedia.org/wiki/Jean-René_Benoît",
+    "morel": "https://hls-dhs-dss.ch/fr/articles/004614/2010-01-26/",
+    "michelson": "https://www.lib.uchicago.edu/e/scrc/findingaids/view.php?eadid=ICU.SPCL.MICHELSON",
+    "nobel": "https://www.nobelprize.org/prizes/physics/1907/michelson/biographical/",
+    "metre1894": "https://archive.org/details/dterminationex00mich",
+    "clark": "https://www.clarku.edu/about/history/",
+    "invar": "https://www.nobelprize.org/uploads/2018/06/guillaume-lecture.pdf",
+    "edvard": "https://runeberg.org/nfbm/0193.html",
+    "edvard_sv": "https://sv.wikipedia.org/wiki/Edvard_Jäderin",
+    "sv_ru": "https://sv.wikipedia.org/wiki/Svensk-ryska_gradmätningsexpeditionen_1899–1902",
+    "commentry": "https://fr.wikipedia.org/wiki/Société_de_Commentry,_Fourchambault_et_Decazeville"
+  },
+  "reference_scope_zh": "《哥达年鉴》1900年版附录 Bureaux internationaux，第1185至1190页。名录于1899年11月排印，不能假定每项同时更新。另收关联实验室、学校、制造企业和考察队。seat_task_id 仅为办公城市归类。as_of 用于只有特定年份业务记载的单位，不保证基准日仍存续。listed_ 开头的任职字段表示同期名录记载。收支上限、拨款、平均支出和账户清算额分列，币种照录原书法郎。",
+  "organizations": [
+    {
+      "organization_id": "organization:intl_upu",
+      "name_zh": "万国邮政联盟",
+      "name_original": "Union postale universelle",
+      "scope_zh": "缔结共同邮政区域的交换规则。申报价值邮件、汇票、包裹等各有特别协定。",
+      "source_ids": [
+        "g1185",
+        "g1186",
+        "upu"
+      ],
+      "founded": "1874-10-09",
+      "former_names": [
+        {
+          "name_original": "General Postal Union",
+          "name_zh": "邮政总联盟",
+          "until": "1878"
+        }
+      ],
+      "secretariat_id": "organization:intl_upu_bureau"
+    },
+    {
+      "organization_id": "organization:intl_upu_bureau",
+      "name_zh": "万国邮政联盟国际局",
+      "name_original": "Bureau international de l’Union postale universelle",
+      "scope_zh": "搜集、汇总、公布国际邮政资料和统计，向自愿参加结算的邮政部门清算往来账款。由瑞士邮政部门监督并预付经费。",
+      "source_ids": [
+        "g1185",
+        "g1186",
+        "ruffy"
+      ],
+      "parent_id": "organization:intl_upu",
+      "head_person_id": "person:historical_eugene_ruffy",
+      "annual_ordinary_expense_ceiling_francs": 125000,
+      "accounts_cleared": {
+        "as_of": "1898",
+        "francs": "66877371.66"
+      },
+      "seat_task_id": "swiss_confederation",
+      "seat_original": "Berne",
+      "seat_id": "hub:swiss_confederation:bern"
+    },
+    {
+      "organization_id": "organization:intl_itu",
+      "name_zh": "国际电报联盟",
+      "name_original": "Union télégraphique internationale",
+      "scope_zh": "协调跨国电报规则修订。",
+      "source_ids": [
+        "g1187",
+        "itu"
+      ],
+      "founded": "1865-05-17",
+      "secretariat_id": "organization:intl_telegraph_bureau"
+    },
+    {
+      "organization_id": "organization:intl_telegraph_bureau",
+      "name_zh": "国际电报局",
+      "name_original": "Bureau international des Administrations télégraphiques",
+      "scope_zh": "维持各地电报行政机关联系、编印公报和筹备电报会议。经费由瑞士联邦垫付，再由各参加机关分摊。",
+      "source_ids": [
+        "g1187",
+        "itu",
+        "frey"
+      ],
+      "parent_id": "organization:intl_itu",
+      "head_person_id": "person:historical_emil_frey",
+      "constituted": "1868",
+      "operations_from": "1869",
+      "reported_participating_administrations": 46,
+      "seat_task_id": "swiss_confederation",
+      "seat_original": "Berne",
+      "seat_id": "hub:swiss_confederation:bern"
+    },
+    {
+      "organization_id": "organization:intl_cgpm",
+      "name_zh": "国际计量大会",
+      "name_original": "Conférence générale des poids et mesures",
+      "scope_zh": "由缔约各方代表参加，对国际计量委员会行使领导权。",
+      "source_ids": [
+        "g1187",
+        "g1188",
+        "cgpm"
+      ],
+      "first_session_from": "1889-09-24",
+      "first_session_to": "1889-09-28"
+    },
+    {
+      "organization_id": "organization:intl_cipm",
+      "name_zh": "国际计量委员会",
+      "name_original": "Comité international des poids et mesures",
+      "scope_zh": "监督国际计量局，受国际计量大会领导。",
+      "source_ids": [
+        "g1187",
+        "g1188",
+        "foerster_de",
+        "hirsch"
+      ],
+      "supervisor_id": "organization:intl_cgpm",
+      "listed_president_person_id": "person:historical_wilhelm_foerster",
+      "listed_secretary_person_id": "person:historical_adolphe_hirsch"
+    },
+    {
+      "organization_id": "organization:intl_bipm",
+      "name_zh": "国际计量局",
+      "name_original": "Bureau international des poids et mesures",
+      "scope_zh": "依米制公约共同设立，保管国际长度原器。年鉴以巴黎为所在城市，局址列塞夫尔。",
+      "source_ids": [
+        "g1187",
+        "g1188",
+        "bipm",
+        "bipm_metre",
+        "bier",
+        "benoit"
+      ],
+      "supervisor_id": "organization:intl_cipm",
+      "establishing_convention_signed": "1875-05-20",
+      "listed_director_person_id": "person:historical_rene_benoit",
+      "seat_task_id": "country_fra",
+      "seat_original": "Pavillon de Breteuil à Sèvres, Seine-et-Oise"
+    },
+    {
+      "organization_id": "organization:intl_paris_union",
+      "name_zh": "保护工业产权联盟",
+      "name_original": "Union pour la protection de la Propriété industrielle",
+      "scope_zh": "协调各国对发明、工业品外观设计、商标、商号与产地标记的保护。",
+      "source_ids": [
+        "g1188",
+        "wipo"
+      ],
+      "establishing_convention_signed": "1883-03-20",
+      "secretariat_id": "organization:intl_birpi"
+    },
+    {
+      "organization_id": "organization:intl_berne_union",
+      "name_zh": "保护文学和艺术作品联盟",
+      "name_original": "Union pour la protection de la Propriété littéraire et artistique",
+      "scope_zh": "协调作者及艺术创作者跨国权利保护。",
+      "source_ids": [
+        "g1188",
+        "wipo"
+      ],
+      "establishing_convention_signed": "1886",
+      "secretariat_id": "organization:intl_birpi"
+    },
+    {
+      "organization_id": "organization:intl_birpi",
+      "name_zh": "保护知识产权联合国际局",
+      "name_original": "Bureaux internationaux réunis pour la protection de la propriété intellectuelle",
+      "scope_zh": "管理巴黎和伯尔尼两项公约的秘书机构合并而成，为两联盟共用办事机构。",
+      "source_ids": [
+        "g1188",
+        "wipo",
+        "morel"
+      ],
+      "founded": "1893",
+      "listed_director_person_id": "person:historical_henri_morel",
+      "seat_task_id": "swiss_confederation",
+      "seat_original": "Berne",
+      "seat_id": "hub:swiss_confederation:bern"
+    },
+    {
+      "organization_id": "organization:intl_be_foreign",
+      "name_zh": "比利时外交部",
+      "name_original": "Département des affaires étrangères de Belgique",
+      "scope_zh": "负责比利时外交事务，并承办布鲁塞尔总议定书约定的资料汇集事项。",
+      "source_ids": [
+        "g1188",
+        "g1189",
+        "g692"
+      ],
+      "parent_id": "organization:gov_kingdom_of_belgium",
+      "seat_task_id": "kingdom_of_belgium",
+      "seat_original": "Bruxelles",
+      "head_person_id": "person:historical_paul_favereau",
+      "seat_id": "place:brussels"
+    },
+    {
+      "organization_id": "organization:intl_anti_traite",
+      "name_zh": "禁止奴隶贸易局",
+      "name_original": "Bureau de la Répression de la Traite",
+      "scope_zh": "据布鲁塞尔总议定书第81至85条，集中交换法规及统计资料，定期印发各签署国。",
+      "source_ids": [
+        "g1188",
+        "g1189"
+      ],
+      "parent_id": "organization:intl_be_foreign",
+      "operations_from": "1892-07-10",
+      "published_collections": 7,
+      "approximate_mean_annual_expense_francs": 7900,
+      "seat_task_id": "kingdom_of_belgium",
+      "seat_original": "Bruxelles",
+      "seat_id": "place:brussels"
+    },
+    {
+      "organization_id": "organization:intl_customs_union",
+      "name_zh": "国际关税税则出版联盟",
+      "name_original": "Union internationale pour la publication des Tarifs douaniers",
+      "scope_zh": "用德、英、西、法、意五种文字及时出版各地关税税则。",
+      "source_ids": [
+        "g1189"
+      ],
+      "establishing_convention_signed": "1890-07-05",
+      "secretariat_id": "organization:intl_customs_bureau"
+    },
+    {
+      "organization_id": "organization:intl_customs_bureau",
+      "name_zh": "国际关税税则出版局",
+      "name_original": "Bureau international",
+      "scope_zh": "在比利时政府监督下编印国际海关公报，经费按各缔约方贸易额分摊。",
+      "source_ids": [
+        "g1189"
+      ],
+      "parent_id": "organization:intl_customs_union",
+      "annual_allocation_francs": 125000,
+      "publication_totals": {
+        "as_of": "1899-10-01",
+        "tariffs": 153,
+        "reissues": 108,
+        "supplements": 611,
+        "volumes": 40
+      },
+      "listed_director_person_id": "person:historical_jb_lanckman",
+      "seat_task_id": "kingdom_of_belgium",
+      "seat_original": "38 rue de l’Association, Bruxelles",
+      "parent_name_original": "Union internationale pour la publication des Tarifs douaniers",
+      "seat_id": "place:brussels"
+    },
+    {
+      "organization_id": "organization:intl_rail",
+      "name_zh": "国际铁路运输局",
+      "name_original": "Bureau international des transports par chemins de fer",
+      "scope_zh": "为国际铁路货运公约施行而设，公约规范铁路管理机构和托运人之间的运输法律关系。",
+      "source_ids": [
+        "g1189",
+        "g1190",
+        "droz"
+      ],
+      "reported_lines_under_convention_km": 186900,
+      "notes_zh": "年鉴所列局长 Numa Droz 已于1899年12月13日去世。元旦继任或代管人待考。",
+      "seat_task_id": "swiss_confederation",
+      "seat_original": "Berne",
+      "seat_id": "hub:swiss_confederation:bern"
+    },
+    {
+      "organization_id": "organization:intl_geodesy",
+      "name_zh": "国际大地测量中央局",
+      "name_original": "Bureau central de Géodésie internationale",
+      "scope_zh": "1869年起与普鲁士大地测量研究所合署，由研究所所长兼任局长。",
+      "source_ids": [
+        "g1190",
+        "helmert"
+      ],
+      "operations_from": "1866",
+      "joint_office_id": "organization:intl_pr_geodesy",
+      "listed_director_person_id": "person:historical_friedrich_helmert",
+      "seat_task_id": "german_empire",
+      "seat_original": "Telegraphenberg près Potsdam",
+      "notes_zh": "年鉴追溯1866及1869年的前身。德国传记辞典将欧洲弧度测量扩大为国际大地测量合作及中央局合并记于1887年，两个阶段不合并为同一成立日。"
+    },
+    {
+      "organization_id": "organization:intl_pr_geodesy",
+      "name_zh": "普鲁士大地测量研究所",
+      "name_original": "Institut géodésique de Prusse",
+      "scope_zh": "从事天文测量、天顶距、重力、海面和大气折射研究，同时执行国际中央局职责。主管为普鲁士宗教、教育及医疗事务大臣。",
+      "source_ids": [
+        "g1190",
+        "helmert"
+      ],
+      "listed_director_person_id": "person:historical_friedrich_helmert",
+      "seat_task_id": "german_empire",
+      "seat_original": "Telegraphenberg près Potsdam"
+    },
+    {
+      "organization_id": "organization:intl_neuchatel_observatory",
+      "name_zh": "纳沙泰尔天文台",
+      "name_original": "Observatoire de Neuchâtel",
+      "scope_zh": "应钟表业需要精确测定时间。",
+      "source_ids": [
+        "hirsch",
+        "g1188"
+      ],
+      "founded": "1858",
+      "head_person_id": "person:historical_adolphe_hirsch",
+      "seat_task_id": "swiss_confederation",
+      "seat_original": "Neuchâtel"
+    },
+    {
+      "organization_id": "organization:intl_berlin_observatory",
+      "name_zh": "柏林天文台",
+      "name_original": "Berliner Sternwarte",
+      "scope_zh": "从事天文观测与计算。",
+      "source_ids": [
+        "foerster",
+        "foerster_de",
+        "g1188"
+      ],
+      "head_person_id": "person:historical_wilhelm_foerster",
+      "seat_task_id": "german_empire",
+      "seat_original": "Berlin"
+    },
+    {
+      "organization_id": "organization:intl_chicago_physics",
+      "name_zh": "芝加哥大学物理系",
+      "name_original": "Department of Physics at the University of Chicago",
+      "scope_zh": "物理学教学研究，首任系主任迈克耳孙。",
+      "source_ids": [
+        "michelson",
+        "nobel"
+      ],
+      "head_person_id": "person:historical_albert_michelson",
+      "seat_task_id": "united_states_1900",
+      "seat_original": "Chicago"
+    },
+    {
+      "organization_id": "organization:intl_american_watch_tool",
+      "name_zh": "美国钟表工具公司",
+      "name_original": "American Watch Tool Company",
+      "scope_zh": "承造迈克耳孙干涉比较仪的大部分机械组件。",
+      "source_ids": [
+        "metre1894"
+      ],
+      "activity_task_ids": [
+        "united_states_1900"
+      ],
+      "reported_location_original": "Waltham, Mass.",
+      "as_of": "1892",
+      "locator": "Introduction, p. 5"
+    },
+    {
+      "organization_id": "organization:intl_clark",
+      "name_zh": "克拉克大学",
+      "name_original": "Clark University",
+      "scope_zh": "1889年以研究生教育为主开学。迈克耳孙在此任教期间参与筹备国际计量局米长实验。",
+      "source_ids": [
+        "clark",
+        "metre1894",
+        "michelson"
+      ],
+      "operations_from": "1889",
+      "seat_task_id": "united_states_1900",
+      "seat_original": "Worcester, Mass."
+    },
+    {
+      "organization_id": "organization:intl_imphy",
+      "name_zh": "安菲钢厂",
+      "name_original": "Aciéries d’Imphy",
+      "scope_zh": "为测地基线研究试制因瓦合金线材。",
+      "source_ids": [
+        "invar",
+        "commentry"
+      ],
+      "activity_task_ids": [
+        "country_fra"
+      ],
+      "reported_location_original": "Imphy",
+      "as_of": "1899",
+      "locator": "Invar and elinvar, pp. 464–465, 473",
+      "notes_zh": "厂址不另认作独立法人。1920年演讲在回述早期合作时使用后期公司名，母公司更名日期待核。"
+    },
+    {
+      "organization_id": "organization:intl_kth",
+      "name_zh": "瑞典皇家理工学院",
+      "name_original": "Kungliga Tekniska högskolan",
+      "scope_zh": "在斯德哥尔摩开设大地测量和地形学教学。",
+      "source_ids": [
+        "edvard",
+        "edvard_sv"
+      ],
+      "seat_task_id": "sweden_norway_union",
+      "seat_original": "Stockholm"
+    },
+    {
+      "organization_id": "organization:intl_svalbard_arc",
+      "name_zh": "瑞俄斯瓦尔巴弧度测量考察队",
+      "name_original": "Svensk-ryska gradmätningsexpeditionen",
+      "scope_zh": "在斯瓦尔巴开展子午弧测量和地球形状研究。1898年进行准备性考察，1899年主队出发。",
+      "source_ids": [
+        "sv_ru",
+        "edvard",
+        "edvard_sv",
+        "invar"
+      ],
+      "activity_task_ids": [
+        "gap:svalbard"
+      ],
+      "participating_task_ids": [
+        "sweden_norway_union",
+        "russian_empire"
+      ],
+      "operations_from": "1899",
+      "stations": [
+        {
+          "site_id": "site:svalbard_crozierpynten",
+          "name_original": "Crozierpynten",
+          "affiliation_original": "svenska",
+          "task_id": "gap:svalbard"
+        },
+        {
+          "site_id": "site:svalbard_konstantinovka",
+          "name_original": "Konstantinovka",
+          "affiliation_original": "ryska",
+          "task_id": "gap:svalbard"
+        }
+      ]
+    }
+  ]
+}

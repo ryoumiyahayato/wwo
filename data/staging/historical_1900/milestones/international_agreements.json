@@ -1,0 +1,593 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "g1185": "https://archive.org/details/almanachdegotha00unse_81/page/n1227/mode/1up",
+    "g1186": "https://archive.org/details/almanachdegotha00unse_81/page/n1228/mode/1up",
+    "g1187": "https://archive.org/details/almanachdegotha00unse_81/page/n1229/mode/1up",
+    "g1188": "https://archive.org/details/almanachdegotha00unse_81/page/n1230/mode/1up",
+    "g1189": "https://archive.org/details/almanachdegotha00unse_81/page/n1231/mode/1up",
+    "g1190": "https://archive.org/details/almanachdegotha00unse_81/page/n1232/mode/1up",
+    "upu": "https://www.upu.int/en/universal-postal-union/about-upu/history",
+    "itu": "https://www.itu.int/en/history/Pages/ITUsHistory.aspx",
+    "bipm": "https://www.bipm.org/en/metre-convention",
+    "bipm_metre": "https://www.bipm.org/en/history-si/metre",
+    "cgpm": "https://www.bipm.org/en/committees/cg/cgpm/1-1889",
+    "wipo": "https://www.wipo.int/en/web/about-wipo/history",
+    "bipm_kg": "https://www.bipm.org/en/history-si/kilogram"
+  },
+  "reference_scope_zh": "《哥达年鉴》1900年版附录 Bureaux internationaux，第1185至1190页。名录于1899年11月排印，不能假定每项同时更新。原书明确指订约方时才录 signatories。reported_parties 仅表示年鉴编纂时各协定的列名范围，不是初签方名录或各方加入日期。瑞典和挪威可分别列名。日期只知年份时不补月日。organization_ids 关联相关机关，也包括后续为执行公约而设的机构。未附加触发条件。",
+  "records": [
+    {
+      "record_id": "history:itu_paris_1865",
+      "name_zh": "巴黎国际电报公约签署",
+      "stage": "convention_signed",
+      "organization_ids": [
+        "organization:intl_itu"
+      ],
+      "source_ids": [
+        "itu"
+      ],
+      "founding_parties": 20,
+      "technology_id": "civil_telegraph",
+      "date": "1865-05-17",
+      "place_original": "Paris"
+    },
+    {
+      "record_id": "history:itu_vienna_1868",
+      "name_zh": "维也纳会议决定设立国际电报局",
+      "stage": "organization_authorized",
+      "organization_ids": [
+        "organization:intl_itu",
+        "organization:intl_telegraph_bureau"
+      ],
+      "source_ids": [
+        "g1187",
+        "itu"
+      ],
+      "operations_from": "1869",
+      "operations_place_original": "Berne",
+      "technology_id": "civil_telegraph",
+      "date": "1868",
+      "place_original": "Vienne"
+    },
+    {
+      "record_id": "history:upu_bern_1874",
+      "name_zh": "伯尔尼邮政条约签署",
+      "stage": "convention_signed",
+      "organization_ids": [
+        "organization:intl_upu",
+        "organization:intl_upu_bureau"
+      ],
+      "source_ids": [
+        "g1185",
+        "upu"
+      ],
+      "conference_opened": "1874-09-15",
+      "represented_countries": 22,
+      "date": "1874-10-09",
+      "place_original": "Berne"
+    },
+    {
+      "record_id": "history:bipm_paris_1875",
+      "name_zh": "米制公约签署",
+      "stage": "convention_signed",
+      "organization_ids": [
+        "organization:intl_bipm",
+        "organization:intl_cipm",
+        "organization:intl_cgpm"
+      ],
+      "source_ids": [
+        "g1187",
+        "g1188",
+        "bipm"
+      ],
+      "effective_date": "1876-01-01",
+      "technology_id": "metric_standards",
+      "notes_zh": "年鉴初签名单不全，仅据公约采签订日期及机构设置。",
+      "date": "1875-05-20",
+      "place_original": "Paris"
+    },
+    {
+      "record_id": "history:itu_petersburg_1875",
+      "name_zh": "圣彼得堡国际电报公约签署",
+      "stage": "convention_signed",
+      "organization_ids": [
+        "organization:intl_itu",
+        "organization:intl_telegraph_bureau"
+      ],
+      "source_ids": [
+        "g1187"
+      ],
+      "date_original": "10/22 juill. 1875",
+      "technology_id": "civil_telegraph",
+      "date": "1875-07-22",
+      "place_original": "St-Pétersbourg"
+    },
+    {
+      "record_id": "history:upu_rename_1878",
+      "name_zh": "邮政总联盟改称万国邮政联盟",
+      "stage": "renamed",
+      "organization_ids": [
+        "organization:intl_upu"
+      ],
+      "source_ids": [
+        "upu",
+        "g1186"
+      ],
+      "date": "1878",
+      "place_original": "Paris"
+    },
+    {
+      "record_id": "history:paris_industrial_property_1883",
+      "name_zh": "保护工业产权巴黎公约签署",
+      "stage": "convention_signed",
+      "organization_ids": [
+        "organization:intl_paris_union"
+      ],
+      "source_ids": [
+        "g1188",
+        "wipo"
+      ],
+      "reported_parties": [
+        {
+          "area_original": "Belgique",
+          "task_id": "kingdom_of_belgium",
+          "polity_id": "kingdom_of_belgium"
+        },
+        {
+          "area_original": "Brésil",
+          "task_id": "brazil_1900",
+          "polity_id": "brazil_1900"
+        },
+        {
+          "area_original": "Danemark",
+          "task_id": "kingdom_of_denmark",
+          "polity_id": "kingdom_of_denmark"
+        },
+        {
+          "area_original": "République Dominicaine",
+          "task_id": "dominican_republic_1900",
+          "polity_id": "dominican_republic_1900"
+        },
+        {
+          "area_original": "Espagne",
+          "task_id": "kingdom_of_spain",
+          "polity_id": "kingdom_of_spain"
+        },
+        {
+          "area_original": "États-Unis",
+          "task_id": "united_states_1900",
+          "polity_id": "united_states_1900"
+        },
+        {
+          "area_original": "France",
+          "task_id": "country_fra",
+          "polity_id": "country_fra"
+        },
+        {
+          "area_original": "Grande-Bretagne",
+          "task_id": "british_isles_1900",
+          "polity_id": "british_isles_1900"
+        },
+        {
+          "area_original": "Italie",
+          "task_id": "kingdom_of_italy",
+          "polity_id": "kingdom_of_italy"
+        },
+        {
+          "area_original": "Japon",
+          "task_id": "empire_of_japan",
+          "polity_id": "empire_of_japan"
+        },
+        {
+          "area_original": "Norvège",
+          "task_id": "sweden_norway_union",
+          "polity_id": "sweden_norway_union"
+        },
+        {
+          "area_original": "Pays-Bas",
+          "task_id": "kingdom_of_netherlands",
+          "polity_id": "kingdom_of_netherlands"
+        },
+        {
+          "area_original": "Portugal",
+          "task_id": "kingdom_of_portugal",
+          "polity_id": "kingdom_of_portugal"
+        },
+        {
+          "area_original": "Serbie",
+          "task_id": "kingdom_of_serbia",
+          "polity_id": "kingdom_of_serbia"
+        },
+        {
+          "area_original": "Suède",
+          "task_id": "sweden_norway_union",
+          "polity_id": "sweden_norway_union"
+        },
+        {
+          "area_original": "Suisse",
+          "task_id": "swiss_confederation",
+          "polity_id": "swiss_confederation"
+        },
+        {
+          "area_original": "Tunisie",
+          "task_id": "beylicate_of_tunis",
+          "polity_id": "beylicate_of_tunis"
+        }
+      ],
+      "date": "1883-03-20",
+      "place_original": "Paris"
+    },
+    {
+      "record_id": "history:itu_berlin_1885",
+      "name_zh": "柏林国际电报会议制定电话计费条款",
+      "stage": "regulation",
+      "organization_ids": [
+        "organization:intl_itu"
+      ],
+      "source_ids": [
+        "itu"
+      ],
+      "technology_id": "civil_telephone",
+      "charging_unit_minutes": 5,
+      "notes_zh": "另有其他用户候线时，一次通话限十分钟。不据此推定各地已装设电话。",
+      "date": "1885",
+      "place_original": "Berlin"
+    },
+    {
+      "record_id": "history:berne_literary_1886",
+      "name_zh": "保护文学和艺术作品伯尔尼公约订立",
+      "stage": "convention_signed",
+      "organization_ids": [
+        "organization:intl_berne_union"
+      ],
+      "source_ids": [
+        "g1188",
+        "wipo"
+      ],
+      "reported_parties": [
+        {
+          "area_original": "Allemagne",
+          "task_id": "german_empire",
+          "polity_id": "german_empire"
+        },
+        {
+          "area_original": "Belgique",
+          "task_id": "kingdom_of_belgium",
+          "polity_id": "kingdom_of_belgium"
+        },
+        {
+          "area_original": "Espagne",
+          "task_id": "kingdom_of_spain",
+          "polity_id": "kingdom_of_spain"
+        },
+        {
+          "area_original": "France",
+          "task_id": "country_fra",
+          "polity_id": "country_fra"
+        },
+        {
+          "area_original": "Grande-Bretagne",
+          "task_id": "british_isles_1900",
+          "polity_id": "british_isles_1900"
+        },
+        {
+          "area_original": "Haïti",
+          "task_id": "haiti_1900",
+          "polity_id": "haiti_1900"
+        },
+        {
+          "area_original": "Italie",
+          "task_id": "kingdom_of_italy",
+          "polity_id": "kingdom_of_italy"
+        },
+        {
+          "area_original": "Japon",
+          "task_id": "empire_of_japan",
+          "polity_id": "empire_of_japan"
+        },
+        {
+          "area_original": "Luxembourg",
+          "task_id": "grand_duchy_of_luxembourg",
+          "polity_id": "grand_duchy_of_luxembourg"
+        },
+        {
+          "area_original": "Monaco",
+          "task_id": "gap:monaco"
+        },
+        {
+          "area_original": "Norvège",
+          "task_id": "sweden_norway_union",
+          "polity_id": "sweden_norway_union"
+        },
+        {
+          "area_original": "Suisse",
+          "task_id": "swiss_confederation",
+          "polity_id": "swiss_confederation"
+        },
+        {
+          "area_original": "Tunisie",
+          "task_id": "beylicate_of_tunis",
+          "polity_id": "beylicate_of_tunis"
+        }
+      ],
+      "date": "1886",
+      "place_original": "Berne"
+    },
+    {
+      "record_id": "history:cgpm_prototypes_1889",
+      "name_zh": "国际计量大会批准米原器和千克原器",
+      "stage": "standard_sanctioned",
+      "organization_ids": [
+        "organization:intl_cgpm",
+        "organization:intl_cipm",
+        "organization:intl_bipm"
+      ],
+      "source_ids": [
+        "cgpm",
+        "bipm_metre",
+        "bipm_kg"
+      ],
+      "conference_opened": "1889-09-24",
+      "conference_closed": "1889-09-28",
+      "technology_id": "metric_standards",
+      "decision_doi": "10.59161/CGPM1889DECLE"
+    },
+    {
+      "record_id": "history:brussels_general_act_1890",
+      "name_zh": "布鲁塞尔总议定书签署",
+      "stage": "convention_signed",
+      "organization_ids": [
+        "organization:intl_be_foreign",
+        "organization:intl_anti_traite"
+      ],
+      "source_ids": [
+        "g1188",
+        "g1189"
+      ],
+      "provisions": [
+        "81",
+        "82",
+        "84",
+        "85"
+      ],
+      "office_operations_from": "1892-07-10",
+      "date": "1890-07-02",
+      "place_original": "Bruxelles"
+    },
+    {
+      "record_id": "history:customs_tariffs_1890",
+      "name_zh": "国际关税税则出版公约签署",
+      "stage": "convention_signed",
+      "organization_ids": [
+        "organization:intl_customs_union",
+        "organization:intl_customs_bureau"
+      ],
+      "source_ids": [
+        "g1189"
+      ],
+      "reported_states_or_autonomous_colonies": 52,
+      "date": "1890-07-05"
+    },
+    {
+      "record_id": "history:rail_goods_1890",
+      "name_zh": "国际铁路货物运输公约订立",
+      "stage": "convention_signed",
+      "organization_ids": [
+        "organization:intl_rail"
+      ],
+      "source_ids": [
+        "g1189",
+        "g1190"
+      ],
+      "signatories": [
+        {
+          "area_original": "Allemagne",
+          "task_id": "german_empire",
+          "polity_id": "german_empire"
+        },
+        {
+          "area_original": "Belgique",
+          "task_id": "kingdom_of_belgium",
+          "polity_id": "kingdom_of_belgium"
+        },
+        {
+          "area_original": "France",
+          "task_id": "country_fra",
+          "polity_id": "country_fra"
+        },
+        {
+          "area_original": "Italie",
+          "task_id": "kingdom_of_italy",
+          "polity_id": "kingdom_of_italy"
+        },
+        {
+          "area_original": "Luxembourg",
+          "task_id": "grand_duchy_of_luxembourg",
+          "polity_id": "grand_duchy_of_luxembourg"
+        },
+        {
+          "area_original": "Pays-Bas",
+          "task_id": "kingdom_of_netherlands",
+          "polity_id": "kingdom_of_netherlands"
+        },
+        {
+          "area_original": "Autriche-Hongrie",
+          "task_id": "austria_hungary",
+          "polity_id": "austria_hungary"
+        },
+        {
+          "area_original": "Russie",
+          "task_id": "russian_empire",
+          "polity_id": "russian_empire"
+        },
+        {
+          "area_original": "Suisse",
+          "task_id": "swiss_confederation",
+          "polity_id": "swiss_confederation"
+        }
+      ],
+      "date": "1890-10-14",
+      "place_original": "Berne"
+    },
+    {
+      "record_id": "history:madrid_marks_1891",
+      "name_zh": "商标国际注册马德里协定订立",
+      "stage": "convention_signed",
+      "organization_ids": [
+        "organization:intl_paris_union"
+      ],
+      "source_ids": [
+        "g1188",
+        "wipo"
+      ],
+      "reported_parties": [
+        {
+          "area_original": "Belgique",
+          "task_id": "kingdom_of_belgium",
+          "polity_id": "kingdom_of_belgium"
+        },
+        {
+          "area_original": "Brésil",
+          "task_id": "brazil_1900",
+          "polity_id": "brazil_1900"
+        },
+        {
+          "area_original": "Espagne",
+          "task_id": "kingdom_of_spain",
+          "polity_id": "kingdom_of_spain"
+        },
+        {
+          "area_original": "France",
+          "task_id": "country_fra",
+          "polity_id": "country_fra"
+        },
+        {
+          "area_original": "Italie",
+          "task_id": "kingdom_of_italy",
+          "polity_id": "kingdom_of_italy"
+        },
+        {
+          "area_original": "Pays-Bas",
+          "task_id": "kingdom_of_netherlands",
+          "polity_id": "kingdom_of_netherlands"
+        },
+        {
+          "area_original": "Portugal",
+          "task_id": "kingdom_of_portugal",
+          "polity_id": "kingdom_of_portugal"
+        },
+        {
+          "area_original": "Suisse",
+          "task_id": "swiss_confederation",
+          "polity_id": "swiss_confederation"
+        },
+        {
+          "area_original": "Tunisie",
+          "task_id": "beylicate_of_tunis",
+          "polity_id": "beylicate_of_tunis"
+        }
+      ],
+      "date": "1891",
+      "place_original": "Madrid"
+    },
+    {
+      "record_id": "history:madrid_origin_1891",
+      "name_zh": "制止虚假产地标记马德里协定订立",
+      "stage": "convention_signed",
+      "organization_ids": [
+        "organization:intl_paris_union"
+      ],
+      "source_ids": [
+        "g1188"
+      ],
+      "reported_parties": [
+        {
+          "area_original": "Brésil",
+          "task_id": "brazil_1900",
+          "polity_id": "brazil_1900"
+        },
+        {
+          "area_original": "Espagne",
+          "task_id": "kingdom_of_spain",
+          "polity_id": "kingdom_of_spain"
+        },
+        {
+          "area_original": "France",
+          "task_id": "country_fra",
+          "polity_id": "country_fra"
+        },
+        {
+          "area_original": "Grande-Bretagne",
+          "task_id": "british_isles_1900",
+          "polity_id": "british_isles_1900"
+        },
+        {
+          "area_original": "Portugal",
+          "task_id": "kingdom_of_portugal",
+          "polity_id": "kingdom_of_portugal"
+        },
+        {
+          "area_original": "Suisse",
+          "task_id": "swiss_confederation",
+          "polity_id": "swiss_confederation"
+        },
+        {
+          "area_original": "Tunisie",
+          "task_id": "beylicate_of_tunis",
+          "polity_id": "beylicate_of_tunis"
+        }
+      ],
+      "date": "1891",
+      "place_original": "Madrid"
+    },
+    {
+      "record_id": "history:birpi_1893",
+      "name_zh": "巴黎与伯尔尼公约办事机构合并",
+      "stage": "secretariats_merged",
+      "organization_ids": [
+        "organization:intl_paris_union",
+        "organization:intl_berne_union",
+        "organization:intl_birpi"
+      ],
+      "source_ids": [
+        "g1188",
+        "wipo"
+      ],
+      "date": "1893",
+      "place_original": "Berne"
+    },
+    {
+      "record_id": "history:itu_budapest_1896",
+      "name_zh": "布达佩斯电报业务规则修订",
+      "stage": "regulation",
+      "organization_ids": [
+        "organization:intl_itu",
+        "organization:intl_telegraph_bureau"
+      ],
+      "source_ids": [
+        "g1187"
+      ],
+      "technology_id": "civil_telegraph",
+      "notes_zh": "年鉴着重记载资费与账务手续的简化。",
+      "date": "1896-07-22",
+      "place_original": "Budapest"
+    },
+    {
+      "record_id": "history:rail_denmark_1897",
+      "name_zh": "丹麦加入铁路货运公约",
+      "stage": "accession",
+      "organization_ids": [
+        "organization:intl_rail"
+      ],
+      "source_ids": [
+        "g1189"
+      ],
+      "task_id": "kingdom_of_denmark",
+      "polity_id": "kingdom_of_denmark",
+      "treaty_record_id": "history:rail_goods_1890",
+      "date": "1897-07-27"
+    }
+  ]
+}

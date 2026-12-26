@@ -30,3 +30,9 @@
 `new_zealand_coastal_lights.json` 关联海事部和既有灯塔技术身份，28 个应用地点、1 个在建地点。斯蒂芬斯岛灯光周期两版不一，未采信具体值。`military/new_zealand.json` 分列两版名录中的 11 个部队类别或地区分项、15 个财政年度的实际支出、第一支赴南非分遣队出航记录。常备编制与志愿队所报人数、学员与现役、出航与驻地分读。没有精确元旦点名册或逐舰服役资料。
 
 **跨国军政统计**　美国《世界年鉴》1900 年版[第 352 至 354 页](https://archive.org/details/worldalmanacency1900newy/page/n389/mode/1up)的统计系汉密尔顿按 1899 年 12 月美国陆军部所存资料汇编。陆军 25 栏见 `army_establishments.json`，另在 `army_recruitment_1897.json` 收录 5 国 1897 年兵役登记。英国陆军表截至当年 7 月，印度与英国两栏可能交叠。海军 22 栏见 `naval_returns.json`，瑞典与挪威分栏。两表都保留原书口径，荷兰等国分项与合计有出入。清军概数未细分军制，日本战列舰未分在建和在役，比利时的炮舰归属待查。未收战时预测。另有 `reported_rifle_names.json` 41 个国家或军种行索引，供转查当地军械史用，不能直接证明具体型号或配发范围。四表合共 93 条历史记录，不增加任何作战单位或装备实例。
+
+**国际组织和计量合作**　`organizations/international_bureaux.json` 内有 25 个机构、部门或考察队，包括年鉴专章及计量合作涉及的大学、企业和实验单位。`characters/international_bureaux.json` 录 11 位新增人物。比利时外交部另关联正式政府表的法弗罗，未复制人物。国际铁路运输局的年鉴名单仍列德罗兹，但[瑞士历史辞典](https://hls-dhs-dss.ch/fr/articles/004637/2006-02-14/)确认其 1899 年 12 月 13 日已去世，现任者留缺。纪尧姆的卒日按瑞士辞典，附诺贝尔奖旧传记的异文。
+
+`milestones/international_agreements.json` 记录邮政、电报、计量、知识产权、禁止奴隶贸易、关税出版和铁路货运的 18 项公约和机构沿革。凡非初签方名单，均按编纂时的列名范围读。`technology/international_telegraph.json` 收 25 处享有条约便利的地区与 4 处另列的接网地区。两类都不能据以确认技术所有权或元旦服务范围。
+
+`technology/metrology.json` 有 12 项研究、制造、标准和应用记录。[迈克耳孙原文及附录](https://archive.org/details/dterminationex00mich)记录从沃尔瑟姆制造到克拉克大学试用、塞夫尔安装和比对的分工。[纪尧姆回忆](https://www.nobelprize.org/uploads/2018/06/guillaume-lecture.pdf)第 464 至 465 页引 1899 年 9 月 13 日的信，记录法国试制的因瓦丝用于斯瓦尔巴考察的基线测量。考察站没有据此取得主权或行政身份。
