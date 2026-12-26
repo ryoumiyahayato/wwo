@@ -1,0 +1,516 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "ca36": "https://archive.org/details/in.ernet.dli.2015.279145/page/n35/mode/1up",
+    "ca48": "https://archive.org/details/in.ernet.dli.2015.279145/page/n47/mode/1up",
+    "ial60": "https://archive.org/details/in.ernet.dli.2015.284977/page/n61/mode/1up",
+    "ca37": "https://archive.org/details/in.ernet.dli.2015.279145/page/n36/mode/1up",
+    "ca38": "https://archive.org/details/in.ernet.dli.2015.279145/page/n37/mode/1up",
+    "ca39": "https://archive.org/details/in.ernet.dli.2015.279145/page/n38/mode/1up",
+    "ca46": "https://archive.org/details/in.ernet.dli.2015.279145/page/n45/mode/1up",
+    "ca47": "https://archive.org/details/in.ernet.dli.2015.279145/page/n46/mode/1up",
+    "ca49": "https://archive.org/details/in.ernet.dli.2015.279145/page/n48/mode/1up",
+    "ca50": "https://archive.org/details/in.ernet.dli.2015.279145/page/n49/mode/1up",
+    "rh47": "https://archive.org/details/southernrhodesia1899/page/n53/mode/1up",
+    "rh48": "https://archive.org/details/southernrhodesia1899/page/n54/mode/1up",
+    "rh49": "https://archive.org/details/southernrhodesia1899/page/n55/mode/1up",
+    "ca25": "https://archive.org/details/in.ernet.dli.2015.279145/page/n24/mode/1up",
+    "ca29": "https://archive.org/details/in.ernet.dli.2015.279145/page/n28/mode/1up",
+    "gwendolen": "https://en.wikipedia.org/wiki/SS_Gwendolen"
+  },
+  "reference_scope_zh": "ca 为英方1899年2月英属中非摘要，rh 为1899年1月南罗得西亚摘要，ial 为1900年1月印度陆军名册。编号为印刷页。未注明统计日的数字只反映摘要所载，英方对德葡两地的汇报尚待各方官报核实。罗得西亚沿用开局管辖键，task_id 仅作资料索引。",
+  "vessels": [
+    {
+      "vessel_id": "vessel:bca_adventure",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_original": "Adventure",
+      "name_zh": "冒险号",
+      "organization_id": "organization:bca_flotilla",
+      "builder_id": "organization:uk_yarrow",
+      "kind_original": "gunboat",
+      "construction_original": "steel screw",
+      "displacement_tons": 35,
+      "complement": 17,
+      "waters": "Lake Nyasa",
+      "local_assembly": "1893",
+      "transfer_year": "1894",
+      "scope_zh": "由英国分段运出，罗伯逊海军中尉负责湖上重装。次年转交保护地管理。每月环湖航行。",
+      "source_ids": [
+        "ca25",
+        "ca29",
+        "ca38"
+      ]
+    },
+    {
+      "vessel_id": "vessel:bca_pioneer",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_original": "Pioneer",
+      "name_zh": "先锋号",
+      "organization_id": "organization:bca_flotilla",
+      "builder_id": "organization:uk_yarrow",
+      "kind_original": "gunboat",
+      "construction_original": "steel screw",
+      "displacement_tons": 35,
+      "complement": 17,
+      "waters": "Lake Nyasa",
+      "local_assembly": "1893",
+      "transfer_year": "1894",
+      "scope_zh": "由英国分段运出，罗伯逊海军中尉负责湖上重装。次年转交保护地管理。每月环湖航行。",
+      "source_ids": [
+        "ca25",
+        "ca29",
+        "ca38"
+      ]
+    },
+    {
+      "vessel_id": "vessel:bca_dove",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_original": "Dove",
+      "name_zh": "鸽子号",
+      "organization_id": "organization:bca_flotilla",
+      "builder_id": "organization:uk_yarrow",
+      "kind_original": "gunboat",
+      "construction_original": "steel paddle",
+      "displacement_tons": 20,
+      "complement": 16,
+      "waters": "Upper Shire",
+      "local_assembly": "1893",
+      "transfer_year": "1894",
+      "scope_zh": "由英国分段运出，罗伯逊海军中尉负责湖上重装。次年转交保护地管理。每周往返约翰斯顿堡和利翁代，运递邮件及公物。",
+      "source_ids": [
+        "ca25",
+        "ca29",
+        "ca38"
+      ]
+    },
+    {
+      "vessel_id": "vessel:bca_guendolen",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_original": "Guendolen",
+      "name_zh": "格温多伦号",
+      "organization_id": "organization:bca_flotilla",
+      "builder_id": "organization:uk_rennie",
+      "kind_original": "gunboat",
+      "construction_original": "steel twin-screw",
+      "displacement_tons": 350,
+      "complement": 50,
+      "waters": "Lake Nyasa",
+      "launch_reported": "1898-12",
+      "alternate_name": "Gwendolen",
+      "scope_zh": "1899年2月摘要称1898年12月在尼亚萨湖下水，舾装尚未完成。英语条目拼作 Gwendolen 并记1899年下水，暂不确定服役日。",
+      "source_ids": [
+        "ca38",
+        "gwendolen"
+      ]
+    }
+  ],
+  "records": [
+    {
+      "record_id": "history:bca_sikh",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "锡克分遣队",
+      "name_original": "Sikh Contingent",
+      "record_type": "secondment",
+      "personnel_reported": 215,
+      "source_task_id": "cshapes_gw_750",
+      "reported_offices": [
+        {
+          "name_original": "Lieut. C. Godfrey",
+          "corps_as_listed": "26th Bombay Infantry",
+          "appointment_original": "With Indian Contingent, British Central Africa Protectorate",
+          "source_id": "ial60"
+        },
+        {
+          "name_original": "Brevet Major W. H. Manning",
+          "corps_as_listed": "1st Sikhs",
+          "appointment_original": "With Indian Contingent, Central Africa",
+          "source_id": "ial60"
+        }
+      ],
+      "scope_zh": "由印度军队派出，任期三年。北罗得西亚的40人在215人内。印度陆军名册另列在中非服务的军官，未据姓氏缩写建人物。",
+      "source_ids": [
+        "ca36",
+        "ca48",
+        "ial60"
+      ]
+    },
+    {
+      "record_id": "history:bca_rifles",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "英属中非步枪团",
+      "name_original": "British Central Africa Rifles",
+      "record_type": "establishment",
+      "establishment": {
+        "british_officers": 7,
+        "other_ranks": 716
+      },
+      "companies_by_station": [
+        {
+          "station_original": "Zomba",
+          "companies": 2
+        },
+        {
+          "station_original": "Mlanje (Fort Lister)",
+          "companies": 1
+        },
+        {
+          "station_original": "Mangoche",
+          "companies": 1
+        },
+        {
+          "station_original": "Kirk mountains (Fort Umlanjeni)",
+          "companies": 1
+        },
+        {
+          "station_original": "Marimba District",
+          "companies": 1
+        }
+      ],
+      "reported_offices": [
+        {
+          "name_original": "Lieut. A. S. Cobbe",
+          "corps_as_listed": "32nd Pioneers",
+          "appointment_original": "British Central Africa",
+          "source_id": "ial60"
+        }
+      ],
+      "scope_zh": "1896年编成，1897年征募条例。此处只列保护地六连，另有北罗得西亚两连及为毛里求斯另募的第二营。印度陆军名册的科布仅指派驻英属中非，未据此确定所领连队。",
+      "source_ids": [
+        "ca36",
+        "ca37",
+        "ial60"
+      ]
+    },
+    {
+      "record_id": "history:bca_arms",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "保护地军队装备",
+      "name_original": "Protectorate force",
+      "record_type": "equipment_transition",
+      "issued": "Snider",
+      "replacement": "Martini-Enfield",
+      "artillery_reported": [
+        {
+          "name_original": "9-pr. field gun",
+          "quantity": 2
+        },
+        {
+          "name_original": "7-pr. mountain gun",
+          "quantity": 4
+        },
+        {
+          "name_original": "Maxim",
+          "quantity": 1
+        }
+      ],
+      "scope_zh": "斯奈德步枪正在由马蒂尼恩菲尔德步枪替换，未注明换装完毕时间。另有炮队和下属医务人员。",
+      "source_ids": [
+        "ca37"
+      ]
+    },
+    {
+      "record_id": "history:bca_mauritius",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "英属中非步枪团第二营",
+      "name_original": "British Central Africa Rifles",
+      "record_type": "raised_for_overseas_service",
+      "destination_task_id": "cshapes_gw_590",
+      "scope_zh": "毛里求斯防务为组建目的，不能据此认定全营已抵达，亦不加至当地驻军实数。",
+      "source_ids": [
+        "ca37"
+      ]
+    },
+    {
+      "record_id": "history:bca_flotilla",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "英属中非保护地舰队",
+      "name_original": "Protectorate flotilla",
+      "record_type": "naval_personnel",
+      "organization_id": "organization:bca_flotilla",
+      "station_original": "(New) Fort Johnston",
+      "personnel_reported": {
+        "royal_naval_reserve_officers": 4,
+        "european_engineers": 3,
+        "indian_engineers": 3,
+        "retired_royal_navy_warrant_officers": 3,
+        "trained_african_seamen_approx": 40
+      },
+      "vessels_reported": {
+        "gunboats": 4,
+        "barges": 1,
+        "steel_boats": 5,
+        "sailing_dhows": 2
+      },
+      "scope_zh": "新约翰斯顿堡有装配修船场及军官住处。另有雇用的司炉和杂役人员，人数不明。舰只定员与此处人员分项口径不同。",
+      "source_ids": [
+        "ca38",
+        "ca39"
+      ]
+    },
+    {
+      "record_id": "history:bca_rn",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "赞比西河与希雷河下游河防",
+      "name_original": "Lower Shire and Zambesi",
+      "record_type": "patrol_assignment",
+      "activity_task_ids": [
+        "cshapes_gw_553",
+        "cshapes_gw_541"
+      ],
+      "vessel_ids": [
+        "vessel:rn1900_herald",
+        "vessel:rn1900_mosquito"
+      ],
+      "command_id": "command:rn_cape",
+      "naval_store_depots": [
+        "Chindé",
+        "Chiromo"
+      ],
+      "scope_zh": "皇家海军两船与保护地四艘炮艇分属不同体系。钦代与奇罗莫另列海军物资库。",
+      "source_ids": [
+        "ca39"
+      ]
+    },
+    {
+      "record_id": "history:bca_northern_police",
+      "task_id": "cshapes_gw_5518",
+      "map_authority_id": "map_authority:gw_5518",
+      "geographic_scope_original": "Northern Rhodesia",
+      "related_map_authority_ids": [
+        "map_authority:gw_5519"
+      ],
+      "name_zh": "北罗得西亚民警",
+      "name_original": "Civil police",
+      "record_type": "police",
+      "organization_id": "organization:british_south_africa_company",
+      "personnel_reported": {
+        "makua": 30,
+        "other_personnel_approx": 230
+      },
+      "scope_zh": "分驻各站，受行政官节制。原文辖区包含另册论述的巴罗策兰，所列五区主要在东北，不能把数字分别分配至后来的两行政区。",
+      "source_ids": [
+        "ca46",
+        "ca47",
+        "ca48"
+      ]
+    },
+    {
+      "record_id": "history:bca_northern_garrison",
+      "task_id": "cshapes_gw_5518",
+      "map_authority_id": "map_authority:gw_5518",
+      "geographic_scope_original": "Northern Rhodesia",
+      "related_map_authority_ids": [
+        "map_authority:gw_5519"
+      ],
+      "name_zh": "北罗得西亚驻军",
+      "name_original": "Military garrison",
+      "record_type": "garrison",
+      "detached_from_record_ids": [
+        "history:bca_sikh",
+        "history:bca_rifles"
+      ],
+      "personnel_reported": {
+        "sikhs": 40,
+        "british_central_africa_rifles_approx": 250
+      },
+      "scope_zh": "受英属中非保护地司令官指挥。锡克分遣队部分与保护地记载重叠。步枪团两连在保护地六连之外。",
+      "source_ids": [
+        "ca36",
+        "ca37",
+        "ca46",
+        "ca48"
+      ]
+    },
+    {
+      "record_id": "history:bca_german",
+      "task_id": "cshapes_gw_510",
+      "polity_id": "cshapes_gw_510",
+      "name_zh": "德属东非驻防武装",
+      "name_original": "German East Africa",
+      "record_type": "troops_and_police",
+      "europeans_reported": 122,
+      "schutztruppen": {
+        "personnel": 1634,
+        "companies": 12,
+        "special_service": 152
+      },
+      "polizei_personnel": 444,
+      "guns": 43,
+      "districts": [
+        {
+          "station_original": "Langenburg",
+          "europeans": 2,
+          "sudanese": 20,
+          "other_personnel": 32,
+          "guns": 2
+        },
+        {
+          "station_original": "Ujiji",
+          "europeans": 8,
+          "sudanese": 53,
+          "other_personnel": 97,
+          "guns": 3
+        }
+      ],
+      "scope_zh": "英方摘要未给本项统计日。保护军十二连，另列特勤人员152名，包含在1634人中。两个驻区分项未分军警，人数与火炮不再加总。",
+      "source_ids": [
+        "ca48",
+        "ca49"
+      ]
+    },
+    {
+      "record_id": "history:bca_portuguese",
+      "task_id": "cshapes_gw_541",
+      "polity_id": "cshapes_gw_541",
+      "name_zh": "葡属东非驻军",
+      "name_original": "Portuguese forces in East Africa",
+      "record_type": "troops",
+      "european_troops": {
+        "personnel": 683,
+        "artillery_batteries": 1,
+        "cavalry_squadrons": 2,
+        "infantry_companies": 2
+      },
+      "colonial_troops": {
+        "engineer_companies": 1,
+        "artillery_batteries": 1,
+        "artillery_sections": [
+          "Mozambique",
+          "Zambesi",
+          "Inhambane",
+          "Gaza"
+        ],
+        "dragoon_squadrons": [
+          "Lorenzo Marques",
+          "Gaza"
+        ],
+        "rifle_companies": 9,
+        "disciplinary_battalions": 1,
+        "depots": 5,
+        "veteran_companies": 1
+      },
+      "scope_zh": "683人仅对应欧洲部队。全段后另有约2500人的估数，未说明是否含前项，暂不求和。未取另列早期各站人数。",
+      "source_ids": [
+        "ca50"
+      ]
+    },
+    {
+      "record_id": "history:bca_portuguese_navy",
+      "task_id": "cshapes_gw_541",
+      "polity_id": "cshapes_gw_541",
+      "name_zh": "葡萄牙海军赞比西河炮艇",
+      "name_original": "Zambesi and adjacent waters",
+      "record_type": "river_service",
+      "scope_zh": "数艘炮艇或汽艇隶葡萄牙海军，未指明舰名。钦代船坞和滑道在此段为转述，不据此认定军用船坞数量。",
+      "source_ids": [
+        "ca50"
+      ]
+    },
+    {
+      "record_id": "history:bca_bsap",
+      "task_id": "cshapes_gw_552",
+      "map_authority_id": "map_authority:gw_552",
+      "name_zh": "英属南非警察部队",
+      "name_original": "British South Africa Police",
+      "record_type": "establishment",
+      "organization_id": "organization:bca_bsap",
+      "date": "1898",
+      "funding_organization_id": "organization:british_south_africa_company",
+      "establishment": {
+        "all_ranks": 1145,
+        "horses": 829
+      },
+      "divisions": [
+        {
+          "division": 2,
+          "district_original": "Mashonaland",
+          "troops": 5,
+          "officers": 19,
+          "other_ranks": 500,
+          "horses": 375,
+          "field_guns": 6,
+          "machine_guns": 9,
+          "barracks": [
+            "Salisbury",
+            "Umtali (Old)"
+          ]
+        },
+        {
+          "division": 3,
+          "district_original": "Matabililand",
+          "troops": 6,
+          "officers": 23,
+          "other_ranks": 600,
+          "horses": 450,
+          "field_guns": 7,
+          "machine_guns": 17,
+          "barracks": [
+            "Buluwayo"
+          ]
+        }
+      ],
+      "scope_zh": "英政府任命总司令，直接向高级专员负责，南非公司负担装备及维持费。表内另有参谋部三名军官、四匹马。士官和警员初签两年，所列日薪中一先令延期支付。驻地只列明记有营房的城镇。",
+      "source_ids": [
+        "rh47",
+        "rh48",
+        "rh49"
+      ]
+    },
+    {
+      "record_id": "history:bca_bsap_1",
+      "task_id": "cshapes_gw_571",
+      "polity_id": "cshapes_gw_571",
+      "name_zh": "英属南非警察部队第一分部",
+      "name_original": "Bechuanaland Protectorate",
+      "record_type": "division_scope",
+      "organization_id": "organization:bca_bsap",
+      "scope_zh": "南罗得西亚编制表另列第二和第三分部，未提供此地员额。",
+      "source_ids": [
+        "rh47"
+      ]
+    },
+    {
+      "record_id": "history:bca_mashona",
+      "task_id": "cshapes_gw_552",
+      "map_authority_id": "map_authority:gw_552",
+      "name_zh": "马绍纳兰地方警察",
+      "name_original": "Mashonaland native police",
+      "record_type": "police",
+      "officers": 5,
+      "other_ranks": 300,
+      "scope_zh": "在北罗得西亚招募，另于前表。受各地专员管辖的信使在马绍纳兰211人，马塔贝莱兰158人。城镇警察亦另计。",
+      "source_ids": [
+        "rh49"
+      ]
+    },
+    {
+      "record_id": "history:bca_club",
+      "task_id": "cshapes_gw_552",
+      "map_authority_id": "map_authority:gw_552",
+      "name_zh": "南罗得西亚射击俱乐部",
+      "name_original": "Rifle clubs",
+      "record_type": "voluntary_associations",
+      "towns_original": [
+        "Buluwayo",
+        "Salisbury",
+        "Umtali"
+      ],
+      "members_approx": 280,
+      "scope_zh": "三地会员约280人。摘要另估紧急情形可能征集约2200人，未把会员或潜在征集对象作为现役军人。",
+      "source_ids": [
+        "rh49"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "liv117": "https://archive.org/details/daybreakinliving00jack/page/n117/mode/1up",
+    "laws": "https://en.wikipedia.org/wiki/Robert_Laws",
+    "ca38": "https://archive.org/details/in.ernet.dli.2015.279145/page/n37/mode/1up",
+    "liv353": "https://archive.org/details/daybreakinliving00jack/page/n353/mode/1up"
+  },
+  "reference_scope_zh": "ca 为1899年2月英属中非保护地摘要，rh 为1899年1月南罗得西亚摘要，编号按印刷页。liv 为1900年版 Daybreak in Livingstonia 的影印页序。材料涉及不同年份，未标日期者只证资料编纂时所述。地区指调查或活动范围，未据此认定注册地、管辖权或国籍。",
+  "records": [
+    {
+      "record_id": "history:bca_leaders",
+      "name_zh": "利文斯托尼亚传教会负责人交接",
+      "stage": "succession",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "date": "1877-12",
+      "place_original": "Livingstonia",
+      "organization_ids": [
+        "organization:bca_livingstonia"
+      ],
+      "person_ids": [
+        "person:historical_james_stewart_lovedale",
+        "person:historical_robert_laws"
+      ],
+      "scope_zh": "洛夫代尔的斯图尔特医生离开，劳斯接任。另有詹姆斯·斯图尔特协助劳斯，二人不可混同。",
+      "source_ids": [
+        "liv117",
+        "laws"
+      ]
+    },
+    {
+      "record_id": "history:bca_transfer",
+      "name_zh": "保护地接管三艘炮艇",
+      "stage": "administrative_transfer",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "date": "1894",
+      "place_original": "Lake Nyasa",
+      "organization_ids": [
+        "organization:bca_flotilla"
+      ],
+      "vessel_ids": [
+        "vessel:bca_adventure",
+        "vessel:bca_pioneer",
+        "vessel:bca_dove"
+      ],
+      "scope_zh": "海军部移交保护地行政当局，涉及1893年拆运重装的三艘。",
+      "source_ids": [
+        "ca38"
+      ]
+    },
+    {
+      "record_id": "history:bca_aurora",
+      "name_zh": "《曙光》印刷刊创刊",
+      "stage": "publication",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "date": "1897-02",
+      "place_original": "Livingstonia",
+      "organization_ids": [
+        "organization:bca_overtoun"
+      ],
+      "scope_zh": "仿洛夫代尔的 Christian Express。1877年曾有同名手抄刊物，只出过两期。",
+      "source_ids": [
+        "liv353"
+      ]
+    }
+  ]
+}

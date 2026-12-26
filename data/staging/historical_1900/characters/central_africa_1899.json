@@ -1,0 +1,91 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "laws": "https://en.wikipedia.org/wiki/Robert_Laws",
+    "ca43": "https://archive.org/details/in.ernet.dli.2015.279145/page/n42/mode/1up",
+    "liv117": "https://archive.org/details/daybreakinliving00jack/page/n117/mode/1up",
+    "liv341": "https://archive.org/details/daybreakinliving00jack/page/n341/mode/1up",
+    "buch": "https://en.wikipedia.org/wiki/John_Buchanan_(settler)",
+    "ca40": "https://archive.org/details/in.ernet.dli.2015.279145/page/n39/mode/1up",
+    "ca41": "https://archive.org/details/in.ernet.dli.2015.279145/page/n40/mode/1up",
+    "ca44": "https://archive.org/details/in.ernet.dli.2015.279145/page/n43/mode/1up"
+  },
+  "reference_scope_zh": "ca 为1899年2月英属中非保护地摘要，rh 为1899年1月南罗得西亚摘要，编号按印刷页。liv 为1900年版 Daybreak in Livingstonia 的影印页序。材料涉及不同年份，未标日期者只证资料编纂时所述。地区指调查或活动范围，未据此认定注册地、管辖权或国籍。",
+  "people": [
+    {
+      "person_id": "person:historical_robert_laws",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "罗伯特·劳斯",
+      "name_original": "Robert Laws",
+      "national_context": "苏格兰",
+      "birth_date": "1851",
+      "death_date": "1934",
+      "birth_place": "Mannofield, Aberdeen",
+      "occupations_zh": [
+        "医生",
+        "传教士",
+        "教育家"
+      ],
+      "career_to_opening_zh": "1875年随爱德华·扬率领的考察队抵达尼亚萨湖。1877年底接替斯图尔特主持传教会，1894年与奇尔瓦等人勘察昆多韦校址。",
+      "education": "阿伯丁大学文科与医学，后在爱丁堡联合长老会学院学习。",
+      "family_zh": "父亲罗伯特为家具木匠，母亲克里斯蒂安娜原姓克鲁克尚克。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:bca_livingstonia",
+          "title_zh": "负责人",
+          "from": "1877-12"
+        }
+      ],
+      "relations": [
+        {
+          "person_id": "person:historical_james_stewart_lovedale",
+          "relation_zh": "主持传教工作的前任",
+          "source_id": "liv117"
+        }
+      ],
+      "scope_zh": "保护地摘要对1875年队伍领导的说法与传记不同。未把1877年交接提前。",
+      "source_ids": [
+        "laws",
+        "ca43",
+        "liv117",
+        "liv341"
+      ]
+    },
+    {
+      "person_id": "person:historical_john_buchanan_blantyre",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "约翰·布坎南",
+      "name_original": "John Buchanan",
+      "national_context": "苏格兰",
+      "birth_date": "1855-05-15",
+      "death_date": "1896-03",
+      "birth_place": "Muthill, Perthshire",
+      "occupations_zh": [
+        "园艺师",
+        "种植园经营者",
+        "代理领事"
+      ],
+      "career_to_opening_zh": "1876年随亨德森赴布兰太尔，参与传教农场和咖啡种植，后在松巴经营种植园。1887至1891年任代理领事。1896年归国途中卒于钦代。",
+      "education": "青年时在德拉蒙德城堡学习园艺。",
+      "family_zh": "父母约翰与海伦，母亲原姓吉尔伯特。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:bca_blantyre",
+          "title_zh": "园艺师",
+          "from": "1876",
+          "until": "1881"
+        }
+      ],
+      "scope_zh": "开局前去世，仅供传教站、农业与行政沿革。",
+      "source_ids": [
+        "buch",
+        "ca40",
+        "ca41",
+        "ca44"
+      ]
+    }
+  ]
+}

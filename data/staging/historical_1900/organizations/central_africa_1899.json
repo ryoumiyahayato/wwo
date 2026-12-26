@@ -1,0 +1,445 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "ca34": "https://archive.org/details/in.ernet.dli.2015.279145/page/n33/mode/1up",
+    "ca35": "https://archive.org/details/in.ernet.dli.2015.279145/page/n34/mode/1up",
+    "ca38": "https://archive.org/details/in.ernet.dli.2015.279145/page/n37/mode/1up",
+    "ca39": "https://archive.org/details/in.ernet.dli.2015.279145/page/n38/mode/1up",
+    "ca46": "https://archive.org/details/in.ernet.dli.2015.279145/page/n45/mode/1up",
+    "rh47": "https://archive.org/details/southernrhodesia1899/page/n53/mode/1up",
+    "bsac": "https://en.wikipedia.org/wiki/British_South_Africa_Company",
+    "rh48": "https://archive.org/details/southernrhodesia1899/page/n54/mode/1up",
+    "ca48": "https://archive.org/details/in.ernet.dli.2015.279145/page/n47/mode/1up",
+    "ca28": "https://archive.org/details/in.ernet.dli.2015.279145/page/n27/mode/1up",
+    "ca29": "https://archive.org/details/in.ernet.dli.2015.279145/page/n28/mode/1up",
+    "alc_archive": "https://archiveshub.jisc.ac.uk/data/gb248-ugc193",
+    "alc": "https://en.wikipedia.org/wiki/African_Lakes_Corporation",
+    "ca33": "https://archive.org/details/in.ernet.dli.2015.279145/page/n32/mode/1up",
+    "ca43": "https://archive.org/details/in.ernet.dli.2015.279145/page/n42/mode/1up",
+    "ca44": "https://archive.org/details/in.ernet.dli.2015.279145/page/n43/mode/1up",
+    "liv117": "https://archive.org/details/daybreakinliving00jack/page/n117/mode/1up",
+    "liv211": "https://archive.org/details/daybreakinliving00jack/page/n211/mode/1up",
+    "laws": "https://en.wikipedia.org/wiki/Robert_Laws",
+    "liv341": "https://archive.org/details/daybreakinliving00jack/page/n341/mode/1up",
+    "liv353": "https://archive.org/details/daybreakinliving00jack/page/n353/mode/1up",
+    "buch": "https://en.wikipedia.org/wiki/John_Buchanan_(settler)",
+    "ca30": "https://archive.org/details/in.ernet.dli.2015.279145/page/n29/mode/1up"
+  },
+  "reference_scope_zh": "ca 为1899年2月英属中非保护地摘要，rh 为1899年1月南罗得西亚摘要，编号按印刷页。liv 为1900年版 Daybreak in Livingstonia 的影印页序。材料涉及不同年份，未标日期者只证资料编纂时所述。地区指调查或活动范围，未据此认定注册地、管辖权或国籍。",
+  "organizations": [
+    {
+      "organization_id": "organization:bca_gov",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "英属中非保护地专员署",
+      "name_original": "British Central Africa Protectorate",
+      "kind": "administration",
+      "seat_original": "Zomba",
+      "scope_zh": "由专员兼总领事主持，钦代的副领事兼代理人和邮政总长。",
+      "district_seats": {
+        "Lower Shire": "Port Herald",
+        "Ruo": "Chiromo",
+        "Mlanje": "Fort Anderson",
+        "Zomba": "Zomba",
+        "Blantyre": "Blantyre",
+        "West Shire": "Chikwawa",
+        "Upper Shire": "Liwonde",
+        "South Nyasa": "Fort Johnston",
+        "Central Angoniland": "Chiwere and Dedza",
+        "Marimba": "Kota Kota",
+        "West Nyasa": "Nkata",
+        "North Nyasa": "Karonga"
+      },
+      "source_ids": [
+        "ca34"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_medical",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "英属中非保护地医务处",
+      "name_original": "Medical department",
+      "kind": "government_department",
+      "parent_id": "organization:bca_gov",
+      "scope_zh": "设首席医官和助手，有四名受训护士。松巴、布兰太尔两处医院限欧洲人使用。",
+      "source_ids": [
+        "ca34"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_survey",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "英属中非保护地测量与工务处",
+      "name_original": "Surveyors and public works department",
+      "kind": "government_department",
+      "parent_id": "organization:bca_gov",
+      "scope_zh": "欧洲测量员二人、印度测量员三人。另有工务三人、道路二人。",
+      "source_ids": [
+        "ca34"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_science",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "英属中非保护地科学与森林处",
+      "name_original": "Scientific and forest department",
+      "kind": "government_department",
+      "parent_id": "organization:bca_gov",
+      "scope_zh": "管理官林、记录科学观察并从事试验性农作与种植。",
+      "source_ids": [
+        "ca35"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_flotilla",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "英属中非保护地舰队",
+      "name_original": "Protectorate flotilla",
+      "kind": "naval_service",
+      "seat_original": "(New) Fort Johnston",
+      "parent_id": "organization:bca_gov",
+      "source_ids": [
+        "ca38",
+        "ca39"
+      ]
+    },
+    {
+      "organization_id": "organization:uk_yarrow",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "亚罗父子公司",
+      "name_original": "Yarrow & Sons",
+      "kind": "shipbuilder",
+      "scope_zh": "建造英属中非三艘炮艇。",
+      "source_ids": [
+        "ca38"
+      ]
+    },
+    {
+      "organization_id": "organization:uk_rennie",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "雷尼父子造船公司",
+      "name_original": "G. Rennie & Sons",
+      "kind": "shipbuilder",
+      "scope_zh": "英方摘要所载造船者。未与经营德班至克利马内航线的雷尼商号归并。",
+      "source_ids": [
+        "ca38"
+      ]
+    },
+    {
+      "organization_id": "organization:british_south_africa_company",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "英属南非公司",
+      "name_original": "British South Africa Company",
+      "kind": "chartered_company",
+      "chartered": "1889",
+      "activity_map_authority_ids": [
+        "map_authority:gw_552",
+        "map_authority:gw_5518",
+        "map_authority:gw_5519"
+      ],
+      "scope_zh": "1891年准向赞比西河以北扩展，约翰斯顿一度代为行政，1895年转由公司管理。开局前后各部法令分见 geography/rhodesia_administration.tsv。",
+      "source_ids": [
+        "ca46",
+        "rh47",
+        "bsac"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_bsap",
+      "task_id": "cshapes_gw_571",
+      "polity_id": "cshapes_gw_571",
+      "name_zh": "英属南非警察部队",
+      "name_original": "British South Africa Police",
+      "kind": "police_force",
+      "activity_map_authority_ids": [
+        "map_authority:gw_552"
+      ],
+      "funding_organization_id": "organization:british_south_africa_company",
+      "scope_zh": "跨地机构。第一分部在贝专纳兰，其余两分部在南罗得西亚。总司令向高级专员负责。",
+      "source_ids": [
+        "rh47",
+        "rh48"
+      ]
+    },
+    {
+      "organization_id": "organization:rhodesia_concessions",
+      "task_id": "cshapes_gw_5518",
+      "name_zh": "罗得西亚特许经营公司",
+      "name_original": "Rhodesia Concessions Company",
+      "kind": "trading_company",
+      "activity_sites": [
+        "near Fort Jameson, Loangwa"
+      ],
+      "source_ids": [
+        "ca48"
+      ],
+      "map_authority_id": "map_authority:gw_5518"
+    },
+    {
+      "organization_id": "organization:african_lakes_company",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "非洲湖泊公司",
+      "name_original": "African Lakes Company",
+      "kind": "trading_company",
+      "seat_id": "place:glasgow",
+      "seat_original": "Glasgow",
+      "former_name": "The Livingstonia Central Africa Company",
+      "activity_task_ids": [
+        "cshapes_gw_553",
+        "cshapes_gw_541"
+      ],
+      "activity_map_authority_ids": [
+        "map_authority:gw_5518"
+      ],
+      "activity_sites": [
+        "Fife",
+        "Lake Tanganyika"
+      ],
+      "scope_zh": "格拉斯哥大学档案记前身创立于1878年，英语公司史条目列创办于1877年、1878年改名。1878年约翰和弗雷德·莫尔兄弟共同任经理赴非，未视为元旦经理。",
+      "source_ids": [
+        "ca28",
+        "ca29",
+        "ca48",
+        "alc_archive",
+        "alc"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_sharrer",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "沙勒赞比西贸易公司",
+      "name_original": "Sharrer Zambesi Trading Company",
+      "kind": "river_operator",
+      "activity_task_ids": [
+        "cshapes_gw_553",
+        "cshapes_gw_541"
+      ],
+      "scope_zh": "1898年赞比西河与希雷河下游轮船表列有2艘。",
+      "source_ids": [
+        "ca28",
+        "ca29"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_international",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "国际船队公司",
+      "name_original": "International Flotilla Company",
+      "kind": "river_operator",
+      "activity_task_ids": [
+        "cshapes_gw_553",
+        "cshapes_gw_541"
+      ],
+      "scope_zh": "1898年赞比西河与希雷河下游轮船表列有3艘。",
+      "source_ids": [
+        "ca28",
+        "ca29"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_deuss",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "杜斯韦尔廷公司",
+      "name_original": "Deuss, Vertin & Co.",
+      "kind": "river_operator",
+      "activity_task_ids": [
+        "cshapes_gw_553",
+        "cshapes_gw_541"
+      ],
+      "scope_zh": "1898年赞比西河与希雷河下游轮船表列有1艘。",
+      "source_ids": [
+        "ca28",
+        "ca29"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_telegraph",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "非洲横贯电报公司",
+      "name_original": "African Trans-Continental Telegraph Company",
+      "kind": "telegraph_operator",
+      "activity_task_ids": [
+        "cshapes_gw_553",
+        "cshapes_gw_541"
+      ],
+      "activity_map_authority_ids": [
+        "map_authority:gw_552"
+      ],
+      "activity_sites": [
+        "Chikwawa",
+        "Chiromo",
+        "Blantyre",
+        "Zomba",
+        "Fort Johnston",
+        "Kota Kota",
+        "Florence Bay",
+        "Karonga"
+      ],
+      "source_ids": [
+        "ca29",
+        "ca33",
+        "ca46"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_umca",
+      "task_id": "sultanate_of_zanzibar",
+      "polity_id": "sultanate_of_zanzibar",
+      "name_zh": "大学中非传教会",
+      "name_original": "Universities’ Mission to Central Africa",
+      "kind": "mission",
+      "seat_original": "Zanzibar",
+      "activity_task_ids": [
+        "cshapes_gw_553"
+      ],
+      "scope_zh": "利科马岛为保护地内总部。约翰斯顿堡、科塔科塔及东岸设站，有查尔斯·詹森号轮船往来。",
+      "source_ids": [
+        "ca43"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_livingstonia",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "利文斯托尼亚传教会",
+      "name_original": "Livingstonia Mission",
+      "kind": "mission",
+      "parent_id": "organization:free_church_scotland",
+      "activity_sites": [
+        "Cape Maclear",
+        "Bandawe",
+        "Ekwendeni",
+        "Hora",
+        "Kondowi",
+        "Ngerengi",
+        "Karonga",
+        "Mwengo"
+      ],
+      "scope_zh": "最初驻麦克利尔角。英方摘要记移班达韦，劳斯传记记1894年又迁昆多韦，传教史区分班达韦等传教站与学院所在的利文斯托尼亚。",
+      "source_ids": [
+        "ca43",
+        "ca44",
+        "liv117",
+        "liv211",
+        "laws"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_overtoun",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "奥弗顿学院",
+      "name_original": "Overtoun Institution",
+      "kind": "training_college",
+      "seat_original": "Khondowe",
+      "parent_id": "organization:bca_livingstonia",
+      "reported_offices": [
+        {
+          "title_original": "Founder",
+          "source_id": "liv341",
+          "person_id": "person:historical_robert_laws"
+        }
+      ],
+      "source_ids": [
+        "laws",
+        "liv211",
+        "liv341",
+        "liv353"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_blantyre",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "苏格兰教会布兰太尔传教会",
+      "name_original": "Church of Scotland Mission",
+      "kind": "mission",
+      "seat_original": "Blantyre",
+      "founded": "1876",
+      "activity_sites": [
+        "Blantyre",
+        "Zomba",
+        "Mlanje",
+        "Chiradzulu",
+        "Pantumbi"
+      ],
+      "scope_zh": "另有亨利·亨德森号轮船往来希雷河下游与赞比西河。",
+      "source_ids": [
+        "ca44",
+        "buch"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_dutch",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "荷兰归正会尼亚萨传教团",
+      "name_original": "Dutch Reformed Church Mission",
+      "kind": "mission",
+      "activity_sites": [
+        "Livelezi",
+        "Mvera",
+        "Kongwe",
+        "Gowa"
+      ],
+      "scope_zh": "初为苏格兰自由教会传教站的分支。",
+      "source_ids": [
+        "ca30",
+        "ca44"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_zambesi_mission",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "赞比西实业传教会",
+      "name_original": "Zambesi Industrial Mission",
+      "kind": "mission",
+      "seat_original": "Mitsidi",
+      "founded": "1892",
+      "activity_task_ids": [
+        "cshapes_gw_553",
+        "cshapes_gw_541"
+      ],
+      "activity_sites": [
+        "Mitsidi",
+        "Chindé",
+        "Patuna",
+        "Lisungwi",
+        "Ndonda",
+        "Chiole",
+        "Dumbole"
+      ],
+      "source_ids": [
+        "ca44"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_nyasa_mission",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_zh": "尼亚萨浸礼会实业传教团",
+      "name_original": "Nyasa Baptist Industrial Mission",
+      "kind": "mission",
+      "seat_original": "4 miles north-west of Blantyre",
+      "founded": "1892",
+      "reorganized": "1894",
+      "source_ids": [
+        "ca44"
+      ]
+    }
+  ]
+}

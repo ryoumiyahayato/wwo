@@ -1,0 +1,497 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "ca35": "https://archive.org/details/in.ernet.dli.2015.279145/page/n34/mode/1up",
+    "ca40": "https://archive.org/details/in.ernet.dli.2015.279145/page/n39/mode/1up",
+    "ca41": "https://archive.org/details/in.ernet.dli.2015.279145/page/n40/mode/1up",
+    "buch": "https://en.wikipedia.org/wiki/John_Buchanan_(settler)",
+    "ca34": "https://archive.org/details/in.ernet.dli.2015.279145/page/n33/mode/1up",
+    "liv45": "https://archive.org/details/daybreakinliving00jack/page/n45/mode/1up",
+    "liv48": "https://archive.org/details/daybreakinliving00jack/page/n48/mode/1up",
+    "liv59": "https://archive.org/details/daybreakinliving00jack/page/n59/mode/1up",
+    "liv62": "https://archive.org/details/daybreakinliving00jack/page/n62/mode/1up",
+    "ca43": "https://archive.org/details/in.ernet.dli.2015.279145/page/n42/mode/1up",
+    "ca28": "https://archive.org/details/in.ernet.dli.2015.279145/page/n27/mode/1up",
+    "ca29": "https://archive.org/details/in.ernet.dli.2015.279145/page/n28/mode/1up",
+    "ca38": "https://archive.org/details/in.ernet.dli.2015.279145/page/n37/mode/1up",
+    "ca46": "https://archive.org/details/in.ernet.dli.2015.279145/page/n45/mode/1up",
+    "ca50": "https://archive.org/details/in.ernet.dli.2015.279145/page/n49/mode/1up",
+    "ca30": "https://archive.org/details/in.ernet.dli.2015.279145/page/n29/mode/1up",
+    "ca33": "https://archive.org/details/in.ernet.dli.2015.279145/page/n32/mode/1up",
+    "laws": "https://en.wikipedia.org/wiki/Robert_Laws",
+    "ca44": "https://archive.org/details/in.ernet.dli.2015.279145/page/n43/mode/1up",
+    "liv349": "https://archive.org/details/daybreakinliving00jack/page/n349/mode/1up",
+    "liv353": "https://archive.org/details/daybreakinliving00jack/page/n353/mode/1up",
+    "ca49": "https://archive.org/details/in.ernet.dli.2015.279145/page/n48/mode/1up",
+    "wissmann": "https://de.wikipedia.org/wiki/Hermann_von_Wissmann_(Schiff)",
+    "usa": "https://de.wikipedia.org/wiki/Usambarabahn"
+  },
+  "reference_scope_zh": "ca 为1899年2月英属中非保护地摘要，rh 为1899年1月南罗得西亚摘要，编号按印刷页。liv 为1900年版 Daybreak in Livingstonia 的影印页序。材料涉及不同年份，未标日期者只证资料编纂时所述。地区指调查或活动范围，未据此认定注册地、管辖权或国籍。",
+  "records": [
+    {
+      "record_id": "history:bca_department",
+      "name_zh": "试验农业与森林管理",
+      "stage": "institutional_practice",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "organization_ids": [
+        "organization:bca_science"
+      ],
+      "scope_zh": "政府部门承担试验农作、种植与科学观测。未见田间设计、产量或推广范围。",
+      "source_ids": [
+        "ca35"
+      ]
+    },
+    {
+      "record_id": "history:bca_coffee",
+      "name_zh": "咖啡植株引进",
+      "stage": "plant_introduction",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "date": "1878",
+      "place_original": "Shire Highlands",
+      "organization_ids": [
+        "organization:bca_blantyre"
+      ],
+      "person_ids": [
+        "person:historical_john_buchanan_blantyre"
+      ],
+      "scope_zh": "保护地摘要记邓肯与布坎南由爱丁堡植物园取得最初的植株。",
+      "source_ids": [
+        "ca40",
+        "ca41",
+        "buch"
+      ]
+    },
+    {
+      "record_id": "history:bca_coffee_trade",
+      "name_zh": "高地咖啡种植及出口",
+      "stage": "commercial_scale",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "place_original": "Blantyre, Zomba, Cholo, Mlanje",
+      "exports_tons": {
+        "1893": 40,
+        "1898": 384
+      },
+      "scope_zh": "所列地区为主要栽培中心。数量为全保护地出口，非单个园区产量。",
+      "source_ids": [
+        "ca41",
+        "buch"
+      ]
+    },
+    {
+      "record_id": "history:bca_tea",
+      "name_zh": "茶树试种",
+      "stage": "experimental_cultivation",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "scope_zh": "摘要仍以试验阶段记载，缺地点和商业种植面积。",
+      "source_ids": [
+        "ca41"
+      ]
+    },
+    {
+      "record_id": "history:bca_rice",
+      "name_zh": "稻作",
+      "stage": "local_cultivation",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "place_original": "Kota Kota",
+      "scope_zh": "记科塔科塔等地已有稻作，供当地及印度居民消费。",
+      "source_ids": [
+        "ca41"
+      ]
+    },
+    {
+      "record_id": "history:bca_medicine",
+      "name_zh": "保护地医院服务",
+      "stage": "limited_access",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "place_original": "Zomba, Blantyre",
+      "organization_ids": [
+        "organization:bca_medical"
+      ],
+      "scope_zh": "两所医院为欧洲人而设，另在约翰斯顿堡、奇罗莫、姆兰杰、马林巴等地设医疗机构，服务对象未详。",
+      "source_ids": [
+        "ca34"
+      ]
+    },
+    {
+      "record_id": "history:bca_ilalaset",
+      "name_zh": "伊拉拉号分件转运与重装",
+      "stage": "local_assembly",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "date": "1875",
+      "place_original": "Shire",
+      "organization_ids": [
+        "organization:bca_livingstonia"
+      ],
+      "person_ids": [
+        "person:historical_robert_laws"
+      ],
+      "scope_zh": "1875年5月21日随船从伦敦运出，沿希雷河上行时曾拆解、陆运越过瀑布，再在上游组装。",
+      "source_ids": [
+        "liv45",
+        "liv48",
+        "liv59",
+        "liv62",
+        "ca43"
+      ]
+    },
+    {
+      "record_id": "history:bca_lower",
+      "name_zh": "赞比西河与希雷河下游浅水轮运",
+      "stage": "commercial_scale",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "date": "1898",
+      "place_original": "Zambesi and Lower Shire",
+      "organization_ids": [
+        "organization:african_lakes_company",
+        "organization:bca_sharrer",
+        "organization:bca_international",
+        "organization:bca_deuss"
+      ],
+      "steamers_by_organization": {
+        "organization:african_lakes_company": 4,
+        "organization:bca_sharrer": 2,
+        "organization:bca_international": 3,
+        "organization:bca_deuss": 1
+      },
+      "activity_task_ids": [
+        "cshapes_gw_553",
+        "cshapes_gw_541"
+      ],
+      "scope_zh": "全表十艘，分属四家经营者。未将上游、湖区数字视作全为不同船只。",
+      "source_ids": [
+        "ca28"
+      ]
+    },
+    {
+      "record_id": "history:bca_upper",
+      "name_zh": "希雷河上游轮运",
+      "stage": "commercial_service",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "place_original": "Upper Shire",
+      "organization_ids": [
+        "organization:african_lakes_company",
+        "organization:bca_sharrer",
+        "organization:bca_international"
+      ],
+      "steamers_by_organization": {
+        "organization:african_lakes_company": 2,
+        "organization:bca_sharrer": 1,
+        "organization:bca_international": 1
+      },
+      "scope_zh": "上游三家共四艘，未含鸽子号。利翁代另有政府渡船。",
+      "source_ids": [
+        "ca29"
+      ]
+    },
+    {
+      "record_id": "history:bca_lake",
+      "name_zh": "尼亚萨湖轮运",
+      "stage": "scheduled_service",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "place_original": "Lake Nyasa",
+      "organization_ids": [
+        "organization:african_lakes_company",
+        "organization:bca_telegraph",
+        "organization:bca_flotilla"
+      ],
+      "vessel_ids": [
+        "vessel:bca_adventure",
+        "vessel:bca_pioneer"
+      ],
+      "scope_zh": "保护地冒险号与先锋号每月巡航。另列非洲湖泊公司两艘、电报公司一艘及德方一艘。该表未包含所有教会船只。",
+      "source_ids": [
+        "ca29",
+        "ca38"
+      ]
+    },
+    {
+      "record_id": "history:bca_yards",
+      "name_zh": "保护地炮艇修造场",
+      "stage": "repair_capacity",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "place_original": "(New) Fort Johnston",
+      "organization_ids": [
+        "organization:bca_flotilla"
+      ],
+      "scope_zh": "当地有舾装与修理场。三艘亚罗炮艇曾在湖区重装，未给出具体厂址。",
+      "source_ids": [
+        "ca38"
+      ]
+    },
+    {
+      "record_id": "history:bca_slip",
+      "name_zh": "钦代河轮维修滑道",
+      "stage": "repair_capacity",
+      "task_id": "cshapes_gw_541",
+      "polity_id": "cshapes_gw_541",
+      "place_original": "Chindé",
+      "scope_zh": "附录甲确认修理河轮用滑道，另有军艇滑道的转述，不能断定两处独立存在。",
+      "source_ids": [
+        "ca46",
+        "ca50"
+      ]
+    },
+    {
+      "record_id": "history:bca_dutchroad",
+      "name_zh": "多米拉湾内陆车道",
+      "stage": "local_construction",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "place_original": "Domira Bay–Mvera",
+      "organization_ids": [
+        "organization:bca_dutch"
+      ],
+      "scope_zh": "传教团修筑25英里马车道路。",
+      "source_ids": [
+        "ca30"
+      ]
+    },
+    {
+      "record_id": "history:bca_traction",
+      "name_zh": "高地道路与牵引机通行条件",
+      "stage": "infrastructure_suitability",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "place_original": "Katunga’s–Blantyre–Matopé",
+      "scope_zh": "全路55英里，仅称其中相当一段可供牵引机使用。未记运营车辆。",
+      "source_ids": [
+        "ca30"
+      ]
+    },
+    {
+      "record_id": "history:bca_transcontinental",
+      "name_zh": "非洲横贯电报干线及支站",
+      "stage": "network_in_use",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "technology_id": "civil_telegraph",
+      "place_original": "Chikwawa–Karonga",
+      "organization_ids": [
+        "organization:bca_telegraph"
+      ],
+      "activity_map_authority_ids": [
+        "map_authority:gw_552"
+      ],
+      "activity_task_ids": [
+        "cshapes_gw_553",
+        "cshapes_gw_541"
+      ],
+      "scope_zh": "接索尔兹伯里与太特来线。奇克瓦瓦设支线往奇罗莫，与葡线相接。卡龙加以北往坦噶尼喀湖与尼罗河流域仍在延伸。",
+      "source_ids": [
+        "ca33"
+      ]
+    },
+    {
+      "record_id": "history:bca_ptcable",
+      "name_zh": "克利马内电报联络",
+      "stage": "network_in_use",
+      "task_id": "cshapes_gw_541",
+      "polity_id": "cshapes_gw_541",
+      "technology_id": "civil_telegraph",
+      "place_original": "Quelimane–Chiromo, Chindé",
+      "organization_ids": [
+        "organization:bca_telegraph"
+      ],
+      "scope_zh": "葡方线路接奇罗莫与钦代。与非洲横贯电报公司的关系为联接，未认定该公司拥有葡线。",
+      "source_ids": [
+        "ca33",
+        "ca46"
+      ]
+    },
+    {
+      "record_id": "history:bca_phone",
+      "name_zh": "高地电话通信",
+      "stage": "network_in_use",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "technology_id": "civil_telephone",
+      "place_original": "Blantyre, Zomba, Liwondé",
+      "scope_zh": "三地已有电话通信，松巴公署至营地另有两英里短线。",
+      "source_ids": [
+        "ca33"
+      ]
+    },
+    {
+      "record_id": "history:bca_phone_school",
+      "name_zh": "弗洛伦斯湾至昆多韦电话",
+      "stage": "local_connection",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "technology_id": "civil_telephone",
+      "place_original": "Florence Bay–Kondowe",
+      "organization_ids": [
+        "organization:bca_telegraph"
+      ],
+      "scope_zh": "摘要明确湖岸电报站以电话连接山地居住站。劳斯传记称电报，未将两种叙述累计。",
+      "source_ids": [
+        "ca33",
+        "laws"
+      ]
+    },
+    {
+      "record_id": "history:bca_print",
+      "name_zh": "印刷学徒训练",
+      "stage": "vocational_training",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "place_original": "Likoma, Zomba",
+      "organization_ids": [
+        "organization:bca_umca"
+      ],
+      "scope_zh": "大学中非传教会的学校教授印刷。摘要称松巴政府印刷工中的多数当地工人曾受其训练。",
+      "source_ids": [
+        "ca43"
+      ]
+    },
+    {
+      "record_id": "history:bca_skills",
+      "name_zh": "木工、电报与编织教学",
+      "stage": "vocational_training",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "organization_ids": [
+        "organization:bca_livingstonia"
+      ],
+      "scope_zh": "传教站学校既教木工、电报和印刷，也教本地制席与编篮。未将课程当作各地均已架线。",
+      "source_ids": [
+        "ca44",
+        "liv349"
+      ]
+    },
+    {
+      "record_id": "history:bca_schools",
+      "name_zh": "农牧与建筑职业课程",
+      "stage": "vocational_training",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "place_original": "Blantyre, Zomba",
+      "organization_ids": [
+        "organization:bca_blantyre"
+      ],
+      "scope_zh": "初等课用本地语言，高阶用英语，另教园艺、建筑、木工、印刷、养牛及乳业。",
+      "source_ids": [
+        "ca44"
+      ]
+    },
+    {
+      "record_id": "history:bca_brick",
+      "name_zh": "制砖和园艺教学",
+      "stage": "vocational_training",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "organization_ids": [
+        "organization:bca_dutch"
+      ],
+      "scope_zh": "据荷兰归正会教学内容，未按站点分配生产量。",
+      "source_ids": [
+        "ca44"
+      ]
+    },
+    {
+      "record_id": "history:bca_zambezi",
+      "name_zh": "农业与手工业培训",
+      "stage": "vocational_training",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "place_original": "Mitsidi",
+      "organization_ids": [
+        "organization:bca_zambesi_mission"
+      ],
+      "scope_zh": "总部在米齐迪，另有多个传教站，课程地点未逐站指明。",
+      "source_ids": [
+        "ca44"
+      ]
+    },
+    {
+      "record_id": "history:bca_cylinder",
+      "name_zh": "学院滚筒印刷机安装",
+      "stage": "local_installation",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "date": "1895-10",
+      "place_original": "Livingstonia",
+      "organization_ids": [
+        "organization:bca_overtoun"
+      ],
+      "scope_zh": "汤姆森与印刷人员迁入学院，安装双德米规格滚筒印刷机。",
+      "source_ids": [
+        "liv353"
+      ]
+    },
+    {
+      "record_id": "history:bca_wissmann",
+      "name_zh": "赫尔曼·冯·维斯曼号湖运",
+      "stage": "scheduled_service",
+      "task_id": "cshapes_gw_510",
+      "polity_id": "cshapes_gw_510",
+      "place_original": "Langenburg–Fort Johnston",
+      "vessel_id": "vessel:gea_hermann_von_wissmann",
+      "activity_task_ids": [
+        "cshapes_gw_510",
+        "cshapes_gw_553"
+      ],
+      "scope_zh": "英国摘要记1892年运出，德文船史分列蒙蓬达船身装配、朗根堡总装与1893年9月22日投入使用。每月往返，列作政府交通，未并进英方舰队。",
+      "source_ids": [
+        "ca49",
+        "wissmann"
+      ]
+    },
+    {
+      "record_id": "history:bca_usambara",
+      "name_zh": "乌桑巴拉铁路初段",
+      "stage": "opened_section",
+      "task_id": "cshapes_gw_510",
+      "polity_id": "cshapes_gw_510",
+      "technology_id": "steam_railway",
+      "date": "1896",
+      "place_original": "Tanga–Muhesa",
+      "scope_zh": "英国摘要记年初通车、约25英里，往科罗圭仍待延长。德文条目记1899年转交政府。",
+      "source_ids": [
+        "ca49",
+        "usa"
+      ]
+    },
+    {
+      "record_id": "history:bca_ujiji",
+      "name_zh": "达累斯萨拉姆至乌吉吉铁路测查",
+      "stage": "route_survey",
+      "task_id": "cshapes_gw_510",
+      "polity_id": "cshapes_gw_510",
+      "technology_id": "steam_railway",
+      "place_original": "Dar-es-Salaam–Ujiji",
+      "scope_zh": "仅作测查，报告称尚未筹资。",
+      "source_ids": [
+        "ca49"
+      ]
+    },
+    {
+      "record_id": "history:bca_tanganyika",
+      "name_zh": "坦噶尼喀湖轮船部件运出",
+      "stage": "shipment",
+      "task_id": "cshapes_gw_510",
+      "polity_id": "cshapes_gw_510",
+      "date": "1898",
+      "place_original": "Chindé",
+      "activity_task_ids": [
+        "cshapes_gw_510",
+        "cshapes_gw_541"
+      ],
+      "scope_zh": "年初向钦代发运，目的地是坦噶尼喀湖。未据此推定到达、下水或已经通航。",
+      "source_ids": [
+        "ca49"
+      ]
+    }
+  ]
+}
