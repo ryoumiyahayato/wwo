@@ -1,0 +1,27 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "g622": "https://archive.org/details/almanachdegotha00unse_81/page/n664/mode/1up",
+    "g623": "https://archive.org/details/almanachdegotha00unse_81/page/n665/mode/1up",
+    "secretary": "https://github.com/HistoryAtState/pocom/blob/master/positions-principals/secretary.xml"
+  },
+  "reference_scope_zh": "美国国务院驻华盛顿。高级官员和驻外使节统一见 characters/us_diplomatic_service.json。兼驻国家仅列职务。",
+  "organizations": [
+    {
+      "organization_id": "organization:us_department_of_state",
+      "name_zh": "美国国务院",
+      "name_original": "Department of State",
+      "task_id": "united_states_1900",
+      "seat_id": "place:washington",
+      "parent_id": "organization:gov_united_states_1900",
+      "head_person_id": "person:historical_john_hay",
+      "scope_zh": "联邦政府主管对外事务的部门。",
+      "source_ids": [
+        "g622",
+        "g623",
+        "secretary"
+      ]
+    }
+  ]
+}

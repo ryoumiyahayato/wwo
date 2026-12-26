@@ -42,3 +42,7 @@
 - `royal_navy_commands.json` 记 15 个指挥范围或单位，`characters/royal_navy.json` 记 32 位新增候选人物。香港、牙买加与马耳他的将官同时见于舰表和岸勤名单。表中将旗、舰长与挂籍是不同关系。
 - `royal_navy_vessels.json` 按[第 216 至 219 页](https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n247/mode/1up)列 188 个独立舰名，Hussar、Nymphe 的返航命令与原编组分列。此数包括训练、接收、测量等用途，远未涵盖全海军。单舰资料另参第 220 页起按字母排序的名录，其编号仅用于找人。各舰职能、编役、制造和元旦所在位置须分别追索。
 - `royal_navy_establishments.json` 收[第 433 至 439 页](https://archive.org/details/navylist1900/F1NavyList1900Jan/page/n467/mode/1up)的 20 个船厂表条目、14 个给养条目和 25 个医疗条目，含皇家印度海军孟买、加尔各答两厂。不同职能可同址。加拿大哈利法克斯只联当地港口，城市表中同英文名的点在英格兰。
+
+**美国国务院与驻外使节**　`organizations/us_department_of_state.json` 增列国务院这一部门。`characters/us_diplomatic_service.json` 据[国务院历史办公室任免资料](https://github.com/HistoryAtState/pocom)、[同期年鉴薪额表](https://archive.org/details/worldalmanacency1900newy/page/n457/mode/1up)及法文《哥达年鉴》录 35 位新增候选人物和既有国务卿约翰·海。共 41 项职务，含本部 4 项和 37 项驻外职务。另有 6 人关联国会生平编号和开局前议会经历。
+
+同一人兼驻各地只录一笔薪额。哈迪已向希腊履职，同时获派塞尔维亚与罗马尼亚，但后两地在元旦尚未递交国书。另有阿根廷和埃及两地的新任尚未正式履职，奥斯曼宫廷使节于 1899 年 12 月 20 日离任。这五项仅作排除说明，未据此增加人物或推断使馆空缺。

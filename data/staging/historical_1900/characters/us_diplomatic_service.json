@@ -1,0 +1,1914 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "pocom": "https://history.state.gov/departmenthistory/people/principals-chiefs",
+    "license": "https://github.com/HistoryAtState/pocom/blob/master/LICENSE.md",
+    "wa420": "https://archive.org/details/worldalmanacency1900newy/page/n457/mode/1up",
+    "g622": "https://archive.org/details/almanachdegotha00unse_81/page/n664/mode/1up",
+    "g623": "https://archive.org/details/almanachdegotha00unse_81/page/n665/mode/1up",
+    "g726": "https://archive.org/details/almanachdegotha00unse_81/page/n768/mode/1up",
+    "congress": "https://github.com/unitedstates/congress-legislators/blob/main/legislators-historical.yaml",
+    "hill-david-jayne": "https://github.com/HistoryAtState/pocom/blob/master/people/h/hill-david-jayne.xml",
+    "assistant-secretary": "https://github.com/HistoryAtState/pocom/blob/master/positions-principals/assistant-secretary.xml",
+    "adee-alvey-augustus": "https://github.com/HistoryAtState/pocom/blob/master/people/a/adee-alvey-augustus.xml",
+    "second-assistant-secretary": "https://github.com/HistoryAtState/pocom/blob/master/positions-principals/second-assistant-secretary.xml",
+    "hay-john-milton": "https://github.com/HistoryAtState/pocom/blob/master/people/h/hay-john-milton.xml",
+    "secretary": "https://github.com/HistoryAtState/pocom/blob/master/positions-principals/secretary.xml",
+    "cridler-thomas-wilbur": "https://github.com/HistoryAtState/pocom/blob/master/people/c/cridler-thomas-wilbur.xml",
+    "third-assistant-secretary": "https://github.com/HistoryAtState/pocom/blob/master/positions-principals/third-assistant-secretary.xml",
+    "harris-addison-clay": "https://github.com/HistoryAtState/pocom/blob/master/people/h/harris-addison-clay.xml",
+    "austria": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/austria.xml",
+    "townsend-lawrence": "https://github.com/HistoryAtState/pocom/blob/master/people/t/townsend-lawrence.xml",
+    "belgium": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/belgium.xml",
+    "bridgman-george-h": "https://github.com/HistoryAtState/pocom/blob/master/people/b/bridgman-george-h.xml",
+    "bolivia": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/bolivia.xml",
+    "bryan-charles-page": "https://github.com/HistoryAtState/pocom/blob/master/people/b/bryan-charles-page.xml",
+    "brazil": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/brazil.xml",
+    "wilson-henry-lane": "https://github.com/HistoryAtState/pocom/blob/master/people/w/wilson-henry-lane.xml",
+    "chile": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/chile.xml",
+    "conger-edwin-hurd": "https://github.com/HistoryAtState/pocom/blob/master/people/c/conger-edwin-hurd.xml",
+    "china": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/china.xml",
+    "hart-charles-burdett": "https://github.com/HistoryAtState/pocom/blob/master/people/h/hart-charles-burdett.xml",
+    "colombia": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/colombia.xml",
+    "merry-william-lawrence": "https://github.com/HistoryAtState/pocom/blob/master/people/m/merry-william-lawrence.xml",
+    "costa-rica": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/costa-rica.xml",
+    "1897-merr-01": "https://github.com/HistoryAtState/pocom/blob/master/concurrent-appointments/1897-merr-01.xml",
+    "swenson-laurits-selmer": "https://github.com/HistoryAtState/pocom/blob/master/people/s/swenson-laurits-selmer.xml",
+    "denmark": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/denmark.xml",
+    "powell-william-frank": "https://github.com/HistoryAtState/pocom/blob/master/people/p/powell-william-frank.xml",
+    "dominican-republic": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/dominican-republic.xml",
+    "1897-powe-01": "https://github.com/HistoryAtState/pocom/blob/master/concurrent-appointments/1897-powe-01.xml",
+    "sampson-archibald-johnson": "https://github.com/HistoryAtState/pocom/blob/master/people/s/sampson-archibald-johnson.xml",
+    "ecuador": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/ecuador.xml",
+    "el-salvador": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/el-salvador.xml",
+    "porter-horace": "https://github.com/HistoryAtState/pocom/blob/master/people/p/porter-horace.xml",
+    "france": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/france.xml",
+    "white-andrew-dickson": "https://github.com/HistoryAtState/pocom/blob/master/people/w/white-andrew-dickson.xml",
+    "germany": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/germany.xml",
+    "hardy-arthur-sherburne": "https://github.com/HistoryAtState/pocom/blob/master/people/h/hardy-arthur-sherburne.xml",
+    "greece": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/greece.xml",
+    "1899-hard-01": "https://github.com/HistoryAtState/pocom/blob/master/concurrent-appointments/1899-hard-01.xml",
+    "hunter-whiteside-godfrey": "https://github.com/HistoryAtState/pocom/blob/master/people/h/hunter-whiteside-godfrey.xml",
+    "guatemala": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/guatemala.xml",
+    "1897-hunt-01": "https://github.com/HistoryAtState/pocom/blob/master/concurrent-appointments/1897-hunt-01.xml",
+    "haiti": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/haiti.xml",
+    "honduras": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/honduras.xml",
+    "bowen-herbert-wolcott": "https://github.com/HistoryAtState/pocom/blob/master/people/b/bowen-herbert-wolcott.xml",
+    "iran": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/iran.xml",
+    "draper-william-franklin": "https://github.com/HistoryAtState/pocom/blob/master/people/d/draper-william-franklin.xml",
+    "italy": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/italy.xml",
+    "buck-alfred-eliab": "https://github.com/HistoryAtState/pocom/blob/master/people/b/buck-alfred-eliab.xml",
+    "japan": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/japan.xml",
+    "allen-horace-newton": "https://github.com/HistoryAtState/pocom/blob/master/people/a/allen-horace-newton.xml",
+    "korea": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/korea.xml",
+    "smith-owen-lun-west": "https://github.com/HistoryAtState/pocom/blob/master/people/s/smith-owen-lun-west.xml",
+    "liberia": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/liberia.xml",
+    "clayton-powell": "https://github.com/HistoryAtState/pocom/blob/master/people/c/clayton-powell.xml",
+    "mexico": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/mexico.xml",
+    "newel-stanford": "https://github.com/HistoryAtState/pocom/blob/master/people/n/newel-stanford.xml",
+    "netherlands": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/netherlands.xml",
+    "nicaragua": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/nicaragua.xml",
+    "finch-william-rufus": "https://github.com/HistoryAtState/pocom/blob/master/people/f/finch-william-rufus.xml",
+    "paraguay": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/paraguay.xml",
+    "1897-finc-01": "https://github.com/HistoryAtState/pocom/blob/master/concurrent-appointments/1897-finc-01.xml",
+    "dudley-irving-bedell": "https://github.com/HistoryAtState/pocom/blob/master/people/d/dudley-irving-bedell.xml",
+    "peru": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/peru.xml",
+    "irwin-john-nichol": "https://github.com/HistoryAtState/pocom/blob/master/people/i/irwin-john-nichol.xml",
+    "portugal": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/portugal.xml",
+    "tower-charlemagne": "https://github.com/HistoryAtState/pocom/blob/master/people/t/tower-charlemagne.xml",
+    "russia": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/russia.xml",
+    "storer-bellamy": "https://github.com/HistoryAtState/pocom/blob/master/people/s/storer-bellamy.xml",
+    "spain": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/spain.xml",
+    "thomas-william-widgery": "https://github.com/HistoryAtState/pocom/blob/master/people/t/thomas-william-widgery.xml",
+    "sweden": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/sweden.xml",
+    "leishman-john-g-a": "https://github.com/HistoryAtState/pocom/blob/master/people/l/leishman-john-g-a.xml",
+    "switzerland": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/switzerland.xml",
+    "king-hamilton": "https://github.com/HistoryAtState/pocom/blob/master/people/k/king-hamilton.xml",
+    "thailand": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/thailand.xml",
+    "choate-joseph-hodges": "https://github.com/HistoryAtState/pocom/blob/master/people/c/choate-joseph-hodges.xml",
+    "united-kingdom": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/united-kingdom.xml",
+    "uruguay": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/uruguay.xml",
+    "loomis-francis-butler": "https://github.com/HistoryAtState/pocom/blob/master/people/l/loomis-francis-butler.xml",
+    "venezuela": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/venezuela.xml",
+    "argentina": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/argentina.xml",
+    "egypt": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/egypt.xml",
+    "serbia": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/serbia.xml",
+    "romania": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/romania.xml",
+    "turkey": "https://github.com/HistoryAtState/pocom/blob/master/missions-countries/turkey.xml"
+  },
+  "reference_scope_zh": "美国国务院历史办公室 POCOM 原始资料，按 CC0 发布。复用正式约翰·海身份。reported_offices 限派任已开始且未结束的国务院高级官员和驻外使节。任务归档地区指派驻对象，不据此设立大使馆、推定驻地或更改国籍。posting_area_reference 保留档案检索键，朝鲜与伊朗等用字不作当时国名。from 是档案 started 栏所记，可能依据国书或正式承认，各国不尽一致。离任史由 pocom_entry_id 定位原始条目。各州代码为档案所列居住地，不是出生地。薪额依同期年鉴第420页，兼驻数地者只录一笔，非实支。另列排除的任职，未录未来职位。国会议员旧职仅列此前结束的任期。",
+  "excluded_assignments": [
+    {
+      "record_id": "history:pocom_ar_1899_lord_01",
+      "task_id": "argentina_1900",
+      "pocom_entry_id": "ar-1899-lord-01",
+      "pocom_person_reference": "lord-william-paine",
+      "appointed": "1899-10-16",
+      "reason_zh": "年鉴列为在任。档案所载递交国书在基准日后。",
+      "source_ids": [
+        "argentina",
+        "wa420"
+      ]
+    },
+    {
+      "record_id": "history:pocom_eg_1899_long_01",
+      "task_id": "khedivate_of_egypt",
+      "pocom_entry_id": "eg-1899-long-01",
+      "pocom_person_reference": "long-john-g",
+      "appointed": "1899-10-30",
+      "reason_zh": "已有任命，基准日尚无任职开始记录。",
+      "source_ids": [
+        "egypt"
+      ]
+    },
+    {
+      "record_id": "history:pocom_rs_1899_hard_01",
+      "task_id": "kingdom_of_serbia",
+      "pocom_entry_id": "rs-1899-hard-01",
+      "pocom_person_reference": "hardy-arthur-sherburne",
+      "appointed": "1899-04-18",
+      "reason_zh": "驻希腊使节同时获委任，但当时尚未在此递交国书。",
+      "source_ids": [
+        "serbia",
+        "wa420"
+      ]
+    },
+    {
+      "record_id": "history:pocom_ro_1899_hard_01",
+      "task_id": "kingdom_of_romania",
+      "pocom_entry_id": "ro-1899-hard-01",
+      "pocom_person_reference": "hardy-arthur-sherburne",
+      "appointed": "1899-04-18",
+      "reason_zh": "驻希腊使节同时获委任，但当时尚未在此递交国书。",
+      "source_ids": [
+        "romania",
+        "wa420"
+      ]
+    },
+    {
+      "record_id": "history:pocom_tr_1898_stra_01",
+      "task_id": "ottoman_empire",
+      "pocom_entry_id": "tr-1898-stra-01",
+      "pocom_person_reference": "straus-oscar-solomon",
+      "appointed": "1898-06-03",
+      "reason_zh": "年鉴所列奥斯曼宫廷使节已于1899年12月20日离岗。",
+      "source_ids": [
+        "turkey",
+        "wa420"
+      ],
+      "left_post": "1899-12-20"
+    }
+  ],
+  "people": [
+    {
+      "person_id": "person:historical_us_hill_david_jayne",
+      "name_zh": "戴维·杰恩·希尔",
+      "name_original": "David Jayne Hill",
+      "birth_year": 1850,
+      "death_year": 1932,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "hill-david-jayne"
+      },
+      "occupations_zh": [
+        "政府官员"
+      ],
+      "source_ids": [
+        "hill-david-jayne"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_assistant_secretary",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "助理国务卿",
+          "title_original": "Assistant Secretary of State",
+          "task_id": "united_states_1900",
+          "pocom_entry_id": "secr-1898-hill",
+          "appointed": "1898-10-25",
+          "from": "1898-10-25",
+          "source_ids": [
+            "assistant-secretary",
+            "g623"
+          ],
+          "seat_id": "place:washington",
+          "recommissioned": "1898-12-13"
+        }
+      ],
+      "reported_residence_state_code": "NY"
+    },
+    {
+      "person_id": "person:historical_us_adee_alvey_augustus",
+      "name_zh": "阿尔维·奥古斯塔斯·阿迪",
+      "name_original": "Alvey Augustus Adee",
+      "birth_year": 1842,
+      "death_year": 1924,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "adee-alvey-augustus"
+      },
+      "occupations_zh": [
+        "政府官员"
+      ],
+      "source_ids": [
+        "adee-alvey-augustus"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_second_assistant_secretary",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "第二助理国务卿",
+          "title_original": "Second Assistant Secretary of State",
+          "task_id": "united_states_1900",
+          "pocom_entry_id": "secr-1886-adee",
+          "appointed": "1886-08-03",
+          "from": "1886-08-06",
+          "source_ids": [
+            "second-assistant-secretary",
+            "g623"
+          ],
+          "seat_id": "place:washington"
+        }
+      ],
+      "reported_residence_state_code": "DC"
+    },
+    {
+      "person_id": "person:historical_john_hay",
+      "name_zh": "约翰·海",
+      "name_original": "John Milton Hay",
+      "birth_year": 1838,
+      "death_year": 1905,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "hay-john-milton"
+      },
+      "occupations_zh": [
+        "政府官员"
+      ],
+      "source_ids": [
+        "hay-john-milton"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_secretary",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "国务卿",
+          "title_original": "Secretary of State",
+          "task_id": "united_states_1900",
+          "pocom_entry_id": "secr-1898-hay",
+          "appointed": "1898-09-20",
+          "from": "1898-09-30",
+          "source_ids": [
+            "secretary",
+            "g622"
+          ],
+          "seat_id": "place:washington",
+          "recommissioned": "1898-12-07"
+        }
+      ],
+      "reported_residence_state_code": "OH"
+    },
+    {
+      "person_id": "person:historical_us_cridler_thomas_wilbur",
+      "name_zh": "托马斯·威尔伯·克里德勒",
+      "name_original": "Thomas Wilbur Cridler",
+      "birth_year": 1850,
+      "death_year": 1914,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "cridler-thomas-wilbur"
+      },
+      "occupations_zh": [
+        "政府官员"
+      ],
+      "source_ids": [
+        "cridler-thomas-wilbur"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_third_assistant_secretary",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "第三助理国务卿",
+          "title_original": "Third Assistant Secretary of State",
+          "task_id": "united_states_1900",
+          "pocom_entry_id": "secr-1897-crid",
+          "appointed": "1897-04-08",
+          "from": "1897-04-08",
+          "source_ids": [
+            "third-assistant-secretary",
+            "g623"
+          ],
+          "seat_id": "place:washington"
+        }
+      ],
+      "reported_residence_state_code": "WV"
+    },
+    {
+      "person_id": "person:historical_us_harris_addison_clay",
+      "name_zh": "艾迪生·克莱·哈里斯",
+      "name_original": "Addison Clay Harris",
+      "birth_year": 1840,
+      "death_year": 1916,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "harris-addison-clay"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "harris-addison-clay",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_austria",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "austria_hungary",
+          "pocom_entry_id": "at-1899-harr-01",
+          "appointed": "1899-01-12",
+          "from": "1899-04-13",
+          "source_ids": [
+            "austria",
+            "wa420"
+          ],
+          "posting_area_reference": "austria"
+        }
+      ],
+      "reported_residence_state_code": "IN",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 10000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_townsend_lawrence",
+      "name_zh": "劳伦斯·汤森",
+      "name_original": "Lawrence Townsend",
+      "birth_year": 1860,
+      "death_year": 1954,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "townsend-lawrence"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "townsend-lawrence",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_belgium",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "kingdom_of_belgium",
+          "pocom_entry_id": "be-1899-town-01",
+          "appointed": "1899-04-12",
+          "from": "1899-06-18",
+          "source_ids": [
+            "belgium",
+            "wa420"
+          ],
+          "posting_area_reference": "belgium",
+          "notes_zh": "年鉴名印作 Laurence，采用国务院档案 Lawrence。",
+          "recommissioned": "1899-12-14"
+        }
+      ],
+      "reported_residence_state_code": "PA",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 7500,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_bridgman_george_h",
+      "name_zh": "乔治·布里奇曼",
+      "name_original": "George H. Bridgman",
+      "birth_year": 1853,
+      "death_year": 1925,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "bridgman-george-h"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "bridgman-george-h",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_bolivia",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "bolivia_1900",
+          "pocom_entry_id": "bo-1897-brid-01",
+          "appointed": "1897-10-07",
+          "from": "1898-07-04",
+          "source_ids": [
+            "bolivia",
+            "wa420"
+          ],
+          "posting_area_reference": "bolivia",
+          "start_basis": "official_recognition",
+          "recommissioned": "1897-12-18"
+        }
+      ],
+      "reported_residence_state_code": "NJ",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 5000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_bryan_charles_page",
+      "name_zh": "查尔斯·佩奇·布赖恩",
+      "name_original": "Charles Page Bryan",
+      "birth_year": 1856,
+      "death_year": 1918,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "bryan-charles-page"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "bryan-charles-page",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_brazil",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "brazil_1900",
+          "pocom_entry_id": "br-1898-brya-01",
+          "appointed": "1898-01-19",
+          "from": "1898-04-11",
+          "source_ids": [
+            "brazil",
+            "wa420"
+          ],
+          "posting_area_reference": "brazil"
+        }
+      ],
+      "reported_residence_state_code": "IL",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 12000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_wilson_henry_lane",
+      "name_zh": "亨利·莱恩·威尔逊",
+      "name_original": "Henry Lane Wilson",
+      "birth_year": 1856,
+      "death_year": 1932,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "wilson-henry-lane"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "wilson-henry-lane",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_chile",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "chile_1900",
+          "pocom_entry_id": "cl-1897-wils-01",
+          "appointed": "1897-06-09",
+          "from": "1897-09-14",
+          "source_ids": [
+            "chile",
+            "wa420"
+          ],
+          "posting_area_reference": "chile"
+        }
+      ],
+      "reported_residence_state_code": "WA",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 10000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_conger_edwin_hurd",
+      "name_zh": "康格",
+      "name_original": "Edwin Hurd Conger",
+      "birth_year": 1843,
+      "death_year": 1907,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "conger-edwin-hurd",
+        "bioguide": "C000675",
+        "wikidata": "Q462309"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "conger-edwin-hurd",
+        "wa420",
+        "congress"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_china",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "qing_empire",
+          "pocom_entry_id": "cn-1898-cong-01",
+          "appointed": "1898-01-19",
+          "from": "1898-07-08",
+          "source_ids": [
+            "china",
+            "wa420",
+            "g726"
+          ],
+          "posting_area_reference": "china",
+          "notes_zh": "起日为正式建立使节关系的记载，不推定向皇帝亲自递交国书。"
+        }
+      ],
+      "reported_residence_state_code": "IA",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 12000,
+        "source_ids": [
+          "wa420"
+        ]
+      },
+      "birth_date": "1843-03-07",
+      "previous_congressional_terms": [
+        {
+          "chamber": "rep",
+          "state": "IA",
+          "party": "Republican",
+          "start": "1885-12-07",
+          "end": "1887-03-03"
+        },
+        {
+          "chamber": "rep",
+          "state": "IA",
+          "party": "Republican",
+          "start": "1887-12-05",
+          "end": "1889-03-03"
+        },
+        {
+          "chamber": "rep",
+          "state": "IA",
+          "party": "Republican",
+          "start": "1889-12-02",
+          "end": "1891-03-03"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_us_hart_charles_burdett",
+      "name_zh": "查尔斯·伯德特·哈特",
+      "name_original": "Charles Burdett Hart",
+      "birth_year": 1851,
+      "death_year": 1930,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "hart-charles-burdett"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "hart-charles-burdett",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_colombia",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "republic_of_colombia_1900",
+          "pocom_entry_id": "co-1897-hart-01",
+          "appointed": "1897-05-27",
+          "from": "1897-07-19",
+          "source_ids": [
+            "colombia",
+            "wa420"
+          ],
+          "posting_area_reference": "colombia"
+        }
+      ],
+      "reported_residence_state_code": "WV",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 10000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_merry_william_lawrence",
+      "name_zh": "威廉·劳伦斯·梅里",
+      "name_original": "William Lawrence Merry",
+      "birth_year": 1835,
+      "death_year": 1911,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "merry-william-lawrence"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "merry-william-lawrence",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_costa_rica",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "costa_rica_1900",
+          "pocom_entry_id": "cr-1897-merr-01",
+          "appointed": "1897-07-17",
+          "from": "1898-01-15",
+          "source_ids": [
+            "costa-rica",
+            "wa420",
+            "1897-merr-01"
+          ],
+          "posting_area_reference": "costa-rica",
+          "resident_at_id": "place:san_jose"
+        },
+        {
+          "office_id": "office:us_state_mission_el_salvador",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "el_salvador_1900",
+          "pocom_entry_id": "sv-1897-merr-01",
+          "appointed": "1897-07-17",
+          "from": "1899-04-03",
+          "source_ids": [
+            "el-salvador",
+            "wa420",
+            "1897-merr-01"
+          ],
+          "posting_area_reference": "el-salvador",
+          "resident_at_id": "place:san_jose"
+        },
+        {
+          "office_id": "office:us_state_mission_nicaragua",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "nicaragua_1900",
+          "pocom_entry_id": "ni-1897-merr-01",
+          "appointed": "1897-07-17",
+          "from": "1899-03-01",
+          "source_ids": [
+            "nicaragua",
+            "wa420",
+            "1897-merr-01"
+          ],
+          "posting_area_reference": "nicaragua",
+          "resident_at_id": "place:san_jose"
+        }
+      ],
+      "reported_residence_state_code": "CA",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 10000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_swenson_laurits_selmer",
+      "name_zh": "劳里茨·塞尔默·斯文森",
+      "name_original": "Laurits Selmer Swenson",
+      "birth_year": 1865,
+      "death_year": 1947,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "swenson-laurits-selmer"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "swenson-laurits-selmer",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_denmark",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "kingdom_of_denmark",
+          "pocom_entry_id": "dk-1897-swen-01",
+          "appointed": "1897-10-04",
+          "from": "1897-12-11",
+          "source_ids": [
+            "denmark",
+            "wa420"
+          ],
+          "posting_area_reference": "denmark",
+          "recommissioned": "1897-12-18"
+        }
+      ],
+      "reported_residence_state_code": "MN",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 7500,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_powell_william_frank",
+      "name_zh": "威廉·弗兰克·鲍威尔",
+      "name_original": "William Frank Powell",
+      "birth_year": 1848,
+      "death_year": 1920,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "powell-william-frank"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "powell-william-frank",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_dominican_republic",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "代办",
+          "title_original": "Chargé d’Affaires",
+          "task_id": "dominican_republic_1900",
+          "pocom_entry_id": "do-1897-powe-01",
+          "source_ids": [
+            "dominican-republic",
+            "wa420",
+            "1897-powe-01"
+          ],
+          "posting_area_reference": "dominican-republic",
+          "resident_at_id": "place:port_au_prince",
+          "credentials_mailed": "1897-11",
+          "official_reception": "1898-02-18",
+          "notes_zh": "任命仅针对海地。另获承认为圣多明各代办，国书由邮递送，未另设一份薪俸。"
+        },
+        {
+          "office_id": "office:us_state_mission_haiti",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "haiti_1900",
+          "pocom_entry_id": "ht-1897-powe-01",
+          "appointed": "1897-06-17",
+          "from": "1897-08-20",
+          "source_ids": [
+            "haiti",
+            "wa420",
+            "1897-powe-01"
+          ],
+          "posting_area_reference": "haiti",
+          "resident_at_id": "place:port_au_prince"
+        }
+      ],
+      "reported_residence_state_code": "NJ",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 5000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_sampson_archibald_johnson",
+      "name_zh": "阿奇博尔德·约翰逊·桑普森",
+      "name_original": "Archibald Johnson Sampson",
+      "birth_year": 1839,
+      "death_year": 1921,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "sampson-archibald-johnson"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "sampson-archibald-johnson",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_ecuador",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "ecuador_1900",
+          "pocom_entry_id": "ec-1897-samp-01",
+          "appointed": "1897-09-18",
+          "from": "1897-12-16",
+          "source_ids": [
+            "ecuador",
+            "wa420"
+          ],
+          "posting_area_reference": "ecuador",
+          "notes_zh": "同期年鉴姓氏印作 Simpson。采用美国国务院人事档案 Sampson。",
+          "recommissioned": "1897-12-18"
+        }
+      ],
+      "reported_residence_state_code": "AZ",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 5000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_porter_horace",
+      "name_zh": "霍勒斯·波特",
+      "name_original": "Horace Porter",
+      "birth_year": 1837,
+      "death_year": 1921,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "porter-horace"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "porter-horace",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_france",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权大使",
+          "title_original": "Ambassador Extraordinary and Plenipotentiary",
+          "task_id": "country_fra",
+          "pocom_entry_id": "fr-1897-port-01",
+          "appointed": "1897-03-19",
+          "from": "1897-05-26",
+          "source_ids": [
+            "france",
+            "wa420"
+          ],
+          "posting_area_reference": "france"
+        }
+      ],
+      "reported_residence_state_code": "NY",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 17500,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_white_andrew_dickson",
+      "name_zh": "安德鲁·迪克森·怀特",
+      "name_original": "Andrew Dickson White",
+      "birth_year": 1832,
+      "death_year": 1918,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "white-andrew-dickson"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "white-andrew-dickson",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_germany",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权大使",
+          "title_original": "Ambassador Extraordinary and Plenipotentiary",
+          "task_id": "german_empire",
+          "pocom_entry_id": "de-1897-whit-01",
+          "appointed": "1897-04-05",
+          "from": "1897-06-12",
+          "source_ids": [
+            "germany",
+            "wa420"
+          ],
+          "posting_area_reference": "germany"
+        }
+      ],
+      "reported_residence_state_code": "NY",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 17500,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_hardy_arthur_sherburne",
+      "name_zh": "阿瑟·舍伯恩·哈迪",
+      "name_original": "Arthur Sherburne Hardy",
+      "birth_year": 1847,
+      "death_year": 1930,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "hardy-arthur-sherburne"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "hardy-arthur-sherburne",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_greece",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "kingdom_of_greece",
+          "pocom_entry_id": "gr-1899-hard-01",
+          "appointed": "1899-04-18",
+          "from": "1899-10-30",
+          "source_ids": [
+            "greece",
+            "wa420",
+            "1899-hard-01"
+          ],
+          "posting_area_reference": "greece",
+          "resident_at_id": "place:athens",
+          "notes_zh": "另外两国委任当时已下达，至基准日尚未递交国书，仅列对希腊任职。",
+          "recommissioned": "1899-12-14"
+        }
+      ],
+      "reported_residence_state_code": "NH",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 6500,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_hunter_whiteside_godfrey",
+      "name_zh": "怀特赛德·戈弗雷·亨特",
+      "name_original": "Whiteside Godfrey Hunter",
+      "birth_year": 1841,
+      "death_year": 1917,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "hunter-whiteside-godfrey",
+        "bioguide": "H000989",
+        "wikidata": "Q1280300"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "hunter-whiteside-godfrey",
+        "wa420",
+        "congress"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_guatemala",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "guatemala_1900",
+          "pocom_entry_id": "gt-1897-hunt-01",
+          "appointed": "1897-11-08",
+          "from": "1898-01-25",
+          "source_ids": [
+            "guatemala",
+            "wa420",
+            "1897-hunt-01"
+          ],
+          "posting_area_reference": "guatemala",
+          "resident_at_id": "place:guatemala_city",
+          "recommissioned": "1897-12-18"
+        },
+        {
+          "office_id": "office:us_state_mission_honduras",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "honduras_1900",
+          "pocom_entry_id": "hn-1897-hunt-01",
+          "appointed": "1897-11-08",
+          "from": "1899-01-19",
+          "source_ids": [
+            "honduras",
+            "wa420",
+            "1897-hunt-01"
+          ],
+          "posting_area_reference": "honduras",
+          "resident_at_id": "place:guatemala_city",
+          "start_basis": "official_recognition",
+          "recommissioned": "1897-12-18"
+        }
+      ],
+      "reported_residence_state_code": "KY",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 10000,
+        "source_ids": [
+          "wa420"
+        ]
+      },
+      "birth_date": "1841-12-25",
+      "previous_congressional_terms": [
+        {
+          "chamber": "rep",
+          "state": "KY",
+          "party": "Republican",
+          "start": "1887-12-05",
+          "end": "1889-03-03"
+        },
+        {
+          "chamber": "rep",
+          "state": "KY",
+          "party": "Republican",
+          "start": "1895-12-02",
+          "end": "1897-03-03"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_us_bowen_herbert_wolcott",
+      "name_zh": "赫伯特·沃尔科特·鲍恩",
+      "name_original": "Herbert Wolcott Bowen",
+      "birth_year": 1856,
+      "death_year": 1927,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "bowen-herbert-wolcott"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "bowen-herbert-wolcott",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_iran",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "驻办公使兼总领事",
+          "title_original": "Minister Resident/Consul General",
+          "task_id": "persia_qajar",
+          "pocom_entry_id": "ir-1899-bowe-01",
+          "appointed": "1899-05-03",
+          "from": "1899-08-27",
+          "source_ids": [
+            "iran",
+            "wa420"
+          ],
+          "posting_area_reference": "iran",
+          "recommissioned": "1899-12-14"
+        }
+      ],
+      "reported_residence_state_code": "NY",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 5000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_draper_william_franklin",
+      "name_zh": "威廉·富兰克林·德雷珀",
+      "name_original": "William Franklin Draper",
+      "birth_year": 1842,
+      "death_year": 1910,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "draper-william-franklin",
+        "bioguide": "D000488",
+        "wikidata": "Q2578718"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "draper-william-franklin",
+        "wa420",
+        "congress"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_italy",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权大使",
+          "title_original": "Ambassador Extraordinary and Plenipotentiary",
+          "task_id": "kingdom_of_italy",
+          "pocom_entry_id": "it-1897-drap-01",
+          "appointed": "1897-04-05",
+          "from": "1897-06-29",
+          "source_ids": [
+            "italy",
+            "wa420"
+          ],
+          "posting_area_reference": "italy"
+        }
+      ],
+      "reported_residence_state_code": "MA",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 12000,
+        "source_ids": [
+          "wa420"
+        ]
+      },
+      "birth_date": "1842-04-09",
+      "previous_congressional_terms": [
+        {
+          "chamber": "rep",
+          "state": "MA",
+          "party": "Republican",
+          "start": "1893-08-07",
+          "end": "1895-03-03"
+        },
+        {
+          "chamber": "rep",
+          "state": "MA",
+          "party": "Republican",
+          "start": "1895-12-02",
+          "end": "1897-03-03"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_us_buck_alfred_eliab",
+      "name_zh": "阿尔弗雷德·伊莱亚布·巴克",
+      "name_original": "Alfred Eliab Buck",
+      "birth_year": 1832,
+      "death_year": 1902,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "buck-alfred-eliab",
+        "bioguide": "B001011",
+        "wikidata": "Q1338660"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "buck-alfred-eliab",
+        "wa420",
+        "congress"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_japan",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "empire_of_japan",
+          "pocom_entry_id": "jp-1897-buck-01",
+          "appointed": "1897-04-13",
+          "from": "1898-07-03",
+          "source_ids": [
+            "japan",
+            "wa420"
+          ],
+          "posting_area_reference": "japan"
+        }
+      ],
+      "reported_residence_state_code": "GA",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 12000,
+        "source_ids": [
+          "wa420"
+        ]
+      },
+      "birth_date": "1832-02-07",
+      "previous_congressional_terms": [
+        {
+          "chamber": "rep",
+          "state": "AL",
+          "party": "Republican",
+          "start": "1869-03-04",
+          "end": "1871-03-03"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_us_allen_horace_newton",
+      "name_zh": "安连",
+      "name_original": "Horace Newton Allen",
+      "birth_year": 1858,
+      "death_year": 1932,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "allen-horace-newton"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "allen-horace-newton",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_korea",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "驻办公使兼总领事",
+          "title_original": "Minister Resident/Consul General",
+          "task_id": "korean_empire",
+          "pocom_entry_id": "xb-1897-alle-01",
+          "appointed": "1897-07-17",
+          "from": "1897-09-13",
+          "source_ids": [
+            "korea",
+            "wa420"
+          ],
+          "posting_area_reference": "joseon-dynasty-1910"
+        }
+      ],
+      "reported_residence_state_code": "OH",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 7500,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_smith_owen_lun_west",
+      "name_zh": "欧文·伦·韦斯特·史密斯",
+      "name_original": "Owen Lun West Smith",
+      "birth_year": 1851,
+      "death_year": 1926,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "smith-owen-lun-west"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "smith-owen-lun-west",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_liberia",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "驻办公使兼总领事",
+          "title_original": "Minister Resident/Consul General",
+          "task_id": "republic_of_liberia",
+          "pocom_entry_id": "lr-1898-smit-01",
+          "appointed": "1898-02-11",
+          "source_ids": [
+            "liberia",
+            "wa420"
+          ],
+          "posting_area_reference": "liberia",
+          "started_on_or_shortly_before": "1898-05-11",
+          "notes_zh": "年鉴姓名缩写漏一中间名，采用国务院档案。"
+        }
+      ],
+      "reported_residence_state_code": "NC",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 4000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_clayton_powell",
+      "name_zh": "鲍威尔·克莱顿",
+      "name_original": "Powell Clayton",
+      "birth_year": 1833,
+      "death_year": 1914,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "clayton-powell",
+        "bioguide": "C000498",
+        "wikidata": "Q365032"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "clayton-powell",
+        "wa420",
+        "congress"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_mexico",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权大使",
+          "title_original": "Ambassador Extraordinary and Plenipotentiary",
+          "task_id": "mexican_republic",
+          "pocom_entry_id": "mx-1898-clay-01",
+          "appointed": "1898-12-08",
+          "from": "1899-01-03",
+          "source_ids": [
+            "mexico",
+            "wa420"
+          ],
+          "posting_area_reference": "mexico"
+        }
+      ],
+      "reported_residence_state_code": "AR",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 17500,
+        "source_ids": [
+          "wa420"
+        ]
+      },
+      "birth_date": "1833-08-07",
+      "previous_congressional_terms": [
+        {
+          "chamber": "sen",
+          "state": "AR",
+          "party": "Republican",
+          "start": "1871-03-04",
+          "end": "1877-03-03"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_us_newel_stanford",
+      "name_zh": "斯坦福·纽厄尔",
+      "name_original": "Stanford Newel",
+      "birth_year": 1839,
+      "death_year": 1907,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "newel-stanford"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "newel-stanford",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_netherlands",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "kingdom_of_netherlands",
+          "pocom_entry_id": "nl-1897-newe-01",
+          "appointed": "1897-05-11",
+          "from": "1897-08-19",
+          "source_ids": [
+            "netherlands",
+            "wa420"
+          ],
+          "posting_area_reference": "netherlands"
+        }
+      ],
+      "reported_residence_state_code": "MN",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 7500,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_finch_william_rufus",
+      "name_zh": "威廉·鲁弗斯·芬奇",
+      "name_original": "William Rufus Finch",
+      "birth_year": 1847,
+      "death_year": 1913,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "finch-william-rufus"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "finch-william-rufus",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_paraguay",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "paraguay_1900",
+          "pocom_entry_id": "py-1897-finc-01",
+          "appointed": "1897-10-02",
+          "from": "1898-08-03",
+          "source_ids": [
+            "paraguay",
+            "wa420",
+            "1897-finc-01"
+          ],
+          "posting_area_reference": "paraguay",
+          "resident_at_id": "place:montevideo",
+          "recommissioned": "1897-12-18"
+        },
+        {
+          "office_id": "office:us_state_mission_uruguay",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "uruguay_1900",
+          "pocom_entry_id": "uy-1897-finc-01",
+          "appointed": "1897-10-02",
+          "from": "1898-01-04",
+          "source_ids": [
+            "uruguay",
+            "wa420",
+            "1897-finc-01"
+          ],
+          "posting_area_reference": "uruguay",
+          "resident_at_id": "place:montevideo",
+          "recommissioned": "1897-12-18"
+        }
+      ],
+      "reported_residence_state_code": "WI",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 7500,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_dudley_irving_bedell",
+      "name_zh": "欧文·贝德尔·达德利",
+      "name_original": "Irving Bedell Dudley",
+      "birth_year": 1861,
+      "death_year": 1911,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "dudley-irving-bedell"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "dudley-irving-bedell",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_peru",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "peru_1900",
+          "pocom_entry_id": "pe-1897-dudl-01",
+          "appointed": "1897-06-28",
+          "from": "1897-09-20",
+          "source_ids": [
+            "peru",
+            "wa420"
+          ],
+          "posting_area_reference": "peru"
+        }
+      ],
+      "reported_residence_state_code": "CA",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 10000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_irwin_john_nichol",
+      "name_zh": "约翰·尼科尔·欧文",
+      "name_original": "John Nichol Irwin",
+      "birth_year": 1845,
+      "death_year": 1905,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "irwin-john-nichol"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "irwin-john-nichol",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_portugal",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "kingdom_of_portugal",
+          "pocom_entry_id": "pt-1899-irwi-01",
+          "appointed": "1899-04-12",
+          "from": "1899-12-26",
+          "source_ids": [
+            "portugal",
+            "wa420"
+          ],
+          "posting_area_reference": "portugal",
+          "recommissioned": "1899-12-14"
+        }
+      ],
+      "reported_residence_state_code": "IA",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 5000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_tower_charlemagne",
+      "name_zh": "查理曼·陶尔",
+      "name_original": "Charlemagne Tower",
+      "birth_year": 1848,
+      "death_year": 1923,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "tower-charlemagne"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "tower-charlemagne",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_russia",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权大使",
+          "title_original": "Ambassador Extraordinary and Plenipotentiary",
+          "task_id": "russian_empire",
+          "pocom_entry_id": "ru-1899-towe-01",
+          "appointed": "1899-01-12",
+          "from": "1899-03-19",
+          "source_ids": [
+            "russia",
+            "wa420"
+          ],
+          "posting_area_reference": "russia"
+        }
+      ],
+      "reported_residence_state_code": "PA",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 17500,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_storer_bellamy",
+      "name_zh": "贝拉米·斯托勒",
+      "name_original": "Bellamy Storer",
+      "birth_year": 1847,
+      "death_year": 1922,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "storer-bellamy",
+        "bioguide": "S000970",
+        "wikidata": "Q815797"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "storer-bellamy",
+        "wa420",
+        "congress"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_spain",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "kingdom_of_spain",
+          "pocom_entry_id": "es-1899-stor-01",
+          "appointed": "1899-04-12",
+          "from": "1899-06-16",
+          "source_ids": [
+            "spain",
+            "wa420"
+          ],
+          "posting_area_reference": "spain",
+          "recommissioned": "1899-12-14"
+        }
+      ],
+      "reported_residence_state_code": "OH",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 12000,
+        "source_ids": [
+          "wa420"
+        ]
+      },
+      "birth_date": "1847-08-28",
+      "previous_congressional_terms": [
+        {
+          "chamber": "rep",
+          "state": "OH",
+          "party": "Republican",
+          "start": "1891-12-07",
+          "end": "1893-03-03"
+        },
+        {
+          "chamber": "rep",
+          "state": "OH",
+          "party": "Republican",
+          "start": "1893-08-07",
+          "end": "1895-03-03"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_us_thomas_william_widgery",
+      "name_zh": "威廉·威杰里·托马斯",
+      "name_original": "William Widgery Thomas",
+      "birth_year": 1839,
+      "death_year": 1927,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "thomas-william-widgery"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "thomas-william-widgery",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_sweden",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "sweden_norway_union",
+          "pocom_entry_id": "se-1898-thom-01",
+          "appointed": "1897-12-18",
+          "from": "1898-02-08",
+          "source_ids": [
+            "sweden",
+            "wa420"
+          ],
+          "posting_area_reference": "sweden",
+          "resident_at_id": "place:stockholm",
+          "notes_zh": "双王国共主宫廷，驻斯德哥尔摩。"
+        }
+      ],
+      "reported_residence_state_code": "ME",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 7500,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_leishman_john_g_a",
+      "name_zh": "约翰·利什曼",
+      "name_original": "John G.A. Leishman",
+      "birth_year": 1857,
+      "death_year": 1924,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "leishman-john-g-a"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "leishman-john-g-a",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_switzerland",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "swiss_confederation",
+          "pocom_entry_id": "ch-1897-leis-01",
+          "appointed": "1897-06-09",
+          "from": "1897-08-09",
+          "source_ids": [
+            "switzerland",
+            "wa420"
+          ],
+          "posting_area_reference": "switzerland"
+        }
+      ],
+      "reported_residence_state_code": "PA",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 5000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_king_hamilton",
+      "name_zh": "汉密尔顿·金",
+      "name_original": "Hamilton King",
+      "birth_year": 1852,
+      "death_year": 1912,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "king-hamilton"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "king-hamilton",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_thailand",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "驻办公使兼总领事",
+          "title_original": "Minister Resident/Consul General",
+          "task_id": "kingdom_of_siam",
+          "pocom_entry_id": "th-1898-king-01",
+          "appointed": "1898-01-14",
+          "from": "1898-04-26",
+          "source_ids": [
+            "thailand",
+            "wa420"
+          ],
+          "posting_area_reference": "thailand"
+        }
+      ],
+      "reported_residence_state_code": "MI",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 5000,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_choate_joseph_hodges",
+      "name_zh": "约瑟夫·霍奇斯·乔特",
+      "name_original": "Joseph Hodges Choate",
+      "birth_year": 1832,
+      "death_year": 1917,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "choate-joseph-hodges"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "choate-joseph-hodges",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_united_kingdom",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权大使",
+          "title_original": "Ambassador Extraordinary and Plenipotentiary",
+          "task_id": "british_isles_1900",
+          "pocom_entry_id": "gb-1899-choa-01",
+          "appointed": "1899-01-19",
+          "from": "1899-03-06",
+          "source_ids": [
+            "united-kingdom",
+            "wa420"
+          ],
+          "posting_area_reference": "united-kingdom"
+        }
+      ],
+      "reported_residence_state_code": "NY",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 17500,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    },
+    {
+      "person_id": "person:historical_us_loomis_francis_butler",
+      "name_zh": "弗朗西斯·巴特勒·卢米斯",
+      "name_original": "Francis Butler Loomis",
+      "birth_year": 1861,
+      "death_year": 1948,
+      "national_context": "美国",
+      "external_ids": {
+        "pocom": "loomis-francis-butler"
+      },
+      "occupations_zh": [
+        "外交官"
+      ],
+      "source_ids": [
+        "loomis-francis-butler",
+        "wa420"
+      ],
+      "reported_offices": [
+        {
+          "office_id": "office:us_state_mission_venezuela",
+          "organization_id": "organization:us_department_of_state",
+          "title_zh": "特命全权公使",
+          "title_original": "Envoy Extraordinary and Minister Plenipotentiary",
+          "task_id": "venezuela_1900",
+          "pocom_entry_id": "ve-1897-loom-01",
+          "appointed": "1897-07-08",
+          "from": "1897-10-06",
+          "source_ids": [
+            "venezuela",
+            "wa420"
+          ],
+          "posting_area_reference": "venezuela"
+        }
+      ],
+      "reported_residence_state_code": "OH",
+      "salary_as_printed": {
+        "currency_symbol": "$",
+        "amount": 7500,
+        "source_ids": [
+          "wa420"
+        ]
+      }
+    }
+  ]
+}
