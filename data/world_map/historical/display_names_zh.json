@@ -786,10 +786,12 @@
         "name_zh": "博拉马"
       },
       "cshapes_gw_411": {
-        "name_zh": "圣伊萨贝尔"
+        "name_zh": "圣伊萨贝尔",
+        "name_en": "Santa Isabel"
       },
       "cshapes_gw_420": {
-        "name_zh": "巴瑟斯特"
+        "name_zh": "巴瑟斯特",
+        "name_en": "Bathurst"
       },
       "cshapes_gw_430": {
         "name_zh": "圣路易"
@@ -858,10 +860,12 @@
         "name_zh": "罗安达"
       },
       "cshapes_gw_541": {
-        "name_zh": "洛伦索马贵斯"
+        "name_zh": "洛伦索马贵斯",
+        "name_en": "Lourenço Marques"
       },
       "cshapes_gw_552": {
-        "name_zh": "索尔兹伯里"
+        "name_zh": "索尔兹伯里",
+        "name_en": "Salisbury"
       },
       "cshapes_gw_553": {
         "name_zh": "利隆圭"
@@ -870,7 +874,8 @@
         "name_zh": "开普敦"
       },
       "cshapes_gw_562": {
-        "name_zh": "彼得马里茨堡"
+        "name_zh": "彼得马里茨堡",
+        "name_en": "Pietermaritzburg"
       },
       "south_african_republic": {
         "name_zh": "比勒陀利亚"
@@ -987,13 +992,15 @@
         "name_zh": "新加坡"
       },
       "sultanate_of_brunei": {
-        "name_zh": "文莱城"
+        "name_zh": "文莱城",
+        "name_en": "Brunei"
       },
       "cshapes_gw_840": {
         "name_zh": "马尼拉"
       },
       "cshapes_gw_850": {
-        "name_zh": "巴达维亚"
+        "name_zh": "巴达维亚",
+        "name_en": "Batavia"
       },
       "cshapes_gw_860": {
         "name_zh": "帝力"
@@ -1020,7 +1027,8 @@
         "name_zh": "莫尔兹比港"
       },
       "cshapes_gw_912": {
-        "name_zh": "赫伯茨赫厄"
+        "name_zh": "赫伯茨赫厄",
+        "name_en": "Herbertshöhe"
       },
       "cshapes_gw_920": {
         "name_zh": "惠灵顿"
