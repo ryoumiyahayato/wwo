@@ -1,5 +1,7 @@
 //! Scope, data and screen projection have separate lifetimes. Only geometry
 //! and dates come from the physical transport scene.
+pub(crate) mod network;
+use network::Lens;
 use super::*;
 use crate::{
     freight_overlay::{self, DirectionalLoad, Lod},
@@ -37,9 +39,11 @@ struct Source {
 
 #[derive(Default)]
 pub(crate) struct Logistics {
+    network: network::Network,
     source: Option<Source>,
     stale: bool,
     data: Option<LogisticsMapSnapshot>,
+    pub(crate) price_range: Option<crate::administrative::MarketPriceRange>,
     cargo: Option<freight_overlay::State>,
     registered: BTreeMap<String, Path>,
     loads: BTreeMap<String, DirectionalLoad>,
@@ -70,7 +74,15 @@ fn edge_color(edge: &LogisticsEdge, moving: u64) -> [u8;4] {
 impl Logistics {
     pub(crate) fn snapshot(&self) -> Option<&LogisticsMapSnapshot> { self.data.as_ref() }
     pub(crate) fn station_bounds(&self) -> &[[f32;4]] { &self.station_bounds }
+    pub(crate) fn hub_labels(&self) -> impl Iterator<Item=(&str,[f32;2],f32,usize,bool)> + '_ {
+        self.dots.iter().map(|(id,point,r)| (id.as_str(),point.to_array(),*r,
+            self.visible_links(id),self.station.as_ref()==Some(id)))
+    }
     pub(crate) fn has_summary_access(&self) -> bool { self.summary_access }
+
+    pub(crate) fn cargo_markers(&self) -> &[freight_overlay::Marker] {
+        self.cargo.as_ref().map_or(&[], |state| state.frame().markers.as_slice())
+    }
 
     pub(crate) fn edge_visible(&self, id:&str) -> bool {
         self.paths.iter().any(|p|p.id == id) || self.cargo.as_ref().is_some_and(|state|
@@ -108,6 +120,7 @@ impl Logistics {
 
     #[cfg(windows)]
     pub(crate) fn publish(&mut self, mut next: Self, debug: bool, good: Option<&str>) -> bool {
+        next.network.lens = self.network.lens;
         if next.source.as_ref().is_none_or(|s| s.debug != debug || s.good.as_deref() != good) {
             return false;
         }
@@ -121,6 +134,11 @@ impl Logistics {
             self.stale = false;
             self.source = next.source;
             self.data = next.data;
+            self.price_range = next.price_range;
+            if detail {
+                self.network = next.network;
+                self.projection = None;
+            }
             return detail;
         }
         next.cargo = self.cargo.take();
@@ -154,6 +172,7 @@ impl Logistics {
         self.stale = false;
         let changed_scope = self.source.as_ref().is_none_or(|s|
             s.actor != actor || s.place.as_deref()!=place || s.debug != debug || s.good.as_deref() != good);
+        if changed_scope { self.cargo = None; }
         let scope = if debug { ViewerScope::DebugGlobal } else { ViewerScope::Player { actor_id: actor } };
         let data = world.logistics_map_snapshot(scope, LogisticsQuery { good }).ok();
         let refresh_minute = data.as_ref().map_or(i64::MAX,|s|s.refresh_minute);
@@ -161,10 +180,24 @@ impl Logistics {
             good: good.map(str::to_owned), refresh_minute, movement, booking, access,
             network_geometry_revision, administration });
         let key = |s: &LogisticsMapSnapshot| (s.revision, s.network_geometry_revision);
+        if changed_scope || refresh_detail || self.data.as_ref().map(key) != data.as_ref().map(key) {
+            self.network.refresh(world, data.as_ref(), scope, LogisticsQuery { good });
+            self.projection = None;
+        }
         if !changed_scope && self.data.as_ref().map(key) == data.as_ref().map(key) {
             if let Some(snapshot) = &mut self.data {snapshot.refresh_minute=refresh_minute;}
             return refresh_detail;
         }
+        // Both the palette and its legend must use the same delivered quotes.
+        // Compute their range only when replacing the visible snapshot.
+        self.price_range = data.as_ref().and_then(|snapshot| {
+            let prices = &snapshot.market_prices;
+            Some(crate::administrative::MarketPriceRange {
+                lowest: *prices.values().min()?,
+                highest: *prices.values().max()?,
+                unit: good.and_then(|id| world.macro_economy().commodity_info(id)).map_or("", |v| v.2).to_owned(),
+            })
+        });
         self.data = data;
         self.projection = None;
         self.summary_access = false;
@@ -280,16 +313,24 @@ impl Logistics {
                 (path.length < camera.mpp * 15. || !matches!(e.mode, TransportMode::Shipping|TransportMode::Rail|TransportMode::InlandWaterway))
             { continue; }
             let mut visible = VisiblePath { id:e.id.clone(), fragments:Vec::new(),
-                dash_strokes:(schematic || !e.open || e.restricted).then(Vec::new) };
-            let ink = if highlighted { SELECTED } else { edge_color(e,moving) };
-            let width = if highlighted { 4.2 } else { logistics_width(e.mode,moving,far) };
+                dash_strokes:(schematic || (self.network.lens==Lens::Freight && (!e.open || e.restricted))).then(Vec::new) };
+            let ink = if highlighted { SELECTED } else { self.network.color(e,moving) };
+            let width = if highlighted { 4.2 } else if self.network.lens == Lens::Hubs { 1.6 }
+                else { logistics_width(e.mode,moving,far) + 0.7 };
+            let edged = !far || self.network.lens != Lens::Freight || highlighted;
+            let (base, casing) = if edged { (DARK, width+1.6) } else { (ink, width) };
             let start = (self.lines.vertices.len(), self.lines.indices.len());
             if path.ground_rail && visible.dash_strokes.is_none() {
-                draw_rail(&mut self.lines,camera,size,&reach,path,width,ink,&mut visible);
+                draw_rail(&mut self.lines,camera,size,&reach,path,casing,base,&mut visible);
             } else {
-                draw_path(&mut self.lines,camera,size,&reach,path,width,ink,&mut visible);
+                draw_path(&mut self.lines,camera,size,&reach,path,casing,base,&mut visible);
             }
             if visible.strokes().is_empty() { continue; }
+            if edged {
+                for &(a,b) in visible.strokes() {
+                    self.lines.line(a.to_array(),b.to_array(),width,ink);
+                }
+            }
             if self.lines.vertices.len() > MAX_RIBBON_QUADS*4 {
                 self.lines.vertices.truncate(start.0);
                 self.lines.indices.truncate(start.1);
@@ -326,7 +367,7 @@ impl Logistics {
             let point = Vec2::new(pos[0] as f32,pos[1] as f32);
             if !visible(point,size,0.) {continue;}
             let volume = n.throughput_slots;
-            let degree = scene.incident.get(&n.id).map_or(0,Vec::len);
+            let degree = self.visible_links(&n.id);
             let local = self.station.as_ref()==Some(&n.id);
             if far && !local && volume == 0 && degree < 2 && n.status == NodeStatus::NoData
                 && n.balance.is_none() && !n.has_interruption() {continue;}
@@ -348,13 +389,24 @@ impl Logistics {
                 NodeStatus::Congested => BUSY,
                 NodeStatus::NoData => UNREPORTED,
             }};
-            dot(&mut self.symbols,point,radius+3.,PAPER);
-            dot(&mut self.symbols,point,radius+2.,DARK);
-            dot(&mut self.symbols,point,radius,ink);
-            if local || ink==UNREPORTED {
-                dot(&mut self.symbols,point,if local {3.3} else {2.6},DARK);
-                if local {dot(&mut self.symbols,point,1.8,PAPER);}
-            }
+            let radius = if self.network.lens == Lens::Hubs {
+                self.network.station(&mut self.symbols,&n.id,point,volume,local)
+            } else if self.network.lens != Lens::Freight {
+                let r=if local {5.} else {2.5};
+                dot(&mut self.symbols,point,r+1.5,DARK);
+                dot(&mut self.symbols,point,r,PAPER);
+                if local {dot(&mut self.symbols,point,2.8,DARK);}
+                r
+            } else {
+                dot(&mut self.symbols,point,radius+2.4,DARK);
+                dot(&mut self.symbols,point,radius+1.2,PAPER);
+                dot(&mut self.symbols,point,radius,ink);
+                if local || ink==UNREPORTED {
+                    dot(&mut self.symbols,point,if local {3.3} else {2.6},DARK);
+                    if local {dot(&mut self.symbols,point,1.8,PAPER);}
+                }
+                radius
+            };
             if n.has_interruption() {
                 selection_corners(&mut self.symbols,point,radius+3.);
             }
@@ -439,29 +491,78 @@ impl Logistics {
         }
     }
 
-    pub(crate) fn legend(&self, formal:&crate::formal_ui::Display<'_>, panels:&mut Mesh, text:&mut Mesh) {
+    pub(crate) fn price_legend(&self, english: bool) -> (String,Vec<(String,[u8;4])>) {
+        let Some(id)=self.source.as_ref().and_then(|source| source.good.as_deref()) else {return Default::default()};
+        let name=wwo_map_lab::display_names::entity("commodities", id, english);
+        let mut title=format!("{name} · {}", if english {"Last traded price"} else {"已送达成交价"});
+        let mut entries=Vec::new();
+        if let Some(range)=&self.price_range {
+            // The price ramp spans markets in different countries. Use the
+            // original francs to keep adjacent centimes distinct.
+            let money=wwo_map_lab::display_currency::currency("france");
+            title.push_str(" · Fr");
+            if !range.unit.is_empty() {title.push('/'); title.push_str(&range.unit);}
+            for (lo,hi,color) in crate::state::price_bands(range) {
+                let label=if lo==hi {money.number(lo)} else {format!("{} – {}",money.number(lo),money.number(hi))};
+                entries.push((label,color));
+            }
+        }
+        entries.push(((if english {"No traded quote · no tint"} else {"无成交报价 · 不着色"}).to_owned(),[0;4]));
+        (title,entries)
+    }
+
+    pub(crate) fn legend(&self, formal:&crate::formal_ui::Display<'_>, price_title:&str,
+        prices:&[(String,[u8;4])], panels:&mut Mesh, text:&mut Mesh,
+        hits:&mut Vec<crate::ui::Hit>) {
         if self.data.is_none() || logistics_opacity(formal.camera.mpp) <= 0.01 { return; }
+        let kind=crate::ui::floating::Kind::LogisticsLegend;
+        let extra=if prices.is_empty() {0.} else {49.+prices.len() as f32*20.};
+        let area @ [x,y,w,_]=formal.hud.floating.bounds(kind,formal.size,[15.,116.,270.,143.+extra]);
+        hits.push(crate::ui::Hit{area,action:crate::ui::Action::Floating(kind)});
         let single = self.source.as_ref().is_some_and(|s|s.good.is_some());
         let style = crate::skin1900::palette();
-        crate::skin1900::panel(panels,[15.,116.,240.,96.]);
-        formal.skin.text(text, if single {"节点余缺 · 日供给减需求"} else {"节点大小 · 在途货位吞吐"},
-            0,[26.,124.],220.,style.ivory);
-        let nodes = if single { [(SURPLUS,"盈余"),(BALANCED,"平衡"),(DEFICIT,"短缺")] }
-            else { [(CLEAR,"正常"),(DEFICIT,"缺货"),(BUSY,"压港")] };
-        for (i,(ink,label)) in nodes.into_iter().enumerate() {
-            let x = 31.+i as f32*72.;
-            dot(panels,Vec2::new(x,154.),4.,ink);
-            formal.skin.text(text,label,0,[x+10.,145.],54.,style.ivory);
+        let skin=formal.skin;
+        crate::skin1900::panel(panels,area);
+        let mut label=|value:&str,left:f32,dy:f32,width:f32,color| {
+            let scale=(width/(skin.width(value,0)+1.)).min(1.);
+            skin.text_scaled(text,value,0,[x+left,y+dy+8.*(1.-scale),width],color,scale,false);
+        };
+        let title=if single {skin.choose("图例 · 节点日供给减需求","Key · Daily supply less demand")}
+            else {skin.choose("图例 · 节点大小为在途吞吐量","Key · Node size by throughput")};
+        label(title,11.,7.,w-22.,style.ivory);
+        let nodes = if single { [(SURPLUS,"盈余","Surplus"),(BALANCED,"平衡","Even"),(DEFICIT,"短缺","Deficit")] }
+            else { [(CLEAR,"正常","Normal"),(DEFICIT,"缺货","Shortage"),(BUSY,"压港","Queue")] };
+        for (i,(ink,zh,en)) in nodes.into_iter().chain([(UNREPORTED,"无站报","No data")]).enumerate() {
+            let dx=14.+i as f32*62.;
+            dot(panels,Vec2::new(x+dx,y+40.),4.,ink);
+            label(skin.choose(zh,en),dx+8.,31.,48.,style.ivory);
         }
-        let load = if self.source.as_ref().is_some_and(|s|s.debug) {"在途负荷"} else {"可见负荷"};
-        formal.skin.text(text,load,0,[26.,165.],80.,style.muted);
-        dot(panels,Vec2::new(167.,174.),4.,UNREPORTED);
-        formal.skin.text(text,"无站报",0,[176.,165.],68.,style.muted);
-        for (x,ink,label,width) in [(25.,CLEAR,"<75%",42.),(81.,BUSY,"≥75%",49.),(143.,FULL,"满载",38.),(195.,BLOCKED,"中断",38.)] {
-            panels.rect(x,190.,9.,3.,ink);
-            let scale=(width/(formal.skin.width(label,0)+1.)).min(0.88);
-            formal.skin.text_scaled(text,label,0,[x+12.,183.,width],style.ivory,scale,false);
+        let load = if self.source.as_ref().is_some_and(|s|s.debug) {skin.choose("线路 · 在途负荷","Routes · In transit")}
+            else {skin.choose("线路 · 可见负荷","Routes · Visible load")};
+        label(load,11.,53.,w-22.,style.muted);
+        let lanes=[(IDLE,"未见在途","No flow seen"),(CLEAR,"在途 <75%","Moving <75%"),
+            (BUSY,"75% – <100%","75% – <100%"),(FULL,"满载","Full"),
+            (BLOCKED,"中断","Closed"),(SELECTED,"选中或预览","Selected / preview")];
+        for (i,(ink,zh,en)) in lanes.into_iter().enumerate() {
+            let dx=11.+(i%2) as f32*125.;
+            let dy=74.+(i/2) as f32*20.;
+            panels.rect(x+dx,y+dy+8.,13.,3.,ink);
+            label(skin.choose(zh,en),dx+18.,dy,103.,style.ivory);
         }
+        if prices.is_empty() {return;}
+        crate::skin1900::rule(panels,x+10.,y+139.,w-20.);
+        label(price_title,11.,145.,w-22.,style.gold);
+        for (i,(amount,color)) in prices.iter().enumerate() {
+            let dy=168.+i as f32*20.;
+            if color[3]>0 {
+                panels.rect(x+12.,y+dy+4.,16.,11.,*color);
+            } else {
+                panels.line([x+12.,y+dy+15.],[x+28.,y+dy+4.],1.5,style.muted);
+            }
+            label(amount,36.,dy,w-47.,style.ivory);
+        }
+        label(skin.choose("色块为原色 · 叠加地形后随缩放淡出","Base colors · Terrain and zoom affect tint"),
+            11.,168.+prices.len() as f32*20.,w-22.,style.muted);
     }
 }
 

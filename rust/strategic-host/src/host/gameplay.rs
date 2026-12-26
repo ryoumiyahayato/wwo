@@ -1,9 +1,40 @@
 use super::Host;
+use wwo_map_lab::formal_bootstrap::{InitialWorld, organization_diplomacy::{Conflict,DiplomaticOrder}};
 use crate::formal_ui::{
     self,
     gameplay::{self, Control, Drawer},
     Menu, Page,
 };
+
+fn diplomatic_receipt(w:&InitialWorld,order:&DiplomaticOrder,accepted:bool,english:bool)->Option<String> {
+    use wwo_map_lab::formal_bootstrap::organization_diplomacy::DiplomaticAction::*;
+    let target=w.organization_display_name(&order.counterparty,english);
+    let action=match (&order.decision,english,accepted) {
+        (DeclareWar,false,_)=>format!("已向{target}宣战。"),
+        (DeclareWar,true,_)=>format!("War declared against {target}."),
+        (Armistice{..},false,true)=>format!("{target}已接受停战。"),
+        (Armistice{..},false,false)=>format!("{target}未接受停战。"),
+        (Armistice{..},true,true)=>format!("{target} accepted the armistice."),
+        (Armistice{..},true,false)=>format!("{target} did not accept the armistice."),
+        (MakePeace{..}|MakePeaceWithReparations{..}|ConcludePeace{..},false,true)=>format!("{target}已接受正式和约。"),
+        (MakePeace{..}|MakePeaceWithReparations{..}|ConcludePeace{..},false,false)=>format!("{target}未接受正式和约。"),
+        (MakePeace{..}|MakePeaceWithReparations{..}|ConcludePeace{..},true,true)=>format!("{target} accepted the peace treaty."),
+        (MakePeace{..}|MakePeaceWithReparations{..}|ConcludePeace{..},true,false)=>format!("{target} did not accept the peace treaty."),
+        _=>return None,
+    };
+    // Read both parties back after submission, including refusals.
+    let state=match (w.bilateral_relation(&order.issuer,&order.counterparty).map(|pair|pair.conflict),english) {
+        (Some(Conflict::War),false)=>"双方当前处于交战状态。",
+        (Some(Conflict::War),true)=>"The two parties are at war.",
+        (Some(Conflict::Peace),false)=>"双方当前处于和平状态。",
+        (Some(Conflict::Peace),true)=>"The two parties are at peace.",
+        (Some(Conflict::Armistice{..}),false)=>"双方处于停战状态，尚未缔和。",
+        (Some(Conflict::Armistice{..}),true)=>"An armistice is in effect. No peace treaty has been concluded.",
+        (None,false)=>"暂无双边关系记录。",
+        (None,true)=>"Current bilateral status unavailable.",
+    };
+    Some(format!("{action}\n{state}"))
+}
 
 impl Host {
     pub(super) fn meeting_active(&self) -> bool {
@@ -66,6 +97,7 @@ impl Host {
             .collect();
         let dt = now.saturating_duration_since(self.last_present).as_secs_f64();
         let desk = &mut self.hud.desk;
+        let diplomatic = desk.operations.military.is_none();
         let (meeting, accepted, hint) = if let Some(military) = desk.operations.military.as_mut() {
             military.editor.advance(dt);
             let (accepted, hint) = military.status();
@@ -88,6 +120,7 @@ impl Host {
             accepted,
             message,
             self.hud.english,
+            diplomatic,
         );
         let capture = audit_png
             .or_else(|| self.screenshot.as_deref())
@@ -138,14 +171,15 @@ impl Host {
     pub(super) fn gameplay_visible(&self) -> bool {
         !self.observing() && self.native_session_active() && self.hud.page == Page::Map && self.hud.menu == Menu::None
             && !self.hud.messages && self.country.is_none() && self.search.is_none() && !self.details
-            && !self.hud.market_map && self.population_debug.is_none()
+            && !self.hud.market_map
     }
     pub(super) fn gameplay_modal(&self) -> bool {
         !self.observing() && self.written_world().map_or_else(
             || self.native_session_active() && self.hud.desk.modal.get(), |w| self.hud.desk.pending(w).is_some())
     }
     pub(super) fn hud_clock_hit(&self) -> bool {
-        !(self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != Drawer::Closed
+        self.floating_at(self.cursor).is_none()
+            && !(self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != Drawer::Closed
             && crate::lobby::contains(self.hud.drawer_bounds(self.size),self.cursor)))
             && formal_ui::clock_hit(self.cursor,self.size[0],self.state.session.as_ref(),self.hud.mechanical.angle)
     }
@@ -158,25 +192,20 @@ impl Host {
         self.velocity=[0.;2];
     }
     pub(super) fn dismiss_gameplay(&mut self) {
-        if self.hud.desk.drawer == Drawer::Commerce {
-            let back = self.hud.desk.commerce_back();
-            self.gameplay_action(back);
-            return;
-        }
+        // These are navigation changes only. No world access is needed while
+        // a settlement owns the simulation or a negotiation is being closed.
+        self.dirty = true;
+        self.published_desk = None;
         let desk = &mut self.hud.desk;
-        if desk.operations.dismiss() || desk.briefings.dismiss()
-            || desk.operations.dismiss_detail(desk.drawer) || std::mem::take(&mut desk.select_cession) {
-            desk.offset = 0;
-            desk.message.clear();
-            self.dirty = true;
-        } else if desk.proposal.is_some() {
-            self.gameplay_action(Control::Dismiss);
-        } else if desk.drawer == Drawer::Diplomacy && desk.partner.is_some() {
-            self.gameplay_action(Control::Partners);
-        } else {
-            let parent = if desk.drawer == Drawer::Register { Drawer::Closed } else { Drawer::Register };
-            self.gameplay_action(Control::Open(parent));
-        }
+        let nested = desk.operations.dismiss() || desk.proposal.take().is_some()
+            || desk.briefings.dismiss() || desk.operations.dismiss_detail(desk.drawer)
+            || std::mem::take(&mut desk.select_cession)
+            || desk.drawer == Drawer::Diplomacy && desk.partner.take().is_some()
+            || matches!(desk.drawer, Drawer::Region(_)) && desk.selected_region_org.take().is_some()
+            || desk.drawer == Drawer::Commerce && desk.dismiss_commerce_detail();
+        if !nested { desk.open(Drawer::Closed); }
+        desk.offset = 0;
+        desk.message.clear();
     }
     pub(super) fn scroll_gameplay(&mut self, point:[f64;2], steps:f64)->bool {
         if !self.gameplay_visible() {return false;}
@@ -402,8 +431,9 @@ impl Host {
                 let order = gameplay::order(w, &self.world, i, decision)
                     .ok_or_else(|| invalid("无法向该政府提交决定"))?;
                 if matches!(control, Control::War | Control::Embargo) {
-                    w.apply_diplomatic_order(order)?;
-                    desk.message = "外交决定已生效".into();
+                    w.apply_diplomatic_order(order.clone())?;
+                    desk.message = diplomatic_receipt(w,&order,true,self.skin.english())
+                        .unwrap_or_else(||"外交决定已生效".into());
                 } else {
                     let assessment = if let Some(id)=desk.leverage {
                         w.assess_proposal_with_leverage(&w.character().id,&order,id)?
@@ -436,14 +466,14 @@ impl Host {
                     let actor=w.character().id.clone();
                     w.submit_placed_proposal_with_leverage(&actor,order.clone(),meeting.choices(),id)?
                 } else {w.submit_placed_proposal(order.clone(),meeting.choices())?};
+                let receipt=diplomatic_receipt(w,order,accepted,self.skin.english());
                 desk.leverage=None;
                 desk.proposal=None;
-                desk.message = if accepted {
-                    "对方接受，协议已生效"
+                desk.message = receipt.unwrap_or_else(||if accepted {
+                    "对方接受，协议已生效".into()
                 } else {
-                    "对方拒绝，原条约继续有效"
-                }
-                .into();
+                    "对方拒绝，原条约继续有效".into()
+                });
             }
             Control::Later(i) => {
                 desk.deferred.insert(i);

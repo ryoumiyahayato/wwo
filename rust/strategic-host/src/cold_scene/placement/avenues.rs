@@ -160,12 +160,31 @@ impl Site<'_> {
             xs.extend(waterfront);
             xs.sort_by(f64::total_cmp);
         }
+        // Bend only the generated blocks. Both streets at a junction
+        // share one node, and street() still checks each span against
+        // the surveyed shore and protected footprints.
+        let node = |x: f64, y: f64| {
+            let p = DVec2::new(x, y);
+            let r = radius.max(900.);
+            let fringe = ((p.length() / r - 0.29) / 0.89).clamp(0., 1.);
+            let district = if kit(self.origin) == "east_asia" { 1. } else { 0.51 };
+            let trim = (x / r).abs().min((y / r).abs()).min(1.);
+            let deflection = DVec2::new(
+                (y / 1830. + x / 3600.).sin() + 0.49 * (x / 910.).cos(),
+                (x / 2140. - y / 2750.).sin() - 0.41 * (y / 1360.).cos(),
+            );
+            // Walk the outer junctions along a shallow arc. All links at a
+            // node still meet; leave the surveyed main lines untouched.
+            let curve = DVec2::from_angle(0.145 * fringe * district);
+            let inset = 1. - 0.27 * district * fringe * trim;
+            curve.rotate(p * inset) + deflection * (51. + 268. * fringe) * district
+        };
         let mut roads = Vec::new();
         for &x in &xs {
-            self.street(&mut roads, ys.iter().map(|&y| DVec2::new(x, y)), 1060.)?;
+            self.street(&mut roads, ys.iter().map(|&y| node(x, y)), 1060.)?;
         }
         for &y in &ys {
-            self.street(&mut roads, xs.iter().map(|&x| DVec2::new(x, y)), 1060.)?;
+            self.street(&mut roads, xs.iter().map(|&x| node(x, y)), 1060.)?;
         }
         Ok(roads)
     }
@@ -281,7 +300,7 @@ fn conflicts([a, b]: Edge, [c, d]: Edge) -> bool {
 }
 
 fn connect(site: &Site, roads: &mut Vec<Edge>, gate: DVec2, tangent: DVec2) -> io::Result<bool> {
-    if !site.dry(gate)? {
+    if roads.is_empty() || !site.dry(gate)? {
         return Ok(false);
     }
     if approach(site, roads, gate, tangent)? {
@@ -651,12 +670,8 @@ impl Plan<'_> {
                 gates.len()
             );
         }
-        if connected != gates.len() {
-            return Err(invalid(format!(
-                "unconnected avenue approach at {city} ({connected}/{})",
-                gates.len()
-            )));
-        }
+        // connect only commits complete approaches. Keep the pruned local
+        // network even when a corridor or a wall gate could not be joined.
         Ok(roads)
     }
 }

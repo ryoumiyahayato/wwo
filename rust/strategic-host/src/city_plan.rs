@@ -61,15 +61,6 @@ pub(crate) enum BuildingFace {
     Service,
 }
 
-impl BuildingFace {
-    pub(crate) fn label(self) -> &'static str {
-        match self {
-            Self::Frontage(side) => ["0", "1", "2", "3"][usize::from(side)],
-            Self::Service => "service",
-        }
-    }
-}
-
 #[derive(Clone, Copy)]
 pub(crate) struct BuildingId {
     pub(crate) parcel: ParcelId,
@@ -620,7 +611,6 @@ struct ReserveSite {
 pub(crate) enum FacilityUse { Industrial(ConstructionPhase), Military }
 
 pub(crate) struct FacilitySelection<'a> {
-    pub(crate) id: &'a str,
     pub(crate) parcel: &'a CityParcel,
     pub(crate) kind: FacilityUse,
     pub(crate) damaged: bool,
@@ -641,16 +631,16 @@ fn active_facilities<'a>(world: &'a InitialWorld, plans: impl Iterator<Item = &'
     use crate::ui::Mode;
     let industrial = world.construction_records()
         .filter(move |record| matches!(mode, Mode::Political | Mode::Economic) && record.phase().holds_parcel())
-        .map(|record| (record.project.id.as_str(), &record.project.parcel, Some(record.project.footprint_m2),
+        .map(|record| (&record.project.parcel, Some(record.project.footprint_m2),
             FacilityUse::Industrial(record.phase())));
     let military = world.military_reserve_uses()
         .filter(move |(_, row)| matches!(mode, Mode::Political | Mode::Military) && row.released.is_none())
-        .map(|(id, row)| (id, &row.parcel, None, FacilityUse::Military));
-    industrial.chain(military).filter_map(move |(id, parcel, area, kind)| {
+        .map(|(_, row)| (&row.parcel, None, FacilityUse::Military));
+    industrial.chain(military).filter_map(move |(parcel, area, kind)| {
         let plan = plans.clone().find(|plan| plan.city_id == parcel.city_id)?;
         let site = plan.reserves.iter().find(|site| site.parcel_id == parcel.parcel_id)?;
         let damaged = world.city_parcel_is_damaged(parcel);
-        Some((FacilitySelection { id, parcel, kind, damaged },
+        Some((FacilitySelection { parcel, kind, damaged },
             Facility { site: *site, area_m2: area.unwrap_or(site.capacity_m2), use_: kind,
                 damaged, replaces_survey_ink: plan.replaces_survey_ink }))
     })

@@ -1,4 +1,5 @@
 //! Political readings and the scoped economic map projection.
+pub(crate) mod atlas;
 pub(crate) use crate::transport_scene::logistics::Logistics;
 use crate::{
     camera::Camera,
@@ -18,18 +19,16 @@ use wwo_map_lab::{
 const THEMATIC: u32 = 1 << 18;
 const CRISIS: u32 = 1 << 19;
 const HEAT: u32 = 1 << 20;
-const RESERVED: u32 = THEMATIC | CRISIS | HEAT;
+const ATLAS: u32 = 1 << 21;
+const RESERVED: u32 = THEMATIC | CRISIS | HEAT | ATLAS;
 
 impl Logistics {
     /// Update only the fourth word in the existing fixed-admin table. Zero
     /// alpha leaves terrain visible where no traded quote was delivered.
     pub(crate) fn apply_prices(&self, state: &crate::state::State, bytes: &mut [u8]) {
         let prices = self.snapshot().map(|s| &s.market_prices);
-        let range = prices.and_then(|p| Some(crate::administrative::MarketPriceRange {
-            lowest: *p.values().min()?, highest: *p.values().max()?, unit: String::new(),
-        }));
         for (i, row) in bytes[LEGACY_PALETTE_BYTES..].chunks_exact_mut(ADMIN_PALETTE_ROW_BYTES).enumerate() {
-            let price = range.as_ref().and_then(|range| {
+            let price = self.price_range.as_ref().and_then(|range| {
                 let id = AdminId::from_pixel(u16::try_from(i).ok()?)?;
                 let source = state.administration(id)?.market_id.as_deref()?;
                 Some(crate::state::quote_color(range,*prices?.get(source)?))
@@ -41,6 +40,7 @@ impl Logistics {
 
 #[derive(Clone, Copy)]
 pub enum Command {
+    Atlas(atlas::Choice),
     Select(ThematicLayer),
     Overview,
     Heat,
@@ -49,6 +49,7 @@ pub enum Command {
 
 pub struct State {
     pub cache: ThematicOverlayCache,
+    pub(crate) atlas: atlas::Atlas,
     political: bool,
     heat: bool,
     accents: bool,
@@ -60,6 +61,7 @@ impl Default for State {
     fn default() -> Self {
         Self {
             cache: ThematicOverlayCache::default(),
+            atlas: Default::default(),
             political: false,
             heat: true,
             accents: true,
@@ -81,9 +83,22 @@ impl State {
         self.layer(mode).filter(|_| self.accents)
     }
 
+    pub(crate) fn heat_layer(&self, mode: Mode) -> Option<ThematicLayer> {
+        self.layer(mode).filter(|_| self.heat)
+    }
+
     pub fn command(&mut self, mode: Mode, command: Command) {
         match command {
-            Command::Select(ThematicLayer::Unrest) if mode == Mode::Political => self.political = true,
+            Command::Atlas(choice) => {
+                if matches!(choice, atlas::Choice::Read(_) | atlas::Choice::Clear) { self.political = false; }
+                self.atlas.choose(choice);
+            }
+            Command::Select(ThematicLayer::Unrest) if mode == Mode::Political => {
+                self.atlas.select(None);
+                self.atlas.open = false;
+                self.political = true;
+                self.heat = true;
+            }
             Command::Overview => match mode {
                 Mode::Political => self.political = false,
                 _ => {}
@@ -96,24 +111,37 @@ impl State {
     }
 
     pub fn invalidate(&mut self) {
+        self.atlas.invalidate();
         self.cache.invalidate();
         self.projection = None;
     }
 
     #[cfg(windows)]
     pub fn publish(&mut self, world: &InitialWorld, prepared: ThematicOverlayCache) {
+        self.atlas.invalidate();
         self.cache.publish(world, prepared);
         self.projection = None;
     }
 
-    pub fn update(&mut self, world: &InitialWorld) -> bool {
-        let changed = self.cache.update(world);
+    pub(crate) fn needs_snapshot(&self, mode: Mode) -> bool {
+        self.layer(mode).is_some() || (mode == Mode::Political &&
+            self.atlas.selected.is_some_and(atlas::Topic::market_snapshot))
+    }
+
+    pub fn update(&mut self, world: &InitialWorld, map: &crate::world::World, english: bool) -> bool {
+        let changed = self.needs_snapshot(Mode::Political) && self.cache.update(world);
         if changed { self.projection = None; }
-        changed
+        self.atlas.update(map, world, self.cache.snapshot(), english) || changed
     }
 
     /// Called only when uploading a new palette, never from per-pixel or hover code.
     pub fn apply_palette(&self, mode: Mode, bytes: &mut [u8]) {
+        if mode == Mode::Political {
+            if let Some(sheet) = &self.atlas.sheet {
+                sheet.paint(bytes, self.atlas.isolate);
+                return;
+            }
+        }
         let Some(layer) = self.layer(mode) else { return; };
         let Some(snapshot) = self.cache.snapshot() else { return; };
         for district in &snapshot.districts {
@@ -188,11 +216,11 @@ fn paint_row(row: &mut [u8], color: [f32; 4], heat: bool, crisis: bool) {
     if heat { row[12..16].copy_from_slice(&rgba8(color)); }
 }
 
-fn rgba8(color: [f32; 4]) -> [u8; 4] {
+pub(crate) fn rgba8(color: [f32; 4]) -> [u8; 4] {
     color.map(|value| if value.is_finite() { (value.clamp(0., 1.) * 255.).round() as u8 } else { 0 })
 }
 
-fn warning(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32) {
+pub(crate) fn warning(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32) {
     mesh.shape(&[[x, y - radius], [x + radius, y], [x, y + radius], [x - radius, y]], [211, 73, 57, 240]);
     mesh.line([x, y - radius * 0.48], [x, y + radius * 0.12], 1.4, [255, 237, 192, 255]);
     mesh.rect(x - 0.8, y + radius * 0.35, 1.6, 1.6, [255, 237, 192, 255]);

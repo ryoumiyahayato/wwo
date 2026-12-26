@@ -195,11 +195,17 @@ impl Host {
     pub(super) fn refresh_population_debug(&mut self) {
         #[cfg(windows)]
         if let (Some(panel), Some(native)) = (&mut self.population_debug, &mut self.config.native) {
+            self.dirty |= panel.mark_settling(native.closing_market_day());
+            // The report arrives just before the worker restores the world.
+            // Wait for both, so a draw cannot replace a cached chart with an
+            // empty quote view or mask a worker failure as a disconnected read.
+            if native.settling_day() { return; }
             self.dirty |= panel.publish_read();
             let Some(world) = native.active_world() else { return };
             if let Some(read) = panel.prepare_read(world) {
                 if let Err(error) = native.read_panel(read) {
-                    self.feedback = error.to_string();
+                    if panel.page != pop_debug_ui::Page::Market { self.feedback = error.to_string(); }
+                    panel.read_failed(error.to_string());
                     self.dirty = true;
                 }
             }
@@ -209,16 +215,21 @@ impl Host {
     pub(super) fn population_page(&mut self, page: pop_debug_ui::Page) {
         let Some(panel) = self.population_debug.as_mut().filter(|panel| panel.page != page) else { return; };
         panel.switch_page(page);
-        if page == pop_debug_ui::Page::Market {
-            self.read_market_debug();
-            return;
+        self.dirty = true;
+    }
+
+    pub(super) fn remember_area(&self, object: Object) {
+        if self.state.session.is_some() && self.available(object) && !matches!(object,Object::Place(_)) {
+            self.dashboard_cache.remember(object, ui::object_name(&self.world,&self.skin,object));
         }
-        let query = panel.query.clone();
-        self.inspect_population(query);
     }
 
     pub(super) fn population_location(&mut self, object: Option<Object>) {
-        if self.population_debug.as_ref().is_some_and(|panel| panel.page == pop_debug_ui::Page::Market) { return; }
+        if let Some(object) = object { self.remember_area(object); }
+        self.initial_population_location(object);
+    }
+
+    pub(super) fn initial_population_location(&mut self, object: Option<Object>) {
         let (query, name) = object.map(|object| {
             let name = ui::object_name(&self.world, &self.skin, object);
             (self.id(object), Some(name.to_owned()))
@@ -229,23 +240,28 @@ impl Host {
                 .position(|country| self.world.admin[i].belongs_to(country)),
             Object::Place(i) => self.object_at(self.world.places[i].coordinates).0,
         });
+        let query = query.strip_prefix("state:").unwrap_or(&query);
         if let Some(panel) = &mut self.population_debug {
-            panel.observer_polity = polity;
-            panel.place_name = name;
-            panel.reset_location();
+            let country = polity.map(|i| self.world.polities[i].id.clone());
+            let district = object.and_then(|o| match o {
+                Object::Administration(i) => self.world.admin[i].admin_id,
+                _ => None,
+            });
+            panel.jump_to(query, name, polity, country, district);
+            self.dirty = true;
         }
-        self.inspect_population(query.strip_prefix("state:").unwrap_or(&query).to_owned());
     }
 
     pub(super) fn population_polity_at(&mut self, point: [f64; 2]) {
         let polity = self.camera.vector(point, self.size)
             .and_then(|v| self.object_at(camera::geographic(v)).0)
             .map(Object::Polity);
-        self.population_location(polity);
+        if polity.is_some() { self.population_location(polity); }
     }
 
     pub(super) fn scroll_population_debug(&mut self, point:[f64;2], steps:f64)->bool {
-        let Some(panel)=self.population_debug.as_mut().filter(|panel|panel.contains(self.size,point)) else{return false;};
+        let Some(panel) = &mut self.population_debug else { return false };
+        if !pop_debug_ui::placement(&self.hud, self.size).contains(point) { return false; }
         panel.scroll_by(-(steps.signum() as isize)*3);
         self.dirty=true;
         true

@@ -1,0 +1,187 @@
+//! Keys for the existing military and political overlays.
+use super::{floating::Kind, Action, Hit, Mesh, Mode, Ui, World};
+use crate::{thematic_map::{rgba8, warning}, transport_scene};
+
+enum Mark {
+    Tint([u8; 4]),
+    Line([u8; 4]),
+    Grid([u8; 4], bool),
+    National,
+    Hatched,
+    Crisis,
+    Note,
+}
+
+pub(super) struct Key {
+    pub(super) area: [f32; 4],
+    title: &'static str,
+    rows: Vec<(Mark, String)>,
+}
+
+impl Key {
+    pub(super) fn new(ui: &Ui<'_>, world: &World) -> Option<Self> {
+        use Mark::*;
+        let skin = ui.formal.skin;
+        let mut rows = Vec::new();
+        let title = match ui.mode {
+            Mode::Military if ui.formal.native_session => {
+                for (ink, zh, en) in [
+                    (transport_scene::SUPPLY_LAND, "陆路补给", "Land supply"),
+                    (transport_scene::SUPPLY_SEA, "水路补给", "Sea and river supply"),
+                    (transport_scene::RESTRICTED, "运力受限", "Reduced capacity"),
+                    (transport_scene::BLOCKED, "中断或无运力", "Closed or no capacity"),
+                ] {
+                    rows.push((Line(ink), skin.choose(zh, en).to_owned()));
+                }
+                if let Some(km) = ui.formal.military_grid_km {
+                    // globe.wgsl uses the same pigment for the grid and hover.
+                    rows.push((Grid(rgba8([0.72, 0.81, 0.63, 1.]), false),
+                        format!("{km} km · {}", skin.choose("格网及悬停", "Grid and hover"))));
+                    rows.push((Grid(rgba8([0.93, 0.85, 1., 1.]), true),
+                        skin.choose("选中格", "Selected cell").to_owned()));
+                }
+                skin.choose("图例 · 军事", "Key · Military")
+            }
+            Mode::Political => {
+                let fixed = world.fixed_admin_slots() > 0;
+                let visible = World::active_politics(ui.date) && ui.camera.mpp >= crate::flag_territory::FLAG_START_MPP;
+                let snapshot = ui.thematic.cache.snapshot();
+                let heat = ui.thematic.heat_layer(ui.mode).zip(snapshot).filter(|_| fixed && visible);
+                if let Some((layer, data)) = heat {
+                    let labels = ["Stable", "Watch", "Tense", "High risk", "Severe"];
+                    for (entry, label) in data.legend(layer).iter().zip(labels) {
+                        let label = skin.choose(entry.label_zh, label);
+                        let lo = f32::from(entry.min_bps) / 100.;
+                        let hi = f32::from(entry.max_bps) / 100.;
+                        rows.push((Tint(rgba8(entry.rgba)), format!("{lo:.2}% – {hi:.2}%  ·  {label}")));
+                    }
+                    let no_data = data.no_data_legend();
+                    rows.push((Tint(rgba8(no_data.rgba)), skin.choose(no_data.label_zh, "No coverage").to_owned()));
+                    rows.push((Note, skin.choose("热力底色叠加在旗色与地形上", "Heat overlays flags and terrain").to_owned()));
+                } else if visible {
+                    rows.push((Note, skin.choose("旗帜及底色区分政体", "Flags and tints identify polities").to_owned()));
+                    if fixed {
+                        rows.push((Hatched, skin.choose("占领区斜纹", "Occupied territory").to_owned()));
+                        // Both the vector stroke and the raster outline can be
+                        // visible during their transition between 650 and 800 m/px.
+                        if ui.camera.mpp > crate::flag_territory::FLAG_START_MPP && ui.camera.mpp < 800. {
+                            rows.push((National, skin.choose("近景国界 · 金色点划线", "Local border · gold dash-dot").to_owned()));
+                        }
+                        if ui.camera.mpp > 650. && ui.thematic.layer(ui.mode).is_none() {
+                            rows.push((Line(rgba8([0.16, 0.145, 0.13, 1.])),
+                                skin.choose("国界或控制权边界", "National or control boundary").to_owned()));
+                            rows.push((Line(rgba8([0.30, 0.27, 0.21, 1.])),
+                                skin.choose("内部政区界线", "Internal district boundary").to_owned()));
+                        }
+                    }
+                }
+                if snapshot.is_some() && ui.thematic.markers(ui.mode).is_some() {
+                    let label = if fixed && visible {
+                        skin.choose("红色斜纹及菱形 · 危机进行中", "Red hatching and diamond · Active crisis")
+                    } else { skin.choose("危机进行中", "Active crisis") };
+                    rows.push((Crisis, label.to_owned()));
+                }
+                if rows.is_empty() { return None; }
+                if heat.is_some() { skin.choose("图例 · 综合动荡度", "Key · Unrest") }
+                else { skin.choose("图例 · 政治", "Key · Political") }
+            }
+            _ => return None,
+        };
+        let width = rows.iter().fold(skin.width(title, 0) + 24., |w, (_, value)| {
+            w.max(skin.width(value, 0) + 48.)
+        }).clamp(212., 340.);
+        let height = 45. + 21. * rows.len() as f32;
+        let area = ui.formal.hud.floating.bounds(Kind::Legend(ui.mode), ui.size,
+            [ui.size[0] as f32 - width - 45., 121., width, height]);
+        Some(Self { area, title, rows })
+    }
+
+    pub(super) fn draw(self, ui: &Ui<'_>, panels: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
+        let skin = ui.formal.skin;
+        let theme = crate::skin1900::palette();
+        let [x, y, width, _] = self.area;
+        hits.push(Hit { area: self.area, action: Action::Floating(Kind::Legend(ui.mode)) });
+        crate::skin1900::panel(panels, self.area);
+        skin.text(text, self.title, 0, [x + 12., y + 8.], width - 24., theme.gold);
+        crate::skin1900::rule(panels, x + 11., y + 31., width - 22.);
+        // Pair route and terminal keys inside the existing draggable bounds.
+        let military = ui.mode == Mode::Military;
+        let split = width * 0.565;
+        if military {
+            use crate::map_markers::{diamond, GOLD};
+            panels.rect(x + split, y + 38., 1., 80., theme.line);
+            for (i, (zh, en)) in [
+                ("补给港", "Port"),
+                ("实体线路", "Direct"),
+                ("仅接驳", "Feeder only"),
+                ("示意线", "Schematic"),
+            ].into_iter().enumerate() {
+                let cy = y + 45. + 21. * i as f32;
+                let cx = x + split + 14.;
+                match i {
+                    0 => {
+                        diamond(panels, [cx, cy], 7., transport_scene::SUPPLY_SEA, true);
+                        diamond(panels, [cx, cy], 2.6, [255; 4], true);
+                    }
+                    1 | 2 => diamond(panels, [cx, cy], 5.8, GOLD, i == 1),
+                    _ => for dx in [-8., 2.] {
+                        panels.rect(cx + dx, cy - 1., 6., 2., theme.ivory);
+                    },
+                }
+                let label = skin.choose(zh, en);
+                let span = width - split - 34.;
+                let scale = (span / (skin.width(label, 0) + 1.)).min(1.);
+                skin.text_scaled(text, label, 0, [cx + 11., cy - 9. * scale, span],
+                    theme.ivory, scale, false);
+            }
+        }
+        for (i, (mark, label)) in self.rows.into_iter().enumerate() {
+            let top = y + 36. + i as f32 * 21.;
+            let note = matches!(mark, Mark::Note);
+            match mark {
+                Mark::Tint(mut ink) => {
+                    // thematic_admin_color multiplies the packed overlay alpha
+                    // by .86 before compositing on the flag and relief.
+                    ink[3] = (f32::from(ink[3]) * 0.86).round() as u8;
+                    panels.rect(x + 12., top + 4., 16., 11., ink);
+                }
+                Mark::National => {
+                    // Use the border strip UVs from flag_territory::borders.
+                    // hud.wgsl supplies the same dash-dot pattern and gold rim.
+                    panels.image([x + 9., top + 7., 22., 4.], [0., -10., 22., -6.], [107, 40, 42, 255]);
+                }
+                Mark::Hatched => {
+                    panels.rect(x+10.,top+3.,21.,13.,theme.raised);
+                    for i in 0..3 {
+                        let dx=x+10.+i as f32*6.;
+                        panels.line([dx,top+15.],[dx+8.,top+4.],1.7,theme.gold);
+                    }
+                }
+                Mark::Grid(ink, selected) => {
+                    let (cx, cy) = (x + 20., top + 9.);
+                    panels.rect(cx - 8., cy - 7., 16., 14., ink);
+                    let border = if selected { 2. } else { 1. };
+                    panels.rect(cx - 8. + border, cy - 7. + border,
+                        16. - 2. * border, 14. - 2. * border,
+                        if selected { rgba8([0.25, 0.18, 0.56, 1.]) } else { theme.shade });
+                    if !selected {
+                        panels.rect(cx - 0.5, cy - 7., 1., 14., ink);
+                        panels.rect(cx - 8., cy - 0.5, 16., 1., ink);
+                    }
+                }
+                Mark::Line(ink) => {
+                    let dark=u16::from(ink[0])+u16::from(ink[1])+u16::from(ink[2])<300;
+                    panels.rect(x+10.,top+6.,21.,6.,if dark {theme.muted} else {theme.shade});
+                    panels.rect(x+10.,top+7.5,21.,3.,ink);
+                }
+                Mark::Crisis => warning(panels, [x + 20., top + 9.], 7.),
+                Mark::Note => {}
+            }
+            let inset = if note { 12. } else { 36. };
+            let span = if military && i < 4 { split - inset - 4. } else { width - inset - 12. };
+            let scale = (span / (skin.width(&label, 0) + 1.)).min(1.);
+            skin.text_scaled(text, &label, 0, [x + inset, top + 8. * (1. - scale), span],
+                if note { theme.muted } else { theme.ivory }, scale, false);
+        }
+    }
+}

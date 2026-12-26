@@ -33,7 +33,7 @@ pub struct DistrictPopulationReadout {
     pub dominant_faith: Option<String>,
 }
 
-fn culture_catalog() -> Option<&'static crate::culture_v2::catalog::Catalog> {
+pub(super) fn culture_catalog() -> Option<&'static crate::culture_v2::catalog::Catalog> {
     static CATALOG: std::sync::OnceLock<Option<crate::culture_v2::catalog::Catalog>> = std::sync::OnceLock::new();
     CATALOG.get_or_init(|| crate::culture_v2::catalog::Catalog::opening_1900().ok()).as_ref()
 }

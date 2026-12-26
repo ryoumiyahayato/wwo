@@ -47,47 +47,73 @@ pub struct Palette {
     pub ivory: Color,
     pub muted: Color,
     pub line: Color,
+    pub success: Color,
+    pub warning: Color,
+    pub danger: Color,
+    pub paper: Color,
+    pub ink: Color,
+    pub faint_ink: Color,
 }
+pub fn alpha([r, g, b, _]: Color, a: u8) -> Color { [r, g, b, a] }
+
 pub fn palette() -> Palette {
     colors(current())
 }
-fn colors(style: Style) -> Palette {
+pub fn colors(style: Style) -> Palette {
     match style {
         Style::Staff => Palette {
             style,
-            face: [32, 33, 34, 255],
-            shade: [19, 20, 21, 255],
-            raised: [55, 56, 56, 255],
-            accent: [99, 77, 46, 255],
-            gold: [234, 205, 147, 255],
-            edge: [164, 139, 94, 255],
-            ivory: [247, 238, 214, 255],
-            muted: [203, 192, 169, 255],
-            line: [103, 91, 71, 255],
+            face: [22, 45, 43, 255],
+            shade: [9, 24, 25, 255],
+            raised: [46, 75, 69, 255],
+            accent: [44, 106, 87, 255],
+            gold: [240, 212, 149, 255],
+            edge: [180, 156, 104, 255],
+            ivory: [246, 244, 221, 255],
+            muted: [183, 205, 192, 255],
+            line: [85, 113, 102, 255],
+            success: [159, 223, 172, 255],
+            warning: [253, 202, 126, 255],
+            danger: [255, 150, 131, 255],
+            paper: [226, 242, 229, 242],
+            ink: [14, 43, 39, 255],
+            faint_ink: [49, 74, 65, 255],
         },
         Style::Walnut => Palette {
             style,
-            face: [61, 27, 16, 255],
-            shade: [36, 13, 8, 255],
-            raised: [100, 48, 24, 255],
-            accent: [139, 42, 27, 255],
-            gold: [255, 211, 127, 255],
-            edge: [190, 123, 56, 255],
-            ivory: [255, 235, 201, 255],
-            muted: [222, 183, 143, 255],
-            line: [128, 73, 37, 255],
+            face: [64, 31, 26, 255],
+            shade: [32, 13, 14, 255],
+            raised: [107, 57, 39, 255],
+            accent: [154, 41, 41, 255],
+            gold: [255, 207, 128, 255],
+            edge: [203, 139, 79, 255],
+            ivory: [255, 239, 213, 255],
+            muted: [224, 186, 157, 255],
+            line: [132, 78, 53, 255],
+            success: [199, 223, 151, 255],
+            warning: [255, 195, 108, 255],
+            danger: [255, 153, 139, 255],
+            paper: [255, 235, 212, 244],
+            ink: [63, 22, 15, 255],
+            faint_ink: [101, 55, 37, 255],
         },
         Style::Enamel => Palette {
             style,
-            face: [8, 19, 74, 255],
-            shade: [4, 9, 46, 255],
-            raised: [28, 54, 105, 255],
-            accent: [38, 100, 169, 255],
-            gold: [249, 213, 135, 255],
-            edge: [192, 150, 78, 255],
-            ivory: [252, 243, 221, 255],
-            muted: [189, 205, 228, 255],
-            line: [103, 110, 131, 255],
+            face: [14, 34, 81, 255],
+            shade: [5, 14, 46, 255],
+            raised: [41, 69, 126, 255],
+            accent: [26, 97, 166, 255],
+            gold: [255, 221, 151, 255],
+            edge: [189, 156, 94, 255],
+            ivory: [237, 247, 255, 255],
+            muted: [182, 206, 239, 255],
+            line: [94, 130, 181, 255],
+            success: [144, 226, 202, 255],
+            warning: [255, 214, 128, 255],
+            danger: [255, 155, 157, 255],
+            paper: [223, 239, 255, 245],
+            ink: [19, 32, 74, 255],
+            faint_ink: [54, 66, 105, 255],
         },
     }
 }
@@ -136,13 +162,11 @@ pub fn emblem(m: &mut Mesh, style: Style, cx: f32, bottom: f32, width: f32, reve
         [x+0.5, y+0.5, x+w-0.5, y+0.5+(h-1.)*reveal],
     );
 }
+pub fn loading_train(m: &mut Mesh, area: Rect) {
+    art(m, area, [896.5, 0.5, 1023.5, 127.5]);
+}
 pub fn cover(m: &mut Mesh, area: Rect) {
-    let x = match current() {
-        Style::Staff => 0.,
-        Style::Walnut => 304.,
-        Style::Enamel => return enamel_frame(m, area, palette()),
-    };
-    art(m, area, [x + 0.5, 0.5, x + 303.5, 455.5]);
+    panel(m, area);
 }
 // C · 皇家珐琅. Keep the gilt rails and corner leaves at instrument scale.
 fn enamel_frame(m: &mut Mesh, area @ [x, y, w, h]: Rect, p: Palette) {
@@ -152,6 +176,7 @@ fn enamel_frame(m: &mut Mesh, area @ [x, y, w, h]: Rect, p: Palette) {
     bevel(m, inset(1.5), 0., p.raised, p.shade);
     bevel(m, inset(5. * unit), 12. * unit, p.edge, p.gold);
     bevel(m, inset(5. * unit + 1.), 11.5 * unit, p.face, p.shade);
+    surface(m, inset(6. * unit + 1.), 10. * unit, p.style, p.raised, p.shade);
     for (cx, sx) in [(x, unit), (x + w, -unit)] {
         for (cy, sy) in [(y, unit), (y + h, -unit)] {
             let pt = |u: f32, v: f32| [cx + u * sx, cy + v * sy];
@@ -193,6 +218,35 @@ pub fn panel(m: &mut Mesh, area @ [x, y, w, h]: Rect) {
             );
         }
     }
+    // Keep the hardware from the original sheet. The inlay follows the actual
+    // panel bounds, including the tall home rail and wide, short report strips.
+    let d = inset.min(8.);
+    let opacity = if p.style == Style::Staff { 221 } else { 156 };
+    surface(m, [x+d,y+d,w-2.*d,h-2.*d], 0., p.style,
+        alpha(p.face,opacity), alpha(p.shade,opacity));
+    for (left, dir) in [(x+d,1.),(x+w-d,-1.)] {
+        for (top, dy) in [(y+d,1.),(y+h-d,-1.)] {
+            let pt = |u: f32, v: f32| [left+u*dir,top+v*dy];
+            if p.style == Style::Staff {
+                m.line(pt(0.,0.),pt(14.,0.),1.,p.edge);
+                m.line(pt(0.,0.),pt(0.,10.),1.,p.edge);
+            } else {
+                m.line(pt(0.,6.),pt(6.,0.),1.,p.gold);
+                m.shape(&[pt(0.,2.),pt(2.,0.),pt(0.,-2.),pt(-2.,0.)],p.edge);
+            }
+        }
+    }
+}
+
+// Only the face of a panel or control gets these UV bands. Keep map geometry,
+// portraits, flags and the sheet itself on their original sampling paths.
+fn surface(m: &mut Mesh, area @ [x,y,w,h]: Rect, cut: f32, style: Style, top: Color, bottom: Color) {
+    let base = match style { Style::Staff => 6., Style::Walnut => 8., Style::Enamel => 10. };
+    let start = m.vertices.len();
+    bevel(m, area, cut, top, bottom);
+    for v in &mut m.vertices[start..] {
+        v.uv = [base + (v.position[0]-x)/w, 6. + (v.position[1]-y)/h];
+    }
 }
 
 fn bevel(m: &mut Mesh, [x, y, w, h]: Rect, cut: f32, top: Color, bottom: Color) {
@@ -215,8 +269,9 @@ fn bevel(m: &mut Mesh, [x, y, w, h]: Rect, cut: f32, top: Color, bottom: Color) 
             ],
             top,
         );
-        for v in &mut m.vertices[n + 3..n + 7] {
-            v.color = bottom;
+        for v in &mut m.vertices[n..] {
+            let t = ((v.position[1] - y) / h).clamp(0., 1.);
+            v.color = std::array::from_fn(|i| (top[i] as f32 * (1.-t) + bottom[i] as f32 * t).round() as u8);
         }
     } else {
         m.rect(x, y, w, h, top);
@@ -248,12 +303,10 @@ pub fn themed_button(
     };
     let (rim, light, dark) = if !enabled {
         (p.line, p.face, p.shade)
-    } else if active || (hover && style == Style::Enamel) {
-        match style {
-            Style::Staff => (p.gold, p.accent, [56, 43, 29, 255]),
-            Style::Walnut => (p.gold, [166, 59, 36, 255], [83, 18, 11, 255]),
-            Style::Enamel => (p.gold, p.accent, p.raised),
-        }
+    } else if active {
+        (p.gold, p.accent, p.face)
+    } else if hover {
+        (p.ivory, p.raised, p.face)
     } else {
         (p.edge, p.raised, p.shade)
     };
@@ -266,13 +319,24 @@ pub fn themed_button(
         if active || hover { p.edge } else { p.line },
     );
     let d = if active || hover { 2. } else { 1. };
-    bevel(
+    surface(
         m,
         [x + d, y + d, w - d * 2., h - d * 2.],
         (cut - 0.5 * d).max(0.),
+        style,
         light,
         dark,
     );
+    if enabled && active && w >= 42. && h >= 16. {
+        match style {
+            Style::Staff => m.rect(x+3.,y+3.,2.5,h-6.,p.gold),
+            Style::Walnut => {
+                let mid = y+h*0.5;
+                m.shape(&[[x+5.,mid-4.],[x+7.5,mid],[x+5.,mid+4.],[x+2.5,mid]],p.gold);
+            }
+            Style::Enamel => m.rect(x+w*0.28,y+h-4.,w*0.44,1.5,p.ivory),
+        }
+    }
 }
 fn icon(m: &mut Mesh, [x, y, w, h]: Rect, enabled: bool, back: bool) {
     let p = palette();
@@ -318,10 +382,25 @@ pub fn rule(m: &mut Mesh, x: f32, y: f32, w: f32) {
     for a in [x, mid + 8.] {
         m.rect(a, y, w * 0.5 - 8., 1., p.edge);
     }
-    m.shape(
-        &[[mid, y - 3.], [mid + 3.5, y], [mid, y + 3.], [mid - 3.5, y]],
-        p.gold,
-    );
+    match p.style {
+        Style::Staff => {
+            for i in [-1.,0.,1.] {
+                let r=if i==0. { 3. } else { 1.5 };
+                m.rect(mid+4.*i-0.75,y-r,1.5,r*2.,p.gold);
+            }
+        }
+        Style::Walnut => {
+            m.shape(&[[mid,y-4.],[mid+5.,y],[mid,y+4.],[mid-5.,y]],p.edge);
+            m.shape(&[[mid,y-2.],[mid+2.,y],[mid,y+2.],[mid-2.,y]],p.gold);
+        }
+        Style::Enamel => {
+            for i in [-1.,0.,1.] {
+                let c=mid+5.*i;
+                let r=if i==0. { 3. } else { 1.5 };
+                m.shape(&[[c,y-r],[c+r,y],[c,y+r],[c-r,y]],if i==0. {p.ivory} else {p.gold});
+            }
+        }
+    }
 }
 
 #[cfg(test)]

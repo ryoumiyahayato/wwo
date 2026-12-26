@@ -62,6 +62,7 @@ struct HudCanvas<'a> {
     text: &'a mut Mesh,
     skin: &'a Skin,
     meeting: &'a Meeting,
+    diplomatic: bool,
     layout: MeetingLayout,
     portrait_start: usize,
     portraits: usize,
@@ -282,6 +283,12 @@ impl HudCanvas<'_> {
 
         let person = &self.meeting.people[side.index()];
         let mut y = portrait_top + (bottom - top) * magnification + 8. * scale;
+        if self.diplomatic && (!person.name.is_empty() || !person.office.is_empty()) {
+            let mut shade = crate::skin1900::palette().shade;
+            shade[3] = 223;
+            self.solid.rect(center - caption * 0.5 - 3. * scale, y - 2. * scale,
+                caption + 6. * scale, 47. * scale, shade);
+        }
         for value in [person.name.trim(), person.office.trim()] {
             if value.is_empty() { continue; }
             let font = 1;
@@ -343,6 +350,49 @@ impl Canvas for HudCanvas<'_> {
 
     fn meeting_button(&mut self, bounds: [f32; 4], highlighted: bool) -> bool {
         crate::skin1900::button(self.solid, bounds, highlighted, true);
+        true
+    }
+
+    fn meeting_score(&mut self, bounds: [f32; 4], totals: [f64; 2], accepted: bool, message: &str) -> bool {
+        if !self.diplomatic { return false; }
+        self.instrument = InstrumentPass::Done;
+        let [x, y, w, h] = bounds;
+        let skin = self.skin;
+        let p = crate::skin1900::palette();
+        crate::skin1900::panel(self.solid, bounds);
+        let row = h / 4.4;
+        let top = y + row * 0.2;
+        let center = x + w * 0.5;
+        self.solid.line([center, top + 3.], [center, top + row - 2.], 1., p.edge);
+        for (side, label) in [(Pan::Left, skin.choose("左盘给出", "Left offer")),
+                              (Pan::Right, skin.choose("右盘索取", "Right request"))] {
+            let i = side.index();
+            let sign = if side == Pan::Left { "+" } else { "-" };
+            let ink = if self.meeting.click_pan == side { p.gold } else { p.ivory };
+            skin.tab_label(self.text, &format!("{label} {sign}{:.1}", totals[i]),
+                [x + w * 0.5 * i as f32 + 5., top, w * 0.5 - 10., row], ink);
+        }
+        let net = totals[0] - totals[1];
+        let threshold = self.meeting.threshold;
+        let scores = format!("{} {net:+.1}   ·   {} {threshold:.1}",
+            skin.choose("净分", "Net"), skin.choose("门槛", "Threshold"));
+        let status = if accepted {
+            skin.choose("达到条件", "Conditions met").to_owned()
+        } else if net < threshold {
+            let gap = threshold - net;
+            let amount = if gap < 0.05 { "<0.05".to_owned() } else { format!("{gap:.1}") };
+            format!("{} {amount}", skin.choose("未达到条件 · 仍差", "Conditions unmet · short by"))
+        } else {
+            skin.choose("分值达标 · 条件未满足", "Score sufficient · conditions unmet").to_owned()
+        };
+        let note = if message.is_empty() {
+            skin.choose("只有上盘的条款计入净分", "Only placed terms count toward the score")
+        } else { message };
+        for (line, label, ink) in [(1., scores.as_str(), p.ivory),
+                (2., status.as_str(), if accepted { p.gold } else { p.ivory }),
+                (3., note, if message.is_empty() { p.muted } else { p.gold })] {
+            skin.tab_label(self.text, label, [x + 8., top + line * row, w - 16., row], ink);
+        }
         true
     }
 
@@ -421,7 +471,13 @@ impl Canvas for HudCanvas<'_> {
     }
     fn text(&mut self, value: &str, [x, y]: [f32; 2], size: f32, width: f32, color: Color) {
         let (font, em) = font_size(size);
-        self.skin.text_scaled(self.text, value, font, [x, y, width], color, size / em, false);
+        if self.diplomatic {
+            let scale = (size / em).min(((width - 1.) / self.skin.width(value, font).max(1.)).max(0.));
+            self.skin.text_scaled(self.text, value, font,
+                [x, y + (size - em * scale) * 0.5, width], color, scale, false);
+        } else {
+            self.skin.text_scaled(self.text, value, font, [x, y, width], color, size / em, false);
+        }
     }
 }
 
@@ -432,6 +488,7 @@ pub fn meeting_layers(
     accepted: bool,
     message: &str,
     english: bool,
+    diplomatic: bool,
 ) -> crate::ui::Layers {
     use crate::ui::Ink;
     let mut layers = std::array::from_fn(|_| (Mesh::default(), Ink::Solid));
@@ -446,6 +503,7 @@ pub fn meeting_layers(
         text: &mut text[0].0,
         skin,
         meeting,
+        diplomatic,
         layout: MeetingLayout::new(size, meeting.frame().angle),
         portrait_start: 0,
         portraits: 0,

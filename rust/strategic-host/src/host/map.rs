@@ -44,6 +44,7 @@ impl Host {
         self.select_transport(None);
         self.country=None;
         self.details=false;
+        self.hud.floating.restore(ui::floating::Kind::Selection);
         self.selected=object.filter(|o|self.available(*o));
         if self.gameplay_visible() && !self.gameplay_modal() {
             use formal_ui::gameplay::Drawer;
@@ -74,6 +75,7 @@ impl Host {
         self.country=Some(CountryPanel{polity,view});
     }
     fn click_country(&mut self,polity:usize,point:[f64;2]) {
+        self.remember_area(Object::Polity(polity));
         let now=Instant::now();
         if self.country_click.take().is_some_and(|first|first.polity==polity && now<=first.deadline &&
             (point[0]-first.point[0]).hypot(point[1]-first.point[1])<=8.) {
@@ -97,6 +99,9 @@ impl Host {
                 return;
             }
             (Go::Back,CountryView::Directory(_))=>CountryView::Record,
+            (Go::Back,CountryView::Affairs{summary,..})=>if summary {CountryView::Summary}else{CountryView::Record},
+            (Go::Affairs(page),view @ (CountryView::Summary|CountryView::Record|CountryView::Affairs{..}))=>
+                CountryView::Affairs{page,summary:matches!(view,CountryView::Summary|CountryView::Affairs{summary:true,..})},
             (Go::Back,CountryView::Region{page,..})=>CountryView::Directory(page),
             (Go::Back,CountryView::Record) if self.player_polity()!=Some(panel.polity)=>CountryView::Summary,
             (Go::Record,CountryView::Summary)=>CountryView::Record,
@@ -105,7 +110,13 @@ impl Host {
                 let last=count.saturating_sub(1)/panel.rows(self.size);
                 CountryView::Directory(page.saturating_add_signed(step as isize).min(last))
             }
-            (Go::Region(index),CountryView::Directory(_)) if index<count=>CountryView::Region{page:index/panel.rows(self.size),index},
+            (Go::Region(index),CountryView::Directory(_)) if index<count=>{
+                if let Some(i) = self.skin.admin_record(&self.world, &self.world.polities[panel.polity], index)
+                    .and_then(|row| row.boundary) {
+                    self.remember_area(Object::Administration(i));
+                }
+                CountryView::Region{page:index/panel.rows(self.size),index}
+            }
             (Go::Boundary(index),view @ CountryView::Region{..})=>{
                 let target = self.world.admin.get(index)
                     .filter(|admin| admin.belongs_to(&self.world.polities[panel.polity]))
@@ -139,6 +150,7 @@ impl Host {
         self.dirty=true;
     }
     fn locate_object(&mut self,object:Object) {
+        self.remember_area(object);
         let landmark=match object {
             Object::Place(index)=>self.landmarks.as_ref().and_then(|models|models.focus(index)),
             _=>None,
@@ -175,6 +187,16 @@ impl Host {
         self.feedback.clear();
         match action {
             Action::Mode(mode)=>{
+                use ui::floating::Kind;
+                if self.thematic.atlas.selected.is_some() || self.thematic.atlas.open {
+                    self.thematic.command(self.mode,crate::thematic_map::Command::Atlas(crate::thematic_map::atlas::Choice::Clear));
+                }
+                self.hud.floating.restore(Kind::Legend(mode));
+                if mode == Mode::Economic {
+                    self.logistics.set_lens(Default::default());
+                    self.hud.floating.restore(Kind::Logistics);
+                    self.hud.floating.restore(Kind::LogisticsLegend);
+                }
                 if self.hud.page==HudPage::Market{self.market_command("close",0);}
                 self.hud.military_grid = mode == Mode::Military;
                 if self.mode!=mode {
@@ -214,11 +236,18 @@ impl Host {
                 if self.search.is_some() { self.population_debug=None; }
             }
             Action::Close=>self.select(None),
-            Action::Details=>self.details=!self.details,
+            Action::Details=>{
+                self.details=!self.details;
+                if !self.details && self.hud.floating.hidden(ui::floating::Kind::Selection) {
+                    self.selected=None;
+                    self.hud.floating.restore(ui::floating::Kind::Selection);
+                }
+            }
             Action::Country(go)=>self.country_action(go),
-            Action::DeskSurface=>{},
+            Action::DeskSurface | Action::Floating(_)=>{},
             Action::Locate=>if let Some(o)=self.selected{self.locate_object(o);},
             Action::Select(o)=>if self.search.is_some(){self.locate_object(o);}else{
+                self.remember_area(o);
                 self.select(Some(o));
                 if let Object::Place(i)=o {
                     if self.hud.page==HudPage::Market {
@@ -276,8 +305,33 @@ impl Host {
                 let _=cmd;
             }
             Action::Thematic(command)=>{
-                if self.thematic_available() {
+                use crate::thematic_map::{Command, atlas::Choice};
+                use ui::floating::Kind;
+                if let Command::Atlas(Choice::Network(lens))=command {
+                    if self.mode!=Mode::Economic || self.thematic.atlas.open {
+                        self.action(Action::Mode(Mode::Economic));
+                    }
+                    self.resources.open=false;
+                    self.logistics.set_lens(lens);
+                    self.hud.floating.restore(Kind::LogisticsLegend);
+                    self.hud.floating.raise(Kind::LogisticsLegend);
+                } else if matches!(command,Command::Atlas(Choice::Resources)) {
+                    self.action(Action::Mode(Mode::Geographic));
+                    if !self.resources.open {
+                        self.action(Action::Resources(crate::resource_map::Command::Toggle));
+                    }
+                } else if self.thematic_available() || matches!(command,Command::Atlas(_) | Command::Select(_)) {
+                    if matches!(command,Command::Atlas(Choice::Clear)) {
+                        self.logistics.set_lens(Default::default());
+                        self.resources.open=false;
+                    }
+                    if matches!(command,Command::Atlas(Choice::Read(_)) | Command::Select(_)) {
+                        if self.mode!=Mode::Political {self.action(Action::Mode(Mode::Political));}
+                        self.hud.floating.restore(Kind::Legend(self.mode));
+                        self.hud.floating.raise(Kind::Legend(self.mode));
+                    }
                     self.thematic.command(self.mode,command);
+                    if self.thematic.atlas.open {self.hud.floating.raise(Kind::Atlas);}
                     self.last_palette=None;
                 }
             }
@@ -436,12 +490,6 @@ impl Host {
         self.mode==Mode::Economic && self.resources_available() && self.native_session_active()
     }
 
-    fn logistics_legend_at(&self,p:[f64;2])->bool {
-        !self.resources.open && self.logistics.snapshot().is_some()
-            && crate::transport_ribbons::logistics_opacity(self.camera.mpp)>0.01
-            && lobby::contains([15.,116.,240.,96.],p)
-    }
-
     #[cfg(windows)]
     pub(super) fn start_logistics_reroute(&mut self,id:u64) {
         if self.observing(){return;}
@@ -471,79 +519,80 @@ impl Host {
         if self.loading(){return;}
         let seal = self.hits.iter().rev().any(|hit| matches!(hit.action,Action::Hud(HudCommand::MapSeal(_)))
             && formal_ui::compass::contains(hit,p));
-        if let Some(panel)=self.population_debug.as_mut().filter(|_|!seal && p[1]<f64::from(self.size[1].saturating_sub(92))) {
-            if panel.contains(self.size,p) {
+        let floating=self.floating_at(p);
+        if let Some(panel)=self.population_debug.as_mut().filter(|_|matches!(floating,Some((ui::floating::Kind::Dashboard,_,_)))) {
+            let frame = crate::pop_debug_ui::placement(&self.hud, self.size);
+            if frame.contains(p) {
+                let p = frame.local(p);
+                match panel.quick_hit(self.size,p) {
+                    crate::pop_debug_ui::QuickHit::Select(object) => {
+                        self.dirty = true;
+                        if self.available(object) { self.population_location(Some(object)); }
+                        return;
+                    }
+                    crate::pop_debug_ui::QuickHit::Handled => { self.dirty = true; return; }
+                    crate::pop_debug_ui::QuickHit::Pass => {}
+                }
                 if panel.close_at(self.size, p) { self.population_debug = None; self.dirty = true; }
                 else if let Some(page) = panel.page_at(self.size, p) { self.population_page(page); }
                 else { panel.click_control(self.size, p); self.dirty=true; }
                 return;
             }
+        }
+        if self.population_debug.is_some() && !seal && !self.is_panel(p) {
+            if !(0. .. f64::from(self.size[0])).contains(&p[0])
+                || !(0. .. f64::from(self.size[1])).contains(&p[1]) { return; }
             let [x,y]=p.map(|v|v as f32);
-            let object=self.hits.iter().rev().find_map(|hit| {
+            let place=self.hits.iter().rev().find_map(|hit| {
                 let [left,top,width,height]=hit.area;
                 match hit.action {
                     Action::Select(object @ Object::Place(_)) if x>=left&&x<=left+width&&y>=top&&y<=top+height => Some(object),
                     _ => None,
                 }
-            }).or_else(|| {
-                let q=camera::geographic(self.camera.vector(p,self.size)?);
+            });
+            if place.is_some() {
+                self.population_location(place);
+                return;
+            }
+            let Some(vector) = self.camera.vector(p,self.size) else { return };
+            let q = camera::geographic(vector);
+            let water = self.renderer.as_ref().is_some_and(|renderer| renderer.political_water_at(q) == Some(true));
+            let object = if water { None } else {
                 let (polity,admin)=self.object_at(q);
                 admin.map(Object::Administration)
                     .filter(|&object|self.available(object))
                     .or_else(||polity.map(Object::Polity))
-            });
-            self.population_location(object);
+            };
+            if object.is_some() {
+                self.population_location(object);
+            } else if let Some(panel) = &mut self.population_debug {
+                panel.show_world();
+                self.dirty = true;
+            }
             return;
         }
         let [x,y]=p.map(|v|v as f32);
         let contains=|[a,b,w,h]:[f32;4]| x>=a&&x<=a+w&&y>=b&&y<=b+h;
-        if self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != formal_ui::gameplay::Drawer::Closed && contains(self.hud.drawer_bounds(self.size))) {
-            // Drawer/modal hits are appended after the background and its marker/menu controls.
-            // Stop at the panel's sentinel, including when a moved drawer covers another HUD control.
-            let hits=self.hits.iter().rev().take_while(|hit| !matches!(hit.action,Action::DeskSurface));
-            if let Some(hit)=hits.filter(|hit| contains(hit.area)).find(|hit|
-                matches!(hit.action, Action::Hud(HudCommand::Gameplay(_)|HudCommand::Page(_)|HudCommand::Market(_, _)|HudCommand::MilitaryGrid))
-                    || !self.gameplay_modal() && matches!(hit.action, Action::Thematic(_))) {
-                self.action(hit.action);
+        if let Some((kind,_,action))=floating {
+            if kind==ui::floating::Kind::Staff {
+                self.staff_map.click(p);
+                self.dirty=true;
+            } else if !matches!(action,Action::Floating(_)) {
+                self.action(action);
             }
             return;
         }
-        // Non-modal HUD overlays are painted after country and thematic panels.
-        // Stop at the panel surface, including blank margins and disabled rows.
-        if !self.in_lobby() && !self.hud.menu.modal() {
-            let [w,h]=self.size.map(|v|v as f32);
-            let over_menu=self.hud.menu!=HudMenu::None && contains(formal_ui::menu_rect(&self.hud,self.size));
-            let over_messages=self.hud.messages && contains(formal_ui::message_rect([w,h],((h+16.)*0.5).max(190.)));
-            if over_menu || over_messages {
-                if let Some(hit)=self.hits.iter().rev().take_while(|hit|!matches!(hit.action,Action::DeskSurface))
-                    .find(|hit|contains(hit.area)) {self.action(hit.action);}
-                return;
-            }
-            if let Some(hit)=self.hits.iter().rev().find(|hit|contains(hit.area)
-                && matches!(hit.action,Action::Hud(HudCommand::Messages))) {
-                self.action(hit.action);
-                return;
-            }
-        }
+        if self.hud.menu.modal() || self.gameplay_visible() && self.gameplay_modal() {return;}
         let resource_map=self.resources_available()&&self.resources.open;
         let in_menu=self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size));
         let in_clock=!self.hud.mechanical.hidden&&formal_ui::clock_sector_hit(p,self.size[0],self.state.session.as_ref());
         let in_country=!self.hud.menu.modal()&&self.country.is_some_and(|panel|contains(self.hud.country_bounds(panel,self.size)));
         let in_report = self.staff_map.panel_at(p);
         if self.logistics_active() && !in_clock {
-            if contains(self.logistics_ui.bounds(self.size)) {
-                if let Some(hit)=self.hits.iter().rev().find(|h|contains(h.area)
-                    && matches!(h.action,Action::Logistics(_)|Action::Resources(crate::resource_map::Command::Toggle))) {
-                    self.action(hit.action);
-                }
-                return;
-            }
-            if self.logistics_legend_at(p){
-                return;
-            }
             #[cfg(windows)]
             if !self.is_panel(p) && self.published_projection_matches(false) {
                 if let Some(hit)=self.logistics.pick(p) {
+                    self.hud.floating.restore(ui::floating::Kind::Logistics);
                     let observer=self.observing();
                     self.select(None);
                     if observer {
@@ -580,7 +629,7 @@ impl Host {
                 &&(!self.transport_panel_at(p)||!matches!(h.action,Action::Select(_)))
                 &&(!resource_map||!matches!(h.action,Action::Select(_)))
                 &&(!matches!(h.action,Action::Resources(crate::resource_map::Command::Site(_)))
-                    || resource_map&&!contains(crate::resource_map::bounds(self.size)))
+                    || resource_map&&!contains(crate::resource_map::panel_bounds(&self.resources,&self.hud,self.size)))
                 &&(!in_country||in_menu||matches!(h.action,Action::Country(_)|Action::Search))
                 &&(!self.details||!matches!(h.action,Action::Select(_))||self.search.is_some())
         }) {
@@ -677,12 +726,15 @@ impl Host {
             // the same country record / double-click focus as nameplate hits.
             if !self.observing() && self.fixed_administrative_view() && self.hud.menu == HudMenu::None {
                 self.country_click = None;
-                self.select(map_hit.and_then(|hit| hit.1).map(Object::Administration));
+                let selected = map_hit.and_then(|hit| hit.1).map(Object::Administration);
+                if let Some(object) = selected { self.remember_area(object); }
+                self.select(selected);
                 return;
             }
             if let Some(i)=polity.filter(|_|self.hud.menu==HudMenu::None){self.click_country(i,p);return;}
         }
         self.country_click=None;
+        if let Some(i)=polity { self.remember_area(Object::Polity(i)); }
         self.select(polity.map(Object::Polity));
     }
 
@@ -786,36 +838,73 @@ impl Host {
         Some(ui::map_card_bounds(&self.world,index,self.mode,&self.state.date.to_string(),&self.hud,self.size,self.debug))
     }
 
+    fn begin_dashboard_move(&mut self) -> bool {
+        let Some(panel) = &mut self.population_debug else { return false };
+        let frame = crate::pop_debug_ui::placement(&self.hud, self.size);
+        if !frame.contains(self.cursor) || !panel.title_at(self.size, frame.local(self.cursor)) {
+            return false;
+        }
+        panel.point_at(self.size, [-1.; 2]);
+        panel.dismiss_quick();
+        self.hud.floating.begin_title(ui::floating::Kind::Dashboard, frame.rect, self.cursor, frame.rect[2], 42.)
+    }
+
+    // Each surface is emitted directly before its own controls. A blank portion
+    // of an upper panel must also stop hits and wheel events for the lower one.
+    pub(super) fn floating_at(&self, p:[f64;2])->Option<(ui::floating::Kind,[f32;4],Action)> {
+        let mut top=None;
+        for hit in self.hits.iter().rev() {
+            if let Action::Floating(kind)=hit.action {
+                // A dropdown can extend beyond its frame. Keep its action with its own window.
+                if top.is_some() || lobby::contains(hit.area,p) {
+                    return Some((kind,hit.area,top.unwrap_or(hit.action)));
+                }
+            } else if top.is_none() && lobby::contains(hit.area,p) {
+                top=Some(hit.action);
+            }
+        }
+        None
+    }
+
+    pub(super) fn point_dashboard(&mut self) {
+        if self.population_debug.is_none() {return;}
+        let point=if matches!(self.floating_at(self.cursor),Some((ui::floating::Kind::Dashboard,_,_))) {
+            crate::pop_debug_ui::placement(&self.hud,self.size).local(self.cursor)
+        } else {[-1.;2]};
+        if let Some(panel)=&mut self.population_debug {panel.point_at(self.size,point);}
+    }
+
     pub(super) fn begin_panel_move(&mut self) -> bool {
         use ui::floating::Kind;
-        if self.in_lobby() || self.loading() || self.gameplay_modal() || self.hud.menu!=HudMenu::None
-            || self.hud.page!=HudPage::Map || self.hud.messages || self.search.is_some()
-            || self.population_debug.is_some() || self.hud.market_map { return false; }
-        let at=self.cursor;
-        let drawer = (self.gameplay_visible() && self.hud.desk.drawer!=formal_ui::gameplay::Drawer::Closed)
-            .then(||self.hud.drawer_bounds(self.size));
-        let place_details=match self.selected {
-            Some(Object::Place(i)) if self.details => {
-                let count=if self.mode==Mode::Military {self.written_world().map_or(0,|world|
-                    world.regimental_opening_stations(&self.world.places[i].id).len())} else {0};
-                Some(ui::place_detail_bounds(&self.hud,self.size,count))
-            }
-            _=>None,
-        };
-        let transport=self.transport_detail.as_ref().filter(|_|self.transport_detail_visible())
-            .map(|(_,detail)|detail.floating_rect(&self.hud,self.size));
-        // Test the windows in paint order; never grab the title through a higher panel.
-        let candidate = if let Some(r)=drawer.filter(|r|lobby::contains(*r,at)) { Some((Kind::Drawer,r)) }
-            else if let Some(r)=self.country.map(|c|self.hud.country_bounds(c,self.size)).filter(|r|lobby::contains(*r,at)) { Some((Kind::Country,r)) }
-            else if let Some(r)=transport.filter(|r|lobby::contains(*r,at)) {Some((Kind::Transport,r))}
-            else if self.resources_available() && self.resources.open && lobby::contains(crate::resource_map::bounds(self.size),at)
-                || self.logistics_active() && lobby::contains(self.logistics_ui.bounds(self.size),at) { None }
-            else if let Some(r)=place_details.filter(|r|lobby::contains(*r,at)) {Some((Kind::PlaceDetails,r))}
-            else if self.details {None}
-            else {self.place_card_bounds().filter(|r|lobby::contains(*r,at)).map(|r|(Kind::Selection,r))};
-        if candidate.is_some_and(|(kind,rect)|self.hud.floating.begin(kind,rect,at)) {
-            self.stop_map_drag(); self.panel_pointer_press=true; self.dirty=true; true
-        } else { false }
+        if self.in_lobby() || self.loading() { return false; }
+        let Some((kind,rect,action))=self.floating_at(self.cursor) else {return false};
+        self.hud.floating.pressed=Some(kind);
+        self.dirty |= self.hud.floating.raise(kind);
+        let captured=if kind==Kind::Dashboard {
+            self.begin_dashboard_move()
+        } else if matches!(action,Action::Floating(_)) {
+            let height=match kind {
+                Kind::Menu(HudMenu::Settings)=>88.*rect[3]/596.,
+                Kind::Menu(_) | Kind::Messages | Kind::Desk(_) | Kind::Drawer=>48.,
+                Kind::Page(_) | Kind::International | Kind::Regional=>44.,
+                Kind::MarketMap | Kind::Event | Kind::Transport=>40.,
+                Kind::Search | Kind::LogisticsLegend=>30.,
+                Kind::BuildInfo | Kind::RendererInfo=>22.,
+                Kind::Staff if self.cursor[0]>=f64::from(rect[0]+rect[2]-34.)=>return false,
+                _=>34.,
+            };
+            // Buttons are later hits, so only the exposed title reaches here.
+            self.hud.floating.begin_title(kind,rect,self.cursor,rect[2],height)
+        } else {false};
+        if captured {
+            self.stop_map_drag();
+            self.focus=None;
+            self.wheel_zoom=None;
+            self.country_click=None;
+            self.panel_pointer_press=true;
+            self.dirty=true;
+        }
+        captured
     }
 
     pub(super) fn staff_visible(&self)->bool {
@@ -828,9 +917,12 @@ impl Host {
 
     pub(super) fn is_panel(&self,p:[f64;2])->bool {
         if self.loading() || self.meeting_active(){return true;}
+        if self.population_debug.is_some() && crate::pop_debug_ui::placement(&self.hud, self.size).contains(p) {
+            return true;
+        }
         let [x,y]=p;
         let contains=|[a,b,w,h]:[f32;4]| x>=f64::from(a)&&x<=f64::from(a+w)&&y>=f64::from(b)&&y<=f64::from(b+h);
-        let [w,h]=self.size.map(|v|v as f32);
+        let h=self.size[1] as f32;
         if self.in_lobby(){
             return self.lobby_request||match self.lobby_page {
                 lobby::Page::Selection => (match self.opening_nav.stage {
@@ -848,12 +940,6 @@ impl Host {
         let modal=self.hud.menu.modal();
         modal||self.search.is_some()||self.details||self.transport_panel_at(p)||
             (!self.hud.mechanical.hidden&&formal_ui::clock_sector_hit(p,self.size[0],self.state.session.as_ref()))||
-            (self.resources_available()&&self.resources.open&&contains(crate::resource_map::bounds(self.size)))||
-            (self.logistics_active()&&(contains(self.logistics_ui.bounds(self.size))||self.logistics_legend_at(p)))||
-            self.country.is_some_and(|country|contains(self.hud.country_bounds(country,self.size)))||
-            formal_ui::page_rect(&self.hud,self.size).is_some_and(contains)||
-            (self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size)))||
-            (self.hud.messages&&contains(formal_ui::message_rect([w,h],((h+16.)*0.5).max(190.))))||
             self.hits.iter().any(|hit|{
                 // The pin tip sits on the player's station. Keep the rest of the pin
                 // interactive, even when a freight line passes under its head.

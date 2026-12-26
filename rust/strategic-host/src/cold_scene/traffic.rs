@@ -51,6 +51,7 @@ impl Axes {
             .chain(self.roads.iter().map(|&line| (line, false)))
     }
 
+    #[cfg(test)]
     pub(super) fn nearest(&self, p: Geo) -> (Option<DVec2>, Option<DVec2>) {
         let [east, north, up] = camera::frame(p).map(DVec3::from_array);
         let nearest = |lines: &[(DVec3, DVec3)], distance: f64| {
@@ -512,8 +513,9 @@ struct Actor {
     phase: f64,
     elapsed: f64,
     active: usize,
+    carrying_freight: bool,
 }
-pub(super) struct Traffic(Vec<Actor>, f64);
+pub(super) struct Traffic(Vec<Actor>, f64, Consist);
 
 impl Traffic {
     pub(super) fn build(
@@ -557,6 +559,7 @@ impl Traffic {
                             route: id,
                             path,
                             body,
+                            carrying_freight: false,
                             phase,
                             elapsed: 0.,
                             active: 0,
@@ -595,8 +598,12 @@ impl Traffic {
                                     water: true,
                                     scale: 18.,
                                 },
-                                _ => Consist::new(catalog, sea, i / 2)?,
+                                // Scheduled civilian liners share the sea
+                                // lanes with steamers, never with warships.
+                                TransportMode::Shipping => Consist::new(catalog, true, 1)?,
+                                _ => Consist::new(catalog, false, i / 2)?,
                             },
+                            carrying_freight: false,
                             phase,
                             elapsed: 0.,
                             active: 0,
@@ -606,7 +613,7 @@ impl Traffic {
                 }
             }
         }
-        Ok(Self(actors, 0.))
+        Ok(Self(actors, 0., Consist::new(catalog, true, 0)?))
     }
     #[cfg(test)]
     pub(super) fn catalogue(&self, mut count: impl FnMut(Pose)) {
@@ -674,7 +681,7 @@ impl Traffic {
         self.1 = clock;
         for actor in &self.0 {
             for slot in 0..actor.active {
-                actor.body.visit_span(&actor.path, actor.elapsed, actor.phase, slot, actor.active, &mut emit);
+                actor.vehicle(&self.2).visit_span(&actor.path, actor.elapsed, actor.phase, slot, actor.active, &mut emit);
             }
         }
     }
@@ -690,6 +697,7 @@ impl Traffic {
         self.1 = clock;
         for actor in &mut self.0 {
             let mut flow = network.flow(&actor.route);
+            actor.carrying_freight = flow.count > 0;
             // The 123 scheduled kit trains and civilian shipping are map
             // services. Freight adds density, never synthetic reservations.
             if opening
@@ -704,7 +712,7 @@ impl Traffic {
             actor.active = flow.count.min(actor.capacity());
             actor.elapsed += dt * flow.speed;
             for slot in 0..actor.active {
-                actor.body.visit_span(
+                actor.vehicle(&self.2).visit_span(
                     &actor.path,
                     actor.elapsed,
                     actor.phase,
@@ -718,6 +726,16 @@ impl Traffic {
 }
 
 impl Actor {
+    // Both full-size hulls have their own hull-specific wake and two
+    // instance slots. Keep river barges and compact kit services intact.
+    fn vehicle<'a>(&'a self, freight: &'a Consist) -> &'a Consist {
+        if self.carrying_freight && matches!(self.body, Consist::Ship { .. }) {
+            freight
+        } else {
+            &self.body
+        }
+    }
+
     fn capacity(&self) -> usize {
         // Keep the original 600 m turn margins at both ends of each span.
         (self.path.length / 2200.)

@@ -889,6 +889,18 @@ impl InitialWorld {
         self.manual_shipment_quote(actor_id, request).map(|(_, _, view)| view)
     }
 
+    /// Project the first service, excluding waiting time, from this same authorized
+    /// quote. Keep the original preview for the existing submission comparison.
+    pub fn preview_shipment_schedule(&mut self, actor_id: &str, request: &ShipmentRequest)
+        -> Result<(ShipmentPreview, Option<(i64,i64)>), DenyReason> {
+        self.manual_shipment_quote(actor_id, request).map(|(_, order, view)| {
+            let plan = &order.plan;
+            let times = (!plan.route().legs.is_empty())
+                .then(|| (plan.first_departure_minute(), plan.arrival_minute()));
+            (view, times)
+        })
+    }
+
     /// Requote against current authority, stock, demand, capacity and cash.
     /// The quote is transient. Committing any new lot retires its sequence slot.
     pub fn submit_shipment(&mut self, actor_id: &str, preview: &ShipmentPreview)

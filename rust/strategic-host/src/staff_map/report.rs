@@ -297,14 +297,26 @@ pub(super) fn draw(
     v.skin
         .text(&mut text, title, 0, [x + 12., y + 7.], width - 48., theme.gold);
     for (i, (line, c)) in rows.iter().enumerate() {
-        let scale = ((width - 24.) / v.skin.width(line, 0).max(1.))
+        let top = y + 37. + i as f32 * dy;
+        let heading = *c == theme.gold;
+        let inset = if heading { 18. } else { 12. };
+        if heading {
+            m.rect(x+8., top, width-16., dy-1., theme.raised);
+            m.rect(x+8., top, 3., dy-1., theme.gold);
+        } else if *c == theme.muted {
+            m.rect(x+9., top, width-18., 1., theme.line);
+        } else if i % 2 == 0 {
+            m.rect(x+8., top, width-16., dy, crate::skin1900::alpha(theme.shade, 106));
+        }
+        let span = width - inset - 12.;
+        let scale = (span / v.skin.width(line, 0).max(1.))
             .min(dy / 21.)
             .min(1.);
         v.skin.text_scaled(
             &mut text,
             line,
             0,
-            [x + 12., y + 37. + i as f32 * dy, width - 24.],
+            [x + inset, top + (dy - 20. * scale) * 0.5, span],
             *c,
             scale,
             false,

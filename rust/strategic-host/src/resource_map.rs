@@ -259,6 +259,18 @@ pub fn bounds([width, height]: [u32; 2]) -> [f32; 4] {
     [15., 110., width, (height as f32 - 202.).clamp(260., 420.)]
 }
 
+pub(crate) fn panel_bounds(state:&State,hud: &crate::formal_ui::Hud, size: [u32; 2]) -> [f32; 4] {
+    let mut area=bounds(size);
+    if state.strategic.is_none() && state.agriculture.is_none() && state.kind.is_none() {
+        let height=if let Some(category)=state.category {
+            let n=ResourceType::ALL.iter().filter(|kind|kind.category()==category).count();
+            85.+29.*n.div_ceil(2) as f32
+        } else {84.+29.*category_drawer(size).1 as f32};
+        area[3]=area[3].min(height);
+    }
+    hud.floating.bounds(crate::ui::floating::Kind::Resources,size,area)
+}
+
 const STRATEGIC_ROWS: usize = ResourceKind::ALL.len().div_ceil(2);
 
 fn strategic_drawer(size: [u32; 2]) -> ([f32; 4], usize) {
@@ -479,7 +491,8 @@ fn draw_area(map: &mut Mesh, camera: &Camera, size: [u32; 2], record: &Resource,
     }
 }
 
-pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
+pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh, text: &mut Mesh,
+                  hits: &mut Vec<Hit>, occupied: &mut Vec<[f32;4]>) {
     let (camera, size) = (formal.camera, formal.size);
     let snapshot = match formal.written_world {
         Some(world) => state.strategic_snapshot_world(camera, size, year, world),
@@ -487,7 +500,7 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
     };
     if let Some(snapshot) = snapshot {
         resource_overlay::draw(&snapshot, map);
-        draw_labels(&snapshot, formal, text);
+        draw_labels(&snapshot, formal, map, text, occupied);
         return;
     }
     if let Some(category) = state.category {
@@ -560,12 +573,19 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
     }
 }
 
-fn draw_labels(snapshot: &resource_overlay::Snapshot, formal: &Display<'_>, text: &mut Mesh) {
+fn draw_labels(snapshot: &resource_overlay::Snapshot, formal: &Display<'_>, map: &mut Mesh, text: &mut Mesh, occupied: &mut Vec<[f32;4]>) {
+    let p=crate::skin1900::palette();
     for label in &snapshot.labels {
+        let [x,y] = label.position;
+        let area=[x-4.,y-3.,label.width+8.,24.];
+        if occupied.iter().any(|&[a,b,w,h]|a<x+label.width+4. && a+w>x-4. && b<y+21. && b+h>y-3.) {continue;}
+        occupied.push(area);
+        map.rect(x-4.,y-3.,label.width+8.,24.,crate::skin1900::alpha(p.shade,234));
+        map.rect(x-4.,y+20.,label.width+8.,1.,p.edge);
         let value = formal.skin.choose(&label.text_zh, &label.text_en);
         let end = value.char_indices().nth(resource_overlay::MAX_LABEL_GLYPHS)
             .map_or(value.len(), |(offset, _)| offset);
-        formal.skin.text(text, &value[..end], 0, label.position, label.width, INK);
+        formal.skin.text(text, &value[..end], 0, label.position, label.width, p.ivory);
     }
 }
 
@@ -613,7 +633,12 @@ fn format_reserve(precious: bool, milli: u64, english: bool) -> String {
 
 pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32; 2],
     year: i32, panel: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
-    let [x, y, w, h] = bounds(size);
+    let area @ [x, y, w, h] = panel_bounds(state,formal.hud,size);
+    hits.push(Hit{area,action:Action::Floating(crate::ui::floating::Kind::Resources)});
+    let moved = |([left,top,width,height],rows):([f32;4],usize)| {
+        let [ox,oy,_,_]=bounds(size);
+        ([left+x-ox,top+y-oy,width,height],rows)
+    };
     let theme = crate::skin1900::palette();
     crate::skin1900::panel(panel, [x, y, w, h]);
     let skin = formal.skin;
@@ -633,7 +658,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             Command::Strategic(None), filter.is_none(), panel, text, hits);
         command([x + 17. + half, y + 41., half, 25.], skin.choose("详细资源目录", "Catalogue"),
             Command::Categories, false, panel, text, hits);
-        let (drawer, rows) = strategic_drawer(size);
+        let (drawer, rows) = moved(strategic_drawer(size));
         let offset = state.strategic_offset.min(STRATEGIC_ROWS - rows);
         let scrollbar = crate::formal_ui::drawer_scrollbar(drawer, rows, STRATEGIC_ROWS, offset);
         let column = half - if scrollbar.is_some() { 10. } else { 0. };
@@ -689,7 +714,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         return;
     }
     let Some(category) = state.category else {
-        let (drawer, visible) = category_drawer(size);
+        let (drawer, visible) = moved(category_drawer(size));
         let offset = state.category_offset.min(Category::ALL.len()-visible);
         let [left,top,span,_] = drawer;
         let scrollbar = crate::formal_ui::drawer_scrollbar(drawer,visible,Category::ALL.len(),offset);
@@ -777,7 +802,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                 Command::Crops(0), false, panel, text, hits);
             29.
         };
-        label(text, skin.choose("1900 年估算 · 5 角分网格", "1900 estimates · 5 arc-minute cells"), 163. + offset, theme.muted);
+        label(text, skin.choose("HYDE 1900 历史重建 · 5 角分", "HYDE 1900 reconstruction · 5′"), 163. + offset, theme.muted);
         label(text, skin.choose("深灰 · 零   透明 · 无资料", "Gray · zero   Clear · no data"), 185. + offset, theme.muted);
         if let Some(Selection::Agricultural(id)) = state.selected {
             let amount = |value: Option<f32>| value.map_or_else(
@@ -809,7 +834,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     let grid = LandGrid::opening(kind);
     let mut lines = Vec::new();
     if grid.is_some() {
-        lines.push(skin.choose("1900 年估算 · 原始网格 0.25°", "1900 estimate · 0.25° source cells").into());
+        lines.push(skin.choose("LUH2 1900 历史重建 · 0.25°", "LUH2 1900 reconstruction · 0.25°").into());
         lines.push(skin.choose("深灰：0% · 透明：无资料", "Gray: 0% · Clear: no data").into());
     } else if Directory::opening().in_view(kind, Bounds::WORLD, year).next().is_some() {
         if kind.category() == Category::Renewable {
@@ -840,7 +865,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             if kind.category() == Category::Renewable {
                 let evidence = match site.evidence_status {
                     Evidence::Confirmed => ["有史料", "Documented"],
-                    Evidence::Estimated => ["估算", "Estimated"],
+                    Evidence::Estimated => ["间接推断", "Inferred"],
                     Evidence::Unknown => ["待核实", "Unverified"],
                 };
                 lines.push(format!("{} · {}", title(status), title(evidence)));

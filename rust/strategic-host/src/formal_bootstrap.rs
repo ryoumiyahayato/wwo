@@ -60,6 +60,7 @@ mod minerals;
 mod resource_intel;
 pub mod resource_query;
 mod population_lookup;
+pub mod atlas;
 pub use population_lookup::{DistrictPopulationCoverage, DistrictPopulationReadout, DistrictPopulationSummary};
 pub(crate) mod bulk_trade;
 #[path = "formal_trade/bilateral_rules.rs"]
@@ -551,6 +552,57 @@ impl InitialWorld {
     }
 
     pub fn transport(&self) -> &TransportNetwork { self.transport.network() }
+
+    pub fn district_plant_counts(&self) -> BTreeMap<AdminId, u32> {
+        let mut districts = BTreeMap::new();
+        for (plant, _) in self.industrial_plants() {
+            let entry = districts.entry(plant.district_id).or_insert(0u32);
+            *entry = entry.saturating_add(1);
+        }
+        districts
+    }
+
+    /// Same public district resolution as the registration count. A day without
+    /// a settlement ledger (including a legacy save) has no observed activity.
+    pub fn district_operating_plant_counts(&self) -> Option<BTreeMap<AdminId, u32>> {
+        let day = self.clock.current_day();
+        let batches = &self.enterprises.industry_daily_batches;
+        let stops = self.stopped_plant_attributions();
+        if day <= 0 || self.macro_economy.last_settlement_hour() != day * 24
+            || (batches.is_empty() && !stops.values().any(|s| s.day == day)) {
+            return None;
+        }
+        let mut districts = BTreeMap::new();
+        for (plant, _) in self.industrial_plants() {
+            let firm = plant.firm();
+            if batches.get(&firm).is_some_and(|&count| count > 0)
+                && !stops.get(&firm).is_some_and(|s| s.day == day)
+                && !self.enterprises.construction.removed(&firm) {
+                let count = districts.entry(plant.district_id).or_insert(0u32);
+                *count = count.saturating_add(1);
+            }
+        }
+        Some(districts)
+    }
+
+    /// Fraction of a settled shift for a mapped steelworks. Player access
+    /// follows the same permission as the production-method inspection.
+    pub fn visible_mill_workload(&self, firm: &str, observer: bool) -> Option<f32> {
+        let day = self.clock.current_day();
+        if day <= 0 || self.macro_economy.last_settlement_hour() != day * 24
+            || self.enterprises.construction.removed(firm)
+            || self.stopped_plant_attributions().get(firm).is_some_and(|s| s.day == day) {
+            return None;
+        }
+        let line = self.enterprises.lines.get(firm)?;
+        if line.plant.recipe != "steelworks" || line.plant.daily_capacity <= 0 { return None; }
+        let done = if observer {
+            *self.enterprises.industry_daily_batches.get(firm)?
+        } else {
+            self.production_shift(firm)?.batches
+        };
+        (done > 0).then(|| (done as f32 / line.plant.daily_capacity as f32).min(1.))
+    }
 
     pub fn transport_stop_for_reservation(&self, reservation: u64) -> Option<&str> { self.transport.held(reservation) }
     pub fn occupied_transport_units(&self, segment: &str) -> u32 { self.transport.occupied_units(segment) }
@@ -2057,6 +2109,16 @@ impl InitialWorld {
 impl WorldBootstrap {
     pub fn sources(&self) -> &WorldSources {
         &self.world
+    }
+
+    pub fn opening_cold_inputs(&self) -> io::Result<(TransportNetwork, BTreeMap<AdminId, u32>)> {
+        let network = crate::transport::map_data::load_world_network(&self.world, 0)?;
+        let mut districts = BTreeMap::new();
+        for plant in self.enterprise_opening.industry.values() {
+            let entry = districts.entry(plant.district_id).or_insert(0u32);
+            *entry = entry.saturating_add(1);
+        }
+        Ok((network, districts))
     }
 
     pub(crate) fn restore_markets(

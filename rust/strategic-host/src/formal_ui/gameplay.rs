@@ -15,7 +15,7 @@ use wwo_map_lab::{
 
 mod decisions;
 pub(crate) mod commerce;
-mod pages;
+pub(super) mod pages;
 pub(crate) mod operations;
 pub(crate) mod briefings;
 
@@ -168,6 +168,17 @@ impl Terms {
 fn act(c: Control) -> Action {
     Action::Hud(Command::Gameplay(c))
 }
+
+fn organization_amount(world: &InitialWorld, id: &str, centimes: i64) -> String {
+    // A retired buyer's location may no longer be available. The player's
+    // present location cannot establish the currency of an earlier payment.
+    if let Some(unit) = world.regime_legal_polity(id).or_else(|| world.organization(id).map(|org| org.unit.as_str())) {
+        return wwo_map_lab::display_currency::currency(unit).ledger_amount(i128::from(centimes));
+    }
+    let value = centimes.unsigned_abs();
+    format!("{}{}.{:02} 记账法郎", if centimes < 0 { "−" } else { "" }, value / 100, value % 100)
+}
+
 pub fn drawer_rect([w, h]: [u32; 2]) -> [f32; 4] {
     [22., 84., (w as f32 * 0.44).clamp(250., 416.), (h as f32 - 264.).max(120.)]
 }
@@ -186,7 +197,9 @@ fn medallion_disc(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32, color: [u8; 4]
 
 #[derive(Clone)]
 enum Entry {
+    FinanceTabs(usize),
     Text(String, [u8; 4]),
+    Headline(String, Action),
     Person(String, [u8; 4]),
     Button(String, Action),
     Category(String, usize),
@@ -197,6 +210,9 @@ enum Entry {
 struct List {
     entries: Vec<Entry>,
     back: Option<Control>,
+    // Display-only identifier for the selected, authorised fleet. Reused
+    // when its home port has scrolled out of this list's current page.
+    fleet_heading: Option<(usize, String)>,
 }
 impl List {
     fn back(&mut self, c: Control) {
@@ -281,11 +297,9 @@ impl Display<'_> {
         let event = desk.pending(world);
         desk.modal.set(event.is_some());
         if let Some(event) = event {
-            hits.push(Hit { area:[-1.,-1.,0.,0.], action: Action::DeskSurface });
             self.event_dialog(world,event,m,t,hits);
             return;
         }
-        self.crisis_badge(world.player_active_crises().count(), m, t, hits);
         if desk.drawer == Drawer::Closed { return; }
         let mut list = List::default();
         let title = match desk.drawer {
@@ -354,7 +368,7 @@ impl Display<'_> {
         *desk.published_list.borrow_mut() = Some((desk.drawer, title.to_owned(), list));
     }
 
-    fn crisis_badge(&self, active: usize, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
+    pub(crate) fn crisis_badge(&self, active: usize, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
         if active == 0 { return; }
         let bounds = crisis_badge_bounds(self.size[0] as f32);
         let radius = bounds[2] * 0.5;
@@ -362,7 +376,7 @@ impl Display<'_> {
         let [x, y] = center;
         let hovering = (self.cursor[0] as f32 - x).hypot(self.cursor[1] as f32 - y) <= radius;
         let selected = self.hud.desk.drawer == Drawer::Crises;
-        medallion_disc(m, [x, y + 2.], radius + 1., [5, 8, 12, 210]);
+        medallion_disc(m, [x, y + 2.], radius + 1., skin1900::alpha(palette().shade,210));
         medallion_disc(m, center, radius - 2., if selected || hovering { palette().accent } else { palette().face });
         for (r, w, color) in [(27., 3., palette().edge), (26., 1.2, palette().ivory), (23., 1.4, palette().gold), (20.5, 0.8, palette().edge)] {
             arc(m, center, r, 0., TAU, w, color);
@@ -385,7 +399,7 @@ impl Display<'_> {
         shape(&[[-8., -9.], [-5., -12.], [-3., -8.], [-5., -5.], [-8., -6.]], palette().ivory);
         shape(&[[-9., -5.], [-3., -5.], [-5., 3.], [-7., 3.]], palette().gold);
         shape(&[[-16., 5.], [-8., 5.], [0., 9.], [0., 17.], [-8., 13.], [-16., 13.]], palette().ivory);
-        shape(&[[0., 9.], [8., 5.], [16., 5.], [16., 13.], [8., 13.], [0., 17.]], [203, 174, 113, 255]);
+        shape(&[[0., 9.], [8., 5.], [16., 5.], [16., 13.], [8., 13.], [0., 17.]], palette().edge);
         for offset in [0., 3.] {
             m.line([x - 14., y + 7. + offset], [x - 4., y + 9. + offset], 0.75, palette().edge);
             m.line([x + 4., y + 9. + offset], [x + 14., y + 7. + offset], 0.75, palette().edge);
@@ -419,6 +433,57 @@ impl Display<'_> {
         hits.push(Hit {area,action});
     }
 
+    // The three existing Forces tabs occupy their original rows. The current
+    // tab is heading text, so only the other two receive button hit areas.
+    fn force_tab(&self, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>,
+        row: usize, area @ [x,y,w,h]: [f32;4], label: &str, action: Option<Action>) {
+        let p = palette();
+        let (cx, cy) = (x + 18., y + h * 0.5);
+        if let Some(action) = action {
+            self.button_face(m, area, false, true);
+            hits.push(Hit { area, action });
+            for s in [-1., 1.] {
+                m.line([x+w-19.,cy+s*4.], [x+w-15.,cy], 1.3, p.gold);
+            }
+        } else {
+            m.rect(x, y, w, h, p.accent);
+            m.rect(x, y, 3., h, p.gold);
+            super::diamond(m, [x+w-17.,cy], 3.8, p.gold);
+        }
+        let ink = if action.is_some() { p.gold } else { p.ivory };
+        match row {
+            0 => { // crossed sabres
+                for s in [-1., 1.] {
+                    m.shape(&[[cx+6.7*s,cy-7.5],[cx+6.1*s,cy-4.5],
+                        [cx-3.4*s,cy+4.8],[cx-4.8*s,cy+3.4]], ink);
+                    m.line([cx-2.3*s,cy+6.], [cx-6.*s,cy+2.3], 1.4, ink);
+                    m.line([cx-4.*s,cy+4.], [cx-6.6*s,cy+6.6], 2., ink);
+                }
+            }
+            1 => { // anchor
+                m.rect(cx-1.,cy-5.,2.,12.,ink);
+                m.rect(cx-4.5,cy-3.5,9.,1.5,ink);
+                super::diamond(m,[cx,cy-6.],2.3,ink);
+                for s in [-1.,1.] {
+                    m.line([cx,cy+7.], [cx+s*6.,cy+3.5], 2., ink);
+                    m.shape(&[[cx+s*7.,cy+0.2],[cx+s*7.,cy+5.],[cx+s*3.,cy+3.]],ink);
+                }
+            }
+            _ => { // transport on water
+                m.shape(&[[cx-8.,cy],[cx+8.,cy],[cx+4.,cy+4.],[cx-5.,cy+4.]],ink);
+                m.rect(cx-4.,cy-3.5,8.,2.5,ink);
+                m.rect(cx-1.,cy-7.,2.5,4.,ink);
+                for d in [-7.,0.,7.] {
+                    m.line([cx+d-3.,cy+6.8],[cx+d+2.,cy+5.8],1.35,ink);
+                }
+            }
+        }
+        m.rect(x+34.,cy-7.,1.,14.,p.edge);
+        let span = w - 74.;
+        let scale = (span / self.skin.width(label,0).max(1.)).min(1.);
+        self.skin.text_scaled(t, label, 0, [x+45.,cy-10.*scale,span+1.], p.ivory, scale, false);
+    }
+
     fn desk_list(&self, title: &str, list: Option<&List>, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
         let area @ [x, y, w, h] = self.hud.drawer_bounds(self.size);
         let desk=&self.hud.desk;
@@ -427,9 +492,23 @@ impl Display<'_> {
         let margin=if register {w*0.09} else {22.};
         let left=x+margin;
         let width=w-2.*margin;
-        hits.push(Hit { area:[-1.,-1.,0.,0.], action: Action::DeskSurface });
+        hits.push(Hit { area, action: Action::Floating(self.hud.drawer_kind()) });
         skin1900::panel(m,area);
-        self.center(t,title,1,[x+w*0.5,y+21.],w-114.,p.ivory);
+        if let Some((number,port)) = list.filter(|_|desk.drawer==Drawer::Forces)
+            .and_then(|rows|rows.fleet_heading.as_ref()) {
+            let caption = if desk.offset > 3 {
+                format!("舰队 {number} · 母港{port}")
+            } else {
+                format!("{title} · 舰队 {number}")
+            };
+            let span=(w-106.).max(1.);
+            let width=self.skin.width(&caption,1);
+            let scale=(span/(width+1.)).min(1.);
+            self.skin.text_scaled(t,&caption,1,
+                [x+(w-width*scale)*0.5,y+21.+11.*(1.-scale),span],p.ivory,scale,false);
+        } else {
+            self.center(t,title,1,[x+w*0.5,y+21.],w-114.,p.ivory);
+        }
         // Keep the control inside the strip excluded from dragging by ui::floating.
         close_button(m,hits,[x+w-23.,y+21.],act(Control::Open(Drawer::Closed)));
         skin1900::rule(m,left,y+56.,width);
@@ -438,7 +517,13 @@ impl Display<'_> {
             return;
         };
         let msg=&desk.message;
-        let bottom=y+h-if msg.is_empty(){51.}else{94.};
+        let diplomatic=desk.drawer==Drawer::Diplomacy && msg.contains('\n');
+        let message_scale=if diplomatic {0.96} else {0.84};
+        let message_height=if diplomatic {
+            let lines=self.skin.wrapped_lines(msg,0,width,message_scale).len().max(2);
+            ((lines as f32*(super::HUD_FONT_EMS[0]+5.)+3.)*message_scale).ceil().min((h-149.).max(40.))
+        } else {40.};
+        let bottom=y+h-if msg.is_empty(){51.}else{54.+message_height};
         let mut entries=Vec::new();
         for row in list.entries.iter().cloned() {
             match row {
@@ -447,16 +532,27 @@ impl Display<'_> {
                         entries.push(Entry::Text(line,color));
                     }
                 }
+                Entry::Headline(title,action) => {
+                    // A headline can span pages. Every line opens the same dispatch.
+                    for line in self.skin.wrapped_lines(&title,0,width-18.,1.) {
+                        entries.push(Entry::Headline(line,action));
+                    }
+                }
                 other => entries.push(other),
             }
         }
         desk.row_count.set(entries.len());
+        // A confirmation sheet replaces the tabs. Recognise the actual
+        // controls, so no order or message can be styled as a page switch.
+        let force_tabs = desk.drawer == Drawer::Forces && entries.iter().take(3).any(|e|
+            matches!(e, Entry::Button(_, Action::Hud(Command::Gameplay(Control::Operations(
+                operations::Control::Tab(operations::Panel::Forces, _)))))));
         let offset=desk.offset.min(entries.len().saturating_sub(1));
         let mut yy=y+66.;
         let mut end=offset;
         for entry in &entries[offset..] {
             let height=match entry {
-                Entry::Text(_,_)=>24.,
+                Entry::Text(_,_) | Entry::Headline(_,_)=>24.,
                 Entry::Person(name,_)=>if self.skin.width(name,0)<=width-1. {24.} else {44.},
                 Entry::Button(_,_) if register=>36.,
                 _=>34.,
@@ -464,7 +560,41 @@ impl Display<'_> {
             if yy+height>bottom {break;}
             let a=[left,yy,width,29.];
             match entry {
+                Entry::FinanceTabs(active)=>{
+                    let span=(width+4.)/3.;
+                    for (i,(zh,en)) in [("企业经营","Firms"),("贷款与银行","Credit"),("破产与兼并","Estates")].into_iter().enumerate() {
+                        let area=[left+span*i as f32,yy,span-4.,29.];
+                        self.button_face(m,area,*active==i,true);
+                        self.skin.tab_label(t,self.skin.choose(zh,en),area,if *active==i {p.gold} else {p.ivory});
+                        if *active!=i {
+                            let action=act(Control::Operations(operations::Control::Tab(operations::Panel::Finance,i)));
+                            hits.push(Hit {area,action});
+                        }
+                    }
+                }
+                Entry::Button(label, action) if force_tabs && end < 3 =>
+                    self.force_tab(m,t,hits,end,a,label,Some(*action)),
+                Entry::Text(label, _) if force_tabs && end < 3 =>
+                    self.force_tab(m,t,hits,end,[left,yy,width,height-2.],label,None),
+                Entry::Text(s,c) if desk.drawer == Drawer::Forces => {
+                    if *c == p.gold {
+                        m.rect(left-7.,yy+3.,2.,15.,p.edge);
+                        m.rect(left,yy+21.,width,1.,p.line);
+                    } else if *c == p.muted {
+                        m.rect(left-7.,yy+1.,2.,22.,p.line);
+                    }
+                    self.skin.text(t,s,0,[left,yy],width+1.,*c);
+                }
+                Entry::Text(s,c) if matches!(desk.drawer,Drawer::Events | Drawer::Telegraph)=>
+                    self.skin.text_raw(t,s,0,[left,yy],width+1.,*c),
                 Entry::Text(s,c)=>self.skin.text(t,s,0,[left,yy],width+1.,*c),
+                Entry::Headline(line,action)=>{
+                    let area=[left,yy,width,height];
+                    let hovered=crate::lobby::contains(area,self.cursor);
+                    m.rect(left,yy,width,height,if hovered {p.accent} else {p.shade});
+                    self.skin.text_raw(t,line,0,[left+9.,yy],width-17.,p.ivory);
+                    hits.push(Hit {area,action:*action});
+                }
                 Entry::Person(name,color)=>{
                     self.skin.person_name(t,name,0,[left,yy,width,height-2.],*color,1.);
                 }
@@ -491,7 +621,7 @@ impl Display<'_> {
             end+=1;
         }
         if !msg.is_empty() {
-            self.skin.paragraph(t,msg,0,[left,bottom+2.,width,40.],p.gold,0.84);
+            self.skin.paragraph(t,msg,0,[left,bottom+2.,width,message_height],p.gold,message_scale);
         }
         let footer=y+h-44.;
         if !matches!(desk.drawer,Drawer::Register|Drawer::Region(_)) {

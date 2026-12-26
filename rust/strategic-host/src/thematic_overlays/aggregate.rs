@@ -440,6 +440,7 @@ pub(super) fn build(world: &InitialWorld) -> ThematicSnapshot {
             market_rgba: market_score.map_or(NO_DATA_RGBA, |v| color_for(ThematicLayer::MarketCapacity, f64::from(v))),
             active_crises: active.into_iter().map(crisis_readout).collect(), main_cause_zh: main_cause,
             unrest_components, market_components, published_unrest_bps: state.map(|s| s.unrest_bp.min(10000)),
+            market_id: center.map(str::to_owned),
             market_name_zh: market.map_or_else(|| "市场资料未覆盖".into(), |m| m.name.clone()),
             coverage_bps: coverage, shortage_bps: market.map(|m| m.shortage),
             daily_turnover_centimes: market.and_then(|m| m.turnover), active_enterprises: market.map_or(0, |m| m.enterprises),

@@ -1125,8 +1125,9 @@ impl Rivers {
         let radius = camera.extent(size, 4. + offset) + (1.45 * (CELL + 2.) * 0.5).to_radians();
         let cosine = radius.cos();
         let t = ((camera.mpp - START_MPP) / (END_MPP - START_MPP)).clamp(0., 1.);
-        let opacity = (1. - t * t * (3. - 2. * t)) * 0.82;
-        let color = [58, 107, 124, (opacity * 255.).round() as u8];
+        let opacity = (1. - t * t * (3. - 2. * t)) * 0.91;
+        let color = [48, 112, 135, (opacity * 255.).round() as u8];
+        let width = 1.82 + 0.36 * (1. - camera.mpp / START_MPP).clamp(0., 1.) as f32;
         let scale = EARTH / camera.mpp;
         // The azimuthal correction expands offsets from the origin. Reject
         // segments already beyond the same edge in orthographic space before
@@ -1175,8 +1176,16 @@ impl Rivers {
                     continue;
                 }
                 let start = self.mesh.vertices.len();
-                self.mesh
-                    .line(a.map(|v| v as f32), b.map(|v| v as f32), 1.5, color);
+                // Overlap the butt caps inside the ink radius to close pinholes
+                // at bends. The underlying route and water mask stay unchanged.
+                let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+                let overlap = 0.32 / dx.hypot(dy).max(0.64);
+                self.mesh.line(
+                    [a[0] - dx * overlap, a[1] - dy * overlap].map(|v| v as f32),
+                    [b[0] + dx * overlap, b[1] + dy * overlap].map(|v| v as f32),
+                    width,
+                    color,
+                );
                 for (vertex, side) in self.mesh.vertices[start..]
                     .iter_mut()
                     .zip([1., 1., -1., -1.])

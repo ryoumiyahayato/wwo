@@ -23,6 +23,7 @@ pub(super) struct State {
     focused_lot: Option<u64>,
     removing: Option<u64>,
     quote: Option<(u64, FreightSaleQuote)>,
+    schedule: Option<(i64, i64)>,
 }
 
 fn reason(r: DenyReason) -> &'static str {
@@ -44,7 +45,7 @@ fn goods(w: &InitialWorld, good: &str, qty: i64) -> String {
     format!("{label} {}", quantity(qty, unit))
 }
 
-fn quantity(qty: i64, unit: &str) -> String {
+pub(super) fn quantity(qty: i64, unit: &str) -> String {
     let value = format!("{}.{:03}", qty / 1000, qty % 1000);
     format!("{}{unit}", value.trim_end_matches('0').trim_end_matches('.'))
 }
@@ -66,6 +67,22 @@ const PAGE: usize = 16;
 impl Desk {
     pub(crate) fn commerce_back(&self) -> Control {
         self.commerce.back()
+    }
+
+    pub(crate) fn dismiss_commerce_detail(&mut self) -> bool {
+        match self.commerce_back() {
+            Control::Commerce(Order::Home) => self.commerce = State::default(),
+            Control::Commerce(Order::New) => {
+                self.commerce.draft = None;
+                self.commerce.destinations.clear();
+                self.commerce.page = 0;
+            }
+            Control::Commerce(Order::Page(_)) => {
+                if let Some(draft) = &mut self.commerce.draft { draft.destination.clear(); }
+            }
+            _ => return false,
+        }
+        true
     }
 }
 
@@ -137,6 +154,10 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
             }
         }
         list.button("询价", Control::Commerce(Preview));
+        if let Some((start,end)) = state.schedule {
+            list.text(format!("预览发运 {}",crate::market_ui::shipment_time(start)));
+            list.text(format!("预计到达 {}",crate::market_ui::shipment_time(end)));
+        }
         list.note("登记后每日尝试发运一批，次日起办。");
         list.button("确认登记", Control::Commerce(Register));
         return;
@@ -145,18 +166,23 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
         draw_lots(list, state, w);
         return;
     }
-    list.heading("个人持仓");
-    list.link("持有物", super::super::Command::Page(super::super::Page::Property));
-    if w.goods_held().next().is_none() { list.note("暂无可用存货"); }
+    list.heading("个人可用存货");
+    if w.goods_held().next().is_none() { list.note("暂无可用存货 · 货批另列"); }
     for (good, qty, _) in w.goods_held() { list.text(goods(w, good, qty)); }
+    list.link("持有物 · 查看与消费", super::super::Command::Page(super::super::Page::Property));
+    list.link("市场 · 报价与采购", super::super::Command::Market("market_link",0));
+    list.button("企业 · 生产与贷款",Control::Open(Drawer::Finance));
 
     list.heading("长期商路");
     let actor = &w.character().id;
-    if w.player_alive() && w.organizations().any(|o| o.is_merchant() && !o.goods.is_empty()
-        && w.org_can_manage_standing_route(&o.id, actor)) {
+    let mut merchants=w.organizations().filter(|o|o.is_merchant() && w.player_alive()
+        && w.org_can_manage_standing_route(&o.id,actor)).peekable();
+    if merchants.peek().is_none() {
+        list.note("暂无可由本人登记商路的商号");
+    } else if merchants.any(|o|!o.goods.is_empty()) {
         list.button("登记商路", Control::Commerce(New));
     } else {
-        list.note("须有商号经营权方可登记");
+        list.note("可经办商号暂无登记货品");
     }
     if w.standing_routes().next().is_none() { list.note("暂无经办商路"); }
     for route in w.standing_routes() {
@@ -211,19 +237,32 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
         list.heading(format!("第 {} 批 · {status} {}", lot.id, w.place_name(place)));
         list.text(format!("{} · {owner}", goods(w, &lot.good, lot.quantity_milli)));
         if matches!(lot.state, Delivered { .. } | Interrupted { .. }) {
-            if let Some((id, q)) = state.quote.filter(|q| q.0==lot.id) {
-                let unit = w.macro_economy().commodity_info(&lot.good).map_or("", |v| v.2);
-                list.text(format!("确认后 · {}", sale_volume(q, unit)));
-                list.text(format!("每单位 {} · 本次货款 {}", w.currency_at(place).amount(q.unit_centimes), w.currency_at(place).amount(q.amount_centimes)));
-                list.button("确认就地出售", Control::Commerce(Sell(id,q)));
-            } else {
-                list.button("询当地收购价", Control::Commerce(Quote(lot.id)));
+            let unit = w.macro_economy().commodity_info(&lot.good).map_or("", |v| v.2);
+            if let Some((sent,loss,arrival)) = lot.last_dispatch_quantities() {
+                list.text(format!("本段发运 {} · 登记损耗 {}",quantity(sent,unit),quantity(loss,unit)));
+                if let Some(total) = arrival {
+                    list.text(format!("到站 {} · 现余 {}",quantity(total,unit),quantity(lot.quantity_milli,unit)));
+                } else if lot.quantity_milli == 0 {
+                    list.note("站内过期也计入损耗，抵达时数量未单列。");
+                }
             }
-            list.button("在地图上选点改道", Control::Commerce(Reroute(lot.id)));
+            if lot.quantity_milli == 0 {
+                list.note(format!("第 {} 批已无余货，无法出售或改道。",lot.id));
+                continue;
+            }
+            if let Some((id, q)) = state.quote.filter(|q| q.0==lot.id) {
+                list.text(format!("报价可售 {} · 余货 {}",quantity(q.quantity_milli,unit),quantity(q.remaining_milli,unit)));
+                list.text(format!("收购价 {} / {unit} · 报价收入 {}", w.currency_at(place).amount(q.unit_centimes), w.currency_at(place).amount(q.amount_centimes)));
+                list.button(format!("第 {id} 批 · 确认就地出售"), Control::Commerce(Sell(id,q)));
+            } else {
+                list.button(format!("第 {} 批 · 询当地收购价",lot.id), Control::Commerce(Quote(lot.id)));
+            }
+            list.button(format!("第 {} 批 · 在地图上选点改道",lot.id), Control::Commerce(Reroute(lot.id)));
         }
     }
     if !any {
-        list.note(if state.focused_lot.is_some() { "该货批已成交或已不归你经办" } else { "暂无货批" });
+        list.note(if state.focused_lot.is_some() { "该货批已成交或已不归你经办" } else { "暂无经办中的货批" });
+        list.link("市场采购 · 查看报价后选采购货批",super::super::Command::Market("local_market",0));
     }
 }
 
@@ -233,6 +272,7 @@ pub(crate) fn apply(order: Order, desk: &mut Desk, w: &mut InitialWorld) -> io::
     let stale = || io::Error::other("商簿内容有变，请重新选择");
     let state = &mut desk.commerce;
     desk.message.clear();
+    state.schedule = None;
     match order {
         Home => *state = State::default(),
         New => {
@@ -283,9 +323,12 @@ pub(crate) fn apply(order: Order, desk: &mut Desk, w: &mut InitialWorld) -> io::
         Preview => {
             let req = state.draft.as_ref().ok_or_else(stale)?;
             let money = w.organization_currency(&req.organization);
-            desk.message = match w.preview_shipment(&actor, req) {
-                Ok(q) => format!("进货 {} · 运费 {} · 税 {} · 预计净利 {}",
-                    money.amount(q.purchase_centimes), money.amount(q.fare_centimes), money.amount(q.duty_centimes), money.amount(q.expected_margin_centimes)),
+            desk.message = match w.preview_shipment_schedule(&actor, req) {
+                Ok((q, times)) => {
+                    state.schedule = times;
+                    format!("进货 {} · 运费 {} · 税 {} · 预计净利 {}",
+                        money.amount(q.purchase_centimes), money.amount(q.fare_centimes), money.amount(q.duty_centimes), money.amount(q.expected_margin_centimes))
+                }
                 Err(r) => reason(r).into(),
             };
             return Ok(());

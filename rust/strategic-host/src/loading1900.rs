@@ -1,4 +1,5 @@
-//! Native startup dialog animation in the 1900 mock-up's logical units.
+//! Shared loading strip. Only the native startup dialog uses the hourglass.
+use crate::overlay::Mesh;
 use std::{f32::consts::PI, sync::LazyLock};
 use tiny_skia::{
     Color, FillRule::Winding, GradientStop, LinearGradient, Mask, Paint, Path, PathBuilder,
@@ -237,6 +238,36 @@ pub(crate) fn sweep(
         }
         rect(left+i, top, 1, height, rgb);
     }
+}
+
+/// Smooth bursts of completed work, including a fully cached opening. The
+/// caller advances this only after presenting the previous value. Never move
+/// beyond the completed batch, even on a slow frame or a window restore.
+#[derive(Default)]
+pub(crate) struct Progress {
+    shown: f32,
+    last: Option<std::time::Instant>,
+}
+
+impl Progress {
+    pub(crate) fn advance(&mut self, completed: u32) {
+        let now = std::time::Instant::now();
+        let dt = self.last.replace(now).map_or(1. / 60., |last| now.duration_since(last).as_secs_f32());
+        let target = completed.min(99) as f32 / 100.;
+        self.shown = self.shown.max(target.min(self.shown + (2. * dt).min(0.03)));
+    }
+
+    pub(crate) fn fraction(&self) -> f32 { self.shown }
+    pub(crate) fn at_fence(&self) -> bool { self.shown >= 0.99 }
+}
+
+// The original 1900 strip keeps its full track while the sweep follows completed work.
+pub(crate) fn draw(mesh: &mut Mesh, seconds: f32, [x, y, w, h]: [f32; 4], done: f32) {
+    let [r, g, b, _] = crate::skin1900::palette().edge;
+    mesh.rect(x, y, w, h, crate::skin1900::palette().line);
+    sweep(seconds, [x, y, w * done, h], [r, g, b], |x, y, w, h, rgba| {
+        mesh.rect(x as f32, y as f32, w as f32, h as f32, rgba);
+    });
 }
 
 pub(crate) fn sand_pixels(

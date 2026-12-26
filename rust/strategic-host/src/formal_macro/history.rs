@@ -48,6 +48,8 @@ impl From<StoredBar> for TradeBar {
 }
 
 impl TradeBar {
+    pub fn turnover_centimes(self) -> Option<f64> { self.turnover }
+
     pub fn vwap(self) -> Option<f64> {
         self.turnover.map(|amount| amount / self.volume)
     }
@@ -161,6 +163,22 @@ impl LocalMarket {
 }
 
 impl MacroEconomy {
+    /// Merge one closed session in a single pass over the local tapes.
+    /// Missing history is distinct from a recorded session with no trades.
+    pub fn global_trade_day(&self, day: i64) -> Option<BTreeMap<String, Option<TradeBar>>> {
+        if self.local.is_empty() { return None; }
+        let mut bars: Vec<Option<TradeBar>> = vec![None; self.inputs.commodities.len()];
+        for node in self.local.values() {
+            let offset = usize::try_from(node.history.days.back()?.0.checked_sub(day)?).ok()?;
+            let (date, rows) = node.history.days.iter().rev().nth(offset)?;
+            if *date != day { return None; }
+            for &(index, trade) in rows {
+                bars[index] = Some(bars[index].map_or(trade, |prior| prior.merge(trade)));
+            }
+        }
+        Some(self.inputs.commodities.iter().map(|g| g.commodity_id.clone()).zip(bars).collect())
+    }
+
     pub(crate) fn trade_index(&self, good: &str) -> Option<usize> {
         self.inputs.indexes.get(good).copied()
     }

@@ -328,7 +328,13 @@ impl Host {
                     match self.hud.market_chooser.unwrap_or(&v.content){
                         "places"=>v.places.len(),"countries"=>v.countries.len(),
                         "good"=>v.offers.iter().filter(|o|o.good==v.good).count(),
-                        "goods"=>v.catalog.len(),
+                        "goods"|"quotes"=>{
+                            let catalog=v.content=="goods";
+                            let len=if catalog {v.catalog.len()} else {v.book.len()};
+                            let body=formal_ui::page_rect(&self.hud,self.size,Some(s)).map_or(0.,|r|r[3]-194.);
+                            let rows=crate::market_ui::book_page_size(body,catalog);
+                            len.saturating_sub(rows-1)
+                        }
                         "activity"=>v.orders.len(),"transport"=>v.logistics_len(),
                         _=>v.book.len(),
                     }
@@ -342,6 +348,10 @@ impl Host {
         }
     }
     pub(super) fn in_lobby(&self)->bool {self.config.managed&&self.state.session.is_none()}
+    pub(super) fn selection_globe(&self) -> bool {
+        self.in_lobby() && matches!(self.lobby_page, lobby::Page::Selection | lobby::Page::Cloud)
+    }
+    pub(super) fn map_detail_active(&self)->bool {!self.in_lobby()||self.selection_globe()}
     pub(super) fn opening_transition_active(&self) -> bool {
         self.opening_nav.cloud.is_some() || self.opening_nav.departure_cloud.is_some()
             || self.opening_nav.arrival_cloud.is_some()
@@ -368,13 +378,13 @@ impl Host {
     }
 
     pub(super) fn loading(&self)->bool {
-        self.opening_pending() || self.config.managed && (self.lobby_request||self.state.lobby.as_ref().is_some_and(|s|s.loading||s.busy||
+        self.selection_warmup.is_some() || self.opening_pending() || self.config.managed && (self.lobby_request||self.state.lobby.as_ref().is_some_and(|s|s.loading||s.busy||
                 self.lobby_page==lobby::Page::Selection&&!s.selection_ready&&self.feedback.is_empty()&&s.status.is_empty())
             || self.state.lobby.is_none()&&self.state.session.is_none()&&self.feedback.is_empty())
     }
     pub(super) fn selection_globe_idle_deadline(&self) -> Option<Instant> {
         use lobby::{Page, SelectionStage};
-        if !self.in_lobby()
+        if !self.in_lobby() || self.loading()
             || self.hud.reduce_opening_motion
             || self.window.as_ref().is_some_and(|window| !window.has_focus() || window.is_minimized() == Some(true))
             || self.lobby_page != Page::Selection
@@ -398,7 +408,7 @@ impl Host {
 
     pub(super) fn animate_opening(&mut self, now: Instant) {
         use lobby::{Page, SelectionStage};
-        if !self.in_lobby() || self.hud.reduce_opening_motion
+        if !self.in_lobby() || self.selection_warmup.is_some() || self.hud.reduce_opening_motion
             || self.window.as_ref().is_some_and(|window| !window.has_focus() || window.is_minimized() == Some(true)) { return; }
         let elapsed = now.saturating_duration_since(self.opening_nav.last_animation);
         if let Some((start, from, to)) = self.opening_nav.shift {
@@ -688,12 +698,21 @@ impl Host {
                         self.velocity = [0.; 2];
                         self.camera.screen_offset_x = 0.;
                         self.camera.set_scale(lobby::globe_mpp(self.size));
+                        self.hits.clear();
+                        self.wheel_zoom = None;
                         if let Some(lobby) = &mut self.state.lobby { lobby.selection_ready = false; }
-                        self.emit(Request::Lobby { verb: "select", polity: "", slot: 0 });
-                        self.filter_countries();
+                        #[cfg(windows)]
+                        if self.config.native.is_some() {
+                            self.selection_warmup = Some(super::warmup::Stage::new());
+                        }
+                        if self.selection_warmup.is_none() {
+                            self.emit(Request::Lobby { verb: "select", polity: "", slot: 0 });
+                            self.filter_countries();
+                        }
                     }
                     Page::Load => self.emit(Request::Lobby { verb: "slots", polity: "", slot: 0 }),
                     Page::Home => {
+                        self.selection_warmup = None;
                         self.focus = None;
                         self.opening_nav.shift = None;
                         self.camera.screen_offset_x = 0.;
@@ -945,7 +964,10 @@ impl Host {
     }
 
     pub(super) fn scroll_resources(&mut self, point: [f64; 2], steps: f64) -> bool {
-        if self.resources_available() && self.resources.scroll_categories(self.size,point,steps) {
+        let [x,y,_,_]=crate::resource_map::panel_bounds(&self.resources,&self.hud,self.size);
+        let [ox,oy,_,_]=crate::resource_map::bounds(self.size);
+        let local=[point[0]+f64::from(ox-x),point[1]+f64::from(oy-y)];
+        if self.resources_available() && self.resources.scroll_categories(self.size,local,steps) {
             self.dirty = true;
             return true;
         }

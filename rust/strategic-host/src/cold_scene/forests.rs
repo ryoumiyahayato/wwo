@@ -68,7 +68,7 @@ impl Exclusions {
     fn opening(
         network: &TransportNetwork,
         fixed: &[Pose],
-        legacy: Option<&Landmarks>,
+        legacy: &[Footprint],
         catalog: &Catalog,
     ) -> io::Result<Self> {
         let mut mask = Self::default();
@@ -95,8 +95,8 @@ impl Exclusions {
             let p = camera::geographic(pose.up.to_array());
             mask.add(p, p, Some(extent.x.hypot(extent.z).max(core) + 25.));
         }
-        if let Some(old) = legacy {
-            old.reserve_footprints(|_, p, r| mask.add(p, p, Some(r + 25.)));
+        for site in legacy {
+            mask.add(site.point, site.point, Some(site.radius + 25.));
         }
         let map = network.map_geometry()?;
         for edge in network
@@ -143,7 +143,7 @@ impl Forest {
         catalog: &Catalog,
         network: &TransportNetwork,
         fixed: &[Pose],
-        legacy: Option<&Landmarks>,
+        legacy: &[Footprint],
     ) -> io::Result<Self> {
         use wgpu::BufferUsages as U;
         let [a, b, c] = KINDS.map(|key| catalog.get(key));
@@ -264,6 +264,17 @@ impl Forest {
     pub(crate) fn visible(&self) -> bool {
         !self.requested.is_empty()
     }
+    pub(crate) fn warm_compute(&self, encoder: &mut wgpu::CommandEncoder, groups: [&wgpu::BindGroup; 3]) {
+        let mut pass = encoder.begin_compute_pass(&Default::default());
+        for (i, group) in [groups[0], &self.group, groups[1], groups[2]].into_iter().enumerate() {
+            pass.set_bind_group(i as u32, group, &[]);
+        }
+        for pipeline in [&self.select, &self.finish] {
+            pass.set_pipeline(pipeline);
+            pass.dispatch_workgroups(1, 1, 1);
+        }
+    }
+
     pub(crate) fn compute(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,

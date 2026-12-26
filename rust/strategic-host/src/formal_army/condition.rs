@@ -94,6 +94,15 @@ fn accrue(count: u64, rate: u64, credit: &mut u16) -> u64 {
 }
 
 impl ArmyCondition {
+    /// Open wage balances for this debtor, including obligations from before
+    /// a change of command. Each tuple is (accrued, overdue, first overdue day).
+    pub fn payroll_balances(&self, debtor: &str) -> impl Iterator<Item = (i128, i128, Option<i64>)> + '_ {
+        self.payees.get(debtor).into_iter().flat_map(|group| group.values())
+            .map(|s| (s.earned, s.overdue, s.overdue_since))
+    }
+
+    pub fn payroll_posting_day(&self) -> Option<i64> { self.last_payroll_day }
+
     pub(in crate::formal_bootstrap) fn battle_wounds(
         casualties: u64, (rate, mut credit): (u64, u16),
     ) -> (u64, u16) {

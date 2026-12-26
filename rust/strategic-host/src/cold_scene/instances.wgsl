@@ -6,6 +6,16 @@ struct InstanceOut {
 }
 
 // The two 12-bit swatches fit in the exact integer range of a matrix f32.
+@group(1) @binding(0) var<storage,read> city_profiles: array<f32>;
+
+fn instance_profile(x:f32, z:f32, tint:f32) -> vec3f {
+    // -1 through -4 identify tree species. Static city rows reference
+    // the opening upload by ordinal. Traffic, forest and smoke are live.
+    if x > -16. { return vec3f(x,z,tint); }
+    let i = u32(-x - 16.) * 3u;
+    return vec3f(city_profiles[i],city_profiles[i+1u],city_profiles[i+2u]);
+}
+
 fn swatch(code:u32) -> vec3f {
     let channels=vec3f(vec3u(code,code>>4u,code>>8u)&vec3u(15u));
     return (48.+8.*channels)/255.;
@@ -33,8 +43,12 @@ fn forest_tree(vertex:u32,phase:f32)->u32 {
 @vertex
 fn vs(@builtin(vertex_index) vertex:u32,
       @location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
-      @location(3) x: vec4f, @location(4) upright: vec3f,
-      @location(5) z: vec4f, @location(6) origin: vec4f) -> InstanceOut {
+      @location(3) raw_x: vec4f, @location(4) upright: vec3f,
+      @location(5) raw_z: vec4f, @location(6) raw_origin: vec4f) -> InstanceOut {
+    let profile=instance_profile(raw_x.w,raw_z.w,raw_origin.w);
+    let x=vec4f(raw_x.xyz,profile.x);
+    let z=vec4f(raw_z.xyz,profile.y);
+    let origin=vec4f(raw_origin.xyz,profile.z);
     let y=vec4f(0.,upright);
     // Phase -4 reuses just the central tree of global_forest_broadleaf
     // v2. Its disjoint vertices start at 658 after the base and four trees.
@@ -83,15 +97,20 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // Preserve the original brown trunk and fork geometry. Let light
         // through the crown in winter while retaining snow on upper facets.
         let canopy=smoothstep(.09,.40,height)*select(0.,1.,color.g>color.r);
-        let snow=smoothstep(.13,.86,normal.y)*z.w;
+        // The two static garden values are footprint radii in model
+        // space. Only streamed woodland carries leaf phase and snow.
+        let garden=raw_x.w<= -16.;
+        let snow=smoothstep(.08,.78,normal.y)*select(z.w,0.,garden);
         var leaves=color.rgb;
-        if x.w>=0. {
+        if garden {
+            leaves=vec3f(.066,.126,.039)*(.73+1.17*color.g);
+        } else if x.w>=0. {
             let w=pose_weights(x.w);
             let autumn=mix(vec3f(.49,.29,.041),vec3f(.29,.073,.022),smoothstep(.89,1.10,-origin.w));
             leaves=mat4x3f(vec3f(.144,.292,.055),vec3f(.034,.126,.026),autumn,vec3f(.115,.079,.045))*w;
             let variation=.73+1.65*color.g;
             leaves*=variation;
-            opacity*=1.-.83*w.w*canopy*(1.-snow);
+            opacity*=1.-.63*w.w*canopy*(1.-snow);
         } else if x.w== -1. {
             leaves=mix(color.rgb,vec3f(.020,.063,.039),.74);
         } else if x.w== -2. {
@@ -103,9 +122,18 @@ fn vs(@builtin(vertex_index) vertex:u32,
             leaves=vec3f(.087,.225,.044)*(.62+1.9*color.g);
         }
         leaves*=vec3f(1.)+warmth*vec3f(.14,.012,-.11);
-        shaded=mix(lit,mix(leaves,vec3f(.78,.80,.79),snow)*light,canopy);
+        let crown=smoothstep(.42,2.94,height);
+        let tip=crown*smoothstep(-.21,.68,sun);
+        let pine=x.w== -1.;
+        leaves*=mix(.74,1.06,crown);
+        leaves+=select(vec3f(.053,.068,.019),vec3f(.062,.089,.038),pine)*tip;
+        let frosted=mix(leaves,vec3f(.49,.556,.584),snow*.89);
+        let sky=mix(vec3f(.008,.014,.009),vec3f(.083,.113,.137),select(z.w,0.,garden));
+        shaded=mix(lit,(frosted+sky)*(light*.81+vec3f(.13,.15,.18)),canopy);
     }
-    if district {
+    if raw_x.w<= -16. && raw_z.w>0. {
+        shaded=facility_surface(raw_z.w,raw_origin.w,color.rgb,normal,height,sun);
+    } else if district {
         // The packed finish belongs only to raised, upward-facing facets.
         // Keep the plinth on the same stone swatch as the ground below it.
         let code = u32(origin.w);
@@ -113,15 +141,21 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let roof = swatch(code>>12u);
         let upper = smoothstep(.18,.65,normal.y)*smoothstep(.025,.21,height);
         let value = dot(color.rgb,vec3f(.2126,.7152,.0722));
-        let wall = vec3f(.55,.49,.41)*(.82+.52*value);
+        let wall = mix(vec3f(.62,.55,.455),paving,.29)*(.79+.65*value);
         let stone = mix(wall,paving,smoothstep(.25,.85,normal.y));
         let paint = mix(stone,roof,upper);
-        shaded = pow(paint*(.76+.32*sun+.07*ao),vec3f(2.2));
+        let skylight=mix(vec3f(.83,.89,.98),vec3f(1.05,1.01,.93),smoothstep(-.57,.55,sun));
+        shaded = pow(paint*skylight*(.70+.34*sun+.165*ao),vec3f(2.2));
     } else if site {
         let paint = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
         let value = dot(paint,vec3f(.2126,.7152,.0722));
-        let tone = .398+.085*(value-.42)+.057*(sun-.38)+.10*(ao-1.);
-        shaded = pow(paint*(tone*1.15/max(.04,value)),vec3f(2.2));
+        let side=smoothstep(-.55,.68,sun);
+        let tone = .56+.74*(value-.42)+.32*(side-.36)+.39*(ao-1.);
+        let slope = smoothstep(.32,.87,normal.y);
+        let bounce=mix(vec3f(.79,.88,1.03),vec3f(1.10,1.034,.88),max(slope,side));
+        let cornice=(.55*side+.45*slope)*smoothstep(.65,1.,ao);
+        let finish=paint*bounce*(max(.04,tone)/max(.09,value));
+        shaded = pow(min(vec3f(.98),finish+cornice*vec3f(.126,.109,.075)),vec3f(2.2));
     }
     // Linear baseColorFactor * COLOR_0 was packed per primitive at cold upload.
     return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),select(origin.w,1.,architecture),height);
@@ -147,12 +181,17 @@ fn solid(input: InstanceOut) -> @location(0) vec4f {
 
 @fragment
 fn wake(input: InstanceOut) -> @location(0) vec4f {
-    return encode(input);
+    let foam=encode(input);
+    return vec4f(mix(foam.rgb,vec3f(.84,.934,.962),.27),min(1.,1.16*foam.a));
 }
 
 @vertex
-fn base(@builtin(vertex_index) index: u32, @location(3) x: vec4f, @location(4) upright: vec3f,
-        @location(5) z: vec4f, @location(6) origin: vec4f) -> InstanceOut {
+fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(4) upright: vec3f,
+        @location(5) raw_z: vec4f, @location(6) raw_origin: vec4f) -> InstanceOut {
+    let profile=instance_profile(raw_x.w,raw_z.w,raw_origin.w);
+    let x=vec4f(raw_x.xyz,profile.x);
+    let z=vec4f(raw_z.xyz,profile.y);
+    let origin=vec4f(raw_origin.xyz,profile.z);
     let y=vec4f(0.,upright);
     let corners = array<vec2f,6>(vec2f(-1.,-1.),vec2f(1.,-1.),vec2f(1.,1.),
         vec2f(1.,1.),vec2f(-1.,1.),vec2f(-1.,-1.));

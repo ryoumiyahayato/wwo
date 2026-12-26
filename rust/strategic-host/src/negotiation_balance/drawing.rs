@@ -12,6 +12,7 @@ pub trait Canvas {
     /// A host can draw its own frame. Returning false keeps the standalone artwork.
     fn meeting_panel(&mut self, _bounds: Rect) -> bool { false }
     fn meeting_button(&mut self, _bounds: Rect, _highlighted: bool) -> bool { false }
+    fn meeting_score(&mut self, _bounds: Rect, _totals: [f64; 2], _accepted: bool, _message: &str) -> bool { false }
     fn polygon(&mut self, points: &[Point], color: Color);
     fn line(&mut self, from: Point, to: Point, width: f32, color: Color);
     fn text(&mut self, text: &str, origin: Point, size: f32, width: f32, color: Color);
@@ -498,18 +499,21 @@ pub fn draw_meeting<C: Canvas>(
     let origin = p.at(meeting::INSTRUMENT_OFFSET);
     let mut stage = Paint { c: &mut *p.c, origin, s: p.s * meeting::INSTRUMENT_SCALE };
     instrument(&mut stage, &m.balance, m.threshold, hover);
-    for (i, pan, x) in [(0, Pan::Left, 398.), (1, Pan::Right, 820.)] {
-        p.aligned_text(&format!("{:.1}", frame.totals[i]), [x, 509.], 22., 74.,
-            if m.click_pan == pan { GLEAM } else { PAPER }, true);
-    }
-    let difference = frame.totals[0] - frame.totals[1];
-    let status = if accepted { tr("达到条件", "Conditions met") } else { tr("未达到条件", "Conditions unmet") };
-    let line = format!("{} {difference:+.1} · {status}", tr("差额", "Difference"));
-    let origin = p.at([560., 532.]);
-    p.c.text_center(&line, origin, 20. * p.s, 420. * p.s, if accepted { GLEAM } else { PAPER });
-    if !message.is_empty() {
-        let origin = p.at([560., 571.]);
-        p.c.text_center(message, origin, 15. * p.s, 390. * p.s, PAPER);
+    let score = p.bounds([382., 529., 356., 101.]);
+    if !p.c.meeting_score(score, frame.totals, accepted, message) {
+        for (i, pan, x) in [(0, Pan::Left, 398.), (1, Pan::Right, 820.)] {
+            p.aligned_text(&format!("{:.1}", frame.totals[i]), [x, 509.], 22., 74.,
+                if m.click_pan == pan { GLEAM } else { PAPER }, true);
+        }
+        let difference = frame.totals[0] - frame.totals[1];
+        let status = if accepted { tr("达到条件", "Conditions met") } else { tr("未达到条件", "Conditions unmet") };
+        let line = format!("{} {difference:+.1} · {status}", tr("差额", "Difference"));
+        let origin = p.at([560., 532.]);
+        p.c.text_center(&line, origin, 20. * p.s, 420. * p.s, if accepted { GLEAM } else { PAPER });
+        if !message.is_empty() {
+            let origin = p.at([560., 571.]);
+            p.c.text_center(message, origin, 15. * p.s, 390. * p.s, PAPER);
+        }
     }
 
     gold_button(&mut p, meeting::BACK, tr("取消", "Cancel"), meeting::contains(meeting::BACK, m.cursor));

@@ -48,12 +48,186 @@ struct CachedChunk {
     pages: Vec<bool>,
 }
 
+pub(crate) struct Pipelines {
+    layout: wgpu::BindGroupLayout,
+    build_layout: wgpu::BindGroupLayout,
+    build: wgpu::ComputePipeline,
+    collect: wgpu::ComputePipeline,
+    limit: wgpu::ComputePipeline,
+    render: wgpu::RenderPipeline,
+}
+
+impl Pipelines {
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        view_layouts: [&wgpu::BindGroupLayout; 4],
+        shader: &wgpu::ShaderModule,
+    ) -> Self {
+        let storage = [true, false, false, false].map(|read_only| wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Storage { read_only },
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        });
+        let entries = storage
+            .into_iter()
+            .enumerate()
+            .map(|(i, ty)| wgpu::BindGroupLayoutEntry {
+                binding: 5 + i as u32,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty,
+                count: None,
+            })
+            .collect::<Vec<_>>();
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("Z7 landscape generation"),
+            entries: &entries,
+        });
+        // Downlevel adapters allow four storage buffers per shader stage.
+        // Placement reads two surface buffers, the chunk list and the cache.
+        // Collection reads all four scene buffers but no surface buffers.
+        let build_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("Z7 landscape build buffers"), entries: &[entries[0], entries[3]],
+        });
+        let placement = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Z7 landscape placement"),
+            bind_group_layouts: &[view_layouts[0], &build_layout, view_layouts[2], view_layouts[3]],
+            push_constant_ranges: &[],
+        });
+        let collection = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Z7 landscape collection"),
+            bind_group_layouts: &[view_layouts[0], &layout],
+            push_constant_ranges: &[],
+        });
+        let compute = |entry, stages: &wgpu::PipelineLayout| {
+            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some(entry),
+                layout: Some(stages),
+                module: shader,
+                entry_point: Some(entry),
+                compilation_options: Default::default(),
+                cache: None,
+            })
+        };
+        let build = compute("landscape_build", &placement);
+        let collect = compute("landscape_collect", &collection);
+        let limit = compute("landscape_limit_draws", &collection);
+        let render_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Z7 landscape draw"),
+            bind_group_layouts: &view_layouts,
+            push_constant_ranges: &[],
+        });
+        let render = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Z7 landscape meshes"), layout: Some(&render_layout),
+            vertex: wgpu::VertexState {
+                module: shader, entry_point: Some("landscape_vertex"), compilation_options: Default::default(),
+                buffers: &[
+                    wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<Vertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Float32x3,2=>Float32,3=>Float32,4=>Float32],
+                    },
+                    wgpu::VertexBufferLayout {
+                        array_stride: INSTANCE_BYTES, step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &wgpu::vertex_attr_array![5=>Uint32x4,6=>Float32],
+                    },
+                ],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: shader, entry_point: Some("landscape_fragment"), compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format, blend: Some(wgpu::BlendState::ALPHA_BLENDING), write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState { cull_mode: Some(wgpu::Face::Back), ..Default::default() },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: wgpu::TextureFormat::Depth32Float, depth_write_enabled: true,
+                depth_compare: wgpu::CompareFunction::Less, stencil: Default::default(), bias: Default::default(),
+            }),
+            multisample: Default::default(), multiview: None, cache: None,
+        });
+        Self { layout, build_layout, build, collect, limit, render }
+    }
+
+    fn build_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, chunks: &wgpu::Buffer,
+                   cache: &wgpu::Buffer) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Z7 landscape placement"), layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 5, resource: chunks.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 8, resource: cache.as_entire_binding() },
+            ],
+        })
+    }
+
+    // Exercise one chunk, not the 12.5 MiB cache and 6.25 MiB output
+    // reserved for cameras below MODEL_LIMIT_MPP.
+    pub(crate) fn warm_compute(&self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder,
+                              groups: [&wgpu::BindGroup; 4]) {
+        let mut chunks = vec![[0u32; 4]; MAX_CHUNKS + 1];
+        chunks[0] = [0, 0, 2 * LATITUDE_CELLS as u32, 0];
+        chunks[MAX_CHUNKS] = chunks[0];
+        let chunks = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Landscape warmup chunk"), contents: bytemuck::cast_slice(&chunks),
+            usage: wgpu::BufferUsages::STORAGE,
+        });
+        let storage = |size| device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Landscape warmup"), size, usage: wgpu::BufferUsages::STORAGE, mapped_at_creation: false,
+        });
+        let instances = storage(INSTANCE_BYTES * 256);
+        let commands = storage(KINDS * DRAW_BYTES);
+        let cache = storage(INSTANCE_BYTES * 256);
+        let bindings = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Landscape warmup"), layout: &self.layout,
+            entries: &[&chunks, &instances, &commands, &cache].into_iter().enumerate()
+                .map(|(i, b)| wgpu::BindGroupEntry { binding: 5 + i as u32, resource: b.as_entire_binding() })
+                .collect::<Vec<_>>(),
+        });
+        let build_group = Self::build_group(device, &self.build_layout, &chunks, &cache);
+        let mut pass = encoder.begin_compute_pass(&Default::default());
+        pass.set_bind_group(0, groups[0], &[]);
+        pass.set_bind_group(1, &bindings, &[]);
+        // The collection dispatch must see empty sites for the one-kind
+        // scratch output. The build dispatch writes only cache slot zero.
+        for pipeline in [&self.collect, &self.limit] {
+            pass.set_pipeline(pipeline);
+            pass.dispatch_workgroups(1, 1, 1);
+        }
+        pass.set_pipeline(&self.build);
+        pass.set_bind_group(1, &build_group, &[]);
+        pass.set_bind_group(2, groups[2], &[]);
+        pass.set_bind_group(3, groups[3], &[]);
+        pass.dispatch_workgroups(1, 1, 1);
+    }
+
+    pub(crate) fn warm_draw(&self, device: &wgpu::Device, pass: &mut wgpu::RenderPass<'_>,
+                            groups: [&wgpu::BindGroup; 4]) {
+        let triangle = [[-1f32,-1.], [1.,-1.], [0.,1.]].map(|[x,y]| [x,y,0.,0.,0.,1.,1.,1.,0.]);
+        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Landscape warmup triangle"), contents: bytemuck::cast_slice(&triangle),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+        let instance = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Landscape warmup site"),
+            contents: bytemuck::cast_slice(&[98304u32,49152,196608 | (2 << 18),0x80808000,0]),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+        pass.set_pipeline(&self.render);
+        for (i, group) in groups.into_iter().enumerate() {
+            pass.set_bind_group(i as u32, group, &[]);
+        }
+        pass.set_vertex_buffer(0, vertices.slice(..));
+        pass.set_vertex_buffer(1, instance.slice(..));
+        pass.draw(0..3, 0..1);
+    }
+}
+
 pub struct Landscape {
     build: wgpu::ComputePipeline,
     collect: wgpu::ComputePipeline,
     limit: wgpu::ComputePipeline,
     render: wgpu::RenderPipeline,
     bindings: wgpu::BindGroup,
+    build_group: wgpu::BindGroup,
     chunks: wgpu::Buffer,
     draws: wgpu::Buffer,
     vertices: wgpu::Buffer,
@@ -88,6 +262,11 @@ impl Landscape {
         view_layouts: [&wgpu::BindGroupLayout; 4],
         shader: &wgpu::ShaderModule,
     ) -> Self {
+        Self::with_pipelines(device, Pipelines::new(device, format, view_layouts, shader))
+    }
+
+    pub(crate) fn with_pipelines(device: &wgpu::Device, pipelines: Pipelines) -> Self {
+        let Pipelines { layout, build_layout, build, collect, limit, render } = pipelines;
         use wgpu::BufferUsages as Usage;
         let (meshes, stand_indices) = landscape_models::meshes();
         let query = |feature, ty, count| device.features().contains(feature).then(|| {
@@ -145,25 +324,6 @@ impl Landscape {
             CACHE_CHUNKS as u64 * (CHUNK_SIDE * CHUNK_SIDE) as u64 * INSTANCE_BYTES,
             Usage::STORAGE,
         );
-        let storage = [true, false, false, false].map(|read_only| wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Storage { read_only },
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        });
-        let entries = storage
-            .into_iter()
-            .enumerate()
-            .map(|(i, ty)| wgpu::BindGroupLayoutEntry {
-                binding: 5 + i as u32,
-                visibility: wgpu::ShaderStages::COMPUTE,
-                ty,
-                count: None,
-            })
-            .collect::<Vec<_>>();
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("Z7 landscape generation"),
-            entries: &entries,
-        });
         let bindings = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Z7 landscape generation"),
             layout: &layout,
@@ -176,63 +336,13 @@ impl Landscape {
                 })
                 .collect::<Vec<_>>(),
         });
-        let compute_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Z7 landscape placement"),
-            bind_group_layouts: &[view_layouts[0], &layout, view_layouts[2], view_layouts[3]],
-            push_constant_ranges: &[],
-        });
-        let compute = |entry| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(entry),
-                layout: Some(&compute_layout),
-                module: shader,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
-            })
-        };
-        let build = compute("landscape_build");
-        let collect = compute("landscape_collect");
-        let limit = compute("landscape_limit_draws");
-        let render_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Z7 landscape draw"),
-            bind_group_layouts: &view_layouts,
-            push_constant_ranges: &[],
-        });
-        let render = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Z7 landscape meshes"), layout: Some(&render_layout),
-            vertex: wgpu::VertexState {
-                module: shader, entry_point: Some("landscape_vertex"), compilation_options: Default::default(),
-                buffers: &[
-                    wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<Vertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Float32x3,2=>Float32,3=>Float32,4=>Float32],
-                    },
-                    wgpu::VertexBufferLayout {
-                        array_stride: INSTANCE_BYTES, step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &wgpu::vertex_attr_array![5=>Uint32x4,6=>Float32],
-                    },
-                ],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: shader, entry_point: Some("landscape_fragment"), compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format, blend: Some(wgpu::BlendState::ALPHA_BLENDING), write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: wgpu::PrimitiveState { cull_mode: Some(wgpu::Face::Back), ..Default::default() },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float, depth_write_enabled: true,
-                depth_compare: wgpu::CompareFunction::Less, stencil: Default::default(), bias: Default::default(),
-            }),
-            multisample: Default::default(), multiview: None, cache: None,
-        });
         Self {
             build,
             collect,
             limit,
             render,
             bindings,
+            build_group: Pipelines::build_group(device, &build_layout, &chunks, &cache),
             chunks,
             draws,
             vertices,
@@ -473,14 +583,15 @@ impl Landscape {
                     timestamp_writes: None,
                 });
                 pass.set_bind_group(0, view_groups[0], &[]);
-                pass.set_bind_group(1, &self.bindings, &[]);
-                pass.set_bind_group(2, view_groups[2], &[]);
-                pass.set_bind_group(3, view_groups[3], &[]);
                 if self.build_count != 0 {
                     pass.set_pipeline(&self.build);
+                    pass.set_bind_group(1, &self.build_group, &[]);
+                    pass.set_bind_group(2, view_groups[2], &[]);
+                    pass.set_bind_group(3, view_groups[3], &[]);
                     pass.dispatch_workgroups(2, 2, self.build_count);
                 }
                 pass.set_pipeline(&self.collect);
+                pass.set_bind_group(1, &self.bindings, &[]);
                 pass.dispatch_workgroups(2, 2, self.active.len() as u32);
                 pass.set_pipeline(&self.limit);
                 pass.dispatch_workgroups(1, 1, 1);

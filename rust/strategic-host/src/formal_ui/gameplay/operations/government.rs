@@ -1,20 +1,28 @@
 use super::*;
 use wwo_map_lab::formal_bootstrap::regime::{CentralDecision, GovernmentProposal, HeadOfState, LocalGovernance, PropertySystem};
 
-pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
+pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld,
+                   affairs: &crate::formal_ui::country_affairs::Cache) {
     tabs(list, state, Panel::Government, &["政务概览", "政体修正", "意志继承"]);
     if state.tabs[Panel::Government.index()] == 2 { succession(list, state, w); return; }
     let id = w.appointed_government().map(str::to_owned).unwrap_or_else(|| super::super::owner(w));
     let Some(government) = w.regime_government(&id) else {
-        list.note("暂无政府记录");
+        list.note("暂无记录");
         return;
     };
     list.heading(org_name(w, &id));
-    list.text(format!("当前政体：{}", government.clauses().regime_name().label()));
+    if state.tabs[Panel::Government.index()] != 0 {
+        list.text(format!("当前政体：{}", government.clauses().regime_name().label()));
+    }
     if let Some(leader) = &government.cabinet().leader { list.text(format!("政府首长：{}", person_name(w, leader))); }
     let authorized = w.player_commands_government(&id);
     if !authorized { list.note("当前人物未任职本政府，可查看公开状态。"); }
     if state.tabs[Panel::Government.index()] == 0 {
+        let polity = w.regime_legal_polity(&id).unwrap_or("").trim_start_matches("state:");
+        for (label, value) in affairs.rows(w, polity, Some(&id), None).iter() {
+            if value == "暂无记录" { list.note(format!("{label} · {value}")); }
+            else { list.text(format!("{label} · {value}")); }
+        }
         let exhaustion = w.war_exhaustion(&id).map_or(0, |war| war.war_exhaustion);
         progress(list, format!("战争疲惫 {:.1}%", exhaustion as f32 / 100.), exhaustion);
         if let Some(district) = local_district(w) {

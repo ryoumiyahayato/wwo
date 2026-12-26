@@ -1,5 +1,6 @@
 //! Standard Chinese population marginals. The immutable census and migration
 //! books keep their original labels: a projected marginal is not a personal identity.
+mod atlas;
 use super::{cultural_scenario, household_classes, HistoricalOpening, Population, SocialDimension};
 use super::super::opening::apportion;
 use serde::Deserialize;

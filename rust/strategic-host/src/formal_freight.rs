@@ -176,6 +176,23 @@ impl FreightLot {
         self.dispatches.iter().fold(self.fills().iter().fold(self.quantity_milli, |q, f| q.saturating_add(f.quantity)),|q,d|q.saturating_add(d.lost_milli))
     }
 
+    /// Most recent dispatch in thousandths: sent, recorded losses, arrival if identifiable.
+    /// The manifest deducts previous fills only on onward dispatches. Quayside
+    /// expiry shares the loss counter and can erase the initial landed quantity.
+    pub fn last_dispatch_quantities(&self) -> Option<(i64, i64, Option<i64>)> {
+        let (last, earlier) = self.dispatches.split_last()?;
+        let mut sent = self.purchase_quantity();
+        if !earlier.is_empty() {
+            for fill in self.fills() { sent = sent.checked_sub(fill.quantity)?; }
+            for leg in earlier { sent = sent.checked_sub(leg.lost_milli)?; }
+        }
+        if sent <= 0 || !(0..=sent).contains(&last.lost_milli) { return None; }
+        let expiry_ambiguous = self.quantity_milli == 0 && last.lost_milli > 0
+            && crate::formal_macro::cold_chain::limits(&self.good).is_some();
+        let landed = (last.landed.is_some() && !expiry_ambiguous).then_some(sent - last.lost_milli);
+        Some((sent, last.lost_milli, landed))
+    }
+
     fn marine_contract(&self, ledger: &Ledger) -> Option<(String, String, i64)> {
         let reference = format!("freight-lot:{}",self.id);
         let receipt = format!("marine-premium:{reference}");

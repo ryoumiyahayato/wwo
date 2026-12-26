@@ -77,7 +77,12 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
         }
         _ => (),
     }
-    list.heading(format!("{}舰队 · 母港{}", org_name(w, &fleet.government), port_name(w, &fleet.home_port_id)));
+    let home = port_name(w, &fleet.home_port_id);
+    // Use the same unfiltered ordinal as the visible list above. The
+    // selected fleet has already passed the command permission check.
+    list.fleet_heading = w.naval_fleets().keys().position(|key|key==id)
+        .map(|index|(index+1,home.to_owned()));
+    list.heading(format!("{}舰队 · 母港{}", org_name(w, &fleet.government), home));
     let ready = fleet.voyage.is_none() && !fleet.repairing && fleet.embarked_army.is_none();
     back(list, Control::Tab(Panel::Forces, 1));
     if ready {

@@ -1,9 +1,7 @@
 //! Home uses the same hit rectangles as the rendered brass buttons. No map UI shares this layout.
 use crate::skin1900;
 use super::{action, contains, Command, Page, Rect};
-use crate::{formal_ui::{Skin, IVORY}, overlay::Mesh, ui::Hit};
-
-const GOLD: [u8; 4] = [235, 199, 128, 255];
+use crate::{formal_ui::Skin, overlay::Mesh, ui::Hit};
 
 struct Layout {
     rail: f32,
@@ -71,21 +69,28 @@ pub(super) fn draw(
     painting.image(canvas, uv, [255; 4]);
     let p=skin1900::palette();
     skin1900::cover(panels,[0.,0.,rail,h]);
-    let lip=layout.button(0)[1]-2.;
+    let lip=layout.button(0)[1]-14.*u;
     let [x,_,width,_]=layout.button(0);
-    let size=(rail*0.64).min((lip-0.06*h)/0.8);
-    skin1900::emblem(panels,p.style,center,lip,size,0.8);
-    panels.rect(x-5.,lip,width+10.,2.,p.gold);
-    for end in [x-5.,x+width+5.] {diamond(panels,end,lip,3.*u,p.gold);}
+    let size=(rail*0.49).min(lip-32.*u);
+    skin1900::emblem(panels,p.style,center,(lip+size)*0.5,size,1.);
+    skin1900::rule(panels,x,lip,width);
     let [_,last,_,height]=layout.button(4);
-    skin1900::rule(panels,rail*0.27,(last+height+h)*0.5,rail*0.46);
+    let baseline = (last+height+h)*0.5;
+    let title = "WWO · 1900";
+    let span = skin.width(title,0)*u;
+    skin.text_scaled(text,title,0,[center-span*0.5,baseline-10.*u,span+1.],p.gold,u,false);
+    for side in [-1.,1.] {
+        let edge=center+side*(span*0.5+16.*u);
+        panels.line([edge,baseline],[center+side*width*0.44,baseline],1.,p.edge);
+        diamond(panels,edge,baseline,2.6*u,p.gold);
+    }
     for (index, (label, command)) in entries(ready).into_iter().enumerate() {
         let area @ [x, y, width, height] = layout.button(index);
         let hover = command.is_some() && contains(area, cursor);
         let primary = index == 0 && ready;
-        skin1900::button(panels,area,primary || hover,command.is_some());
+        skin1900::button_state(panels,area,primary,command.is_some(),hover);
         let ink=if primary && p.style==skin1900::Style::Staff {
-            wash(panels,[x+2.,y+2.,width-4.,height-4.],[235,211,160,255],[174,148,102,255]);
+            wash(panels,[x+2.,y+2.,width-4.,height-4.],p.gold,p.edge);
             p.shade
         }else if command.is_none() {p.muted} else {p.ivory};
         for end in [x + 23. * u, x + width - 23. * u] {
@@ -109,16 +114,19 @@ pub(super) fn draw(
     let build = crate::build_identity::display();
     let scale = (0.9 * u).clamp(0.9, 1.4).min(available / skin.width(build, 0).max(1.));
     let version = [right, h - 18. * u - 22. * scale, available];
+    let span = scale * skin.width(build, 0);
+    panels.rect(right - span - 8., version[1] - 2., span + 16., 22. * scale + 5.,
+        skin1900::alpha(p.shade, 224));
     skin.text_scaled(text, build, 0, [right, version[1] + 1., available], [0, 0, 0, 240], scale, true);
-    skin.text_scaled(text, build, 0, version, [235, 226, 207, 226], scale, true);
+    skin.text_scaled(text, build, 0, version, p.ivory, scale, true);
     if !status.is_empty() {
         let width = available.min(640.);
         let rows = skin.wrapped_lines(status, 0, width - 32., 1.);
         let height = (rows.len() as f32 * 20. + 18.).min((version[1] - 32.).max(0.));
         let y = version[1] - height - 14.;
         skin1900::panel(panels,[right - width, y, width, height]);
-        panels.rect(right - width, y, 2., height, GOLD);
-        skin.paragraph(text, status, 0, [right - width + 16., y + 8., width - 32., height - 16.], IVORY, 1.);
+        panels.rect(right - width, y, 2., height, p.gold);
+        skin.paragraph(text, status, 0, [right - width + 16., y + 8., width - 32., height - 16.], p.ivory, 1.);
     }
 }
 

@@ -6,30 +6,48 @@ use std::{
     collections::{HashMap, HashSet},
     io,
 };
-use wwo_map_lab::display_names::opening_place_names;
+use wwo_map_lab::display_names::{self as names, opening_place_names};
 
 const CITIES: &str =
     include_str!("../../../../data/world_map/historical/opening_cities_1900.jsonl");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct City<'a> {
-    id: &'a str,
+pub(crate) struct City<'a> {
+    pub(crate) id: &'a str,
+    #[serde(default)]
     name: &'a str,
     name_zh: Option<&'a str>,
     city_id: Option<&'a str>,
-    capital_of: Option<&'a str>,
-    coordinates: [f64; 2],
-    population: Option<u64>,
+    pub(crate) capital_of: Option<&'a str>,
+    pub(crate) coordinates: [f64; 2],
+    pub(crate) population: Option<u64>,
 }
 
 impl City<'_> {
     fn chinese(&self) -> Option<&str> {
-        match self.city_id {
-            Some(key) => opening_place_names().get(key).map(String::as_str),
-            None => self.name_zh,
-        }
+        self.city_id.and_then(|key| opening_place_names().get(key).map(String::as_str))
+            .or_else(|| self.name_zh.filter(|name| !names::safe_label(name, false, "").is_empty()))
     }
+}
+
+// Use the same named rows for map symbols and the cold scene. A missing
+// translation can use the historical source name without inventing a place.
+pub(crate) fn named_rows() -> io::Result<Vec<City<'static>>> {
+    let mut rows = Vec::new();
+    for line in CITIES.lines() {
+        let mut city: City<'static> = serde_json::from_str(line)?;
+        if names::is_placeholder(city.id) { continue; }
+        if names::safe_label(city.name, true, "").is_empty() || city.name == city.id {
+            let Some(name) = names::place_label(city.id, true, [
+                city.city_id.and_then(|key| names::place_ref(key, true)),
+                city.name_zh,
+            ]) else { continue };
+            city.name = name;
+        }
+        rows.push(city);
+    }
+    Ok(rows)
 }
 
 pub(super) fn install(world: &mut World) -> io::Result<()> {
@@ -46,15 +64,14 @@ pub(super) fn install(world: &mut World) -> io::Result<()> {
         .map(|(index, p)| (p.id.clone(), index))
         .collect();
     let mut seen = HashSet::new();
-    for line in CITIES.lines() {
-        let city: City = serde_json::from_str(line)?;
+    for city in named_rows()? {
         let invalid = || {
             io::Error::new(
                 io::ErrorKind::InvalidData,
                 format!("invalid opening city {}", city.id),
             )
         };
-        let name_zh = city.chinese().ok_or_else(invalid)?;
+        let name_zh = city.chinese().unwrap_or(city.name);
         if !seen.insert(city.id) || city.capital_of.is_some_and(|id| !active.contains(id)) {
             return Err(invalid());
         }
@@ -74,7 +91,10 @@ pub(super) fn install(world: &mut World) -> io::Result<()> {
             place.symbol = symbol.into();
             place.display_symbol = true;
             place.city_population = city.population;
-            if place.name_zh.is_empty() {
+            if names::is_placeholder(&place.name) {
+                place.name = city.name.into();
+            }
+            if names::is_placeholder(&place.name_zh) {
                 place.name_zh = name_zh.into();
             }
         } else {

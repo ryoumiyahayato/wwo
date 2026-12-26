@@ -1,16 +1,17 @@
-use crate::{formal_ui::Skin, overlay::Mesh, skin1900::palette};
+use crate::{formal_ui::Skin, overlay::Mesh, skin1900::palette, ui::Object};
+use wwo_map_lab::administrative::AdminId;
 use serde_json::Value;
-use std::{cell::{Cell, RefCell}, cmp::Reverse, collections::BTreeMap};
+use std::{cell::{Cell, RefCell}, cmp::Reverse, collections::{BTreeMap, VecDeque}, rc::Rc, sync::Arc};
 use wwo_map_lab::{
     formal_bootstrap::{
-        economy_read::{MarketCashPools, MarketDebugCash, MarketDebugCredit, MarketDebugIndustry,
+        economy_read::{BankCreditReconciliation, MarketCashPools, MarketDebugCash, MarketDebugIndustry,
             MarketDebugQuote, MarketDebugSnapshot},
         InitialWorld,
     },
     formal_clock::{MINUTES_PER_DAY, MINUTES_PER_HOUR},
     formal_macro::{MacroEconomy, StopReason},
     formal_population::{
-        households::{HouseholdNeed, HouseholdNeeds, NeedPeriod},
+        households::{DailyHouseholdUse, HouseholdNeed, HouseholdNeeds, NeedPeriod},
         workforce::LaborSupply,
         CohortSex, PopulationInspection, PopulationStructure, RecordedPopulationDay, SocialDistribution,
     },
@@ -20,7 +21,9 @@ type Words = (&'static str, &'static str);
 type Color = [u8; 4];
 
 mod market_chart;
+mod market_dashboard;
 mod population_chart;
+mod population_views;
 
 // Preserve the series colors used to distinguish unchanged, rising and falling values.
 const MUTED: Color = [172, 188, 192, 255];
@@ -31,8 +34,8 @@ const ALERT: Color = [255, 124, 111, 255];
 const BLUE: Color = [106, 155, 201, 255];
 const ROW_H: f32 = 25.;
 const TOP: f32 = 78.;
-const FOOTER: f32 = 27.;
-const PYRAMID_ROWS: usize = 6;
+const FOOTER: f32 = 32.;
+const PYRAMID_ROWS: usize = 17;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Page {
@@ -45,11 +48,11 @@ pub enum Page {
 }
 
 const PAGES: [(Page, Words); 5] = [
-    (Page::Overview, ("概况", "Overview")),
-    (Page::Structure, ("结构", "Structure")),
-    (Page::Needs, ("需求", "Needs")),
-    (Page::Changes, ("变动", "Changes")),
-    (Page::Market, ("市场 F6", "Market F6")),
+    (Page::Overview, ("人口概况", "Population")),
+    (Page::Structure, ("人口结构", "Structure")),
+    (Page::Needs, ("居民需求", "Needs")),
+    (Page::Changes, ("人口变动", "Changes")),
+    (Page::Market, ("市场总览", "Markets")),
 ];
 
 const DIMENSIONS: [(&str, Words); 11] = [
@@ -58,7 +61,7 @@ const DIMENSIONS: [(&str, Words); 11] = [
     ("religion", ("宗教", "Religion")), ("culture", ("文化", "Culture")),
     ("language", ("语言", "Language")), ("literacy", ("识字", "Literacy")),
     ("residence", ("城乡", "Residence")), ("legal_estate", ("法律身份", "Legal status")),
-    ("labour", ("劳动与产能", "Labour & output")),
+    ("labour", ("劳动产能", "Labour")),
 ];
 
 #[derive(Default)]
@@ -72,7 +75,6 @@ struct Overview {
     dated: Option<(u64, String)>,
     account: Option<String>,
     parent: Option<String>,
-    version: Option<u32>,
     relation: &'static str,
 }
 
@@ -84,10 +86,10 @@ struct Group {
 
 impl Group {
     fn label<'a>(&'a self, skin: &Skin) -> &'a str {
-        if self.unknown { return skin.choose("未分配", "Unassigned"); }
+        if self.unknown { return skin.choose("无登记资料", "No record"); }
         match self.name.as_str() {
-            "male" => skin.choose("男性", "Male"),
-            "female" => skin.choose("女性", "Female"),
+            "male" => skin.choose("男", "Male"),
+            "female" => skin.choose("女", "Female"),
             "Urban" => skin.choose("城市", "Urban"),
             "Agriculture" => skin.choose("农业", &self.name),
             "Mining class" => skin.choose("采矿业", &self.name),
@@ -106,14 +108,10 @@ impl Group {
 
 #[derive(Default)]
 struct Structure {
-    // Sex columns are male, female and unassigned.
-    age: Vec<(String, [u64; 3])>,
-    pyramid: Vec<usize>,
+    age: Vec<(String, [u64; 2])>,
     pyramid_max: u64,
-    age_unassigned: [u64; 3],
     by_dimension: BTreeMap<&'static str, Distribution>,
     labour: Vec<LaborRow>,
-    modelled_ages: u64,
 }
 
 struct LaborRow {
@@ -121,7 +119,27 @@ struct LaborRow {
     item: String,
     people: Option<u64>,
     hours: Option<u64>,
-    output: String,
+    output: Option<LaborOutput>,
+}
+
+enum LaborOutput {
+    Product { units: f64, unit: String, own: Option<f64> },
+    Harvest { yield_per_ha: f64, tonnes: f64 },
+}
+
+impl LaborOutput {
+    fn display(&self, skin: &Skin) -> String {
+        match self {
+            Self::Product { units, unit, own } => {
+                let mut amount = compact(*units, skin, 1);
+                if let Some(own) = own { amount.push_str(&format!(" / {}", compact(*own, skin, 1))); }
+                format!("{amount} {unit}")
+            }
+            Self::Harvest { yield_per_ha, tonnes } => {
+                format!("{yield_per_ha:.2} t/ha / {} t", compact(*tonnes, skin, 0))
+            }
+        }
+    }
 }
 
 impl Structure {
@@ -129,59 +147,51 @@ impl Structure {
         labour: Option<&LaborSupply>, market: &MacroEconomy) -> Self {
         let mut result = Self::default();
         let mut sex = [0_u64; 2];
-        let mut age_groups = BTreeMap::<(u16, Option<u16>), [u64; 3]>::new();
+        let mut ages = [[0_u64; 2]; PYRAMID_ROWS];
         for cohort in &structure.cohorts {
             let column = match cohort.sex {
                 Some(CohortSex::Male) => 0,
                 Some(CohortSex::Female) => 1,
-                None => 2,
+                None => continue,
             };
-            if column < 2 { sex[column] += cohort.members; }
+            sex[column] += cohort.members;
             let Some(age) = cohort.age_years else { continue; };
-            if cohort.evidence.as_ref().is_some_and(|evidence| evidence.method == "regional_age_sex_analogue_v44") {
-                result.modelled_ages += cohort.members;
+            let index = usize::from(age.youngest / 5).min(PYRAMID_ROWS - 1);
+            // A legacy band spanning multiple bins cannot be split by the UI.
+            if index == PYRAMID_ROWS - 1 || age.oldest.is_some_and(|hi| usize::from(hi / 5) == index) {
+                ages[index][column] += cohort.members;
             }
-            age_groups.entry((age.youngest, age.oldest)).or_default()[column] += cohort.members;
         }
-        result.age = age_groups.into_iter().map(|((youngest, oldest), counts)| {
-            let label = match oldest {
-                Some(oldest) if youngest == oldest => youngest.to_string(),
-                Some(oldest) => format!("{youngest}–{oldest}"),
-                None => format!("{youngest}+"),
-            };
-            (label, counts)
-        }).collect();
-        result.pyramid = (0..result.age.len()).collect();
-        result.pyramid.sort_by_key(|&i| Reverse(result.age[i].1.iter().sum::<u64>()));
-        result.pyramid.truncate(PYRAMID_ROWS);
-        result.pyramid.sort_unstable();
-        result.pyramid_max = result.pyramid.iter().flat_map(|&i| &result.age[i].1[..2]).copied().max().unwrap_or(0);
         let total = structure.population_total;
-        let sex_totals = [sex[0], sex[1], total - sex[0] - sex[1]];
-        result.age_unassigned = std::array::from_fn(|column| {
-            sex_totals[column] - result.age.iter().map(|(_, counts)| counts[column]).sum::<u64>()
-        });
-        result.by_dimension.insert("sex", Distribution::new(vec![
+        result.pyramid_max = ages.iter().flatten().copied().max().unwrap_or_default();
+        result.age = ages.into_iter().enumerate().map(|(index, counts)| {
+            let low = index * 5;
+            (if index == PYRAMID_ROWS - 1 { format!("{low}+") } else { format!("{low}–{}", low+4) }, counts)
+        }).collect();
+        let mut sexes = vec![
             Group { name: "male".into(), count: sex[0], unknown: false },
             Group { name: "female".into(), count: sex[1], unknown: false },
-            Group { name: String::new(), count: total - sex[0] - sex[1], unknown: true },
-        ], total));
-        for (dimension, _) in DIMENSIONS.into_iter().skip(2) {
-            let mut distribution = Distribution::new(groups_for(social, dimension, total), total);
-            distribution.modelled = social.and_then(|s| s.dimensions.get(dimension)).map_or(0, |s| s.modelled_residents);
+        ];
+        if let Some(missing) = total.checked_sub(sex.iter().sum()).filter(|&n| n > 0) {
+            sexes.push(Group { name: "无登记资料".into(), count: missing, unknown: true });
+        }
+        result.by_dimension.insert("sex", Distribution::new(sexes, total));
+        for (dimension, _) in DIMENSIONS.into_iter().skip(2).filter(|(key,_)| *key != "labour") {
+            let distribution = Distribution::new(groups_for(social, dimension, total), total);
             result.by_dimension.insert(dimension, distribution);
         }
         if let Some(labour) = labour {
             for (label, count) in [
                 (("劳动人口", "Potential workers"), Some(labour.potential_workers)),
-                (("儿童及未就学未成年人", "Children and nonstudents"), Some(labour.children)),
+                (("校外未成年人", "Minors out of school"), Some(labour.children)),
                 (("学生", "Students"), Some(labour.students)), (("老年人", "Older residents"), Some(labour.older)),
                 (("家庭照护者", "Family caregivers"), Some(labour.caregivers)),
-                (("活动状态未分配", "Activity unassigned"), Some(labour.unresolved_activity)),
+                (("活动无记录", "No activity record"), (labour.unresolved_activity > 0).then_some(labour.unresolved_activity)),
                 (("失业", "Unemployment"), labour.unemployment),
             ] {
+                if count.is_none() { continue; }
                 result.labour.push(LaborRow { label, item: String::new(), people: count,
-                    hours: (label.1 == "Potential workers").then_some(labour.annual_labor_hours), output: String::new() });
+                    hours: (label.1 == "Potential workers").then_some(labour.annual_labor_hours), output: None });
             }
             for sector in &labour.sectors {
                 let label = match sector.id {
@@ -194,21 +204,21 @@ impl Structure {
                     "transport" => ("运输", "Transport"), _ => ("其他服务业", "Other services"),
                 };
                 result.labour.push(LaborRow { label, item: String::new(), people: Some(sector.workers),
-                    hours: Some(sector.annual_hours), output: String::new() });
+                    hours: Some(sector.annual_hours), output: None });
                 for setup in &sector.alternatives {
                     for output in &setup.output {
                         let Some((name, _, unit)) = market.commodity_info(&output.commodity_id) else { continue; };
-                        let mut amount = format!("{:.1} {unit}", output.units);
-                        if let Some(own) = setup.own_use.iter().find(|own| own.commodity_id == output.commodity_id) {
-                            amount.push_str(&format!(" / {:.1}", own.units));
-                        }
+                        let own = setup.own_use.iter().find(|own| own.commodity_id == output.commodity_id)
+                            .map(|own| own.units);
                         result.labour.push(LaborRow { label: ("", ""), item: name.into(),
-                            people: None, hours: None, output: amount });
+                            people: None, hours: None,
+                            output: Some(LaborOutput::Product { units: output.units, unit: unit.into(), own }) });
                     }
                     if let Some(history) = &setup.historical_yield {
-                        result.labour.push(LaborRow { label: ("单产参考 / 条件收成", "Yield / conditional harvest"),
+                        result.labour.push(LaborRow { label: ("单产 / 收成", "Yield / harvest"),
                             item: String::new(), people: None, hours: None,
-                            output: format!("{:.2} t/ha / {:.0} t", history.tonnes_per_hectare, history.conditional_tonnes_per_harvest) });
+                            output: Some(LaborOutput::Harvest { yield_per_ha: history.tonnes_per_hectare,
+                                tonnes: history.conditional_tonnes_per_harvest }) });
                     }
                 }
             }
@@ -220,13 +230,12 @@ impl Structure {
 struct Distribution {
     groups: Vec<Group>,
     slices: Vec<population_chart::Slice>,
-    modelled: u64,
 }
 
 impl Distribution {
     fn new(groups: Vec<Group>, total: u64) -> Self {
         let slices = population_chart::pie_slices(&groups, total);
-        Self { groups, slices, modelled: 0 }
+        Self { groups, slices }
     }
 }
 
@@ -235,39 +244,60 @@ fn groups_for(social: Option<&SocialDistribution<'_>>, dimension: &str, total: u
     let unknown = social.and_then(|social| social.dimensions.get(dimension)).map_or(total, |data| {
         for group in data.by_classification.values() {
             for (&category, &count) in group {
-                *counts.entry(category).or_default() += count;
+                if count > 0 { *counts.entry(category.trim()).or_default() += count; }
             }
         }
         data.unknown_residents
     });
+    let unknown = unknown + counts.remove("").unwrap_or(0);
+    if counts.is_empty() { return Vec::new(); }
     let mut groups: Vec<_> = counts.into_iter()
         .map(|(name, count)| Group { name: name.into(), count, unknown: false }).collect();
     groups.sort_by_key(|group| Reverse(group.count));
     if unknown > 0 {
-        groups.push(Group { name: String::new(), count: unknown, unknown: true });
+        groups.push(Group { name: "无登记资料".into(), count: unknown, unknown: true });
     }
     groups
 }
 
 struct Need {
+    category: population_views::NeedCategory,
+    mean_centimes: Option<f64>,
     label: String,
     service: Option<Words>,
     unit: String,
     period: NeedPeriod,
     quantity: f64,
     eligible: u64,
+    checkout: Option<DailyHouseholdUse>,
 }
 
 #[derive(Default)]
 struct Needs {
+    world_has_checkout: bool,
+    checkout_hour: Option<i64>,
+    quote_minute: Option<i64>,
     rows: Vec<Need>,
     classes: Vec<Group>,
     by_class: BTreeMap<String, Vec<Need>>,
 }
 
 impl Needs {
-    fn from_report(needs: &HouseholdNeeds, social: Option<&SocialDistribution<'_>>, market: &MacroEconomy) -> Self {
+    fn from_report(needs: &HouseholdNeeds, market: &MacroEconomy, quote_minute: Option<i64>) -> Self {
+        // Use only published domestic quotes in this same population read.
+        // Compute once per commodity, shared by every class, never on hover.
+        let markets = market.markets();
+        let means: BTreeMap<_, _> = needs.needs.iter().filter_map(|row| {
+            let id = row.commodity_id?;
+            let (sum, count) = markets.values()
+                .filter_map(|m| m.commodities.get(id))
+                .filter(|row| row.price_centimes > 0)
+                .fold((0., 0usize), |(sum, count), row| (sum + row.price_centimes as f64, count + 1));
+            (count > 0).then(|| (id, sum / count as f64))
+        }).collect();
         let build = |rows: &[HouseholdNeed]| rows.iter().map(|row| Need {
+            category: population_views::NeedCategory::for_item(row.id),
+            mean_centimes: row.commodity_id.and_then(|id| means.get(id).copied()),
             label: row.commodity_id.and_then(|id| market.commodity_info(id))
                 .map_or(row.id, |(name, _, _)| name).into(),
             service: match row.id {
@@ -277,6 +307,7 @@ impl Needs {
                 "basic_care" => Some(("基础医疗", "Basic care")),
                 "primary_school_places" => Some(("小学学位", "Primary places")),
                 "local_passenger_trips" => Some(("地方出行", "Local trips")),
+                "cultural_visits" => Some(("文娱活动", "Cultural visits")),
                 "vegetables" => Some(("蔬菜", "Vegetables")),
                 "wood_fuel" => Some(("薪柴", "Fuelwood")),
                 "household_furnishings" => Some(("家具", "Furnishings")),
@@ -286,12 +317,22 @@ impl Needs {
             period: row.period,
             quantity: row.quantity,
             eligible: row.eligible_people,
+            checkout: row.last_checkout,
         }).collect::<Vec<_>>();
-        let mut classes = groups_for(social, "class", needs.residents);
-        let by_class = needs.by_class.iter().map(|group| (group.class.clone(), build(&group.needs))).collect();
-        // Sources reporting an industrial position may not define household classes.
-        classes.retain(|group| group.count != 0);
-        Self { rows: build(&needs.needs), classes, by_class }
+        // The checkout ledger groups households by wallet. An occupational
+        // census category cannot be used as a substitute for that wallet.
+        let mut classes = Vec::new();
+        let mut by_class = BTreeMap::new();
+        for group in needs.by_class.iter().filter(|g| g.residents > 0) {
+            classes.push(Group { name: group.class.clone(), count: group.residents, unknown: false });
+            by_class.insert(group.class.clone(), build(&group.needs));
+        }
+        if needs.unclassified_residents > 0 {
+            let name = "其他家庭";
+            classes.push(Group { name: name.into(), count: needs.unclassified_residents, unknown: false });
+            by_class.insert(name.into(), build(&needs.unclassified_needs));
+        }
+        Self { rows: build(&needs.needs), classes, by_class, world_has_checkout: market.last_settlement_hour() > 0, checkout_hour: needs.last_checkout_hour, quote_minute }
     }
 }
 
@@ -302,34 +343,195 @@ enum MarketSection {
     Industry,
     Goods,
     Credit,
+    Physical,
+    Freight,
     Domestic,
     Local,
     Ranking,
 }
 
-const MARKET_SECTIONS: [(MarketSection, Words); 6] = [
+impl MarketSection {
+    fn global_only(self) -> bool { matches!(self, Self::Cash | Self::Industry | Self::Credit) }
+}
+
+const MARKET_SECTIONS: [(MarketSection, Words); 8] = [
     (MarketSection::Cash, ("账户池", "Cash pools")),
     (MarketSection::Industry, ("工业开工", "Industry")),
     (MarketSection::Goods, ("商品行情", "Quotes")),
-    (MarketSection::Credit, ("银行与信贷", "Banks & credit")),
+    (MarketSection::Credit, ("银行信贷", "Credit")),
+    (MarketSection::Physical, ("实物交易", "Daily flows")),
+    (MarketSection::Freight, ("货运节点", "Freight")),
     (MarketSection::Domestic, ("政体", "Polities")),
     (MarketSection::Local, ("本地市场", "Local")),
 ];
 
+// The window thread owns these handles. Workers only send immutable replies,
+// never a world reference. Loading or leaving a session drops all handles.
+#[derive(Default, Clone)]
+pub(crate) struct DashboardCache {
+    recent: Rc<RefCell<VecDeque<(Object, String)>>>,
+    population: Rc<RefCell<VecDeque<PopulationSnapshot>>>,
+    market: Rc<RefCell<Option<Arc<MarketReport>>>>,
+    trends: Rc<RefCell<market_chart::History>>,
+    cash: Rc<Cell<Option<market_dashboard::CashRead>>>,
+    pending: Rc<RefCell<Option<PendingRead>>>,
+}
+
+impl DashboardCache {
+    pub(crate) fn remember(&self, object: Object, name: &str) {
+        if matches!(object, Object::Place(_)) { return; }
+        let mut recent = self.recent.borrow_mut();
+        recent.retain(|(old, _)| *old != object);
+        recent.push_front((object, name.to_owned()));
+        recent.truncate(5);
+    }
+}
+
+const POWERS: [(&str, Words); 8] = [
+    ("british_isles_1900", ("英", "UK")), ("country_fra", ("法", "FR")),
+    ("german_empire", ("德", "DE")), ("united_states_1900", ("美", "US")),
+    ("russian_empire", ("俄", "RU")), ("austria_hungary", ("奥匈", "A-H")),
+    ("empire_of_japan", ("日", "JP")), ("qing_empire", ("清", "Qing")),
+];
+
+pub(crate) enum QuickHit { Pass, Handled, Select(Object) }
+
+#[derive(Clone, PartialEq, Eq)]
+struct MarketTarget {
+    polity: Option<String>,
+    district: Option<AdminId>,
+}
+
+// Keep only the selected catchment or country. The session-wide report and
+// its cash baseline remain shared across jumps.
+#[derive(Default)]
+struct MarketArea {
+    unit: Option<String>,
+    center: Option<String>,
+    locals: Vec<(String, String)>,
+    goods: Vec<RankedGood>,
+    physical: Option<Vec<market_dashboard::PhysicalGood>>,
+    congested: Vec<String>,
+    blocked: Vec<String>,
+}
+
+impl MarketArea {
+    fn read(world: &InitialWorld, data: &MarketReport, target: &MarketTarget, physical: bool) -> Self {
+        use wwo_map_lab::formal_macro::MarketScope;
+        let economy = world.macro_economy();
+        let district_market = target.district.and_then(|id| world.administration().get(id))
+            .and_then(|row| row.market_id.as_deref());
+        let local = district_market.and_then(|id| data.locals.iter().find(|(key, _)| key == id));
+        let unit = local.map(|(_, unit)| unit.as_str())
+            .or_else(|| district_market.and_then(|id| economy.markets().iter()
+                .find(|(_, row)| row.id == id).map(|(key, _)| key.as_str())))
+            .or_else(|| target.polity.as_deref().map(|p| {
+                let id = p.strip_prefix("state:").unwrap_or(p);
+                world.sources().polity_population_bindings().get(id).map_or(id, String::as_str)
+            }));
+        let Some(unit) = unit.filter(|id| data.domestic.contains_key(*id)) else { return Self::default() };
+        let center = local.map(|(id, _)| id.as_str());
+        let scope = center.map_or(MarketScope::Domestic(unit), MarketScope::Local);
+        let quotes = center.map(|id| world.market_debug_local_quotes(id));
+        let goods = ranked_goods(quotes.as_ref().unwrap_or(&data.domestic[unit]), |id|
+            market_name(id, economy.commodity_info(id).map_or(id, |row| row.0), false));
+        let nodes = |ids: &[String]| ids.iter().filter(|id| match center {
+            Some(key) => world.market_center_at(id).as_deref() == Some(key),
+            None => world.market_unit_at(id) == Some(unit),
+        }).cloned().collect();
+        Self {
+            unit: Some(unit.into()), center: center.map(str::to_owned), goods,
+            locals: data.locals.iter().filter(|(key, owner)| owner == unit && center.is_none_or(|id| key == id))
+                .cloned().collect(),
+            physical: physical.then(|| market_dashboard::physical_goods(world, &data.global, data.day, scope)),
+            congested: nodes(&data.freight.congested_nodes), blocked: nodes(&data.freight.blocked_nodes),
+        }
+    }
+}
+
+struct PendingRead {
+    page: Page,
+    query: String,
+    revision: (i64, usize),
+    result: std::sync::mpsc::Receiver<PanelUpdate>,
+}
+
+#[derive(Clone)]
+struct PopulationSnapshot {
+    query: String,
+    revision: (i64, usize),
+    minute: i64,
+    overview: Arc<Overview>,
+    structure: Option<Arc<Structure>>,
+    needs: Option<Arc<Needs>>,
+    days: Arc<Vec<RecordedPopulationDay>>,
+}
+
+impl PopulationSnapshot {
+    fn covers(&self, page: Page) -> bool {
+        match page {
+            Page::Structure => self.structure.is_some(),
+            Page::Needs => self.needs.is_some(),
+            Page::Overview | Page::Changes => true,
+            Page::Market => false,
+        }
+    }
+}
+
 #[derive(Default)]
 struct MarketMonitor {
     day: Option<i64>,
+    attempted: Option<i64>,
+    settling: bool,
+    notice_height: Cell<f32>,
     baseline: Option<MarketDebugCash>,
-    reading: Option<std::io::Result<MarketReport>>,
+    reading: Option<std::io::Result<Arc<MarketReport>>>,
+    cached: Option<Arc<MarketReport>>,
+    saved_view: Option<MarketView>,
+    area: Option<MarketArea>,
     section: MarketSection,
     products: Vec<String>,
     product: usize,
     chart: market_chart::Chart,
 }
 
+// Live quote rows borrow the world. Keep their last frame across a visit to
+// the population tabs without retaining a copy of every commodity matrix.
+struct MarketView {
+    frame: crate::overlay::PanelBuffer,
+    size: [u32; 2],
+    scroll: usize,
+    limit: usize,
+    details: bool,
+}
+
+impl MarketMonitor {
+    fn report(&self) -> Option<&MarketReport> {
+        self.reading.as_ref().and_then(|result| result.as_ref().ok())
+            .or(self.cached.as_ref()).map(Arc::as_ref)
+    }
+
+    fn accept(&mut self, day: i64, result: std::io::Result<Arc<MarketReport>>) {
+        self.attempted = Some(day);
+        if let Ok(report) = &result {
+            self.day = Some(day);
+            self.baseline.get_or_insert(report.cash);
+            self.products = report.global.keys().cloned().collect();
+            self.product = self.product.min(self.products.len().saturating_sub(1));
+            self.chart.invalidate();
+            self.cached = Some(Arc::clone(report));
+        }
+        self.reading = Some(result);
+    }
+}
+
 struct MarketReport {
+    day: i64,
+    physical: Vec<market_dashboard::PhysicalGood>,
+    freight: wwo_map_lab::formal_bootstrap::freight::logistics::FreightIndustryMonitor,
     markets: usize,
     cash: MarketDebugCash,
+    baseline_minute: i64,
     credit: CreditReport,
     net_change: Option<MarketCashPools>,
     industry: MarketDebugIndustry,
@@ -342,30 +544,58 @@ struct MarketReport {
 
 struct CreditReport {
     banks: usize,
+    principal_issued: i128,
     balanced: bool,
-    rows: [(Words, String); 7],
+    values: [i128; 14],
+    rows: [(Words, String); 14],
 }
 
 impl CreditReport {
-    fn new(credit: &MarketDebugCredit, pools: &MarketCashPools) -> Self {
-        let balance = pools.banks_and_credit;
-        let calculated = credit.calculated_balance();
-        let difference = calculated - balance;
+    const RECONCILED: usize = 11;
+    const DIFFERENCE: usize = 13;
+
+    fn new(sheet: &BankCreditReconciliation, pools: &MarketCashPools, calculated_credit_net: i128,
+        credit_reconciliation_difference: i128) -> Self {
+        // Keep the operators on the labels and the source amounts intact.
+        // Reserved cash and the memo breakdowns are already included.
+        let loans = &sheet.loans;
         let rows = [
-            (("实缴资本", "Paid-in capital"), credit.capital_paid),
-            (("累计放款", "Total loans issued"), credit.principal_issued),
-            (("累计收回本金", "Principal repaid"), credit.principal_repaid),
-            (("累计已收利息", "Interest received"), credit.interest_received),
-            (("计算余额", "Calculated balance"), calculated),
-            (("银行与信贷净余额", "Banks & credit (net)"), balance),
-            (("差额（计算值 - 净余额）", "Difference (calc. - net)"), difference),
-        ].map(|(label, value)| (label, cash_number(value, false)));
-        Self { banks: credit.banks, balanced: difference == 0, rows }
+            (("业务累计 · 实缴资本（含救助）", "Activity · Capital incl. rescue"), loans.capital_paid),
+            (("业务累计 · - 放款（含改造及票据贴现）", "Activity · - Loans incl. retrofits & bills"), loans.principal_issued),
+            (("业务累计 · + 收回本金", "Activity · + Principal repaid"), loans.principal_repaid),
+            (("业务累计 · + 已收利息（含贴现息和线路债息）", "Activity · + Interest incl. bills & bonds"), loans.interest_received),
+            (("余额核对 · + 金银兑换净额", "Reconcile · + Net specie exchange"), sheet.specie_counter_net),
+            (("余额核对 · + 客户存取净额", "Reconcile · + Net customer deposits"), sheet.customer_deposits_net),
+            (("余额核对 · - 返还股本", "Reconcile · - Capital returned"), sheet.equity_returned),
+            (("余额核对 · + 汇款手续费", "Reconcile · + Remittance fees"), sheet.remittance_fees),
+            (("余额核对 · - 线路债券未收本金", "Reconcile · - Corridor bonds outstanding"), sheet.corridor_principal_outstanding),
+            (("余额核对 · + 其他结算净额", "Reconcile · + Net other settlements"), sheet.other_settlements_net),
+            (("余额核对 · - 派生存款负债", "Reconcile · - Derived deposit liabilities"), sheet.derived_deposit_liability),
+            (("= 完整对账余额", "= Reconciled balance"), calculated_credit_net),
+            (("银行账户净余额（现金 - 派生存款负债）", "Net bank balance (cash - derived deposits)"), pools.banks_and_credit),
+            (("差额（完整对账余额 - 银行账户净余额）", "Difference (reconciled - net)"), credit_reconciliation_difference),
+        ];
+        let values = rows.map(|(_, value)| value);
+        let rows = std::array::from_fn(|i| (rows[i].0, cash_number(values[i], i == Self::DIFFERENCE)));
+        Self { banks: loans.banks, principal_issued: loans.principal_issued,
+            balanced: credit_reconciliation_difference == 0, rows, values }
+    }
+
+    fn status_color(&self) -> Color {
+        if self.balanced { BALANCED } else { ALERT }
+    }
+
+    fn draw_summary(&self, ui: &mut Surface<'_>, area: [f32; 4]) {
+        let summary = format!("{} {}  ·  {} {} Fr  ·  {} {} Fr", ui.word(("全球商业银行（自建账起）", "World banks since inception")), self.banks,
+            ui.word(("完整对账余额", "Reconciled balance")), self.rows[Self::RECONCILED].1, ui.word(("差额", "Difference")),
+            self.rows[Self::DIFFERENCE].1);
+        ui.market_note(&summary, area, self.status_color());
     }
 }
 
 struct RankedGood {
     id: String,
+    metric: f64,
     group: Words,
     name: String,
     price: String,
@@ -381,9 +611,11 @@ fn unfilled_share(quote: &MarketDebugQuote) -> Option<f64> {
 fn ranked_goods(global: &BTreeMap<String, MarketDebugQuote>, name: impl Fn(&str) -> String) -> Vec<RankedGood> {
     let mut quotes: Vec<_> = global.iter().collect();
     let mut rows = Vec::new();
-    let mut add = |group, id: &str, quote: &MarketDebugQuote| {
+    let mut add = |group: Words, id: &str, quote: &MarketDebugQuote| {
         rows.push(RankedGood {
             id: id.into(),
+            metric: if group.1 == "Gap" { unfilled_share(quote).unwrap_or_default() * 100. }
+                else { quote.change_bp as f64 / 100. },
             group, name: name(id),
             price: format!("{:.4}", quote.price_centimes / 100.),
             change: format!("{:+.2}%", quote.change_bp as f64 / 100.),
@@ -469,8 +701,14 @@ impl MarketReport {
         stops.extend(industry.by_reason.iter().filter(|(r, _)| !primary.contains(r))
             .map(|&(r, count)| (stop_label(r), count)));
         Self {
+            day: sample.day,
+            physical: market_dashboard::physical_goods(world, &sample.global, sample.day,
+                wwo_map_lab::formal_macro::MarketScope::Global),
+            freight: world.freight_industry_monitor(),
             markets: sample.markets.len(), cash: sample.cash, net_change: sample.net_change,
-            credit: CreditReport::new(&sample.credit, &sample.cash.pools),
+            baseline_minute: sample.baseline_minute.unwrap_or(sample.cash.minute),
+            credit: CreditReport::new(&sample.credit, &sample.cash.pools,
+                sample.calculated_credit_net, sample.credit_reconciliation_difference),
             industry, stops, goods: ranked_goods(&sample.global, |id| {
                 market_name(id, economy.commodity_info(id).map_or(id, |(name, _, _)| name), false)
             }),
@@ -497,8 +735,69 @@ fn sample_time(minute: i64) -> String {
 }
 
 fn close_rect(size: [u32; 2]) -> [f32; 4] {
-    let [x, y, w, _] = market_chart::bounds(size);
+    let [x, y, w, _] = bounds(size);
     [x + w - 46., y + 7., 34., 28.]
+}
+
+fn detail_rect(size: [u32; 2]) -> [f32; 4] {
+    let [x, y, _, h] = close_rect(size);
+    let width = (bounds(size)[2] * 0.17).min(110.);
+    [x - width - 7., y, width, h]
+}
+
+fn balance_rect(size: [u32; 2]) -> [f32; 4] {
+    let [x, y, _, h] = detail_rect(size);
+    let width = (bounds(size)[2] * 0.32).min(220.);
+    [x - width - 7., y, width, h]
+}
+
+fn global_rect(size: [u32; 2]) -> [f32; 4] {
+    let [x, y, _, _] = bounds(size);
+    let available = (balance_rect(size)[0] - x - 20.).max(0.);
+    let width = (available * 0.24).min(68.);
+    [x + 12. + (available * 0.35).min(151.), y + 7., width, 28.]
+}
+
+fn quick_rect(size: [u32; 2]) -> [f32; 4] {
+    let [x,y,w,h] = global_rect(size);
+    let left = x+w+4.;
+    [left,y,((balance_rect(size)[0]-left-5.)*0.62).clamp(0.,98.),h]
+}
+
+struct QuickLayout {
+    area: [f32; 4],
+    row: f32,
+    columns: usize,
+}
+
+impl QuickLayout {
+    fn new(size: [u32;2]) -> Self {
+        let [x,y,w,h] = bounds(size);
+        let width = (w-16.).min(530.);
+        let left = quick_rect(size)[0].min(x+w-width-8.);
+        let columns = if h >= 265. { 1 } else { 3 };
+        let height = (h-47.).min(if columns == 1 { 215. } else { 131. });
+        let row = (height-49.) / if columns == 1 { 6. } else { 3. };
+        Self {area:[left,y+40.,width,height],row,columns}
+    }
+
+    fn power(&self, i: usize) -> [f32;4] {
+        let [x,y,w,_] = self.area;
+        let width = (w-12.) / POWERS.len() as f32;
+        [x+6.+width*i as f32,y+24.,width-2.,self.row-2.]
+    }
+
+    fn recent(&self, i: usize) -> [f32;4] {
+        let [x,y,w,_] = self.area;
+        let width = (w-12.) / self.columns as f32;
+        [x+6.+width*(i%self.columns) as f32,y+46.+self.row*(1+i/self.columns) as f32,width-2.,self.row-2.]
+    }
+}
+
+fn page_rect(size: [u32; 2], index: usize) -> [f32; 4] {
+    let [x, y, w, _] = bounds(size);
+    let width = (w - 24.) / PAGES.len() as f32;
+    [x + 12. + index as f32 * width, y + 42., width - 2., 30.]
 }
 
 fn section_rect(x: f32, y: f32, w: f32, i: usize, count: usize) -> [f32; 4] {
@@ -524,23 +823,34 @@ fn observer_rows(world: &InitialWorld, local: bool) -> Box<dyn ExactSizeIterator
 type PanelUpdate = Box<dyn FnOnce(&mut Panel) + Send>;
 
 pub struct Panel {
-    pending: Option<std::sync::mpsc::Receiver<PanelUpdate>>,
+    cache: DashboardCache,
+    powers: Vec<(Object, Words)>,
+    quick_open: bool,
+    target: Option<MarketTarget>,
     observer: bool,
     pub observer_polity: Option<usize>,
     frame: RefCell<crate::overlay::PanelBuffer>,
+    frame_size: Cell<Option<[u32; 2]>>,
     pub input: String,
     pub query: String,
     pub scroll: usize,
     pub page: Page,
+    reported_page: Option<Page>,
     pub place_name: Option<String>,
     pub revision: Option<(i64, usize)>,
-    overview: Overview,
-    structure: Structure,
-    needs: Needs,
-    days: Vec<RecordedPopulationDay>,
+    overview: Arc<Overview>,
+    structure: Arc<Structure>,
+    needs: Arc<Needs>,
+    days: Arc<Vec<RecordedPopulationDay>>,
+    published_scope: Option<(String, i64)>,
+    population_error: Option<String>,
     pub(crate) chart_cursor: Option<[f64; 2]>,
+    pub(crate) ui_press: Option<[f64; 2]>,
+    details_open: bool,
     dimension: usize,
     class: usize,
+    need_category: population_views::NeedCategory,
+    need_order: population_views::NeedOrder,
     mobility_open: bool,
     failed: bool,
     max_scroll: Cell<usize>,
@@ -550,141 +860,367 @@ pub struct Panel {
 impl Default for Panel {
     fn default() -> Self {
         Self {
-            pending: None, observer: false, observer_polity: None, frame: RefCell::default(),
+            cache: DashboardCache::default(), observer: false, observer_polity: None, frame: RefCell::default(),
+            powers: Vec::new(), quick_open: false, target: None,
+            frame_size: Cell::new(None), reported_page: None,
             input: String::new(), query: "world".into(), scroll: 0, page: Page::Overview,
-            place_name: None, revision: None, overview: Overview::default(),
-            structure: Structure::default(), needs: Needs::default(), days: Vec::new(),
-            chart_cursor: None,
+            place_name: None, revision: None, overview: Arc::default(), published_scope: None, population_error: None,
+            structure: Arc::default(), needs: Arc::default(), days: Arc::default(),
+            chart_cursor: None, ui_press: None, details_open: false,
             dimension: DIMENSIONS.iter().position(|&(key, _)| key == "class").unwrap_or(0),
-            class: 0, mobility_open: false, failed: false, max_scroll: Cell::new(0),
+            class: 0, need_category: Default::default(), need_order: Default::default(),
+            mobility_open: false, failed: false, max_scroll: Cell::new(0),
             market: MarketMonitor::default(),
         }
     }
 }
 
 impl Panel {
+    pub(crate) fn load_powers(&mut self, world: &crate::world::World, date: &str) {
+        self.powers = POWERS.iter().filter_map(|&(id,label)| {
+            let i = world.polities.iter().position(|p| !p.display_only && p.active(date)
+                && p.id.strip_prefix("state:").unwrap_or(&p.id) == id)?;
+            Some((Object::Polity(i),label))
+        }).collect();
+    }
+
+    pub(crate) fn dismiss_quick(&mut self) -> bool { std::mem::take(&mut self.quick_open) }
+
+    pub(crate) fn quick_hit(&mut self, size: [u32;2], p: [f64;2]) -> QuickHit {
+        if inside(quick_rect(size),p) {
+            self.quick_open = !self.quick_open;
+            self.chart_cursor = None;
+            return QuickHit::Handled;
+        }
+        if !self.dismiss_quick() { return QuickHit::Pass; }
+        let layout = QuickLayout::new(size);
+        if !inside(layout.area,p) { return QuickHit::Pass; }
+        for (i,&(object,_)) in self.powers.iter().enumerate() {
+            if inside(layout.power(i),p) { return QuickHit::Select(object); }
+        }
+        for (i,(object,_)) in self.cache.recent.borrow().iter().enumerate() {
+            if inside(layout.recent(i),p) { return QuickHit::Select(*object); }
+        }
+        QuickHit::Handled
+    }
+
+    fn draw_quick(&self, ui: &mut Surface<'_>, size: [u32;2], text_start: usize) {
+        ui.button(("快速跳转","Jump to"),quick_rect(size),self.quick_open);
+        if !self.quick_open { return; }
+        let layout = QuickLayout::new(size);
+        let [x,y,w,h] = layout.area;
+        // Text is a separate HUD pass. Only mask underlying dashboard glyphs.
+        hide_behind(&mut ui.text.vertices[text_start..],layout.area);
+        let theme=palette();
+        ui.fill.rect(x,y,w,h,theme.edge);
+        ui.fill.rect(x+1.,y+1.,w-2.,h-2.,theme.shade);
+        ui.label(("1900 年列强","Great powers · 1900"),[x+7.,y+2.,w-14.,19.],theme.gold);
+        for (i,&(object,label)) in self.powers.iter().enumerate() {
+            ui.button(label,layout.power(i),self.observer_polity.map(Object::Polity)==Some(object));
+        }
+        ui.label(("最近访问","Recent"),[x+7.,y+24.+layout.row,w-14.,19.],theme.gold);
+        let recent = self.cache.recent.borrow();
+        if recent.is_empty() {
+            ui.label(("尚未访问政区或国家","No recent areas"),layout.recent(0),theme.muted);
+        }
+        for (i,(_,name)) in recent.iter().enumerate() {
+            ui.button_text(name,layout.recent(i),self.place_name.as_ref()==Some(name));
+        }
+    }
+
+    pub(crate) fn with_cache(observer: bool, cache: DashboardCache) -> Self {
+        let mut panel = Self { observer, cache, ..Self::default() };
+        panel.restore_population();
+        panel
+    }
+
+    #[cfg(test)]
     pub fn for_session(observer: bool) -> Self {
-        Self { observer, ..Self::default() }
+        Self::with_cache(observer, DashboardCache::default())
     }
 
     fn market_sections(&self) -> &'static [(MarketSection, Words)] {
-        if self.observer { &MARKET_SECTIONS } else { &MARKET_SECTIONS[..4] }
+        if self.observer { &MARKET_SECTIONS } else { &MARKET_SECTIONS[..6] }
     }
 
     pub fn switch_page(&mut self, page: Page) {
-        self.pending = None;
+        self.quick_open = false;
+        if self.page == page { return; }
+        if self.page == Page::Market && matches!(self.market.reading, Some(Ok(_)))
+            && matches!(self.market.section, MarketSection::Goods | MarketSection::Local | MarketSection::Domestic)
+        {
+            self.market.saved_view = self.frame_size.get().map(|size| MarketView {
+                frame: self.frame.take(), size, scroll: self.scroll, limit: self.max_scroll.get(),
+                details: self.details_open,
+            });
+        }
         self.revision = None;
+        self.frame_size.set(None);
+        self.max_scroll.set(0);
+        if self.page == Page::Market {
+            // A new visit starts a new cash comparison. Keep the last complete
+            // snapshot available while the new comparison is being prepared.
+            self.market.reading = None;
+            self.market.baseline = None;
+            self.market.day = None;
+            self.market.attempted = None;
+            self.market.notice_height.set(0.);
+            self.market.chart.invalidate();
+        }
         self.page = page;
+        self.market.notice_height.set(0.);
+        self.details_open = false;
         self.chart_cursor = None;
         self.scroll = 0;
         self.input.clear();
-        self.market = MarketMonitor::default();
+        if page == Page::Market {
+            let cached = self.cache.market.borrow().clone();
+            if let Some(report) = cached {
+                if self.market.cached.as_ref().is_none_or(|last| !Arc::ptr_eq(last, &report)) {
+                    self.market.area = None;
+                }
+                if let Some(view) = self.market.saved_view.take() {
+                    if self.market.cached.as_ref().is_some_and(|last| Arc::ptr_eq(last, &report)) {
+                        self.frame.replace(view.frame);
+                        self.frame_size.set(Some(view.size));
+                        self.scroll = view.scroll;
+                        self.max_scroll.set(view.limit);
+                        self.details_open = view.details;
+                    }
+                }
+                self.market.accept(report.day, Ok(report));
+            }
+        } else {
+            self.restore_population();
+        }
+    }
+
+    fn pending(&self) -> bool {
+        self.cache.pending.borrow().is_some()
     }
 
     pub fn request_market(&mut self) {
-        self.pending = None;
-        self.market.day = None;
+        if self.cache.pending.borrow().as_ref().is_some_and(|p| p.page == Page::Market) { return; }
+        if self.market.notice_height.get() > 0. { self.frame_size.set(None); }
+        self.market.attempted = None;
+        self.market.reading = None;
+        self.market.notice_height.set(0.);
     }
 
-    pub fn publish_read(&mut self) -> bool {
-        let Some(rx) = &self.pending else { return false };
-        let result = rx.try_recv();
-        if matches!(result, Err(std::sync::mpsc::TryRecvError::Empty)) { return false; }
-        self.pending = None;
-        if let Ok(update) = result { update(self); } else { self.set_error(); }
+    fn restore_population(&mut self) {
+        let reports = self.cache.population.borrow();
+        let exact = reports.iter().find(|s| s.query == self.query);
+        self.revision = exact.filter(|s| s.covers(self.page)).map(|s| s.revision);
+        self.failed = false;
+        self.population_error = None;
+        self.market.notice_height.set(0.);
+        self.frame_size.set(None);
+        if let Some(report) = exact {
+            self.published_scope = Some((report.query.clone(), report.minute));
+            self.reported_page = Some(if report.covers(self.page) { self.page } else { Page::Overview });
+            self.overview = report.overview.clone();
+            self.structure = report.structure.clone().unwrap_or_default();
+            self.needs = report.needs.clone().unwrap_or_default();
+            self.days = report.days.clone();
+            self.class = self.class.min(self.needs.classes.len());
+        } else if self.published_scope.as_ref().is_some_and(|(query, _)| query != &self.query) {
+            self.published_scope = None;
+            self.reported_page = None;
+            self.overview = Arc::default();
+            self.structure = Arc::default();
+            self.needs = Arc::default();
+            self.days = Arc::default();
+        }
+    }
+
+    fn publish_population(&mut self, report: PopulationSnapshot) {
+        let active = self.page != Page::Market && self.query == report.query;
+        {
+            // Keep the global report plus the three most recently used areas.
+            // Replacing a query never clones the underlying distributions.
+            let mut reports = self.cache.population.borrow_mut();
+            reports.retain(|old| old.query != report.query);
+            reports.push_front(report);
+            if reports.len() > 4 {
+                if let Some(index) = reports.iter().rposition(|s| s.query != "world") {
+                    reports.remove(index);
+                }
+            }
+        }
+        if active || (self.page != Page::Market && self.reported_page.is_none()) { self.restore_population(); }
+    }
+
+    pub(crate) fn mark_settling(&mut self, settling: bool) -> bool {
+        if self.market.settling == settling { return false; }
+        self.market.settling = settling;
+        if matches!(self.market.reading, Some(Err(_))) { self.frame_size.set(None); }
         true
     }
 
-    // Keep the last published report responsive. Changing location or page
-    // drops its receiver, so an old reply cannot replace a newer selection.
+    pub(crate) fn read_failed(&mut self, reason: String) {
+        let Some(read) = self.cache.pending.borrow_mut().take() else { return };
+        if read.page == Page::Market {
+            if self.page != Page::Market { return; }
+            self.market.accept(read.revision.0, Err(std::io::Error::other(reason)));
+        } else if self.page == read.page && self.query == read.query {
+            self.revision = Some(read.revision);
+            self.set_error(reason);
+        }
+        self.frame_size.set(None);
+    }
+
+    pub fn publish_read(&mut self) -> bool {
+        let result = self.cache.pending.borrow().as_ref().map(|read| read.result.try_recv());
+        match result {
+            None | Some(Err(std::sync::mpsc::TryRecvError::Empty)) => return false,
+            Some(Ok(update)) => {
+                self.cache.pending.borrow_mut().take();
+                update(self);
+            }
+            Some(Err(_)) => self.read_failed("后台读取通道中断，未收到结果".into()),
+        }
+        self.frame_size.set(None);
+        true
+    }
+
+    // Dispatch only after the previous worker has returned ownership. A tab or
+    // selection change updates the desired query, never the in-flight receiver.
     pub fn prepare_read(&mut self, world: &InitialWorld) -> Option<impl FnOnce(&InitialWorld) + Send + 'static> {
+        if self.pending() { return None; }
         let page = self.page;
-        if self.pending.is_some() || if page == Page::Market { !self.market_due(world) }
-            else { self.revision == Some((world.clock().current_day(), world.population().journal_revision())) }
-        { return None; }
-        let (send, recv) = std::sync::mpsc::channel::<PanelUpdate>();
-        self.pending = Some(recv);
+        let day = world.clock().current_day();
+        let revision = (day, world.population().journal_revision());
+        let report_due = self.market_due(world);
+        let physical = self.market.section == MarketSection::Physical;
+        let scoped = !self.market.section.global_only();
+        let due = if page == Page::Market {
+            report_due || (scoped && self.target.is_some() && matches!(self.market.reading, Some(Ok(_)))
+                && self.market.area.as_ref().is_none_or(|a| physical && a.unit.is_some() && a.physical.is_none()))
+        } else { self.revision != Some(revision) };
+        if !due { return None; }
+        let target = if page == Page::Market && scoped { self.target.clone() } else { None };
+        if report_due { self.cache.trends.borrow_mut().advance(day); }
+        let reuse = if page == Page::Market && !report_due { self.market.cached.clone() } else { None };
         let query = self.query.clone();
         let place_name = self.place_name.clone();
         let baseline = self.market.baseline;
+        let (send, result) = std::sync::mpsc::channel::<PanelUpdate>();
+        *self.cache.pending.borrow_mut() = Some(PendingRead { page, query: query.clone(), revision, result });
+        let previous = self.cache.population.borrow().iter().find(|s| s.query == query).cloned();
         Some(move |world: &InitialWorld| {
-            let mut panel = Panel { page, place_name, ..Default::default() };
             if page == Page::Market {
-                panel.market.baseline = baseline;
-                panel.refresh_market(world);
-                let MarketMonitor { day, reading, baseline, products, .. } = panel.market;
+                let result = reuse.map_or_else(|| Self::market_read(world, baseline.as_ref()), Ok);
+                let area = result.as_ref().ok().and_then(|data| target.as_ref()
+                    .map(|target| MarketArea::read(world, data, target, physical)));
+                let cash = result.as_ref().ok().filter(|_| report_due).map(|r|
+                    market_dashboard::CashRead::capture(world, r.cash.conservation_difference));
                 let _ = send.send(Box::new(move |current| {
-                    current.market.day = day;
-                    current.market.baseline = baseline;
-                    current.market.reading = reading;
-                    if current.market.products.is_empty() { current.market.products = products; }
-                    current.market.chart.invalidate();
+                    if let (Some(cash), Ok(report)) = (cash, &result) {
+                        current.cache.cash.set(Some(cash));
+                        current.cache.trends.borrow_mut().record(report);
+                        current.cache.market.replace(Some(report.clone()));
+                        current.market.saved_view = None;
+                    }
+                    if current.page == Page::Market {
+                        if current.target == target && current.query == query {
+                            if let Some(area) = area {
+                                let changed = current.market.area.as_ref().is_none_or(|old|
+                                    old.unit != area.unit || old.center != area.center);
+                                current.market.area = Some(area);
+                                if changed { current.apply_market_scope(); }
+                            }
+                        } else if report_due && result.is_ok() {
+                            current.market.area = None;
+                        }
+                        if report_due { current.market.accept(day, result); }
+                    }
                 }));
                 return;
             }
             let population = world.population();
             let clock = world.clock();
-            panel.revision = Some((clock.current_day(), population.journal_revision()));
-            match world.inspect_population_brief(&query) {
-                Ok(report) => {
-                    let social = (report.population_total.is_some() && matches!(panel.page,
-                        Page::Structure | Page::Needs))
-                        .then(|| population.social_distribution(report.account_id)).flatten();
-                    let needs = (panel.page == Page::Needs)
-                        .then(|| world.population_household_needs_with_social(&report, social.as_ref())).flatten();
-                    let labour = (panel.page == Page::Structure).then(|| {
-                        report.structure.as_ref().map(|structure| {
-                            population.labor_supply(report.account_id, structure, social.as_ref())
-                        })
-                    }).flatten();
-                    let days = if panel.page == Page::Changes && report.population_total.is_some() {
-                        population.recorded_population_days(report.account_id, clock, 14)
-                    } else {
-                        Vec::new()
-                    };
-                    panel.set_report(&report, social.as_ref(), needs.as_ref(), labour.as_ref(), world.macro_economy(), days);
+            let report = match world.inspect_population_brief(&query) {
+                Ok(report) => report,
+                Err(error) => {
+                    let reason = error.to_string();
+                    let failed_query = query.clone();
+                    let _ = send.send(Box::new(move |current| {
+                        if current.page == page && current.query == failed_query {
+                            current.revision = Some(revision);
+                            current.set_error(reason);
+                        }
+                    }));
+                    return;
                 }
-                Err(_) => panel.set_error(),
-            }
-            let Panel { overview, revision, structure, needs, days, failed, .. } = panel;
+            };
+            // Overview and changes share the same history. After a day boundary
+            // refresh previously visited detail tabs in this same worker.
+            let structure = page == Page::Structure || previous.as_ref().is_some_and(|p| p.structure.is_some());
+            let needs = page == Page::Needs || previous.as_ref().is_some_and(|p| p.needs.is_some());
+            let fresh = previous.as_ref().filter(|p| p.revision == revision);
+            let prior_structure = fresh.and_then(|p| p.structure.clone());
+            let prior_needs = fresh.and_then(|p| p.needs.clone());
+            let read_structure = structure && prior_structure.is_none();
+            let read_needs = needs && prior_needs.is_none();
+            let social = (report.population_total.is_some() && (read_structure || read_needs))
+                .then(|| population.social_distribution(report.account_id)).flatten();
+            let usage = read_needs.then(|| world.population_household_needs_with_social(&report, social.as_ref())).flatten();
+            let labour = read_structure.then(|| report.structure.as_ref().map(|groups|
+                population.labor_supply(report.account_id, groups, social.as_ref()))).flatten();
+            let days = if report.population_total.is_some() {
+                population.recorded_population_days(report.account_id, clock, 14)
+            } else { Vec::new() };
+            let mut panel = Panel { page: Page::Overview, place_name, ..Default::default() };
+            let market = world.macro_economy();
+            panel.set_report(&report, None, None, None, market, days);
+            let snapshot = PopulationSnapshot {
+                query: query.clone(), revision, minute: clock.snapshot().total_minutes,
+                overview: panel.overview, days: panel.days,
+                structure: prior_structure.or_else(|| read_structure.then(|| Arc::new(
+                    report.structure.as_ref().map(|groups|
+                        Structure::from_report(groups, social.as_ref(), labour.as_ref(), market)).unwrap_or_default()))),
+                needs: prior_needs.or_else(|| read_needs.then(|| Arc::new(
+                    usage.as_ref().map(|rows| Needs::from_report(rows, market, Some(clock.snapshot().total_minutes)))
+                        .unwrap_or_default()))),
+            };
+            let cash = market_dashboard::CashRead::capture(world, world.ledger().cash_difference_centimes());
             let _ = send.send(Box::new(move |current| {
-                current.overview = overview;
-                current.revision = revision;
-                current.structure = structure;
-                current.needs = needs;
-                current.days = days;
-                current.failed = failed;
-                current.class = current.class.min(current.needs.classes.len());
+                current.cache.cash.set(Some(cash));
+                current.publish_population(snapshot);
             }));
         })
     }
 
     pub fn market_due(&self, world: &InitialWorld) -> bool {
-        self.page == Page::Market && self.market.day != Some(world.clock().current_day())
+        let day = Some(world.clock().current_day());
+        self.page == Page::Market && match self.market.reading {
+            Some(Ok(_)) => self.market.day != day,
+            _ => self.market.attempted != day,
+        }
     }
 
+    fn market_read(world: &InitialWorld, baseline: Option<&MarketDebugCash>) -> std::io::Result<Arc<MarketReport>> {
+        world.market_debug_snapshot(baseline).map(|sample| Arc::new(MarketReport::new(sample, world)))
+    }
+
+    #[cfg(test)]
     pub fn refresh_market(&mut self, world: &InitialWorld) {
         if self.page != Page::Market { return; }
-        // Cache failures too. Only Enter or a new day may retry a failed scan.
-        self.market.day = Some(world.clock().current_day());
-        self.market.chart.invalidate();
-        self.market.reading = Some(world.market_debug_snapshot(self.market.baseline.as_ref()).map(|sample| {
-            self.market.baseline.get_or_insert(sample.cash);
-            if self.market.products.is_empty() {
-                self.market.products.extend(sample.global.keys().cloned());
-            }
-            MarketReport::new(sample, world)
-        }));
+        let result = Self::market_read(world, self.market.baseline.as_ref());
+        self.market.accept(world.clock().current_day(), result);
+        self.frame_size.set(None);
     }
 
     pub fn set_report(
         &mut self, report: &PopulationInspection<'_>, social: Option<&SocialDistribution<'_>>,
         needs: Option<&HouseholdNeeds>, labour: Option<&LaborSupply>, market: &MacroEconomy, days: Vec<RecordedPopulationDay>,
     ) {
+        self.frame_size.set(None);
         let city_without_account = report.population_total.is_none() && report.query_id.starts_with("place:");
+        self.reported_page = Some(self.page);
         let account = report.account_name.or(report.account_id).map(str::to_owned);
         let dated = report.city_reference.as_ref().or_else(|| report.archive.as_ref()?.dated_population.first());
-        self.overview = Overview {
+        self.overview = Arc::new(Overview {
             name: self.place_name.clone().or_else(|| {
                 (!city_without_account).then(|| report.account_name.map(str::to_owned)).flatten()
             }).unwrap_or_else(|| report.query_id.to_owned()),
@@ -697,54 +1233,100 @@ impl Panel {
                 row["source_date"].as_str().or(row["date"].as_str()).unwrap_or_default().into()))),
             account,
             parent: report.parent_name.or(report.parent_id).map(str::to_owned),
-            version: report.opening_version,
             relation: report.scope_relation,
-        };
+        });
         if self.page == Page::Structure {
-            self.structure = report.structure.as_ref()
-                .map(|structure| Structure::from_report(structure, social, labour, market)).unwrap_or_default();
+            self.structure = Arc::new(report.structure.as_ref()
+                .map(|structure| Structure::from_report(structure, social, labour, market)).unwrap_or_default());
         }
         if self.page == Page::Needs {
-            self.needs = needs.map(|needs| Needs::from_report(needs, social, market)).unwrap_or_default();
+            self.needs = Arc::new(needs.map(|needs| Needs::from_report(needs, market, None)).unwrap_or_default());
             self.class = self.class.min(self.needs.classes.len());
         }
-        self.days = days;
+        self.days = Arc::new(days);
         self.failed = false;
     }
 
-    pub fn set_error(&mut self) {
+    fn set_error(&mut self, reason: String) {
+        self.frame_size.set(None);
         self.failed = true;
-        self.overview = Overview::default();
-        self.scroll = 0;
+        self.population_error = Some(reason);
     }
 
     // Coalesce clicks while the settlement thread owns the world. The published
     // report and rendered frame stay intact until the next successful read.
     pub fn defer_query(&mut self, query: String, clear_input: bool) {
-        self.pending = None;
-        if self.query != query { self.reset_location(); }
+        let changed = self.query != query;
+        if changed {
+            self.reset_location();
+            self.target = None;
+            self.market.saved_view = None;
+            self.market.area = None;
+            self.apply_market_scope();
+        }
         self.query = query;
-        self.revision = None;
+        if changed { self.restore_population(); }
+        else if !self.pending() {
+            self.revision = None;
+            self.failed = false;
+            self.population_error = None;
+            self.frame_size.set(None);
+        }
         if clear_input { self.input.clear(); }
     }
 
-    fn panel_bounds(&self, size: [u32; 2]) -> [f32; 4] {
-        if self.page == Page::Market { market_chart::bounds(size) } else { bounds(size) }
+    pub fn contains(&self, size: [u32; 2], point: [f64; 2]) -> bool {
+        inside(bounds(size), point)
     }
 
-    pub fn contains(&self, size: [u32; 2], point: [f64; 2]) -> bool {
-        inside(self.panel_bounds(size), point)
+    pub(crate) fn point_at(&mut self, size: [u32; 2], point: [f64; 2]) {
+        let cursor = (!self.quick_open && self.contains(size, point)).then_some(point);
+        if self.chart_cursor != cursor {
+            self.chart_cursor = cursor;
+            // These charts only need published data while the worker owns the world.
+            if self.page != Page::Market || matches!(self.market.section, MarketSection::Industry | MarketSection::Credit) {
+                self.frame_size.set(None);
+            }
+        }
     }
+
+    pub(crate) fn invalidate_input(&self) { self.frame_size.set(None); }
 
     pub fn close_at(&self, size: [u32; 2], point: [f64; 2]) -> bool {
-        self.page == Page::Market && inside(close_rect(size), point)
+        inside(close_rect(size), point)
+    }
+
+    pub(crate) fn title_at(&self, size: [u32; 2], point: [f64; 2]) -> bool {
+        let [x, y, w, _] = bounds(size);
+        inside([x, y, w, 42.], point)
+            && ![global_rect(size), quick_rect(size), detail_rect(size), close_rect(size)].iter().any(|&r| inside(r, point))
+    }
+
+    pub(crate) fn jump_to(&mut self, query: &str, name: Option<String>, polity: Option<usize>,
+        country: Option<String>, district: Option<AdminId>) {
+        self.quick_open = false;
+        self.ui_press = None;
+        self.target = (query != "world").then_some(MarketTarget { polity: country, district });
+        self.market.saved_view = None;
+        self.market.area = None;
+        self.apply_market_scope();
+        self.observer_polity = polity;
+        self.place_name = name;
+        self.input.clear();
+        self.reset_location();
+        self.chart_cursor = None;
+        self.frame_size.set(None);
+        self.query = query.to_owned();
+        if self.page != Page::Market { self.restore_population(); }
+    }
+
+    pub(crate) fn show_world(&mut self) {
+        self.jump_to("world", None, None, None, None);
     }
 
     pub fn page_at(&self, size: [u32; 2], point: [f64; 2]) -> Option<Page> {
-        let [x, y, w, _] = self.panel_bounds(size);
-        let width = (w - 24.) / PAGES.len() as f32;
         PAGES.iter().enumerate().find_map(|(i, &(page, _))|
-            inside([x + 12. + i as f32 * width, y + 42., width, 31.], point).then_some(page))
+            inside(page_rect(size, i), point).then_some(page))
     }
 
     pub fn next_page(&self) -> Page {
@@ -754,11 +1336,26 @@ impl Panel {
 
     pub fn reset_location(&mut self) {
         self.scroll = 0;
+        self.max_scroll.set(0);
         self.class = 0;
     }
 
     pub fn click_control(&mut self, size: [u32; 2], point: [f64; 2]) {
+        if inside(global_rect(size), point) {
+            self.show_world();
+            return;
+        }
+        if inside(detail_rect(size), point) {
+            self.details_open = !self.details_open;
+            self.scroll = 0;
+            self.max_scroll.set(0);
+            self.frame_size.set(None);
+            return;
+        }
         let [x, y, w, _] = self.body(size);
+        if !inside(self.body(size), point) { return; }
+        if self.page != Page::Market && self.reported_page != Some(self.page) { return; }
+        self.frame_size.set(None);
         match self.page {
             Page::Market => {
                 let sections = self.market_sections();
@@ -769,7 +1366,10 @@ impl Panel {
                         return;
                     }
                 }
-                self.click_quotes(self.body(size), point);
+                if self.target.is_none() || self.market.area.as_ref().is_some_and(|a|
+                    a.unit.is_some() && (self.market.section != MarketSection::Physical || a.physical.is_some())) {
+                    self.click_quotes(self.body(size), point);
+                }
             }
             Page::Structure => {
                 if let Some(index) = (0..DIMENSIONS.len()).find(|&i| inside(dimension_rect(x, y, w, i), point)) {
@@ -777,16 +1377,7 @@ impl Panel {
                     self.scroll = 0;
                 }
             }
-            Page::Needs if !self.needs.classes.is_empty() => {
-                let count = self.needs.classes.len() + 1;
-                if inside([x + w - 63., y, 30., 28.], point) {
-                    self.class = (self.class + count - 1) % count;
-                    self.scroll = 0;
-                } else if inside([x + w - 30., y, 30., 28.], point) {
-                    self.class = (self.class + 1) % count;
-                    self.scroll = 0;
-                }
-            }
+            Page::Needs => self.click_needs(self.body(size), point),
             Page::Changes if inside(population_chart::mobility_button(self.body(size)), point) => {
                 self.mobility_open = !self.mobility_open;
                 self.scroll = 0;
@@ -796,12 +1387,15 @@ impl Panel {
     }
 
     pub(crate) fn scroll_by(&mut self, step: isize) {
+        if self.quick_open { return; }
         self.scroll = self.scroll.min(self.max_scroll.get()).saturating_add_signed(step).min(self.max_scroll.get());
+        self.frame_size.set(None);
     }
 
     pub(crate) fn status(&self) -> Value {
         serde_json::json!({
             "query": self.query, "input": self.input, "scroll": self.scroll,
+            "published_query": self.published_scope.as_ref().map(|(scope,_)| scope),
             "scope_relation": self.overview.relation, "page": format!("{:?}", self.page),
             "population_total": self.overview.current, "dimension": DIMENSIONS[self.dimension].0,
             "class_selection": self.class, "recorded_days": self.days.len(),
@@ -809,8 +1403,22 @@ impl Panel {
     }
 
     fn body(&self, size: [u32; 2]) -> [f32; 4] {
-        let [x, y, w, h] = self.panel_bounds(size);
-        [x + 12., y + TOP, w - 24., (h - TOP - FOOTER).max(0.)]
+        let [x, y, w, h] = bounds(size);
+        let top = TOP + self.market.notice_height.get();
+        [x + 12., y + top, w - 24., (h - top - FOOTER).max(0.)]
+    }
+
+    pub(crate) fn draw_placed(&self, size: [u32; 2], skin: &Skin, hud: &crate::formal_ui::Hud,
+        background: &mut Mesh, text: &mut Mesh, world: Option<&InitialWorld>) {
+        let [_, _, w, h] = bounds(size);
+        if w < 240. || h < 150. { return; }
+        let (fill_start, text_start) = (background.vertices.len(), text.vertices.len());
+        self.draw(size, skin, background, text, world);
+        // Move only the copy appended to the HUD. The cached report stays in
+        // panel coordinates, even while a worker owns the live world.
+        let offset = placement(hud, size).offset;
+        crate::ui::floating::shift(&mut background.vertices[fill_start..], offset);
+        crate::ui::floating::shift(&mut text.vertices[text_start..], offset);
     }
 
     pub fn draw(&self, size: [u32; 2], skin: &Skin, background: &mut Mesh, text: &mut Mesh,
@@ -818,47 +1426,113 @@ impl Panel {
         // Only retain this panel's two layers. Never borrow the worker's world
         // or cache the map, clock, other HUD layers or the global market matrix.
         let mut frame = self.frame.borrow_mut();
-        if let Some(world) = world {
+        if self.page == Page::Market && world.is_some() || self.frame_size.get() != Some(size) {
             frame.update(|fill, text| self.draw_live(size, skin, fill, text, world));
+            self.frame_size.set(Some(size));
         }
+        let text_start = text.vertices.len();
         frame.append(background, text);
+        if bounds(size)[2] >= 240. && bounds(size)[3] >= 150. {
+            let mut ui = Surface { skin, fill: background, text, market: self.page == Page::Market };
+            self.draw_balance(&mut ui, balance_rect(size), world);
+            self.draw_quick(&mut ui,size,text_start);
+            // Keep this outside the cached frame so waiting never evicts the
+            // last complete chart, even when quotes need the worker's world.
+            let [left, top, width, _] = quick_rect(size);
+            let x = left + width + 7.;
+            let space = balance_rect(size)[0] - x - 5.;
+            if space <= 0. { return; }
+            let area = [x, top + 4., space, 19.];
+            // The clock owns daily progress. A daily re-read of the same
+            // report must not replace the scope label with a transient message.
+            if self.page != Page::Market {
+                let title = match self.overview.name.as_str() {
+                    "world" => skin.choose("全球", "World"),
+                    "unmapped" | "" => skin.choose("未选地区", "No area selected"),
+                    name => name,
+                };
+                let prior = self.published_scope.as_ref().filter(|(query, _)| {
+                    self.failed || query != &self.query
+                        || self.reported_page != Some(self.page) || self.revision.is_none()
+                });
+                if let Some((_, minute)) = prior {
+                    let last = ui.word(("上次", "Last"));
+                    ui.market_note(&format!("{last} {title} · {}", sample_time(*minute)), area, palette().muted);
+                } else if self.reported_page.is_some() && self.overview.relation != "world"
+                    && !matches!(self.overview.name.as_str(), "world" | "全球" | "World") {
+                    if self.overview.relation == "containing_population_account" {
+                        let id = self.overview.account.as_deref().unwrap_or_default();
+                        let account = wwo_map_lab::display_names::name_ref(id, skin.english()).unwrap_or(id);
+                        let scope = format!("{} {}  ·  {}", skin.choose("上级统计范围", "Parent scope"), account, title);
+                        ui.market_note(&scope, area, palette().ivory);
+                    } else { ui.market_note(title, area, palette().ivory); }
+                }
+            }
+        }
     }
 
     fn draw_live(&self, size: [u32; 2], skin: &Skin, background: &mut Mesh, text: &mut Mesh,
-        world: &InitialWorld) {
-        let [x, y, w, h] = self.panel_bounds(size);
+        world: Option<&InitialWorld>) {
+        let [x, y, w, h] = bounds(size);
         if w < 240. || h < 150. { return; }
+        self.max_scroll.set(0);
         let mut ui = Surface { skin, fill: background, text, market: self.page == Page::Market };
         crate::skin1900::panel(ui.fill, [x, y, w, h]);
         crate::skin1900::rule(ui.fill, x + 12., y + h - FOOTER, w - 24.);
-        let title = match self.overview.name.as_str() {
-            "world" => skin.choose("全球", "World"),
-            "unmapped" | "" => skin.choose("未选地区", "No area selected"),
-            name => name,
-        };
-        if self.page == Page::Market {
-            ui.label(("Debug 市场监控", "Debug market monitor"), [x + 13., y + 11., w - 66., 19.], palette().gold);
-            crate::skin1900::close(ui.fill, close_rect(size), true);
-        } else {
-            ui.label(("人口", "Population"), [x + 13., y + 11., 80., 19.], palette().gold);
-            let scope;
-            let title = if self.overview.relation == "containing_population_account" {
-                let id = self.overview.account.as_deref().unwrap_or_default();
-                let account = wwo_map_lab::display_names::name_ref(id, skin.english()).unwrap_or(id);
-                scope = format!("{} {}  ·  {}", skin.choose("上级统计范围", "Parent scope"), account, title);
-                &scope
-            } else { title };
-            ui.text(title, [x + 95., y + 11., w - 108., 19.], palette().ivory);
+        let heading = ui.word(("世界运行总控台", "World dashboard"));
+        let global = global_rect(size);
+        let heading_w = global[0] - x - 18.;
+        if heading_w > 0. {
+            ui.market_note(heading, [x + 13., y + 11., heading_w, 19.], palette().gold);
         }
-        let tab_w = (w - 24.) / PAGES.len() as f32;
+        ui.button(("全球", "Global"), global, false);
+        crate::skin1900::close(ui.fill, close_rect(size), true);
+        ui.button(if self.details_open { ("收起明细", "Hide details") } else { ("展开明细", "Details") },
+            detail_rect(size), self.details_open);
         for (index, &(page, label)) in PAGES.iter().enumerate() {
-            ui.button(label, [x + 12. + tab_w * index as f32, y + 42., tab_w - 2., 30.], page == self.page);
+            ui.button(label, page_rect(size, index), page == self.page);
         }
-        if self.failed && self.page != Page::Market {
-            ui.label(("查询失败", "Query failed"), self.body(size), palette().muted);
-        } else {
+        self.market.notice_height.set(0.);
+        if self.page == Page::Market && !self.market.settling && !self.pending() {
+            if let Some(Err(error)) = &self.market.reading {
+                let report = wwo_map_lab::diagnostics::DiagnosticReport::from_error("market.snapshot", error);
+                let cause = report.diagnostics.first().map(|entry| entry.cause.clone())
+                    .unwrap_or_else(|| error.to_string());
+                let action = ui.word(("市场读取失败 · Enter 重试", "Market read failed · Enter to retry"));
+                let lines = skin.wrapped_lines_raw(&format!("{action} · {cause}"), 0, w - 36., 1.);
+                let visible = lines.len().min(((h - TOP - FOOTER) / 22.).max(1.) as usize);
+                for (i, line) in lines.iter().take(visible).enumerate() {
+                    skin.text_raw(ui.text, line, 0, [x + 16., y + TOP + i as f32 * 22.], w - 32., palette().danger);
+                }
+                self.market.notice_height.set(visible as f32 * 22. + 5.);
+            }
+        }
+        if self.page != Page::Market {
+            let target = self.place_name.as_deref().unwrap_or_else(|| match self.query.as_str() {
+                "world" => skin.choose("全球", "World"),
+                name => name,
+            });
+            let other_scope = self.published_scope.as_ref().is_some_and(|(scope, _)| scope != &self.query);
+            let overview_only = self.reported_page.is_some() && self.reported_page != Some(self.page);
+            let mut message = if let Some(error) = &self.population_error {
+                let retry = ui.word(("读取失败 · Enter 重试", "Read failed · Enter to retry"));
+                format!("{target} · {retry} · {error}")
+            } else if other_scope || overview_only || self.reported_page.is_none() {
+                let updating = ui.word(("等待更新", "Pending"));
+                format!("{target} · {updating}")
+            } else { String::new() };
+            if overview_only { message.push_str(ui.word((" · 显示上次人口概况", " · Showing last overview"))); }
+            if !message.is_empty() {
+                let ink = if self.failed { palette().danger } else { palette().muted };
+                ui.market_note(&message, [x + 12., y + TOP, w - 24., 20.], ink);
+                self.market.notice_height.set(25.);
+            }
+        }
+        if self.page == Page::Market || self.reported_page.is_some() {
             let body = self.body(size);
-            match self.page {
+            let visible = if self.page == Page::Market { Page::Market }
+                else { self.reported_page.unwrap_or(Page::Overview) };
+            match visible {
                 Page::Overview => self.draw_overview(&mut ui, body),
                 Page::Structure => self.draw_structure(&mut ui, body),
                 Page::Needs => self.draw_needs(&mut ui, body),
@@ -868,20 +1542,31 @@ impl Panel {
         }
         let footer = [x + 12., y + h - FOOTER + 3., w - 24., 20.];
         if self.page == Page::Market && self.market.section == MarketSection::Goods {
-            ui.market_note(ui.word(("点表头排序  ·  涨跌幅对比目录基价  ·  缺口 = 未成交量 / 有资金需求  ·  点图看量价  ·  Enter 刷新  ·  F6 关闭",
-                "Sort by header  ·  Move vs base  ·  Gap = unfilled / funded  ·  Click chart to inspect  ·  Enter refresh  ·  F6 close")),
+            ui.market_note(ui.word(("世界运行总控台  ·  F6 / F7 开关  ·  点表头排序  ·  涨跌幅对比目录基价  ·  缺口 = 未成交量 / 有资金需求  ·  点图看量价  ·  Enter 刷新",
+                "World dashboard  ·  F6 / F7 toggle  ·  Sort by header  ·  Move vs base  ·  Gap = unfilled / funded  ·  Click chart to inspect  ·  Enter refresh")),
                 footer, palette().muted);
         } else if self.page == Page::Market {
-            ui.label(("每日刷新  ·  Enter 手动刷新  ·  F6 关闭", "Daily update  ·  Enter refreshes  ·  F6 closes"), footer, palette().muted);
+            ui.market_note(ui.word(("世界运行总控台  ·  F6 / F7 开关  ·  每日刷新  ·  Enter 刷新",
+                "World dashboard  ·  F6 / F7 toggle  ·  Daily update  ·  Enter refresh")), footer, palette().muted);
         } else if self.input.is_empty() {
-            ui.label(("点击地图切换地区  ·  右击国家  ·  F7 关闭",
-                "Select an area  ·  Right-click a country  ·  F7 closes"), footer, palette().muted);
+            ui.market_note(ui.word(("世界运行总控台  ·  F6 / F7 开关  ·  左击选地区  ·  右击选国家  ·  左击海洋返回全球",
+                "World dashboard  ·  F6 / F7 toggle  ·  Select an area  ·  Right-click a country  ·  Click ocean for global")), footer, palette().muted);
         } else {
             ui.text(&self.input, footer, palette().gold);
         }
     }
 
-    fn draw_market(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], world: &InitialWorld) {
+    fn market_rows<'a>(&'a self, world: &'a InitialWorld, local: bool)
+        -> (usize, Box<dyn Iterator<Item = MarketRow<'a>> + 'a>) {
+        let rows = observer_rows(world, local);
+        let Some(area) = &self.market.area else { return (rows.len(), Box::new(rows)); };
+        let count = if local { area.locals.len() } else { usize::from(area.unit.is_some()) };
+        let rows = rows.filter(move |(id, unit, _)| area.unit.as_deref() == Some(*unit)
+            && (!local || area.center.as_deref().is_none_or(|key| key == *id)));
+        (count, Box::new(rows))
+    }
+
+    fn draw_market(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], world: Option<&InitialWorld>) {
         self.max_scroll.set(0);
         if h < 55. { return; }
         let sections = self.market_sections();
@@ -898,33 +1583,71 @@ impl Panel {
             ui.button(label, section_rect(x, y, w, i, sections.len()),
                 section == self.market.section || (section == MarketSection::Goods && subpage));
         }
-        let data = match &self.market.reading {
-            Some(Ok(report)) => report,
-            Some(Err(error)) => {
-                ui.label(("快照失败 · Enter 重试", "Snapshot failed · Enter to retry"), [x, y + 31., w, 20.], ALERT);
-                if h > 78. { ui.text(&error.to_string(), [x, y + 55., w, 20.], palette().muted); }
-                return;
+        let selected = self.target.as_ref().map(|_| self.place_name.as_deref().unwrap_or(&self.query));
+        let Some(data) = self.market.report() else {
+            if self.market.settling || self.pending() || self.market.reading.is_none() {
+                let loading = ui.word(("正在读取市场资料", "Loading markets"));
+                let message = selected.map_or_else(|| loading.to_owned(), |name| format!("{name} · {loading}"));
+                ui.market_note(&message, [x, y + 31., w, 20.], palette().muted);
             }
-            None => return,
+            return;
         };
-        let diff = data.cash.conservation_difference;
-        let scope = format!("{} {}  ·  {}", data.markets, ui.word(("国内市场", "domestic")), sample_time(data.cash.minute));
-        let balance = format!("{} {}", ui.word(("现金守恒差额（法郎）", "Cash difference (Fr)")), cash_number(diff, false));
+        let global_only = self.market.section.global_only();
+        let mut ready = true;
+        let (summary, scope) = if let Some(name) = selected {
+            let label = match &self.market.area {
+                _ if global_only => ("仅全球", "Global only"),
+                Some(a) if a.unit.is_none() => { ready = false; ("暂无对应市场", "No corresponding market") }
+                Some(a) if self.market.section == MarketSection::Physical && a.physical.is_none() => {
+                    ready = false;
+                    ("等待更新", "Pending")
+                }
+                Some(a) if self.market.section == MarketSection::Local && a.locals.is_empty() => {
+                    ready = false;
+                    ("暂无本地市场", "No local market")
+                }
+                Some(_) if self.market.section == MarketSection::Domestic => ("所属国内市场", "Domestic market"),
+                Some(_) if self.market.section == MarketSection::Goods => self.market.chart.level(),
+                Some(a) if a.center.is_some() => ("所属本地市场", "Local market"),
+                Some(_) if self.market.section == MarketSection::Local => ("境内本地市场", "Local markets"),
+                Some(_) => ("所属国内市场", "Domestic market"),
+                None => { ready = false; ("等待更新", "Pending") }
+            };
+            (format!("{name}  ·  {}", ui.word(label)), sample_time(data.cash.minute))
+        } else {
+            let operations=if data.day==0 {ui.word(("工业尚未日结","Industry awaiting first close")).to_owned()}
+                else if data.industry.operating+data.industry.stopped==0 { ui.word(("暂无工厂日记录","No plant reports")).to_owned() }
+                else {format!("{} {}  ·  {} {}",ui.word(("开工","Active")), data.industry.operating,
+                            ui.word(("停工","Stopped")), data.industry.stopped)};
+            (format!("{} {}  ·  {operations}", ui.word(("商品目录","Catalogue")), data.global.len()),
+                format!("{} {}  ·  {}", data.markets, ui.word(("国内市场", "domestic")), sample_time(data.cash.minute)))
+        };
         ui.fill.rect(x, y + 30., w, 26., palette().shade);
-        ui.text(&balance, [x + 5., y + 34., w * 0.52, 20.], if diff == 0 { BALANCED } else { ALERT });
-        ui.right(&scope, [x + w * 0.52, y + 34., w * 0.48 - 7., 20.], palette().muted);
-        if h < 81. { return; }
+        let split = if selected.is_some() { w * 0.7 } else { w * 0.52 };
+        ui.market_note(&summary, [x + 5., y + 34., split - 10., 20.], palette().gold);
+        ui.right(&scope, [x + split, y + 34., w - split - 7., 20.], palette().muted);
+        if h < 81. || !ready { return; }
         let note = [x + 3., y + 60., w - 6., 20.];
         let table = [x, y + 83., w, (h - 83.).max(0.)];
         let skin = ui.skin;
+        if !self.details_open && !matches!(self.market.section,MarketSection::Goods) {
+            self.draw_market_dashboard(ui, [x,y,w,h], data, world);
+            return;
+        }
         match self.market.section {
+            MarketSection::Physical | MarketSection::Freight => {
+                self.draw_market_dashboard(ui, [x,y,w,h], data, world);
+            }
+            MarketSection::Domestic | MarketSection::Local | MarketSection::Goods if world.is_none() => {
+                ui.label(("正在更新行情", "Updating quotes"), note, palette().muted);
+            }
             MarketSection::Domestic | MarketSection::Local => {
+                let Some(world) = world else { return; };
                 let Some(good) = self.market.products.get(self.market.product) else { return; };
                 let local = self.market.section == MarketSection::Local;
                 // Borrow only the current product on visible rows. No ledger scan
                 // and no per-frame copy of the 230 x catalogue market matrix.
-                let markets = observer_rows(world, local);
-                let count = markets.len();
+                let (count, markets) = self.market_rows(world, local);
                 let (label, _, unit) = world.macro_economy().commodity_info(good).unwrap_or((good, "", ""));
                 let item = market_name(good, label, skin.english());
                 let area = if local { ("本地市场", "Local") } else { ("政体", "Polities") };
@@ -954,10 +1677,8 @@ impl Panel {
                     &[0.32, 0.20, 0.16, 0.16, 0.16], count, rows);
             }
             MarketSection::Cash => {
-                if let Some(baseline) = self.market.baseline {
-                    let origin = ui.word(("全球法郎合计 · 净变化基准", "World francs · Net change since"));
-                    ui.text(&format!("{origin}  {}", sample_time(baseline.minute)), note, palette().muted);
-                }
+                let origin = ui.word(("全球法郎合计 · 净变化基准", "World francs · Net change since"));
+                ui.text(&format!("{origin}  {}", sample_time(data.baseline_minute)), note, palette().muted);
                 let labels = [
                     ("居民", "Residents"), ("私营企业", "Private firms"), ("银行与信贷（净）", "Banks & credit (net)"),
                     ("国库及公企", "Treasury & public firms"), ("生产者清算", "Producer clearing"),
@@ -975,6 +1696,13 @@ impl Panel {
             MarketSection::Industry => {
                 let industry = &data.industry;
                 let total = industry.operating + industry.stopped;
+                if total==0 {
+                    self.max_scroll.set(0);
+                    let reason=if data.day==0 {("首日未结算 · 尚无开工率与停工原因","Awaiting the first daily close for operating and stoppage reports")}
+                        else {("本期暂无工业批次或停工记录","No production or stoppage reports for this period")};
+                    ui.market_note(ui.word(reason),note,palette().gold);
+                    return;
+                }
                 let rate = share(industry.operating as u64, total as u64);
                 let summary = format!("{} {rate}   ·   {} {} / {total}   ·   {} {}",
                     ui.word(("全球开工率", "Operating rate")), ui.word(("开工", "Running")), industry.operating,
@@ -987,31 +1715,28 @@ impl Panel {
                     &[0.52, 0.23, 0.25], data.stops.len(), rows);
             }
             MarketSection::Goods => {
-                self.draw_quotes(ui, [x, y, w, h], world, data);
+                if let Some(world) = world { self.draw_quotes(ui, [x, y, w, h], world, data); }
             }
             MarketSection::Ranking => {
                 ui.market_note(ui.word(("涨跌各前 3（对比目录基价） · 缺口前 10（未成交量 / 有资金需求）",
                     "Top 3 up/down vs base · Top 10 gaps by % of funded demand unfilled")), note, palette().muted);
-                let rows = data.goods.iter().map(|good| vec![
+                let goods = self.market.area.as_ref().map_or(&data.goods, |a| &a.goods);
+                let rows = goods.iter().map(|good| vec![
                     format!("{}  {}", skin.choose(good.group.0, good.group.1), good.name),
                     good.price.clone(), good.change.clone(), good.days.clone(), good.gap.clone(),
                 ]);
                 let headers = [("商品", "Good"), ("现价/法郎", "Price (Fr)"), ("涨跌", "Change"),
                     ("库存天数", "Days left"), ("未成交", "Unfilled")];
-                self.table(ui, table, &headers, &[0.31, 0.19, 0.17, 0.17, 0.16], data.goods.len(), rows);
+                self.table(ui, table, &headers, &[0.31, 0.19, 0.17, 0.17, 0.16], goods.len(), rows);
             }
             MarketSection::Credit => {
                 let credit = &data.credit;
-                let (symbol, color) = if credit.balanced { ("=", BALANCED) } else { ("≠", ALERT) };
-                let summary = format!("{} {}  ·  {} {symbol} {}", ui.word(("商业银行", "Banks")), credit.banks,
-                    ui.word(("实缴资本 - 放款 + 还本 + 利息", "Capital - loans + repayments + interest")),
-                    ui.word(("余额", "balance")));
-                ui.market_note(&summary, note, color);
+                credit.draw_summary(ui, note);
                 let rows = credit.rows.iter().map(|(label, value)| vec![
                     skin.choose(label.0, label.1).into(), value.clone(),
                 ]);
-                self.table(ui, table, &[("信贷核对", "Credit reconciliation"), ("合计（法郎）", "Total (Fr)")],
-                    &[0.52, 0.48], credit.rows.len(), rows);
+                self.table(ui, table, &[("按行加减", "Apply the signs shown"), ("金额（法郎）", "Amount (Fr)")],
+                    &[0.64, 0.36], credit.rows.len(), rows);
             }
         }
     }
@@ -1030,7 +1755,7 @@ impl Panel {
         if !present {
             let mut top = y + 80.;
             if let Some((population, date)) = &data.dated {
-                ui.pair(("历史人口 · 未分配", "Dated population · unallocated"), &number(*population), [x, top, w, 24.]);
+                ui.pair(("历史人口", "Historical population"), &number(*population), [x, top, w, 24.]);
                 top += 25.;
                 ui.pair(("统计日期", "Census date"), date, [x, top, w, 24.]);
                 top += 25.;
@@ -1041,6 +1766,10 @@ impl Panel {
             }
             return;
         }
+        if !self.details_open && !self.days.is_empty() {
+            population_chart::draw_trends(ui, [x,y+74.,w,(h-74.).max(0.)], &self.days, self.chart_cursor);
+            return;
+        }
         let half = w / 2.;
         let rows = [
             (("具名人口", "Named"), data.named),
@@ -1048,15 +1777,15 @@ impl Panel {
             (("直属人口", "Direct residents"), data.direct),
             (("下级地区", "Child accounts"), data.children),
             (("未定位余额", "Unlocated balance"), data.unlocated),
-            (("底账版本", "Opening version"), data.version.map(u64::from)),
         ];
         for (i, (label, count)) in rows.into_iter().enumerate() {
             let left = x + (i % 2) as f32 * half;
             let top = y + 80. + (i / 2) as f32 * 62.;
             if top + 54. > y + h { break; }
-            ui.fill.rect(left, top, half - 5., 54., palette().shade);
-            ui.label(label, [left + 9., top + 5., half - 21., 16.], palette().muted);
-            ui.text(&option_number(count), [left + 9., top + 24., half - 21., 19.], palette().ivory);
+            let width = if i + 1 == rows.len() { w } else { half - 5. };
+            ui.fill.rect(left, top, width, 54., palette().shade);
+            ui.label(label, [left + 9., top + 5., width - 16., 16.], palette().muted);
+            ui.text(&option_number(count), [left + 9., top + 24., width - 16., 19.], palette().ivory);
         }
         if y + 305. <= y + h {
             if let Some(parent) = &data.parent {
@@ -1065,187 +1794,63 @@ impl Panel {
         }
     }
 
-    fn draw_structure(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4]) {
-        for (i, &(_, label)) in DIMENSIONS.iter().enumerate() {
-            ui.button(label, dimension_rect(x, y, w, i), self.dimension == i);
-        }
-        let start = structure_start(y);
-        let Some(total) = self.overview.current else {
-            self.max_scroll.set(0);
-            ui.label(("当地人口未分配", "Local population unallocated"), [x, start, w, 22.], palette().muted);
-            return;
-        };
-        let skin = ui.skin;
-        if DIMENSIONS[self.dimension].0 == "labour" {
-            ui.label(("估算 · 各配方为备选 · 产量 / 自用", "Estimated · Alternative recipes · Output / own use"),
-                [x, start, w, 22.], palette().muted);
-            let headers = [("行业或商品", "Sector or good"), ("人数", "People"), ("万小时/年", "1,000 h/year"),
-                ("并行批次产量", "Parallel batch output")];
-            let hour_unit = if skin.english() { 1_000. } else { 10_000. };
-            let rows = self.structure.labour.iter().map(|row| vec![
-                if row.item.is_empty() { skin.choose(row.label.0, row.label.1).into() } else { row.item.clone() },
-                option_number(row.people),
-                option_number(row.hours.map(|hours| (hours as f64 / hour_unit).round() as u64)),
-                row.output.clone(),
-            ]);
-            self.table(ui, [x, start + 24., w, (y + h - start - 24.).max(0.)], &headers,
-                &[0.30, 0.16, 0.17, 0.37], self.structure.labour.len(), rows);
-            return;
-        }
-        let modelled = if self.dimension < 2 { self.structure.modelled_ages } else {
-            self.structure.by_dimension.get(DIMENSIONS[self.dimension].0).map_or(0, |row| row.modelled)
-        };
-        let start = if modelled > 0 {
-            ui.text(&format!("{} {}", ui.word(("含模型估算", "Modelled residents")), number(modelled)),
-                [x, start, w, 18.], palette().muted);
-            start + 20.
-        } else { start };
-        let chart = if self.dimension == 0 { (h - 180.).clamp(72., 150.) }
-            else { (h - 180.).clamp(116., 158.).min((y + h - start).max(0.)) };
-        let table_y = start + chart + 6.;
-        let table_h = (y + h - table_y).max(0.);
-        if self.dimension == 0 {
-            self.draw_pyramid(ui, [x, start, w, chart]);
-            let widths = [0.18, 0.205, 0.205, 0.205, 0.205];
-            let headers = [("年龄", "Age"), ("男性", "Male"), ("女性", "Female"),
-                ("未知性别", "Sex unknown"), ("人口比例", "Share")];
-            let rows = std::iter::once((skin.choose("年龄未分组", "Unclassified age"), &self.structure.age_unassigned))
-                .chain(self.structure.age.iter().map(|(label, counts)| (label.as_str(), counts)))
-                .map(|(label, counts)| vec![label.into(), number(counts[0]), number(counts[1]),
-                    number(counts[2]), share(counts.iter().sum(), total)]);
-            self.table(ui, [x, table_y, w, table_h], &headers, &widths, self.structure.age.len() + 1, rows);
-        } else if let Some(distribution) = self.structure.by_dimension.get(DIMENSIONS[self.dimension].0) {
-            population_chart::draw_pie(ui, [x, start, w, chart], distribution, total);
-            let headers = [("类别", "Category"), ("人数", "Residents"), ("比例", "Share")];
-            let widths = [0.58, 0.25, 0.17];
-            let groups = &distribution.groups;
-            let rows = groups.iter().map(|group| vec![group.label(skin).into(), number(group.count), share(group.count, total)]);
-            self.table(ui, [x, table_y, w, table_h], &headers, &widths, groups.len(), rows);
-        }
-    }
-
-    fn draw_pyramid(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4]) {
-        ui.fill.rect(x, y, w, h, palette().shade);
-        let axis = x + w / 2.;
-        let pad = 28.;
-        let bar = (w / 2. - pad).max(0.);
-        let max = self.structure.pyramid_max;
-        ui.label(("男性", "Male"), [x + 11., y + 3., 75., 16.], TEAL);
-        ui.right(ui.word(("女性", "Female")), [x + w - 85., y + 3., 72., 16.], GOLD);
-        if max == 0 {
-            ui.center(ui.word(("没有年龄与性别联合数据", "No joint age and sex data")), [x, y + h / 2. - 9., w, 20.], palette().muted);
-            return;
-        }
-        let label = if self.structure.age.len() > PYRAMID_ROWS {
-            ("人数最多的六个年龄组", "Six largest age groups")
-        } else {
-            ("底账年龄组", "Ledger age groups")
-        };
-        ui.center(ui.word(label), [x, y + 3., w, 16.], palette().muted);
-        let span = ((h - 26.) / self.structure.pyramid.len() as f32).min(30.);
-        for (i, &index) in self.structure.pyramid.iter().rev().enumerate() {
-            let (label, values) = &self.structure.age[index];
-            let top = y + 23. + i as f32 * span;
-            let width = |value| bar * value as f32 / max as f32;
-            ui.fill.rect(axis - pad - width(values[0]), top, width(values[0]), (span - 2.).max(1.), TEAL);
-            ui.fill.rect(axis + pad, top, width(values[1]), (span - 2.).max(1.), GOLD);
-            ui.center(label, [axis - pad, top - 2., 2. * pad, span], palette().muted);
-        }
-    }
-
-    fn draw_needs(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4]) {
-        let classes = &self.needs.classes;
-        let group = self.class.checked_sub(1).and_then(|i| classes.get(i));
-        let filter = group.map_or(ui.word(("全部人口", "All residents")), |group| group.label(ui.skin));
-        ui.fill.rect(x, y, w, 28., palette().shade);
-        ui.label(("阶层", "Class"), [x + 7., y + 3., 65., 20.], palette().muted);
-        ui.text(filter, [x + 72., y + 3., w - 220., 20.], palette().ivory);
-        if let Some(group) = group {
-            ui.right(&number(group.count), [x + w - 149., y + 3., 77., 20.], palette().muted);
-        }
-        if !classes.is_empty() {
-            ui.button(("‹", "‹"), [x + w - 63., y, 30., 28.], false);
-            ui.button(("›", "›"), [x + w - 30., y, 30., 28.], false);
-        }
-        let rows = if let Some(group) = group {
-            self.needs.by_class.get(&group.name).map(Vec::as_slice)
-        } else {
-            Some(self.needs.rows.as_slice())
-        };
-        let note = if rows.is_none() {
-            ("该阶层需求未计算", "Requirements for this class have not been calculated")
-        } else if self.needs.rows.is_empty() {
-            ("当地人口未分配", "Local population unallocated")
-        } else {
-            ("需求为模型估算  ·  实际消费与满足率未统计", "Modelled needs  ·  Actual use and fulfilment unmeasured")
-        };
-        ui.label(note, [x + 2., y + 33., w - 4., 22.], palette().muted);
-        let headers = [("商品或服务", "Good or service"), ("人均需求", "Per person"),
-            ("总需求", "Total need"), ("实际消费", "Actual use"), ("满足率", "Fulfilled")];
-        let widths = [0.245, 0.218, 0.247, 0.166, 0.124];
-        let skin = ui.skin;
-        let rows = rows.unwrap_or_default();
-        let values = rows.iter().map(|need| {
-            let individual = (need.eligible != 0).then(|| need.quantity / need.eligible as f64);
-            vec![need.service.map_or(need.label.as_str(), |label| skin.choose(label.0, label.1)).into(),
-                quantity(individual, &need.unit, need.period, true, skin),
-                quantity(Some(need.quantity), &need.unit, need.period, false, skin),
-                "—".into(), "—".into()]
-        });
-        self.table(ui, [x, y + 58., w, (h - 58.).max(0.)], &headers, &widths, rows.len(), values);
-    }
-
-    fn draw_changes(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4]) {
-        let button = population_chart::mobility_button([x, y, w, h]);
-        population_chart::draw_trends(ui, [x, y, w, button[1] - y - 5.], &self.days, self.chart_cursor);
-        self.max_scroll.set(0);
-        if button[1] + button[3] > y + h { return; }
-        ui.button(if self.mobility_open { ("−  阶层流动", "−  Class mobility") }
-            else { ("+  阶层流动", "+  Class mobility") }, button, false);
-        let mut top = button[1] + 33.;
-        if self.mobility_open && top + 52. <= y + h {
-            let headers = [("原阶层", "From class"), ("新阶层", "To class"), ("人数", "Residents")];
-            ui.row(&headers.map(|label| ui.word(label).to_owned()), &[0.38, 0.38, 0.24], [x, top, w, 23.], true);
-            top += 24.;
-            ui.label(("阶层流动未统计", "Class mobility unmeasured"), [x + 7., top, w - 14., 23.], palette().muted);
-            top += 28.;
-        }
-        if top + 20. > y + h { return; }
-        ui.label(("底账事件  ·  缺日不连线  ·  — 无统计", "Ledger events  ·  Gaps not interpolated  ·  — unavailable"),
-            [x + 4., top, w - 8., 20.], palette().muted);
-        top += 23.;
-        let headers = [("日期", "Date"), ("出生", "Births"), ("死亡", "Deaths"), ("迁入", "In"),
-            ("迁出", "Out"), ("记录净变", "Recorded net")];
-        let widths = [0.20, 0.16, 0.16, 0.16, 0.16, 0.16];
-        let rows = self.days.iter().rev().map(|day| {
-            vec![short_date(day), event_count(day.births, day.journal_covers_day), event_count(day.deaths, day.journal_covers_day),
-                event_count(day.immigration, day.journal_covers_day), event_count(day.emigration, day.journal_covers_day),
-                if day.journal_covers_day { format!("{:+}", day.net()) } else { "—".into() }]
-        });
-        self.table(ui, [x, top, w, (y + h - top).max(0.)], &headers, &widths, self.days.len(), rows);
-    }
 
     fn table<const N: usize>(
         &self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4],
         headers: &[Words; N], widths: &[f32; N], len: usize, rows: impl Iterator<Item = Vec<String>>,
     ) {
-        let visible = ((h - ROW_H) / ROW_H).floor().max(0.) as usize;
+        let credit = ui.market && self.market.section == MarketSection::Credit;
+        let step = if credit { (h / (len + 1) as f32).floor().clamp(22., ROW_H) } else { ROW_H };
+        let visible = ((h - step) / step).floor().max(0.) as usize;
         let limit = len.saturating_sub(visible);
         self.max_scroll.set(limit);
-        if h < ROW_H { return; }
+        if h < step { return; }
         let row_w = if limit > 0 { w - 7. } else { w };
         let header = headers.map(|label| ui.word(label).to_owned());
-        ui.row(&header, widths, [x, y, row_w, ROW_H], true);
+        ui.table_row(&header, widths, [x, y, row_w, step], true, credit);
         let first = self.scroll.min(limit);
         for (i, cells) in rows.skip(first).take(visible).enumerate() {
-            ui.row(&cells, widths, [x, y + (i + 1) as f32 * ROW_H, row_w, ROW_H], false);
+            ui.table_row(&cells, widths, [x, y + (i + 1) as f32 * step, row_w, step], false, credit);
         }
         if limit > 0 && visible > 0 {
-            let track = visible as f32 * ROW_H;
+            let track = visible as f32 * step;
             let thumb = (track * visible as f32 / len as f32).max(13.);
-            ui.fill.rect(x + w - 4., y + ROW_H, 3., track, palette().line);
-            ui.fill.rect(x + w - 4., y + ROW_H + (track - thumb) * first as f32 / limit as f32, 3., thumb, palette().gold);
+            ui.fill.rect(x + w - 4., y + step, 3., track, palette().line);
+            ui.fill.rect(x + w - 4., y + step + (track - thumb) * first as f32 / limit as f32, 3., thumb, palette().gold);
         }
+    }
+}
+
+fn hide_behind(vertices: &mut [crate::compact::Vertex], [left,top,width,height]: [f32;4]) {
+    for glyph in vertices.chunks_exact_mut(4) {
+        if glyph.iter().all(|v| v.position[0] < left) || glyph.iter().all(|v| v.position[0] > left + width)
+            || glyph.iter().all(|v| v.position[1] < top) || glyph.iter().all(|v| v.position[1] > top + height) {
+            continue;
+        }
+        for v in glyph { v.color[3] = 0; }
+    }
+}
+
+fn tooltip(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], anchor: [f64; 2], lines: &[String]) {
+    if w < 40. || h < 26. || lines.is_empty() { return; }
+    let width = (lines.iter().map(|s| ui.skin.width(s, 0)).fold(80_f32, f32::max) + 26.).min(w);
+    let line = 23_f32.min((h - 10.) / lines.len() as f32);
+    let height = (line * lines.len() as f32 + 10.).min(h);
+    let [px, py] = anchor.map(|v| v as f32);
+    let left = if px + width + 13. < x + w { px + 13. } else { px - width - 13. };
+    let left = left.clamp(x, x + (w - width));
+    let top = (py - height * 0.5).clamp(y, y + (h - height));
+    // The HUD paints all glyphs after all fills. Cull only glyphs behind
+    // this callout in the panel's private text layer.
+    hide_behind(&mut ui.text.vertices,[left,top,width,height]);
+    let theme = palette();
+    ui.fill.rect(left, top, width, height, theme.gold);
+    ui.fill.rect(left + 1., top + 1., width - 2., height - 2., theme.shade);
+    for (i, text) in lines.iter().enumerate() {
+        let scale = ((width - 21.) / ui.skin.width(text, 0).max(1.)).min(line / 22.).min(1.);
+        ui.skin.text_scaled(ui.text, text, 0,
+            [left + 10., top + 5. + i as f32 * line, width - 20.],
+            if i == 0 { theme.gold } else { theme.ivory }, scale, false);
     }
 }
 
@@ -1286,9 +1891,9 @@ impl Surface<'_> {
         self.button_text(self.word(label), [x, y, w, h], active);
     }
 
-    fn button_text(&mut self, label: &str, [x, y, w, h]: [f32; 4], active: bool) {
-        crate::skin1900::button(self.fill, [x, y, w, h], active, true);
-        self.center(label, [x, y + (h - 18.).max(0.) * 0.5, w, h], if active { palette().gold } else { palette().ivory });
+    fn button_text(&mut self, label: &str, area: [f32; 4], active: bool) {
+        crate::skin1900::button(self.fill, area, active, true);
+        self.skin.tab_label(self.text, label, area, if active { palette().gold } else { palette().ivory });
     }
 
     fn pair(&mut self, label: Words, value: &str, [x, y, w, h]: [f32; 4]) {
@@ -1296,7 +1901,16 @@ impl Surface<'_> {
         self.right(value, [x + w * 0.45, y, w * 0.55 - 5., h], palette().ivory);
     }
 
-    fn row(&mut self, cells: &[String], widths: &[f32], [x, y, w, h]: [f32; 4], header: bool) {
+    fn fitted_right(&mut self, value: &str, [x, y, w, _]: [f32; 4], color: Color) {
+        let scale = ((w - 1.) / self.skin.width(value, 0).max(1.)).clamp(0., 1.);
+        self.skin.text_scaled(self.text, value, 0, [x + w, y + 8. * (1. - scale), w], color, scale, true);
+    }
+
+    fn row(&mut self, cells: &[String], widths: &[f32], area: [f32; 4], header: bool) {
+        self.table_row(cells, widths, area, header, false);
+    }
+
+    fn table_row(&mut self, cells: &[String], widths: &[f32], [x, y, w, h]: [f32; 4], header: bool, credit: bool) {
         let theme = palette();
         self.fill.rect(x, y, w, h - 1., if header { theme.raised } else { theme.shade });
         let mut left = x;
@@ -1304,24 +1918,43 @@ impl Surface<'_> {
             let width = w * fraction;
             let area = [left + 5., y + 3., width - 10., h];
             let color = if header || value == "—" { theme.muted } else { theme.ivory };
-            if i == 0 || header { self.text(value, area, color); }
-            else if self.market {
-                // Keep all digits of large balances visible even in a narrow window.
-                let scale = ((area[2] - 1.) / self.skin.width(value, 0).max(1.)).clamp(0., 1.);
-                self.skin.text_scaled(self.text, value, 0,
-                    [area[0] + area[2], area[1] + 8. * (1. - scale), area[2]], color, scale, true);
-            }
-            else { self.right(value, area, color); }
+            if i == 0 || (header && !self.market && !credit) { self.market_note(value, area, color); }
+            else { self.fitted_right(value, area, color); }
             left += width;
         }
     }
 }
 
+pub(crate) struct Placement {
+    pub rect: [f32; 4],
+    offset: [f32; 2],
+}
+
+impl Placement {
+    pub fn local(&self, p: [f64; 2]) -> [f64; 2] {
+        [p[0] - f64::from(self.offset[0]), p[1] - f64::from(self.offset[1])]
+    }
+
+    pub fn contains(&self, p: [f64; 2]) -> bool {
+        self.rect[2] >= 240. && self.rect[3] >= 150. && inside(self.rect, p)
+    }
+}
+
+pub(crate) fn placement(hud: &crate::formal_ui::Hud, size: [u32; 2]) -> Placement {
+    let base = bounds(size);
+    // Expose the upper title bars and a strip of the right-hand key and messages.
+    // Keep the report's cached local coordinates and content dimensions unchanged.
+    let [x,y,w,h]=base;
+    let anchor=[(x-54.).max(x.min(18.)),y+38.,w,h];
+    let rect = hud.floating.bounds(crate::ui::floating::Kind::Dashboard, size, anchor);
+    Placement { rect, offset: [rect[0] - base[0], rect[1] - base[1]] }
+}
+
 pub(crate) fn bounds([w, h]: [u32; 2]) -> [f32; 4] {
     let (w, h) = (w as f32, h as f32);
-    let width = if w > 1050. { (w * 0.44).clamp(520., 630.) } else { (w * 0.59).min(520.) };
-    let top = if h >= 630. { 103. } else { 83. };
-    [(w - width - 41.).max(0.), top, width, (h - top - 115.).max(0.)]
+    let width = (w * 0.80).clamp(720., 1140.).min((w - 36.).max(0.));
+    let top = if h >= 800. { 100. } else { 83. };
+    [(w - width - 18.).max(0.), top, width, (h - top - 96.).max(0.)]
 }
 
 fn inside([x, y, w, h]: [f32; 4], [px, py]: [f64; 2]) -> bool {
@@ -1330,12 +1963,18 @@ fn inside([x, y, w, h]: [f32; 4], [px, py]: [f64; 2]) -> bool {
 }
 
 fn dimension_rect(x: f32, y: f32, w: f32, index: usize) -> [f32; 4] {
-    let width = w / 5.;
-    [x + (index % 5) as f32 * width, y + (index / 5) as f32 * 25., width - 3., 23.]
+    let cols = if w >= 850. { DIMENSIONS.len() } else { 6 };
+    let width = w / cols as f32;
+    [x + (index % cols) as f32 * width, y + (index / cols) as f32 * 27., width - 3., 25.]
 }
 
+#[cfg(test)]
 fn structure_start(y: f32) -> f32 {
-    let [_, top, _, height] = dimension_rect(0., y, 0., DIMENSIONS.len() - 1);
+    structure_top(y, 0.)
+}
+
+fn structure_top(y: f32, w: f32) -> f32 {
+    let [_, top, _, height] = dimension_rect(0., y, w, DIMENSIONS.len() - 1);
     top + height + 6.
 }
 
@@ -1356,6 +1995,20 @@ fn number(value: u64) -> String {
     grouped_digits(&value.to_string())
 }
 
+fn compact(value: f64, skin: &Skin, decimals: usize) -> String {
+    let units: &[(f64, &str)] = if skin.english() {
+        &[(1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")]
+    } else {
+        &[(1e12, "万亿"), (1e8, "亿"), (1e4, "万")]
+    };
+    for &(factor, unit) in units {
+        if value.abs() >= factor {
+            return format!("{:.2} {unit}", value / factor);
+        }
+    }
+    format!("{value:.decimals$}")
+}
+
 fn grouped_digits(raw: &str) -> String {
     let mut result = String::with_capacity(raw.len() + raw.len() / 3);
     for (i, digit) in raw.chars().enumerate() {
@@ -1373,32 +2026,6 @@ fn event_count(count: u64, observed_zero: bool) -> String {
 
 fn share(count: u64, total: u64) -> String {
     if total == 0 { "—".into() } else { format!("{:.1}%", count as f64 / total as f64 * 100.) }
-}
-
-fn quantity(value: Option<f64>, unit: &str, period: NeedPeriod, per_person: bool, skin: &Skin) -> String {
-    let Some(mut value) = value else { return "—".into(); };
-    let unit = match (unit, per_person, value.abs()) {
-        ("吨", true, _) if value >= 0.001 => { value *= 1_000.; "kg" }
-        ("吨", true, _) => { value *= 1_000_000.; "g" }
-        ("吨", false, _) => "t",
-        ("千件", true, _) => { value *= 1_000.; skin.choose("件", "items") }
-        ("百件", true, _) => { value *= 100.; skin.choose("件", "items") }
-        ("百套", true, _) => { value *= 100.; skin.choose("套", "sets") }
-        ("百匹", true, _) => { value *= 100.; skin.choose("匹", "bolts") }
-        ("百箱", true, _) => { value *= 100.; skin.choose("箱", "cases") }
-        ("百万支", true, _) => { value *= 1_000_000.; skin.choose("支", "pieces") }
-        ("兆瓦时", true, _) => { value *= 1_000.; "kWh" }
-        ("dwellings", _, _) => skin.choose("户", "homes"),
-        ("visits" | "trips", _, _) => skin.choose("次", "trips"),
-        ("places", _, _) => skin.choose("位", "seats"),
-        _ => unit,
-    };
-    let suffix = match period {
-        NeedPeriod::Day => skin.choose("/日", "/d"),
-        NeedPeriod::Year => skin.choose("/年", "/yr"),
-        NeedPeriod::Occupancy => "",
-    };
-    format!("{} {unit}{suffix}", magnitude(value, skin))
 }
 
 fn magnitude(value: f64, skin: &Skin) -> String {
@@ -1578,21 +2205,25 @@ mod market_debug_tests {
 
     #[test]
     fn credit_reconciliation_keeps_the_independent_net_balance() {
-        let credit = MarketDebugCredit {
-            banks: 12, capital_paid: 10_000, principal_issued: 4_000, principal_repaid: 750, interest_received: 30,
+        let credit = BankCreditReconciliation {
+            loans: wwo_map_lab::formal_bootstrap::economy_read::MarketDebugCredit {
+                banks: 12, capital_paid: 10_000, principal_issued: 4_000, principal_repaid: 750, interest_received: 30,
+            },
+            ..Default::default()
         };
         let pools = MarketCashPools { banks_and_credit: 6_780, ..Default::default() };
-        let report = CreditReport::new(&credit, &pools);
+        let report = CreditReport::new(&credit, &pools, 6_780, 0);
         assert_eq!(report.banks, 12);
         assert!(report.balanced);
         assert_eq!(report.rows.each_ref().map(|(_, value)| value.as_str()),
-            ["100.00", "40.00", "7.50", "0.30", "67.80", "67.80", "0.00"]);
+            ["100.00", "40.00", "7.50", "0.30", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00",
+             "67.80", "67.80", "0.00"]);
 
         let other = MarketCashPools { banks_and_credit: 6_781, ..pools };
-        let mismatch = CreditReport::new(&credit, &other);
+        let mismatch = CreditReport::new(&credit, &other, 6_780, -1);
         assert!(!mismatch.balanced);
-        assert_eq!(mismatch.rows[5].1, "67.81");
-        assert_eq!(mismatch.rows[6].1, "-0.01");
+        assert_eq!(mismatch.rows[12].1, "67.81");
+        assert_eq!(mismatch.rows[CreditReport::DIFFERENCE].1, "-0.01");
     }
 
     #[test]

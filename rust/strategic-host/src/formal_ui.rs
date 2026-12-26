@@ -2,6 +2,7 @@ use crate::{skin1900::{self, palette}, overlay::Mesh, ui::{Action,CountryAction,
     world::{Admin,Polity,World}};
 pub(crate) mod compass;
 mod character_card;
+pub(crate) mod country_affairs;
 pub(crate) use character_card::CharacterCard;
 pub(crate) mod gameplay;
 pub(crate) mod system_glyphs;
@@ -90,8 +91,8 @@ impl Activities {
 
 #[derive(Deserialize)]
 pub struct RustClock {
-    pub world: String,
-    pub tick_ack: u64,
+    #[serde(rename = "world")] pub _world: String,
+    #[serde(rename = "tick_ack")] pub _tick_ack: u64,
 }
 #[derive(Default, Deserialize)]
 pub struct Finance {pub summary:String,pub page:usize,pub more:bool,pub rows:Vec<Receipt>}
@@ -117,7 +118,18 @@ pub struct Slot {
     pub can_read: bool,
     pub description: String,
     #[serde(default)]
+    pub preview: Option<SlotPreview>,
+    #[serde(default)]
     pub diagnostic: Option<SlotDiagnostic>,
+}
+
+#[derive(Clone, Deserialize, serde::Serialize)]
+pub struct SlotPreview {
+    pub game_time: String,
+    pub polity: String,
+    pub country: String,
+    pub player_country: bool,
+    pub build: Option<u64>,
 }
 
 #[derive(Clone, Deserialize, serde::Serialize)]
@@ -172,6 +184,18 @@ pub struct Character {
     #[serde(default)] pub oral_contacts: Vec<String>,
     #[serde(default)] pub oral_referral: Option<OralReferral>,
 }
+
+impl Character {
+    fn display_name(&self, english: bool) -> Option<&str> {
+        let name = self.profile.name.trim();
+        if !names::is_placeholder(name) && !names::is_machine_id(name) {
+            return Some(name);
+        }
+        names::entity_ref("people", &self.profile.id, english)
+            .or_else(|| names::entity_ref("people", &self.profile.id, !english))
+    }
+}
+
 #[derive(Deserialize, serde::Serialize)]
 pub struct OralReferral { pub id: String, label: String }
 #[derive(Deserialize, serde::Serialize)]
@@ -221,6 +245,7 @@ impl HudGlyph {
         let pixel = self.scale * scale;
         let x = pen - 2. * pixel;
         let y = top + self.baseline_shift * scale;
+        let (x,y) = if pixel==1. { (x.round(),y.round()) } else { (x,y) };
         let start = x.max(left);
         let end = (x + w * pixel).min(right);
         if end <= start { return; }
@@ -367,30 +392,32 @@ impl Skin {
     pub fn choose<'a>(&self,zh:&'a str,en:&'a str)->&'a str {if self.english {en}else{zh}}
     pub(crate) fn geographic_name<'a>(&'a self,id:&str)->Option<&'a str>{
         let record=self.geography.names.get(id)?;
-        Some(self.choose(&record.zh,&record.en)).filter(|name|!name.is_empty())
+        [self.choose(&record.zh, &record.en), self.choose(&record.en, &record.zh)]
+            .into_iter().find(|name| !names::is_placeholder(name) && !names::is_machine_id(name))
     }
     pub fn country_name<'a>(&'a self,p:&'a Polity)->&'a str {
         names::entity_ref("political_units", &p.id, self.english)
             .or_else(|| self.geographic_name(&p.map_id()))
-            .unwrap_or_else(|| names::safe_label(if self.english { &p.name } else { &p.name_zh },
-                self.english, self.choose("未载明政体", "Unnamed polity")))
+            .unwrap_or_else(|| names::safe_label(self.choose(&p.name_zh, &p.name), true,
+                names::safe_label(self.choose(&p.name, &p.name_zh), true, "")))
     }
     pub fn division_name<'a>(&'a self,admin:&'a Admin)->&'a str {
         names::entity_ref("admin1", &admin.id, self.english)
             .or_else(|| self.geographic_name(&admin.id))
             // Untranslated grassroots records keep their historical source names.
-            .unwrap_or_else(|| names::safe_label(&admin.name, true,
-                self.choose("未载明政区", "Unnamed district")))
+            .unwrap_or_else(|| names::safe_label(&admin.name, true, ""))
     }
     pub(crate) fn opening_name<'a>(&'a self, world: &'a World, id: &str, fallback: &'a str) -> &'a str {
         if let Some(name) = names::place_ref(id, self.english)
             .or_else(|| names::entity_ref("admin1", id, self.english))
             .or_else(|| self.geographic_name(id)) { return name; }
-        if self.english { return names::safe_label(fallback, true, "Unnamed place"); }
-        names::opening_place_names().get(id).map(String::as_str)
-            .or_else(|| world.places.iter().find(|place| place.id == id && !place.name_zh.is_empty())
-                .map(|place| place.name_zh.as_str()))
-            .unwrap_or_else(|| names::safe_label(fallback, true, "未载明地点"))
+        if !self.english {
+            if let Some(place) = world.places.iter().find(|place| place.id == id
+                && !names::safe_label(&place.name_zh, false, "").is_empty()) {
+                return &place.name_zh;
+            }
+        }
+        names::safe_label(fallback, true, names::place_ref(id, !self.english).unwrap_or_default())
     }
 
     pub(crate) fn wrapped_lines(&self, text: &str, font: usize, width: f32, scale: f32) -> Vec<String> {
@@ -398,7 +425,7 @@ impl Skin {
         self.wrapped_lines_raw(&text, font, width, scale)
     }
 
-    fn wrapped_lines_raw(&self, text: &str, font: usize, width: f32, scale: f32) -> Vec<String> {
+    pub(crate) fn wrapped_lines_raw(&self, text: &str, font: usize, width: f32, scale: f32) -> Vec<String> {
         let mut rest = text.trim();
         let mut lines = Vec::new();
         while !rest.is_empty() {
@@ -428,7 +455,7 @@ impl Skin {
             original: &record.name,
             boundary: Some(index),
             source: record.registration().map(|registration| registration.source_title.as_str()),
-        });
+        }).filter(|record| !record.name.is_empty());
         let names = self.geography.directories.get(&polity.id).into_iter().flatten()
             .filter_map(move |id| {
                 if world.admin_for(polity).any(|(_, record)| record.id == *id) { return None; }
@@ -515,6 +542,14 @@ impl Skin {
     pub(crate) fn text_scaled(&self, mesh: &mut Mesh, s: &str, font: usize,
                               bounds: [f32; 3], color: [u8; 4], scale: f32, right: bool) {
         self.draw_line(mesh, &self.localized(s), font, bounds, color, scale, right, false);
+    }
+
+    pub(crate) fn tab_label(&self, mesh: &mut Mesh, label: &str, [x, y, w, h]: [f32; 4], color: [u8; 4]) {
+        let width = self.width(label, 0).max(1.);
+        let scale = ((w - 7.) / width).clamp(0., 1.);
+        self.text_scaled(mesh, label, 0,
+            [x + (w - width * scale) * 0.5, y + (h - 18. * scale) * 0.5, width * scale + 1.],
+            color, scale, false);
     }
 
     fn draw_line(&self, mesh: &mut Mesh, s: &str, font: usize, [x, y, width]: [f32; 3],
@@ -630,16 +665,18 @@ impl Menu {
 pub enum Tech {#[default] Capacity,Chronicle,Public}
 #[derive(Default)]
 pub struct Hud {
+    pub(crate) affairs: country_affairs::Cache,
     pub(crate) floating: crate::ui::floating::Layout,
     pub desk: gameplay::Desk,
     pub page:Page,pub menu:Menu,pub messages:bool,pub message_offset:usize,pub message_line:usize,pub tech:Tech,pub milestone:usize,
     pub(crate) compass:compass::Compass,
     pub clock_origin:Option<[f64;2]>,
+    pub(crate) day_closing:bool,
     pub mechanical:crate::mechanical::Mechanical,
     pub waiting_slot:bool,pub fullscreen:bool,pub clock_drag:Option<f32>,pub military_grid:bool,
     pub market_offset:usize,pub market_chooser:Option<&'static str>,pub quantity:Option<String>,pub purchase_token:Option<u64>,
     pub contacts_open: bool,
-    pub(crate) crisis_badge: std::cell::Cell<bool>,
+    pub(crate) crisis_badge: std::cell::Cell<usize>,
     pub transport_detail_expanded: bool,
     pub transport_steps: bool,
     pub market_map: bool,
@@ -653,8 +690,27 @@ pub struct Hud {
     pub map_style_theme:crate::interface::MapStyleTheme,
 }
 impl Hud {
+    pub(crate) fn drawer_kind(&self) -> crate::ui::floating::Kind {
+        use crate::ui::floating::Kind;
+        match self.desk.drawer {
+            gameplay::Drawer::Region(_) => Kind::Drawer,
+            drawer => Kind::Desk(drawer),
+        }
+    }
+    pub(crate) fn page_kind(&self,session:Option<&Session>)->crate::ui::floating::Kind {
+        if self.page==Page::Market {
+            return crate::market_ui::panel_kind(session.and_then(|s|s.market.as_ref()));
+        }
+        crate::ui::floating::Kind::Page(self.page)
+    }
+    pub(crate) fn menu_kind(&self)->crate::ui::floating::Kind {
+        crate::ui::floating::Kind::Menu(match self.menu {
+            Menu::Overwrite(_)=>Menu::Overwrite(0),
+            menu=>menu,
+        })
+    }
     pub(crate) fn drawer_bounds(&self, size: [u32;2]) -> [f32;4] {
-        self.floating.bounds(crate::ui::floating::Kind::Drawer,size,gameplay::drawer_rect(size))
+        self.floating.bounds(self.drawer_kind(),size,gameplay::drawer_rect(size))
     }
     pub(crate) fn country_bounds(&self, country: CountryPanel, size: [u32;2]) -> [f32;4] {
         self.floating.bounds(crate::ui::floating::Kind::Country,size,country.rect(size))
@@ -677,9 +733,8 @@ pub enum Command {
     PersonalActivity(PersonalActivity),
     Lobby(crate::lobby::Command),Departure(&'static str),
 }
-pub const BRASS:[u8;4]=[167,137,81,255];
+// Fixed contrast for drawing over the world, independent of panel materials.
 pub(crate) const IVORY:[u8;4]=[237,227,202,255];
-pub(crate) const MUTED:[u8;4]=[166,186,183,255];
 
 fn polity_status<'a>(skin:&Skin,p:&'a Polity)->&'a str {
     let (zh,en)=match p.status.as_str() {
@@ -773,6 +828,14 @@ pub struct Display<'a> {
     pub search_open:bool,
 }
 impl Display<'_> {
+    // The crisis seal ends at y=59. The shortest dashboard header starts at
+    // y=83. Keep the indicator in the gap, outside the clock's hit sector.
+    fn close_badge(&self) -> [f32; 4] {
+        let w = self.size[0] as f32;
+        let width = if self.skin.english() { 104. } else { 72. };
+        [w - clock_radius(w) - width - 5., 60., width, 21.]
+    }
+
     fn history_rect(&self)->[f32;4] {
         let w=self.size[0] as f32;
         let left = if self.session.is_some_and(|s| !s.observer) {
@@ -780,11 +843,8 @@ impl Display<'_> {
             x+width+18.
         } else {148.};
         let mut right = w - clock_radius(w) - 36.;
-        if let Some(world) = self.written_world {
-            self.hud.crisis_badge.set(world.player_active_crises().next().is_some());
-        }
         if self.native_session && self.hud.page == Page::Map && self.hud.menu == Menu::None
-            && self.hud.crisis_badge.get() {
+            && self.hud.crisis_badge.get() > 0 {
             right = right.min(gameplay::crisis_badge_bounds(w)[0] - 12.);
         }
         let right = right.max(left + 80.);
@@ -796,7 +856,7 @@ impl Display<'_> {
         if self.session.is_some() && !self.hud.mechanical.hidden {
             let w=self.size[0] as f32;let r=clock_radius(w);
             let phase=(self.hud.mechanical.phase % (std::f64::consts::TAU*72.)) as f32;
-            mesh.image([w-r,0.,r,r],[phase,0.,phase,0.],[255;4]);
+            mesh.image([w-r,0.,r,r],[phase,0.,phase,0.],palette().edge);
         }
         mesh
     }
@@ -812,10 +872,11 @@ impl Display<'_> {
         let radius=clock_radius(w);
         let factor=radius/184.;
         let pivot=[w,0.];
-        let metal=[148,120,74,245];
-        let highlight=[209,184,125,230];
-        let ivory=[237,227,201,255];
-        self.skin.sprite(art,"clock",[w-radius,0.,radius,radius]);
+        let p=palette();
+        let metal=p.edge;
+        let highlight=p.gold;
+        let ivory=p.ivory;
+        self.skin.tinted_sprite(art,"clock",[w-radius,0.,radius,radius],p.ivory);
         let radial=|angle:f32,r:f32,t:f32|{
             let (dy,dx)=angle.to_radians().sin_cos();
             [w+dx*r-dy*t,dy*r+dx*t]
@@ -839,13 +900,13 @@ impl Display<'_> {
             gear.push(radial(angle,gear_radius*reach,0.));
         }
         clock.shape(&gear,if gear_active{highlight}else{metal});
-        arc(clock,pivot,gear_radius*0.59,std::f32::consts::FRAC_PI_2,std::f32::consts::PI,1.3,[59,46,28,245]);
+        arc(clock,pivot,gear_radius*0.59,std::f32::consts::FRAC_PI_2,std::f32::consts::PI,1.3,p.face);
         let circle=|mesh:&mut Mesh,center:[f32;2],r:f32|{
             let points: [[f32;2];16]=std::array::from_fn(|i|{
                 let a=std::f32::consts::TAU*i as f32/16.;
                 [center[0]+a.cos()*r,center[1]+a.sin()*r]
             });
-            mesh.shape(&points,[6,11,16,240]);
+            mesh.shape(&points,p.shade);
         };
         circle(clock,pivot,gear_radius*0.26);
         for angle in [105.,135.,165.] {circle(clock,radial(angle,gear_radius*0.51,0.),gear_radius*0.055);}
@@ -853,13 +914,19 @@ impl Display<'_> {
         // The clock is a time control. Its readings are independent of access to written records.
         if let Some(session)=self.session {
             let [year,day,time]=clock_readings(self.date,session,self.skin.english());
+            if self.hud.day_closing {
+                let [x,y,width,height] = self.close_badge();
+                let label = self.skin.choose("日结中…", "Closing day…");
+                clock.rect(x,y,width,height,skin1900::alpha(p.shade,224));
+                self.skin.tab_label(text,label,[x,y,width,height],palette().muted);
+            }
             // The atlas is a quarter dial. Leave the top-right winding gear and the outer ticks clear.
             for (value,font,inset,top) in [(year,1,54.,4.),
                 (day,3,46.,30.),(time,0,41.,49.)] {
                 let x=w-inset*radius/116.;
                 let y=top*radius/116.;
                 for offset in [[-1.,0.],[1.,0.],[0.,-1.],[0.,1.]] {
-                    self.center(text,&value,font,[x+offset[0],y+offset[1]],radius,[5,8,8,230]);
+                    self.center(text,&value,font,[x+offset[0],y+offset[1]],radius,p.shade);
                 }
                 self.center(text,&value,font,[x,y],radius,ivory);
             }
@@ -877,7 +944,7 @@ impl Display<'_> {
         };
         Self::hit(hits,area,command);
     }
-    pub fn draw(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, clock:&mut Mesh, flags:&mut Mesh, instrument:&mut Mesh, hits:&mut Vec<Hit>){
+    pub fn draw(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, clock:&mut Mesh, flags:&mut Mesh, instrument:&mut Mesh, hits:&mut Vec<Hit>) -> Option<[f32; 4]> {
         let [w,h]=self.size.map(|v|v as f32);
         let radius=globe_radius(w);
         let cx=w*0.5;
@@ -885,28 +952,31 @@ impl Display<'_> {
         let observer=s.is_some_and(|s|s.observer);
         let visual=self.skin;
         self.draw_clock(art,clock,text,hits);
-        if self.hud.menu.modal(){self.menu(panels,text,hits);return;}
+        if self.hud.menu.modal(){self.menu(panels,text,hits);return None;}
         if s.is_some_and(|s| !s.observer) {
             self.player_flag(flags,hits);
         } else if let Some(slot)=self.flags {
             flags.flag_wave([14.,22.,88.,44.], slot, 1., 255.);
+            if self.population_debug { hits.push(Hit {area: [14.,22.,88.,44.], action: Action::DeskSurface}); }
         }
         if self.hud.menu==Menu::None && clock_hit(self.cursor,self.size[0],self.session,self.hud.mechanical.angle) && self.hud.clock_drag.is_none() {
             let hint=visual.choose("拖动指针调节速度 · 顶端暂停，向下加快 · 空格开始或暂停",
                 "Drag to set speed · Top to pause · Space to toggle");
             let width=visual.width(hint,0)+28.;
             let x=(w-clock_radius(w)-width-12.).max(12.);
-            let y=(self.cursor[1] as f32+16.).min(h-48.);
+            let mut y=(self.cursor[1] as f32+16.).min(h-48.);
+            if self.hud.day_closing && y < 81. && y+34. > 60. { y=83.; }
             skin1900::panel(panels,[x,y,width,34.]);
             visual.text(text,hint,0,[x+14.,y+6.],width-28.,palette().ivory);
         }
         let [left,top,width,_]=self.history_rect();
         if observer {
             let title = visual.choose("观察者 · 只读", "Observer · Read only");
-            let subtitle = visual.choose("F6 市场  /  F7 人口", "F6 Markets  /  F7 Population");
+            let subtitle = visual.choose("世界运行总控台  ·  F6 / F7", "World dashboard  ·  F6 / F7");
             let width = visual.width(subtitle, 0).max(visual.width(title, 0)) + 26.;
             let x = if self.flags.is_some() { 110. } else { 12. };
             skin1900::panel(panels,[x,14.,width,54.]);
+            if self.population_debug { hits.push(Hit {area: [x,14.,width,54.], action: Action::DeskSurface}); }
             visual.text(text,title,0,[x+13.,20.],width-24.,palette().ivory);
             visual.text(text,subtitle,0,[x+13.,42.],width-24.,palette().muted);
         } else {
@@ -917,11 +987,17 @@ impl Display<'_> {
           for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
             let [cx,cy]=portrait_action_center(i,h);
             let hover=portrait_action_hit(i,h,self.cursor);
-            let tint=if hover {[255;4]} else {[231,222,206,255]};
+            knob(panels,[cx,cy],20.,if hover {palette().gold} else {palette().edge});
+            knob(panels,[cx,cy],18.5,palette().raised);
+            let tint=if hover {[255;4]} else {palette().ivory};
             visual.tinted_sprite(art,key,portrait_action_sprite(i,h),tint);
             Self::hit(hits,[cx-19.,cy-20.,38.,40.],Command::PortraitAction(i));
             if hover {
-                let label=if label=="商簿" {visual.choose(label,"Trade ledger")} else {label};
+                let label = match label {
+                    "商簿" => visual.choose(label, "Trade ledger"),
+                    "关系与工作" => visual.choose(label, "Work & relations"),
+                    _ => label,
+                };
                 let width=(visual.width(label,0)+28.).max(64.);
                 skin1900::panel(panels,[156.,cy-17.,width,34.]);
                 visual.text(text,label,0,[170.,cy-13.],width-22.,palette().ivory);
@@ -929,7 +1005,7 @@ impl Display<'_> {
           }
         }
         self.draw_compass_seals(panels,text,hits);
-        instrument.rect(cx-radius,h-radius,radius*2.,radius,[255;4]);
+        instrument.rect(cx-radius,h-radius,radius*2.,radius,palette().raised);
         for (r,width,color) in [(radius+14.,8.,palette().edge),(radius+14.,4.,palette().gold),(radius+18.,1.3,palette().ivory),(radius+0.8,2.2,palette().gold)] {
             arc(panels,[cx,h],r,std::f32::consts::PI,std::f32::consts::TAU,width,color);
         }
@@ -941,7 +1017,9 @@ impl Display<'_> {
         let center=((116.+20.+h-120.)*0.5).max(190.);
         if !observer && !matches!(self.hud.menu,Menu::System|Menu::Settings|Menu::Save|Menu::Load|Menu::Overwrite(_)|Menu::Departure){
             let handle=[w-36.,center-61.,36.,122.];
-            visual.sprite(art,"messages",handle);
+            panels.shape(&[[w,center-61.],[w,center+61.],[w-32.,center+41.],[w-36.,center],
+                [w-32.,center-41.]],palette().raised);
+            visual.tinted_sprite(art,"messages",handle,palette().ivory);
             Self::hit(hits,handle,Command::Messages);
         }
         let target=self.camera.mpp*crate::camera::SCALE_TARGET_PIXELS;
@@ -975,7 +1053,11 @@ impl Display<'_> {
             search[1]=h-height-54.;
         }
         self.map_search(panels,text,hits,search);
-        skin1900::panel(panels,[right-width-5.,h-height-10.,width+10.,height+6.]);
+        let reference = [right-width-5.,h-height-10.,width+10.,height+6.];
+        skin1900::panel(panels,reference);
+        if self.population_debug {
+            hits.push(Hit {area: reference, action: Action::DeskSurface});
+        }
         let right_line=|label:&str|right-visual.width(label,0).min(width-16.)-9.;
         visual.text(text,version,0,[right_line(version),h-66.],width-16.,palette().ivory);
         visual.text(text,label,0,[right_line(label),h-86.],width-16.,palette().muted);
@@ -984,14 +1066,68 @@ impl Display<'_> {
         panels.line([start,h-17.],[start+length,h-17.],1.,palette().gold);
         for x in [start,start+length]{panels.line([x,h-21.],[x,h-14.],1.,palette().gold);}
         visual.text(text,&scale,0,[start+length+8.,h-28.],75.,palette().ivory);
-        let feedback = [(!self.feedback.is_empty()).then_some(self.feedback), self.saved_battle_feedback];
+        let settlement_error = self.feedback.starts_with("日结失败 · ") || self.feedback.starts_with("读取失败 · ");
+        if settlement_error && self.hud.menu == Menu::None {
+            let width = (w - 32.).min(960.);
+            let x = (w - width) * 0.5;
+            let lines = visual.wrapped_lines_raw(self.feedback, 0, width - 24., 1.);
+            let notice = [x, 90., width, 14. + 22. * lines.len() as f32];
+            skin1900::panel(panels, notice);
+            if self.population_debug { hits.push(Hit {area: notice, action: Action::DeskSurface}); }
+            for (row, line) in lines.iter().enumerate() {
+                visual.text_raw(text, line, 0, [x + 12., 96. + 22. * row as f32], width - 24., palette().ivory);
+            }
+        }
+        let feedback = [(!self.feedback.is_empty() && !settlement_error).then_some(self.feedback), self.saved_battle_feedback];
         let count = feedback.iter().flatten().count();
         if count>0 && self.hud.menu==Menu::None {
+            let keys = (self.mode==Mode::Military && self.military_grid_km.is_some())
+                .then(|| self.feedback.split_once('\n')).flatten()
+                .filter(|(_, keys)| keys.starts_with("J  "));
             let x=left.max((w-680.)*0.5);
-            let width=(w-clock_radius(w)-x-24.).min(680.);
-            skin1900::panel(panels,[x,59.,width,12.+20.*count as f32]);
+            let right = if self.hud.day_closing { self.close_badge()[0] - 6. } else { w-clock_radius(w)-24. };
+            let width=(right-x).min(680.);
+            let mut surface = [x,59.,width,12.+20.*count as f32];
+            let mut inline=false;
+            if let Some((location, shortcuts))=keys {
+                surface[3]+=22.;
+                if self.hud.desk.drawer==gameplay::Drawer::Diplomacy {
+                    let [dx,dy,dw,dh]=self.hud.drawer_bounds(self.size);
+                    if x<dx+dw && x+width>dx && dy<surface[1]+surface[3]+4. {
+                        // Keep the history strip and clock clear when the drawer is at its normal height.
+                        let needed=visual.width(location,0)+visual.width(shortcuts,0);
+                        inline=needed*0.82+44.<=width && dy>=surface[1]+surface[3]-18.;
+                        if inline {
+                            surface[3]-=22.;
+                        } else if dy+dh+surface[3]+5.<=h-92. {
+                            surface[1]=dy+dh+5.;
+                        } else {
+                            surface[1]=(dy-surface[3]-5.).max(2.);
+                        }
+                    }
+                }
+            }
+            skin1900::panel(panels,surface);
+            if self.population_debug { hits.push(Hit {area: surface, action: Action::DeskSurface}); }
+            let top=surface[1];
             for (row,line) in feedback.into_iter().flatten().enumerate() {
-                visual.text(text,line,0,[x+12.,66.+20.*row as f32],width-24.,palette().ivory);
+                if let Some((location, shortcuts)) = keys.filter(|_|row==0) {
+                    if inline {
+                        let used=visual.width(location,0)+visual.width(shortcuts,0)+2.;
+                        let scale=((width-44.)/used).min(1.);
+                        visual.text_scaled(text,location,0,[x+12.,top+5.,width-24.],palette().ivory,scale,false);
+                        visual.text_scaled(text,shortcuts,0,[x+width-12.,top+5.,width-24.],palette().gold,scale,true);
+                        continue;
+                    }
+                    for (label, y, ink) in [(location,top+5.,palette().ivory),(shortcuts,top+27.,palette().gold)] {
+                        let span=(width-24.).max(1.);
+                        let scale=(span/(visual.width(label,0)+1.)).min(1.);
+                        visual.text_scaled(text,label,0,[x+12.,y,span],ink,scale,false);
+                    }
+                } else {
+                    let offset=if keys.is_some(){22.}else{0.};
+                    visual.text(text,line,0,[x+12.,top+7.+20.*row as f32+offset],width-24.,palette().ivory);
+                }
             }
         }
         if self.hud.page==Page::Map && self.hud.menu==Menu::None {
@@ -1020,6 +1156,14 @@ impl Display<'_> {
                 self.row(panels,text,hits,[w-280.,h-114.,87.,25.],"结束训练",Some(Action::Hud(Command::Training("end"))),false);
             }
         }
+        // Reserve the painted panel for hover placement without intercepting map input.
+        Some(reference)
+    }
+
+    pub(crate) fn draw_page(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, hits:&mut Vec<Hit>) {
+        if let Some(area) = self.page_rect() {
+            hits.push(Hit { area, action: Action::Floating(self.hud.page_kind(self.session)) });
+        }
         match self.hud.page {
             Page::Map=>(),
             Page::Finance=>self.finance(panels,art,text,hits),
@@ -1030,25 +1174,35 @@ impl Display<'_> {
             Page::Relations=>self.relations(panels,text,hits),
             Page::Property=>self.property(panels,art,text,hits),
         }
+    }
+
+    pub(crate) fn draw_country(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, flags:&mut Mesh, hits:&mut Vec<Hit>) {
         if let Some((world,country,flag))=self.country {
+            hits.push(Hit { area: self.hud.country_bounds(country,self.size),
+                action: Action::Floating(crate::ui::floating::Kind::Country) });
             self.country(world,country,flag,panels,art,text,flags,hits);
         }
     }
 
-    pub(crate) fn floating_menu(&self,panels:&mut Mesh,text:&mut Mesh,hits:&mut Vec<Hit>){
+    pub(crate) fn floating_menu(&self,windows:&mut crate::ui::floating::Stack,hits:&mut Vec<Hit>){
+        use crate::ui::Ink;
         let size=self.size.map(|v|v as f32);
         let center=((size[1]+16.)*0.5).max(190.);
         if self.hud.messages {
-            hits.push(Hit{area:message_rect(size,center),action:Action::DeskSurface});
-            self.messages(panels,text,hits,center);
+            let (mut surface,mut text)=(Mesh::default(),Mesh::default());
+            self.messages(&mut surface,&mut text,hits,center);
+            windows.capture(vec![(surface,Ink::Solid),(text,Ink::HudText)],hits);
         }
         if self.hud.menu!=Menu::None {
-            hits.push(Hit{area:menu_rect(self.hud,self.size),action:Action::DeskSurface});
-            self.menu(panels,text,hits);
+            let (mut surface,mut text)=(Mesh::default(),Mesh::default());
+            self.menu(&mut surface,&mut text,hits);
+            windows.capture(vec![(surface,Ink::Solid),(text,Ink::HudText)],hits);
         }
     }
 
-    pub(crate) fn diagnostics(&self,m:&mut Mesh,t:&mut Mesh,left:f32,right:f32){
+    pub(crate) fn diagnostics(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,left:f32,right:f32,
+        finish:&mut impl FnMut(&mut Mesh,&mut Mesh,&mut Vec<Hit>)){
+        use crate::ui::floating::Kind;
         if self.hud.page!=Page::Map || self.hud.menu!=Menu::None{return;}
         let [w,h]=self.size.map(|v|v as f32);
         if self.debug.is_none() && !self.resource_warnings.is_empty() {
@@ -1058,7 +1212,7 @@ impl Display<'_> {
             let width = self.skin.width(&text,0).min((w-32.).max(0.)) + 16.;
             let x = (w-width-16.).max(8.);
             skin1900::panel(m,[x,right,width,29.]);
-            self.skin.text(t,&text,0,[x+8.,right+5.],width-16.,[255,212,176,255]);
+            self.skin.text(t,&text,0,[x+8.,right+5.],width-16.,palette().warning);
         }
         let Some(d)=self.debug else{return;};
         let width=(w*0.24).min(300.);
@@ -1067,10 +1221,10 @@ impl Display<'_> {
         let state=self.session.map_or("Offline map".into(),|s|format!("R68 clock: {} min | {}",s.total_minutes,
             if s.paused{"paused".into()}else{format!("{}x",s.speed)}));
         let build=crate::build_identity::get();
-        let left_rows=["DEBUG / World and build".into(),crate::build_identity::display().into(),format!("Source: {}",build.state),
+        let left_rows=[self.skin.choose("世界与版本", "World and build").into(),crate::build_identity::display().into(),format!("Source: {}",build.state),
             build.commit.into(),state,format!("{level} / {}",self.mode.key()),
             format!("Center: {:.4}, {:.4}",pos[0],pos[1]),format!("Scale: {:.1} m/px",self.camera.mpp)];
-        let mut right_rows=vec!["DEBUG / Resources and renderer".into(),format!("Data: {}",self.resource_root.display())];
+        let mut right_rows=vec![self.skin.choose("资源与渲染", "Resources and renderer").into(),format!("Data: {}",self.resource_root.display())];
         right_rows.extend(self.resource_warnings.iter().cloned());
         right_rows.extend([format!("Present: {:.0} fps | CPU: {:.1} ms",d.rate,d.cpu_ms),
             format!("Tiles: {} visible / {} cached",d.visible,d.tiles),format!("Tile data: {:.1} MiB | I/O: {}",d.mib,if d.streaming{"busy"}else{"idle"}),self.source.into()]);
@@ -1085,17 +1239,24 @@ impl Display<'_> {
         let (left_x, left_width) = if self.native_session && self.hud.desk.drawer != gameplay::Drawer::Closed {
             let [x, _, drawer_width, _] = self.hud.drawer_bounds(self.size);
             let start = x + drawer_width + 16.;
-            (start, (right_x - start - 12.).clamp(24., width))
+            if x >= width+24. { (12., width) }
+            else { (start, (right_x - start - 12.).clamp(24., width)) }
         } else { (12., width) };
         let lines=right_rows.iter().flat_map(|row|self.skin.wrapped_lines_raw(row,0,width-14.,1.)).collect::<Vec<_>>();
         let build_lines=left_rows.iter().flat_map(|row|self.skin.wrapped_lines_raw(row,0,left_width-14.,1.)).collect::<Vec<_>>();
-        for (x,y,span,bottom,rows) in [(left_x,left,left_width,h-173.,build_lines.as_slice()),(right_x,right,width,h-90.,lines.as_slice())] {
+        for (kind,x,y,span,bottom,rows) in [(Kind::BuildInfo,left_x,left,left_width,h-173.,build_lines.as_slice()),
+            (Kind::RendererInfo,right_x,right,width,h-90.,lines.as_slice())] {
+            if self.hud.floating.hidden(kind) {continue;}
+            let y=y.min(bottom-46.);
             let count=(((bottom-y-12.)/17.).floor().max(0.) as usize).min(rows.len());
             if count<2 {continue;}
-            skin1900::panel(m,[x,y,span,12.+count as f32*17.]);
+            let area @ [x,y,_,_]=self.hud.floating.bounds(kind,self.size,[x,y,span,12.+count as f32*17.]);
+            hits.push(Hit{area,action:Action::Floating(kind)});
+            skin1900::panel(m,area);
             for (i,row) in rows.iter().take(count).enumerate(){
                 self.skin.text_raw(t,row,0,[x+7.,y+5.+i as f32*17.],span-14.,if i==0{palette().ivory}else{palette().muted});
             }
+            finish(m,t,hits);
         }
     }
 
@@ -1114,6 +1275,7 @@ impl Display<'_> {
         let heading=match country.view {
             CountryView::Summary=>say("国家简卡","Country summary"),
             CountryView::Record=>say("国家资料","Country record"),
+            CountryView::Affairs{..}=>say("政务近况","Government affairs"),
             CountryView::Directory(_)=>say("历史行政名录","Historical administrative directory"),
             CountryView::Region{..}=>say("历史行政区资料","Historical division record"),
         };
@@ -1128,7 +1290,7 @@ impl Display<'_> {
                 if !summary && (self.session.is_none_or(|s|s.observer) || crest>=px+pw || y-40.>=py+ph) {
                     skin.sprite(art,"country_crest",[crest,y-40.,206.,44.]);
                 }
-                skin.paragraph(t,name,1,[x+18.,y+38.,w-36.,54.],palette().ivory,1.);
+                skin.person_name(t,name,1,[x+18.,y+38.,w-36.,54.],palette().ivory,1.);
                 let status=polity_status(skin,p);
                 let capital=names::entity_ref("capitals", &p.id, skin.english())
                     .or_else(|| skin.geographic_name(&format!("name:{}",p.capital)))
@@ -1136,7 +1298,7 @@ impl Display<'_> {
                         (place.coordinates[0]-p.capital_coordinates[0]).abs()<0.5 &&
                         (place.coordinates[1]-p.capital_coordinates[1]).abs()<0.5)
                         .and_then(|place|(!place.name_zh.is_empty()&&!skin.english()).then_some(place.name_zh.as_str())))
-                    .unwrap_or(&p.capital);
+                    .unwrap_or_else(|| names::safe_label(&p.capital, true, ""));
                 let width=w-if flag.is_some() && !summary {122.}else{36.};
                 if let Some(slot)=flag {
                     let flag_y=if summary {bottom-15.}else{y+94.};
@@ -1153,10 +1315,15 @@ impl Display<'_> {
                     rows.push(format!("{} · {}",say("资料来源","Source"),if p.display_only && !p.authority_id.is_empty(){&p.authority_id}else{"WWO / CShapes 2.0"}));
                 }
                 for (i,row) in rows.iter().enumerate(){
-                    skin.text(t,row,0,[x+18.,y+96.+i as f32*23.],if i<2{width}else{w-36.},palette().ivory);
+                    let row_width=if i<2 {width} else {w-36.};
+                    skin.person_name(t,row,0,[x+18.,y+96.+i as f32*23.,row_width,23.],palette().ivory,1.);
                 }
+                let affairs = self.native_session && !p.display_only;
                 if summary {
-                    self.row(m,t,hits,[x+18.,bottom,136.,29.],say("完整资料","Full record"),Some(Action::Country(Go::Record)),false);
+                    self.row(m,t,hits,[x+18.,bottom,112.,29.],say("完整资料","Full record"),Some(Action::Country(Go::Record)),false);
+                    if affairs {
+                        self.row(m,t,hits,[x+135.,bottom,68.,29.],say("政务","Gov."),Some(Action::Country(Go::Affairs(0))),false);
+                    }
                 } else {
                     if p.display_only && !p.boundary_kind.is_empty() {
                         let boundary=if p.boundary_kind.starts_with("APPROXIMATE") {
@@ -1173,11 +1340,15 @@ impl Display<'_> {
                     if skin.admin_count(world,p)>0 {
                         self.row(m,t,hits,[x+18.,bottom,300.,29.],say("历史行政名录","Historical administrative directory"),Some(Action::Country(Go::Directory)),false);
                     }
+                    if affairs {
+                        self.row(m,t,hits,[x+326.,bottom,129.,29.],say("政务近况","Government"),Some(Action::Country(Go::Affairs(0))),false);
+                    }
                     if self.session.is_none_or(|s|s.polity!=p.map_id()) {
                         back_button(m,hits,[x+w-67.,bottom,49.,29.],Action::Country(Go::Back));
                     }
                 }
             }
+            CountryView::Affairs{page,..}=>self.country_affairs(m,t,hits,p,area,page),
             CountryView::Directory(page)=>{
                 let limit=country.rows(self.size);
                 let count=skin.admin_count(world,p);
@@ -1240,6 +1411,46 @@ impl Display<'_> {
         if let Some(action)=action{hits.push(Hit{area:a,action});}
     }
 
+    pub(crate) fn slot_row(&self, m:&mut Mesh, t:&mut Mesh, hits:&mut Vec<Hit>,
+        area:[f32;4], slot:&Slot, label:&str, action:Option<Action>) {
+        let [x,y,w,h] = area;
+        let p = palette();
+        let preview = slot.preview.as_ref().filter(|_| slot.can_read && !slot.empty);
+        if let Some(preview) = preview {
+            // Native saves always resume as a player. The header keeps the opening
+            // country even when succession has changed the controlled character.
+            let title = format!("{label} · {}",self.skin.choose("扮演","Player"));
+            let color = if action.is_some() {p.ivory} else {p.muted};
+            self.row(m,t,hits,area,"",action,false);
+            let date_width = self.skin.width(&preview.game_time,0)+2.;
+            let available = w-date_width-32.;
+            let scale = ((available-1.)/self.skin.width(&title,0).max(1.)).clamp(0.,1.);
+            self.skin.text_scaled(t,&title,0,[x+9.,y+3.+9.*(1.-scale),available],color,scale,false);
+            self.skin.text_scaled(t,&preview.game_time,0,[x+w-9.,y+3.,date_width],p.gold,1.,true);
+        } else {
+            self.row(m,t,hits,area,label,action,false);
+        }
+        let top = y+h+2.;
+        if slot.empty || !slot.can_read {
+            self.skin.text(t,&slot.description,0,[x+8.,top],w-16.,p.muted);
+            return;
+        }
+        let build = preview.and_then(|info|info.build).filter(|&n|n>0)
+            .map(|n|format!("Build {n}"))
+            .unwrap_or_else(||self.skin.choose("Build 未记录","Build unrecorded").into());
+        let build_width = self.skin.width(&build,0)+2.;
+        self.skin.text_scaled(t,&build,0,[x+w-9.,top,build_width],p.muted,1.,true);
+        let role = if let Some(info) = preview {
+            let country = names::entity_or("political_units",&info.polity,&info.country,self.skin.english());
+            let label = if info.player_country { self.skin.choose("所属国","Player country") }
+                else { self.skin.choose("开局国","Starting country") };
+            format!("{label} · {country}")
+        } else { slot.description.clone() };
+        let space = w-build_width-36.;
+        let scale = ((space-1.)/self.skin.width(&role,0).max(1.)).clamp(0.,1.);
+        self.skin.text_scaled(t,&role,0,[x+9.,top+9.*(1.-scale),space],p.ivory,scale,false);
+    }
+
     pub(crate) fn settings(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],back:Command,slider:bool){
         use crate::interface::MapStyleTheme::{OilAtlas,RealisticNatural};
         let [x,y,width,height]=a;
@@ -1279,7 +1490,7 @@ impl Display<'_> {
             choice(m,t,hits,1.,130.,"＋ 10%",Command::Volume(self.hud.volume.saturating_add(10).min(100)),false);
         }
         let section=|t:&mut Mesh,offset:f32,label:&str| {
-            self.skin.text(t,label,5,[left,top(offset)-20.],span,p.muted);
+            self.skin.text(t,label,0,[left,top(offset)-24.],span,p.gold);
         };
         section(t,203.,say("显示模式","Display mode"));
         choice(m,t,hits,0.,203.,say("窗口","Windowed"),Command::Fullscreen,!self.hud.fullscreen);
@@ -1318,25 +1529,19 @@ impl Display<'_> {
         skin1900::panel(m,a);
         let [px,py,pw,ph]=status_plaque(self.size);
         let crest_x=x+w*0.5-97.;
-        if self.session.is_none_or(|s|s.observer) || crest_x>=px+pw || y-49.>=py+ph {
+        if y>=49. && (self.session.is_none_or(|s|s.observer) || crest_x>=px+pw || y-49.>=py+ph) {
             self.skin.sprite(art,crest,[crest_x,y-49.,194.,55.]);
         }
         skin1900::rule(m,x+20.,y+52.,w-40.);
         self.center(t,title,1,[x+w*0.5,y+12.],w-118.,palette().ivory);
         close_button(m, hits, [x + w - 25., y + 14.], Action::Hud(Command::Page(Page::Map)));
     }
-    pub fn page_rect(&self)->Option<[f32;4]>{page_rect(self.hud,self.size)}
+    pub fn page_rect(&self)->Option<[f32;4]>{page_rect(self.hud,self.size,self.session)}
     fn relations(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>){
-        let Some([x,y,w,max_height])=self.page_rect() else{return;};
+        let Some([x,y,w,height])=self.page_rect() else{return;};
         let say=|zh,en|self.skin.choose(zh,en);
         let view=self.session.and_then(|session|session.relations.as_ref());
         let selected=view.and_then(|view|view.rows.iter().find(|row|row.id==view.selected));
-        let height=match view {
-            Some(_) if selected.is_some()=>max_height,
-            Some(view) if matches!(view.drawer.as_str(),"relations"|"local")=>max_height.min(202.+(view.rows.len() as f32*34.).max(24.)),
-            Some(view) if view.drawer=="work"=>max_height,
-            _=>190.,
-        };
         skin1900::panel(m,[x,y,w,height]);
         skin1900::rule(m,x+20.,y+44.,w-40.);
         let selected_name=selected.map(|row| names::entity_or("civic_organizations", &row.id, &row.label, self.skin.english()));
@@ -1474,15 +1679,19 @@ impl Display<'_> {
         let mut caption=if skin.english(){
             format!("About {} years old · {}",profile.age_years,skin.localized(&profile.health_status))
         }else{format!("约 {} 岁 · {}",profile.age_years,profile.health_status)};
-        let name=profile.name.trim();
-        if !name.is_empty() && name!="姓名未记录" {
+        if let Some(name) = character.display_name(skin.english()) {
             caption=format!("{} · {caption}",skin.localized(name));
         }
         let absent=say("暂无记录","No record");
-        let location = if character.in_transit { say("旅途中","In transit") }
-            else { character.location.as_deref().unwrap_or(absent) };
-        let place_and_day = if skin.english() { format!("Location · {location} · Day {}", character.settled_day + 1) }
-            else { format!("所在地 · {location} · 第 {} 日", character.settled_day + 1) };
+        let location = if character.in_transit { Some(say("旅途中","In transit")) }
+            else { character.location.as_deref().filter(|value| !names::is_placeholder(value)) };
+        let day = character.settled_day + 1;
+        let place_and_day = match (location, skin.english()) {
+            (Some(location), true) => format!("Location · {location} · Day {day}"),
+            (Some(location), false) => format!("所在地 · {location} · 第 {day} 日"),
+            (None, true) => format!("Day {day}"),
+            (None, false) => format!("第 {day} 日"),
+        };
         let caption_height = skin.person_name(t, &caption, 0, [x+22.,y+61.,w-44.,42.], palette().ivory, 1.);
         let extra = (caption_height - 22.).max(0.);
         let entries = [
@@ -1612,7 +1821,7 @@ impl Display<'_> {
         for (i,row) in s.finance.rows.iter().enumerate(){
             let top=y+110.+i as f32*28.;
             self.skin.text(t,&row.description,0,[x+18.,top],w*0.72,palette().ivory);
-            let ink=if row.amount.starts_with('+'){[195,218,174,255]}else{[235,183,145,255]};
+            let ink=if row.amount.starts_with('+'){palette().success}else{palette().warning};
             self.skin.text(t,&row.amount,0,[x+w-18.-self.skin.width(&row.amount,0),top],120.,ink);
         }
         for (i,(label,page,enabled)) in [("较新记录",s.finance.page.saturating_sub(1),s.finance.page>0),("较早记录",s.finance.page.saturating_add(1),s.finance.more)].into_iter().enumerate(){
@@ -1691,7 +1900,9 @@ impl Display<'_> {
     }
     fn messages(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,center:f32){
         let [w,h]=self.size.map(|v|v as f32);
-        let a @ [x,y,width,height]=message_rect([w,h],center);
+        let kind=crate::ui::floating::Kind::Messages;
+        let a @ [x,y,width,height]=self.hud.floating.bounds(kind,self.size,message_rect([w,h],center));
+        hits.push(Hit{area:a,action:Action::Floating(kind)});
         let p=palette();
         let left=x+23.;
         let span=width-46.;
@@ -1766,8 +1977,9 @@ impl Display<'_> {
         let area=menu_rect(self.hud,self.size);
         let [x,y,width,height]=area;
         if menu.modal(){
-            m.rect(0.,0.,w,h,[0,0,0,130]);hits.clear();
+            m.rect(0.,0.,w,h,skin1900::alpha(palette().shade,144));hits.clear();
         }
+        hits.push(Hit{area,action:Action::Floating(self.hud.menu_kind())});
         skin1900::panel(m,area);
         let title=match menu{
             Menu::System=>"系统菜单",Menu::Save=>"保存",Menu::Load=>"加载",
@@ -1808,12 +2020,11 @@ impl Display<'_> {
                         let label=if show_diagnostic {format!("{} · 查看诊断",row.name)}else{row.name.clone()};
                         let side_diagnostic=menu==Menu::Save&&row.diagnostic.is_some();
                         let row_width=width-28.-if side_diagnostic {80.}else{0.};
-                        self.row(m,t,hits,[x+14.,top,row_width,28.],&label,enabled.then_some(Action::Hud(command)),false);
+                        self.slot_row(m,t,hits,[x+14.,top,row_width,28.],row,&label,enabled.then_some(Action::Hud(command)));
                         if side_diagnostic {
                             self.row(m,t,hits,[x+width-87.,top,73.,28.],"诊断",
                                 (!self.hud.waiting_slot).then_some(Action::Hud(Command::SlotDiagnostic(row.slot))),false);
                         }
-                        self.skin.text(t,&row.description,0,[x+18.,top+27.],width-36.,palette().muted);
                         top+=55.;
                     }
                     let error = &session.slot_error;
@@ -1895,9 +2106,9 @@ pub fn portrait_action_hit(index:usize,height:f32,[x,y]:[f64;2])->bool {
     let [cx,cy]=portrait_action_center(index,height);
     (x-f64::from(cx)).hypot(y-f64::from(cy))<=19.
 }
-pub fn page_rect(hud:&Hud,size:[u32;2])->Option<[f32;4]>{
+pub fn page_rect(hud:&Hud,size:[u32;2],session:Option<&Session>)->Option<[f32;4]>{
     let [w,h]=size.map(|v|v as f32);
-    match hud.page {
+    let rect=match hud.page {
         Page::Map=>None,
         Page::Finance=>{let a=(w-155.).min(900.);Some([(w-a)*0.5,106.,a,(h-150.).min(420.)])}
         Page::Character=>{let a=(w-155.).min(820.);Some([(w-a)*0.5,106.,a,(h-142.).min(460.)])}
@@ -1910,28 +2121,45 @@ pub fn page_rect(hud:&Hud,size:[u32;2])->Option<[f32;4]>{
             let height=if hud.tech==Tech::Chronicle{318.}else{344.};
             Some([18.,((h-height)*0.48).min(h-168.-height-10.).max(84.),(w*0.58).min(615.),height])
         }
-        Page::Property=>{let a=(w-155.).min(900.);Some([(w-a)*0.5,106.,a,(h-150.).min(420.)])}
+        Page::Property=>{
+            let width=(w-36.).min(650.);
+            let rows=session.map_or(0,|s|s.property.len());
+            let height=(114.+rows as f32*33.).clamp(232.,420.).min(h-150.);
+            Some([(w-width)*0.5,106.,width,height])
+        }
         Page::Relations=>{
             let width=(w-clock_radius(w)-36.).min(900.);
             let right=((w+width)*0.5).min(w-clock_radius(w)-12.);
-            Some([right-width,106.,width,(h-144.).min(560.)])
+            let max_height=(h-144.).min(560.);
+            let height=match session.and_then(|s|s.relations.as_ref()) {
+                Some(v) if v.drawer=="work" || v.rows.iter().any(|r|r.id==v.selected)=>max_height,
+                Some(v) if matches!(v.drawer.as_str(),"relations"|"local")=>max_height.min(202.+(v.rows.len() as f32*34.).max(24.)),
+                _=>190.,
+            };
+            Some([right-width,106.,width,height])
         }
         Page::Market=>{
-            let height=(h-154.).min(535.);
-            Some([18.,((h-height)*0.5).max(64.),(w*0.46).min(580.),height])
+            let compact=hud.market_chooser.is_none() && hud.market_search.is_none()
+                && session.and_then(|s|s.market.as_ref()).is_some_and(|v|v.quote.is_none()
+                    && ((v.content=="activity" && v.orders.is_empty()) || (v.content=="transport" && v.logistics_len()==0)));
+            let height=(h-118.).min(if compact {324.} else {560.});
+            let width=(w-36.).min((w*0.54).clamp(570.,720.));
+            Some([18.,((h-height)*0.5).max(64.),width,height])
         }
-    }
+    }?;
+    Some(hud.floating.bounds(hud.page_kind(session),size,rect))
 }
 pub fn menu_rect(hud:&Hud,size:[u32;2])->[f32;4]{
     let [w,h]=size.map(|v|v as f32);
-    match hud.menu {
+    let rect=match hud.menu {
         Menu::System=>[(w-320.)*0.5,(h-312.)*0.5,320.,312.],
         Menu::Settings=>crate::lobby::settings_rect(size),
         Menu::Save|Menu::Load=>[(w-500.)*0.5,(h-408.)*0.5,500.,408.],
         Menu::Overwrite(_)=>[(w-430.)*0.5,(h-130.)*0.5,430.,130.],
         Menu::Departure=>[(w-440.)*0.5,(h-150.)*0.5,440.,150.],
         Menu::None=>[0.;4],
-    }
+    };
+    hud.floating.bounds(hud.menu_kind(),size,rect)
 }
 #[cfg(test)]
 mod centered_system_test {
@@ -2003,5 +2231,5 @@ pub(crate) fn last_message_line(skin:&Skin,size:[u32;2],msg:&Message)->usize {
 pub fn message_rect([w,h]:[f32;2],center:f32)->[f32;4]{
     let width=(w*0.34).min(320.);
     let height=(h-256.).clamp(200.,430.);
-    [w-width-43.,center-height*0.5,width,height]
+    [if w>=900. {w-width-376.} else {w-width-43.},center-height*0.5,width,height]
 }

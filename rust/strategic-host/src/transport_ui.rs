@@ -113,10 +113,11 @@ impl Context<'_> {
         if self.date < polity.valid_from.as_str() || self.date >= polity.valid_to.as_str() {
             return None;
         }
-        Some(self.map.polities.iter().find(|row| row.id == polity.id && row.active(self.date))
-            .map_or_else(|| names::entity_ref("political_units", &polity.id, self.skin.english())
-                .unwrap_or_else(|| names::safe_label(&polity.name_zh, self.skin.english(),
-                    self.skin.choose("政体名称未录", "Unnamed polity"))), |row| self.skin.country_name(row)))
+        self.map.polities.iter().find(|row| row.id == polity.id && row.active(self.date))
+            .map(|row| self.skin.country_name(row)).filter(|name| !name.is_empty())
+            .or_else(|| names::entity_ref("political_units", &polity.id, self.skin.english()))
+            .or_else(|| names::entity_ref("political_units", &polity.id, !self.skin.english()))
+            .or_else(|| Some(names::safe_label(&polity.name_zh, true, "")).filter(|name| !name.is_empty()))
     }
 
     fn edge(&self, id: &str) -> Option<&TransportSegment> {
@@ -128,10 +129,12 @@ impl Context<'_> {
     fn node(&self, id: &str, d: &mut Detail) -> Option<()> {
         let network = self.world.transport();
         network.node(id)?;
+        let name = self.place(id);
+        if name.is_empty() { return None; }
         if self.mode == Mode::Political {
             d.links.push((self.skin.choose("在经济地图显示", "Show in economic map").into(), Link::MapMode(Mode::Economic)));
         }
-        d.title = self.place(id).into();
+        d.title = name.into();
         d.summary.push(match network.coverage(id) {
             NodeCoverage::Connected => "可办理运输",
             NodeCoverage::Impassable => "已知连接停运",
@@ -151,7 +154,9 @@ impl Context<'_> {
         for edge in sea_connections().filter(|edge| edge.id == "shipping_channel")
             .chain(sea_connections().filter(|edge| edge.id != "shipping_channel")).take(2) {
             let other = if edge.from == id { &edge.to } else { &edge.from };
-            d.links.push((format!("海运 · {}", self.place(other)), Link::Object(ObjectId::Segment(edge.id.clone()))));
+            let name = self.place(other);
+            if name.is_empty() { continue; }
+            d.links.push((format!("海运 · {name}"), Link::Object(ObjectId::Segment(edge.id.clone()))));
         }
         Some(())
     }
@@ -160,7 +165,9 @@ impl Context<'_> {
         let edge = self.edge(id)?;
         let network = self.world.transport();
         let direction = if edge.bidirectional { "往返" } else { "至" };
-        d.title = format!("{} {direction} {}", self.place(&edge.from), self.place(&edge.to));
+        let (from, to) = (self.place(&edge.from), self.place(&edge.to));
+        if from.is_empty() || to.is_empty() { return None; }
+        d.title = format!("{from} {direction} {to}");
         if let Some(access) = network.availability(id) {
             let status = if !access.open || access.capacity_units == 0 { "停运" }
                 else if access.capacity_units < edge.profile.capacity_units { "减运" }
@@ -272,6 +279,8 @@ pub struct TransportView {
     pub freight_lines: Vec<String>,
     pub freight_notice: String,
     pub freight_actions: Vec<TransportAction>,
+    #[serde(default)]
+    pub freight_stops: Vec<String>,
 }
 
 impl TransportView {
@@ -355,7 +364,13 @@ impl Display<'_> {
 
         if cargo {
             if v.lots.is_empty() {
-                self.skin.text(t,"暂无可办理的货物",0,[x,top],w,theme.muted);
+                m.rect(x,top,w,107.,theme.shade);
+                m.rect(x,top,3.,107.,theme.edge);
+                self.skin.text(t,self.skin.choose("暂无可经办货批","No freight lots to manage"),0,[x+12.,top+8.],w-24.,theme.gold);
+                self.skin.tab_label(t,self.skin.choose("在市场查看报价后选「采购货批」。个人持有物另列。","Get a market quote and select Buy freight lot. Inventory is separate."),
+                    [x+6.,top+34.,w-12.,22.],theme.ivory);
+                self.row(m,t,hits,[x+12.,top+65.,half,29.],self.skin.choose("查看市场报价","Market quotes"),
+                    action(Command::Market("local_market",0)),false);
                 return;
             }
             let lot = v.lots.iter().find(|lot| lot.selected).map_or("选择货物", |lot| &lot.label);
@@ -370,6 +385,7 @@ impl Display<'_> {
                 }
                 return;
             }
+            self.freight_callouts(m,t,&v.freight_stops);
             let mut buttons = Vec::new();
             for row in &v.freight_actions {
                 let verb = match row.id.as_str() {
@@ -385,7 +401,7 @@ impl Display<'_> {
                 buttons.push((self.skin.choose("行程详情", "Itinerary"),action(Command::TransportSteps)));
             }
             top = self.transport_buttons(m,t,hits,[x,top,w],&buttons);
-            self.transport_lines(t,[x,top,w,y+h-top],&v.freight_lines,&v.freight_notice,4);
+            self.transport_lines(t,[x,top,w,y+h-top],&v.freight_lines,&v.freight_notice,if freight {8} else {5});
         } else {
             let station = if v.station_location.is_empty() { &v.location } else { &v.station_location };
             self.skin.text(t,&format!("{} {}",if v.active { "上一站" } else { "出发地" }, names::text(station, self.skin.english())),0,[x,top],w,theme.muted);
@@ -442,17 +458,79 @@ impl Display<'_> {
         y+36.
     }
 
+    fn freight_callouts(&self,m:&mut Mesh,t:&mut Mesh,stops:&[String]) {
+        if stops.len()<2 {return;}
+        let Some(world)=self.written_world else {return;};
+        let net=world.transport();
+        let Ok(geometry)=net.map_geometry() else {return;};
+        let theme=crate::skin1900::palette();
+        let [w,h]=self.size.map(|n|n as f32);
+        let mut blocked=vec![[0.,0.,w,94.],[0.,h-85.,w,85.],[w-42.,0.,42.,h]];
+        if let Some(area)=self.page_rect(){blocked.push(area);}
+        let intersects=|[x,y,w,h]:[f32;4],[a,b,c,d]:[f32;4]|x<a+c && x+w>a && y<b+d && y+h>b;
+        if let Some([lon,lat])=self.session.map(|s|s.coordinates.as_slice()) {
+            if let Some([x,y])=self.camera.project([*lon,*lat],self.size) {
+                blocked.push([x as f32-15.,y as f32-45.,30.,36.]);
+            }
+        }
+        let mut points=Vec::new();
+        for (i,id) in stops.iter().enumerate() {
+            if net.node(id).is_none_or(|n|n.kind==wwo_map_lab::transport::NodeKind::Area) {continue;}
+            let Some(point)=geometry.station(id).map(|(_,p)|p).or_else(||net.node_coordinates(id)) else {continue;};
+            let Some([x,y])=self.camera.project(point,self.size).map(|p|p.map(|n|n as f32)) else {continue;};
+            let area=[x-10.,y-10.,20.,20.];
+            if x<8. || x>w-8. || y<8. || y>h-8. || blocked[..3].iter().any(|&b|intersects(b,area))
+                || self.page_rect().is_some_and(|b|intersects(b,area)) {continue;}
+            let name=world.place_display_name(id,self.skin.english());
+            if name.is_empty() || name==id {continue;}
+            points.push((i,name,x,y));
+            blocked.push(area);
+        }
+        points.sort_by_key(|&(i,_,_,_)| i!=0 && i+1!=stops.len());
+        for (i,name,x,y) in points.into_iter().take(7) {
+            let role=if i==0 {self.skin.choose("始发","From")} else if i+1==stops.len() {self.skin.choose("到达","To")}
+                else {self.skin.choose("中转","Via")};
+            let color=if i==0 {theme.success} else if i+1==stops.len(){theme.gold} else {theme.ivory};
+            let label=format!("{} · {role} {name}",i+1);
+            let width=(self.skin.width(&label,0)+15.).min(175.);
+            let side=if i+1==stops.len(){-1.}else{1.};
+            for (dx,dy) in [(33.,side*29.),(36.,-side*55.),(-width-26.,side*30.),
+                (-width-26.,-side*55.),(23.,side*66.),(24.,-side*88.),(-width*0.5,72.),(-width*0.5,-97.)] {
+                let area=[x+dx,y+dy,width,24.];
+                if area[0]<3. || area[0]+width>w-3. || blocked.iter().any(|&b|intersects(area,b)) {continue;}
+                let end=[x.clamp(area[0],area[0]+width),y.clamp(area[1],area[1]+24.)];
+                m.line([x,y],end,3.,theme.shade);
+                m.line([x,y],end,1.3,color);
+                m.rect(area[0],area[1],width,24.,theme.shade);
+                m.rect(area[0],area[1],3.,24.,color);
+                self.skin.tab_label(t,&label,area,color);
+                blocked.push(area);
+                break;
+            }
+            let mark=|r|[[x-r,y],[x,y-r],[x+r,y],[x,y+r]];
+            m.shape(&mark(9.),theme.shade);
+            m.shape(&mark(6.),color);
+            m.shape(&mark(3.),theme.shade);
+        }
+    }
+
     fn transport_lines(&self, t:&mut Mesh,[x,y,w,h]:[f32;4],lines:&[String],notice:&str,summary:usize) {
         let theme = crate::skin1900::palette();
         let mut top = y;
         if !notice.is_empty() {
-            self.skin.paragraph(t, &names::text(notice, self.skin.english()), 0, [x,top,w,37.], theme.muted, 1.);
+            let ink=if notice.contains("已采购") || notice.starts_with("运费已支付") {theme.success} else {theme.muted};
+            self.skin.paragraph(t, &names::text(notice, self.skin.english()), 0, [x,top,w,37.], ink, 1.);
             top += 40.;
         }
         let limit = if self.hud.transport_steps { lines.len() } else { summary };
         for (i,line) in lines.iter().take(limit).enumerate() {
             if top+22. > y+h { break; }
-            self.skin.text(t,&names::text(line, self.skin.english()),usize::from(i==1),[x,top],w,theme.ivory);
+            let label=names::text(line,self.skin.english());
+            let font=usize::from(i==1);
+            let scale=((w-1.)/self.skin.width(&label,font).max(1.)).clamp(0.,1.);
+            let ink=if i==1 || line.starts_with("始发 ") {theme.gold}
+                else if line.starts_with("无可售余货") {theme.warning} else {theme.ivory};
+            self.skin.text_scaled(t,&label,font,[x,top,w],ink,scale,false);
             top += 24.;
         }
     }

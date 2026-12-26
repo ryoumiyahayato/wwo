@@ -29,11 +29,19 @@ pub(crate) struct OpeningJob {
     observer: bool,
 }
 
+pub(crate) struct OpeningMap {
+    pub network: wwo_map_lab::transport::TransportNetwork,
+    pub districts: std::collections::BTreeMap<wwo_map_lab::administrative::AdminId, u32>,
+    pub scene: crate::transport_scene::TransportScene,
+}
+
 impl OpeningJob {
     pub fn ready(&self) -> bool { self.worker.is_finished() }
 }
 
 pub struct NativeSession {
+    world_events: Option<winit::event_loop::EventLoopProxy<crate::HostEvent>>,
+    closes_day: bool,
     bootstrap: std::sync::Arc<WorldBootstrap>,
     world: Option<InitialWorld>,
     closing: Option<DaySettlement>,
@@ -115,7 +123,7 @@ struct TransportPage {
     passenger_quote: Option<Plan>,
     lot: Option<u64>,
     freight_quote: Option<(u64, Plan)>,
-    sale_quote: Option<(u64, i64, i64)>,
+    sale_quote: Option<(u64, wwo_map_lab::formal_bootstrap::freight::FreightSaleQuote)>,
     freight_feedback: String,
 }
 
@@ -162,17 +170,54 @@ impl NativeSession {
         self.world.as_ref()
     }
 
+    pub fn prepare_opening_map(&self) -> io::Result<std::thread::JoinHandle<io::Result<Box<OpeningMap>>>> {
+        let bootstrap = self.bootstrap.clone();
+        std::thread::Builder::new().name("opening-map".into()).spawn(move || {
+            let (network, districts) = bootstrap.opening_cold_inputs()?;
+            let scene = crate::transport_scene::TransportScene::new(&network)?;
+            Ok(Box::new(OpeningMap { network, districts, scene }))
+        })
+    }
+
     pub fn request_close(&self) {
         if let Some(job) = &self.closing { job.request_close(); }
     }
 
+    pub(crate) fn set_world_events(&mut self, events: winit::event_loop::EventLoopProxy<crate::HostEvent>) {
+        self.world_events = Some(events);
+    }
+
+    fn world_waker(&self) -> impl FnOnce() + Send + 'static {
+        let events = self.world_events.clone();
+        move || {
+            if let Some(events) = events { let _ = events.send_event(crate::HostEvent::WorldReady); }
+        }
+    }
+
+    pub(crate) fn worker_finished(&self) -> bool {
+        self.closing.as_ref().is_some_and(DaySettlement::finished)
+    }
+
     pub fn read_panel(&mut self, read: impl FnOnce(&InitialWorld) + Send + 'static) -> io::Result<()> {
-        self.closing = Some(DaySettlement::read(&mut self.world, read)?);
+        let wake = self.world_waker();
+        self.closing = Some(DaySettlement::read_and_wake(&mut self.world, read, wake)?);
         Ok(())
     }
 
     pub fn settling_day(&self) -> bool {
         self.closing.is_some()
+    }
+
+    // The same worker also handles ordinary clock steps and panel reads.
+    pub(crate) fn closing_market_day(&self) -> bool {
+        self.closes_day && self.closing.as_ref().is_some_and(|job| !job.reading)
+    }
+
+    // Worker completion has its own wakeup. Expose the existing game clock
+    // deadline only while a new step can actually start.
+    pub fn tick_deadline(&self) -> Option<Instant> {
+        (self.world.is_some() && !self.settling_day() && self.departure.is_none()
+            && !self.slot_open && !self.control.paused).then_some(self.next_tick)
     }
 
     pub fn selected_transport_route(&self) -> Option<&Route> {
@@ -211,6 +256,7 @@ impl NativeSession {
     fn from_bootstrap(bootstrap: impl Into<std::sync::Arc<WorldBootstrap>>, save_dir: PathBuf,
                       preferences: PathBuf, lock: impl Into<std::sync::Arc<File>>) -> Self {
         Self {
+            world_events: None, closes_day: false,
             bootstrap: bootstrap.into(), world: None, closing: None, pending_view: None, published_battle: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
             clock_ack: 0, finance_page: 0, slot_open: false, slot_error: String::new(),
@@ -325,7 +371,7 @@ impl NativeSession {
                 Err(error) => (false, false, "存档文件不可读取 · 点击查看诊断".into(),
                     Some(slot_diagnostic(&path, "save.slot", &error))),
             };
-            Slot { slot, name, empty, can_read, description, diagnostic }
+            Slot { slot, name, empty, can_read, description, preview: None, diagnostic }
         }).collect();
         if slots.iter().any(|slot| slot.diagnostic.is_some()) {
             for slot in &slots {
@@ -428,6 +474,7 @@ impl NativeSession {
             };
             let mut candidate=Self::from_bootstrap(self.bootstrap.clone(),self.save_dir.clone(),
                 self.preferences.clone(),self._lock.clone());
+            candidate.world_events.clone_from(&self.world_events);
             candidate.slots.clone_from(&self.slots);
             candidate.revision=self.revision;
             candidate.work_revision=self.work_revision;
@@ -707,8 +754,10 @@ impl NativeSession {
                 let logistics = logistics.and_then(|build| build(world, administration.revision(revision)));
                 let _ = tx.send(TickView { administration, session, thematic, logistics });
             };
-            match DaySettlement::start_with_view(&mut self.world, advance, publish) {
+            let wake = self.world_waker();
+            match DaySettlement::start_with_view_and_wake(&mut self.world, advance, publish, wake) {
                 Ok(job) => {
+                    self.closes_day = closes;
                     self.closing = Some(job);
                     self.pending_view = Some(rx);
                     self.published_battle = published;
@@ -1009,7 +1058,12 @@ impl NativeSession {
                 let quote = page.quote.take().unwrap();
                 let id = market.id.clone();
                 page.result = match world.buy_quoted_stock(&id, &page.good, quote.quantity, quote.price) {
-                    Ok(amount) => format!("现场交付。已支付 {}，货物已入个人持有物。", world.local_currency().amount(amount)),
+                    Ok(amount) => {
+                        let (label,_,unit)=world.macro_economy().commodity_info(&page.good).unwrap_or(("货物","",""));
+                        let name=names::entity_or("commodities",&page.good,label,false);
+                        format!("现场交付 · {name} {} {unit} · 已付 {}",crate::market_ui::format_quantity(quote.quantity,1000),
+                            world.local_currency().amount(amount))
+                    }
                     Err(error) => format!("下单失败：{error}"),
                 };
             }
@@ -1024,7 +1078,10 @@ impl NativeSession {
                         self.transport.select_lot(Some(id));
                         self.transport.cargo = true;
                         self.transport.refresh_quote(world);
-                        self.transport.freight_feedback = "已从当地市场采购。货批已交付给你，可安排运输。".into();
+                        let paid = world.freight_lots().find(|lot|lot.id==id)
+                            .map(|lot|format!(" · 已付 {}",world.currency_at(&lot.origin).amount(lot.purchase_centimes)))
+                            .unwrap_or_default();
+                        self.transport.freight_feedback = format!("第 {id} 批已采购{paid} · 请选择目的地查询运费");
                     }
                     Err(error) => page.result = format!("采购失败：{error}"),
                 }
@@ -1180,6 +1237,8 @@ impl ViewInput {
         let mut receipts = world.ledger().personal_receipts(&player.id).skip(self.finance_page * 6);
         let rows: Vec<_> = receipts.by_ref().take(6).map(|receipt| {
             let kind = match receipt.kind {
+                "purchase" if receipt.reference.starts_with("personal_life:") => "个人采购",
+                "purchase" if receipt.reference.starts_with("freight-lot:") => "货批采购",
                 "opening_cash" => "开局现金", "purchase" => "购买", "wage" => "工资",
                 "transport_fare" => "运输费用", "transport_refund" => "运输退款", "freight_sale" => "出售货批",
                 "equity_issue" => "企业出资", "service_fee" => "服务费",
@@ -1521,19 +1580,21 @@ impl TransportPage {
                     plan = updated;
                 }
                 world.dispatch_quoted_freight(id, plan)?;
-                Ok("运费已支付。货批保留原货权，按预约分段运输。".into())
+                Ok(FREIGHT_PAID.into())
             }
             "sale_quote" => {
                 self.sale_quote = None;
-                let (unit_price, total) = world.freight_sale_quote(id)?;
-                self.sale_quote = Some((id, unit_price, total));
-                Ok(format!("交割地市场从实收账户付款。全批收入 {}。", money.amount(total)))
+                let quote = world.freight_sale_details(id)?;
+                self.sale_quote = Some((id, quote));
+                Ok("收购报价待确认 · 成交量和货款以交割时核定为准".into())
             }
             "sale_confirm" => {
-                let (_, unit_price, _) = self.sale_quote.take().filter(|(lot, _, _)| *lot == id)
+                let (_, quote) = self.sale_quote.take().filter(|(lot, _)| *lot == id)
                     .ok_or_else(|| io::Error::other("请获取交割地市场报价。"))?;
-                let net = world.sell_freight(id, unit_price)?;
-                Ok(format!("已委托出售，货款到账。净收益 {}。", money.signed(net)))
+                let settled = world.sell_freight(id, quote.unit_centimes)?;
+                let complete=world.freight_lots().any(|lot|lot.id==id && matches!(lot.state,FreightState::Sold{..}));
+                if complete { Ok(format!("货批售罄 · 累计净收益 {}",money.signed(settled))) }
+                else { Ok(format!("部分交割 · 本次货款扣补收运费后 {}",money.signed(settled))) }
             }
             _ => Err(io::Error::other("未知货运操作。")),
         }
@@ -1551,7 +1612,7 @@ impl TransportPage {
             } else {
                 let status = if world.passenger_moving() { "在途" } else if world.passenger_in_transit() { "等候发车或换乘" } else { "报价" };
                 passenger_lines.push(format!("{status} · {}", world.place_name(&plan.route().to)));
-                passenger_lines.extend(describe_plan(world, plan));
+                passenger_lines.extend(describe_plan(world, plan, false));
             }
         }
         let lots: Vec<_> = world.freight_lots().rev().map(|lot| {
@@ -1560,7 +1621,9 @@ impl TransportPage {
             let status = match lot.state {
                 FreightState::InTransit {reservation_id, ..} if world.transport_return_arrival_minute(reservation_id).is_some() => "返航",
                 FreightState::Purchased => "待发运", FreightState::InTransit {..} => "在途",
-                FreightState::Interrupted {..} => "中断", FreightState::Delivered {..} => "已交割",
+                FreightState::Interrupted {..} => "中断",
+                FreightState::Delivered {..} if lot.quantity_milli == 0 => "已抵达 · 无余货",
+                FreightState::Delivered {..} => "已抵达",
                 FreightState::Sold {..} => "已出售",
             };
             let owner = if lot.owner() == world.player().id {"个人"} else {employer_label(world,lot.owner())};
@@ -1572,11 +1635,12 @@ impl TransportPage {
                 FreightState::InTransit { destination, .. } | FreightState::Delivered { destination }
                     | FreightState::Sold { destination, .. } => destination,
             };
-            json!({"id":lot.id,"label":format!("{name} · {} · {status} · {owner}",world.place_name(place)),
+            json!({"id":lot.id,"label":format!("第 {} 批 · {name} · {} · {status} · {owner}",lot.id,world.place_name(place)),
                 "selected":self.lot==Some(lot.id)})
         }).collect();
         let mut freight_lines = Vec::new();
         let mut freight_actions = Vec::new();
+        let mut freight_stops = Vec::new();
         let lot = self.lot.and_then(|id| world.freight_lots().find(|lot| lot.id == id));
         if let Some(lot) = lot {
             let units = lot.quantity_milli as f64 / 1000.0;
@@ -1585,7 +1649,12 @@ impl TransportPage {
             let name = names::entity_or("commodities", &lot.good,
                 world.macro_economy().commodity_info(&lot.good).map_or("", |term| term.0), false);
             let amount = crate::market_ui::format_quantity(lot.quantity_milli, 1000);
-            let mut quantity = format!("{name} · {amount} {unit}");
+            let basis = match lot.state {
+                FreightState::InTransit {..} => "在途",
+                FreightState::Purchased | FreightState::Sold {..} => "采购",
+                _ => "现余",
+            };
+            let mut quantity = format!("第 {} 批 · {name} · {basis} {amount} {unit}",lot.id);
             if unit != "吨" { quantity.push_str(&format!(" · {tonnes:.3} 吨")); }
             freight_lines.push(quantity);
             match &lot.state {
@@ -1596,7 +1665,10 @@ impl TransportPage {
                         freight_lines.push(format!("原约目的地 {}", world.place_name(destination)));
                     } else {
                         freight_lines.push(format!("上一站 {} · 目的地 {}", world.place_name(at.unwrap_or(&lot.origin)), world.place_name(destination)));
-                        if let Some(plan) = plan { freight_lines.extend(describe_plan(world, plan)); }
+                        if let Some(plan) = plan {
+                            freight_stops=route_stops(plan);
+                            freight_lines.extend(describe_plan(world, plan, true));
+                        }
                     }
                 }
                 FreightState::Sold { destination, revenue_centimes, net_centimes } => {
@@ -1609,22 +1681,43 @@ impl TransportPage {
                         FreightState::Delivered {destination} => (destination.as_str(), true),
                         _ => unreachable!(),
                     };
-                    freight_lines.push(format!("货批存放于 {}", world.place_name(place)));
-                    if !self.destination.is_empty() && self.destination != place {
+                    let location = if delivery {"已抵达"} else if matches!(state,FreightState::Interrupted {..}) {"运输中断于"} else {"待发运"};
+                    freight_lines.push(format!("{location} {}", world.place_name(place)));
+                    if let Some((sent,loss,arrival))=lot.last_dispatch_quantities() {
+                        let qty=|n|crate::market_ui::format_quantity(n,1000);
+                        freight_lines.push(format!("本段发运 {} {unit} · 登记损耗 {} {unit}",qty(sent),qty(loss)));
+                        if let Some(arrival)=arrival {
+                            freight_lines.push(format!("到站 {} {unit} · 现余 {amount} {unit}",qty(arrival)));
+                        } else if lot.quantity_milli==0 {
+                            freight_lines.push("站内过期也计入损耗，抵达时数量未单列。".into());
+                        }
+                    }
+                    if lot.quantity_milli==0 {
+                        freight_lines.push("无可售余货，无法继续转运。".into());
+                    } else if !self.destination.is_empty() && self.destination != place {
                         if self.freight_quote.is_none() {
                             freight_actions.push(json!({"id":"freight_quote","label":"更新报价"}));
                         }
                     }
-                    if let Some((_, plan)) = self.freight_quote.as_ref().filter(|(id, _)| *id == lot.id) {
-                        freight_lines.extend(describe_plan(world, plan));
-                        freight_actions.push(json!({"id":"freight_dispatch","label":"确认发运"}));
-                    }
-                    if delivery {
+                    let plan=self.freight_quote.as_ref().filter(|(id, _)| *id == lot.id && lot.quantity_milli>0);
+                    if plan.is_some() {freight_actions.push(json!({"id":"freight_dispatch","label":"确认发运"}));}
+                    if delivery && lot.quantity_milli>0 {
                         freight_actions.push(json!({"id":"sale_quote","label":"委托销售报价"}));
-                        if let Some((_, _, revenue)) = self.sale_quote.filter(|(id, _, _)| *id == lot.id) {
-                            freight_lines.push(format!("报价收入 {} · 预计净收益 {}", world.currency_at(place).amount(revenue), world.currency_at(place).signed(revenue-lot.purchase_centimes-lot.freight_centimes)));
+                        if let Some((_, quote)) = self.sale_quote.filter(|(id, _)| *id == lot.id) {
+                            let currency=world.currency_at(place);
+                            freight_lines.push(format!("报价可售 {} {unit} · 余货 {} {unit}",
+                                crate::market_ui::format_quantity(quote.quantity_milli,1000),
+                                crate::market_ui::format_quantity(quote.remaining_milli,1000)));
+                            freight_lines.push(format!("收购价 {} / {unit} · 报价收入 {}",
+                                currency.amount(quote.unit_centimes),currency.amount(quote.amount_centimes)));
                             freight_actions.push(json!({"id":"sale_confirm","label":"确认出售"}));
                         }
+                    }
+                    if let Some((_,plan))=plan {
+                        freight_stops=route_stops(plan);
+                        let mut route=describe_plan(world,plan,true);
+                        if let Some(fare)=route.first_mut(){fare.insert_str(0,"运费 "); }
+                        freight_lines.extend(route);
                     }
                 }
             }
@@ -1642,10 +1735,12 @@ impl TransportPage {
             "passenger_notice":if self.passenger_feedback.is_empty() {passenger_notice(world)}else{self.passenger_feedback.clone()},
             "travel_confirm":preview.is_some() && !world.passenger_in_transit(),
             "report_for_work":preview.is_some_and(|plan| world.can_report_for_work(&plan.route().to)),
-            "freight_can_plan":lot.is_some_and(|lot| matches!(lot.state,
+            "freight_can_plan":lot.is_some_and(|lot| lot.quantity_milli>0 && matches!(lot.state,
                 FreightState::Purchased | FreightState::Interrupted { .. } | FreightState::Delivered { .. })),
-            "lots":lots, "freight_lines":freight_lines, "freight_notice":self.freight_feedback,
-            "freight_actions":freight_actions
+            "lots":lots, "freight_lines":freight_lines,
+            "freight_notice":if self.freight_feedback == FREIGHT_PAID &&
+                !lot.is_some_and(|l|matches!(l.state,FreightState::InTransit{..})) {""} else {self.freight_feedback.as_str()},
+            "freight_actions":freight_actions, "freight_stops":freight_stops
         })
     }
 }
@@ -1669,7 +1764,15 @@ fn passenger_notice(world: &InitialWorld) -> String {
     notice.to_owned()
 }
 
-fn describe_plan(world: &InitialWorld, plan: &Plan) -> Vec<String> {
+const FREIGHT_PAID:&str = "运费已支付。货批保留原货权，按预约分段运输。";
+
+fn route_stops(plan:&Plan)->Vec<&str> {
+    let legs=&plan.route().legs;
+    let Some(first)=legs.first() else {return Vec::new()};
+    std::iter::once(first.from.as_str()).chain(legs.iter().map(|leg|leg.to.as_str())).collect()
+}
+
+fn describe_plan(world: &InitialWorld, plan: &Plan, cargo:bool) -> Vec<String> {
     let route = plan.route();
     let mut lines = vec![
         format!("{} · 预计 {} 到达", world.currency_at(&plan.route().from).amount(plan.fare_centimes()), minute_text(plan.arrival_minute())),
@@ -1686,7 +1789,16 @@ fn describe_plan(world: &InitialWorld, plan: &Plan) -> Vec<String> {
     } else {
         lines.push(format!("{} · {} 段", modes.join(" / "), route.legs.len()));
     }
-    lines.push(format!("{} 出发 · 预约 {} 位", minute_text(plan.first_departure_minute()), plan.load_units()));
+    if cargo {
+        let slots=plan.load_units();
+        lines.push(format!("{} 出发 · 预约 {slots} 货位（每位最多 1 吨）",minute_text(plan.first_departure_minute())));
+        if let [first,second]=route.legs.as_slice() {
+            lines.push(format!("始发 {} → 中转 {} → 到达 {}",world.place_name(&first.from),
+                world.place_name(&first.to),world.place_name(&second.to)));
+        }
+    } else {
+        lines.push(format!("{} 出发 · 预约 {} 位", minute_text(plan.first_departure_minute()), plan.load_units()));
+    }
     for leg in &route.legs {
         lines.push(format!("{} · {} → {}", mode_name(leg.mode), world.place_name(&leg.from), world.place_name(&leg.to)));
     }
@@ -1708,6 +1820,8 @@ impl MarketPage {
             let (name, category, unit) = economy.commodity_info(id).unwrap();
             let quote = world.player_market_quote(&self.unit, id);
             let item = json!({"id":id,"label":names::entity_or("commodities", id, name, false),
+                "unit":unit,"category":category,"change_bp":quote.and_then(|q|q.change_bp),
+                "observed":quote.map(|q|q.observed_minute),
                 "price":quote.map_or_else(|| "—".into(), |q| money.number(q.unit_centimes)),
                 "quantity":quote.map_or_else(|| "—".into(), |q| format!("{} {unit}", crate::market_ui::format_quantity(q.stock_milli(), 1000)))});
             if economy.purchasable(id) && quote.is_some_and(|q| !q.out_of_stock()) { book.push(item.clone()); }
@@ -1722,7 +1836,7 @@ impl MarketPage {
         if matches!(self.group.as_str(),"all" | "谷物、薯类与干豆")
             && economy.commodity_info("grain").is_none() && world.firm_material_orders(None).any(|order| order.pending > 0)
         {
-            catalog.push(json!({"id":"grain","label":"企业谷物原料","price":"按企业订单","quantity":"—"}));
+            catalog.push(json!({"id":"grain","label":"企业谷物原料","category":"order","price":"按企业订单","quantity":"—"}));
         }
         let info = economy.commodity_info(&self.good).or_else(||
             (self.good == "grain").then_some(("企业谷物原料","agricultural_food","千克")));
@@ -1752,7 +1866,7 @@ impl MarketPage {
         let quote = self.quote.as_ref().map(|row| json!({
             "token":row.token,"accepted":row.amount.is_ok(),"commodity":self.good,"site":market.id,
             "name":names::entity_or("commodities", &self.good, info.map_or("", |(name, _, _)| name), false),"quantity":row.quantity,"scale":1000,"quoted_quantity":row.quantity,
-            "amount":row.amount.as_ref().ok(),
+            "amount":row.amount.as_ref().ok(),"price":row.amount.as_ref().ok().map(|_|row.price),
             "currency":"formal_simulation_minor_v1","currency_name":money.name,
             "unit":info.map_or("", |(_,_,unit)|unit),
             "error":row.amount.as_ref().err().map(String::as_str).unwrap_or(""),"onsite":true
@@ -1786,8 +1900,11 @@ impl MarketPage {
                     economy.commodity_info(&shipment.commodity).map_or("", |(name,_,_)| name), false)),
                 "details":details})
         }).collect();
-        let chart = published.map(|row| json!([{"minute":row.observed_minute,
-            "value":if self.chart == "supply" {row.inventory} else {row.unit_centimes as f64}}])).unwrap_or_else(|| json!([]));
+        let chart:Vec<_> = if self.content=="trend" {
+            world.player_market_publications(&self.unit,&self.good,self.window as u32).into_iter().map(|row|
+                json!({"minute":row.observed_minute,"value":if self.chart=="supply" {row.inventory} else {row.unit_centimes as f64}})
+            ).collect()
+        } else { Vec::new() };
         let orders: Vec<_> = world.firm_material_orders((self.scope != "international").then_some(self.unit.as_str()))
             .map(|row| {
                 let paid = row.goods_payment.as_ref();
@@ -1800,6 +1917,8 @@ impl MarketPage {
         json!({"scope":self.scope,"content":self.content,"polity":format!("state:{}",self.unit),"country":country,
             "market_id":market.id,"region":"","good":self.good,"site":market.id,"window_days":self.window,
             "chart_kind":self.chart,"minute":minute,"book":book,"offers":offers,"places":[],"countries":countries,
+            "observed":published.map(|q|q.observed_minute),"change_bp":published.and_then(|q|q.change_bp),
+            "volume":published.and_then(|q|q.volume),"unmet":published.map(|q|q.unmet),
             "quote":quote,"orders":orders,"logistics":logistics,"chart":chart,"result":self.result,"collections":[],"focus":null,
             "catalog":catalog,"goods_group":self.group,"good_label":names::entity_or("commodities", &self.good, info.map_or("", |(name,_,_)| name), false),
             "good_unit":info.map_or("", |(_,_,unit)| unit),"sites":sites,"enterprise_offer":bread,

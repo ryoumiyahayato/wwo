@@ -13,6 +13,7 @@ use wwo_map_lab::{
     },
     land_battle::LandTeam,
 };
+use std::{collections::BTreeMap, time::{Duration, Instant}};
 
 mod lines;
 mod report;
@@ -21,8 +22,6 @@ mod tests;
 
 type Rect = [f32; 4];
 type Color = [u8; 4];
-const NAVY: Color = [16, 34, 54, 247];
-const GOLD: Color = [165, 128, 68, 254];
 const IVORY: Color = [248, 232, 193, 255];
 const SIDE: [LandTeam; 2] = [LandTeam::Friendly, LandTeam::Opposing];
 
@@ -60,6 +59,43 @@ pub(crate) struct Layer {
     panel: Option<Rect>,
     panel_layers: Vec<(Mesh, Ink)>,
     readings: report::Cache,
+    previous_view: Option<(Camera,[u32;2])>,
+    motion: BTreeMap<String,CounterMotion>,
+}
+
+// Interpolate only successive visible observations. Never consult the march order.
+const TRANSITION: Duration = Duration::from_millis(240);
+#[derive(Clone,Copy)]
+struct CounterMotion {
+    from: [f64;2],
+    point: [f64;2],
+    started: Option<Instant>,
+}
+
+impl CounterMotion {
+    fn fixed(point:[f64;2]) -> Self { Self {from:point,point,started:None} }
+    fn delta(a:f64,b:f64)->f64 { (b-a+180.).rem_euclid(360.)-180. }
+    fn sample(self,now:Instant)->[f64;2] {
+        let Some(start)=self.started else{return self.point};
+        let k=(now.saturating_duration_since(start).as_secs_f64()/TRANSITION.as_secs_f64()).min(1.);
+        let t=k*k*(3.-2.*k);
+        let lon=self.from[0]+Self::delta(self.from[0],self.point[0])*t;
+        [(lon+180.).rem_euclid(360.)-180.,self.from[1]+(self.point[1]-self.from[1])*t]
+    }
+    fn observe(mut self,point:[f64;2],now:Instant)->Self {
+        if self.point!=point {
+            let lat=((point[1]-self.point[1]).to_radians()*0.5).sin().powi(2);
+            let lon=(Self::delta(self.point[0],point[0]).to_radians()*0.5).sin().powi(2);
+            let h=lat+lon*self.point[1].to_radians().cos()*point[1].to_radians().cos();
+            if h>0.3_f64.to_radians().sin().powi(2) {return Self::fixed(point);}
+            self.from=self.sample(now);
+            self.point=point;
+            self.started=Some(now);
+        } else if self.started.is_some_and(|start|now.saturating_duration_since(start)>=TRANSITION) {
+            self.started=None;
+        }
+        self
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -138,19 +174,71 @@ fn place([x, y]: [f32; 2], lod: Lod, size: [u32; 2], blocked: &[Rect]) -> Option
 impl Layer {
     pub fn detach_projection(&mut self) {
         self.hits.clear();
+        self.motion.clear();
+        self.previous_view=None;
     }
 
-    pub fn append_panel(&self, journal: &mut Vec<(Mesh, Ink)>) {
-        if self.panel.is_none() { return; }
+    pub fn counter_motion_pending(&self)->bool {
+        self.motion.values().any(|item|item.started.is_some())
+    }
+
+    /// Use the final placed rectangle. The tooltip never registers a hit target.
+    pub fn draw_meters(&self, world:&InitialWorld, skin:&Skin, size:[u32;2], cursor:[f64;2],
+                       hud:&[Hit], journal:&mut Vec<(Mesh,Ink)>) {
+        let point=cursor.map(|v|v as f32);
+        let Some((rect,Target::Army(id)))=self.hits.iter().rev().find(|(r,_)|contains(*r,point)) else {return};
+        let [x,y,w,h]=*rect;
+        if !contains([x+2.,y+h-14.,w-4.,14.],point) {return;}
+        let Some(army)=world.armies().get(id).filter(|a|a.strength>0 && world.military_counter_public(a)
+            && world.staff_deployed(id)) else {return;};
+        let [sw,sh]=size.map(|v|v as f32);
+        let width=(sw-20.).min(if skin.english(){424.}else{382.});
+        let height=82.;
+        if width<220. || sh<height+116. {return;}
+        let candidates=[[x+w+9.,y+h+6.],[x-width-9.,y+h+6.],[x+w+9.,y-height-6.],
+            [x-width-9.,y-height-6.],[x+(w-width)*0.5,y+h+9.],[x+(w-width)*0.5,y-height-9.]];
+        let Some(area @ [left,top,_,_])=candidates.into_iter()
+            .map(|[a,b]|[a.clamp(10.,sw-width-10.),b.clamp(60.,sh-height-56.),width,height])
+            .filter(|&a| !overlap(a,*rect) && self.panel.is_none_or(|p|!overlap(a,p)))
+            .min_by_key(|&a|hud.iter().filter(|hit|!matches!(hit.action,Action::Select(_)) && overlap(a,hit.area)).count()
+                + self.hits.iter().filter(|(r,_)|overlap(a,*r)).count()) else {return;};
+        let mut bg=Mesh::default();
+        let mut text=Mesh::default();
+        let p=crate::skin1900::palette();
+        crate::skin1900::panel(&mut bg,area);
+        let labels=[skin.choose("可用兵力","Available strength"),skin.choose("士气","Morale"),
+            skin.choose("军需保障（弹药、装备、维护最低值）","Supply (min. ammo, equipment, upkeep)")];
+        for (i,(label,value)) in labels.into_iter().zip(status(army)).enumerate() {
+            let row=top+7.+i as f32*23.;
+            let active=contains([x+4.,y+h-10.+i as f32*3.,w-8.,3.],point);
+            if active {bg.rect(left+5.,row-1.,width-10.,23.,p.accent);}
+            let amount=value.map_or_else(||skin.choose("未结算或无数据","Unavailable").to_owned(),
+                |q|format!("{:.0}%",q*100.));
+            let scale=((width-142.)/skin.width(label,0).max(1.)).min(1.);
+            skin.text_scaled(&mut text,label,0,[left+11.,row+9.*(1.-scale),width-138.],p.ivory,scale,false);
+            skin.text_scaled(&mut text,&amount,0,[left+width-126.,row,115.],
+                if value.is_none(){p.muted}else if active {p.gold}else{p.ivory},1.,true);
+        }
+        journal.extend([(bg,Ink::Solid),(text,Ink::HudText)]);
+    }
+
+    pub fn append_panel(&mut self, journal: &mut Vec<(Mesh, Ink)>, hud: &crate::formal_ui::Hud,
+        size: [u32;2], hits: &mut Vec<crate::ui::Hit>) {
+        let Some([_,_,w,h])=self.panel else { return; };
+        let kind=crate::ui::floating::Kind::Staff;
+        let area=hud.floating.bounds(kind,size,[16.,84.,w,h]);
+        self.panel=Some(area);
+        hits.push(crate::ui::Hit{area,action:crate::ui::Action::Floating(kind)});
         for (layer, ink) in &self.panel_layers {
             let mut mesh = Mesh::default();
             mesh.append(layer);
+            crate::ui::floating::shift(&mut mesh.vertices,[area[0]-16.,area[1]-84.]);
             journal.push((mesh, *ink));
         }
     }
 
     pub fn hide(&mut self) {
-        self.hits.clear();
+        self.detach_projection();
         self.readings.clear();
         self.selected = None;
         self.panel = None;
@@ -203,6 +291,12 @@ impl Layer {
             self.hide();
             return;
         };
+        if self.previous_view.as_ref().is_none_or(|(c,size)| c!=v.camera || *size!=v.size) {
+            self.motion.clear();
+            self.previous_view=Some((v.camera.clone(),v.size));
+        }
+        let mut previous=std::mem::take(&mut self.motion);
+        let now=Instant::now();
         lines::draw(&v, &mut self.contours, under, water);
         let mut base = Mesh::default();
         let mut flags = Mesh::default();
@@ -245,13 +339,19 @@ impl Layer {
             let selected = matches!(&self.selected,Some(Target::Army(active)) if active==*id);
             (!selected, std::cmp::Reverse(a.strength))
         });
-        for (id, a, anchor) in visible {
+        for (id, a, observed) in visible {
             if self.hits.len() >= lod.limit {
                 break;
             }
+            let point=a.staff_position();
+            let mut motion=previous.remove(id.as_str()).map_or_else(||CounterMotion::fixed(point),|m|m.observe(point,now));
+            let anchor=if motion.started.is_some() {
+                v.project(motion.sample(now)).unwrap_or_else(||{motion=CounterMotion::fixed(point);observed})
+            } else {observed};
             let Some(r) = place(anchor, lod, v.size, &blocked) else {
                 continue;
             };
+            self.motion.insert(id.clone(),motion);
             let target = Target::Army(id.clone());
             let selected = self.selected.as_ref() == Some(&target);
             if !contains(r, anchor) {
@@ -332,6 +432,11 @@ fn emblem(c: ArmyComposition) -> Emblem {
 
 // A tactical marker represents a group, never a vehicle count.
 pub(crate) fn tactical_mark(mesh: &mut Mesh, point: [f32; 2], tint: Color, composition: ArmyComposition) {
+    let field = std::array::from_fn::<_, 16, _>(|i| {
+        let a = i as f32 * std::f32::consts::TAU / 16.;
+        [point[0] + 9. * a.cos(), point[1] + 9. * a.sin()]
+    });
+    mesh.shape(&field, crate::skin1900::palette().shade);
     circle(mesh, point, 9., 16, tint);
     mark(mesh, point, 6., emblem(composition));
 }
@@ -347,34 +452,49 @@ fn circle(m: &mut Mesh, [x, y]: [f32; 2], r: f32, n: usize, c: Color) {
 }
 fn mark(m: &mut Mesh, [x, y]: [f32; 2], r: f32, k: Emblem) {
     let p = |a: f32, b: f32| [x + r * a, y + r * b];
+    let stroke = (r * 0.23).clamp(1.3, 1.8);
+    let brass = crate::skin1900::palette().gold;
     match k {
         Emblem::Infantry => {
             for s in [-1., 1.] {
-                m.line(p(-s, 0.9), p(s, -0.9), 1.3, IVORY);
-                m.line(p(-s, 0.9), p(-s * 0.55, 0.5), 2.8, IVORY);
-            }
-        }
-        Emblem::Cavalry => m.line(p(-1., 1.), p(1., -1.), 2.2, IVORY),
-        Emblem::Artillery | Emblem::Rail => {
-            circle(m, [x, y], r * 0.85, 12, IVORY);
-            for i in 0..8 {
-                let a = i as f32 * std::f32::consts::FRAC_PI_4;
-                let point = |d: f32| p(d * a.cos(), d * a.sin());
-                if k == Emblem::Rail {
-                    m.line(point(0.65), point(1.22), 1.7, IVORY);
-                } else {
-                    m.line([x, y], point(0.85), 1., IVORY);
+                m.line(p(-s * 0.85, 0.86), p(s * 0.91, -0.94), stroke, IVORY);
+                m.line(p(-s * 0.92, 0.94), p(-s * 0.43, 0.45), 2.6, brass);
+                if r >= 6. {
+                    m.line(p(s * 0.42, -0.7), p(s * 0.7, -0.42), 1.15, brass);
                 }
             }
         }
-        Emblem::Armor => {
-            for i in 0..12 {
-                let q = |j: f32| {
-                    let a = j * std::f32::consts::TAU / 12.;
-                    p(a.cos(), 0.6 * a.sin())
-                };
-                m.line(q(i as f32), q(i as f32 + 1.), 1.5, IVORY);
+        Emblem::Cavalry => {
+            m.shape(&[p(-0.64,0.38), p(0.36,-0.52), p(0.92,-1.),
+                p(0.78,-0.35), p(-0.36,0.67)], IVORY);
+            m.line(p(-0.86,0.16), p(-0.13,0.9), stroke, brass);
+            m.line(p(-0.5,0.51), p(-0.93,0.96), 2., IVORY);
+        }
+        Emblem::Artillery => {
+            let hub = p(-0.27, 0.28);
+            circle(m, hub, r * 0.61, 12, IVORY);
+            m.line(p(-0.8,-0.24), p(0.96,-0.82), stroke * 1.45, brass);
+            m.line(p(0.82,-1.05), p(0.97,-0.55), stroke, IVORY);
+            if r > 5. {
+                m.line(p(-0.88,0.28), p(0.34,0.28), 1., IVORY);
+                m.line(p(-0.27,-0.33), p(-0.27,0.89), 1., IVORY);
             }
+        }
+        Emblem::Rail => {
+            for dy in [-0.85, 0., 0.85] {
+                m.line(p(-1., dy), p(1., dy), 1.15, brass);
+            }
+            for dx in [-0.54, 0.54] {
+                m.line(p(dx,-1.1), p(dx,1.1), 1.25, IVORY);
+            }
+        }
+        Emblem::Armor => {
+            let track = [p(-1.,0.02), p(1.,0.02), p(0.72,0.66), p(-0.72,0.66)];
+            for i in 0..4 {
+                m.line(track[i], track[(i+1)%4], stroke, IVORY);
+            }
+            m.shape(&[p(-0.64,-0.09), p(-0.42,-0.62), p(0.23,-0.62), p(0.49,-0.09)], brass);
+            m.line(p(0.,-0.45), p(1.,-0.54), stroke, IVORY);
         }
         Emblem::MachineGun => {
             for i in -1..=1 {
@@ -394,19 +514,36 @@ fn counter(
     bars: [Option<f32>; 3],
     selected: bool,
 ) {
-    m.rect(x + 1., y + 2., w, h, [6, 12, 22, 135]);
-    m.rect(x, y, w, h, if selected { IVORY } else { GOLD });
-    m.rect(x + 1., y + 1., w - 2., h - 2., NAVY);
+    let p = crate::skin1900::palette();
+    m.rect(x + 1., y + 2., w, h, [6, 12, 22, 185]);
+    m.rect(x, y, w, h, if selected { p.ivory } else { p.edge });
+    m.rect(x+1., y+1., w-2., h-2., p.shade);
+    m.rect(x+2., y+2., w-4., h-13., if selected { p.accent } else { p.face });
+    if selected {
+        for (dx, sx) in [(x, 1.), (x+w, -1.)] {
+            for (dy, sy) in [(y, 1.), (y+h, -1.)] {
+                m.line([dx, dy+sy], [dx+sx*8., dy+sy], 2., p.gold);
+                m.line([dx+sx, dy], [dx+sx, dy+sy*6.], 2., p.gold);
+            }
+        }
+    }
     let cy = y + (h - 9.) * 0.5;
-    let fw = (w * 0.45).min(24.);
+    let fw = (w * 0.41).min(24.);
+    m.rect(x + 3., cy - fw * 0.25 - 1., fw + 2., fw * 0.5 + 2., p.shade);
     if let Some(slot) = slot {
         flags.flag([x + 4., cy - fw * 0.25, fw, fw * 0.5], slot);
     } else {
-        m.line([x + 5., cy], [x + fw, cy], 1., GOLD);
+        m.line([x + 6., cy], [x + fw + 2., cy], 1.4, p.edge);
     }
-    mark(m, [x + w * 0.74, cy], (h - 12.) * 0.31, k);
-    if rail && w > 47. {
-        mark(m, [x + w - 6., cy], 3., Emblem::Rail);
+    // The rail badge and dominant branch occupy separate compartments.
+    let show_rail = rail && w > 47.;
+    let start = x + fw + 7.;
+    let stop = x + w - if show_rail { 11. } else { 3. };
+    let radius = ((stop - start) * 0.44).min((h - 13.) * 0.43);
+    m.rect(start-1., y+3., 1., h-15., p.line);
+    mark(m, [(start+stop)*0.5, cy], radius, k);
+    if show_rail {
+        mark(m, [x + w - 6., cy], 3.2, Emblem::Rail);
     }
     for (i, (value, color)) in bars
         .into_iter()
@@ -418,10 +555,10 @@ fn counter(
         .enumerate()
     {
         let y = y + h - 10. + i as f32 * 3.;
-        m.rect(x + 4., y, w - 8., 1.7, [64, 76, 86, 255]);
+        m.rect(x + 4., y, w - 8., 2., p.raised);
         if let Some(t) = value {
             if t > 0. {
-                m.rect(x + 4., y, (w - 8.) * t.min(1.), 1.7, color);
+                m.rect(x + 4., y, (w - 8.) * t.min(1.), 2., color);
             }
         } else {
             for j in 0..4 {
@@ -429,8 +566,8 @@ fn counter(
                     x + 5. + j as f32 * (w - 8.) / 4.,
                     y,
                     3.,
-                    1.7,
-                    [155, 157, 160, 255],
+                    2.,
+                    p.muted,
                 );
             }
         }
