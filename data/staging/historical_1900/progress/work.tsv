@@ -168,3 +168,16 @@ cshapes_gw_850	政治	部分有据	正在进行	capital.name · Batavia	geograph
 cshapes_gw_912	政治	部分有据	正在进行	capital.name · Herbertshöhe	geography/opening_names_and_relations.tsv#capital.name	
 cshapes_gw_823	政治	部分有据	正在进行	relationship · protected_territory	geography/opening_names_and_relations.tsv#relationship	
 cshapes_gw_824	政治	部分有据	正在进行	relationship · protected_state	geography/opening_names_and_relations.tsv#relationship	
+cshapes_gw_3	政治	部分有据	正在进行	capital · Sitka 西特卡	geography/jurisdiction_candidates.tsv#capital	候选，异地治所与既有地点绑定
+cshapes_gw_510	政治	部分有据	正在进行	capital · Dar-es-Salaam 达累斯萨拉姆	geography/jurisdiction_candidates.tsv#capital	候选，异地首府与既有地点绑定
+cshapes_gw_553	政治	部分有据	正在进行	capital · Zomba 松巴	geography/jurisdiction_candidates.tsv#capital	候选，异地首府与既有地点绑定
+cshapes_gw_571	政治	部分有据	正在进行	capital · Mafeking 马弗京	geography/jurisdiction_candidates.tsv#capital	候选，实驻地及战时状态待续
+cshapes_gw_572	政治	部分有据	正在进行	capital · Bremersdorp 布雷默斯多普	geography/jurisdiction_candidates.tsv#capital	候选，异地治所与战时实控待续
+cshapes_gw_500	政治	部分有据	正在进行	capital · Entebbe 恩德培	geography/jurisdiction_candidates.tsv#capital	候选，保护地与王国治所需分层
+cshapes_gw_433	政治	部分有据	正在进行	capital · Saint-Louis 圣路易	geography/jurisdiction_candidates.tsv#capital	候选，联盟与地方需分层
+sultanate_of_zanzibar	政治	部分有据	正在进行	relationship · protected_state	geography/jurisdiction_candidates.tsv#relationship	候选，独立类别控制政府创建
+khedivate_of_egypt	政治	部分有据	正在进行	relationship · military_occupation	geography/jurisdiction_candidates.tsv#relationship	候选，名义宗主与实控分列
+cshapes_gw_781	政治	部分有据	正在进行	relationship · protected_state	geography/jurisdiction_candidates.tsv#relationship	候选，协议原文待补
+cshapes_gw_6	政治	部分有据	正在进行	relationship · military_occupation	geography/jurisdiction_candidates.tsv#relationship	候选，军政府任期待核
+cshapes_gw_840	政治	部分有据	正在进行	relationship · military_occupation	geography/jurisdiction_candidates.tsv#relationship	候选，军事占领与当地控制需分层
+gap:guam	政治	部分有据	正在进行	jurisdiction · united_states_1900	geography/jurisdiction_candidates.tsv#jurisdiction	候选，无独立开局绑定
