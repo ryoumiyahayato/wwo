@@ -11,9 +11,6 @@ cshapes_gw_52	1899-12-31	81	mi	130	38 p.224	依铁路表里程，不另加街车
 cshapes_gw_53	1899-09-30	24	mi	39	38 pp.224–225	两期相同，以之前一期为准。	https://archive.org/details/statisticalabstr3638grea
 cshapes_gw_110	1899-12-31	54.5	mi	88	38 p.225	36 + 18½。西海岸线约 15 英里不另加，未将 1900 年的 75 英里回填。	https://archive.org/details/statisticalabstr3638grea|https://archive.org/details/ldpd_11897910_001/page/78/mode/1up
 cshapes_gw_338	1899-12-31	8	mi	13	38 p.225	官营，1892 年恢复营业。	https://archive.org/details/statisticalabstr3638grea
-cshapes_gw_905	1899-12-31	2800	mi	4506	38 p.220	官营。	https://archive.org/details/statisticalabstr3638grea
-cshapes_gw_906	1899-12-31	547	mi	880	38 pp.220–221	438 + 109，旧版为 435 + 108。政府代营部分不重复加。	https://archive.org/details/statisticalabstr3638grea
-cshapes_gw_902	1899-06-30|1899-12-31	1850	mi	2977	38 p.219	官营 1355 + 民营 495。官营下一年同数。	https://archive.org/details/statisticalabstr3638grea
 cshapes_gw_750	1899-12-31	23430	mi	37707	India 37 pp.136–138, Tables 116–117	全印 23504 减葡属 51、法属 8 和 15。该版已修订特种轨距，剔除加尔各答港务铁路。	https://archive.org/details/india.history.resource.108757
 gap:portuguese_india	1899-12-31	51	mi	82	India 37 p.138	West of India Portuguese。仅候选，无相应正式经济行。	https://archive.org/details/india.history.resource.108757
 gap:french_india	1899-12-31	23	mi	37	India 37 p.138	Pondicherry 8 + Karaikkal–Peralam 15。仅候选，无相应正式经济行。	https://archive.org/details/india.history.resource.108757
@@ -34,3 +31,9 @@ peru_1900	1899	1681	km	1681	30 pp.260–261, Table 25	后版补列。	https://ar
 chile_1900	1899-12-31	4586	km	4586	30 pp.260–261, Table 25	2300 + 2286。	https://archive.org/details/statisticalabstr2930grea
 uruguay_1900	1899	1730	km	1730	30 pp.260–261, Table 25	公司线。	https://archive.org/details/statisticalabstr2930grea
 argentina_1900	1899	16399	km	16399	30 pp.260–261, Table 25	总数。	https://archive.org/details/statisticalabstr2930grea
+cshapes_gw_901	1899-12-31	2820	mi	4538	NSW 1900 p.960 | 38 p.217	州营 2736，民营 84。	https://archive.org/details/statistical-register-1900/page/n975/mode/1up|https://archive.org/details/statisticalabstr3638grea
+cshapes_gw_902	1899-06-30|1900-06-30	1632	mi	2626	38 p.219 | Coghlan pp.640–641	官营两期同为 1355，向公众营业民营 277，剔除专线。	https://archive.org/details/statisticalabstr3638grea|https://archive.org/details/statistical-account-of-the-seven-colonies-of-australasia-1889-1900/page/n652/mode/1up
+cshapes_gw_903	1899-12-31	1881.95	mi	3029	SA 1899 p.165 | Coghlan p.637	州本土 1736 英里 36 链，另有北领地 145½ 英里。	https://archive.org/details/1899-statistical-register-1899/page/n330/mode/1up|https://archive.org/details/statistical-account-of-the-seven-colonies-of-australasia-1889-1900/page/n649/mode/1up
+cshapes_gw_904	1899-12-31	3149.5	mi	5069	VIC 1899 p.261 | VR 1900 p.50	年中营运 3087½，另计铁路局接管轻轨 17 和下半年新段 45。	https://archive.org/details/statistical-register-of-the-colony-1899/page/n267/mode/1up|https://www.victorianrailways.net/vr%20history/annual_reports/vrar1900.pdf#page=50
+cshapes_gw_905	1899-12-31	2800	mi	4506	38 p.220	官营，民营延伸尚在建。	https://archive.org/details/statisticalabstr3638grea|https://archive.org/details/statistical-account-of-the-seven-colonies-of-australasia-1889-1900/page/n652/mode/1up
+cshapes_gw_906	1899-12-31	547.25	mi	881	Tasmania 1899 p.226	全岛营业合计，另有 48½ 英里在建未计。	https://archive.org/details/1899-statistics-of-the-colony-1899/page/n233/mode/1up

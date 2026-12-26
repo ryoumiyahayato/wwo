@@ -1,0 +1,3 @@
+task_id	reporting_scope	period_start	period_end	open_miles	mean_worked_miles	train_miles	passenger_journeys	goods_tons	livestock_tons	revenue_gbp	expenses_gbp	locomotives	other_vehicles	source_url
+cshapes_gw_901	state railways	1899-10-01	1899-12-31	2736		2326979	6796140	1292805	50722	725867	460100			https://archive.org/details/statistical-register-1900/page/n975/mode/1up
+cshapes_gw_906	all railways, goods include minerals	1899-01-01	1899-12-31	547.25	545	932874	691266	512643		258548	187530	80	1509	https://archive.org/details/1899-statistics-of-the-colony-1899/page/n233/mode/1up

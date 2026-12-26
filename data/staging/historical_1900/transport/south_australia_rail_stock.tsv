@@ -1,0 +1,4 @@
+task_id	as_of	reporting_scope	owner	gauge_mm	engines	passenger_motors	carriages	tram_cars	goods_vehicles	livestock_vehicles	tram_wagons	source_url
+cshapes_gw_903	1899-12-31	excludes Palmerston	South Australia	1600	164	4	223	11	2064	215	204	https://archive.org/details/1899-statistical-register-1899/page/n331/mode/1up
+cshapes_gw_903	1899-12-31	excludes Palmerston	South Australia	1067	181		136	3	3528	269	52	https://archive.org/details/1899-statistical-register-1899/page/n331/mode/1up
+cshapes_gw_903	1899-12-31	excludes Palmerston	Victoria and South Australia joint stock	1600			30					https://archive.org/details/1899-statistical-register-1899/page/n331/mode/1up

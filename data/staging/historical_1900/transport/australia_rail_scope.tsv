@@ -1,0 +1,32 @@
+task_id	period	section	miles	additional_chains	scope	notes	source_url
+cshapes_gw_901	1899-12-31	New South Wales state railways	2736		state_total		https://archive.org/details/statistical-register-1900/page/n975/mode/1up
+cshapes_gw_901	1899	New South Wales private railways	84		private_total	第 38 卷第 217 页。次年手册第 641 页合计 85，包括赛马场一英里。	https://archive.org/details/statisticalabstr3638grea
+cshapes_gw_901	1899-09-15	West Tamworth – Manilla	29.5		included	车站开放日。	https://archive.org/details/statistical-account-of-the-seven-colonies-of-australasia-1889-1900/page/n653/mode/1up|https://www.nswrail.net/locations/show.php?name=NSW:Manilla
+cshapes_gw_901	1900-02-01	Moree – Gravesend	35		later		https://archive.org/details/statistical-account-of-the-seven-colonies-of-australasia-1889-1900/page/n653/mode/1up|https://www.nswrail.net/lines/show.php?name=NSW:inverell
+cshapes_gw_901	1889-06-12	Warwick Farm Racecourse	1		special	专用支线开站日。不在 84 英里之上另加。	https://archive.org/details/statistical-account-of-the-seven-colonies-of-australasia-1889-1900/page/n653/mode/1up|https://www.nswrail.net/locations/show.php?name=NSW:Warwick+Farm+Racecourse
+cshapes_gw_901	1899/1900	Deniliquin – Moama	45		private_component		https://archive.org/details/statistical-account-of-the-seven-colonies-of-australasia-1889-1900/page/n653/mode/1up
+cshapes_gw_901	1899/1900	Cockburn – Broken Hill	36		private_component		https://archive.org/details/statistical-account-of-the-seven-colonies-of-australasia-1889-1900/page/n653/mode/1up
+cshapes_gw_901	1899/1900	Clyde – Rosehill	3		private_component		https://archive.org/details/statistical-account-of-the-seven-colonies-of-australasia-1889-1900/page/n653/mode/1up
+cshapes_gw_902	1899-06-30|1900-06-30	Western Australia government	1355		state_total	第 38 卷第 219 页。	https://archive.org/details/statisticalabstr3638grea
+cshapes_gw_902	1899/1900	Midland Junction – Walkaway Junction	277		private_total	只计向公众开放的民营线路，不用殖民地摘要的 495 英里。	https://archive.org/details/statistical-account-of-the-seven-colonies-of-australasia-1889-1900/page/n652/mode/1up|https://archive.org/details/statistical-account-of-the-seven-colonies-of-australasia-1889-1900/page/n653/mode/1up
+cshapes_gw_902	1897-01-01	Great Southern Railway	243		included	收归政府，不能再作民营铁路加入。	https://archive.org/details/statistical-account-of-the-seven-colonies-of-australasia-1889-1900/page/n652/mode/1up
+cshapes_gw_903	1899-12-31	Midland System	236	72	state_component		https://archive.org/details/1899-statistical-register-1899/page/n330/mode/1up
+cshapes_gw_903	1899-12-31	Southern System excluding Glenelg purchase	252	36	state_component		https://archive.org/details/1899-statistical-register-1899/page/n330/mode/1up
+cshapes_gw_903	1899-12-31	Northern System	1008	24	state_component		https://archive.org/details/1899-statistical-register-1899/page/n330/mode/1up
+cshapes_gw_903	1899-12-31	South-Eastern System	215	78	state_component		https://archive.org/details/1899-statistical-register-1899/page/n330/mode/1up
+cshapes_gw_903	1899-12-31	Port Broughton and Barunga Range	10	0	state_component		https://archive.org/details/1899-statistical-register-1899/page/n330/mode/1up
+cshapes_gw_903	1899-12-16	Adelaide – Glenelg	12	66	state_component	收购，已计年末铁路，不重复计入民营。	https://archive.org/details/1899-statistical-register-1899/page/n330/mode/1up
+gap:northern_territory	1889-10-01	Palmerston – Pine Creek	145.5		state_component	开通日。1899 年底载于第 38 卷第 219 页，取整 146。划入南澳。	https://archive.org/details/statistical-account-of-the-seven-colonies-of-australasia-1889-1900/page/n649/mode/1up|https://archive.org/details/statisticalabstr3638grea
+cshapes_gw_904	1899-06-30	Victoria excluding Dookie – Katamatite	3087.5		state_component	累计开通 3143½，扣停运 56。	https://archive.org/details/statistical-register-of-the-colony-1899/page/n267/mode/1up
+cshapes_gw_904	1892-11-22	Dookie – Katamatite	17		state_component	局方接管的原轻轨支线。统计册按 tramway 排除，铁路局里程表另列。	https://archive.org/details/statistical-register-of-the-colony-1899/page/n267/mode/1up|https://www.victorianrailways.net/vr%20history/annual_reports/vrar1900.pdf#page=50
+cshapes_gw_904	1899-09-18	Birchip – Woomelang	26.5		state_component		https://www.victorianrailways.net/vr%20history/annual_reports/vrar1900.pdf#page=50
+cshapes_gw_904	1899-11-02	Jeparit – Rainbow	18.5		state_component		https://www.victorianrailways.net/vr%20history/annual_reports/vrar1900.pdf#page=50
+cshapes_gw_904	1900-03-01	Quambatook – Ultima	30		later		https://www.victorianrailways.net/vr%20history/annual_reports/vrar1900.pdf#page=50
+cshapes_gw_905	1899-12-31	Queensland state railways	2800		state_total	第 38 卷第 220 页。	https://archive.org/details/statisticalabstr3638grea|https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1901/NZOYB_1901.html
+cshapes_gw_906	1899-12-31	All Tasmanian Railways	547.25		official_total	全岛官民合计，年均工作里程 545。	https://archive.org/details/1899-statistics-of-the-colony-1899/page/n233/mode/1up
+cshapes_gw_906	1899-12-31	Emu Bay and Mount Bischoff Railway	80		included	只据年内已通车数字，不列 1900 年开到 Zeehan 的全线。	https://archive.org/details/1899-statistics-of-the-colony-1899/page/n231/mode/1up
+cshapes_gw_906	1899-12-31	Mount Lyell Company’s Railway	22		included		https://archive.org/details/1899-statistics-of-the-colony-1899/page/n232/mode/1up
+cshapes_gw_906	1899	North Mount Lyell	30.5		construction	在建	https://archive.org/details/1899-statistics-of-the-colony-1899/page/n233/mode/1up
+cshapes_gw_906	1899	Ulverstone – Burnie	18		construction	在建	https://archive.org/details/1899-statistics-of-the-colony-1899/page/n233/mode/1up
+cshapes_gw_906	1899	Hobart	9		tram	约数，电力，轨距 3 英尺 6 英寸。	https://archive.org/details/1899-statistics-of-the-colony-1899/page/n233/mode/1up
+cshapes_gw_906	1899	Zeehan	2		tram	蒸汽，25 马力，轨距 2 英尺。	https://archive.org/details/1899-statistics-of-the-colony-1899/page/n233/mode/1up
