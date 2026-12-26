@@ -1,0 +1,508 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "p354": "https://archive.org/details/worldalmanacency1900newy/page/n391/mode/1up"
+  },
+  "reference_scope_zh": "《世界年鉴》1900年版第354页 Rifles Used by the Principal Powers of the World 的国家或军种索引。摘录 Name of Gun or Inventor 主名，保留原书用字，省略括注等说明。此列混合发明人、厂牌与枪族，无法识别具体型号或年代。仅供追查当时的配发记载，未经当地资料印证，不作普遍列装、正式制式、当地生产、库存和技术持有的依据。",
+  "records": [
+    {
+      "record_id": "military:wa1900_rifles_us_army",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "entry_original": "U. S. Army",
+      "reported_names": [
+        "Krag-Jorgenson"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_us_navy",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "entry_original": "U. S. Navy",
+      "reported_names": [
+        "Lee"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_ar",
+      "task_id": "argentina_1900",
+      "polity_id": "argentina_1900",
+      "entry_original": "Argentina",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_ah",
+      "task_id": "austria_hungary",
+      "polity_id": "austria_hungary",
+      "entry_original": "Austria-Hungary",
+      "reported_names": [
+        "Mannlicher"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_br",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "entry_original": "Brazil",
+      "reported_names": [
+        "Mannlicher"
+      ],
+      "source_ids": [
+        "p354"
+      ],
+      "notes_zh": "归属或覆盖范围存疑，待当地军械档案核对。"
+    },
+    {
+      "record_id": "military:wa1900_rifles_be",
+      "task_id": "kingdom_of_belgium",
+      "polity_id": "kingdom_of_belgium",
+      "entry_original": "Belgium",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_bg",
+      "task_id": "principality_of_bulgaria",
+      "polity_id": "principality_of_bulgaria",
+      "entry_original": "Bulgaria",
+      "reported_names": [
+        "Mannlicher"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_ca",
+      "task_id": "dominion_of_canada",
+      "polity_id": "dominion_of_canada",
+      "entry_original": "Canada",
+      "reported_names": [
+        "Lee-Metford"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_co",
+      "task_id": "republic_of_colombia_1900",
+      "polity_id": "republic_of_colombia_1900",
+      "entry_original": "Colombia",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_cn",
+      "task_id": "qing_empire",
+      "polity_id": "qing_empire",
+      "entry_original": "China",
+      "reported_names": [
+        "Lee"
+      ],
+      "source_ids": [
+        "p354"
+      ],
+      "notes_zh": "归属或覆盖范围存疑，待当地军械档案核对。"
+    },
+    {
+      "record_id": "military:wa1900_rifles_cl",
+      "task_id": "chile_1900",
+      "polity_id": "chile_1900",
+      "entry_original": "Chile",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_cr",
+      "task_id": "costa_rica_1900",
+      "polity_id": "costa_rica_1900",
+      "entry_original": "Costa Rica",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_dk",
+      "task_id": "kingdom_of_denmark",
+      "polity_id": "kingdom_of_denmark",
+      "entry_original": "Denmark",
+      "reported_names": [
+        "Krag-Jorgenson"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_eg",
+      "task_id": "khedivate_of_egypt",
+      "polity_id": "khedivate_of_egypt",
+      "entry_original": "Egypt",
+      "reported_names": [
+        "Lee-Metford"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_ec",
+      "task_id": "ecuador_1900",
+      "polity_id": "ecuador_1900",
+      "entry_original": "Ecuador",
+      "reported_names": [
+        "Mannlicher"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_fr",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "entry_original": "France",
+      "reported_names": [
+        "Lebel"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_de",
+      "task_id": "german_empire",
+      "polity_id": "german_empire",
+      "entry_original": "Germany",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_gb",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "entry_original": "Great Britain",
+      "reported_names": [
+        "Lee-Metford"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_gr",
+      "task_id": "kingdom_of_greece",
+      "polity_id": "kingdom_of_greece",
+      "entry_original": "Greece",
+      "reported_names": [
+        "Mannlicher"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_nl",
+      "task_id": "kingdom_of_netherlands",
+      "polity_id": "kingdom_of_netherlands",
+      "entry_original": "Holland",
+      "reported_names": [
+        "Mannlicher"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_ht",
+      "task_id": "haiti_1900",
+      "polity_id": "haiti_1900",
+      "entry_original": "Hayti",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_it",
+      "task_id": "kingdom_of_italy",
+      "polity_id": "kingdom_of_italy",
+      "entry_original": "Italy",
+      "reported_names": [
+        "Carcano"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_jp",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "entry_original": "Japan",
+      "reported_names": [
+        "Murata"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_mx",
+      "task_id": "mexican_republic",
+      "polity_id": "mexican_republic",
+      "entry_original": "Mexico",
+      "reported_names": [
+        "Mondragon"
+      ],
+      "source_ids": [
+        "p354"
+      ],
+      "notes_zh": "归属或覆盖范围存疑，待当地军械档案核对。"
+    },
+    {
+      "record_id": "military:wa1900_rifles_ma",
+      "task_id": "moroccan_sultanate",
+      "polity_id": "moroccan_sultanate",
+      "entry_original": "Morocco",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_no",
+      "task_id": "sweden_norway_union",
+      "polity_id": "sweden_norway_union",
+      "entry_original": "Norway",
+      "reported_names": [
+        "Krag-Jorgenson"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_pt",
+      "task_id": "kingdom_of_portugal",
+      "polity_id": "kingdom_of_portugal",
+      "entry_original": "Portugal",
+      "reported_names": [
+        "Kropatschek"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_pe",
+      "task_id": "peru_1900",
+      "polity_id": "peru_1900",
+      "entry_original": "Peru",
+      "reported_names": [
+        "Mannlicher"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_ir",
+      "task_id": "persia_qajar",
+      "polity_id": "persia_qajar",
+      "entry_original": "Persia",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_py",
+      "task_id": "paraguay_1900",
+      "polity_id": "paraguay_1900",
+      "entry_original": "Paraguay",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_ro",
+      "task_id": "kingdom_of_romania",
+      "polity_id": "kingdom_of_romania",
+      "entry_original": "Roumania",
+      "reported_names": [
+        "Mannlicher"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_es",
+      "task_id": "kingdom_of_spain",
+      "polity_id": "kingdom_of_spain",
+      "entry_original": "Spain",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_rs",
+      "task_id": "kingdom_of_serbia",
+      "polity_id": "kingdom_of_serbia",
+      "entry_original": "Servia",
+      "reported_names": [
+        "Koka"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_se",
+      "task_id": "sweden_norway_union",
+      "polity_id": "sweden_norway_union",
+      "entry_original": "Sweden",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_sv",
+      "task_id": "el_salvador_1900",
+      "polity_id": "el_salvador_1900",
+      "entry_original": "San Salvador",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_si",
+      "task_id": "kingdom_of_siam",
+      "polity_id": "kingdom_of_siam",
+      "entry_original": "Siam",
+      "reported_names": [
+        "Mannlicher"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_sw",
+      "task_id": "cshapes_gw_824",
+      "polity_id": "cshapes_gw_824",
+      "entry_original": "Sarawak",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ],
+      "notes_zh": "归属或覆盖范围存疑，待当地军械档案核对。"
+    },
+    {
+      "record_id": "military:wa1900_rifles_ch",
+      "task_id": "swiss_confederation",
+      "polity_id": "swiss_confederation",
+      "entry_original": "Switzerland",
+      "reported_names": [
+        "Schmit-Rubin"
+      ],
+      "source_ids": [
+        "p354"
+      ],
+      "notes_zh": "表载拼法与 Schmidt-Rubin 有别。"
+    },
+    {
+      "record_id": "military:wa1900_rifles_tr",
+      "task_id": "ottoman_empire",
+      "polity_id": "ottoman_empire",
+      "entry_original": "Turkey",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_uy",
+      "task_id": "uruguay_1900",
+      "polity_id": "uruguay_1900",
+      "entry_original": "Uruguay",
+      "reported_names": [
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    },
+    {
+      "record_id": "military:wa1900_rifles_ve",
+      "task_id": "venezuela_1900",
+      "polity_id": "venezuela_1900",
+      "entry_original": "Venezuela",
+      "reported_names": [
+        "Krag-Jorgenson",
+        "Mauser"
+      ],
+      "source_ids": [
+        "p354"
+      ]
+    }
+  ]
+}

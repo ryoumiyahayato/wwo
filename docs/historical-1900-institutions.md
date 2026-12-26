@@ -23,8 +23,10 @@
 
 **瑞士**　`swiss_federal_council.json` 和 `swiss_federal_departments.json` 按德、法文《瑞士历史辞典》人物条目、人物传记和德文联邦委员年表关联 7 位委员及 7 个主管部门。原政府表复用 5 人，末尾补入 1899 年 12 月 14 日当选、1900 年 1 月 1 日上任的孔泰斯与吕谢。豪泽尔轮值主席并掌政治部，米勒回掌军事部。同期《哥达年鉴》[瑞士篇](https://archive.org/details/almanachdegotha00unse_81) 的委员会名单明列 1897 至 1899 年，保留为换届前参照。州、市任职及机构预算仍欠。
 
-**英国殖民部名录**　`colonial_offices.json` 与 `colonial_officeholders.json` 据 1900 年第 39 版 [第 xx 页](https://archive.org/details/colonial-office-list-1900/page/n38/mode/1up)和[第 xxi 页](https://archive.org/details/colonial-office-list-1900/page/n39/mode/1up)列 56 位新增候选人物、58 个具名职务。米尔纳和奥布赖恩各兼一职。按原表区分到任有载、仅载委任和只列姓名，薪额与津贴分开。爱德华王子岛一项到任日期早于委任，暂未采用。纳闽只知 1900 年到任，蒙特塞拉特只知元旦委任。两者不能认作元旦已任。维多利亚与海峡殖民地总督姓名空栏，未由副职或相邻行补入。全名、任职终点及代理情况仍需当地档案复核。
+**英国殖民部名录**　`colonial_offices.json` 与 `colonial_officeholders.json` 据 1900 年第 39 版 [第 xx 页](https://archive.org/details/colonial-office-list-1900/page/n38/mode/1up)和[第 xxi 页](https://archive.org/details/colonial-office-list-1900/page/n39/mode/1up)列 56 位新增候选人物、58 个具名职务，未复用既有政府人物 ID。加拿大各省省督及纽芬兰另联 8 个既有行政区。名录中的 `took_office_recorded` 指到任日期见载。米尔纳和奥布赖恩各兼一职。按原表区分到任有载、仅载委任和只列姓名，薪额与津贴分开。爱德华王子岛一项到任日期早于委任，暂未采用。纳闽只知 1900 年到任，蒙特塞拉特只知元旦委任。两者不能认作元旦已任。维多利亚与海峡殖民地总督姓名空栏，未由副职或相邻行补入。全名、任职终点及代理情况仍需当地档案复核。
 
 **新西兰**　`organizations/new_zealand.json` 和 `characters/new_zealand.json` 详列 19 个机构、10 位新增候选人物，另复用殖民部名录的总督。两次行政会议名册分别为 1899 年 4 月和 1900 年 1 月 23 日，另据国家传记辞典追溯 1899 年 12 月人事变化。众议院两组投票另见 `new_zealand_elections.json`。普通选区投票率的分母排除无竞争选区，毛利选区另有四席，不能以 1896 年普查总人口代替选民数。
 
 `new_zealand_coastal_lights.json` 关联海事部和既有灯塔技术身份，28 个应用地点、1 个在建地点。斯蒂芬斯岛灯光周期两版不一，未采信具体值。`military/new_zealand.json` 分列两版名录中的 11 个部队类别或地区分项、15 个财政年度的实际支出、第一支赴南非分遣队出航记录。常备编制与志愿队所报人数、学员与现役、出航与驻地分读。没有精确元旦点名册或逐舰服役资料。
+
+**跨国军政统计**　美国《世界年鉴》1900 年版[第 352 至 354 页](https://archive.org/details/worldalmanacency1900newy/page/n389/mode/1up)的统计系汉密尔顿按 1899 年 12 月美国陆军部所存资料汇编。陆军 25 栏见 `army_establishments.json`，另在 `army_recruitment_1897.json` 收录 5 国 1897 年兵役登记。英国陆军表截至当年 7 月，印度与英国两栏可能交叠。海军 22 栏见 `naval_returns.json`，瑞典与挪威分栏。两表都保留原书口径，荷兰等国分项与合计有出入。清军概数未细分军制，日本战列舰未分在建和在役，比利时的炮舰归属待查。未收战时预测。另有 `reported_rifle_names.json` 41 个国家或军种行索引，供转查当地军械史用，不能直接证明具体型号或配发范围。四表合共 93 条历史记录，不增加任何作战单位或装备实例。

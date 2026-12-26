@@ -1,0 +1,78 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "p352": "https://archive.org/details/worldalmanacency1900newy/page/n389/mode/1up",
+    "p353": "https://archive.org/details/worldalmanacency1900newy/page/n390/mode/1up"
+  },
+  "reference_scope_zh": "《世界年鉴》1900年版。第352页 W. R. Hamilton 据1899年12月美国陆军部存档汇编各国陆海军统计。底册日期不一，各国分类也非统一标准。第352至353页 Conditions of Service and Available Strength of Powers 对1897年征集概况的回顾。人数按人。reported_number 的含义以各国 category_zh 为准。志愿者和其他分项不可相加，不外推至1900年。",
+  "records": [
+    {
+      "record_id": "military:wa1897_levy_ah",
+      "task_id": "austria_hungary",
+      "polity_id": "austria_hungary",
+      "entry_original": "Austria-Hungary",
+      "as_of": "1897",
+      "registered": 347298,
+      "reported_number": 136000,
+      "category_zh": "抽中入伍，现役陆海军106000人，后备军30000人",
+      "fit": 191300,
+      "source_ids": [
+        "p352"
+      ]
+    },
+    {
+      "record_id": "military:wa1897_levy_de",
+      "task_id": "german_empire",
+      "polity_id": "german_empire",
+      "entry_original": "Germany",
+      "as_of": "1897",
+      "registered": 426245,
+      "reported_number": 268000,
+      "category_zh": "满足年度名额所需人数",
+      "one_year_volunteers": 11000,
+      "source_ids": [
+        "p353"
+      ]
+    },
+    {
+      "record_id": "military:wa1897_levy_fr",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "entry_original": "France",
+      "as_of": "1897",
+      "registered": 342644,
+      "reported_number": 268500,
+      "category_zh": "豁免和缓征等处理后留服人数，含此前各年缓征者",
+      "source_ids": [
+        "p353"
+      ]
+    },
+    {
+      "record_id": "military:wa1897_levy_it",
+      "task_id": "kingdom_of_italy",
+      "polity_id": "kingdom_of_italy",
+      "entry_original": "Italy",
+      "as_of": "1897",
+      "registered": 269600,
+      "reported_number": 93000,
+      "category_zh": "当年从登记者中抽中入伍者，另载前期豁免者编入数字，未并入",
+      "source_ids": [
+        "p353"
+      ]
+    },
+    {
+      "record_id": "military:wa1897_levy_ru",
+      "task_id": "russian_empire",
+      "polity_id": "russian_empire",
+      "entry_original": "Russia",
+      "as_of": "1897",
+      "registered": 985200,
+      "reported_number": 302500,
+      "category_zh": "抽中服现役者",
+      "source_ids": [
+        "p353"
+      ]
+    }
+  ]
+}

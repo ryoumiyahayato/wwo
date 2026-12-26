@@ -1,0 +1,461 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "p352": "https://archive.org/details/worldalmanacency1900newy/page/n389/mode/1up",
+    "p353": "https://archive.org/details/worldalmanacency1900newy/page/n390/mode/1up",
+    "p354": "https://archive.org/details/worldalmanacency1900newy/page/n391/mode/1up"
+  },
+  "reference_scope_zh": "《世界年鉴》1900年版。第352页 W. R. Hamilton 据1899年12月美国陆军部存档汇编各国陆海军统计。底册日期不一，各国分类也非统一标准。第352页 Land Forces 上表录平时编制，马匹按匹、炮按门且不含要塞炮。下表及第354页另表录原载兵种、现役或平时兵力及预备役，人数按人，空白不填。编制、平时兵力与预备役不同，不能据此推算元旦实有数、可动员数或战时兵力。原表分项与合计不尽相符。上下表亦不可按列名相似直接作同口径比较。",
+  "records": [
+    {
+      "record_id": "military:wa1900_land_forces_i_de",
+      "task_id": "german_empire",
+      "polity_id": "german_empire",
+      "column_original": "Germany",
+      "table": "land_forces_i",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 476312,
+      "cavalry": 73914,
+      "artillery": 94846,
+      "engineers_and_train": 42311,
+      "peace_establishment": 687383,
+      "peace_horses": 132500,
+      "peace_guns": 2864
+    },
+    {
+      "record_id": "military:wa1900_land_forces_i_fr",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "column_original": "France",
+      "table": "land_forces_i",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 386928,
+      "cavalry": 71300,
+      "artillery": 84688,
+      "engineers_and_train": 30244,
+      "peace_establishment": 573160,
+      "peace_horses": 124612,
+      "peace_guns": 3188
+    },
+    {
+      "record_id": "military:wa1900_land_forces_i_it",
+      "task_id": "kingdom_of_italy",
+      "polity_id": "kingdom_of_italy",
+      "column_original": "Italy",
+      "table": "land_forces_i",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 132412,
+      "cavalry": 27648,
+      "artillery": 36900,
+      "engineers_and_train": 15792,
+      "peace_establishment": 212752,
+      "peace_horses": 62700,
+      "peace_guns": 1268
+    },
+    {
+      "record_id": "military:wa1900_land_forces_i_ah",
+      "task_id": "austria_hungary",
+      "polity_id": "austria_hungary",
+      "column_original": "Austria-Hungary",
+      "table": "land_forces_i",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 178800,
+      "cavalry": 38388,
+      "artillery": 36900,
+      "engineers_and_train": 15620,
+      "peace_establishment": 269708,
+      "peace_horses": 67000,
+      "peace_guns": 1672
+    },
+    {
+      "record_id": "military:wa1900_land_forces_i_ru",
+      "task_id": "russian_empire",
+      "polity_id": "russian_empire",
+      "column_original": "Russia",
+      "table": "land_forces_i",
+      "source_ids": [
+        "p352"
+      ],
+      "cavalry": 127700,
+      "artillery": 118968,
+      "engineers_and_train": 34240,
+      "peace_establishment": 949188,
+      "peace_horses": 189300,
+      "peace_guns": 2648,
+      "notes_zh": "原页步兵数字首位印迹不全，余数为68,280。读作568280时四项合计较表列949188少100000。未按合计倒算，步兵一项暂缺。"
+    },
+    {
+      "record_id": "military:wa1900_land_forces_i_gb",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "column_original": "Great Britain",
+      "table": "land_forces_i",
+      "source_ids": [
+        "p352",
+        "p353"
+      ],
+      "infantry": 144653,
+      "cavalry": 19386,
+      "artillery": 37250,
+      "engineers_and_train": 7892,
+      "peace_establishment": 217007,
+      "peace_horses": 29000,
+      "peace_guns": 720,
+      "as_of": "1899-07-01",
+      "notes_zh": "英军陆军数字截至7月1日，表后明言此后扩军资料不详。表中 Active Army & Res. 栏军官7826人、士官与士兵209181人，星号说明这两项包括印度及其他殖民地的正规军。下方平时编制的四兵种人数合计对应士官与士兵数，平时合计另含军官。未计入预测赴南非兵力。"
+    },
+    {
+      "record_id": "military:wa1900_land_forces_i_tr",
+      "task_id": "ottoman_empire",
+      "polity_id": "ottoman_empire",
+      "column_original": "Turkey",
+      "table": "land_forces_i",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 146390,
+      "cavalry": 30000,
+      "artillery": 19120,
+      "engineers_and_train": 18400,
+      "peace_establishment": 213910,
+      "peace_horses": 36000,
+      "peace_guns": 696
+    },
+    {
+      "record_id": "military:wa1900_land_forces_ii_es",
+      "task_id": "kingdom_of_spain",
+      "polity_id": "kingdom_of_spain",
+      "column_original": "Spain",
+      "table": "land_forces_ii",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 48204,
+      "cavalry": 6100,
+      "artillery": 12000,
+      "engineers_and_train": 3980,
+      "active_army": 70284,
+      "sanitary_and_administrative": 18120,
+      "first_reserves": 109000,
+      "second_reserves": 900000,
+      "peace_strength": 88404
+    },
+    {
+      "record_id": "military:wa1900_land_forces_ii_be",
+      "task_id": "kingdom_of_belgium",
+      "polity_id": "kingdom_of_belgium",
+      "column_original": "Belgium",
+      "table": "land_forces_ii",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 32860,
+      "cavalry": 6296,
+      "artillery": 8754,
+      "engineers_and_train": 2498,
+      "active_army": 50408,
+      "sanitary_and_administrative": 5200,
+      "first_reserves": 65800,
+      "second_reserves": 59100,
+      "peace_strength": 55608
+    },
+    {
+      "record_id": "military:wa1900_land_forces_ii_nl",
+      "task_id": "kingdom_of_netherlands",
+      "polity_id": "kingdom_of_netherlands",
+      "column_original": "Netherlands",
+      "table": "land_forces_ii",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 45000,
+      "cavalry": 4248,
+      "artillery": 12784,
+      "engineers_and_train": 1970,
+      "active_army": 62902,
+      "east_india_troops": 47920,
+      "sanitary_and_administrative": 4722,
+      "west_india_troops": 1646,
+      "first_reserves": 51400,
+      "second_reserves": 80000,
+      "peace_strength": 117190,
+      "notes_zh": "东印度与西印度各另列。原表各兵种分项与现役合计不符，保留原印数字，不据此重算。"
+    },
+    {
+      "record_id": "military:wa1900_land_forces_ii_dk",
+      "task_id": "kingdom_of_denmark",
+      "polity_id": "kingdom_of_denmark",
+      "column_original": "Denmark",
+      "table": "land_forces_ii",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 22406,
+      "cavalry": 2400,
+      "artillery": 9520,
+      "engineers_and_train": 1347,
+      "active_army": 35673,
+      "sanitary_and_administrative": 3078,
+      "west_india_troops": 1100,
+      "first_reserves": 40650,
+      "second_reserves": 48000,
+      "peace_strength": 39851,
+      "notes_zh": "西印度部队另列。"
+    },
+    {
+      "record_id": "military:wa1900_land_forces_ii_gr",
+      "task_id": "kingdom_of_greece",
+      "polity_id": "kingdom_of_greece",
+      "column_original": "Greece",
+      "table": "land_forces_ii",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 11050,
+      "cavalry": 1200,
+      "artillery": 2922,
+      "engineers_and_train": 3611,
+      "active_army": 18783,
+      "sanitary_and_administrative": 1200,
+      "first_reserves": 42400,
+      "second_reserves": 163000,
+      "peace_strength": 19983
+    },
+    {
+      "record_id": "military:wa1900_land_forces_ii_ch",
+      "task_id": "swiss_confederation",
+      "polity_id": "swiss_confederation",
+      "column_original": "Switzerland",
+      "table": "land_forces_ii",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 118000,
+      "cavalry": 2920,
+      "artillery": 9521,
+      "engineers_and_train": 6782,
+      "active_army": 137223,
+      "sanitary_and_administrative": 4194,
+      "first_reserves": 81000,
+      "second_reserves": 276000,
+      "peace_strength": 141417
+    },
+    {
+      "record_id": "military:wa1900_land_forces_ii_sn",
+      "task_id": "sweden_norway_union",
+      "polity_id": "sweden_norway_union",
+      "column_original": "Sweden and Norway",
+      "table": "land_forces_ii",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 19000,
+      "cavalry": 3200,
+      "artillery": 9460,
+      "engineers_and_train": 3312,
+      "active_army": 34972,
+      "sanitary_and_administrative": 1786,
+      "first_reserves": 96412,
+      "second_reserves": 130000,
+      "peace_strength": 36758
+    },
+    {
+      "record_id": "military:wa1900_land_forces_ii_bg",
+      "task_id": "principality_of_bulgaria",
+      "polity_id": "principality_of_bulgaria",
+      "column_original": "Bulgaria",
+      "table": "land_forces_ii",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 24000,
+      "cavalry": 2780,
+      "artillery": 4800,
+      "engineers_and_train": 1972,
+      "active_army": 33552,
+      "sanitary_and_administrative": 2000,
+      "first_reserves": 71500,
+      "second_reserves": 115200,
+      "peace_strength": 35552
+    },
+    {
+      "record_id": "military:wa1900_land_forces_ii_rs",
+      "task_id": "kingdom_of_serbia",
+      "polity_id": "kingdom_of_serbia",
+      "column_original": "Servia",
+      "table": "land_forces_ii",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 51243,
+      "cavalry": 7900,
+      "artillery": 3000,
+      "engineers_and_train": 2000,
+      "active_army": 64143,
+      "sanitary_and_administrative": 2400,
+      "first_reserves": 38000,
+      "second_reserves": 163708,
+      "peace_strength": 66543
+    },
+    {
+      "record_id": "military:wa1900_land_forces_ii_ro",
+      "task_id": "kingdom_of_romania",
+      "polity_id": "kingdom_of_romania",
+      "column_original": "Roumania",
+      "table": "land_forces_ii",
+      "source_ids": [
+        "p352"
+      ],
+      "infantry": 32608,
+      "cavalry": 2300,
+      "artillery": 2000,
+      "engineers_and_train": 1392,
+      "active_army": 38300,
+      "sanitary_and_administrative": 2679,
+      "first_reserves": 84000,
+      "second_reserves": 132000,
+      "peace_strength": 40979
+    },
+    {
+      "record_id": "military:wa1900_armies_of_mexico_south_america_and_asia_jp",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "column_original": "Japan",
+      "table": "armies_of_mexico_south_america_and_asia",
+      "source_ids": [
+        "p354"
+      ],
+      "infantry": 68640,
+      "cavalry": 7600,
+      "artillery": 6720,
+      "engineers_and_train": 4914,
+      "peace_strength": 87874,
+      "first_reserves": 76400,
+      "second_reserves": 238000,
+      "notes_zh": "原表战时合计另有出入，未收战时预测。"
+    },
+    {
+      "record_id": "military:wa1900_armies_of_mexico_south_america_and_asia_cn",
+      "task_id": "qing_empire",
+      "polity_id": "qing_empire",
+      "column_original": "China",
+      "table": "armies_of_mexico_south_america_and_asia",
+      "source_ids": [
+        "p354"
+      ],
+      "peace_strength": 100000,
+      "first_reserves": 500000,
+      "notes_zh": "清军数字为汇编者整万概数，各省及不同军制一概未分，不采用为实数。"
+    },
+    {
+      "record_id": "military:wa1900_armies_of_mexico_south_america_and_asia_mx",
+      "task_id": "mexican_republic",
+      "polity_id": "mexican_republic",
+      "column_original": "Mexico",
+      "table": "armies_of_mexico_south_america_and_asia",
+      "source_ids": [
+        "p354"
+      ],
+      "infantry": 14200,
+      "cavalry": 5161,
+      "artillery": 1680,
+      "engineers_and_train": 940,
+      "peace_strength": 21981,
+      "first_reserves": 28240,
+      "second_reserves": 131000
+    },
+    {
+      "record_id": "military:wa1900_armies_of_mexico_south_america_and_asia_br",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "column_original": "Brazil",
+      "table": "armies_of_mexico_south_america_and_asia",
+      "source_ids": [
+        "p354"
+      ],
+      "infantry": 16700,
+      "cavalry": 2800,
+      "artillery": 4350,
+      "engineers_and_train": 1178,
+      "peace_strength": 25028,
+      "first_reserves": 25632,
+      "second_reserves": 51478
+    },
+    {
+      "record_id": "military:wa1900_armies_of_mexico_south_america_and_asia_cl",
+      "task_id": "chile_1900",
+      "polity_id": "chile_1900",
+      "column_original": "Chile",
+      "table": "armies_of_mexico_south_america_and_asia",
+      "source_ids": [
+        "p354"
+      ],
+      "infantry": 14200,
+      "cavalry": 3000,
+      "artillery": 3200,
+      "engineers_and_train": 1115,
+      "peace_strength": 21515,
+      "first_reserves": 28800,
+      "second_reserves": 48000
+    },
+    {
+      "record_id": "military:wa1900_armies_of_mexico_south_america_and_asia_ar",
+      "task_id": "argentina_1900",
+      "polity_id": "argentina_1900",
+      "column_original": "Argent. Rep.",
+      "table": "armies_of_mexico_south_america_and_asia",
+      "source_ids": [
+        "p354"
+      ],
+      "infantry": 13000,
+      "cavalry": 3200,
+      "artillery": 2600,
+      "engineers_and_train": 950,
+      "peace_strength": 19750,
+      "first_reserves": 22700,
+      "second_reserves": 46000
+    },
+    {
+      "record_id": "military:wa1900_armies_of_mexico_south_america_and_asia_in",
+      "task_id": "cshapes_gw_750",
+      "polity_id": "cshapes_gw_750",
+      "column_original": "India",
+      "table": "armies_of_mexico_south_america_and_asia",
+      "source_ids": [
+        "p354"
+      ],
+      "infantry": 137200,
+      "cavalry": 42000,
+      "artillery": 23416,
+      "engineers_and_train": 11600,
+      "peace_strength": 214216,
+      "second_reserves": 200000,
+      "notes_zh": "英属印度栏包含印度及欧洲部队。可能与英国栏有交叠。"
+    },
+    {
+      "record_id": "military:wa1900_armies_of_mexico_south_america_and_asia_ve",
+      "task_id": "venezuela_1900",
+      "polity_id": "venezuela_1900",
+      "column_original": "Venezuela",
+      "table": "armies_of_mexico_south_america_and_asia",
+      "source_ids": [
+        "p354"
+      ],
+      "infantry": 5300,
+      "cavalry": 1690,
+      "artillery": 800,
+      "engineers_and_train": 500,
+      "peace_strength": 8290,
+      "second_reserves": 150000
+    }
+  ]
+}
