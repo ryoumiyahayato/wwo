@@ -1,6 +1,6 @@
 {
   "date": "1900-01-01",
-  "calibration": "厂址与企业身份据所列史料。原有八处每处登记一条生产线，日产能两批，备料十四天；均为开局设定。日结按商品表投入产出与人口表劳力上限计算。先用厂内备料，再从厂址所在中心市场采购；产物计入该节点现货。塞得港缺少独立人口账户，使用埃及统计范围。 1899 年《巴黎评论》记载运河公司工人逾两千、主要工场在塞得港。开局为运河经营配置其中 1300 名统计工人，计入年龄未分类人口的可用上限。 本 PR 新增厂址统一按每日1批、14日投入库存校准，不是历史产能或雇员数。铁路/航运记录为机车工场或运输经营站；矿业记录只表达有投入的冶炼、炼油业务，农产只表达加工业务。银行不在本波范围。 同步 main #363 的六处采集厂址保持原数据；采集生产线使用本区资源上限，工时和批量为场景参数。",
+  "calibration": "厂址与企业身份据所列史料。原有八处每处登记一条生产线，日产能两批，备料十四天；均为开局设定。日结按商品表投入产出与人口表劳力上限计算。先用厂内备料，再从厂址所在中心市场采购；产物计入该节点现货。塞得港缺少独立人口账户，使用埃及统计范围。 1899 年《巴黎评论》记载运河公司工人逾两千、主要工场在塞得港。开局为运河经营配置其中 1300 名统计工人，计入年龄未分类人口的可用上限。 另列的加工与运输厂址按每日1批、14日投入库存校准，不是历史产能或雇员数。铁路/航运记录为机车工场或运输经营站；矿业记录只表达有投入的冶炼、炼油业务，农产只表达加工业务。银行不在本波范围。 六处采集厂址的生产线使用本区资源上限，工时和批量为场景参数。",
   "sites": [
     {
       "key": "fried_krupp",
@@ -378,7 +378,7 @@
     },
     {
       "key": "horrockses",
-      "name": "霍罗克斯棉业公司",
+      "name": "霍罗克斯·克鲁德森公司",
       "site_name": "普雷斯顿棉纺织厂",
       "polity": "british_isles_1900",
       "district": "administrative_region:gb_historic_lancashire",
@@ -393,7 +393,7 @@
     },
     {
       "key": "salts",
-      "name": "萨尔特父子公司",
+      "name": "泰特斯·萨尔特父子公司",
       "site_name": "索尔泰尔毛纺织厂",
       "polity": "british_isles_1900",
       "district": "administrative_region:gb_historic_yorkshire",
@@ -404,7 +404,7 @@
         "wool": 70000,
         "coal": 14000
       },
-      "source": "https://en.wikipedia.org/wiki/Salts_Mill"
+      "source": "https://www.saltairecollection.org/story-of-saltaire/preserving-saltaire/"
     },
     {
       "key": "lever_brothers",
@@ -645,11 +645,11 @@
         "coal": 7000,
         "natural_rubber": 700
       },
-      "source": "https://en.wikipedia.org/wiki/Kawasaki_Heavy_Industries"
+      "source": "https://global.kawasaki.com/en/corp/history/"
     },
     {
       "key": "ishikawajima",
-      "name": "石川岛造船所",
+      "name": "东京石川岛造船所",
       "site_name": "东京轮机工场",
       "polity": "empire_of_japan",
       "district": "administrative_region:codh_jp_13",
@@ -662,7 +662,7 @@
         "coal": 7000,
         "natural_rubber": 700
       },
-      "source": "https://en.wikipedia.org/wiki/IHI_Corporation"
+      "source": "https://www.ihi.co.jp/company/history/"
     },
     {
       "key": "tata_empress_mills",
@@ -726,7 +726,7 @@
         "cement": 700,
         "railway_equipment": 28
       },
-      "source": "https://en.wikipedia.org/wiki/Nippon_Yusen"
+      "source": "https://www.nyk.com/profile/history/"
     },
     {
       "key": "bethlehem_steel",
@@ -858,7 +858,7 @@
     },
     {
       "key": "ogilvie",
-      "name": "奥吉尔维父子面粉企业",
+      "name": "奥吉尔维制粉公司",
       "site_name": "蒙特利尔皇家面粉厂",
       "polity": "dominion_of_canada",
       "district": "modern_admin1_fallback:CAN-683:dominion_of_canada",
@@ -869,7 +869,7 @@
         "wheat": 140000,
         "coal": 5600
       },
-      "source": "https://archives.lib.umanitoba.ca/collections/complete_holdings/ead/html/Ogilvie.shtml"
+      "source": "https://www.biographi.ca/en/bio/ogilvie_william_watson_12E.html"
     },
     {
       "key": "buenos_aires_great_southern",

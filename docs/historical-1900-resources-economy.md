@@ -61,3 +61,12 @@
 - [美国元旦货币](../data/staging/historical_1900/economy/us_monetary_stock_1900.tsv) 取第 34–35 页金银锭、硬币、纸币和凭证 11 项，按国库内外分栏。政府金银锭用成本，纽约私人银锭用市值。国库外含银行等机构持有部分，不能当作居民现金。凭证及其支持金属可能交叠，未加总为货币供应量。[银锭存量](../data/staging/historical_1900/economy/us_silver_stock_1900.tsv) 取第 26 页四家机构的购银余额和第 34 页纽约一处私人保管量。按纯银金衡盎司列重，四家公营机构对应 1890 年 7 月 14 日购银法。该表题将法令年误排作 1900，同页前表与第 35 页均作 1890。这些细项已含于上层统计，不能再加。
 - [阿拉斯加砂矿与石英矿](../data/staging/historical_1900/industry/alaska_placer_and_quartz_1899.tsv) 第 51–52、58、69 页。金银收纳量为标准成色金衡盎司，与纯金属盎司不同。地区 9636 不含加拿大克朗代克。石英矿按企业回报，砂矿为扣除石英矿后的余额。部分诺姆矿区产值为作者估计，溪谷、支沟是子项。雇工日薪另包膳食，3 美元奖金限连续服务并在季末发放。冬季封冻妨碍诺姆海运。矿区全年有产量不能确定元旦实采。
 - [育空河船队](../data/staging/historical_1900/transport/yukon_fleet_1899.tsv) 与 [道森邮运](../data/staging/historical_1900/transport/yukon_post_1899.tsv) 取第 57–59 页转录的美国驻道森领事报告。六家公司的下游客货船是 1899 年报告所列预期安排，另有船只冰封，不作元旦可用船数。邮运从加拿大道森到阿拉斯加斯卡圭，平均 15 天、单次最快纪录 10 天。反方向邮件延滞严重，未套用相同速度。两端只对应地区 9704 与 9636，正式站港表未找到同名节点。
+
+## 运营企业与厂址
+
+[企业沿革](../data/staging/historical_1900/industry/enterprise_history.tsv) 按 [企业主表](../data/world_map/historical/industrial_enterprises_1900.json) 的 `sites.key`、`organization:{key}`、原地区及生产方式关联。仅改四项企业名称、相关企业引文和历史校准文字。[企业名称副本](../data/world_map/historical/display_names_zh.json) 使用相同键。沿革表中的厂址是开局厂址，企业在别处的业务按事件另记。资料列的是特定年份的观察或回溯，不把同一公司跨地区的厂房、仓容和雇员都配给一个厂址。后于元旦的事件单独标期。
+
+- 蒙特利尔皇家磨坊所属企业采用加拿大传记辞典的 [Ogilvie Milling Company](https://www.biographi.ca/en/bio/ogilvie_william_watson_12E.html) 通称。[马尼托巴大学档案](https://archives.lib.umanitoba.ca/collections/complete_holdings/ead/html/Ogilvie.shtml) 载 A.W. Ogilvie & Co. 与 W.W. Ogilvie Milling Co. 的两家业务在 1902 年出售，合伙创办者为兄弟。档案中 1886 年每日 5,500 桶为公司各厂总产能；[法文传记](https://www.biographi.ca/fr/bio/ogilvie_william_watson_12F.html) 与英文一致，皇家磨坊当时日能力 2,100 桶，附属筒仓 20 万蒲式耳。仓容不能作库存。
+- 普雷斯顿棉企 1887 年合并为 Horrockses, Crewdson & Co.，沿革依据英文维基所引 Lancashire Archives DP/376/2 第 42 页，未见档案原件。[索尔泰尔馆藏](https://www.saltairecollection.org/story-of-saltaire/preserving-saltaire/) 所述 1892 年接管、1893 年收购及 1898 年股权转让均保留 Sir Titus Salt (Bart) Sons and Co. Ltd 的企业身份。1900 年 7 月才更换董事长。1899 年毛料仓库扩建得到同意，未推定当年已竣工。
+- 石川岛 1893 年已改用東京石川島造船所。川崎 1896 年改组，现存厂址与 1902 年才完成的干船坞分开。日本邮船的创立与启航相隔两日，航线目的地不推定为直达。德国关税同盟煤矿的 5,355 人覆盖 1900 年三个井区，不作 1 月 1 日在班人数。
+- [普尔曼博物馆公司史](https://www.pullman-museum.org/theCompany/) 称 1899 年更名，[同馆时间表](https://www.pullman-museum.org/theCompany/timeline.html) 称 1900 年，并注明收购 Wagner Palace Car Co. 的日期为元旦。[英文维基](https://en.wikipedia.org/wiki/Pullman_Company) 将改组系于 1900 年 1 月 1 日。收购日不一定是法定更名日，暂保留原商号。
