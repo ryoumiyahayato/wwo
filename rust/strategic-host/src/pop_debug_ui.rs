@@ -1615,8 +1615,11 @@ impl Panel {
             };
             (format!("{name}  ·  {}", ui.word(label)), sample_time(data.cash.minute))
         } else {
-            (format!("{} {}  ·  {} {}  ·  {} {}", ui.word(("商品","Goods")), data.global.len(),
-                ui.word(("开工","Active")), data.industry.operating, ui.word(("停工","Stopped")), data.industry.stopped),
+            let operations=if data.day==0 {ui.word(("工业尚未日结","Industry awaiting first close")).to_owned()}
+                else if data.industry.operating+data.industry.stopped==0 { ui.word(("暂无工厂日记录","No plant reports")).to_owned() }
+                else {format!("{} {}  ·  {} {}",ui.word(("开工","Active")), data.industry.operating,
+                            ui.word(("停工","Stopped")), data.industry.stopped)};
+            (format!("{} {}  ·  {operations}", ui.word(("商品目录","Catalogue")), data.global.len()),
                 format!("{} {}  ·  {}", data.markets, ui.word(("国内市场", "domestic")), sample_time(data.cash.minute)))
         };
         ui.fill.rect(x, y + 30., w, 26., palette().shade);
@@ -1693,6 +1696,13 @@ impl Panel {
             MarketSection::Industry => {
                 let industry = &data.industry;
                 let total = industry.operating + industry.stopped;
+                if total==0 {
+                    self.max_scroll.set(0);
+                    let reason=if data.day==0 {("首日未结算 · 尚无开工率与停工原因","Awaiting the first daily close for operating and stoppage reports")}
+                        else {("本期暂无工业批次或停工记录","No production or stoppage reports for this period")};
+                    ui.market_note(ui.word(reason),note,palette().gold);
+                    return;
+                }
                 let rate = share(industry.operating as u64, total as u64);
                 let summary = format!("{} {rate}   ·   {} {} / {total}   ·   {} {}",
                     ui.word(("全球开工率", "Operating rate")), ui.word(("开工", "Running")), industry.operating,
@@ -1908,8 +1918,7 @@ impl Surface<'_> {
             let width = w * fraction;
             let area = [left + 5., y + 3., width - 10., h];
             let color = if header || value == "—" { theme.muted } else { theme.ivory };
-            if i == 0 && self.market && !header && !credit { self.text(value, area, color); }
-            else if i == 0 || (header && !credit) { self.market_note(value, area, color); }
+            if i == 0 || (header && !self.market && !credit) { self.market_note(value, area, color); }
             else { self.fitted_right(value, area, color); }
             left += width;
         }

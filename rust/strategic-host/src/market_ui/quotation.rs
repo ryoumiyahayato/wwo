@@ -1,0 +1,83 @@
+//! The quantity field is a draft until a new quote has been returned. The
+//! player may only commit an accepted quote, once, using its original token.
+use super::*;
+use crate::skin1900::{palette,rule};
+
+impl Display<'_> {
+    pub(super) fn quote_panel(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,v:&Market,
+                              [x,y,w,h]:[f32;4],q:&Quote) {
+        let skin=self.skin;
+        let p=palette();
+        let left=x+22.;
+        let width=w-44.;
+        let top=y+68.;
+        let money=currency(&v.polity);
+        let editing=self.hud.quantity.is_some();
+        let valid=self.hud.quantity.as_ref().is_some_and(|s|parse_quantity(s,q.scale).is_some());
+        let submitted=self.hud.purchase_token==Some(q.token);
+        let ready=q.accepted && !editing && !submitted;
+        let shown=format_quantity(q.quoted_quantity as i64,q.scale as i64);
+        let input=self.hud.quantity.as_deref().map_or_else(||format_quantity(q.quantity as i64,q.scale as i64),|s|format!("{s}_"));
+        self.good_header(m,t,hits,v,[left,top,width],"quote_back");
+        let field=top+45.;
+        let split=width*0.66;
+        self.ledger_text(t,skin.choose("数量","Quantity"),[left,field+7.,width*0.14],p.ivory,false);
+        self.market_tab(m,t,hits,[left+width*0.15,field,width*0.30,33.],&input,
+            (!submitted).then(||command("edit",0)).flatten(),editing);
+        self.ledger_text(t,&q.unit,[left+width*0.47,field+7.,width*0.17],p.ivory,false);
+        self.market_tab(m,t,hits,[left+split,field,width-split,33.],skin.choose("更新报价","Refresh quote"),
+            (valid && !submitted).then(||command("requote",0)).flatten(),valid);
+        let status=if submitted {skin.choose("已提交，等待交易结果","Submitted · awaiting result")}
+            else if editing && valid {skin.choose("新数量尚未报价 · 按回车或点更新报价","New quantity · Enter to refresh quote")}
+            else if editing {skin.choose("请输入可用数量，再更新报价","Enter a valid quantity, then refresh")}
+            else if !q.accepted {skin.choose("未获报价 · 点数量修改","Quote unavailable · edit quantity")}
+            else {skin.choose("当前报价 · 点数量可修改","Current quote · click quantity to edit")};
+        self.ledger_text(t,status,[left,field+42.,width],if ready {p.success} else {p.warning},false);
+        let card=field+75.;
+        let card_h=if h>=440. {106.} else {86.};
+        m.rect(left,card,width,card_h,p.shade);
+        m.rect(left,card,3.,card_h,if ready {p.gold} else {p.line});
+        let heading=if editing {skin.choose("上次报价 · 仅供对照","Previous quote · reference only")}
+            else if submitted {skin.choose("提交的报价","Submitted quote")}
+            else if ready {skin.choose("核对本次采购","Review purchase")}
+            else {skin.choose("无法按此数量购买","Unable to buy this quantity")};
+        self.ledger_text(t,heading,[left+13.,card+6.,width-26.],if ready {p.gold} else {p.muted},false);
+        if let Some(amount)=q.amount {
+            let price=q.price.map_or_else(||"—".into(),|price|format!("{} {}/{}",money.number(price),q.currency_name,q.unit));
+            let value=format!("{} {}",money.number(amount),q.currency_name);
+            for (i,(label,value)) in [
+                (skin.choose("核定单价","Unit price"),price),
+                (skin.choose("交付数量","Quantity"),format!("{shown} {}",q.unit)),
+                (skin.choose("应付总额","Amount due"),value)
+            ].into_iter().enumerate() {
+                let span=(width-22.)/3.;
+                let x=left+11.+i as f32*span;
+                if i>0 {m.rect(x,card+32.,1.,card_h-43.,p.line);}
+                self.ledger_text(t,label,[x+9.,card+31.,span-18.],p.muted,false);
+                self.ledger_text(t,&value,[x+9.,card+card_h-29.,span-18.],
+                    if !ready {p.muted} else if i==2 {p.gold} else {p.ivory},true);
+            }
+        } else {
+            self.ledger_text(t,&names::text(&q.error,skin.english()),[left+13.,card+44.,width-26.],p.warning,false);
+        }
+        let shipping=self.session.is_some_and(|s|s.transport.is_some());
+        let bw=if shipping {(width-12.)*0.5} else {width};
+        let buttons=card+card_h+16.;
+        let buy=if q.onsite {skin.choose("购买 · 入个人持有物","Buy for personal use")} else {skin.choose("购买","Buy")};
+        self.market_tab(m,t,hits,[left,buttons,bw,34.],buy,ready.then(||command("buy",0)).flatten(),ready);
+        if shipping {
+            self.market_tab(m,t,hits,[left+bw+12.,buttons,bw,34.],skin.choose("采购货批 · 另办运输","Buy freight lot"),
+                ready.then(||command("freight_buy",0)).flatten(),false);
+        }
+        if buttons+68.<y+h-28. {
+            let tip=if !q.onsite {skin.choose("购买后预留资金，到货后取得物品。","Payment is reserved until delivery.")}
+                else if !shipping {skin.choose("确认购买后现场交付。","Collected on site after purchase.")}
+                else {skin.choose("两种购买均会扣款。货批须另选目的地、查询运费。","Both purchases charge cash. Freight routing and fares are separate.")};
+            self.ledger_text(t,tip,[left,buttons+44.,width],p.ivory,false);
+        }
+        if !v.result.is_empty() {
+            rule(m,left,y+h-43.,width);
+            self.ledger_text(t,&names::text(&v.result,skin.english()),[left,y+h-35.,width],p.warning,false);
+        }
+    }
+}

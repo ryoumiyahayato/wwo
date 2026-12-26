@@ -2,7 +2,7 @@ use super::*;
 use wwo_map_lab::formal_bootstrap::{finance::private_credit::{BankStatus, EnterpriseStatus, LoanPurpose}, organization_registration::OrganizationRole};
 
 pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
-    tabs(list, state, Panel::Finance, &["企业经营", "贷款与银行", "破产与兼并"]);
+    list.entries.push(Entry::FinanceTabs(state.tabs[Panel::Finance.index()]));
     match state.tabs[Panel::Finance.index()] {
         1 => loans(list, state, w),
         2 => estates(list, state, w),
@@ -33,7 +33,8 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld) {
         }
         if count == 0 { list.note("当前没有可经营或持股的工业企业"); }
         list.button("前往个人经商办厂", super::super::Control::Open(super::super::Drawer::Actions));
-        list.link("查看市场与购销", super::super::super::Command::Market("open", 0));
+        list.link("查看市场与购销", super::super::super::Command::Market("market_link", 0));
+        list.button("商簿 · 存货与运输", super::super::Control::Open(super::super::Drawer::Commerce));
         return;
     };
     let id = plant.organization();
@@ -155,7 +156,7 @@ fn loans(list: &mut List, state: &State, w: &InitialWorld) {
         }
         count += 1;
     }
-    if count == 0 { list.note("本人企业没有已登记贷款"); }
+    if count == 0 { list.note("本人经营或持股的企业暂无可见贷款记录"); }
     list.heading("民间银行营业状态");
     let mut banks = 0;
     for bank in w.private_credit().banks() {

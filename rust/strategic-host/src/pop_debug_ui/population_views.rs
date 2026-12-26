@@ -301,8 +301,8 @@ impl Panel {
             rows.sort_by(|a,b| self.need_order.compare(a,b));
         }
         let stamp = self.needs.checkout_hour.map_or_else(
-            || if self.needs.world_has_checkout { ui.word(("本范围暂无可归属日结","No checkout for this scope")) }
-                else { ui.word(("尚无已完成日结","No completed checkout yet")) }.to_owned(),
+            || if self.needs.world_has_checkout { ui.word(("本范围无可归属日结 · — 暂无记录","No attributable checkout · — unavailable")) }
+                else { ui.word(("尚未日结 · 仅列理论需求 · — 待结算","Awaiting first close · theoretical basket only")) }.to_owned(),
             |hour| format!("{}  {}", ui.word(("最近日结","Last checkout")), sample_time(hour*MINUTES_PER_HOUR)));
         ui.market_note(&stamp,[x,y+62.,w*0.52,21.],theme.muted);
         for (i,(label,color)) in [(("已满足","Fulfilled"),TEAL),(("缺口","Shortfall"),ALERT)].into_iter().enumerate() {

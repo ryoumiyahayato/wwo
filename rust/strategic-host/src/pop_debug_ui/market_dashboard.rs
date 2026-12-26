@@ -91,7 +91,7 @@ fn cards(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[(Words,String,Color)]) {
         ui.fill.rect(left,y,stride-3.,h,palette().shade);
         ui.fill.rect(left,y,3.,h,*ink);
         ui.market_note(ui.word(*label),[left+8.,y+3.,stride-15.,19.],palette().muted);
-        ui.market_note(value,[left+8.,y+h-23.,stride-15.,20.],*ink);
+        ui.fitted_right(value,[left+8.,y+h-23.,stride-15.,20.],*ink);
     }
 }
 
@@ -162,8 +162,7 @@ fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>
         let y=y+(row_h-18.)*0.5;
         ui.market_note(&row.name,[left+7.,y,width*0.35-10.,19.],palette().ivory);
         let label=[left+width*0.74,y,width*0.26-4.,19.];
-        if section==MarketSection::Credit { ui.fitted_right(&row.label,label,row.color); }
-        else { ui.market_note(&row.label,label,row.color); }
+        ui.fitted_right(&row.label,label,row.color);
     }
     if let (Some(i),Some(p))=(hot,cursor) { tooltip(ui,[x,y,w,h],p,&rows[i].detail); }
 }
@@ -274,13 +273,15 @@ impl Panel {
                 let ind=&data.industry;
                 let total=ind.operating+ind.stopped;
                 let strike=ind.by_reason.iter().find(|(reason,_)|*reason==StopReason::Strike).map_or(0,|v|v.1);
+                let absent=if data.day==0 {ui.word(("未日结","No close"))} else {ui.word(("无日记录","No report"))};
                 cards(ui,[x,y+60.,w,50.],&[
-                    (("开工率","Operating"),share(ind.operating as u64,total as u64),TEAL),
-                    (("罢工停产","On strike"),strike.to_string(),ALERT),
+                    (("开工率","Operating"),if total==0 {absent.to_owned()} else {share(ind.operating as u64,total as u64)},TEAL),
+                    (("罢工停产","On strike"),if total==0 {absent.to_owned()} else {strike.to_string()},ALERT),
                     (("未结破产案","Open insolvencies"),f.bankruptcies.to_string(),GOLD),
                     (("已完成并购","Acquisitions"),f.acquisitions.to_string(),BLUE)]);
                 let mut rows=Vec::new();
                 for (key,n,color) in [(("开工","Operating"),ind.operating,TEAL),(("停产","Stopped"),ind.stopped,ALERT)] {
+                    if total==0 {break;}
                     let name=ui.word(key).to_string();
                     let percent=share(n as u64,total as u64);
                     rows.push(Bar{name:name.clone(),metric:n as f64,label:number(n as u64),color,
@@ -300,8 +301,17 @@ impl Panel {
                 let sum:Option<f64>=goods.iter().map(|g|g.amount).sum();
                 let amount=sum.map_or_else(||"—".into(),|v|format!("{v:.2}"));
                 let label=if self.market.area.is_some() {("日成交额","Daily turnover")} else {("全球日成交额","World daily turnover")};
-                ui.market_note(&format!("{} {} Fr   ·   {} {}",ui.word(label),amount,goods.len(),
-                    ui.word(("种商品 · 悬停查成交量和仓损 · 点击看行情","goods · Hover for volume and loss · Click for quotes"))),heading,palette().gold);
+                let caption=if data.day==0 {
+                    ui.word(("尚未日结 · 成交与仓损待结算 · 日变动需两期成交额","Awaiting first close for turnover and loss · changes require two closes")).to_owned()
+                } else if goods.is_empty() {
+                    ui.word(("该范围暂无商品记录","No goods reported in this scope")).to_owned()
+                } else if sum.is_none() {
+                    ui.word(("当日成交额记录不全 · — 无记录 · 0 已结算为零","Incomplete turnover records · — unavailable · 0 recorded zero")).to_owned()
+                } else {
+                    format!("{} {} Fr   ·   {} {}",ui.word(label),amount,goods.len(),
+                        ui.word(("种商品 · 日变动比上期成交额 · 点击看行情","goods · Change from previous daily turnover · Select for quotes")))
+                };
+                ui.market_note(&caption,heading,palette().gold);
                 if self.details_open {
                     let rows=goods.iter().map(|g|vec![g.name[en as usize].clone(),g.unit.clone(),
                         value(g.volume),value(g.amount),value(g.loss),value(g.amount.zip(g.previous).map(|(a,b)|a-b))]);
@@ -341,10 +351,17 @@ impl Panel {
                 let congested=self.market.area.as_ref().map_or(&f.congested_nodes,|a|&a.congested);
                 let blocked=self.market.area.as_ref().map_or(&f.blocked_nodes,|a|&a.blocked);
                 cards(ui,[x,y+60.,w,50.],&[
-                    (("全球上日到达货位","Global slots arrived last day"),option_number(f.arrived_slots),TEAL),
+                    (("全球上日到达货位","Global slots arrived last day"),
+                        if f.arrived_slots.is_none() && data.day==0 {ui.word(("未日结","No close")).to_owned()} else {option_number(f.arrived_slots)},TEAL),
                     (("压港节点","Congested nodes"),congested.len().to_string(),GOLD),
                     (("封锁节点","Blockaded nodes"),blocked.len().to_string(),ALERT)]);
                 let sets=[(("压港","Congestion"),congested,GOLD),(("封锁","Blockade"),blocked,ALERT)];
+                if congested.is_empty() && blocked.is_empty() {
+                    self.max_scroll.set(0);
+                    ui.market_note(ui.word(("当前范围暂无压港或封锁节点","No congested or blockaded nodes in this scope")),
+                        [x,y+124.,w,22.],palette().ivory);
+                    return;
+                }
                 let names=|id:&String|world.map_or_else(||id.clone(),|world|world.place_display_name(id,en).to_string());
                 if self.details_open {
                     let rows=sets.iter().flat_map(|(key,ids,_)|ids.iter().map(move |id|vec![skin.choose(key.0,key.1).to_owned(),names(id),id.clone()]));

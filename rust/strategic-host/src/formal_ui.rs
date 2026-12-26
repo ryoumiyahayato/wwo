@@ -2094,7 +2094,12 @@ pub fn page_rect(hud:&Hud,size:[u32;2],session:Option<&Session>)->Option<[f32;4]
             let height=if hud.tech==Tech::Chronicle{318.}else{344.};
             Some([18.,((h-height)*0.48).min(h-168.-height-10.).max(84.),(w*0.58).min(615.),height])
         }
-        Page::Property=>{let a=(w-155.).min(900.);Some([(w-a)*0.5,106.,a,(h-150.).min(420.)])}
+        Page::Property=>{
+            let width=(w-36.).min(650.);
+            let rows=session.map_or(0,|s|s.property.len());
+            let height=(114.+rows as f32*33.).clamp(232.,420.).min(h-150.);
+            Some([(w-width)*0.5,106.,width,height])
+        }
         Page::Relations=>{
             let width=(w-clock_radius(w)-36.).min(900.);
             let right=((w+width)*0.5).min(w-clock_radius(w)-12.);
@@ -2107,8 +2112,12 @@ pub fn page_rect(hud:&Hud,size:[u32;2],session:Option<&Session>)->Option<[f32;4]
             Some([right-width,106.,width,height])
         }
         Page::Market=>{
-            let height=(h-154.).min(535.);
-            Some([18.,((h-height)*0.5).max(64.),(w*0.46).min(580.),height])
+            let compact=hud.market_chooser.is_none() && hud.market_search.is_none()
+                && session.and_then(|s|s.market.as_ref()).is_some_and(|v|v.quote.is_none()
+                    && ((v.content=="activity" && v.orders.is_empty()) || (v.content=="transport" && v.logistics_len()==0)));
+            let height=(h-118.).min(if compact {324.} else {560.});
+            let width=(w-36.).min((w*0.54).clamp(570.,720.));
+            Some([18.,((h-height)*0.5).max(64.),width,height])
         }
     }?;
     Some(hud.floating.bounds(hud.page_kind(session),size,rect))

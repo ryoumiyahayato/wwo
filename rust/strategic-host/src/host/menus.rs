@@ -328,7 +328,13 @@ impl Host {
                     match self.hud.market_chooser.unwrap_or(&v.content){
                         "places"=>v.places.len(),"countries"=>v.countries.len(),
                         "good"=>v.offers.iter().filter(|o|o.good==v.good).count(),
-                        "goods"=>v.catalog.len(),
+                        "goods"|"quotes"=>{
+                            let catalog=v.content=="goods";
+                            let len=if catalog {v.catalog.len()} else {v.book.len()};
+                            let body=formal_ui::page_rect(&self.hud,self.size,Some(s)).map_or(0.,|r|r[3]-194.);
+                            let rows=crate::market_ui::book_page_size(body,catalog);
+                            len.saturating_sub(rows-1)
+                        }
                         "activity"=>v.orders.len(),"transport"=>v.logistics_len(),
                         _=>v.book.len(),
                     }

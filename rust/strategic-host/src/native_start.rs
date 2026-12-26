@@ -124,7 +124,7 @@ struct TransportPage {
     passenger_quote: Option<Plan>,
     lot: Option<u64>,
     freight_quote: Option<(u64, Plan)>,
-    sale_quote: Option<(u64, i64, i64)>,
+    sale_quote: Option<(u64, wwo_map_lab::formal_bootstrap::freight::FreightSaleQuote)>,
     freight_feedback: String,
 }
 
@@ -1683,15 +1683,17 @@ impl TransportPage {
             }
             "sale_quote" => {
                 self.sale_quote = None;
-                let (unit_price, total) = world.freight_sale_quote(id)?;
-                self.sale_quote = Some((id, unit_price, total));
-                Ok(format!("交割地市场从实收账户付款。全批收入 {}。", money.amount(total)))
+                let quote = world.freight_sale_details(id)?;
+                self.sale_quote = Some((id, quote));
+                Ok("收购报价待确认 · 成交量和货款以交割时核定为准".into())
             }
             "sale_confirm" => {
-                let (_, unit_price, _) = self.sale_quote.take().filter(|(lot, _, _)| *lot == id)
+                let (_, quote) = self.sale_quote.take().filter(|(lot, _)| *lot == id)
                     .ok_or_else(|| io::Error::other("请获取交割地市场报价。"))?;
-                let net = world.sell_freight(id, unit_price)?;
-                Ok(format!("已委托出售，货款到账。净收益 {}。", money.signed(net)))
+                let settled = world.sell_freight(id, quote.unit_centimes)?;
+                let complete=world.freight_lots().any(|lot|lot.id==id && matches!(lot.state,FreightState::Sold{..}));
+                if complete { Ok(format!("货批售罄 · 累计净收益 {}",money.signed(settled))) }
+                else { Ok(format!("部分交割 · 本次货款扣补收运费后 {}",money.signed(settled))) }
             }
             _ => Err(io::Error::other("未知货运操作。")),
         }
@@ -1773,16 +1775,24 @@ impl TransportPage {
                             freight_actions.push(json!({"id":"freight_quote","label":"更新报价"}));
                         }
                     }
-                    if let Some((_, plan)) = self.freight_quote.as_ref().filter(|(id, _)| *id == lot.id) {
-                        freight_lines.extend(describe_plan(world, plan));
-                        freight_actions.push(json!({"id":"freight_dispatch","label":"确认发运"}));
-                    }
+                    let plan=self.freight_quote.as_ref().filter(|(id, _)| *id == lot.id);
+                    if plan.is_some() {freight_actions.push(json!({"id":"freight_dispatch","label":"确认发运"}));}
                     if delivery {
                         freight_actions.push(json!({"id":"sale_quote","label":"委托销售报价"}));
-                        if let Some((_, _, revenue)) = self.sale_quote.filter(|(id, _, _)| *id == lot.id) {
-                            freight_lines.push(format!("报价收入 {} · 预计净收益 {}", world.currency_at(place).amount(revenue), world.currency_at(place).signed(revenue-lot.purchase_centimes-lot.freight_centimes)));
+                        if let Some((_, quote)) = self.sale_quote.filter(|(id, _)| *id == lot.id) {
+                            let currency=world.currency_at(place);
+                            freight_lines.push(format!("报价可售 {} {unit} · 余货 {} {unit}",
+                                crate::market_ui::format_quantity(quote.quantity_milli,1000),
+                                crate::market_ui::format_quantity(quote.remaining_milli,1000)));
+                            freight_lines.push(format!("收购价 {} / {unit} · 报价收入 {}",
+                                currency.amount(quote.unit_centimes),currency.amount(quote.amount_centimes)));
                             freight_actions.push(json!({"id":"sale_confirm","label":"确认出售"}));
                         }
+                    }
+                    if let Some((_,plan))=plan {
+                        let mut route=describe_plan(world,plan);
+                        if let Some(fare)=route.first_mut(){fare.insert_str(0,"运费 "); }
+                        freight_lines.extend(route);
                     }
                 }
             }
@@ -1866,6 +1876,8 @@ impl MarketPage {
             let (name, category, unit) = economy.commodity_info(id).unwrap();
             let quote = world.player_market_quote(&self.unit, id);
             let item = json!({"id":id,"label":names::entity_or("commodities", id, name, false),
+                "unit":unit,"category":category,"change_bp":quote.and_then(|q|q.change_bp),
+                "observed":quote.map(|q|q.observed_minute),
                 "price":quote.map_or_else(|| "—".into(), |q| money.number(q.unit_centimes)),
                 "quantity":quote.map_or_else(|| "—".into(), |q| format!("{} {unit}", crate::market_ui::format_quantity(q.stock_milli(), 1000)))});
             if economy.purchasable(id) && quote.is_some_and(|q| !q.out_of_stock()) { book.push(item.clone()); }
@@ -1880,7 +1892,7 @@ impl MarketPage {
         if matches!(self.group.as_str(),"all" | "谷物、薯类与干豆")
             && economy.commodity_info("grain").is_none() && world.firm_material_orders(None).any(|order| order.pending > 0)
         {
-            catalog.push(json!({"id":"grain","label":"企业谷物原料","price":"按企业订单","quantity":"—"}));
+            catalog.push(json!({"id":"grain","label":"企业谷物原料","category":"order","price":"按企业订单","quantity":"—"}));
         }
         let info = economy.commodity_info(&self.good).or_else(||
             (self.good == "grain").then_some(("企业谷物原料","agricultural_food","千克")));
@@ -1910,7 +1922,7 @@ impl MarketPage {
         let quote = self.quote.as_ref().map(|row| json!({
             "token":row.token,"accepted":row.amount.is_ok(),"commodity":self.good,"site":market.id,
             "name":names::entity_or("commodities", &self.good, info.map_or("", |(name, _, _)| name), false),"quantity":row.quantity,"scale":1000,"quoted_quantity":row.quantity,
-            "amount":row.amount.as_ref().ok(),
+            "amount":row.amount.as_ref().ok(),"price":row.amount.as_ref().ok().map(|_|row.price),
             "currency":"formal_simulation_minor_v1","currency_name":money.name,
             "unit":info.map_or("", |(_,_,unit)|unit),
             "error":row.amount.as_ref().err().map(String::as_str).unwrap_or(""),"onsite":true
@@ -1944,8 +1956,11 @@ impl MarketPage {
                     economy.commodity_info(&shipment.commodity).map_or("", |(name,_,_)| name), false)),
                 "details":details})
         }).collect();
-        let chart = published.map(|row| json!([{"minute":row.observed_minute,
-            "value":if self.chart == "supply" {row.inventory} else {row.unit_centimes as f64}}])).unwrap_or_else(|| json!([]));
+        let chart:Vec<_> = if self.content=="trend" {
+            world.player_market_publications(&self.unit,&self.good,self.window as u32).into_iter().map(|row|
+                json!({"minute":row.observed_minute,"value":if self.chart=="supply" {row.inventory} else {row.unit_centimes as f64}})
+            ).collect()
+        } else { Vec::new() };
         let orders: Vec<_> = world.firm_material_orders((self.scope != "international").then_some(self.unit.as_str()))
             .map(|row| {
                 let paid = row.goods_payment.as_ref();
@@ -1958,6 +1973,8 @@ impl MarketPage {
         json!({"scope":self.scope,"content":self.content,"polity":format!("state:{}",self.unit),"country":country,
             "market_id":market.id,"region":"","good":self.good,"site":market.id,"window_days":self.window,
             "chart_kind":self.chart,"minute":minute,"book":book,"offers":offers,"places":[],"countries":countries,
+            "observed":published.map(|q|q.observed_minute),"change_bp":published.and_then(|q|q.change_bp),
+            "volume":published.and_then(|q|q.volume),"unmet":published.map(|q|q.unmet),
             "quote":quote,"orders":orders,"logistics":logistics,"chart":chart,"result":self.result,"collections":[],"focus":null,
             "catalog":catalog,"goods_group":self.group,"good_label":names::entity_or("commodities", &self.good, info.map_or("", |(name,_,_)| name), false),
             "good_unit":info.map_or("", |(_,_,unit)| unit),"sites":sites,"enterprise_offer":bread,

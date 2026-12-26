@@ -161,18 +161,23 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
         draw_lots(list, state, w);
         return;
     }
-    list.heading("个人持仓");
-    list.link("持有物", super::super::Command::Page(super::super::Page::Property));
-    if w.goods_held().next().is_none() { list.note("暂无可用存货"); }
+    list.heading("个人可用存货");
+    if w.goods_held().next().is_none() { list.note("暂无可用存货 · 货批另列"); }
     for (good, qty, _) in w.goods_held() { list.text(goods(w, good, qty)); }
+    list.link("持有物 · 查看与消费", super::super::Command::Page(super::super::Page::Property));
+    list.link("市场 · 报价与采购", super::super::Command::Market("market_link",0));
+    list.button("企业 · 生产与贷款",Control::Open(Drawer::Finance));
 
     list.heading("长期商路");
     let actor = &w.character().id;
-    if w.player_alive() && w.organizations().any(|o| o.is_merchant() && !o.goods.is_empty()
-        && w.org_can_manage_standing_route(&o.id, actor)) {
+    let mut merchants=w.organizations().filter(|o|o.is_merchant() && w.player_alive()
+        && w.org_can_manage_standing_route(&o.id,actor)).peekable();
+    if merchants.peek().is_none() {
+        list.note("暂无可由本人登记商路的商号");
+    } else if merchants.any(|o|!o.goods.is_empty()) {
         list.button("登记商路", Control::Commerce(New));
     } else {
-        list.note("须有商号经营权方可登记");
+        list.note("可经办商号暂无登记货品");
     }
     if w.standing_routes().next().is_none() { list.note("暂无经办商路"); }
     for route in w.standing_routes() {
@@ -229,8 +234,8 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
         if matches!(lot.state, Delivered { .. } | Interrupted { .. }) {
             if let Some((id, q)) = state.quote.filter(|q| q.0==lot.id) {
                 let unit = w.macro_economy().commodity_info(&lot.good).map_or("", |v| v.2);
-                list.text(format!("确认后 · {}", sale_volume(q, unit)));
-                list.text(format!("每单位 {} · 本次货款 {}", w.currency_at(place).amount(q.unit_centimes), w.currency_at(place).amount(q.amount_centimes)));
+                list.text(format!("报价可售 {} · 余货 {}",quantity(q.quantity_milli,unit),quantity(q.remaining_milli,unit)));
+                list.text(format!("收购价 {} / {unit} · 报价收入 {}", w.currency_at(place).amount(q.unit_centimes), w.currency_at(place).amount(q.amount_centimes)));
                 list.button("确认就地出售", Control::Commerce(Sell(id,q)));
             } else {
                 list.button("询当地收购价", Control::Commerce(Quote(lot.id)));
@@ -239,7 +244,8 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
         }
     }
     if !any {
-        list.note(if state.focused_lot.is_some() { "该货批已成交或已不归你经办" } else { "暂无货批" });
+        list.note(if state.focused_lot.is_some() { "该货批已成交或已不归你经办" } else { "暂无经办中的货批" });
+        list.link("市场采购 · 查看报价后选采购货批",super::super::Command::Market("local_market",0));
     }
 }
 

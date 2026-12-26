@@ -566,7 +566,7 @@ impl Panel {
         let labels = [
             format!("{} {}", ui.word(("商品", "Name")), rows.len()),
             denomination.to_owned(),
-            ui.word(("涨跌幅", "Move")).into(),
+            ui.word(("较基价", "vs base")).into(),
             ui.word(("缺口", "Gap")).into(),
         ];
         if self.details_open {
@@ -575,7 +575,8 @@ impl Panel {
             ui.market_note(ui.word(("商品涨跌幅 · 较目录基价","Price change vs catalogue")),[x,y+3.,w-7.,ROW_H],theme.gold);
         }
         let column = match chart.sort { Sort::Name => 0, Sort::Move => 2, Sort::Gap => 3 };
-        let arrow_x = x + (w - 7.) * COLUMNS[..=column].iter().sum::<f32>() - 10.;
+        let arrow_x = if column==0 {x+(w-7.)*COLUMNS[0]-10.}
+            else {x+(w-7.)*COLUMNS[..column].iter().sum::<f32>()+7.};
         let arrow_y = y + ROW_H * 0.5;
         let d = if chart.descending { 3. } else { -3. };
         if self.details_open {
@@ -598,7 +599,7 @@ impl Panel {
                 ui.market_note(&row.name,[x+5.,top+3.,w*0.37-6.,20.],theme.ivory);
                 ui.fill.rect(origin,top+2.,1.,ROW_H-4.,theme.line);
                 ui.fill.rect(if row.change<0 {origin-length}else{origin},top+8.,length,8.,ink);
-                ui.market_note(&cells[2],[x+w*0.73,top+3.,w*0.27-9.,20.],ink);
+                ui.fitted_right(&cells[2],[x+w*0.73,top+3.,w*0.27-9.,20.],ink);
                 if let Some(p)=self.chart_cursor.filter(|&p|inside([x,top,w-7.,ROW_H],p)) {
                     tip=Some((p,vec![row.name.clone(),format!("{} {denomination}",money.average(row.price)),
                         format!("{} {}   ·   {} {}",ui.word(("涨跌","Move")),cells[2],ui.word(("缺口","Gap")),cells[3])]));
@@ -628,12 +629,18 @@ impl Panel {
         ui.button((">", ">"), layout.arrows[1], window.end < bars.len());
         let [x, y, w, h] = layout.plot;
         let basis = if aggregate {
-            ui.word(("VWAP  ·  选「本地」看完整 K 线", "VWAP  ·  Local for full candles"))
+            ui.word(("成交量加权均价 VWAP", "Volume-weighted price (VWAP)"))
         } else { "OHLC" };
         let title = format!("{basis}  ·  {}  ·  {}  ·  {} / {}    {} {}",
             chart.scope.label(world, ui.skin.english()), row.name, denomination, unit,
             ui.word(("目录基价", "Base")), money.number(row.base));
         ui.market_note(&title, [x, y + 3., w, 21.], theme.gold);
+        if bars.is_empty() || bars[window.clone()].iter().all(|c|c.volume==0.) {
+            let quote=price(money.average(row.price));
+            let detail=format!("{} {quote} {denomination}/{unit}   ·   {} {:+.2}%   ·   {} —",
+                ui.word(("行情","Quote")),ui.word(("较基价","vs base")),row.change as f64/100.,if aggregate {"VWAP"} else {"OHLC"});
+            ui.market_note(&detail,[x,y+26.,w,21.],theme.ivory);
+        }
         if h < 112. {
             ui.label(("请放大窗口", "Enlarge window"), [x, y + 30., w, 20.], theme.muted);
             return;
@@ -687,8 +694,8 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
     let volume = candles.iter().map(|c| c.volume).fold(0., f64::max);
     ui.fill.rect(x, top, w, height, theme.shade);
     if volume == 0. {
-        let message = if candles.is_empty() { ("尚无日结记录", "No settled days yet") }
-            else { ("所选区间无成交", "No trades in this window") };
+        let message = if candles.is_empty() { ("尚无日结记录 · 暂无成交价", "No settlement records · no traded price") }
+            else { ("所选区间无成交 · 暂无成交价", "No trades in this window · no traded price") };
         ui.center(ui.word(message), [x, top + height * 0.45, w, 20.], theme.muted);
         return;
     };

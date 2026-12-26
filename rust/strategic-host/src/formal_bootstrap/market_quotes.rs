@@ -1,4 +1,5 @@
 //! Published quotes only. Execution and debug projections never consult this archive.
+mod history;
 use super::{
     administration::MarketBook, invalid, GameClock, InitialWorld, Ledger, MacroEconomy, MINUTES_PER_DAY,
     MINUTES_PER_HOUR,

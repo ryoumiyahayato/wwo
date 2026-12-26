@@ -1,0 +1,98 @@
+//! A selected calendar window may contain daily, weekly, or no publications.
+//! Join consecutive daily observations only. Longer intervals stay blank.
+use super::*;
+use super::bourse::{change,stamp,units};
+use crate::skin1900::palette;
+
+impl Display<'_> {
+    pub(super) fn trend_panel(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,v:&Market,[x,y,w,h]:[f32;4]) {
+        let skin=self.skin;
+        let p=palette();
+        self.good_header(m,t,hits,v,[x,y,w],"back_good");
+        let supply=v.chart_kind=="supply";
+        let money=currency(&v.polity);
+        let unit=if supply {v.good_unit.clone()} else {
+            format!("{}/{}",if skin.english() {money.symbol} else {money.name},v.good_unit)
+        };
+        let value=|n:f64|if supply {units(n)} else {money.number(n.round() as i64)};
+        for (i,(id,label)) in [("price",skin.choose("发布报价","Quoted price")),("supply",skin.choose("可见库存","Reported stock"))].into_iter().enumerate() {
+            self.market_tab(m,t,hits,[x+i as f32*w*0.24,y+36.,w*0.24-6.,28.],label,command(id,0),v.chart_kind==id);
+        }
+        for (i,days) in [7,30,90].into_iter().enumerate() {
+            let label=if skin.english() {format!("{days}d")} else {format!("{days}日")};
+            self.market_tab(m,t,hits,[x+w*(0.55+i as f32*0.15)+4.,y+36.,w*0.15-4.,28.],&label,command("window",days),v.window_days==days as u32);
+        }
+        let from=v.minute.saturating_sub(u64::from(v.window_days)*1440);
+        let rows:Vec<_>=v.chart.iter().filter(|s|s.minute>=from && s.minute<=v.minute && s.value.is_finite()).collect();
+        let Some(last)=rows.last() else {
+            self.empty_market(m,t,hits,[x,y+77.,w,h-77.],skin.choose("该时段暂无已送达记录","No reports received for this period"),
+                skin.choose("可切换日期范围，或返回查看其他交易地点。","Try a different period or return to select another site."),
+                "back_good",skin.choose("返回商品地点","Return to sites"));
+            return;
+        };
+        let (low,high)=rows.iter().fold((f64::INFINITY,f64::NEG_INFINITY),|(lo,hi),s|(lo.min(s.value),hi.max(s.value)));
+        let left=x+92.;
+        let right=x+w-14.;
+        let top=y+113.;
+        let bottom=(y+h-81.).max(top+18.);
+        let span=(v.minute-from).max(1) as f64;
+        let point=|s:&Sample| {
+            let u=if v.minute==from {0.5} else {(s.minute-from) as f64/span};
+            let q=if high==low {0.5} else {(s.value-low)/(high-low)};
+            [left+(right-left)*u as f32,bottom-(bottom-top)*q as f32]
+        };
+        let ink=if supply {p.success} else {p.gold};
+        let (cursor_x,cursor_y)=(self.cursor[0] as f32,self.cursor[1] as f32);
+        let picked=rows.iter().copied().filter(|row|{
+            let [xx,_]=point(row);
+            (xx-cursor_x).abs()<=10. && (top-9.0..=bottom+9.0).contains(&cursor_y)
+        }).min_by(|a,b|(point(a)[0]-cursor_x).abs().total_cmp(&(point(b)[0]-cursor_x).abs()));
+        let current=picked.unwrap_or(last);
+        m.rect(x,top-9.,w,bottom-top+42.,p.shade);
+        let label=format!("{}   {} {unit}",stamp(current.minute),value(current.value));
+        self.ledger_text(t,&label,[x,y+74.,w*0.68],ink,false);
+        let info=if !supply && current.minute==last.minute {
+            format!("{} {}",skin.choose("较前次报价","vs prior"),change(v.change_bp))
+        } else {skin.choose("按发布时点","At publication").to_owned()};
+        self.ledger_text(t,&info,[x+w*0.69,y+74.,w*0.31],p.muted,true);
+        if high==low {
+            self.ledger_text(t,&value(low),[x+3.,(top+bottom)*0.5-10.,80.],p.ivory,true);
+        } else {
+            for (y,n) in [(top,high),(bottom,low)] {
+                self.ledger_text(t,&value(n),[x+3.,y-9.,80.],p.ivory,true);
+                m.rect(left,y,right-left,1.,p.line);
+            }
+        }
+        m.rect(left,top,1.,bottom-top+9.,p.line);
+        m.rect(left,bottom+8.,right-left,1.,p.line);
+        for pair in rows.windows(2) {
+            if pair[1].minute-pair[0].minute==1440 {
+                m.line(point(pair[0]),point(pair[1]),2.,ink);
+            }
+        }
+        for s in &rows {
+            let [xx,yy]=point(s);
+            let r=if current.minute==s.minute {5.} else {3.5};
+            if current.minute==s.minute {
+                m.rect(xx-0.5,top,1.,bottom-top+8.,p.edge);
+            }
+            m.shape(&[[xx-r,yy],[xx,yy-r],[xx+r,yy],[xx,yy+r]],ink);
+        }
+        if from==v.minute {
+            skin.tab_label(t,&stamp(from),[left,bottom+10.,right-left,22.],p.muted);
+        } else {
+            self.ledger_text(t,stamp(from).get(..10).unwrap_or("—"),[left,bottom+11.,w*0.36],p.muted,false);
+            self.ledger_text(t,stamp(v.minute).get(..10).unwrap_or("—"),[right-w*0.36,bottom+11.,w*0.36],p.muted,true);
+        }
+        let count=rows.len();
+        let explanation=if count==1 {skin.choose("仅有一个发布点，暂无连续变化","Only one observation · no trend yet").to_owned()}
+            else if skin.english() {format!("{count} publications · gaps between nonconsecutive dates")}
+            else {format!("{count} 个发布点 · 非连续日留空 · 悬停查看数值")};
+        self.ledger_text(t,&explanation,[x,bottom+36.,w],p.ivory,false);
+        let note=if v.window_days>7 {
+            skin.choose("仅展示留存且已送达的日报和周报。","Only retained daily and weekly reports received are shown.")
+        } else if supply {skin.choose("库存按发布时点计量。","Stock at each publication.")}
+        else {skin.choose("发布报价与实际成交价可能不同。","Quoted prices may differ from executed prices.")};
+        self.ledger_text(t,note,[x,bottom+58.,w],p.muted,false);
+    }
+}

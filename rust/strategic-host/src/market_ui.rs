@@ -2,11 +2,16 @@ use crate::{formal_ui::{Command,Display},overlay::Mesh,ui::{Action,Hit}};
 use serde::Deserialize;
 use wwo_map_lab::{display_currency::currency, display_names as names};
 
+mod bourse;
+mod catalogue;
+mod chart;
+mod quotation;
+
 pub(crate) const GOODS_GROUPS: [(&str, &str); 4] = [
     ("all", "全部"),
-    ("谷物、薯类与干豆", "粮食"),
-    ("工业制品", "工业品"),
-    ("其他初级产品", "其他原料"),
+    ("谷物、薯类与干豆", "基础食品"),
+    ("工业制品", "工业用料"),
+    ("其他初级产品", "其他商品"),
 ];
 
 #[derive(Deserialize)]
@@ -24,6 +29,10 @@ pub struct Market {
     #[serde(default)] pub sites:Vec<MarketSite>,
     #[serde(default)] enterprise_offer:Option<EnterpriseOffer>,
     #[serde(default)] selected_site:Option<String>,
+    #[serde(default)] observed:Option<u64>,
+    #[serde(default)] change_bp:Option<i64>,
+    #[serde(default)] volume:Option<f64>,
+    #[serde(default)] unmet:Option<f64>,
 }
 #[derive(Deserialize)]
 pub struct MarketSite {
@@ -60,7 +69,13 @@ pub struct MarketFocus {
     pub shift:f64,
 }
 #[derive(Deserialize)]
-pub struct Book {pub id:String,pub label:String,price:String,quantity:String}
+pub struct Book {
+    pub id:String,pub label:String,price:String,quantity:String,
+    #[serde(default)] category:String,
+    #[serde(default)] unit:String,
+    #[serde(default)] change_bp:Option<i64>,
+    #[serde(default)] observed:Option<u64>,
+}
 #[derive(Deserialize)]
 pub struct Offer {
     pub good:String,pub commodity:String,pub site:String,place:String,seller:String,
@@ -73,6 +88,7 @@ pub struct Quote {
     pub token:u64,pub accepted:bool,pub commodity:String,pub name:String,pub quantity:u64,
     pub scale:u64,quoted_quantity:u64,amount:Option<i64>,
     currency_name:String,error:String,onsite:bool,
+    #[serde(default)] price:Option<i64>,
     #[serde(default)] unit:String,
 }
 #[derive(Deserialize)]
@@ -149,7 +165,12 @@ impl Display<'_> {
         let Some([x,y,w,h])=self.page_rect() else{return;};
         self.folio(m,art,t,hits,[x,y,w,h],"人物 · 持有物");
         let Some(s)=self.session else{self.skin.text(t,"当前没有进行中的游戏",0,[x+20.,y+75.],w-40.,theme.muted);return;};
-        if s.property.is_empty(){self.skin.text(t,"暂无个人持有物品。",0,[x+20.,y+75.],w-40.,theme.muted);}
+        if s.property.is_empty(){
+            self.empty_market(m,t,hits,[x+20.,y+73.,w-40.,h-114.],
+                self.skin.choose("暂无个人持有物","No personal items"),
+                self.skin.choose("个人购买的物品在此查看或消费。采购的货批另见实物货运。","Purchases appear here. Freight lots are listed under Cargo."),
+                "local_market",self.skin.choose("查看当地市场","Local market"));
+        }
         for (index, row) in s.property.iter().enumerate().skip(self.hud.market_offset).take(((h-114.)/33.) as usize) {
             let top=y+74.+(index-self.hud.market_offset) as f32*33.;
             self.skin.text(t,&names::entity_or("commodities", &row.id, &row.label, self.skin.english()),0,[x+22.,top],w*0.36,theme.ivory);
@@ -180,26 +201,41 @@ impl Display<'_> {
         let Some(v)=market else {
             self.skin.text(t,if self.session.is_some(){"正在读取市场行情。"}else{"当前没有进行中的游戏"},0,[x+20.,y+72.],w-40.,theme.muted);return;
         };
-        if let Some(q)=&v.quote {self.quote_panel(m,t,hits,[x,y,w,h],q);return;}
+        if let Some(q)=&v.quote {self.quote_panel(m,t,hits,v,[x,y,w,h],q);return;}
         let bx=x+20.;let bw=w-40.;
         let scope_width=bw/5.;
         for (i,(id,label)) in [("international","国际市场"),("domestic","国内市场")].into_iter().enumerate(){
             self.market_tab(m,t,hits,[bx+i as f32*scope_width,y+62.,scope_width-5.,27.],label,
                 command(id,0),v.scope==id);
         }
+        let international=v.scope=="international";
+        let all=international && matches!(v.content.as_str(),"transport"|"activity");
+        let market_name=if all {self.skin.choose("跨国记录","Across countries").into()} else {
+            names::entity_or("political_units",&v.polity,&v.country,self.skin.english())
+        };
+        self.skin.tab_label(t,&market_name,[bx+2.*scope_width,y+62.,scope_width*2.-5.,27.],theme.gold);
         self.market_tab(m,t,hits,[bx+4.*scope_width,y+62.,scope_width-5.,27.],"选择国家",
             (!v.countries.is_empty()).then(|| command("countries",0)).flatten(),self.hud.market_chooser==Some("countries"));
         let mut tabs = vec![("quotes","报价簿"),("trends","商品地点"),("goods","商品目录"),
-            ("transport",self.skin.choose("仓储损耗", "Storage loss")),("activity","活动记录")];
+            ("transport",self.skin.choose("货运记录", "Shipments")),("activity",self.skin.choose("订单记录","Orders"))];
         if self.session.is_some_and(|s| s.transport.is_some()) { tabs.push(("freight","实物货运")); }
         let tab_width = bw / tabs.len() as f32;
         for (i,(id,label)) in tabs.into_iter().enumerate(){
-            let selected=match id{"trends"=>v.content=="good",_=>v.content==id};
+            let selected=match id{"trends"=>matches!(v.content.as_str(),"good"|"trend"),_=>v.content==id};
             self.market_tab(m,t,hits,[bx+i as f32*tab_width,y+100.,tab_width-5.,28.],label,
                 if id=="trends"&&v.book.is_empty(){None}else{command(id,0)},selected&&self.hud.market_chooser.is_none());
         }
-        let footer=names::text(&v.result, self.skin.english());
-        self.skin.text(t,&footer,0,[bx,y+h-34.],bw,theme.muted);
+        let footer=if !v.result.is_empty(){names::text(&v.result, self.skin.english())}
+            else if self.hud.market_search.is_some(){self.skin.choose("仅列可见交易地点 · 卖为市场卖价，收为市场收购价","Visible sites only · ask and funded bid").into()}
+            else if self.hud.market_chooser.is_some(){self.skin.choose("选择国家后打开该国报价簿 · 报价须已送达","Choose a country to view its received quotes").into()}
+            else if matches!(v.content.as_str(),"quotes"|"goods") {
+                let list=if v.content=="goods" {&v.catalog} else {&v.book};
+                let time=list.iter().filter_map(|r|r.observed).max().map(bourse::stamp).unwrap_or_else(||"—".into());
+                if self.skin.english() {format!("Selected country · Latest {time} · Change vs prior quote · — unavailable")}
+                else {format!("所选国最新发布 {time} · 涨跌比前次报价 · — 暂无可见记录")}
+            } else if international && !all {self.skin.choose("按所选国家和地点显示已送达报价","Received reports for the selected country and site").into()}
+            else {String::new()};
+        self.ledger_text(t,&footer,[bx,y+h-34.,bw],theme.muted,false);
         let top=y+145.;let floor=y+h-49.;
         let first=self.hud.market_offset;
         if let Some(query)=self.hud.market_search.as_deref() {
@@ -233,14 +269,21 @@ impl Display<'_> {
             "good"=>self.good_panel(m,t,hits,v,[bx,top,bw,floor-top]),
             "trend"=>self.trend_panel(m,t,hits,v,[bx,top,bw,floor-top]),
             "activity"=>{
-                if v.orders.is_empty(){self.skin.text(t,"此范围暂无本人或获准企业的订单记录",0,[bx,top],bw,theme.muted);}
+                if v.orders.is_empty(){
+                    self.empty_market(m,t,hits,[bx,top,bw,floor-top],
+                        self.skin.choose("暂无可见的企业原料订单","No visible materials orders"),
+                        self.skin.choose("只列本人或获准企业的订单。个人现场购买请查看持有物。","Only your own or authorized firms’ orders appear here. See Inventory for personal purchases."),
+                        "inventory",self.skin.choose("查看持有物","Inventory"));
+                }
                 for (i,row) in v.orders.iter().skip(first).take(((floor-top)/64.) as usize).enumerate(){
                     let yy=top+i as f32*64.;
                     self.skin.text(t,&format!("{} · {} → {}",
                         names::entity_or("commodities", &row.good, &row.good, self.skin.english()),
                         names::entity_or("places", &row.from, &row.from, self.skin.english()),
                         names::entity_or("places", &row.to, &row.to, self.skin.english())),0,[bx,yy],bw,theme.ivory);
-                    self.skin.text(t,&format!("待发 {} · 在途 {} · 待领 {} · 已交付 {} · 已取消 {}",row.pending,row.transit,row.arrived,row.delivered,row.cancelled),0,[bx,yy+19.],bw,theme.muted);
+                    let stage=if row.onsite {format!("待交付 {} 千克 · 已交付 {} 千克",row.pending,row.delivered)}
+                        else {format!("待发 {} · 在途 {} · 待领 {} · 已交付 {} · 已取消 {}",row.pending,row.transit,row.arrived,row.delivered,row.cancelled)};
+                    self.ledger_text(t,&stage,[bx,yy+19.,bw],theme.muted,false);
                     let paid=row.goods_amount.map_or_else(|| "货款未公开或未结算".into(),|amount|format!("已付货款 {}",currency(&row.currency).amount(amount)));
                     let delivery=if row.onsite {"现场交割".into()}else{format!("运费 {}",currency(&row.currency).amount(row.freight_amount))};
                     self.skin.text(t,&format!("{paid} · {delivery}"),0,[bx,yy+37.],bw-96.,theme.muted);
@@ -251,7 +294,13 @@ impl Display<'_> {
                 }
             },
             "transport"=>{
-                if v.logistics.is_empty(){self.skin.text(t,"暂无可查看的仓储或运输记录",0,[bx,top],bw,theme.muted);}
+                if v.logistics.is_empty(){
+                    let cargo=self.session.is_some_and(|s|s.transport.is_some());
+                    self.empty_market(m,t,hits,[bx,top,bw,floor-top],
+                        self.skin.choose("暂无在途或最近到货记录","No current shipments or recent arrivals"),
+                        self.skin.choose("本页列市场间货运。个人及企业可经办的货批另见实物货运。","Market shipments only. See Cargo for lots you can manage."),
+                        if cargo {"freight"} else {"quotes"},if cargo {self.skin.choose("查看实物货运","Cargo")} else {self.skin.choose("查看报价簿","Quotes")});
+                }
                 for (i,row) in v.logistics.iter().skip(first).take(((floor-top)/66.) as usize).enumerate(){
                     let yy=top+i as f32*66.;
                     self.skin.text(t,&names::text(&row.name, self.skin.english()),0,[bx,yy],bw,theme.ivory);
@@ -260,138 +309,15 @@ impl Display<'_> {
                     }
                 }
             },
-            _=>{
-                let catalog = v.content == "goods";
-                let list = if catalog { &v.catalog } else { &v.book };
-                let header = if catalog {
-                    let width = bw / GOODS_GROUPS.len() as f32;
-                    for (i, (id, label)) in GOODS_GROUPS.into_iter().enumerate() {
-                        self.market_tab(m, t, hits, [bx+i as f32*width,top,width-5.,26.], label,
-                            command("goods_group",i), v.goods_group == id);
-                    }
-                    top + 36.
-                } else {
-                    self.skin.text(t,&format!("{} 种报价商品 · {} 笔可见订单",list.len(),v.orders.len()),0,[bx,top],bw,theme.ivory);
-                    top + 23.
-                };
-                let price_label = format!("{} / 单位", currency(&v.polity).name);
-                for (i,label) in ["商品",price_label.as_str(),"现有库存"].into_iter().enumerate(){
-                    self.skin.text(t,label,0,[bx+bw*[0.,0.41,0.73][i],header],bw*0.27,theme.muted);
-                }
-                let start = header + 24.;
-                if list.is_empty() {
-                    let message = if catalog { "此类暂无登记商品" } else { "此范围暂无已知卖家报价" };
-                    self.skin.text(t,message,0,[bx,start],bw,theme.muted);
-                }
-                let rows=((floor-start)/33.) as usize;
-                for (i,row) in list.iter().enumerate().skip(first).take(rows){
-                    let yy=start+(i-first) as f32*33.;
-                    self.row(m,t,hits,[bx,yy,bw*0.39,28.],&names::entity_or("commodities", &row.id, &row.label, self.skin.english()),command(if catalog {"catalog_good"} else {"good"},i),false);
-                    self.skin.text(t,&row.price,0,[bx+bw*0.41,yy+4.],bw*0.31,theme.ivory);
-                    self.skin.text(t,&row.quantity,0,[bx+bw*0.73,yy+4.],bw*0.27,theme.muted);
-                }
-            }
-        }
-    }
-
-    fn good_panel(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,v:&Market,[x,y,w,_]:[f32;4]){
-        let theme = crate::skin1900::palette();
-        let original = if v.good_label.is_empty() {
-            v.book.iter().find(|row|row.id==v.good).map_or("",|row|row.label.as_str())
-        } else {&v.good_label};
-        let name = names::entity_or("commodities", &v.good, original, self.skin.english());
-        crate::formal_ui::back_button(m,hits,[x,y,38.,27.],Action::Hud(Command::Market("quotes",0)));
-        self.skin.text(t,&name,1,[x+48.,y],w-48.,theme.ivory);
-        self.row(m,t,hits,[x,y+36.,129.,28.],"地图选点",command("map_locations",0),false);
-        self.row(m,t,hits,[x+139.,y+36.,136.,28.],self.skin.choose("搜索地点", "Search sites"),command("search_locations",0),false);
-        self.skin.text(t,&format!("{} 个已知交易地点",v.sites.len()),0,[x+287.,y+41.],w-378.,theme.muted);
-        self.row(m,t,hits,[x+w-82.,y+36.,82.,28.],"趋势",command("trend",0),false);
-        let site=v.sites.iter().enumerate().find(|(_,r)|v.selected_site.as_deref()==Some(r.place.as_str()));
-        if let Some((index,site))=site {
-            self.skin.text(t,&format!("{} · {}",
-                names::entity_or("political_units", &site.unit, &site.country, self.skin.english()),
-                names::entity_or("places", &site.place, &site.name, self.skin.english())),0,[x,y+85.],w-125.,theme.ivory);
-            self.skin.text(t,&location_prices(site,&v.good_unit),0,[x,y+111.],w,theme.ivory);
-            if site.pending_order==0 {
-                self.skin.text(t,&format!("库存 {} {}",format_quantity(site.stock,1000),v.good_unit),0,[x,y+135.],w,theme.muted);
-                self.skin.text(t,&format!("日产 {} {} · 日需 {} {}",
-                    compact_amount(site.production),v.good_unit,compact_amount(site.demand),v.good_unit),0,[x,y+158.],w,theme.muted);
-            }
-            if site.carrier && self.session.is_some_and(|s| s.place != site.place) {
-                self.row(m,t,hits,[x+w-120.,y+81.,120.,28.],"查询运输",command("carrier",index),false);
-            }
-        } else {
-            self.skin.text(t,"此市场暂无可办理的交易",0,[x,y+86.],w,theme.muted);
-        }
-        let mut yy=y+190.;
-        for (i,offer) in v.offers.iter().enumerate() {
-            self.skin.text(t,&format!("{}库存可现场交付",names::text(&offer.seller, self.skin.english())),0,[x,yy+4.],w-124.,theme.ivory);
-            if offer.available>0 {
-                self.row(m,t,hits,[x+w-114.,yy,114.,29.],"查看报价",command("offer",i),false);
-            }
-            yy+=36.;
-        }
-        if let Some(offer)=&v.enterprise_offer {
-            self.skin.text(t,&format!("{} · {} 千克 · {} / 千克",names::text(&offer.name, self.skin.english()),offer.stock,currency(&v.polity).amount(offer.price)),
-                0,[x,yy+4.],w-124.,theme.ivory);
-            self.row(m,t,hits,[x+w-114.,yy,114.,29.],"购买 1 千克",
-                offer.affordable.then(||command("local_bread",0)).flatten(),false);
-        }
-    }
-
-    fn trend_panel(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,v:&Market,[x,y,w,_]:[f32;4]){
-        let theme = crate::skin1900::palette();
-        crate::formal_ui::back_button(m,hits,[x,y,38.,27.],Action::Hud(Command::Market("back_good",0)));
-        for (i,(id,label)) in [("price","产地价格"),("supply","可见供给")].into_iter().enumerate(){
-            self.market_tab(m,t,hits,[x+i as f32*95.,y+34.,88.,25.],label,command(id,0),v.chart_kind==id);
-        }
-        for (i,days) in [7,30,90].into_iter().enumerate(){
-            self.market_tab(m,t,hits,[x+w-153.+i as f32*51.,y+34.,47.,25.],&format!("{days}日"),command("window",days),v.window_days==days as u32);
-        }
-        let bottom=y+123.;
-        let from=v.minute.saturating_sub(u64::from(v.window_days)*1440);
-        let visible:Vec<_>=v.chart.iter().filter(|row|row.minute>=from&&row.minute<=v.minute).collect();
-        if let (Some(a),Some(b))=(visible.first(),visible.last()) {
-            if a.minute!=b.minute {
-                let (min,max)=visible.iter().fold((f64::INFINITY,f64::NEG_INFINITY),|(a,b),v|(a.min(v.value),b.max(v.value)));
-                for rows in visible.windows(2) {
-                    let pos=|s:&Sample|[x+((s.minute-from) as f64/(v.minute-from).max(1) as f64) as f32*w,
-                        bottom-5.-((s.value-min)/(max-min).max(0.001)) as f32*48.];
-                    m.line(pos(rows[0]),pos(rows[1]),1.3,theme.gold);
-                }
-            }else{self.skin.text(t,"只有一个记录时点",0,[x,y+72.],w,theme.muted);}
-        }else{self.skin.text(t,"该期间暂无可见记录",0,[x,y+72.],w,theme.muted);}
-    }
-
-    fn quote_panel(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,[x,y,w,h]:[f32;4],q:&Quote){
-        let theme = crate::skin1900::palette();
-        let left=x+23.;let width=w-46.;
-        crate::formal_ui::back_button(m,hits,[left,y+120.,38.,27.],Action::Hud(Command::Market("quote_back",0)));
-        self.skin.text(t,&names::entity_or("commodities", &q.commodity, &q.name, self.skin.english()),1,[left+48.,y+120.],width-48.,theme.ivory);
-        self.skin.text(t,&q.unit,0,[left+187.,y+181.],width-190.,theme.muted);
-        let quantity=self.hud.quantity.clone().unwrap_or_else(||format_quantity(q.quantity as i64,q.scale as i64));
-        self.skin.text(t,"数量",0,[left,y+181.],75.,theme.ivory);
-        self.row(m,t,hits,[left+58.,y+176.,116.,28.],&quantity,command("edit",0),self.hud.quantity.is_some());
-        self.row(m,t,hits,[left+275.,y+176.,97.,28.],"更新报价",command("requote",0),false);
-        let ready=q.accepted&&self.hud.quantity.is_none()&&self.hud.purchase_token!=Some(q.token);
-        self.row(m,t,hits,[left,y+236.,130.,31.],"购买",if ready{command("buy",0)}else{None},ready);
-        if self.session.is_some_and(|s| s.transport.is_some()) {
-            self.row(m,t,hits,[left,y+342.,130.,30.],"采购货批",if ready{command("freight_buy",0)}else{None},false);
-        }
-        if let Some(amount)=q.amount {
-            let market = self.session.and_then(|s| s.market.as_ref()).map_or("", |m| m.polity.as_str());
-            self.skin.text(t,&format!("应付 {} {}",currency(market).number(amount),q.currency_name),1,[left+150.,y+238.],width-150.,theme.ivory);
-            self.skin.text(t,&format!("交付 {} {}",format_quantity(q.quoted_quantity as i64,q.scale as i64),q.unit),0,[left,y+280.],width,theme.ivory);
-            self.skin.text(t,if q.onsite{"现场交付后取得。"}else{"接受后预留资金；实际到货后取得物品。"},0,[left,y+307.],width,theme.muted);
-        }else{self.skin.text(t,&names::text(&q.error, self.skin.english()),0,[left,y+280.],width,theme.muted);}
-        if let Some(v)=self.session.and_then(|s|s.market.as_ref()){
-            self.skin.text(t,&names::text(&v.result, self.skin.english()),0,[left,y+h-40.],width,theme.muted);
+            _=>self.book_panel(m,t,hits,v,[bx,top,bw,floor-top]),
         }
     }
 }
 
-fn compact_amount(amount:f64)->String {
-    format!("{amount:.2}").trim_end_matches('0').trim_end_matches('.').to_owned()
+pub(crate) fn book_page_size(h:f32,catalog:bool)->usize {
+    let headers=if catalog {59.} else {27.};
+    let pitch=if h>=295. {33.} else {29.};
+    (((h-headers-35.)/pitch) as usize).max(1)
 }
 
 fn location_prices(site:&MarketSite,unit:&str)->String {

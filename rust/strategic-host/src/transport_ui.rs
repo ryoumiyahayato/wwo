@@ -362,7 +362,13 @@ impl Display<'_> {
 
         if cargo {
             if v.lots.is_empty() {
-                self.skin.text(t,"暂无可办理的货物",0,[x,top],w,theme.muted);
+                m.rect(x,top,w,107.,theme.shade);
+                m.rect(x,top,3.,107.,theme.edge);
+                self.skin.text(t,self.skin.choose("暂无可经办货批","No freight lots to manage"),0,[x+12.,top+8.],w-24.,theme.gold);
+                self.skin.tab_label(t,self.skin.choose("在市场查看报价后选「采购货批」。个人持有物另列。","Get a market quote and select Buy freight lot. Inventory is separate."),
+                    [x+6.,top+34.,w-12.,22.],theme.ivory);
+                self.row(m,t,hits,[x+12.,top+65.,half,29.],self.skin.choose("查看市场报价","Market quotes"),
+                    action(Command::Market("local_market",0)),false);
                 return;
             }
             let lot = v.lots.iter().find(|lot| lot.selected).map_or("选择货物", |lot| &lot.label);
@@ -392,7 +398,7 @@ impl Display<'_> {
                 buttons.push((self.skin.choose("行程详情", "Itinerary"),action(Command::TransportSteps)));
             }
             top = self.transport_buttons(m,t,hits,[x,top,w],&buttons);
-            self.transport_lines(t,[x,top,w,y+h-top],&v.freight_lines,&v.freight_notice,4);
+            self.transport_lines(t,[x,top,w,y+h-top],&v.freight_lines,&v.freight_notice,if freight {8} else {5});
         } else {
             let station = if v.station_location.is_empty() { &v.location } else { &v.station_location };
             self.skin.text(t,&format!("{} {}",if v.active { "上一站" } else { "出发地" }, names::text(station, self.skin.english())),0,[x,top],w,theme.muted);
@@ -459,7 +465,10 @@ impl Display<'_> {
         let limit = if self.hud.transport_steps { lines.len() } else { summary };
         for (i,line) in lines.iter().take(limit).enumerate() {
             if top+22. > y+h { break; }
-            self.skin.text(t,&names::text(line, self.skin.english()),usize::from(i==1),[x,top],w,theme.ivory);
+            let label=names::text(line,self.skin.english());
+            let font=usize::from(i==1);
+            let scale=((w-1.)/self.skin.width(&label,font).max(1.)).clamp(0.,1.);
+            self.skin.text_scaled(t,&label,font,[x,top,w],if i==1 {theme.gold} else {theme.ivory},scale,false);
             top += 24.;
         }
     }

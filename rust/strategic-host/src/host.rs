@@ -486,7 +486,15 @@ impl Host {
     }
     fn market_command(&mut self,verb:&'static str,index:usize){
         if self.state.session.is_none(){self.feedback="当前没有进行中的游戏".into();return;}
-        if verb=="open"{
+        if verb=="local_market" || (verb=="market_link" && self.mode!=Mode::Economic) {
+            self.open_market("");
+            return;
+        }
+        if verb=="inventory" {
+            self.hud_action(HudCommand::Page(HudPage::Property));
+            return;
+        }
+        if matches!(verb,"open"|"market_link"){
             if self.mode!=Mode::Economic || self.hud.page==HudPage::Market{return;}
             let selected=self.selected.filter(|o|matches!(o,Object::Polity(i) if !self.world.polities[*i].display_only));
             let id=selected.map(|o|self.id(o)).unwrap_or_default();
@@ -503,6 +511,10 @@ impl Host {
         let Some(v)=session.market.as_ref() else{return;};
         let mut id=String::new();let mut site=String::new();let mut quantity=0;let mut token=0;
         let actual=match verb {
+            "book_page"=>{
+                self.hud.market_offset=index;
+                return;
+            }
             "map_locations" => {
                 self.hud.page=HudPage::Map;
                 self.hud.market_map=true;

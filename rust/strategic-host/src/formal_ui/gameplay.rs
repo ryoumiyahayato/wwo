@@ -194,6 +194,7 @@ fn medallion_disc(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32, color: [u8; 4]
 
 #[derive(Clone)]
 enum Entry {
+    FinanceTabs(usize),
     Text(String, [u8; 4]),
     Headline(String, Action),
     Person(String, [u8; 4]),
@@ -533,6 +534,18 @@ impl Display<'_> {
             if yy+height>bottom {break;}
             let a=[left,yy,width,29.];
             match entry {
+                Entry::FinanceTabs(active)=>{
+                    let span=(width+4.)/3.;
+                    for (i,(zh,en)) in [("企业经营","Firms"),("贷款与银行","Credit"),("破产与兼并","Estates")].into_iter().enumerate() {
+                        let area=[left+span*i as f32,yy,span-4.,29.];
+                        self.button_face(m,area,*active==i,true);
+                        self.skin.tab_label(t,self.skin.choose(zh,en),area,if *active==i {p.gold} else {p.ivory});
+                        if *active!=i {
+                            let action=act(Control::Operations(operations::Control::Tab(operations::Panel::Finance,i)));
+                            hits.push(Hit {area,action});
+                        }
+                    }
+                }
                 Entry::Button(label, action) if force_tabs && end < 3 =>
                     self.force_tab(m,t,hits,end,a,label,Some(*action)),
                 Entry::Text(label, _) if force_tabs && end < 3 =>
