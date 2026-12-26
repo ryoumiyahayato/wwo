@@ -527,3 +527,96 @@ republic_of_colombia_1900	军事	直接调查	正在进行	步枪原表名称	mi
 united_states_1900	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
 uruguay_1900	军事	直接调查	正在进行	步枪原表名称	military/reported_rifle_names.json	待当地军械记录，不能据此确认列装
 colony_of_newfoundland	人口	部分有据	正在进行	英国普查汇编分区原表，年龄性别、婚姻、宗教按本地边际分配	data/historical_population_1900/opening_structure_v46.json#colony_of_newfoundland + data/historical_population_1900/opening_social_v46.json#colony_of_newfoundland + population/british_census_social.tsv	开局与普查相隔期变化未测量
+cshapes_gw_31	人口	部分有据	正在进行	21 岛及岛组、年龄和读写	population/british_census_local.tsv + population/british_census_measures.tsv	不假设读写回报外人口均不识字
+cshapes_gw_52	人口	部分有据	正在进行	特立尼达与多巴哥分岛及市镇、港船、辖区	population/british_census_local.tsv	编者估计约 6000 人婚姻误报，保留原始边际
+cshapes_gw_80	人口	部分有据	正在进行	英属洪都拉斯六区、十二市镇聚落和签名能力	population/british_census_local.tsv + population/british_census_measures.tsv + population/british_census_towns.tsv	伯利兹城 1891 与 1901 统计范围略异
+argentina_1900	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+austria_hungary	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+bolivia_1900	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+brazil_1900	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+british_isles_1900	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+chile_1900	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+country_fra	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+cshapes_gw_110	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+cshapes_gw_115	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+cshapes_gw_120	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+cshapes_gw_750	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+cshapes_gw_850	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+ecuador_1900	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+empire_of_japan	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+german_empire	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+kingdom_of_greece	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+kingdom_of_italy	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+kingdom_of_portugal	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+kingdom_of_serbia	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+kingdom_of_spain	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+korean_empire	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+mexican_republic	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+ottoman_empire	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+peru_1900	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+qing_empire	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+republic_of_colombia_1900	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+russian_empire	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+sweden_norway_union	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+united_states_1900	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+uruguay_1900	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+venezuela_1900	产业	部分有据	正在进行	金银产量	industry/precious_metal_output_1899.tsv	部分沿用早年报告
+austria_hungary	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+brazil_1900	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+british_isles_1900	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+country_fra	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+german_empire	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+khedivate_of_egypt	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+kingdom_of_belgium	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+kingdom_of_italy	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+kingdom_of_netherlands	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+kingdom_of_portugal	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+paraguay_1900	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+russian_empire	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+sweden_norway_union	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+swiss_confederation	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+united_states_1900	产业	部分有据	正在进行	金银工业使用	industry/precious_metal_consumption_1899.tsv	部分沿用早年报告
+austria_hungary	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+beylicate_of_tunis	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+bolivia_1900	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+brazil_1900	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+british_isles_1900	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+colony_of_newfoundland	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+costa_rica_1900	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+country_fra	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+cshapes_gw_510	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+cshapes_gw_590	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+cshapes_gw_750	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+cshapes_gw_780	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+cshapes_gw_827	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+dominican_republic_1900	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+dominion_of_canada	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+ecuador_1900	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+empire_of_japan	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+ethiopian_empire	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+gap:hong_kong	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+gap:liechtenstein	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+gap:san_marino	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+german_empire	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+kingdom_of_belgium	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+kingdom_of_denmark	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+kingdom_of_italy	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+kingdom_of_netherlands	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+kingdom_of_portugal	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+kingdom_of_siam	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+kingdom_of_spain	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+mexican_republic	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+moroccan_sultanate	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+ottoman_empire	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+peru_1900	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+russian_empire	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+sweden_norway_union	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+swiss_confederation	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+united_states_1900	经济	部分有据	正在进行	各地 1899 年铸币	economy/world_coinage_1899.tsv	原表含重铸，注意铸币归属
+cshapes_gw_3	产业	部分有据	正在进行	阿拉斯加部分矿区金银	industry/alaska_placer_and_quartz_1899.tsv	
+united_states_1900	经济	部分有据	正在进行	元旦美国部分银锭与货币	economy/us_monetary_stock_1900.tsv + economy/us_silver_stock_1900.tsv	
+cshapes_gw_3	交通	部分有据	正在进行	育空预期客货船及实报单向邮运	transport/yukon_fleet_1899.tsv + transport/yukon_post_1899.tsv	
+dominion_of_canada	交通	部分有据	正在进行	育空预期客货船及实报单向邮运	transport/yukon_fleet_1899.tsv + transport/yukon_post_1899.tsv	
+cshapes_gw_52	人口	部分有据	正在进行	英国普查汇编分区原表，年龄性别、宗教、婚姻、职业按本地边际分配	data/historical_population_1900/opening_structure_v46.json#cshapes_gw_52 + data/historical_population_1900/opening_social_v46.json#cshapes_gw_52 + population/british_census_social.tsv	开局与普查相隔期变化未测量
+cshapes_gw_80	人口	部分有据	正在进行	英国普查汇编分区原表，年龄性别、读写、婚姻、职业按本地边际分配	data/historical_population_1900/opening_structure_v46.json#cshapes_gw_80 + data/historical_population_1900/opening_social_v46.json#cshapes_gw_80 + population/british_census_social.tsv	开局与普查相隔期变化未测量
+cshapes_gw_31	人口	部分有据	正在进行	英国普查汇编分区原表，职业、婚姻按本地边际分配	data/historical_population_1900/opening_social_v46.json#cshapes_gw_31 + population/british_census_social.tsv	开局与普查相隔期变化未测量

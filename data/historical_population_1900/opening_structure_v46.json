@@ -169730,6 +169730,336 @@
       "locator": "Cd. 2660, p.195 Table 4, combined columns. Report dates p.71.",
       "uncertainty": "Newfoundland and Labrador including the northern mission returns. December as printed on p.71, in contrast to the June reference date of the retrospective opening series. The 1,377 Labrador residents without reported sex or age out of 220,984 are outside the observed denominator. Their rounded opening share stays unclassified. No adjustment for age misstatement or migration.",
       "unclassified_opening_residents": 1360
+    },
+    {
+      "unit_id": "cshapes_gw_52",
+      "opening_total": 266739,
+      "observed_total": 273899,
+      "method": "Allocate the opening balance by the nearest local census age-by-sex shares, retaining open-ended and unreported ages as recorded.",
+      "bands": [
+        {
+          "label": "0岁",
+          "age_min": 0,
+          "age_max": 0,
+          "male": 3429,
+          "female": 3565,
+          "id": "age_0_0"
+        },
+        {
+          "label": "1岁",
+          "age_min": 1,
+          "age_max": 1,
+          "male": 3059,
+          "female": 3121,
+          "id": "age_1_1"
+        },
+        {
+          "label": "2岁",
+          "age_min": 2,
+          "age_max": 2,
+          "male": 3416,
+          "female": 3344,
+          "id": "age_2_2"
+        },
+        {
+          "label": "3岁",
+          "age_min": 3,
+          "age_max": 3,
+          "male": 3257,
+          "female": 3518,
+          "id": "age_3_3"
+        },
+        {
+          "label": "4岁",
+          "age_min": 4,
+          "age_max": 4,
+          "male": 3290,
+          "female": 3271,
+          "id": "age_4_4"
+        },
+        {
+          "label": "5–9岁",
+          "age_min": 5,
+          "age_max": 9,
+          "male": 15602,
+          "female": 15196,
+          "id": "age_5_9"
+        },
+        {
+          "label": "10–14岁",
+          "age_min": 10,
+          "age_max": 14,
+          "male": 13765,
+          "female": 13035,
+          "id": "age_10_14"
+        },
+        {
+          "label": "15–19岁",
+          "age_min": 15,
+          "age_max": 19,
+          "male": 11763,
+          "female": 12394,
+          "id": "age_15_19"
+        },
+        {
+          "label": "20–24岁",
+          "age_min": 20,
+          "age_max": 24,
+          "male": 14616,
+          "female": 14291,
+          "id": "age_20_24"
+        },
+        {
+          "label": "25–29岁",
+          "age_min": 25,
+          "age_max": 29,
+          "male": 14645,
+          "female": 13159,
+          "id": "age_25_29"
+        },
+        {
+          "label": "30–34岁",
+          "age_min": 30,
+          "age_max": 34,
+          "male": 12609,
+          "female": 10083,
+          "id": "age_30_34"
+        },
+        {
+          "label": "35–39岁",
+          "age_min": 35,
+          "age_max": 39,
+          "male": 11614,
+          "female": 8577,
+          "id": "age_35_39"
+        },
+        {
+          "label": "40–44岁",
+          "age_min": 40,
+          "age_max": 44,
+          "male": 10240,
+          "female": 7108,
+          "id": "age_40_44"
+        },
+        {
+          "label": "45–49岁",
+          "age_min": 45,
+          "age_max": 49,
+          "male": 7134,
+          "female": 5237,
+          "id": "age_45_49"
+        },
+        {
+          "label": "50–54岁",
+          "age_min": 50,
+          "age_max": 54,
+          "male": 5714,
+          "female": 4495,
+          "id": "age_50_54"
+        },
+        {
+          "label": "55–59岁",
+          "age_min": 55,
+          "age_max": 59,
+          "male": 3059,
+          "female": 2407,
+          "id": "age_55_59"
+        },
+        {
+          "label": "60–64岁",
+          "age_min": 60,
+          "age_max": 64,
+          "male": 3310,
+          "female": 2653,
+          "id": "age_60_64"
+        },
+        {
+          "label": "65–69岁",
+          "age_min": 65,
+          "age_max": 69,
+          "male": 1332,
+          "female": 1241,
+          "id": "age_65_69"
+        },
+        {
+          "label": "70–74岁",
+          "age_min": 70,
+          "age_max": 74,
+          "male": 1148,
+          "female": 1096,
+          "id": "age_70_74"
+        },
+        {
+          "label": "75–79岁",
+          "age_min": 75,
+          "age_max": 79,
+          "male": 512,
+          "female": 557,
+          "id": "age_75_79"
+        },
+        {
+          "label": "80–84岁",
+          "age_min": 80,
+          "age_max": 84,
+          "male": 548,
+          "female": 601,
+          "id": "age_80_84"
+        },
+        {
+          "label": "85–89岁",
+          "age_min": 85,
+          "age_max": 89,
+          "male": 164,
+          "female": 208,
+          "id": "age_85_89"
+        },
+        {
+          "label": "90–94岁",
+          "age_min": 90,
+          "age_max": 94,
+          "male": 130,
+          "female": 112,
+          "id": "age_90_94"
+        },
+        {
+          "label": "95–99岁",
+          "age_min": 95,
+          "age_max": 99,
+          "male": 71,
+          "female": 75,
+          "id": "age_95_99"
+        },
+        {
+          "label": "100岁及以上",
+          "age_min": 100,
+          "age_max": null,
+          "male": 56,
+          "female": 62,
+          "id": "age_100_plus"
+        },
+        {
+          "label": "年龄未报",
+          "age_min": null,
+          "age_max": null,
+          "male": 8,
+          "female": 2,
+          "id": "unknown"
+        }
+      ],
+      "source_id": "british_empire_census_1901",
+      "observed_unit_id": "cshapes_gw_52",
+      "observed_date": "1901-04-22",
+      "locator": "Cd. 2660, p.208 Table 4, combined columns. Report dates p.71.",
+      "uncertainty": "Combined Trinidad and Tobago return including 1,628 people in harbour shipping. Same two islands as the opening series. Shipping and migration can affect comparability. Ages are as printed. Round-number ages show heaping. No adjustment for age error or movement since the opening."
+    },
+    {
+      "unit_id": "cshapes_gw_80",
+      "opening_total": 36671,
+      "observed_total": 37479,
+      "method": "Allocate the opening balance by the nearest local census age-by-sex shares, retaining open-ended and unreported ages as recorded.",
+      "bands": [
+        {
+          "label": "0岁",
+          "age_min": 0,
+          "age_max": 0,
+          "male": 591,
+          "female": 619,
+          "id": "age_0_0"
+        },
+        {
+          "label": "1–5岁",
+          "age_min": 1,
+          "age_max": 5,
+          "male": 2670,
+          "female": 2665,
+          "id": "age_1_5"
+        },
+        {
+          "label": "6–10岁",
+          "age_min": 6,
+          "age_max": 10,
+          "male": 2456,
+          "female": 2395,
+          "id": "age_6_10"
+        },
+        {
+          "label": "11–14岁",
+          "age_min": 11,
+          "age_max": 14,
+          "male": 1642,
+          "female": 1581,
+          "id": "age_11_14"
+        },
+        {
+          "label": "15–20岁",
+          "age_min": 15,
+          "age_max": 20,
+          "male": 2286,
+          "female": 2306,
+          "id": "age_15_20"
+        },
+        {
+          "label": "21–30岁",
+          "age_min": 21,
+          "age_max": 30,
+          "male": 3832,
+          "female": 3591,
+          "id": "age_21_30"
+        },
+        {
+          "label": "31–40岁",
+          "age_min": 31,
+          "age_max": 40,
+          "male": 2649,
+          "female": 2257,
+          "id": "age_31_40"
+        },
+        {
+          "label": "41–50岁",
+          "age_min": 41,
+          "age_max": 50,
+          "male": 1558,
+          "female": 1397,
+          "id": "age_41_50"
+        },
+        {
+          "label": "51–60岁",
+          "age_min": 51,
+          "age_max": 60,
+          "male": 884,
+          "female": 875,
+          "id": "age_51_60"
+        },
+        {
+          "label": "61–70岁",
+          "age_min": 61,
+          "age_max": 70,
+          "male": 388,
+          "female": 407,
+          "id": "age_61_70"
+        },
+        {
+          "label": "71–80岁",
+          "age_min": 71,
+          "age_max": 80,
+          "male": 127,
+          "female": 181,
+          "id": "age_71_80"
+        },
+        {
+          "label": "81岁及以上",
+          "age_min": 81,
+          "age_max": null,
+          "male": 57,
+          "female": 65,
+          "id": "age_81_plus"
+        }
+      ],
+      "source_id": "british_empire_census_1901",
+      "observed_unit_id": "cshapes_gw_80",
+      "observed_date": "1901-04-01",
+      "locator": "Cd. 2660, p.212 Table 5. Report dates p.71.",
+      "uncertainty": "British Honduras, all districts. The housing enumeration includes 34 vessels (p.211). Age 11 to under 15 ends at the printed under-15 subtotal, which is not an extra band. No correction for age heaping, migration or reporting errors."
     }
   ]
 }

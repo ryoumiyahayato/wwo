@@ -25,3 +25,11 @@ colony_of_newfoundland	1901-12	Newfoundland and Labrador	birthplace	Foreign Stat
 colony_of_newfoundland	1901-12	Newfoundland and Labrador	birthplace	Not recorded	persons	1377	出生地非民族或国籍，末项原表脚注	Cd.2660 p.196 Table 7
 colony_of_newfoundland	1901-12	Newfoundland and Labrador	literacy	Able to read	persons	115930	可读与可读写不可相加，年龄下限未明	Cd.2660 p.197 Table 9
 colony_of_newfoundland	1901-12	Newfoundland and Labrador	literacy	Able to read and write	persons	98083	可读与可读写不可相加，年龄下限未明	Cd.2660 p.197 Table 9
+cshapes_gw_31	1901-04-15	Bahama Islands	age	Under 18 years	persons	25619	无对应年龄性别交叉项，未列教育余数含义不明	Cd.2660 p.200 Table 4
+cshapes_gw_31	1901-04-15	Bahama Islands	age	Between 18 and 70	persons	26914	无对应年龄性别交叉项，未列教育余数含义不明	Cd.2660 p.200 Table 4
+cshapes_gw_31	1901-04-15	Bahama Islands	age	Over 70 years	persons	1202	无对应年龄性别交叉项，未列教育余数含义不明	Cd.2660 p.200 Table 4
+cshapes_gw_31	1901-04-15	Bahama Islands	literacy	Read and write	persons	19975	无对应年龄性别交叉项，未列教育余数含义不明	Cd.2660 p.200 Table 4
+cshapes_gw_31	1901-04-15	Bahama Islands	literacy	Read only	persons	6220	无对应年龄性别交叉项，未列教育余数含义不明	Cd.2660 p.200 Table 4
+cshapes_gw_31	1901-04-15	Bahama Islands	literacy	Write only	persons	111	无对应年龄性别交叉项，未列教育余数含义不明	Cd.2660 p.200 Table 4
+cshapes_gw_80	1901-04-01	British Honduras	signature	Can write name	persons	11668	能签名与能阅读不等价	Cd.2660 p.213 Table 9
+cshapes_gw_80	1901-04-01	British Honduras	signature	Cannot write name	persons	25811	不能签名与不能阅读不等价	Cd.2660 p.213 Table 9

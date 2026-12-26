@@ -49513,6 +49513,191 @@
           "unknown": 8992
         }
       }
+    },
+    {
+      "unit_id": "cshapes_gw_52",
+      "opening_total": 266739,
+      "marginal_distributions": {
+        "religion": {
+          "classification_id": "be_1901_cshapes_gw_52_religion",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-04-22",
+          "observed_unit_id": "cshapes_gw_52",
+          "observed_scope": "Combined Trinidad and Tobago return including 1,628 people in harbour shipping. Same two islands as the opening series. Shipping and migration can affect comparability.",
+          "locator": "Cd. 2660, p.210 Table 8. Report dates p.71.",
+          "observed_total": 273899,
+          "observed_unknown": 6627,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Selected denominations and faiths. Methodist here denotes Wesleyans. Unselected and unstated responses are not reassigned to other denominations.",
+          "counts": {
+            "Roman Catholics": 86881,
+            "Church of England or Episcopalian": 72961,
+            "Methodist": 11090,
+            "Presbyterians": 5706,
+            "Moravian Brethren": 6156,
+            "Hindus": 67105,
+            "Muslim": 10204,
+            "Buddhist": 182
+          },
+          "unknown": 6454
+        },
+        "marital_status": {
+          "classification_id": "be_1901_cshapes_gw_52_marital_status",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-04-22",
+          "observed_unit_id": "cshapes_gw_52",
+          "observed_scope": "Combined Trinidad and Tobago return including 1,628 people in harbour shipping. Same two islands as the opening series. Shipping and migration can affect comparability.",
+          "locator": "Cd. 2660, p.208 Table 5. Report dates p.71.",
+          "observed_total": 273899,
+          "observed_unknown": 0,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Reported all-age status by island. The compilers estimate about 6,000 Indian residents were returned as married in error. No imputed reclassification.",
+          "counts": {
+            "未婚": 210131,
+            "已婚": 46871,
+            "丧偶": 9737
+          },
+          "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "be_1901_cshapes_gw_52_occupation",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-04-22",
+          "observed_unit_id": "cshapes_gw_52",
+          "observed_scope": "Combined Trinidad and Tobago return including 1,628 people in harbour shipping. Same two islands as the opening series. Shipping and migration can affect comparability.",
+          "locator": "Cd. 2660, p.209 Table 6. Report dates p.71.",
+          "observed_total": 273899,
+          "observed_unknown": 113820,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Reported class totals summed by island and sex. Official includes military and police. Industrial includes fishers and general labourers. General and indefinite class and children are left unassigned.",
+          "counts": {
+            "公职": 2414,
+            "Professional class": 2317,
+            "Commercial Occupations": 5650,
+            "Domestic Offices or Services": 22372,
+            "Agricultural class": 75439,
+            "Industrial occupations": 47702
+          },
+          "unknown": 110845
+        }
+      }
+    },
+    {
+      "unit_id": "cshapes_gw_31",
+      "opening_total": 54404,
+      "marginal_distributions": {
+        "occupation": {
+          "classification_id": "be_1901_cshapes_gw_31_occupation",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-04-15",
+          "observed_unit_id": "cshapes_gw_31",
+          "observed_scope": "Bahama Islands only. The Turks and Caicos Islands returned separately.",
+          "locator": "Cd. 2660, p.200 Table 3. Report dates p.71.",
+          "observed_total": 53735,
+          "observed_unknown": 30552,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "The 23,183 occupied persons by reported occupation. Officials include colonial or imperial employees except ministers of religion. Farmers include small cultivators. Outside occupied returns is not equivalent to unemployed.",
+          "counts": {
+            "公职": 296,
+            "Professional class": 131,
+            "商人与办事员": 757,
+            "机械及手工业": 3097,
+            "Agricultural class": 8040,
+            "海员与渔民": 4324,
+            "劳动者与仆役": 6827
+          },
+          "unknown": 30932
+        },
+        "marital_status": {
+          "classification_id": "be_1901_cshapes_gw_31_marital_status",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-04-15",
+          "observed_unit_id": "cshapes_gw_31",
+          "observed_scope": "Bahama Islands only. The Turks and Caicos Islands returned separately.",
+          "locator": "Cd. 2660, p.200 Table 4. Report dates p.71.",
+          "observed_total": 53735,
+          "observed_unknown": 37078,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Reported number of married persons only. The balance is not assumed unmarried.",
+          "counts": {
+            "已婚": 16864
+          },
+          "unknown": 37540
+        }
+      }
+    },
+    {
+      "unit_id": "cshapes_gw_80",
+      "opening_total": 36671,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "be_1901_cshapes_gw_80_literacy",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "cshapes_gw_80",
+          "observed_scope": "British Honduras, all districts. The housing enumeration includes 34 vessels (p.211).",
+          "locator": "Cd. 2660, p.213 Table 9. Report dates p.71.",
+          "observed_total": 37479,
+          "observed_unknown": 0,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "All-age yes and no returns for ability to read. This does not imply writing. Ability to write one’s name was returned separately.",
+          "counts": {
+            "Able to read": 12345,
+            "Not recorded as able to read": 24326
+          },
+          "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "be_1901_cshapes_gw_80_marital_status",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "cshapes_gw_80",
+          "observed_scope": "British Honduras, all districts. The housing enumeration includes 34 vessels (p.211).",
+          "locator": "Cd. 2660, p.212 Table 6. Report dates p.71.",
+          "observed_total": 37479,
+          "observed_unknown": 14619,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Unmarried persons aged 15 and over, married and widowed persons as returned. The balance below age 15 is not assigned a status.",
+          "counts": {
+            "未婚": 10849,
+            "已婚": 9062,
+            "丧偶": 2456
+          },
+          "unknown": 14304
+        },
+        "occupation": {
+          "classification_id": "be_1901_cshapes_gw_80_occupation",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-04-01",
+          "observed_unit_id": "cshapes_gw_80",
+          "observed_scope": "British Honduras, all districts. The housing enumeration includes 34 vessels (p.211).",
+          "locator": "Cd. 2660, p.212 Table 7 and note. Report dates p.71.",
+          "observed_total": 37479,
+          "observed_unknown": 36364,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Domestic servants only. The main occupational table covers men, with a separate footnote on female domestic servants. All other occupations and nonworkers remain unassigned.",
+          "counts": {
+            "Domestic servants": 1091
+          },
+          "unknown": 35580
+        }
+      }
     }
   ]
 }

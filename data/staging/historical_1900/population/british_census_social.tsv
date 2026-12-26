@@ -23,3 +23,42 @@ colony_of_newfoundland	1901-12	religion	Church of England or Episcopalian	73008	
 colony_of_newfoundland	1901-12	religion	Methodist	61388	61388	60644	british_empire_census_1901	p.196 Table 8
 colony_of_newfoundland	1901-12	religion	Presbyterians	1497	1497	1479	british_empire_census_1901	p.196 Table 8
 colony_of_newfoundland	1901-12	religion	unassigned		9102	8992	british_empire_census_1901	p.196 Table 8
+cshapes_gw_52	1901-04-22	religion	Roman Catholics	89213	89213	86881	british_empire_census_1901	p.210 Table 8
+cshapes_gw_52	1901-04-22	religion	Church of England or Episcopalian	74920	74920	72961	british_empire_census_1901	p.210 Table 8
+cshapes_gw_52	1901-04-22	religion	Methodist	11388	11388	11090	british_empire_census_1901	p.210 Table 8
+cshapes_gw_52	1901-04-22	religion	Presbyterians	5859	5859	5706	british_empire_census_1901	p.210 Table 8
+cshapes_gw_52	1901-04-22	religion	Moravian Brethren	6321	6321	6156	british_empire_census_1901	p.210 Table 8
+cshapes_gw_52	1901-04-22	religion	Hindus	68906	68906	67105	british_empire_census_1901	p.210 Table 8
+cshapes_gw_52	1901-04-22	religion	Muslim	10478	10478	10204	british_empire_census_1901	p.210 Table 8
+cshapes_gw_52	1901-04-22	religion	Buddhist	187	187	182	british_empire_census_1901	p.210 Table 8
+cshapes_gw_52	1901-04-22	religion	unassigned		6627	6454	british_empire_census_1901	p.210 Table 8
+cshapes_gw_52	1901-04-22	marital_status	未婚	202058+13714	215772	210131	british_empire_census_1901	p.208 Table 5
+cshapes_gw_52	1901-04-22	marital_status	已婚	43973+4156	48129	46871	british_empire_census_1901	p.208 Table 5
+cshapes_gw_52	1901-04-22	marital_status	丧偶	9117+881	9998	9737	british_empire_census_1901	p.208 Table 5
+cshapes_gw_52	1901-04-22	marital_status	unassigned		0	0	british_empire_census_1901	p.208 Table 5
+cshapes_gw_52	1901-04-22	occupation	公职	2261+176+41+1	2479	2414	british_empire_census_1901	p.209 Table 6
+cshapes_gw_52	1901-04-22	occupation	Professional class	1434+822+90+33	2379	2317	british_empire_census_1901	p.209 Table 6
+cshapes_gw_52	1901-04-22	occupation	Commercial Occupations	4784+676+150+192	5802	5650	british_empire_census_1901	p.209 Table 6
+cshapes_gw_52	1901-04-22	occupation	Domestic Offices or Services	2931+19047+142+853	22973	22372	british_empire_census_1901	p.209 Table 6
+cshapes_gw_52	1901-04-22	occupation	Agricultural class	49550+23227+2149+2538	77464	75439	british_empire_census_1901	p.209 Table 6
+cshapes_gw_52	1901-04-22	occupation	Industrial occupations	29319+16543+1695+1425	48982	47702	british_empire_census_1901	p.209 Table 6
+cshapes_gw_52	1901-04-22	occupation	unassigned		113820	110845	british_empire_census_1901	p.209 Table 6
+cshapes_gw_31	1901-04-15	occupation	公职	292	292	296	british_empire_census_1901	p.200 Table 3
+cshapes_gw_31	1901-04-15	occupation	Professional class	129	129	131	british_empire_census_1901	p.200 Table 3
+cshapes_gw_31	1901-04-15	occupation	商人与办事员	748	748	757	british_empire_census_1901	p.200 Table 3
+cshapes_gw_31	1901-04-15	occupation	机械及手工业	3059	3059	3097	british_empire_census_1901	p.200 Table 3
+cshapes_gw_31	1901-04-15	occupation	Agricultural class	7941	7941	8040	british_empire_census_1901	p.200 Table 3
+cshapes_gw_31	1901-04-15	occupation	海员与渔民	4271	4271	4324	british_empire_census_1901	p.200 Table 3
+cshapes_gw_31	1901-04-15	occupation	劳动者与仆役	6743	6743	6827	british_empire_census_1901	p.200 Table 3
+cshapes_gw_31	1901-04-15	occupation	unassigned		30552	30932	british_empire_census_1901	p.200 Table 3
+cshapes_gw_31	1901-04-15	marital_status	已婚	16657	16657	16864	british_empire_census_1901	p.200 Table 4
+cshapes_gw_31	1901-04-15	marital_status	unassigned		37078	37540	british_empire_census_1901	p.200 Table 4
+cshapes_gw_80	1901-04-01	literacy	Able to read	12617	12617	12345	british_empire_census_1901	p.213 Table 9
+cshapes_gw_80	1901-04-01	literacy	Not recorded as able to read	24862	24862	24326	british_empire_census_1901	p.213 Table 9
+cshapes_gw_80	1901-04-01	literacy	unassigned		0	0	british_empire_census_1901	p.213 Table 9
+cshapes_gw_80	1901-04-01	marital_status	未婚	11088	11088	10849	british_empire_census_1901	p.212 Table 6
+cshapes_gw_80	1901-04-01	marital_status	已婚	9262	9262	9062	british_empire_census_1901	p.212 Table 6
+cshapes_gw_80	1901-04-01	marital_status	丧偶	2510	2510	2456	british_empire_census_1901	p.212 Table 6
+cshapes_gw_80	1901-04-01	marital_status	unassigned		14619	14304	british_empire_census_1901	p.212 Table 6
+cshapes_gw_80	1901-04-01	occupation	Domestic servants	204+911	1115	1091	british_empire_census_1901	p.212 Table 7 and note
+cshapes_gw_80	1901-04-01	occupation	unassigned		36364	35580	british_empire_census_1901	p.212 Table 7 and note

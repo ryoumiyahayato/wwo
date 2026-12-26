@@ -4,3 +4,51 @@ cshapes_gw_338	1901-04-01	Gozo	all	20003	9686	10317	4594	含驻军、海军及�
 cshapes_gw_338	1901-04-01	Malta and Gozo	civil	184742	91994	92748		扣除驻军、海军及商船	Cd.2660 p.76 Tables 1–3
 colony_of_newfoundland	1901-12	Newfoundland	all	217037	111311	105726	38950	仅岛上	Cd.2660 p.195 Table 1
 colony_of_newfoundland	1901-12	Labrador	all	3947			469	北部传教站回报缺部分性别年龄	Cd.2660 p.195 Table 1
+cshapes_gw_31	1901-04-15	Abaco and Cays	island_group	3314	1568	1746		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Acklin’s Island	island_group	1565	704	861		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Andros Island	island_group	6347	3192	3155		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Berry Islands	island_group	382	210	172		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Biminis	island_group	545	263	282		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Cay Sal and Cay Lobos	island_group	18	9	9		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Crooked Island	island_group	1597	731	866		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Eleuthera	island_group	8733	4159	4574		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Exuma and Cays	island_group	3086	1373	1713		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Grand Bahama	island_group	1780	869	911		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Harbour Island	island_group	1232	573	659		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Inagua	island_group	1453	748	705		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Long Cay	island_group	499	257	242		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Long Island	island_group	3562	1610	1952		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Mayaguana	island_group	335	161	174		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	New Providence	island_group	12534	5492	7042		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Ragged Island and Cays	island_group	365	192	173		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Rum-Cay and Conception Island	island_group	529	235	294		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	San Salvador	island_group	4658	2090	2568		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Spanish Wells	island_group	534	271	263		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_31	1901-04-15	Watling’s Island	island_group	667	293	374		不含特克斯和凯科斯，依普查原岛名	Cd.2660 p.200 Table 1
+cshapes_gw_52	1901-04-22	Trinidad	island	255148	135820	119328	36889	含表内港船人口和下列各区但不含 Tobago	Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Port of Spain	town	54100	24387	29713	4406	place:port_of_spain	Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	St. Ann’s	ward_union	9502	4866	4636	1525		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Diego Martin	ward_union	14640	7801	6839	2300		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Tacarigua	ward_union	28857	15533	13324	4521		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Arima	borough	4076	1889	2187		与 Arima Ward Union 合报住房 2479	Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Arima	ward_union	11502	6701	4801		与 Arima Borough 合报住房 2479	Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Manzanilla	ward_union	8114	4776	3338	1438		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Mayaro	ward_union	2660	1528	1132	572		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Toco	ward_union	4569	2614	1955	925		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Blanchisseuse	ward	961	563	398	149		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Chaguanas	ward_union	13995	7923	6072	2639		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Couva	ward_union	15049	8330	6719	1993		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Montserrat	ward	14596	7981	6615	2930	非背风群岛蒙特塞拉特	Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Savana Grande	ward_union	24341	13340	11001	4217		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	San Fernando	borough	7613	3561	4052	1022		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Naparima	ward_union	24829	14261	10568	3140		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Oropuche	ward_union	8583	5049	3534	1458		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Cedros	ward_union	5533	3110	2423	975		Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Shipping in Harbours	harbour_shipping	1628	1607	21		船上普查，非港口城镇人口	Cd.2660 p.208 Table 3
+cshapes_gw_52	1901-04-22	Tobago	island	18751	8671	10080	4045	Tobago Ward	Cd.2660 p.208 Table 3
+cshapes_gw_80	1901-04-01	Belize	district	13771	6671	7100	3065	已住房屋含船 23	Cd.2660 p.211 Table 3
+cshapes_gw_80	1901-04-01	Corozal	district	5964	3068	2896	1448	已住房屋含船 11	Cd.2660 p.211 Table 3
+cshapes_gw_80	1901-04-01	Orange Walk	district	6550	3646	2904	1764		Cd.2660 p.211 Table 3
+cshapes_gw_80	1901-04-01	Stann Creek	district	4059	1937	2122	1027		Cd.2660 p.211 Table 3
+cshapes_gw_80	1901-04-01	Toledo	district	4277	2287	1990	997		Cd.2660 p.211 Table 3
+cshapes_gw_80	1901-04-01	Cayo	district	2858	1531	1327	775		Cd.2660 p.211 Table 3
