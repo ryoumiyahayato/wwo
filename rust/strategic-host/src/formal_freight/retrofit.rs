@@ -1,6 +1,7 @@
 //! Site-owned capital orders use the freight book. One signed payment batch
 //! covers every cargo, carrier and duty. Only delivered lots can be installed.
 use super::*;
+use std::time::{Duration, Instant};
 use crate::formal_bootstrap::bulk_trade::export_reserve;
 use crate::formal_bootstrap::finance::CustomsEndpoint;
 use crate::formal_bootstrap::finance::retrofit_loan::{fund, RetrofitLoan};
@@ -96,7 +97,44 @@ struct Supply {
     floor: (i64, i64),
 }
 
+// One guard per coarse phase, never per seller, trial quantity or route.
+// Drop also records the elapsed portion on early returns and propagated errors.
+struct QuotePhase<'a> {
+    total: &'a mut Duration,
+    start: Instant,
+}
+
+impl<'a> QuotePhase<'a> {
+    #[inline]
+    fn begin<const OBSERVE: bool>(phases: &'a mut [Duration], index: usize) -> Option<Self> {
+        if OBSERVE {
+            Some(Self { total: &mut phases[index], start: Instant::now() })
+        } else {
+            None
+        }
+    }
+}
+
+impl Drop for QuotePhase<'_> {
+    fn drop(&mut self) {
+        *self.total = self.total.saturating_add(self.start.elapsed());
+    }
+}
+
+#[inline]
+fn count_work<const OBSERVE: bool>(work: &mut [u64], index: usize, n: u64) {
+    if OBSERVE {
+        work[index] = work[index].saturating_add(n);
+    }
+}
+
 fn cheapest(sellers: &mut [Supply], need: i64, budget: i64) -> Option<Vec<(usize, i64)>> {
+    cheapest_counted::<false>(sellers, need, budget, &mut [])
+}
+
+fn cheapest_counted<const OBSERVE: bool>(
+    sellers: &mut [Supply], need: i64, budget: i64, work: &mut [u64],
+) -> Option<Vec<(usize, i64)>> {
     sellers.sort_by(|a, b| {
         (i128::from(a.floor.0) * i128::from(b.floor.1))
             .cmp(&(i128::from(b.floor.0) * i128::from(a.floor.1)))
@@ -121,7 +159,14 @@ fn cheapest(sellers: &mut [Supply], need: i64, budget: i64) -> Option<Vec<(usize
             if !competitive(left, best - paid - 1) {
                 continue;
             }
-            for q in ((left - remaining).max(0)..=cap.min(left)).rev() {
+            let first = (left - remaining).max(0);
+            let last = cap.min(left);
+            // The loop below has only continues, no breaks. Both bounds are
+            // nonnegative; convert before +1 so even 0..=i64::MAX fits.
+            if OBSERVE && first <= last {
+                count_work::<OBSERVE>(work, 3, (last - first) as u64 + 1);
+            }
+            for q in (first..=last).rev() {
                 let price = seller.costs[q as usize];
                 if price >= best - paid {
                     continue;
@@ -170,19 +215,29 @@ impl InitialWorld {
         owner: &str,
         budget: i64,
     ) -> io::Result<Option<Kit>> {
-        self.quote_kit_inner(plant, center, target, lines, owner, budget, None)
+        self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, None, &mut [], &mut [])
+    }
+
+    // Only the ordinary, measured call site uses this entry point. The slices
+    // stay local to that single call and retain partial work on Ok(None).
+    pub(in crate::formal_bootstrap) fn quote_kit_observed(
+        &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
+        lines: u32, owner: &str, budget: i64, phases: &mut [Duration; 3], work: &mut [u64; 4],
+    ) -> io::Result<Option<Kit>> {
+        self.quote_kit_inner::<true>(plant, center, target, lines, owner, budget, None, phases, work)
     }
 
     pub(in crate::formal_bootstrap) fn quote_kit_arriving_by(
         &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
         lines: u32, owner: &str, budget: i64, deadline: i64,
     ) -> io::Result<Option<Kit>> {
-        self.quote_kit_inner(plant, center, target, lines, owner, budget, Some(deadline))
+        self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, Some(deadline), &mut [], &mut [])
     }
 
-    fn quote_kit_inner(
+    fn quote_kit_inner<const OBSERVE: bool>(
         &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
         lines: u32, owner: &str, budget: i64, deadline: Option<i64>,
+        phases: &mut [Duration], work: &mut [u64],
     ) -> io::Result<Option<Kit>> {
         let Some(to) = terminal(self, center) else {
             return Ok(None);
@@ -212,10 +267,12 @@ impl InitialWorld {
             let mut withdrawn = BTreeMap::<String, i64>::new();
             let mut start = kit.arrival;
             while qty > 0 {
+                count_work::<OBSERVE>(work, 0, 1);
                 let limit = budget - kit.total;
                 if limit <= 0 {
                     return Ok(None);
                 }
+                let supplier_phase = QuotePhase::begin::<OBSERVE>(phases, 0);
                 let mut sellers = Vec::new();
                 for (source, node) in &self.macro_economy.local {
                     if source == center {
@@ -276,6 +333,7 @@ impl InitialWorld {
                     let mut input_quote = self.macro_economy
                         .construction_input_quotes(&node.unit, source, &good, Some(stock));
                     for q in 1..=cap {
+                        count_work::<OBSERVE>(work, 1, 1);
                         let slots = mass.slots_milli(q)?;
                         if slots != load {
                             if slots > route.ceiling {
@@ -286,6 +344,7 @@ impl InitialWorld {
                                 };
                                 route = wider;
                             }
+                            count_work::<OBSERVE>(work, 2, 1);
                             let Ok(plan) = self.transport.quote_bulk(
                                 &route,
                                 slots,
@@ -339,9 +398,19 @@ impl InitialWorld {
                 if wave <= 0 {
                     return Ok(None);
                 }
-                let Some(parts) = cheapest(&mut sellers, wave, limit) else {
+                drop(supplier_phase);
+                let parts = {
+                    let _phase = QuotePhase::begin::<OBSERVE>(phases, 1);
+                    if OBSERVE {
+                        cheapest_counted::<true>(&mut sellers, wave, limit, work)
+                    } else {
+                        cheapest(&mut sellers, wave, limit)
+                    }
+                };
+                let Some(parts) = parts else {
                     return Ok(None);
                 };
+                let _recheck_phase = QuotePhase::begin::<OBSERVE>(phases, 2);
                 qty -= wave;
                 for (index, qty) in parts {
                     let supplier = &mut sellers[index];
