@@ -60,6 +60,7 @@ mod minerals;
 mod resource_intel;
 pub mod resource_query;
 mod population_lookup;
+pub mod atlas;
 pub use population_lookup::{DistrictPopulationCoverage, DistrictPopulationReadout, DistrictPopulationSummary};
 pub(crate) mod bulk_trade;
 #[path = "formal_trade/bilateral_rules.rs"]
@@ -559,6 +560,29 @@ impl InitialWorld {
             *entry = entry.saturating_add(1);
         }
         districts
+    }
+
+    /// Same public district resolution as the registration count. A day without
+    /// a settlement ledger (including a legacy save) has no observed activity.
+    pub fn district_operating_plant_counts(&self) -> Option<BTreeMap<AdminId, u32>> {
+        let day = self.clock.current_day();
+        let batches = &self.enterprises.industry_daily_batches;
+        let stops = self.stopped_plant_attributions();
+        if day <= 0 || self.macro_economy.last_settlement_hour() != day * 24
+            || (batches.is_empty() && !stops.values().any(|s| s.day == day)) {
+            return None;
+        }
+        let mut districts = BTreeMap::new();
+        for (plant, _) in self.industrial_plants() {
+            let firm = plant.firm();
+            if batches.get(&firm).is_some_and(|&count| count > 0)
+                && !stops.get(&firm).is_some_and(|s| s.day == day)
+                && !self.enterprises.construction.removed(&firm) {
+                let count = districts.entry(plant.district_id).or_insert(0u32);
+                *count = count.saturating_add(1);
+            }
+        }
+        Some(districts)
     }
 
     pub fn transport_stop_for_reservation(&self, reservation: u64) -> Option<&str> { self.transport.held(reservation) }

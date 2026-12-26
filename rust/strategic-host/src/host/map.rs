@@ -188,6 +188,9 @@ impl Host {
         match action {
             Action::Mode(mode)=>{
                 use ui::floating::Kind;
+                if self.thematic.atlas.selected.is_some() || self.thematic.atlas.open {
+                    self.thematic.command(self.mode,crate::thematic_map::Command::Atlas(crate::thematic_map::atlas::Choice::Clear));
+                }
                 self.hud.floating.restore(Kind::Legend(mode));
                 if mode == Mode::Economic {
                     self.hud.floating.restore(Kind::Logistics);
@@ -301,8 +304,21 @@ impl Host {
                 let _=cmd;
             }
             Action::Thematic(command)=>{
-                if self.thematic_available() {
+                use crate::thematic_map::{Command, atlas::Choice};
+                use ui::floating::Kind;
+                if matches!(command,Command::Atlas(Choice::Resources)) {
+                    self.action(Action::Mode(Mode::Geographic));
+                    if !self.resources.open {
+                        self.action(Action::Resources(crate::resource_map::Command::Toggle));
+                    }
+                } else if self.thematic_available() || matches!(command,Command::Atlas(_) | Command::Select(_)) {
+                    if matches!(command,Command::Atlas(Choice::Read(_)) | Command::Select(_)) {
+                        if self.mode!=Mode::Political {self.action(Action::Mode(Mode::Political));}
+                        self.hud.floating.restore(Kind::Legend(self.mode));
+                        self.hud.floating.raise(Kind::Legend(self.mode));
+                    }
                     self.thematic.command(self.mode,command);
+                    if self.thematic.atlas.open {self.hud.floating.raise(Kind::Atlas);}
                     self.last_palette=None;
                 }
             }

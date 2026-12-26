@@ -669,7 +669,7 @@ impl Host {
                 let wait = wwo_map_lab::runtime_perf::span("sim_wait");
                 let panels = native_start::TickPanels {
                     full: need_full_view,
-                    thematic: self.thematic.layer(self.mode).is_some().then_some(&mut self.thematic),
+                    thematic: self.thematic.needs_snapshot(self.mode).then_some(&mut self.thematic),
                     logistics: (self.mode == Mode::Economic && !self.hud.market_map)
                         .then_some((&mut self.logistics, &mut self.logistics_ui)),
                     palette: Some(&mut self.last_palette),

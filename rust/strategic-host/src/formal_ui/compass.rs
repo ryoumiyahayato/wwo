@@ -135,6 +135,9 @@ impl Display<'_> {
 
     // Reserve the final footprints throughout the motion so names only reflow once.
     pub(crate) fn reserve_compass_seals(&self, occupied: &mut Vec<[f32;4]>) {
+        let [w,h] = self.size.map(|n| n as f32);
+        let edge = globe_radius(w) + 20.;
+        occupied.push([w*0.5 - edge, h - edge, edge*2., edge]);
         if !self.show_seals() { return; }
         let size = self.size.map(|n| n as f32);
         let r = RADIUS + 2.;

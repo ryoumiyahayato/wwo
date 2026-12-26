@@ -97,7 +97,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // Preserve the original brown trunk and fork geometry. Let light
         // through the crown in winter while retaining snow on upper facets.
         let canopy=smoothstep(.09,.40,height)*select(0.,1.,color.g>color.r);
-        let snow=smoothstep(.13,.86,normal.y)*z.w;
+        let snow=smoothstep(.08,.78,normal.y)*z.w;
         var leaves=color.rgb;
         if x.w>=0. {
             let w=pose_weights(x.w);
@@ -105,7 +105,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
             leaves=mat4x3f(vec3f(.144,.292,.055),vec3f(.034,.126,.026),autumn,vec3f(.115,.079,.045))*w;
             let variation=.73+1.65*color.g;
             leaves*=variation;
-            opacity*=1.-.83*w.w*canopy*(1.-snow);
+            opacity*=1.-.63*w.w*canopy*(1.-snow);
         } else if x.w== -1. {
             leaves=mix(color.rgb,vec3f(.020,.063,.039),.74);
         } else if x.w== -2. {
@@ -117,7 +117,9 @@ fn vs(@builtin(vertex_index) vertex:u32,
             leaves=vec3f(.087,.225,.044)*(.62+1.9*color.g);
         }
         leaves*=vec3f(1.)+warmth*vec3f(.14,.012,-.11);
-        shaded=mix(lit,mix(leaves,vec3f(.78,.80,.79),snow)*light,canopy);
+        let frosted=mix(leaves,vec3f(.49,.556,.584),snow*.79);
+        let sky=mix(vec3f(.008,.014,.009),vec3f(.068,.091,.115),z.w);
+        shaded=mix(lit,(frosted+sky)*(light*.81+vec3f(.13,.15,.18)),canopy);
     }
     if district {
         // The packed finish belongs only to raised, upward-facing facets.
@@ -127,15 +129,18 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let roof = swatch(code>>12u);
         let upper = smoothstep(.18,.65,normal.y)*smoothstep(.025,.21,height);
         let value = dot(color.rgb,vec3f(.2126,.7152,.0722));
-        let wall = vec3f(.55,.49,.41)*(.82+.52*value);
+        let wall = mix(vec3f(.62,.55,.455),paving,.29)*(.79+.65*value);
         let stone = mix(wall,paving,smoothstep(.25,.85,normal.y));
         let paint = mix(stone,roof,upper);
-        shaded = pow(paint*(.76+.32*sun+.07*ao),vec3f(2.2));
+        let skylight=mix(vec3f(.83,.89,.98),vec3f(1.05,1.01,.93),smoothstep(-.57,.55,sun));
+        shaded = pow(paint*skylight*(.70+.34*sun+.165*ao),vec3f(2.2));
     } else if site {
         let paint = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
         let value = dot(paint,vec3f(.2126,.7152,.0722));
-        let tone = .398+.085*(value-.42)+.057*(sun-.38)+.10*(ao-1.);
-        shaded = pow(paint*(tone*1.15/max(.04,value)),vec3f(2.2));
+        let tone = .47+.46*(value-.42)+.129*(sun-.38)+.14*(ao-1.);
+        let slope = smoothstep(.32,.87,normal.y);
+        let bounce=mix(vec3f(.94,.96,1.),vec3f(1.07,1.02,.94),slope);
+        shaded = pow(paint*bounce*(tone/max(.09,value)),vec3f(2.2));
     }
     // Linear baseColorFactor * COLOR_0 was packed per primitive at cold upload.
     return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),select(origin.w,1.,architecture),height);

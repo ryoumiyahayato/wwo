@@ -114,6 +114,9 @@ pub(super) fn draw(
     let build = crate::build_identity::display();
     let scale = (0.9 * u).clamp(0.9, 1.4).min(available / skin.width(build, 0).max(1.));
     let version = [right, h - 18. * u - 22. * scale, available];
+    let span = scale * skin.width(build, 0);
+    panels.rect(right - span - 8., version[1] - 2., span + 16., 22. * scale + 5.,
+        skin1900::alpha(p.shade, 224));
     skin.text_scaled(text, build, 0, [right, version[1] + 1., available], [0, 0, 0, 240], scale, true);
     skin.text_scaled(text, build, 0, version, p.ivory, scale, true);
     if !status.is_empty() {

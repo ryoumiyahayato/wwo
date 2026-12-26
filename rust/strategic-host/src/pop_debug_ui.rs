@@ -34,7 +34,7 @@ const ALERT: Color = [255, 124, 111, 255];
 const BLUE: Color = [106, 155, 201, 255];
 const ROW_H: f32 = 25.;
 const TOP: f32 = 78.;
-const FOOTER: f32 = 27.;
+const FOOTER: f32 = 32.;
 const PYRAMID_ROWS: usize = 17;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

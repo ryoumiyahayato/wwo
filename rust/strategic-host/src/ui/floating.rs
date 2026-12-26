@@ -6,7 +6,7 @@ pub(crate) enum Kind {
     Drawer, Desk(crate::formal_ui::gameplay::Drawer), Event, Country, Selection, PlaceDetails,
     Transport, Dashboard, Page(crate::formal_ui::Page), International, Regional, MarketMap,
     Menu(crate::formal_ui::Menu), Messages, Search, Resources, Logistics, Staff,
-    Legend(super::Mode), LogisticsLegend, BuildInfo, RendererInfo,
+    Legend(super::Mode), LogisticsLegend, BuildInfo, RendererInfo, Atlas,
 }
 
 #[derive(Clone, Copy)]

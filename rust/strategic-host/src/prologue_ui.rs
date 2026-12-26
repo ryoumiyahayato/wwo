@@ -311,8 +311,12 @@ fn paper_choice(
     let [x, y, w, h] = area;
     let theme = crate::skin1900::palette();
     crate::skin1900::button(surface, area, selected, command.is_some());
-    skin.paragraph(text, label, 0, [x + 9., y + 3., w - 18., h - 3.],
-        if command.is_some() { theme.ivory } else { theme.muted }, scale);
+    if matches!(command, Some(Command::PrologueNext)) {
+        skin.tab_label(text, label, area, theme.ivory);
+    } else {
+        skin.paragraph(text, label, 0, [x + 9., y + 3., w - 18., h - 3.],
+            if command.is_some() { theme.ivory } else { theme.muted }, scale);
+    }
     if let Some(command) = command { hits.push(Hit { area, action: lobby::action(command) }); }
 }
 

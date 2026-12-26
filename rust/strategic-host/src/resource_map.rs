@@ -483,7 +483,8 @@ fn draw_area(map: &mut Mesh, camera: &Camera, size: [u32; 2], record: &Resource,
     }
 }
 
-pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
+pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh, text: &mut Mesh,
+                  hits: &mut Vec<Hit>, occupied: &mut Vec<[f32;4]>) {
     let (camera, size) = (formal.camera, formal.size);
     let snapshot = match formal.written_world {
         Some(world) => state.strategic_snapshot_world(camera, size, year, world),
@@ -491,7 +492,7 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
     };
     if let Some(snapshot) = snapshot {
         resource_overlay::draw(&snapshot, map);
-        draw_labels(&snapshot, formal, text);
+        draw_labels(&snapshot, formal, text, occupied);
         return;
     }
     if let Some(category) = state.category {
@@ -564,8 +565,10 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
     }
 }
 
-fn draw_labels(snapshot: &resource_overlay::Snapshot, formal: &Display<'_>, text: &mut Mesh) {
+fn draw_labels(snapshot: &resource_overlay::Snapshot, formal: &Display<'_>, text: &mut Mesh, occupied: &mut Vec<[f32;4]>) {
     for label in &snapshot.labels {
+        let [x,y] = label.position;
+        occupied.push([x-5.,y-4.,label.width+10.,26.]);
         let value = formal.skin.choose(&label.text_zh, &label.text_en);
         let end = value.char_indices().nth(resource_overlay::MAX_LABEL_GLYPHS)
             .map_or(value.len(), |(offset, _)| offset);

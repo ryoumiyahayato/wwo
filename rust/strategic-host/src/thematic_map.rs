@@ -1,4 +1,5 @@
 //! Political readings and the scoped economic map projection.
+pub(crate) mod atlas;
 pub(crate) use crate::transport_scene::logistics::Logistics;
 use crate::{
     camera::Camera,
@@ -18,7 +19,8 @@ use wwo_map_lab::{
 const THEMATIC: u32 = 1 << 18;
 const CRISIS: u32 = 1 << 19;
 const HEAT: u32 = 1 << 20;
-const RESERVED: u32 = THEMATIC | CRISIS | HEAT;
+const ATLAS: u32 = 1 << 21;
+const RESERVED: u32 = THEMATIC | CRISIS | HEAT | ATLAS;
 
 impl Logistics {
     /// Update only the fourth word in the existing fixed-admin table. Zero
@@ -38,6 +40,7 @@ impl Logistics {
 
 #[derive(Clone, Copy)]
 pub enum Command {
+    Atlas(atlas::Choice),
     Select(ThematicLayer),
     Overview,
     Heat,
@@ -46,6 +49,7 @@ pub enum Command {
 
 pub struct State {
     pub cache: ThematicOverlayCache,
+    pub(crate) atlas: atlas::Atlas,
     political: bool,
     heat: bool,
     accents: bool,
@@ -57,6 +61,7 @@ impl Default for State {
     fn default() -> Self {
         Self {
             cache: ThematicOverlayCache::default(),
+            atlas: Default::default(),
             political: false,
             heat: true,
             accents: true,
@@ -84,7 +89,16 @@ impl State {
 
     pub fn command(&mut self, mode: Mode, command: Command) {
         match command {
-            Command::Select(ThematicLayer::Unrest) if mode == Mode::Political => self.political = true,
+            Command::Atlas(choice) => {
+                if matches!(choice, atlas::Choice::Read(_) | atlas::Choice::Clear) { self.political = false; }
+                self.atlas.choose(choice);
+            }
+            Command::Select(ThematicLayer::Unrest) if mode == Mode::Political => {
+                self.atlas.select(None);
+                self.atlas.open = false;
+                self.political = true;
+                self.heat = true;
+            }
             Command::Overview => match mode {
                 Mode::Political => self.political = false,
                 _ => {}
@@ -97,24 +111,37 @@ impl State {
     }
 
     pub fn invalidate(&mut self) {
+        self.atlas.invalidate();
         self.cache.invalidate();
         self.projection = None;
     }
 
     #[cfg(windows)]
     pub fn publish(&mut self, world: &InitialWorld, prepared: ThematicOverlayCache) {
+        self.atlas.invalidate();
         self.cache.publish(world, prepared);
         self.projection = None;
     }
 
-    pub fn update(&mut self, world: &InitialWorld) -> bool {
-        let changed = self.cache.update(world);
+    pub(crate) fn needs_snapshot(&self, mode: Mode) -> bool {
+        self.layer(mode).is_some() || (mode == Mode::Political &&
+            self.atlas.selected.is_some_and(atlas::Topic::market_snapshot))
+    }
+
+    pub fn update(&mut self, world: &InitialWorld, map: &crate::world::World, english: bool) -> bool {
+        let changed = self.needs_snapshot(Mode::Political) && self.cache.update(world);
         if changed { self.projection = None; }
-        changed
+        self.atlas.update(map, world, self.cache.snapshot(), english) || changed
     }
 
     /// Called only when uploading a new palette, never from per-pixel or hover code.
     pub fn apply_palette(&self, mode: Mode, bytes: &mut [u8]) {
+        if mode == Mode::Political {
+            if let Some(sheet) = &self.atlas.sheet {
+                sheet.paint(bytes, self.atlas.isolate);
+                return;
+            }
+        }
         let Some(layer) = self.layer(mode) else { return; };
         let Some(snapshot) = self.cache.snapshot() else { return; };
         for district in &snapshot.districts {

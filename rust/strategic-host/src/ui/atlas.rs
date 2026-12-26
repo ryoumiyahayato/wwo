@@ -1,0 +1,178 @@
+//! The selector and its key use the ordinary floating window stack. Every swatch
+//! is backed by the same sheet as the district table in the renderer.
+use super::{Action, Hit, Mesh, Mode, Ui, floating::Kind};
+use crate::{formal_ui::close_button, skin1900, thematic_map::{Command, atlas::{Choice, Topic, Sheet, SECTIONS, UNKNOWN}}};
+use wwo_map_lab::thematic_overlays::ThematicLayer;
+
+type Rect = [f32; 4];
+const PER_PAGE: usize = 6;
+const ROSTER_PAGE: usize = 14;
+
+fn choose(choice: Choice) -> Action { Action::Thematic(Command::Atlas(choice)) }
+
+pub(super) fn button_rect([width,height]: [u32;2]) -> Rect {
+    let w = width as f32;
+    if width >= 1080 {
+        [w*0.5 + (w*0.056).clamp(52.,78.) + 76., height as f32-47., 113., 36.]
+    } else {
+        [125.,13.,110.,35.]
+    }
+}
+
+pub(super) fn selector_rect(ui: &Ui<'_>) -> Rect {
+    let [w,h] = ui.size.map(|v| v as f32);
+    let width = (w-20.).clamp(300.,416.);
+    ui.formal.hud.floating.bounds(Kind::Atlas,ui.size,[(w-width)*0.5,(h-378.)*0.46,width,378.])
+}
+
+pub(super) fn legend_rect(ui: &Ui<'_>, sheet: &Sheet) -> Rect {
+    let [w,h] = ui.size.map(|v| v as f32);
+    let width = (w-54.).clamp(206.,282.);
+    let mut height = 150. + sheet.bands.len().min(PER_PAGE) as f32 * 29.;
+    if sheet.topic.diplomatic() { height+=33.; }
+    if sheet.bands.len()>PER_PAGE { height+=33.; }
+    ui.formal.hud.floating.bounds(Kind::Legend(ui.mode),ui.size,[w-width-45.,112f32.min(h-height-90.),width,height])
+}
+
+struct Controls<'a,'b> {
+    ui: &'a Ui<'b>,
+    m: &'a mut Mesh,
+    text: &'a mut Mesh,
+    hits: &'a mut Vec<Hit>,
+}
+
+impl Controls<'_, '_> {
+    fn tab(&mut self, area: Rect, label: &str, action: Action, active: bool) {
+        let p = skin1900::palette();
+        skin1900::button_state(self.m,area,active,true,crate::lobby::contains(area,self.ui.formal.cursor));
+        self.ui.formal.skin.tab_label(self.text,label,area,if active {p.gold} else {p.ivory});
+        self.hits.push(Hit {area, action});
+    }
+
+    fn header(&mut self, kind: Kind, area: Rect, label: &str, close: Choice) {
+        let [x,y,w,_] = area;
+        self.hits.push(Hit {area,action:Action::Floating(kind)});
+        skin1900::panel(self.m,area);
+        self.ui.formal.skin.text(self.text,label,0,[x+14.,y+10.],w-62.,skin1900::palette().gold);
+        close_button(self.m,self.hits,[x+w-10.,y+6.],choose(close));
+        skin1900::rule(self.m,x+12.,y+36.,w-24.);
+    }
+
+    fn pages(&mut self, [x,y,w,h]: Rect, index: usize, count: usize, choice: fn(usize)->Choice) {
+        let last = count.saturating_sub(1);
+        let prev = index.saturating_sub(1);
+        let next = (index+1).min(last);
+        for (left,label,target) in [(x,"<<",0),(x+39.,"<",prev),(x+w-75.,">",next),(x+w-36.,">>",last)] {
+            self.tab([left,y,36.,h],label,choose(choice(target)),false);
+        }
+        let label = format!("{} / {}",index+1,count.max(1));
+        self.ui.formal.skin.tab_label(self.text,&label,[x+76.,y,w-152.,h],skin1900::palette().ivory);
+    }
+}
+
+pub(super) fn button(ui: &Ui<'_>, m: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
+    let a = &ui.thematic.atlas;
+    let skin = ui.formal.skin;
+    let mut c = Controls {ui,m,text,hits};
+    c.tab(button_rect(ui.size),skin.choose("专题地图","Map atlas"),choose(Choice::Toggle),a.open || a.selected.is_some());
+}
+
+pub(super) fn selector(ui: &Ui<'_>, m: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
+    let a = &ui.thematic.atlas;
+    let skin = ui.formal.skin;
+    let mut c = Controls {ui,m,text,hits};
+    let area @ [x,y,w,_] = selector_rect(ui);
+    let x=x+13.;
+    let w=w-26.;
+    let half=(w-6.)*0.5;
+    let row=|i:usize,top:f32,pitch:f32| [x+(i%2) as f32*(half+6.),y+top+(i/2) as f32*pitch,half,pitch-4.];
+    if a.picking {
+        c.header(Kind::Atlas,area,skin.choose("外交参照政府","Reference government"),Choice::Governments);
+        let count = a.governments.len().div_ceil(ROSTER_PAGE);
+        let page = a.roster_page.min(count.saturating_sub(1));
+        let start=page*ROSTER_PAGE;
+        for (i,(key,label)) in a.governments.iter().skip(start).take(ROSTER_PAGE).enumerate() {
+            c.tab(row(i,45.,35.),label,choose(Choice::Government(start+i)),a.reference.as_ref()==Some(key));
+        }
+        c.pages([x,y+296.,w,29.],page,count,Choice::RosterPage);
+        c.tab([x,y+334.,w,31.],skin.choose("返回专题目录","Back to atlas"),choose(Choice::Governments),false);
+        return;
+    }
+    c.header(Kind::Atlas,area,skin.choose("专题地图","Map atlas"),Choice::Toggle);
+    let fourth=(w-15.)/4.;
+    for (i,(mode,zh,en)) in [(Mode::Geographic,"地理","Terrain"),(Mode::Political,"政治","Political"),
+        (Mode::Economic,"经济物流","Logistics"),(Mode::Military,"军事","Military")].into_iter().enumerate() {
+        c.tab([x+i as f32*(fourth+5.),y+45.,fourth,31.],skin.choose(zh,en),Action::Mode(mode),
+            mode==ui.mode && a.selected.is_none() && ui.thematic.layer(ui.mode).is_none());
+    }
+    let third=(w-10.)/3.;
+    skin1900::rule(c.m,x,y+84.,w);
+    for (i,&(zh,en)) in SECTIONS.iter().enumerate() {
+        c.tab([x+(i%3) as f32*(third+5.),y+93.+(i/3) as f32*34.,third,30.],
+            skin.choose(zh,en),choose(Choice::Section(i)),a.section==i);
+    }
+    skin1900::rule(c.m,x,y+166.,w);
+    for (i,&topic) in Topic::ALL.iter().filter(|topic|topic.section()==a.section).enumerate() {
+        c.tab(row(i,175.,36.),topic.title(skin.english()),choose(Choice::Read(topic)),a.selected==Some(topic));
+    }
+    skin1900::rule(c.m,x,y+324.,w);
+    c.tab([x,y+334.,third,31.],skin.choose("资源分布","Resources"),choose(Choice::Resources),ui.resources.open);
+    c.tab([x+third+5.,y+334.,third,31.],skin.choose("动荡","Unrest"),
+        Action::Thematic(Command::Select(ThematicLayer::Unrest)),ui.thematic.layer(ui.mode).is_some());
+    c.tab([x+2.*(third+5.),y+334.,third,31.],skin.choose("清除专题","Clear layer"),choose(Choice::Clear),false);
+}
+
+pub(super) fn legend(ui: &Ui<'_>, sheet: &Sheet, m: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
+    let a = &ui.thematic.atlas;
+    let skin = ui.formal.skin;
+    let p = skin1900::palette();
+    let mut c = Controls {ui,m,text,hits};
+    let area @ [x,y,w,_] = legend_rect(ui,sheet);
+    c.header(Kind::Legend(ui.mode),area,sheet.topic.title(skin.english()),Choice::Clear);
+    let x=x+12.;
+    let w=w-24.;
+    skin.tab_label(c.text,sheet.topic.source(skin.english()),[x,y+40.,w,22.],p.ivory);
+    let info = match &sheet.range {
+        Some(range)=>format!("{}   ·   {range}",sheet.date),
+        None=>sheet.date.clone(),
+    };
+    skin.tab_label(c.text,&info,[x,y+63.,w,22.],p.muted);
+    let mut top=y+91.;
+    if sheet.topic.diplomatic() {
+        let name = sheet.reference.as_deref().unwrap_or(skin.choose("选择政府","Choose government"));
+        let label = format!("{} · {name}",skin.choose("参照","Reference"));
+        c.tab([x,top,w,29.],&label,choose(Choice::Governments),a.picking);
+        top+=33.;
+    }
+    let count = sheet.bands.len().div_ceil(PER_PAGE);
+    let page = a.legend_page.min(count.saturating_sub(1));
+    let start = page*PER_PAGE;
+    for (i,band) in sheet.bands.iter().enumerate().skip(start).take(PER_PAGE) {
+        let area=[x,top,w,26.];
+        let selected=a.isolate==Some(i);
+        if selected || crate::lobby::contains(area,ui.formal.cursor) {skin1900::button(c.m,area,selected,true);}
+        c.m.rect(x+4.,top+5.,23.,16.,band.color);
+        let ink=if selected {p.gold} else if a.isolate.is_some() {p.muted} else {p.ivory};
+        skin.tab_label(c.text,&band.label,[x+31.,top,w-32.,26.],ink);
+        c.hits.push(Hit{area,action:choose(Choice::Isolate(i))});
+        top+=29.;
+    }
+    if count>1 {
+        c.pages([x,top,w,28.],page,count,Choice::LegendPage);
+        top+=33.;
+    }
+    c.m.rect(x+4.,top+5.,23.,16.,UNKNOWN);
+    let missing=format!("{}  {}",skin.choose("缺测政区","No data · districts"),sheet.missing);
+    skin.tab_label(c.text,&missing,[x+31.,top,w-32.,25.],p.muted);
+    skin1900::rule(c.m,x,top+26.,w);
+    let tip=if ui.camera.mpp<crate::flag_territory::FLAG_START_MPP {
+        skin.choose("缩小地图显示政区底色","Zoom out for district fills")
+    } else if a.isolate.is_some() {
+        skin.choose("再次点选色阶取消筛选","Click selected color to reset")
+    } else if sheet.bands.is_empty() {
+        skin.choose("当前没有可用记录","No records available")
+    } else {
+        skin.choose("点色阶筛选 · 悬停查看数值","Filter by color · hover for values")
+    };
+    skin.tab_label(c.text,tip,[x,top+29.,w,22.],p.gold);
+}

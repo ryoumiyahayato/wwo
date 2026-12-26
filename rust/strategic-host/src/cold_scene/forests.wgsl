@@ -177,7 +177,9 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let phase=local_season(ll.y);
     let leaf=select(phase,1.,tropical || openWood>.58);
     let foliage=select(select(select(leaf,-f32(kind),kind!=0u),-3.,palm),-4.,solitary);
-    let snow=winter_snow(ll.y,height,phase);
+    let cap=smoothstep(site.snowline-140.,site.snowline+330.,height);
+    let frost=winter_snow(ll.y,height,phase)*(.29+.56*site.moisture);
+    let snow=max(cap,frost*.43)*(.64+.23*pattern.y)*(1.-.27*smoothstep(.22,.59,grade));
     let index=atomicAdd(&grove_out.draws[kind].count,1u);
     if index>=16384u {return;}
 
@@ -192,7 +194,8 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let z=vec3f(2.*s*inv.x,-2.*c*pitch*inv.y,-c*tilt*inv.y*.25);
     let y=vec3f(0.,2.*tilt,-pitch*.25)*(rise/(screen.y*mpp));
     let pos=vec3f(2.*px.x/screen.x-1.,1.-2.*px.y/screen.y,.5+(.5-px.y/screen.y)*tilt/(4.*pitch));
-    let alpha=page.fade*lod*smoothstep(0.,max(1.,.22*radius),margin-radius)*(1.-smoothstep(.86,1.,rank/cutoff)*smoothstep(25.5,38.,mpp));
+    let distance_fade=1.-.38*smoothstep(43.,135.,mpp)-.17*cap;
+    let alpha=page.fade*lod*distance_fade*smoothstep(0.,max(1.,.22*radius),margin-radius)*(1.-smoothstep(.86,1.,rank/cutoff)*smoothstep(25.5,38.,mpp));
     let tint=mix(.91,1.08,landscape_random(seed+301u))+.10*(pattern.y-.5);
     let origin=pos-y*.055;
     grove_out.rows[kind*16384u+index]=array<f32,15>(x.x,x.y,x.z,foliage,y.y,y.z,alpha,

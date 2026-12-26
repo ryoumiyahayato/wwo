@@ -2190,5 +2190,5 @@ pub(crate) fn last_message_line(skin:&Skin,size:[u32;2],msg:&Message)->usize {
 pub fn message_rect([w,h]:[f32;2],center:f32)->[f32;4]{
     let width=(w*0.34).min(320.);
     let height=(h-256.).clamp(200.,430.);
-    [w-width-43.,center-height*0.5,width,height]
+    [if w>=900. {w-width-376.} else {w-width-43.},center-height*0.5,width,height]
 }

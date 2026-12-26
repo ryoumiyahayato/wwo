@@ -22,6 +22,7 @@ impl Host {
             Kind::Transport => self.transport_selection.is_some(),
             Kind::Drawer | Kind::Desk(_) => self.hud.desk.drawer != Drawer::Closed && self.hud.drawer_kind() == kind,
             Kind::Resources => self.resources.open,
+            Kind::Atlas => self.thematic.atlas.open,
             Kind::Logistics | Kind::LogisticsLegend => self.mode == Mode::Economic,
             Kind::Legend(mode) => mode == self.mode,
             Kind::BuildInfo | Kind::RendererInfo => self.debug,
@@ -127,6 +128,7 @@ impl Host {
             Kind::Transport => self.select_transport(None),
             Kind::Staff => self.staff_map.hide(),
             Kind::Resources => self.resources.open = false,
+            Kind::Atlas => self.thematic.atlas.open = false,
             Kind::Logistics => {
                 self.logistics_ui.reset();
                 self.hud.floating.hide(kind);

@@ -2735,7 +2735,10 @@ impl Renderer {
         let map_flags=map_flag_texture.create_view(&Default::default());
         let [chart,ocean]=globe_art;
         let [w,h]=chart.size;
-        let texture=blocks::rgba(&device,&queue,[w,h,1],&chart.pixels);
+        // The galactic wash uses only the first few steps of each channel.
+        // Preserve those steps instead of reducing the endpoints to RGB565.
+        let texture=create_texture(&device,[w,h,1],wgpu::TextureFormat::Rgba8Unorm);
+        write_texture(&queue,&texture,[w,h,1],4,&chart.pixels);
         let galactic_chart=texture.create_view(&Default::default());
         let ocean_material=material_texture(&device,&queue,ocean);
         let river_source=natural.as_ref().and_then(|(catalogue,_)|catalogue.river_lines()).map(Path::to_owned);

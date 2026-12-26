@@ -587,14 +587,18 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f) -> OilMark 
     let north = cross(world,east);
     let contour = oil_unit(cross(world,east*slope.x+north*slope.y));
     let mountain = smoothstep(.025,.29,length(slope))*smoothstep(.035,.23,latitude_support);
-    let axis = mix(vec3f(.81,.24,.53),vec3f(-.63,.12,.76),brush.z);
+    let axis = vec3f(.81,.24,.53);
     let projected = axis-world*dot(axis,world);
     let backup = oil_unit(cross(world,vec3f(-.51,.16,.78)));
-    let flat = oil_unit(projected+backup*(1.-smoothstep(.02,.16,length(projected))));
+    let wind=ground_field(world*vec3f(6.,9.,6.));
+    let bow=sin(world.y*9.3)*.26+wind*.81;
+    let trade=east+north*bow;
+    let dry_axis=projected+backup*(1.-smoothstep(.02,.16,length(projected)));
+    let flat = oil_unit(mix(dry_axis,trade,brush.z));
     let flat_side = cross(world,flat);
 
-    let length_scale=mix(.72,.41,brush.x)+.20*brush.z;
-    let width=mix(.243,.325,brush.x)-.066*brush.y-.118*brush.z;
+    let length_scale=mix(.70,.48,brush.x)-.026*brush.z;
+    let width=mix(.29,.371,brush.x)-.056*brush.y-.111*brush.z;
     let p = world*(EARTH/period);
     let eddy=ground_field(p*.37);
     let lower = vec3i(floor(p));
@@ -615,11 +619,12 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f) -> OilMark 
         // Each grid point identifies the same cell across both sides of a seam.
         // Its center lies at .25 to .75 within that cell.
         let delta = p-(vec3f(cell)-.5+jitter);
-        let bias = (2.*landscape_random(key+109u)-1.)*mix(.44,1.32,brush.x)*(1.-.74*brush.z)+eddy*.88;
+        let bias = (2.*landscape_random(key+109u)-1.)*mix(.59,1.26,brush.x)*(1.-.51*brush.z)+eddy*.95;
         let plains = oil_unit(flat+flat_side*bias);
         // Split the outcrop along the local escarpment. A fraction of its
         // load falls down-slope, while woodland takes short changes of hand.
-        let bevel=contour+cross(world,contour)*(.52*brush.y+.32*bias);
+        let along_face=select(contour,-contour,dot(contour,plains)<0.);
+        let bevel=along_face+cross(world,along_face)*(.52*brush.y+.32*bias);
         let blended = mix(plains,bevel,mountain);
         let tangent = oil_unit(blended+flat_side*(1.-smoothstep(.01,.10,length(blended))));
         let side = oil_unit(cross(world,tangent));
@@ -643,7 +648,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f) -> OilMark 
         ridge_sum += w*vec2f(dot(ridge_world,east),dot(ridge_world,north));
         weight_sum += weight;
     }
-    let total = .23+weight_sum;
+    let total = (.18+weight_sum)/mix(1.,max(.05,smoothstep(.004,.17,latitude_support)),brush.z);
     let ridge = ridge_sum/total;
     return OilMark(stroke_sum/total,ridge/max(1.,length(ridge)));
 }
@@ -651,7 +656,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f) -> OilMark 
 fn oil_mark(world: vec3f, slope: vec2f, m: f32, brush:vec3f) -> OilMark {
     // The chart supplies the sphere normal. Only adjacent, fixed grids blend.
     var footprints = array<f32,8>(25.5,62.5,200.,625.,2000.,6250.,18000.,48000.);
-    var periods = array<f32,8>(408.,1000.,3200.,10000.,32000.,100000.,288000.,768000.);
+    var periods = array<f32,8>(515.,1280.,3960.,12100.,37400.,114000.,288000.,768000.);
     var i=0u;
     while i<7u && m>=footprints[i+1u] {i++;}
     let fine=oil_lattice(world,slope,periods[i],brush);
@@ -679,7 +684,7 @@ fn oil_paint(base: vec3f, slope: vec2f, mark: OilMark, zoom: vec3f,
     let y = dot(base,OIL_LUMA);
     let band = y*7.+mark.stroke*.29;
     let level = (floor(band)+smoothstep(.34,.66,fract(band)))/7.;
-    let blocks = dot(zoom,vec3f(.43,.56,.49))*overlay_gain;
+    let blocks = dot(zoom,vec3f(.51,.66,.52))*overlay_gain;
     let pigment = base+vec3f((level-y)*blocks);
     let sun = oil_unit(vec3f(-.63,.44,.64));
     let ng = oil_unit(vec3f(-slope*2.05,1.));
@@ -691,13 +696,14 @@ fn oil_paint(base: vec3f, slope: vec2f, mark: OilMark, zoom: vec3f,
     let compensated = tint/max(.1,dot(tint,OIL_LUMA));
     let light = 1.+clamp(incline,-.32,.28)*slope_light*.47;
     let diffuse = pigment*mix(vec3f(1.),compensated,slope_light)*light;
-    let deposit=mark.stroke*dot(zoom,vec3f(.089,.122,.102));
+    let deposit=mark.stroke*dot(zoom,vec3f(.113,.129,.103));
     let raised=oil_unit(vec3f(mark.ridge*(.79+.35*brush.y),1.));
     let sheen=dot(raised,sun)-sun.z;
     let highlight=smoothstep(.09,.345,sheen);
     let hue=mix(vec3f(1.16,.94,.68),vec3f(.97,1.17,.54),brush.x);
-    let paint=deposit*hue+sheen*vec3f(.103,.109,.124)+highlight*vec3f(.072,.058,.036);
-    return diffuse+paint*overlay_gain;
+    let paint=deposit*hue+sheen*vec3f(.106,.113,.129)+highlight*vec3f(.084,.071,.051);
+    let diffuse_fill=vec3f(.043,.061,.08)*smoothstep(.22,.61,brush.y)*(1.-smoothstep(.025,.29,y));
+    return diffuse+diffuse_fill+paint*overlay_gain;
 }
 
 fn oil_dry(water: f32) -> f32 {
@@ -1181,7 +1187,7 @@ fn ground_variants(base:vec3f,world:vec3f,land:LandCover,w:BiomeWeights,
         let art=ground_colour(p,planes,2+3*i,scale);
         if i==0 {
             let hue=vec3f(.06,-.018,.012)*(.42-wet);
-            let straw=mix(base,art+hue,.84)+.058*fine;
+            let straw=mix(base,art+hue,.53)+.044*fine;
             let luma=dot(straw,vec3f(.2126,.7152,.0722));
             // HSV saturation is chroma / peak. Compensate for the peak
             // moving toward luminance while preserving the original luma.
@@ -1191,9 +1197,9 @@ fn ground_variants(base:vec3f,world:vec3f,land:LandCover,w:BiomeWeights,
             let pigment=mix(straw,vec3f(luma),fade);
             color+=meadow*(pigment-base);
         } else if i==3 {
-            color+=open*frost*(.63*(art-vec3f(.71,.72,.71))+.047*fine);
+            color+=open*frost*(.27*(art-vec3f(.71,.72,.71))+.029*fine);
         } else {
-            color+=weights[i]*select(.69,.61,i==2)*(art-base);
+            color+=weights[i]*select(.47,.43,i==2)*(art-base);
         }
     }
     return color;
@@ -1259,8 +1265,10 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let snow=max(ice,smoothstep(site.snowline-230.,site.snowline+205.,line))*retain;
     farm_site.y=snow;
     let crevasse=smoothstep(.20,.59,-ridge+.22*drift+.32*fine)*ice;
-    let glint=mix(vec3f(.925,.898,.851),vec3f(.786,.859,.894),ice)
-        -crevasse*vec3f(.21,.133,.069);
+    let frost_bed=mix(vec3f(.912,.897,.858),vec3f(.77,.844,.889),ice);
+    let fir=smoothstep(.12,.8,land.forest)*(1.-ice);
+    let glint=mix(frost_bed,vec3f(.494,.595,.559),.68*fir)
+        -crevasse*vec3f(.21,.133,.069)+vec3f(.102,.088,.058)*ice*(country+.57*drift);
     var substrate=mix(base,pigment,.87);
     let outcrop=smoothstep(.099,.47,grade+.04*drift)*smoothstep(270.,1590.,h);
     if outcrop>.001 {
@@ -1288,7 +1296,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let sharp=alpine*smoothstep(.015,.54,abs(ridge));
     let normal=normalize(vec3f(-slope*(1.35+.78*sharp),1.));
     let light=dot(normal,LANDSCAPE_SUN)-LANDSCAPE_SUN.z;
-    let shading=clamp(1.+light*.98+ridge*.196+texture_relief,.40,1.34-.191*snow);
+    let shading=clamp(1.+light*.86+ridge*.162+texture_relief,.54,1.31-.206*snow);
     let half_sun=normalize(LANDSCAPE_SUN+vec3f(0.,0.,1.));
     let spec=pow(max(0.,dot(normal,half_sun)),38.)*(.68+.54*fine);
     let frost=alpine*snow;

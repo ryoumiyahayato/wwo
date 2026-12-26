@@ -1224,9 +1224,10 @@ impl Host {
         }
         crate::map_timing::timed("lod_tiles", || self.refresh_tiles(now));
         #[cfg(windows)]
-        if self.thematic.layer(self.mode).is_some() && !self.in_lobby() {
+        if self.mode == Mode::Political && (self.thematic.layer(self.mode).is_some()
+            || self.thematic.atlas.selected.is_some()) && !self.in_lobby() {
             if let Some(world)=self.config.native.as_ref().and_then(native_start::NativeSession::active_world) {
-                if self.thematic.update(world) {self.last_palette=None;}
+                if self.thematic.update(world,&self.world,self.skin.english()) {self.last_palette=None;}
             }
         }
         self.thematic.prepare(&self.camera,self.size,self.mode);
@@ -1500,7 +1501,8 @@ impl Host {
         {
             if let Some(area) = hover_admin {
                 let state = area.admin_id.and_then(|id| self.state.administration(id));
-                self.district_hover.draw(&formal, &self.world, area, state, hover_owner,
+                let sheet = self.thematic.atlas.sheet.as_ref().filter(|_| self.mode == Mode::Political);
+                self.district_hover.draw(&formal, &self.world, area, state, hover_owner, sheet,
                     scope_debug, reference, &hits, &mut meshes);
             }
         }

@@ -106,7 +106,8 @@ impl Cache {
     }
 
     pub(super) fn draw(&mut self, ui: &Display<'_>, map: &World, area: &Admin, state: Option<&AdminState>,
-        owner: Option<usize>, observer: bool, reference: Option<[f32; 4]>, hits: &[Hit], layers: &mut Vec<(Mesh, Ink)>) {
+        owner: Option<usize>, sheet: Option<&crate::thematic_map::atlas::Sheet>,
+        observer: bool, reference: Option<[f32; 4]>, hits: &[Hit], layers: &mut Vec<(Mesh, Ink)>) {
         let Some(rect) = position(ui, reference, hits, &mut self.last_side) else { return };
         let skin = ui.skin;
         let missing = skin.choose("暂无资料", "Unavailable");
@@ -125,6 +126,28 @@ impl Cache {
             .or_else(|| owner.and_then(|i| map.polities.get(i)))
             .or_else(|| map.admin_parent(area))
             .map(|p| skin.country_name(p)).filter(|name| !name.is_empty()).unwrap_or(missing);
+        if let Some(sheet) = sheet {
+            let [x,y,w,h] = rect;
+            let p = skin1900::palette();
+            let (mut fill, mut text) = (Mesh::default(), Mesh::default());
+            skin1900::panel(&mut fill, rect);
+            let reading = id.and_then(|id| sheet.read(id));
+            let color = reading.map_or(crate::thematic_map::atlas::UNKNOWN, |r| sheet.bands[r.band].color);
+            let value = reading.map_or(missing, |r| &r.value);
+            let note = reading.map(|r| r.note.as_str()).filter(|s| !s.is_empty())
+                .or(sheet.reference.as_deref()).unwrap_or("");
+            skin.tab_label(&mut text, &format!("{country} · {region}"), [x+8., y+5., w-16., 25.], p.gold);
+            skin1900::rule(&mut fill, x+12., y+33., w-24.);
+            fill.rect(x+13., y+46., 15., 15., color);
+            let title = format!("{}    {value}", sheet.topic.title(skin.english()));
+            skin.tab_label(&mut text, &title, [x+31., y+40., w-41., 26.], p.ivory);
+            skin.tab_label(&mut text, note, [x+8., y+71., w-16., 25.], p.ivory);
+            skin1900::rule(&mut fill, x+12., y+102., w-24.);
+            skin.tab_label(&mut text, sheet.topic.source(skin.english()), [x+8., y+108., w-16., 25.], p.muted);
+            skin.tab_label(&mut text, &sheet.date, [x+8., y+h-30., w-16., 25.], p.gold);
+            layers.extend([(fill, Ink::Solid), (text, Ink::HudText)]);
+            return;
+        }
         if let (Some(world), Some(id)) = (ui.written_world, id) { self.update(world, id, observer); }
         let residents = id.and_then(|id| self.residents.get(&id).copied().flatten())
             .map(grouped).unwrap_or_else(|| missing.into());

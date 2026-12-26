@@ -2,6 +2,7 @@ mod city_nameplates;
 pub(crate) mod country_labels;
 pub(crate) mod floating;
 mod legend;
+mod atlas;
 
 use crate::{camera::Camera,overlay::{Atlas,Mesh},world::{Place,World}};
 use std::cmp::Ordering;
@@ -414,15 +415,25 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     occupied.extend_from_slice(ui.logistics_station_bounds);
     let map_page=ui.formal.hud.page==crate::formal_ui::Page::Map && !ui.formal.hud.market_map
         && !ui.formal.population_debug;
-    let map_key = (ui.formal.hud.page==crate::formal_ui::Page::Map && !ui.formal.hud.market_map
+    let atlas_visible=map_page && ui.formal.native_session && ui.formal.hud.menu==crate::formal_ui::Menu::None
+        && ui.search.is_none() && ui.country.is_none() && !ui.details && ui.transport_detail.is_none();
+    let atlas_sheet=ui.thematic.atlas.sheet.as_ref().filter(|_|atlas_visible && ui.mode==Mode::Political);
+    if atlas_visible {
+        occupied.push(atlas::button_rect(ui.size));
+        if ui.thematic.atlas.open {occupied.push(atlas::selector_rect(&ui));}
+    }
+    if let Some(sheet)=atlas_sheet.filter(|_| !layout.hidden(Kind::Legend(ui.mode))) {
+        occupied.push(atlas::legend_rect(&ui,sheet));
+    }
+    let map_key = (atlas_sheet.is_none() && ui.formal.hud.page==crate::formal_ui::Page::Map && !ui.formal.hud.market_map
         && !layout.hidden(Kind::Legend(ui.mode)) && ui.formal.hud.menu==crate::formal_ui::Menu::None && ui.search.is_none()
         && ui.country.is_none() && !ui.details && ui.transport_detail.is_none())
         .then(|| legend::Key::new(&ui,world)).flatten();
     if let Some(key)=&map_key { occupied.push(key.area); }
     if resource_detail {
         occupied.push(crate::resource_map::panel_bounds(ui.formal.hud,ui.size));
-        crate::resource_map::draw_layer(ui.resources,&ui.formal,ui.year,&mut map,&mut marker_type,&mut hits);
-    } else if map_page && ui.labels && (!matches!(ui.mode,Mode::Military|Mode::Economic)
+        crate::resource_map::draw_layer(ui.resources,&ui.formal,ui.year,&mut map,&mut marker_type,&mut hits,&mut occupied);
+    } else if atlas_sheet.is_none() && map_page && ui.labels && (!matches!(ui.mode,Mode::Military|Mode::Economic)
         || (ui.mode==Mode::Military && ui.camera.mpp<crate::camera::CITY_INK_MPP && ui.formal.written_world.is_some())) {
         ui.resources.draw_overview(ui.camera,ui.size,ui.year,ui.mode,ui.formal.written_world,&mut map);
     }
@@ -498,6 +509,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     if ui.gameplay_visible {
         ui.formal.crisis_badge(ui.formal.hud.crisis_badge.get(),&mut panels,&mut hud_type,&mut hits);
     }
+    if atlas_visible {atlas::button(&ui,&mut panels,&mut hud_type,&mut hits);}
     let (base_surface, base_text) = (panels, hud_type);
     let (mut panels, mut hud_type) = (Mesh::default(), Mesh::default());
     let mut finish_window = |surface: &mut Mesh, text: &mut Mesh, controls:&mut Vec<Hit>| {
@@ -587,7 +599,11 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     }
     finish_window(&mut panels,&mut hud_type,&mut hits);
     let mut debug_right=145.;
-    if let Some(key)=map_key {
+    if let Some(sheet)=atlas_sheet.filter(|_|!layout.hidden(Kind::Legend(ui.mode))) {
+        let [_,y,_,height]=atlas::legend_rect(&ui,sheet);
+        debug_right=y+height+10.;
+        atlas::legend(&ui,sheet,&mut panels,&mut hud_type,&mut hits);
+    } else if let Some(key)=map_key {
         debug_right=key.area[1]+key.area[3]+10.;
         key.draw(&ui,&mut panels,&mut hud_type,&mut hits);
     } else if logistics {
@@ -634,6 +650,11 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
             finish_window(&mut panels,&mut hud_type,&mut hits);
             crate::resource_map::draw_panel(ui.resources,world,&ui.formal,ui.size,ui.year,&mut panels,&mut hud_type,&mut hits);
         }
+    }
+    if atlas_visible && ui.thematic.atlas.open {
+        finish_window(&mut panels,&mut hud_type,&mut hits);
+        atlas::selector(&ui,&mut panels,&mut hud_type,&mut hits);
+        finish_window(&mut panels,&mut hud_type,&mut hits);
     }
     if ui.formal.hud.market_map && ui.formal.hud.menu==crate::formal_ui::Menu::None {
         if let Some(market)=ui.formal.session.and_then(|s|s.market.as_ref()) {

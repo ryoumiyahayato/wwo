@@ -1,0 +1,300 @@
+//! One selected reading, one set of breaks and one district lookup. No camera-dependent
+//! simulation queries. The map, the legend and the inspector share the same bands.
+mod topics;
+mod source;
+pub(crate) use topics::{Topic, SECTIONS};
+use topics::{tr, Scale};
+use std::collections::BTreeMap;
+use wwo_map_lab::{
+    administrative::AdminId,
+    formal_bootstrap::{InitialWorld, atlas::AtlasResidents},
+    thematic_overlays::ThematicSnapshot,
+};
+
+pub(crate) const UNKNOWN: [u8; 4] = [102, 107, 111, 210];
+const LOW_HIGH: [[u8; 3]; 5] = [
+    [229, 218, 171], [171, 201, 163], [88, 167, 148], [51, 113, 135], [39, 60, 100],
+];
+const PRESSURE: [[u8; 3]; 5] = [
+    [118, 172, 137], [195, 199, 129], [228, 170, 85], [204, 97, 58], [131, 44, 54],
+];
+const DIPLOMACY: [[u8; 3]; 5] = [
+    [160, 63, 58], [216, 141, 81], [222, 213, 170], [106, 167, 147], [47, 99, 133],
+];
+const CLASSES: [[u8; 3]; 12] = [
+    [71, 145, 150], [211, 143, 80], [128, 120, 172], [170, 182, 104],
+    [179, 92, 93], [109, 160, 193], [197, 167, 116], [78, 120, 93],
+    [209, 130, 153], [109, 102, 77], [154, 188, 171], [159, 94, 60],
+];
+
+pub(crate) struct Band {
+    pub color: [u8; 4],
+    pub label: String,
+}
+
+pub(crate) struct Reading {
+    pub value: String,
+    pub note: String,
+    pub band: usize,
+}
+
+pub(crate) struct Sheet {
+    pub topic: Topic,
+    pub date: String,
+    pub reference: Option<String>,
+    pub bands: Vec<Band>,
+    pub rows: Vec<Option<Reading>>,
+    pub range: Option<String>,
+    pub missing: usize,
+}
+
+enum Measure {
+    Number(f64),
+    Category(String),
+}
+
+struct Observation {
+    measure: Measure,
+    note: String,
+}
+
+impl Observation {
+    fn number(value: f64) -> Option<Self> {
+        value.is_finite().then(|| Self { measure: Measure::Number(value), note: String::new() })
+    }
+    fn category(label: impl Into<String>) -> Option<Self> {
+        let label = label.into();
+        (!label.is_empty()).then(|| Self { measure: Measure::Category(label), note: String::new() })
+    }
+    fn with(mut self, note: impl Into<String>) -> Self {
+        self.note = note.into();
+        self
+    }
+}
+
+fn ink([r, g, b]: [u8; 3]) -> [u8; 4] { [r, g, b, 249] }
+
+fn sequence(topic: Topic) -> [[u8; 3]; 5] {
+    use Topic::*;
+    match topic {
+        Relations => DIPLOMACY,
+        Shortage | Fatigue | Draft | Antiwar | Desert | Slope => PRESSURE,
+        _ => LOW_HIGH,
+    }
+}
+
+fn category_color(topic: Topic, label: &str, index: usize) -> [u8; 4] {
+    use Topic::*;
+    let rgb = match (topic, label) {
+        (Climate, "热带" | "Tropical") => [67, 134, 93],
+        (Climate, "干旱" | "Arid") => [213, 157, 86],
+        (Climate, "温带" | "Temperate") => [176, 191, 120],
+        (Climate, "大陆性" | "Continental") => [87, 137, 183],
+        (Climate, "极地" | "Polar") => [212, 228, 226],
+        (Shock, "无灾害" | "None") | (Health, "无公告" | "No notice")
+        | (Occupied, "未占领" | "Unoccupied") | (WarStatus, "未交战" | "At peace") => PRESSURE[0],
+        (Treaties | WarStatus, "交战" | "War") | (Health, "卫生公告生效" | "Under notice")
+        | (Occupied, "争夺中" | "Contested") => PRESSURE[4],
+        (Occupied, "占领中" | "Occupied") => PRESSURE[2],
+        (Treaties | Embargo, "参照方" | "Reference") => [237, 202, 103],
+        _ => {
+            // Vary value after each turn of the hue set. The picker also isolates
+            // a named class so the player need not distinguish every polity by hue.
+            let base = CLASSES[index % CLASSES.len()];
+            let factor = [1., 0.76, 1.16, 0.9][(index / CLASSES.len()) % 4];
+            base.map(|c| (f32::from(c) * factor).round() as u8)
+        }
+    };
+    ink(rgb)
+}
+
+fn display(n: f64) -> String {
+    if n.fract() == 0. { format!("{n:.0}") }
+    else if n.abs() > 0. && n.abs() < 0.01 { format!("{n:.4}") }
+    else { format!("{n:.2}") }
+}
+
+impl Sheet {
+    fn new(topic: Topic, world: &InitialWorld, size: usize, english: bool) -> Self {
+        let now = world.clock().current_date();
+        let date = if topic.geography() || topic == Topic::Borders {
+            tr(("1900 开局资料", "1900 opening atlas"), english).into()
+        } else {
+            format!("{:04}-{:02}-{:02}", now.year, now.month, now.day)
+        };
+        let mut bands = Vec::new();
+        if let Scale::Number(breaks, unit) = topic.scale() {
+            let unit = tr(unit, english);
+            for (i, rgb) in sequence(topic).into_iter().enumerate() {
+                let label = match (i.checked_sub(1).and_then(|j| breaks.get(j)), breaks.get(i)) {
+                    (None, Some(hi)) => format!("< {hi}{unit}"),
+                    (Some(lo), Some(hi)) => format!("{lo} – <{hi}{unit}"),
+                    (Some(lo), None) => format!("≥ {lo}{unit}"),
+                    _ => continue,
+                };
+                bands.push(Band { color: ink(rgb), label });
+            }
+        }
+        Self {
+            topic, date, reference: None, bands, rows: (0..size).map(|_| None).collect(),
+            range: None, missing: 0,
+        }
+    }
+
+    fn build(topic: Topic, map: &crate::world::World, world: &InitialWorld,
+             snapshot: Option<&ThematicSnapshot>, residents: &BTreeMap<AdminId, AtlasResidents>,
+             reference: Option<&str>, english: bool) -> Self {
+        let mut sheet = Self::new(topic, world, map.fixed_admin_slots(), english);
+        let source = source::Source::new(topic, world, snapshot, residents, reference, english);
+        if topic.diplomatic() {
+            sheet.reference = reference.and_then(|id| source.name(id));
+        }
+        let mut groups = BTreeMap::new();
+        let mut min = f64::INFINITY;
+        let mut max = f64::NEG_INFINITY;
+        for area in &map.admin {
+            let Some(id) = area.admin_id else { continue; };
+            let Some(slot) = sheet.rows.get_mut(id.index()) else { continue; };
+            let Some(obs) = source.read(area, id) else {
+                sheet.missing += 1;
+                continue;
+            };
+            let (band, value) = match (obs.measure, topic.scale()) {
+                (Measure::Number(n), Scale::Number(breaks, unit)) => {
+                    min = min.min(n);
+                    max = max.max(n);
+                    (breaks.partition_point(|&b| n >= b), format!("{}{}", display(n), tr(unit, english)))
+                }
+                (Measure::Category(label), Scale::Class) => {
+                    let band = *groups.entry(label.clone()).or_insert_with(|| {
+                        let i = sheet.bands.len();
+                        sheet.bands.push(Band { color: category_color(topic, &label, i), label: label.clone() });
+                        i
+                    });
+                    (band, label)
+                }
+                _ => continue,
+            };
+            *slot = Some(Reading { band, value, note: obs.note });
+        }
+        if let Scale::Number(_, unit) = topic.scale() {
+            if min.is_finite() {
+                sheet.range = Some(format!("{} – {}{}", display(min), display(max), tr(unit, english)));
+            }
+        }
+        sheet
+    }
+
+    pub(crate) fn read(&self, id: AdminId) -> Option<&Reading> {
+        self.rows.get(id.index())?.as_ref()
+    }
+
+    pub(super) fn paint(&self, bytes: &mut [u8], isolate: Option<usize>) {
+        use super::{paint_row, ADMIN_PALETTE_ROW_BYTES, LEGACY_PALETTE_BYTES};
+        let table = bytes[LEGACY_PALETTE_BYTES..].chunks_exact_mut(ADMIN_PALETTE_ROW_BYTES);
+        for (row, observation) in table.zip(&self.rows).skip(1) {
+            let color = match observation {
+                Some(r) if isolate.is_some_and(|i| r.band != i) => [65, 74, 80, 226],
+                Some(r) => self.bands[r.band].color,
+                None => UNKNOWN,
+            };
+            paint_row(row, color.map(|c| f32::from(c) / 255.), true, false);
+            row[2] |= (super::ATLAS >> 16) as u8;
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Choice {
+    Toggle, Section(usize), Read(Topic), Clear, Resources, Governments, Government(usize),
+    RosterPage(usize), LegendPage(usize), Isolate(usize),
+}
+
+#[derive(Default)]
+pub(crate) struct Atlas {
+    pub open: bool,
+    pub section: usize,
+    pub picking: bool,
+    pub roster_page: usize,
+    pub selected: Option<Topic>,
+    pub sheet: Option<Sheet>,
+    pub governments: Vec<(String, String)>,
+    pub reference: Option<String>,
+    pub isolate: Option<usize>,
+    pub legend_page: usize,
+    stamp: Option<(i64, usize, bool)>,
+    people: Option<(Option<&'static str>, BTreeMap<AdminId, AtlasResidents>)>,
+}
+
+impl Atlas {
+    pub(super) fn choose(&mut self, choice: Choice) {
+        match choice {
+            Choice::Toggle => { self.open = !self.open; self.picking = false; }
+            Choice::Section(index) => { self.section = index; self.picking = false; }
+            Choice::Read(topic) => {
+                self.select(Some(topic));
+                self.open = false;
+                self.picking = false;
+            }
+            Choice::Clear | Choice::Resources => { self.select(None); self.open = false; self.picking = false; }
+            Choice::Governments => {
+                self.open = true;
+                self.picking = !self.picking;
+                self.roster_page = 0;
+            }
+            Choice::Government(index) => {
+                if let Some((key, _)) = self.governments.get(index) {
+                    self.reference = Some(key.clone());
+                    self.select(self.selected);
+                }
+                self.open = false;
+                self.picking = false;
+            }
+            Choice::RosterPage(page) => self.roster_page = page,
+            Choice::LegendPage(page) => self.legend_page = page,
+            Choice::Isolate(i) => self.isolate = (self.isolate != Some(i)).then_some(i),
+        }
+    }
+    pub(super) fn invalidate(&mut self) {
+        self.stamp = None;
+        self.people = None;
+    }
+    pub(super) fn select(&mut self, topic: Option<Topic>) {
+        self.selected = topic;
+        self.sheet = None;
+        self.isolate = None;
+        self.legend_page = 0;
+    }
+    pub(super) fn update(&mut self, map: &crate::world::World, world: &InitialWorld,
+                        snapshot: Option<&ThematicSnapshot>, english: bool) -> bool {
+        let Some(topic) = self.selected else { return false; };
+        let stamp = (world.clock().current_day(), world as *const InitialWorld as usize, english);
+        if self.stamp == Some(stamp) && self.sheet.is_some() { return false; }
+        if self.stamp != Some(stamp) {
+            self.people = None;
+            self.governments.clear();
+        }
+        if topic.diplomatic() && self.governments.is_empty() {
+            self.governments = world.atlas_governments().into_iter().map(|(id, name)| {
+                let label = wwo_map_lab::display_names::entity_or("civic_organizations", &id, &name, english);
+                (id, label)
+            }).collect();
+            let eligible = |id: &str| self.governments.iter().any(|(k, _)| k == id);
+            self.reference = self.reference.take().filter(|id| eligible(id))
+                .or_else(|| world.appointed_government().filter(|id| eligible(id)).map(str::to_owned))
+                .or_else(|| self.governments.first().map(|(k, _)| k.clone()));
+        }
+        if topic.section() == 0 && self.people.as_ref().is_none_or(|(axis, _)| *axis != topic.axis()) {
+            self.people = Some((topic.axis(), world.atlas_residents(topic.axis())));
+        }
+        let empty = BTreeMap::new();
+        let rows = self.people.as_ref().map_or(&empty, |(_, rows)| rows);
+        let sheet = Sheet::build(topic, map, world, snapshot, rows, self.reference.as_deref(), english);
+        // Keep an isolated class through the daily rollover even if rankings changed.
+        self.isolate = self.isolate.and_then(|i| self.sheet.as_ref()?.bands.get(i))
+            .and_then(|old| sheet.bands.iter().position(|b| b.label == old.label));
+        self.sheet = Some(sheet);
+        self.stamp = Some(stamp);
+        true
+    }
+}

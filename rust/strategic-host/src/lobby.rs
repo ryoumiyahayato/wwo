@@ -855,11 +855,22 @@ impl Display<'_> {
                     let area = [px - 6., py - 6., 12., 12.];
                     let enabled = site.unavailable.is_none();
                     let color = if nav.site == Some(i) { palette().ivory } else if enabled { palette().edge } else { palette().muted };
+                    if enabled {
+                        panels.shape(&[[px, py - 5.], [px + 5., py], [px, py + 5.], [px - 5., py]], palette().shade);
+                    }
                     panels.shape(&[[px, py - 4.], [px + 4., py], [px, py + 4.], [px - 4., py]], color);
                     if enabled && !busy { hits.push(Hit { area, action: action(Command::Site(i)) }); }
                     if contains(area, self.cursor) || nav.site == Some(i) || enabled && nav.map_area.is_some() {
                         let label = self.skin.opening_name(view.world, &site.id, &site.label);
-                        self.skin.text(text, label, 0, [px + 9., py - 12.], 184., palette().ivory);
+                        let width = self.skin.width(label, 0).min(184.) + 12.;
+                        let right = px + 8.;
+                        let tx = if right + width > x && py < layout.drawer[1] + layout.drawer[3] {
+                            (px - 8. - width).max(2.)
+                        } else { right.min(self.size[0] as f32 - width - 2.) };
+                        let ty = (py - 12.).clamp(1., (self.size[1] as f32 - 26.).max(1.));
+                        panels.rect(tx, ty, width, 24., crate::skin1900::alpha(palette().shade, 232));
+                        panels.rect(tx, ty, 2., 24., if nav.site == Some(i) {palette().gold} else {palette().line});
+                        self.skin.text(text, label, 0, [tx + 6., ty + 1.], width - 10., palette().ivory);
                     }
                 }
             }
