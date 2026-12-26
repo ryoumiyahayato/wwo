@@ -16,7 +16,7 @@ cshapes_gw_920	1896-04-12	literacy	Read and write	561240	561240	603647	idchapter
 cshapes_gw_920	1896-04-12	literacy	Read only	19620	19620	21102	idchapter_1_167461	Education of the People
 cshapes_gw_920	1896-04-12	literacy	Can neither read nor write	31891	31891	34301	idchapter_1_167461	Education of the People
 cshapes_gw_920	1896-04-12	literacy	unassigned		90609	137309	idchapter_1_167461	Education of the People
-cshapes_gw_920	1896-04-12	marital_status	Unmarried	255184+213583	468767	504186	idchapter_1_167461	Conjugal Condition of the People
-cshapes_gw_920	1896-04-12	marital_status	Married	102736+103193	205929	221489	idchapter_1_167461	Conjugal Condition of the People
-cshapes_gw_920	1896-04-12	marital_status	Widowed	9348+15048	24396	26239	idchapter_1_167461	Conjugal Condition of the People
+cshapes_gw_920	1896-04-12	marital_status	未婚	255184+213583	468767	504186	idchapter_1_167461	Conjugal Condition of the People
+cshapes_gw_920	1896-04-12	marital_status	已婚	102736+103193	205929	221489	idchapter_1_167461	Conjugal Condition of the People
+cshapes_gw_920	1896-04-12	marital_status	丧偶	9348+15048	24396	26239	idchapter_1_167461	Conjugal Condition of the People
 cshapes_gw_920	1896-04-12	marital_status	unassigned		4268	44445	idchapter_1_167461	Conjugal Condition of the People

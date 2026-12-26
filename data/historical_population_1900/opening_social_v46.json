@@ -49406,9 +49406,9 @@
           "method": "Apply selected general-census shares to the 756,505 general-return estimate only. Use integer largest remainders including a residual. Keep the separate 39,854 and uncovered categories unknown. No cross-tabulation or correction for change since 1896.",
           "definition": "All ages in the 699,649-person return, summed over male and female columns. Unmarried includes children. Not stated and the difference from the general census stay unassigned. Married persons are not a count of households.",
           "counts": {
-            "Unmarried": 504186,
-            "Married": 221489,
-            "Widowed": 26239
+            "未婚": 504186,
+            "已婚": 221489,
+            "丧偶": 26239
           },
           "unknown": 44445
         }
