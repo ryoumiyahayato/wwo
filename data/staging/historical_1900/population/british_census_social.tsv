@@ -62,3 +62,43 @@ cshapes_gw_80	1901-04-01	marital_status	丧偶	2510	2510	2456	british_empire_cen
 cshapes_gw_80	1901-04-01	marital_status	unassigned		14619	14304	british_empire_census_1901	p.212 Table 6
 cshapes_gw_80	1901-04-01	occupation	Domestic servants	204+911	1115	1091	british_empire_census_1901	p.212 Table 7 and note
 cshapes_gw_80	1901-04-01	occupation	unassigned		36364	35580	british_empire_census_1901	p.212 Table 7 and note
+cshapes_gw_780	1901-03-01	marital_status	未婚	1226886+905510	2132396	2070219	british_empire_census_1901	p.111 Table 5
+cshapes_gw_780	1901-03-01	marital_status	已婚	608126+592011	1200137	1165143	british_empire_census_1901	p.111 Table 5
+cshapes_gw_780	1901-03-01	marital_status	丧偶	61089+172079	233168	226369	british_empire_census_1901	p.111 Table 5
+cshapes_gw_780	1901-03-01	marital_status	unassigned		7718	7493	british_empire_census_1901	p.111 Table 5
+cshapes_gw_780	1901-03-01	religion	Roman Catholics	287419	287419	279038	british_empire_census_1901	p.120 Table 8, civil return
+cshapes_gw_780	1901-03-01	religion	Church of England or Episcopalian	32514	32514	31566	british_empire_census_1901	p.120 Table 8, civil return
+cshapes_gw_780	1901-03-01	religion	Presbyterians	3337	3337	3240	british_empire_census_1901	p.120 Table 8, civil return
+cshapes_gw_780	1901-03-01	religion	Methodist	14991	14991	14554	british_empire_census_1901	p.120 Table 8, civil return
+cshapes_gw_780	1901-03-01	religion	Buddhist	2141404	2141404	2078964	british_empire_census_1901	p.120 Table 8, civil return
+cshapes_gw_780	1901-03-01	religion	Hindus	826826	826826	802717	british_empire_census_1901	p.120 Table 8, civil return
+cshapes_gw_780	1901-03-01	religion	Muslim	246118	246118	238942	british_empire_census_1901	p.120 Table 8, civil return
+cshapes_gw_780	1901-03-01	religion	unassigned		20810	20203	british_empire_census_1901	p.120 Table 8, civil return
+cshapes_gw_780	1901-03-01	occupation	Agricultural class	739248+318109	1057357	1026526	british_empire_census_1901	pp.112–113 Table 6, earners and dependants
+cshapes_gw_780	1901-03-01	occupation	公职	18723+676+681+73+454+49	20656	20054	british_empire_census_1901	pp.112–113 Table 6, earners and dependants
+cshapes_gw_780	1901-03-01	occupation	Domestic and personal service	51343+33941+1285+406	86975	84439	british_empire_census_1901	pp.112–113 Table 6, earners and dependants
+cshapes_gw_780	1901-03-01	occupation	Fishing	24086+616	24702	23982	british_empire_census_1901	pp.112–113 Table 6, earners and dependants
+cshapes_gw_780	1901-03-01	occupation	Other occupations	1144593+490814+-739248+-318109+-18723+-676+-681+-73+-454+-49+-51343+-33941+-1285+-406+-24086+-616	445717	432721	british_empire_census_1901	pp.112–113 Table 6, earners and dependants
+cshapes_gw_780	1901-03-01	occupation	受扶养者	751619+1178928	1930547	1874255	british_empire_census_1901	pp.112–113 Table 6, earners and dependants
+cshapes_gw_780	1901-03-01	occupation	unassigned		7465	7247	british_empire_census_1901	pp.112–113 Table 6, earners and dependants
+cshapes_gw_561	1904-04-18	marital_status	未婚	842911+714383	1557294	1464076	british_empire_census_1901	p.150 Table 7
+cshapes_gw_561	1904-04-18	marital_status	已婚	352828+385735	738563	694354	british_empire_census_1901	p.150 Table 7
+cshapes_gw_561	1904-04-18	marital_status	丧偶	20396+85911	106307	99944	british_empire_census_1901	p.150 Table 7
+cshapes_gw_561	1904-04-18	marital_status	离婚	1304+3851	5155	4846	british_empire_census_1901	p.150 Table 7
+cshapes_gw_561	1904-04-18	marital_status	unassigned		2485	2336	british_empire_census_1901	p.150 Table 7
+cshapes_gw_561	1904-04-18	literacy	Read and write	621037	621037	583862	british_empire_census_1901	p.159 Table 11 and p.160 Table 12
+cshapes_gw_561	1904-04-18	literacy	Read only	45897	45897	43150	british_empire_census_1901	p.159 Table 11 and p.160 Table 12
+cshapes_gw_561	1904-04-18	literacy	Can neither read nor write	1735491	1735491	1631607	british_empire_census_1901	p.159 Table 11 and p.160 Table 12
+cshapes_gw_561	1904-04-18	literacy	unassigned		7379	6937	british_empire_census_1901	p.159 Table 11 and p.160 Table 12
+cshapes_gw_561	1904-04-18	religion	Dutch Reformed	399487	399487	375574	british_empire_census_1901	pp.157–159 Table 10
+cshapes_gw_561	1904-04-18	religion	Church of England or Episcopalian	281433	281433	264587	british_empire_census_1901	pp.157–159 Table 10
+cshapes_gw_561	1904-04-18	religion	Methodist	277285+892+12055+32	290264	272889	british_empire_census_1901	pp.157–159 Table 10
+cshapes_gw_561	1904-04-18	religion	Presbyterians	88653	88653	83346	british_empire_census_1901	pp.157–159 Table 10
+cshapes_gw_561	1904-04-18	religion	Moravian Brethren	23079	23079	21697	british_empire_census_1901	pp.157–159 Table 10
+cshapes_gw_561	1904-04-18	religion	Roman Catholics	37069	37069	34850	british_empire_census_1901	pp.157–159 Table 10
+cshapes_gw_561	1904-04-18	religion	Jewish	19537	19537	18368	british_empire_census_1901	pp.157–159 Table 10
+cshapes_gw_561	1904-04-18	religion	Muslim	22623	22623	21269	british_empire_census_1901	pp.157–159 Table 10
+cshapes_gw_561	1904-04-18	religion	Buddhist	489	489	460	british_empire_census_1901	pp.157–159 Table 10
+cshapes_gw_561	1904-04-18	religion	Hindus	2033	2033	1911	british_empire_census_1901	pp.157–159 Table 10
+cshapes_gw_561	1904-04-18	religion	No religion	1015760	1015760	954958	british_empire_census_1901	pp.157–159 Table 10
+cshapes_gw_561	1904-04-18	religion	unassigned		229377	215647	british_empire_census_1901	pp.157–159 Table 10

@@ -33,3 +33,7 @@ cshapes_gw_31	1901-04-15	Bahama Islands	literacy	Read only	persons	6220	无对�
 cshapes_gw_31	1901-04-15	Bahama Islands	literacy	Write only	persons	111	无对应年龄性别交叉项，未列教育余数含义不明	Cd.2660 p.200 Table 4
 cshapes_gw_80	1901-04-01	British Honduras	signature	Can write name	persons	11668	能签名与能阅读不等价	Cd.2660 p.213 Table 9
 cshapes_gw_80	1901-04-01	British Honduras	signature	Cannot write name	persons	25811	不能签名与不能阅读不等价	Cd.2660 p.213 Table 9
+cshapes_gw_780	1901-03-01	Ceylon	literacy	Read and write, male	persons	657615	民籍人口 3565954 人中，英语为前两项子集	Cd.2660 p.121 Table 9
+cshapes_gw_780	1901-03-01	Ceylon	literacy	Read and write, female	persons	115581	民籍人口 3565954 人中，英语为前两项子集	Cd.2660 p.121 Table 9
+cshapes_gw_780	1901-03-01	Ceylon	literacy	Read and write English, male	persons	57403	民籍人口 3565954 人中，英语为前两项子集	Cd.2660 p.121 Table 9
+cshapes_gw_780	1901-03-01	Ceylon	literacy	Read and write English, female	persons	18734	民籍人口 3565954 人中，英语为前两项子集	Cd.2660 p.121 Table 9

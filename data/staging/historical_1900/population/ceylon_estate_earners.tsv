@@ -1,0 +1,10 @@
+task_id	census_date	crop	owners_managers_senior_male	owners_managers_senior_female	labourers_subordinates_male	labourers_subordinates_female	source
+cshapes_gw_780	1901-03-01	cacao	1660	724	4338	2894	Cd.2660 p.112 Table 6
+cshapes_gw_780	1901-03-01	cinnamon	559	68	5907	1731	Cd.2660 p.112 Table 6
+cshapes_gw_780	1901-03-01	coconut	33282	14825	20706	4390	Cd.2660 p.112 Table 6
+cshapes_gw_780	1901-03-01	coffee	97	30	368	86	Cd.2660 p.112 Table 6
+cshapes_gw_780	1901-03-01	cotton	1	0	195	177	Cd.2660 p.112 Table 6
+cshapes_gw_780	1901-03-01	citronella	459	101	1641	2965	Cd.2660 p.112 Table 6
+cshapes_gw_780	1901-03-01	sugar cane	88	10	161	99	Cd.2660 p.112 Table 6
+cshapes_gw_780	1901-03-01	tea	3838	197	173224	135392	Cd.2660 p.112 Table 6
+cshapes_gw_780	1901-03-01	tobacco	22957	4776	1671	256	Cd.2660 p.112 Table 6

@@ -49698,6 +49698,154 @@
           "unknown": 35580
         }
       }
+    },
+    {
+      "unit_id": "cshapes_gw_780",
+      "opening_total": 3469224,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "be_1901_cshapes_gw_780_marital_status",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-03-01",
+          "observed_unit_id": "cshapes_gw_780",
+          "observed_scope": "Ceylon. Civil returns cover 3,565,954. The 3,573,419 reference denominator includes 3,360 military and 4,105 shipping, excluding 4,914 prisoners of war (p.110, Tables 1–2).",
+          "locator": "Cd. 2660, p.111 Table 5. Report dates p.71.",
+          "observed_total": 3573419,
+          "observed_unknown": 7718,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Civil population of all ages. Not stated (253) and noncivil residents remain unassigned. Children enter the unmarried category.",
+          "counts": {
+            "未婚": 2070219,
+            "已婚": 1165143,
+            "丧偶": 226369
+          },
+          "unknown": 7493
+        },
+        "religion": {
+          "classification_id": "be_1901_cshapes_gw_780_religion",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-03-01",
+          "observed_unit_id": "cshapes_gw_780",
+          "observed_scope": "Ceylon. Civil returns cover 3,565,954. The 3,573,419 reference denominator includes 3,360 military and 4,105 shipping, excluding 4,914 prisoners of war (p.110, Tables 1–2).",
+          "locator": "Cd. 2660, p.120 Table 8, civil return. Report dates p.71.",
+          "observed_total": 3573419,
+          "observed_unknown": 20810,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Selected civil return only. Wesleyans are classed under Methodist. Military and shipping remain outside these categories. Table 8 in the summary warns that some Tamil Hindus may have been returned as Buddhists. No reassignment.",
+          "counts": {
+            "Roman Catholics": 279038,
+            "Church of England or Episcopalian": 31566,
+            "Presbyterians": 3240,
+            "Methodist": 14554,
+            "Buddhist": 2078964,
+            "Hindus": 802717,
+            "Muslim": 238942
+          },
+          "unknown": 20203
+        },
+        "occupation": {
+          "classification_id": "be_1901_cshapes_gw_780_occupation",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-03-01",
+          "observed_unit_id": "cshapes_gw_780",
+          "observed_scope": "Ceylon. Civil returns cover 3,565,954. The 3,573,419 reference denominator includes 3,360 military and 4,105 shipping, excluding 4,914 prisoners of war (p.110, Tables 1–2).",
+          "locator": "Cd. 2660, pp.112–113 Table 6, earners and dependants. Report dates p.71.",
+          "observed_total": 3573419,
+          "observed_unknown": 7465,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "The civil census distinguishes earners from dependants. Agricultural earners use only the Landowners, tenants, and labourers subtotal. Officials include civil, municipal and defence personnel in the civil return. Personal service excludes sanitation. Fishing excludes fishmongers. Other earners include animal care, crafts, traders and unclassified means of living. Dependants are not counted as employed family workers. Military and shipping populations are not allocated.",
+          "counts": {
+            "Agricultural class": 1026526,
+            "公职": 20054,
+            "Domestic and personal service": 84439,
+            "Fishing": 23982,
+            "Other occupations": 432721,
+            "受扶养者": 1874255
+          },
+          "unknown": 7247
+        }
+      }
+    },
+    {
+      "unit_id": "cshapes_gw_561",
+      "opening_total": 2265556,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "be_1904_cshapes_gw_561_marital_status",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1904-04-18",
+          "observed_unit_id": "cshapes_gw_561",
+          "observed_scope": "Cape Colony including Pondoland and annexed British Bechuanaland, excluding Bechuanaland Protectorate. Postwar enumeration (p.147, Table 2 note c). Wartime movement and the difference from the prewar opening estimate are unquantified.",
+          "locator": "Cd. 2660, p.150 Table 7. Report dates p.71.",
+          "observed_total": 2409804,
+          "observed_unknown": 2485,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "All ages, both sexes as returned. Unmarried includes children. Unspecified remains unknown.",
+          "counts": {
+            "未婚": 1464076,
+            "已婚": 694354,
+            "丧偶": 99944,
+            "离婚": 4846
+          },
+          "unknown": 2336
+        },
+        "literacy": {
+          "classification_id": "be_1904_cshapes_gw_561_literacy",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1904-04-18",
+          "observed_unit_id": "cshapes_gw_561",
+          "observed_scope": "Cape Colony including Pondoland and annexed British Bechuanaland, excluding Bechuanaland Protectorate. Postwar enumeration (p.147, Table 2 note c). Wartime movement and the difference from the prewar opening estimate are unquantified.",
+          "locator": "Cd. 2660, p.159 Table 11 and p.160 Table 12. Report dates p.71.",
+          "observed_total": 2409804,
+          "observed_unknown": 7379,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "All ages. The lowest age band is included. Both reading categories denote reading ability. Neither is not an adult illiteracy rate.",
+          "counts": {
+            "Read and write": 583862,
+            "Read only": 43150,
+            "Can neither read nor write": 1631607
+          },
+          "unknown": 6937
+        },
+        "religion": {
+          "classification_id": "be_1904_cshapes_gw_561_religion",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1904-04-18",
+          "observed_unit_id": "cshapes_gw_561",
+          "observed_scope": "Cape Colony including Pondoland and annexed British Bechuanaland, excluding Bechuanaland Protectorate. Postwar enumeration (p.147, Table 2 note c). Wartime movement and the difference from the prewar opening estimate are unquantified.",
+          "locator": "Cd. 2660, pp.157–159 Table 10. Report dates p.71.",
+          "observed_total": 2409804,
+          "observed_unknown": 229377,
+          "method": "Apply local return shares to the earlier opening estimate by integer largest remainders. Unselected classes and uncovered responses remain unknown. Changes between dates are not measured.",
+          "definition": "Selected classes. Methodist combines Wesleyan, Primitive, African Methodist Episcopal and Other Methodists. No religion is solely the printed No Religion (so stated) category and cannot establish atheism or absence of customary beliefs. Unselected groups, objections and unspecified remain unassigned.",
+          "counts": {
+            "Dutch Reformed": 375574,
+            "Church of England or Episcopalian": 264587,
+            "Methodist": 272889,
+            "Presbyterians": 83346,
+            "Moravian Brethren": 21697,
+            "Roman Catholics": 34850,
+            "Jewish": 18368,
+            "Muslim": 21269,
+            "Buddhist": 460,
+            "Hindus": 1911,
+            "No religion": 954958
+          },
+          "unknown": 215647
+        }
+      }
     }
   ]
 }

@@ -942,3 +942,11 @@ gap:ascension	人物	部分有据	正在进行	英军及印度海军事务军官
 gap:bermuda	人物	部分有据	正在进行	英军及印度海军事务军官	characters/royal_navy.json	未核元旦实到
 gap:gibraltar	人物	部分有据	正在进行	英军及印度海军事务军官	characters/royal_navy.json	未核元旦实到
 gap:hong_kong	人物	部分有据	正在进行	英军及印度海军事务军官	characters/royal_navy.json	未核元旦实到
+cshapes_gw_780	人口	部分有据	正在进行	19 市镇、20 年登记、9 种植园作物就业及语言读写	population/ceylon_estate_earners.tsv + population/ceylon_registrations.tsv + population/british_census_towns.tsv + population/british_census_measures.tsv	迁移净额仅印度移民，民籍与军船须分开
+cshapes_gw_780	人口	部分有据	正在进行	英国普查汇编分区原表，婚姻、宗教、职业按本地边际分配	data/historical_population_1900/opening_social_v46.json#cshapes_gw_780 + population/british_census_social.tsv	开局与普查相隔期变化未测量
+cshapes_gw_561	人口	部分有据	正在进行	英国普查汇编分区原表，婚姻、读写、宗教按本地边际分配	data/historical_population_1900/opening_social_v46.json#cshapes_gw_561 + population/british_census_social.tsv	开局与普查相隔期变化未测量
+british_isles_1900	产业	部分有据	正在进行	企业历史事件与商号	industry/enterprise_history.tsv	部分企业缺产能
+cshapes_gw_920	产业	部分有据	正在进行	企业历史事件与商号	industry/enterprise_history.tsv	部分企业缺产能
+dominion_of_canada	产业	部分有据	正在进行	企业历史事件与商号	industry/enterprise_history.tsv	部分企业缺产能
+empire_of_japan	产业	部分有据	正在进行	企业历史事件与商号	industry/enterprise_history.tsv	部分企业缺产能
+german_empire	产业	部分有据	正在进行	企业历史事件与商号	industry/enterprise_history.tsv	部分企业缺产能
