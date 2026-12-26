@@ -140,3 +140,24 @@
 | 塔斯马尼亚 | 547.25 | 881 | 1899 年册第 226 页全岛 12 月 31 日在营 547¼，全年平均工作里程 545。在建 48½ 英里及霍巴特、齐汉市内轨道分别列出。 |
 
 [南澳车辆](../data/staging/historical_1900/transport/south_australia_rail_stock.tsv) 依同册表 66，范围不含 Palmerston。1,600 毫米轨距的 164 台机车包括两台起重机车和两台货运动力车。维多利亚和南澳共有的 30 辆客车只列一行。轨距列按最接近毫米登记。新南威尔士营业资料只取 1899 年第四季度，塔斯马尼亚为全年，后者货吨含矿物。
+
+## X1 未定区的实地定位线索
+
+[旧表](batch-x1-district-resource-evidence.tsv) 的 330 个未决区对应 73 个游戏市场。[区位表](../data/staging/historical_1900/resources/district_footprint_context.tsv) 的 `admin_id` 沿用资源表。原点、登记范围、干地代表点和当地生产证据各自独立。市场栏沿用资源表的结算归属，登记与法定栏原样取[正式二级政区包](https://github.com/ryoumiyahayato/wwo/releases/tag/untagged-3af6a70830bd1f7420f8)的 `world.json` 中 `admin.registration` 与 `admin_state`。法定栏 189 个空值，不能解释成无主地。坐标为东经、北纬十进制度，负值分别为西经、南纬，保留小数供定位，精度受原轮廓简化与栅格分辨率限制。
+
+- 旧点按[正式水陆资料 QWG](https://github.com/ryoumiyahayato/wwo/releases/tag/global-shoreline-audit-20261120) 分类，279 个陆地、35 个海洋、16 个内水。另按 `world.wcm` 政区层的 16,384 × 8,192 网格定位，85 个归本区、192 个归其他区、53 个没有区号（0）。159 个点与至少一条已有正值区轮廓相交。80 个旧点同时在自身轮廓内、属本区网格、属陆地且未触及正值区。水面信息来自 QWG，区号不决定水陆。水陆层也不能还原 1900 年潮位或河道。
+- 轮廓按原环并集处理，对自交环分解取面。与[地区资源表](../data/world_map/historical/district_resources_1900.json)四项面积及岸长中已有任一正值的轮廓相交，按交集的并集去重。[分区交叠](../data/staging/historical_1900/resources/district_overlap_components.tsv) 计 24 区、32 对，逐对面积不能相加，例如罗斯和克罗马蒂同时碰到多套边界。用平均半径 6,371.0088 km 球面，沿经纬线性插值边积分，数字保留到 0.000001 km² 以区分窄片和共边计算误差。交界上的舍入零碎片不列。面积包括水面，不能换算成耕地、林地、牧场或采集岸段。
+- 在余下面的各连通片取内部代表点及九等分纬带中线截段的中点，记录抽到的陆地、海洋、内水**点数**，相同点在片内去重。点数无面积权重。代表点优先选原区栅格中心，须同时在余下面内且为干地。对旧表有独立干地的区，截段未取得这一中心时再定位余下面范围的本区干地中心。其次留本区的非中心干地点，最后留未获本区栅格号的干地点。在同类中优先取面积较大的片。代表点仅供查找沿岸、绿洲和农地等地点，不指认当时设施，也不移动原点。
+
+| X1 情形 | 余面内本区干地中心 | 本区干地非中心点 | 干地点无区号或属其他区 | 仅抽到水 | 轮廓已覆盖 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 213 个有独立干地中心 | 201 | 4 | 7 | 0 | 1 |
+| 117 个无独立干地中心 | 0 | 0 | 105 | 12 | 0 |
+
+后两组干地点合计 112 个，97 个落在他区格内，15 个无号。仅抽到水的 12 区仍缺更细的同期岸线资料。阿曼 `6673` 的原点触及 `9512`，后者覆盖约 16,924.46 km² 轮廓，余面在上述精度下为零。旧表的 3 个独立干地中心不能证明另有 14.17 km 可采岸段。其余 212 区有过独立格记录，其中 11 区没找到同时落入余面的本区干地中心。以上均不将资料缺口写成真实资源零。
+
+[代表点周围的 HYDE 1900 估计](../data/staging/historical_1900/resources/district_reference_hyde.tsv) 只收 201 个归本区的陆地中心所处的 194 个不同 5′ 来源格。向南从 90°N 起算行，向东从 180°W 起算列，首行为 0、首列为 0。181 格有本底土地观测。以公顷记整格估计，来源及分项同上文“农地与灌溉”。多个区共一来源格时列出所有区号。跨区地块、海岸像元及灌溉分布还需地方史料，不按代表点赋给某区。
+
+329 个原轮廓是 [Natural Earth 5.1.2](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2) 的 2022 年地理替代，公有领域。第 520 区取 [OS/DCLG 历史郡界](https://docs.os.uk/os-downloads/products/areas-and-zones-portfolio/boundary-line/boundary-line-downloads)（约 1888/1890 年，苏格兰参照 1940 年测绘），OGL v3.0。Contains OS data © Crown copyright and database right 2026. Ordnance Survey Historic County Boundaries.
+
+相交区与落点索引沿用上述发布包的 `administrative_sources` 各源、年代及许可，资料附表不含原图层。包括 [Kessler 与 Markevich, Electronic Repository of Russian Historical Statistics, XVIII–XXI centuries, Version I, 2020](https://ristat.org/)，[IISH, Russian Empire Historical GIS Maps (1897), Rombert Stapel](https://doi.org/10.34894/NQOASN)，[Victor Gay, Mapping the Third Republic, Historical Methods 54(4), 189–207, 2021, TRF-GIS v2.0](https://doi.org/10.7910/DVN/98ERPB)（CC BY 4.0），[CODH、筑波大学及国土交通省，1920-12-31](https://doi.org/10.20676/00000447)（CC BY 4.0），[加拿大自然资源部，1898](https://open.canada.ca/data/dataset/e88ce995-b69a-4595-a752-bb06b061b5a3)（加拿大开放政府许可），IBGE《Evolução da Divisão Territorial do Brasil》1900 年复原，[Arabia 1900](https://www.gutenberg.org/cache/epub/63928/pg63928-images.html#Arabia)。涉及 [Newberry Library, Atlas of Historical County Boundaries](https://publications.newberry.org/ahcb/)（CC BY-NC-SA 2.5）、[Lurtz、García Villa 与 Dillow, Digital Administrative Atlas of Mexico in 1900](https://doi.org/10.7281/T1/2QCZXM)（CC BY-NC 4.0）和上文 CShapes 的派生资料限非商业，保留原许可与适用的相同方式共享条件。
