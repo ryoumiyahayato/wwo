@@ -2,8 +2,8 @@
   "reference_date": "1900-01-01",
   "use": "historical_reference_only",
   "sources": {
-    "g622": "https://archive.org/details/almanachdegotha00unse_81/page/n664/mode/1up",
-    "g623": "https://archive.org/details/almanachdegotha00unse_81/page/n665/mode/1up",
+    "g622": "https://archive.org/details/almanachdegotha00unse_81/page/622/mode/1up",
+    "g623": "https://archive.org/details/almanachdegotha00unse_81/page/623/mode/1up",
     "secretary": "https://github.com/HistoryAtState/pocom/blob/master/positions-principals/secretary.xml"
   },
   "reference_scope_zh": "美国国务院驻华盛顿。高级官员和驻外使节统一见 characters/us_diplomatic_service.json。兼驻国家仅列职务。",
