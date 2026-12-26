@@ -1,0 +1,21 @@
+task_id	年份	范围	项目	数值	单位	R1定位	原页	限制
+cshapes_gw_590	1899	全岛	储蓄银行存款人	24784	人	表内对应列	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	路易港有总行，各乡区各一处，人数未分区
+cshapes_gw_590	1899	路易港	缴纳直接税者	505	人	表内对应列	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	单列
+cshapes_gw_590	1899	乡区	缴纳直接税者	8144	人	表内对应列	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	乡区合计
+cshapes_gw_590	1899	全岛	缴纳直接税者	8649	人	表内对应列	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	已含两类分项
+cshapes_gw_590	1899	全岛	移入	0	人	表内对应列	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	原记Nil，仅限本栏统计，不能断定没有其他旅客入境
+cshapes_gw_590	1899	毛里求斯至印度	移出	746	人	移出栏与注b	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	原行明确目的地，注称即全年移出数，不含未登记流动
+cshapes_gw_590	1899	全岛	受雇于农业的儿童	2180	人	表内对应列	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	原表未给年龄，不能推儿童就业率
+cshapes_gw_590	1899	机构内	路易港民医院病者	3558	人	R1 注a 1	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	受助者原数，未跨机构去重
+cshapes_gw_590	1899	机构内	路易港运河街修院医院病者	304	人	R1 注a 2	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	受助者原数，未跨机构去重
+cshapes_gw_590	1899	机构内	区医院病者	7407	人	R1 注a 3	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	受助者原数，未跨机构去重
+cshapes_gw_590	1899	机构内	巴克利收容所体弱者	370	人	R1 注a 4	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	受助者原数，未跨机构去重
+cshapes_gw_590	1899	机构内	修院体弱者	637	人	R1 注a 5	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	受助者原数，未跨机构去重
+cshapes_gw_590	1899	机构内	圣拉扎尔收容所麻风病患者	202	人	R1 注a 6	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	受助者原数，未跨机构去重
+cshapes_gw_590	1899	机构内	精神病院患者	453	人	R1 注a 7	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	受助者原数，未跨机构去重
+cshapes_gw_590	1899	机构内	巴克利收容所分病房精神病患者	122	人	R1 注a 8	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	受助者原数，未跨机构去重
+cshapes_gw_590	1899	机构内	巴克利收容所孤儿	131	人	R1 注a 9	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	受助者原数，未跨机构去重
+cshapes_gw_590	1899	机构内	私立机构孤儿	83	人	R1 注a 10	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	受助者原数，未跨机构去重
+cshapes_gw_590	1899	机构外	粮食及现金救济	2399	人	R1 注a 11	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	受助者原数，未跨机构去重
+cshapes_gw_590	1899	机构外	门诊医疗救济	54727	申请次数	R1 注a 12	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	原注明确为医疗申请次数，不可计为患者人数
+cshapes_gw_590	1899	全岛	救济原表合计	70393	混合数	R1 注a Total	https://archive.org/details/blue-book-mauritius-1899/page/n310/mode/1up	合计混有门诊申请次数，不能视为贫困人口数

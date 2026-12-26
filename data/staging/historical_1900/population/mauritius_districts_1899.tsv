@@ -1,0 +1,11 @@
+task_id	unit_id	地区	估计日	平方英里	一般人口男	一般人口女	一般人口计	印度人口男	印度人口女	印度人口计	男	女	总人数	页号	原页	说明
+cshapes_gw_590	mu_district_port_louis	Port Louis	1899-12-31	15	17388	16911	34299	9824	8394	18218	27212	25305	52517	Q1	https://archive.org/details/blue-book-mauritius-1899/page/n306/mode/1up	按登记区，不径用作城镇人口
+cshapes_gw_590	mu_district_pamplemousses	Pamplemousses	1899-12-31	68	4590	3914	8504	15924	13131	29055	20154	17045	37559	Q1	https://archive.org/details/blue-book-mauritius-1899/page/n306/mode/1up	原列男合计20154，两组男性人数之和20514，相差360。保留印数
+cshapes_gw_590	mu_district_riviere_du_rempart	Rivière du Rempart	1899-12-31	55	2863	2418	5281	12419	9948	22367	15282	12366	27648	Q1	https://archive.org/details/blue-book-mauritius-1899/page/n306/mode/1up	
+cshapes_gw_590	mu_district_flacq	Flacq	1899-12-31	112	6356	5604	11960	27159	21035	48194	33515	26639	60154	Q1	https://archive.org/details/blue-book-mauritius-1899/page/n306/mode/1up	
+cshapes_gw_590	mu_district_grand_port	Grand Port	1899-12-31	98	7128	6308	13436	21615	15991	37606	28743	22299	51042	Q1	https://archive.org/details/blue-book-mauritius-1899/page/n306/mode/1up	地名采用Q3及统计分区名称
+cshapes_gw_590	mu_district_savanne	Savanne	1899-12-31	92	4281	3686	7967	16833	12354	29187	21114	16040	37154	Q1	https://archive.org/details/blue-book-mauritius-1899/page/n306/mode/1up	
+cshapes_gw_590	mu_district_plaines_wilhems	Plaines Wilhems	1899-12-31	77	11902	12026	23928	20511	17756	38267	32413	29782	62195	Q1	https://archive.org/details/blue-book-mauritius-1899/page/n306/mode/1up	
+cshapes_gw_590	mu_district_moka	Moka	1899-12-31	88	3696	3444	7140	15910	13088	28998	19606	16532	36138	Q1	https://archive.org/details/blue-book-mauritius-1899/page/n306/mode/1up	一般人口女数十位残印，按3444转录，组计与女性合计均相符
+cshapes_gw_590	mu_district_black_river	Black River	1899-12-31	100	2920	2485	5405	5502	4345	9847	8422	6830	15252	Q1	https://archive.org/details/blue-book-mauritius-1899/page/n306/mode/1up	
+cshapes_gw_590		Grand Total	1899-12-31	705	61124	56796	117920	145697	116042	261739	206821	172838	379659	Q1	https://archive.org/details/blue-book-mauritius-1899/page/n306/mode/1up	只及本岛九区，不另加属岛。原表男合计与各区男合计栏不符

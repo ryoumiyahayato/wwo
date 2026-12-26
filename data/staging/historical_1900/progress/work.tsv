@@ -1934,3 +1934,5 @@ gap:st_brandon	政治	部分有据	正在进行	政体与实控	geography/govern
 gap:chagos	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:chagos	不把经济用语作为统一管辖证明，科斯莫莱多另见塞舌尔
 gap:diego_garcia	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:diego_garcia	撤警未充分证明裁判官同时离任，不将煤栈记作军港
 cshapes_gw_590	政治	部分有据	正在进行	治所及职能	geography/administrative_seats.tsv#cshapes_gw_590	
+cshapes_gw_590	人口	部分有据	正在进行	九区年末人口与年度婚、生、死、死产登记，率用年初人口	population/mauritius_districts_1899.tsv + population/mauritius_vital_1899.tsv	原表分项和合计矛盾有注，不替代控制总量
+cshapes_gw_590	人口	部分有据	正在进行	1891普查职业与性别，1899迁移、儿童农业劳动和救济	population/mauritius_occupations_1891.tsv + population/mauritius_social_returns_1899.tsv	门诊申请与人数不可加，不跨年补空缺

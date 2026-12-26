@@ -1,0 +1,11 @@
+task_id	unit_id	地区	登记年	率分母日期	出生率千分数	死亡率千分数	结婚对数	出生人数	死亡人数	死产数	一般人口结婚	一般人口出生	一般人口死亡	一般人口死产	印度人口结婚	印度人口出生	印度人口死亡	印度人口死产	页号	原页
+cshapes_gw_590	mu_district_port_louis	Port Louis	1899	1899-01-01	31.91	65.77	312	1731	3567	125	233	943	1772	63	79	788	1795	62	Q3	https://archive.org/details/blue-book-mauritius-1899/page/n308/mode/1up
+cshapes_gw_590	mu_district_pamplemousses	Pamplemousses	1899	1899-01-01	35.82	36.96	95	1347	1390	108	42	261	347	25	53	1086	1043	83	Q3	https://archive.org/details/blue-book-mauritius-1899/page/n308/mode/1up
+cshapes_gw_590	mu_district_riviere_du_rempart	Rivière du Rempart	1899	1899-01-01	42.04	26.69	69	1145	727	76	20	198	135	10	49	947	592	66	Q3	https://archive.org/details/blue-book-mauritius-1899/page/n308/mode/1up
+cshapes_gw_590	mu_district_flacq	Flacq	1899	1899-01-01	34.88	27.97	132	2084	1671	170	59	464	357	31	73	1620	1314	139	Q3	https://archive.org/details/blue-book-mauritius-1899/page/n308/mode/1up
+cshapes_gw_590	mu_district_grand_port	Grand Port	1899	1899-01-01	36.76	29.50	177	1863	1495	152	88	513	392	42	89	1350	1103	110	Q3	https://archive.org/details/blue-book-mauritius-1899/page/n308/mode/1up
+cshapes_gw_590	mu_district_savanne	Savanne	1899	1899-01-01	39.13	27.89	155	1438	1025	105	41	318	230	17	114	1120	795	88	Q3	https://archive.org/details/blue-book-mauritius-1899/page/n308/mode/1up
+cshapes_gw_590	mu_district_plaines_wilhems	Plaines Wilhems	1899	1899-01-01	40.05	31.05	203	2469	1914	179	110	906	731	63	93	1563	1183	116	Q3	https://archive.org/details/blue-book-mauritius-1899/page/n308/mode/1up
+cshapes_gw_590	mu_district_moka	Moka	1899	1899-01-01	37.88	25.82	69	1354	923	85	26	229	164	12	43	1125	759	73	Q3	https://archive.org/details/blue-book-mauritius-1899/page/n308/mode/1up
+cshapes_gw_590	mu_district_black_river	Black River	1899	1899-01-01	29.92	33.32	33	458	510	44	18	185	126	12	15	273	384	32	Q3	https://archive.org/details/blue-book-mauritius-1899/page/n308/mode/1up
+cshapes_gw_590		Grand Total	1899	1899-01-01	36.65	34.89	1245	13889	13222	1044	637	4017	4254	275	608	9872	8968	769	Q3	https://archive.org/details/blue-book-mauritius-1899/page/n308/mode/1up

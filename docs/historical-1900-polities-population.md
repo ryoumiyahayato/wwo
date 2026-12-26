@@ -184,3 +184,13 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [罗得西亚三地时点](../data/staging/historical_1900/geography/rhodesia_administration.tsv)分列英王签令、指定公报、先行生效的事项和其余条款。南部 1898 年令据 Hertslet 条约集于 11 月 25 日生效，汇编注引的 1899 年第 81 号修正令尚待读到原件。巴罗策兰与西北部的命令虽于 1899 年 11 月 28 日签署，指定公报在次年 9 月 15 日才刊载。东北部到 1900 年 1 月 29 日才签令，且大部分条款尚需等公报公布满一个月。三地元旦的公司及在地权力另见[政治对照](../data/staging/historical_1900/geography/political_review.tsv)，不能由三条稍晚的地图起期反推。南部后出快照的首府在原地修正为索尔兹伯里。东北和西北的驻地迁移、同名堡站及王廷另见[驻地与关系候选](../data/staging/historical_1900/geography/jurisdiction_candidates.tsv)，保留原点位。
 
 毛里求斯的罗德里格斯岛由裁判官依总督指示行政。塞舌尔财政自 1872 年分列，1897 年制诰规定毛里求斯总督不在时由行政长官行使总督权限，但开局仍为属地。1901 年制诰只据前言追溯旧制。阿米兰特、阿尔达布拉与科斯莫莱多随塞舌尔列，查戈斯及迪戈加西亚另列。产油群岛是经济地理用语，重复列举的岛屿不能再计一次。[塞舌尔受助学校](../data/staging/historical_1900/population/seychelles_education.tsv)只及受资助的教派学校。政府另有非教派学校，不能由此推全岛入学或识字率。
+
+### 毛里求斯《蓝皮书》各表的统计日
+
+[1899 年卷 Q1](https://archive.org/details/blue-book-mauritius-1899/page/n306/mode/1up)为[本岛九区年末估计](../data/staging/historical_1900/population/mauritius_districts_1899.tsv)，[Q3 婚姻与生命统计](../data/staging/historical_1900/population/mauritius_vital_1899.tsv)所列率则以 1899 年 1 月 1 日人口为分母。两个表的一般人口、印度人口分别对应 General Population、Indian Population，沿用登记分组，不推断国籍、母语、出生地或宗教。年末约 379,659 人，年内登记出生 13,889 人、死亡 13,222 人，另列 1,044 例死产。印本 Pamplemousses 男性合计 20,154 人与两个分项之和相差 360 人，保留原数。没有用属岛人口、年末估计或自然增长反推开局经济人口总额。
+
+[Q2 职业](../data/staging/historical_1900/population/mauritius_occupations_1891.tsv)来自 1891 年 4 月 6 日普查。三组为 General Population、Indo-Mauritians 和 Other Indians。含未定及非生产类，不能将六类总和视为劳动力。[R1 杂项回报](../data/staging/historical_1900/population/mauritius_social_returns_1899.tsv)中的移出栏明确记往印度 746 人。农业雇用儿童 2,180 人，原表未给年龄界限。原计 70,393 的救济汇总包括 54,727 次门诊申请，不能从中推出贫困人口或患病人数。
+
+### 驻地名称与地点身份
+
+同一地点可由不同表用不同拼法指代。例如冈比亚首府和港口的历史显示名为巴瑟斯特（Bathurst），交通资料仍用 Banjul。宿主的 `transport/historical.rs` 第 361、412、633 行由 `political_units_1900.json` 的 `capital.name` 派生交通节点。改动原文可能切断港口连接，或把以前分立的同名节点合在一起。`display_names.rs` 第 157、225 行允许按政体键读取 `display_names_zh.json` 中的 `entities.capitals.*.name_en` 覆盖显示，并从原文派生别名。因此 411、420、541、562、文莱、850、912 及后出 552 的历史英文用显示字段，保留原文字段作技术引用。圣彼得堡两种拼法在两个读取位置均归并为 `st_petersburg`，原文字段可直接使用开局城名。开局城市表按 `id` 合并已有地点，有 `city_id` 的中文由原城市译名表提供。所有同址更正保留城市键与坐标。未接入这套翻译的原始字段或读取处仍可能使用旧的技术拼写。

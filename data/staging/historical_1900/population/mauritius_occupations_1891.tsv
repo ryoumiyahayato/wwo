@@ -1,0 +1,8 @@
+task_id	观察日	统计列	一般人口男	一般人口女	印度裔毛里求斯人男	印度裔毛里求斯人女	其他印度人男	其他印度人女	男	女	人数	页号	原页	说明
+cshapes_gw_590	1891-04-06	Professional	3282	547	436	16	689	12	4407	575	4982	Q2	https://archive.org/details/blue-book-mauritius-1899/page/n307/mode/1up	
+cshapes_gw_590	1891-04-06	Domestic	2877	2940	3375	779	2857	456	9107	4175	13284	Q2	https://archive.org/details/blue-book-mauritius-1899/page/n307/mode/1up	原列男合计9107，三组分项之和9109。分项与总人数相符
+cshapes_gw_590	1891-04-06	Commercial	6060	141	2718	215	5540	379	14318	735	15053	Q2	https://archive.org/details/blue-book-mauritius-1899/page/n307/mode/1up	
+cshapes_gw_590	1891-04-06	Agricultural	3275	59	25631	1363	46245	1590	75151	3012	78163	Q2	https://archive.org/details/blue-book-mauritius-1899/page/n307/mode/1up	
+cshapes_gw_590	1891-04-06	Industrial	18126	3098	1360	220	1368	39	20854	3357	24211	Q2	https://archive.org/details/blue-book-mauritius-1899/page/n307/mode/1up	
+cshapes_gw_590	1891-04-06	Indefinite and Non-Productive	24919	49344	47133	73345	10147	30007	82199	152696	234895	Q2	https://archive.org/details/blue-book-mauritius-1899/page/n307/mode/1up	未确定职业与非生产人口合列，不能视作失业人数
+cshapes_gw_590	1891-04-06	Total	58539	59129	80653	75938	66846	32483	206038	164550	370588	Q2	https://archive.org/details/blue-book-mauritius-1899/page/n307/mode/1up	全人口职业分类，不限劳动年龄，原分组和性别合计有出入
