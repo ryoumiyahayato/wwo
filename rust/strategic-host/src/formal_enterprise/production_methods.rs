@@ -27,6 +27,7 @@ use std::time::{Duration, Instant};
 // a summary nor evaluates the counter closures (including their observations).
 type Bucket = fn(&mut ProductionMethodsSummary) -> &mut Duration;
 trait ReviewTrace {
+    fn recording(&mut self) -> Option<&mut ReviewRecording> { None }
     fn phase(&mut self, _: Bucket) {}
     fn end(&mut self) {}
     fn count(&mut self, _: impl FnOnce(&mut ProductionMethodsSummary)) {}
@@ -39,12 +40,26 @@ struct ReviewRecording {
     current: Option<(Bucket, Instant)>,
 }
 
-impl ReviewTrace for ReviewRecording {
-    fn phase(&mut self, bucket: Bucket) {
+impl ReviewRecording {
+    // Return the exact interval charged to the previous bucket. The ordinary
+    // quote can partition its AK time without sampling a second clock.
+    fn advance_phase(&mut self, bucket: Bucket) -> Duration {
         let now = Instant::now();
         if let Some((previous, start)) = self.current.replace((bucket, now)) {
-            *previous(&mut self.totals) += now - start;
+            let elapsed = now - start;
+            *previous(&mut self.totals) += elapsed;
+            elapsed
+        } else {
+            Duration::ZERO
         }
+    }
+}
+
+impl ReviewTrace for ReviewRecording {
+    fn recording(&mut self) -> Option<&mut ReviewRecording> { Some(self) }
+
+    fn phase(&mut self, bucket: Bucket) {
+        let _ = self.advance_phase(bucket);
     }
 
     fn end(&mut self) {
@@ -562,13 +577,32 @@ impl InitialWorld {
                 let budget = offer.as_ref().map_or(full, |o| {
                     full.max(if secured { o.equipment_budget(own) } else { o.budget(own) })
                 });
-                trace.phase(|s| &mut s.quote_kit_time);
-                let quote = self.quote_kit(plant, &center, method, lines as u32, &owner, budget)?;
-                trace.phase(|s| &mut s.budget_select_time);
-                trace.count(|s| {
+                // Only this ordinary, budget-limited request belongs to the AK
+                // population. The diagnostic and deadline requests below do not.
+                let quote = if let Some(recording) = trace.recording() {
+                    let mut phases = [Duration::ZERO; 3];
+                    let mut work = [0u64; 4];
+                    recording.phase(|s| &mut s.quote_kit_time);
+                    let quote = self.quote_kit_observed(
+                        plant, &center, method, lines as u32, &owner, budget, &mut phases, &mut work,
+                    )?;
+                    let elapsed = recording.advance_phase(|s| &mut s.budget_select_time);
+                    let s = &mut recording.totals;
                     s.quote_kit_calls += 1;
                     s.quote_kit_some += u64::from(quote.is_some());
-                });
+                    let group = &mut s.quote_kit_outcomes[usize::from(quote.is_none())];
+                    group.total += elapsed;
+                    group.max = group.max.max(elapsed);
+                    for (total, part) in group.phases.iter_mut().zip(phases) {
+                        *total += part;
+                    }
+                    for (total, part) in group.work.iter_mut().zip(work) {
+                        *total = total.saturating_add(part);
+                    }
+                    quote
+                } else {
+                    self.quote_kit(plant, &center, method, lines as u32, &owner, budget)?
+                };
                 #[cfg(test)]
                 if std::env::var_os("WWO_YEAR_DIR").is_some() {
                     // Match the 493 diagnostic's unrestricted quote, without
