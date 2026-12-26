@@ -1438,3 +1438,40 @@ sultanate_of_muscat_oman	资源	部分有据	正在进行	市场范围内原政�
 trucial_states	资源	部分有据	正在进行	市场范围内原政区模型地理及交叠情况	resources/district_footprint_context.tsv + resources/district_overlap_components.tsv + resources/district_reference_hyde.tsv	市场归属和模型代表点不证明历史辖地
 united_states_1900	资源	部分有据	正在进行	市场范围内原政区模型地理及交叠情况	resources/district_footprint_context.tsv + resources/district_overlap_components.tsv + resources/district_reference_hyde.tsv	市场归属和模型代表点不证明历史辖地
 venezuela_1900	资源	部分有据	正在进行	市场范围内原政区模型地理及交叠情况	resources/district_footprint_context.tsv + resources/district_overlap_components.tsv + resources/district_reference_hyde.tsv	市场归属和模型代表点不证明历史辖地
+cshapes_gw_4783	政治	部分有据	正在进行	修正两项正式保护地关系，另列交接和驻地分歧	geography/opening_names_and_relations.tsv + geography/jurisdiction_candidates.tsv	底图有效期并非保护地生效日
+cshapes_gw_4784	政治	部分有据	正在进行	修正两项正式保护地关系，另列交接和驻地分歧	geography/opening_names_and_relations.tsv + geography/jurisdiction_candidates.tsv	底图有效期并非保护地生效日
+gap:gwandu	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:adamawa	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:muri	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:bauchi	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:kano	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:katsina	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:kontagora	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:gobir	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:kazaure	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:kebbi	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:zamfara	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:daura	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:bakundi	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:zaria	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:nasarawa	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:nupe	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:ilorin	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+gap:lafia	政治	部分有据	正在进行	索科托和甘杜体系下的贡属关系	geography/sokoto_affiliations.tsv	贡属与英国主张并列，实际边界待核
+cshapes_gw_4783	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#cshapes_gw_4783 + geography/administrative_seats.tsv#cshapes_gw_4783	拉各斯仍单列。英方接收尼日尔公司行政权不等于各地均已由英国控制
+cshapes_gw_4784	政治	部分有据	正在进行	政体与实控、治所及职能、旗制资料	geography/governments.tsv#cshapes_gw_4784 + geography/administrative_seats.tsv#cshapes_gw_4784 + geography/flags.tsv#cshapes_gw_4784	索科托、卡诺等并未于元旦交出内政。阿萨巴为前公司行政中心，港口福卡多斯位于南部
+gap:sokoto	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:sokoto + geography/administrative_seats.tsv#gap:sokoto	贡属并非普通省界；未经原约全文复核的具体让权范围不推断
+gap:rabih	政治	部分有据	正在进行	政体与实控、治所及职能	geography/governments.tsv#gap:rabih + geography/administrative_seats.tsv#gap:rabih	地跨多条殖民区划线，仅记博尔努，不重计拉比赫更广活动区
+gap:aro	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:aro	不按近代领土制国家推定边界
+gap:kano	政治	部分有据	正在进行	治所及职能	geography/administrative_seats.tsv#gap:kano	
+gap:nupe	政治	部分有据	正在进行	治所及职能	geography/administrative_seats.tsv#gap:nupe	
+gap:katsina	政治	部分有据	正在进行	治所及职能	geography/administrative_seats.tsv#gap:katsina	
+gap:gwandu	政治	部分有据	正在进行	治所及职能	geography/administrative_seats.tsv#gap:gwandu	
+gap:adamawa	政治	部分有据	正在进行	治所及职能	geography/administrative_seats.tsv#gap:adamawa	
+gap:hong_kong	资源	部分有据	正在进行	香港水塘与企业等分项调查	resources/、industry/、economy/、transport/ 下 hong_kong_*.tsv	水塘容量说法冲突，产能不等于启用
+gap:hong_kong	产业	部分有据	正在进行	香港水塘与企业等分项调查	resources/、industry/、economy/、transport/ 下 hong_kong_*.tsv	水塘容量说法冲突，产能不等于启用
+gap:hong_kong	经济	部分有据	正在进行	香港水塘与企业等分项调查	resources/、industry/、economy/、transport/ 下 hong_kong_*.tsv	水塘容量说法冲突，产能不等于启用
+gap:hong_kong	交通	部分有据	正在进行	香港水塘与企业等分项调查	resources/、industry/、economy/、transport/ 下 hong_kong_*.tsv	水塘容量说法冲突，产能不等于启用
+gap:macau	产业	部分有据	正在进行	青洲英坭澳门厂址	industry/hong_kong_*.tsv	生产情况待续
+brazil_1900	组织	部分有据	正在进行	总统副总统、六部长及学界任职，实读四席姓名和职衔	{organizations,characters,milestones}/brazil_federal.json + data/world_map/historical/{government_offices_1900,display_names_zh}.json	外交部长生年不定，维埃拉于1月27日离任，地方与军政人物待补
+brazil_1900	人物	部分有据	正在进行	总统副总统、六部长及学界任职，实读四席姓名和职衔	{organizations,characters,milestones}/brazil_federal.json + data/world_map/historical/{government_offices_1900,display_names_zh}.json	外交部长生年不定，维埃拉于1月27日离任，地方与军政人物待补

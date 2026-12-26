@@ -122,3 +122,9 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 - [《Imperial Gazetteer of India, Provincial Series, Rajputana》](https://archive.org/details/dli.ministry.08251)（加尔各答，1908 年）第 25–28 页载 18 个邦及两个更小的辖地。[1901 年分区](../data/staging/historical_1900/population/rajputana_1901.tsv) 与 [城镇](../data/staging/historical_1900/population/rajputana_towns_1901.tsv) 都在现有 `raj_rajputana_agency` 统计范围内，直属英方的阿杰梅尔梅尔瓦拉另计。1891 年 12,220,343 人包括若干部落人口的粗估，1901 年 9,723,301 人中有 11,407 人居于瓜廖尔和印多尔在梅瓦尔的飞地。两期都排除托恩克在中印度的三个区。桑巴尔镇由斋浦尔和焦特布尔共管，只计一次。[社会统计](../data/staging/historical_1900/population/rajputana_social.tsv) 区分居住人口与有人居住的房屋，部分宗教项没有列全，未补造尾差。
 - [Aitchison 第三卷](https://archive.org/details/india.history.resource.84884) 第 362、366 页和第 CLXI 号授权状及附表一（第 402–404 页）给出科塔收回旧域和新贾拉瓦尔取得治权的日期、权限和村界。地方志第 395–397 页区分 Jhalrapatan Chhaoni 的官署、王宫和 Patan 的商业职能。两处同名地分列，坐标只存资料，未改地图。
 - [新旧界对读](../data/staging/historical_1900/population/kotah_jhalawar_boundaries.tsv) 中，1891 年两邦合计 869,868 人，按新界回算仍合计相同，但地方志第 28 页明确质疑新贾拉瓦尔的 151,097 人。1899–1900 年饥荒、后续疾病和死亡漏报均影响解释。第 372、391 页的[分区人口和读写](../data/staging/historical_1900/population/kotah_jhalawar_subdivisions.tsv) 保留科塔原表两个合列栏，未给各小辖地平均分配。1900 年登记出生和死亡是当年的流量，不追溯到元旦存量。未重分现有全署官方统计和经济人口。
+
+## 西非内陆与英国保护地
+
+[英国殖民部名录 1900 年版](https://archive.org/details/colonial-office-list-1900/)第 194–198、230 页和[次年版](https://archive.org/details/ldpd_11897910_001)北、南尼日利亚条目均将两地列作保护地。1899 年末枢密令与 1900 年 1 月 1 日皇家尼日尔公司移交行政权分开记载。南部并入原尼日尔海岸保护地行政体系，拉各斯仍分立。两地的正式数据只修正保护关系和政体分类。原范围记录起期表述地图资料的时间窗，不用作设立日期。英方行政编制不能证明任命、到任或实控全境。
+
+[Flora Shaw, A Tropical Dependency](https://archive.org/details/tropicaldependen00luga) 第 417–422 页记洛科贾的交接仪式和升旗，另列杰巴为临时总部。[Mockler-Ferryman, British Nigeria](https://archive.org/details/britishnigeriage00mockrich) 第 128–129 页则视洛科贾为总部。两处职能均收入驻地表，正式地点键保留 `place:lokoja`。同书第 156–157、173–179 页区分索科托的宗教地位、武尔诺的宫廷，以及甘杜和各属邦。结合后续行政史，[索科托及相关辖地](../data/staging/historical_1900/geography/sokoto_affiliations.tsv) 记录 18 组贡属或宗主主张，标出地方控制已转移或争议未决的例子。关联英国保护地指英方主张的交叠范围。跨境的贡属关系不依殖民地界裁切，也不能将辖民重复计入人口。
