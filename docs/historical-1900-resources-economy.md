@@ -70,3 +70,13 @@
 - 普雷斯顿棉企 1887 年合并为 Horrockses, Crewdson & Co.，沿革依据英文维基所引 Lancashire Archives DP/376/2 第 42 页，未见档案原件。[索尔泰尔馆藏](https://www.saltairecollection.org/story-of-saltaire/preserving-saltaire/) 所述 1892 年接管、1893 年收购及 1898 年股权转让均保留 Sir Titus Salt (Bart) Sons and Co. Ltd 的企业身份。1900 年 7 月才更换董事长。1899 年毛料仓库扩建得到同意，未推定当年已竣工。
 - 石川岛 1893 年已改用東京石川島造船所。川崎 1896 年改组，现存厂址与 1902 年才完成的干船坞分开。日本邮船的创立与启航相隔两日，航线目的地不推定为直达。德国关税同盟煤矿的 5,355 人覆盖 1900 年三个井区，不作 1 月 1 日在班人数。
 - [普尔曼博物馆公司史](https://www.pullman-museum.org/theCompany/) 称 1899 年更名，[同馆时间表](https://www.pullman-museum.org/theCompany/timeline.html) 称 1900 年，并注明收购 Wagner Palace Car Co. 的日期为元旦。[英文维基](https://en.wikipedia.org/wiki/Pullman_Company) 将改组系于 1900 年 1 月 1 日。收购日不一定是法定更名日，暂保留原商号。
+
+## 日本、澳洲与新西兰的铁路
+
+[具名铁路表](../data/alpha/historical_transport_network_1900/named_rail.json) 由 `transport/historical.rs` 读取。按分段的两个端点修订 14 条日期和引文。旧表用营运年份的年底作最晚界限，有几处还混用了相邻区间的通车年份。另将两条线路的货运、典礼说明移到史源字段。所有日期都早于开局。端点、城市坐标、时间、成本、运力与风险参数保持原值。[区间资料](../data/staging/historical_1900/transport/rail_operations_pacific.tsv) 中普通行程、庆典专车、速度纪录和车站异名分别登记。根据原有站点 ID 对照，不能据此把城市坐标当作车站位置。
+
+- 日本国立国会图书馆公开的《官报》[第 1855 号](https://dl.ndl.go.jp/info:ndljp/pid/2945102/6)（1889 年 9 月 3 日，铁道局广告）载神户至兵库 9 月 1 日接通。1888 年 12 月 23 日只通至兵库。新录 [神户与姬路双向时刻](../data/staging/historical_1900/transport/sanyo_timetable_1889.tsv) 18 班，以上午、下午换算 24 小时制。[客票价目](../data/staging/historical_1900/transport/sanyo_fares_1889.tsv) 为日元的百分之一，单位钱。神户至兵库单列，其余八项以神户或兵库为起点。阿彌陀等用当时站名。时刻和票价均限本期公告，不能直接沿用至元旦。
+- [第 2312 号](https://dl.ndl.go.jp/info:ndljp/pid/2945571/3) 载三石至冈山 1891 年 3 月 18 日开始营运。[第 3279 号](https://dl.ndl.go.jp/info:ndljp/pid/2946544/4) 预告糸崎至广岛 1894 年 6 月 10 日开通，[广岛站沿革](https://ja.wikipedia.org/wiki/広島駅) 亦载该日。[新增区间七段](../data/staging/historical_1900/transport/sanyo_extension_1894.tsv) 共 46 英里 22 链，一英里 80 链，表中两列相加时须换算。糸崎原称三原，通往当时新命名的三原站。里程未覆盖冈山至糸崎旧段。史源为日本大藏省印刷局编《官报》，国立国会图书馆数字馆藏，公开领域标记 PDM。
+- 上野至仙台采日文维基所引《仙台駅百年史》第 24 页判断，1887 年 12 月 15 日通车。仙台经盛冈至青森按[日本国土交通省年表](https://www.mlit.go.jp/common/000227427.pdf)所载上野至青森全通日。新桥至横滨的货运与开通式分别在 1873、1872 年。
+- 澳大利亚依 NSWrail.net [南线](https://www.nswrail.net/lines/show.php?name=NSW:main_south) 和 [北线](https://www.nswrail.net/lines/show.php?name=NSW:main_north) 区间表及英文维基所引遗产登记和线路史。悉尼至奥尔伯里比跨墨累河早两年多。昆士兰线 1887 年已达瓦兰加拉，1888 年新南威尔士线到达边界，1889 年霍克斯伯里河大桥才使悉尼方向陆路连续。本站英文维基信息框与正文的二月日期冲突，采用登记史正文和昆士兰南线正文一致的 14 日。瑟维斯顿两侧以相接日计，未把后来的梅尔顿捷径前推。
+- 新西兰[官方百科](https://teara.govt.nz/en/railways/page-2)载基督城至但尼丁通于 1878 年、但尼丁至因弗卡吉尔通于 1879 年 1 月。日据英文维基铁路史，其中后者引 1 月 23 日《新西兰先驱报》。惠灵顿至朗伯恩，[官方历史网](https://nzhistory.govt.nz/manawatu-rail-link-opened)载 11 月 3 日钉最后一颗道钉，正式典礼日期依英文维基转引 11 月 29 日《晚邮报》。此处两份新西兰报刊未核得原版。

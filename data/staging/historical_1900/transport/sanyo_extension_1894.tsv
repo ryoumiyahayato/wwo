@@ -1,0 +1,8 @@
+task_id	rail_id	effective_from	origin	destination	whole_miles	chains	basis	source_url
+empire_of_japan	rail:jp:okayama_hiroshima	1894-06-10	糸崎	三原	1	41	opening_notice	https://dl.ndl.go.jp/info:ndljp/pid/2946544/4
+empire_of_japan	rail:jp:okayama_hiroshima	1894-06-10	三原	本郷	6	21	opening_notice	https://dl.ndl.go.jp/info:ndljp/pid/2946544/4
+empire_of_japan	rail:jp:okayama_hiroshima	1894-06-10	本郷	河内	7	52	opening_notice	https://dl.ndl.go.jp/info:ndljp/pid/2946544/4
+empire_of_japan	rail:jp:okayama_hiroshima	1894-06-10	河内	西條	11	19	opening_notice	https://dl.ndl.go.jp/info:ndljp/pid/2946544/4
+empire_of_japan	rail:jp:okayama_hiroshima	1894-06-10	西條	瀬野	10	13	opening_notice	https://dl.ndl.go.jp/info:ndljp/pid/2946544/4
+empire_of_japan	rail:jp:okayama_hiroshima	1894-06-10	瀬野	海田市	5	40	opening_notice	https://dl.ndl.go.jp/info:ndljp/pid/2946544/4
+empire_of_japan	rail:jp:okayama_hiroshima	1894-06-10	海田市	廣島	3	76	opening_notice	https://dl.ndl.go.jp/info:ndljp/pid/2946544/4

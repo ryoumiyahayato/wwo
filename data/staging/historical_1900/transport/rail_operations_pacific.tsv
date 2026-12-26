@@ -1,0 +1,23 @@
+task_id	rail_id	period	observation	value	unit	scope	source_url
+empire_of_japan	rail:jp:tokyo_yokohama	1872-10-14	route_length	29	km	新橋—横浜开通式，公历。货运自次年九月。	https://www.mlit.go.jp/common/000227427.pdf
+empire_of_japan	rail:jp:kobe_himeji	1888-12-23	extension			明石—姬路开通，当时东端只到兵库。	https://ja.wikipedia.org/wiki/山陽鉄道
+empire_of_japan	rail:jp:tokyo_sendai	1887-12-15	scheduled_duration	740	min	上野—仙台，12 小时 20 分。开通庆典专车遇雪晚点，未用作普通车时长。	https://ja.wikipedia.org/wiki/仙台駅
+cshapes_gw_901	rail:au:sydney_albury	1900-01-01	track_gauge	1435	mm	奥尔伯里换轨站新南威尔士侧。	https://en.wikipedia.org/wiki/Albury_railway_station
+cshapes_gw_904	rail:au:albury_melbourne	1900-01-01	track_gauge	1600	mm	墨尔本经沃东加至奥尔伯里，跨墨累河。	https://en.wikipedia.org/wiki/North_East_railway_line
+cshapes_gw_904	rail:au:melbourne_serviceton	1887	route_via			开通时经吉朗、巴拉瑞特。经梅尔顿直达巴拉瑞特的走向于 1889 年才启用。	https://en.wikipedia.org/wiki/Serviceton_railway_line
+cshapes_gw_904	rail:au:melbourne_serviceton	1900-01-01	track_gauge	1600	mm	殖民地间快车经瑟维斯顿衔接，两侧同轨。	https://en.wikipedia.org/wiki/The_Overland
+cshapes_gw_903	rail:au:serviceton_adelaide	1900-01-01	track_gauge	1600	mm	殖民地间快车经瑟维斯顿衔接，两侧同轨。	https://en.wikipedia.org/wiki/The_Overland
+cshapes_gw_901	rail:au:sydney_wallangarra	1888-01-16	extension			滕特菲尔德至瓦兰加拉，霍克斯伯里河大桥尚未通车。	https://www.nswrail.net/lines/show.php?name=NSW:main_north
+cshapes_gw_901	rail:au:sydney_wallangarra	1891-01-01/1904-04	station_alias			Jennings，边界站新南威尔士侧称呼。	https://www.nswrail.net/locations/show.php?name=NSW:Wallangarra
+cshapes_gw_901	rail:au:sydney_wallangarra	1900-01-01	track_gauge	1435	mm	瓦兰加拉换轨站新南威尔士侧。	https://en.wikipedia.org/wiki/Wallangarra_railway_station
+cshapes_gw_905	rail:au:wallangarra_brisbane	1900-01-01	track_gauge	1067	mm	瓦兰加拉换轨站昆士兰侧。	https://en.wikipedia.org/wiki/Wallangarra_railway_station
+cshapes_gw_905	rail:au:wallangarra_brisbane	1888-01	passenger_duration	765	min	Sydney Mail 引入期。布里斯班 19:00 发，次日 00:30 经图文巴，07:45 到瓦兰加拉。	https://en.wikipedia.org/wiki/Southern_railway_line,_Queensland
+cshapes_gw_905	rail:au:wallangarra_brisbane	1888-01	passenger_duration	795	min	Sydney Mail 引入期。瓦兰加拉 17:00 发，次日 00:45 经图文巴，06:15 到布里斯班。	https://en.wikipedia.org/wiki/Southern_railway_line,_Queensland
+cshapes_gw_920	rail:nz:christchurch_dunedin	1878	approximate_duration	11	h	开通后旅途约数。	https://teara.govt.nz/en/railways/page-2
+cshapes_gw_920	rail:nz:christchurch_dunedin	1878-09-06	special_train_duration	760	min	庆典专车 06:00 发，18:40 到。	https://en.wikipedia.org/wiki/Main_South_Line,_New_Zealand
+cshapes_gw_920	rail:nz:wellington_longburn	1886-11-03	last_spike			Ōtaihanga 举行钉最后一颗道钉的仪式。	https://nzhistory.govt.nz/manawatu-rail-link-opened
+cshapes_gw_920	rail:nz:wellington_longburn	1892	route_length	135	km	Wellington and Manawatu Railway Company，速度纪录限于该次行车。	https://nzhistory.govt.nz/manawatu-rail-link-opened
+cshapes_gw_920	rail:nz:wellington_longburn	1892	track_gauge	1067	mm	Wellington and Manawatu Railway Company，速度纪录限于该次行车。	https://nzhistory.govt.nz/manawatu-rail-link-opened
+cshapes_gw_920	rail:nz:wellington_longburn	1892	record_average_speed	68	km/h	Wellington and Manawatu Railway Company，速度纪录限于该次行车。	https://nzhistory.govt.nz/manawatu-rail-link-opened
+cshapes_gw_920	rail:nz:wellington_longburn	1892	record_top_speed	103	km/h	Wellington and Manawatu Railway Company，速度纪录限于该次行车。	https://nzhistory.govt.nz/manawatu-rail-link-opened
+cshapes_gw_920	rail:nz:wellington_longburn	1900-01-01	intermodal_link			惠灵顿经新普利茅斯和奥尼洪加至奥克兰，中途转乘轮船，1908 年北岛干线才全通。	https://nzhistory.govt.nz/manawatu-rail-link-opened

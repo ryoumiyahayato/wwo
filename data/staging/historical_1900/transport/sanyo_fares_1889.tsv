@@ -1,0 +1,10 @@
+task_id	rail_id	effective_from	origin_alternatives	destination	upper_sen	middle_sen	lower_sen	basis	source_url
+empire_of_japan	rail:jp:kobe_himeji	1889-09-01	神戸	兵庫	6	4	2	railway_notice	https://dl.ndl.go.jp/info:ndljp/pid/2945102/6
+empire_of_japan	rail:jp:kobe_himeji	1889-09-01	神戸|兵庫	須磨	15	10	5	railway_notice	https://dl.ndl.go.jp/info:ndljp/pid/2945102/6
+empire_of_japan	rail:jp:kobe_himeji	1889-09-01	神戸|兵庫	舞子	27	18	9	railway_notice	https://dl.ndl.go.jp/info:ndljp/pid/2945102/6
+empire_of_japan	rail:jp:kobe_himeji	1889-09-01	神戸|兵庫	明石	39	26	13	railway_notice	https://dl.ndl.go.jp/info:ndljp/pid/2945102/6
+empire_of_japan	rail:jp:kobe_himeji	1889-09-01	神戸|兵庫	大久保	48	32	16	railway_notice	https://dl.ndl.go.jp/info:ndljp/pid/2945102/6
+empire_of_japan	rail:jp:kobe_himeji	1889-09-01	神戸|兵庫	土山	63	42	21	railway_notice	https://dl.ndl.go.jp/info:ndljp/pid/2945102/6
+empire_of_japan	rail:jp:kobe_himeji	1889-09-01	神戸|兵庫	加古川	75	50	25	railway_notice	https://dl.ndl.go.jp/info:ndljp/pid/2945102/6
+empire_of_japan	rail:jp:kobe_himeji	1889-09-01	神戸|兵庫	阿彌陀	87	58	29	railway_notice	https://dl.ndl.go.jp/info:ndljp/pid/2945102/6
+empire_of_japan	rail:jp:kobe_himeji	1889-09-01	神戸|兵庫	姫路	105	70	35	railway_notice	https://dl.ndl.go.jp/info:ndljp/pid/2945102/6
