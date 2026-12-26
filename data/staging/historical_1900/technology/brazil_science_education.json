@@ -1,0 +1,421 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "br_daf_de1": "https://www.deutsche-biographie.de/gnd117616885.html#ndbcontent",
+    "br_daf_de0": "https://www.biographien.ac.at/oebl_1/166.pdf",
+    "iac19": "https://archive.org/details/mobot31753002205943/page/n19/mode/1up",
+    "iac14": "https://archive.org/details/mobot31753002205943/page/n14/mode/1up",
+    "iac18": "https://archive.org/details/mobot31753002205943/page/n18/mode/1up",
+    "iac20": "https://archive.org/details/mobot31753002205943/page/n20/mode/1up",
+    "iac21": "https://archive.org/details/mobot31753002205943/page/n21/mode/1up",
+    "iac6": "https://archive.org/details/mobot31753002205943/page/n6/mode/1up",
+    "iac7": "https://archive.org/details/mobot31753002205943/page/n7/mode/1up",
+    "iac8": "https://archive.org/details/mobot31753002205943/page/n8/mode/1up",
+    "iac9": "https://archive.org/details/mobot31753002205943/page/n9/mode/1up",
+    "iac13": "https://archive.org/details/mobot31753002205943/page/n13/mode/1up",
+    "iac792": "https://archive.org/details/mobot31753002205943/page/n792/mode/1up",
+    "iac793": "https://archive.org/details/mobot31753002205943/page/n793/mode/1up",
+    "br_iac_law": "https://www.al.sp.gov.br/repositorio/legislacao/decreto/1898/decreto-523-03.02.1898.html",
+    "iac196": "https://archive.org/details/mobot31753002205943/page/n196/mode/1up",
+    "iac383": "https://archive.org/details/mobot31753002205943/page/n383/mode/1up",
+    "iac859": "https://archive.org/details/mobot31753002205943/page/n859/mode/1up",
+    "iac887": "https://archive.org/details/mobot31753002205943/page/n887/mode/1up",
+    "iac888": "https://archive.org/details/mobot31753002205943/page/n888/mode/1up",
+    "br_ribas_law": "https://www.al.sp.gov.br/repositorio/legislacao/decreto/1896/decreto-394-07.10.1896.html",
+    "laem348": "https://archive.org/details/almanak-laemmert-1900_202509/page/n348/mode/1up",
+    "br_cruz2": "https://butantan.gov.br/noticias/amigo-de-vital-brazil-e-defensor-da-vacinacao-conheca-a-historia-de-oswaldo-cruz-um-dos-pais-da-saude-publica-brasileira",
+    "br_cruz10": "https://portal.fiocruz.br/trajetoria-do-medico-dedicado-ciencia",
+    "br_ribas12": "https://butantan.gov.br/butantan-educa/nos-160-anos-de-nascimento-de-emilio-ribas-relembre-a-vida-e-obra-do-medico-que-controlou-a-febre-amarela-no-brasil",
+    "br_poly191": "https://www.al.sp.gov.br/repositorio/legislacao/lei/1893/lei-191-24.08.1893.html",
+    "laem349": "https://archive.org/details/almanak-laemmert-1900_202509/page/n349/mode/1up",
+    "br_hor": "https://pt.wikipedia.org/wiki/Alberto_Löfgren",
+    "br_mus_law": "https://www.al.sp.gov.br/repositorio/legislacao/lei/1893/lei-192-26.08.1893.html"
+  },
+  "reference_scope_zh": "州法令、1899 年农学所月刊与《Almanak Laemmert》1900 年卷分列。iac 加数字为原刊影印叶号，laem348、laem349 为年鉴印刷第 324、325 页。district_id 标识所在州或联邦区。 技术标识仅提示主题。法定制度、试验、推广与实际应用不互相代替。",
+  "records": [
+    {
+      "record_id": "history:br_iac_coffee",
+      "name_zh": "坎皮纳斯咖啡栽培研究",
+      "stage": "research_programme",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "place_original": "Campinas",
+      "organization_ids": [
+        "organization:br_sp_iac"
+      ],
+      "person_ids": [
+        "person:historical_franz_wilhelm_dafert"
+      ],
+      "period_start": "1887",
+      "by": "1898",
+      "scope_zh": "达费特在巴西期间主持咖啡调查和试验，亦涉及甘蔗、灌溉和气象。首任任期的终点没有按返国年份倒填。",
+      "source_ids": [
+        "br_daf_de1",
+        "br_daf_de0"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_iac_wheat_origin",
+      "name_zh": "外国小麦种子移交",
+      "stage": "import",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1898-04-06",
+      "place_original": "Campinas",
+      "organization_ids": [
+        "organization:br_sp_agriculture",
+        "organization:br_sp_iac"
+      ],
+      "origin_task_ids": [
+        "argentina_1900",
+        "russian_empire",
+        "country_fra",
+        "kingdom_of_italy"
+      ],
+      "scope_zh": "州农业厅向坎皮纳斯研究所转交种子。研究所报告列原产地为阿根廷、俄国、法国、意大利。未把厅内移交日期当成各批到港日期。",
+      "source_ids": [
+        "iac19"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_iac_wheat_plots",
+      "name_zh": "坎皮纳斯小麦试验田",
+      "stage": "field_trial",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "technology_id": "field_trials",
+      "date": "1898-04-20",
+      "place_original": "Campinas",
+      "organization_ids": [
+        "organization:br_sp_iac"
+      ],
+      "plot_count": 5,
+      "scope_zh": "五块小区开始整备。报告记录前茬与鸟害等干扰，明确指出结果尚不足以下定论。不能据为全国平均收成或特定新品种已经育成。",
+      "source_ids": [
+        "iac14",
+        "iac18",
+        "iac19",
+        "iac20",
+        "iac21"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_iac_wheat_leaflets",
+      "name_zh": "圣保罗小麦种子与农技说明分发",
+      "stage": "extension",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "technology_id": "farm_extension",
+      "place_original": "Campinas",
+      "organization_ids": [
+        "organization:br_sp_agriculture",
+        "organization:br_sp_iac"
+      ],
+      "by": "1899-01",
+      "scope_zh": "报告称州农业厅分发种子时附 A. B. Uchôa Cavalcanti 编写的实用说明，研究所也向农民分发种子。没有农户覆盖率。",
+      "source_ids": [
+        "iac19"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_iac_cane",
+      "name_zh": "甘蔗品种比较",
+      "stage": "field_trial",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "technology_id": "field_trials",
+      "place_original": "Guanabara, S. Eliza",
+      "organization_ids": [
+        "organization:br_sp_iac"
+      ],
+      "published": "1899-01",
+      "previous_varieties": 33,
+      "additional_varieties": 32,
+      "scope_zh": "G. d’Utra 与 R. Bolliger 接续前期的 33 个品种，增报编号 34 至 65 的 32 个品种，分析糖分等指标。两处试验地土质不同。",
+      "source_ids": [
+        "iac6",
+        "iac7",
+        "iac8",
+        "iac9",
+        "iac13"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_iac_sulla",
+      "name_zh": "引进牧草试种",
+      "stage": "field_trial",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "technology_id": "field_trials",
+      "date": "1898-11-05",
+      "place_original": "Campinas",
+      "organization_ids": [
+        "organization:br_sp_iac"
+      ],
+      "supplier_original": "Vilmorin Andrieux, Paris",
+      "origin_task_ids": [
+        "country_fra"
+      ],
+      "scope_zh": "从巴黎 Vilmorin Andrieux 商号取得牧草 sulla 种子，再次小区试种。后续观测记录多株死亡，仅有地方试验依据。",
+      "source_ids": [
+        "iac792",
+        "iac793"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_iac_seedlings",
+      "name_zh": "州农学研究所种苗供应",
+      "stage": "extension",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "technology_id": "farm_extension",
+      "place_original": "Campinas",
+      "organization_ids": [
+        "organization:br_sp_iac"
+      ],
+      "published": "1899-03",
+      "quoted_item": "mudas de cafeeiro",
+      "quoted_unit": "milheiro",
+      "price_original": "15$000",
+      "price_reis": 15000,
+      "scope_zh": "第 54 条允许在数量充足并经批准时免费供应，运费由农户负担。1899 年 3 月公告另列咖啡苗到所自取价格，不能将所有种苗视作免费。",
+      "source_ids": [
+        "br_iac_law",
+        "iac196"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_iac_meteorology",
+      "name_zh": "坎皮纳斯地方气象观测",
+      "stage": "local_application",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "technology_id": "service_weather",
+      "place_original": "Guanabara, Campinas",
+      "organization_ids": [
+        "organization:br_sp_iac"
+      ],
+      "period_start": "1899-11",
+      "period_end": "1899-12",
+      "baseline_years": [
+        1890,
+        1898
+      ],
+      "scope_zh": "仪器位于 Guanabara。1899 年 11 至 12 月观测表将当月数与 1890 至 1898 年同月资料比较，署名 R. Bolliger。没有据此推定对公众发出天气预报。",
+      "source_ids": [
+        "br_iac_law",
+        "iac383",
+        "iac859",
+        "iac887",
+        "iac888"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_iac_registers",
+      "name_zh": "农学试验登记制度",
+      "stage": "regulation",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1898-02-03",
+      "place_original": "Campinas",
+      "organization_ids": [
+        "organization:br_sp_iac"
+      ],
+      "scope_zh": "第 46 条要求分立气象观测、分析、咨询、田间试验和刊物分发等登记册。法令不证明全部登记册均存世。",
+      "source_ids": [
+        "br_iac_law"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_iac_costs",
+      "name_zh": "州农学研究所预拨与报账制度",
+      "stage": "regulation",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "technology_id": "budget_audit",
+      "date": "1898-02-03",
+      "place_original": "Campinas",
+      "organization_ids": [
+        "organization:br_sp_iac",
+        "organization:br_sp_treasury",
+        "organization:br_sp_agriculture"
+      ],
+      "scope_zh": "第 40 至 45 条规定财政署按月预拨年度额度的十二分之一，前一笔须报账方可再领。机构另报销售收入。不能据此推为实际到账金额或独立审计。",
+      "source_ids": [
+        "br_iac_law"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_iac_bulletin",
+      "name_zh": "农学月刊与州外交流",
+      "stage": "institutional_application",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "technology_id": "farm_extension",
+      "date": "1898-02-03",
+      "place_original": "Campinas",
+      "organization_ids": [
+        "organization:br_sp_iac"
+      ],
+      "scope_zh": "第 48 至 53 条规定月刊及免费交换，准予刊登外来著作。1899 年第十卷实际刊载研究所试验和观测。",
+      "source_ids": [
+        "br_iac_law",
+        "iac6",
+        "iac888"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_health_districts",
+      "name_zh": "圣保罗州卫生分区",
+      "stage": "regulation",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1896-10-07",
+      "place_original": "Estado de São Paulo",
+      "organization_ids": [
+        "organization:br_sp_interior",
+        "organization:br_sp_sanitary"
+      ],
+      "scope_zh": "条例第 4 至 6 条划定三片辖区。首府及所辖市镇 12 区，桑托斯与坎皮纳斯各 3 区，其余市镇 12 区。每区规定设卫生检查员，实到人数不详。",
+      "source_ids": [
+        "br_ribas_law"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_health_stats",
+      "name_zh": "市镇卫生统计月报制度",
+      "stage": "regulation",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1896-10-07",
+      "place_original": "Estado de São Paulo",
+      "organization_ids": [
+        "organization:br_sp_interior",
+        "organization:br_sp_sanitary"
+      ],
+      "scope_zh": "条例第 9、10 条规定市镇每月向内政厅报卫生概况、向卫生局报人口卫生统计，州政府提供统一表式。未据此推定全部市镇数据齐备。",
+      "source_ids": [
+        "br_ribas_law"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_hygiene",
+      "name_zh": "圣保罗州专设消毒服务",
+      "stage": "institutional_application",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "technology_id": "municipal_disinfection",
+      "place_original": "São Paulo",
+      "place_id": "place:sao_paulo",
+      "organization_ids": [
+        "organization:br_sp_sanitary",
+        "organization:br_sp_disinfection"
+      ],
+      "directory_edition": "1900",
+      "scope_zh": "州规程第 14 条将消毒服务列入卫生局附属部门，年鉴列出主管。与市镇清洁和供排水职责分列，未推算设备、服务频率或覆盖率。",
+      "source_ids": [
+        "br_ribas_law",
+        "laem348"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_urban_services",
+      "name_zh": "市镇给排水与街道清洁职责",
+      "stage": "regulation",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1896-10-07",
+      "place_original": "Estado de São Paulo",
+      "organization_ids": [
+        "organization:br_sp_sanitary"
+      ],
+      "scope_zh": "条例第 7 条将供水、污水与雨水管道、排水、道路及绿化等划入市政卫生职责。没有把法定职责当成已建成的工程。",
+      "source_ids": [
+        "br_ribas_law"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_santos",
+      "name_zh": "桑托斯卫生调查与协作",
+      "stage": "local_application",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1899",
+      "place_original": "Santos",
+      "organization_ids": [
+        "organization:br_sp_sanitary",
+        "organization:br_sp_bacterio"
+      ],
+      "person_ids": [
+        "person:historical_oswaldo_cruz",
+        "person:historical_vital_brazil",
+        "person:historical_emilio_ribas",
+        "person:historical_adolpho_lutz"
+      ],
+      "scope_zh": "当地公共卫生事件中，州卫生人员与来自里约热内卢的医生共同参与调查和市区清洁工作，克鲁斯还为患病的维塔尔·巴西看诊。",
+      "source_ids": [
+        "br_cruz2",
+        "br_cruz10",
+        "br_ribas12"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_poly_curriculum",
+      "name_zh": "圣保罗理工学校课程设置",
+      "stage": "regulation",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1893-08-24",
+      "place_original": "São Paulo",
+      "place_id": "place:sao_paulo",
+      "organization_ids": [
+        "organization:br_sp_poly"
+      ],
+      "scope_zh": "第 191 号法所附规程第 2 条设置土木、工业、农业工程和附属机械工艺课程。1900 年年鉴记有校址，未据此将全部课程视为当年实际开班。",
+      "source_ids": [
+        "br_poly191",
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_geo_weather",
+      "name_zh": "圣保罗州植物与气象调查",
+      "stage": "research_programme",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "technology_id": "service_weather",
+      "date": "1886",
+      "place_original": "Estado de São Paulo",
+      "organization_ids": [
+        "organization:br_sp_geo"
+      ],
+      "person_ids": [
+        "person:historical_alberto_lofgren"
+      ],
+      "scope_zh": "勒夫格伦加入委员会的筹建并负责植物与气象工作。与坎皮纳斯农学研究所观测分别登记。",
+      "source_ids": [
+        "br_hor",
+        "br_mus_law"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    }
+  ]
+}

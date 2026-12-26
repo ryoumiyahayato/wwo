@@ -1,0 +1,213 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "br_lf": "https://www.al.sp.gov.br/repositorio/legislacao/decreto/1896/decreto-335-10.02.1896.html",
+    "br_hor": "https://pt.wikipedia.org/wiki/Alberto_Löfgren",
+    "br_iac_org": "https://www.iac.sp.gov.br/areadoinstituto/instituto/",
+    "br_iac": "https://pt.wikipedia.org/wiki/Instituto_Agronômico_de_Campinas",
+    "br_iac_law": "https://www.al.sp.gov.br/repositorio/legislacao/decreto/1898/decreto-523-03.02.1898.html",
+    "iac383": "https://archive.org/details/mobot31753002205943/page/n383/mode/1up",
+    "br_mus_law": "https://www.al.sp.gov.br/repositorio/legislacao/lei/1893/lei-192-26.08.1893.html",
+    "br_ihr": "https://pt.wikipedia.org/wiki/Hermann_von_Ihering",
+    "br_esal": "https://www.esalq.usp.br/linha-do-tempo/",
+    "br_esal_hist": "https://www.esalq.usp.br/sobre-a-esalq/",
+    "br_queir": "https://pt.wikipedia.org/wiki/Luís_Vicente_de_Sousa_Queirós",
+    "br_esal_law2": "https://www.al.sp.gov.br/repositorio/legislacao/decreto/1900/decreto-863A-29.12.1900.html",
+    "br_butantan_hist": "https://butantan.gov.br/institucional/historico",
+    "br_cruz2": "https://butantan.gov.br/noticias/amigo-de-vital-brazil-e-defensor-da-vacinacao-conheca-a-historia-de-oswaldo-cruz-um-dos-pais-da-saude-publica-brasileira",
+    "br_cruz10": "https://portal.fiocruz.br/trajetoria-do-medico-dedicado-ciencia"
+  },
+  "reference_scope_zh": "州法令、1899 年农学所月刊与《Almanak Laemmert》1900 年卷分列。iac 加数字为原刊影印叶号，laem348、laem349 为年鉴印刷第 324、325 页。district_id 标识所在州或联邦区。 1900 年内及以后发生的事项只作后续参考。",
+  "records": [
+    {
+      "record_id": "history:br_sp_horto",
+      "name_zh": "坎塔雷拉植物园征地决定",
+      "stage": "planning",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1896-02-10",
+      "place_original": "Pedra Branca, Serra da Cantareira",
+      "organization_ids": [
+        "organization:br_sp_horto",
+        "organization:br_sp_agriculture"
+      ],
+      "person_ids": [
+        "person:historical_alberto_lofgren"
+      ],
+      "scope_zh": "州第 335 号法令认定所需用地具公共用途，拟供植物园、试验田及林业服务。征地认定与植物园建成分开。",
+      "source_ids": [
+        "br_lf",
+        "br_hor"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_iac_transfer",
+      "name_zh": "坎皮纳斯农学站移交州政府",
+      "stage": "administrative_transfer",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1892",
+      "place_original": "Campinas",
+      "organization_ids": [
+        "organization:br_sp_iac"
+      ],
+      "scope_zh": "1887 年由帝国建立，1892 年改由圣保罗州管理。",
+      "source_ids": [
+        "br_iac_org",
+        "br_iac"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_iac_rename",
+      "name_zh": "圣保罗州农学研究所改组",
+      "stage": "reorganization",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1898-02-03",
+      "place_original": "Campinas",
+      "organization_ids": [
+        "organization:br_sp_agriculture",
+        "organization:br_sp_iac"
+      ],
+      "scope_zh": "第 523 号法令由代理州长 Francisco A. Peixoto Gomide 与 Firmiano M. Pinto 签署，明确将 Instituto Agronomico de Campinas 改名。",
+      "source_ids": [
+        "br_iac_law",
+        "iac383"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_museu_law",
+      "name_zh": "伊皮兰加馆舍与藏品移交决定",
+      "stage": "regulation",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1893-08-26",
+      "place_original": "São Paulo",
+      "place_id": "place:sao_paulo",
+      "organization_ids": [
+        "organization:br_sp_geo",
+        "organization:br_sp_museu"
+      ],
+      "scope_zh": "第 192 号法第 2、3 条要求在纪念建筑中设置博物馆，移入地理地质委员会保管的藏品。",
+      "source_ids": [
+        "br_mus_law"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_museu_open",
+      "name_zh": "圣保罗州博物馆开馆",
+      "stage": "opening",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1895-09-07",
+      "place_original": "São Paulo",
+      "place_id": "place:sao_paulo",
+      "organization_ids": [
+        "organization:br_sp_museu"
+      ],
+      "person_ids": [
+        "person:historical_hermann_von_ihering"
+      ],
+      "scope_zh": "馆舍用途立法后举行开馆仪式。",
+      "source_ids": [
+        "br_ihr",
+        "br_mus_law"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_esal_land",
+      "name_zh": "皮拉西卡巴农校用地捐赠",
+      "stage": "land_donation",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1892",
+      "place_original": "Piracicaba",
+      "person_ids": [
+        "person:historical_luiz_vicente_queiroz"
+      ],
+      "scope_zh": "捐赠者将 São João da Montanha 农庄交给州政府。1900 年元旦尚未按后来的学校规程开课。",
+      "source_ids": [
+        "br_esal",
+        "br_esal_hist",
+        "br_queir"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_esal_law",
+      "name_zh": "皮拉西卡巴实用农业学校设立",
+      "stage": "later_reference",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1900-12-29",
+      "place_original": "Piracicaba",
+      "scope_zh": "第 863-A 号法令第 1 至 3 条规定在受赠农庄设校，结合基础理论和实际示范。大学年表将编号简写为 863。",
+      "source_ids": [
+        "br_esal_law2",
+        "br_esal"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_esal_classes",
+      "name_zh": "皮拉西卡巴农校开课",
+      "stage": "later_reference",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1901-06-03",
+      "place_original": "Piracicaba",
+      "scope_zh": "1901 年 1 月 22 日任命首任校长 Ricardo Ernesto Ferreira de Carvalho，5 月首名学生注册，6 月开课。未为这些后日职位与学生建立元旦人员。",
+      "source_ids": [
+        "br_esal"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_sp_butantan",
+      "name_zh": "布坦坦研究机构独立",
+      "stage": "later_reference",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1901-02",
+      "place_original": "São Paulo",
+      "place_id": "place:sao_paulo",
+      "organization_ids": [
+        "organization:br_sp_bacterio"
+      ],
+      "person_ids": [
+        "person:historical_vital_brazil"
+      ],
+      "scope_zh": "州研究所的附属单位获承认为独立机构 Instituto Serumtherápico，首任所长维塔尔·巴西。该所长职务不属开局。",
+      "source_ids": [
+        "br_butantan_hist",
+        "br_cruz2"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "record_id": "history:br_rio_federal_institute",
+      "name_zh": "里约联邦卫生研究机构创立",
+      "stage": "later_reference",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1900",
+      "place_original": "Manguinhos, Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "person_ids": [
+        "person:historical_oswaldo_cruz"
+      ],
+      "scope_zh": "联邦机构 Instituto Soroterápico Federal 创立于 1900 年，里约机构与圣保罗州机构分列。创立月份未据此确定，更未据此将克鲁斯的后续职务推至元旦。",
+      "source_ids": [
+        "br_cruz10",
+        "br_cruz2"
+      ],
+      "district_id": "administrative_region:ibge_br_districto_federal"
+    }
+  ]
+}

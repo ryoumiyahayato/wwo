@@ -6,7 +6,7 @@
     "en": "https://en.wikipedia.org/wiki/Ugyen_Wangchuck",
     "zh": "https://zh.wikipedia.org/wiki/乌颜·旺楚克"
   },
-  "reference_scope_zh": "复用正式表已有的人物 ID。government_id 只对照开局名簿。廷布为挂接地点，未据此推定驻所。通萨本洛是地方职衔，1907 年 12 月 17 日的王位身份不计入开局。任期起年、卒日分歧分别保留。",
+  "reference_scope_zh": "复用正式表已有的人物 ID。government_reference_id 只对照开局名簿。廷布为挂接地点，未据此推定驻所。通萨本洛是地方职衔，1907 年 12 月 17 日的王位身份不计入开局。任期起年、卒日分歧分别保留。",
   "people": [
     {
       "person_id": "person:historical_ugyen_wangchuck",
@@ -55,7 +55,7 @@
           "status": "incumbent"
         }
       ],
-      "government_id": "organization:gov_kingdom_of_bhutan",
+      "government_reference_id": "organization:gov_kingdom_of_bhutan",
       "source_ids": [
         "kuensel",
         "en",

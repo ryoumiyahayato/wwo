@@ -70,3 +70,11 @@
 - [名录第 515 页](https://archive.org/details/directorychina1900/page/n593/mode/1up)右栏 J. C. Campbell 兼任麻坡铁路车务和机车主管。左栏 Inchi Mohamed Arif b. Yahya 管王宫。海事署所列两艘炮艇与右栏军事编制各记一次。四所学校按名录栏头和教学类别区分，校名沿革待核。
 - 新加坡两家轮船公司董事有重叠，各自保留经营地址和人员。Lee Cheng Yan 和 Lee Choon Guan 父子未核准汉字本名，暂只录原刊拼法。[父传](https://www.nlb.gov.sg/main/article-detail?cmsuuid=c0622c4c-33b7-4ce4-a575-b24088692b38)所记退居幕后早于[子传](https://www.nlb.gov.sg/main/article-detail?cmsuuid=b9416945-ab4f-4b00-bb51-bb182b616267)所记独资继承。轮船公司初创船额不能用作元旦运力。
 - [黄亚福藏品目录](https://iseas.edu.sg/wp-content/uploads/2015/07/Wong_Ah_Fook_Collection-A_Descriptive_Catalogue_website.pdf)第 xxi 至 xxiii 页，结合原契 VI/1、VI/2、VI/6、VI/8 的编目说明，区分建造、地契、包税、捐赠。目录换算的生辰月日有疑，保留原文。陆佑生年、惹化就任年与阿都拉曼·安达卒年有异说。任职只见缩写时，保留在所属条目，不另建同名人物。
+
+## 巴西的农业、学校与卫生机构
+
+`brazil_science_education.json` 跨四个专题，巴西机构与事件分别对照州或联邦区的 `district_id`。达费特回维也纳后的任职归奥匈，履历与坎皮纳斯同一人。其生月以[奥地利传记辞典](https://www.biographien.ac.at/oebl_1/166.pdf)及[德国传记辞典](https://www.deutsche-biographie.de/gnd117616885.html#ndbcontent)为据，获博士的城市有分歧。
+
+- [圣保罗州 1898 年第 523 号法令](https://www.al.sp.gov.br/repositorio/legislacao/decreto/1898/decreto-523-03.02.1898.html)明确改名和归属，规程第 40 至 46 条载预拨、报账与登记，第 48 至 54 条载刊物交换及种苗供应。1899 年农学所月刊[三月名录](https://archive.org/details/mobot31753002205943/page/n196/mode/1up)与[五月名录](https://archive.org/details/mobot31753002205943/page/n383/mode/1up)的 Bolliger 名字不同。保留原文和职衔，未据两个拼法另建两人。小区试验、种子引进和推广分列。
+- [1896 年第 394 号法令](https://www.al.sp.gov.br/repositorio/legislacao/decreto/1896/decreto-394-07.10.1896.html)正文所附卫生规程第 4 至 14 条分州、市职责。实际名单复核 [1900 年《Almanak Laemmert》第 324 页](https://archive.org/details/almanak-laemmert-1900_202509/page/n348/mode/1up)及[第 325 页](https://archive.org/details/almanak-laemmert-1900_202509/page/n349/mode/1up)。财政厅与州财政署、市议会与市政府均分列。同卷 1897 年经费不作开局实支。
+- [州议会第 863-A 号法令](https://www.al.sp.gov.br/repositorio/legislacao/decreto/1900/decreto-863A-29.12.1900.html)署 1900 年 12 月 29 日，[圣保罗大学校史](https://www.esalq.usp.br/linha-do-tempo/)简写为 863 号。农庄捐赠人凯罗斯在 1898 年已故，独立保留生平，不计作在任。皮拉西卡巴农校开课、[布坦坦独立建制](https://butantan.gov.br/institucional/historico)和[里约联邦机构创立](https://portal.fiocruz.br/trajetoria-do-medico-dedicado-ciencia)均晚于基准日。

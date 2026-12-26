@@ -58,7 +58,7 @@
         "father": "Abu Bakar",
         "mother": "Zubaidah binti Abdullah"
       },
-      "education_zh": "曾在英格兰寄宿学校受教育。",
+      "education": "曾在英格兰寄宿学校受教育。",
       "reported_offices": [
         {
           "title_zh": "柔佛苏丹",
@@ -87,7 +87,7 @@
         "行政长官"
       ],
       "career_to_opening_zh": "从见习文书起步，1866 年随阿布巴卡访欧。后主持政务，苏丹在海外时代理行政。",
-      "education_zh": "接受马来文和英文教育。",
+      "education": "接受马来文和英文教育。",
       "aliases": [
         "Jaffar bin Hadji Mohamed"
       ],
@@ -138,7 +138,7 @@
       "family": {
         "mother": "Hawa binti Abdullah"
       },
-      "education_zh": "1870 年代在英格兰求学。",
+      "education": "1870 年代在英格兰求学。",
       "death_date_reports": {
         "rahman_ms": "1930-09-10",
         "rahman": "1930-09-10",
@@ -347,7 +347,7 @@
       "family": {
         "father": "Charles Easton Spooner"
       },
-      "education_zh": "都柏林三一学院工程教育。",
+      "education": "都柏林三一学院工程教育。",
       "reported_offices": [
         {
           "organization_id": "organization:my_selangor_public_works",
@@ -416,7 +416,7 @@
         "paternal_grandfather": "Tan Kim Seng",
         "paternal_uncle": "Tan Beng Gum"
       },
-      "education_zh": "在家学习英文，通马来语。",
+      "education": "在家学习英文，通马来语。",
       "reported_offices": [
         {
           "organization_id": "organization:my_kim_seng",
@@ -555,7 +555,7 @@
       "family": {
         "father_id": "person:historical_lee_cheng_yan"
       },
-      "education_zh": "在家接受私人教师指导。",
+      "education": "在家接受私人教师指导。",
       "scope_zh": "新加坡国家图书馆父子两传分别记日常管理移交与 1911 年独资继承。",
       "reported_offices": [
         {

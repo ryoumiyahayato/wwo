@@ -1,0 +1,339 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "br_daf_de1": "https://www.deutsche-biographie.de/gnd117616885.html#ndbcontent",
+    "br_daf_de0": "https://www.biographien.ac.at/oebl_1/166.pdf",
+    "br_daf_de": "https://de.wikipedia.org/wiki/Franz_Dafert_von_Sensel-Timmer",
+    "br_iac_org": "https://www.iac.sp.gov.br/areadoinstituto/instituto/",
+    "br_hor": "https://pt.wikipedia.org/wiki/Alberto_Löfgren",
+    "br_lf": "https://www.al.sp.gov.br/repositorio/legislacao/decreto/1896/decreto-335-10.02.1896.html",
+    "br_forest_pt": "https://pt.wikipedia.org/wiki/Parque_Estadual_Alberto_Löfgren",
+    "br_ihr": "https://pt.wikipedia.org/wiki/Hermann_von_Ihering",
+    "br_mus_law": "https://www.al.sp.gov.br/repositorio/legislacao/lei/1893/lei-192-26.08.1893.html",
+    "br_esal": "https://www.esalq.usp.br/linha-do-tempo/",
+    "br_esal_hist": "https://www.esalq.usp.br/sobre-a-esalq/",
+    "br_queir": "https://pt.wikipedia.org/wiki/Luís_Vicente_de_Sousa_Queirós",
+    "br_lutz3": "https://hls-dhs-dss.ch/fr/articles/048391/2008-05-16/",
+    "br_lutz": "https://pt.wikipedia.org/wiki/Adolfo_Lutz",
+    "laem348": "https://archive.org/details/almanak-laemmert-1900_202509/page/n348/mode/1up",
+    "br_cruz2": "https://butantan.gov.br/noticias/amigo-de-vital-brazil-e-defensor-da-vacinacao-conheca-a-historia-de-oswaldo-cruz-um-dos-pais-da-saude-publica-brasileira",
+    "br_vital": "https://pt.wikipedia.org/wiki/Vital_Brazil",
+    "br_butantan_hist": "https://butantan.gov.br/institucional/historico",
+    "br_cruz10": "https://portal.fiocruz.br/trajetoria-do-medico-dedicado-ciencia",
+    "br_cruz": "https://pt.wikipedia.org/wiki/Oswaldo_Cruz",
+    "br_ribas12": "https://butantan.gov.br/butantan-educa/nos-160-anos-de-nascimento-de-emilio-ribas-relembre-a-vida-e-obra-do-medico-que-controlou-a-febre-amarela-no-brasil",
+    "br_ribas": "https://pt.wikipedia.org/wiki/Emílio_Ribas"
+  },
+  "reference_scope_zh": "州法令、1899 年农学所月刊与《Almanak Laemmert》1900 年卷分列。iac 加数字为原刊影印叶号，laem348、laem349 为年鉴印刷第 324、325 页。district_id 标识所在州或联邦区。 生卒地、家属与学历取传记。凯罗斯生前捐地，1898 年已故。",
+  "people": [
+    {
+      "person_id": "person:historical_franz_wilhelm_dafert",
+      "task_id": "austria_hungary",
+      "polity_id": "austria_hungary",
+      "name_zh": "弗朗茨·威廉·达费特",
+      "name_original": "Franz Wilhelm Dafert",
+      "national_context": "奥地利",
+      "birth_date": "1863-05-20",
+      "death_date": "1933-10-17",
+      "birth_place": "Meidling bei Wien",
+      "occupations_zh": [
+        "农学家",
+        "化学家"
+      ],
+      "career_to_opening_zh": "早年随索克斯莱在慕尼黑工作，后在波恩附近任助理。1887 年受聘赴巴西创建农学站。研究咖啡、甘蔗、牧草、土壤和气象。1898 年返维也纳主持农业化学试验站。",
+      "family": {
+        "father": "Franz Dafert",
+        "mother": "Hermine Noë",
+        "spouse": "Amalie Günther",
+        "son": "Otto Dafert"
+      },
+      "education": "先在维也纳学习化学，1883 年获博士。德国传记辞典与德文条目作吉森大学，奥地利传记辞典作哥廷根。",
+      "birth_date_reports": [
+        {
+          "source_id": "br_daf_de1",
+          "reported_date": "1863-05-20"
+        },
+        {
+          "source_id": "br_daf_de0",
+          "reported_date": "1863-05-20"
+        },
+        {
+          "source_id": "br_daf_de",
+          "reported_date": "1863-06-20"
+        }
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_sp_iac",
+          "title_zh": "首任主任",
+          "from": "1887",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:br_vienna_experiment",
+          "title_zh": "主任",
+          "title_original": "Direktor",
+          "from": "1898"
+        }
+      ],
+      "other_task_ids": [
+        "brazil_1900"
+      ],
+      "scope_zh": "生月采用两部传记辞典的五月。未提前使用 1918 年以后的贵族姓氏。",
+      "source_ids": [
+        "br_daf_de1",
+        "br_daf_de0",
+        "br_daf_de",
+        "br_iac_org"
+      ]
+    },
+    {
+      "person_id": "person:historical_alberto_lofgren",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "阿尔贝托·勒夫格伦",
+      "name_original": "Johan Albert Constantin Löfgren",
+      "national_context": "瑞典出生，后入籍巴西",
+      "birth_date": "1854-09-11",
+      "death_date": "1918-08-30",
+      "birth_place": "Stockholm",
+      "occupations_zh": [
+        "植物学家"
+      ],
+      "career_to_opening_zh": "1874 年随植物考察队赴巴西。1886 年受奥维尔·德比邀请参与组建圣保罗地理地质委员会，负责植物和气象事务。1896 年参与设立坎塔雷拉植物园。",
+      "aliases": [
+        "Alberto Loefgren"
+      ],
+      "education": "在乌普萨拉大学学习哲学及自然科学。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_sp_geo",
+          "title_zh": "植物及气象工作负责人",
+          "from": "1886"
+        },
+        {
+          "organization_id": "organization:br_sp_horto",
+          "title_zh": "首任园长",
+          "title_original": "Primeiro diretor"
+        }
+      ],
+      "source_ids": [
+        "br_hor",
+        "br_lf",
+        "br_forest_pt"
+      ]
+    },
+    {
+      "person_id": "person:historical_hermann_von_ihering",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "赫尔曼·冯·耶林",
+      "name_original": "Hermann Friedrich Albrecht von Ihering",
+      "national_context": "基尔出生，1885 年入籍巴西",
+      "birth_date": "1850-10-09",
+      "death_date": "1930-02-24",
+      "birth_place": "Kiel",
+      "occupations_zh": [
+        "动物学家",
+        "医生",
+        "博物馆馆长"
+      ],
+      "career_to_opening_zh": "曾任哥廷根动物学助理。1880 年移居巴西，在南里奥格朗德州从事博物调查。后调至圣保罗，出任博物馆馆长。",
+      "family": {
+        "father": "Rudolf von Ihering",
+        "spouse": "Anna Maria Clarz Belzer Wolf"
+      },
+      "education": "曾就学于吉森，在柏林与哥廷根学医。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_sp_museu",
+          "title_zh": "馆长",
+          "title_original": "Diretor"
+        }
+      ],
+      "scope_zh": "传记叙述与信息栏对出任馆长年份有 1894 和 1895 两说。",
+      "source_ids": [
+        "br_ihr",
+        "br_mus_law"
+      ]
+    },
+    {
+      "person_id": "person:historical_luiz_vicente_queiroz",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "路易斯·维森特·德索萨·凯罗斯",
+      "name_original": "Luiz Vicente de Souza Queiroz",
+      "national_context": "巴西",
+      "birth_date": "1849-06-12",
+      "death_date": "1898-06-11",
+      "birth_place": "São Paulo",
+      "occupations_zh": [
+        "农学家",
+        "地主",
+        "企业家"
+      ],
+      "career_to_opening_zh": "1873 年返巴西经营父亲留下的庄园。1892 年向圣保罗州政府捐献 São João da Montanha 农庄用于筹办农业学校。",
+      "aliases": [
+        "Luís Vicente de Sousa Queirós"
+      ],
+      "education": "曾在法国格里尼翁与瑞士苏黎世学习农业。",
+      "family": {
+        "father": "Vicente de Sousa Queirós",
+        "mother": "Francisca de Paula Souza"
+      },
+      "status": "deceased_before_opening",
+      "source_ids": [
+        "br_esal",
+        "br_esal_hist",
+        "br_queir"
+      ]
+    },
+    {
+      "person_id": "person:historical_adolpho_lutz",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "阿道弗·卢茨",
+      "name_original": "Adolpho Lutz",
+      "national_context": "巴西出生，家族来自瑞士伯尔尼",
+      "birth_date": "1855-12-18",
+      "death_date": "1940-10-06",
+      "birth_place": "Rio de Janeiro",
+      "occupations_zh": [
+        "医生",
+        "动物学家"
+      ],
+      "career_to_opening_zh": "1881 至 1892 年间曾在巴西和夏威夷行医。1893 年起主持圣保罗州研究所。1899 年参与桑托斯公共卫生工作。",
+      "aliases": [
+        "Adolfo Lutz"
+      ],
+      "family": {
+        "father": "Gustav Lutz",
+        "mother": "Mathilde Oberteuffer",
+        "spouse": "Amy Fowler"
+      },
+      "education": "在巴塞尔和伯尔尼读中学，1880 年获伯尔尼医学博士学位。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_sp_bacterio",
+          "title_zh": "所长",
+          "title_original": "Director",
+          "from": "1893"
+        }
+      ],
+      "source_ids": [
+        "br_lutz3",
+        "br_lutz",
+        "laem348",
+        "br_cruz2"
+      ]
+    },
+    {
+      "person_id": "person:historical_vital_brazil",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "维塔尔·巴西",
+      "name_original": "Vital Brazil Mineiro da Campanha",
+      "national_context": "巴西",
+      "birth_date": "1865-04-28",
+      "death_date": "1950-05-08",
+      "birth_place": "Campanha, Minas Gerais",
+      "occupations_zh": [
+        "医生",
+        "研究人员"
+      ],
+      "career_to_opening_zh": "曾在圣保罗州内地行医，1897 年应州政府之邀进入州立研究所。1899 年参与桑托斯防疫。",
+      "family": {
+        "spouse": "Maria da Conceição Philipina de Magalhães"
+      },
+      "education": "1891 年毕业于里约热内卢医学院。",
+      "education_organization_ids": [
+        "organization:br_rio_medicine"
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_sp_bacterio",
+          "title_zh": "助理",
+          "title_original": "Ajudante",
+          "directory_edition": "1900"
+        }
+      ],
+      "source_ids": [
+        "br_vital",
+        "laem348",
+        "br_cruz2",
+        "br_butantan_hist"
+      ]
+    },
+    {
+      "person_id": "person:historical_oswaldo_cruz",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "奥斯瓦尔多·克鲁斯",
+      "name_original": "Oswaldo Gonçalves Cruz",
+      "national_context": "巴西",
+      "birth_date": "1872-08-05",
+      "death_date": "1917-02-11",
+      "birth_place": "São Luís do Paraitinga, São Paulo",
+      "occupations_zh": [
+        "医生",
+        "公共卫生研究人员"
+      ],
+      "career_to_opening_zh": "1894 年应埃日迪乌·萨莱斯·格拉邀请在里约综合门诊所工作。自巴黎返国后复职，1899 年参加前往桑托斯的卫生调查。",
+      "family": {
+        "father": "Bento Gonçalves Cruz",
+        "mother": "Amália Bulhões Cruz"
+      },
+      "education": "早年在里约读书，1892 年毕业于当地医学院。后在巴黎巴斯德研究所等处进修。",
+      "education_organization_ids": [
+        "organization:br_rio_medicine"
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_rio_poly",
+          "title_zh": "临床检验室负责人"
+        }
+      ],
+      "source_ids": [
+        "br_cruz10",
+        "br_cruz2",
+        "br_cruz"
+      ]
+    },
+    {
+      "person_id": "person:historical_emilio_ribas",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "埃米利奥·里巴斯",
+      "name_original": "Emílio Marcondes Ribas",
+      "national_context": "巴西",
+      "birth_date": "1862-04-11",
+      "death_date": "1925-12-19",
+      "birth_place": "Pindamonhangaba, São Paulo",
+      "occupations_zh": [
+        "医生",
+        "卫生行政官"
+      ],
+      "career_to_opening_zh": "1895 年出任卫生检查员，1896 年在坎皮纳斯工作，1899 年参与桑托斯防疫。州卫生局局长任内推动城市清洁工作。",
+      "family": {
+        "father": "Cândido Marcondes Ribas",
+        "mother": "Andradina Alves Marcondes Ribas"
+      },
+      "education": "在里约热内卢学医。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_sp_sanitary",
+          "title_zh": "局长",
+          "title_original": "Director",
+          "directory_edition": "1900"
+        }
+      ],
+      "source_ids": [
+        "br_ribas12",
+        "br_ribas",
+        "laem348",
+        "br_cruz2"
+      ]
+    }
+  ]
+}

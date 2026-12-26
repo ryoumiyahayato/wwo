@@ -1,0 +1,758 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "br_iac_law": "https://www.al.sp.gov.br/repositorio/legislacao/decreto/1898/decreto-523-03.02.1898.html",
+    "br_lf": "https://www.al.sp.gov.br/repositorio/legislacao/decreto/1896/decreto-335-10.02.1896.html",
+    "iac19": "https://archive.org/details/mobot31753002205943/page/n19/mode/1up",
+    "laem349": "https://archive.org/details/almanak-laemmert-1900_202509/page/n349/mode/1up",
+    "br_iac_org": "https://www.iac.sp.gov.br/areadoinstituto/instituto/",
+    "br_iac": "https://pt.wikipedia.org/wiki/Instituto_Agronômico_de_Campinas",
+    "br_iac5": "https://doi.org/10.1590/S0104-59702005000100004",
+    "iac6": "https://archive.org/details/mobot31753002205943/page/n6/mode/1up",
+    "iac196": "https://archive.org/details/mobot31753002205943/page/n196/mode/1up",
+    "iac383": "https://archive.org/details/mobot31753002205943/page/n383/mode/1up",
+    "iac887": "https://archive.org/details/mobot31753002205943/page/n887/mode/1up",
+    "iac888": "https://archive.org/details/mobot31753002205943/page/n888/mode/1up",
+    "br_daf_de1": "https://www.deutsche-biographie.de/gnd117616885.html#ndbcontent",
+    "br_daf_de0": "https://www.biographien.ac.at/oebl_1/166.pdf",
+    "br_daf_de": "https://de.wikipedia.org/wiki/Franz_Dafert_von_Sensel-Timmer",
+    "br_mus_law": "https://www.al.sp.gov.br/repositorio/legislacao/lei/1893/lei-192-26.08.1893.html",
+    "br_hor": "https://pt.wikipedia.org/wiki/Alberto_Löfgren",
+    "br_ihr": "https://pt.wikipedia.org/wiki/Hermann_von_Ihering",
+    "br_forest_pt": "https://pt.wikipedia.org/wiki/Parque_Estadual_Alberto_Löfgren",
+    "br_poly64": "https://www.al.sp.gov.br/repositorio/legislacao/lei/1892/lei-64-17.08.1892.html",
+    "br_poly191": "https://www.al.sp.gov.br/repositorio/legislacao/lei/1893/lei-191-24.08.1893.html",
+    "br_poly": "https://www.poli.usp.br/a-poli/historia",
+    "br_ribas_law": "https://www.al.sp.gov.br/repositorio/legislacao/decreto/1896/decreto-394-07.10.1896.html",
+    "laem348": "https://archive.org/details/almanak-laemmert-1900_202509/page/n348/mode/1up",
+    "br_ribas12": "https://butantan.gov.br/butantan-educa/nos-160-anos-de-nascimento-de-emilio-ribas-relembre-a-vida-e-obra-do-medico-que-controlou-a-febre-amarela-no-brasil",
+    "br_lutz3": "https://hls-dhs-dss.ch/fr/articles/048391/2008-05-16/",
+    "br_vital": "https://pt.wikipedia.org/wiki/Vital_Brazil",
+    "br_butantan_hist": "https://butantan.gov.br/institucional/historico",
+    "br_cruz10": "https://portal.fiocruz.br/trajetoria-do-medico-dedicado-ciencia"
+  },
+  "reference_scope_zh": "州法令、1899 年农学所月刊与《Almanak Laemmert》1900 年卷分列。iac 加数字为原刊影印叶号，laem348、laem349 为年鉴印刷第 324、325 页。district_id 标识所在州或联邦区。 法定隶属与在职名册分开。名录页不保证元旦本人到场。",
+  "organizations": [
+    {
+      "organization_id": "organization:br_sp_agriculture",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州农业商业及公共工程厅",
+      "name_original": "Secretaria dos Negocios da Agricultura, Commercio e Obras Publicas",
+      "kind": "state_secretariat",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "scope_zh": "经管农学研究所，1898 年向研究所转交外国小麦种子，并向农户分发种子和说明。",
+      "source_ids": [
+        "br_iac_law",
+        "br_lf",
+        "iac19",
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_treasury",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州财政署",
+      "name_original": "Thesouro do Estado",
+      "kind": "state_treasury",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "address_original": "Largo do Palacio",
+      "reported_offices": [
+        {
+          "title_original": "Director Geral",
+          "name_original": "Luiz Gonzaga de Azevedo",
+          "source_id": "laem349"
+        }
+      ],
+      "source_ids": [
+        "br_iac_law",
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_iac",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州农学研究所",
+      "name_original": "Instituto Agronomico do Estado de São Paulo",
+      "kind": "agricultural_experiment_station",
+      "seat_original": "Guanabara, Campinas",
+      "founded": "1887",
+      "founding_name": "Imperial Estação Agronômica de Campinas",
+      "parent_id": "organization:br_sp_agriculture",
+      "name_from": "1898-02-03",
+      "operating_areas": [
+        "Guanabara",
+        "S. Eliza"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Director",
+          "name_original": "Franz Wilhelm Dafert",
+          "source_id": "br_daf_de1",
+          "person_id": "person:historical_franz_wilhelm_dafert",
+          "from": "1887",
+          "status": "former"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Gustavo R. P. d’Utra",
+          "source_id": "iac383",
+          "as_of": "1899-05"
+        },
+        {
+          "title_original": "Ajudante 1.º chimico",
+          "name_original": "Henri Potol",
+          "source_id": "iac383",
+          "as_of": "1899-05",
+          "alias_original": [
+            "Henrique Potol"
+          ]
+        },
+        {
+          "title_original": "Ajudante 2.º chimico",
+          "name_original": "Reynaldo Bolliger",
+          "source_id": "iac383",
+          "as_of": "1899-05",
+          "scope_zh": "3 月名录同职作 Raymundo Bolliger。11 月及 12 月观测表只署 R. Bolliger，未据此另建人物。"
+        },
+        {
+          "title_original": "Auxiliar chimico e meteorologista",
+          "name_original": "Ernesto Sixt",
+          "source_id": "iac383",
+          "as_of": "1899-05"
+        },
+        {
+          "title_original": "Praticante chimico",
+          "name_original": "Raymundo E. de P. Aragão",
+          "source_id": "iac383",
+          "as_of": "1899-05"
+        },
+        {
+          "title_original": "Auxiliar chefe de culturas",
+          "name_original": "J. Amandio Sobral",
+          "source_id": "iac383",
+          "as_of": "1899-05"
+        },
+        {
+          "title_original": "Meteorologista",
+          "name_original": "R. Bolliger",
+          "source_id": "iac888",
+          "as_of": "1899-12"
+        }
+      ],
+      "scope_zh": "1892 年移交州政府。1898 年第 523 号法令确定正式名称。1899 年小麦报告提到曾主持研究所的 A. B. Uchôa Cavalcanti，故不能假定达费特与当年主任直接交接。",
+      "source_ids": [
+        "br_iac_org",
+        "br_iac",
+        "br_iac5",
+        "br_iac_law",
+        "iac6",
+        "iac19",
+        "iac196",
+        "iac383",
+        "iac887",
+        "iac888",
+        "br_daf_de1"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_vienna_experiment",
+      "task_id": "austria_hungary",
+      "polity_id": "austria_hungary",
+      "name_zh": "维也纳皇家农业化学试验站",
+      "name_original": "k. k. Landwirthschaftlich-chemische Versuchsstation",
+      "kind": "agricultural_experiment_station",
+      "seat_id": "place:vienna",
+      "seat_original": "Wien",
+      "reported_offices": [
+        {
+          "title_original": "Direktor",
+          "name_original": "Franz Wilhelm Dafert",
+          "source_id": "br_daf_de1",
+          "person_id": "person:historical_franz_wilhelm_dafert",
+          "from": "1898"
+        }
+      ],
+      "source_ids": [
+        "br_daf_de0",
+        "br_daf_de1",
+        "br_daf_de"
+      ]
+    },
+    {
+      "organization_id": "organization:br_sp_geo",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州地理地质委员会",
+      "name_original": "Commissão Geographica e Geologica do Estado",
+      "kind": "survey_commission",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "scope_zh": "组织地理、地质、植物和气象调查。1893 年第 192 号法第 3 条规定将其保管的藏品移交博物馆。",
+      "source_ids": [
+        "br_mus_law",
+        "br_hor",
+        "br_ihr"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_horto",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "坎塔雷拉植物园",
+      "name_original": "Horto Botânico da Cantareira",
+      "kind": "botanical_garden",
+      "seat_original": "Pedra Branca, Serra da Cantareira",
+      "founded": "1896",
+      "reported_offices": [
+        {
+          "title_original": "Primeiro diretor",
+          "name_original": "Alberto Loefgren",
+          "source_id": "br_hor",
+          "person_id": "person:historical_alberto_lofgren"
+        }
+      ],
+      "scope_zh": "1896 年 2 月 10 日的第 335 号法令只确认征地目的，含试验田和林业服务。建园年据人物传记，首任园长信息未经逐年名录覆核。",
+      "source_ids": [
+        "br_lf",
+        "br_hor",
+        "br_forest_pt",
+        "br_iac5"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_museu",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州博物馆",
+      "name_original": "Museu Paulista",
+      "kind": "museum",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "address_original": "Monumento do Ypiranga",
+      "opened": "1895-09-07",
+      "reported_offices": [
+        {
+          "title_original": "Diretor",
+          "name_original": "Hermann von Ihering",
+          "source_id": "br_ihr",
+          "person_id": "person:historical_hermann_von_ihering"
+        }
+      ],
+      "scope_zh": "1893 年 8 月 26 日立法安排馆舍与藏品，1895 年开馆。",
+      "source_ids": [
+        "br_mus_law",
+        "br_ihr"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_poly",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗理工学校",
+      "name_original": "Escola Polytechnica de São Paulo",
+      "kind": "engineering_school",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "address_original": "Avenida Tiradentes",
+      "scope_zh": "1892 年 8 月第 64 号法用 Instituto Polytechnico de S. Paulo，1893 年 8 月第 191 号法通过的规程写作 Escola Polytechnica。按后者与年鉴登记，不重复建校。",
+      "source_ids": [
+        "br_poly64",
+        "br_poly191",
+        "br_poly",
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_interior",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州内政厅",
+      "name_original": "Secretaria de Estado dos Negocios do Interior",
+      "kind": "state_secretariat",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "address_original": "Largo do Palacio",
+      "source_ids": [
+        "br_ribas_law",
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_sanitary",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州卫生局",
+      "name_original": "Directoria do Serviço Sanitario",
+      "kind": "health_administration",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "parent_id": "organization:br_sp_interior",
+      "reported_offices": [
+        {
+          "title_original": "Director",
+          "name_original": "Emilio Marcondes Ribas",
+          "source_id": "laem348",
+          "person_id": "person:historical_emilio_ribas"
+        },
+        {
+          "title_original": "Secretario",
+          "name_original": "João Rodrigues dos Santos",
+          "source_id": "laem348"
+        }
+      ],
+      "scope_zh": "1896 年第 394 号法令第 4、14 条列明州级卫生机构与附属分支。辖区与市政府卫生职责另列。",
+      "source_ids": [
+        "br_ribas_law",
+        "laem348",
+        "br_ribas12"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_bacterio",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州细菌学研究所",
+      "name_original": "Instituto Bacteriologico",
+      "kind": "public_health_institute",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "parent_id": "organization:br_sp_sanitary",
+      "reported_offices": [
+        {
+          "title_original": "Director",
+          "name_original": "Adolpho Lutz",
+          "source_id": "laem348",
+          "person_id": "person:historical_adolpho_lutz"
+        },
+        {
+          "title_original": "Ajudante",
+          "name_original": "Vital B. Mineiro da Campanha",
+          "source_id": "laem348",
+          "person_id": "person:historical_vital_brazil"
+        },
+        {
+          "title_original": "Ajudante",
+          "name_original": "Arthur Vieira de Mendonça",
+          "source_id": "laem348"
+        },
+        {
+          "title_original": "Ajudante",
+          "name_original": "José M. Bonilha de Toledo",
+          "source_id": "laem348"
+        }
+      ],
+      "source_ids": [
+        "br_ribas_law",
+        "laem348",
+        "br_lutz3",
+        "br_vital",
+        "br_butantan_hist"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_pharmacy",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州药学实验室",
+      "name_original": "Laboratorio Pharmaceutico do Estado",
+      "kind": "public_laboratory",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "parent_id": "organization:br_sp_sanitary",
+      "reported_offices": [
+        {
+          "title_original": "Director",
+          "name_original": "Christovam Buarque de Hollanda",
+          "source_id": "laem348"
+        }
+      ],
+      "source_ids": [
+        "br_ribas_law",
+        "laem348"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_disinfection",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州消毒总务处",
+      "name_original": "Serviço Geral de Desinfecções",
+      "kind": "sanitary_service",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "parent_id": "organization:br_sp_sanitary",
+      "reported_offices": [
+        {
+          "title_original": "Director",
+          "name_original": "Diogo Teixeira de Faria",
+          "source_id": "laem348"
+        },
+        {
+          "title_original": "Administrador",
+          "name_original": "Antonio José Abranches",
+          "source_id": "laem348"
+        }
+      ],
+      "source_ids": [
+        "br_ribas_law",
+        "laem348"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_isolation",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗隔离医院",
+      "name_original": "Hospital de Isolamento",
+      "kind": "hospital",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "parent_id": "organization:br_sp_sanitary",
+      "reported_offices": [
+        {
+          "title_original": "Director",
+          "name_original": "Candido Espinheira",
+          "source_id": "laem349"
+        }
+      ],
+      "source_ids": [
+        "br_ribas_law",
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_chemistry",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州化学分析实验室",
+      "name_original": "Laboratorio de Analyses Chimicas",
+      "kind": "public_laboratory",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "parent_id": "organization:br_sp_sanitary",
+      "reported_offices": [
+        {
+          "title_original": "Director",
+          "name_original": "Antonio de Campos Salles",
+          "source_id": "laem349"
+        }
+      ],
+      "scope_zh": "规程所称化学与食品分析部门在年鉴中简称化学分析实验室。",
+      "source_ids": [
+        "br_ribas_law",
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_hospicio",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗精神病院",
+      "name_original": "Hospicio de Alienados",
+      "kind": "hospital",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "reported_offices": [
+        {
+          "title_original": "Administrador",
+          "name_original": "Francisco Franco da Rocha",
+          "source_id": "laem348"
+        },
+        {
+          "title_original": "Medico",
+          "name_original": "João Cesar Rudge",
+          "source_id": "laem348"
+        },
+        {
+          "title_original": "Medico",
+          "name_original": "Claro Homem de Mello",
+          "source_id": "laem348"
+        }
+      ],
+      "scope_zh": "见州名录，未列入第 394 号法令第 14 条的卫生局直属分支。",
+      "source_ids": [
+        "laem348"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_rio_poly",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约热内卢综合门诊所",
+      "name_original": "Policlínica Geral do Rio de Janeiro",
+      "kind": "polyclinic",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Chefia do laboratório de análises clínicas",
+          "name_original": "Oswaldo Gonçalves Cruz",
+          "source_id": "br_cruz10",
+          "person_id": "person:historical_oswaldo_cruz"
+        }
+      ],
+      "source_ids": [
+        "br_cruz10"
+      ],
+      "district_id": "administrative_region:ibge_br_districto_federal"
+    },
+    {
+      "organization_id": "organization:br_rio_medicine",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约热内卢医学院",
+      "name_original": "Faculdade de Medicina do Rio de Janeiro",
+      "kind": "medical_school",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "scope_zh": "1891 和 1892 年毕业生传记中的院名，院属沿革仍待分年核实。",
+      "source_ids": [
+        "br_cruz10",
+        "br_vital"
+      ],
+      "district_id": "administrative_region:ibge_br_districto_federal"
+    },
+    {
+      "organization_id": "organization:br_sp_finance",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州财政厅",
+      "name_original": "Secretaria da Fazenda",
+      "kind": "state_secretariat",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "directory_edition": "1900",
+      "address_original": "Largo do Palacio",
+      "locator": "Almanak Laemmert 1900 p. 325, Repartições Publicas de S. Paulo",
+      "source_ids": [
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_justice",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州司法厅",
+      "name_original": "Secretaria da Justiça",
+      "kind": "state_secretariat",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "directory_edition": "1900",
+      "address_original": "Largo do Palacio",
+      "locator": "Almanak Laemmert 1900 p. 325, Repartições Publicas de S. Paulo",
+      "source_ids": [
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_stats",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州统计档案处",
+      "name_original": "Repartição de Estatistica e Archivo",
+      "kind": "statistics_office",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "directory_edition": "1900",
+      "address_original": "Largo do Palacio",
+      "locator": "Almanak Laemmert 1900 p. 325, Repartições Publicas de S. Paulo",
+      "source_ids": [
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_recebedoria",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗税收局",
+      "name_original": "Recebedoria de Rendas",
+      "kind": "revenue_office",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "directory_edition": "1900",
+      "address_original": "Largo do Palacio",
+      "locator": "Almanak Laemmert 1900 p. 325, Repartições Publicas de S. Paulo",
+      "source_ids": [
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_police",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗警察总署",
+      "name_original": "Policia Central",
+      "kind": "police",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "directory_edition": "1900",
+      "address_original": "Largo do Palacio",
+      "locator": "Almanak Laemmert 1900 p. 325, Repartições Publicas de S. Paulo",
+      "source_ids": [
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_mail",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗邮政总局",
+      "name_original": "Correio Geral",
+      "kind": "postal_service",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "directory_edition": "1900",
+      "address_original": "Largo do Palacio",
+      "locator": "Almanak Laemmert 1900 p. 325, Repartições Publicas de S. Paulo",
+      "source_ids": [
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_gymnasium",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗中学",
+      "name_original": "Gymnasio de S. Paulo",
+      "kind": "school",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "directory_edition": "1900",
+      "address_original": "Travessa da Gloria",
+      "locator": "Almanak Laemmert 1900 p. 325, Repartições Publicas de S. Paulo",
+      "source_ids": [
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_model",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "普鲁登特·德莫赖斯模范学校",
+      "name_original": "Escola Modelo Prudente de Moraes",
+      "kind": "school",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "directory_edition": "1900",
+      "address_original": "Avenida Tiradentes",
+      "locator": "Almanak Laemmert 1900 p. 325, Repartições Publicas de S. Paulo",
+      "source_ids": [
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_escola_normal",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗师范学校",
+      "name_original": "Escola Normal",
+      "kind": "teacher_training",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "directory_edition": "1900",
+      "address_original": "Praça da Republica",
+      "locator": "Almanak Laemmert 1900 p. 325, Repartições Publicas de S. Paulo",
+      "source_ids": [
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_junta",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗商业登记委员会",
+      "name_original": "Junta Commercial",
+      "kind": "commercial_registry",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "directory_edition": "1900",
+      "address_original": "Rua 15 de Novembro",
+      "locator": "Almanak Laemmert 1900 p. 325, Repartições Publicas de S. Paulo",
+      "source_ids": [
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_jury",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗陪审法庭",
+      "name_original": "Tribunal do Jury",
+      "kind": "court",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "directory_edition": "1900",
+      "address_original": "Rua do Quartel",
+      "locator": "Almanak Laemmert 1900 p. 325, Repartições Publicas de S. Paulo",
+      "source_ids": [
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_camara",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗市议会",
+      "name_original": "Camara Municipal",
+      "kind": "municipal_council",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "directory_edition": "1900",
+      "address_original": "Rua do Thesouro",
+      "locator": "Almanak Laemmert 1900 p. 325, Repartições Publicas de S. Paulo",
+      "source_ids": [
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    },
+    {
+      "organization_id": "organization:br_sp_prefeitura",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗市政府",
+      "name_original": "Prefeitura Municipal",
+      "kind": "municipal_government",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "directory_edition": "1900",
+      "address_original": "Rua do Thesouro",
+      "locator": "Almanak Laemmert 1900 p. 325, Repartições Publicas de S. Paulo",
+      "source_ids": [
+        "laem349"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo"
+    }
+  ]
+}
