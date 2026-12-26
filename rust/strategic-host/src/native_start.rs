@@ -1705,7 +1705,7 @@ impl TransportPage {
                         freight_actions.push(json!({"id":"sale_quote","label":"委托销售报价"}));
                         if let Some((_, quote)) = self.sale_quote.filter(|(id, _)| *id == lot.id) {
                             let currency=world.currency_at(place);
-                            freight_lines.push(format!("报价可售 {} {unit} · 余货 {} {unit}",
+                            freight_lines.push(format!("报价可售 {} {unit} · 成交后预计余量 {} {unit}",
                                 crate::market_ui::format_quantity(quote.quantity_milli,1000),
                                 crate::market_ui::format_quantity(quote.remaining_milli,1000)));
                             freight_lines.push(format!("收购价 {} / {unit} · 报价收入 {}",
@@ -1895,7 +1895,16 @@ impl MarketPage {
                 if let Some(slots) = c.mass_slots { details.push_str(&format!(" · {slots} 货位")); }
                 details.push_str(&format!(" · 本次预约运费 {}", wwo_map_lab::display_currency::currency(&shipment.origin).amount(c.fare_centimes)));
             }
-            json!({"name":format!("{} → {} · {}",label(&shipment.origin),label(&shipment.destination),
+            // Contracting centers remain the same even when a carrier reroutes or returns.
+            let from = label(&shipment.origin);
+            let to = label(&shipment.destination);
+            let endpoints = match shipment.carriage.as_ref().and_then(|c| c.centers.as_ref()) {
+                Some([a,b]) if shipment.origin == shipment.destination =>
+                    format!("{from} · {} → {}",world.place_name(a),world.place_name(b)),
+                Some([a,b]) => format!("{from} {} → {to} {}",world.place_name(a),world.place_name(b)),
+                None => format!("{from} → {to}"),
+            };
+            json!({"name":format!("{endpoints} · {}",
                 names::entity_or("commodities", &shipment.commodity,
                     economy.commodity_info(&shipment.commodity).map_or("", |(name,_,_)| name), false)),
                 "details":details})

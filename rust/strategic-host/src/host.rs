@@ -887,7 +887,8 @@ impl Host {
             message.push_str(self.skin.choose("  ·  格心在屏外", "  ·  Centre off screen"));
         }
         if selection.cell.size_km > 1 && !self.observing() {
-            message.push_str(self.skin.choose("\nJ  征募 100 人      K  选择军团      M  行军", "\nJ  Recruit 100      K  Select army      M  March"));
+            message.push('\n');
+            message.push_str(self.skin.military_keys());
             if let Some((world, army)) = self.selected_army.as_ref().and_then(|id| {
                 let world = self.written_world()?;
                 Some((world, world.armies().get(id)?))
@@ -930,7 +931,31 @@ impl Host {
             Ok(id) => {
                 if key!="k" {self.thematic.invalidate();self.last_palette=None;}
                 self.selected_army = id;
-                self.feedback = if key == "m" { self.skin.choose("已下达行军令", "March ordered").into() }
+                self.feedback = if key == "m" {
+                    let en = self.skin.english();
+                    let mut message = self.skin.choose("已下达行军令", "March ordered").to_owned();
+                    if let Some((id,army)) = self.selected_army.as_deref().and_then(|id| {
+                        world.armies().get(id).filter(|a|world.player_commands_army(id)
+                            && world.military_counter_public(a)).map(|a|(id,a))
+                    }) {
+                        let owner = world.organization_display_name(&army.government,en);
+                        let serial = id.strip_prefix("army:levy_").and_then(|s|s.parse::<u64>().ok())
+                            .map_or_else(String::new,|n|format!(" #{n}"));
+                        let label = self.skin.choose("军团","Corps");
+                        let troops = self.skin.choose("人","troops");
+                        message.push_str(&format!(" · {owner} · {label}{serial} ({} {troops})",army.strength));
+                        if let Some(goal)=army.destination {
+                            let [lon,lat]=goal.center_lon_lat();
+                            let km=goal.size_km;
+                            message.push_str(&if en {
+                                format!("\nTarget · {km} km cell centre · longitude {lon:.2}°, latitude {lat:.2}°")
+                            } else {
+                                format!("\n目标 · {km} 公里格心 · 经度 {lon:.2}°、纬度 {lat:.2}°")
+                            });
+                        }
+                    }
+                    message
+                }
                     else if self.selected_army.is_none() { self.skin.choose("此格没有可指挥军团", "No army under your command in this cell").into() }
                     else { String::new() };
             }
@@ -1693,6 +1718,7 @@ impl Host {
                     windows.capture(vec![(surface,ui::Ink::Solid),(text,ui::Ink::HudText)],&mut hits);
                 }
             }
+            formal.military_notice(&windows,&mut journal);
             windows.publish(&mut self.hud.floating,&mut journal,&mut hits);
         }
         if let Some((_,status))=&self.screenshot_status {
@@ -1890,6 +1916,7 @@ impl Host {
                 crate::desktop_start::notify_program_update("ready");
             }
             let presented=Instant::now();
+            self.staff_map.presented(renderer.surface_presented_at().unwrap_or(presented));
             self.last_present=presented;
             self.trial.presented+=1;
             if self.trial.first.is_none(){self.trial.first=Some(ms(self.started));}

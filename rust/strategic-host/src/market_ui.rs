@@ -214,7 +214,11 @@ impl Display<'_> {
         }
         let international=v.scope=="international";
         let all=international && matches!(v.content.as_str(),"transport"|"activity");
-        let market_name=if all {self.skin.choose("跨国记录","Across countries").into()} else {
+        let market_name=if all && v.content=="transport" {
+            self.skin.choose("各国货运 · 境内及跨境","All countries · domestic & cross-border").into()
+        } else if all {
+            self.skin.choose("各国可见订单","Visible orders · all countries").into()
+        } else {
             names::entity_or("political_units",&v.polity,&v.country,self.skin.english())
         };
         self.skin.tab_label(t,&market_name,[bx+2.*scope_width,y+62.,scope_width*2.-5.,27.],theme.gold);
@@ -237,6 +241,8 @@ impl Display<'_> {
                 let time=list.iter().filter_map(|r|r.observed).max().map(bourse::stamp).unwrap_or_else(||"—".into());
                 if self.skin.english() {format!("Selected country · Latest {time} · Change vs prior quote · — unavailable")}
                 else {format!("所选国最新发布 {time} · 涨跌比前次报价 · — 暂无可见记录")}
+            } else if v.content=="transport" {
+                self.skin.choose("列在途及最近到货 · 箭头表示签约起讫地，缺地点时只列国家","In transit and recent arrivals · Contract endpoints, or countries if unknown").into()
             } else if international && !all {self.skin.choose("按所选国家和地点显示已送达报价","Received reports for the selected country and site").into()}
             else {String::new()};
         if v.result.starts_with("现场交付") {
@@ -315,9 +321,9 @@ impl Display<'_> {
                 }
                 for (i,row) in v.logistics.iter().skip(first).take(((floor-top)/66.) as usize).enumerate(){
                     let yy=top+i as f32*66.;
-                    self.skin.text(t,&names::text(&row.name, self.skin.english()),0,[bx,yy],bw,theme.ivory);
+                    self.ledger_text(t,&names::text(&row.name,self.skin.english()),[bx,yy,bw],theme.ivory,false);
                     for (j,line) in row.details.lines().take(2).enumerate(){
-                        self.skin.text(t,&names::text(line, self.skin.english()),0,[bx,yy+19.+j as f32*18.],bw,theme.muted);
+                        self.ledger_text(t,&names::text(line,self.skin.english()),[bx,yy+19.+j as f32*18.,bw],theme.muted,false);
                     }
                 }
             },

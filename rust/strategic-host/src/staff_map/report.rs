@@ -126,8 +126,10 @@ fn force(
         Some(LandTeam::Opposing) => l("乙方", "B"),
         None => l("军团", "Corps"),
     };
+    let serial = id.strip_prefix("army:levy_").and_then(|s|s.parse::<u64>().ok())
+        .map_or_else(||format!("   /   {id}"),|n|format!("   #{n}"));
     rows.push((
-        format!("{side} · {country}   /   {id}"),
+        format!("{side}{serial} · {country}"),
         crate::skin1900::palette().gold,
     ));
     let ink = crate::skin1900::palette().ivory;
@@ -157,7 +159,8 @@ fn force(
         ArmySupply::CutOff => l("中断", "Cut"),
         _ => "—",
     };
-    row(format!(
+    let theme=crate::skin1900::palette();
+    rows.push((format!(
         "{} {}   {} {}   {} {}",
         l("补给线", "Line"),
         link,
@@ -169,8 +172,8 @@ fn force(
         } else {
             "—"
         }
-    ));
-    row(format!(
+    ),if matches!(a.supply,ArmySupply::CutOff) {theme.danger} else {ink}));
+    rows.push((format!(
         "{} {}   {} {}   {} {:.1}%",
         l("余弹/日需", "Ammo/day"),
         percent(ammo),
@@ -178,8 +181,8 @@ fn force(
         percent(arms),
         l("装备", "Kit"),
         f32::from(o.equipment_bp) / 100.
-    ));
-    row(format!(
+    ),ink));
+    rows.push((format!(
         "{} {}   {} {}",
         l("随军口粮满足率", "Field rations"),
         bp(facts.field_rations_bp, if facts.ration_path_missing {
@@ -189,7 +192,8 @@ fn force(
         }),
         l("一日粮源覆盖（未预留）", "1-day stores (unreserved)"),
         bp(facts.reachable_food_bp, l("待核", "pending"))
-    ));
+    ),if facts.field_rations_bp.is_none() && facts.ration_path_missing {theme.warning} else {ink}));
+    let mut row = |s| rows.push((s, ink));
     row(format!(
         "{} · {}   {} {}",
         if facts.defending_objective {

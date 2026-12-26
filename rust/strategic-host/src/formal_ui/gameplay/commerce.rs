@@ -218,6 +218,8 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
     for lot in w.freight_lots().rev() {
         if state.focused_lot.is_some_and(|id| id != lot.id) { continue; }
         use FreightState::*;
+        let (name, _, unit) = w.macro_economy().commodity_info(&lot.good).unwrap_or(("货品", "", ""));
+        let product = names::entity_or("commodities", &lot.good, name, false);
         let (status, place) = match &lot.state {
             InTransit { reservation_id, destination } => {
                 if w.transport_return_arrival_minute(*reservation_id).is_some() {
@@ -227,17 +229,28 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
             Interrupted { place } => ("运输中断", place.as_str()),
             Delivered { destination } => ("已抵达", destination.as_str()),
             Purchased => ("待发运", lot.origin.as_str()),
-            Sold { .. } => continue,
+            Sold { destination, revenue_centimes, .. } => {
+                if state.focused_lot == Some(lot.id) {
+                    any = true;
+                    // Sold lots retain the original purchase quantity, not the unsold balance.
+                    list.heading(format!("第 {} 批 · {product} · 已售完",lot.id));
+                    list.text(format!("成交地 {} · 可售余量 {}",w.place_name(destination),quantity(0,unit)));
+                    list.text(format!("累计货款入账 {}",w.currency_at(destination).amount(*revenue_centimes)));
+                    list.note("货款按成交额列示，未扣采购及运输成本。");
+                    list.link("市场采购 · 查看报价后选采购货批",super::super::Command::Market("local_market",0));
+                }
+                continue;
+            }
         };
         any = true;
         let owner = if lot.owner()==actor { "个人".to_owned() } else {
             let org = w.organizations().find(|o| o.firm.as_deref()==Some(lot.owner()));
             w.organization_display_name(org.map_or(lot.owner(), |o| &o.id), false)
         };
-        list.heading(format!("第 {} 批 · {status} {}", lot.id, w.place_name(place)));
-        list.text(format!("{} · {owner}", goods(w, &lot.good, lot.quantity_milli)));
+        let batch = format!("第 {} 批 · {product} · {}",lot.id,w.place_name(place));
+        list.heading(format!("第 {} 批 · {product} · {status} {}", lot.id, w.place_name(place)));
+        list.text(format!("{} · {owner}", quantity(lot.quantity_milli,unit)));
         if matches!(lot.state, Delivered { .. } | Interrupted { .. }) {
-            let unit = w.macro_economy().commodity_info(&lot.good).map_or("", |v| v.2);
             if let Some((sent,loss,arrival)) = lot.last_dispatch_quantities() {
                 list.text(format!("本段发运 {} · 登记损耗 {}",quantity(sent,unit),quantity(loss,unit)));
                 if let Some(total) = arrival {
@@ -251,17 +264,17 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
                 continue;
             }
             if let Some((id, q)) = state.quote.filter(|q| q.0==lot.id) {
-                list.text(format!("报价可售 {} · 余货 {}",quantity(q.quantity_milli,unit),quantity(q.remaining_milli,unit)));
+                list.text(format!("报价可售 {} · 成交后预计余量 {}",quantity(q.quantity_milli,unit),quantity(q.remaining_milli,unit)));
                 list.text(format!("收购价 {} / {unit} · 报价收入 {}", w.currency_at(place).amount(q.unit_centimes), w.currency_at(place).amount(q.amount_centimes)));
-                list.button(format!("第 {id} 批 · 确认就地出售"), Control::Commerce(Sell(id,q)));
+                list.button(format!("确认出售 · {batch}"), Control::Commerce(Sell(id,q)));
             } else {
-                list.button(format!("第 {} 批 · 询当地收购价",lot.id), Control::Commerce(Quote(lot.id)));
+                list.button(format!("询收购价 · {batch}"), Control::Commerce(Quote(lot.id)));
             }
-            list.button(format!("第 {} 批 · 在地图上选点改道",lot.id), Control::Commerce(Reroute(lot.id)));
+            list.button(format!("选点改道 · {batch}"), Control::Commerce(Reroute(lot.id)));
         }
     }
     if !any {
-        list.note(if state.focused_lot.is_some() { "该货批已成交或已不归你经办" } else { "暂无经办中的货批" });
+        list.note(if state.focused_lot.is_some() { "当前经办记录中查不到该批" } else { "暂无经办中的货批" });
         list.link("市场采购 · 查看报价后选采购货批",super::super::Command::Market("local_market",0));
     }
 }

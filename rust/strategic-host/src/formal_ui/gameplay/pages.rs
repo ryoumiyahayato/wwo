@@ -561,7 +561,7 @@ impl Display<'_> {
         };
         list.heading(self.skin.country_name(p));
         list.text(format!(
-            "双边关系   {:+}   ·   {}",
+            "双边关系   {:+}   ·   当前状态   {}",
             pair.score,
             match pair.conflict {
                 Conflict::Peace => "和平",
@@ -592,7 +592,7 @@ impl Display<'_> {
             ));
         }
         if pair.treaties.is_empty() {
-            list.note("暂无生效条约");
+            list.note(self.skin.choose("双方暂无另行生效的持续条约", "No separate ongoing treaties"));
         }
         if w.appointed_government()!=Some(issuer.as_str()) { list.note("外交决定须由本国任职人物办理"); return; }
         if desk.select_cession {

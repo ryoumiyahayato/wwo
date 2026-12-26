@@ -657,6 +657,7 @@ fn road_sources(bytes: &mut Vec<u8>) -> (Vec<[f64; 4]>, u32) {
 
 pub struct Renderer {
     target:RenderTarget,
+    surface_presented_at: Option<Instant>,
     device:wgpu::Device,
     queue:wgpu::Queue,
     warp_device_loss: Option<Arc<Mutex<Option<String>>>>,
@@ -2891,7 +2892,7 @@ impl Renderer {
                 texture_time.as_secs_f64()*1000.,terrain_time.as_secs_f64()*1000.,
                 shader_time.as_secs_f64()*1000.,started.elapsed().as_secs_f64()*1000.);
         }
-        Ok(Self{target,device,queue,warp_device_loss,gpu:format!("{} {:?}",info.name,info.backend),
+        Ok(Self{target,surface_presented_at:None,device,queue,warp_device_loss,gpu:format!("{} {:?}",info.name,info.backend),
                 cold_meshes: Arc::new(cold_meshes), cold_upload_ms, cold_shore: cold_shore.map(Arc::new), cold_scene: None,
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
                 map_flag_bytes,scenario_pixels:layout_bytes.to_vec(),district_bytes:0,
@@ -3930,11 +3931,14 @@ impl Renderer {
         }
     }
 
+    pub(crate) fn surface_presented_at(&self) -> Option<Instant> { self.surface_presented_at }
+
     pub fn render(&mut self, view:&View,base:&Page,pages:&[(&Page,&Tile,[u32;4],f32)],
                   meshes:&[(Mesh,Ink)],journal:&[(Mesh,Ink)],fade:Option<&crate::ui::Layers>,seconds:f32,show_map:bool,capture:Option<&Path>,models:&[VisibleModel],
                   city_plan:Option<PlanDraw<'_>>,transport:Option<TransportOverlay<'_>>,
                   (camera,landscape_enabled,moving,now):(&Camera,bool,bool,Instant),
                   battle:Option<BattleFrame<'_>>,timing_frame:Option<usize>)->io::Result<Option<io::Result<()>>> {
+        self.surface_presented_at=None;
         // Keep the software adapter on the world overview, with the regular HUD compositing pass.
         let audit_overview = self.warp_device_loss.is_some();
         let pages = if audit_overview { &[][..] } else { pages };
@@ -4473,6 +4477,8 @@ impl Renderer {
         }
         if let Some(frame)=frame {
             crate::map_timing::timed("present",||frame.present());
+            // A screen-space transition starts before any optional screenshot readback.
+            self.surface_presented_at=Some(Instant::now());
         }
         if self.warp_device_loss.is_some() && readback.is_none() {
             // An offscreen texture has no presentation to pace the next frame.

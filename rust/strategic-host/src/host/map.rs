@@ -607,7 +607,8 @@ impl Host {
             }
         }
         if self.staff_visible() && !in_clock
-            && (in_report || !self.is_panel(p)) && self.staff_map.click(p) {
+            && (in_report || (self.staff_map.projection_matches(&self.camera,self.size) && !self.is_panel(p)))
+            && self.staff_map.click(p) {
             if !in_report && self.gameplay_visible() {
                 // Never let a foreign counter or a battle marker leave another
                 // unit armed for M. Closing the report preserves the selection.

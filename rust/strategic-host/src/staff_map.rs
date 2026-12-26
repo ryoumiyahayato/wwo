@@ -61,6 +61,13 @@ pub(crate) struct Layer {
     readings: report::Cache,
     previous_view: Option<(Camera,[u32;2])>,
     motion: BTreeMap<String,CounterMotion>,
+    pending_frame: Option<CounterFrame>,
+}
+
+#[derive(Default)]
+struct CounterFrame {
+    hits: Vec<(Rect, Target)>,
+    motion: BTreeMap<String, CounterMotion>,
 }
 
 // Interpolate only successive visible observations. Never consult the march order.
@@ -76,7 +83,7 @@ impl CounterMotion {
     fn fixed(point:[f64;2]) -> Self { Self {from:point,point,started:None} }
     fn delta(a:f64,b:f64)->f64 { (b-a+180.).rem_euclid(360.)-180. }
     fn sample(self,now:Instant)->[f64;2] {
-        let Some(start)=self.started else{return self.point};
+        let Some(start)=self.started else{return self.from};
         let k=(now.saturating_duration_since(start).as_secs_f64()/TRANSITION.as_secs_f64()).min(1.);
         let t=k*k*(3.-2.*k);
         let lon=self.from[0]+Self::delta(self.from[0],self.point[0])*t;
@@ -90,9 +97,11 @@ impl CounterMotion {
             if h>0.3_f64.to_radians().sin().powi(2) {return Self::fixed(point);}
             self.from=self.sample(now);
             self.point=point;
-            self.started=Some(now);
-        } else if self.started.is_some_and(|start|now.saturating_duration_since(start)>=TRANSITION) {
+            // The first frame is still at the last visible location. Start the clock
+            // only after that frame is presented, never while rebuilding the map.
             self.started=None;
+        } else if self.started.is_some_and(|start|now.saturating_duration_since(start)>=TRANSITION) {
+            return Self::fixed(point);
         }
         self
     }
@@ -175,7 +184,23 @@ impl Layer {
     pub fn detach_projection(&mut self) {
         self.hits.clear();
         self.motion.clear();
+        self.pending_frame=None;
         self.previous_view=None;
+    }
+
+    pub fn presented(&mut self, now: Instant) {
+        let Some(mut frame)=self.pending_frame.take() else{return};
+        for motion in frame.motion.values_mut() {
+            if motion.started.is_none() && motion.from!=motion.point {
+                motion.started=Some(now);
+            }
+        }
+        self.hits=frame.hits;
+        self.motion=frame.motion;
+    }
+
+    pub fn projection_matches(&self, camera:&Camera, size:[u32;2])->bool {
+        self.previous_view.as_ref().is_some_and(|(c,s)|c==camera && *s==size)
     }
 
     pub fn counter_motion_pending(&self)->bool {
@@ -186,7 +211,8 @@ impl Layer {
     pub fn draw_meters(&self, world:&InitialWorld, skin:&Skin, size:[u32;2], cursor:[f64;2],
                        hud:&[Hit], journal:&mut Vec<(Mesh,Ink)>) {
         let point=cursor.map(|v|v as f32);
-        let Some((rect,Target::Army(id)))=self.hits.iter().rev().find(|(r,_)|contains(*r,point)) else {return};
+        let counters=self.pending_frame.as_ref().map_or(&self.hits,|frame|&frame.hits);
+        let Some((rect,Target::Army(id)))=counters.iter().rev().find(|(r,_)|contains(*r,point)) else {return};
         let [x,y,w,h]=*rect;
         if !contains([x+2.,y+h-14.,w-4.,14.],point) {return;}
         let Some(army)=world.armies().get(id).filter(|a|a.strength>0 && world.military_counter_public(a)
@@ -201,7 +227,7 @@ impl Layer {
             .map(|[a,b]|[a.clamp(10.,sw-width-10.),b.clamp(60.,sh-height-56.),width,height])
             .filter(|&a| !overlap(a,*rect) && self.panel.is_none_or(|p|!overlap(a,p)))
             .min_by_key(|&a|hud.iter().filter(|hit|!matches!(hit.action,Action::Select(_)) && overlap(a,hit.area)).count()
-                + self.hits.iter().filter(|(r,_)|overlap(a,*r)).count()) else {return;};
+                + counters.iter().filter(|(r,_)|overlap(a,*r)).count()) else {return;};
         let mut bg=Mesh::default();
         let mut text=Mesh::default();
         let p=crate::skin1900::palette();
@@ -214,9 +240,10 @@ impl Layer {
             if active {bg.rect(left+5.,row-1.,width-10.,23.,p.accent);}
             let amount=value.map_or_else(||skin.choose("未结算或无数据","Unavailable").to_owned(),
                 |q|format!("{:.0}%",q*100.));
-            let scale=((width-142.)/skin.width(label,0).max(1.)).min(1.);
-            skin.text_scaled(&mut text,label,0,[left+11.,row+9.*(1.-scale),width-138.],p.ivory,scale,false);
-            skin.text_scaled(&mut text,&amount,0,[left+width-126.,row,115.],
+            let label_width=width-148.;
+            let scale=((label_width-1.)/skin.width(label,0).max(1.)).min(1.);
+            skin.text_scaled(&mut text,label,0,[left+11.,row+9.*(1.-scale),label_width],p.ivory,scale,false);
+            skin.text_scaled(&mut text,&amount,0,[left+width-12.,row,115.],
                 if value.is_none(){p.muted}else if active {p.gold}else{p.ivory},1.,true);
         }
         journal.extend([(bg,Ink::Solid),(text,Ink::HudText)]);
@@ -285,17 +312,16 @@ impl Layer {
         flag: impl Fn(&str) -> Option<u8>,
         water: impl Fn([f64; 2]) -> Option<bool>,
     ) {
-        self.hits.clear();
         self.panel = None;
         let Some(lod) = lod(v.camera.mpp) else {
             self.hide();
             return;
         };
-        if self.previous_view.as_ref().is_none_or(|(c,size)| c!=v.camera || *size!=v.size) {
-            self.motion.clear();
+        if !self.projection_matches(v.camera,v.size) {
+            self.detach_projection();
             self.previous_view=Some((v.camera.clone(),v.size));
         }
-        let mut previous=std::mem::take(&mut self.motion);
+        let mut frame=CounterFrame::default();
         let now=Instant::now();
         lines::draw(&v, &mut self.contours, under, water);
         let mut base = Mesh::default();
@@ -319,7 +345,7 @@ impl Layer {
                 {
                     let firing = !b.battle.projectiles.is_empty();
                     pulse(&mut base, [x, y], v.phase, lod.particles && firing);
-                    self.hits.push((r, Target::Contact(b.id)));
+                    frame.hits.push((r, Target::Contact(b.id)));
                     blocked.push(r);
                 }
             }
@@ -340,18 +366,18 @@ impl Layer {
             (!selected, std::cmp::Reverse(a.strength))
         });
         for (id, a, observed) in visible {
-            if self.hits.len() >= lod.limit {
+            if frame.hits.len() >= lod.limit {
                 break;
             }
             let point=a.staff_position();
-            let mut motion=previous.remove(id.as_str()).map_or_else(||CounterMotion::fixed(point),|m|m.observe(point,now));
-            let anchor=if motion.started.is_some() {
+            let mut motion=self.motion.get(id.as_str()).map_or_else(||CounterMotion::fixed(point),|m|m.observe(point,now));
+            let anchor=if motion.from!=motion.point {
                 v.project(motion.sample(now)).unwrap_or_else(||{motion=CounterMotion::fixed(point);observed})
             } else {observed};
             let Some(r) = place(anchor, lod, v.size, &blocked) else {
                 continue;
             };
-            self.motion.insert(id.clone(),motion);
+            frame.motion.insert(id.clone(),motion);
             let target = Target::Army(id.clone());
             let selected = self.selected.as_ref() == Some(&target);
             if !contains(r, anchor) {
@@ -373,14 +399,14 @@ impl Layer {
                 status(a),
                 selected,
             );
-            self.hits.push((r, target));
+            frame.hits.push((r, target));
             blocked.push(r);
         }
         journal.extend([(base, Ink::Solid), (flags, Ink::Flag)]);
         if let Some(target) = self
             .selected
             .as_ref()
-            .filter(|t| self.hits.iter().any(|(_, found)| found == *t))
+            .filter(|t| frame.hits.iter().any(|(_, found)| found == *t))
         {
             self.panel_layers.clear();
             self.panel = report::draw(&v, target, &mut self.panel_layers, &mut self.readings);
@@ -388,6 +414,7 @@ impl Layer {
             self.readings.clear();
             self.selected = None;
         }
+        self.pending_frame=Some(frame);
     }
 }
 

@@ -360,14 +360,14 @@ impl Canvas for HudCanvas<'_> {
         let skin = self.skin;
         let p = crate::skin1900::palette();
         crate::skin1900::panel(self.solid, bounds);
-        let row = h / 4.4;
-        let top = y + row * 0.2;
+        let row = (h - 14.) * 0.25;
+        let top = y + 5.;
         let center = x + w * 0.5;
         self.solid.line([center, top + 3.], [center, top + row - 2.], 1., p.edge);
         for (side, label) in [(Pan::Left, skin.choose("左盘给出", "Left offer")),
                               (Pan::Right, skin.choose("右盘索取", "Right request"))] {
             let i = side.index();
-            let sign = if side == Pan::Left { "+" } else { "-" };
+            let sign = if totals[i] == 0. { "" } else if side == Pan::Left { "+" } else { "-" };
             let ink = if self.meeting.click_pan == side { p.gold } else { p.ivory };
             skin.tab_label(self.text, &format!("{label} {sign}{:.1}", totals[i]),
                 [x + w * 0.5 * i as f32 + 5., top, w * 0.5 - 10., row], ink);
@@ -385,9 +385,12 @@ impl Canvas for HudCanvas<'_> {
         } else {
             skin.choose("分值达标 · 条件未满足", "Score sufficient · conditions unmet").to_owned()
         };
-        let note = if message.is_empty() {
-            skin.choose("只有上盘的条款计入净分", "Only placed terms count toward the score")
-        } else { message };
+        let note = if !message.is_empty() { message }
+        else if self.meeting.balance.is_animating() {
+            skin.choose("条款已计分 · 砝码落定中", "Terms counted · weights settling")
+        } else {
+            skin.choose("上盘条款计分 · 右盘含门槛配重", "Placed terms count · right pan includes threshold")
+        };
         for (line, label, ink) in [(1., scores.as_str(), p.ivory),
                 (2., status.as_str(), if accepted { p.gold } else { p.ivory }),
                 (3., note, if message.is_empty() { p.muted } else { p.gold })] {

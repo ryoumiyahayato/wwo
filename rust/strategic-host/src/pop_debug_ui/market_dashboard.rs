@@ -155,8 +155,16 @@ fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>
         let extent=width*0.38;
         let origin=if signed {start+extent*0.5} else {start};
         let amount=if max>0. {(row.metric.abs()/max) as f32*extent*if signed {0.5}else{1.}} else {0.};
-        ui.fill.rect(start,y+row_h*0.4,extent,5.,palette().line);
-        if amount>0. {
+        let mid=y+row_h*0.4+2.;
+        ui.fill.rect(origin,mid-6.,1.,13.,palette().muted);
+        if row.metric!=0. {
+            ui.fill.rect(start,mid,extent,1.,palette().line);
+        }
+        if row.metric!=0. && amount<2. {
+            // A point marks a nonzero reading below the resolution of the common scale.
+            let dot=origin+if row.metric<0. {-5.}else{5.};
+            ui.fill.shape(&[[dot,mid-3.],[dot+3.,mid],[dot,mid+3.],[dot-3.,mid]],row.color);
+        } else if amount>0. {
             ui.fill.rect(if row.metric<0. {origin-amount}else{origin},y+row_h*0.4-2.,amount,9.,row.color);
         }
         let y=y+(row_h-18.)*0.5;
@@ -223,8 +231,8 @@ impl Panel {
                 let values=cash_values(data.cash.pools);
                 let delta=data.net_change.map(cash_values);
                 let since=sample_time(data.baseline_minute);
-                ui.market_note(&format!("{} {} Fr     ·     {} {since}",ui.word(("全球净现金","World cash")),cash_number(values[6],false),
-                    ui.word(("变动基准","Change since"))),heading,palette().gold);
+                ui.market_note(&format!("{} {} Fr     ·     {} {since}   ·   {}",ui.word(("全球净现金","World cash")),cash_number(values[6],false),
+                    ui.word(("变动基准","Change since")),ui.word(("菱形表示微量非零","Diamond = small nonzero value"))),heading,palette().gold);
                 let rows:Vec<_>=names.iter().enumerate().map(|(i,&key)| {
                     let name=ui.word(key).to_string();
                     let change=delta.map_or_else(||"—".into(),|d|cash_number(d[i],true));
@@ -237,7 +245,9 @@ impl Panel {
             }
             MarketSection::Credit=>{
                 let c=&data.credit;
-                c.draw_summary(ui,heading);
+                c.draw_summary(ui,[heading[0],heading[1],w*0.72,heading[3]]);
+                ui.fitted_right(ui.word(("菱形表示微量非零","Diamond = small nonzero value")),
+                    [x+w*0.73,y+60.,w*0.27-4.,20.],palette().muted);
                 let rows:Vec<_>=c.rows.iter().enumerate().map(|(i,(key,amount))| {
                     let name=ui.word(*key).to_string();
                     let color=if i==CreditReport::DIFFERENCE {c.status_color()}else{INKS[i%INKS.len()]};
@@ -320,22 +330,51 @@ impl Panel {
                     return;
                 }
                 if goods.is_empty() || table[3]<55. {return;}
-                let step=w/goods.len() as f32;
                 let high=goods.iter().filter_map(|g|g.amount).fold(0.,f64::max);
-                let plot=[x,y+83.,w,h-112.];
-                let hot=cursor.filter(|&p|inside(plot,p)).map(|p|((p[0] as f32-x)/step) as usize);
-                ui.fill.rect(x,plot[1],w,plot[3],palette().shade);
+                let plot=market_chart::turnover_plot([x,y,w,h]);
+                let [px,py,pw,ph]=plot;
+                let step=pw/goods.len() as f32;
+                let hot=cursor.filter(|&p|inside(plot,p)).map(|p|((p[0] as f32-px)/step) as usize);
+                let mut peaks=goods.iter().filter(|g|high>0. && g.amount==Some(high));
+                let key=if let Some(g)=peaks.next() {
+                    let n=peaks.count()+1;
+                    let label=if n==1 {ui.word(("已报最高","Highest reported")).to_owned()}
+                        else {format!("{} {n} {}",ui.word(("并列最高","Top tie")),ui.word(("种","goods")))};
+                    format!("{label}   {}   {high:.2} Fr",g.name[en as usize])
+                } else if goods.iter().any(|g|g.amount.is_some()) {
+                    ui.word(("已报商品成交额均为零","All reported turnover is zero")).to_owned()
+                } else {
+                    ui.word(("暂无当日成交额记录","No daily turnover reported")).to_owned()
+                };
+                ui.market_note(&key,[x+3.,y+83.,w*0.59-5.,20.],palette().gold);
+                ui.fitted_right(ui.word(("金色为最高 · 蓝色为下降 · 灰点为缺测","Gold high · Blue decline · Gray unavailable")),
+                    [x+w*0.59,y+83.,w*0.41-4.,20.],palette().muted);
+                if ph<35. {return;}
+                ui.fill.rect(px,py,pw,ph,palette().shade);
+                let usable=(ph-10.).max(1.);
+                let ticks:u32=if high==0. {0} else if ph>=160. {4} else if ph>=70. {2} else {1};
+                for i in 0..=ticks {
+                    let part=i as f32/ticks.max(1) as f32;
+                    let top=py+ph-usable*part;
+                    let amount=high*f64::from(part);
+                    let label=if i==0 {"0 Fr".to_owned()} else if amount<1. {format!("{amount:.4} Fr")} else {format!("{amount:.2} Fr")};
+                    ui.fill.rect(px-3.,top,pw+3.,1.,palette().line);
+                    ui.fitted_right(&label,[x,top-9.,px-x-7.,19.],palette().muted);
+                }
                 for (i,g) in goods.iter().enumerate() {
-                    let left=x+i as f32*step;
+                    let left=px+i as f32*step;
                     if hot==Some(i) {ui.fill.rect(left,plot[1],step,plot[3],palette().raised);}
                     if let Some(v)=g.amount {
-                        let bar=if high>0. {(v/high) as f32*(plot[3]-7.)}else{0.};
-                        let color=if hot==Some(i){GOLD}else if g.previous.is_some_and(|old|v<old){BLUE}else{TEAL};
+                        let bar=if high>0. {(v/high) as f32*usable}else{0.};
+                        let color=if v==high{palette().gold}else if g.previous.is_some_and(|old|v<old){BLUE}else{TEAL};
                         if bar>0. {ui.fill.rect(left+1.,y+h-29.-bar,(step-2.).max(1.),bar,color);}
                     } else {
                         ui.fill.rect(left+1.,y+h-33.,(step-2.).max(1.),3.,MUTED);
                     }
-                    if i%8==0 {ui.market_note(&g.name[en as usize],[left,y+h-24.,(step*8.).min(x+w-left)-4.,20.],palette().muted);}
+                    if i%8==0 && x+w-left>=42. {
+                        ui.fill.rect(left+step*0.5,y+h-28.,1.,4.,palette().muted);
+                        ui.market_note(&g.name[en as usize],[left,y+h-23.,(step*8.).min(x+w-left)-4.,20.],palette().muted);
+                    }
                 }
                 if let (Some(p),Some(g))=(cursor,hot.and_then(|i|goods.get(i))) {
                     let share=g.amount.zip(sum).map_or_else(||"—".into(),|(v,t)|pct(v,t));
@@ -353,20 +392,37 @@ impl Panel {
                 cards(ui,[x,y+60.,w,50.],&[
                     (("全球上日到达货位","Global slots arrived last day"),
                         if f.arrived_slots.is_none() && data.day==0 {ui.word(("未日结","No close")).to_owned()} else {option_number(f.arrived_slots)},TEAL),
-                    (("压港节点","Congested nodes"),congested.len().to_string(),GOLD),
-                    (("封锁节点","Blockaded nodes"),blocked.len().to_string(),ALERT)]);
+                    (("当前压港节点","Current congestion"),congested.len().to_string(),GOLD),
+                    (("当前封锁节点","Current blockade"),blocked.len().to_string(),ALERT)]);
                 let sets=[(("压港","Congestion"),congested,GOLD),(("封锁","Blockade"),blocked,ALERT)];
-                if congested.is_empty() && blocked.is_empty() {
-                    self.max_scroll.set(0);
-                    ui.market_note(ui.word(("当前范围暂无压港或封锁节点","No congested or blockaded nodes in this scope")),
-                        [x,y+124.,w,22.],palette().ivory);
-                    return;
-                }
                 let names=|id:&String|world.map_or_else(||id.clone(),|world|world.place_display_name(id,en).to_string());
+                let empty=congested.is_empty() && blocked.is_empty();
                 if self.details_open {
                     let rows=sets.iter().flat_map(|(key,ids,_)|ids.iter().map(move |id|vec![skin.choose(key.0,key.1).to_owned(),names(id),id.clone()]));
                     self.table(ui,[x,y+115.,w,h-115.],&[("状态","Status"),("节点","Place"),("节点编号","Node ID")],
                         &[0.18,0.36,0.46],congested.len()+blocked.len(),rows);
+                    if !empty {return;}
+                }
+                if empty {
+                    self.max_scroll.set(0);
+                    let top=y+118.+if self.details_open {ROW_H}else{0.};
+                    let space=y+h-top;
+                    if space<22. {return;}
+                    ui.fill.rect(x,top,w,space.min(89.),palette().shade);
+                    ui.fill.rect(x,top,3.,space.min(89.),palette().muted);
+                    ui.market_note(ui.word(if self.details_open {
+                        ("明细 0 行 · 当前范围没有压港或封锁节点","0 rows · No current congestion or blockade in this scope")
+                    } else {
+                        ("当前范围暂无压港或封锁节点","No current congestion or blockade in this scope")
+                    }),[x+12.,top+3.,w-24.,20.],palette().ivory);
+                    if space>=50. {
+                        ui.market_note(ui.word(("本表只列有货物排队的港口和受封锁影响的线路端点。","Only queued ports and endpoints of blockaded routes are listed.")),
+                            [x+12.,top+29.,w-24.,20.],palette().muted);
+                    }
+                    if space>=76. {
+                        ui.market_note(ui.word(("到达货位按全球上日汇总，本表没有分站到货明细。","Previous-day arrivals are global. There is no breakdown by station here.")),
+                            [x+12.,top+54.,w-24.,20.],palette().muted);
+                    }
                     return;
                 }
                 let available=((h-149.)/ROW_H).floor().max(0.) as usize;

@@ -389,6 +389,9 @@ impl Skin {
     }
     pub fn set_english(&mut self,value:bool){self.english=value;}
     pub fn english(&self)->bool {self.english}
+    pub(crate) fn military_keys(&self)->&'static str {
+        self.choose("J  征募 100 人      K  选择军团      M  行军", "J  Recruit 100      K  Select army      M  March")
+    }
     pub fn choose<'a>(&self,zh:&'a str,en:&'a str)->&'a str {if self.english {en}else{zh}}
     pub(crate) fn geographic_name<'a>(&'a self,id:&str)->Option<&'a str>{
         let record=self.geography.names.get(id)?;
@@ -1080,54 +1083,15 @@ impl Display<'_> {
         }
         let feedback = [(!self.feedback.is_empty() && !settlement_error).then_some(self.feedback), self.saved_battle_feedback];
         let count = feedback.iter().flatten().count();
-        if count>0 && self.hud.menu==Menu::None {
-            let keys = (self.mode==Mode::Military && self.military_grid_km.is_some())
-                .then(|| self.feedback.split_once('\n')).flatten()
-                .filter(|(_, keys)| keys.starts_with("J  "));
+        if count>0 && self.hud.menu==Menu::None && !self.military_notice_active() {
             let x=left.max((w-680.)*0.5);
             let right = if self.hud.day_closing { self.close_badge()[0] - 6. } else { w-clock_radius(w)-24. };
             let width=(right-x).min(680.);
-            let mut surface = [x,59.,width,12.+20.*count as f32];
-            let mut inline=false;
-            if let Some((location, shortcuts))=keys {
-                surface[3]+=22.;
-                if self.hud.desk.drawer==gameplay::Drawer::Diplomacy {
-                    let [dx,dy,dw,dh]=self.hud.drawer_bounds(self.size);
-                    if x<dx+dw && x+width>dx && dy<surface[1]+surface[3]+4. {
-                        // Keep the history strip and clock clear when the drawer is at its normal height.
-                        let needed=visual.width(location,0)+visual.width(shortcuts,0);
-                        inline=needed*0.82+44.<=width && dy>=surface[1]+surface[3]-18.;
-                        if inline {
-                            surface[3]-=22.;
-                        } else if dy+dh+surface[3]+5.<=h-92. {
-                            surface[1]=dy+dh+5.;
-                        } else {
-                            surface[1]=(dy-surface[3]-5.).max(2.);
-                        }
-                    }
-                }
-            }
+            let surface = [x,59.,width,12.+20.*count as f32];
             skin1900::panel(panels,surface);
             if self.population_debug { hits.push(Hit {area: surface, action: Action::DeskSurface}); }
-            let top=surface[1];
             for (row,line) in feedback.into_iter().flatten().enumerate() {
-                if let Some((location, shortcuts)) = keys.filter(|_|row==0) {
-                    if inline {
-                        let used=visual.width(location,0)+visual.width(shortcuts,0)+2.;
-                        let scale=((width-44.)/used).min(1.);
-                        visual.text_scaled(text,location,0,[x+12.,top+5.,width-24.],palette().ivory,scale,false);
-                        visual.text_scaled(text,shortcuts,0,[x+width-12.,top+5.,width-24.],palette().gold,scale,true);
-                        continue;
-                    }
-                    for (label, y, ink) in [(location,top+5.,palette().ivory),(shortcuts,top+27.,palette().gold)] {
-                        let span=(width-24.).max(1.);
-                        let scale=(span/(visual.width(label,0)+1.)).min(1.);
-                        visual.text_scaled(text,label,0,[x+12.,y,span],ink,scale,false);
-                    }
-                } else {
-                    let offset=if keys.is_some(){22.}else{0.};
-                    visual.text(text,line,0,[x+12.,top+7.+20.*row as f32+offset],width-24.,palette().ivory);
-                }
+                visual.text(text,line,0,[x+12.,66.+20.*row as f32],width-24.,palette().ivory);
             }
         }
         if self.hud.page==Page::Map && self.hud.menu==Menu::None {
@@ -1160,7 +1124,87 @@ impl Display<'_> {
         Some(reference)
     }
 
+    fn military_notice_active(&self) -> bool {
+        self.mode==Mode::Military && self.hud.page==Page::Map && self.hud.menu==Menu::None
+            && !self.population_debug && self.military_grid_km.is_some()
+    }
+
+    // Wait for the assembled windows, including the movable staff report and all desk pages.
+    pub(crate) fn military_notice(&self, windows:&crate::ui::floating::Stack, layers:&mut Vec<(Mesh,crate::ui::Ink)>) {
+        use crate::ui::Ink;
+        if !self.military_notice_active() { return; }
+        let visual=self.skin;
+        let p=palette();
+        let mut lines=Vec::new();
+        let feedback=self.feedback;
+        if !feedback.is_empty() && !feedback.starts_with("日结失败 · ") && !feedback.starts_with("读取失败 · ") {
+            lines.extend(feedback.lines().map(|line|(line,if line.starts_with("J  "){p.gold}else{p.ivory})));
+        }
+        if let Some(saved)=self.saved_battle_feedback {lines.push((saved,p.ivory));}
+        if lines.is_empty() {return;}
+        let [w,h]=self.size.map(|n|n as f32);
+        let left=self.history_rect()[0].max((w-680.)*0.5);
+        let right=if self.hud.day_closing {self.close_badge()[0]-6.}else{w-clock_radius(w)-24.};
+        let width=(right-left).min(680.);
+        if width<=24. {return;}
+        let occupied:Vec<_>=windows.hits().filter_map(|hit|matches!(hit.action,Action::Floating(_)).then_some(hit.area)).collect();
+        let free=|[x,y,b,a]:[f32;4]| occupied.iter().all(|&[i,j,u,v]| x+b+4.<=i || i+u+4.<=x || y+a+4.<=j || j+v+4.<=y);
+        let mut area=[left,59.,width,12.+21.*lines.len() as f32];
+        let mut inline=false;
+        if !free(area) {
+            let compact=[left,59.,width,32.];
+            if lines.len()==2 && lines[1].0.starts_with("J  ") && free(compact)
+                && (visual.width(lines[0].0,0)+visual.width(lines[1].0,0))*0.82+44.<=width {
+                inline=true;
+                area=compact;
+            } else {
+                let mut choices=Vec::new();
+                for &[x,y,b,a] in &occupied {
+                    let start=(x+b+6.).max(left);
+                    choices.extend([[start,59.,right-start,area[3]],[left,59.,(x-left-6.).min(width),area[3]],
+                        [left,y+a+6.,width,area[3]],[left,y-area[3]-6.,width,area[3]]]);
+                }
+                if let Some(best)=choices.into_iter().filter(|r|r[2]>=240. && r[1]>=2. && r[1]+r[3]<=h-90. && free(*r))
+                    .min_by_key(|r|((r[1]-59.).abs()*3.+(width-r[2]).max(0.)
+                        +if r[1]<59.{3000.}else{0.}) as i32) {area=best;}
+            }
+        }
+        let mut step=21.;
+        let mut inset=5.;
+        if !inline && lines.len()==2 && visual.width(lines[1].0,0)*0.82>area[2]-24. {
+            let keys=visual.military_keys();
+            if let Some(army)=lines[1].0.strip_prefix(keys).map(str::trim).filter(|s|!s.is_empty()) {
+                let taller=[area[0],area[1],area[2],58.];
+                if free(taller) {
+                    area=taller;
+                    step=18.;
+                    inset=1.;
+                    lines[1]=(keys,p.gold);
+                    lines.push((army,p.ivory));
+                }
+            }
+        }
+        let [x,y,b,_]=area;
+        let mut bg=Mesh::default();
+        let mut text=Mesh::default();
+        skin1900::panel(&mut bg,area);
+        if inline {
+            let used=visual.width(lines[0].0,0)+visual.width(lines[1].0,0)+2.;
+            let scale=((b-44.)/used).min(1.);
+            visual.text_scaled(&mut text,lines[0].0,0,[x+12.,y+5.,b-24.],p.ivory,scale,false);
+            visual.text_scaled(&mut text,lines[1].0,0,[x+b-12.,y+5.,b-24.],p.gold,scale,true);
+        } else {
+            for (i,(label,ink)) in lines.iter().enumerate() {
+                let scale=((b-24.)/(visual.width(label,0)+1.)).min(1.);
+                visual.text_scaled(&mut text,label,0,[x+12.,y+inset+step*i as f32,b-24.],*ink,scale,false);
+            }
+        }
+        layers.extend([(bg,Ink::Solid),(text,Ink::HudText)]);
+    }
+
     pub(crate) fn draw_page(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, hits:&mut Vec<Hit>) {
+        // Keep the market selection intact while its surface and controls are behind the dashboard.
+        if self.population_debug && self.hud.page == Page::Market { return; }
         if let Some(area) = self.page_rect() {
             hits.push(Hit { area, action: Action::Floating(self.hud.page_kind(self.session)) });
         }

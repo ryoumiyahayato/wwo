@@ -100,6 +100,28 @@ impl Display<'_> {
         let labels = traits.iter().map(|tag| skin.choose(&tag.label_zh, &tag.label_en)).collect::<Vec<_>>();
         let trait_line = if labels.is_empty() { missing.to_owned() } else { labels.join(" · ") };
         let label_width = if skin.english() { 57. } else { 48. };
+        // Use only the spare column. The three player fields and all hit targets stay put.
+        if labels.is_empty() && starter.is_none() && golden.is_none() {
+            let split=left+label_width+skin.width(missing,0)*0.94+14.;
+            let available=x+w-12.-split;
+            let recorded=|value:&&str| !value.trim().is_empty() && !super::names::is_placeholder(value)
+                && !super::names::is_machine_id(value);
+            let work=character.profile.social.occupation.as_deref().filter(recorded);
+            let place=if character.in_transit {Some(say("旅途中","In transit"))}
+                else {character.location.as_deref().filter(recorded)};
+            if available>=68. && (work.is_some() || place.is_some()) {
+                panels.line([split-7.,y+36.],[split-7.,y+94.],1.,p.line);
+                if let Some(title)=work {
+                    let title=title.rsplit_once(" · ").map_or(title,|(_,job)|job);
+                    skin.person_name(text,title,0,[split,y+34.,available,39.],p.gold,0.9);
+                }
+                if let Some(location)=place {
+                    let city=location.split(" · ").next().unwrap_or(location);
+                    let scale=((available-1.)/skin.width(city,0).max(1.)).min(0.94);
+                    skin.text_scaled(text,city,0,[split,y+75.,available],p.ivory,scale,false);
+                }
+            }
+        }
         for (index, (label, value)) in [
             (say("特质", "Traits"), trait_line.as_str()),
             (say("起手物", "Starter"), item),

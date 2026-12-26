@@ -396,6 +396,11 @@ impl Layout {
     }
 }
 
+pub(super) fn turnover_plot([x,y,w,h]: [f32;4]) -> [f32;4] {
+    let axis=(w*0.18).min(110.);
+    [x+axis,y+107.,w-axis,(h-136.).max(0.)]
+}
+
 fn row_at([x, y, w, h]: [f32; 4], p: [f64; 2], scroll: usize, len: usize) -> Option<usize> {
     let visible = ((h - ROW_H) / ROW_H).floor().max(0.) as usize;
     if !inside([x, y + ROW_H, w, visible as f32 * ROW_H], p) { return None; }
@@ -431,10 +436,11 @@ impl Panel {
         let chart = &mut market.chart;
         match market.section {
             MarketSection::Physical => {
+                let plot=turnover_plot(area);
                 let index=if self.details_open {
                     row_at(table,p,self.scroll,count)
-                } else if inside([x,y+83.,w,h-112.],p) {
-                    Some(((p[0] as f32-x)*count as f32/w) as usize)
+                } else if plot[3]>=35. && inside(plot,p) {
+                    Some(((p[0] as f32-plot[0])*count as f32/plot[2]) as usize)
                 } else {None};
                 if let Some(i)=index.filter(|&i|i<count) {
                     market.product=i;
