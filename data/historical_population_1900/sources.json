@@ -3993,5 +3993,15 @@
     "rights": "Numeric facts from a historical public-domain census report.",
     "observed_date": "1900-12-01",
     "collection": "swiss"
+  },
+  {
+    "id": "mu_banbury_1901",
+    "title": "Census of Mauritius and its Dependencies taken on the 1st April 1901",
+    "publisher": "G. A. L. Banbury, Registrar General and Census Commissioner, Storekeeper General's Printing Establishment, Mauritius, 1902",
+    "url": "https://statsmauritius.govmu.org/Documents/Census_and_Surveys/Archive%20Census/1POPULATION%20CENSUS/REPT_0395_0001.pdf",
+    "locator": "District populations Appendix 2, p. 61. Ages Appendix 7, pp. 103–115. Religions Appendix 8, pp. 116–125. Statistical appendices follow the report and are identified by printed page number.",
+    "rights": "Numerical facts from the public-domain district returns, scanned by Statistics Mauritius.",
+    "observed_date": "1901-04-01",
+    "collection": "mauritius_districts"
   }
 ]

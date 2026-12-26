@@ -5371,3 +5371,123 @@ ottoman_empire	ottoman_empire::也门维拉耶特			维拉耶特与独立桑贾�
 ottoman_empire	ottoman_empire::汉志维拉耶特			维拉耶特与独立桑贾克	汉志维拉耶特	historical_admin1_1900	尚未开始
 ottoman_empire	ottoman_empire::耶路撒冷独立桑贾克			维拉耶特与独立桑贾克	耶路撒冷独立桑贾克	historical_admin1_1900	尚未开始
 ottoman_empire	ottoman_empire::黎巴嫩山穆塔萨勒夫领			维拉耶特与独立桑贾克	黎巴嫩山穆塔萨勒夫领	historical_admin1_1900	尚未开始
+argentina_1900	ar_capital_federal			Capital Federal	Capital Federal	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_buenos_aires_province			provincia	Buenos Aires Province	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_catamarca			provincia	Catamarca	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_corrientes			provincia	Corrientes	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_entre_rios			provincia	Entre Ríos	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_jujuy			provincia	Jujuy	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_la_rioja			provincia	La Rioja	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_mendoza			provincia	Mendoza	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_salta			provincia	Salta	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_san_juan			provincia	San Juan	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_san_luis			provincia	San Luis	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_tucuman			provincia	Tucumán	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_chubut			territorio nacional	Chubut	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_formosa			territorio nacional	Formosa	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_la_pampa			territorio nacional	La Pampa	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_misiones			territorio nacional	Misiones	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_neuquen			territorio nacional	Neuquén	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_rio_negro			territorio nacional	Río Negro	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_santa_cruz			territorio nacional	Santa Cruz	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+argentina_1900	ar_tierra_del_fuego			territorio nacional	Tierra del Fuego	data/historical_population_1900/collections/argentina_age_1895_1914	尚未开始
+cshapes_gw_590	mu_district_port_louis			district	Port Louis	data/historical_population_1900/collections/mauritius_districts	正在进行
+cshapes_gw_590	mu_district_pamplemousses			district	Pamplemousses	data/historical_population_1900/collections/mauritius_districts	正在进行
+cshapes_gw_590	mu_district_riviere_du_rempart			district	Rivière du Rempart	data/historical_population_1900/collections/mauritius_districts	正在进行
+cshapes_gw_590	mu_district_flacq			district	Flacq	data/historical_population_1900/collections/mauritius_districts	正在进行
+cshapes_gw_590	mu_district_moka			district	Moka	data/historical_population_1900/collections/mauritius_districts	正在进行
+cshapes_gw_590	mu_district_plaines_wilhems			district	Plaines Wilhems	data/historical_population_1900/collections/mauritius_districts	正在进行
+cshapes_gw_590	mu_district_grand_port			district	Grand Port	data/historical_population_1900/collections/mauritius_districts	正在进行
+cshapes_gw_590	mu_district_savanne			district	Savanne	data/historical_population_1900/collections/mauritius_districts	正在进行
+cshapes_gw_590	mu_district_black_river			district	Black River	data/historical_population_1900/collections/mauritius_districts	正在进行
+cshapes_gw_590	mu_rodrigues			dependency	Rodrigues island	data/historical_population_1900/collections/mauritius_districts	尚未开始
+cshapes_gw_840	ph_atlas_1900_antique			province_atlas_1900	Antique	data/historical_population_1900/collections/philippines_opening_1900	尚未开始
+cshapes_gw_840	ph_atlas_1900_batangas			province_atlas_1900	Batangas	data/historical_population_1900/collections/philippines_opening_1900	尚未开始
+cshapes_gw_840	ph_atlas_1900_bohol			province_atlas_1900	Bohol	data/historical_population_1900/collections/philippines_opening_1900	尚未开始
+cshapes_gw_840	ph_atlas_1900_cebu			province_atlas_1900	Cebu	data/historical_population_1900/collections/philippines_opening_1900	尚未开始
+cshapes_gw_840	ph_atlas_1900_leyte			province_atlas_1900	Leyte	data/historical_population_1900/collections/philippines_opening_1900	尚未开始
+cshapes_gw_840	ph_atlas_1900_negros_occidental			province_atlas_1900	Negros (occidental)	data/historical_population_1900/collections/philippines_opening_1900	尚未开始
+kingdom_of_portugal	pt1900_aveiro			distrito	Aveiro	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_beja			distrito	Beja	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_braga			distrito	Braga	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_braganca			distrito	Bragança	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_castelo_branco			distrito	Castelo Branco	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_coimbra			distrito	Coimbra	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_evora			distrito	Évora	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_faro			distrito	Faro	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_guarda			distrito	Guarda	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_leiria			distrito	Leiria	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_lisboa			distrito	Lisboa	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_portalegre			distrito	Portalegre	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_porto			distrito	Porto	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_santarem			distrito	Santarém	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_viana_do_castelo			distrito	Viana do Castelo	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_vila_real			distrito	Vila Real	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_viseu			distrito	Viseu	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_angra_do_heroismo			distrito	Angra do Heroísmo	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_horta			distrito	Horta	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_ponta_delgada			distrito	Ponta Delgada	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_portugal	pt1900_funchal			distrito	Funchal	data/historical_population_1900/collections/portugal_census_1900	尚未开始
+kingdom_of_romania	ro_1899_county_arges			județ	Argeș	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_bacau			județ	Bacău	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_botosani			județ	Botoșani	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_braila			județ	Brăila	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_buzau			județ	Buzău	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_constanta			județ	Constanța	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_covurlui			județ	Covurlui	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_dambovita			județ	Dâmbovița	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_doljiu			județ	Doljiu	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_dorohoi			județ	Dorohoi	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_falciu			județ	Fălciu	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_gorjiu			județ	Gorjiu	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_ialomita			județ	Ialomița	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_iasi			județ	Iași	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_ilfov			județ	Ilfov	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_mehedinti			județ	Mehedinți	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_muscel			județ	Muscel	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_neamtu			județ	Neamțu	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_olt			județ	Olt	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_prahova			județ	Prahova	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_putna			județ	Putna	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_ramnicu_sarat			județ	R.-Sărat	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_roman			județ	Roman	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_romanati			județ	Romanați	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_suceava			județ	Suceava	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_tecuci			județ	Tecuci	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_teleorman			județ	Teleorman	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_tulcea			județ	Tulcea	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_tutova			județ	Tutova	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_vaslui			județ	Vaslui	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_valcea			județ	Vâlcea	data/historical_population_1900/collections/romania	尚未开始
+kingdom_of_romania	ro_1899_county_vlasca			județ	Vlașca	data/historical_population_1900/collections/romania	尚未开始
+swiss_confederation	ch_canton_zh			canton	Zürich	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_be			canton	Bern	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_lu			canton	Luzern	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_ur			canton	Uri	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_sz			canton	Schwyz	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_ow			half_canton	Obwalden	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_nw			half_canton	Nidwalden	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_gl			canton	Glarus	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_zg			canton	Zug	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_fr			canton	Fribourg	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_so			canton	Solothurn	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_bs			half_canton	Baselstadt	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_bl			half_canton	Baselland	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_sh			canton	Schaffhausen	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_ar			half_canton	Appenzell A.-Rh.	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_ai			half_canton	Appenzell I.-Rh.	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_sg			canton	St. Gallen	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_gr			canton	Graubünden	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_ag			canton	Aargau	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_tg			canton	Thurgau	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_ti			canton	Tessin	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_vd			canton	Vaud	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_vs			canton	Valais	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_ne			canton	Neuchâtel	data/historical_population_1900/collections/swiss	正在进行
+swiss_confederation	ch_canton_ge			canton	Genève	data/historical_population_1900/collections/swiss	正在进行
+taiwan_under_japan	tw_register_taipei			縣	Taipei (colonial administrative district)	data/historical_population_1900/collections/japan_taiwan	尚未开始
+taiwan_under_japan	tw_register_taichung			縣	Taichung (colonial administrative district)	data/historical_population_1900/collections/japan_taiwan	尚未开始
+taiwan_under_japan	tw_register_tainan			縣	Tainan (colonial administrative district)	data/historical_population_1900/collections/japan_taiwan	尚未开始
+taiwan_under_japan	tw_register_yilan			廳	Yilan (colonial administrative district)	data/historical_population_1900/collections/japan_taiwan	尚未开始
+taiwan_under_japan	tw_register_taitung			廳	Taitung (colonial administrative district)	data/historical_population_1900/collections/japan_taiwan	尚未开始
+taiwan_under_japan	tw_register_penghu			廳	Penghu (colonial administrative district)	data/historical_population_1900/collections/japan_taiwan	尚未开始

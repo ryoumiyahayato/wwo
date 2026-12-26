@@ -553,15 +553,15 @@ country_fra	administrative_region:france_arrondissement_894	administrative_regio
 country_fra	administrative_region:france_arrondissement_893	administrative_region:france_yonne	Sens	place:sens	尚未开始
 country_fra	administrative_region:france_arrondissement_895	administrative_region:france_yonne	Tonnerre		尚未开始
 country_fra	administrative_region:france_arrondissement_901	administrative_region:france_territoire_de_belfort	Belfort		尚未开始
-cshapes_gw_590	mu_district_port_louis		Port Louis		尚未开始
-cshapes_gw_590	mu_district_pamplemousses		Pamplemousses		尚未开始
-cshapes_gw_590	mu_district_riviere_du_rempart		Rivière du Rempart		尚未开始
-cshapes_gw_590	mu_district_flacq		Flacq		尚未开始
-cshapes_gw_590	mu_district_moka		Moka		尚未开始
-cshapes_gw_590	mu_district_plaines_wilhems		Plaines Wilhems		尚未开始
-cshapes_gw_590	mu_district_grand_port		Grand Port		尚未开始
-cshapes_gw_590	mu_district_savanne		Savanne		尚未开始
-cshapes_gw_590	mu_district_black_river		Black River		尚未开始
+cshapes_gw_590	mu_district_port_louis		Port Louis		正在进行
+cshapes_gw_590	mu_district_pamplemousses		Pamplemousses		正在进行
+cshapes_gw_590	mu_district_riviere_du_rempart		Rivière du Rempart		正在进行
+cshapes_gw_590	mu_district_flacq		Flacq		正在进行
+cshapes_gw_590	mu_district_moka		Moka		正在进行
+cshapes_gw_590	mu_district_plaines_wilhems		Plaines Wilhems		正在进行
+cshapes_gw_590	mu_district_grand_port		Grand Port		正在进行
+cshapes_gw_590	mu_district_savanne		Savanne		正在进行
+cshapes_gw_590	mu_district_black_river		Black River		正在进行
 cshapes_gw_590	mu_rodrigues		Rodrigues island		尚未开始
 cshapes_gw_750	raj_agra_agra	raj_agra_oudh	Agra	place:agra	尚未开始
 cshapes_gw_750	raj_agra_aligarh	raj_agra_oudh	Aligarh		尚未开始

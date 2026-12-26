@@ -1026,3 +1026,5 @@ empire_of_japan	人物	部分有据	正在进行	1880–1899 电力通信企业�
 empire_of_japan	科技	部分有据	正在进行	1880–1899 电力通信企业、工程师、引进与当地制造	{organizations,characters,technology,milestones}/japan_electric_industry.json	京都最初车型数量异说
 united_states_1900	组织	部分有据	正在进行	西部电气和阿斯彭考察	{organizations,technology,milestones}/japan_electric_industry.json	
 united_states_1900	科技	部分有据	正在进行	西部电气和阿斯彭考察	{organizations,technology,milestones}/japan_electric_industry.json	
+russian_empire	人口	部分有据	正在进行	五大区及城市和非城市县的年龄、性别及读字人数	population/russia_1897_reading_regions.tsv	与部分省卷交叠，未以大区比例代县或省
+cshapes_gw_590	人口	部分有据	正在进行	毛里求斯本岛九区年龄男女表，逐区代替借用分布	data/historical_population_1900/opening_structure_v46.json#mu_district + docs/historical-1900-polities-population.md	河区年龄分档短 60 女，另有未报，罗德里格斯另查

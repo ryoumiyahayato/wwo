@@ -170060,6 +170060,1851 @@
       "observed_date": "1901-04-01",
       "locator": "Cd. 2660, p.212 Table 5. Report dates p.71.",
       "uncertainty": "British Honduras, all districts. The housing enumeration includes 34 vessels (p.211). Age 11 to under 15 ends at the printed under-15 subtotal, which is not an extra band. No correction for age heaping, migration or reporting errors."
+    },
+    {
+      "unit_id": "mu_district_port_louis",
+      "opening_total": 53916,
+      "observed_total": 52740,
+      "method": "Allocate the opening balance by the nearest local census age-by-sex shares, retaining open-ended and unreported ages as recorded.",
+      "bands": [
+        {
+          "label": "0岁",
+          "age_min": 0,
+          "age_max": 0,
+          "male": 484,
+          "female": 437,
+          "id": "age_0_0"
+        },
+        {
+          "label": "1–5岁",
+          "age_min": 1,
+          "age_max": 5,
+          "male": 2144,
+          "female": 2239,
+          "id": "age_1_5"
+        },
+        {
+          "label": "6–10岁",
+          "age_min": 6,
+          "age_max": 10,
+          "male": 2511,
+          "female": 2500,
+          "id": "age_6_10"
+        },
+        {
+          "label": "11–15岁",
+          "age_min": 11,
+          "age_max": 15,
+          "male": 2683,
+          "female": 2658,
+          "id": "age_11_15"
+        },
+        {
+          "label": "16–20岁",
+          "age_min": 16,
+          "age_max": 20,
+          "male": 2910,
+          "female": 3027,
+          "id": "age_16_20"
+        },
+        {
+          "label": "21–25岁",
+          "age_min": 21,
+          "age_max": 25,
+          "male": 3256,
+          "female": 2876,
+          "id": "age_21_25"
+        },
+        {
+          "label": "26–30岁",
+          "age_min": 26,
+          "age_max": 30,
+          "male": 3086,
+          "female": 2658,
+          "id": "age_26_30"
+        },
+        {
+          "label": "31–35岁",
+          "age_min": 31,
+          "age_max": 35,
+          "male": 2252,
+          "female": 1751,
+          "id": "age_31_35"
+        },
+        {
+          "label": "36–40岁",
+          "age_min": 36,
+          "age_max": 40,
+          "male": 2267,
+          "female": 1738,
+          "id": "age_36_40"
+        },
+        {
+          "label": "41–45岁",
+          "age_min": 41,
+          "age_max": 45,
+          "male": 1727,
+          "female": 1348,
+          "id": "age_41_45"
+        },
+        {
+          "label": "46–50岁",
+          "age_min": 46,
+          "age_max": 50,
+          "male": 1564,
+          "female": 1199,
+          "id": "age_46_50"
+        },
+        {
+          "label": "51–55岁",
+          "age_min": 51,
+          "age_max": 55,
+          "male": 1027,
+          "female": 764,
+          "id": "age_51_55"
+        },
+        {
+          "label": "56–60岁",
+          "age_min": 56,
+          "age_max": 60,
+          "male": 770,
+          "female": 691,
+          "id": "age_56_60"
+        },
+        {
+          "label": "61–65岁",
+          "age_min": 61,
+          "age_max": 65,
+          "male": 430,
+          "female": 394,
+          "id": "age_61_65"
+        },
+        {
+          "label": "66–70岁",
+          "age_min": 66,
+          "age_max": 70,
+          "male": 290,
+          "female": 280,
+          "id": "age_66_70"
+        },
+        {
+          "label": "71–75岁",
+          "age_min": 71,
+          "age_max": 75,
+          "male": 154,
+          "female": 198,
+          "id": "age_71_75"
+        },
+        {
+          "label": "76–80岁",
+          "age_min": 76,
+          "age_max": 80,
+          "male": 83,
+          "female": 120,
+          "id": "age_76_80"
+        },
+        {
+          "label": "81–85岁",
+          "age_min": 81,
+          "age_max": 85,
+          "male": 42,
+          "female": 56,
+          "id": "age_81_85"
+        },
+        {
+          "label": "86–90岁",
+          "age_min": 86,
+          "age_max": 90,
+          "male": 23,
+          "female": 36,
+          "id": "age_86_90"
+        },
+        {
+          "label": "91–95岁",
+          "age_min": 91,
+          "age_max": 95,
+          "male": 9,
+          "female": 16,
+          "id": "age_91_95"
+        },
+        {
+          "label": "96–99岁",
+          "age_min": 96,
+          "age_max": 99,
+          "male": 1,
+          "female": 9,
+          "id": "age_96_99"
+        },
+        {
+          "label": "100岁",
+          "age_min": 100,
+          "age_max": 100,
+          "male": 3,
+          "female": 0,
+          "id": "age_100_100"
+        },
+        {
+          "label": "101岁及以上",
+          "age_min": 101,
+          "age_max": null,
+          "male": 0,
+          "female": 2,
+          "id": "age_101_plus"
+        },
+        {
+          "label": "年龄未报",
+          "age_min": null,
+          "age_max": null,
+          "male": 14,
+          "female": 13,
+          "id": "unknown"
+        }
+      ],
+      "source_id": "mu_banbury_1901",
+      "observed_unit_id": "mu_district_port_louis",
+      "observed_date": "1901-04-01",
+      "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 7, p. 103, total columns, with recapitulation pp. 112–115. District controls Appendix 2, p. 61.",
+      "uncertainty": "Port Louis district. Separate sugar-estate returns are included once. Excludes barracks, shipping and island dependencies. Total M/F headings transposed in print. Use component order and p. 115 sex totals. Use the explicit interval limits from Appendix 7. The abbreviated age headings in paragraph 98 do not set these limits."
+    },
+    {
+      "unit_id": "mu_district_pamplemousses",
+      "opening_total": 38958,
+      "observed_total": 39017,
+      "method": "Allocate the opening balance by the nearest local census age-by-sex shares, retaining open-ended and unreported ages as recorded.",
+      "bands": [
+        {
+          "label": "0岁",
+          "age_min": 0,
+          "age_max": 0,
+          "male": 528,
+          "female": 495,
+          "id": "age_0_0"
+        },
+        {
+          "label": "1–5岁",
+          "age_min": 1,
+          "age_max": 5,
+          "male": 2193,
+          "female": 2054,
+          "id": "age_1_5"
+        },
+        {
+          "label": "6–10岁",
+          "age_min": 6,
+          "age_max": 10,
+          "male": 2646,
+          "female": 2452,
+          "id": "age_6_10"
+        },
+        {
+          "label": "11–15岁",
+          "age_min": 11,
+          "age_max": 15,
+          "male": 2132,
+          "female": 1956,
+          "id": "age_11_15"
+        },
+        {
+          "label": "16–20岁",
+          "age_min": 16,
+          "age_max": 20,
+          "male": 1894,
+          "female": 1967,
+          "id": "age_16_20"
+        },
+        {
+          "label": "21–25岁",
+          "age_min": 21,
+          "age_max": 25,
+          "male": 1928,
+          "female": 1750,
+          "id": "age_21_25"
+        },
+        {
+          "label": "26–30岁",
+          "age_min": 26,
+          "age_max": 30,
+          "male": 1846,
+          "female": 1529,
+          "id": "age_26_30"
+        },
+        {
+          "label": "31–35岁",
+          "age_min": 31,
+          "age_max": 35,
+          "male": 1295,
+          "female": 1033,
+          "id": "age_31_35"
+        },
+        {
+          "label": "36–40岁",
+          "age_min": 36,
+          "age_max": 40,
+          "male": 1592,
+          "female": 1137,
+          "id": "age_36_40"
+        },
+        {
+          "label": "41–45岁",
+          "age_min": 41,
+          "age_max": 45,
+          "male": 1227,
+          "female": 838,
+          "id": "age_41_45"
+        },
+        {
+          "label": "46–50岁",
+          "age_min": 46,
+          "age_max": 50,
+          "male": 1172,
+          "female": 800,
+          "id": "age_46_50"
+        },
+        {
+          "label": "51–55岁",
+          "age_min": 51,
+          "age_max": 55,
+          "male": 859,
+          "female": 560,
+          "id": "age_51_55"
+        },
+        {
+          "label": "56–60岁",
+          "age_min": 56,
+          "age_max": 60,
+          "male": 734,
+          "female": 506,
+          "id": "age_56_60"
+        },
+        {
+          "label": "61–65岁",
+          "age_min": 61,
+          "age_max": 65,
+          "male": 420,
+          "female": 262,
+          "id": "age_61_65"
+        },
+        {
+          "label": "66–70岁",
+          "age_min": 66,
+          "age_max": 70,
+          "male": 353,
+          "female": 198,
+          "id": "age_66_70"
+        },
+        {
+          "label": "71–75岁",
+          "age_min": 71,
+          "age_max": 75,
+          "male": 221,
+          "female": 116,
+          "id": "age_71_75"
+        },
+        {
+          "label": "76–80岁",
+          "age_min": 76,
+          "age_max": 80,
+          "male": 85,
+          "female": 71,
+          "id": "age_76_80"
+        },
+        {
+          "label": "81–85岁",
+          "age_min": 81,
+          "age_max": 85,
+          "male": 48,
+          "female": 27,
+          "id": "age_81_85"
+        },
+        {
+          "label": "86–90岁",
+          "age_min": 86,
+          "age_max": 90,
+          "male": 19,
+          "female": 14,
+          "id": "age_86_90"
+        },
+        {
+          "label": "91–95岁",
+          "age_min": 91,
+          "age_max": 95,
+          "male": 6,
+          "female": 7,
+          "id": "age_91_95"
+        },
+        {
+          "label": "96–99岁",
+          "age_min": 96,
+          "age_max": 99,
+          "male": 8,
+          "female": 5,
+          "id": "age_96_99"
+        },
+        {
+          "label": "100岁",
+          "age_min": 100,
+          "age_max": 100,
+          "male": 0,
+          "female": 0,
+          "id": "age_100_100"
+        },
+        {
+          "label": "101岁及以上",
+          "age_min": 101,
+          "age_max": null,
+          "male": 0,
+          "female": 2,
+          "id": "age_101_plus"
+        },
+        {
+          "label": "年龄未报",
+          "age_min": null,
+          "age_max": null,
+          "male": 21,
+          "female": 11,
+          "id": "unknown"
+        }
+      ],
+      "source_id": "mu_banbury_1901",
+      "observed_unit_id": "mu_district_pamplemousses",
+      "observed_date": "1901-04-01",
+      "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 7, p. 104, total columns, with recapitulation pp. 112–115. District controls Appendix 2, p. 61.",
+      "uncertainty": "Pamplemousses district. Separate sugar-estate returns are included once. Excludes barracks, shipping and island dependencies.  Use the explicit interval limits from Appendix 7. The abbreviated age headings in paragraph 98 do not set these limits."
+    },
+    {
+      "unit_id": "mu_district_riviere_du_rempart",
+      "opening_total": 26364,
+      "observed_total": 26679,
+      "method": "Allocate the opening balance by the nearest local census age-by-sex shares, retaining open-ended and unreported ages as recorded.",
+      "bands": [
+        {
+          "label": "0岁",
+          "age_min": 0,
+          "age_max": 0,
+          "male": 328,
+          "female": 353,
+          "id": "age_0_0"
+        },
+        {
+          "label": "1–5岁",
+          "age_min": 1,
+          "age_max": 5,
+          "male": 1715,
+          "female": 1642,
+          "id": "age_1_5"
+        },
+        {
+          "label": "6–10岁",
+          "age_min": 6,
+          "age_max": 10,
+          "male": 1752,
+          "female": 1752,
+          "id": "age_6_10"
+        },
+        {
+          "label": "11–15岁",
+          "age_min": 11,
+          "age_max": 15,
+          "male": 1521,
+          "female": 1427,
+          "id": "age_11_15"
+        },
+        {
+          "label": "16–20岁",
+          "age_min": 16,
+          "age_max": 20,
+          "male": 1413,
+          "female": 1374,
+          "id": "age_16_20"
+        },
+        {
+          "label": "21–25岁",
+          "age_min": 21,
+          "age_max": 25,
+          "male": 1403,
+          "female": 1207,
+          "id": "age_21_25"
+        },
+        {
+          "label": "26–30岁",
+          "age_min": 26,
+          "age_max": 30,
+          "male": 1253,
+          "female": 927,
+          "id": "age_26_30"
+        },
+        {
+          "label": "31–35岁",
+          "age_min": 31,
+          "age_max": 35,
+          "male": 1010,
+          "female": 719,
+          "id": "age_31_35"
+        },
+        {
+          "label": "36–40岁",
+          "age_min": 36,
+          "age_max": 40,
+          "male": 987,
+          "female": 639,
+          "id": "age_36_40"
+        },
+        {
+          "label": "41–45岁",
+          "age_min": 41,
+          "age_max": 45,
+          "male": 986,
+          "female": 611,
+          "id": "age_41_45"
+        },
+        {
+          "label": "46–50岁",
+          "age_min": 46,
+          "age_max": 50,
+          "male": 680,
+          "female": 480,
+          "id": "age_46_50"
+        },
+        {
+          "label": "51–55岁",
+          "age_min": 51,
+          "age_max": 55,
+          "male": 517,
+          "female": 278,
+          "id": "age_51_55"
+        },
+        {
+          "label": "56–60岁",
+          "age_min": 56,
+          "age_max": 60,
+          "male": 421,
+          "female": 227,
+          "id": "age_56_60"
+        },
+        {
+          "label": "61–65岁",
+          "age_min": 61,
+          "age_max": 65,
+          "male": 293,
+          "female": 144,
+          "id": "age_61_65"
+        },
+        {
+          "label": "66–70岁",
+          "age_min": 66,
+          "age_max": 70,
+          "male": 209,
+          "female": 90,
+          "id": "age_66_70"
+        },
+        {
+          "label": "71–75岁",
+          "age_min": 71,
+          "age_max": 75,
+          "male": 109,
+          "female": 48,
+          "id": "age_71_75"
+        },
+        {
+          "label": "76–80岁",
+          "age_min": 76,
+          "age_max": 80,
+          "male": 44,
+          "female": 22,
+          "id": "age_76_80"
+        },
+        {
+          "label": "81–85岁",
+          "age_min": 81,
+          "age_max": 85,
+          "male": 7,
+          "female": 10,
+          "id": "age_81_85"
+        },
+        {
+          "label": "86–90岁",
+          "age_min": 86,
+          "age_max": 90,
+          "male": 6,
+          "female": 5,
+          "id": "age_86_90"
+        },
+        {
+          "label": "91–95岁",
+          "age_min": 91,
+          "age_max": 95,
+          "male": 3,
+          "female": 1,
+          "id": "age_91_95"
+        },
+        {
+          "label": "96–99岁",
+          "age_min": 96,
+          "age_max": 99,
+          "male": 1,
+          "female": 1,
+          "id": "age_96_99"
+        },
+        {
+          "label": "100岁",
+          "age_min": 100,
+          "age_max": 100,
+          "male": 0,
+          "female": 0,
+          "id": "age_100_100"
+        },
+        {
+          "label": "101岁及以上",
+          "age_min": 101,
+          "age_max": null,
+          "male": 0,
+          "female": 0,
+          "id": "age_101_plus"
+        },
+        {
+          "label": "年龄未报或未分档",
+          "age_min": null,
+          "age_max": null,
+          "male": 2,
+          "female": 62,
+          "id": "unknown"
+        }
+      ],
+      "source_id": "mu_banbury_1901",
+      "observed_unit_id": "mu_district_riviere_du_rempart",
+      "observed_date": "1901-04-01",
+      "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 7, p. 105, total columns, with recapitulation pp. 112–115. District controls Appendix 2, p. 61.",
+      "uncertainty": "Rivière du Rempart district. Separate sugar-estate returns are included once. Excludes barracks, shipping and island dependencies. Female age entries sum to 11,959 vs 12,019 residents. The 60-person difference stays unassigned by age in addition to the 2 explicitly unstated female ages. Use the explicit interval limits from Appendix 7. The abbreviated age headings in paragraph 98 do not set these limits."
+    },
+    {
+      "unit_id": "mu_district_flacq",
+      "opening_total": 55381,
+      "observed_total": 55188,
+      "method": "Allocate the opening balance by the nearest local census age-by-sex shares, retaining open-ended and unreported ages as recorded.",
+      "bands": [
+        {
+          "label": "0岁",
+          "age_min": 0,
+          "age_max": 0,
+          "male": 783,
+          "female": 697,
+          "id": "age_0_0"
+        },
+        {
+          "label": "1–5岁",
+          "age_min": 1,
+          "age_max": 5,
+          "male": 3563,
+          "female": 3360,
+          "id": "age_1_5"
+        },
+        {
+          "label": "6–10岁",
+          "age_min": 6,
+          "age_max": 10,
+          "male": 3595,
+          "female": 3438,
+          "id": "age_6_10"
+        },
+        {
+          "label": "11–15岁",
+          "age_min": 11,
+          "age_max": 15,
+          "male": 3143,
+          "female": 3041,
+          "id": "age_11_15"
+        },
+        {
+          "label": "16–20岁",
+          "age_min": 16,
+          "age_max": 20,
+          "male": 3074,
+          "female": 2976,
+          "id": "age_16_20"
+        },
+        {
+          "label": "21–25岁",
+          "age_min": 21,
+          "age_max": 25,
+          "male": 3007,
+          "female": 2493,
+          "id": "age_21_25"
+        },
+        {
+          "label": "26–30岁",
+          "age_min": 26,
+          "age_max": 30,
+          "male": 2834,
+          "female": 2142,
+          "id": "age_26_30"
+        },
+        {
+          "label": "31–35岁",
+          "age_min": 31,
+          "age_max": 35,
+          "male": 2217,
+          "female": 1713,
+          "id": "age_31_35"
+        },
+        {
+          "label": "36–40岁",
+          "age_min": 36,
+          "age_max": 40,
+          "male": 1886,
+          "female": 1408,
+          "id": "age_36_40"
+        },
+        {
+          "label": "41–45岁",
+          "age_min": 41,
+          "age_max": 45,
+          "male": 1500,
+          "female": 1111,
+          "id": "age_41_45"
+        },
+        {
+          "label": "46–50岁",
+          "age_min": 46,
+          "age_max": 50,
+          "male": 1442,
+          "female": 857,
+          "id": "age_46_50"
+        },
+        {
+          "label": "51–55岁",
+          "age_min": 51,
+          "age_max": 55,
+          "male": 1018,
+          "female": 579,
+          "id": "age_51_55"
+        },
+        {
+          "label": "56–60岁",
+          "age_min": 56,
+          "age_max": 60,
+          "male": 904,
+          "female": 480,
+          "id": "age_56_60"
+        },
+        {
+          "label": "61–65岁",
+          "age_min": 61,
+          "age_max": 65,
+          "male": 540,
+          "female": 313,
+          "id": "age_61_65"
+        },
+        {
+          "label": "66–70岁",
+          "age_min": 66,
+          "age_max": 70,
+          "male": 345,
+          "female": 195,
+          "id": "age_66_70"
+        },
+        {
+          "label": "71–75岁",
+          "age_min": 71,
+          "age_max": 75,
+          "male": 174,
+          "female": 92,
+          "id": "age_71_75"
+        },
+        {
+          "label": "76–80岁",
+          "age_min": 76,
+          "age_max": 80,
+          "male": 68,
+          "female": 71,
+          "id": "age_76_80"
+        },
+        {
+          "label": "81–85岁",
+          "age_min": 81,
+          "age_max": 85,
+          "male": 29,
+          "female": 28,
+          "id": "age_81_85"
+        },
+        {
+          "label": "86–90岁",
+          "age_min": 86,
+          "age_max": 90,
+          "male": 16,
+          "female": 15,
+          "id": "age_86_90"
+        },
+        {
+          "label": "91–95岁",
+          "age_min": 91,
+          "age_max": 95,
+          "male": 9,
+          "female": 11,
+          "id": "age_91_95"
+        },
+        {
+          "label": "96–99岁",
+          "age_min": 96,
+          "age_max": 99,
+          "male": 3,
+          "female": 0,
+          "id": "age_96_99"
+        },
+        {
+          "label": "100岁",
+          "age_min": 100,
+          "age_max": 100,
+          "male": 0,
+          "female": 1,
+          "id": "age_100_100"
+        },
+        {
+          "label": "101岁及以上",
+          "age_min": 101,
+          "age_max": null,
+          "male": 1,
+          "female": 2,
+          "id": "age_101_plus"
+        },
+        {
+          "label": "年龄未报",
+          "age_min": null,
+          "age_max": null,
+          "male": 5,
+          "female": 9,
+          "id": "unknown"
+        }
+      ],
+      "source_id": "mu_banbury_1901",
+      "observed_unit_id": "mu_district_flacq",
+      "observed_date": "1901-04-01",
+      "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 7, p. 106, total columns, with recapitulation pp. 112–115. District controls Appendix 2, p. 61.",
+      "uncertainty": "Flacq district. Separate sugar-estate returns are included once. Excludes barracks, shipping and island dependencies. For males aged 66–70 use p. 114 recapitulation, 51 + 14 + 280 = 345. District p. 106 shows 315, which leaves 30 males unaccounted for. Use the explicit interval limits from Appendix 7. The abbreviated age headings in paragraph 98 do not set these limits."
+    },
+    {
+      "unit_id": "mu_district_grand_port",
+      "opening_total": 49394,
+      "observed_total": 49568,
+      "method": "Allocate the opening balance by the nearest local census age-by-sex shares, retaining open-ended and unreported ages as recorded.",
+      "bands": [
+        {
+          "label": "0岁",
+          "age_min": 0,
+          "age_max": 0,
+          "male": 727,
+          "female": 621,
+          "id": "age_0_0"
+        },
+        {
+          "label": "1–5岁",
+          "age_min": 1,
+          "age_max": 5,
+          "male": 3205,
+          "female": 3098,
+          "id": "age_1_5"
+        },
+        {
+          "label": "6–10岁",
+          "age_min": 6,
+          "age_max": 10,
+          "male": 3205,
+          "female": 2996,
+          "id": "age_6_10"
+        },
+        {
+          "label": "11–15岁",
+          "age_min": 11,
+          "age_max": 15,
+          "male": 2737,
+          "female": 2565,
+          "id": "age_11_15"
+        },
+        {
+          "label": "16–20岁",
+          "age_min": 16,
+          "age_max": 20,
+          "male": 2704,
+          "female": 2502,
+          "id": "age_16_20"
+        },
+        {
+          "label": "21–25岁",
+          "age_min": 21,
+          "age_max": 25,
+          "male": 2577,
+          "female": 2222,
+          "id": "age_21_25"
+        },
+        {
+          "label": "26–30岁",
+          "age_min": 26,
+          "age_max": 30,
+          "male": 2301,
+          "female": 2027,
+          "id": "age_26_30"
+        },
+        {
+          "label": "31–35岁",
+          "age_min": 31,
+          "age_max": 35,
+          "male": 2069,
+          "female": 1458,
+          "id": "age_31_35"
+        },
+        {
+          "label": "36–40岁",
+          "age_min": 36,
+          "age_max": 40,
+          "male": 2029,
+          "female": 1379,
+          "id": "age_36_40"
+        },
+        {
+          "label": "41–45岁",
+          "age_min": 41,
+          "age_max": 45,
+          "male": 1586,
+          "female": 995,
+          "id": "age_41_45"
+        },
+        {
+          "label": "46–50岁",
+          "age_min": 46,
+          "age_max": 50,
+          "male": 1393,
+          "female": 859,
+          "id": "age_46_50"
+        },
+        {
+          "label": "51–55岁",
+          "age_min": 51,
+          "age_max": 55,
+          "male": 916,
+          "female": 530,
+          "id": "age_51_55"
+        },
+        {
+          "label": "56–60岁",
+          "age_min": 56,
+          "age_max": 60,
+          "male": 707,
+          "female": 442,
+          "id": "age_56_60"
+        },
+        {
+          "label": "61–65岁",
+          "age_min": 61,
+          "age_max": 65,
+          "male": 469,
+          "female": 232,
+          "id": "age_61_65"
+        },
+        {
+          "label": "66–70岁",
+          "age_min": 66,
+          "age_max": 70,
+          "male": 303,
+          "female": 183,
+          "id": "age_66_70"
+        },
+        {
+          "label": "71–75岁",
+          "age_min": 71,
+          "age_max": 75,
+          "male": 175,
+          "female": 92,
+          "id": "age_71_75"
+        },
+        {
+          "label": "76–80岁",
+          "age_min": 76,
+          "age_max": 80,
+          "male": 98,
+          "female": 56,
+          "id": "age_76_80"
+        },
+        {
+          "label": "81–85岁",
+          "age_min": 81,
+          "age_max": 85,
+          "male": 29,
+          "female": 29,
+          "id": "age_81_85"
+        },
+        {
+          "label": "86–90岁",
+          "age_min": 86,
+          "age_max": 90,
+          "male": 21,
+          "female": 20,
+          "id": "age_86_90"
+        },
+        {
+          "label": "91–95岁",
+          "age_min": 91,
+          "age_max": 95,
+          "male": 2,
+          "female": 4,
+          "id": "age_91_95"
+        },
+        {
+          "label": "96–99岁",
+          "age_min": 96,
+          "age_max": 99,
+          "male": 2,
+          "female": 2,
+          "id": "age_96_99"
+        },
+        {
+          "label": "100岁",
+          "age_min": 100,
+          "age_max": 100,
+          "male": 0,
+          "female": 0,
+          "id": "age_100_100"
+        },
+        {
+          "label": "101岁及以上",
+          "age_min": 101,
+          "age_max": null,
+          "male": 0,
+          "female": 1,
+          "id": "age_101_plus"
+        },
+        {
+          "label": "年龄未报",
+          "age_min": null,
+          "age_max": null,
+          "male": 0,
+          "female": 0,
+          "id": "unknown"
+        }
+      ],
+      "source_id": "mu_banbury_1901",
+      "observed_unit_id": "mu_district_grand_port",
+      "observed_date": "1901-04-01",
+      "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 7, p. 107, total columns, with recapitulation pp. 112–115. District controls Appendix 2, p. 61.",
+      "uncertainty": "Grand Port district. Separate sugar-estate returns are included once. Excludes barracks, shipping and island dependencies. Total M/F headings transposed in print. Use component order and p. 115 sex totals. Use the explicit interval limits from Appendix 7. The abbreviated age headings in paragraph 98 do not set these limits."
+    },
+    {
+      "unit_id": "mu_district_savanne",
+      "opening_total": 34889,
+      "observed_total": 34876,
+      "method": "Allocate the opening balance by the nearest local census age-by-sex shares, retaining open-ended and unreported ages as recorded.",
+      "bands": [
+        {
+          "label": "0岁",
+          "age_min": 0,
+          "age_max": 0,
+          "male": 479,
+          "female": 517,
+          "id": "age_0_0"
+        },
+        {
+          "label": "1–5岁",
+          "age_min": 1,
+          "age_max": 5,
+          "male": 2424,
+          "female": 2313,
+          "id": "age_1_5"
+        },
+        {
+          "label": "6–10岁",
+          "age_min": 6,
+          "age_max": 10,
+          "male": 2110,
+          "female": 2004,
+          "id": "age_6_10"
+        },
+        {
+          "label": "11–15岁",
+          "age_min": 11,
+          "age_max": 15,
+          "male": 1911,
+          "female": 1721,
+          "id": "age_11_15"
+        },
+        {
+          "label": "16–20岁",
+          "age_min": 16,
+          "age_max": 20,
+          "male": 1826,
+          "female": 1775,
+          "id": "age_16_20"
+        },
+        {
+          "label": "21–25岁",
+          "age_min": 21,
+          "age_max": 25,
+          "male": 1708,
+          "female": 1582,
+          "id": "age_21_25"
+        },
+        {
+          "label": "26–30岁",
+          "age_min": 26,
+          "age_max": 30,
+          "male": 1777,
+          "female": 1340,
+          "id": "age_26_30"
+        },
+        {
+          "label": "31–35岁",
+          "age_min": 31,
+          "age_max": 35,
+          "male": 1390,
+          "female": 1007,
+          "id": "age_31_35"
+        },
+        {
+          "label": "36–40岁",
+          "age_min": 36,
+          "age_max": 40,
+          "male": 1451,
+          "female": 916,
+          "id": "age_36_40"
+        },
+        {
+          "label": "41–45岁",
+          "age_min": 41,
+          "age_max": 45,
+          "male": 1022,
+          "female": 614,
+          "id": "age_41_45"
+        },
+        {
+          "label": "46–50岁",
+          "age_min": 46,
+          "age_max": 50,
+          "male": 974,
+          "female": 570,
+          "id": "age_46_50"
+        },
+        {
+          "label": "51–55岁",
+          "age_min": 51,
+          "age_max": 55,
+          "male": 680,
+          "female": 372,
+          "id": "age_51_55"
+        },
+        {
+          "label": "56–60岁",
+          "age_min": 56,
+          "age_max": 60,
+          "male": 644,
+          "female": 362,
+          "id": "age_56_60"
+        },
+        {
+          "label": "61–65岁",
+          "age_min": 61,
+          "age_max": 65,
+          "male": 407,
+          "female": 217,
+          "id": "age_61_65"
+        },
+        {
+          "label": "66–70岁",
+          "age_min": 66,
+          "age_max": 70,
+          "male": 231,
+          "female": 145,
+          "id": "age_66_70"
+        },
+        {
+          "label": "71–75岁",
+          "age_min": 71,
+          "age_max": 75,
+          "male": 104,
+          "female": 67,
+          "id": "age_71_75"
+        },
+        {
+          "label": "76–80岁",
+          "age_min": 76,
+          "age_max": 80,
+          "male": 53,
+          "female": 29,
+          "id": "age_76_80"
+        },
+        {
+          "label": "81–85岁",
+          "age_min": 81,
+          "age_max": 85,
+          "male": 14,
+          "female": 15,
+          "id": "age_81_85"
+        },
+        {
+          "label": "86–90岁",
+          "age_min": 86,
+          "age_max": 90,
+          "male": 8,
+          "female": 6,
+          "id": "age_86_90"
+        },
+        {
+          "label": "91–95岁",
+          "age_min": 91,
+          "age_max": 95,
+          "male": 2,
+          "female": 4,
+          "id": "age_91_95"
+        },
+        {
+          "label": "96–99岁",
+          "age_min": 96,
+          "age_max": 99,
+          "male": 3,
+          "female": 3,
+          "id": "age_96_99"
+        },
+        {
+          "label": "100岁",
+          "age_min": 100,
+          "age_max": 100,
+          "male": 0,
+          "female": 0,
+          "id": "age_100_100"
+        },
+        {
+          "label": "101岁及以上",
+          "age_min": 101,
+          "age_max": null,
+          "male": 1,
+          "female": 3,
+          "id": "age_101_plus"
+        },
+        {
+          "label": "年龄未报",
+          "age_min": null,
+          "age_max": null,
+          "male": 43,
+          "female": 32,
+          "id": "unknown"
+        }
+      ],
+      "source_id": "mu_banbury_1901",
+      "observed_unit_id": "mu_district_savanne",
+      "observed_date": "1901-04-01",
+      "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 7, p. 108, total columns, with recapitulation pp. 112–115. District controls Appendix 2, p. 61.",
+      "uncertainty": "Savanne district. Separate sugar-estate returns are included once. Excludes barracks, shipping and island dependencies. Total M/F headings transposed in print. Use component order and p. 115 sex totals. Use the explicit interval limits from Appendix 7. The abbreviated age headings in paragraph 98 do not set these limits."
+    },
+    {
+      "unit_id": "mu_district_black_river",
+      "opening_total": 14267,
+      "observed_total": 14063,
+      "method": "Allocate the opening balance by the nearest local census age-by-sex shares, retaining open-ended and unreported ages as recorded.",
+      "bands": [
+        {
+          "label": "0岁",
+          "age_min": 0,
+          "age_max": 0,
+          "male": 192,
+          "female": 168,
+          "id": "age_0_0"
+        },
+        {
+          "label": "1–5岁",
+          "age_min": 1,
+          "age_max": 5,
+          "male": 896,
+          "female": 848,
+          "id": "age_1_5"
+        },
+        {
+          "label": "6–10岁",
+          "age_min": 6,
+          "age_max": 10,
+          "male": 937,
+          "female": 898,
+          "id": "age_6_10"
+        },
+        {
+          "label": "11–15岁",
+          "age_min": 11,
+          "age_max": 15,
+          "male": 862,
+          "female": 759,
+          "id": "age_11_15"
+        },
+        {
+          "label": "16–20岁",
+          "age_min": 16,
+          "age_max": 20,
+          "male": 793,
+          "female": 687,
+          "id": "age_16_20"
+        },
+        {
+          "label": "21–25岁",
+          "age_min": 21,
+          "age_max": 25,
+          "male": 725,
+          "female": 631,
+          "id": "age_21_25"
+        },
+        {
+          "label": "26–30岁",
+          "age_min": 26,
+          "age_max": 30,
+          "male": 643,
+          "female": 549,
+          "id": "age_26_30"
+        },
+        {
+          "label": "31–35岁",
+          "age_min": 31,
+          "age_max": 35,
+          "male": 562,
+          "female": 428,
+          "id": "age_31_35"
+        },
+        {
+          "label": "36–40岁",
+          "age_min": 36,
+          "age_max": 40,
+          "male": 595,
+          "female": 470,
+          "id": "age_36_40"
+        },
+        {
+          "label": "41–45岁",
+          "age_min": 41,
+          "age_max": 45,
+          "male": 451,
+          "female": 315,
+          "id": "age_41_45"
+        },
+        {
+          "label": "46–50岁",
+          "age_min": 46,
+          "age_max": 50,
+          "male": 343,
+          "female": 225,
+          "id": "age_46_50"
+        },
+        {
+          "label": "51–55岁",
+          "age_min": 51,
+          "age_max": 55,
+          "male": 235,
+          "female": 140,
+          "id": "age_51_55"
+        },
+        {
+          "label": "56–60岁",
+          "age_min": 56,
+          "age_max": 60,
+          "male": 159,
+          "female": 105,
+          "id": "age_56_60"
+        },
+        {
+          "label": "61–65岁",
+          "age_min": 61,
+          "age_max": 65,
+          "male": 114,
+          "female": 68,
+          "id": "age_61_65"
+        },
+        {
+          "label": "66–70岁",
+          "age_min": 66,
+          "age_max": 70,
+          "male": 75,
+          "female": 33,
+          "id": "age_66_70"
+        },
+        {
+          "label": "71–75岁",
+          "age_min": 71,
+          "age_max": 75,
+          "male": 55,
+          "female": 27,
+          "id": "age_71_75"
+        },
+        {
+          "label": "76–80岁",
+          "age_min": 76,
+          "age_max": 80,
+          "male": 19,
+          "female": 9,
+          "id": "age_76_80"
+        },
+        {
+          "label": "81–85岁",
+          "age_min": 81,
+          "age_max": 85,
+          "male": 13,
+          "female": 4,
+          "id": "age_81_85"
+        },
+        {
+          "label": "86–90岁",
+          "age_min": 86,
+          "age_max": 90,
+          "male": 9,
+          "female": 7,
+          "id": "age_86_90"
+        },
+        {
+          "label": "91–95岁",
+          "age_min": 91,
+          "age_max": 95,
+          "male": 4,
+          "female": 4,
+          "id": "age_91_95"
+        },
+        {
+          "label": "96–99岁",
+          "age_min": 96,
+          "age_max": 99,
+          "male": 1,
+          "female": 2,
+          "id": "age_96_99"
+        },
+        {
+          "label": "100岁",
+          "age_min": 100,
+          "age_max": 100,
+          "male": 2,
+          "female": 1,
+          "id": "age_100_100"
+        },
+        {
+          "label": "101岁及以上",
+          "age_min": 101,
+          "age_max": null,
+          "male": 0,
+          "female": 0,
+          "id": "age_101_plus"
+        },
+        {
+          "label": "年龄未报",
+          "age_min": null,
+          "age_max": null,
+          "male": 0,
+          "female": 0,
+          "id": "unknown"
+        }
+      ],
+      "source_id": "mu_banbury_1901",
+      "observed_unit_id": "mu_district_black_river",
+      "observed_date": "1901-04-01",
+      "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 7, p. 109, total columns, with recapitulation pp. 112–115. District controls Appendix 2, p. 61.",
+      "uncertainty": "Black River district. Separate sugar-estate returns are included once. Excludes barracks, shipping and island dependencies.  Use the explicit interval limits from Appendix 7. The abbreviated age headings in paragraph 98 do not set these limits."
+    },
+    {
+      "unit_id": "mu_district_plaines_wilhems",
+      "opening_total": 62880,
+      "observed_total": 63634,
+      "method": "Allocate the opening balance by the nearest local census age-by-sex shares, retaining open-ended and unreported ages as recorded.",
+      "bands": [
+        {
+          "label": "0岁",
+          "age_min": 0,
+          "age_max": 0,
+          "male": 983,
+          "female": 980,
+          "id": "age_0_0"
+        },
+        {
+          "label": "1–5岁",
+          "age_min": 1,
+          "age_max": 5,
+          "male": 3496,
+          "female": 3839,
+          "id": "age_1_5"
+        },
+        {
+          "label": "6–10岁",
+          "age_min": 6,
+          "age_max": 10,
+          "male": 3745,
+          "female": 4000,
+          "id": "age_6_10"
+        },
+        {
+          "label": "11–15岁",
+          "age_min": 11,
+          "age_max": 15,
+          "male": 3463,
+          "female": 3588,
+          "id": "age_11_15"
+        },
+        {
+          "label": "16–20岁",
+          "age_min": 16,
+          "age_max": 20,
+          "male": 3315,
+          "female": 3301,
+          "id": "age_16_20"
+        },
+        {
+          "label": "21–25岁",
+          "age_min": 21,
+          "age_max": 25,
+          "male": 3131,
+          "female": 3037,
+          "id": "age_21_25"
+        },
+        {
+          "label": "26–30岁",
+          "age_min": 26,
+          "age_max": 30,
+          "male": 2933,
+          "female": 2710,
+          "id": "age_26_30"
+        },
+        {
+          "label": "31–35岁",
+          "age_min": 31,
+          "age_max": 35,
+          "male": 2775,
+          "female": 2308,
+          "id": "age_31_35"
+        },
+        {
+          "label": "36–40岁",
+          "age_min": 36,
+          "age_max": 40,
+          "male": 2561,
+          "female": 2108,
+          "id": "age_36_40"
+        },
+        {
+          "label": "41–45岁",
+          "age_min": 41,
+          "age_max": 45,
+          "male": 2255,
+          "female": 1892,
+          "id": "age_41_45"
+        },
+        {
+          "label": "46–50岁",
+          "age_min": 46,
+          "age_max": 50,
+          "male": 1572,
+          "female": 1353,
+          "id": "age_46_50"
+        },
+        {
+          "label": "51–55岁",
+          "age_min": 51,
+          "age_max": 55,
+          "male": 944,
+          "female": 781,
+          "id": "age_51_55"
+        },
+        {
+          "label": "56–60岁",
+          "age_min": 56,
+          "age_max": 60,
+          "male": 563,
+          "female": 451,
+          "id": "age_56_60"
+        },
+        {
+          "label": "61–65岁",
+          "age_min": 61,
+          "age_max": 65,
+          "male": 325,
+          "female": 272,
+          "id": "age_61_65"
+        },
+        {
+          "label": "66–70岁",
+          "age_min": 66,
+          "age_max": 70,
+          "male": 200,
+          "female": 175,
+          "id": "age_66_70"
+        },
+        {
+          "label": "71–75岁",
+          "age_min": 71,
+          "age_max": 75,
+          "male": 150,
+          "female": 115,
+          "id": "age_71_75"
+        },
+        {
+          "label": "76–80岁",
+          "age_min": 76,
+          "age_max": 80,
+          "male": 82,
+          "female": 72,
+          "id": "age_76_80"
+        },
+        {
+          "label": "81–85岁",
+          "age_min": 81,
+          "age_max": 85,
+          "male": 40,
+          "female": 34,
+          "id": "age_81_85"
+        },
+        {
+          "label": "86–90岁",
+          "age_min": 86,
+          "age_max": 90,
+          "male": 24,
+          "female": 17,
+          "id": "age_86_90"
+        },
+        {
+          "label": "91–95岁",
+          "age_min": 91,
+          "age_max": 95,
+          "male": 7,
+          "female": 5,
+          "id": "age_91_95"
+        },
+        {
+          "label": "96–99岁",
+          "age_min": 96,
+          "age_max": 99,
+          "male": 6,
+          "female": 2,
+          "id": "age_96_99"
+        },
+        {
+          "label": "100岁",
+          "age_min": 100,
+          "age_max": 100,
+          "male": 0,
+          "female": 2,
+          "id": "age_100_100"
+        },
+        {
+          "label": "101岁及以上",
+          "age_min": 101,
+          "age_max": null,
+          "male": 1,
+          "female": 3,
+          "id": "age_101_plus"
+        },
+        {
+          "label": "年龄未报",
+          "age_min": null,
+          "age_max": null,
+          "male": 15,
+          "female": 3,
+          "id": "unknown"
+        }
+      ],
+      "source_id": "mu_banbury_1901",
+      "observed_unit_id": "mu_district_plaines_wilhems",
+      "observed_date": "1901-04-01",
+      "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 7, p. 110, total columns, with recapitulation pp. 112–115. District controls Appendix 2, p. 61.",
+      "uncertainty": "Plaines Wilhems district. Separate sugar-estate returns are included once. Excludes barracks, shipping and island dependencies.  Use the explicit interval limits from Appendix 7. The abbreviated age headings in paragraph 98 do not set these limits."
+    },
+    {
+      "unit_id": "mu_district_moka",
+      "opening_total": 34920,
+      "observed_total": 35258,
+      "method": "Allocate the opening balance by the nearest local census age-by-sex shares, retaining open-ended and unreported ages as recorded.",
+      "bands": [
+        {
+          "label": "0岁",
+          "age_min": 0,
+          "age_max": 0,
+          "male": 549,
+          "female": 499,
+          "id": "age_0_0"
+        },
+        {
+          "label": "1–5岁",
+          "age_min": 1,
+          "age_max": 5,
+          "male": 2229,
+          "female": 2232,
+          "id": "age_1_5"
+        },
+        {
+          "label": "6–10岁",
+          "age_min": 6,
+          "age_max": 10,
+          "male": 2425,
+          "female": 2352,
+          "id": "age_6_10"
+        },
+        {
+          "label": "11–15岁",
+          "age_min": 11,
+          "age_max": 15,
+          "male": 2111,
+          "female": 2061,
+          "id": "age_11_15"
+        },
+        {
+          "label": "16–20岁",
+          "age_min": 16,
+          "age_max": 20,
+          "male": 1851,
+          "female": 1783,
+          "id": "age_16_20"
+        },
+        {
+          "label": "21–25岁",
+          "age_min": 21,
+          "age_max": 25,
+          "male": 1834,
+          "female": 1610,
+          "id": "age_21_25"
+        },
+        {
+          "label": "26–30岁",
+          "age_min": 26,
+          "age_max": 30,
+          "male": 1651,
+          "female": 1349,
+          "id": "age_26_30"
+        },
+        {
+          "label": "31–35岁",
+          "age_min": 31,
+          "age_max": 35,
+          "male": 1695,
+          "female": 1197,
+          "id": "age_31_35"
+        },
+        {
+          "label": "36–40岁",
+          "age_min": 36,
+          "age_max": 40,
+          "male": 1586,
+          "female": 1092,
+          "id": "age_36_40"
+        },
+        {
+          "label": "41–45岁",
+          "age_min": 41,
+          "age_max": 45,
+          "male": 1314,
+          "female": 880,
+          "id": "age_41_45"
+        },
+        {
+          "label": "46–50岁",
+          "age_min": 46,
+          "age_max": 50,
+          "male": 758,
+          "female": 500,
+          "id": "age_46_50"
+        },
+        {
+          "label": "51–55岁",
+          "age_min": 51,
+          "age_max": 55,
+          "male": 421,
+          "female": 304,
+          "id": "age_51_55"
+        },
+        {
+          "label": "56–60岁",
+          "age_min": 56,
+          "age_max": 60,
+          "male": 255,
+          "female": 174,
+          "id": "age_56_60"
+        },
+        {
+          "label": "61–65岁",
+          "age_min": 61,
+          "age_max": 65,
+          "male": 144,
+          "female": 66,
+          "id": "age_61_65"
+        },
+        {
+          "label": "66–70岁",
+          "age_min": 66,
+          "age_max": 70,
+          "male": 55,
+          "female": 65,
+          "id": "age_66_70"
+        },
+        {
+          "label": "71–75岁",
+          "age_min": 71,
+          "age_max": 75,
+          "male": 47,
+          "female": 37,
+          "id": "age_71_75"
+        },
+        {
+          "label": "76–80岁",
+          "age_min": 76,
+          "age_max": 80,
+          "male": 27,
+          "female": 22,
+          "id": "age_76_80"
+        },
+        {
+          "label": "81–85岁",
+          "age_min": 81,
+          "age_max": 85,
+          "male": 16,
+          "female": 11,
+          "id": "age_81_85"
+        },
+        {
+          "label": "86–90岁",
+          "age_min": 86,
+          "age_max": 90,
+          "male": 5,
+          "female": 13,
+          "id": "age_86_90"
+        },
+        {
+          "label": "91–95岁",
+          "age_min": 91,
+          "age_max": 95,
+          "male": 1,
+          "female": 8,
+          "id": "age_91_95"
+        },
+        {
+          "label": "96–99岁",
+          "age_min": 96,
+          "age_max": 99,
+          "male": 0,
+          "female": 2,
+          "id": "age_96_99"
+        },
+        {
+          "label": "100岁",
+          "age_min": 100,
+          "age_max": 100,
+          "male": 2,
+          "female": 1,
+          "id": "age_100_100"
+        },
+        {
+          "label": "101岁及以上",
+          "age_min": 101,
+          "age_max": null,
+          "male": 0,
+          "female": 2,
+          "id": "age_101_plus"
+        },
+        {
+          "label": "年龄未报",
+          "age_min": null,
+          "age_max": null,
+          "male": 15,
+          "female": 7,
+          "id": "unknown"
+        }
+      ],
+      "source_id": "mu_banbury_1901",
+      "observed_unit_id": "mu_district_moka",
+      "observed_date": "1901-04-01",
+      "locator": "G. A. L. Banbury, Census of Mauritius and its Dependencies taken on the 1st April 1901 (1902), Appendix 7, p. 111, total columns, with recapitulation pp. 112–115. District controls Appendix 2, p. 61.",
+      "uncertainty": "Moka district. Separate sugar-estate returns are included once. Excludes barracks, shipping and island dependencies. Total M/F headings transposed in print. Use component order and p. 115 sex totals. Use the explicit interval limits from Appendix 7. The abbreviated age headings in paragraph 98 do not set these limits."
     }
   ]
 }
