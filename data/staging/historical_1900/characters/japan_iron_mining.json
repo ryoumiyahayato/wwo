@@ -1,0 +1,515 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "j_ono": "https://ja.wikipedia.org/wiki/大島高任",
+    "j_oh_h": "https://www.nipponsteel.com/works/north-nippon/kamaishi/history/takatou.html",
+    "j_mmij": "https://ja.wikipedia.org/wiki/資源・素材学会",
+    "j_tanaka": "https://ja.wikipedia.org/wiki/田中長兵衛",
+    "j_tanaka2": "https://ja.wikipedia.org/wiki/田中長兵衛_(2代目)",
+    "j_kam_meta": "https://doi.org/10.2355/tetsutohagane1915.16.3_270",
+    "j_tw_mus": "https://www.gep.ntpc.gov.tw/files/file_pool/1/0G252699153376675762/金瓜石神社與山神祭電子書.pdf",
+    "j_twj": "https://ja.wikipedia.org/wiki/金瓜石鉱山",
+    "j_yokoyama": "https://ja.wikipedia.org/wiki/横山久太郎",
+    "j_kamaishi": "https://ja.wikipedia.org/wiki/日本製鉄北日本製鉄所",
+    "j_takahashi": "https://ja.wikipedia.org/wiki/高橋亦助",
+    "j_noro": "https://ja.wikipedia.org/wiki/野呂景義",
+    "j_kamura": "https://ja.wikipedia.org/wiki/香村小録",
+    "j_michitaro": "https://ja.wikipedia.org/wiki/大島道太郎",
+    "j_wada_head": "https://umdb.um.u-tokyo.ac.jp/DKoubutu/FWada/hajimeni.php",
+    "j_wada": "https://ja.wikipedia.org/wiki/和田維四郎",
+    "j_yahata": "https://ja.wikipedia.org/wiki/官営八幡製鐵所",
+    "j_ndl428": "https://www.ndl.go.jp/portrait/datas/428/",
+    "j_fujita8": "https://www.ndl.go.jp/portrait/datas/320/",
+    "j_fujita": "https://ja.wikipedia.org/wiki/藤田伝三郎",
+    "j_dowa_h": "https://hd.dowa.co.jp/ja/company/history.html",
+    "j_tw1": "https://zh.wikipedia.org/wiki/金瓜石",
+    "j_carl0": "https://www.deutsche-biographie.de/gnd137878664.html#ndbcontent",
+    "j_carl": "https://de.wikipedia.org/wiki/Carl_Lueg",
+    "j_ghh": "https://de.wikipedia.org/wiki/Gutehoffnungshütte",
+    "j_ndl502": "https://www.ndl.go.jp/portrait/datas/502/",
+    "j_dowa_hist": "https://ja.wikipedia.org/wiki/DOWAホールディングス",
+    "j_ndl569": "https://www.ndl.go.jp/portrait/datas/569/"
+  },
+  "reference_scope_zh": "日本矿冶、工程与技术转移。企业更名、资产受让、开工和投产各有时间。矿山事务所与经营商号沿用同一候选身份时，不将企业和同一现场重复计入。 birth_date_reports 保留原纪年和文献所载公历，存在冲突时不选定月日。卒日与袭名仅作识别。",
+  "people": [
+    {
+      "person_id": "person:historical_oshima_takato",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "大岛高任",
+      "name_original": "大島高任",
+      "national_context": "日本",
+      "birth_date": "1826",
+      "death_date": "1901-03-29",
+      "birth_place": "盛岡仁王小路",
+      "occupations_zh": [
+        "矿冶工程师",
+        "教育家"
+      ],
+      "career_to_opening_zh": "在釜石大桥主持西式高炉工程，指导桥野等地建炉。曾开设日新堂讲习洋学，参加小坂、阿仁、佐渡等矿山的开发。",
+      "education": "江户学兰学，长崎学采矿。",
+      "family": {
+        "father": "大島周意",
+        "son_id": "person:historical_oshima_michitaro"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:jp_kogyo_kai",
+          "title_zh": "会长",
+          "title_original": "会長",
+          "from": "1890-03"
+        }
+      ],
+      "source_ids": [
+        "j_ono",
+        "j_oh_h",
+        "j_mmij"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "文政9年5月11日",
+          "reported_gregorian": "1826-06-16",
+          "source_id": "j_ono"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_tanaka_chobei",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "田中长兵卫",
+      "name_original": "田中長兵衛",
+      "national_context": "日本",
+      "birth_date": "1834",
+      "death_date": "1901-11-07",
+      "birth_place": "遠江国榛原郡萩間村白井",
+      "occupations_zh": [
+        "商人",
+        "矿业主"
+      ],
+      "career_to_opening_zh": "曾在江户五金商家学徒，自营铁器和粮米买卖，向政府供货。出资复办釜石铁厂，后取得金瓜石矿权。",
+      "family": {
+        "spouse": "みな",
+        "son_id": "person:historical_tanaka_yasutaro",
+        "daughter": "茂登子",
+        "son_in_law_id": "person:historical_yokoyama_kyutaro"
+      },
+      "organization_ids": [
+        "organization:jp_tanaka_honten",
+        "organization:jp_tanaka_kamaishi",
+        "organization:jp_tanaka_gumi"
+      ],
+      "source_ids": [
+        "j_tanaka",
+        "j_tanaka2",
+        "j_kam_meta",
+        "j_tw_mus"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "天保5年",
+          "reported_gregorian": "1834",
+          "source_id": "j_tanaka"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_tanaka_yasutaro",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "田中安太郎",
+      "name_original": "田中安太郎",
+      "national_context": "日本",
+      "birth_date": "1858",
+      "death_date": "1924-03-09",
+      "birth_place": "江戸麻布飯倉",
+      "occupations_zh": [
+        "商人",
+        "矿业经营者"
+      ],
+      "career_to_opening_zh": "在东京田中本店襄助父亲销售釜石产品。赴台湾调查矿业并以父亲名义申请金瓜石矿权。",
+      "education": "在横滨学英语和数学。",
+      "family": {
+        "father_id": "person:historical_tanaka_chobei",
+        "mother": "みな",
+        "marriage": {
+          "year": 1878,
+          "spouse": "野村よき"
+        }
+      },
+      "organization_ids": [
+        "organization:jp_tanaka_honten",
+        "organization:jp_tanaka_gumi"
+      ],
+      "scope_zh": "1901年11月父亲去世后袭名田中长兵卫，元旦仍用安太郎。",
+      "source_ids": [
+        "j_tanaka2",
+        "j_tanaka",
+        "j_twj"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "安政5年10月20日",
+          "reported_gregorian": "1858-11-25",
+          "source_id": "j_tanaka2"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_yokoyama_kyutaro",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "横山久太郎",
+      "name_original": "横山久太郎",
+      "national_context": "日本",
+      "birth_date": "1856",
+      "death_date": "1921-03-03",
+      "birth_place": "遠江国山名郡久努村",
+      "occupations_zh": [
+        "商号经理",
+        "铁厂厂长"
+      ],
+      "career_to_opening_zh": "先做五金行学徒，1875年到田中家任职，1878年主持横须贺支店。后赴釜石参与复产，成为田中制铁所首任所长。",
+      "education": "在一云斋跟随富山和尚学读写，后在山田孙次郎商店学徒。",
+      "family": {
+        "father": "横山源七郎",
+        "mother": "ゆみ",
+        "spouse": "茂登子",
+        "father_in_law_id": "person:historical_tanaka_chobei"
+      },
+      "opening_office": {
+        "organization_id": "organization:jp_tanaka_kamaishi",
+        "title_zh": "所长",
+        "title_original": "所長",
+        "from": "1887-07"
+      },
+      "source_ids": [
+        "j_yokoyama",
+        "j_kamaishi",
+        "j_tanaka",
+        "j_takahashi"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "安政3年10月10日",
+          "reported_gregorian": "1856-11-07",
+          "source_id": "j_yokoyama"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_takahashi_matasuke",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "高桥亦助",
+      "name_original": "高橋亦助",
+      "national_context": "日本",
+      "birth_date": "1853",
+      "death_date": "1918-11-20",
+      "birth_place": "陸奥国釜石村東前",
+      "occupations_zh": [
+        "高炉技师"
+      ],
+      "career_to_opening_zh": "1875年受雇于工部省矿山局釜石出张所，官营时期在外国技师指导下学习高炉操作。1886年参与田中复产试验。",
+      "education": "童年曾在石应禅寺寄读。",
+      "family": {
+        "father": "岩間宇右衛門",
+        "mother": "トメ"
+      },
+      "organization_ids": [
+        "organization:jp_tanaka_kamaishi"
+      ],
+      "source_ids": [
+        "j_takahashi",
+        "j_yokoyama",
+        "j_kamaishi"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "嘉永6年",
+          "reported_gregorian": "1853",
+          "source_id": "j_takahashi"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_noro_kageyoshi",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "野吕景义",
+      "name_original": "野呂景義",
+      "national_context": "日本",
+      "death_date": "1923-09-08",
+      "birth_place": "尾張国橦木町",
+      "occupations_zh": [
+        "冶金学家",
+        "大学教师"
+      ],
+      "career_to_opening_zh": "1889年归国，任帝国大学教授。指导香村小录等学生，任农商务省技师，参与官营制铁所筹划并为釜石铁厂提供技术指导。1896年辞去公职。",
+      "birth_date_original": "安政五年",
+      "education": "1882年采矿冶金科毕业，后在伦敦、弗赖贝格进修。",
+      "family": {
+        "father": "野呂伊三郎"
+      },
+      "organization_ids": [
+        "organization:jp_tokyo_university",
+        "organization:jp_tanaka_kamaishi"
+      ],
+      "scope_zh": "常记1858年生，旧历年末可能跨至1859年。生平资料对受聘釜石顾问的年份有1893和1894两说。",
+      "source_ids": [
+        "j_noro",
+        "j_kamura",
+        "j_kamaishi"
+      ]
+    },
+    {
+      "person_id": "person:historical_komura_koroku",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "香村小录",
+      "name_original": "香村小録",
+      "national_context": "日本",
+      "birth_date": "1866",
+      "death_date": "1938-03-04",
+      "birth_place": "金沢柿木町",
+      "occupations_zh": [
+        "冶金工程师"
+      ],
+      "career_to_opening_zh": "曾在农商务省任职。1893年9月经野吕景义推荐进入釜石铁厂，参与焦炭生铁生产。1896年随官营制铁所人员出国，次年返日。",
+      "education": "帝国大学工科大学采矿冶金科，1892年毕业。",
+      "family": {
+        "father": "香村金六"
+      },
+      "teacher_ids": [
+        "person:historical_noro_kageyoshi"
+      ],
+      "organization_ids": [
+        "organization:jp_tanaka_kamaishi"
+      ],
+      "source_ids": [
+        "j_kamura",
+        "j_michitaro",
+        "j_kamaishi"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "慶応2年10月29日",
+          "reported_gregorian": "1866-12-05",
+          "source_id": "j_kamura"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_wada_tsunashiro",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "和田维四郎",
+      "name_original": "和田維四郎",
+      "national_context": "日本",
+      "birth_date": "1856",
+      "death_date": "1920-12-20",
+      "birth_place": "若狭国小浜",
+      "occupations_zh": [
+        "矿物学家",
+        "大学教师",
+        "官员"
+      ],
+      "career_to_opening_zh": "任教于东京大学，采集日本矿物标本，编著矿物学书籍。曾任地质调查所长、矿山局长。后主持官营制铁所筹建。",
+      "education": "开成学校随德国矿业工程师申克学习矿物学，后留学柏林。",
+      "family": {
+        "father": "和田耘甫"
+      },
+      "opening_office": {
+        "organization_id": "organization:jp_yawata",
+        "title_zh": "制铁所长官",
+        "title_original": "製鉄所長官",
+        "from": "1897-10-06"
+      },
+      "source_ids": [
+        "j_wada_head",
+        "j_wada",
+        "j_yahata",
+        "j_ndl428"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "安政3年3月15日",
+          "reported_gregorian": "1856-04-19",
+          "source_id": "j_ndl428"
+        },
+        {
+          "original": "安政3年3月17日",
+          "reported_gregorian": "1856-04-21",
+          "source_id": "j_wada"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_oshima_michitaro",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "大岛道太郎",
+      "name_original": "大島道太郎",
+      "national_context": "日本",
+      "birth_date": "1860",
+      "death_date": "1921-10-05",
+      "birth_place": "盛岡",
+      "occupations_zh": [
+        "冶金工程师"
+      ],
+      "career_to_opening_zh": "曾任宫内省御料局技师，1891年获工学博士。1896年任制铁所技监，赴欧美考察并向德国企业订购设备。1899年改任技术长兼工务部长。",
+      "education": "1879年赴德国，1881年毕业于弗赖贝格矿业学校。",
+      "family": {
+        "father_id": "person:historical_oshima_takato"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:jp_yawata",
+          "title_zh": "技术长兼工务部长",
+          "title_original": "技術長兼工務部長",
+          "from": "1899"
+        }
+      ],
+      "scope_zh": "个人传记作六月，制铁所沿革作五月，暂录年。",
+      "source_ids": [
+        "j_michitaro",
+        "j_yahata",
+        "j_kamura"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "万延元年6月18日",
+          "reported_gregorian": "1860-08-04",
+          "source_id": "j_michitaro"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_fujita_denzaburo",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "藤田传三郎",
+      "name_original": "藤田傳三郎",
+      "national_context": "日本",
+      "birth_date": "1841-07-03",
+      "death_date": "1912-03-30",
+      "birth_place": "長門国萩",
+      "occupations_zh": [
+        "商人",
+        "企业家"
+      ],
+      "career_to_opening_zh": "维新后在大阪经营军靴制造，1881年创办藤田组。承接土木工程，受让小坂矿山，参与大阪纺织、阪堺铁道等企业的创办，曾主持大阪商法会议所。",
+      "family": {
+        "father": "藤田半右衛門常徳"
+      },
+      "organization_ids": [
+        "organization:jp_fujita_gumi"
+      ],
+      "source_ids": [
+        "j_fujita8",
+        "j_fujita",
+        "j_dowa_h",
+        "j_tw1"
+      ],
+      "birth_date_original": "天保12年5月15日"
+    },
+    {
+      "person_id": "person:historical_carl_lueg",
+      "task_id": "german_empire",
+      "polity_id": "german_empire",
+      "name_zh": "卡尔·吕格",
+      "name_original": "Carl Lueg",
+      "national_context": "德国",
+      "birth_date": "1833-12-02",
+      "death_date": "1905-05-05",
+      "birth_place": "Sterkrade",
+      "occupations_zh": [
+        "工程师",
+        "企业经理"
+      ],
+      "career_to_opening_zh": "1855年进入父亲主持的企业，1858年任奥伯豪森高炉总工程师。1864年接管技术事务，1873年公司改组后掌理董事会。",
+      "education": "在韦塞尔、杜伊斯堡、哈根求学，后在卡尔斯鲁厄接受工程教育。",
+      "family": {
+        "father": "Wilhelm Lueg",
+        "marriage": {
+          "year": 1862,
+          "spouse": "Mathilde Bagel"
+        }
+      },
+      "opening_office": {
+        "organization_id": "organization:de_ghh",
+        "title_zh": "董事长",
+        "title_original": "Vorstandsvorsitzender",
+        "from": "1873"
+      },
+      "source_ids": [
+        "j_carl0",
+        "j_carl",
+        "j_ghh"
+      ]
+    },
+    {
+      "person_id": "person:historical_kuhara_fusanosuke",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "久原房之助",
+      "name_original": "久原房之助",
+      "national_context": "日本",
+      "birth_date": "1869",
+      "death_date": "1965-01-29",
+      "occupations_zh": [
+        "矿业经营者"
+      ],
+      "career_to_opening_zh": "毕业后曾在森村组任职，1891年转入藤田组，参与小坂矿山整顿。",
+      "education": "庆应义塾毕业。",
+      "origin_original": "山口県",
+      "organization_ids": [
+        "organization:jp_fujita_gumi"
+      ],
+      "source_ids": [
+        "j_ndl502",
+        "j_dowa_hist"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "明治2年6月4日",
+          "reported_gregorian": "1869-07-12",
+          "source_id": "j_ndl502"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_motoyama_hikoichi",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "本山彦一",
+      "name_original": "本山彦一",
+      "national_context": "日本",
+      "birth_date": "1853",
+      "death_date": "1932-12-30",
+      "occupations_zh": [
+        "企业经理",
+        "报人"
+      ],
+      "career_to_opening_zh": "先后在租税寮、兵库县和时事新报社任职。1886年任藤田组经理，1889年任大阪每日新闻顾问。参与儿岛湾围垦。",
+      "education": "熊本藩时习馆，后在东京师从福泽谕吉。",
+      "origin_original": "熊本県",
+      "organization_ids": [
+        "organization:jp_fujita_gumi"
+      ],
+      "source_ids": [
+        "j_ndl569",
+        "j_dowa_hist",
+        "j_fujita"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "嘉永6年8月10日",
+          "reported_gregorian": "1853-09-12",
+          "source_id": "j_ndl569"
+        }
+      ]
+    }
+  ]
+}

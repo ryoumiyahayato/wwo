@@ -52,3 +52,9 @@
 - [日本电气七十年史](https://jpn.nec.com/profile/corp/history/pdf/history-70.pdf)第 17 至 21 页分列电话申请数、实际开通数和交换局设备。第 36、43 至 50 页分别是 1898 年合资会社和 1899 年株式会社。后者创立时西部电气一方的 216 股由两名董事持有，前田武四郎职称按该书而录为监事。
 - [冲电气年史](https://www.oki.com/jp/Home/JIS/Profile/120y/pdf/OkiH1_4.pdf)第 22 至 23 页有扩建记与三年产量。大阪电灯年度表的装灯数和电动机马力分列。两组年度子项均不另计独立对象。前者记在企业改组前的工厂名下，后者未把马力折为电机台数。
 - [蹴上发电所分期表](https://www.kepco.co.jp/corporate/pr/2016/__icsFiles/afieldfile/2016/09/12/0912_1j_02.pdf)将 1891 年部分投运与 1897 年一期竣工分开。上野博览会电车演示与[京都伏见线营业](https://www2.city.kyoto.lg.jp/somu/rekishi/fm/nenpyou/htmlsheet/toshi28.html)另记。伏见线初期车辆数有异说，留缺。技术记录里 `site_id` 是候选厂址，`related_milestone_id` 只对应主题。
+
+**矿山、大学与钢铁工业**　`japan_iron_mining.json` 分表录 13 个组织、13 位新增人物、16 项技术和产业史记录、5 项里程碑史例。含德国好望公司的订货与技术传入、釜石官营到民营的转折、八幡筹建、台湾金矿经营与矿区信仰。分厂计为组织条目，不增加独立企业数。田中安太郎 1901 年才承袭父名，父子分别登记。
+
+- [日本钢铁协会刊物](https://doi.org/10.2355/tetsutohagane1915.16.3_270)第 272 至 273 页与[明治工业遗产资料](https://www.japansmeijiindustrialrevolution.com/en/site/yawata/component01.html)均记八幡一号高炉于 1901 年 2 月投运。1899 年落成的是本事务所。1901 年和 1903 年的两条投产史例标为 `later_reference`。没有以设计产能推算出货量。
+- [新北市立黄金博物馆《金瓜石神社与山神祭》](https://www.gep.ntpc.gov.tw/files/file_pool/1/0G252699153376675762/金瓜石神社與山神祭電子書.pdf)第 12、17、20 页分别说明矿区分置、事务所作业与神社沿革。1896 年取得矿权，1897 年 10 月 15 日开始经营，1898 年 3 月 2 日神社镇座。
+- 两组日文传记中，改历前生辰仅有单一出处或有异说时，`birth_date_reports` 同时保留原历和资料所载公历。北垣国道的[国会图书馆传记](https://www.ndl.go.jp/portrait/datas/6457/)记天保七年八月二十七日，日文传记作八月七日。和田维四郎的[馆传](https://www.ndl.go.jp/portrait/datas/428/)与[东京大学博物馆](https://umdb.um.u-tokyo.ac.jp/DKoubutu/FWada/hajimeni.php)亦相差两天。两人只取生年。大岛道太郎职务变更月存异，野吕景义的生年和受聘年均待考。

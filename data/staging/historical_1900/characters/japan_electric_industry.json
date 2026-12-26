@@ -5,6 +5,7 @@
     "kitagaki": "https://ja.wikipedia.org/wiki/北垣国道",
     "ndl": "https://www.ndl.go.jp/landmarks/column/kyoto_incline_and_lake_biwa_canal",
     "tanabe": "https://ja.wikipedia.org/wiki/田辺朔郎",
+    "ndl_kitagaki": "https://www.ndl.go.jp/portrait/datas/6457/",
     "takagi": "https://ja.wikipedia.org/wiki/高木文平",
     "tram": "https://ja.wikipedia.org/wiki/京都電気鉄道",
     "doi": "https://ja.wikipedia.org/wiki/土居通夫",
@@ -23,7 +24,7 @@
     "maeda": "https://ja.wikipedia.org/wiki/前田武四郎",
     "carleton": "https://en.wikipedia.org/wiki/Walter_Tenney_Carleton"
   },
-  "reference_scope_zh": "基准日以前日本电力、电车与通信产业。日本电气七十年史按书内页码。电厂、工厂和交换局各有不同性质，机构关系和前身沿革按事发年份读。 task_id 指本专题中的活动地区。reported_offices 是特定时期的任职记录。卒日仅供传记对照。",
+  "reference_scope_zh": "基准日以前日本电力、电车与通信产业。日本电气七十年史按书内页码。电厂、工厂和交换局各有不同性质，机构关系和前身沿革按事发年份读。 task_id 指本专题中的活动地区。reported_offices 是特定时期的任职记录。卒日仅供传记对照。birth_date_reports 按来源保留旧历与所载公历，北垣国道生日异文未定。",
   "people": [
     {
       "person_id": "person:historical_kitagaki_kunimichi",
@@ -32,7 +33,7 @@
       "name_zh": "北垣国道",
       "name_original": "北垣国道",
       "national_context": "日本",
-      "birth_date": "1836-09-17",
+      "birth_date": "1836",
       "death_date": "1916-01-16",
       "birth_place": "但馬国養父郡能座村",
       "occupations_zh": [
@@ -55,7 +56,20 @@
       "source_ids": [
         "kitagaki",
         "ndl",
-        "tanabe"
+        "tanabe",
+        "ndl_kitagaki"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "天保7年8月27日",
+          "reported_gregorian": "1836-10-07",
+          "source_id": "ndl_kitagaki"
+        },
+        {
+          "original": "天保7年8月7日",
+          "reported_gregorian": "1836-09-17",
+          "source_id": "kitagaki"
+        }
       ]
     },
     {
@@ -65,7 +79,7 @@
       "name_zh": "田边朔郎",
       "name_original": "田辺朔郎",
       "national_context": "日本",
-      "birth_date": "1861-12-02",
+      "birth_date": "1861",
       "death_date": "1944-09-05",
       "birth_place": "江戸根津愛染町",
       "occupations_zh": [
@@ -88,6 +102,13 @@
         "tanabe",
         "ndl",
         "takagi"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "文久元年11月1日",
+          "reported_gregorian": "1861-12-02",
+          "source_id": "tanabe"
+        }
       ]
     },
     {
@@ -97,7 +118,7 @@
       "name_zh": "高木文平",
       "name_original": "高木文平",
       "national_context": "日本",
-      "birth_date": "1843-04-10",
+      "birth_date": "1843",
       "death_date": "1910-09-27",
       "birth_place": "丹波国桑田郡神吉下村",
       "occupations_zh": [
@@ -121,6 +142,13 @@
       "source_ids": [
         "takagi",
         "tram"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "天保14年3月11日",
+          "reported_gregorian": "1843-04-10",
+          "source_id": "takagi"
+        }
       ]
     },
     {
@@ -130,7 +158,7 @@
       "name_zh": "土居通夫",
       "name_original": "土居通夫",
       "national_context": "日本",
-      "birth_date": "1837-05-25",
+      "birth_date": "1837",
       "death_date": "1917-09-09",
       "occupations_zh": [
         "企业家",
@@ -159,6 +187,13 @@
       "source_ids": [
         "doi",
         "osaka"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "天保8年4月21日",
+          "reported_gregorian": "1837-05-25",
+          "source_id": "doi"
+        }
       ]
     },
     {
@@ -168,7 +203,7 @@
       "name_zh": "藤冈市助",
       "name_original": "藤岡市助",
       "national_context": "日本",
-      "birth_date": "1857-04-08",
+      "birth_date": "1857",
       "death_date": "1918-03-05",
       "birth_place": "周防国岩国",
       "occupations_zh": [
@@ -190,6 +225,13 @@
         "fujioka",
         "fujioka_hist",
         "toshiba"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "安政4年3月14日",
+          "reported_gregorian": "1857-04-08",
+          "source_id": "fujioka"
+        }
       ]
     },
     {
@@ -199,7 +241,7 @@
       "name_zh": "三吉正一",
       "name_original": "三吉正一",
       "national_context": "日本",
-      "birth_date": "1853-11-28",
+      "birth_date": "1853",
       "death_date": "1906-03-24",
       "birth_place": "周防国岩国",
       "occupations_zh": [
@@ -216,6 +258,13 @@
         "miyoshi",
         "fujioka_hist",
         "nec_70"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "嘉永6年10月28日",
+          "reported_gregorian": "1853-11-28",
+          "source_id": "miyoshi"
+        }
       ]
     },
     {
@@ -248,7 +297,8 @@
         "oki_2",
         "oki_120",
         "nec_70"
-      ]
+      ],
+      "birth_date_original": "嘉永元年4月8日"
     },
     {
       "person_id": "person:historical_iwadare_kunihiko",
@@ -257,7 +307,7 @@
       "name_zh": "岩垂邦彦",
       "name_original": "岩垂邦彦",
       "national_context": "日本",
-      "birth_date": "1857-10-02",
+      "birth_date": "1857",
       "death_date": "1941-12-20",
       "birth_place": "豊前国",
       "occupations_zh": [
@@ -284,6 +334,13 @@
         "iwa",
         "nec_70",
         "osaka"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "安政4年8月15日",
+          "reported_gregorian": "1857-10-02",
+          "source_id": "iwa"
+        }
       ]
     },
     {
@@ -293,7 +350,7 @@
       "name_zh": "前田武四郎",
       "name_original": "前田武四郎",
       "national_context": "日本",
-      "birth_date": "1867-05-14",
+      "birth_date": "1867",
       "death_date": "1931-01-21",
       "birth_place": "越後国堀越村大野地",
       "occupations_zh": [
@@ -316,6 +373,13 @@
       "source_ids": [
         "maeda",
         "nec_70"
+      ],
+      "birth_date_reports": [
+        {
+          "original": "慶応3年4月11日",
+          "reported_gregorian": "1867-05-14",
+          "source_id": "maeda"
+        }
       ]
     },
     {

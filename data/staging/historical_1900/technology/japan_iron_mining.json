@@ -1,0 +1,381 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "j_oh_h": "https://www.nipponsteel.com/works/north-nippon/kamaishi/history/takatou.html",
+    "j_ono": "https://ja.wikipedia.org/wiki/大島高任",
+    "j_kamaishi": "https://ja.wikipedia.org/wiki/日本製鉄北日本製鉄所",
+    "j_hashino_h": "https://kamaishi-kankou.jp/learn/hashinotekkouzan/",
+    "j_kamofficial": "https://www.japansmeijiindustrialrevolution.com/en/site/kamaishi/",
+    "j_wada_head": "https://umdb.um.u-tokyo.ac.jp/DKoubutu/FWada/hajimeni.php",
+    "j_ndl428": "https://www.ndl.go.jp/portrait/datas/428/",
+    "j_wada": "https://ja.wikipedia.org/wiki/和田維四郎",
+    "j_kam_meta": "https://doi.org/10.2355/tetsutohagane1915.16.3_270",
+    "j_takahashi": "https://ja.wikipedia.org/wiki/高橋亦助",
+    "j_dowa_h": "https://hd.dowa.co.jp/ja/company/history.html",
+    "j_kosaka": "https://ja.wikipedia.org/wiki/小坂鉱山",
+    "j_fujita8": "https://www.ndl.go.jp/portrait/datas/320/",
+    "j_tanaka": "https://ja.wikipedia.org/wiki/田中長兵衛",
+    "j_yokoyama": "https://ja.wikipedia.org/wiki/横山久太郎",
+    "j_noro": "https://ja.wikipedia.org/wiki/野呂景義",
+    "j_kamura": "https://ja.wikipedia.org/wiki/香村小録",
+    "j_michitaro": "https://ja.wikipedia.org/wiki/大島道太郎",
+    "j_yah01": "https://www.japansmeijiindustrialrevolution.com/en/site/yawata/component01.html",
+    "j_dowa_hist": "https://ja.wikipedia.org/wiki/DOWAホールディングス",
+    "j_fujita": "https://ja.wikipedia.org/wiki/藤田伝三郎",
+    "j_tw1": "https://zh.wikipedia.org/wiki/金瓜石",
+    "j_tw_mus": "https://www.gep.ntpc.gov.tw/files/file_pool/1/0G252699153376675762/金瓜石神社與山神祭電子書.pdf"
+  },
+  "reference_scope_zh": "日本矿冶、工程与技术转移。企业更名、资产受让、开工和投产各有时间。矿山事务所与经营商号沿用同一候选身份时，不将企业和同一现场重复计入。 task_id 是活动地区或考察派出方，visited_task_ids 列出受访地区。",
+  "records": [
+    {
+      "record_id": "history:jp_ohashi_iron",
+      "name_zh": "大桥高炉连续出铁",
+      "stage": "local_adaptation",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ironworks",
+      "date": "1858-01-15",
+      "place_original": "釜石 大橋",
+      "person_ids": [
+        "person:historical_oshima_takato"
+      ],
+      "date_original": "安政4年12月1日",
+      "scope_zh": "大岛高任研读荷兰文献后在大桥主持西式高炉工程。厂史常用安政四年纪年，原历十二月已跨入公历次年。",
+      "source_ids": [
+        "j_oh_h",
+        "j_ono",
+        "j_kamaishi",
+        "j_hashino_h"
+      ]
+    },
+    {
+      "record_id": "history:jp_hashino_smelting",
+      "name_zh": "桥野矿山与冶炼作业",
+      "stage": "historical_operation",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ironworks",
+      "place_original": "釜石 橋野",
+      "person_ids": [
+        "person:historical_oshima_takato"
+      ],
+      "period_start": "1858",
+      "period_end": "1894",
+      "scope_zh": "开矿、矿石处理、水力与冶炼在同一山谷发展。作业期在基准日以前结束。",
+      "source_ids": [
+        "j_kamofficial",
+        "j_hashino_h",
+        "j_oh_h"
+      ]
+    },
+    {
+      "record_id": "history:jp_wada_catalogue",
+      "name_zh": "日本矿物标本教学与编目",
+      "stage": "research_programme",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "place_original": "東京",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_tokyo_university"
+      ],
+      "person_ids": [
+        "person:historical_wada_tsunashiro"
+      ],
+      "by": "1878",
+      "scope_zh": "和田为大学收集、分类日本矿物标本并用于教学，1878年出版《本邦金石略志》。",
+      "source_ids": [
+        "j_wada_head",
+        "j_ndl428",
+        "j_wada"
+      ]
+    },
+    {
+      "record_id": "history:jp_naumann_maps",
+      "name_zh": "地质图幅调查计划",
+      "stage": "research_programme",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "date": "1878",
+      "place_original": "日本",
+      "person_ids": [
+        "person:historical_wada_tsunashiro"
+      ],
+      "representative_fraction": "1:200000",
+      "scope_zh": "和田与瑙曼合作启动地质图幅调查，不能理解为已完成全国覆盖。",
+      "source_ids": [
+        "j_wada"
+      ]
+    },
+    {
+      "record_id": "history:jp_kamaishi_government",
+      "name_zh": "官营釜石制铁所间断作业",
+      "stage": "historical_operation",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ironworks",
+      "date": "1880-09-13",
+      "place_original": "釜石",
+      "person_ids": [
+        "person:historical_takahashi_matasuke"
+      ],
+      "locator": "日本に於ける銑鐵製造の現状及進歩 p.272",
+      "scope_zh": "旧官营厂启用外国工程师参与的高炉。生产多次中断，1882年决定停办，1883年关闭。",
+      "source_ids": [
+        "j_kam_meta",
+        "j_kamaishi",
+        "j_takahashi"
+      ]
+    },
+    {
+      "record_id": "history:jp_kosaka_mine",
+      "name_zh": "小坂矿山转为民营",
+      "stage": "asset_transfer",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "date": "1884",
+      "place_original": "秋田県 小坂",
+      "organization_ids": [
+        "organization:jp_fujita_gumi"
+      ],
+      "person_ids": [
+        "person:historical_fujita_denzaburo"
+      ],
+      "scope_zh": "政府将小坂银矿让与藤田组。后来的铜矿产量不据此回推。",
+      "source_ids": [
+        "j_dowa_h",
+        "j_kosaka",
+        "j_fujita8"
+      ]
+    },
+    {
+      "record_id": "history:jp_suzuko_restart",
+      "name_zh": "釜石民营复产试验",
+      "stage": "pilot_manufacture",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ironworks",
+      "date": "1886-10-16",
+      "place_original": "釜石",
+      "organization_ids": [
+        "organization:jp_tanaka_honten"
+      ],
+      "person_ids": [
+        "person:historical_tanaka_chobei",
+        "person:historical_yokoyama_kyutaro",
+        "person:historical_takahashi_matasuke"
+      ],
+      "scope_zh": "田中出资，横山负责复产事业，高桥等参与反复试验，终于实现连续出铁。",
+      "source_ids": [
+        "j_tanaka",
+        "j_kamaishi",
+        "j_takahashi",
+        "j_yokoyama"
+      ]
+    },
+    {
+      "record_id": "history:jp_suzuko_branch",
+      "name_zh": "铃子增设高炉",
+      "stage": "installed_equipment",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ironworks",
+      "date": "1889",
+      "place_original": "釜石 鈴子",
+      "organization_ids": [
+        "organization:jp_tanaka_kamaishi"
+      ],
+      "person_ids": [
+        "person:historical_yokoyama_kyutaro"
+      ],
+      "scope_zh": "田中制铁所在铃子增设四号高炉，四是炉号。",
+      "source_ids": [
+        "j_takahashi"
+      ]
+    },
+    {
+      "record_id": "history:jp_kurihashi",
+      "name_zh": "栗桥分厂动工",
+      "stage": "construction",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ironworks",
+      "date": "1892",
+      "place_original": "栗橋",
+      "organization_ids": [
+        "organization:jp_tanaka_kamaishi"
+      ],
+      "person_ids": [
+        "person:historical_tanaka_chobei"
+      ],
+      "scope_zh": "田中制铁所建设栗桥分厂。未由开工时间推定生产能力或投产日期。",
+      "source_ids": [
+        "j_tanaka"
+      ]
+    },
+    {
+      "record_id": "history:jp_tokyo_water_pipes",
+      "name_zh": "东京供水铁管试制",
+      "stage": "unsuccessful_trial",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ironworks",
+      "date": "1893",
+      "place_original": "東京",
+      "place_id": "place:tokyo",
+      "organization_ids": [
+        "organization:jp_nihon_chutetsu"
+      ],
+      "person_ids": [
+        "person:historical_tanaka_chobei"
+      ],
+      "scope_zh": "田中参与出资组建日本铸铁合资会社。试制供水铁管质量不符要求，东京市合同解除。日期为公司成立年。",
+      "source_ids": [
+        "j_tanaka"
+      ]
+    },
+    {
+      "record_id": "history:jp_kamaishi_coke",
+      "name_zh": "釜石焦炭生铁生产",
+      "stage": "local_adaptation",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ironworks",
+      "date": "1894",
+      "place_original": "釜石",
+      "organization_ids": [
+        "organization:jp_tanaka_kamaishi"
+      ],
+      "person_ids": [
+        "person:historical_noro_kageyoshi",
+        "person:historical_komura_koroku"
+      ],
+      "scope_zh": "在野吕与香村技术指导下修复官营时期的大型高炉，成功生产焦炭生铁。炼钢工序另有其后沿革。",
+      "source_ids": [
+        "j_kamaishi",
+        "j_noro",
+        "j_kamura"
+      ]
+    },
+    {
+      "record_id": "history:jp_yawata_study",
+      "name_zh": "八幡与釜石人员海外考察",
+      "stage": "technology_survey",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ironworks",
+      "place_original": "欧美",
+      "organization_ids": [
+        "organization:jp_yawata",
+        "organization:jp_tanaka_kamaishi"
+      ],
+      "person_ids": [
+        "person:historical_oshima_michitaro",
+        "person:historical_komura_koroku"
+      ],
+      "period_start": "1896-10",
+      "period_end": "1897-11",
+      "visited_task_ids": [
+        "united_states_1900",
+        "british_isles_1900",
+        "country_fra",
+        "sweden_norway_union",
+        "german_empire",
+        "austria_hungary"
+      ],
+      "scope_zh": "官营制铁所四人和釜石的香村由横滨出发，经美国赴欧洲考察，返程经苏伊士运河。所列地区仅为史料点名者。",
+      "source_ids": [
+        "j_michitaro",
+        "j_kamura"
+      ]
+    },
+    {
+      "record_id": "history:jp_ghh_contract",
+      "name_zh": "向德国好望公司订购制铁设备",
+      "stage": "procurement",
+      "task_id": "german_empire",
+      "polity_id": "german_empire",
+      "technology_id": "ironworks",
+      "place_original": "Rheinland",
+      "organization_ids": [
+        "organization:de_ghh",
+        "organization:jp_yawata"
+      ],
+      "person_ids": [
+        "person:historical_oshima_michitaro"
+      ],
+      "destination_task_id": "empire_of_japan",
+      "period_start": "1896-10",
+      "period_end": "1897-11",
+      "scope_zh": "考察团在莱茵兰订购德国设备。订购时间只知在考察期间，并非设备交付或投产时间。",
+      "source_ids": [
+        "j_michitaro",
+        "j_yah01"
+      ]
+    },
+    {
+      "record_id": "history:jp_kojima_bay",
+      "name_zh": "儿岛湾围垦动工",
+      "stage": "construction",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "date": "1899-05",
+      "place_original": "児島湾",
+      "organization_ids": [
+        "organization:jp_fujita_gumi"
+      ],
+      "person_ids": [
+        "person:historical_fujita_denzaburo",
+        "person:historical_motoyama_hikoichi"
+      ],
+      "scope_zh": "1884年提出申请，1889年获准，1899年开始施工。后续分区工程不计入元旦已垦面积。",
+      "source_ids": [
+        "j_dowa_hist",
+        "j_fujita"
+      ]
+    },
+    {
+      "record_id": "history:jp_ruifang_start",
+      "name_zh": "瑞芳矿山藤田组开采",
+      "stage": "local_operation",
+      "task_id": "taiwan_under_japan",
+      "polity_id": "taiwan_under_japan",
+      "date": "1897-04",
+      "place_original": "瑞芳 九份",
+      "organization_ids": [
+        "organization:jp_fujita_gumi"
+      ],
+      "person_ids": [
+        "person:historical_fujita_denzaburo"
+      ],
+      "scope_zh": "藤田组在基隆山西侧矿区开始采掘。",
+      "source_ids": [
+        "j_fujita",
+        "j_tw1"
+      ]
+    },
+    {
+      "record_id": "history:jp_kinkaseki_start",
+      "name_zh": "金瓜石矿山田中事务所开采",
+      "stage": "local_operation",
+      "task_id": "taiwan_under_japan",
+      "polity_id": "taiwan_under_japan",
+      "date": "1897-10-15",
+      "place_original": "金瓜石",
+      "organization_ids": [
+        "organization:jp_tanaka_gumi"
+      ],
+      "person_ids": [
+        "person:historical_tanaka_chobei"
+      ],
+      "origin_task_id": "empire_of_japan",
+      "locator": "金瓜石神社與山神祭 pp.12,17",
+      "scope_zh": "田中事务所开始经营金瓜石矿，器具和技术人员有从日本引入的记载。",
+      "source_ids": [
+        "j_tw_mus",
+        "j_tw1"
+      ]
+    }
+  ]
+}

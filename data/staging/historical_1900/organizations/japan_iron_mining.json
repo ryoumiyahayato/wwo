@@ -1,0 +1,367 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "j_tuh3": "https://www.u-tokyo.ac.jp/ja/about/history/b03_01.html",
+    "j_tokyo_u": "https://ja.wikipedia.org/wiki/東京帝国大学",
+    "j_wada_head": "https://umdb.um.u-tokyo.ac.jp/DKoubutu/FWada/hajimeni.php",
+    "j_mmij": "https://ja.wikipedia.org/wiki/資源・素材学会",
+    "j_oh_h": "https://www.nipponsteel.com/works/north-nippon/kamaishi/history/takatou.html",
+    "j_wada": "https://ja.wikipedia.org/wiki/和田維四郎",
+    "j_noshomu": "https://ja.wikipedia.org/wiki/農商務省_(日本)",
+    "j_yahata": "https://ja.wikipedia.org/wiki/官営八幡製鐵所",
+    "j_yah01": "https://www.japansmeijiindustrialrevolution.com/en/site/yawata/component01.html",
+    "j_yaw_hist": "https://www.nipponsteel.com/works/kyushu/yawata/history/",
+    "j_kam_meta": "https://doi.org/10.2355/tetsutohagane1915.16.3_270",
+    "j_michitaro": "https://ja.wikipedia.org/wiki/大島道太郎",
+    "j_ndl428": "https://www.ndl.go.jp/portrait/datas/428/",
+    "j_carl0": "https://www.deutsche-biographie.de/gnd137878664.html#ndbcontent",
+    "j_ghh": "https://de.wikipedia.org/wiki/Gutehoffnungshütte",
+    "j_tanaka": "https://ja.wikipedia.org/wiki/田中長兵衛",
+    "j_tanaka2": "https://ja.wikipedia.org/wiki/田中長兵衛_(2代目)",
+    "j_yokoyama": "https://ja.wikipedia.org/wiki/横山久太郎",
+    "j_kamaishi": "https://ja.wikipedia.org/wiki/日本製鉄北日本製鉄所",
+    "j_takahashi": "https://ja.wikipedia.org/wiki/高橋亦助",
+    "j_fujita8": "https://www.ndl.go.jp/portrait/datas/320/",
+    "j_fujita": "https://ja.wikipedia.org/wiki/藤田伝三郎",
+    "j_dowa_h": "https://hd.dowa.co.jp/ja/company/history.html",
+    "j_dowa_hist": "https://ja.wikipedia.org/wiki/DOWAホールディングス",
+    "j_tw1": "https://zh.wikipedia.org/wiki/金瓜石",
+    "j_kosaka": "https://ja.wikipedia.org/wiki/小坂鉱山",
+    "j_kitahama": "https://ja.wikipedia.org/wiki/北浜銀行",
+    "j_tw_mus": "https://www.gep.ntpc.gov.tw/files/file_pool/1/0G252699153376675762/金瓜石神社與山神祭電子書.pdf",
+    "j_twj": "https://ja.wikipedia.org/wiki/金瓜石鉱山",
+    "j_tw2": "https://zh.wikipedia.org/wiki/金瓜石神社"
+  },
+  "reference_scope_zh": "日本矿冶、工程与技术转移。企业更名、资产受让、开工和投产各有时间。矿山事务所与经营商号沿用同一候选身份时，不将企业和同一现场重复计入。 标题按历史名称，分厂单列。as_of 仅表示该时有据。",
+  "organizations": [
+    {
+      "organization_id": "organization:jp_tokyo_university",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "东京帝国大学",
+      "name_original": "東京帝国大学",
+      "kind": "university",
+      "seat_id": "place:tokyo",
+      "seat_original": "東京",
+      "founded": "1877-04-12",
+      "name_history": [
+        {
+          "name_original": "東京大学",
+          "until_rename": "1886-03"
+        },
+        {
+          "name_original": "帝国大学",
+          "until_rename": "1897-06"
+        }
+      ],
+      "scope_zh": "东京开成学校和东京医学校合并建校。1886年并入工部大学校。和田维四郎曾在校任教和整理矿物标本。",
+      "source_ids": [
+        "j_tuh3",
+        "j_tokyo_u",
+        "j_wada_head"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_kogyo_kai",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "日本矿业会",
+      "name_original": "日本鑛業會",
+      "kind": "learned_society",
+      "founded": "1885-02-28",
+      "reported_offices": [
+        {
+          "person_id": "person:historical_oshima_takato",
+          "title_original": "会長",
+          "from": "1890-03"
+        },
+        {
+          "person_id": "person:historical_wada_tsunashiro",
+          "title_original": "理事",
+          "from": "1886-01"
+        }
+      ],
+      "scope_zh": "创设时会长席位暂缺，大岛高任于1890年出任首任会长。",
+      "source_ids": [
+        "j_mmij",
+        "j_oh_h",
+        "j_wada"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_noshomu",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "农商务省",
+      "name_original": "農商務省",
+      "kind": "ministry",
+      "seat_id": "place:tokyo",
+      "seat_original": "東京",
+      "parent_id": "organization:gov_empire_of_japan",
+      "founded": "1881-04-07",
+      "scope_zh": "主管农业、林业、水产、商业、工业等事务。制铁所建制时属该省。",
+      "source_ids": [
+        "j_noshomu",
+        "j_yahata"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_yawata",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "官营制铁所",
+      "name_original": "製鐵所",
+      "kind": "government_ironworks",
+      "seat_original": "福岡県遠賀郡八幡村",
+      "parent_id": "organization:jp_noshomu",
+      "status": "under_construction",
+      "organization_order": "1896-03-30",
+      "site_announced": "1897-02-06",
+      "reported_offices": [
+        {
+          "person_id": "person:historical_wada_tsunashiro",
+          "title_original": "長官",
+          "from": "1897-10-06"
+        },
+        {
+          "person_id": "person:historical_oshima_michitaro",
+          "title_original": "技術長兼工務部長",
+          "from": "1899"
+        }
+      ],
+      "scope_zh": "后称八幡制铁所。办公楼已落成，一号高炉尚未投运。",
+      "source_ids": [
+        "j_yahata",
+        "j_yah01",
+        "j_yaw_hist",
+        "j_kam_meta",
+        "j_michitaro",
+        "j_ndl428"
+      ]
+    },
+    {
+      "organization_id": "organization:de_ghh",
+      "task_id": "german_empire",
+      "polity_id": "german_empire",
+      "name_zh": "好望钢铁矿业股份公司",
+      "name_original": "Gutehoffnungshütte Aktienverein für Bergbau und Hüttenbetrieb",
+      "kind": "engineering_manufacturer",
+      "seat_original": "Oberhausen",
+      "incorporated": "1873",
+      "predecessor": {
+        "name_original": "Jacobi, Haniel & Huyssen"
+      },
+      "reported_offices": [
+        {
+          "person_id": "person:historical_carl_lueg",
+          "title_original": "Vorstandsvorsitzender",
+          "from": "1873"
+        }
+      ],
+      "scope_zh": "经营矿业、冶金与机器制造。为日本官营制铁所的主要设备供应商。",
+      "source_ids": [
+        "j_carl0",
+        "j_ghh",
+        "j_yah01",
+        "j_michitaro"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_tanaka_honten",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "田中本店",
+      "name_original": "田中本店",
+      "kind": "merchant_house",
+      "seat_id": "place:tokyo",
+      "seat_original": "京橋区北紺屋町",
+      "activity_original": [
+        "東京",
+        "横須賀",
+        "大阪",
+        "釜石"
+      ],
+      "scope_zh": "田中长兵卫经营米粮、五金等，田中安太郎协助在本店销售釜石的产品。",
+      "person_ids": [
+        "person:historical_tanaka_chobei",
+        "person:historical_tanaka_yasutaro"
+      ],
+      "source_ids": [
+        "j_tanaka",
+        "j_tanaka2"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_tanaka_kamaishi",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "釜石矿山田中制铁所",
+      "name_original": "釜石鉱山田中製鉄所",
+      "kind": "private_ironworks",
+      "seat_original": "岩手県釜石 鈴子",
+      "founded": "1887-07",
+      "founder_ids": [
+        "person:historical_tanaka_chobei"
+      ],
+      "reported_offices": [
+        {
+          "person_id": "person:historical_yokoyama_kyutaro",
+          "title_original": "所長",
+          "from": "1887-07"
+        }
+      ],
+      "asset_transfer": {
+        "year": 1887,
+        "amount": 12600,
+        "currency_original": "円",
+        "scope_zh": "官营制铁所用地、建筑及机器等转让对价。"
+      },
+      "scope_zh": "官营厂停办后，田中家逐步受让旧厂资产。首批设备试验成功早于这家民营制铁所的设立。",
+      "source_ids": [
+        "j_tanaka",
+        "j_yokoyama",
+        "j_kamaishi",
+        "j_kam_meta",
+        "j_takahashi"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_tanaka_kamaishi_ohashi",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "大桥分工场",
+      "name_original": "大橋分工場",
+      "kind": "branch_works",
+      "seat_original": "甲子村大橋",
+      "parent_id": "organization:jp_tanaka_kamaishi",
+      "founded": "1887-07",
+      "scope_zh": "釜石矿山田中制铁所分厂，高桥亦助传记载此地新设三号高炉。",
+      "source_ids": [
+        "j_tanaka",
+        "j_takahashi"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_nihon_chutetsu",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "日本铸铁合资会社",
+      "name_original": "日本鋳鉄合資会社",
+      "kind": "cast_iron_manufacturer",
+      "founded": "1893-01",
+      "as_of": "1893",
+      "scope_zh": "田中长兵卫作为有限责任出资人参与。东京市供水用管合同未成功履行。后续营业情况待查。",
+      "person_ids": [
+        "person:historical_tanaka_chobei"
+      ],
+      "source_ids": [
+        "j_tanaka"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_fujita_gumi",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "藤田组",
+      "name_original": "藤田組",
+      "kind": "mining_contractor",
+      "seat_id": "place:osaka",
+      "seat_original": "大阪",
+      "founded": "1881",
+      "legal_form_original": "合名会社",
+      "legal_form_since": "1893-12",
+      "founder_ids": [
+        "person:historical_fujita_denzaburo"
+      ],
+      "activity_original": [
+        "大阪",
+        "小坂",
+        "瑞芳",
+        "児島湾"
+      ],
+      "scope_zh": "从土木承包扩展至矿业。1884年受让秋田小坂矿山。企业后来的创立纪年从受让小坂起算。",
+      "source_ids": [
+        "j_fujita8",
+        "j_fujita",
+        "j_dowa_h",
+        "j_dowa_hist",
+        "j_tw1",
+        "j_kosaka"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_kitahama_ginko",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "name_zh": "北滨银行",
+      "name_original": "株式会社北浜銀行",
+      "kind": "bank",
+      "seat_id": "place:osaka",
+      "seat_original": "大阪",
+      "founded": "1897-01",
+      "predecessor": {
+        "name_original": "第四十二国立銀行"
+      },
+      "scope_zh": "承继第四十二国立银行业务。创办人有久原正三郎、岩下清周等。岩下后来出任行长，未据此认作元旦行长。",
+      "source_ids": [
+        "j_kitahama",
+        "j_fujita"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_tanaka_gumi",
+      "task_id": "taiwan_under_japan",
+      "polity_id": "taiwan_under_japan",
+      "name_zh": "金瓜石矿山田中事务所",
+      "name_original": "金瓜石鑛山田中事務所",
+      "kind": "mining_office",
+      "seat_original": "金瓜石",
+      "alias_original": [
+        "田中組"
+      ],
+      "concession_date": "1896-10",
+      "operations_from": "1897-10-15",
+      "reported_offices": [
+        {
+          "person_id": "person:historical_tanaka_chobei",
+          "title_original": "鑛主",
+          "as_of": "1897-10-15"
+        },
+        {
+          "name_original": "小松仁三郎",
+          "title_original": "鑛長",
+          "as_of": "1897-10-15"
+        }
+      ],
+      "scope_zh": "矿主田中长兵卫的矿权由其子安太郎经办。矿长更替日尚待考。",
+      "locator": "金瓜石神社與山神祭 pp.12,17,20",
+      "source_ids": [
+        "j_tw_mus",
+        "j_tanaka2",
+        "j_tw1",
+        "j_twj"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_kinkaseki_shrine",
+      "task_id": "taiwan_under_japan",
+      "polity_id": "taiwan_under_japan",
+      "name_zh": "金瓜石神社",
+      "name_original": "金瓜石神社",
+      "kind": "shinto_shrine",
+      "seat_original": "金瓜石本山",
+      "alias_original": [
+        "金瓜石社"
+      ],
+      "dedicated": "1898-03-02",
+      "sponsor_id": "organization:jp_tanaka_gumi",
+      "scope_zh": "田中事务所开矿后营建。后期祭典月份和迁建说法不据以回填。",
+      "locator": "金瓜石神社與山神祭 pp.12–17,20–21",
+      "source_ids": [
+        "j_tw_mus",
+        "j_tw2"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "j_tw_mus": "https://www.gep.ntpc.gov.tw/files/file_pool/1/0G252699153376675762/金瓜石神社與山神祭電子書.pdf",
+    "j_tw1": "https://zh.wikipedia.org/wiki/金瓜石",
+    "j_fujita": "https://ja.wikipedia.org/wiki/藤田伝三郎",
+    "j_tanaka2": "https://ja.wikipedia.org/wiki/田中長兵衛_(2代目)",
+    "j_yahata": "https://ja.wikipedia.org/wiki/官営八幡製鐵所",
+    "j_yah01": "https://www.japansmeijiindustrialrevolution.com/en/site/yawata/component01.html",
+    "j_kam_meta": "https://doi.org/10.2355/tetsutohagane1915.16.3_270",
+    "j_ndl428": "https://www.ndl.go.jp/portrait/datas/428/",
+    "j_yaw_hist": "https://www.nipponsteel.com/works/kyushu/yawata/history/",
+    "j_kamaishi": "https://ja.wikipedia.org/wiki/日本製鉄北日本製鉄所"
+  },
+  "reference_scope_zh": "日本矿冶、工程与技术转移。企业更名、资产受让、开工和投产各有时间。矿山事务所与经营商号沿用同一候选身份时，不将企业和同一现场重复计入。 later_reference 仅供元旦后历史进程对照。主题关联不产生达成日期或事件。",
+  "records": [
+    {
+      "record_id": "history:jp_kin_rights",
+      "name_zh": "基隆山矿权分置",
+      "stage": "concessions",
+      "task_id": "taiwan_under_japan",
+      "polity_id": "taiwan_under_japan",
+      "date": "1896-10",
+      "place_original": "瑞芳、金瓜石",
+      "organization_ids": [
+        "organization:jp_tanaka_gumi",
+        "organization:jp_fujita_gumi"
+      ],
+      "person_ids": [
+        "person:historical_tanaka_chobei",
+        "person:historical_tanaka_yasutaro",
+        "person:historical_fujita_denzaburo"
+      ],
+      "locator": "金瓜石神社與山神祭 pp.12,20",
+      "scope_zh": "台湾总督府按山脊两侧划分矿区。瑞芳矿山为一号，金瓜石为二号。矿权受让与实际开采日期分列。",
+      "source_ids": [
+        "j_tw_mus",
+        "j_tw1",
+        "j_fujita",
+        "j_tanaka2"
+      ]
+    },
+    {
+      "record_id": "history:jp_yawata_site",
+      "name_zh": "八幡厂址公告",
+      "stage": "site_selection",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ironworks",
+      "date": "1897-02-06",
+      "place_original": "福岡県八幡村",
+      "organization_ids": [
+        "organization:jp_yawata"
+      ],
+      "related_milestone_id": "integrated_steelworks",
+      "scope_zh": "官营制铁所选址筑丰煤田附近的八幡村，进入建设期。",
+      "source_ids": [
+        "j_yahata",
+        "j_yah01",
+        "j_kam_meta"
+      ]
+    },
+    {
+      "record_id": "history:jp_yawata_office",
+      "name_zh": "八幡本事务所落成",
+      "stage": "building_completion",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ironworks",
+      "date": "1899",
+      "place_original": "福岡県八幡村",
+      "organization_ids": [
+        "organization:jp_yawata"
+      ],
+      "person_ids": [
+        "person:historical_wada_tsunashiro"
+      ],
+      "related_milestone_id": "integrated_steelworks",
+      "scope_zh": "两层红砖办公楼先于生产设施落成。遗产资料将修缮和锻造工场列为1900年建设，未计入元旦。",
+      "source_ids": [
+        "j_yah01",
+        "j_ndl428"
+      ]
+    },
+    {
+      "record_id": "history:jp_yawata_furnace",
+      "name_zh": "八幡一号高炉投运",
+      "stage": "later_reference",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ironworks",
+      "date": "1901-02",
+      "place_original": "八幡 東田",
+      "organization_ids": [
+        "organization:jp_yawata",
+        "organization:jp_tanaka_kamaishi",
+        "organization:de_ghh"
+      ],
+      "related_milestone_id": "integrated_steelworks",
+      "locator": "日本に於ける銑鐵製造の現状及進歩 pp.272–273",
+      "scope_zh": "官营厂一号高炉开始运行，有德国工程人员和釜石熟练工人参与。初期生产不稳，停炉改造后于1904年恢复。",
+      "source_ids": [
+        "j_yah01",
+        "j_kam_meta",
+        "j_yaw_hist",
+        "j_yahata"
+      ]
+    },
+    {
+      "record_id": "history:jp_kamaishi_steel",
+      "name_zh": "釜石开始平炉炼钢",
+      "stage": "later_reference",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "technology_id": "ironworks",
+      "date": "1903",
+      "place_original": "釜石",
+      "organization_ids": [
+        "organization:jp_tanaka_kamaishi"
+      ],
+      "related_milestone_id": "integrated_steelworks",
+      "scope_zh": "釜石由生产生铁发展为炼铁炼钢一体的厂区。",
+      "source_ids": [
+        "j_kamaishi",
+        "j_tanaka2"
+      ]
+    }
+  ]
+}
