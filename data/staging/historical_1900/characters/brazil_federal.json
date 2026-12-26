@@ -1,0 +1,713 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "laem141": "https://archive.org/details/almanak-laemmert-1900_202509/page/n141/mode/1up",
+    "br_sev5": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/SALES,%20Campos.pdf",
+    "br_cs": "https://pt.wikipedia.org/wiki/Campos_Sales",
+    "br_sen": "https://www25.senado.leg.br/web/senadores/senador/-/perfil/1660",
+    "br_ros": "https://pt.wikipedia.org/wiki/Rosa_e_Silva",
+    "br_jm0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MURTINHO,%20Joaquim.pdf",
+    "br_jm": "https://pt.wikipedia.org/wiki/Joaquim_Murtinho",
+    "laem150": "https://archive.org/details/almanak-laemmert-1900_202509/page/n150/mode/1up",
+    "laem603": "https://archive.org/details/almanak-laemmert-1900_202509/page/n603/mode/1up",
+    "br_mal0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MALLET,%20Jo%C3%A3o%20Nepomuceno%20de%20Medeiros.pdf",
+    "br_mal": "https://pt.wikipedia.org/wiki/João_Nepomuceno_de_Medeiros_Mallet",
+    "laem166": "https://archive.org/details/almanak-laemmert-1900_202509/page/n166/mode/1up",
+    "br_sev1": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/VIEIRA,%20Severino.pdf",
+    "br_sev": "https://pt.wikipedia.org/wiki/Severino_Vieira",
+    "br_maia0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MAIA,%20Alfredo.pdf",
+    "laem197": "https://archive.org/details/almanak-laemmert-1900_202509/page/n197/mode/1up",
+    "br_esp": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/PESSOA,%20Epit%C3%A1cio.pdf",
+    "br_ep": "https://pt.wikipedia.org/wiki/Epitácio_Pessoa",
+    "laem202": "https://archive.org/details/almanak-laemmert-1900_202509/page/n202/mode/1up",
+    "br_abl_clovis": "https://www.academia.org.br/academicos/clovis-bevilaqua/biografia",
+    "br_jpl0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/LUZ,%20Jos%C3%A9%20Pinto%20da.pdf",
+    "br_jpl": "https://pt.wikipedia.org/wiki/José_Pinto_da_Luz",
+    "laem232": "https://archive.org/details/almanak-laemmert-1900_202509/page/n232/mode/1up",
+    "br_ol0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MAGALH%C3%83ES,%20Olinto%20de.pdf",
+    "br_ol": "https://pt.wikipedia.org/wiki/Olinto_de_Magalhães",
+    "laem265": "https://archive.org/details/almanak-laemmert-1900_202509/page/n265/mode/1up",
+    "br_maia": "https://pt.wikipedia.org/wiki/Alfredo_Eugênio_de_Almeida_Maia",
+    "br_ablmach": "https://www.academia.org.br/academicos/machado-de-assis/biografia",
+    "laem735": "https://archive.org/details/almanak-laemmert-1900_202509/page/n735/mode/1up",
+    "laem198": "https://archive.org/details/almanak-laemmert-1900_202509/page/n198/mode/1up",
+    "br_abl_abu": "https://www.academia.org.br/academicos/joaquim-nabuco/biografia",
+    "br_ablrui": "https://www.academia.org.br/academicos/rui-barbosa/biografia",
+    "br_rui4": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/BARBOSA,%20Rui.pdf",
+    "br_rui5": "https://www25.senado.leg.br/web/senadores/senador/-/perfil/2227"
+  },
+  "reference_scope_zh": "政府任职以 1900 年元旦为界。年鉴分栏可能更新到不同日期，原刊拼名用于比对。省州经历、学籍、名誉职与部会从属分别记录。年鉴页码采用数字化图像序号。 死亡及任期结束资料只供传记定位。兼任或后来接替均复用同一人物。",
+  "people": [
+    {
+      "person_id": "person:historical_campos_sales",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "曼努埃尔·坎波斯·萨莱斯",
+      "name_original": "Manuel Ferraz de Campos Sales",
+      "national_context": "巴西",
+      "birth_date": "1841-02-13",
+      "death_date": "1913-06-28",
+      "birth_place": "Campinas, São Paulo",
+      "occupations_zh": [
+        "律师",
+        "政治家"
+      ],
+      "career_to_opening_zh": "1865 年在坎皮纳斯执业。1870 年参加共和运动，1872 年进入圣保罗共和党临时领导层。历任司法部长、参议员及圣保罗州主席，1898 年 3 月 1 日当选总统。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:gov_brazil_1900",
+          "title_zh": "共和国总统",
+          "title_original": "Presidente",
+          "from": "1898-11-15"
+        },
+        {
+          "organization_id": "organization:civic_br_prp",
+          "title_zh": "临时领导机构成员",
+          "from": "1872",
+          "status": "former"
+        }
+      ],
+      "government_reference_id": "organization:gov_brazil_1900",
+      "death_place": "Guarujá, São Paulo",
+      "family": {
+        "father": "Francisco de Paula Sales",
+        "mother": "Ana Cândida Ferraz",
+        "brother": "José Alberto Sales"
+      },
+      "education": "1859 年入圣保罗法学院，1863 年毕业。",
+      "education_organization_ids": [
+        "organization:br_sp_law"
+      ],
+      "directory_name": "Manoel Ferraz de Campos Salles",
+      "source_ids": [
+        "laem141",
+        "br_sev5",
+        "br_cs"
+      ]
+    },
+    {
+      "person_id": "person:historical_rosa_e_silva",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "弗朗西斯科·罗萨·席尔瓦",
+      "name_original": "Francisco de Assis Rosa e Silva",
+      "national_context": "巴西",
+      "birth_date": "1856-10-04",
+      "death_date": "1929-07-01",
+      "birth_place": "Recife, Pernambuco",
+      "occupations_zh": [
+        "政治家",
+        "记者"
+      ],
+      "career_to_opening_zh": "帝国末期任司法部长，参与创立联邦共和党和伯南布哥共和党。1894 至 1895 年任众议院议长，1898 年辞去伯南布哥州参议员席位，就任副总统并主持联邦参议院。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:gov_brazil_1900",
+          "title_zh": "共和国副总统",
+          "title_original": "Vice-Presidente",
+          "from": "1898"
+        },
+        {
+          "organization_id": "organization:br_senate",
+          "title_zh": "参议院议长",
+          "title_original": "Presidente"
+        }
+      ],
+      "government_reference_id": "organization:gov_brazil_1900",
+      "death_place": "Rio de Janeiro",
+      "family": {
+        "son_in_law": "Aníbal Freire"
+      },
+      "education": "累西腓法学院毕业。",
+      "education_organization_ids": [
+        "organization:br_recife_law"
+      ],
+      "directory_name": "Francisco de Assis Rosa e Silva",
+      "birth_date_reports": [
+        {
+          "source_id": "br_sen",
+          "reported_date": "1856-10-04"
+        },
+        {
+          "source_id": "br_ros",
+          "reported_date": "1857-10-04"
+        }
+      ],
+      "scope_zh": "生年采用巴西参议院资料。",
+      "source_ids": [
+        "laem141",
+        "br_sen",
+        "br_ros"
+      ]
+    },
+    {
+      "person_id": "person:historical_joaquim_murtinho",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "若阿金·穆尔蒂纽",
+      "name_original": "Joaquim Duarte Murtinho",
+      "national_context": "巴西",
+      "birth_date": "1848-12-07",
+      "death_date": "1911-11-18",
+      "birth_place": "Cuiabá, Mato Grosso",
+      "occupations_zh": [
+        "医生",
+        "教师",
+        "政治家"
+      ],
+      "career_to_opening_zh": "曾执教理工学校、开业行医，任马托格罗索州参议员。1892 年任里约及马托格罗索银行行长，1896 至 1897 年主持工业交通和公共工程部。1898 年出任财政部长。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_finance",
+          "title_zh": "财政部长",
+          "title_original": "Ministro de Estado",
+          "from": "1898-11-15"
+        },
+        {
+          "organization_id": "organization:br_public_works",
+          "title_zh": "工业交通和公共工程部长",
+          "from": "1896",
+          "until": "1897",
+          "status": "former"
+        }
+      ],
+      "government_reference_id": "organization:gov_brazil_1900",
+      "death_place": "Rio de Janeiro",
+      "family": {
+        "father": "José Antônio Murtinho",
+        "mother": "Rosa Joaquina Murtinho",
+        "brother": "Manuel Murtinho"
+      },
+      "education": "在里约中央学校和医学院学习。传记所引资料对工科学位及专业有异说。",
+      "education_organization_ids": [
+        "organization:br_rio_polytechnic",
+        "organization:br_rio_medicine"
+      ],
+      "directory_name": "Joaquim Duarte Murtinho",
+      "scope_zh": "1900 年银行名录所载行长是 Francisco Murtinho。",
+      "source_ids": [
+        "laem141",
+        "br_jm0",
+        "br_jm",
+        "laem150",
+        "laem603"
+      ]
+    },
+    {
+      "person_id": "person:historical_joao_medeiros_mallet",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "若昂·德梅代罗斯·马莱特",
+      "name_original": "João Nepomuceno de Medeiros Mallet",
+      "national_context": "巴西",
+      "birth_date": "1840-05-16",
+      "death_date": "1907-12-12",
+      "birth_place": "Bajé, Rio Grande do Sul",
+      "occupations_zh": [
+        "陆军军官",
+        "政治家"
+      ],
+      "career_to_opening_zh": "服役于骑炮兵团，参加乌拉圭和巴拉圭战争。1897 年 11 月 15 日晋师级将军，1898 年 10 月 3 日获任最高军事法院法官，同年 11 月接掌陆军部。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_war",
+          "title_zh": "陆军部长",
+          "title_original": "Ministro de Estado",
+          "from": "1898-11-15"
+        },
+        {
+          "organization_id": "organization:br_military_court",
+          "title_zh": "最高军事法院法官",
+          "title_original": "Ministro",
+          "from": "1898-10-03",
+          "scope_zh": "任命日。未核实部长任内的到庭情况。"
+        }
+      ],
+      "government_reference_id": "organization:gov_brazil_1900",
+      "death_place": "Rio de Janeiro",
+      "family": {
+        "father": "Emílio Luís Mallet",
+        "mother": "Joaquina Castorina de Medeiros Mallet",
+        "first_spouse": "Mariana Leopoldina de Carvalho Pardal",
+        "second_spouse": "Maria Carolina Veloso Pederneiras",
+        "son": "João Carlos Pardal Mallet"
+      },
+      "education": "里约中央学校数学与物理科学学士，1863 年修毕炮兵及军事工程课程。",
+      "education_organization_ids": [
+        "organization:br_rio_polytechnic"
+      ],
+      "directory_name": "João Nepomuceno de Medeiros Mallet",
+      "rank_original": "General de Divisão",
+      "later_reference_zh": "1900 年 1 月 5 日晋元帅，同年 4 月 30 日至 5 月 24 日病休时由若昂·托马斯·达坎图阿里亚代理部长。",
+      "source_ids": [
+        "laem141",
+        "br_mal0",
+        "br_mal",
+        "laem166"
+      ]
+    },
+    {
+      "person_id": "person:historical_severino_vieira",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "塞韦里诺·维埃拉",
+      "name_original": "Severino dos Santos Vieira",
+      "national_context": "巴西",
+      "birth_date": "1849-06-08",
+      "death_date": "1917-09-23",
+      "birth_place": "Vila de Ribeira do Conde, Bahia",
+      "occupations_zh": [
+        "律师",
+        "法官",
+        "政治家"
+      ],
+      "career_to_opening_zh": "毕业后任检察官和法官，后任巴伊亚州联邦众议员、参议员。1898 年辞参议员，11 月 15 日任工业交通和公共工程部长。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_public_works",
+          "title_zh": "工业交通和公共工程部长",
+          "title_original": "Ministro de Estado",
+          "from": "1898-11-15"
+        }
+      ],
+      "government_reference_id": "organization:gov_brazil_1900",
+      "death_place": "Salvador, Bahia",
+      "family": {
+        "father": "Antônio dos Santos Vieira",
+        "mother": "Maria das Virgens"
+      },
+      "education": "1870 年进入累西腓法学院，后转入圣保罗，1874 年获法律与社会科学学士。",
+      "education_organization_ids": [
+        "organization:br_recife_law",
+        "organization:br_sp_law"
+      ],
+      "directory_name": "Severino dos Santos Vieira",
+      "later_reference_zh": "维埃拉任期至 1900 年 1 月 27 日。部门专页列继任者马亚。",
+      "source_ids": [
+        "laem141",
+        "br_sev1",
+        "br_sev",
+        "br_maia0",
+        "laem197"
+      ]
+    },
+    {
+      "person_id": "person:historical_epitacio_pessoa",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "埃皮塔西奥·佩索阿",
+      "name_original": "Epitácio Lindolfo da Silva Pessoa",
+      "national_context": "巴西",
+      "birth_date": "1865-05-23",
+      "death_date": "1942-02-13",
+      "birth_place": "Umbuzeiro, Paraíba",
+      "occupations_zh": [
+        "律师",
+        "法学教师",
+        "政治家"
+      ],
+      "career_to_opening_zh": "早年失去双亲，由舅父安排教育。曾任制宪会议代表、联邦众议员。1898 年出掌司法和内政部，次年请法学家贝维拉夸起草民法典。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_justice",
+          "title_zh": "司法和内政部长",
+          "title_original": "Ministro de Estado",
+          "from": "1898-11-15"
+        }
+      ],
+      "government_reference_id": "organization:gov_brazil_1900",
+      "death_place": "Nogueira, Petrópolis",
+      "family": {
+        "father": "José da Silva Pessoa",
+        "mother": "Henriqueta Barbosa de Lucena",
+        "maternal_uncle": "Henrique Pereira de Lucena",
+        "second_spouse": "Maria da Conceição Manso Saião"
+      },
+      "education": "1882 至 1886 年就读累西腓法学院。",
+      "education_organization_ids": [
+        "organization:br_recife_law"
+      ],
+      "directory_name": "Epitacio da Silva Pessoa",
+      "later_reference_zh": "1900 年 12 月 13 日至 1901 年 2 月 25 日代理工业交通和公共工程部长。司法和内政部长任期至 1901 年 8 月 6 日。",
+      "source_ids": [
+        "laem141",
+        "br_esp",
+        "br_ep",
+        "laem202",
+        "br_abl_clovis"
+      ]
+    },
+    {
+      "person_id": "person:historical_jose_pinto_da_luz",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "若泽·平托·达卢斯",
+      "name_original": "José Pinto da Luz",
+      "national_context": "巴西",
+      "birth_date": "1843-09",
+      "death_date": "1903-11-27",
+      "birth_place": "Desterro, Santa Catarina",
+      "occupations_zh": [
+        "海军军官",
+        "政治家"
+      ],
+      "career_to_opening_zh": "1857 年入海军，参与乌拉圭和巴拉圭战事。1895 年 6 月起任海军俱乐部主席一年。1899 年 8 月 19 日接替卡洛斯·巴尔塔萨尔·达西尔韦拉。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_navy",
+          "title_zh": "海军部长",
+          "title_original": "Ministro de Estado",
+          "from": "1899-08-19"
+        },
+        {
+          "organization_id": "organization:br_naval_club",
+          "title_zh": "海军俱乐部主席",
+          "title_original": "Presidente",
+          "from": "1895-06",
+          "status": "former"
+        }
+      ],
+      "government_reference_id": "organization:gov_brazil_1900",
+      "death_place": "Rio de Janeiro",
+      "family": {
+        "father": "João Pinto da Luz",
+        "mother": "Maria Amália da Luz",
+        "spouse": "Francisca Carolina Siqueira",
+        "son": "Arnaldo Siqueira Pinto da Luz"
+      },
+      "education": "1857 年入海军接受见习训练，1860 年成为海军候补军官。",
+      "education_organization_ids": [],
+      "directory_name": "José Pinto da Luz",
+      "rank_original": "Contra-Almirante",
+      "scope_zh": "传记辞典作 9 月 18 日，葡语条目有 8 日异文。辞典的军衔先后自相抵牾，军衔从 1900 年年鉴。",
+      "source_ids": [
+        "laem141",
+        "br_jpl0",
+        "br_jpl",
+        "laem232"
+      ]
+    },
+    {
+      "person_id": "person:historical_olinto_magalhaes",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "奥林托·德马加良斯",
+      "name_original": "Olinto Máximo de Magalhães",
+      "national_context": "巴西",
+      "death_date": "1948-05-24",
+      "birth_place": "Barbacena, Minas Gerais",
+      "occupations_zh": [
+        "医生",
+        "外交官"
+      ],
+      "career_to_opening_zh": "驻墨西哥韦拉克鲁斯代办，继而出使巴黎。1897 年派驻圣彼得堡，1898 年派驻伯尔尼，同年入阁。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_foreign",
+          "title_zh": "外交部长",
+          "title_original": "Ministro de Estado",
+          "from": "1898"
+        }
+      ],
+      "government_reference_id": "organization:gov_brazil_1900",
+      "death_place": "Rio de Janeiro",
+      "family": {
+        "father": "José Máximo de Magalhães",
+        "mother": "Porfíria Heliodora Marques de Magalhães"
+      },
+      "education": "1887 年毕业于里约热内卢医学院，后赴巴黎研习外科。",
+      "education_organization_ids": [
+        "organization:br_rio_medicine"
+      ],
+      "directory_name": "Olyntho de Magalhães",
+      "birth_date_reports": [
+        {
+          "source_id": "br_ol0",
+          "reported_date": "1867-01-11"
+        },
+        {
+          "source_id": "br_ol",
+          "reported_date": "1866-01-07"
+        }
+      ],
+      "scope_zh": "任职明确，生年不定，保留候选。",
+      "later_reference_zh": "1900 年随总统访问阿根廷时由卡布弗里乌子爵暂代。",
+      "source_ids": [
+        "laem141",
+        "br_ol0",
+        "br_ol",
+        "laem265"
+      ]
+    },
+    {
+      "person_id": "person:historical_alfredo_maia",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "阿尔弗雷多·马亚",
+      "name_original": "Alfredo Eugênio de Almeida Maia",
+      "national_context": "巴西",
+      "birth_date": "1856-10-12",
+      "death_date": "1915-03",
+      "birth_place": "Cabo Frio, Rio de Janeiro",
+      "occupations_zh": [
+        "土木工程师",
+        "铁路管理者"
+      ],
+      "career_to_opening_zh": "1879 年在佩德罗二世铁路工作，曾主持恩热纽迪登特鲁总厂，后来参与圣保罗工程。1899 年 4 月起任巴西中央铁路局长。",
+      "family": {
+        "father": "Domingos de Oliveira Maia",
+        "mother": "Maria José de Almeida Maia"
+      },
+      "education": "1871 年入中央学校，1876 年获里约理工学校学士，1878 年在比利时根特大学完成土木工程课程。",
+      "education_organization_ids": [
+        "organization:br_rio_polytechnic"
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_central_railway",
+          "title_zh": "铁路局长",
+          "title_original": "Diretor",
+          "from": "1899-04"
+        }
+      ],
+      "death_place": "Montreux",
+      "scope_zh": "卒日有 19 日和 20 日两说。",
+      "later_reference_zh": "1900 年 1 月下旬接替维埃拉任部长。",
+      "source_ids": [
+        "br_maia0",
+        "br_maia",
+        "br_sev1",
+        "laem197"
+      ]
+    },
+    {
+      "person_id": "person:historical_machado_de_assis",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "若阿金·马沙多·德阿西斯",
+      "name_original": "Joaquim Maria Machado de Assis",
+      "national_context": "巴西",
+      "birth_date": "1839-06-21",
+      "death_date": "1908-09-29",
+      "birth_place": "Rio de Janeiro",
+      "occupations_zh": [
+        "作家",
+        "记者",
+        "戏剧评论家",
+        "公务员"
+      ],
+      "career_to_opening_zh": "1856 年在国家印刷局当排字学徒。1860 年加入里约日报，1873 年进入农业商业和公共工程部。1880 年连载《布拉斯·库巴斯死后的回忆》，次年出书。1897 年当选巴西文学院院长。",
+      "family": {
+        "father": "Francisco José de Assis",
+        "mother": "Maria Leopoldina Machado de Assis",
+        "spouse": "Carolina Augusta Xavier de Novais",
+        "married": "1869-11-12"
+      },
+      "education": "在里约利弗拉门托山长大，无力负担正规学校的费用。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_letters",
+          "title_zh": "创院院士",
+          "title_original": "Fundador",
+          "chair": 23
+        },
+        {
+          "organization_id": "organization:br_letters",
+          "title_zh": "院长",
+          "title_original": "Presidente",
+          "from": "1897-01-28"
+        },
+        {
+          "organization_id": "organization:br_public_works",
+          "title_zh": "秘书",
+          "title_original": "Secretario",
+          "as_of": "1900",
+          "scope_zh": "部长专页列秘书，次页附属人员栏同名列 Director-Geral，一人保留两个原栏记载。"
+        }
+      ],
+      "death_place": "Rio de Janeiro",
+      "source_ids": [
+        "br_ablmach",
+        "laem735",
+        "laem197",
+        "laem198",
+        "br_abl_abu"
+      ]
+    },
+    {
+      "person_id": "person:historical_clovis_bevilaqua",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "克洛维斯·贝维拉夸",
+      "name_original": "Clóvis Beviláqua",
+      "national_context": "巴西",
+      "birth_date": "1859-10-04",
+      "death_date": "1944-07-26",
+      "birth_place": "Viçosa, Ceará",
+      "occupations_zh": [
+        "法学家",
+        "教师",
+        "记者",
+        "法官"
+      ],
+      "career_to_opening_zh": "1883 年赴马拉尼昂州阿尔坎塔拉任检察官。共和国成立后在累西腓任教，1899 年受托起草巴西民法典。",
+      "family": {
+        "father": "José Beviláqua",
+        "mother": "Martiniana Aires Beviláqua"
+      },
+      "education": "1878 至 1882 年就读累西腓法学院。",
+      "education_organization_ids": [
+        "organization:br_recife_law"
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_letters",
+          "title_zh": "创院院士",
+          "title_original": "Fundador",
+          "chair": 14
+        },
+        {
+          "organization_id": "organization:br_recife_law",
+          "title_zh": "比较立法学教授",
+          "title_original": "Professor de legislação comparada"
+        }
+      ],
+      "death_place": "Rio de Janeiro",
+      "relationships": [
+        {
+          "person_id": "person:historical_epitacio_pessoa",
+          "relation_zh": "受其委托起草民法典",
+          "source_id": "br_esp",
+          "as_of": "1899"
+        }
+      ],
+      "source_ids": [
+        "br_abl_clovis",
+        "br_esp"
+      ]
+    },
+    {
+      "person_id": "person:historical_joaquim_nabuco",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "若阿金·纳布科",
+      "name_original": "Joaquim Aurélio Barreto Nabuco de Araújo",
+      "national_context": "巴西",
+      "birth_date": "1849-08-19",
+      "death_date": "1910-01-17",
+      "birth_place": "Recife, Pernambuco",
+      "occupations_zh": [
+        "作家",
+        "外交官",
+        "律师",
+        "废奴运动家"
+      ],
+      "career_to_opening_zh": "1876 至 1879 年先后任驻伦敦、华盛顿使馆随员。参与议会废奴运动，1883 年在伦敦出版《废奴主义》。共和国成立后保留君主主义立场，在里约从事法律与写作。",
+      "family": {
+        "father": "José Tomás Nabuco de Araújo",
+        "mother": "Ana Benigna Barreto Nabuco de Araújo",
+        "maternal_uncle": "Francisco Pais Barreto"
+      },
+      "education": "在佩德罗二世中学修习人文，后在圣保罗学习法律，1870 年毕业于累西腓。",
+      "education_organization_ids": [
+        "organization:br_sp_law",
+        "organization:br_recife_law"
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_letters",
+          "title_zh": "创院院士",
+          "title_original": "Fundador",
+          "chair": 27
+        },
+        {
+          "organization_id": "organization:br_letters",
+          "title_zh": "秘书长",
+          "title_original": "Secretário-Geral",
+          "from": "1897-01-28",
+          "until": "1899",
+          "status": "former"
+        }
+      ],
+      "death_place": "Washington, D.C.",
+      "relationships": [
+        {
+          "person_id": "person:historical_machado_de_assis",
+          "relation_zh": "在《巴西评论》编辑部交往，参与创办文学院",
+          "source_id": "br_abl_abu"
+        },
+        {
+          "person_id": "person:historical_rui_barbosa",
+          "relation_zh": "共同倡导联邦制",
+          "source_id": "br_ablrui"
+        }
+      ],
+      "source_ids": [
+        "br_abl_abu",
+        "laem735",
+        "br_ablrui"
+      ]
+    },
+    {
+      "person_id": "person:historical_rui_barbosa",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "鲁伊·巴博萨",
+      "name_original": "Rui Barbosa",
+      "national_context": "巴西",
+      "birth_date": "1849-11-05",
+      "death_date": "1923-03-01",
+      "birth_place": "Salvador, Bahia",
+      "occupations_zh": [
+        "律师",
+        "政治家",
+        "记者",
+        "废奴运动家"
+      ],
+      "career_to_opening_zh": "早年从事废奴运动。历任省议员、帝国众议员、临时政府财政部长，参加制宪。1893 年流亡国外，1895 年重返参议院，1896 年再获选。",
+      "family": {
+        "father": "João José Barbosa de Oliveira",
+        "mother": "Maria Adélia Barbosa de Oliveira"
+      },
+      "education": "先在累西腓学习法律，1868 年转往圣保罗法学院，1870 年毕业。",
+      "education_organization_ids": [
+        "organization:br_recife_law",
+        "organization:br_sp_law"
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_letters",
+          "title_zh": "创院院士",
+          "title_original": "Fundador",
+          "chair": 10
+        },
+        {
+          "organization_id": "organization:br_senate",
+          "title_zh": "巴伊亚州参议员",
+          "title_original": "Senador pela Bahia",
+          "from": "1891"
+        },
+        {
+          "organization_id": "organization:br_finance",
+          "title_zh": "财政部长",
+          "from": "1889",
+          "until": "1891",
+          "status": "former"
+        }
+      ],
+      "death_place": "Petrópolis, Rio de Janeiro",
+      "alias_original": [
+        "Ruy Barbosa",
+        "Ruy Barbosa de Oliveira"
+      ],
+      "scope_zh": "原名从传记辞典按学籍和签署文件所载，参议院另有长名。卒日依参议院和传记辞典，文学院作 3 月 10 日。",
+      "source_ids": [
+        "br_rui4",
+        "br_rui5",
+        "br_ablrui",
+        "laem141"
+      ]
+    }
+  ]
+}

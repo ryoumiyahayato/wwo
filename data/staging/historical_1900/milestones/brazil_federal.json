@@ -1,0 +1,164 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "br_ablmach": "https://www.academia.org.br/academicos/machado-de-assis/biografia",
+    "br_abl_abu": "https://www.academia.org.br/academicos/joaquim-nabuco/biografia",
+    "br_abl": "https://pt.wikipedia.org/wiki/Academia_Brasileira_de_Letras",
+    "br_ablrui": "https://www.academia.org.br/academicos/rui-barbosa/biografia",
+    "br_mal0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MALLET,%20Jo%C3%A3o%20Nepomuceno%20de%20Medeiros.pdf",
+    "br_esp": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/PESSOA,%20Epit%C3%A1cio.pdf",
+    "br_abl_clovis": "https://www.academia.org.br/academicos/clovis-bevilaqua/biografia",
+    "br_sev1": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/VIEIRA,%20Severino.pdf",
+    "br_maia0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MAIA,%20Alfredo.pdf",
+    "laem141": "https://archive.org/details/almanak-laemmert-1900_202509/page/n141/mode/1up",
+    "laem197": "https://archive.org/details/almanak-laemmert-1900_202509/page/n197/mode/1up"
+  },
+  "reference_scope_zh": "政府任职以 1900 年元旦为界。年鉴分栏可能更新到不同日期，原刊拼名用于比对。省州经历、学籍、名誉职与部会从属分别记录。年鉴页码采用数字化图像序号。",
+  "records": [
+    {
+      "record_id": "history:br_letters_board",
+      "name_zh": "巴西文学院首届领导推选",
+      "stage": "institutional_history",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1897-01-28",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_letters"
+      ],
+      "person_ids": [
+        "person:historical_machado_de_assis",
+        "person:historical_joaquim_nabuco"
+      ],
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "scope_zh": "马沙多任院长，纳布科任秘书长。年鉴另列继任秘书长。",
+      "source_ids": [
+        "br_ablmach",
+        "br_abl_abu"
+      ]
+    },
+    {
+      "record_id": "history:br_letters_inauguration",
+      "name_zh": "巴西文学院举行成立典礼",
+      "stage": "institutional_history",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1897-07-20",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_letters"
+      ],
+      "person_ids": [
+        "person:historical_machado_de_assis",
+        "person:historical_joaquim_nabuco",
+        "person:historical_rui_barbosa"
+      ],
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "scope_zh": "正式典礼与一月推举领导为同一机构的两个阶段。",
+      "source_ids": [
+        "br_abl",
+        "br_ablmach",
+        "br_abl_abu",
+        "br_ablrui"
+      ]
+    },
+    {
+      "record_id": "history:br_army_staff_installed",
+      "name_zh": "陆军总参谋部正式成立",
+      "stage": "institutional_history",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1899-01-23",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_army_staff",
+        "organization:br_war"
+      ],
+      "person_ids": [
+        "person:historical_joao_medeiros_mallet"
+      ],
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "scope_zh": "1896 年法律规定设立，1899 年规程通过后开始运作。",
+      "source_ids": [
+        "br_mal0"
+      ]
+    },
+    {
+      "record_id": "history:br_civil_code_draft",
+      "name_zh": "巴西民法典起草委托",
+      "stage": "institutional_history",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1899",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_justice",
+        "organization:br_recife_law"
+      ],
+      "person_ids": [
+        "person:historical_epitacio_pessoa",
+        "person:historical_clovis_bevilaqua"
+      ],
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "scope_zh": "传记辞典载 1899 年准备草案。文学院传记亦有这一年发出邀请的记述。两者对完稿时间叙述不同，只标示委托阶段。",
+      "source_ids": [
+        "br_esp",
+        "br_abl_clovis"
+      ]
+    },
+    {
+      "record_id": "history:br_civil_code_review",
+      "name_zh": "民法典草案复审",
+      "stage": "later_reference",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1900-03",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_justice"
+      ],
+      "person_ids": [
+        "person:historical_epitacio_pessoa",
+        "person:historical_clovis_bevilaqua"
+      ],
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "scope_zh": "据佩索阿传，委员会三月至八月复审，十一月提交国会。文学院传记记述贝维拉夸十月结束工作。",
+      "source_ids": [
+        "br_esp",
+        "br_abl_clovis"
+      ]
+    },
+    {
+      "record_id": "history:br_works_turnover",
+      "name_zh": "工业交通和公共工程部长更替",
+      "stage": "later_reference",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1900-01-27",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_public_works",
+        "organization:br_central_railway"
+      ],
+      "person_ids": [
+        "person:historical_severino_vieira",
+        "person:historical_alfredo_maia"
+      ],
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "scope_zh": "日期以维埃拉传记的离任日为准。马亚由铁路局转入内阁，其传记只确到月份。",
+      "source_ids": [
+        "br_sev1",
+        "br_maia0",
+        "laem141",
+        "laem197"
+      ]
+    }
+  ]
+}

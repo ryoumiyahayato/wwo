@@ -1,0 +1,674 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "laem141": "https://archive.org/details/almanak-laemmert-1900_202509/page/n141/mode/1up",
+    "laem150": "https://archive.org/details/almanak-laemmert-1900_202509/page/n150/mode/1up",
+    "br_jm0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MURTINHO,%20Joaquim.pdf",
+    "laem166": "https://archive.org/details/almanak-laemmert-1900_202509/page/n166/mode/1up",
+    "br_mal0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MALLET,%20Jo%C3%A3o%20Nepomuceno%20de%20Medeiros.pdf",
+    "laem197": "https://archive.org/details/almanak-laemmert-1900_202509/page/n197/mode/1up",
+    "br_sev1": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/VIEIRA,%20Severino.pdf",
+    "br_maia0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MAIA,%20Alfredo.pdf",
+    "br_ablmach": "https://www.academia.org.br/academicos/machado-de-assis/biografia",
+    "laem198": "https://archive.org/details/almanak-laemmert-1900_202509/page/n198/mode/1up",
+    "laem202": "https://archive.org/details/almanak-laemmert-1900_202509/page/n202/mode/1up",
+    "br_esp": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/PESSOA,%20Epit%C3%A1cio.pdf",
+    "br_ep": "https://pt.wikipedia.org/wiki/Epitácio_Pessoa",
+    "laem232": "https://archive.org/details/almanak-laemmert-1900_202509/page/n232/mode/1up",
+    "br_jpl0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/LUZ,%20Jos%C3%A9%20Pinto%20da.pdf",
+    "laem265": "https://archive.org/details/almanak-laemmert-1900_202509/page/n265/mode/1up",
+    "br_ol0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MAGALH%C3%83ES,%20Olinto%20de.pdf",
+    "br_ol": "https://pt.wikipedia.org/wiki/Olinto_de_Magalhães",
+    "br_sen": "https://www25.senado.leg.br/web/senadores/senador/-/perfil/1660",
+    "br_rui5": "https://www25.senado.leg.br/web/senadores/senador/-/perfil/2227",
+    "laem735": "https://archive.org/details/almanak-laemmert-1900_202509/page/n735/mode/1up",
+    "br_abl": "https://pt.wikipedia.org/wiki/Academia_Brasileira_de_Letras",
+    "br_abl_abu": "https://www.academia.org.br/academicos/joaquim-nabuco/biografia",
+    "br_abl_clovis": "https://www.academia.org.br/academicos/clovis-bevilaqua/biografia",
+    "br_ablrui": "https://www.academia.org.br/academicos/rui-barbosa/biografia",
+    "br_sev5": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/SALES,%20Campos.pdf"
+  },
+  "reference_scope_zh": "政府任职以 1900 年元旦为界。年鉴分栏可能更新到不同日期，原刊拼名用于比对。省州经历、学籍、名誉职与部会从属分别记录。年鉴页码采用数字化图像序号。",
+  "organizations": [
+    {
+      "organization_id": "organization:br_finance",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "财政部",
+      "name_original": "Ministerio da Fazenda",
+      "kind": "ministry",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "parent_id": "organization:gov_brazil_1900",
+      "address_original": "Rua do Sacramento, 17",
+      "reported_offices": [
+        {
+          "title_original": "Ministro de Estado",
+          "name_original": "Joaquim Duarte Murtinho",
+          "source_id": "laem141",
+          "person_id": "person:historical_joaquim_murtinho",
+          "from": "1898-11-15"
+        }
+      ],
+      "source_ids": [
+        "laem141",
+        "laem150",
+        "br_jm0"
+      ]
+    },
+    {
+      "organization_id": "organization:br_war",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "陆军部",
+      "name_original": "Ministerio da Guerra",
+      "kind": "ministry",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "parent_id": "organization:gov_brazil_1900",
+      "address_original": "Praça da Acclamação",
+      "reported_offices": [
+        {
+          "title_original": "Ministro de Estado",
+          "name_original": "João Nepomuceno de Medeiros Mallet",
+          "source_id": "laem141",
+          "person_id": "person:historical_joao_medeiros_mallet",
+          "from": "1898-11-15"
+        }
+      ],
+      "scope_zh": "马莱特于元旦仍为师级将军。其病假和坎图阿里亚代理均发生于当年四月至五月。",
+      "source_ids": [
+        "laem141",
+        "laem166",
+        "br_mal0"
+      ]
+    },
+    {
+      "organization_id": "organization:br_public_works",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "工业交通和公共工程部",
+      "name_original": "Ministerio da Industria, Viação e Obras Publicas",
+      "kind": "ministry",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "parent_id": "organization:gov_brazil_1900",
+      "address_original": "Praça 15 de Novembro",
+      "reported_offices": [
+        {
+          "title_original": "Ministro de Estado",
+          "name_original": "Severino dos Santos Vieira",
+          "source_id": "laem141",
+          "person_id": "person:historical_severino_vieira",
+          "from": "1898-11-15"
+        },
+        {
+          "title_original": "Secretario",
+          "name_original": "Joaquim Maria Machado de Assis",
+          "source_id": "laem197",
+          "person_id": "person:historical_machado_de_assis",
+          "as_of": "1900"
+        }
+      ],
+      "scope_zh": "年鉴总表录维埃拉，部门专页已录马亚。联邦政府换部长在 1 月下旬。秘书及附属人员名册只能确定为该版所载。",
+      "source_ids": [
+        "laem141",
+        "laem197",
+        "br_sev1",
+        "br_maia0",
+        "br_ablmach",
+        "laem198"
+      ]
+    },
+    {
+      "organization_id": "organization:br_justice",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "司法和内政部",
+      "name_original": "Ministerio da Justiça e dos Negocios Interiores",
+      "kind": "ministry",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "parent_id": "organization:gov_brazil_1900",
+      "address_original": "Praça Tiradentes, 63",
+      "reported_offices": [
+        {
+          "title_original": "Ministro de Estado",
+          "name_original": "Epitacio da Silva Pessoa",
+          "source_id": "laem141",
+          "person_id": "person:historical_epitacio_pessoa",
+          "from": "1898-11-15"
+        },
+        {
+          "title_original": "Secretario",
+          "name_original": "Adolpho Pereira da Motta",
+          "source_id": "laem202"
+        }
+      ],
+      "scope_zh": "主管司法、内政、教育和公共卫生。",
+      "source_ids": [
+        "laem141",
+        "laem202",
+        "br_esp",
+        "br_ep"
+      ]
+    },
+    {
+      "organization_id": "organization:br_navy",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "海军部",
+      "name_original": "Ministerio da Marinha",
+      "kind": "ministry",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "parent_id": "organization:gov_brazil_1900",
+      "address_original": "Rua Visconde de Inhaúma, praia dos Mineiros",
+      "reported_offices": [
+        {
+          "title_original": "Ministro de Estado",
+          "name_original": "José Pinto da Luz",
+          "source_id": "laem141",
+          "person_id": "person:historical_jose_pinto_da_luz",
+          "from": "1899-08-19"
+        }
+      ],
+      "source_ids": [
+        "laem141",
+        "laem232",
+        "br_jpl0"
+      ]
+    },
+    {
+      "organization_id": "organization:br_foreign",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "外交部",
+      "name_original": "Ministerio das Relações Exteriores",
+      "kind": "ministry",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "parent_id": "organization:gov_brazil_1900",
+      "address_original": "Palacio Itamaraty, Rua Marechal Floriano, 150",
+      "reported_offices": [
+        {
+          "title_original": "Ministro de Estado",
+          "name_original": "Olyntho de Magalhães",
+          "source_id": "laem141",
+          "person_id": "person:historical_olinto_magalhaes",
+          "from": "1898"
+        }
+      ],
+      "source_ids": [
+        "laem141",
+        "laem265",
+        "br_ol0",
+        "br_ol"
+      ]
+    },
+    {
+      "organization_id": "organization:br_secretariat",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "总统秘书处",
+      "name_original": "Secretaria da Presidencia da Republica",
+      "kind": "presidential_office",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "parent_id": "organization:gov_brazil_1900",
+      "reported_offices": [
+        {
+          "title_original": "Secretario",
+          "name_original": "Thomaz Wallace da Gama Cochrane",
+          "source_id": "laem141"
+        }
+      ],
+      "source_ids": [
+        "laem141",
+        "laem197"
+      ]
+    },
+    {
+      "organization_id": "organization:br_presidential_staff",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "总统参谋处",
+      "name_original": "Estado Maior do Presid. da Republica",
+      "kind": "presidential_staff",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "parent_id": "organization:gov_brazil_1900",
+      "reported_offices": [
+        {
+          "title_original": "Chefe",
+          "name_original": "Luiz Antonio de Medeiros",
+          "source_id": "laem141",
+          "rank_original": "Coronel de Engenharia"
+        },
+        {
+          "title_original": "Sub-chefe",
+          "name_original": "Joaquim Pedro Alves de Barros",
+          "source_id": "laem141",
+          "rank_original": "Capitão de Mar e Guerra"
+        }
+      ],
+      "source_ids": [
+        "laem141"
+      ]
+    },
+    {
+      "organization_id": "organization:br_senate",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西联邦参议院",
+      "name_original": "Senado Federal",
+      "kind": "legislative_chamber",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "address_original": "Praça da Acclamação",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Francisco de Assis Rosa e Silva",
+          "source_id": "laem141",
+          "person_id": "person:historical_rosa_e_silva"
+        },
+        {
+          "title_original": "Vice-Presidente",
+          "name_original": "Manoel Queiroz Mattoso Ribeiro",
+          "source_id": "laem141"
+        },
+        {
+          "title_original": "Senador pela Bahia",
+          "name_original": "Ruy Barbosa",
+          "source_id": "laem141",
+          "person_id": "person:historical_rui_barbosa"
+        }
+      ],
+      "scope_zh": "全院 63 席，每三年改选三分之一。共和国副总统任议长，不能将原伯南布哥州参议员任期直接延长。",
+      "source_ids": [
+        "laem141",
+        "br_sen",
+        "br_rui5"
+      ]
+    },
+    {
+      "organization_id": "organization:br_army_staff",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "陆军总参谋部",
+      "name_original": "Estado-Maior do Exército",
+      "kind": "general_staff",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "parent_id": "organization:br_war",
+      "constituted": "1896-10-24",
+      "installed": "1899-01-23",
+      "scope_zh": "第 403 号法律设立。1899 年 1 月 6 日第 3189 号法令核准首份规程。",
+      "source_ids": [
+        "br_mal0"
+      ]
+    },
+    {
+      "organization_id": "organization:br_military_court",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "最高军事法院",
+      "name_original": "Supremo Tribunal Militar",
+      "kind": "military_court",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "reported_offices": [
+        {
+          "title_original": "Ministro",
+          "name_original": "João Nepomuceno de Medeiros Mallet",
+          "source_id": "br_mal0",
+          "person_id": "person:historical_joao_medeiros_mallet",
+          "appointed": "1898-10-03"
+        }
+      ],
+      "source_ids": [
+        "br_mal0"
+      ]
+    },
+    {
+      "organization_id": "organization:br_naval_club",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "海军俱乐部",
+      "name_original": "Clube Naval",
+      "kind": "professional_association",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "José Pinto da Luz",
+          "source_id": "br_jpl0",
+          "person_id": "person:historical_jose_pinto_da_luz",
+          "from": "1895-06",
+          "status": "former",
+          "duration_years": 1
+        }
+      ],
+      "source_ids": [
+        "br_jpl0"
+      ]
+    },
+    {
+      "organization_id": "organization:br_industry_directorate",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "工业总局",
+      "name_original": "Directoria Geral de Industria",
+      "kind": "directorate",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "parent_id": "organization:br_public_works",
+      "reported_offices": [
+        {
+          "title_original": "Director-Geral",
+          "name_original": "Thomaz Wallace da Gama Cochrane",
+          "source_id": "laem197",
+          "scope_zh": "转任总统秘书期间由他人代理。"
+        },
+        {
+          "title_original": "Director interino",
+          "name_original": "Leandro Affonso Ribeiro da Costa",
+          "source_id": "laem197"
+        }
+      ],
+      "source_ids": [
+        "laem197",
+        "laem198"
+      ]
+    },
+    {
+      "organization_id": "organization:br_works_directorate",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "工程交通总局",
+      "name_original": "Directoria Geral de Obras e Viação",
+      "kind": "directorate",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "parent_id": "organization:br_public_works",
+      "reported_offices": [
+        {
+          "title_original": "Director-Geral",
+          "name_original": "Caetano Cesar de Campos",
+          "source_id": "laem197"
+        }
+      ],
+      "source_ids": [
+        "laem197",
+        "laem198"
+      ]
+    },
+    {
+      "organization_id": "organization:br_accounting_directorate",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "工业交通和公共工程部会计总局",
+      "name_original": "Directoria Geral de Contabilidade",
+      "kind": "directorate",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "parent_id": "organization:br_public_works",
+      "reported_offices": [
+        {
+          "title_original": "Director-Geral",
+          "name_original": "José de Napoles Telles de Menezes",
+          "source_id": "laem197"
+        }
+      ],
+      "source_ids": [
+        "laem197",
+        "laem198"
+      ]
+    },
+    {
+      "organization_id": "organization:br_statistics",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "统计总局",
+      "name_original": "Directoria Geral da Estatistica",
+      "kind": "directorate",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "parent_id": "organization:br_public_works",
+      "reported_offices": [
+        {
+          "title_original": "Director",
+          "name_original": "Francisco Mendes da Rocha",
+          "source_id": "laem198"
+        },
+        {
+          "title_original": "Chefe da 1ª secção",
+          "name_original": "Antonio da Silva Netto",
+          "source_id": "laem198"
+        },
+        {
+          "title_original": "Chefe da 2ª secção",
+          "name_original": "Luiz Henrique Pereira de Campos",
+          "source_id": "laem198"
+        }
+      ],
+      "address_original": "Rua da Misericordia, A-2",
+      "source_ids": [
+        "laem197",
+        "laem198"
+      ]
+    },
+    {
+      "organization_id": "organization:br_central_railway",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西中央铁路",
+      "name_original": "Estrada de Ferro Central do Brasil",
+      "kind": "railway",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "reported_offices": [
+        {
+          "title_original": "Diretor",
+          "name_original": "Alfredo Eugênio de Almeida Maia",
+          "source_id": "br_maia0",
+          "person_id": "person:historical_alfredo_maia",
+          "from": "1899-04"
+        }
+      ],
+      "scope_zh": "马亚于 1899 年 4 月接替弗朗西斯科·佩雷拉·帕索斯，次年一月转任部长。",
+      "source_ids": [
+        "br_maia0"
+      ]
+    },
+    {
+      "organization_id": "organization:br_letters",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西文学院",
+      "name_original": "Academia Brazileira de Lettras",
+      "kind": "literary_academy",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "alias_original": [
+        "Academia Brasileira de Letras"
+      ],
+      "address_original": "Rua do Passeio, 66",
+      "constituted": "1897-01-28",
+      "inaugurated": "1897-07-20",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Machado de Assis",
+          "source_id": "laem735",
+          "person_id": "person:historical_machado_de_assis"
+        },
+        {
+          "title_original": "Secretario Geral",
+          "name_original": "Medeiros e Albuquerque",
+          "source_id": "laem735"
+        },
+        {
+          "title_original": "1º Secretario",
+          "name_original": "Rodrigo Octavio",
+          "source_id": "laem735"
+        },
+        {
+          "title_original": "2º Secretario",
+          "name_original": "João Ribeiro",
+          "source_id": "laem735"
+        },
+        {
+          "title_original": "Thesoureiro",
+          "name_original": "H. Inglez de Souza",
+          "source_id": "laem735"
+        }
+      ],
+      "scope_zh": "一月推举领导，七月举行成立典礼。纳布科于 1899 年卸任秘书长。",
+      "source_ids": [
+        "laem735",
+        "br_abl",
+        "br_ablmach",
+        "br_abl_abu",
+        "br_abl_clovis",
+        "br_ablrui"
+      ]
+    },
+    {
+      "organization_id": "organization:br_medical_academy",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西国家医学院",
+      "name_original": "Academia Nacional de Medicina",
+      "kind": "medical_academy",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "address_original": "Rua do Passeio, 66",
+      "name_from": "1889-11-21",
+      "reported_offices": [
+        {
+          "title_original": "Presidente honorario",
+          "name_original": "O Ministro do Interior",
+          "source_id": "laem735",
+          "scope_zh": "依职位兼任。年鉴不揭名。"
+        },
+        {
+          "title_original": "Presidente",
+          "name_original": "A. J. P. da Silva Araujo",
+          "source_id": "laem735"
+        },
+        {
+          "title_original": "Vice-Presidente",
+          "name_original": "E. F. Crissiuma",
+          "source_id": "laem735"
+        },
+        {
+          "title_original": "Secretario Geral",
+          "name_original": "Alfredo Nascimento",
+          "source_id": "laem735"
+        },
+        {
+          "title_original": "Presidente da Secção de Medicina",
+          "name_original": "Miguel Couto",
+          "source_id": "laem735"
+        },
+        {
+          "title_original": "Presidente da Secção de Cirurgia",
+          "name_original": "Henrique Monat",
+          "source_id": "laem735"
+        },
+        {
+          "title_original": "Presidente da Secção de Hygiene",
+          "name_original": "A. J. Souza Lima",
+          "source_id": "laem735"
+        },
+        {
+          "title_original": "Presidente da Secção de Pharmacologia",
+          "name_original": "Vicente Werneck",
+          "source_id": "laem735"
+        }
+      ],
+      "scope_zh": "1830 年 1 月 15 日批准成立里约医学会，1835 年 5 月 8 日改帝国医学院，1889 年 11 月 19 日取消帝国冠名，两天后议定新名。出版季刊 Annaes。",
+      "source_ids": [
+        "laem735"
+      ]
+    },
+    {
+      "organization_id": "organization:br_recife_law",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "累西腓法学院",
+      "name_original": "Faculdade de Direito de Recife",
+      "kind": "law_school",
+      "seat_id": "place:recife",
+      "seat_original": "Recife",
+      "district_id": "administrative_region:ibge_br_pernambuco",
+      "source_ids": [
+        "br_esp",
+        "br_abl_clovis",
+        "br_abl_abu",
+        "br_ablrui",
+        "br_sev1"
+      ]
+    },
+    {
+      "organization_id": "organization:br_sp_law",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗法学院",
+      "name_original": "Faculdade de Direito de São Paulo",
+      "kind": "law_school",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "source_ids": [
+        "br_sev1",
+        "br_sev5",
+        "br_abl_abu",
+        "br_ablrui"
+      ]
+    },
+    {
+      "organization_id": "organization:br_rio_polytechnic",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约热内卢理工学校",
+      "name_original": "Escola Politécnica do Rio de Janeiro",
+      "kind": "engineering_school",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "former_names": [
+        "Escola Central"
+      ],
+      "scope_zh": "1874 年改制，马亚曾在改制前后求学。与圣保罗理工学校分别建档。",
+      "source_ids": [
+        "br_maia0",
+        "br_mal0",
+        "br_jm0"
+      ]
+    }
+  ]
+}
