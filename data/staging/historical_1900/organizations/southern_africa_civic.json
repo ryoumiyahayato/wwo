@@ -1,0 +1,1141 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "well9": "https://archive.org/details/stewartoflovedal00welluoft/page/n9/mode/1up",
+    "well371": "https://archive.org/details/stewartoflovedal00welluoft/page/n371/mode/1up",
+    "lov14": "https://archive.org/details/lovedalemissiona00stew/page/n14/mode/1up",
+    "lov15": "https://archive.org/details/lovedalemissiona00stew/page/n15/mode/1up",
+    "af_stew": "https://en.wikipedia.org/wiki/James_Stewart_(missionary)",
+    "well364": "https://archive.org/details/stewartoflovedal00welluoft/page/n364/mode/1up",
+    "lov8": "https://archive.org/details/lovedalemissiona00stew/page/n8/mode/1up",
+    "lov4": "https://archive.org/details/lovedalemissiona00stew/page/n4/mode/1up",
+    "lov13": "https://archive.org/details/lovedalemissiona00stew/page/n13/mode/1up",
+    "af_sa_love": "https://en.wikipedia.org/wiki/Lovedale_(South_Africa)",
+    "well124": "https://archive.org/details/stewartoflovedal00welluoft/page/n124/mode/1up",
+    "lov54": "https://archive.org/details/lovedalemissiona00stew/page/n54/mode/1up",
+    "lov62": "https://archive.org/details/lovedalemissiona00stew/page/n62/mode/1up",
+    "lov52": "https://archive.org/details/lovedalemissiona00stew/page/n52/mode/1up",
+    "lov106": "https://archive.org/details/lovedalemissiona00stew/page/n106/mode/1up",
+    "lov108": "https://archive.org/details/lovedalemissiona00stew/page/n108/mode/1up",
+    "af_mina7": "https://www.sahistory.org.za/people/cecilia-makiwane",
+    "essay2": "https://archive.org/details/experimentofnati00stew/page/n2/mode/1up",
+    "lov86": "https://archive.org/details/lovedalemissiona00stew/page/n86/mode/1up",
+    "af_sa_jabarch": "https://sahistory.org.za/people/john-tengo-jabavu",
+    "af_sa_sog": "https://sahistory.org.za/people/tiyo-soga",
+    "essay4": "https://archive.org/details/experimentofnati00stew/page/n4/mode/1up",
+    "af_mina3": "https://www.raymondmhlaba.gov.za/tourism/alice/cecelia-makiwane",
+    "af_dacb_mz": "https://dacb.org/stories/southafrica/mzimba-pambani/",
+    "well365": "https://archive.org/details/stewartoflovedal00welluoft/page/n365/mode/1up",
+    "af_sa_dwa": "https://en.wikipedia.org/wiki/James_Mata_Dwane",
+    "af_dacb_js": "https://dacb.org/stories/southafrica/dwane-james/",
+    "af_sa_heal": "https://en.wikipedia.org/wiki/Healdtown_Comprehensive_School",
+    "af_sa_imvo1": "https://sahistory.org.za/image/first-black-newspaper-south-africa-imvo-zabantsundu",
+    "af_sa_jab": "https://en.wikipedia.org/wiki/John_Tengo_Jabavu",
+    "af_sa_eth4": "https://www.sahistory.org.za/people/james-mata-dwane",
+    "af_sa_izwi": "https://en.wikipedia.org/wiki/Izwi_Labantu",
+    "af_mqh0": "https://www.thejournalist.org.za/pioneers/samuel-edward-krune-mqhayi-piercing-curtains-of-modernity",
+    "af_mqh": "https://en.wikipedia.org/wiki/Samuel_Edward_Krune_Mqhayi",
+    "af_rubu": "https://en.wikipedia.org/wiki/Walter_Rubusana",
+    "af_sa_tiyo": "https://en.wikipedia.org/wiki/Tiyo_Soga",
+    "af_inanda": "https://en.wikipedia.org/wiki/Inanda_Seminary_School",
+    "af_sa_nok9": "https://www.sahistory.org.za/people/nokutela-nee-mdima-dube",
+    "af_sa_nok": "https://en.wikipedia.org/wiki/Nokutela_Dube",
+    "af_sa_jdub9": "https://www.sahistory.org.za/people/john-langalibalele-dube",
+    "af_sa_eth3": "https://www.sahistory.org.za/people/rev-mangena-maake-mokone",
+    "af_dacb_mok": "https://dacb.org/stories/southafrica/mokone-mangena/",
+    "af_sa_nok10": "https://www.sahistory.org.za/people/enoch-mankayi-sontonga",
+    "af_sont": "https://en.wikipedia.org/wiki/Enoch_Sontonga",
+    "af_sa_eth2": "https://dacb.org/stories/southafrica/napo-joseph/",
+    "af_sa_eth": "https://en.wikipedia.org/wiki/Ethiopian_movement",
+    "af_sa_char6": "https://dacb.org/stories/southafrica/maxeke-charlotte/",
+    "af_sa_ame": "https://en.wikipedia.org/wiki/African_Methodist_Episcopal_Church",
+    "af_sa_he": "https://en.wikipedia.org/wiki/Henry_McNeal_Turner",
+    "af_turner_ng": "https://www.georgiaencyclopedia.org/articles/arts-culture/henry-mcneal-turner-1834-1915/",
+    "af_turner_hist": "https://www.ame-church.com/our-church/our-history/",
+    "af_sa_wil": "https://en.wikipedia.org/wiki/Wilberforce_University",
+    "af_sa_char3": "https://sahistory.org.za/people/charlotte-maxeke",
+    "af_sa_afcha": "https://af.wikipedia.org/wiki/Charlotte_Maxeke",
+    "af_sa_jdub2": "https://www2.oberlin.edu/175/didyouknow-dube.html",
+    "af_sa_plarch": "https://sahistory.org.za/people/solomon-tshekisho-plaatje",
+    "af_sa_sol": "https://en.wikipedia.org/wiki/Sol_Plaatje",
+    "af_rubu6": "https://sahistory.org.za/people/dr-walter-benson-rubusana",
+    "lov80": "https://archive.org/details/lovedalemissiona00stew/page/n80/mode/1up",
+    "lov82": "https://archive.org/details/lovedalemissiona00stew/page/n82/mode/1up",
+    "lov84": "https://archive.org/details/lovedalemissiona00stew/page/n84/mode/1up",
+    "lov70": "https://archive.org/details/lovedalemissiona00stew/page/n70/mode/1up",
+    "lov116": "https://archive.org/details/lovedalemissiona00stew/page/n116/mode/1up"
+  },
+  "reference_scope_zh": "南非教育、报刊和宗教团体，含英美及德国联系。按资料涉及地点归类。校方 1894 年刊本的无确年记载以刊年来定位，照片与文字未必同年。成员、任教、创办、合作和资助各自区分。 报告所列负责人和资产止于该材料时点。各机构在元旦的存续状况仍须逐一核实。",
+  "organizations": [
+    {
+      "organization_id": "organization:free_church_scotland",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "苏格兰自由教会",
+      "name_original": "Free Church of Scotland",
+      "kind": "church",
+      "reported_offices": [
+        {
+          "title_original": "Moderator",
+          "name_original": "James Stewart",
+          "source_id": "well371",
+          "person_id": "person:historical_james_stewart_lovedale",
+          "term_original": "1899–1900"
+        }
+      ],
+      "scope_zh": "1899 至 1900 年度教会大会主持人。此建制早于 1900 年教会合并。",
+      "source_ids": [
+        "well9",
+        "well371",
+        "lov14",
+        "lov15",
+        "af_stew"
+      ]
+    },
+    {
+      "organization_id": "organization:free_church_foreign_missions",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "苏格兰自由教会海外传教委员会",
+      "name_original": "Foreign Missions Committee of the Free Church of Scotland",
+      "kind": "missions_committee",
+      "parent_id": "organization:free_church_scotland",
+      "other_task_ids": [
+        "cshapes_gw_561"
+      ],
+      "scope_zh": "负责向洛夫代尔提供年度拨款。",
+      "source_ids": [
+        "lov15",
+        "well364"
+      ]
+    },
+    {
+      "organization_id": "organization:za_cape_education",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "开普殖民地教育署",
+      "name_original": "Education Department of the Cape Government",
+      "kind": "education_department",
+      "scope_zh": "据学校收入来源说明列出。校方提及前教育总监兰厄姆·戴尔，未作为现任。",
+      "source_ids": [
+        "lov15",
+        "lov8"
+      ]
+    },
+    {
+      "organization_id": "organization:za_lovedale",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "洛夫代尔教会学校",
+      "name_original": "Lovedale Missionary Institution",
+      "kind": "mission_school",
+      "seat_original": "Lovedale, Victoria East",
+      "founded": "1841",
+      "reported_offices": [
+        {
+          "title_original": "Founder",
+          "name_original": "William Govan",
+          "source_id": "lov13",
+          "as_of": "1841",
+          "status": "former"
+        },
+        {
+          "title_original": "Principal",
+          "name_original": "James Stewart",
+          "source_id": "af_sa_love",
+          "person_id": "person:historical_james_stewart_lovedale",
+          "from": "1870"
+        }
+      ],
+      "funding_organization_ids": [
+        "organization:za_cape_education",
+        "organization:free_church_foreign_missions"
+      ],
+      "reported_assets": [
+        {
+          "name_original": "Library",
+          "estimates": [
+            {
+              "holdings_volumes_over": 7000,
+              "source_id": "lov54",
+              "locator": "In the Library"
+            },
+            {
+              "holdings_volumes_over": 8000,
+              "source_id": "lov14",
+              "locator": "Minor Agencies"
+            }
+          ]
+        },
+        {
+          "name_original": "Farm",
+          "source_id": "lov13"
+        },
+        {
+          "name_original": "Buildings including workshops and dwelling-houses",
+          "count": 25,
+          "source_id": "lov52"
+        }
+      ],
+      "scope_zh": "传教站始于 1824 年，学校建制始于 1841 年。1871 年开始收取费用。收入另有教育署、教会和私人捐助。",
+      "source_ids": [
+        "lov4",
+        "lov13",
+        "lov14",
+        "lov15",
+        "af_sa_love",
+        "af_stew",
+        "well124",
+        "lov54",
+        "lov62",
+        "lov52"
+      ],
+      "relationships": [
+        {
+          "organization_id": "organization:london_missionary_society",
+          "relation_zh": "合作办学",
+          "source_id": "lov62"
+        },
+        {
+          "organization_id": "organization:united_presbyterian_church_scotland",
+          "relation_zh": "合作办学",
+          "source_id": "lov62"
+        },
+        {
+          "organization_id": "organization:free_church_scotland",
+          "relation_zh": "合作办学",
+          "source_id": "lov62"
+        }
+      ]
+    },
+    {
+      "organization_id": "organization:za_lovedale_girls",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "洛夫代尔女子学校",
+      "name_original": "Girls’ School",
+      "kind": "girls_school",
+      "seat_original": "Lovedale, Victoria East",
+      "parent_id": "organization:za_lovedale",
+      "reported_offices": [
+        {
+          "title_original": "Principal",
+          "name_original": "Jane Waterston",
+          "source_id": "well124",
+          "as_of": "1867",
+          "status": "former"
+        },
+        {
+          "title_original": "In charge",
+          "name_original": "Miss Dodds",
+          "source_id": "lov106",
+          "as_of": "1894"
+        },
+        {
+          "title_original": "Industrial work",
+          "name_original": "Mrs. Bennie",
+          "source_id": "lov108",
+          "as_of": "1894"
+        }
+      ],
+      "source_ids": [
+        "well124",
+        "lov106",
+        "lov108",
+        "af_mina7"
+      ]
+    },
+    {
+      "organization_id": "organization:za_lovedale_mission_press",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "洛夫代尔教会印刷所",
+      "name_original": "Mission Press",
+      "kind": "printing_office",
+      "seat_original": "Lovedale, Victoria East",
+      "parent_id": "organization:za_lovedale",
+      "reported_offices": [
+        {
+          "title_original": "In charge",
+          "name_original": "Mr. Fairlie",
+          "source_id": "lov86",
+          "as_of": "1894"
+        }
+      ],
+      "scope_zh": "1884 年演说集扉页有印刷所署名，1894 年校方称负责人已任职逾二十年。在地出版物见报刊条目。",
+      "source_ids": [
+        "essay2",
+        "lov86",
+        "af_sa_jabarch",
+        "af_sa_sog"
+      ]
+    },
+    {
+      "organization_id": "organization:za_lovedale_literary",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "洛夫代尔文学会",
+      "name_original": "Lovedale Literary Society",
+      "kind": "literary_society",
+      "seat_original": "Lovedale, Victoria East",
+      "parent_id": "organization:za_lovedale",
+      "scope_zh": "1884 年披露学校教育理论和实践。贾巴武曾参加。",
+      "source_ids": [
+        "essay2",
+        "essay4",
+        "af_sa_jabarch"
+      ]
+    },
+    {
+      "organization_id": "organization:za_lovedale_debating",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "洛夫代尔辩论会",
+      "name_original": "Debating Society",
+      "kind": "debating_society",
+      "seat_original": "Lovedale, Victoria East",
+      "parent_id": "organization:za_lovedale",
+      "scope_zh": "据贾巴武早年参加活动的记录。未确定元旦是否仍存续。",
+      "source_ids": [
+        "af_sa_jabarch"
+      ]
+    },
+    {
+      "organization_id": "organization:za_lovedale_college_church",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "洛夫代尔校内教堂",
+      "name_original": "Institution Church",
+      "kind": "congregation",
+      "seat_original": "Lovedale, Victoria East",
+      "parent_id": "organization:za_lovedale",
+      "scope_zh": "学校所述校内会众，与当地居民堂会分列。",
+      "source_ids": [
+        "lov13",
+        "lov14"
+      ]
+    },
+    {
+      "organization_id": "organization:za_lovedale_hospital",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "洛夫代尔教会医院",
+      "name_original": "Lovedale Mission Hospital",
+      "kind": "mission_hospital",
+      "seat_original": "Lovedale, Victoria East",
+      "parent_id": "organization:za_lovedale",
+      "scope_zh": "1898 年试办护理培训。市方与地方史资料对马基瓦内的入学和进修时间有分歧。",
+      "source_ids": [
+        "af_mina3",
+        "af_mina7",
+        "af_stew"
+      ]
+    },
+    {
+      "organization_id": "organization:za_lovedale_student_mission",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "洛夫代尔学生传教协会",
+      "name_original": "Missionary Association",
+      "kind": "student_association",
+      "seat_original": "Lovedale, Victoria East",
+      "parent_id": "organization:za_lovedale_college_church",
+      "scope_zh": "据校方，学生星期日分组到周围约二至十英里范围的村庄开展活动。",
+      "source_ids": [
+        "lov14"
+      ]
+    },
+    {
+      "organization_id": "organization:za_lovedale_local_church",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "洛夫代尔地方堂会",
+      "name_original": "Lovedale Native Church",
+      "kind": "congregation",
+      "seat_original": "Lovedale, Victoria East",
+      "reported_offices": [
+        {
+          "title_original": "Pastor",
+          "name_original": "Pambani Mzimba",
+          "source_id": "lov14",
+          "person_id": "person:historical_pambani_mzimba",
+          "status": "former",
+          "until": "1898"
+        }
+      ],
+      "scope_zh": "1894 年校方报告称约七百会众。1898 年已有分立，不作元旦会众存量。",
+      "source_ids": [
+        "lov14",
+        "af_dacb_mz",
+        "well364"
+      ]
+    },
+    {
+      "organization_id": "organization:za_lovedale_post",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "洛夫代尔邮电局",
+      "name_original": "Lovedale Post and Telegraph Office",
+      "kind": "post_telegraph_office",
+      "seat_original": "Lovedale, Victoria East",
+      "scope_zh": "校方记载收发业务，未据此认定学校拥有邮电局。",
+      "source_ids": [
+        "lov14",
+        "af_dacb_mz"
+      ]
+    },
+    {
+      "organization_id": "organization:za_presbyterian_africa",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "非洲长老会",
+      "name_original": "Presbyterian Church of Africa",
+      "kind": "church",
+      "founded": "1898",
+      "alias_original": [
+        "African Presbyterian Church"
+      ],
+      "operating_areas": [
+        "Lovedale",
+        "MacFarlan"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Founder",
+          "name_original": "Pambani Jeremiah Mzimba",
+          "source_id": "af_dacb_mz",
+          "person_id": "person:historical_pambani_mzimba",
+          "as_of": "1898"
+        }
+      ],
+      "scope_zh": "从苏格兰自由教会分立，双方争议涉及经费、建筑与档案。韦尔斯一书偏重斯图尔特一方的陈述，未把争议金额列作资产。",
+      "source_ids": [
+        "af_dacb_mz",
+        "well364",
+        "well365"
+      ]
+    },
+    {
+      "organization_id": "organization:za_healdtown",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "希尔敦卫理公会学校",
+      "name_original": "Healdtown Methodist Missionary Institution",
+      "kind": "mission_school",
+      "seat_original": "Healdtown",
+      "scope_zh": "兼有教师与教牧训练。后来的综合学校名称未前移。",
+      "source_ids": [
+        "af_sa_dwa",
+        "af_dacb_js",
+        "af_sa_jabarch",
+        "af_sa_heal"
+      ]
+    },
+    {
+      "organization_id": "organization:za_imvo",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "黑人舆论报社",
+      "name_original": "Imvo Zabantsundu",
+      "kind": "newspaper",
+      "seat_original": "King William’s Town",
+      "founded": "1884",
+      "reported_offices": [
+        {
+          "title_original": "Editor",
+          "name_original": "John Tengo Jabavu",
+          "source_id": "af_sa_jabarch",
+          "person_id": "person:historical_john_tengo_jabavu",
+          "from": "1884"
+        },
+        {
+          "title_original": "Editor",
+          "name_original": "James Mata Dwane",
+          "source_id": "af_sa_eth4",
+          "person_id": "person:historical_james_mata_dwane",
+          "status": "former"
+        }
+      ],
+      "scope_zh": "创刊与创办人 1886 年设办公室分列。报道科萨社群和开普政治议题，1898 年贾巴武支持阿非利卡人联盟。",
+      "source_ids": [
+        "af_sa_imvo1",
+        "af_sa_jabarch",
+        "af_sa_jab",
+        "af_sa_eth4",
+        "af_sa_izwi"
+      ]
+    },
+    {
+      "organization_id": "organization:za_izwi",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "民声报社",
+      "name_original": "Izwi Labantu",
+      "kind": "newspaper",
+      "seat_original": "East London",
+      "founded": "1897",
+      "reported_offices": [
+        {
+          "title_original": "First editor",
+          "name_original": "Nathaniel Cyril Umhalla",
+          "source_id": "af_sa_izwi"
+        },
+        {
+          "title_original": "Editor",
+          "name_original": "Allan Kirkland Soga",
+          "source_id": "af_sa_izwi"
+        },
+        {
+          "title_original": "Sub-editor",
+          "name_original": "Samuel Edward Krune Mqhayi",
+          "source_id": "af_sa_izwi",
+          "person_id": "person:historical_samuel_mqhayi",
+          "from": "1897",
+          "until": "1900"
+        },
+        {
+          "title_original": "Political writer",
+          "name_original": "Walter Rubusana",
+          "source_id": "af_sa_izwi",
+          "person_id": "person:historical_walter_rubusana"
+        }
+      ],
+      "scope_zh": "初任与后任主编的交接日待核。部分后出材料误将 1871 年已故的蒂约·索加列入创办者，不能据此另列。",
+      "source_ids": [
+        "af_sa_izwi",
+        "af_mqh0",
+        "af_mqh",
+        "af_rubu",
+        "af_sa_tiyo"
+      ]
+    },
+    {
+      "organization_id": "organization:za_inanda",
+      "task_id": "cshapes_gw_562",
+      "polity_id": "cshapes_gw_562",
+      "name_zh": "伊南达女子学校",
+      "name_original": "Inanda Seminary",
+      "kind": "girls_school",
+      "seat_original": "Inanda",
+      "founded": "1869",
+      "reported_offices": [
+        {
+          "title_original": "Founder",
+          "name_original": "Daniel Lindley",
+          "source_id": "af_inanda",
+          "as_of": "1869"
+        },
+        {
+          "title_original": "Founder",
+          "name_original": "Lucy Virginia Lindley",
+          "source_id": "af_inanda",
+          "as_of": "1869"
+        }
+      ],
+      "scope_zh": "女子教育机构，诺库泰拉·姆迪马曾在此求学与执教。",
+      "source_ids": [
+        "af_inanda",
+        "af_sa_nok9",
+        "af_sa_nok"
+      ]
+    },
+    {
+      "organization_id": "organization:za_inanda_mission",
+      "task_id": "cshapes_gw_562",
+      "polity_id": "cshapes_gw_562",
+      "name_zh": "伊南达传教站",
+      "name_original": "Inanda Mission Station",
+      "kind": "mission_station",
+      "seat_original": "Inanda",
+      "parent_id": "organization:za_american_zulu_mission",
+      "source_ids": [
+        "af_sa_jdub9",
+        "af_inanda"
+      ]
+    },
+    {
+      "organization_id": "organization:za_american_zulu_mission",
+      "task_id": "cshapes_gw_562",
+      "polity_id": "cshapes_gw_562",
+      "name_zh": "美国祖鲁传教团",
+      "name_original": "American Zulu Mission",
+      "kind": "mission",
+      "operating_areas": [
+        "Inanda"
+      ],
+      "scope_zh": "以纳塔尔地区的机构和当地活动为范围，未与美国派出机构合并。",
+      "source_ids": [
+        "af_sa_jdub9",
+        "af_inanda"
+      ]
+    },
+    {
+      "organization_id": "organization:za_edendale",
+      "task_id": "cshapes_gw_562",
+      "polity_id": "cshapes_gw_562",
+      "name_zh": "伊登代尔学院",
+      "name_original": "Edendale College",
+      "kind": "theological_school",
+      "seat_id": "place:pietermaritzburg",
+      "seat_original": "Pietermaritzburg",
+      "scope_zh": "莫科内求学期间的教育机构，元旦教职人员待核。",
+      "source_ids": [
+        "af_sa_eth3",
+        "af_dacb_mok"
+      ]
+    },
+    {
+      "organization_id": "organization:za_nancefield",
+      "task_id": "south_african_republic",
+      "polity_id": "south_african_republic",
+      "name_zh": "南斯菲尔德卫理公会学校",
+      "name_original": "Methodist mission school at Nancefield",
+      "kind": "mission_school",
+      "seat_original": "Nancefield, near Johannesburg",
+      "name_basis": "descriptive",
+      "reported_offices": [
+        {
+          "title_original": "Teacher",
+          "name_original": "Enoch Mankayi Sontonga",
+          "source_id": "af_sa_nok10",
+          "person_id": "person:historical_enoch_sontonga",
+          "from": "1896"
+        }
+      ],
+      "source_ids": [
+        "af_sa_nok10",
+        "af_sont"
+      ]
+    },
+    {
+      "organization_id": "organization:za_african_church",
+      "task_id": "south_african_republic",
+      "polity_id": "south_african_republic",
+      "name_zh": "非洲教会",
+      "name_original": "African Church",
+      "kind": "church",
+      "seat_id": "place:pretoria",
+      "seat_original": "Pretoria",
+      "founded": "1888-04",
+      "area_original": "Marabastad",
+      "reported_offices": [
+        {
+          "title_original": "Founder",
+          "name_original": "Joseph Mutunye Kanyane Napo",
+          "source_id": "af_sa_eth2",
+          "person_id": "person:historical_joseph_kanyane_napo",
+          "as_of": "1888"
+        }
+      ],
+      "scope_zh": "纳波离开圣公会后仍沿用其礼仪。1892 年他参加莫科内的组织，1896 年加入非洲卫理公会。原组织独立运作是否中断待考。",
+      "source_ids": [
+        "af_sa_eth2",
+        "af_sa_eth"
+      ]
+    },
+    {
+      "organization_id": "organization:za_ethiopian_church",
+      "task_id": "south_african_republic",
+      "polity_id": "south_african_republic",
+      "name_zh": "南非埃塞俄比亚教会",
+      "name_original": "Ethiopian Church of South Africa",
+      "kind": "church",
+      "seat_id": "place:pretoria",
+      "seat_original": "Pretoria",
+      "founded": "1892-11",
+      "inauguration_reported": "1893-11-05",
+      "reported_offices": [
+        {
+          "title_original": "Founder",
+          "name_original": "Mangena Maake Mokone",
+          "source_id": "af_sa_eth3",
+          "person_id": "person:historical_mangena_mokone",
+          "as_of": "1892"
+        }
+      ],
+      "relationships": [
+        {
+          "organization_id": "organization:ame_church",
+          "relation_zh": "议决联合",
+          "as_of": "1896"
+        }
+      ],
+      "other_task_ids": [
+        "cshapes_gw_561",
+        "united_states_1900"
+      ],
+      "scope_zh": "名称取自宗教传统，与埃塞俄比亚国别无关。创立、开堂及与美国教会联合分列。后续分立涉及部分教众。",
+      "source_ids": [
+        "af_sa_eth3",
+        "af_dacb_mok",
+        "af_sa_eth",
+        "af_sa_eth2",
+        "af_sa_char6",
+        "af_dacb_js"
+      ]
+    },
+    {
+      "organization_id": "organization:ame_church",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "name_zh": "非洲卫理公会",
+      "name_original": "African Methodist Episcopal Church",
+      "kind": "church",
+      "constituted": "1816",
+      "formation_place_id": "place:philadelphia",
+      "other_task_ids": [
+        "south_african_republic",
+        "cshapes_gw_561"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Bishop",
+          "name_original": "Henry McNeal Turner",
+          "source_id": "af_sa_he",
+          "person_id": "person:historical_henry_mcneal_turner",
+          "elected": "1880"
+        },
+        {
+          "title_original": "Elder",
+          "name_original": "Mangena Maake Mokone",
+          "source_id": "af_dacb_mok",
+          "person_id": "person:historical_mangena_mokone",
+          "as_of": "1898"
+        },
+        {
+          "title_original": "General Superintendent in South Africa",
+          "name_original": "James Mata Dwane",
+          "source_id": "af_sa_eth4",
+          "person_id": "person:historical_james_mata_dwane",
+          "as_of": "1896",
+          "status": "former"
+        }
+      ],
+      "scope_zh": "以费城教会会议组成独立宗派的年份为准，另有更早的团体活动。",
+      "source_ids": [
+        "af_sa_ame",
+        "af_sa_he",
+        "af_dacb_mok",
+        "af_sa_eth2",
+        "af_sa_eth4",
+        "af_sa_char6",
+        "af_turner_ng",
+        "af_turner_hist"
+      ]
+    },
+    {
+      "organization_id": "organization:za_church_province",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "南非圣公会",
+      "name_original": "Church of the Province of South Africa",
+      "kind": "church",
+      "operating_areas": [
+        "Cape Town",
+        "Grahamstown",
+        "Queenstown"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Archbishop of Cape Town",
+          "name_original": "William West Jones",
+          "source_id": "af_sa_dwa",
+          "as_of": "1899"
+        },
+        {
+          "title_original": "Bishop of Grahamstown",
+          "name_original": "Charles Cornish",
+          "source_id": "af_sa_dwa"
+        }
+      ],
+      "scope_zh": "德韦恩与该会于 1899 年接洽，正式接纳仪式在次年八月。",
+      "source_ids": [
+        "af_sa_eth4",
+        "af_dacb_js",
+        "af_sa_dwa"
+      ]
+    },
+    {
+      "organization_id": "organization:wilberforce_university",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "name_zh": "威尔伯福斯大学",
+      "name_original": "Wilberforce University",
+      "kind": "university",
+      "seat_original": "Wilberforce, Ohio",
+      "founded": "1856",
+      "other_task_ids": [
+        "south_african_republic",
+        "cshapes_gw_561"
+      ],
+      "relationships": [
+        {
+          "organization_id": "organization:ame_church",
+          "relation_zh": "1863 年由该教会购入",
+          "as_of": "1863"
+        }
+      ],
+      "scope_zh": "按校名与地点归于俄亥俄州威尔伯福斯。南非地方传记称学校在克利夫兰，未采用该址。",
+      "source_ids": [
+        "af_sa_wil",
+        "af_sa_char6",
+        "af_sa_char3",
+        "af_sa_afcha"
+      ]
+    },
+    {
+      "organization_id": "organization:oberlin_college",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "name_zh": "奥伯林学院",
+      "name_original": "Oberlin College",
+      "kind": "college",
+      "seat_original": "Oberlin, Ohio",
+      "scope_zh": "杜贝曾在校内工作并入读预科。",
+      "source_ids": [
+        "af_sa_jdub2",
+        "af_sa_jdub9"
+      ]
+    },
+    {
+      "organization_id": "organization:oberlin_preparatory",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "name_zh": "奥伯林学院预科学校",
+      "name_original": "Oberlin Preparatory Academy",
+      "kind": "preparatory_school",
+      "seat_original": "Oberlin, Ohio",
+      "parent_id": "organization:oberlin_college",
+      "other_task_ids": [
+        "cshapes_gw_562"
+      ],
+      "source_ids": [
+        "af_sa_jdub2",
+        "af_sa_jdub9"
+      ]
+    },
+    {
+      "organization_id": "organization:brooklyn_missionary_training",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "name_zh": "布鲁克林联合传教训练所",
+      "name_original": "Union Missionary Training Institute",
+      "kind": "training_school",
+      "seat_id": "place:new_york",
+      "seat_original": "Brooklyn, New York",
+      "other_task_ids": [
+        "cshapes_gw_562"
+      ],
+      "scope_zh": "诺库泰拉受训地点。约翰的地方传记作 Union Missionary Seminary，两名称具体关系待校。",
+      "source_ids": [
+        "af_sa_nok9",
+        "af_sa_nok",
+        "af_sa_jdub9"
+      ]
+    },
+    {
+      "organization_id": "organization:za_pniel_mission",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "普尼尔传教站",
+      "name_original": "Pniel Mission Station",
+      "kind": "mission_station",
+      "seat_original": "Pniel near Barkly West",
+      "parent_id": "organization:berlin_mission",
+      "source_ids": [
+        "af_sa_plarch",
+        "af_sa_sol"
+      ]
+    },
+    {
+      "organization_id": "organization:berlin_mission",
+      "task_id": "german_empire",
+      "polity_id": "german_empire",
+      "name_zh": "柏林传教会",
+      "name_original": "Berlin Mission Society",
+      "kind": "mission_society",
+      "seat_original": "Berlin",
+      "other_task_ids": [
+        "cshapes_gw_561"
+      ],
+      "scope_zh": "以普尼尔站和洛夫代尔校方提及的学生来处为线索。",
+      "source_ids": [
+        "af_sa_plarch",
+        "lov14"
+      ],
+      "seat_id": "place:berlin"
+    },
+    {
+      "organization_id": "organization:za_kimberley_post",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "金伯利邮局",
+      "name_original": "Post Office, Kimberley",
+      "kind": "post_office",
+      "seat_original": "Kimberley",
+      "name_basis": "descriptive",
+      "reported_offices": [
+        {
+          "title_original": "Postman",
+          "name_original": "Solomon Tshekisho Plaatje",
+          "source_id": "af_sa_plarch",
+          "person_id": "person:historical_sol_plaatje",
+          "as_of": "1894",
+          "status": "former"
+        }
+      ],
+      "source_ids": [
+        "af_sa_plarch",
+        "af_sa_sol"
+      ]
+    },
+    {
+      "organization_id": "organization:za_mafeking_affairs",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "马弗京非洲人事务公署",
+      "name_original": "Office of the Mafeking Administrator of Native Affairs",
+      "kind": "district_administration",
+      "seat_original": "Mafeking",
+      "name_basis": "descriptive",
+      "reported_offices": [
+        {
+          "title_original": "Clerk",
+          "name_original": "Solomon Tshekisho Plaatje",
+          "source_id": "af_sa_plarch",
+          "person_id": "person:historical_sol_plaatje",
+          "as_of": "1899–1900"
+        }
+      ],
+      "scope_zh": "按行政职务和地点描述。围城期间书记员兼法庭口译职责归于同一人。",
+      "source_ids": [
+        "af_sa_plarch",
+        "af_sa_sol"
+      ]
+    },
+    {
+      "organization_id": "organization:glasgow_mission",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "格拉斯哥传教会",
+      "name_original": "Glasgow Missionary Society",
+      "kind": "mission_society",
+      "seat_original": "Glasgow",
+      "other_task_ids": [
+        "cshapes_gw_561"
+      ],
+      "scope_zh": "记录 1824 年创立传教站和十九世纪初出版活动的旧机构，未断言基准日仍独立存在。",
+      "source_ids": [
+        "af_sa_love",
+        "af_sa_izwi"
+      ]
+    },
+    {
+      "organization_id": "organization:za_emgwali",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "埃姆瓜利传教站",
+      "name_original": "Emgwali Mission",
+      "kind": "mission_station",
+      "seat_original": "Emgwali",
+      "reported_offices": [
+        {
+          "title_original": "Co-founder",
+          "name_original": "Tiyo Soga",
+          "source_id": "af_sa_tiyo",
+          "person_id": "person:historical_tiyo_soga",
+          "status": "former"
+        },
+        {
+          "title_original": "Co-founder",
+          "name_original": "Janet Burnside",
+          "source_id": "af_sa_tiyo"
+        }
+      ],
+      "scope_zh": "索加夫妇在十九世纪五十年代回到南非后创办。",
+      "source_ids": [
+        "af_sa_tiyo",
+        "af_sa_sog"
+      ]
+    },
+    {
+      "organization_id": "organization:international_migration_society",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "name_zh": "国际移民协会",
+      "name_original": "International Migration Society",
+      "kind": "migration_society",
+      "other_task_ids": [
+        "republic_of_liberia"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Organizer",
+          "name_original": "Henry McNeal Turner",
+          "source_id": "af_turner_ng",
+          "person_id": "person:historical_henry_mcneal_turner"
+        }
+      ],
+      "scope_zh": "十九世纪九十年代组织美国非裔人士移居利比里亚。船行人数含后来返回者。",
+      "source_ids": [
+        "af_turner_ng",
+        "af_sa_he"
+      ]
+    },
+    {
+      "organization_id": "organization:voice_of_missions",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "name_zh": "传教之声报社",
+      "name_original": "The Voice of Missions",
+      "kind": "newspaper",
+      "reported_offices": [
+        {
+          "title_original": "Editor",
+          "name_original": "Henry McNeal Turner",
+          "source_id": "af_turner_ng",
+          "person_id": "person:historical_henry_mcneal_turner",
+          "from": "1893",
+          "until": "1900"
+        }
+      ],
+      "scope_zh": "特纳倡导移民的报纸。1901 年另办 The Voice of the People。",
+      "source_ids": [
+        "af_turner_ng",
+        "af_sa_he"
+      ]
+    },
+    {
+      "organization_id": "organization:za_incawadi",
+      "task_id": "cshapes_gw_562",
+      "polity_id": "cshapes_gw_562",
+      "name_zh": "因卡瓦迪日校",
+      "name_original": "Day school at Incawadi",
+      "kind": "day_school",
+      "seat_original": "Incawadi, Umkhomazi Valley",
+      "name_basis": "descriptive",
+      "founded": "1894",
+      "reported_offices": [
+        {
+          "title_original": "Founder and teacher",
+          "name_original": "John Langalibalele Dube",
+          "source_id": "af_sa_jdub9",
+          "person_id": "person:historical_john_dube",
+          "as_of": "1894"
+        }
+      ],
+      "scope_zh": "与后来设于伊南达的学校分列，不推定 1900 年的师生或存续状况。",
+      "source_ids": [
+        "af_sa_jdub9"
+      ]
+    },
+    {
+      "organization_id": "organization:za_peelton",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "皮尔顿传教站",
+      "name_original": "Peelton mission station",
+      "kind": "mission_station",
+      "seat_original": "Peelton",
+      "reported_offices": [
+        {
+          "title_original": "Teacher and assistant pastor",
+          "name_original": "Walter Benson Rubusana",
+          "source_id": "af_rubu6",
+          "person_id": "person:historical_walter_rubusana",
+          "from": "1880",
+          "until": "1884",
+          "status": "former"
+        }
+      ],
+      "source_ids": [
+        "af_rubu6"
+      ]
+    },
+    {
+      "organization_id": "organization:za_lovedale_industrial",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "洛夫代尔学校实业部",
+      "name_original": "Industrial Department",
+      "kind": "industrial_training_department",
+      "seat_original": "Lovedale, Victoria East",
+      "parent_id": "organization:za_lovedale",
+      "scope_zh": "承办主教学楼石工以外的工程。车间包含木工、制车等，承办业务与所开课程有别。",
+      "source_ids": [
+        "lov52",
+        "lov8",
+        "lov13",
+        "lov80",
+        "lov82",
+        "lov84",
+        "lov86"
+      ]
+    },
+    {
+      "organization_id": "organization:za_lovedale_boarding",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "洛夫代尔学校寄宿部",
+      "name_original": "Boarding Department",
+      "kind": "boarding_department",
+      "seat_original": "Lovedale, Victoria East",
+      "parent_id": "organization:za_lovedale",
+      "reported_offices": [
+        {
+          "title_original": "In charge",
+          "name_original": "Mr. and Mrs. Geddes",
+          "source_id": "lov70",
+          "as_of": "1894"
+        }
+      ],
+      "scope_zh": "膳食厅就餐数和校方所列全校住宿人数口径不同，食物消耗含女生部及欧洲寄宿生。",
+      "source_ids": [
+        "lov70",
+        "lov13",
+        "lov116"
+      ]
+    },
+    {
+      "organization_id": "organization:london_missionary_society",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "伦敦传道会",
+      "name_original": "London Missionary Society",
+      "kind": "mission_society",
+      "other_task_ids": [
+        "cshapes_gw_561"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Representative at Lovedale",
+          "name_original": "T. Durant Philip",
+          "source_id": "lov62",
+          "as_of": "1894"
+        }
+      ],
+      "scope_zh": "与长老会系统在洛夫代尔共同进行神学和普通教育。",
+      "source_ids": [
+        "lov62",
+        "lov14"
+      ]
+    },
+    {
+      "organization_id": "organization:united_presbyterian_church_scotland",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "苏格兰联合长老会",
+      "name_original": "United Presbyterian Church",
+      "kind": "church",
+      "other_task_ids": [
+        "cshapes_gw_561"
+      ],
+      "scope_zh": "洛夫代尔列出的长老会教育合作方，苏格兰自由教会另列。",
+      "source_ids": [
+        "lov62",
+        "af_sa_tiyo"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,391 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "lov13": "https://archive.org/details/lovedalemissiona00stew/page/n13/mode/1up",
+    "lov70": "https://archive.org/details/lovedalemissiona00stew/page/n70/mode/1up",
+    "lov4": "https://archive.org/details/lovedalemissiona00stew/page/n4/mode/1up",
+    "lov14": "https://archive.org/details/lovedalemissiona00stew/page/n14/mode/1up",
+    "lov54": "https://archive.org/details/lovedalemissiona00stew/page/n54/mode/1up",
+    "lov15": "https://archive.org/details/lovedalemissiona00stew/page/n15/mode/1up",
+    "lov116": "https://archive.org/details/lovedalemissiona00stew/page/n116/mode/1up",
+    "lov84": "https://archive.org/details/lovedalemissiona00stew/page/n84/mode/1up",
+    "lov86": "https://archive.org/details/lovedalemissiona00stew/page/n86/mode/1up",
+    "af_sa_izwi": "https://en.wikipedia.org/wiki/Izwi_Labantu",
+    "af_sa_jabarch": "https://sahistory.org.za/people/john-tengo-jabavu",
+    "lov76": "https://archive.org/details/lovedalemissiona00stew/page/n76/mode/1up",
+    "lov52": "https://archive.org/details/lovedalemissiona00stew/page/n52/mode/1up",
+    "lov78": "https://archive.org/details/lovedalemissiona00stew/page/n78/mode/1up",
+    "lov80": "https://archive.org/details/lovedalemissiona00stew/page/n80/mode/1up",
+    "lov82": "https://archive.org/details/lovedalemissiona00stew/page/n82/mode/1up",
+    "lov88": "https://archive.org/details/lovedalemissiona00stew/page/n88/mode/1up",
+    "lov46": "https://archive.org/details/lovedalemissiona00stew/page/n46/mode/1up",
+    "lov108": "https://archive.org/details/lovedalemissiona00stew/page/n108/mode/1up",
+    "af_sa_jdub9": "https://www.sahistory.org.za/people/john-langalibalele-dube",
+    "af_mina3": "https://www.raymondmhlaba.gov.za/tourism/alice/cecelia-makiwane",
+    "af_mina7": "https://www.sahistory.org.za/people/cecilia-makiwane"
+  },
+  "reference_scope_zh": "南非教育、报刊和宗教团体，含英美及德国联系。按资料涉及地点归类。校方 1894 年刊本的无确年记载以刊年来定位，照片与文字未必同年。成员、任教、创办、合作和资助各自区分。 含本地制作、外来技术使用、教学与经营统计。蒸汽脱粒机械来源不明。",
+  "records": [
+    {
+      "record_id": "history:za_lov_attendance",
+      "name_zh": "洛夫代尔学校授课规模",
+      "stage": "reported_scale",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale",
+        "organization:za_lovedale_boarding"
+      ],
+      "students_approx": 800,
+      "residents": 500,
+      "dining_hall_users_over": 350,
+      "scope_zh": "各阶段接受教学者接近八百，其中寄宿或居住校内五百。食堂所记同时用膳者逾三百五十，未将其另加。",
+      "source_ids": [
+        "lov13",
+        "lov70",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_library",
+      "name_zh": "洛夫代尔图书馆借阅与经费",
+      "stage": "reported_scale",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "annual_volumes_issued": 3000,
+      "annual_government_grant_gbp": 30,
+      "scope_zh": "概况称藏书逾八千册、年借阅三千册，图版说明称逾七千册。另有订阅、开普政府每年三十英镑与格拉斯哥捐款，三十英镑仅为其中一项。",
+      "source_ids": [
+        "lov14",
+        "lov54",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_funding",
+      "name_zh": "洛夫代尔学校经费来源",
+      "stage": "reported_financing",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale",
+        "organization:za_cape_education",
+        "organization:free_church_foreign_missions"
+      ],
+      "share_raised_locally_pct": 70,
+      "scope_zh": "收支通常每年超过一万英镑，建设期间支出较多。校方称平均开支中七成在南非筹措。学宿费、政府拨款、教会年款与私人捐款分列。",
+      "source_ids": [
+        "lov14",
+        "lov15",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_support",
+      "name_zh": "洛夫代尔女子助学",
+      "stage": "reported_financing",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale_girls"
+      ],
+      "annual_board_education_per_student_gbp": 8,
+      "scope_zh": "部分学生由私人或主日学校指定资助。校方列每年八英镑可支付一人膳宿及教育费用，覆盖人数未列。",
+      "source_ids": [
+        "lov116",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_post",
+      "name_zh": "洛夫代尔邮电业务",
+      "stage": "reported_scale",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "technology_id": "civil_telegraph",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale_post"
+      ],
+      "annual_items_over": 51000,
+      "scope_zh": "年均收发超过五万一千件，信件、报刊、包裹与电讯合并统计，另排除当地 Christian Express 和 Lovedale News 两份月刊的发行件数。",
+      "source_ids": [
+        "lov14",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_apprentices",
+      "name_zh": "洛夫代尔实业学徒训练",
+      "stage": "vocational_training",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale_industrial",
+        "organization:za_lovedale_mission_press"
+      ],
+      "scope_zh": "木工、制车、锻造、印刷和装订已有教学。麦吉利弗里主持木工教学，报名人数常超过可录取人数。",
+      "source_ids": [
+        "lov13",
+        "lov84",
+        "lov86",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_telegraph",
+      "name_zh": "洛夫代尔电报教学",
+      "stage": "vocational_training",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "technology_id": "civil_telegraph",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "scope_zh": "只有少数学生学习电报技术。印刷所首名本地印刷工后来曾学电报，未据此认定其为邮电局雇员。",
+      "source_ids": [
+        "lov13",
+        "lov86",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_print",
+      "name_zh": "科萨语与英语书籍排印装订",
+      "stage": "local_production",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale_mission_press"
+      ],
+      "scope_zh": "印刷所采用铅字，承印并装订教材和其他书籍。负责人费尔利。校外就业后的周薪记载不作学徒工资。",
+      "source_ids": [
+        "lov86",
+        "af_sa_izwi",
+        "af_sa_jabarch",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_manual",
+      "name_zh": "洛夫代尔学校劳动课程",
+      "stage": "training_schedule",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "hours_per_week": 13,
+      "scope_zh": "未签订专门学徒契约的学生每周户外劳动十三小时，涉及农场、花园、道路和校舍周边场地。",
+      "source_ids": [
+        "lov13",
+        "lov76",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_building",
+      "name_zh": "洛夫代尔主教学楼施工",
+      "stage": "local_construction",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale_industrial"
+      ],
+      "scope_zh": "建筑长近一百七十英尺，十二间大房供教学、藏书等，另有一间礼堂，屋顶跨度五十英尺。校内实业部承担石工以外的施工。",
+      "source_ids": [
+        "lov52",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_brick",
+      "name_zh": "洛夫代尔砖场制砖",
+      "stage": "local_production",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "scope_zh": "已有工人在当地制砖，尚未列作常设工艺课程。校方所称二百万块是估计需要量，非实际产量。",
+      "source_ids": [
+        "lov78",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_wagon",
+      "name_zh": "开普货车制造与车轮装配",
+      "stage": "local_production",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale_industrial"
+      ],
+      "design_load_lb": [
+        8000,
+        10000
+      ],
+      "scope_zh": "学生制作开普货车及苏格兰式车。车间迁入更大的厂房，原厂房改作宿舍。普通开普运输车设计载重八千至一万磅。校方未取得市镇工厂使用的蒸汽制车设备，产车数有所减少。",
+      "source_ids": [
+        "lov80",
+        "lov82",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_grain",
+      "name_zh": "玉米晾晒与通风储藏",
+      "stage": "local_application",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "good_season_bags_of_cobs": [
+        4000,
+        5000
+      ],
+      "scope_zh": "木框架、金属网侧壁和波纹铁皮顶，屋顶晾晒十日或更久后经溜槽入库。好年景约处理四千至五千袋带穗玉米。未折算谷粒质量或库容。",
+      "source_ids": [
+        "lov88",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_sheller",
+      "name_zh": "蒸汽动力玉米脱粒",
+      "stage": "machine_application",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "scope_zh": "储藏后的玉米由蒸汽机带动机械脱粒。机械产地不详，不能据此将同校制车车间也视作蒸汽动力。",
+      "source_ids": [
+        "lov88",
+        "lov82",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_water",
+      "name_zh": "丘米河引水渠",
+      "stage": "local_application",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1894",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "scope_zh": "自丘米河引水逾两英里，由斯特雷奇上尉和传教站合作。原工程费用超过六百英镑，双方各负一半，未列兴工确年。",
+      "source_ids": [
+        "lov46",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_lov_laundry",
+      "name_zh": "女子学校缝制和洗衣工场",
+      "stage": "training_output",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1892",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale_girls"
+      ],
+      "reported_value_approx_gbp": 300,
+      "scope_zh": "贝妮夫人负责两间工场，1892 年洗烫与缝制劳动总值近三百英镑。未列工资、利润或外销额。",
+      "source_ids": [
+        "lov108",
+        "lov4"
+      ]
+    },
+    {
+      "record_id": "history:za_incawadi",
+      "name_zh": "因卡瓦迪日校教学",
+      "stage": "local_application",
+      "task_id": "cshapes_gw_562",
+      "polity_id": "cshapes_gw_562",
+      "date": "1894",
+      "place_original": "Incawadi",
+      "organization_ids": [
+        "organization:za_incawadi"
+      ],
+      "person_ids": [
+        "person:historical_john_dube"
+      ],
+      "scope_zh": "讲授英语和数学，重视本地语言阅读及实践课程。后期办学筹款和学校创建另记。",
+      "source_ids": [
+        "af_sa_jdub9"
+      ]
+    },
+    {
+      "record_id": "history:za_nursing",
+      "name_zh": "洛夫代尔护理训练试办",
+      "stage": "pilot_training",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1898",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale_hospital"
+      ],
+      "scope_zh": "在教会医院试办黑人护理人员的训练。未把该试办班作为 1902 年三年制课程或马基瓦内入学。",
+      "source_ids": [
+        "af_mina3",
+        "af_mina7"
+      ]
+    },
+    {
+      "record_id": "history:za_nurse_course",
+      "name_zh": "洛夫代尔三年制护理课程",
+      "stage": "later_reference",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1902",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "scope_zh": "开设系统课程的年份晚于开局，马基瓦内本人的学习与进修另有异说。",
+      "source_ids": [
+        "af_mina7",
+        "af_mina3"
+      ]
+    }
+  ]
+}

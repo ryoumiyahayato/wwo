@@ -1,0 +1,907 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "well9": "https://archive.org/details/stewartoflovedal00welluoft/page/n9/mode/1up",
+    "well19": "https://archive.org/details/stewartoflovedal00welluoft/page/n19/mode/1up",
+    "well124": "https://archive.org/details/stewartoflovedal00welluoft/page/n124/mode/1up",
+    "well371": "https://archive.org/details/stewartoflovedal00welluoft/page/n371/mode/1up",
+    "well460": "https://archive.org/details/stewartoflovedal00welluoft/page/n460/mode/1up",
+    "af_stew": "https://en.wikipedia.org/wiki/James_Stewart_(missionary)",
+    "af_sa_love": "https://en.wikipedia.org/wiki/Lovedale_(South_Africa)",
+    "lov8": "https://archive.org/details/lovedalemissiona00stew/page/n8/mode/1up",
+    "af_dacb_mz": "https://dacb.org/stories/southafrica/mzimba-pambani/",
+    "lov14": "https://archive.org/details/lovedalemissiona00stew/page/n14/mode/1up",
+    "well364": "https://archive.org/details/stewartoflovedal00welluoft/page/n364/mode/1up",
+    "well365": "https://archive.org/details/stewartoflovedal00welluoft/page/n365/mode/1up",
+    "af_sa_eth2": "https://dacb.org/stories/southafrica/napo-joseph/",
+    "af_sa_eth": "https://en.wikipedia.org/wiki/Ethiopian_movement",
+    "af_sa_eth3": "https://www.sahistory.org.za/people/rev-mangena-maake-mokone",
+    "af_dacb_mok": "https://dacb.org/stories/southafrica/mokone-mangena/",
+    "af_sa_char6": "https://dacb.org/stories/southafrica/maxeke-charlotte/",
+    "af_dacb_js": "https://dacb.org/stories/southafrica/dwane-james/",
+    "af_sa_dwa": "https://en.wikipedia.org/wiki/James_Mata_Dwane",
+    "af_sa_eth4": "https://www.sahistory.org.za/people/james-mata-dwane",
+    "san71": "https://archive.org/details/southafricannati00sout/page/n71/mode/1up",
+    "af_sa_char3": "https://sahistory.org.za/people/charlotte-maxeke",
+    "af_sa_afcha": "https://af.wikipedia.org/wiki/Charlotte_Maxeke",
+    "af_sa_char": "https://en.wikipedia.org/wiki/Charlotte_Maxeke",
+    "af_sa_char23": "https://www.parliament.gov.za/project-event-details/8",
+    "af_sa_wil": "https://en.wikipedia.org/wiki/Wilberforce_University",
+    "af_turner_ng": "https://www.georgiaencyclopedia.org/articles/arts-culture/henry-mcneal-turner-1834-1915/",
+    "af_turner_hist": "https://www.ame-church.com/our-church/our-history/",
+    "af_sa_he": "https://en.wikipedia.org/wiki/Henry_McNeal_Turner",
+    "af_sa_ame": "https://en.wikipedia.org/wiki/African_Methodist_Episcopal_Church",
+    "af_sa_tiyo": "https://en.wikipedia.org/wiki/Tiyo_Soga",
+    "af_sa_sog": "https://sahistory.org.za/people/tiyo-soga",
+    "af_sa_izwi": "https://en.wikipedia.org/wiki/Izwi_Labantu",
+    "af_mqh0": "https://www.thejournalist.org.za/pioneers/samuel-edward-krune-mqhayi-piercing-curtains-of-modernity",
+    "af_sa_jabarch": "https://sahistory.org.za/people/john-tengo-jabavu",
+    "af_sa_jab": "https://en.wikipedia.org/wiki/John_Tengo_Jabavu",
+    "af_sa_imvo1": "https://sahistory.org.za/image/first-black-newspaper-south-africa-imvo-zabantsundu",
+    "af_rubu6": "https://sahistory.org.za/people/dr-walter-benson-rubusana",
+    "af_rubu": "https://en.wikipedia.org/wiki/Walter_Rubusana",
+    "af_mqh": "https://en.wikipedia.org/wiki/Samuel_Edward_Krune_Mqhayi",
+    "af_sa_nok10": "https://www.sahistory.org.za/people/enoch-mankayi-sontonga",
+    "af_sont": "https://en.wikipedia.org/wiki/Enoch_Sontonga",
+    "af_sa_plarch": "https://sahistory.org.za/people/solomon-tshekisho-plaatje",
+    "af_sa_sol": "https://en.wikipedia.org/wiki/Sol_Plaatje",
+    "af_sa_afsol": "https://af.wikipedia.org/wiki/Sol_Plaatje",
+    "af_sa_jdub9": "https://www.sahistory.org.za/people/john-langalibalele-dube",
+    "af_sa_jdub2": "https://www2.oberlin.edu/175/didyouknow-dube.html",
+    "af_sa_jdub": "https://en.wikipedia.org/wiki/John_Langalibalele_Dube",
+    "af_sa_nok": "https://en.wikipedia.org/wiki/Nokutela_Dube",
+    "af_sa_nok9": "https://www.sahistory.org.za/people/nokutela-nee-mdima-dube",
+    "af_inanda": "https://en.wikipedia.org/wiki/Inanda_Seminary_School",
+    "af_mina3": "https://www.raymondmhlaba.gov.za/tourism/alice/cecelia-makiwane",
+    "af_mina7": "https://www.sahistory.org.za/people/cecilia-makiwane",
+    "af_mina": "https://en.wikipedia.org/wiki/Cecilia_Makiwane"
+  },
+  "reference_scope_zh": "南非教育、报刊和宗教团体，含英美及德国联系。按资料涉及地点归类。校方 1894 年刊本的无确年记载以刊年来定位，照片与文字未必同年。成员、任教、创办、合作和资助各自区分。 仅列有生平依据的人物，含一名开局前已故的前辈。地点不推定国籍，生卒异说及后来的经历分列。",
+  "people": [
+    {
+      "person_id": "person:historical_james_stewart_lovedale",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "詹姆斯·斯图尔特",
+      "name_original": "James Stewart",
+      "national_context": "英国，苏格兰人",
+      "birth_date": "1831-02-14",
+      "death_date": "1905-12-21",
+      "birth_place": "Edinburgh, Scotland",
+      "occupations_zh": [
+        "医师",
+        "牧师",
+        "教育家"
+      ],
+      "career_to_opening_zh": "1861 至 1863 年考察非洲中部，部分行程与利文斯通同行。1867 年初抵洛夫代尔，1870 年接替戈万任校长，1874 年参与筹办利文斯托尼亚传教站。1899 年主持苏格兰自由教会大会。",
+      "other_task_ids": [
+        "cshapes_gw_561"
+      ],
+      "education": "曾在爱丁堡、圣安德鲁斯及爱丁堡新学院学习。后在格拉斯哥大学学医。韦尔斯列毕业为 1866 年，英语传记作 1865 年。",
+      "family": {
+        "spouse": "Mina Stephen",
+        "married": "1866-11",
+        "father_in_law": "Alexander Stephen"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:za_lovedale",
+          "title_zh": "校长",
+          "title_original": "Principal",
+          "from": "1870"
+        },
+        {
+          "organization_id": "organization:free_church_scotland",
+          "title_zh": "大会主席",
+          "title_original": "Moderator",
+          "from": "1899",
+          "until": "1900"
+        }
+      ],
+      "source_ids": [
+        "well9",
+        "well19",
+        "well124",
+        "well371",
+        "well460",
+        "af_stew",
+        "af_sa_love",
+        "lov8"
+      ]
+    },
+    {
+      "person_id": "person:historical_pambani_mzimba",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "潘巴尼·杰里迈亚·姆津巴",
+      "name_original": "Pambani Jeremiah Mzimba",
+      "national_context": "开普殖民地",
+      "birth_date": "1850",
+      "death_date": "1911",
+      "birth_place": "Ngqakayi, Eastern Cape",
+      "occupations_zh": [
+        "牧师",
+        "教师"
+      ],
+      "career_to_opening_zh": "在洛夫代尔读书时到邮电局工作以支付学费。1875 年 12 月 2 日受按立。1896 年与以利亚·马基瓦内合作讲授圣经，1898 年率部分教众分立。",
+      "education": "1860 年入洛夫代尔学校。",
+      "education_organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "family": {
+        "father": "Ntibane",
+        "spouse": "Martha Kwatsha"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:za_lovedale_local_church",
+          "title_zh": "牧师",
+          "title_original": "Pastor",
+          "until": "1898",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:za_presbyterian_africa",
+          "title_zh": "创办人",
+          "title_original": "Founder",
+          "from": "1898"
+        }
+      ],
+      "source_ids": [
+        "af_dacb_mz",
+        "lov14",
+        "well364",
+        "well365"
+      ]
+    },
+    {
+      "person_id": "person:historical_joseph_kanyane_napo",
+      "task_id": "south_african_republic",
+      "polity_id": "south_african_republic",
+      "name_zh": "约瑟夫·卡尼亚内·纳波",
+      "name_original": "Joseph Mutunye Kanyane Napo",
+      "national_context": "德兰士瓦，佩迪人",
+      "birth_date": "1860",
+      "birth_place": "Matlala’s Kraal, Sekhukuniland",
+      "occupations_zh": [
+        "牧师"
+      ],
+      "career_to_opening_zh": "曾在乌滕黑格公理会受洗、传道，随后加入圣公会。1888 年 4 月在比勒陀利亚另组教会，沿用圣公会礼仪。1892 年与莫科内合作，1896 年加入非洲卫理公会。",
+      "death_decade": "1920s",
+      "family": {
+        "son": "Joseph Kanyane Jr."
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:za_african_church",
+          "title_zh": "创办人",
+          "title_original": "Founder",
+          "from": "1888-04"
+        },
+        {
+          "organization_id": "organization:ame_church",
+          "title_zh": "成员",
+          "title_original": "Member",
+          "from": "1896"
+        }
+      ],
+      "relationships": [
+        {
+          "person_id": "person:historical_mangena_mokone",
+          "relation_zh": "1892 年参加其教会",
+          "source_id": "af_sa_eth2"
+        }
+      ],
+      "later_reference_zh": "1901 年非洲卫理公会大会名册列为长老。",
+      "source_ids": [
+        "af_sa_eth2",
+        "af_sa_eth"
+      ]
+    },
+    {
+      "person_id": "person:historical_mangena_mokone",
+      "task_id": "south_african_republic",
+      "polity_id": "south_african_republic",
+      "name_zh": "曼格纳·马凯·莫科内",
+      "name_original": "Mangena Maake Mokone",
+      "national_context": "德兰士瓦，佩迪人",
+      "birth_date": "1851",
+      "death_date": "1931",
+      "birth_place": "Bogaga, Sekhukhuneland",
+      "occupations_zh": [
+        "牧师",
+        "教育家"
+      ],
+      "career_to_opening_zh": "1870 年曾在彼得马里茨堡的甘蔗种植园工作，1874 年由达蒙·赫隆瓦纳施洗。曾做木工，在比勒陀利亚办学和传教。反对教会会议按种族分隔，于 1892 年离开卫理公会，创办独立教会。1895 年与美国的特纳主教联络，1896 年议定联合。",
+      "other_task_ids": [
+        "cshapes_gw_562"
+      ],
+      "education": "德班夜校及伊登代尔学院神学教育。",
+      "education_organization_ids": [
+        "organization:za_edendale"
+      ],
+      "family": {
+        "father_zh": "博加加次级首领，1863 年战死",
+        "maternal_grandfather": "Sephate"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:za_ethiopian_church",
+          "title_zh": "创办人",
+          "title_original": "Founder",
+          "from": "1892-11"
+        },
+        {
+          "organization_id": "organization:ame_church",
+          "title_zh": "长老",
+          "title_original": "Elder",
+          "as_of": "1898"
+        }
+      ],
+      "relationships": [
+        {
+          "person_id": "person:historical_charlotte_manye",
+          "relation_zh": "夏洛特的母亲与莫科内为表亲",
+          "source_id": "af_sa_char6"
+        },
+        {
+          "person_id": "person:historical_henry_mcneal_turner",
+          "relation_zh": "就两地教会往来通信",
+          "source_id": "af_sa_eth3"
+        }
+      ],
+      "scope_zh": "南非历史在线莫科内传列三人赴美，德韦恩传述仅德韦恩一人筹得旅费。未将莫科内赴美列为已定行程。",
+      "source_ids": [
+        "af_sa_eth3",
+        "af_dacb_mok",
+        "af_sa_eth",
+        "af_sa_char6",
+        "af_dacb_js",
+        "af_sa_dwa"
+      ]
+    },
+    {
+      "person_id": "person:historical_james_mata_dwane",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "詹姆斯·马塔·德韦恩",
+      "name_original": "James Mata Dwane",
+      "national_context": "开普殖民地",
+      "birth_date": "1848",
+      "death_date": "1916",
+      "birth_place": "Eastern Cape",
+      "occupations_zh": [
+        "教师",
+        "牧师",
+        "编辑"
+      ],
+      "career_to_opening_zh": "在希尔敦受训后教书，1881 年于伊丽莎白港受按立，1890 年起负责见习教牧考试。曾赴英国筹款，期望开设实业学校。1896 年进入莫科内的教会，赴美与特纳等商谈联合，受派负责南非教务。随后率部分信众脱离，1899 年与南非圣公会接洽。",
+      "birth_place_reports": [
+        {
+          "place_original": "Debe Nek, near King William’s Town",
+          "source_id": "af_dacb_js"
+        },
+        {
+          "place_original": "Kamastone, near Whittlesea",
+          "source_id": "af_sa_dwa"
+        }
+      ],
+      "education": "希尔敦教师训练。1872 至 1875 年在该校修习神学。",
+      "education_organization_ids": [
+        "organization:za_healdtown"
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:za_healdtown",
+          "title_zh": "教师",
+          "title_original": "Teacher",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:za_imvo",
+          "title_zh": "合编人",
+          "title_original": "Co-editor",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:ame_church",
+          "title_zh": "南非总监",
+          "title_original": "General Superintendent in South Africa",
+          "from": "1896",
+          "status": "former"
+        }
+      ],
+      "relationships": [
+        {
+          "person_id": "person:historical_john_tengo_jabavu",
+          "relation_zh": "报刊合编人",
+          "source_id": "af_sa_dwa"
+        },
+        {
+          "person_id": "person:historical_henry_mcneal_turner",
+          "relation_zh": "1896 年会商教会联合",
+          "source_id": "af_dacb_js"
+        }
+      ],
+      "later_reference_zh": "1900 年 8 月在格雷厄姆斯敦举行加入圣公会仪式，十二月另订约章。",
+      "source_ids": [
+        "af_dacb_js",
+        "af_sa_dwa",
+        "af_sa_eth4",
+        "af_dacb_mok",
+        "san71"
+      ]
+    },
+    {
+      "person_id": "person:historical_charlotte_manye",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "夏洛特·曼尼娅",
+      "name_original": "Charlotte Makgomo Mannya",
+      "national_context": "南非，曾在开普居住，赴美留学",
+      "death_date": "1939-10-16",
+      "occupations_zh": [
+        "学生",
+        "社会活动者"
+      ],
+      "career_to_opening_zh": "1891 年参加赴英巡演，后赴美求学。她把非洲卫理公会的教育机会写信告知家人，经姐妹凯蒂转达莫科内，促成南非和美国教会联系。",
+      "alias_original": [
+        "Charlotte Manye"
+      ],
+      "birth_reports": [
+        {
+          "date": "1874-04-07",
+          "place_original": "Ramokgopa, Pietersburg District",
+          "source_id": "af_sa_char3"
+        },
+        {
+          "date": "1872-04-07",
+          "place_original": "near Fort Beaufort",
+          "source_id": "af_sa_char6",
+          "basis_zh": "据姐妹凯蒂所述生年"
+        }
+      ],
+      "other_task_ids": [
+        "south_african_republic",
+        "united_states_1900"
+      ],
+      "education": "曾在乌滕黑格、伊丽莎白港就学，后入俄亥俄州威尔伯福斯大学。",
+      "education_organization_ids": [
+        "organization:wilberforce_university"
+      ],
+      "family": {
+        "father": "John Kgope Mannya",
+        "mother": "Anna Manci",
+        "sister": "Katie"
+      },
+      "relationships": [
+        {
+          "person_id": "person:historical_mangena_mokone",
+          "relation_zh": "母亲的表亲",
+          "source_id": "af_sa_char6"
+        }
+      ],
+      "later_reference_zh": "1901 年学成回国，1903 年与马歇尔·马克塞克结婚。后以 Charlotte Maxeke 一名知名。",
+      "source_ids": [
+        "af_sa_char3",
+        "af_sa_char6",
+        "af_sa_afcha",
+        "af_sa_char",
+        "af_sa_char23",
+        "af_sa_wil"
+      ],
+      "scope_zh": "生年有 1871 至 1874 年数说。母系与莫科内的亲缘见辞典，父母姓名仅见英语条目，待校。"
+    },
+    {
+      "person_id": "person:historical_henry_mcneal_turner",
+      "task_id": "united_states_1900",
+      "polity_id": "united_states_1900",
+      "name_zh": "亨利·麦克尼尔·特纳",
+      "name_original": "Henry McNeal Turner",
+      "national_context": "美国，非裔自由民家庭",
+      "birth_date": "1834-02-01",
+      "death_date": "1915-05-08",
+      "birth_place": "South Carolina",
+      "occupations_zh": [
+        "牧师",
+        "议员",
+        "编辑",
+        "移民运动组织者"
+      ],
+      "career_to_opening_zh": "1858 年在圣路易斯加入非洲卫理公会，1863 年任联邦军随军牧师。1868 年当选佐治亚州议员。1880 年当选主教。参与组织美国非裔移民赴利比里亚，1898 年到南非主持教会活动。",
+      "education": "少年时在阿布维尔律师事务所工作，得到律师辅导。",
+      "family": {
+        "father": "Hardy Turner",
+        "mother": "Sarah Greer",
+        "spouse": "Eliza Peacher",
+        "married": "1856"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:ame_church",
+          "title_zh": "主教",
+          "title_original": "Bishop",
+          "from": "1880"
+        },
+        {
+          "organization_id": "organization:voice_of_missions",
+          "title_zh": "编辑",
+          "title_original": "Editor",
+          "from": "1893",
+          "until": "1900"
+        },
+        {
+          "organization_id": "organization:international_migration_society",
+          "title_zh": "组织者",
+          "title_original": "Organizer"
+        }
+      ],
+      "other_task_ids": [
+        "south_african_republic",
+        "cshapes_gw_561",
+        "republic_of_liberia"
+      ],
+      "relationships": [
+        {
+          "person_id": "person:historical_james_mata_dwane",
+          "relation_zh": "接洽南非教务",
+          "source_id": "af_sa_eth4"
+        },
+        {
+          "person_id": "person:historical_mangena_mokone",
+          "relation_zh": "南非教会联络人",
+          "source_id": "af_dacb_mok"
+        }
+      ],
+      "scope_zh": "佐治亚百科全书记出生于纽伯里，另有阿布维尔说。",
+      "source_ids": [
+        "af_turner_ng",
+        "af_turner_hist",
+        "af_sa_he",
+        "af_sa_ame",
+        "af_sa_eth4",
+        "af_dacb_mok"
+      ]
+    },
+    {
+      "person_id": "person:historical_tiyo_soga",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "蒂约·索加",
+      "name_original": "Tiyo Soga",
+      "national_context": "南非开普东部，科萨人",
+      "birth_date": "1829",
+      "death_date": "1871-08-12",
+      "occupations_zh": [
+        "牧师",
+        "翻译",
+        "撰稿人"
+      ],
+      "career_to_opening_zh": "在苏格兰受教和受按立，1857 年与妻子返回南非，参与创设埃姆瓜利传教站。翻译科萨语《天路历程》，为 1862 年在洛夫代尔创刊的 Indaba 撰稿。",
+      "status": "deceased_before_opening",
+      "other_task_ids": [
+        "british_isles_1900"
+      ],
+      "education": "1844 年到洛夫代尔读书，1846 年战争中辍学，后在格拉斯哥受教育。",
+      "education_organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "family": {
+        "mother": "Nosuthu",
+        "father": "Jotello",
+        "spouse": "Janet Burnside",
+        "married": "1857-03",
+        "children_named": [
+          "William Anderson Soga",
+          "John Henderson Soga",
+          "Kirkland Allan Soga",
+          "Jotello Festiri Soga",
+          "Isabella McFarlane Soga",
+          "Frances Maria Anna Soga",
+          "Jessie Margaret Soga"
+        ]
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:za_emgwali",
+          "title_zh": "共同创办人",
+          "title_original": "Co-founder",
+          "status": "former"
+        }
+      ],
+      "scope_zh": "其子在报刊史料中作 Allan Kirkland Soga，曾任《民声报》主编。父亲 1871 年已故，不能参与 1897 年创刊。",
+      "source_ids": [
+        "af_sa_tiyo",
+        "af_sa_sog",
+        "af_sa_izwi",
+        "af_mqh0"
+      ]
+    },
+    {
+      "person_id": "person:historical_john_tengo_jabavu",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "约翰·滕戈·贾巴武",
+      "name_original": "John Tengo Jabavu",
+      "national_context": "开普殖民地",
+      "birth_date": "1859-01-11",
+      "death_date": "1921-09-10",
+      "birth_place": "near Healdtown",
+      "occupations_zh": [
+        "教师",
+        "编辑",
+        "社会活动者"
+      ],
+      "career_to_opening_zh": "1877 至 1881 年在东萨默塞特任教，课外做报社印刷助手。1881 年到洛夫代尔编辑 Isigidimi Sama Xhosa，参加文学会和辩论会。1884 年自办报纸，1886 年在威廉王城设办公室。1894 年反对《格伦格雷法》，1898 年选举中支持阿非利卡人联盟。",
+      "education": "在希尔敦接受教师训练，1883 年通过大学入学考试。",
+      "education_organization_ids": [
+        "organization:za_healdtown"
+      ],
+      "family": {
+        "spouse": "Elda Sakuba",
+        "married": "1885",
+        "sons": 4
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:za_imvo",
+          "title_zh": "创办人兼编辑",
+          "title_original": "Founder and editor",
+          "from": "1884"
+        }
+      ],
+      "relationships": [
+        {
+          "person_id": "person:historical_james_mata_dwane",
+          "relation_zh": "报刊合编人",
+          "source_id": "af_sa_dwa"
+        }
+      ],
+      "organization_relationships": [
+        {
+          "organization_id": "organization:civic_cape_afrikaner_bond",
+          "relation_zh": "选举支持",
+          "as_of": "1898",
+          "source_id": "af_sa_izwi"
+        }
+      ],
+      "source_ids": [
+        "af_sa_jabarch",
+        "af_sa_jab",
+        "af_sa_imvo1",
+        "af_sa_izwi",
+        "af_sa_dwa"
+      ]
+    },
+    {
+      "person_id": "person:historical_walter_rubusana",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "姆皮洛·沃尔特·本森·鲁布萨纳",
+      "name_original": "Mpilo Walter Benson Rubusana",
+      "national_context": "开普殖民地，科萨人",
+      "birth_date": "1858",
+      "death_date": "1936",
+      "birth_place": "Mnandi, Somerset East",
+      "occupations_zh": [
+        "牧师",
+        "教师",
+        "政论作者"
+      ],
+      "career_to_opening_zh": "1880 年到皮尔顿教书兼任助理牧师，1884 年受按立为公理会牧师，迁居东伦敦。在《民声报》撰写政论。",
+      "education": "在洛夫代尔受斯图尔特指导，1878 年通过开普教师资格考试，留校攻读神学。",
+      "education_organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "family": {
+        "father_zh": "桑迪勒的高级顾问",
+        "spouse": "Deena Nzanzana",
+        "married": "1883"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:za_peelton",
+          "title_zh": "教师兼助理牧师",
+          "title_original": "Teacher and assistant pastor",
+          "from": "1880",
+          "until": "1884",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:za_izwi",
+          "title_zh": "政论作者",
+          "title_original": "Political writer"
+        }
+      ],
+      "relationships": [
+        {
+          "person_id": "person:historical_james_stewart_lovedale",
+          "relation_zh": "师从斯图尔特",
+          "source_id": "af_rubu6"
+        }
+      ],
+      "scope_zh": "地方传记和英语条目所列生卒月日均有分歧，保留年份。",
+      "source_ids": [
+        "af_rubu6",
+        "af_rubu",
+        "af_sa_izwi"
+      ]
+    },
+    {
+      "person_id": "person:historical_samuel_mqhayi",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "塞缪尔·爱德华·克鲁内·姆卡伊",
+      "name_original": "Samuel Edward Krune Mqhayi",
+      "national_context": "开普殖民地，科萨人",
+      "birth_date": "1875-12-01",
+      "death_date": "1945-07-29",
+      "birth_place": "Gqumahashe near Alice",
+      "occupations_zh": [
+        "编辑",
+        "诗人",
+        "作家"
+      ],
+      "career_to_opening_zh": "少年时在森塔内亲属家中学习科萨语传统。1897 年参加东伦敦《民声报》工作，以 Imbongi Yakwo Gompo 笔名撰稿。",
+      "education": "早年在蒂尤梅河谷求学，后入洛夫代尔。",
+      "education_organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "family": {
+        "father": "Ziwani Krune Mqhayi",
+        "mother": "Qashani Bedle",
+        "uncle": "Nzanzana"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:za_izwi",
+          "title_zh": "副编辑",
+          "title_original": "Sub-editor",
+          "from": "1897",
+          "until": "1900"
+        }
+      ],
+      "source_ids": [
+        "af_mqh",
+        "af_mqh0",
+        "af_sa_izwi",
+        "af_sa_tiyo"
+      ]
+    },
+    {
+      "person_id": "person:historical_enoch_sontonga",
+      "task_id": "south_african_republic",
+      "polity_id": "south_african_republic",
+      "name_zh": "埃诺克·曼卡伊·松通加",
+      "name_original": "Enoch Mankayi Sontonga",
+      "national_context": "开普出生，腾布人，操科萨语",
+      "death_date": "1905-04-18",
+      "birth_place": "Uitenhage",
+      "occupations_zh": [
+        "教师",
+        "诗人",
+        "摄影爱好者"
+      ],
+      "career_to_opening_zh": "1896 年到约翰内斯堡附近的南斯菲尔德任教。除学校工作外，还写诗、摄影，间或在教会讲道。",
+      "birth_year_approx": 1873,
+      "other_task_ids": [
+        "cshapes_gw_561"
+      ],
+      "education": "洛夫代尔教师训练。",
+      "education_organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "family": {
+        "spouse": "Diana Mgqibisa"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:za_nancefield",
+          "title_zh": "教师",
+          "title_original": "Teacher",
+          "from": "1896"
+        }
+      ],
+      "source_ids": [
+        "af_sa_nok10",
+        "af_sont"
+      ]
+    },
+    {
+      "person_id": "person:historical_sol_plaatje",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "索尔·普拉杰",
+      "name_original": "Solomon Tshekisho Plaatje",
+      "national_context": "生于奥兰治自由邦，茨瓦纳语巴罗隆人，在开普任职",
+      "birth_date": "1876-10-09",
+      "death_date": "1932-06-19",
+      "birth_place": "Doornfontein, near Boshof",
+      "occupations_zh": [
+        "助教",
+        "邮差",
+        "法庭口译员",
+        "书记员"
+      ],
+      "career_to_opening_zh": "曾在普尼尔任助教。1894 年到金伯利做邮差，后通过公务员考试。战争前调往马弗京任口译员。围城期间兼任法庭口译和当地非洲人事务行政官的书记员。",
+      "other_task_ids": [
+        "orange_free_state"
+      ],
+      "education": "普尼尔传教站小学，后受传教士个别辅导。",
+      "education_organization_ids": [
+        "organization:za_pniel_mission"
+      ],
+      "family": {
+        "father": "Johannes",
+        "mother": "Martha"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:za_pniel_mission",
+          "title_zh": "助教",
+          "title_original": "Assistant teacher",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:za_kimberley_post",
+          "title_zh": "邮差",
+          "title_original": "Postman",
+          "from": "1894",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:za_mafeking_affairs",
+          "title_zh": "书记员",
+          "title_original": "Clerk",
+          "as_of": "1899–1900"
+        }
+      ],
+      "later_reference_zh": "1901 年在西拉斯·莫莱马资助下办茨瓦纳语和英语周报。",
+      "source_ids": [
+        "af_sa_plarch",
+        "af_sa_sol",
+        "af_sa_afsol"
+      ]
+    },
+    {
+      "person_id": "person:historical_john_dube",
+      "task_id": "cshapes_gw_562",
+      "polity_id": "cshapes_gw_562",
+      "name_zh": "约翰·兰加利巴莱莱·杜贝",
+      "name_original": "John Langalibalele Dube",
+      "national_context": "纳塔尔，祖鲁人",
+      "birth_date": "1871-02-22",
+      "death_date": "1946-02-11",
+      "birth_place": "Inanda Mission Station",
+      "occupations_zh": [
+        "教师",
+        "牧师",
+        "演说者"
+      ],
+      "career_to_opening_zh": "在俄亥俄州求学期间兼做校内工作与印刷。1892 年返乡，1894 年在因卡瓦迪创办日校，和诺库泰拉赴美国为教育筹款。1899 年 3 月受按立为公理会牧师。",
+      "other_task_ids": [
+        "united_states_1900"
+      ],
+      "education": "伊南达早期教育。1888 至 1890 年读奥伯林预科，学习科学、数学、古希腊作品及演说。后在布鲁克林接受传教训练。",
+      "education_organization_ids": [
+        "organization:oberlin_preparatory"
+      ],
+      "family": {
+        "father": "James Dube",
+        "mother": "Elizabeth Dube",
+        "grandmother": "Dalitha",
+        "married": "1894"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:za_incawadi",
+          "title_zh": "创办人兼教师",
+          "title_original": "Founder and teacher",
+          "from": "1894",
+          "status": "former"
+        }
+      ],
+      "relationships": [
+        {
+          "person_id": "person:historical_nokutela_dube",
+          "relation_zh": "配偶，共同募款办学",
+          "source_id": "af_sa_nok",
+          "since": "1894"
+        }
+      ],
+      "later_reference_zh": "1900 年 7 月参与组建纳塔尔非洲人大会。祖鲁实业学校的开办时间有异说，均晚于元旦。",
+      "source_ids": [
+        "af_sa_jdub9",
+        "af_sa_jdub2",
+        "af_sa_jdub",
+        "af_sa_nok",
+        "af_sa_nok9"
+      ]
+    },
+    {
+      "person_id": "person:historical_nokutela_dube",
+      "task_id": "cshapes_gw_562",
+      "polity_id": "cshapes_gw_562",
+      "name_zh": "诺库泰拉·杜贝",
+      "name_original": "Nokutela Dube",
+      "national_context": "纳塔尔，伊南达传教站家庭",
+      "birth_date": "1873",
+      "death_date": "1917-01-25",
+      "birth_place": "Inanda",
+      "occupations_zh": [
+        "教师",
+        "社会活动者"
+      ],
+      "career_to_opening_zh": "毕业后曾在伊南达女子学校任教数年。十九世纪九十年代后期与约翰·杜贝在美国为南非实业教育募集资金。",
+      "other_task_ids": [
+        "united_states_1900"
+      ],
+      "alias_original": [
+        "Nokutela Mdima"
+      ],
+      "education": "伊南达女子学校毕业，后在布鲁克林联合传教训练所进修，所学包括家政。",
+      "education_organization_ids": [
+        "organization:za_inanda",
+        "organization:brooklyn_missionary_training"
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:za_inanda",
+          "title_zh": "教师",
+          "title_original": "Teacher",
+          "status": "former"
+        }
+      ],
+      "relationships": [
+        {
+          "person_id": "person:historical_john_dube",
+          "relation_zh": "配偶，共同募款办学",
+          "source_id": "af_sa_nok",
+          "since": "1894"
+        }
+      ],
+      "later_reference_zh": "共同创设伊南达实业学校及 1903 年创刊的 Ilanga lase Natal。",
+      "source_ids": [
+        "af_sa_nok9",
+        "af_sa_nok",
+        "af_inanda",
+        "af_sa_jdub9",
+        "af_sa_jdub2"
+      ]
+    },
+    {
+      "person_id": "person:historical_cecilia_makiwane",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "name_zh": "塞西莉亚·马基瓦内",
+      "name_original": "Cecilia Makiwane",
+      "national_context": "开普殖民地",
+      "birth_date": "1880",
+      "death_date": "1919",
+      "birth_place": "MacFarlane Mission, Victoria East",
+      "occupations_zh": [
+        "学生"
+      ],
+      "career_to_opening_zh": "幼时由任教兼传教的父亲启蒙。后在洛夫代尔女子学校取得教师证，授证年月未明。",
+      "family": {
+        "father": "Elijah Makiwane",
+        "mother": "Maggie Majiza",
+        "siblings": [
+          "Daisy",
+          "Ashton"
+        ]
+      },
+      "education": "家庭教育及洛夫代尔女子学校。",
+      "education_organization_ids": [
+        "organization:za_lovedale_girls"
+      ],
+      "later_reference_zh": "1903 年事迹有入读与赴巴特沃思医院进修两说。1907 年底参加考试，1908 年 1 月 7 日完成护士注册。",
+      "source_ids": [
+        "af_mina3",
+        "af_mina7",
+        "af_mina"
+      ]
+    }
+  ]
+}

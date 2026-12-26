@@ -1,0 +1,319 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "lov13": "https://archive.org/details/lovedalemissiona00stew/page/n13/mode/1up",
+    "af_sa_love": "https://en.wikipedia.org/wiki/Lovedale_(South_Africa)",
+    "lov14": "https://archive.org/details/lovedalemissiona00stew/page/n14/mode/1up",
+    "lov15": "https://archive.org/details/lovedalemissiona00stew/page/n15/mode/1up",
+    "essay2": "https://archive.org/details/experimentofnati00stew/page/n2/mode/1up",
+    "essay4": "https://archive.org/details/experimentofnati00stew/page/n4/mode/1up",
+    "af_sa_jabarch": "https://sahistory.org.za/people/john-tengo-jabavu",
+    "af_sa_imvo1": "https://sahistory.org.za/image/first-black-newspaper-south-africa-imvo-zabantsundu",
+    "af_sa_izwi": "https://en.wikipedia.org/wiki/Izwi_Labantu",
+    "af_sa_eth2": "https://dacb.org/stories/southafrica/napo-joseph/",
+    "af_sa_eth": "https://en.wikipedia.org/wiki/Ethiopian_movement",
+    "af_sa_eth3": "https://www.sahistory.org.za/people/rev-mangena-maake-mokone",
+    "af_dacb_mok": "https://dacb.org/stories/southafrica/mokone-mangena/",
+    "af_sa_char6": "https://dacb.org/stories/southafrica/maxeke-charlotte/",
+    "af_dacb_js": "https://dacb.org/stories/southafrica/dwane-james/",
+    "af_sa_eth4": "https://www.sahistory.org.za/people/james-mata-dwane",
+    "af_mqh0": "https://www.thejournalist.org.za/pioneers/samuel-edward-krune-mqhayi-piercing-curtains-of-modernity",
+    "af_mqh": "https://en.wikipedia.org/wiki/Samuel_Edward_Krune_Mqhayi",
+    "af_sa_tiyo": "https://en.wikipedia.org/wiki/Tiyo_Soga",
+    "af_dacb_mz": "https://dacb.org/stories/southafrica/mzimba-pambani/",
+    "well364": "https://archive.org/details/stewartoflovedal00welluoft/page/n364/mode/1up",
+    "well365": "https://archive.org/details/stewartoflovedal00welluoft/page/n365/mode/1up",
+    "af_sa_dwa": "https://en.wikipedia.org/wiki/James_Mata_Dwane",
+    "af_sa_jdub9": "https://www.sahistory.org.za/people/john-langalibalele-dube",
+    "af_sa_nok": "https://en.wikipedia.org/wiki/Nokutela_Dube",
+    "san71": "https://archive.org/details/southafricannati00sout/page/n71/mode/1up",
+    "af_sa_nok9": "https://www.sahistory.org.za/people/nokutela-nee-mdima-dube",
+    "af_sa_jdub2": "https://www2.oberlin.edu/175/didyouknow-dube.html",
+    "af_mina3": "https://www.raymondmhlaba.gov.za/tourism/alice/cecelia-makiwane",
+    "af_mina7": "https://www.sahistory.org.za/people/cecilia-makiwane"
+  },
+  "reference_scope_zh": "南非教育、报刊和宗教团体，含英美及德国联系。按资料涉及地点归类。校方 1894 年刊本的无确年记载以刊年来定位，照片与文字未必同年。成员、任教、创办、合作和资助各自区分。",
+  "records": [
+    {
+      "record_id": "history:za_school_start",
+      "name_zh": "洛夫代尔学校开学",
+      "stage": "foundation",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1841",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "scope_zh": "戈万主持，初有十一名非洲学生和九名欧洲学生。早期传教站另有始年。",
+      "source_ids": [
+        "lov13",
+        "af_sa_love"
+      ]
+    },
+    {
+      "record_id": "history:za_fees",
+      "name_zh": "洛夫代尔学校开始收费",
+      "stage": "institutional_change",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1871",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale"
+      ],
+      "scope_zh": "学校称首年收入二百英镑。1894 年概述列近年每年逾二千英镑，未列逐年账目。",
+      "source_ids": [
+        "lov14",
+        "lov15"
+      ]
+    },
+    {
+      "record_id": "history:za_literary",
+      "name_zh": "洛夫代尔文学会教育演说结集刊行",
+      "stage": "publication",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1884",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_lovedale_literary",
+        "organization:za_lovedale_mission_press"
+      ],
+      "person_ids": [
+        "person:historical_james_stewart_lovedale"
+      ],
+      "scope_zh": "斯图尔特演说 The Experiment of Native Education 由校内教会印刷所刊印，序言署六月。",
+      "source_ids": [
+        "essay2",
+        "essay4"
+      ]
+    },
+    {
+      "record_id": "history:za_imvo_launch",
+      "name_zh": "黑人舆论报创刊",
+      "stage": "publication",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1884",
+      "place_original": "King William’s Town",
+      "organization_ids": [
+        "organization:za_imvo"
+      ],
+      "person_ids": [
+        "person:historical_john_tengo_jabavu"
+      ],
+      "scope_zh": "贾巴武从洛夫代尔报刊工作转向自办报纸，办公处另记为 1886 年设立。",
+      "source_ids": [
+        "af_sa_jabarch",
+        "af_sa_imvo1",
+        "af_sa_izwi"
+      ]
+    },
+    {
+      "record_id": "history:za_church_start",
+      "name_zh": "比勒陀利亚非洲教会独立",
+      "stage": "foundation",
+      "task_id": "south_african_republic",
+      "polity_id": "south_african_republic",
+      "date": "1888-04",
+      "place_original": "Marabastad, Pretoria",
+      "organization_ids": [
+        "organization:za_african_church"
+      ],
+      "person_ids": [
+        "person:historical_joseph_kanyane_napo"
+      ],
+      "scope_zh": "纳波脱离圣公会另组教会，沿用原有礼仪传统。",
+      "source_ids": [
+        "af_sa_eth2",
+        "af_sa_eth"
+      ]
+    },
+    {
+      "record_id": "history:za_ethiopian_start",
+      "name_zh": "莫科内创建独立教会",
+      "stage": "foundation",
+      "task_id": "south_african_republic",
+      "polity_id": "south_african_republic",
+      "date": "1892-11",
+      "place_original": "Pretoria",
+      "organization_ids": [
+        "organization:za_ethiopian_church"
+      ],
+      "person_ids": [
+        "person:historical_mangena_mokone"
+      ],
+      "scope_zh": "南非史传记区分 1892 年 11 月 1 日创立首个支会和次年 11 月 5 日开堂。",
+      "source_ids": [
+        "af_sa_eth3",
+        "af_dacb_mok"
+      ]
+    },
+    {
+      "record_id": "history:za_ame_contact",
+      "name_zh": "南非独立教会与美国非洲卫理公会议决联合",
+      "stage": "institutional_affiliation",
+      "task_id": "south_african_republic",
+      "polity_id": "south_african_republic",
+      "date": "1896",
+      "organization_ids": [
+        "organization:za_ethiopian_church",
+        "organization:ame_church"
+      ],
+      "person_ids": [
+        "person:historical_charlotte_manye",
+        "person:historical_mangena_mokone",
+        "person:historical_james_mata_dwane",
+        "person:historical_henry_mcneal_turner"
+      ],
+      "scope_zh": "曼尼娅的通信促进联络。莫科内所属教会讨论合并，德韦恩在美国商议联合，教会派其负责南非教务。赴美代表人数有异说。",
+      "source_ids": [
+        "af_sa_char6",
+        "af_dacb_js",
+        "af_sa_eth3",
+        "af_sa_eth4",
+        "af_dacb_mok"
+      ]
+    },
+    {
+      "record_id": "history:za_izwi_launch",
+      "name_zh": "东伦敦民声报创刊",
+      "stage": "publication",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1897",
+      "place_original": "East London",
+      "organization_ids": [
+        "organization:za_izwi"
+      ],
+      "person_ids": [
+        "person:historical_samuel_mqhayi"
+      ],
+      "scope_zh": "与贾巴武的报纸竞争。姆卡伊任副编辑，伊始主编为乌姆哈拉。后任主编索加与已故传教士为父子。",
+      "source_ids": [
+        "af_mqh0",
+        "af_sa_izwi",
+        "af_mqh",
+        "af_sa_tiyo"
+      ]
+    },
+    {
+      "record_id": "history:za_secession",
+      "name_zh": "非洲长老会分立",
+      "stage": "formation",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1898",
+      "place_original": "Lovedale, Victoria East",
+      "organization_ids": [
+        "organization:za_presbyterian_africa",
+        "organization:za_lovedale_local_church",
+        "organization:free_church_scotland"
+      ],
+      "person_ids": [
+        "person:historical_pambani_mzimba"
+      ],
+      "scope_zh": "姆津巴率部分教众脱离，围绕款项、建筑及文件归属产生纠纷。",
+      "source_ids": [
+        "af_dacb_mz",
+        "well364",
+        "well365"
+      ]
+    },
+    {
+      "record_id": "history:za_anglican_contact",
+      "name_zh": "德韦恩接洽南非圣公会",
+      "stage": "negotiation",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1899",
+      "organization_ids": [
+        "organization:za_church_province"
+      ],
+      "person_ids": [
+        "person:historical_james_mata_dwane"
+      ],
+      "scope_zh": "德韦恩代表部分信众致信开普敦大主教。与非洲卫理公会分离的确切日期有争议。",
+      "source_ids": [
+        "af_dacb_js",
+        "af_sa_eth4",
+        "af_sa_dwa"
+      ]
+    },
+    {
+      "record_id": "history:za_natal_congress",
+      "name_zh": "纳塔尔非洲人大会成立",
+      "stage": "later_reference",
+      "task_id": "cshapes_gw_562",
+      "polity_id": "cshapes_gw_562",
+      "date": "1900-07",
+      "place_original": "Natal",
+      "person_ids": [
+        "person:historical_john_dube"
+      ],
+      "scope_zh": "纳塔尔地区性政治团体。未提前设置开局组织，也未与 1912 年成立的南非全国性组织合并。",
+      "source_ids": [
+        "af_sa_jdub9",
+        "af_sa_nok"
+      ]
+    },
+    {
+      "record_id": "history:za_anglican",
+      "name_zh": "德韦恩加入南非圣公会",
+      "stage": "later_reference",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1900-08",
+      "place_original": "Grahamstown",
+      "organization_ids": [
+        "organization:za_church_province"
+      ],
+      "person_ids": [
+        "person:historical_james_mata_dwane"
+      ],
+      "scope_zh": "格雷厄姆斯敦主教座堂举行接纳仪式。十二月双方签署约章。德韦恩未受任圣公会主教。",
+      "source_ids": [
+        "af_dacb_js",
+        "af_sa_eth4",
+        "af_sa_dwa",
+        "san71"
+      ]
+    },
+    {
+      "record_id": "history:za_ohlange",
+      "name_zh": "祖鲁实业学校开办",
+      "stage": "later_reference",
+      "task_id": "cshapes_gw_562",
+      "polity_id": "cshapes_gw_562",
+      "place_original": "Inanda",
+      "person_ids": [
+        "person:historical_john_dube",
+        "person:historical_nokutela_dube"
+      ],
+      "scope_zh": "地方传记记 1900 年 8 月设立，1901 年更名。奥伯林学院校史作 1901 年。筹建、开学和更名尚待分辨。",
+      "source_ids": [
+        "af_sa_jdub9",
+        "af_sa_nok9",
+        "af_sa_jdub2"
+      ]
+    },
+    {
+      "record_id": "history:za_nurse_registration",
+      "name_zh": "马基瓦内完成护士注册",
+      "stage": "later_reference",
+      "task_id": "cshapes_gw_561",
+      "polity_id": "cshapes_gw_561",
+      "date": "1908-01-07",
+      "person_ids": [
+        "person:historical_cecilia_makiwane"
+      ],
+      "scope_zh": "1907 年 12 月 19 日考试，次年注册。考试由殖民地医务委员会主持。",
+      "source_ids": [
+        "af_mina3",
+        "af_mina7"
+      ]
+    }
+  ]
+}
