@@ -1,0 +1,66 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "kuensel": "https://web.archive.org/web/20240724204543/https://kuenselonline.com/gongsar-ugyen-wangchuck/",
+    "en": "https://en.wikipedia.org/wiki/Ugyen_Wangchuck",
+    "zh": "https://zh.wikipedia.org/wiki/乌颜·旺楚克"
+  },
+  "reference_scope_zh": "复用正式表已有的人物 ID。government_id 只对照开局名簿。廷布为挂接地点，未据此推定驻所。通萨本洛是地方职衔，1907 年 12 月 17 日的王位身份不计入开局。任期起年、卒日分歧分别保留。",
+  "people": [
+    {
+      "person_id": "person:historical_ugyen_wangchuck",
+      "task_id": "kingdom_of_bhutan",
+      "polity_id": "kingdom_of_bhutan",
+      "name_zh": "乌颜·旺楚克",
+      "name_original": "ཨོ་རྒྱན་དབང་ཕྱུག",
+      "national_context": "不丹",
+      "birth_date": "1862",
+      "death_date": "1926-08",
+      "birth_place": "Wangdue Choeling Palace, Bumthang",
+      "occupations_zh": [
+        "地方行政长官"
+      ],
+      "career_to_opening_zh": "早年随父处理地方事务，先后担任帕罗本洛、通萨本洛。在地方内争中取胜后扩大了对不丹政务的影响。",
+      "death_date_reports": {
+        "en": "1926-08-26",
+        "kuensel": "1926-08-21"
+      },
+      "aliases": [
+        "Ugyen Wangchuck",
+        "Gongsar Ugyen Wangchuk"
+      ],
+      "family": {
+        "father": "Jigme Namgyal",
+        "spouse": "Rinchen Pemo",
+        "maternal_uncle": "Kuenzang Tenpai Nyima"
+      },
+      "reported_offices": [
+        {
+          "title_zh": "帕罗本洛",
+          "title_original": "Paro Poenlop",
+          "start_year_reports": {
+            "en": "1878",
+            "kuensel": "1879"
+          },
+          "status": "former"
+        },
+        {
+          "title_zh": "通萨本洛",
+          "title_original": "Trongsa Poenlop",
+          "start_year_reports": {
+            "en": "1882",
+            "kuensel": "1884"
+          },
+          "status": "incumbent"
+        }
+      ],
+      "government_id": "organization:gov_kingdom_of_bhutan",
+      "source_ids": [
+        "kuensel",
+        "en",
+        "zh"
+      ]
+    }
+  ]
+}

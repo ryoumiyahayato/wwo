@@ -68,6 +68,7 @@
 东南亚	菲律宾群岛	cshapes_gw_840	开局政体	cshapes_gw_840		cshapes_gw_840	
 东南亚	荷属东印度	cshapes_gw_850	开局政体	cshapes_gw_850		cshapes_gw_850	
 东南亚	葡属帝汶	cshapes_gw_860	开局政体	cshapes_gw_860			
+东南亚	英属缅甸	gap:burma	待厘定范围			cshapes_gw_750	raj_burma_comparable
 东南亚	纳闽	gap:labuan	待厘定范围				
 东南亚	吉打	gap:kedah	待厘定范围				
 东南亚	吉兰丹	gap:kelantan	待厘定范围				
@@ -104,10 +105,14 @@
 东南亚	内格罗斯	gap:negros	待厘定范围				
 南亚	阿富汗酋长国	emirate_of_afghanistan	开局政体	emirate_of_afghanistan			
 南亚	英属印度	cshapes_gw_750	开局政体	cshapes_gw_750		cshapes_gw_750	
-南亚	不丹王国	kingdom_of_bhutan	开局政体	kingdom_of_bhutan			
+南亚	不丹	kingdom_of_bhutan	开局政体	kingdom_of_bhutan			
 南亚	英属锡兰	cshapes_gw_780	开局政体	cshapes_gw_780		cshapes_gw_780	
 南亚	马尔代夫苏丹国	cshapes_gw_781	开局政体	cshapes_gw_781			
 南亚	尼泊尔王国	kingdom_of_nepal	开局政体	kingdom_of_nepal			
+南亚	库奇比哈尔土邦	gap:cooch_behar	待厘定范围			cshapes_gw_750	
+南亚	查谟和克什米尔土邦	gap:jammu_kashmir	待厘定范围			cshapes_gw_750	
+南亚	海得拉巴土邦	gap:hyderabad	待厘定范围			cshapes_gw_750	raj_hyderabad_state
+南亚	迈索尔土邦	gap:mysore	待厘定范围			cshapes_gw_750	raj_mysore_state
 南亚	法属印度	gap:french_india	待厘定范围				
 南亚	葡属印度	gap:portuguese_india	待厘定范围				
 南亚	锡金	gap:sikkim	待厘定范围				

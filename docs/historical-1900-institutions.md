@@ -58,3 +58,6 @@
 - [日本钢铁协会刊物](https://doi.org/10.2355/tetsutohagane1915.16.3_270)第 272 至 273 页与[明治工业遗产资料](https://www.japansmeijiindustrialrevolution.com/en/site/yawata/component01.html)均记八幡一号高炉于 1901 年 2 月投运。1899 年落成的是本事务所。1901 年和 1903 年的两条投产史例标为 `later_reference`。没有以设计产能推算出货量。
 - [新北市立黄金博物馆《金瓜石神社与山神祭》](https://www.gep.ntpc.gov.tw/files/file_pool/1/0G252699153376675762/金瓜石神社與山神祭電子書.pdf)第 12、17、20 页分别说明矿区分置、事务所作业与神社沿革。1896 年取得矿权，1897 年 10 月 15 日开始经营，1898 年 3 月 2 日神社镇座。
 - 两组日文传记中，改历前生辰仅有单一出处或有异说时，`birth_date_reports` 同时保留原历和资料所载公历。北垣国道的[国会图书馆传记](https://www.ndl.go.jp/portrait/datas/6457/)记天保七年八月二十七日，日文传记作八月七日。和田维四郎的[馆传](https://www.ndl.go.jp/portrait/datas/428/)与[东京大学博物馆](https://umdb.um.u-tokyo.ac.jp/DKoubutu/FWada/hajimeni.php)亦相差两天。两人只取生年。大岛道太郎职务变更月存异，野吕景义的生年和受聘年均待考。
+## 不丹
+
+[《昆色尔报》人物年表](https://web.archive.org/web/20240724204543/https://kuenselonline.com/gongsar-ugyen-wangchuck/)与[英文人物条目](https://en.wikipedia.org/wiki/Ugyen_Wangchuck)均将世袭王政起点置于 1907 年 12 月 17 日。正式表显示名改为不丹政府，沿用既有组织和人物 ID。廷布仍是登记点。乌颜·旺楚克的职称通萨本洛指地方长官。人物候选 `characters/bhutan.json` 保留帕罗、通萨两次任职的不同起年说法。
