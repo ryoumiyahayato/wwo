@@ -1,0 +1,7 @@
+seller_task_id	seller_organization_id	market_task_id	railway	period	status	locomotive_count	type	source
+united_states_1900	organization:baldwin_locomotive	british_isles_1900	Midland Railway	1899	contract	30		https://archive.org/details/historybaldwinlo00baldiala/page/88/mode/1up
+united_states_1900	organization:baldwin_locomotive	british_isles_1900	Great Northern Railway	1899	contract	20		https://archive.org/details/historybaldwinlo00baldiala/page/88/mode/1up
+united_states_1900	organization:baldwin_locomotive	british_isles_1900	Great Central Railway	1899	contract	20		https://archive.org/details/historybaldwinlo00baldiala/page/88/mode/1up
+united_states_1900	organization:baldwin_locomotive	country_fra	French State Railways	1899	order	10		https://archive.org/details/historybaldwinlo00baldiala/page/88/mode/1up
+united_states_1900	organization:baldwin_locomotive	cshapes_gw_615	Bone Guelma Railway	1899	order	10		https://archive.org/details/historybaldwinlo00baldiala/page/88/mode/1up
+united_states_1900	organization:baldwin_locomotive	german_empire	Bavarian State Railways	1899-autumn	built_samples	2	Vauclain compound Consolidation freight	https://archive.org/details/historybaldwinlo00baldiala/page/88/mode/1up

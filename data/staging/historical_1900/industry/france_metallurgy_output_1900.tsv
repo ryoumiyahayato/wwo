@@ -1,0 +1,25 @@
+task_id	year	category	form	related_commodity_id	tonnes	reported_mean_francs_per_tonne	reported_value_francs	source
+country_fra	1900	fonte	affinage	pig_iron	2166505	79.89	173097897	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	fonte	moulage_deuxieme_fusion	pig_iron	455389	79.08	36014951	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	fonte	moulee_premiere_fusion	pig_iron	92404	135.07	12481300	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	fonte	total	pig_iron	2714298		221594148	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	fers	rails	railway_equipment	627	217.21	136190	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	fers	marchands_speciaux		640953	219.56	140731340	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	fers	toles		66694	259.38	17298974	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	fers	total		708274		158166504	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier	rails	railway_equipment	278194	179.81	50023739	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier	marchands_speciaux	steel	671377		206224287	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier	toles	steel	276966		97817361	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier	total	steel	1226537		354065387	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier_bessemer	rails	railway_equipment	270958	180.22	48833525	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier_bessemer	marchands_speciaux	steel	362730	211.35	76662583	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier_bessemer	toles	steel	68616	247.36	16972774	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier_bessemer	total	steel	702304		142468892	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier_siemens_martin	rails	railway_equipment	7236	164.48	1190204	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier_siemens_martin	marchands_speciaux	steel	281525	376.67	106042033	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier_siemens_martin	toles	steel	205095	381.75	78296353	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier_siemens_martin	total	steel	493856		185528590	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier_puddle_forge	total	steel	6713		2906281	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier_cemente	total	steel	1155		849529	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier_creuset	total	steel	17027		20879645	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up
+country_fra	1900	acier_rechauffage_vieil_acier	total	steel	5482		1432450	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up

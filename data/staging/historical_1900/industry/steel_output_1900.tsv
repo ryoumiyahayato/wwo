@@ -1,0 +1,18 @@
+task_id	statistical_area	prior_reference_tonnes	year	measure	value	unit	rounded_tonnes	use	source	related_source
+united_states_1900	United States	10400000	1900	steel_ingots_castings	10188329	long_ton	10351820	reference	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up	https://fraser.stlouisfed.org/docs/publications/stat_abstract/sa_1901.pdf#page=383
+dominion_of_canada	Canada	80000	1900	bessemer_and_open_hearth_ingots_castings	23577	long_ton	23955	reference	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up	https://archive.org/details/mineralresources1901dayd/page/109/mode/1up
+kingdom_of_belgium	Belgium	1000000	1900	steel_ingots	655199	tonne	655199	reference	https://archive.org/details/ironsteelironore00swan/page/31/mode/1up	https://archive.org/details/statisticalabstr2930grea/page/n706/mode/1up
+kingdom_of_belgium	Belgium	1000000	1900	steel_ingots	654827	tonne	654827	alternate	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up	
+country_fra	France	1600000	1900	all_steel	1595541	tonne	1595541	reference	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up	https://archive.org/details/ironsteelironore00swan/page/27/mode/1up
+country_fra	France	1600000	1900	all_steel	1660118	tonne	1660118	earlier_estimate	https://archive.org/details/mineralresources1900dayd/page/92/mode/1up	
+country_fra	France	1600000	1900	bessemer_and_open_hearth	1565164	tonne	1565164	subtotal	https://archive.org/details/ironsteelironore00swan/page/27/mode/1up	
+country_fra	France	1600000	1900	finished_steel	1226537	tonne	1226537	finished_product	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n249/mode/1up	
+british_isles_1900	Great Britain	5000000	1900	all_steel	5050000	long_ton	5131037	scope_unresolved	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up	
+british_isles_1900	Great Britain	5000000	1900	crude_ex_castings	5001054	long_ton	5081305	scope_unresolved	https://archive.org/details/ironsteelironore00swan/page/21/mode/1up	
+	Germany and Luxemburg		1900	finished_and_partly_finished	6361650	tonne	6361650	joint_finished_product	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up	
+	Germany and Luxemburg		1900	steel_ingots_castings	6645869	tonne	6645869	joint_total	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up	
+kingdom_of_spain	Spain	200000	1900	bessemer_and_open_hearth_ingots	150634	tonne	150634	two_processes	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up	
+sweden_norway_union	Sweden	300000	1900	all_steel	300536	tonne	300536	sweden_only	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up	
+kingdom_of_italy	Italy	120000	1900	steel	115887	tonne	115887	stage_unspecified	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up	
+austria_hungary	Austria-Hungary	1100000	1900	steel	1145654	tonne	1145654	stage_unspecified	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up	
+russian_empire	Russia	2200000	1900	steel_ingots	1830260	tonne	1830260	scope_unresolved	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up	

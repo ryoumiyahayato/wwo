@@ -1,0 +1,95 @@
+task_id	statistical_area	organization_id	related_commodity_id	measure	unit	value_1899	value_1900	source
+united_states_1900	United States		iron_ore	iron_ore	long_ton	24683173	27553161	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		coal	coal	long_ton	226553564	240965917	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		coal	anthracite_exports	long_ton	1707796	1662286	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		coal	bituminous_coal_exports	long_ton	4044354	6255033	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		coke	coke	short_ton	19668569	20533348	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		pig_iron	pig_iron_including_spiegeleisen_and_ferromanganese	long_ton	13620703	13789242	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States			spiegeleisen_and_ferromanganese	long_ton	219768	255977	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		pig_iron	estimated_pig_iron_consumption	long_ton	13779442	13177281	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		steel	bessemer_ingots_castings	long_ton	7586354	6684770	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		railway_equipment	bessemer_rails	long_ton	2240767	2383654	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		steel	open_hearth_ingots_castings	long_ton	2947316	3398135	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		steel	crucible_and_miscellaneous_steel	long_ton	106187	105424	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		steel	total_crude_steel	long_ton	10639857	10188329	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States			tin_and_terne_plate	long_ton	360875	302665	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States			iron_steel_wire_rods	long_ton	1036398	846291	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States			wire_nails	keg_100_lb	7618130	7233979	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States			iron_steel_imports	long_ton	172774	209955	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States			iron_steel_exports	long_ton	942659	1154270	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States			iron_steel_imports	USD	15800579	20443908	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States			iron_steel_exports	USD	105690047	129633480	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		iron_ore	iron_ore_imports	long_ton	674082	897831	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		iron_ore	iron_ore_imports_from_Cuba	long_ton	368759	419632	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States			manganese_ore_imports	long_ton	188349	256252	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		railway_equipment	locomotives_independent_shops	engine	2473	3153	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States	organization:baldwin_locomotive	railway_equipment	locomotives_Baldwin	engine	901	1217	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		railway_equipment	passenger_and_freight_cars_independent_shops	car	123893	124106	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+united_states_1900	United States		railway_equipment	steel_cars_Pressed_Steel_Car_Company	car	9624	16671	https://archive.org/details/mineralresources1900dayd/page/91/mode/1up
+british_isles_1900	Great Britain		coal	coal	long_ton	220094781	225181300	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+british_isles_1900	Great Britain		coal	coal_exports	long_ton	41180332	44089197	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+british_isles_1900	Great Britain		iron_ore	iron_ore	long_ton	14461330	14028208	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+british_isles_1900	Great Britain		iron_ore	iron_ore_imports	long_ton	7054578	6297963	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+british_isles_1900	Great Britain		pig_iron	pig_iron	long_ton	9421435	8959691	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+british_isles_1900	Great Britain		steel	bessemer_steel	long_ton	1825074	1745004	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+british_isles_1900	Great Britain		steel	open_hearth_steel	long_ton	3030251	3156050	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+british_isles_1900	Great Britain		steel	total_steel	long_ton	5000000	5050000	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+british_isles_1900	Great Britain		railway_equipment	bessemer_rails	long_ton	838148	759844	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+dominion_of_canada	Canada		coal	coal	long_ton	4397367	5007737	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+dominion_of_canada	Canada		coke	coke	long_ton	90018	140298	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+dominion_of_canada	Canada		iron_ore	iron_ore	long_ton	66622	108929	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+dominion_of_canada	Canada		pig_iron	pig_iron	long_ton	94077	86090	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+dominion_of_canada	Canada		steel	steel_ingots_castings	long_ton	22000	23577	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+cuba_occupation_1900	Cuba		iron_ore	iron_ore_shipments	long_ton	373921	444840	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+chile_1900	Chile		coal	coal	tonne	241995	325042	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+cshapes_gw_750	India		coal	coal	long_ton	5093260	6118692	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+cshapes_gw_750	India		iron_ore	iron_ore	long_ton	61532	63073	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+cshapes_gw_750	India		pig_iron	pig_iron	long_ton	19631		https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+cshapes_gw_901	New South Wales		coal	coal	long_ton	4597028	5507497	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+cshapes_gw_920	New Zealand		coal	coal	long_ton	975234	1093990	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+	Other Australasia		coal	coal	long_ton	857262	870148	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+cshapes_gw_561	Cape Colony		coal	coal	long_ton	186299	198451	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+cshapes_gw_562	Natal		coal	coal	long_ton	328693	241330	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+empire_of_japan	Japan		coal	coal	tonne	6716831	7429457	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+empire_of_japan	Japan		pig_iron	pig_iron	tonne	23066	21299	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+ottoman_empire	Turkey in Asia		coal	coal	tonne	270000	270000	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+cshapes_gw_850	Sumatra		coal	coal	tonne	181743	196206	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+cshapes_gw_615	Algeria		iron_ore	iron_ore	tonne	550941	601788	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+country_fra	France		coal	coal_and_lignite	tonne	32862712	33404298	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+country_fra	France		iron_ore	iron_ore	tonne	4985702	5447694	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+country_fra	France		pig_iron	pig_iron	tonne	2578401	2714298	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+country_fra	France		steel	bessemer_steel	tonne	879181	919283	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+country_fra	France		steel	open_hearth_steel	tonne	619845	645881	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+country_fra	France		steel	miscellaneous_steel	tonne	31806	30377	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+country_fra	France		steel	all_steel	tonne	1530832	1595541	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+german_empire	Germany		coal	coal_and_lignite	tonne	135844419	149788256	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+	Germany and Luxemburg		iron_ore	iron_ore	tonne	17989635	18964294	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+	Germany and Luxemburg		pig_iron	pig_iron	tonne	8143132	8520541	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+	Germany and Luxemburg		steel	steel_not_crude	tonne	6328666	6361650	https://archive.org/details/mineralresources1901dayd/page/113/mode/1up
+kingdom_of_belgium	Belgium		coal	coal	tonne	22072068	23462817	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_belgium	Belgium		iron_ore	iron_ore	tonne	201445	247890	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_belgium	Belgium		pig_iron	pig_iron	tonne	1024576	1018507	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_belgium	Belgium		steel	steel_ingots	tonne	731249	654827	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_spain	Spain		coal	coal	tonne	2565437	2514545	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_spain	Spain		iron_ore	iron_ore	tonne	9397733	8675749	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_spain	Spain		pig_iron	pig_iron	tonne	295840	294118	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_spain	Spain		steel	bessemer_and_open_hearth_ingots	tonne	117650	150634	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+sweden_norway_union	Sweden		coal	coal	tonne	239344	252320	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+sweden_norway_union	Sweden		iron_ore	iron_ore	tonne	2435200	2609500	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+sweden_norway_union	Sweden		pig_iron	pig_iron	tonne	497727	526868	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+sweden_norway_union	Sweden		steel	all_steel	tonne	273454	300536	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_italy	Italy		coal	coal_and_lignite	tonne	388534	480859	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_italy	Italy		iron_ore	iron_ore	tonne	236549	247278	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_italy	Italy		pig_iron	pig_iron	tonne	19218	23990	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_italy	Italy		steel	steel_unspecified	tonne	108501	115887	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_greece	Greece		iron_ore	iron_ore	tonne	628512	523800	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+austria_hungary	Austria-Hungary		coal	coal_and_lignite	tonne	38738372	39029729	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+austria_hungary	Austria-Hungary		iron_ore	iron_ore	tonne	3293004	3528441	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+austria_hungary	Austria-Hungary		pig_iron	pig_iron	tonne	1467663	1455765	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+austria_hungary	Austria-Hungary		steel	steel_unspecified	tonne	1127104	1145654	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+russian_empire	Russia		coal	coal	tonne	13985443	16151557	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+russian_empire	Russia		pig_iron	pig_iron	tonne	2710972	2907299	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+russian_empire	Russia		steel	steel_ingots	tonne	1903000	1830260	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_netherlands	Holland		coal	coal	tonne	212973	320225	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_portugal	Portugal		coal	coal	tonne	22199	24066	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up
+kingdom_of_portugal	Portugal		iron_ore	iron_ore	tonne	15078	19803	https://archive.org/details/mineralresources1901dayd/page/114/mode/1up

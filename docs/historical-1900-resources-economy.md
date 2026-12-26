@@ -197,3 +197,15 @@
 [货币开局](1900-opening-money-and-bakehouses.md) 引用全球总数。当前 `formal_macro/opening_money.rs` 把金属五分之一留作备付，按市场人口及收入权重分配；没有按上述 36 组估算逐国派款。45 个信用发行方的 `formal_currency/banknotes/sovereign.rs:31–52` 仅从 `build494/credit.json` 取 `issuer`、`regime` 和 `rediscount_window`。其中 10 行明示再贴现，另 35 行缺省。K、G、Q、P、L、M 分组及 `gold`、`silver`、`circulating`、`expected` 均不能由上述持有量直接更新。
 
 `formal_finance.rs:70–82,703–709` 未单设政策时取国内 10 基点、进口 500 基点，危机免税、条约及双边规则另见 `formal_trade/bilateral_rules.rs`。不能把财政收入除进口额当成这些税率。旧说明的国库 28 天与当前 `formal_bootstrap/opening.rs:802–856` 有差异。后者在辖区分配前先比较 90 天周转额按国内率计算的目标与当地流通额二十分之一，再考虑政府的 90 天指定开支。只是资金目标，不能据此复原各国年度财政收支、法定税率或即期国库余额。以上共同参数及储备机制均未改动。
+
+## 1899–1900 年煤铁与机车
+
+[美地质调查局统计](../data/staging/historical_1900/industry/iron_coal_steel_1899_1900.tsv) 保留《Mineral Resources of the United States》1900 年卷第 91 页的美国明细与 1901 年卷第 113–114 页的国际栏。两年均为全年。未注明进出口、消费或装运时为生产。英制长吨 2,240 磅，美制短吨 2,000 磅，公吨 1,000 千克，钉子以每桶 100 磅计。机车数、车辆数与商品重量不等价。古巴装运量、美国自古巴进口量口径有别。合计和子项不可相加，尤其是美国独立工厂与其中的具名厂、美国生铁与所含镜铁和锰铁、煤与各煤种。空栏为表中无数。任务键仅给检索范围，例如苏门答腊不代表全荷属东印度，瑞典不含挪威，亚洲土耳其不含整个帝国。煤与褐煤合报的行保留原范围，不能直接折为煤当量。
+
+[钢产量异文与修订](../data/staging/historical_1900/industry/steel_output_1900.tsv) 中四条 `reference` 对应压缩经济表的 `steel_output_tonnes`。每磅按 0.45359237 千克折算，取最近整公吨。其余行保留原统计对象供对照。压缩表中生产的共用方法加列了钢铁年报，未改动折煤能耗、产能指数、置信度或旧版统计快照。该列仅在 `formal_population/workforce.rs` 的 `historical_production_reference` 中作为年度参考读取，不能用 1900 年全年产量推定元旦库存、单日产能或当日已知信息。
+
+- 美国的 10,188,329 长吨含转炉、平炉、坩埚及其他钢。美国《Statistical Abstract》1901 年版第 366 页表 91 分列后两项。加拿大的 23,577 长吨据地质调查局 1901 年卷第 109 页为转炉和平炉钢锭与铸件。
+- 法国采用 1901 年卷第 113 页的各类钢合计。转炉与平炉合计 1,565,164 公吨，与 Swank《Iron and Steel, Iron Ore, and Coal Statistics》第 27 页经 Pinget 修订的数字一致，另有其他钢 30,377 公吨。比利时采用该书第 31 页和英国《Statistical Abstract for the Principal and Other Foreign Countries》第 30 号第 329 页相符的 655,199 公吨。原报 654,827 公吨并列留存。
+- 英国另表仅大不列颠，坩埚等含估计且不含铸钢件。德卢合表的 6,361,650 公吨为成品及半成品，6,645,869 公吨为钢锭及铸件。俄国覆盖范围、意奥工序及西班牙其余工艺未明，均未调整。
+- 法国《Annuaire statistique de la France》1901 年卷第 206 页表 II 把钢按钢轨、商用及特种材、板材统计。其 [制品产量与均价](../data/staging/historical_1900/industry/france_metallurgy_output_1900.tsv) 为 1,226,537 公吨成品钢，另列生铁、熟铁。原报法郎价值与均价分别照录，空栏不倒算。钢类合计和各工艺分项重叠。[投入及设备](../data/staging/historical_1900/industry/france_metallurgy_inputs_1900.tsv) 中 239 家在产厂为全行业合计，工人为平均人数，动力按原书公制马力。熟铁原料数末位欠清，未录。
+- 费城鲍尔温机车厂沿用厂名，1896 年合伙商号与年产见[企业沿革](../data/staging/historical_1900/industry/enterprise_history.tsv)。[海外采购](../data/staging/historical_1900/industry/baldwin_locomotives_1899.tsv) 据《History of the Baldwin Locomotive Works, 1831–1902》第 88 页。英国三笔为合同，法国与阿尔及利亚两笔为订单。巴伐利亚两台样车明确于秋季制造，均未据此推定交付或营业量。
