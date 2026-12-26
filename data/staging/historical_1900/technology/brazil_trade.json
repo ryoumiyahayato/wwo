@@ -1,0 +1,228 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "br_jm0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MURTINHO,%20Joaquim.pdf",
+    "laem607": "https://archive.org/details/almanak-laemmert-1900_202509/page/n607/mode/1up",
+    "laem608": "https://archive.org/details/almanak-laemmert-1900_202509/page/n608/mode/1up",
+    "laem604": "https://archive.org/details/almanak-laemmert-1900_202509/page/n604/mode/1up",
+    "laem1122": "https://archive.org/details/almanak-laemmert-1900_202509/page/n1122/mode/1up",
+    "laem605": "https://archive.org/details/almanak-laemmert-1900_202509/page/n605/mode/1up",
+    "laem606": "https://archive.org/details/almanak-laemmert-1900_202509/page/n606/mode/1up",
+    "laem598": "https://archive.org/details/almanak-laemmert-1900_202509/page/n598/mode/1up",
+    "laem600": "https://archive.org/details/almanak-laemmert-1900_202509/page/n600/mode/1up",
+    "laem356": "https://archive.org/details/almanak-laemmert-1900_202509/page/n356/mode/1up",
+    "laem979": "https://archive.org/details/almanak-laemmert-1900_202509/page/n979/mode/1up",
+    "br_bank_lac2": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/FRANCO,%20Lacerda.pdf",
+    "br_bank_lac12": "https://www.votorantimcimentos.com.br/estudo-de-caso/empreendedorismo-tecelagem-ao-cimento/",
+    "br_bank_drabble0": "https://diarioactualidad.com/blog/2020/07/19/george-drabble-un-burgues-moderno-y-visionario-de-ambos-margenes-del-rio-de-la-plata-se-instalo-el-primer-frigorifico-de-sudamerica-el-river-plate-fresh-meat-company/",
+    "br_bank_drabble": "https://en.wikipedia.org/wiki/George_Drabble"
+  },
+  "reference_scope_zh": "区分报告年份、经营地与机构身份。原刊未列日期的业务和章程不作元旦实测，后续事项单列。阿根廷、乌拉圭加工与英资公司的创办地分别记录。",
+  "records": [
+    {
+      "record_id": "history:br_funding_deposit",
+      "name_zh": "债务整理协议下的纸币回收",
+      "stage": "institutional_application",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1899",
+      "organization_ids": [
+        "organization:br_finance",
+        "organization:london_river_plate_bank",
+        "organization:london_brazilian_bank",
+        "organization:brasilianische_bank"
+      ],
+      "person_ids": [
+        "person:historical_joaquim_murtinho"
+      ],
+      "scope_zh": "协议规定自 1899 年在三家银行存入等值纸币并回收销毁。履行规模未据协议金额推算。",
+      "source_ids": [
+        "br_jm0",
+        "laem607",
+        "laem608",
+        "laem604",
+        "laem1122"
+      ]
+    },
+    {
+      "record_id": "history:br_savings_deposit",
+      "name_zh": "里约公共储蓄业务",
+      "stage": "published_terms",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_savings",
+        "organization:br_finance"
+      ],
+      "scope_zh": "公布年息 4.5%，按半年结息。三十日内销户无息，计息有上限。存款可在工作日和星期日办理，提款限工作日。",
+      "source_ids": [
+        "laem605"
+      ]
+    },
+    {
+      "record_id": "history:br_pawn_credit",
+      "name_zh": "里约公共典当业务",
+      "stage": "published_terms",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_savings"
+      ],
+      "scope_zh": "列金银、珍珠与宝石质押，按估价五分之四放款，九个月期、年息 9%。原刊区分续期、赎回与拍卖后余款保管。",
+      "source_ids": [
+        "laem605"
+      ]
+    },
+    {
+      "record_id": "history:br_broker_fees",
+      "name_zh": "里约证券经纪佣金表",
+      "stage": "published_terms",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_rio_stockbrokers",
+        "organization:br_finance"
+      ],
+      "unit": "réis",
+      "scope_zh": "财政部批准的表列联邦、州、市公债按成交金额对双方各收 0.25%，银行和公司股票按每股向双方各收 500 雷斯。原刊另列公会文书费。",
+      "source_ids": [
+        "laem606"
+      ]
+    },
+    {
+      "record_id": "history:br_cable_transfer",
+      "name_zh": "里约商业银行电报付款服务",
+      "stage": "commercial_service",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "technology_id": "civil_telegraph",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_depositos",
+        "organization:porto_alianca"
+      ],
+      "scope_zh": "存款贴现银行与波尔图联盟银行驻里约往来商号均列电汇服务。服务存在不代表银行自营电报线路。",
+      "source_ids": [
+        "laem598",
+        "laem600"
+      ]
+    },
+    {
+      "record_id": "history:br_portugal_agency",
+      "name_zh": "葡萄牙公债利息与汇款服务",
+      "stage": "commercial_service",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_portuguese_financial_agency",
+        "organization:banco_de_portugal"
+      ],
+      "other_task_ids": [
+        "kingdom_of_portugal",
+        "gap:azores",
+        "gap:madeira"
+      ],
+      "scope_zh": "里约办事处经手公债付息。汇款由葡萄牙银行在本土及亚速尔和马德拉的区首府、县治付款。未据此录成当地均有独立银行。",
+      "source_ids": [
+        "laem598"
+      ]
+    },
+    {
+      "record_id": "history:br_cotton_votorantim",
+      "name_zh": "索罗卡巴棉布印花与漂白",
+      "stage": "listed_local_application",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "place_original": "Sorocaba",
+      "organization_ids": [
+        "organization:br_banco_uniao_sp"
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "scope_zh": "厂方广告、州行业目录和持有银行的产业表相符。印花及漂白在索罗卡巴，圣保罗办事处及仓库在十一月十五日街 37 号。未据此记录水泥生产。",
+      "source_ids": [
+        "laem604",
+        "laem356",
+        "laem979",
+        "br_bank_lac2",
+        "br_bank_lac12"
+      ]
+    },
+    {
+      "record_id": "history:br_campana_refrigeration",
+      "name_zh": "坎帕纳肉类冷冻加工",
+      "stage": "listed_local_application",
+      "task_id": "argentina_1900",
+      "polity_id": "argentina_1900",
+      "date": "1883",
+      "place_original": "Campana",
+      "organization_ids": [
+        "organization:river_plate_fresh_meat"
+      ],
+      "person_ids": [
+        "person:historical_george_drabble"
+      ],
+      "scope_zh": "旅行记述提到羊肉冷冻室和包装。此为具体企业应用，不推定设备原产地。",
+      "source_ids": [
+        "br_bank_drabble0",
+        "br_bank_drabble"
+      ]
+    },
+    {
+      "record_id": "history:br_campana_route",
+      "name_zh": "坎帕纳至伦敦冷藏肉运输",
+      "stage": "commercial_trial",
+      "task_id": "argentina_1900",
+      "polity_id": "argentina_1900",
+      "technology_id": "refrigerated_shipping",
+      "date": "1883",
+      "place_original": "Campana",
+      "organization_ids": [
+        "organization:river_plate_fresh_meat"
+      ],
+      "person_ids": [
+        "person:historical_george_drabble"
+      ],
+      "other_task_ids": [
+        "british_isles_1900"
+      ],
+      "scope_zh": "该公司 1883 年试运肉品，记载 1884 年 1 月抵达伦敦。此为该企业的试运记录。",
+      "source_ids": [
+        "br_bank_drabble0",
+        "br_bank_drabble"
+      ]
+    },
+    {
+      "record_id": "history:br_colonia_refrigeration",
+      "name_zh": "皇家圣卡洛斯肉类冷藏厂",
+      "stage": "former_local_application",
+      "task_id": "uruguay_1900",
+      "polity_id": "uruguay_1900",
+      "date": "1884",
+      "place_original": "Real de San Carlos",
+      "organization_ids": [
+        "organization:river_plate_fresh_meat"
+      ],
+      "person_ids": [
+        "person:historical_george_drabble"
+      ],
+      "other_task_ids": [
+        "argentina_1900"
+      ],
+      "scope_zh": "科洛尼亚一带建厂面向羊肉出口。停产于十九世纪八十年代后期，后继续向乌拉圭采购牲畜供阿根廷工厂使用，未当作当地 1900 年在产。",
+      "source_ids": [
+        "br_bank_drabble0",
+        "br_bank_drabble"
+      ]
+    }
+  ]
+}

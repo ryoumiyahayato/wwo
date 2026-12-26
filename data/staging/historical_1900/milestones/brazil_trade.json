@@ -1,0 +1,151 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "laem602": "https://archive.org/details/almanak-laemmert-1900_202509/page/n602/mode/1up",
+    "laem597": "https://archive.org/details/almanak-laemmert-1900_202509/page/n597/mode/1up",
+    "laem598": "https://archive.org/details/almanak-laemmert-1900_202509/page/n598/mode/1up",
+    "br_jm0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MURTINHO,%20Joaquim.pdf",
+    "laem606": "https://archive.org/details/almanak-laemmert-1900_202509/page/n606/mode/1up",
+    "sp00_3": "https://archive.org/details/ciapaulista1900efdez/page/n1/mode/1up",
+    "sp00_30": "https://archive.org/details/ciapaulista1900efdez/page/n28/mode/1up",
+    "br_bank_q2": "https://www.historia.uff.br/stricto/td/1488.pdf",
+    "br_bank_bolsa4": "https://archives.ucl.ac.uk/CalmView/Record.aspx?src=CalmView.Catalog&id=BOLSA"
+  },
+  "reference_scope_zh": "区分报告年份、经营地与机构身份。原刊未列日期的业务和章程不作元旦实测，后续事项单列。阿根廷、乌拉圭加工与英资公司的创办地分别记录。",
+  "records": [
+    {
+      "record_id": "history:br_bank_bonds",
+      "name_zh": "巴西共和国银行农业与工业债券发行授权",
+      "stage": "legal_authorization",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1892-12-17",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_banco_republica"
+      ],
+      "scope_zh": "第 1167 号法令授权发行，1893 年 3 月 8 日第 1308 号法令规范。原刊授权上限十万孔托，票息年率 4%，半年付息。授权上限不作实际流通额。",
+      "source_ids": [
+        "laem602"
+      ]
+    },
+    {
+      "record_id": "history:br_dividend_tax",
+      "name_zh": "巴西股息税征收规程",
+      "stage": "legal_framework",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1897-12-23",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_finance"
+      ],
+      "scope_zh": "第 2757 号法令第 1、2 条列银行和股份公司股息税率 2.5%，境外公司按境内资本所生股息征收。联邦或州担保收益另有规定。",
+      "source_ids": [
+        "laem597",
+        "laem598"
+      ]
+    },
+    {
+      "record_id": "history:br_funding_loan",
+      "name_zh": "巴西外债整理协议",
+      "stage": "financial_agreement",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1898",
+      "organization_ids": [
+        "organization:london_river_plate_bank",
+        "organization:civic_uk_rothschild",
+        "organization:br_finance"
+      ],
+      "person_ids": [
+        "person:historical_campos_sales"
+      ],
+      "other_task_ids": [
+        "british_isles_1900"
+      ],
+      "scope_zh": "伦敦拉普拉塔银行代表提出方案，候任总统参与谈判。以伦敦一千万英镑信贷发行金债券，涉及外债与铁路利息及海关收入担保。额度不作已借现金。",
+      "source_ids": [
+        "br_jm0"
+      ]
+    },
+    {
+      "record_id": "history:br_broker_stamp",
+      "name_zh": "里约远期外汇合同印花税",
+      "stage": "effective_date",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1900-01-01",
+      "place_original": "Rio de Janeiro",
+      "place_id": "place:rio_de_janeiro",
+      "organization_ids": [
+        "organization:br_rio_stockbrokers"
+      ],
+      "scope_zh": "1899 年 11 月 14 日第 640 号法律第 4 条规定超过五个工作日、至三十日的外汇合约印花税，由卖方承担。1899 年 12 月 21 日公会通知明确元旦生效。",
+      "source_ids": [
+        "laem606"
+      ]
+    },
+    {
+      "record_id": "history:br_paulista_issue",
+      "name_zh": "圣保罗铁路与水运公司增资提案",
+      "stage": "later_reference",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1900-11-17",
+      "place_original": "São Paulo",
+      "place_id": "place:sao_paulo",
+      "organization_ids": [
+        "organization:br_cia_paulista"
+      ],
+      "person_ids": [
+        "person:historical_antonio_lacerda_franco"
+      ],
+      "scope_zh": "11 月 17 日董事签署的报告提请 12 月 10 日特别会议审议增发七万五千股，股本拟由六万孔托增至七万五千孔托。此处保留提案状态。",
+      "source_ids": [
+        "sp00_3",
+        "sp00_30"
+      ]
+    },
+    {
+      "record_id": "history:br_santos_council_oath",
+      "name_zh": "金蒂诺·德拉塞尔达出任桑托斯市议员",
+      "stage": "institutional_history",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "date": "1895-04-08",
+      "place_original": "Santos",
+      "organization_ids": [
+        "organization:br_santos_council"
+      ],
+      "person_ids": [
+        "person:historical_quintino_lacerda"
+      ],
+      "scope_zh": "会议记录有当日履职的记载，后由佩雷拉收入硕士论文。曾在贾巴夸拉领导逃奴聚落的废奴运动人士进入地方议会。",
+      "source_ids": [
+        "br_bank_q2"
+      ]
+    },
+    {
+      "record_id": "history:br_london_brazil_merger",
+      "name_zh": "伦敦两家南美业务银行合并",
+      "stage": "later_reference",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "date": "1923-10",
+      "place_original": "Londres",
+      "place_id": "place:london",
+      "organization_ids": [
+        "organization:london_brazilian_bank",
+        "organization:london_river_plate_bank"
+      ],
+      "scope_zh": "伦敦大学学院 BOLSA 案卷 D、G 两行于 1923 年 10 月合并。案卷 E 的英国南美银行另有并购经过。",
+      "source_ids": [
+        "br_bank_bolsa4"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2717 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "laem597": "https://archive.org/details/almanak-laemmert-1900_202509/page/n597/mode/1up",
+    "laem598": "https://archive.org/details/almanak-laemmert-1900_202509/page/n598/mode/1up",
+    "br_bank_my": "https://pt.wikipedia.org/wiki/Francisco_de_Paula_Mayrink",
+    "br_bank_my1": "https://www.camara.leg.br/deputados/1642/biografia",
+    "laem607": "https://archive.org/details/almanak-laemmert-1900_202509/page/n607/mode/1up",
+    "laem605": "https://archive.org/details/almanak-laemmert-1900_202509/page/n605/mode/1up",
+    "laem606": "https://archive.org/details/almanak-laemmert-1900_202509/page/n606/mode/1up",
+    "laem602": "https://archive.org/details/almanak-laemmert-1900_202509/page/n602/mode/1up",
+    "laem603": "https://archive.org/details/almanak-laemmert-1900_202509/page/n603/mode/1up",
+    "br_bank_brasil11": "https://www12.senado.leg.br/noticias/especiais/arquivo-s/criado-ha-170-anos-banco-do-brasil-era-privado-e-financiou-a-guerra-do-paraguai",
+    "br_bank_brasil17": "https://www.scielo.br/j/rec/a/kCsDBbfbBRSYZJD7h97XtPh/?lang=pt",
+    "br_jm0": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/MURTINHO,%20Joaquim.pdf",
+    "br_bank_mate": "https://pt.wikipedia.org/wiki/Companhia_Mate_Laranjeira",
+    "laem604": "https://archive.org/details/almanak-laemmert-1900_202509/page/n604/mode/1up",
+    "laem356": "https://archive.org/details/almanak-laemmert-1900_202509/page/n356/mode/1up",
+    "laem979": "https://archive.org/details/almanak-laemmert-1900_202509/page/n979/mode/1up",
+    "br_bank_lac2": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/FRANCO,%20Lacerda.pdf",
+    "br_bank_lac12": "https://www.votorantimcimentos.com.br/estudo-de-caso/empreendedorismo-tecelagem-ao-cimento/",
+    "br_bank_lac4": "https://www.camara-araras.sp.gov.br/Vereador/ListarExPresidentes/120",
+    "laem608": "https://archive.org/details/almanak-laemmert-1900_202509/page/n608/mode/1up",
+    "br_bank_bolsa4": "https://archives.ucl.ac.uk/CalmView/Record.aspx?src=CalmView.Catalog&id=BOLSA",
+    "br_bank_drabble0": "https://diarioactualidad.com/blog/2020/07/19/george-drabble-un-burgues-moderno-y-visionario-de-ambos-margenes-del-rio-de-la-plata-se-instalo-el-primer-frigorifico-de-sudamerica-el-river-plate-fresh-meat-company/",
+    "br_bank_bolsa": "https://en.wikipedia.org/wiki/Bank_of_London_and_South_America",
+    "br_bank_lp": "https://es.wikipedia.org/wiki/Banco_de_Londres_y_Río_de_la_Plata",
+    "br_bank_bsa": "https://en.wikipedia.org/wiki/British_Bank_of_South_America",
+    "br_bank_cb": "https://es.wikipedia.org/wiki/Banco_Británico_de_la_América_del_Sud",
+    "laem600": "https://archive.org/details/almanak-laemmert-1900_202509/page/n600/mode/1up",
+    "laem1122": "https://archive.org/details/almanak-laemmert-1900_202509/page/n1122/mode/1up",
+    "laem599": "https://archive.org/details/almanak-laemmert-1900_202509/page/n599/mode/1up",
+    "laem601": "https://archive.org/details/almanak-laemmert-1900_202509/page/n601/mode/1up",
+    "br_bank_q2": "https://www.historia.uff.br/stricto/td/1488.pdf",
+    "sp99_3": "https://archive.org/details/ciapaulista1899efjun/page/n1/mode/1up",
+    "sp99_15": "https://archive.org/details/ciapaulista1899efjun/page/n13/mode/1up",
+    "sp00_3": "https://archive.org/details/ciapaulista1900efdez/page/n1/mode/1up",
+    "sp00_30": "https://archive.org/details/ciapaulista1900efdez/page/n28/mode/1up",
+    "br_bank_dia": "https://pt.wikipedia.org/wiki/Companhia_Paulista_de_Estradas_de_Ferro",
+    "br_sen": "https://www25.senado.leg.br/web/senadores/senador/-/perfil/1660",
+    "br_bank_drabble": "https://en.wikipedia.org/wiki/George_Drabble"
+  },
+  "reference_scope_zh": "区分报告年份、经营地与机构身份。原刊未列日期的业务和章程不作元旦实测，后续事项单列。阿根廷、乌拉圭加工与英资公司的创办地分别记录。 年鉴说明名称与地址免费刊载，其他管理和业务资料可能付费登载。financial_report 的巴西金额按 réis 记录，英文与葡萄牙银行保留原币。branches、agencies、correspondents、relationships 区分分行、代理、往来与具体业务。名录仅给出的交易城市以 location_basis 标明，非总行地址。",
+  "organizations": [
+    {
+      "organization_id": "organization:civic_br_acrj",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约热内卢商业协会",
+      "name_original": "Associação Commercial do Rio de Janeiro",
+      "kind": "trade_association",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "address_original": "Praça do Commercio, 1º andar, sala 1",
+      "statutes_approved": "1883-06-12",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Francisco de Paula Mayrink",
+          "source_id": "laem598",
+          "person_id": "person:historical_francisco_mayrink"
+        },
+        {
+          "title_original": "Vice-Presidente",
+          "name_original": "Honorio Augusto Ribeiro",
+          "source_id": "laem598"
+        },
+        {
+          "title_original": "Secretario",
+          "name_original": "A. C. Chaves Faria",
+          "source_id": "laem598"
+        },
+        {
+          "title_original": "Thesoureiro",
+          "name_original": "Hermano Joppert",
+          "source_id": "laem598"
+        },
+        {
+          "title_original": "Secretario da Praça",
+          "name_original": "José Guilherme Stelling",
+          "source_id": "laem598"
+        }
+      ],
+      "scope_zh": "1834、1867、1877 年法令先后批准。章程列代陈商情、编印年度商工统计、仲裁等职能。图书馆、家庭救济和学校经费条款附执行条件。",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem597",
+        "laem598",
+        "br_bank_my",
+        "br_bank_my1"
+      ]
+    },
+    {
+      "organization_id": "organization:br_rio_trade_centre",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约热内卢商业中心",
+      "name_original": "Centro Commercial do Rio de Janeiro",
+      "kind": "trade_association",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "address_original": "Rua General Camara, 4",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Arthur Ferreira Machado Guimarães",
+          "source_id": "laem607"
+        },
+        {
+          "title_original": "Vice-Presidente",
+          "name_original": "Bernardo Pires Barbosa Sobrinho",
+          "source_id": "laem607"
+        },
+        {
+          "title_original": "1º Secretario",
+          "name_original": "Guilherme Maxwell de Souza Bastos",
+          "source_id": "laem607"
+        },
+        {
+          "title_original": "2º Secretario",
+          "name_original": "Seraphim Fernandes Chaves",
+          "source_id": "laem607"
+        },
+        {
+          "title_original": "Thesoureiro",
+          "name_original": "Manoel Gomes da Silva",
+          "source_id": "laem607"
+        }
+      ],
+      "scope_zh": "交易厅工作日十时至十六时开放。",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem607"
+      ]
+    },
+    {
+      "organization_id": "organization:br_rio_stockbrokers",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约热内卢证券经纪人公会",
+      "name_original": "Camara Syndical dos Corretores de Fundos Publicos",
+      "kind": "securities_brokers_chamber",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "address_original": "Praça do Commercio, entrada pela rua Visconde de Itaborahy",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "José Claudio da Silva",
+          "source_id": "laem605"
+        },
+        {
+          "title_original": "Adjunto do Presidente",
+          "name_original": "Fernando Alvares de Souza",
+          "source_id": "laem605"
+        },
+        {
+          "title_original": "Secretario",
+          "name_original": "Joaquim da Silva Gusmão Filho",
+          "source_id": "laem606"
+        },
+        {
+          "title_original": "Thesoureiro",
+          "name_original": "C. M. Paulo Berla",
+          "source_id": "laem606"
+        }
+      ],
+      "scope_zh": "商业协会条目以 Junta dos Corretores 转指本会。1899 年 12 月 21 日通告由若泽·克劳迪奥·达席尔瓦签发，1897 年费率表上的前任签名不列为当届理事。",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem598",
+        "laem605",
+        "laem606",
+        "laem607"
+      ]
+    },
+    {
+      "organization_id": "organization:br_rio_ship_brokers",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约热内卢商品和船舶经纪人委员会",
+      "name_original": "Junta de Corretores de Mercadorias e Navios",
+      "kind": "brokers_board",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "address_original": "Praça do Commercio, 3ª porta junto á Bolsa",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem607"
+      ]
+    },
+    {
+      "organization_id": "organization:br_trade_register",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约热内卢商业登记委员会",
+      "name_original": "Junta Commercial",
+      "kind": "commercial_registry",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "scope_zh": "负责商业合同登记和商人注册。名录另参见司法部门。",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem598"
+      ]
+    },
+    {
+      "organization_id": "organization:br_savings",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约热内卢储蓄与典当局",
+      "name_original": "Caixa Economica e Monte de Soccorro",
+      "kind": "public_savings_and_pawn",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "parent_id": "organization:br_finance",
+      "address_original": "Rua D. Manoel, 3",
+      "reported_offices": [
+        {
+          "title_original": "Presidente do Conselho Fiscal",
+          "name_original": "Barão de Quartin",
+          "source_id": "laem605"
+        },
+        {
+          "title_original": "Vice-Presidente",
+          "name_original": "João Franklin de Alencar Lima",
+          "source_id": "laem605"
+        },
+        {
+          "title_original": "Gerente",
+          "name_original": "José Antonio de Magalhães Castro Sobrinho",
+          "source_id": "laem605"
+        },
+        {
+          "title_original": "Contador",
+          "name_original": "João José de Souza e Almeida",
+          "source_id": "laem605"
+        }
+      ],
+      "scope_zh": "财政部下属，储蓄与典当两项业务在同一管理栏下。1860 年 8 月 22 日第 1083 号法律规定政府担保，1887 年 4 月 2 日第 9738 号法令制定规程。",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem605"
+      ]
+    },
+    {
+      "organization_id": "organization:br_portuguese_financial_agency",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "葡萄牙驻里约热内卢财政办事处",
+      "name_original": "Agencia Financial de Portugal",
+      "kind": "public_debt_agency",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "address_original": "Rua do General Camara, Edificio da Associação Commercial do Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Agente financeiro",
+          "name_original": "Alfredo Barbosa dos Santos",
+          "source_id": "laem598"
+        }
+      ],
+      "other_task_ids": [
+        "kingdom_of_portugal",
+        "gap:azores",
+        "gap:madeira"
+      ],
+      "institutional_origin_task_id": "kingdom_of_portugal",
+      "relationships": [
+        {
+          "organization_id": "organization:banco_de_portugal",
+          "relation_original": "Saques sobre Portugal"
+        },
+        {
+          "organization_id": "organization:civic_br_acrj",
+          "relation_original": "Edificio da Associação"
+        }
+      ],
+      "scope_zh": "经付葡萄牙公债利息、办理汇往葡萄牙的票据。所在地与法权来源分列。",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem598"
+      ]
+    },
+    {
+      "organization_id": "organization:br_banco_republica",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西共和国银行",
+      "name_original": "Banco da Republica do Brazil",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "address_original": "Rua da Alfandega, 9",
+      "name_from": "1893",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Luiz Martins do Amaral",
+          "source_id": "laem602"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "José de Paiva Magalhães Calvet",
+          "source_id": "laem602"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Ignacio Pimentel",
+          "source_id": "laem602"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Barão do Rosario",
+          "source_id": "laem602"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Camillo de Andrade",
+          "source_id": "laem602"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "as_of": "1899-12-31",
+        "capital_effective": 100000000000,
+        "reserve_special": 6260863605,
+        "reserve_backed_by_public_debt": 11219215131,
+        "suspended_profits": 11157639835,
+        "last_dividend_per_share": 6000
+      },
+      "relationships": [
+        {
+          "organization_id": "organization:civic_uk_rothschild",
+          "relation_original": "Agentes",
+          "place_original": "Londres",
+          "name_original": "N. M. Rothschild & Sons"
+        },
+        {
+          "organization_id": "organization:london_county_bank",
+          "relation_original": "Banqueiros",
+          "place_original": "Londres"
+        },
+        {
+          "organization_id": "organization:baring_brothers",
+          "relation_original": "Banqueiros",
+          "place_original": "Londres"
+        },
+        {
+          "organization_id": "organization:civic_fr_rothschild",
+          "relation_original": "Banqueiros",
+          "place_original": "Pariz",
+          "name_original": "De Rothschild Frères"
+        },
+        {
+          "organization_id": "organization:hottinguer",
+          "relation_original": "Banqueiros",
+          "place_original": "Pariz"
+        },
+        {
+          "organization_id": "organization:comptoir_national_escompte_paris",
+          "relation_original": "Banqueiros",
+          "place_original": "Pariz"
+        },
+        {
+          "organization_id": "organization:commerz_disconto",
+          "relation_original": "Banqueiros",
+          "place_original": "Hamburgo"
+        },
+        {
+          "organization_id": "organization:banco_de_portugal",
+          "relation_original": "Banqueiros",
+          "place_original": "Lisboa"
+        },
+        {
+          "organization_id": "organization:banco_hipotecario_espana",
+          "relation_original": "Banqueiros",
+          "place_original": "Madrid"
+        },
+        {
+          "organization_id": "organization:br_banco_uniao_sp",
+          "relation_original": "Agentes no Brazil",
+          "place_original": "Coritiba",
+          "office_original": "Caixa Filial"
+        },
+        {
+          "organization_id": "organization:br_banco_pernambuco",
+          "relation_original": "Agentes no Brazil",
+          "place_original": "Ceará, Maceió, Pernambuco"
+        },
+        {
+          "organization_id": "organization:br_banco_com_ind_sp",
+          "relation_original": "Agentes no Brazil",
+          "place_original": "Santos, S. Paulo"
+        },
+        {
+          "organization_id": "organization:br_banco_provincia_rs",
+          "relation_original": "Agentes no Brazil",
+          "place_original": "Porto Alegre, Pelotas, Rio Grande"
+        }
+      ],
+      "scope_zh": "资本和准备金按 1899 年底列报。续页列有流通纸币签名对照，不能用作在职董事名单。伦敦和巴黎的罗斯柴尔德业务分别对照正式金融网络。",
+      "later_reference_zh": "财政部长传记载 1900 年停付。1905 年重组及政府干预见参议院专题与经济史论文，二者对财政部取得多数股份的年份有异说。",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem602",
+        "laem603",
+        "br_bank_brasil11",
+        "br_bank_brasil17",
+        "br_jm0"
+      ]
+    },
+    {
+      "organization_id": "organization:br_banco_rio_mato_grosso",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约及马托格罗索银行",
+      "name_original": "Banco Rio e Matto-Grosso",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "installed": "1891-01-29",
+      "address_original": "Rua Alfandega, 22",
+      "branches": [
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Corumbá"
+        }
+      ],
+      "agencies": [
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Cuyabá"
+        }
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Francisco Murtinho",
+          "source_id": "laem603"
+        },
+        {
+          "title_original": "Vice-Presidente",
+          "name_original": "Manoel Martins Torres",
+          "source_id": "laem603"
+        },
+        {
+          "title_original": "Director delegado",
+          "name_original": "Henrique Augusto de Sant’Anna",
+          "source_id": "laem603",
+          "place_original": "Corumbá"
+        },
+        {
+          "title_original": "Agencia",
+          "name_original": "Pedro Celestino Corrêa da Costa",
+          "source_id": "laem603",
+          "place_original": "Cuyabá"
+        },
+        {
+          "title_original": "Presidente",
+          "name_original": "Joaquim Duarte Murtinho",
+          "source_id": "br_jm0",
+          "person_id": "person:historical_joaquim_murtinho",
+          "as_of": "1892",
+          "status": "former"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "capital": 20000000000,
+        "shares": 100000,
+        "par_value": 200000,
+        "issued_first_series": 50000,
+        "unissued_second_series": 50000
+      },
+      "scope_zh": "名录区分科伦巴分行、库亚巴代理处。账面资本含尚未发行的第二批股票。",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem603",
+        "br_jm0"
+      ]
+    },
+    {
+      "organization_id": "organization:br_mate_laranjeira",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "拉兰热拉马黛茶公司",
+      "name_original": "Companhia Matte Larangeira",
+      "kind": "yerba_mate_company",
+      "alias_original": [
+        "Companhia Mate Laranjeira"
+      ],
+      "operating_areas": [
+        "Mato Grosso"
+      ],
+      "operating_district_ids": [
+        "administrative_region:ibge_br_matto_grosso"
+      ],
+      "relationships": [
+        {
+          "organization_id": "organization:br_banco_rio_mato_grosso",
+          "relation_original": "Acionista",
+          "shares_at_formation": 14540
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "period": "formation",
+        "shares": 15000,
+        "par_value": 100000
+      },
+      "scope_zh": "财政部长传记记 1892 年银行购入托马斯·拉兰热拉经营的业务股份，另组公司。设立时的持股份额不自动延伸至 1900 年。",
+      "source_ids": [
+        "br_jm0",
+        "br_bank_mate"
+      ]
+    },
+    {
+      "organization_id": "organization:br_banco_uniao_sp",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗联合银行",
+      "name_original": "Banco União de S. Paulo",
+      "kind": "bank",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "founded": "1890",
+      "address_original": "Rua 15 de Novembro, 37",
+      "financial_report": {
+        "unit": "réis",
+        "paid_up": 10000000000,
+        "reserve": 2734788964
+      },
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Antonio de Lacerda Franco",
+          "source_id": "laem604",
+          "person_id": "person:historical_antonio_lacerda_franco"
+        },
+        {
+          "title_original": "Vice-Presidente",
+          "name_original": "João Baptista de Mello e Oliveira",
+          "source_id": "laem604"
+        },
+        {
+          "title_original": "Secretario",
+          "name_original": "Carlos de Campos",
+          "source_id": "laem604"
+        }
+      ],
+      "agencies": [
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Rio de Janeiro",
+          "place_id": "place:rio_de_janeiro"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Santos"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Campinas"
+        }
+      ],
+      "branches": [
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Curityba"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Florianopolis"
+        }
+      ],
+      "reported_assets": [
+        {
+          "name_original": "Fabrica Votorantim",
+          "alias_original": [
+            "Fabrica Votorentim"
+          ],
+          "place_original": "Sorocaba",
+          "scope_zh": "花布印制和棉布漂白，另列瓦砖。"
+        },
+        {
+          "name_original": "Fazenda de Itupararanga",
+          "place_original": "Sorocaba",
+          "scope_zh": "石灰、板岩与大理石，铁路通索罗卡巴。"
+        },
+        {
+          "name_original": "Serrarias Paulista e S. Pedro",
+          "scope_zh": "木材仓储与木工，列有通往圣保罗铁路的岔线。"
+        },
+        {
+          "name_original": "Distillaria S. Caetano",
+          "place_original": "Estação de S. Caetano",
+          "scope_zh": "酒类业务，列有通往圣保罗铁路的岔线。"
+        },
+        {
+          "name_original": "Estrada de ferro Uberaba á Coxim",
+          "scope_zh": "称在建及勘测合计一千公里，未计营业里程。"
+        }
+      ],
+      "scope_zh": "名录 682 页左下接右上同项。银行栏作 Votorentim，按第 332 及 1093 页厂名。企业沿革称纺织企业创建于 1891 年，传记辞典写成 1904 年，与 1900 年名录冲突。",
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "source_ids": [
+        "laem602",
+        "laem604",
+        "laem356",
+        "laem979",
+        "br_bank_lac2",
+        "br_bank_lac12",
+        "br_bank_lac4"
+      ]
+    },
+    {
+      "organization_id": "organization:london_river_plate_bank",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "伦敦拉普拉塔银行",
+      "name_original": "London & River Plate Bank, Limited",
+      "kind": "bank",
+      "seat_id": "place:london",
+      "seat_original": "Londres",
+      "alias_original": [
+        "Banco de Londres y Río de la Plata"
+      ],
+      "founded": "1862",
+      "former_names": [
+        "London, Buenos Ayres and River Plate Bank"
+      ],
+      "address_original": "Princes Street, E. C.",
+      "archive_reference": "UCL BOLSA D",
+      "branches": [
+        {
+          "task_id": "country_fra",
+          "place_original": "Pariz",
+          "place_id": "place:paris"
+        },
+        {
+          "task_id": "argentina_1900",
+          "place_original": "Buenos Ayres",
+          "place_id": "place:buenos_aires"
+        },
+        {
+          "task_id": "argentina_1900",
+          "place_original": "Rosario"
+        },
+        {
+          "task_id": "argentina_1900",
+          "place_original": "Mendoza"
+        },
+        {
+          "task_id": "argentina_1900",
+          "place_original": "Bahia Blanca"
+        },
+        {
+          "task_id": "uruguay_1900",
+          "place_original": "Montevidéo",
+          "place_id": "place:montevideo"
+        },
+        {
+          "task_id": "uruguay_1900",
+          "place_original": "Paysandú"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Pernambuco"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Pará"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Santos"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "São Paulo",
+          "place_id": "place:sao_paulo"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Rio de Janeiro",
+          "place_id": "place:rio_de_janeiro"
+        }
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "George W. Drabble",
+          "source_id": "laem608",
+          "person_id": "person:historical_george_drabble",
+          "status": "former",
+          "scope_zh": "1899 年已故。"
+        },
+        {
+          "title_original": "Director-Gerente",
+          "name_original": "E. Ross Duffield",
+          "source_id": "laem608",
+          "place_original": "Londres"
+        },
+        {
+          "title_original": "Gerente",
+          "name_original": "Havilland A. De Lisle",
+          "source_id": "laem608",
+          "place_original": "Rio de Janeiro"
+        },
+        {
+          "title_original": "Sub-Gerente",
+          "name_original": "Frank S. Youle",
+          "source_id": "laem608",
+          "place_original": "Rio de Janeiro"
+        }
+      ],
+      "branch_addresses": {
+        "Rio de Janeiro": "Rua da Alfandega, 19 e 21"
+      },
+      "financial_report": {
+        "unit": "GBP",
+        "subscribed": 1500000,
+        "paid_up": 900000,
+        "reserve": 1000000,
+        "dividend_percent": 20,
+        "dividend_year": "1897"
+      },
+      "relationships": [
+        {
+          "organization_id": "organization:london_county_bank",
+          "relation_original": "Saca contra",
+          "place_original": "Londres"
+        },
+        {
+          "organization_id": "organization:paris_pays_bas",
+          "relation_original": "Saca contra",
+          "place_original": "Pariz"
+        },
+        {
+          "organization_id": "organization:banco_de_portugal",
+          "relation_original": "Saca contra",
+          "place_original": "Portugal"
+        },
+        {
+          "organization_id": "organization:berenberg_gossler",
+          "relation_original": "Saca contra",
+          "place_original": "Hamburgo"
+        }
+      ],
+      "scope_zh": "德拉布尔已于 1899 年 10 月 2 日去世。原刊所列股息为 1897 年，其他项目无明确日期，原刊管理人不能直作元旦在任。",
+      "source_ids": [
+        "laem608",
+        "br_bank_bolsa4",
+        "br_bank_drabble0",
+        "br_bank_bolsa",
+        "br_bank_lp",
+        "br_jm0"
+      ]
+    },
+    {
+      "organization_id": "organization:london_brazilian_bank",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "伦敦巴西银行",
+      "name_original": "London & Brazilian Bank, Limited",
+      "kind": "bank",
+      "seat_id": "place:london",
+      "seat_original": "Londres",
+      "archive_reference": "UCL BOLSA G",
+      "branches": [
+        {
+          "task_id": "kingdom_of_portugal",
+          "place_original": "Lisboa",
+          "place_id": "place:lisbon"
+        },
+        {
+          "task_id": "kingdom_of_portugal",
+          "place_original": "Porto",
+          "place_id": "place:porto"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Pará"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Pernambuco"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Bahia",
+          "place_id": "place:salvador"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Rio de Janeiro",
+          "place_id": "place:rio_de_janeiro"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Santos"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Campinas"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "São Paulo",
+          "place_id": "place:sao_paulo"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Rio Grande do Sul"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Pelotas"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Porto Alegre"
+        },
+        {
+          "task_id": "uruguay_1900",
+          "place_original": "Montevidéo",
+          "place_id": "place:montevideo"
+        },
+        {
+          "task_id": "argentina_1900",
+          "place_original": "Buenos Ayres",
+          "place_id": "place:buenos_aires"
+        },
+        {
+          "task_id": "argentina_1900",
+          "place_original": "Rosario de Santa Fé"
+        }
+      ],
+      "agencies": [
+        {
+          "task_id": "united_states_1900",
+          "place_original": "Nova York",
+          "place_id": "place:new_york"
+        }
+      ],
+      "branch_addresses": {
+        "Rio de Janeiro": "Rua Candelaria, 11"
+      },
+      "reported_offices": [
+        {
+          "title_original": "Gerente",
+          "name_original": "John Gordon",
+          "source_id": "laem607",
+          "place_original": "Londres"
+        },
+        {
+          "title_original": "Gerente",
+          "name_original": "E. A. Benn",
+          "source_id": "laem607",
+          "place_original": "Rio de Janeiro"
+        },
+        {
+          "title_original": "Sub-Gerente",
+          "name_original": "F. Broad",
+          "source_id": "laem607",
+          "place_original": "Rio de Janeiro"
+        }
+      ],
+      "financial_report": {
+        "unit": "GBP",
+        "capital": 1500000,
+        "paid_up": 750000,
+        "reserve": 600000,
+        "dividend_percent": 10,
+        "dividend_month": "1897-04"
+      },
+      "relationships": [
+        {
+          "organization_id": "organization:bank_of_england",
+          "relation_original": "Banqueiros na Europa",
+          "place_original": "Londres"
+        },
+        {
+          "organization_id": "organization:berenberg_gossler",
+          "relation_original": "Banqueiros na Europa",
+          "place_original": "Hamburgo"
+        }
+      ],
+      "scope_zh": "纽约列为代理处，汉堡另列往来银行。股息注明 1897 年 4 月，其他数字未注明日期。",
+      "source_ids": [
+        "laem607",
+        "br_bank_bolsa4",
+        "br_jm0"
+      ]
+    },
+    {
+      "organization_id": "organization:british_bank_south_america",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "英国南美银行",
+      "name_original": "The British Bank of South America, Ltd.",
+      "kind": "bank",
+      "seat_id": "place:london",
+      "seat_original": "Londres",
+      "archive_reference": "UCL BOLSA E",
+      "predecessor_original": "English Bank of Rio de Janeiro, Ltd.",
+      "address_original": "2ᵃ Moorgate Street, E. C.",
+      "alias_original": [
+        "Banco Británico de la América del Sud"
+      ],
+      "branches": [
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Rio de Janeiro",
+          "place_id": "place:rio_de_janeiro"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "São Paulo",
+          "place_id": "place:sao_paulo"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Santos"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Pará"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Bahia",
+          "place_id": "place:salvador"
+        },
+        {
+          "task_id": "uruguay_1900",
+          "place_original": "Montevidéo",
+          "place_id": "place:montevideo"
+        },
+        {
+          "task_id": "argentina_1900",
+          "place_original": "Buenos Aires"
+        },
+        {
+          "task_id": "argentina_1900",
+          "place_original": "Rosario de Santa Fé"
+        }
+      ],
+      "branch_addresses": {
+        "Rio de Janeiro": "Rua Primeiro de Março, 31 A e Hospicio, 1"
+      },
+      "reported_offices": [
+        {
+          "title_original": "Manager",
+          "name_original": "A. Dick. Cunnyngham",
+          "source_id": "laem608",
+          "place_original": "Londres"
+        },
+        {
+          "title_original": "Gerente interino",
+          "name_original": "E. P. de Saone",
+          "source_id": "laem608",
+          "place_original": "Rio de Janeiro"
+        },
+        {
+          "title_original": "Sub-Gerente",
+          "name_original": "E. T. Gibbon",
+          "source_id": "laem608",
+          "place_original": "Rio de Janeiro"
+        }
+      ],
+      "financial_report": {
+        "unit": "GBP",
+        "capital": 1000000,
+        "paid_up": 500000,
+        "reserve": 320000
+      },
+      "relationships": [
+        {
+          "organization_id": "organization:br_banco_pernambuco",
+          "relation_original": "Correspondentes",
+          "place_original": "Pernambuco, Ceará, Maceió"
+        },
+        {
+          "organization_id": "organization:berenberg_gossler",
+          "relation_original": "Saca sobre",
+          "place_original": "Hamburgo"
+        }
+      ],
+      "scope_zh": "英语条目称总部在布宜诺斯艾利斯。年鉴将伦敦列为 Caixa Matriz，布宜诺斯艾利斯列作分行。此处以年鉴为准。",
+      "source_ids": [
+        "laem608",
+        "br_bank_bolsa4",
+        "br_bank_bsa",
+        "br_bank_cb"
+      ]
+    },
+    {
+      "organization_id": "organization:banque_francaise_du_bresil",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "name_zh": "法兰西巴西银行",
+      "name_original": "Banque Française du Brésil",
+      "kind": "bank",
+      "seat_id": "place:paris",
+      "seat_original": "Pariz",
+      "address_original": "9, rue Laffitte",
+      "alias_original": [
+        "Banco Francez do Brazil"
+      ],
+      "authorized_in_brazil": "1897-01-02",
+      "agencies": [
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Rio de Janeiro",
+          "place_id": "place:rio_de_janeiro"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "São Paulo",
+          "place_id": "place:sao_paulo"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Santos"
+        }
+      ],
+      "branch_addresses": {
+        "Rio de Janeiro": "Rua da Quitanda, 78"
+      },
+      "reported_offices": [
+        {
+          "title_original": "Président du Conseil fiscal",
+          "name_original": "Denormandie",
+          "source_id": "laem604"
+        },
+        {
+          "title_original": "Vice-Président",
+          "name_original": "Le Baron Hély d’Oissel",
+          "source_id": "laem604"
+        },
+        {
+          "title_original": "Administrateur Délégué",
+          "name_original": "C. Carraby",
+          "source_id": "laem604"
+        }
+      ],
+      "relationships": [
+        {
+          "organization_id": "organization:comptoir_national_escompte_paris",
+          "relation_original": "Constituée par"
+        },
+        {
+          "organization_id": "organization:societe_generale",
+          "relation_original": "Constituée par"
+        }
+      ],
+      "scope_zh": "巴西第 2423 号授权令。法文栏与葡文转参栏合并。印刷资本位数有疑，不据此补数。",
+      "source_ids": [
+        "laem600",
+        "laem604"
+      ]
+    },
+    {
+      "organization_id": "organization:brasilianische_bank",
+      "task_id": "german_empire",
+      "polity_id": "german_empire",
+      "name_zh": "德国巴西银行",
+      "name_original": "Brasilianische Bank für Deutschland",
+      "kind": "bank",
+      "seat_id": "place:hamburg",
+      "seat_original": "Hamburgo",
+      "founded": "1887-12-16",
+      "alias_original": [
+        "Banco Allemão",
+        "Banco Alemão"
+      ],
+      "branches": [
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Rio de Janeiro",
+          "place_id": "place:rio_de_janeiro"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "São Paulo",
+          "place_id": "place:sao_paulo"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Santos"
+        }
+      ],
+      "branch_addresses": {
+        "Rio de Janeiro": "Rua Quitanda, 109",
+        "São Paulo": "Rua 15 de Novembro, 59",
+        "Santos": "Rua 15 de Novembro, 67"
+      },
+      "relationships": [
+        {
+          "organization_id": "organization:disconto_gesellschaft",
+          "relation_original": "Fundado pela",
+          "place_original": "Berlin"
+        },
+        {
+          "organization_id": "organization:norddeutsche_bank",
+          "relation_original": "Fundado pela",
+          "place_original": "Hamburgo"
+        }
+      ],
+      "financial_report": {
+        "unit": "Mark",
+        "capital": 10000000
+      },
+      "scope_zh": "设立地点为汉堡。通称用以对照融资协议，未合并巴西境内其他德资银行。",
+      "source_ids": [
+        "laem604",
+        "laem1122",
+        "br_jm0"
+      ]
+    },
+    {
+      "organization_id": "organization:bank_of_england",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "英格兰银行",
+      "name_original": "Bank of England",
+      "kind": "bank",
+      "seat_id": "place:london",
+      "seat_original": "Londres",
+      "scope_zh": "伦敦巴西银行列伦敦往来行。",
+      "location_basis": "directory_city",
+      "source_ids": [
+        "laem607"
+      ]
+    },
+    {
+      "organization_id": "organization:banco_de_portugal",
+      "task_id": "kingdom_of_portugal",
+      "polity_id": "kingdom_of_portugal",
+      "name_zh": "葡萄牙银行",
+      "name_original": "Banco de Portugal",
+      "kind": "bank",
+      "seat_id": "place:lisbon",
+      "seat_original": "Lisboa",
+      "scope_zh": "列为葡萄牙国库收付机构。里约办事处公告称在葡萄牙本土、亚速尔和马德拉办理付款。",
+      "location_basis": "directory_city",
+      "source_ids": [
+        "laem598",
+        "laem602",
+        "laem608"
+      ]
+    },
+    {
+      "organization_id": "organization:london_county_bank",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "伦敦郡银行",
+      "name_original": "London & County Banking Co., Ltd.",
+      "kind": "bank",
+      "seat_id": "place:london",
+      "seat_original": "Londres",
+      "scope_zh": "里约方面列为往来行，伦敦拉普拉塔银行列为汇票付款行。",
+      "location_basis": "directory_city",
+      "source_ids": [
+        "laem602",
+        "laem608"
+      ]
+    },
+    {
+      "organization_id": "organization:baring_brothers",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "巴林兄弟公司",
+      "name_original": "Baring Brothers & C. Limited",
+      "kind": "bank",
+      "seat_id": "place:london",
+      "seat_original": "Londres",
+      "scope_zh": "巴西共和国银行列伦敦往来行。",
+      "location_basis": "directory_city",
+      "source_ids": [
+        "laem602"
+      ]
+    },
+    {
+      "organization_id": "organization:hottinguer",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "name_zh": "奥廷格银行",
+      "name_original": "Hottinguer & C.",
+      "kind": "bank",
+      "seat_id": "place:paris",
+      "seat_original": "Pariz",
+      "scope_zh": "巴西共和国银行列巴黎往来行。",
+      "location_basis": "directory_city",
+      "source_ids": [
+        "laem602"
+      ]
+    },
+    {
+      "organization_id": "organization:comptoir_national_escompte_paris",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "name_zh": "巴黎国家贴现银行",
+      "name_original": "Comptoir National d’Escompte de Paris",
+      "kind": "bank",
+      "seat_id": "place:paris",
+      "seat_original": "Pariz",
+      "scope_zh": "法兰西巴西银行发起行，兼巴西共和国银行巴黎往来行。",
+      "location_basis": "directory_city",
+      "source_ids": [
+        "laem602",
+        "laem604"
+      ]
+    },
+    {
+      "organization_id": "organization:societe_generale",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "name_zh": "法国兴业银行",
+      "name_original": "Société Générale pour favoriser le développement du Commerce et de l’Industrie en France",
+      "kind": "bank",
+      "seat_id": "place:paris",
+      "seat_original": "Pariz",
+      "scope_zh": "法兰西巴西银行发起行及巴黎往来行。",
+      "location_basis": "directory_city",
+      "source_ids": [
+        "laem604"
+      ]
+    },
+    {
+      "organization_id": "organization:paris_pays_bas",
+      "task_id": "country_fra",
+      "polity_id": "country_fra",
+      "name_zh": "巴黎荷兰银行",
+      "name_original": "Banque de Paris et des Pays Bas",
+      "kind": "bank",
+      "seat_id": "place:paris",
+      "seat_original": "Pariz",
+      "scope_zh": "伦敦拉普拉塔银行列为巴黎汇票付款行。",
+      "location_basis": "directory_city",
+      "source_ids": [
+        "laem608"
+      ]
+    },
+    {
+      "organization_id": "organization:banco_hipotecario_espana",
+      "task_id": "kingdom_of_spain",
+      "polity_id": "kingdom_of_spain",
+      "name_zh": "西班牙抵押银行",
+      "name_original": "Banco Hipotecario de España",
+      "kind": "bank",
+      "seat_id": "place:madrid",
+      "seat_original": "Madrid",
+      "scope_zh": "巴西共和国银行列马德里往来行。",
+      "location_basis": "directory_city",
+      "source_ids": [
+        "laem602"
+      ]
+    },
+    {
+      "organization_id": "organization:berenberg_gossler",
+      "task_id": "german_empire",
+      "polity_id": "german_empire",
+      "name_zh": "贝伦贝格戈斯勒银行",
+      "name_original": "J. Berenberg, Gossler & C.",
+      "kind": "bank",
+      "seat_id": "place:hamburg",
+      "seat_original": "Hamburgo",
+      "scope_zh": "三家英资银行均列汉堡往来。",
+      "location_basis": "directory_city",
+      "source_ids": [
+        "laem607",
+        "laem608"
+      ]
+    },
+    {
+      "organization_id": "organization:commerz_disconto",
+      "task_id": "german_empire",
+      "polity_id": "german_empire",
+      "name_zh": "商业与贴现银行",
+      "name_original": "Commerz und Disconto Banking in Hamburg",
+      "kind": "bank",
+      "seat_id": "place:hamburg",
+      "seat_original": "Hamburgo",
+      "scope_zh": "按巴西共和国银行往来栏的汉堡地址定位。",
+      "location_basis": "directory_city",
+      "source_ids": [
+        "laem602"
+      ]
+    },
+    {
+      "organization_id": "organization:disconto_gesellschaft",
+      "task_id": "german_empire",
+      "polity_id": "german_empire",
+      "name_zh": "柏林贴现银行",
+      "name_original": "Direction der Disconto Gesellschaft",
+      "kind": "bank",
+      "seat_id": "place:berlin",
+      "seat_original": "Berlin",
+      "scope_zh": "德国巴西银行发起行。",
+      "location_basis": "directory_city",
+      "source_ids": [
+        "laem604"
+      ]
+    },
+    {
+      "organization_id": "organization:norddeutsche_bank",
+      "task_id": "german_empire",
+      "polity_id": "german_empire",
+      "name_zh": "北德意志银行",
+      "name_original": "Norddeutsche Bank in Hamburg",
+      "kind": "bank",
+      "seat_id": "place:hamburg",
+      "seat_original": "Hamburgo",
+      "scope_zh": "德国巴西银行发起行。",
+      "location_basis": "directory_city",
+      "source_ids": [
+        "laem604"
+      ]
+    },
+    {
+      "organization_id": "organization:br_agricola",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西农业银行",
+      "name_original": "Banco Agricola do Brazil",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Joaquim Marques da Cruz",
+          "source_id": "laem598"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Trajano Brandão",
+          "source_id": "laem598"
+        }
+      ],
+      "address_original": "Rua da Alfandega, 30",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem598"
+      ]
+    },
+    {
+      "organization_id": "organization:porto_alianca",
+      "task_id": "kingdom_of_portugal",
+      "polity_id": "kingdom_of_portugal",
+      "name_zh": "波尔图联盟银行",
+      "name_original": "Banco Alliança do Porto",
+      "kind": "bank",
+      "seat_id": "place:porto",
+      "seat_original": "Porto",
+      "founded": "1863",
+      "correspondents": [
+        {
+          "place_original": "Rio de Janeiro",
+          "name_original": "Souza, Alves & C.",
+          "address_original": "Rua do Rosario, 104 e 133"
+        }
+      ],
+      "scope_zh": "里约商号开办票汇、信用证与电汇。币额以葡萄牙货币列示。",
+      "source_ids": [
+        "laem598"
+      ]
+    },
+    {
+      "organization_id": "organization:br_brazil_norte_america",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西北美银行",
+      "name_original": "Banco Brazil e Norte America",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "João Pinto Ferreira Leite",
+          "source_id": "laem598"
+        },
+        {
+          "title_original": "Vice-Presidente",
+          "name_original": "Eduardo Augusto Pacheco",
+          "source_id": "laem598"
+        },
+        {
+          "title_original": "Director-Secretario",
+          "name_original": "Antonio Francisco dos Santos",
+          "source_id": "laem598"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "capital": 10000000000
+      },
+      "address_original": "Rua Candelaria, 2",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem598"
+      ]
+    },
+    {
+      "organization_id": "organization:br_brazileiro",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西人银行",
+      "name_original": "Banco Brazileiro",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "scope_zh": "名录另列 Banco Nacional Brasileiro 和 Banco da Republica do Brazil。",
+      "address_original": "Rua da Candelaria, 12",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem598"
+      ]
+    },
+    {
+      "organization_id": "organization:br_commercial_bahia",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴伊亚商业银行",
+      "name_original": "Banco Commercial da Bahia",
+      "kind": "bank",
+      "seat_id": "place:salvador",
+      "seat_original": "Bahia",
+      "predecessor_original": "Banco Emissor da Bahia",
+      "financial_report": {
+        "unit": "réis",
+        "capital": 6000000000,
+        "reserve": 5800000000
+      },
+      "district_id": "administrative_region:ibge_br_bahia",
+      "source_ids": [
+        "laem598"
+      ]
+    },
+    {
+      "organization_id": "organization:br_commercial_paulista",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗商业银行",
+      "name_original": "Banco Commercial Paulista",
+      "kind": "bank",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "agencies": [
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Rio de Janeiro",
+          "place_id": "place:rio_de_janeiro"
+        }
+      ],
+      "branch_addresses": {
+        "Rio de Janeiro": "Rua Alfandega, 20"
+      },
+      "reported_offices": [
+        {
+          "title_original": "Director",
+          "name_original": "Luiz da Rocha Miranda",
+          "source_id": "laem598"
+        }
+      ],
+      "address_original": "Rua Direita, 26",
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "source_ids": [
+        "laem598"
+      ]
+    },
+    {
+      "organization_id": "organization:porto_commercial",
+      "task_id": "kingdom_of_portugal",
+      "polity_id": "kingdom_of_portugal",
+      "name_zh": "波尔图商业银行",
+      "name_original": "Banco Commercial do Porto",
+      "kind": "bank",
+      "seat_id": "place:porto",
+      "seat_original": "Porto",
+      "agencies": [
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Rio de Janeiro",
+          "place_id": "place:rio_de_janeiro"
+        }
+      ],
+      "branch_addresses": {
+        "Rio de Janeiro": "Rua Alfandega, 12 e 14"
+      },
+      "reported_offices": [
+        {
+          "title_original": "Agentes",
+          "name_original": "Guimarães, Machado & C.",
+          "source_id": "laem599",
+          "place_original": "Rio de Janeiro"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis portugueses",
+        "capital": 7000000000
+      },
+      "source_ids": [
+        "laem599"
+      ]
+    },
+    {
+      "organization_id": "organization:br_commercial_rio",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约热内卢商业银行",
+      "name_original": "Banco Commercial do Rio de Janeiro",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "scope_zh": "列有票据贴现、以上市证券和贵金属等担保的贷款，以及里约市区房产抵押。",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Antonio Pedro de Andrade",
+          "source_id": "laem599"
+        },
+        {
+          "title_original": "Vice-Presidente",
+          "name_original": "José Rodrigues Peixoto",
+          "source_id": "laem599"
+        },
+        {
+          "title_original": "Gerente",
+          "name_original": "Idalino Hirdes",
+          "source_id": "laem599"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "paid_up": 20000000000,
+        "reserve": 4000000000,
+        "suspended_profits": 704728197,
+        "suspended_profits_as_of": "1899-06-30"
+      },
+      "address_original": "Rua Primeiro de Março, 57",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem599"
+      ]
+    },
+    {
+      "organization_id": "organization:br_commercio",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "商贸银行",
+      "name_original": "Banco do Commercio",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "opened": "1875-02-01",
+      "address_original": "Rua 1º de Março, 30",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem599"
+      ]
+    },
+    {
+      "organization_id": "organization:br_constructor",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西建设银行",
+      "name_original": "Banco Constructor do Brazil",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "installed": "1889-10-12",
+      "opened": "1889-11-04",
+      "scope_zh": "章程业务含铁路、港口及电信工程承包与金融业务。1890 年 10 月 16 日第 862 号法令有关铁路特许见财政部长传。特许不能视同已开通。",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Domingos Francisco dos Santos",
+          "source_id": "laem599"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "capital": 24000000000,
+        "shares": 120000,
+        "par_value": 200000
+      },
+      "address_original": "Rua do Hospicio, 26",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem599",
+        "br_jm0"
+      ]
+    },
+    {
+      "organization_id": "organization:br_credito_financeiro",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "金融信贷银行",
+      "name_original": "Banco de Credito Financeiro",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Joseph Alkaim",
+          "source_id": "laem599"
+        }
+      ],
+      "address_original": "Rua Sacramento, 16",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem599"
+      ]
+    },
+    {
+      "organization_id": "organization:br_credito_movel",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "动产信贷银行",
+      "name_original": "Banco de Credito Movel",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Director",
+          "name_original": "João José do Monte",
+          "source_id": "laem599"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Narciso Fernandes da Silva Neves",
+          "source_id": "laem599"
+        }
+      ],
+      "address_original": "Rua Alfandega, 11",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem599"
+      ]
+    },
+    {
+      "organization_id": "organization:br_credito_real",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西不动产信贷银行",
+      "name_original": "Banco de Credito Real do Brazil",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "scope_zh": "办理城乡房地抵押贷款，发行抵押债券。",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Honorio Ribeiro",
+          "source_id": "laem599"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Paulo Ferreira Alves",
+          "source_id": "laem599"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Luiz da Silva Porto",
+          "source_id": "laem599"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "paid_up": 8000000000,
+        "shares": 40000,
+        "par_value": 200000
+      },
+      "address_original": "Rua Primeiro de Março, 35",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem599"
+      ]
+    },
+    {
+      "organization_id": "organization:br_credito_real_mg",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "米纳斯吉拉斯不动产信贷银行",
+      "name_original": "Banco de Credito Real de Minas Geraes",
+      "kind": "bank",
+      "seat_original": "Juiz de Fóra",
+      "district_id": "administrative_region:ibge_br_minas_geraes",
+      "correspondents": [
+        {
+          "place_original": "Rio de Janeiro",
+          "name_original": "Augusto Hortense de Carvalho",
+          "address_original": "Rua Primeiro de Março, 65"
+        }
+      ],
+      "source_ids": [
+        "laem599"
+      ]
+    },
+    {
+      "organization_id": "organization:br_credito_real_sp",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗不动产信贷银行",
+      "name_original": "Banco de Credito Real de S. Paulo",
+      "kind": "bank",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "relationships": [
+        {
+          "organization_id": "organization:br_commercial_rio",
+          "relation_original": "Agencia no Rio de Janeiro",
+          "place_original": "Rio de Janeiro"
+        }
+      ],
+      "address_original": "Rua Direita, 15",
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "source_ids": [
+        "laem599"
+      ]
+    },
+    {
+      "organization_id": "organization:br_credito_rural",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "农业及国际信贷银行",
+      "name_original": "Banco de Credito Rural e Internacional",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "scope_zh": "减资后的金额照录。印本股数旁另见小字，不作整数化。",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "João Eugenio Emilio Berla",
+          "source_id": "laem600"
+        },
+        {
+          "title_original": "Gerente",
+          "name_original": "João Julio Nogueira de Carvalho",
+          "source_id": "laem600"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "as_of": "1899-06-30",
+        "capital_original": "3.571:945$",
+        "par_value": 200000
+      },
+      "address_original": "Rua Primeiro de Março, 41",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem600"
+      ]
+    },
+    {
+      "organization_id": "organization:br_depositos",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "存款贴现银行",
+      "name_original": "Banco de Depositos e Descontos",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "scope_zh": "业务列票据贴现、仓单和证券担保、汇兑与电报付款。",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Antonio Bernardo Pinto",
+          "source_id": "laem600"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Alberto Faria",
+          "source_id": "laem600"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Julio Cesar de Oliveira",
+          "source_id": "laem600"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "capital": 5000000000,
+        "reserve": 625000000
+      },
+      "address_original": "Rua Alfandega, 3",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem600"
+      ]
+    },
+    {
+      "organization_id": "organization:br_estado_rio",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约热内卢州银行",
+      "name_original": "Banco do Estado do Rio de Janeiro",
+      "kind": "bank",
+      "seat_original": "Petropolis",
+      "district_id": "administrative_region:ibge_br_rio_de_janeiro",
+      "scope_zh": "州政府对抵押债券本息的担保有上限。首府在州境彼得罗波利斯，联邦区另有代理。",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Franklin Ferreira Sampaio",
+          "source_id": "laem600"
+        },
+        {
+          "title_original": "Vice-Presidente",
+          "name_original": "Joaquim Antunes de Figueiredo Junior",
+          "source_id": "laem600"
+        },
+        {
+          "title_original": "Director Fiscal do Governo",
+          "name_original": "João Francisco Barcellos",
+          "source_id": "laem600"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "state_guarantee_ceiling": 25000000000
+      },
+      "address_original": "Avenida 15 de Novembro, 149",
+      "source_ids": [
+        "laem600"
+      ]
+    },
+    {
+      "organization_id": "organization:br_franco_brasileiro",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "法巴银行",
+      "name_original": "Banco Franco Brazileiro",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "scope_zh": "与同页 Banco Francez do Brazil 地址、负责人不同。",
+      "reported_offices": [
+        {
+          "title_original": "Directoria",
+          "name_original": "Ernesto Cybrão",
+          "source_id": "laem600"
+        },
+        {
+          "title_original": "Directoria",
+          "name_original": "Oscar Varady",
+          "source_id": "laem600"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "capital": 2824000000
+      },
+      "address_original": "Rua Rosario, 41",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem600"
+      ]
+    },
+    {
+      "organization_id": "organization:br_funcionarios",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "公务员银行",
+      "name_original": "Banco dos Funccionarios Publicos",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "José Ignacio Ewerton de Almeida",
+          "source_id": "laem600"
+        },
+        {
+          "title_original": "Gerente",
+          "name_original": "Thomaz Antonio de Souza Neiva",
+          "source_id": "laem600"
+        }
+      ],
+      "address_original": "Rua Silva Jardim, 7",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem600"
+      ]
+    },
+    {
+      "organization_id": "organization:br_hypothecario",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西抵押银行",
+      "name_original": "Banco Hypothecario do Brazil",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Presidente interino",
+          "name_original": "Paulo Ferreira Alves",
+          "source_id": "laem600"
+        },
+        {
+          "title_original": "Fiscal do Governo",
+          "name_original": "Virgilio Brigido",
+          "source_id": "laem600"
+        }
+      ],
+      "address_original": "Rua Primeiro de Março, 43",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem600"
+      ]
+    },
+    {
+      "organization_id": "organization:br_melhoramentos",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "改良事业发起银行",
+      "name_original": "Banco Iniciador de Melhoramentos",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Director-Presidente",
+          "name_original": "Antonio Augusto Pereira de Barros",
+          "source_id": "laem601"
+        },
+        {
+          "title_original": "Director-Gerente",
+          "name_original": "Augusto Gomes Monteiro de Castro",
+          "source_id": "laem601"
+        }
+      ],
+      "address_original": "Rua Quitanda, 76",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem601"
+      ]
+    },
+    {
+      "organization_id": "organization:br_intermediario",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约热内卢中介银行",
+      "name_original": "Banco Intermediario do Rio de Janeiro",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Manoel de Oliveira Costa",
+          "source_id": "laem601"
+        }
+      ],
+      "address_original": "Rua Candelaria, 5",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem601"
+      ]
+    },
+    {
+      "organization_id": "organization:br_italia",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "意大利巴西银行",
+      "name_original": "Banco Italia-Brazile",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "scope_zh": "汇票业务涉及巴黎、伦敦、贝鲁特和意大利多地。",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Nicolao Pentagna",
+          "source_id": "laem601"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "paid_up": 1500000000
+      },
+      "address_original": "Rua Alfandega, 31",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem601"
+      ]
+    },
+    {
+      "organization_id": "organization:br_lavoura",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西农商银行",
+      "name_original": "Banco da Lavoura e do Commercio do Brazil",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "João Valverde de Miranda",
+          "source_id": "laem601"
+        },
+        {
+          "title_original": "Vice-Presidente",
+          "name_original": "Visconde de Avellar",
+          "source_id": "laem601"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "capital": 10000000000
+      },
+      "address_original": "Rua Primeiro de Março, 61",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem601"
+      ]
+    },
+    {
+      "organization_id": "organization:br_mercantil_santos",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "桑托斯商业银行",
+      "name_original": "Banco Mercantil de Santos",
+      "kind": "bank",
+      "seat_original": "Santos",
+      "agencies": [
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Rio de Janeiro",
+          "place_id": "place:rio_de_janeiro"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "São Paulo",
+          "place_id": "place:sao_paulo"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Campinas"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Ribeirão Preto"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Botucatú"
+        },
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Amparo"
+        }
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Affonso de Vergueiro",
+          "source_id": "laem601"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Olegario Paiva",
+          "source_id": "laem601"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Julio Conceição",
+          "source_id": "laem601"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "capital": 5000000000,
+        "reserve": 800000000
+      },
+      "address_original": "Rua Frei Gaspar, 1",
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "source_ids": [
+        "laem601"
+      ]
+    },
+    {
+      "organization_id": "organization:br_metropolitano",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西都会银行",
+      "name_original": "Banco Metropolitano do Brazil",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "address_original": "Rua do Rosario, 40",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem601"
+      ]
+    },
+    {
+      "organization_id": "organization:minho_bank",
+      "task_id": "kingdom_of_portugal",
+      "polity_id": "kingdom_of_portugal",
+      "name_zh": "米尼奥银行",
+      "name_original": "Banco do Minho",
+      "kind": "bank",
+      "agencies": [
+        {
+          "task_id": "brazil_1900",
+          "place_original": "Rio de Janeiro",
+          "place_id": "place:rio_de_janeiro"
+        }
+      ],
+      "branch_addresses": {
+        "Rio de Janeiro": "Rua General Camara, 13"
+      },
+      "correspondents": [
+        {
+          "name_original": "Sampaio, Oliveira & C."
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "deposit_with_federal_treasury": 100000000
+      },
+      "source_ids": [
+        "laem601"
+      ]
+    },
+    {
+      "organization_id": "organization:br_nacional",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西国民银行",
+      "name_original": "Banco Nacional Brasileiro",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "founded": "1893-08-10",
+      "opened": "1893-08-17",
+      "reorganized": "1898",
+      "reported_offices": [
+        {
+          "title_original": "Director",
+          "name_original": "Luiz da Rocha Miranda",
+          "source_id": "laem602"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Jorge Zangarussiano",
+          "source_id": "laem602"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Raymundo de Castro Maya",
+          "source_id": "laem602"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "paid_up": 5000000000,
+        "shares": 25000,
+        "par_value": 200000
+      },
+      "address_original": "Rua Alfandega, 20",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem601",
+        "laem602"
+      ]
+    },
+    {
+      "organization_id": "organization:br_operarios",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "工人银行",
+      "name_original": "Banco dos Operarios",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_status": "liquidation",
+      "scope_zh": "原刊注明协议清算。",
+      "reported_offices": [
+        {
+          "title_original": "Liquidante",
+          "name_original": "Francisco Rebello de Carvalho",
+          "source_id": "laem602"
+        }
+      ],
+      "address_original": "Rua Martins Lage, 16",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem602"
+      ]
+    },
+    {
+      "organization_id": "organization:br_paris_rio",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴黎里约银行",
+      "name_original": "Banco Paris e Rio",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Urbano de Faria Cunha",
+          "source_id": "laem602"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "capital": 6112100000
+      },
+      "address_original": "Rua Alfandega, 11",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem602"
+      ]
+    },
+    {
+      "organization_id": "organization:br_guaratingueta",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "瓜拉廷格塔大众银行",
+      "name_original": "Banco Popular de Guaratinguetá",
+      "kind": "bank",
+      "seat_original": "Guaratinguetá",
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "address_original": "Rua Dr. Ernesto de Castro",
+      "source_ids": [
+        "laem602"
+      ]
+    },
+    {
+      "organization_id": "organization:br_predial",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "房地产银行",
+      "name_original": "Banco Predial",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "relationships": [
+        {
+          "organization_id": "organization:br_credito_real",
+          "relation_original": "Liquidante"
+        }
+      ],
+      "reported_status": "liquidation",
+      "address_original": "Rua Primeiro de Março, 35",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem602"
+      ]
+    },
+    {
+      "organization_id": "organization:br_rural_rio",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "里约热内卢农村抵押银行",
+      "name_original": "Banco Rural Hypothecario do Rio de Janeiro",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Director",
+          "name_original": "Estevão José da Silva",
+          "source_id": "laem604"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Angelo Eloy da Camara",
+          "source_id": "laem604"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Manoel Ventura Teixeira Pinto",
+          "source_id": "laem604"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "authorized": 20000000000,
+        "paid_up": 15000000000,
+        "reserve": 7589311332,
+        "reserve_as_of": "1898-12-31"
+      },
+      "address_original": "Rua 1º de Março, esquina da Alfandega",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem604"
+      ]
+    },
+    {
+      "organization_id": "organization:br_banco_sp",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗银行",
+      "name_original": "Banco de S. Paulo",
+      "kind": "bank",
+      "scope_zh": "存款及贴现。名录未在此项写明地址所属城市。",
+      "address_original": "Rua de S. Bento, 53",
+      "source_ids": [
+        "laem604"
+      ]
+    },
+    {
+      "organization_id": "organization:br_ua_credito",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西U.A.不动产信贷银行",
+      "name_original": "Banco U. A do Brazil de Credito Real",
+      "kind": "bank",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "scope_zh": "原刊简称 U. A，待核全称。",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Lucas A. R. Behring",
+          "source_id": "laem604"
+        }
+      ],
+      "financial_report": {
+        "unit": "réis",
+        "capital": 10000000000,
+        "maximum_permitted": 50000000000
+      },
+      "address_original": "Rua do Hospicio, 50",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "laem604"
+      ]
+    },
+    {
+      "organization_id": "organization:br_banco_pernambuco",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "伯南布哥银行",
+      "name_original": "Banco de Pernambuco",
+      "kind": "bank",
+      "operating_areas": [
+        "Pernambuco",
+        "Ceará",
+        "Maceió"
+      ],
+      "scope_zh": "巴西共和国银行代理行及英国南美银行往来行。",
+      "source_ids": [
+        "laem602",
+        "laem608"
+      ]
+    },
+    {
+      "organization_id": "organization:br_banco_com_ind_sp",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗工商银行",
+      "name_original": "Banco do Commercio e Industria de S. Paulo",
+      "kind": "bank",
+      "operating_areas": [
+        "Santos",
+        "São Paulo"
+      ],
+      "scope_zh": "巴西共和国银行代理行。",
+      "source_ids": [
+        "laem602"
+      ]
+    },
+    {
+      "organization_id": "organization:br_banco_provincia_rs",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "南里奥格兰德省银行",
+      "name_original": "Banco da Provincia do Rio Grande do Sul",
+      "kind": "bank",
+      "operating_areas": [
+        "Porto Alegre",
+        "Pelotas",
+        "Rio Grande"
+      ],
+      "scope_zh": "巴西共和国银行代理行。省名为银行原名一部分，未据此沿用帝国时期行政体制。",
+      "source_ids": [
+        "laem602"
+      ]
+    },
+    {
+      "organization_id": "organization:br_credito_real_pe",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "伯南布哥不动产信贷银行",
+      "name_original": "Banco de Credito Real de Pernambuco",
+      "kind": "bank",
+      "seat_id": "place:recife",
+      "seat_original": "Recife",
+      "district_id": "administrative_region:ibge_br_pernambuco",
+      "address_original": "Rua Bom Jesus, 26",
+      "source_ids": [
+        "laem1122"
+      ]
+    },
+    {
+      "organization_id": "organization:br_santos_chamber",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "桑托斯商业协会",
+      "name_original": "Associação Comercial de Santos",
+      "kind": "trade_association",
+      "seat_original": "Santos",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Antônio de Lacerda Franco",
+          "source_id": "br_bank_lac2",
+          "person_id": "person:historical_antonio_lacerda_franco",
+          "from": "1887",
+          "until": "1888",
+          "status": "former"
+        }
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "source_ids": [
+        "br_bank_lac2"
+      ]
+    },
+    {
+      "organization_id": "organization:br_santos_council",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "桑托斯市议会",
+      "name_original": "Câmara Municipal de Santos",
+      "kind": "municipal_council",
+      "seat_original": "Santos",
+      "reported_offices": [
+        {
+          "title_original": "Vereador",
+          "name_original": "Quintino de Lacerda",
+          "source_id": "br_bank_q2",
+          "person_id": "person:historical_quintino_lacerda",
+          "from": "1895-04-08",
+          "status": "former"
+        }
+      ],
+      "scope_zh": "履职据 1895 年 4 月会议录第 169 叶背面。7 月主持特别会议不能推作全年议长。",
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "source_ids": [
+        "br_bank_q2"
+      ]
+    },
+    {
+      "organization_id": "organization:br_santos_hygiene",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "桑托斯市卫生署",
+      "name_original": "Intendência de Higiene",
+      "kind": "municipal_health_administration",
+      "seat_original": "Santos",
+      "reported_offices": [
+        {
+          "title_original": "Administrador da limpeza pública",
+          "name_original": "Quintino de Lacerda",
+          "source_id": "br_bank_q2",
+          "person_id": "person:historical_quintino_lacerda",
+          "as_of": "1898-08",
+          "status": "former"
+        }
+      ],
+      "scope_zh": "考察桑托斯 1898 年清洁管理机构，未确认 1900 年元旦继任人。",
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "source_ids": [
+        "br_bank_q2"
+      ]
+    },
+    {
+      "organization_id": "organization:br_araras_council",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "阿拉拉斯市议会",
+      "name_original": "Câmara Municipal de Araras",
+      "kind": "municipal_council",
+      "seat_original": "Araras",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "Antônio de Lacerda Franco",
+          "source_id": "br_bank_lac4",
+          "person_id": "person:historical_antonio_lacerda_franco",
+          "took_office_recorded": "1881-01-07",
+          "status": "former"
+        }
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "source_ids": [
+        "br_bank_lac4"
+      ]
+    },
+    {
+      "organization_id": "organization:br_sp_senate",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗州参议院",
+      "name_original": "Senado do Estado de São Paulo",
+      "kind": "state_legislative_chamber",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "reported_offices": [
+        {
+          "title_original": "Senador estadual",
+          "name_original": "Antônio de Lacerda Franco",
+          "source_id": "br_bank_lac2",
+          "person_id": "person:historical_antonio_lacerda_franco",
+          "elected": "1892-03"
+        }
+      ],
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "source_ids": [
+        "br_bank_lac2",
+        "br_bank_lac4"
+      ]
+    },
+    {
+      "organization_id": "organization:br_jf_lacerda",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "拉塞尔达咖啡出口公司",
+      "name_original": "Casa Comissária e Exportadora J. F. Lacerda & Cia.",
+      "kind": "coffee_exporter",
+      "seat_original": "Santos",
+      "operating_areas": [
+        "Araras",
+        "Santos"
+      ],
+      "scope_zh": "经营家族农庄出产的咖啡。资料未给出元旦股东清单。",
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "source_ids": [
+        "br_bank_lac2"
+      ]
+    },
+    {
+      "organization_id": "organization:br_cia_paulista",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "圣保罗铁路与水运公司",
+      "name_original": "Companhia Paulista de Vias Férreas e Fluviaes",
+      "kind": "railway_company",
+      "seat_id": "place:sao_paulo",
+      "seat_original": "São Paulo",
+      "location_basis": "board_report",
+      "alias_original": [
+        "Companhia Paulista de Estradas de Ferro"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Director",
+          "name_original": "Antonio Prado",
+          "source_id": "sp99_15",
+          "as_of": "1899-06-01"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Francisco A. de Souza Queirós",
+          "source_id": "sp99_15",
+          "as_of": "1899-06-01"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "A. de Lacerda Franco",
+          "source_id": "sp99_15",
+          "person_id": "person:historical_antonio_lacerda_franco",
+          "as_of": "1899-06-01"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Domingos de Moraes",
+          "source_id": "sp99_15",
+          "as_of": "1899-06-01"
+        },
+        {
+          "title_original": "Director",
+          "name_original": "Eduardo Prates",
+          "source_id": "sp99_15",
+          "as_of": "1899-06-01"
+        }
+      ],
+      "board_term": {
+        "elected": "1898-06-30",
+        "first_day": "1899-01-01",
+        "scheduled_last_day": "1901-12-31"
+      },
+      "financial_report": {
+        "unit": "réis",
+        "as_of": "1899-12-31",
+        "capital_represented_by_shares": 60000000000,
+        "capital_employed_railway_and_stores": 67810332983
+      },
+      "scope_zh": "董事续选三年，据第 50 号报告开篇与署名。公司名称依同期报告，与英资 São Paulo Railway Company 分开。",
+      "later_reference_zh": "1900 年 11 月 17 日增资建议署名中普拉多、凯罗斯、拉塞尔达·弗朗科、普拉特斯仍在，另列 J. B. de Mello e Oliveira，未见莫赖斯。确切交接日未定。",
+      "district_id": "administrative_region:ibge_br_sao_paulo",
+      "source_ids": [
+        "sp99_3",
+        "sp99_15",
+        "sp00_3",
+        "sp00_30",
+        "br_bank_lac2",
+        "br_bank_dia"
+      ]
+    },
+    {
+      "organization_id": "organization:br_deputies",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "巴西联邦众议院",
+      "name_original": "Câmara dos Deputados",
+      "kind": "legislative_chamber",
+      "seat_id": "place:rio_de_janeiro",
+      "seat_original": "Rio de Janeiro",
+      "reported_offices": [
+        {
+          "title_original": "Deputado Federal por Minas Gerais",
+          "name_original": "Francisco de Paula Mayrink",
+          "source_id": "br_bank_my1",
+          "person_id": "person:historical_francisco_mayrink",
+          "took_office_recorded": "1897-05-03",
+          "status": "former"
+        },
+        {
+          "title_original": "Presidente",
+          "name_original": "Francisco de Assis Rosa e Silva",
+          "source_id": "br_sen",
+          "person_id": "person:historical_rosa_e_silva",
+          "from": "1894",
+          "until": "1895",
+          "status": "former"
+        }
+      ],
+      "scope_zh": "马伊林克第 24 届期满于 1899 年，第 25 届于次年 5 月宣誓就职，元旦不作连续在职。",
+      "district_id": "administrative_region:ibge_br_districto_federal",
+      "source_ids": [
+        "br_bank_my1",
+        "br_sen"
+      ]
+    },
+    {
+      "organization_id": "organization:ar_bolsa_ba",
+      "task_id": "argentina_1900",
+      "polity_id": "argentina_1900",
+      "name_zh": "布宜诺斯艾利斯商业交易所",
+      "name_original": "Bolsa de Comercio de Buenos Aires",
+      "kind": "exchange",
+      "seat_id": "place:buenos_aires",
+      "seat_original": "Buenos Ayres",
+      "reported_offices": [
+        {
+          "title_original": "Presidente",
+          "name_original": "George Wilkinson Drabble",
+          "source_id": "br_bank_drabble0",
+          "person_id": "person:historical_george_drabble",
+          "as_of": "1863",
+          "status": "former"
+        }
+      ],
+      "source_ids": [
+        "br_bank_drabble0",
+        "br_bank_drabble"
+      ]
+    },
+    {
+      "organization_id": "organization:river_plate_fresh_meat",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "拉普拉塔鲜肉公司",
+      "name_original": "The River Plate Fresh Meat Company Limited",
+      "kind": "meat_processor",
+      "seat_id": "place:london",
+      "seat_original": "Londres",
+      "founded": "1882",
+      "other_task_ids": [
+        "argentina_1900",
+        "uruguay_1900"
+      ],
+      "operating_areas": [
+        "Campana",
+        "Real de San Carlos"
+      ],
+      "reported_assets": [
+        {
+          "name_original": "Campana",
+          "task_id": "argentina_1900",
+          "kind": "refrigeration_plant"
+        },
+        {
+          "name_original": "Real de San Carlos",
+          "task_id": "uruguay_1900",
+          "kind": "refrigeration_plant",
+          "status": "closed_before_opening"
+        }
+      ],
+      "scope_zh": "创办地在伦敦。阿根廷坎帕纳为加工地。乌拉圭厂停工年份有 1886 与 1888 两说，停产后仍在乌拉圭采购绵羊。",
+      "source_ids": [
+        "br_bank_drabble0",
+        "br_bank_drabble"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,318 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "br_bank_my1": "https://www.camara.leg.br/deputados/1642/biografia",
+    "br_bank_my": "https://pt.wikipedia.org/wiki/Francisco_de_Paula_Mayrink",
+    "laem598": "https://archive.org/details/almanak-laemmert-1900_202509/page/n598/mode/1up",
+    "laem599": "https://archive.org/details/almanak-laemmert-1900_202509/page/n599/mode/1up",
+    "br_bank_lac0": "https://www25.senado.leg.br/web/senadores/senador/-/perfil/1428",
+    "br_bank_lac2": "https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/FRANCO,%20Lacerda.pdf",
+    "br_bank_lac4": "https://www.camara-araras.sp.gov.br/Vereador/ListarExPresidentes/120",
+    "br_bank_lac": "https://pt.wikipedia.org/wiki/Antônio_de_Lacerda_Franco",
+    "laem604": "https://archive.org/details/almanak-laemmert-1900_202509/page/n604/mode/1up",
+    "br_bank_q2": "https://www.historia.uff.br/stricto/td/1488.pdf",
+    "sp99_3": "https://archive.org/details/ciapaulista1899efjun/page/n1/mode/1up",
+    "sp99_15": "https://archive.org/details/ciapaulista1899efjun/page/n13/mode/1up",
+    "sp00_30": "https://archive.org/details/ciapaulista1900efdez/page/n28/mode/1up",
+    "br_bank_q": "https://pt.wikipedia.org/wiki/Quintino_de_Lacerda",
+    "br_bank_drabble0": "https://diarioactualidad.com/blog/2020/07/19/george-drabble-un-burgues-moderno-y-visionario-de-ambos-margenes-del-rio-de-la-plata-se-instalo-el-primer-frigorifico-de-sudamerica-el-river-plate-fresh-meat-company/",
+    "br_bank_drabble": "https://en.wikipedia.org/wiki/George_Drabble",
+    "br_bank_lp": "https://es.wikipedia.org/wiki/Banco_de_Londres_y_Río_de_la_Plata",
+    "laem608": "https://archive.org/details/almanak-laemmert-1900_202509/page/n608/mode/1up"
+  },
+  "reference_scope_zh": "区分报告年份、经营地与机构身份。原刊未列日期的业务和章程不作元旦实测，后续事项单列。阿根廷、乌拉圭加工与英资公司的创办地分别记录。 已故者仅作历史关系参照。出生日期有冲突的保留逐项来源。",
+  "people": [
+    {
+      "person_id": "person:historical_francisco_mayrink",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "弗朗西斯科·德保拉·马伊林克",
+      "name_original": "Francisco de Paula Mayrink",
+      "national_context": "巴西",
+      "death_date": "1906-12-31",
+      "birth_place": "Rio de Janeiro",
+      "occupations_zh": [
+        "银行家",
+        "铁路经营者",
+        "政治家"
+      ],
+      "career_to_opening_zh": "由里约商业银行文员升任董事，1880 年参与索罗卡巴铁路管理。1890 年代表联邦区任制宪会议代表，1894、1897 年再代表米纳斯吉拉斯出任众议员。1900 年商业协会名录列其为会长。",
+      "birth_date_reports": [
+        {
+          "source_id": "br_bank_my1",
+          "reported_date": "1838-12-08"
+        },
+        {
+          "source_id": "br_bank_my",
+          "reported_date": "1839-12-08"
+        }
+      ],
+      "death_place": "Rio de Janeiro",
+      "family": {
+        "father": "José Carlos Mayrink",
+        "mother": "Maria Emília Teixeira Bernardes",
+        "sister": "Clara Margarida Mayrink"
+      },
+      "education": "葡语传记称曾在阿雷格里港军校与里约理工学校学习，学校当时的名称尚待核实。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_commercial_rio",
+          "title_zh": "董事",
+          "title_original": "Diretor",
+          "from": "1876",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:br_deputies",
+          "title_zh": "米纳斯吉拉斯州联邦众议员",
+          "title_original": "Deputado Federal",
+          "from": "1897-05-03",
+          "until": "1899",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:civic_br_acrj",
+          "title_zh": "会长",
+          "title_original": "Presidente",
+          "as_of": "1900"
+        }
+      ],
+      "later_reference_zh": "1900 年 4 月 28 日确认当选，5 月 2 日宣誓就职。",
+      "source_ids": [
+        "br_bank_my1",
+        "br_bank_my",
+        "laem598",
+        "laem599"
+      ]
+    },
+    {
+      "person_id": "person:historical_antonio_lacerda_franco",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "安东尼奥·德拉塞尔达·弗朗科",
+      "name_original": "Antônio de Lacerda Franco",
+      "national_context": "巴西",
+      "birth_date": "1853-06-13",
+      "death_date": "1936-05-19",
+      "birth_place": "Itatiba, São Paulo",
+      "occupations_zh": [
+        "咖啡种植者",
+        "出口商",
+        "银行家",
+        "政治家"
+      ],
+      "career_to_opening_zh": "在阿拉拉斯经营农业并任市议会议长。移至桑托斯组织共和党并经营咖啡出口。1887 至 1888 年任商会会长。1890 年参与创办圣保罗联合银行，1892 年当选州参议员。",
+      "birth_place_reports": [
+        {
+          "source_id": "br_bank_lac0",
+          "reported_place": "Itatiba"
+        },
+        {
+          "source_id": "br_bank_lac",
+          "reported_place": "Belém de Jundiaí"
+        }
+      ],
+      "death_place": "São Paulo",
+      "family": {
+        "father": "Bento de Lacerda Guimarães",
+        "mother": "Manuela Assis de Cássia Franco",
+        "spouse": "Matilde de Lacerda Franco"
+      },
+      "education": "在阿拉拉斯接受初等教育，后在圣保罗读中学。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_araras_council",
+          "title_zh": "议长",
+          "title_original": "Presidente",
+          "from": "1881-01-07",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:br_santos_chamber",
+          "title_zh": "会长",
+          "title_original": "Presidente",
+          "from": "1887",
+          "until": "1888",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:br_jf_lacerda",
+          "title_zh": "创办人",
+          "title_original": "Fundador"
+        },
+        {
+          "organization_id": "organization:civic_br_prp",
+          "title_zh": "常务委员会委员",
+          "title_original": "Membro da comissão permanente"
+        },
+        {
+          "organization_id": "organization:br_cia_paulista",
+          "title_zh": "董事",
+          "title_original": "Membro da diretoria",
+          "from": "1890-02-02"
+        },
+        {
+          "organization_id": "organization:br_sp_senate",
+          "title_zh": "州参议员",
+          "title_original": "Senador estadual",
+          "elected": "1892-03"
+        },
+        {
+          "organization_id": "organization:br_banco_uniao_sp",
+          "title_zh": "董事长",
+          "title_original": "Presidente",
+          "as_of": "1900"
+        }
+      ],
+      "scope_zh": "联邦参议员任职在 1924 年，州与联邦分列。",
+      "source_ids": [
+        "br_bank_lac0",
+        "br_bank_lac2",
+        "br_bank_lac4",
+        "br_bank_lac",
+        "laem604",
+        "br_bank_q2",
+        "sp99_3",
+        "sp99_15",
+        "sp00_30"
+      ]
+    },
+    {
+      "person_id": "person:historical_quintino_lacerda",
+      "task_id": "brazil_1900",
+      "polity_id": "brazil_1900",
+      "name_zh": "金蒂诺·德拉塞尔达",
+      "name_original": "Quintino de Lacerda",
+      "national_context": "巴西",
+      "death_date": "1898-08-10",
+      "birth_place": "Sergipe",
+      "occupations_zh": [
+        "废奴运动家",
+        "商人",
+        "市议员"
+      ],
+      "career_to_opening_zh": "曾被奴役，获自由后在桑托斯组织贾巴夸拉逃奴聚落，支持逃离奴役的人群。1886 年在法庭上自述经商并承租土地。1895 年 4 月 8 日就任市议员，7 月主持一次特别会议。去世时主管市政清洁。",
+      "status": "deceased_before_opening",
+      "death_place": "Santos, São Paulo",
+      "family": {
+        "spouse": "Maria Isidora de Sousa",
+        "children": [
+          "Alzira",
+          "Arcelino",
+          "Sabina"
+        ]
+      },
+      "birth_date_reports": [
+        {
+          "source_id": "br_bank_q",
+          "reported_date": "1839-06-08",
+          "locator": "Introdução"
+        },
+        {
+          "source_id": "br_bank_q",
+          "reported_date": "1855",
+          "locator": "Biografia"
+        },
+        {
+          "source_id": "br_bank_q2",
+          "dated": "1886-03-31",
+          "age_reported": 31,
+          "locator": "pp. 217–218"
+        }
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:br_santos_council",
+          "title_zh": "市议员",
+          "title_original": "Vereador",
+          "from": "1895-04-08",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:br_santos_hygiene",
+          "title_zh": "清洁主管",
+          "title_original": "Administrador da limpeza pública",
+          "status": "former",
+          "as_of": "1898-08"
+        }
+      ],
+      "relationships": [
+        {
+          "person_id": "person:historical_antonio_lacerda_franco",
+          "relation_zh": "曾受拉塞尔达·弗朗科家族奴役。传记将解放归于安东尼奥，其个人与兄弟的具体作用仍需分考。",
+          "source_id": "br_bank_lac2",
+          "other_source_ids": [
+            "br_bank_q2"
+          ]
+        }
+      ],
+      "scope_zh": "佩雷拉 2011 年硕士论文第 22 页及注 34 至 36，第 106、211 至 212、217 至 218、268 页。1886 年证词称 31 岁，日期无法据此确到单一生年。履职见桑托斯 1895 年 4 月会议记录第 169 叶背面。",
+      "source_ids": [
+        "br_bank_q2",
+        "br_bank_q",
+        "br_bank_lac2"
+      ]
+    },
+    {
+      "person_id": "person:historical_george_drabble",
+      "task_id": "british_isles_1900",
+      "polity_id": "british_isles_1900",
+      "name_zh": "乔治·威尔金森·德拉布尔",
+      "name_original": "George Wilkinson Drabble",
+      "national_context": "英国",
+      "birth_date": "1824-04-24",
+      "death_date": "1899-10-02",
+      "birth_place": "Sheffield",
+      "occupations_zh": [
+        "商人",
+        "银行家",
+        "铁路投资者"
+      ],
+      "career_to_opening_zh": "1847 年赴蒙得维的亚，1849 年在阿根廷开办商号。1863 年主持布宜诺斯艾利斯商业交易所。后返英经营银行业务，1882 年创办拉普拉塔鲜肉公司，并参与铁路及牧场经营。",
+      "other_task_ids": [
+        "argentina_1900",
+        "uruguay_1900"
+      ],
+      "status": "deceased_before_opening",
+      "death_place": "Sandown, Isle of Wight",
+      "family": {
+        "spouse": "Elisabeth White",
+        "brothers": [
+          "Charles Thompson Drabble",
+          "Alfred Drabble"
+        ]
+      },
+      "education": "谢菲尔德文法学校。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:ar_bolsa_ba",
+          "title_zh": "主席",
+          "title_original": "Presidente",
+          "as_of": "1863",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:london_river_plate_bank",
+          "title_zh": "董事长",
+          "title_original": "Presidente",
+          "status": "former",
+          "scope_zh": "就任年份有 1869 与 1870 两说，西语传记载 1899 年 6 月 20 日仍主持会议。"
+        },
+        {
+          "organization_id": "organization:river_plate_fresh_meat",
+          "title_zh": "创办人",
+          "from": "1882",
+          "status": "former"
+        }
+      ],
+      "scope_zh": "巴西年鉴仍列主席。西语传记和英语条目均记其死于 1899 年，不列元旦负责人。",
+      "source_ids": [
+        "br_bank_drabble0",
+        "br_bank_drabble",
+        "br_bank_lp",
+        "laem608"
+      ]
+    }
+  ]
+}
