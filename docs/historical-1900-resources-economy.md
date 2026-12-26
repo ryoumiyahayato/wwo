@@ -41,3 +41,12 @@
 - [价格](../data/staging/historical_1900/economy/nz_prices_1899.tsv) 和 [工资](../data/staging/historical_1900/economy/nz_wages_1899.tsv) 根据 1899 年九个省区年均报价，原价和便士并列。1 英镑等于 20 先令或 240 便士。保留原蒲式耳重量、批零单位、日周月年薪、食宿和计件口径。塔拉纳基羊羔肉按原列的四分体报价；奥塔哥进口奶酪的 1/6- 原文未完，未换算。尼尔森鞋匠的计薪期存疑，收割工仅有脚注且单位不同，未替两列定值。马尔伯勒普工星号所指合作工种另有日均 6 先令 6 便士，不以其覆盖 7 先令主值。
 - [银行、贸易及财政](../data/staging/historical_1900/economy/nz_bank_trade_fiscal.tsv) 区分账户余额与存取流量，含铸币与不含铸币贸易并列。1894 年生活费用含非必需开支，不能充作 1900 年最低口粮成本。[贸易](../data/staging/historical_1900/economy/australasian_trade_1898.tsv) 包含殖民地间贸易与转口，未合计。[公债](../data/staging/historical_1900/economy/australasian_debt_1898_1899.tsv) 使用未扣偿债基金的合计额。
 - [政府铁路](../data/staging/historical_1900/transport/australasian_state_railways_1898_1899.tsv) 分营业里程、在建里程、列车英里、收支和车辆。南澳及其北领地分报；1899 年塔斯马尼亚包括 7.5 英里政府运营的私线。不能直接替换全部铁路里程。[邮运](../data/staging/historical_1900/transport/nz_mail_delivery_1899.tsv) 记录伦敦发往四港的平均交邮天数，包含中转。[包裹](../data/staging/historical_1900/transport/nz_international_parcels_1899.tsv) 的伦敦项含第三国邮局。[通信](../data/staging/historical_1900/transport/nz_communications.tsv) 中 1900 年 3 月的电话、电报数据仅供近年参考。线路英里与导线英里不可混用。
+
+## 具名矿产的开局状态和投产时间
+
+以下四处修订只涉及地质目录、对应只读汇总或地区矿产投产史，保留原来的情景日上限、可用比例和开局产出。统计期内即使有生产，也不能把年量平摊为开局日的实绩。
+
+- 阿拉斯加 `9636` 的 `history:kennecott-occurrence` 专指 Bonanza 矿体一带。[NPS 历史学家 Geoffrey Bleakley，第 1 页](https://www.nps.gov/wrst/learn/historyculture/upload/Forgotten-Mining-Camps-of-the-Wrangells.pdf#page=1) 区分了科齐纳河的 Ahtna 报矿、1899 年漂砾线索与 1900 年 7 月找到该露头。[国家史迹申报表第 8 节及续页](https://npgallery.nps.gov/NRHP/GetAsset/NHLS/78003420_text) 记 7 月圈定矿权、1911 年 4 月 8 日首列铜货外运。发现年保留 1900，元旦状态改为地质存在，地区铜矿只读计数同步由已发现一条移到地质一条。商业年份取铁路出货年，不将早期勘探当批量生产。此判断不适用于整个铜河流域。[NPS 瓦尔迪兹道路史](https://www.nps.gov/wrst/learn/historyculture/the-valdez-trail.htm) 记载 Ahtna 早在俄属时期就向 Nuchek 交易者运铜。
+- 西苏门答腊 `4389` 的翁比林，[ICOMOS 2019 年评估，第 134 页](https://whc.unesco.org/archive/2019/whc19-43com-inf8B1-en.pdf) 确认 1892 年开始露天采煤，经铁路送至埃马港。殖民时期有日薪工、定期契约工和被迫服役的囚工，不能将三类工人都计为自由劳动力。后来的深井、矿校和峰值产量未用于开局。
+- 新西兰 `6648` 的布伦纳，[新西兰遗产名录 7051](https://www.heritage.org.nz/list-details/7051/Brunner-Mine-Industrial-Site) 记载 Poutini Ngāi Tahu 已用独木舟运煤销售，1864 年省政府开办具名矿场，1866 年建焦炉。[Te Ara](https://teara.govt.nz/en/coal-and-coal-mining/page-3) 记载 1876 年铁路取代驳船。1899 年格雷茅斯矿区产煤 154,647 吨，涵盖更多矿场。
+- 新西兰 `6645` 的莫图罗阿，[Te Ara](https://teara.govt.nz/en/oil-and-gas/page-4) 记载 1866 年在 20 米深处见油，最初数年仅取出数桶。[1900 年年鉴，塔拉纳基油井](https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idsect1_1_159231) 记载个别井的间歇出油和作业中断，暂不能定首次商业年份。原先以见油年作商业年份的条目改为空值。

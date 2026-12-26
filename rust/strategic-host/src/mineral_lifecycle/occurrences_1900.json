@@ -246,7 +246,7 @@
 [9635,"lead_ore","unknown",1],
 [9635,"zinc_ore","discovered",1],
 [9635,"zinc_ore","unknown",1],
-[9636,"copper_ore","discovered",1],
+[9636,"copper_ore","geological",1],
 [9636,"gold","working",1],
 [9636,"lead_ore","discovered",2],
 [9636,"tin_ore","discovered",3],

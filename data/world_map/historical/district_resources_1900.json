@@ -9327,9 +9327,9 @@
         "capacity_ceiling_milli": 18000000,
         "available_1900_bp": 100,
         "opening_output_milli": 0,
-        "first_commercial_year": 1866,
+        "first_commercial_year": null,
         "source": "https://teara.govt.nz/en/oil-and-gas/page-4",
-        "note": "District binding uses the existing historical register or its declared modern administrative fallback; capacity is a scenario ceiling, not an ore reserve or observed output."
+        "note": "The Moturoa well struck oil in 1866. Early recovery was only a few barrels. The first commercial year is uncertain."
       },
       {
         "name": "Witbank coal",
@@ -9477,9 +9477,9 @@
         "capacity_ceiling_milli": 6000000,
         "available_1900_bp": 0,
         "opening_output_milli": 0,
-        "first_commercial_year": null,
-        "source": "https://www.nps.gov/wrst/learn/management/upload/Kennecott-Preliminary-Assessment-Report-508-reduced-for-web.pdf",
-        "note": "Existing sites-1900 record is a discovered occurrence, not working. Retain its eligible ceiling without automatic extraction."
+        "first_commercial_year": 1911,
+        "source": "https://npgallery.nps.gov/NRHP/GetAsset/NHLS/78003420_text",
+        "note": "Kennecott Mines nomination, section 8. Prospectors staked the Bonanza outcrop in July 1900. Commercial rail shipments began in April 1911."
       },
       {
         "name": "Chuquicamata geological deposit",
@@ -9927,9 +9927,9 @@
         "capacity_ceiling_milli": 90000000,
         "available_1900_bp": 100,
         "opening_output_milli": 0,
-        "first_commercial_year": null,
-        "source": "https://whc.unesco.org/en/list/1610",
-        "note": "Late nineteenth-century West Sumatra mines linked by rail to the coast."
+        "first_commercial_year": 1892,
+        "source": "https://whc.unesco.org/archive/2019/whc19-43com-inf8B1-en.pdf",
+        "note": "ICOMOS, Sawahlunto, p. 134. The colonial mining enterprise began open-pit extraction in 1892. Rail carried coal to Emmahaven."
       },
       {
         "name": "Yellandu / Singareni coal",
@@ -9972,9 +9972,9 @@
         "capacity_ceiling_milli": 90000000,
         "available_1900_bp": 100,
         "opening_output_milli": 0,
-        "first_commercial_year": null,
-        "source": "https://teara.govt.nz/en/photograph/23494/brunner",
-        "note": "Grey River workings near Greymouth."
+        "first_commercial_year": 1864,
+        "source": "https://www.heritage.org.nz/list-details/7051/Brunner-Mine-Industrial-Site",
+        "note": "Matthew Batty opened Brunner Mine for the Nelson Provincial Government in 1864. Poutini Ngāi Tahu had already transported coal by canoe for sale."
       },
       {
         "name": "Zonguldak / Ereğli coal",
