@@ -3983,5 +3983,15 @@
     "rights": "Facts from historical census totals. Demoscope Weekly numerical transcription consulted. No reproduction of its layout or editorial material.",
     "observed_date": "1897-02-09",
     "collection": "russia_marital_1897"
+  },
+  {
+    "id": "swiss_yearbook_1905_occupation",
+    "title": "Statistisches Jahrbuch der Schweiz 1905 / Annuaire statistique suisse 1905, Schweizerische Statistik 149",
+    "publisher": "Statistisches Bureau des eidg. Departements des Innern, Bern, 1906",
+    "url": "https://istmat.org/files/uploads/53024/statistisches_jahrbuch_der_schweiz_1905.pdf",
+    "locator": "II.2, pp. 8–32, census of 1 December 1900. Wohnbevölkerung der Kantone nach Berufsklassen und Berufsgruppen (Hauptberuf). Note on the omission of the city of Zürich, pp. 8–9.",
+    "rights": "Numeric facts from a historical public-domain census report.",
+    "observed_date": "1900-12-01",
+    "collection": "swiss"
   }
 ]

@@ -1020,3 +1020,9 @@ ottoman_empire	人物	直接调查	正在进行	使节有效期不含元旦	char
 united_states_1900	组织	部分有据	正在进行	美国国务院本部	organizations/us_department_of_state.json	海外机构待续
 cshapes_gw_822	人口	部分有据	正在进行	1900 年地志中的柔佛全邦、新山和类别约数	population/johor_estimates.tsv	非另一次普查
 russian_empire	人口	部分有据	正在进行	1897 年表 V，86 个原省级范围婚姻边际，83 个直接分区和 3 个统计汇总	population/russia_1897_marital.tsv + data/historical_population_1900/opening_social_v46.json#ru1897	未重录原有三省，未以省代县，芬兰另查
+swiss_confederation	人口	部分有据	正在进行	25 州与半州 1900 年 12 月主业男女 A–F 类，正式人口只作职业边际	population/swiss_census_1900_occupations.tsv + data/historical_population_1900/opening_social_v46.json#ch_canton	苏黎世市职业未报，F 为个人服务和难以细分的职业合列
+empire_of_japan	组织	部分有据	正在进行	1880–1899 电力通信企业、工程师、引进与当地制造	{organizations,characters,technology,milestones}/japan_electric_industry.json	京都最初车型数量异说
+empire_of_japan	人物	部分有据	正在进行	1880–1899 电力通信企业、工程师、引进与当地制造	{organizations,characters,technology,milestones}/japan_electric_industry.json	京都最初车型数量异说
+empire_of_japan	科技	部分有据	正在进行	1880–1899 电力通信企业、工程师、引进与当地制造	{organizations,characters,technology,milestones}/japan_electric_industry.json	京都最初车型数量异说
+united_states_1900	组织	部分有据	正在进行	西部电气和阿斯彭考察	{organizations,technology,milestones}/japan_electric_industry.json	
+united_states_1900	科技	部分有据	正在进行	西部电气和阿斯彭考察	{organizations,technology,milestones}/japan_electric_industry.json	

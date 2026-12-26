@@ -27087,6 +27087,29 @@
             "Romansh": 43
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ag",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 26, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 206498,
+          "observed_unknown": 116413,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 34042,
+            "加工制造与建筑业": 44063,
+            "Commerce": 5534,
+            "运输与通信业": 2442,
+            "公共行政与文教等专业事务": 3222,
+            "个人服务与未明确职业": 352
+          },
+          "unknown": 115858
         }
       }
     },
@@ -27115,6 +27138,29 @@
             "Romansh": 8
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ai",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 23, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 13499,
+          "observed_unknown": 6736,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 2447,
+            "加工制造与建筑业": 3549,
+            "Commerce": 404,
+            "运输与通信业": 88,
+            "公共行政与文教等专业事务": 220,
+            "个人服务与未明确职业": 32
+          },
+          "unknown": 6712
         }
       }
     },
@@ -27143,6 +27189,29 @@
             "Romansh": 32
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ar",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 22, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 55281,
+          "observed_unknown": 28449,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 4598,
+            "加工制造与建筑业": 19263,
+            "Commerce": 1666,
+            "运输与通信业": 512,
+            "公共行政与文教等专业事务": 696,
+            "个人服务与未明确职业": 54
+          },
+          "unknown": 28403
         }
       }
     },
@@ -27171,6 +27240,29 @@
             "Romansh": 118
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_be",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 9, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 589433,
+          "observed_unknown": 351735,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 89988,
+            "加工制造与建筑业": 103952,
+            "Commerce": 19480,
+            "运输与通信业": 8899,
+            "公共行政与文教等专业事务": 11749,
+            "个人服务与未明确职业": 2008
+          },
+          "unknown": 349336
         }
       }
     },
@@ -27199,6 +27291,29 @@
             "Romansh": 6
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_bl",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 20, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 68497,
+          "observed_unknown": 37422,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 8113,
+            "加工制造与建筑业": 18623,
+            "Commerce": 1967,
+            "运输与通信业": 1289,
+            "公共行政与文教等专业事务": 782,
+            "个人服务与未明确职业": 74
+          },
+          "unknown": 37149
         }
       }
     },
@@ -27227,6 +27342,29 @@
             "Romansh": 98
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_bs",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 19, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 112227,
+          "observed_unknown": 64194,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 1285,
+            "加工制造与建筑业": 27548,
+            "Commerce": 8866,
+            "运输与通信业": 4392,
+            "公共行政与文教等专业事务": 3818,
+            "个人服务与未明确职业": 869
+          },
+          "unknown": 62516
         }
       }
     },
@@ -27255,6 +27393,29 @@
             "Romansh": 18
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_fr",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 17, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 127951,
+          "observed_unknown": 74142,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 29603,
+            "加工制造与建筑业": 16109,
+            "Commerce": 3417,
+            "运输与通信业": 1394,
+            "公共行政与文教等专业事务": 2622,
+            "个人服务与未明确职业": 382
+          },
+          "unknown": 73754
         }
       }
     },
@@ -27283,6 +27444,29 @@
             "Romansh": 88
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ge",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 32, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 132609,
+          "observed_unknown": 67050,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 7153,
+            "加工制造与建筑业": 32443,
+            "Commerce": 13340,
+            "运输与通信业": 3435,
+            "公共行政与文教等专业事务": 6082,
+            "个人服务与未明确职业": 2085
+          },
+          "unknown": 66005
         }
       }
     },
@@ -27311,6 +27495,29 @@
             "Romansh": 119
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_gl",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 15, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 32349,
+          "observed_unknown": 16049,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 3055,
+            "加工制造与建筑业": 11022,
+            "Commerce": 1240,
+            "运输与通信业": 452,
+            "公共行政与文教等专业事务": 541,
+            "个人服务与未明确职业": 47
+          },
+          "unknown": 16105
         }
       }
     },
@@ -27339,6 +27546,29 @@
             "Romansh": 36214
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_gr",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 25, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 104520,
+          "observed_unknown": 54904,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 26033,
+            "加工制造与建筑业": 13285,
+            "Commerce": 4754,
+            "运输与通信业": 2118,
+            "公共行政与文教等专业事务": 2549,
+            "个人服务与未明确职业": 526
+          },
+          "unknown": 54515
         }
       }
     },
@@ -27367,6 +27597,29 @@
             "Romansh": 64
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_lu",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 10, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 146519,
+          "observed_unknown": 84733,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 28388,
+            "加工制造与建筑业": 21244,
+            "Commerce": 5869,
+            "运输与通信业": 2810,
+            "公共行政与文教等专业事务": 2636,
+            "个人服务与未明确职业": 480
+          },
+          "unknown": 84241
         }
       }
     },
@@ -27395,6 +27648,29 @@
             "Romansh": 34
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ne",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 31, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 126279,
+          "observed_unknown": 70996,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 7981,
+            "加工制造与建筑业": 34467,
+            "Commerce": 5744,
+            "运输与通信业": 2277,
+            "公共行政与文教等专业事务": 3389,
+            "个人服务与未明确职业": 820
+          },
+          "unknown": 70219
         }
       }
     },
@@ -27423,6 +27699,29 @@
             "Romansh": 9
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_nw",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 14, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 13070,
+          "observed_unknown": 7718,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 2214,
+            "加工制造与建筑业": 2142,
+            "Commerce": 450,
+            "运输与通信业": 170,
+            "公共行政与文教等专业事务": 308,
+            "个人服务与未明确职业": 51
+          },
+          "unknown": 7694
         }
       }
     },
@@ -27451,6 +27750,29 @@
             "Romansh": 12
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ow",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 13, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 15260,
+          "observed_unknown": 8652,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 3407,
+            "加工制造与建筑业": 2173,
+            "Commerce": 445,
+            "运输与通信业": 193,
+            "公共行政与文教等专业事务": 327,
+            "个人服务与未明确职业": 56
+          },
+          "unknown": 8643
         }
       }
     },
@@ -27479,6 +27801,29 @@
             "Romansh": 449
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_sg",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 24, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 250285,
+          "observed_unknown": 130901,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 28989,
+            "加工制造与建筑业": 71544,
+            "Commerce": 9201,
+            "运输与通信业": 3815,
+            "公共行政与文教等专业事务": 4351,
+            "个人服务与未明确职业": 680
+          },
+          "unknown": 130020
         }
       }
     },
@@ -27507,6 +27852,29 @@
             "Romansh": 16
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_sh",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 21, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 41514,
+          "observed_unknown": 23971,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 6208,
+            "加工制造与建筑业": 8046,
+            "Commerce": 1657,
+            "运输与通信业": 468,
+            "公共行政与文教等专业事务": 917,
+            "个人服务与未明确职业": 127
+          },
+          "unknown": 23807
         }
       }
     },
@@ -27535,6 +27903,29 @@
             "Romansh": 16
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_so",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 18, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 100762,
+          "observed_unknown": 58499,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 12026,
+            "加工制造与建筑业": 22851,
+            "Commerce": 2833,
+            "运输与通信业": 2401,
+            "公共行政与文教等专业事务": 1497,
+            "个人服务与未明确职业": 171
+          },
+          "unknown": 57829
         }
       }
     },
@@ -27563,6 +27954,29 @@
             "Romansh": 87
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_sz",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 12, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 55385,
+          "observed_unknown": 30567,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 9205,
+            "加工制造与建筑业": 11054,
+            "Commerce": 2070,
+            "运输与通信业": 1114,
+            "公共行政与文教等专业事务": 1038,
+            "个人服务与未明确职业": 164
+          },
+          "unknown": 30353
         }
       }
     },
@@ -27591,6 +28005,29 @@
             "Romansh": 77
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_tg",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 27, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 113221,
+          "observed_unknown": 62360,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 17834,
+            "加工制造与建筑业": 25972,
+            "Commerce": 3137,
+            "运输与通信业": 1506,
+            "公共行政与文教等专业事务": 1914,
+            "个人服务与未明确职业": 206
+          },
+          "unknown": 62001
         }
       }
     },
@@ -27619,6 +28056,29 @@
             "Romansh": 106
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ti",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 28, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 138638,
+          "observed_unknown": 69568,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 32692,
+            "加工制造与建筑业": 23617,
+            "Commerce": 4909,
+            "运输与通信业": 3871,
+            "公共行政与文教等专业事务": 3093,
+            "个人服务与未明确职业": 437
+          },
+          "unknown": 69113
         }
       }
     },
@@ -27647,6 +28107,29 @@
             "Romansh": 38
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_ur",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 11, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 19700,
+          "observed_unknown": 11440,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 3983,
+            "加工制造与建筑业": 2221,
+            "Commerce": 726,
+            "运输与通信业": 796,
+            "公共行政与文教等专业事务": 393,
+            "个人服务与未明确职业": 62
+          },
+          "unknown": 11332
         }
       }
     },
@@ -27675,6 +28158,29 @@
             "Romansh": 91
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_vd",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 29, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 281379,
+          "observed_unknown": 158165,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 45818,
+            "加工制造与建筑业": 47423,
+            "Commerce": 13789,
+            "运输与通信业": 5646,
+            "公共行政与文教等专业事务": 7741,
+            "个人服务与未明确职业": 1672
+          },
+          "unknown": 156720
         }
       }
     },
@@ -27703,6 +28209,29 @@
             "Romansh": 13
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_vs",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 30, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 114438,
+          "observed_unknown": 63786,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 34620,
+            "加工制造与建筑业": 9974,
+            "Commerce": 2554,
+            "运输与通信业": 1136,
+            "公共行政与文教等专业事务": 1710,
+            "个人服务与未明确职业": 238
+          },
+          "unknown": 63257
         }
       }
     },
@@ -27731,6 +28260,29 @@
             "Romansh": 17
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_zg",
+          "observed_scope": "Canton residents. Whole canton or half-canton on the 1900 boundaries.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 16, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 25093,
+          "observed_unknown": 13621,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 3636,
+            "加工制造与建筑业": 5880,
+            "Commerce": 760,
+            "运输与通信业": 390,
+            "公共行政与文教等专业事务": 706,
+            "个人服务与未明确职业": 28
+          },
+          "unknown": 13536
         }
       }
     },
@@ -27759,6 +28311,29 @@
             "Romansh": 600
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "swiss_1900_active_main_occupation",
+          "source_ids": [
+            "swiss_yearbook_1905_occupation"
+          ],
+          "observed_date": "1900-12-01",
+          "observed_unit_id": "ch_canton_zh",
+          "observed_scope": "Canton residents. The 150,703 residents of the city of Zürich are in the denominator only. The profession table covers 280,333 other residents.",
+          "locator": "Statistisches Jahrbuch der Schweiz 1905, II.2, p. 8, summary A–F, Tätige / exerçant, both sexes. Full canton denominator as in the existing population series.",
+          "observed_total": 431036,
+          "observed_unknown": 299160,
+          "method": "Apply each recorded occupational group and uncovered residual as shares of the census population to the opening balance by integer largest remainders.",
+          "definition": "Only persons active in a listed principal profession. Do not add those supported by it. F combines personal services with occupations not precisely determined. Residents outside A–F remain unassigned.",
+          "counts": {
+            "农林渔猎与采矿业": 38275,
+            "加工制造与建筑业": 75405,
+            "Commerce": 7899,
+            "运输与通信业": 3709,
+            "公共行政与文教等专业事务": 3827,
+            "个人服务与未明确职业": 572
+          },
+          "unknown": 294195
         }
       }
     },
