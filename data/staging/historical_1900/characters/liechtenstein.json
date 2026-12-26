@@ -1,0 +1,900 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "jo0": "https://historisches-lexikon.li/Liechtenstein,_Johann_II._von",
+    "jo2": "https://hls-dhs-dss.ch/de/articles/021120",
+    "jo3": "https://fuerstenhaus.li/die-biographien-aller-fuersten/19-jahrhundert/",
+    "konst": "https://historisches-lexikon.li/Verfassung",
+    "heer": "https://historisches-lexikon.li/Milit%C3%A4r",
+    "damm": "https://historisches-lexikon.li/Wuhrsysteme",
+    "muse": "https://historisches-lexikon.li/Liechtensteinisches_Landesmuseum",
+    "mae0": "https://www.e-archiv.li/personDetail.aspx?backurl=auto&eID=8&etID=45831&persID=30216",
+    "carl2": "https://historisches-lexikon.li/In_der_Maur_auf_Strelburg_und_zu_Freifeld,_Karl_von",
+    "govt": "https://historisches-lexikon.li/Regierung",
+    "g959": "https://archive.org/details/almanachdegotha00unse_81/page/959/mode/1up",
+    "lsch": "https://historisches-lexikon.li/Landesschulrat",
+    "st": "https://historisches-lexikon.li/Stellwag_von_Carion,_Friedrich",
+    "hampe": "https://www.e-archiv.li/personDetail.aspx?persID=30219&backurl=auto",
+    "kanz": "https://historisches-lexikon.li/Hofkanzlei",
+    "lk": "https://historisches-lexikon.li/Kind,_Lorenz",
+    "parl": "https://historisches-lexikon.li/Landtag",
+    "meino": "https://historisches-lexikon.li/Ospelt,_Meinrad_(1844%E2%80%931934)",
+    "vb": "https://historisches-lexikon.li/Liechtensteiner_Volksblatt",
+    "llb": "https://historisches-lexikon.li/Liechtensteinische_Landesbank_(LLB)",
+    "rud": "https://historisches-lexikon.li/Sch%C3%A4dler,_Rudolf_(1845%E2%80%931930)",
+    "fidel": "https://historisches-lexikon.li/Ospelt,_Fidel_(1845%E2%80%931931)",
+    "ls": "https://historisches-lexikon.li/Landesschule",
+    "schlegel": "https://historisches-lexikon.li/Schlegel,_Wilhelm",
+    "med": "https://historisches-lexikon.li/Gesundheitswesen",
+    "sch": "https://historisches-lexikon.li/Sch%C3%A4dler,_Albert",
+    "karl": "https://historisches-lexikon.li/Sch%C3%A4dler,_Karl_(1850%E2%80%931907)",
+    "agri": "https://historisches-lexikon.li/Landwirtschaftlicher_Verein",
+    "show": "https://historisches-lexikon.li/Landesausstellungen",
+    "rhein": "https://historisches-lexikon.li/Rheinberger,_Peter",
+    "ex": "https://historisches-lexikon.li/Landtagsgeb%C3%A4ude",
+    "rail": "https://historisches-lexikon.li/Eisenbahn",
+    "water": "https://historisches-lexikon.li/Wasserversorgung",
+    "jenny": "https://historisches-lexikon.li/Jenny,_Caspar",
+    "fabr": "https://historisches-lexikon.li/Jenny,_Spoerry_&_Cie.",
+    "jjs": "https://historisches-lexikon.li/Spoerry,_Johann_Jakob_(1827%E2%80%931899)",
+    "jjsjr": "https://historisches-lexikon.li/Spoerry,_Johann_Jakob_(1855%E2%80%931918)",
+    "stad": "https://historisches-lexikon.li/Jenny-Spoerry-Areal"
+  },
+  "reference_scope_zh": "列支敦士登及维也纳、因斯布鲁克、瑞士相关机构。公国缺正式政体键，使用调查清单 gap:liechtenstein。日期只到年时不推定月日，任期、兼职、创办人、设备和活动年份分别记录。 含四名基准日前已故人物。前任与亲属关系供追溯。",
+  "people": [
+    {
+      "person_id": "person:historical_johann_ii_liechtenstein",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "约翰二世",
+      "name_original": "Johann II. von Liechtenstein",
+      "national_context": "列支敦士登",
+      "birth_date": "1840-10-05",
+      "death_date": "1929-02-11",
+      "birth_place": "Eisgrub, Mähren",
+      "occupations_zh": [
+        "亲王",
+        "资助人"
+      ],
+      "career_to_opening_zh": "1858 年继父亲之位。求学时曾由母亲代行政务。1862 年颁布宪法，1868 年裁撤军队。资助莱茵河堤防和道路，向瓦杜兹博物馆提供展室与藏品。",
+      "education": "家庭教师启蒙，在卡尔斯鲁厄、波恩、布鲁塞尔和巴黎进修。",
+      "family": {
+        "father": "Alois II. Josef",
+        "mother": "Franziska Kinsky von Wchinitz und Tettau",
+        "brother": "Franz",
+        "marital_status": "unmarried"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_gov",
+          "title_zh": "亲王",
+          "title_original": "Landesfürst",
+          "from": "1858"
+        }
+      ],
+      "other_task_ids": [
+        "austria_hungary"
+      ],
+      "source_ids": [
+        "jo0",
+        "jo2",
+        "jo3",
+        "konst",
+        "heer",
+        "damm",
+        "muse"
+      ]
+    },
+    {
+      "person_id": "person:historical_karl_in_der_maur",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "卡尔·冯·因德毛尔",
+      "name_original": "Karl von In der Maur auf Strelburg und zu Freifeld",
+      "national_context": "奥地利南蒂罗尔贵族家庭，在列支敦士登任职",
+      "birth_date": "1852-10-16",
+      "death_date": "1913-12-11",
+      "birth_place": "Wiener Neustadt",
+      "occupations_zh": [
+        "行政官",
+        "法律工作者"
+      ],
+      "career_to_opening_zh": "在下奥地利任职后于 1884 年出任列支敦士登行政长官。1892 年调维也纳，1896 年前任去世后回任。任内整理行政文书，参与学校规章、储蓄贷款与税制改革。",
+      "education": "在维也纳学习法律与国家学。",
+      "family": {
+        "father": "Karl In der Maur",
+        "spouse": "Auguste von Kogerer",
+        "married": "1883-09-11",
+        "son": "Gilbert"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_gov",
+          "title_zh": "行政长官",
+          "title_original": "Landesverweser",
+          "from": "1884-09-23",
+          "until": "1892",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:li_hof",
+          "title_zh": "内阁参事",
+          "title_original": "Kabinettsrat",
+          "from": "1892",
+          "until": "1896",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:li_gov",
+          "title_zh": "代理行政长官",
+          "title_original": "Landesverweser",
+          "from": "1896"
+        },
+        {
+          "organization_id": "organization:li_landesschulrat",
+          "title_zh": "主席",
+          "title_original": "Vorsitzender"
+        }
+      ],
+      "other_task_ids": [
+        "austria_hungary"
+      ],
+      "scope_zh": "国家档案和人物传记记 1896 年复任，政府表起于 1897 年。法文年鉴首字母 C。",
+      "source_ids": [
+        "mae0",
+        "carl2",
+        "govt",
+        "g959",
+        "lsch",
+        "st"
+      ]
+    },
+    {
+      "person_id": "person:historical_hermann_hampe",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "赫尔曼·冯·汉佩",
+      "name_original": "Hermann von Hampe",
+      "national_context": "维也纳出生，在列支敦士登亲王府任职",
+      "birth_date": "1837-02-11",
+      "death_date": "1922-05-11",
+      "birth_place": "Wien",
+      "occupations_zh": [
+        "律师",
+        "宫廷官员"
+      ],
+      "career_to_opening_zh": "1867 年入亲王府服务，1868 年取得宫廷与法院律师资格。1892 年起主持宫廷办事处，1896 年任宫廷顾问，1899 年获封贵族。",
+      "education": "大学法律教育，法学博士。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_hof",
+          "title_zh": "主任",
+          "title_original": "Leiter",
+          "from": "1892"
+        }
+      ],
+      "other_task_ids": [
+        "austria_hungary"
+      ],
+      "source_ids": [
+        "hampe",
+        "g959",
+        "kanz"
+      ]
+    },
+    {
+      "person_id": "person:historical_friedrich_stellwag",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "弗里德里希·施泰尔瓦格·冯·卡里翁",
+      "name_original": "Friedrich Stellwag von Carion",
+      "national_context": "奥地利官员，在列支敦士登任职",
+      "birth_date": "1852-12-16",
+      "death_date": "1896-10-24",
+      "birth_place": "Hermannstadt, Siebenbürgen",
+      "occupations_zh": [
+        "行政官"
+      ],
+      "career_to_opening_zh": "1876 年进入奥地利行政系统。1892 年受约翰二世任命，次年提议在瓦杜兹城堡设博物馆，1894 年编列首份藏品目录。",
+      "education": "修习法律与国家学。",
+      "family": {
+        "spouse": "Agathe Schiller",
+        "children": 3
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_gov",
+          "title_zh": "行政长官",
+          "title_original": "Landesverweser",
+          "from": "1892-09-05",
+          "until": "1896-10-24",
+          "status": "former"
+        }
+      ],
+      "other_task_ids": [
+        "austria_hungary"
+      ],
+      "status": "deceased_before_opening",
+      "source_ids": [
+        "st",
+        "muse",
+        "govt"
+      ]
+    },
+    {
+      "person_id": "person:historical_lorenz_kind",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "洛伦茨·金德",
+      "name_original": "Lorenz Kind",
+      "national_context": "列支敦士登",
+      "birth_date": "1852-07-03",
+      "death_date": "1918-03-11",
+      "birth_place": "Bendern, Gamprin",
+      "occupations_zh": [
+        "农场主",
+        "客栈经营者",
+        "地方官",
+        "议员"
+      ],
+      "career_to_opening_zh": "经营本德恩狮子客栈。曾主持甘普林地方政务，任内兴建乳品作坊，莱茵河桥火灾后于 1895 至 1896 年重建。",
+      "family": {
+        "father": "Franz Josef Kind",
+        "mother": "Magdalena Allgäuer",
+        "spouse": "Kreszenz Batliner",
+        "married": "1877-02-12"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_loewen",
+          "title_zh": "经营者",
+          "title_original": "Wirt"
+        },
+        {
+          "organization_id": "organization:li_gamprin",
+          "title_zh": "地方长官",
+          "title_original": "Gemeindevorsteher",
+          "from": "1885",
+          "until": "1891",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:li_gamprin",
+          "title_zh": "地方长官",
+          "title_original": "Gemeindevorsteher",
+          "from": "1894",
+          "until": "1900"
+        },
+        {
+          "organization_id": "organization:li_gov",
+          "title_zh": "政府参事",
+          "title_original": "Landrat",
+          "from": "1889"
+        },
+        {
+          "organization_id": "organization:li_landtag",
+          "title_zh": "议员",
+          "title_original": "Landtagsabgeordneter",
+          "from": "1894"
+        }
+      ],
+      "source_ids": [
+        "lk",
+        "govt",
+        "parl"
+      ]
+    },
+    {
+      "person_id": "person:historical_meinrad_ospelt",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "迈因拉德·奥斯佩尔特",
+      "name_original": "Meinrad Ospelt",
+      "national_context": "列支敦士登",
+      "birth_date": "1844-12-10",
+      "death_date": "1934-07-17",
+      "birth_place": "Vaduz",
+      "occupations_zh": [
+        "商人",
+        "农场主",
+        "参事",
+        "法官",
+        "编辑",
+        "议员"
+      ],
+      "career_to_opening_zh": "曾在瑞士家族建筑企业工作，返乡经营食品铺和农场。1885 至 1888 年任瓦杜兹市长，1894 年参与创办葡萄种植者合作社。1898 年再任议员，兼编报纸。",
+      "family": {
+        "father": "Anton Ospelt",
+        "mother": "Salomea Wachter",
+        "spouse": "Katharina Boss",
+        "married": "1876-01-31"
+      },
+      "education": "瓦杜兹公立学校。",
+      "education_organization_ids": [
+        "organization:li_school_vaduz"
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_gov",
+          "title_zh": "政府参事",
+          "title_original": "Landrat",
+          "from": "1892"
+        },
+        {
+          "organization_id": "organization:li_landtag",
+          "title_zh": "议员",
+          "title_original": "Landtagsabgeordneter",
+          "from": "1898"
+        },
+        {
+          "organization_id": "organization:li_court",
+          "title_zh": "法官",
+          "title_original": "Richter",
+          "from": "1891"
+        },
+        {
+          "organization_id": "organization:li_landesschulrat",
+          "title_zh": "委员",
+          "title_original": "Mitglied",
+          "from": "1890"
+        },
+        {
+          "organization_id": "organization:li_volksblatt",
+          "title_zh": "编辑",
+          "title_original": "Redaktor",
+          "from": "1898-01"
+        },
+        {
+          "organization_id": "organization:li_vaduz_rat",
+          "title_zh": "市议员",
+          "title_original": "Mitglied",
+          "from": "1894"
+        },
+        {
+          "organization_id": "organization:li_sparkassakommission",
+          "title_zh": "委员",
+          "title_original": "Mitglied",
+          "from": "1887"
+        }
+      ],
+      "source_ids": [
+        "meino",
+        "govt",
+        "vb",
+        "llb",
+        "rud"
+      ]
+    },
+    {
+      "person_id": "person:historical_fidel_ospelt",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "菲德尔·奥斯佩尔特",
+      "name_original": "Fidel Ospelt",
+      "national_context": "列支敦士登",
+      "birth_date": "1845-05-21",
+      "death_date": "1931-04-03",
+      "birth_place": "Vaduz",
+      "occupations_zh": [
+        "教师"
+      ],
+      "career_to_opening_zh": "1863 年在嫩德恩教小学，次年转至特里森。1872 年起任教于瓦杜兹公立学校，参与创办当地葡萄种植者合作社。",
+      "family": {
+        "father": "Franz Xaver Ospelt",
+        "mother": "Maria Seger",
+        "spouse": "Anna Bargetze",
+        "married": "1870"
+      },
+      "education": "萨尔高师范学校及苏黎世大学教师培训。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_school_vaduz",
+          "title_zh": "教师",
+          "title_original": "Lehrer",
+          "from": "1872"
+        },
+        {
+          "organization_id": "organization:li_winzer",
+          "title_zh": "共同创办人",
+          "title_original": "Mitgründer"
+        }
+      ],
+      "source_ids": [
+        "fidel",
+        "ls",
+        "meino"
+      ]
+    },
+    {
+      "person_id": "person:historical_wilhelm_schlegel",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "威廉·施莱格尔",
+      "name_original": "Wilhelm Schlegel",
+      "national_context": "列支敦士登",
+      "birth_date": "1828-11-18",
+      "death_date": "1900-09-24",
+      "birth_place": "Schaan",
+      "occupations_zh": [
+        "医师",
+        "议员"
+      ],
+      "career_to_opening_zh": "在沙恩与嫩德恩开业，1857 年转至瓦杜兹。1874 年起任公国医务官，监督医疗执业、产务和助产士教育。曾任议长，元旦为议员。",
+      "family": {
+        "father": "Hannibal Schlegel",
+        "mother": "Josefa Kupferschmied",
+        "spouse": "Rosa Gohm",
+        "married": "1864-06-13",
+        "spouse_died": "1899-03-09"
+      },
+      "education": "弗赖堡与维也纳的医学教育，1853 年取得医学博士学位。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_gov",
+          "title_zh": "公国医务官",
+          "title_original": "Landesphysikus",
+          "from": "1874",
+          "until": "1900"
+        },
+        {
+          "organization_id": "organization:li_landtag",
+          "title_zh": "议员",
+          "title_original": "Landtagsabgeordneter",
+          "from": "1886"
+        },
+        {
+          "organization_id": "organization:li_landtag",
+          "title_zh": "议长",
+          "title_original": "Landtagspräsident",
+          "from": "1886",
+          "until": "1890",
+          "status": "former"
+        }
+      ],
+      "source_ids": [
+        "schlegel",
+        "med",
+        "parl"
+      ]
+    },
+    {
+      "person_id": "person:historical_albert_schaedler",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "阿尔贝特·沙德勒",
+      "name_original": "Albert Schädler",
+      "national_context": "列支敦士登",
+      "birth_date": "1848-12-24",
+      "death_date": "1922-06-17",
+      "birth_place": "Vaduz",
+      "occupations_zh": [
+        "医师",
+        "议长"
+      ],
+      "career_to_opening_zh": "1872 年与兄长共同执业，曾在瑞士拉加茨等地担任疗养医师。1882 至 1886 年任议长，1890 年起再任。1894 至 1895 年反对限制议会职权。",
+      "education": "先入美因茨神学院，后在维也纳、苏黎世及吉森学医，1871 年获医学博士学位。",
+      "family": {
+        "father": "Karl Schädler",
+        "mother": "Katharina Walser",
+        "spouse": "Albertine Berl",
+        "married": "1872-04-16",
+        "spouse_died": "1899-03-02"
+      },
+      "relationships": [
+        {
+          "person_id": "person:historical_rudolf_schaedler",
+          "relation_zh": "兄弟",
+          "source_id": "rud"
+        },
+        {
+          "person_id": "person:historical_karl_schaedler_1850",
+          "relation_zh": "兄弟",
+          "source_id": "karl"
+        }
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_clinic",
+          "title_zh": "医师",
+          "title_original": "Arzt",
+          "from": "1872"
+        },
+        {
+          "organization_id": "organization:li_landtag",
+          "title_zh": "议长",
+          "title_original": "Landtagspräsident",
+          "from": "1890"
+        },
+        {
+          "organization_id": "organization:li_finance",
+          "title_zh": "主席",
+          "title_original": "Vorsitzender"
+        },
+        {
+          "organization_id": "organization:li_ausschuss",
+          "title_zh": "主席",
+          "title_original": "Vorsitzender"
+        }
+      ],
+      "later_reference_zh": "传记所列向政府提供医学咨询始于 1900 年，首日待考。",
+      "source_ids": [
+        "sch",
+        "rud",
+        "karl",
+        "parl"
+      ]
+    },
+    {
+      "person_id": "person:historical_rudolf_schaedler",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "鲁道夫·沙德勒",
+      "name_original": "Rudolf Schädler",
+      "national_context": "列支敦士登",
+      "birth_date": "1845-02-20",
+      "death_date": "1930-01-26",
+      "birth_place": "Vaduz",
+      "occupations_zh": [
+        "医师",
+        "编辑",
+        "农业团体负责人",
+        "旅馆经营者"
+      ],
+      "career_to_opening_zh": "1869 年接手父亲诊所，曾任议长。创办周报并在 1877 年停刊，1885 年发起成立农业协会，后主持协会刊物与 1895 年全国展览。",
+      "education": "弗赖堡、维也纳与吉森大学医学教育，1869 年获医学博士学位。",
+      "family": {
+        "father": "Karl Schädler",
+        "mother": "Katharina Walser",
+        "spouse": "Maria Marxer",
+        "married": "1877-05",
+        "father_in_law": "Johann Georg Marxer"
+      },
+      "relationships": [
+        {
+          "person_id": "person:historical_albert_schaedler",
+          "relation_zh": "兄弟",
+          "source_id": "sch"
+        },
+        {
+          "person_id": "person:historical_karl_schaedler_1850",
+          "relation_zh": "兄弟",
+          "source_id": "karl"
+        }
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_clinic",
+          "title_zh": "医师",
+          "title_original": "Arzt",
+          "from": "1869"
+        },
+        {
+          "organization_id": "organization:li_landtag",
+          "title_zh": "议长",
+          "title_original": "Landtagspräsident",
+          "from": "1877",
+          "until": "1878",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:li_landesschulrat",
+          "title_zh": "委员",
+          "title_original": "Mitglied",
+          "from": "1885"
+        },
+        {
+          "organization_id": "organization:li_farm",
+          "title_zh": "会长",
+          "title_original": "Präsident",
+          "from": "1885"
+        },
+        {
+          "organization_id": "organization:li_farm",
+          "title_zh": "会刊编辑",
+          "title_original": "Redaktor",
+          "from": "1891"
+        },
+        {
+          "organization_id": "organization:li_winzer",
+          "title_zh": "首任社长",
+          "title_original": "Erster Obmann"
+        },
+        {
+          "organization_id": "organization:li_gaflei",
+          "title_zh": "共同经营人",
+          "title_original": "Leitung",
+          "from": "1894"
+        },
+        {
+          "organization_id": "organization:li_beauty",
+          "title_zh": "主席",
+          "title_original": "Obmann",
+          "from": "1897",
+          "until": "1899",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:li_tourism",
+          "title_zh": "委员会成员",
+          "title_original": "Ausschussmitglied",
+          "from": "1899"
+        }
+      ],
+      "source_ids": [
+        "rud",
+        "sch",
+        "karl",
+        "agri",
+        "show",
+        "meino"
+      ]
+    },
+    {
+      "person_id": "person:historical_karl_schaedler_1850",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "卡尔·沙德勒",
+      "name_original": "Karl Schädler",
+      "national_context": "列支敦士登",
+      "birth_date": "1850-01-26",
+      "death_date": "1907-12-21",
+      "birth_place": "Vaduz",
+      "occupations_zh": [
+        "工程师",
+        "承包商",
+        "议员",
+        "旅馆经营者"
+      ],
+      "career_to_opening_zh": "1872 至 1881 年参加符腾堡国营铁路建设。1882 年起承包工程，1890 至 1893 年在委内瑞拉主持铁路施工。返乡后任议员，与兄长经营加夫莱疗养旅馆，资助步道工程。",
+      "education": "苏黎世和斯图加特高等技术学校，1872 年成为工程师。",
+      "family": {
+        "father": "Karl Schädler",
+        "mother": "Katharina Walser",
+        "marital_status": "unmarried"
+      },
+      "relationships": [
+        {
+          "person_id": "person:historical_albert_schaedler",
+          "relation_zh": "兄弟",
+          "source_id": "sch"
+        },
+        {
+          "person_id": "person:historical_rudolf_schaedler",
+          "relation_zh": "兄弟",
+          "source_id": "rud"
+        }
+      ],
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_landtag",
+          "title_zh": "议员",
+          "title_original": "Landtagsabgeordneter",
+          "from": "1894"
+        },
+        {
+          "organization_id": "organization:li_gaflei",
+          "title_zh": "共同经营人",
+          "title_original": "Leitung",
+          "from": "1894"
+        },
+        {
+          "organization_id": "organization:li_schuetzen",
+          "title_zh": "主席",
+          "title_original": "Präsident",
+          "from": "1898"
+        }
+      ],
+      "other_task_ids": [
+        "german_empire",
+        "austria_hungary",
+        "venezuela_1900"
+      ],
+      "scope_zh": "与曾任议长的同名父亲分列。",
+      "source_ids": [
+        "karl",
+        "rud",
+        "sch",
+        "meino"
+      ]
+    },
+    {
+      "person_id": "person:historical_peter_rheinberger",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "彼得·莱茵贝格",
+      "name_original": "Peter Rheinberger",
+      "national_context": "列支敦士登",
+      "birth_date": "1831-01-03",
+      "death_date": "1893-10-19",
+      "birth_place": "Vaduz",
+      "occupations_zh": [
+        "军官",
+        "土木工程师",
+        "议员"
+      ],
+      "career_to_opening_zh": "1848 年从军，1859 年起指挥公国部队，1866 年晋上尉。1868 年裁军后转为专职国家工程师，参与地籍测量、筑路、铁路监督和莱茵河堤防建设。",
+      "family": {
+        "father": "Johann Peter Rheinberger",
+        "mother": "Elisabeth Carigiet",
+        "spouse": "Theresia Rheinberger",
+        "married": "1863-06-30"
+      },
+      "education": "库尔州立学校及锡格马林根军校，1855 至 1856 年赴慕尼黑理工学校学习土木工程。",
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_gov",
+          "title_zh": "国家工程师",
+          "title_original": "Landestechniker",
+          "from": "1868",
+          "until": "1893",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:li_weinbau",
+          "title_zh": "负责人",
+          "title_original": "Vorstand",
+          "from": "1885",
+          "until": "1893",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:li_landtag",
+          "title_zh": "议员",
+          "title_original": "Landtagsabgeordneter",
+          "from": "1886",
+          "until": "1893",
+          "status": "former"
+        }
+      ],
+      "status": "deceased_before_opening",
+      "source_ids": [
+        "rhein",
+        "heer",
+        "ex",
+        "rail",
+        "damm",
+        "water"
+      ]
+    },
+    {
+      "person_id": "person:historical_caspar_jenny_1819",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "卡斯帕·延尼",
+      "name_original": "Caspar Jenny",
+      "national_context": "瑞士格拉鲁斯州，在列支敦士登投资",
+      "birth_date": "1819-08-01",
+      "death_date": "1894-01-13",
+      "birth_place": "Glarus",
+      "occupations_zh": [
+        "纺织业主"
+      ],
+      "career_to_opening_zh": "1856 年加入父亲参与创办的公司。1869 年收购特里森火灾受损的棉织厂，1880 年独资。1885 年取得瓦杜兹纺厂多数股权，未迁居公国。",
+      "family": {
+        "father": "Fridolin Jenny",
+        "mother": "Anna Margaretha Heer",
+        "spouse": "Albertina Dinner",
+        "married": "1855-08-14",
+        "children_named": [
+          "Caspar Jenny jun.",
+          "Fritz Jenny"
+        ]
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:ch_enderlin_jenny",
+          "title_zh": "合伙人",
+          "title_original": "Teilhaber",
+          "from": "1856",
+          "until": "1880",
+          "status": "former"
+        },
+        {
+          "organization_id": "organization:li_jenny_triesen",
+          "title_zh": "独资业主",
+          "title_original": "Alleininhaber",
+          "from": "1880",
+          "until": "1894",
+          "status": "former"
+        }
+      ],
+      "relationships": [
+        {
+          "person_id": "person:historical_johann_jakob_spoerry_1827",
+          "relation_zh": "1885 年向其购买瓦杜兹纺厂多数权益",
+          "source_id": "jjs"
+        }
+      ],
+      "other_task_ids": [
+        "swiss_confederation"
+      ],
+      "status": "deceased_before_opening",
+      "source_ids": [
+        "jenny",
+        "fabr",
+        "jjs",
+        "jjsjr"
+      ]
+    },
+    {
+      "person_id": "person:historical_johann_jakob_spoerry_1827",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "老约翰·雅各布·施珀里",
+      "name_original": "Johann Jakob Spoerry",
+      "national_context": "瑞士，晚年居瓦杜兹",
+      "birth_date": "1827-02-11",
+      "death_date": "1899-06-03",
+      "occupations_zh": [
+        "纺织业主",
+        "银行业者"
+      ],
+      "career_to_opening_zh": "在家族磨坊与棉纺厂工作，后在苏黎世从事银行业。筹设瓦杜兹棉纺厂，1885 年转让权益后离开，1893 年回到瓦杜兹。",
+      "family": {
+        "father": "Heinrich Spoerry",
+        "mother": "Anna Barbara Keller",
+        "spouse": "Anna Messikommer",
+        "married": "1853"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_spoerry_vaduz",
+          "title_zh": "创办人",
+          "title_original": "Gründer",
+          "from": "1882",
+          "until": "1885",
+          "status": "former"
+        }
+      ],
+      "relationships": [
+        {
+          "person_id": "person:historical_johann_jakob_spoerry_1855",
+          "relation_zh": "父子，向同名儿子转让四分之一权益",
+          "source_id": "jjsjr"
+        }
+      ],
+      "other_task_ids": [
+        "swiss_confederation"
+      ],
+      "status": "deceased_before_opening",
+      "source_ids": [
+        "jjs",
+        "jjsjr",
+        "fabr",
+        "stad"
+      ]
+    },
+    {
+      "person_id": "person:historical_johann_jakob_spoerry_1855",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "小约翰·雅各布·施珀里",
+      "name_original": "Johann Jakob Spoerry",
+      "national_context": "瑞士，定居列支敦士登",
+      "birth_date": "1855-04-03",
+      "death_date": "1918-06-06",
+      "birth_place": "Oberurnen, Glarus",
+      "occupations_zh": [
+        "纺织业主",
+        "技术主管"
+      ],
+      "career_to_opening_zh": "在弗卢姆斯亲属工厂工作五年。1882 年起定居瓦杜兹，参与筹建纺厂，1885 年接掌技术事务，任内建设工人住宅、设立工厂疾病互助金。",
+      "education": "州立学校及苏黎世理工学院机械科。",
+      "family": {
+        "spouse": "Babette Streiff",
+        "married": "1880"
+      },
+      "reported_offices": [
+        {
+          "organization_id": "organization:li_spoerry_vaduz",
+          "title_zh": "技术主管",
+          "title_original": "Technische Leitung",
+          "from": "1885"
+        }
+      ],
+      "relationships": [
+        {
+          "person_id": "person:historical_johann_jakob_spoerry_1827",
+          "relation_zh": "与同名父亲共同筹建瓦杜兹工厂",
+          "source_id": "jjsjr"
+        }
+      ],
+      "other_task_ids": [
+        "swiss_confederation"
+      ],
+      "source_ids": [
+        "jjsjr",
+        "jjs",
+        "jenny",
+        "fabr",
+        "stad"
+      ]
+    }
+  ]
+}

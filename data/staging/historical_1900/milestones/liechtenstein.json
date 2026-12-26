@@ -1,0 +1,208 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "llb": "https://historisches-lexikon.li/Liechtensteinische_Landesbank_(LLB)",
+    "konst": "https://historisches-lexikon.li/Verfassung",
+    "parl": "https://historisches-lexikon.li/Landtag",
+    "govt": "https://historisches-lexikon.li/Regierung",
+    "jo3": "https://fuerstenhaus.li/die-biographien-aller-fuersten/19-jahrhundert/",
+    "heer": "https://historisches-lexikon.li/Milit%C3%A4r",
+    "rhein": "https://historisches-lexikon.li/Rheinberger,_Peter",
+    "jo2": "https://hls-dhs-dss.ch/de/articles/021120",
+    "law": "https://historisches-lexikon.li/Gerichtswesen",
+    "kanz": "https://historisches-lexikon.li/Hofkanzlei",
+    "jjs": "https://historisches-lexikon.li/Spoerry,_Johann_Jakob_(1827%E2%80%931899)",
+    "jjsjr": "https://historisches-lexikon.li/Spoerry,_Johann_Jakob_(1855%E2%80%931918)",
+    "jenny": "https://historisches-lexikon.li/Jenny,_Caspar",
+    "fabr": "https://historisches-lexikon.li/Jenny,_Spoerry_&_Cie.",
+    "muse": "https://historisches-lexikon.li/Liechtensteinisches_Landesmuseum",
+    "st": "https://historisches-lexikon.li/Stellwag_von_Carion,_Friedrich",
+    "agri": "https://historisches-lexikon.li/Landwirtschaftlicher_Verein",
+    "show": "https://historisches-lexikon.li/Landesausstellungen",
+    "rud": "https://historisches-lexikon.li/Sch%C3%A4dler,_Rudolf_(1845%E2%80%931930)",
+    "lk": "https://historisches-lexikon.li/Kind,_Lorenz"
+  },
+  "reference_scope_zh": "列支敦士登及维也纳、因斯布鲁克、瑞士相关机构。公国缺正式政体键，使用调查清单 gap:liechtenstein。日期只到年时不推定月日，任期、兼职、创办人、设备和活动年份分别记录。",
+  "records": [
+    {
+      "record_id": "history:li_bank_start",
+      "name_zh": "列支敦士登储蓄贷款机构成立",
+      "stage": "foundation",
+      "task_id": "gap:liechtenstein",
+      "date": "1861-12-05",
+      "organization_ids": [
+        "organization:li_sparkasse",
+        "organization:li_landeskassa"
+      ],
+      "scope_zh": "由行政长官卡尔·豪斯·冯·豪森倡议。1864 及 1875 年先后改名。",
+      "source_ids": [
+        "llb"
+      ]
+    },
+    {
+      "record_id": "history:li_charter",
+      "name_zh": "列支敦士登议会建制",
+      "stage": "constitutional_change",
+      "task_id": "gap:liechtenstein",
+      "date": "1862-09-26",
+      "organization_ids": [
+        "organization:li_landtag",
+        "organization:li_gov"
+      ],
+      "person_ids": [
+        "person:historical_johann_ii_liechtenstein"
+      ],
+      "scope_zh": "亲王与原等级会议协商宪法。立法和财务有议会参与，政府人选仍由亲王决定。",
+      "source_ids": [
+        "konst",
+        "parl",
+        "govt",
+        "jo3"
+      ]
+    },
+    {
+      "record_id": "history:li_militia_end",
+      "name_zh": "列支敦士登裁军",
+      "stage": "disbandment",
+      "task_id": "gap:liechtenstein",
+      "date": "1868-02-12",
+      "organization_ids": [
+        "organization:li_gov",
+        "organization:li_landtag"
+      ],
+      "person_ids": [
+        "person:historical_johann_ii_liechtenstein",
+        "person:historical_peter_rheinberger"
+      ],
+      "scope_zh": "德意志邦联解散后议会不再拨款。亲王下令裁撤军队，原指挥官转任专职工程师。",
+      "source_ids": [
+        "heer",
+        "rhein",
+        "jo2"
+      ]
+    },
+    {
+      "record_id": "history:li_court_split",
+      "name_zh": "列支敦士登司法与行政分立",
+      "stage": "institutional_change",
+      "task_id": "gap:liechtenstein",
+      "date": "1871",
+      "organization_ids": [
+        "organization:li_court",
+        "organization:li_appeal",
+        "organization:li_rekurs",
+        "organization:li_gov",
+        "organization:li_hof"
+      ],
+      "scope_zh": "本地行政与司法职责分开。驻维也纳的普通上诉和行政申诉两机构仍与宫廷办事处部分人员重叠。",
+      "source_ids": [
+        "govt",
+        "law",
+        "kanz"
+      ]
+    },
+    {
+      "record_id": "history:li_jenny_share",
+      "name_zh": "瓦杜兹纺厂股权转让",
+      "stage": "transfer",
+      "task_id": "gap:liechtenstein",
+      "date": "1885",
+      "place_original": "Vaduz",
+      "organization_ids": [
+        "organization:li_spoerry_vaduz"
+      ],
+      "person_ids": [
+        "person:historical_johann_jakob_spoerry_1827",
+        "person:historical_johann_jakob_spoerry_1855",
+        "person:historical_caspar_jenny_1819"
+      ],
+      "scope_zh": "老施珀里转让四分之三权益给延尼，其子收余下四分之一并负责技术管理。受让人其后有家族合伙安排，未给定元旦持股表。",
+      "source_ids": [
+        "jjs",
+        "jjsjr",
+        "jenny",
+        "fabr"
+      ]
+    },
+    {
+      "record_id": "history:li_museum_inventory",
+      "name_zh": "亲王博物馆首份藏品目录",
+      "stage": "inventory",
+      "task_id": "gap:liechtenstein",
+      "date": "1894",
+      "place_original": "Vaduz",
+      "organization_ids": [
+        "organization:li_museum"
+      ],
+      "person_ids": [
+        "person:historical_friedrich_stellwag",
+        "person:historical_johann_ii_liechtenstein"
+      ],
+      "scope_zh": "施泰尔瓦格编列已征集物品，早于 1905 年撤出城堡。",
+      "source_ids": [
+        "muse",
+        "st"
+      ]
+    },
+    {
+      "record_id": "history:li_show",
+      "name_zh": "列支敦士登第一次官方全国展览",
+      "stage": "exhibition",
+      "task_id": "gap:liechtenstein",
+      "date": "1895-09-29",
+      "place_original": "Vaduz",
+      "organization_ids": [
+        "organization:li_farm"
+      ],
+      "person_ids": [
+        "person:historical_rudolf_schaedler"
+      ],
+      "until": "1895-10-20",
+      "visitors_over": 10000,
+      "scope_zh": "组织者为 1885 年成立的农业协会，兼有手工业与工业展品，展期延至 10 月 20 日，参观者逾一万人。与 1863 年农展分开。",
+      "source_ids": [
+        "agri",
+        "show",
+        "rud"
+      ]
+    },
+    {
+      "record_id": "history:li_bridge",
+      "name_zh": "本德恩至哈格莱茵河桥重建",
+      "stage": "reconstruction",
+      "task_id": "gap:liechtenstein",
+      "date": "1895",
+      "place_original": "Bendern–Haag",
+      "organization_ids": [
+        "organization:li_gamprin"
+      ],
+      "person_ids": [
+        "person:historical_lorenz_kind"
+      ],
+      "until": "1896",
+      "other_task_ids": [
+        "swiss_confederation"
+      ],
+      "scope_zh": "前桥 1894 年毁于火灾，金德任地方长官期间重建并兼理桥务。",
+      "source_ids": [
+        "lk"
+      ]
+    },
+    {
+      "record_id": "history:li_factory_merge",
+      "name_zh": "特里森与瓦杜兹纺织企业合并",
+      "stage": "later_reference",
+      "task_id": "gap:liechtenstein",
+      "date": "1905",
+      "organization_ids": [
+        "organization:li_jenny_triesen",
+        "organization:li_spoerry_vaduz"
+      ],
+      "scope_zh": "两企业合并为 Jenny, Spoerry & Cie.。联系、共同投资和正式合并分列。",
+      "source_ids": [
+        "fabr"
+      ]
+    }
+  ]
+}

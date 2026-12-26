@@ -102,3 +102,54 @@
 - [南非历史在线莫科内传](https://www.sahistory.org.za/people/rev-mangena-maake-mokone)和德韦恩传记关于 1896 年赴美代表人数有出入。[曼尼娅传](https://sahistory.org.za/people/charlotte-maxeke)讨论出生地和出生年异文。联系美方见[非洲卫理公会会史](https://www.ame-church.com/our-church/our-history/)及斯蒂芬·安杰尔的[特纳传](https://www.georgiaencyclopedia.org/articles/arts-culture/henry-mcneal-turner-1834-1915/)。接洽、联合、转会和受任的时点分列。
 - 另参阅 J. A. Millard 的 [Dwane, James Mata](https://dacb.org/stories/southafrica/dwane-james/)、[Mokone, Mangena Maake](https://dacb.org/stories/southafrica/mokone-mangena/)、[Mzimba, Pambani Jeremiah](https://dacb.org/stories/southafrica/mzimba-pambani/)、[Napo, Joseph Mutunye Kanyane](https://dacb.org/stories/southafrica/napo-joseph/)、[Maxeke, Charlotte Manye](https://dacb.org/stories/southafrica/maxeke-charlotte/)。各条载于 *Dictionary of African Christian Biography*，原载 *Malihambe – Let the Word Spread*，Unisa Press，1999。2026 年 12 月 26 日参阅，见[使用说明](https://dacb.org/about/usage/)。本表仅按事实另写，未转载辞典正文。1903 至 1905 年[南非事务委员会报告第 319 至 321 条](https://archive.org/details/southafricannati00sout/page/n70/mode/1up)和[韦尔斯传记](https://archive.org/details/stewartoflovedal00welluoft/page/n364/mode/1up)各有立场，未把评论、财产权主张或政治归因写进人物属性。
 - [奥伯林学院](https://www2.oberlin.edu/175/didyouknow-dube.html)记约翰·杜贝入读预科。[诺库泰拉传](https://www.sahistory.org.za/people/nokutela-nee-mdima-dube)另述夫妻在美募款。筹款早于元旦，伊南达实业学校开办和纳塔尔地区大会均在元旦之后。[马基瓦内市方资料](https://www.raymondmhlaba.gov.za/tourism/alice/cecelia-makiwane)与[地方传记](https://www.sahistory.org.za/people/cecilia-makiwane)在 1903 年入读或进修上有别，1898 年试办、1902 年开设三年制课程及 1908 年注册分列。
+
+## 列支敦士登与境外办事机构
+
+`liechtenstein.json` 五表收 43 个组织、15 位人物、22 条技术与制度资料、9 项沿革和一份开局前撤编记录。四位人物已故。境内条目用 `gap:liechtenstein`，跨境机构以所在地或本职辖区对照。维也纳的亲王宫廷办事处受理政府通信，其职员与上诉机构部分重叠。瓦杜兹的政府与教育委员会平行，行政长官兼主席。储蓄贷款所由国库经营。民间射击协会和警员均不计为军队。
+
+- [1900 年《哥达年鉴》第 959 页](https://archive.org/details/almanachdegotha00unse_81/page/959/mode/1up)与[国家档案中的因德毛尔](https://www.e-archiv.li/personDetail.aspx?backurl=auto&eID=8&etID=45831&persID=30216)、[汉佩](https://www.e-archiv.li/personDetail.aspx?persID=30219&backurl=auto)对读。1896 年代理复任和政府表中 1897 年起算均保留。约翰二世另见[亲王府](https://fuerstenhaus.li/die-biographien-aller-fuersten/19-jahrhundert/)及[瑞士历史辞典](https://hls-dhs-dss.ch/de/articles/021120)。本年鉴的数字版用印刷页码定位，原始扫描序号与网页所见序号有差异。
+- 延尼纺织业主生于 1819 年，[瑞士历史辞典 005379](https://hls-dhs-dss.ch/de/articles/005379/2008-01-30/)记载的同名政治家生于 1812 年，未合并。老施珀里在 1899 年已故，纺厂技术主管为同名儿子。工厂专线、政府和公众电话、日后跨境通话分别定年。两厂 1905 年才合并。厂区水轮机动力未作为发电量。1886 年工人保险概述与 1891 年纺厂基金单列。
+- 参考 *Historisches Lexikon des Fürstentums Liechtenstein online*，Liechtenstein-Institut，2026 年 12 月 26 日查阅。下表为作者、篇名及修订日期。仅据历史事实另写中文，未转载辞典正文、表图或媒体。原文[使用说明](https://historisches-lexikon.li/Nutzungshinweise)列 CC BY-NC-SA 及第三方权利例外。
+
+| 篇名 | 作者与修订日期 |
+|---|---|
+| [Regierung](https://historisches-lexikon.li/Regierung) | Paul Vogt，31.12.2011 |
+| [Verfassung](https://historisches-lexikon.li/Verfassung) | Herbert Wille，31.12.2011 |
+| [In der Maur auf Strelburg und zu Freifeld, Karl von](https://historisches-lexikon.li/In_der_Maur_auf_Strelburg_und_zu_Freifeld,_Karl_von) | Karl Heinz Burmeister，31.12.2011 |
+| [Ospelt, Meinrad (1844–1934)](https://historisches-lexikon.li/Ospelt,_Meinrad_(1844%E2%80%931934)) | Donat Büchel，31.12.2011 |
+| [Kind, Lorenz](https://historisches-lexikon.li/Kind,_Lorenz) | Donat Büchel，31.12.2011 |
+| [Liechtenstein, Johann II. von](https://historisches-lexikon.li/Liechtenstein,_Johann_II._von) | Evelin Oberhammer，31.12.2011 |
+| [Schlegel, Wilhelm](https://historisches-lexikon.li/Schlegel,_Wilhelm) | Rudolf Rheinberger，31.12.2011 |
+| [Stellwag von Carion, Friedrich](https://historisches-lexikon.li/Stellwag_von_Carion,_Friedrich) | Harald Wanger，31.12.2011 |
+| [Hofkanzlei](https://historisches-lexikon.li/Hofkanzlei) | Konrad Kindle，31.12.2011 |
+| [Landtag](https://historisches-lexikon.li/Landtag) | Paul Vogt，31.12.2011 |
+| [Schädler, Albert](https://historisches-lexikon.li/Sch%C3%A4dler,_Albert) | Rudolf Rheinberger，31.12.2011 |
+| [Schädler, Karl (1850–1907)](https://historisches-lexikon.li/Sch%C3%A4dler,_Karl_(1850%E2%80%931907)) | Redaktion，31.12.2011 |
+| [Landtagsgebäude](https://historisches-lexikon.li/Landtagsgeb%C3%A4ude) | Cornelia Herrmann，31.12.2011 |
+| [Gerichtswesen](https://historisches-lexikon.li/Gerichtswesen) | Karin Schamberger-Rogl, Herbert Wille, Cyrus Beck，2.9.2026 |
+| [Landesschulrat](https://historisches-lexikon.li/Landesschulrat) | Donat Büchel，31.12.2011 |
+| [Schulwesen](https://historisches-lexikon.li/Schulwesen) | Annette Bleyle，31.12.2011 |
+| [Schädler, Rudolf (1845–1930)](https://historisches-lexikon.li/Sch%C3%A4dler,_Rudolf_(1845%E2%80%931930)) | Rudolf Rheinberger，31.12.2011 |
+| [Realschule](https://historisches-lexikon.li/Landesschule) | Annette Bleyle，31.12.2011 |
+| [Ospelt, Fidel (1845–1931)](https://historisches-lexikon.li/Ospelt,_Fidel_(1845%E2%80%931931)) | Josef Frommelt，31.12.2011 |
+| [Barmherzige Schwestern des heiligen Vinzenz von Paul in Zams](https://historisches-lexikon.li/Barmherzige_Schwestern_des_heiligen_Vinzenz_von_Paul_in_Zams) | Franz Näscher，31.12.2011 |
+| [Liechtensteinische Landesbank (LLB)](https://historisches-lexikon.li/Liechtensteinische_Landesbank_(LLB)) | Alexander Meili，31.12.2011 |
+| [Post](https://historisches-lexikon.li/Post) | Redaktion，31.12.2011 |
+| [Liechtensteinisches Landesmuseum](https://historisches-lexikon.li/Liechtensteinisches_Landesmuseum) | Markus Burgmeier，31.12.2011 |
+| [Liechtensteiner Volksblatt](https://historisches-lexikon.li/Liechtensteiner_Volksblatt) | Wilfried Marxer，8.1.2025 |
+| [Liechtensteiner Bauernverband (Buurabund)](https://historisches-lexikon.li/Landwirtschaftlicher_Verein) | Julius Ospelt，31.12.2011 |
+| [Landesausstellungen](https://historisches-lexikon.li/Landesausstellungen) | Wolfgang Vogt，31.12.2011 |
+| [Rheinberger, Peter](https://historisches-lexikon.li/Rheinberger,_Peter) | Rudolf Rheinberger，31.12.2011 |
+| [Gesundheitswesen](https://historisches-lexikon.li/Gesundheitswesen) | Friedrich Besl，31.12.2011 |
+| [Spital](https://historisches-lexikon.li/Spital) | Friedrich Besl，31.12.2011 |
+| [Wuhrsysteme](https://historisches-lexikon.li/Wuhrsysteme) | Bernd Marquardt，31.12.2011 |
+| [Telekommunikation](https://historisches-lexikon.li/Telekommunikation) | Walter Staub，31.12.2011 |
+| [Jenny, Caspar](https://historisches-lexikon.li/Jenny,_Caspar) | Julia Frick，31.12.2011 |
+| [Jenny, Spoerry & Cie.](https://historisches-lexikon.li/Jenny,_Spoerry_%26_Cie.) | Hubert Weitensfelder，31.12.2011 |
+| [Jenny-Spoerry-Areal](https://historisches-lexikon.li/Jenny-Spoerry-Areal) | Hans-Peter Bärtschi，31.12.2011 |
+| [Spoerry, Johann Jakob (1827–1899)](https://historisches-lexikon.li/Spoerry,_Johann_Jakob_(1827%E2%80%931899)) | Julia Frick，31.12.2011 |
+| [Spoerry, Johann Jakob (1855–1918)](https://historisches-lexikon.li/Spoerry,_Johann_Jakob_(1855%E2%80%931918)) | Julia Frick，31.12.2011 |
+| [Krankenversicherung](https://historisches-lexikon.li/Krankenversicherung) | Hilmar Hoch，31.12.2011 |
+| [Militär](https://historisches-lexikon.li/Milit%C3%A4r) | Fabian Frommelt, Rupert Quaderer，31.12.2011 |
+| [Eisenbahn](https://historisches-lexikon.li/Eisenbahn) | Lothar Beer，31.12.2011 |
+| [Wasserversorgung](https://historisches-lexikon.li/Wasserversorgung) | Werner Steiner，31.12.2011 |

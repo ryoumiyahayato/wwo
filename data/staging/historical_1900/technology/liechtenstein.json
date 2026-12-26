@@ -1,0 +1,485 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "parl": "https://historisches-lexikon.li/Landtag",
+    "rud": "https://historisches-lexikon.li/Sch%C3%A4dler,_Rudolf_(1845%E2%80%931930)",
+    "g959": "https://archive.org/details/almanachdegotha00unse_81/page/959/mode/1up",
+    "llb": "https://historisches-lexikon.li/Liechtensteinische_Landesbank_(LLB)",
+    "carl2": "https://historisches-lexikon.li/In_der_Maur_auf_Strelburg_und_zu_Freifeld,_Karl_von",
+    "rhein": "https://historisches-lexikon.li/Rheinberger,_Peter",
+    "damm": "https://historisches-lexikon.li/Wuhrsysteme",
+    "jo0": "https://historisches-lexikon.li/Liechtenstein,_Johann_II._von",
+    "water": "https://historisches-lexikon.li/Wasserversorgung",
+    "rail": "https://historisches-lexikon.li/Eisenbahn",
+    "tele": "https://historisches-lexikon.li/Telekommunikation",
+    "fabr": "https://historisches-lexikon.li/Jenny,_Spoerry_&_Cie.",
+    "stad": "https://historisches-lexikon.li/Jenny-Spoerry-Areal",
+    "jenny": "https://historisches-lexikon.li/Jenny,_Caspar",
+    "jjsjr": "https://historisches-lexikon.li/Spoerry,_Johann_Jakob_(1855%E2%80%931918)",
+    "agri": "https://historisches-lexikon.li/Landwirtschaftlicher_Verein",
+    "show": "https://historisches-lexikon.li/Landesausstellungen",
+    "ins": "https://historisches-lexikon.li/Krankenversicherung",
+    "spital": "https://historisches-lexikon.li/Spital",
+    "schlegel": "https://historisches-lexikon.li/Schlegel,_Wilhelm",
+    "med": "https://historisches-lexikon.li/Gesundheitswesen",
+    "lsch": "https://historisches-lexikon.li/Landesschulrat",
+    "ed": "https://historisches-lexikon.li/Schulwesen",
+    "zams": "https://historisches-lexikon.li/Barmherzige_Schwestern_des_heiligen_Vinzenz_von_Paul_in_Zams"
+  },
+  "reference_scope_zh": "列支敦士登及维也纳、因斯布鲁克、瑞士相关机构。公国缺正式政体键，使用调查清单 gap:liechtenstein。日期只到年时不推定月日，任期、兼职、创办人、设备和活动年份分别记录。",
+  "records": [
+    {
+      "record_id": "history:li_parl_vote",
+      "name_zh": "列支敦士登两选区议席分配",
+      "stage": "institutional_application",
+      "task_id": "gap:liechtenstein",
+      "date": "1878",
+      "organization_ids": [
+        "organization:li_landtag"
+      ],
+      "person_ids": [
+        "person:historical_rudolf_schaedler"
+      ],
+      "elected_seats": {
+        "Oberland": 7,
+        "Unterland": 5
+      },
+      "appointed_seats": {
+        "Oberland": 2,
+        "Unterland": 1
+      },
+      "scope_zh": "经前一年争议和协商后形成两个选区。选民选出选举人，亲王另任命三席。无开局直选。",
+      "source_ids": [
+        "parl",
+        "rud",
+        "g959"
+      ]
+    },
+    {
+      "record_id": "history:li_cash",
+      "name_zh": "储蓄贷款所新增分期偿还业务部门",
+      "stage": "institutional_application",
+      "task_id": "gap:liechtenstein",
+      "date": "1898",
+      "organization_ids": [
+        "organization:li_sparkasse",
+        "organization:li_gov",
+        "organization:li_landeskassa"
+      ],
+      "person_ids": [
+        "person:historical_karl_in_der_maur"
+      ],
+      "scope_zh": "1891 年修订机构章程，1898 年增设 Annuitätenabteilung。同期出现税制改革，法定内容另查。",
+      "source_ids": [
+        "llb",
+        "carl2"
+      ]
+    },
+    {
+      "record_id": "history:li_cadastre",
+      "name_zh": "列支敦士登首次地籍测绘",
+      "stage": "survey",
+      "task_id": "gap:liechtenstein",
+      "technology_id": "cadastral_survey",
+      "date": "1865",
+      "organization_ids": [
+        "organization:li_gov"
+      ],
+      "person_ids": [
+        "person:historical_peter_rheinberger"
+      ],
+      "until": "1871",
+      "scope_zh": "彼得·莱茵贝格与阿洛伊斯·绍尔联合开展测量并新设地籍，延续至 1871 年。",
+      "source_ids": [
+        "rhein"
+      ]
+    },
+    {
+      "record_id": "history:li_road",
+      "name_zh": "瓦杜兹至叙卡道路与隧道",
+      "stage": "local_construction",
+      "task_id": "gap:liechtenstein",
+      "date": "1864",
+      "place_original": "Vaduz–Triesenberg–Sücka",
+      "person_ids": [
+        "person:historical_peter_rheinberger"
+      ],
+      "until": "1868",
+      "scope_zh": "由莱茵贝格设计并主持施工，经库尔姆隧道。",
+      "source_ids": [
+        "rhein"
+      ]
+    },
+    {
+      "record_id": "history:li_rheindike",
+      "name_zh": "莱茵河高堤工程",
+      "stage": "local_construction",
+      "task_id": "gap:liechtenstein",
+      "place_original": "Balzers–Ruggell",
+      "organization_ids": [
+        "organization:li_wuhr",
+        "organization:li_gov"
+      ],
+      "person_ids": [
+        "person:historical_peter_rheinberger",
+        "person:historical_johann_ii_liechtenstein"
+      ],
+      "period_original": "1880er Jahre",
+      "scope_zh": "瑞士一侧改变堤防方式后，公国从加强内堤转向建设高堤，亲王提供资金。莱茵贝格于 1884 年提交工程报告。",
+      "source_ids": [
+        "damm",
+        "rhein",
+        "jo0"
+      ]
+    },
+    {
+      "record_id": "history:li_hydrants",
+      "name_zh": "列支敦士登初期铁管和消防栓",
+      "stage": "local_application",
+      "task_id": "gap:liechtenstein",
+      "person_ids": [
+        "person:historical_peter_rheinberger"
+      ],
+      "period_original": "1880er Jahre",
+      "scope_zh": "十九世纪八十年代开始安装铁质管道与消防栓。不得据此推定住宅已经普接自来水。",
+      "source_ids": [
+        "water",
+        "rhein"
+      ]
+    },
+    {
+      "record_id": "history:li_rail",
+      "name_zh": "费尔德基希至布克斯铁路境内段",
+      "stage": "operation",
+      "task_id": "gap:liechtenstein",
+      "technology_id": "steam_railway",
+      "date": "1872-10-24",
+      "place_original": "Feldkirch–Schaan–Buchs",
+      "person_ids": [
+        "person:historical_peter_rheinberger"
+      ],
+      "length_km": 17.992,
+      "domestic_km": 8.96,
+      "other_task_ids": [
+        "austria_hungary",
+        "swiss_confederation"
+      ],
+      "scope_zh": "线路 1870 年获准，莱茵贝格 1871 至 1872 年监督境内施工，1872 年作为福拉尔贝格铁路的一段开通。全线与公国境内段分列。",
+      "source_ids": [
+        "rail",
+        "rhein"
+      ]
+    },
+    {
+      "record_id": "history:li_telegraph",
+      "name_zh": "瓦杜兹至费尔德基希电报",
+      "stage": "operation",
+      "task_id": "gap:liechtenstein",
+      "technology_id": "civil_telegraph",
+      "date": "1869-12-01",
+      "place_original": "Vaduz–Feldkirch",
+      "organization_ids": [
+        "organization:li_telegraph",
+        "organization:li_gov",
+        "organization:li_landtag"
+      ],
+      "other_task_ids": [
+        "austria_hungary"
+      ],
+      "scope_zh": "1867 至 1868 年亲王、议会和维也纳商业部批准开线，次年瓦杜兹电报站开放。",
+      "source_ids": [
+        "tele"
+      ]
+    },
+    {
+      "record_id": "history:li_private_tel",
+      "name_zh": "特里森和瓦杜兹两厂电话专线",
+      "stage": "private_operation",
+      "task_id": "gap:liechtenstein",
+      "technology_id": "civil_telephone",
+      "date": "1887-10-18",
+      "place_original": "Triesen–Vaduz",
+      "organization_ids": [
+        "organization:li_jenny_triesen",
+        "organization:li_spoerry_vaduz"
+      ],
+      "scope_zh": "联通两家棉纺织企业的私人线路，早于公用网和两企合并。",
+      "source_ids": [
+        "fabr",
+        "tele"
+      ]
+    },
+    {
+      "record_id": "history:li_public_tel",
+      "name_zh": "列支敦士登公众电话网",
+      "stage": "public_operation",
+      "task_id": "gap:liechtenstein",
+      "technology_id": "civil_telephone",
+      "date": "1898-11-15",
+      "organization_ids": [
+        "organization:li_gov",
+        "organization:at_innsbruck_tg"
+      ],
+      "government_connections": 2,
+      "staffed_public_points": [
+        "Balzers",
+        "Mäls",
+        "Triesen",
+        "Triesenberg",
+        "Sücka",
+        "Rotaboda",
+        "Vaduz",
+        "Schaan",
+        "Bendern",
+        "Ruggell",
+        "Mauren",
+        "Schaanwald",
+        "Eschen",
+        "Nendeln"
+      ],
+      "scope_zh": "1896 年向因斯布鲁克提出申请。开通时另有两个政府接点，公众话站有人值守，可传递电报和代传口信。",
+      "source_ids": [
+        "tele"
+      ]
+    },
+    {
+      "record_id": "history:li_swiss_tel",
+      "name_zh": "瓦杜兹至瑞士跨境电话",
+      "stage": "later_reference",
+      "task_id": "gap:liechtenstein",
+      "technology_id": "civil_telephone",
+      "date": "1900",
+      "place_original": "Vaduz–Buchs",
+      "other_task_ids": [
+        "swiss_confederation"
+      ],
+      "scope_zh": "史料仅列开通年，不作为元旦已在用的跨境线路。",
+      "source_ids": [
+        "tele"
+      ]
+    },
+    {
+      "record_id": "history:li_mills",
+      "name_zh": "特里森棉织厂动力来源",
+      "stage": "local_application",
+      "task_id": "gap:liechtenstein",
+      "date": "1870",
+      "place_original": "Triesen",
+      "organization_ids": [
+        "organization:li_jenny_triesen"
+      ],
+      "person_ids": [
+        "person:historical_caspar_jenny_1819"
+      ],
+      "scope_zh": "重建厂区采用水力和蒸汽动力，并有煤气设施。1893 年改用高位池。遗存锅炉有 1897 年苏尔寿制记录，不据此推定其他存留设备同时装设。",
+      "source_ids": [
+        "stad",
+        "fabr",
+        "jenny"
+      ]
+    },
+    {
+      "record_id": "history:li_looms",
+      "name_zh": "特里森棉织厂织机规模",
+      "stage": "reported_scale",
+      "task_id": "gap:liechtenstein",
+      "date": "1887",
+      "place_original": "Triesen",
+      "organization_ids": [
+        "organization:li_jenny_triesen"
+      ],
+      "person_ids": [
+        "person:historical_caspar_jenny_1819"
+      ],
+      "looms": 484,
+      "scope_zh": "1874 年有 220 台，1887 年有 484 台。1902 年人员数晚于基准日。",
+      "source_ids": [
+        "fabr",
+        "jenny"
+      ]
+    },
+    {
+      "record_id": "history:li_spindles",
+      "name_zh": "瓦杜兹棉纺厂纺锭规模",
+      "stage": "reported_scale",
+      "task_id": "gap:liechtenstein",
+      "date": "1890",
+      "place_original": "Vaduz",
+      "organization_ids": [
+        "organization:li_spoerry_vaduz"
+      ],
+      "person_ids": [
+        "person:historical_johann_jakob_spoerry_1855"
+      ],
+      "spindles": 15712,
+      "scope_zh": "扩建锯齿形屋顶厂房并设棉花库。年度设备数量不等于元旦在用数。",
+      "source_ids": [
+        "stad",
+        "fabr",
+        "jjsjr"
+      ]
+    },
+    {
+      "record_id": "history:li_civil_power",
+      "name_zh": "瓦杜兹棉纺厂动力设施",
+      "stage": "capacity_expansion",
+      "task_id": "gap:liechtenstein",
+      "date": "1886",
+      "place_original": "Vaduz",
+      "organization_ids": [
+        "organization:li_spoerry_vaduz"
+      ],
+      "person_ids": [
+        "person:historical_johann_jakob_spoerry_1855"
+      ],
+      "before_ps": 170,
+      "after_ps": 500,
+      "scope_zh": "1882 至 1883 年建有蒸汽动力设施和水轮机。增建高位水池、延长压力管后，文献所列动力由 170 增至 500 公制马力。未见发电量，未换算为电站。",
+      "source_ids": [
+        "stad",
+        "jjsjr"
+      ]
+    },
+    {
+      "record_id": "history:li_farm",
+      "name_zh": "农业协会推广与统计",
+      "stage": "professional_practice",
+      "task_id": "gap:liechtenstein",
+      "technology_id": "farm_extension",
+      "place_original": "Vaduz",
+      "organization_ids": [
+        "organization:li_farm"
+      ],
+      "person_ids": [
+        "person:historical_rudolf_schaedler"
+      ],
+      "scope_zh": "课程、展览、专业图书馆和会讯并行。会长 1891 年起兼任会讯编辑。未将 1911 年会员人数前移。",
+      "source_ids": [
+        "agri",
+        "rud",
+        "show"
+      ]
+    },
+    {
+      "record_id": "history:li_sickness_tr",
+      "name_zh": "特里森工厂疾病互助",
+      "stage": "factory_insurance",
+      "task_id": "gap:liechtenstein",
+      "date": "1873",
+      "place_original": "Triesen",
+      "organization_ids": [
+        "organization:li_jenny_sickness",
+        "organization:li_jenny_triesen"
+      ],
+      "person_ids": [
+        "person:historical_caspar_jenny_1819"
+      ],
+      "scope_zh": "企业自办互助基金，公国第二个此类厂级机构。1910 年立法另计。",
+      "source_ids": [
+        "jenny",
+        "ins"
+      ]
+    },
+    {
+      "record_id": "history:li_sickness_vd",
+      "name_zh": "瓦杜兹纺厂疾病互助",
+      "stage": "factory_insurance",
+      "task_id": "gap:liechtenstein",
+      "date": "1891",
+      "place_original": "Vaduz",
+      "organization_ids": [
+        "organization:li_spoerry_sickness",
+        "organization:li_spoerry_vaduz"
+      ],
+      "person_ids": [
+        "person:historical_johann_jakob_spoerry_1855"
+      ],
+      "scope_zh": "传记将本厂基金设立系于 1891 年，保险概述称 1886 年起工厂工人普遍有保障。未把普及年视作本厂开办年。",
+      "source_ids": [
+        "jjsjr",
+        "ins"
+      ]
+    },
+    {
+      "record_id": "history:li_schaan_care",
+      "name_zh": "沙恩济贫院公共医疗指定",
+      "stage": "designation",
+      "task_id": "gap:liechtenstein",
+      "date": "1873",
+      "place_original": "Schaan",
+      "organization_ids": [
+        "organization:li_schaan_poorhouse"
+      ],
+      "scope_zh": "议会未同意修建全国医院。行政指定集中救治贫困患者，实践未能落实。1884 至 1885 年及 1890 年议会再次讨论建院。",
+      "source_ids": [
+        "spital"
+      ]
+    },
+    {
+      "record_id": "history:li_sanitation",
+      "name_zh": "列支敦士登医疗执业监管",
+      "stage": "statutory_duties",
+      "task_id": "gap:liechtenstein",
+      "date": "1874",
+      "organization_ids": [
+        "organization:li_gov"
+      ],
+      "person_ids": [
+        "person:historical_wilhelm_schlegel"
+      ],
+      "scope_zh": "卫生法规定政府监督卫生事务。医务官承担医政监督、培训助产士和向贫困患者提供免费诊治等职责。",
+      "source_ids": [
+        "schlegel",
+        "med"
+      ]
+    },
+    {
+      "record_id": "history:li_school",
+      "name_zh": "列支敦士登教师薪金与教育监督",
+      "stage": "institutional_change",
+      "task_id": "gap:liechtenstein",
+      "date": "1878",
+      "organization_ids": [
+        "organization:li_landesschulrat",
+        "organization:li_gov"
+      ],
+      "scope_zh": "1864 年各地设教育委员会，1869 年设公国教育委员会。国家自 1878 年负担教师薪金，1897 年开始为男童开设体育课程。",
+      "source_ids": [
+        "lsch",
+        "ed"
+      ]
+    },
+    {
+      "record_id": "history:li_religious_education",
+      "name_zh": "察姆斯修女会在列支敦士登执教",
+      "stage": "local_application",
+      "task_id": "gap:liechtenstein",
+      "date": "1846",
+      "place_original": "Vaduz",
+      "organization_ids": [
+        "organization:at_zams"
+      ],
+      "primary_since": {
+        "Vaduz": 1846,
+        "Schaan": 1853,
+        "Balzers": 1868,
+        "Triesenberg": 1871,
+        "Eschen": 1872,
+        "Triesen": 1872,
+        "Mauren": 1888
+      },
+      "kindergarten_since": {
+        "Schaan": 1881,
+        "Balzers": 1887,
+        "Vaduz": 1894,
+        "Triesen": 1895
+      },
+      "scope_zh": "修女参与小学和幼儿园教学。下列年份为开始在各地执教，非学校建成年。普兰肯 1882 至 1887 年的活动不计入持续服务地。",
+      "source_ids": [
+        "ed",
+        "zams"
+      ]
+    }
+  ]
+}

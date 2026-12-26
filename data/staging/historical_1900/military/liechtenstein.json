@@ -1,0 +1,33 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "heer": "https://historisches-lexikon.li/Milit%C3%A4r",
+    "rhein": "https://historisches-lexikon.li/Rheinberger,_Peter",
+    "jo2": "https://hls-dhs-dss.ch/de/articles/021120"
+  },
+  "reference_scope_zh": "列支敦士登及维也纳、因斯布鲁克、瑞士相关机构。公国缺正式政体键，使用调查清单 gap:liechtenstein。日期只到年时不推定月日，任期、兼职、创办人、设备和活动年份分别记录。",
+  "records": [
+    {
+      "record_id": "history:li_contingent",
+      "name_zh": "列支敦士登邦联部队",
+      "name_original": "Liechtensteinisches Militärkontingent",
+      "stage": "disbanded_before_opening",
+      "task_id": "gap:liechtenstein",
+      "station_original": "Schloss Vaduz",
+      "person_ids": [
+        "person:historical_peter_rheinberger"
+      ],
+      "last_commander_since": "1859-06-15",
+      "last_commander_rank_as_of": "1866-09-06",
+      "last_commander_rank": "Hauptmann",
+      "disbanded": "1868-02-12",
+      "source_ids": [
+        "heer",
+        "rhein",
+        "jo2"
+      ],
+      "scope_zh": "城堡曾为驻地。1866 年最后一次执行警戒后，邦联义务解除。1868 年裁军，元旦公国没有常备军，未将警察和民间射击协会计为部队。"
+    }
+  ]
+}

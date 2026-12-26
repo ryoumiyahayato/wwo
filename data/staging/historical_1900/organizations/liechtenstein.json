@@ -1,0 +1,1081 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "govt": "https://historisches-lexikon.li/Regierung",
+    "konst": "https://historisches-lexikon.li/Verfassung",
+    "carl2": "https://historisches-lexikon.li/In_der_Maur_auf_Strelburg_und_zu_Freifeld,_Karl_von",
+    "mae0": "https://www.e-archiv.li/personDetail.aspx?backurl=auto&eID=8&etID=45831&persID=30216",
+    "g959": "https://archive.org/details/almanachdegotha00unse_81/page/959/mode/1up",
+    "meino": "https://historisches-lexikon.li/Ospelt,_Meinrad_(1844%E2%80%931934)",
+    "lk": "https://historisches-lexikon.li/Kind,_Lorenz",
+    "jo0": "https://historisches-lexikon.li/Liechtenstein,_Johann_II._von",
+    "schlegel": "https://historisches-lexikon.li/Schlegel,_Wilhelm",
+    "st": "https://historisches-lexikon.li/Stellwag_von_Carion,_Friedrich",
+    "kanz": "https://historisches-lexikon.li/Hofkanzlei",
+    "hampe": "https://www.e-archiv.li/personDetail.aspx?persID=30219&backurl=auto",
+    "parl": "https://historisches-lexikon.li/Landtag",
+    "sch": "https://historisches-lexikon.li/Sch%C3%A4dler,_Albert",
+    "karl": "https://historisches-lexikon.li/Sch%C3%A4dler,_Karl_(1850%E2%80%931907)",
+    "ex": "https://historisches-lexikon.li/Landtagsgeb%C3%A4ude",
+    "law": "https://historisches-lexikon.li/Gerichtswesen",
+    "lsch": "https://historisches-lexikon.li/Landesschulrat",
+    "ed": "https://historisches-lexikon.li/Schulwesen",
+    "rud": "https://historisches-lexikon.li/Sch%C3%A4dler,_Rudolf_(1845%E2%80%931930)",
+    "ls": "https://historisches-lexikon.li/Landesschule",
+    "fidel": "https://historisches-lexikon.li/Ospelt,_Fidel_(1845%E2%80%931931)",
+    "zams": "https://historisches-lexikon.li/Barmherzige_Schwestern_des_heiligen_Vinzenz_von_Paul_in_Zams",
+    "llb": "https://historisches-lexikon.li/Liechtensteinische_Landesbank_(LLB)",
+    "postal": "https://historisches-lexikon.li/Post",
+    "muse": "https://historisches-lexikon.li/Liechtensteinisches_Landesmuseum",
+    "vb": "https://historisches-lexikon.li/Liechtensteiner_Volksblatt",
+    "agri": "https://historisches-lexikon.li/Landwirtschaftlicher_Verein",
+    "show": "https://historisches-lexikon.li/Landesausstellungen",
+    "rhein": "https://historisches-lexikon.li/Rheinberger,_Peter",
+    "med": "https://historisches-lexikon.li/Gesundheitswesen",
+    "spital": "https://historisches-lexikon.li/Spital",
+    "damm": "https://historisches-lexikon.li/Wuhrsysteme",
+    "tele": "https://historisches-lexikon.li/Telekommunikation",
+    "jenny": "https://historisches-lexikon.li/Jenny,_Caspar",
+    "fabr": "https://historisches-lexikon.li/Jenny,_Spoerry_&_Cie.",
+    "stad": "https://historisches-lexikon.li/Jenny-Spoerry-Areal",
+    "jjs": "https://historisches-lexikon.li/Spoerry,_Johann_Jakob_(1827%E2%80%931899)",
+    "jjsjr": "https://historisches-lexikon.li/Spoerry,_Johann_Jakob_(1855%E2%80%931918)",
+    "ins": "https://historisches-lexikon.li/Krankenversicherung"
+  },
+  "reference_scope_zh": "列支敦士登及维也纳、因斯布鲁克、瑞士相关机构。公国缺正式政体键，使用调查清单 gap:liechtenstein。日期只到年时不推定月日，任期、兼职、创办人、设备和活动年份分别记录。 旧商号、厂名与互助基金区分。以机构首次可考年份或建制日期为准，机构历任列举不全。",
+  "organizations": [
+    {
+      "organization_id": "organization:li_gov",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "列支敦士登政府",
+      "name_original": "Regierung",
+      "kind": "government",
+      "seat_original": "Vaduz",
+      "founded": "1862",
+      "reported_offices": [
+        {
+          "title_original": "Landesfürst",
+          "source_id": "jo0",
+          "person_id": "person:historical_johann_ii_liechtenstein",
+          "from": "1858"
+        },
+        {
+          "title_original": "Landesverweser",
+          "source_id": "carl2",
+          "person_id": "person:historical_karl_in_der_maur",
+          "from": "1896"
+        },
+        {
+          "title_original": "Landrat",
+          "source_id": "meino",
+          "person_id": "person:historical_meinrad_ospelt",
+          "from": "1892"
+        },
+        {
+          "title_original": "Landrat",
+          "source_id": "lk",
+          "person_id": "person:historical_lorenz_kind",
+          "from": "1889"
+        },
+        {
+          "title_original": "Landesphysikus",
+          "source_id": "schlegel",
+          "person_id": "person:historical_wilhelm_schlegel",
+          "from": "1874",
+          "until": "1900"
+        },
+        {
+          "title_original": "Landesverweser",
+          "source_id": "st",
+          "person_id": "person:historical_friedrich_stellwag",
+          "from": "1892-09-05",
+          "until": "1896-10-24"
+        }
+      ],
+      "scope_zh": "亲王任命行政长官和参事，另由书记员记事。两名参事通常分别来自上、下区。1862 年以前的行政机关另有建制。",
+      "source_ids": [
+        "govt",
+        "konst",
+        "carl2",
+        "mae0",
+        "g959",
+        "meino",
+        "lk",
+        "jo0",
+        "schlegel",
+        "st"
+      ]
+    },
+    {
+      "organization_id": "organization:li_hof",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "列支敦士登亲王宫廷办事处",
+      "name_original": "Fürstliche Hofkanzlei",
+      "kind": "court_chancellery",
+      "seat_id": "place:vienna",
+      "seat_original": "Wien",
+      "other_task_ids": [
+        "austria_hungary"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Leiter",
+          "source_id": "hampe",
+          "person_id": "person:historical_hermann_hampe",
+          "from": "1892"
+        },
+        {
+          "title_original": "Kabinettsrat",
+          "source_id": "carl2",
+          "person_id": "person:historical_karl_in_der_maur",
+          "from": "1892",
+          "until": "1896"
+        }
+      ],
+      "scope_zh": "维也纳的王室事务机关，兼理亲王与瓦杜兹政府之间的通信和咨询。1862 年后政府直属亲王，1871 年后办事处与两种上诉机构仍有人员交叠。",
+      "source_ids": [
+        "kanz",
+        "hampe",
+        "g959",
+        "carl2"
+      ]
+    },
+    {
+      "organization_id": "organization:li_landtag",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "列支敦士登议会",
+      "name_original": "Landtag",
+      "kind": "legislature",
+      "seat_original": "Vaduz",
+      "founded": "1862",
+      "seats": 15,
+      "reported_assets": [
+        {
+          "name_original": "Ständehaus",
+          "basis_zh": "会址，同楼设法院办公室等，产权未定",
+          "source_id": "ex"
+        }
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Landtagspräsident",
+          "source_id": "sch",
+          "person_id": "person:historical_albert_schaedler",
+          "from": "1890"
+        },
+        {
+          "title_original": "Landtagsabgeordneter",
+          "source_id": "lk",
+          "person_id": "person:historical_lorenz_kind",
+          "from": "1894"
+        },
+        {
+          "title_original": "Landtagsabgeordneter",
+          "source_id": "meino",
+          "person_id": "person:historical_meinrad_ospelt",
+          "from": "1898"
+        },
+        {
+          "title_original": "Landtagsabgeordneter",
+          "source_id": "karl",
+          "person_id": "person:historical_karl_schaedler_1850",
+          "from": "1894"
+        },
+        {
+          "title_original": "Landtagsabgeordneter",
+          "source_id": "schlegel",
+          "person_id": "person:historical_wilhelm_schlegel",
+          "from": "1886",
+          "until": "1900"
+        }
+      ],
+      "scope_zh": "上区间选七席、亲王任命二席，下区间选五席、任命一席。名单只列已核定任期者。1900 年未实行直接选举。",
+      "source_ids": [
+        "parl",
+        "sch",
+        "meino",
+        "lk",
+        "karl",
+        "ex",
+        "g959",
+        "schlegel"
+      ]
+    },
+    {
+      "organization_id": "organization:li_finance",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "议会财政委员会",
+      "name_original": "Finanzkommission",
+      "kind": "parliamentary_committee",
+      "seat_original": "Vaduz",
+      "parent_id": "organization:li_landtag",
+      "reported_offices": [
+        {
+          "title_original": "Vorsitzender",
+          "source_id": "sch",
+          "person_id": "person:historical_albert_schaedler"
+        }
+      ],
+      "scope_zh": "沙德勒传记将主持该会与其议长经历并叙，未给该会另立任命日。",
+      "source_ids": [
+        "sch",
+        "parl"
+      ]
+    },
+    {
+      "organization_id": "organization:li_ausschuss",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "议会常务委员会",
+      "name_original": "Landesausschuss",
+      "kind": "parliamentary_committee",
+      "seat_original": "Vaduz",
+      "parent_id": "organization:li_landtag",
+      "reported_offices": [
+        {
+          "title_original": "Vorsitzender",
+          "source_id": "sch",
+          "person_id": "person:historical_albert_schaedler"
+        }
+      ],
+      "scope_zh": "沙德勒传记将主持该会与其议长经历并叙，未给该会另立任命日。",
+      "source_ids": [
+        "sch",
+        "parl"
+      ]
+    },
+    {
+      "organization_id": "organization:li_court",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "列支敦士登地区法院",
+      "name_original": "Landgericht",
+      "kind": "court",
+      "seat_original": "Vaduz",
+      "reported_offices": [
+        {
+          "title_original": "Richter",
+          "source_id": "meino",
+          "person_id": "person:historical_meinrad_ospelt",
+          "from": "1891"
+        }
+      ],
+      "scope_zh": "一审法院。1862 年改组，1871 年起与行政分离。办公室设于议会大楼。",
+      "source_ids": [
+        "law",
+        "ex",
+        "meino"
+      ]
+    },
+    {
+      "organization_id": "organization:li_appeal",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "列支敦士登上诉法院",
+      "name_original": "Appellationsgericht",
+      "kind": "appeal_court",
+      "seat_id": "place:vienna",
+      "seat_original": "Wien",
+      "other_task_ids": [
+        "austria_hungary"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Président",
+          "source_id": "g959",
+          "name_original": "Dr. F. chev. de Haberler"
+        }
+      ],
+      "scope_zh": "包括刑事二审。年鉴合列上诉法院和宫廷办事处，历史辞典指出 1871 年之后有人员兼任，分别设键。",
+      "source_ids": [
+        "law",
+        "kanz",
+        "g959"
+      ]
+    },
+    {
+      "organization_id": "organization:li_rekurs",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "列支敦士登行政申诉机构",
+      "name_original": "Politische Rekursinstanz",
+      "kind": "administrative_appeal",
+      "seat_id": "place:vienna",
+      "seat_original": "Wien",
+      "other_task_ids": [
+        "austria_hungary"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Mitglied",
+          "source_id": "carl2",
+          "person_id": "person:historical_karl_in_der_maur",
+          "from": "1892"
+        }
+      ],
+      "scope_zh": "与普通案件上诉法院分列。只记在维也纳任职时期起的成员关系，回瓦杜兹后实际出席情况待考。",
+      "source_ids": [
+        "kanz",
+        "carl2",
+        "mae0"
+      ]
+    },
+    {
+      "organization_id": "organization:at_olg_innsbruck",
+      "task_id": "austria_hungary",
+      "polity_id": "austria_hungary",
+      "name_zh": "因斯布鲁克高等地区法院",
+      "name_original": "Oberlandesgericht Innsbruck",
+      "kind": "court",
+      "seat_original": "Innsbruck",
+      "other_task_ids": [
+        "gap:liechtenstein"
+      ],
+      "scope_zh": "承担列支敦士登第三审职能。档案中的 1818 年安排与年鉴所引 1884 年条约属于不同阶段。",
+      "source_ids": [
+        "law",
+        "g959"
+      ]
+    },
+    {
+      "organization_id": "organization:li_landesschulrat",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "列支敦士登教育委员会",
+      "name_original": "Landesschulrat",
+      "kind": "education_board",
+      "founded": "1869",
+      "reported_offices": [
+        {
+          "title_original": "Vorsitzender",
+          "source_id": "carl2",
+          "person_id": "person:historical_karl_in_der_maur"
+        },
+        {
+          "title_original": "Mitglied",
+          "source_id": "rud",
+          "person_id": "person:historical_rudolf_schaedler",
+          "from": "1885"
+        },
+        {
+          "title_original": "Mitglied",
+          "source_id": "meino",
+          "person_id": "person:historical_meinrad_ospelt",
+          "from": "1890"
+        }
+      ],
+      "scope_zh": "与政府平行。行政长官兼主席，议会另选四名委员，其中一名教士、一名教师。负责教师任免与培训、教材和学校基金。",
+      "source_ids": [
+        "lsch",
+        "ed",
+        "carl2",
+        "meino",
+        "rud"
+      ]
+    },
+    {
+      "organization_id": "organization:li_school_vaduz",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "瓦杜兹公立学校",
+      "name_original": "Landesschule Vaduz",
+      "kind": "school",
+      "seat_original": "Vaduz",
+      "founded": "1858",
+      "reopened": "1870",
+      "reported_offices": [
+        {
+          "title_original": "Lehrer",
+          "source_id": "fidel",
+          "person_id": "person:historical_fidel_ospelt",
+          "from": "1872",
+          "until": "1914"
+        }
+      ],
+      "scope_zh": "前身 Landeshauptschule 于 1868 年停办，两年后用新名复课并招女生。与当地小学分列。",
+      "source_ids": [
+        "ls",
+        "meino",
+        "fidel"
+      ]
+    },
+    {
+      "organization_id": "organization:at_zams",
+      "task_id": "austria_hungary",
+      "polity_id": "austria_hungary",
+      "name_zh": "察姆斯圣文生仁爱修女会",
+      "name_original": "Kongregation der Barmherzigen Schwestern des heiligen Vinzenz von Paul in Zams",
+      "kind": "religious_congregation",
+      "seat_original": "Zams, Tirol",
+      "other_task_ids": [
+        "gap:liechtenstein"
+      ],
+      "origin_year": "1811",
+      "scope_zh": "1835 年起遵循仁爱修女会规。十九世纪中叶起在列支敦士登多地学校任教，任教地点不直接认定为修会所有。",
+      "source_ids": [
+        "zams",
+        "ed"
+      ]
+    },
+    {
+      "organization_id": "organization:li_vaduz_rat",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "瓦杜兹市议会",
+      "name_original": "Gemeinderat Vaduz",
+      "kind": "municipal_council",
+      "seat_original": "Vaduz",
+      "reported_offices": [
+        {
+          "title_original": "Mitglied",
+          "source_id": "meino",
+          "person_id": "person:historical_meinrad_ospelt",
+          "from": "1894"
+        }
+      ],
+      "scope_zh": "奥斯佩尔特曾任市长，市长任期于 1888 年结束。",
+      "source_ids": [
+        "meino"
+      ]
+    },
+    {
+      "organization_id": "organization:li_gamprin",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "甘普林地方政府",
+      "name_original": "Gemeinde Gamprin",
+      "kind": "municipality",
+      "seat_original": "Gamprin",
+      "reported_offices": [
+        {
+          "title_original": "Gemeindevorsteher",
+          "source_id": "lk",
+          "person_id": "person:historical_lorenz_kind",
+          "from": "1894",
+          "until": "1900"
+        }
+      ],
+      "scope_zh": "任期终止月份待定。辖区内本德恩的商号和公共工程另列。",
+      "source_ids": [
+        "lk"
+      ]
+    },
+    {
+      "organization_id": "organization:li_landeskassa",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "列支敦士登国库",
+      "name_original": "Landeskassa",
+      "kind": "public_treasury",
+      "scope_zh": "负责经营储蓄贷款业务，并在十九世纪后期支付本地投递员薪金。",
+      "source_ids": [
+        "llb",
+        "postal"
+      ]
+    },
+    {
+      "organization_id": "organization:li_sparkasse",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "列支敦士登公国储蓄贷款所",
+      "name_original": "Spar- und Leihkasse des Fürstentums Liechtenstein",
+      "kind": "savings_bank",
+      "founded": "1861-12-05",
+      "alias_original": [
+        "Sparkassa"
+      ],
+      "historical_names": [
+        {
+          "name_original": "Zins- und Credit-Landes-Anstalt im souverainen Fürstenthume Liechtenstein",
+          "since": "1861-12-05"
+        },
+        {
+          "name_original": "Landschaftliche Spar- und Leihkasse",
+          "since": "1864"
+        }
+      ],
+      "name_since": "1875",
+      "relationships": [
+        {
+          "organization_id": "organization:li_landeskassa",
+          "relation_zh": "由国库经营"
+        },
+        {
+          "organization_id": "organization:li_sparkassakommission",
+          "relation_zh": "受委员会监督"
+        }
+      ],
+      "scope_zh": "当时为国家行政机构一部分。1923 年独立为公法机构，1955 年才采用 Liechtensteinische Landesbank 一名。",
+      "source_ids": [
+        "llb",
+        "carl2",
+        "meino"
+      ]
+    },
+    {
+      "organization_id": "organization:li_sparkassakommission",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "储蓄贷款所监督委员会",
+      "name_original": "Sparkassakommission",
+      "kind": "bank_oversight",
+      "reported_offices": [
+        {
+          "title_original": "Mitglied",
+          "source_id": "meino",
+          "person_id": "person:historical_meinrad_ospelt",
+          "from": "1887",
+          "until": "1906"
+        }
+      ],
+      "scope_zh": "由议会选出，与行政长官共同监督储蓄贷款所。",
+      "source_ids": [
+        "llb",
+        "meino"
+      ]
+    },
+    {
+      "organization_id": "organization:li_museum",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "列支敦士登亲王博物馆",
+      "name_original": "Fürstliches Landesmuseum",
+      "kind": "museum",
+      "seat_original": "Schloss Vaduz",
+      "scope_zh": "1893 年提出方案，亲王提供瓦杜兹城堡展室并捐赠藏品。1894 年已有藏品目录。未据此确定正式对外开放日。",
+      "source_ids": [
+        "muse",
+        "jo0"
+      ]
+    },
+    {
+      "organization_id": "organization:li_volksblatt",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "列支敦士登人民报社",
+      "name_original": "Liechtensteiner Volksblatt",
+      "kind": "newspaper",
+      "first_issue": "1878-08-16",
+      "reported_offices": [
+        {
+          "title_original": "Redaktor",
+          "source_id": "meino",
+          "person_id": "person:historical_meinrad_ospelt",
+          "from": "1898-01"
+        },
+        {
+          "title_original": "Mitarbeiter",
+          "source_id": "rud",
+          "person_id": "person:historical_rudolf_schaedler",
+          "from": "1878",
+          "until": "1888"
+        }
+      ],
+      "scope_zh": "创刊时为周报，与后来政党的关系始于 1918 年。",
+      "source_ids": [
+        "vb",
+        "meino",
+        "rud"
+      ]
+    },
+    {
+      "organization_id": "organization:li_farm",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "列支敦士登农业协会",
+      "name_original": "Liechtensteinischer landwirtschaftlicher Verein",
+      "kind": "agricultural_society",
+      "founded": "1885",
+      "reported_offices": [
+        {
+          "title_original": "Präsident",
+          "source_id": "rud",
+          "person_id": "person:historical_rudolf_schaedler",
+          "from": "1885"
+        },
+        {
+          "title_original": "Redaktor der Mitteilungen",
+          "source_id": "rud",
+          "person_id": "person:historical_rudolf_schaedler",
+          "from": "1891"
+        }
+      ],
+      "scope_zh": "办讲座、课程、展览、评畜和交易活动，建专业图书馆并收集统计资料。与 1862 至 1865 年的同类团体分开。",
+      "source_ids": [
+        "agri",
+        "show",
+        "rud",
+        "rhein"
+      ]
+    },
+    {
+      "organization_id": "organization:li_weinbau",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "农业协会葡萄种植部",
+      "name_original": "Sektion Weinbau",
+      "kind": "agricultural_section",
+      "parent_id": "organization:li_farm",
+      "reported_offices": [
+        {
+          "title_original": "Vorstand",
+          "source_id": "rhein",
+          "person_id": "person:historical_peter_rheinberger",
+          "from": "1885",
+          "until": "1893"
+        }
+      ],
+      "scope_zh": "首任负责人在 1893 年已故。",
+      "source_ids": [
+        "rhein",
+        "agri"
+      ]
+    },
+    {
+      "organization_id": "organization:li_winzer",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "瓦杜兹葡萄种植者合作社",
+      "name_original": "Winzergenossenschaft Vaduz",
+      "kind": "cooperative",
+      "seat_original": "Vaduz",
+      "founded": "1894",
+      "reported_offices": [
+        {
+          "title_original": "Erster Obmann",
+          "source_id": "rud",
+          "person_id": "person:historical_rudolf_schaedler"
+        },
+        {
+          "title_original": "Mitgründer",
+          "source_id": "meino",
+          "person_id": "person:historical_meinrad_ospelt",
+          "from": "1894"
+        },
+        {
+          "title_original": "Mitgründer",
+          "source_id": "fidel",
+          "person_id": "person:historical_fidel_ospelt"
+        }
+      ],
+      "scope_zh": "奥斯佩尔特传作 1894 年成立，鲁道夫传作约 1894 年。首任社长的任期终点待核。",
+      "source_ids": [
+        "rud",
+        "meino",
+        "fidel"
+      ]
+    },
+    {
+      "organization_id": "organization:li_beauty",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "瓦杜兹市容改善协会",
+      "name_original": "Verschönerungsverein Vaduz",
+      "kind": "civic_association",
+      "seat_original": "Vaduz",
+      "founded": "1897",
+      "reported_offices": [
+        {
+          "title_original": "Obmann",
+          "source_id": "rud",
+          "person_id": "person:historical_rudolf_schaedler",
+          "from": "1897",
+          "until": "1899"
+        }
+      ],
+      "source_ids": [
+        "rud"
+      ]
+    },
+    {
+      "organization_id": "organization:li_tourism",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "福拉尔贝格与列支敦士登旅游协会",
+      "name_original": "Verband für Fremdenverkehr in Vorarlberg und Liechtenstein",
+      "kind": "tourism_association",
+      "other_task_ids": [
+        "austria_hungary"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Ausschussmitglied",
+          "source_id": "rud",
+          "person_id": "person:historical_rudolf_schaedler",
+          "from": "1899"
+        }
+      ],
+      "scope_zh": "跨境团体，按委员活动归类，总部待考。",
+      "source_ids": [
+        "rud"
+      ]
+    },
+    {
+      "organization_id": "organization:li_schuetzen",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "瓦杜兹射击协会",
+      "name_original": "Vaduzer Schützenverein",
+      "kind": "civic_association",
+      "seat_original": "Vaduz",
+      "reported_offices": [
+        {
+          "title_original": "Präsident",
+          "source_id": "karl",
+          "person_id": "person:historical_karl_schaedler_1850",
+          "from": "1898"
+        }
+      ],
+      "scope_zh": "地方协会，与已裁撤的军队分开。",
+      "source_ids": [
+        "karl"
+      ]
+    },
+    {
+      "organization_id": "organization:li_gaflei",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "加夫莱疗养旅馆",
+      "name_original": "Kurhaus Gaflei",
+      "kind": "spa_hotel",
+      "seat_original": "Gaflei",
+      "reported_offices": [
+        {
+          "title_original": "Leitung",
+          "source_id": "karl",
+          "person_id": "person:historical_karl_schaedler_1850",
+          "from": "1894"
+        },
+        {
+          "title_original": "Leitung",
+          "source_id": "karl",
+          "person_id": "person:historical_rudolf_schaedler",
+          "from": "1894"
+        }
+      ],
+      "scope_zh": "1894 年卡尔购入，后与鲁道夫共同经营。",
+      "source_ids": [
+        "karl",
+        "meino"
+      ]
+    },
+    {
+      "organization_id": "organization:li_loewen",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "本德恩狮子客栈",
+      "name_original": "Gasthaus zum Löwen",
+      "kind": "inn",
+      "seat_original": "Bendern",
+      "reported_offices": [
+        {
+          "title_original": "Wirt",
+          "source_id": "lk",
+          "person_id": "person:historical_lorenz_kind"
+        }
+      ],
+      "scope_zh": "地址限本德恩。",
+      "source_ids": [
+        "lk"
+      ]
+    },
+    {
+      "organization_id": "organization:li_clinic",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "沙德勒兄弟诊所",
+      "name_original": "Arztpraxis der Brüder Schädler",
+      "kind": "medical_practice",
+      "seat_original": "Vaduz",
+      "name_basis": "descriptive",
+      "reported_offices": [
+        {
+          "title_original": "Arzt",
+          "source_id": "rud",
+          "person_id": "person:historical_rudolf_schaedler",
+          "from": "1869"
+        },
+        {
+          "title_original": "Arzt",
+          "source_id": "sch",
+          "person_id": "person:historical_albert_schaedler",
+          "from": "1872"
+        }
+      ],
+      "scope_zh": "由两兄弟接手父亲原有的诊所。鲁道夫另在瑞士境内和公国其他地点定期接诊。",
+      "source_ids": [
+        "sch",
+        "rud",
+        "med"
+      ]
+    },
+    {
+      "organization_id": "organization:li_schaan_poorhouse",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "沙恩济贫院",
+      "name_original": "Schaaner Armenhaus",
+      "kind": "poorhouse",
+      "seat_original": "Schaan",
+      "scope_zh": "1873 年法令指定为面向全国贫困患者的公共医院。集中救治安排未在实际中普遍落实。",
+      "source_ids": [
+        "spital"
+      ]
+    },
+    {
+      "organization_id": "organization:li_wuhr",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "列支敦士登堤防委员会",
+      "name_original": "Landeswuhrkommission",
+      "kind": "flood_protection_board",
+      "founded": "1865",
+      "scope_zh": "负责协调沿河堤防工程。",
+      "source_ids": [
+        "damm"
+      ]
+    },
+    {
+      "organization_id": "organization:at_post",
+      "task_id": "austria_hungary",
+      "polity_id": "austria_hungary",
+      "name_zh": "奥地利邮政管理局",
+      "name_original": "k.k. Postverwaltung",
+      "kind": "postal_administration",
+      "other_task_ids": [
+        "gap:liechtenstein"
+      ],
+      "scope_zh": "列支敦士登境内的邮局及局长由奥方管理，信件投递员当时从公国国库领取薪金。",
+      "source_ids": [
+        "postal"
+      ]
+    },
+    {
+      "organization_id": "organization:at_innsbruck_tg",
+      "task_id": "austria_hungary",
+      "polity_id": "austria_hungary",
+      "name_zh": "因斯布鲁克电报管理局",
+      "name_original": "Telegrafendirektion Innsbruck",
+      "kind": "telegraph_administration",
+      "seat_original": "Innsbruck",
+      "other_task_ids": [
+        "gap:liechtenstein"
+      ],
+      "scope_zh": "1896 年列支敦士登政府向该局申请建设公众电话网。",
+      "source_ids": [
+        "tele",
+        "postal"
+      ]
+    },
+    {
+      "organization_id": "organization:li_post_balzers",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "巴尔策斯邮局",
+      "name_original": "Postamt Balzers",
+      "kind": "post_office",
+      "seat_original": "Balzers",
+      "parent_id": "organization:at_post",
+      "recorded_since": "1839",
+      "name_basis": "descriptive",
+      "scope_zh": "1827 年恢复收信站，1839 年升格为邮局。",
+      "source_ids": [
+        "postal"
+      ]
+    },
+    {
+      "organization_id": "organization:li_post_vaduz",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "瓦杜兹邮局",
+      "name_original": "Postamt Vaduz",
+      "kind": "post_office",
+      "seat_original": "Vaduz",
+      "parent_id": "organization:at_post",
+      "recorded_since": "1845",
+      "name_basis": "descriptive",
+      "scope_zh": "1842 年私人出资代办，1845 年为收信站，升格年月待考。",
+      "source_ids": [
+        "postal"
+      ]
+    },
+    {
+      "organization_id": "organization:li_post_nendeln",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "嫩德恩邮局",
+      "name_original": "Postamt Nendeln",
+      "kind": "post_office",
+      "seat_original": "Nendeln",
+      "parent_id": "organization:at_post",
+      "recorded_since": "1864",
+      "name_basis": "descriptive",
+      "scope_zh": "曾服务于整个下区。",
+      "source_ids": [
+        "postal"
+      ]
+    },
+    {
+      "organization_id": "organization:li_post_schaan",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "沙恩邮局",
+      "name_original": "Postamt Schaan",
+      "kind": "post_office",
+      "seat_original": "Schaan",
+      "parent_id": "organization:at_post",
+      "recorded_since": "1872",
+      "name_basis": "descriptive",
+      "scope_zh": "十九世纪后期开设。",
+      "source_ids": [
+        "postal"
+      ]
+    },
+    {
+      "organization_id": "organization:li_post_triesen",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "特里森邮局",
+      "name_original": "Postamt Triesen",
+      "kind": "post_office",
+      "seat_original": "Triesen",
+      "parent_id": "organization:at_post",
+      "recorded_since": "1890",
+      "name_basis": "descriptive",
+      "scope_zh": "十九世纪后期开设。",
+      "source_ids": [
+        "postal"
+      ]
+    },
+    {
+      "organization_id": "organization:li_telegraph",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "瓦杜兹电报站",
+      "name_original": "k.k. Telegrafenstation Vaduz",
+      "kind": "telegraph_office",
+      "seat_original": "Vaduz",
+      "opened": "1869-12-01",
+      "other_task_ids": [
+        "austria_hungary"
+      ],
+      "scope_zh": "由奥方办理电讯。行政归属与具体开办方式分列。",
+      "source_ids": [
+        "tele"
+      ]
+    },
+    {
+      "organization_id": "organization:ch_enderlin_jenny",
+      "task_id": "swiss_confederation",
+      "polity_id": "swiss_confederation",
+      "name_zh": "恩德林与延尼公司",
+      "name_original": "Enderlin & Jenny",
+      "kind": "textile_company",
+      "seat_original": "Ziegelbrücke, Glarus",
+      "other_task_ids": [
+        "gap:liechtenstein"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Teilhaber",
+          "source_id": "jenny",
+          "person_id": "person:historical_caspar_jenny_1819",
+          "from": "1856",
+          "until": "1880"
+        }
+      ],
+      "scope_zh": "1833 年由弗里多林·延尼等创立。1869 年收购特里森织厂。1880 年卡斯帕独资后，原商号是否延续另查。",
+      "source_ids": [
+        "jenny",
+        "fabr"
+      ]
+    },
+    {
+      "organization_id": "organization:li_jenny_triesen",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "特里森延尼棉织厂",
+      "name_original": "Jenny",
+      "kind": "cotton_weaving_company",
+      "seat_original": "Triesen",
+      "other_task_ids": [
+        "swiss_confederation"
+      ],
+      "operating_since": "1863",
+      "reported_offices": [
+        {
+          "title_original": "Alleininhaber",
+          "source_id": "jenny",
+          "person_id": "person:historical_caspar_jenny_1819",
+          "from": "1880",
+          "until": "1894"
+        }
+      ],
+      "reported_assets": [
+        {
+          "name_original": "Webstühle",
+          "count": 220,
+          "as_of": "1874",
+          "source_id": "fabr"
+        },
+        {
+          "name_original": "Webstühle",
+          "count": 484,
+          "as_of": "1887",
+          "source_id": "fabr"
+        }
+      ],
+      "scope_zh": "名称依电话史所称。1863 年设厂，1866 年火灾后由瑞士企业接手重建。1887 年接通瓦杜兹纺厂。两厂 1905 年才合并。",
+      "source_ids": [
+        "fabr",
+        "jenny",
+        "stad",
+        "tele"
+      ]
+    },
+    {
+      "organization_id": "organization:li_spoerry_vaduz",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "瓦杜兹延尼与施珀里棉纺厂",
+      "name_original": "Jenny und Spoerry",
+      "kind": "cotton_spinning_company",
+      "seat_original": "Ebaholz, Vaduz",
+      "other_task_ids": [
+        "swiss_confederation"
+      ],
+      "reported_offices": [
+        {
+          "title_original": "Gründer",
+          "source_id": "jjs",
+          "person_id": "person:historical_johann_jakob_spoerry_1827",
+          "from": "1882",
+          "until": "1885"
+        },
+        {
+          "title_original": "Technische Leitung",
+          "source_id": "jjsjr",
+          "person_id": "person:historical_johann_jakob_spoerry_1855",
+          "from": "1885"
+        }
+      ],
+      "reported_assets": [
+        {
+          "name_original": "Spindeln",
+          "count": 15712,
+          "as_of": "1890",
+          "source_id": "fabr"
+        }
+      ],
+      "scope_zh": "名称依同期线路的历史叙述。1882 至 1883 年建厂，1885 年老施珀里转让四分之三权益给延尼，余份给同名儿子。该比例不推定沿用至 1900 年。",
+      "source_ids": [
+        "fabr",
+        "jjs",
+        "jjsjr",
+        "jenny",
+        "stad",
+        "tele"
+      ]
+    },
+    {
+      "organization_id": "organization:li_jenny_sickness",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "特里森棉织厂疾病互助金",
+      "name_original": "Betriebskrankenkasse der Weberei Triesen",
+      "kind": "factory_sickness_fund",
+      "seat_original": "Triesen",
+      "founded": "1873",
+      "name_basis": "descriptive",
+      "parent_id": "organization:li_jenny_triesen",
+      "source_ids": [
+        "jenny",
+        "ins"
+      ]
+    },
+    {
+      "organization_id": "organization:li_spoerry_sickness",
+      "task_id": "gap:liechtenstein",
+      "name_zh": "瓦杜兹棉纺厂疾病互助金",
+      "name_original": "Krankenkasse der Spinnerei Jenny-Spoerry",
+      "kind": "factory_sickness_fund",
+      "seat_original": "Vaduz",
+      "founded": "1891",
+      "name_basis": "descriptive",
+      "parent_id": "organization:li_spoerry_vaduz",
+      "scope_zh": "据小施珀里传所记厂级基金始年。健康保险概述另记较早的普及年份，未据此倒填该厂设立时间。",
+      "source_ids": [
+        "jjsjr",
+        "ins"
+      ]
+    }
+  ]
+}
