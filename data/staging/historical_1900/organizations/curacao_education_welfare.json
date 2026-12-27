@@ -1,0 +1,767 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:curacao",
+  "sources": {
+    "k955": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n955/mode/1up",
+    "k956": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n956/mode/1up",
+    "g987": "https://archive.org/details/almanachdegotha00unse_81/page/987/mode/1up",
+    "k943": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n943/mode/1up",
+    "k942": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n942/mode/1up",
+    "csef": "https://www.sef.cw/biografieen",
+    "csi": "https://nl.wikipedia.org/wiki/Mikv%C3%A9_Isra%C3%ABl-Emanuel_Synagoge",
+    "k954": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n954/mode/1up",
+    "seh5": "https://www.sef.cw/ziekenzorg-voor-het-st-elisabeth-hospitaal",
+    "cas": "https://nl.wikipedia.org/wiki/Sint_Elisabeth_Hospitaal"
+  },
+  "reference_scope_zh": "荷属库拉索及属岛，六岛为一辖区，圣马丁仅荷方。k为荷兰1900年《殖民报告》第三篇扫描序号，g为1900年《哥达年鉴》印刷页。教学名册依附表D的编号。前两校同列一行，男女各一所，不含年中撤校和孤儿院儿童。其余五岛只有确知单校者单列，合组人数留教育委员会下。民用医院、军医院、专科收容场所分列。",
+  "organizations": [
+    {
+      "organization_id": "organization:cw_schoolcommissie",
+      "name_zh": "库拉索教育委员会",
+      "name_original": "Schoolcommissie",
+      "kind": "education_committee",
+      "source_ids": [
+        "k955",
+        "k956",
+        "g987",
+        "k943"
+      ],
+      "subregion_id": "cw_curacao",
+      "meetings_1899": 10,
+      "report_signed": "1900-02-13",
+      "chair": "Mordy S. L. Maduro",
+      "secretary": "van Lier",
+      "scope_zh": "委员J. J. A. van Baars辞职，候补委员S. Senior接替，F. J. A. van der Donk补任候补。年鉴列7席。",
+      "enrollment": {
+        "date": "1900-01-01",
+        "boys": 1721,
+        "girls": 1681,
+        "pupils": 3402,
+        "public_schools": 3,
+        "private_schools": 20,
+        "excludes": "orphanages"
+      },
+      "other_islands_1899": {
+        "total_pupils": 2058,
+        "Bonaire": {
+          "government": 75,
+          "sisters_schools": 2,
+          "sisters_pupils": 535
+        },
+        "Aruba": {
+          "government": 99,
+          "sisters_schools": 3,
+          "sisters_pupils": 603
+        },
+        "St_Martin_NL": {
+          "government_capital": 57,
+          "district_rolls": [
+            88,
+            42,
+            46
+          ],
+          "sisters_nonpaying": 194,
+          "sisters_paying": 13
+        },
+        "St_Eustatius": {
+          "government": 131,
+          "sisters_pupils": 93
+        },
+        "Saba": {
+          "capital": 30,
+          "Windwardside": [
+            27,
+            25
+          ]
+        }
+      }
+    },
+    {
+      "organization_id": "organization:cw_boys",
+      "name_zh": "公立男子高等小学",
+      "name_original": "School voor meer uitgebreid onderwijs voor jongens",
+      "kind": "government_school",
+      "source_ids": [
+        "k955",
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 1,
+      "date": "1900-01-01",
+      "girls": 0,
+      "boys": 109,
+      "pupils": 109,
+      "scope_zh": "与女校合列第1至2栏，总计192人。男校最高年级10名学生获证。"
+    },
+    {
+      "organization_id": "organization:cw_girls",
+      "name_zh": "公立女子高等小学",
+      "name_original": "School voor meer uitgebreid onderwijs voor meisjes",
+      "kind": "government_school",
+      "source_ids": [
+        "k955",
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 2,
+      "date": "1900-01-01",
+      "girls": 83,
+      "boys": 0,
+      "pupils": 83,
+      "scope_zh": "与男校合列第1至2栏，按男女分校说明落实人数。"
+    },
+    {
+      "organization_id": "organization:cw_pietermaai",
+      "name_zh": "彼得马伊公立小学",
+      "name_original": "School voor elementair onderwijs, Pietermaai",
+      "kind": "government_school",
+      "source_ids": [
+        "k955",
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 3,
+      "date": "1900-01-01",
+      "girls": 18,
+      "boys": 93,
+      "pupils": 111,
+      "scope_zh": "免费。1899年初51人，7月与奥特拉班达公校合并。"
+    },
+    {
+      "organization_id": "organization:cw_otrabanda",
+      "name_zh": "奥特拉班达公立小学",
+      "name_original": "School aan de Otrabanda",
+      "kind": "former_government_school",
+      "source_ids": [
+        "k955"
+      ],
+      "subregion_id": "cw_curacao",
+      "closed": "1899-07-01",
+      "pupils_1899_start": 76,
+      "merged_into_id": "organization:cw_pietermaai",
+      "scope_zh": "50人转入彼得马伊。未列入1900年初23校。"
+    },
+    {
+      "organization_id": "organization:cw_martinus",
+      "name_zh": "奥特拉班达圣马丁院",
+      "name_original": "St. Martinusgesticht Otrabanda",
+      "kind": "education_facility",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "scope_zh": "分四个教学单位列在校人数，不另加院级人数。"
+    },
+    {
+      "organization_id": "organization:cw_martinus_burger",
+      "name_zh": "奥特拉班达圣马丁院收费学校",
+      "name_original": "Burgerschool (betalend)",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 4,
+      "date": "1900-01-01",
+      "girls": 108,
+      "boys": 0,
+      "pupils": 108,
+      "parent_id": "organization:cw_martinus"
+    },
+    {
+      "organization_id": "organization:cw_martinus_armen",
+      "name_zh": "奥特拉班达圣马丁院贫民学校",
+      "name_original": "Armenschool",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 5,
+      "date": "1900-01-01",
+      "girls": 164,
+      "boys": 0,
+      "pupils": 164,
+      "parent_id": "organization:cw_martinus"
+    },
+    {
+      "organization_id": "organization:cw_martinus_bewaar",
+      "name_zh": "奥特拉班达圣马丁院收费幼儿园",
+      "name_original": "Burgerbewaarschool (betalend)",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 6,
+      "date": "1900-01-01",
+      "girls": 48,
+      "boys": 27,
+      "pupils": 75,
+      "parent_id": "organization:cw_martinus"
+    },
+    {
+      "organization_id": "organization:cw_martinus_armbewaar",
+      "name_zh": "奥特拉班达圣马丁院贫民幼儿园",
+      "name_original": "Armenbewaarschool",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 7,
+      "date": "1900-01-01",
+      "girls": 186,
+      "boys": 76,
+      "pupils": 262,
+      "parent_id": "organization:cw_martinus"
+    },
+    {
+      "organization_id": "organization:cw_antonius",
+      "name_zh": "彼得马伊圣安东尼院",
+      "name_original": "St. Antoniusgesticht Pietermaai",
+      "kind": "education_facility",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "scope_zh": "分四个教学单位列在校人数，不另加院级人数。"
+    },
+    {
+      "organization_id": "organization:cw_antonius_burger",
+      "name_zh": "彼得马伊圣安东尼院收费学校",
+      "name_original": "Burgerschool (betalend)",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 8,
+      "date": "1900-01-01",
+      "girls": 44,
+      "boys": 0,
+      "pupils": 44,
+      "parent_id": "organization:cw_antonius"
+    },
+    {
+      "organization_id": "organization:cw_antonius_armen",
+      "name_zh": "彼得马伊圣安东尼院贫民学校",
+      "name_original": "Armenschool",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 9,
+      "date": "1900-01-01",
+      "girls": 148,
+      "boys": 0,
+      "pupils": 148,
+      "parent_id": "organization:cw_antonius"
+    },
+    {
+      "organization_id": "organization:cw_antonius_bewaar",
+      "name_zh": "彼得马伊圣安东尼院收费幼儿园",
+      "name_original": "Burgerbewaarschool (betalend)",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 10,
+      "date": "1900-01-01",
+      "girls": 13,
+      "boys": 12,
+      "pupils": 25,
+      "parent_id": "organization:cw_antonius"
+    },
+    {
+      "organization_id": "organization:cw_antonius_armbewaar",
+      "name_zh": "彼得马伊圣安东尼院贫民幼儿园",
+      "name_original": "Armenbewaarschool",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 11,
+      "date": "1900-01-01",
+      "girls": 124,
+      "boys": 49,
+      "pupils": 173,
+      "parent_id": "organization:cw_antonius"
+    },
+    {
+      "organization_id": "organization:cw_rosa",
+      "name_zh": "圣罗莎学校",
+      "name_original": "St. Rosa",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 12,
+      "date": "1900-01-01",
+      "girls": 163,
+      "boys": 165,
+      "pupils": 328
+    },
+    {
+      "organization_id": "organization:cw_maria",
+      "name_zh": "圣玛利亚学校",
+      "name_original": "St. Maria",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 13,
+      "date": "1900-01-01",
+      "girls": 199,
+      "boys": 190,
+      "pupils": 389
+    },
+    {
+      "organization_id": "organization:cw_willebrordus",
+      "name_zh": "圣威利布罗德学校",
+      "name_original": "St. Willebrordus",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 14,
+      "date": "1900-01-01",
+      "girls": 95,
+      "boys": 90,
+      "pupils": 185
+    },
+    {
+      "organization_id": "organization:cw_barber",
+      "name_zh": "巴伯学校",
+      "name_original": "Barber",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 15,
+      "date": "1900-01-01",
+      "girls": 145,
+      "boys": 117,
+      "pupils": 262
+    },
+    {
+      "organization_id": "organization:cw_westpunt",
+      "name_zh": "韦斯特蓬特学校",
+      "name_original": "Westpunt",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 16,
+      "date": "1900-01-01",
+      "girls": 68,
+      "boys": 77,
+      "pupils": 145
+    },
+    {
+      "organization_id": "organization:cw_welgelegen",
+      "name_zh": "韦尔赫莱亨女子寄宿学校",
+      "name_original": "Pensionaat Welgelegen",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k943",
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 17,
+      "date": "1900-01-01",
+      "girls": 75,
+      "boys": 0,
+      "pupils": 75,
+      "scope_zh": "年报述及接收南美各共和国儿童寄宿。"
+    },
+    {
+      "organization_id": "organization:cw_thomas",
+      "name_zh": "圣托马斯男子寄宿学校",
+      "name_original": "St. Thomas College",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k943",
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 18,
+      "date": "1900-01-01",
+      "girls": 0,
+      "boys": 35,
+      "pupils": 35,
+      "scope_zh": "年报述及接收南美各共和国儿童寄宿。"
+    },
+    {
+      "organization_id": "organization:cw_otrabanda_burger",
+      "name_zh": "奥特拉班达收费男校",
+      "name_original": "Burgerschool Otrabanda (betalend)",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 19,
+      "date": "1900-01-01",
+      "girls": 0,
+      "boys": 50,
+      "pupils": 50
+    },
+    {
+      "organization_id": "organization:cw_otrabanda_armen",
+      "name_zh": "奥特拉班达贫民男校",
+      "name_original": "Armenschool Otrabanda",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 20,
+      "date": "1900-01-01",
+      "girls": 0,
+      "boys": 260,
+      "pupils": 260
+    },
+    {
+      "organization_id": "organization:cw_pietermaai_armen",
+      "name_zh": "彼得马伊贫民男校",
+      "name_original": "Armenschool Pietermaai",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 21,
+      "date": "1900-01-01",
+      "girls": 0,
+      "boys": 225,
+      "pupils": 225
+    },
+    {
+      "organization_id": "organization:cw_baralt",
+      "name_zh": "巴拉尔特学院",
+      "name_original": "Collegio Baralt",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 22,
+      "date": "1900-01-01",
+      "girls": 0,
+      "boys": 72,
+      "pupils": 72
+    },
+    {
+      "organization_id": "organization:cw_leon",
+      "name_zh": "莱昂学院",
+      "name_original": "Collegio Leon",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "k956"
+      ],
+      "subregion_id": "cw_curacao",
+      "table_number": 23,
+      "date": "1900-01-01",
+      "girls": 0,
+      "boys": 74,
+      "pupils": 74
+    },
+    {
+      "organization_id": "organization:cw_lands_bonaire",
+      "name_zh": "博奈尔公校",
+      "name_original": "Landschool Bonaire",
+      "kind": "government_school",
+      "source_ids": [
+        "k943"
+      ],
+      "subregion_id": "cw_bonaire",
+      "year": 1899,
+      "pupils": 75
+    },
+    {
+      "organization_id": "organization:cw_lands_aruba",
+      "name_zh": "阿鲁巴公校",
+      "name_original": "Landschool Aruba",
+      "kind": "government_school",
+      "source_ids": [
+        "k943"
+      ],
+      "subregion_id": "cw_aruba",
+      "year": 1899,
+      "pupils": 99
+    },
+    {
+      "organization_id": "organization:cw_lands_st_martin_nl",
+      "name_zh": "荷属圣马丁首府公校",
+      "name_original": "Landschool St. Martin (Ned. ged.), hoofdplaats",
+      "kind": "government_school",
+      "source_ids": [
+        "k943"
+      ],
+      "subregion_id": "cw_st_martin_nl",
+      "year": 1899,
+      "pupils": 57
+    },
+    {
+      "organization_id": "organization:cw_lands_st_eustatius",
+      "name_zh": "圣尤斯特歇斯公校",
+      "name_original": "Landschool St. Eustatius",
+      "kind": "government_school",
+      "source_ids": [
+        "k943"
+      ],
+      "subregion_id": "cw_st_eustatius",
+      "year": 1899,
+      "pupils": 131
+    },
+    {
+      "organization_id": "organization:cw_sisters_st_martin",
+      "name_zh": "荷属圣马丁仁爱修女学校",
+      "name_original": "School der zusters van liefdadigheid",
+      "kind": "church_school",
+      "source_ids": [
+        "k943"
+      ],
+      "subregion_id": "cw_st_martin_nl",
+      "year": 1899,
+      "nonpaying": 194,
+      "paying": 13
+    },
+    {
+      "organization_id": "organization:cw_school_saba",
+      "name_zh": "萨巴首府学校",
+      "name_original": "Saba ter hoofdplaats",
+      "kind": "school_listing",
+      "source_ids": [
+        "k943"
+      ],
+      "subregion_id": "cw_saba",
+      "year": 1899,
+      "pupils": 30
+    },
+    {
+      "organization_id": "organization:cw_protestant",
+      "name_zh": "库拉索新教会",
+      "name_original": "Protestantsche gemeente op Curaçao",
+      "kind": "religious_community",
+      "source_ids": [
+        "k942"
+      ],
+      "subregion_id": "cw_curacao",
+      "capital_guilders": "62909.27",
+      "orphan_care_guilders": "1376.05",
+      "orphan_fund_subsidy_guilders": "1500"
+    },
+    {
+      "organization_id": "organization:cw_vicariaat",
+      "name_zh": "库拉索天主教代牧区",
+      "name_original": "Roomsch-Katholieke gemeente",
+      "kind": "apostolic_vicariate",
+      "source_ids": [
+        "k942",
+        "k943",
+        "csef"
+      ],
+      "paid_clergy_by_grade": [
+        1,
+        17
+      ],
+      "scope_zh": "年报分列六岛天主教人员与机构，18名由政府付薪的神职人员之外还有其他神职和办学人员。"
+    },
+    {
+      "organization_id": "organization:cw_mikve",
+      "name_zh": "库拉索葡萄牙裔犹太教会",
+      "name_original": "Portugeesch-Israëlietische gemeente",
+      "kind": "religious_community",
+      "source_ids": [
+        "k943",
+        "csi"
+      ],
+      "subregion_id": "cw_curacao",
+      "aliases": [
+        "Mikvé Israël"
+      ],
+      "capital_guilders": "87851.79",
+      "relief_to_poor_and_orphans_guilders": "2988.96",
+      "subsidy_for_orphans_guilders": "500",
+      "later_zh": "1964年与改革派社团重新合并。"
+    },
+    {
+      "organization_id": "organization:cw_emanu_el",
+      "name_zh": "库拉索改革派犹太教会",
+      "name_original": "Hervormd-Israëlietische gemeente",
+      "kind": "religious_community",
+      "source_ids": [
+        "k943",
+        "csi"
+      ],
+      "subregion_id": "cw_curacao",
+      "aliases": [
+        "Emanu-El"
+      ],
+      "as_of": "1899-12-31",
+      "community_population": 367,
+      "poor_fund_guilders": "4909.68",
+      "scope_zh": "该数为社群人口，不等于缴费会员。"
+    },
+    {
+      "organization_id": "organization:cw_santa_rosa_wees",
+      "name_zh": "圣罗莎男童孤儿院",
+      "name_original": "Jongensweeshuis op Santa Rosa",
+      "kind": "orphanage",
+      "source_ids": [
+        "k943"
+      ],
+      "subregion_id": "cw_curacao",
+      "orphans": 37,
+      "attached_school_id": "organization:cw_santa_rosa_ambacht"
+    },
+    {
+      "organization_id": "organization:cw_santa_rosa_ambacht",
+      "name_zh": "圣罗莎慈幼会工艺学校",
+      "name_original": "Ambachtsschool op Santa Rosa",
+      "kind": "vocational_school",
+      "source_ids": [
+        "k943"
+      ],
+      "subregion_id": "cw_curacao",
+      "parent_id": "organization:cw_santa_rosa_wees",
+      "scope_zh": "由慈幼会神父主持。孤儿院37人不可作工艺班人数。"
+    },
+    {
+      "organization_id": "organization:cw_welgelegen_wees",
+      "name_zh": "韦尔赫莱亨女童孤儿院",
+      "name_original": "Meisjesweeshuis op de plantage Welgelegen",
+      "kind": "orphanage",
+      "source_ids": [
+        "k943"
+      ],
+      "subregion_id": "cw_curacao",
+      "children": 66,
+      "scope_zh": "由修女照顾，另有同地寄宿学校，不借用其75名学生。"
+    },
+    {
+      "organization_id": "organization:cw_scherpenheuvel",
+      "name_zh": "斯海尔彭赫弗尔神学院",
+      "name_original": "Seminarium Scherpenheuvel",
+      "kind": "seminary",
+      "source_ids": [
+        "k943"
+      ],
+      "subregion_id": "cw_curacao",
+      "students": 26
+    },
+    {
+      "organization_id": "organization:cw_geneeskundige_raad",
+      "name_zh": "库拉索医疗委员会",
+      "name_original": "Geneeskundige Raad",
+      "kind": "medical_council",
+      "source_ids": [
+        "k954",
+        "g987"
+      ],
+      "subregion_id": "cw_curacao",
+      "meetings_1899": 13,
+      "report_approved": "1900-01-26",
+      "chair_id": "person:historical_cw_ferguson",
+      "secretary": "Ph. F. de Haseth Evertsz.",
+      "scope_zh": "市医任主席，委员1899年内无异动。市医与一名委员共同巡查药房。"
+    },
+    {
+      "organization_id": "organization:cw_elisabeth",
+      "name_zh": "圣伊丽莎白医院",
+      "name_original": "St. Elisabethsgasthuis",
+      "kind": "civil_hospital",
+      "source_ids": [
+        "k943",
+        "seh5",
+        "csef",
+        "cas"
+      ],
+      "subregion_id": "cw_curacao",
+      "founded": "1855-12-03",
+      "founder_id": "person:historical_cw_kieckens",
+      "sisters": 34,
+      "opening_patients": 121,
+      "previous": {
+        "as_of": "1899-01-01",
+        "patients": 105
+      },
+      "admitted_1899": 377,
+      "departures_1899": 244,
+      "scope_zh": "市民医院，大多数病人免费诊疗。按年报元旦在院实数记载，不能当床位。"
+    },
+    {
+      "organization_id": "organization:cw_krankzinnigengesticht",
+      "name_zh": "库拉索精神病院",
+      "name_original": "Krankzinnigengesticht",
+      "kind": "care_facility",
+      "source_ids": [
+        "k943",
+        "k954"
+      ],
+      "subregion_id": "cw_curacao",
+      "sisters": 10,
+      "opening_patients": 87,
+      "previous": {
+        "as_of": "1899-01-01",
+        "patients": 80
+      },
+      "admitted_1899": 45,
+      "deaths_1899": 22,
+      "discharges_1899": 16
+    },
+    {
+      "organization_id": "organization:cw_leprozen_curacao",
+      "name_zh": "库拉索麻风病院",
+      "name_original": "Leprozengesticht",
+      "kind": "care_facility",
+      "source_ids": [
+        "k943"
+      ],
+      "subregion_id": "cw_curacao",
+      "patients_start_1899": 18,
+      "admitted_1899": 0,
+      "deaths_1899": 5,
+      "patients_end_1899": 13
+    },
+    {
+      "organization_id": "organization:cw_leprozen_st_martin_nl",
+      "name_zh": "荷属圣马丁麻风病院",
+      "name_original": "Leprozengesticht",
+      "kind": "care_facility",
+      "source_ids": [
+        "k943"
+      ],
+      "subregion_id": "cw_st_martin_nl",
+      "patients_start_1899": 8,
+      "admitted_1899": 1,
+      "deaths_1899": 0,
+      "patients_end_1899": 9
+    },
+    {
+      "organization_id": "organization:cw_leprozen_st_eustatius",
+      "name_zh": "圣尤斯特歇斯麻风病院",
+      "name_original": "Leprozengesticht",
+      "kind": "care_facility",
+      "source_ids": [
+        "k943"
+      ],
+      "subregion_id": "cw_st_eustatius",
+      "patients_start_1899": 15,
+      "admitted_1899": 0,
+      "deaths_1899": 1,
+      "patients_end_1899": 14
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:curacao",
+  "sources": {
+    "k955": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n955/mode/1up",
+    "seh5": "https://www.sef.cw/ziekenzorg-voor-het-st-elisabeth-hospitaal",
+    "csef": "https://www.sef.cw/biografieen"
+  },
+  "reference_scope_zh": "荷属库拉索及属岛，六岛为一辖区，圣马丁仅荷方。k为荷兰1900年《殖民报告》第三篇扫描序号，g为1900年《哥达年鉴》印刷页。教学名册依附表D的编号。前两校同列一行，男女各一所，不含年中撤校和孤儿院儿童。其余五岛只有确知单校者单列，合组人数留教育委员会下。民用医院、军医院、专科收容场所分列。",
+  "records": [
+    {
+      "record_id": "history:cw_merge",
+      "name_zh": "库拉索两所公立小学合并",
+      "date": "1899-07-01",
+      "organization_ids": [
+        "organization:cw_otrabanda",
+        "organization:cw_pietermaai"
+      ],
+      "scope_zh": "奥特拉班达公立小学撤销，其中50名学生转入彼得马伊公立小学。",
+      "source_ids": [
+        "k955"
+      ]
+    },
+    {
+      "record_id": "history:cw_elisabeth",
+      "name_zh": "创办圣伊丽莎白医院",
+      "date": "1855-12-03",
+      "organization_ids": [
+        "organization:cw_elisabeth"
+      ],
+      "scope_zh": "威廉斯塔德综合医院由基肯斯创办。",
+      "source_ids": [
+        "seh5",
+        "csef"
+      ],
+      "person_ids": [
+        "person:historical_cw_kieckens"
+      ]
+    },
+    {
+      "record_id": "history:cw_elisabeth_purchase",
+      "name_zh": "圣伊丽莎白医院董事会授权购买院址",
+      "date": "1856-12-14",
+      "organization_ids": [
+        "organization:cw_elisabeth"
+      ],
+      "scope_zh": "董事会授权主席与秘书F. Schwiep在奥特罗班达购地兴建新院。",
+      "source_ids": [
+        "csef"
+      ],
+      "person_ids": [
+        "person:historical_cw_kieckens"
+      ]
+    },
+    {
+      "record_id": "history:cw_elisabeth_building",
+      "name_zh": "圣伊丽莎白医院新址首栋院舍建成",
+      "date": "1857",
+      "organization_ids": [
+        "organization:cw_elisabeth"
+      ],
+      "scope_zh": "院址临里夫水道，建造年与创办年分开。",
+      "source_ids": [
+        "csef"
+      ]
+    }
+  ]
+}

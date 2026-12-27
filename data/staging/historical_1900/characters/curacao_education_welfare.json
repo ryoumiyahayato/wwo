@@ -1,0 +1,58 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:curacao",
+  "sources": {
+    "k954": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n954/mode/1up",
+    "g987": "https://archive.org/details/almanachdegotha00unse_81/page/987/mode/1up",
+    "cfk": "https://nl.wikipedia.org/wiki/Ferdinand_Kieckens",
+    "csef": "https://www.sef.cw/biografieen",
+    "seh5": "https://www.sef.cw/ziekenzorg-voor-het-st-elisabeth-hospitaal",
+    "seh7": "https://www.boei.nl/mensen-vertellen/het-sint-elisabeth-hospitaal-op-curacao/",
+    "k943": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n943/mode/1up",
+    "k956": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n956/mode/1up"
+  },
+  "reference_scope_zh": "荷属库拉索及属岛，六岛为一辖区，圣马丁仅荷方。k为荷兰1900年《殖民报告》第三篇扫描序号，g为1900年《哥达年鉴》印刷页。教学名册依附表D的编号。前两校同列一行，男女各一所，不含年中撤校和孤儿院儿童。其余五岛只有确知单校者单列，合组人数留教育委员会下。民用医院、军医院、专科收容场所分列。",
+  "people": [
+    {
+      "person_id": "person:historical_cw_ferguson",
+      "name_zh": "弗格森",
+      "name_original": "H. Ferguson",
+      "opening_office": {
+        "organization_id": "organization:cw_geneeskundige_raad",
+        "title_zh": "市医兼主席",
+        "title_original": "stadsgeneesheer, voorzitter"
+      },
+      "career_to_opening_zh": "年鉴列为卫生督察。以市医身份主持医疗委员会工作，陪同检察长巡视精神病院。",
+      "source_ids": [
+        "k954",
+        "g987"
+      ],
+      "later_zh": "署名于1900年1月26日通过的医疗委员会报告。"
+    },
+    {
+      "person_id": "person:historical_cw_kieckens",
+      "name_zh": "费迪南德·爱德华·科内利斯·基肯斯",
+      "name_original": "Ferdinand Eduard Cornelis Kieckens",
+      "birth_date": "1827-04-11",
+      "birth_place": "Breda",
+      "death_date": "1893-12-08",
+      "death_place": "St. Elisabeths Gasthuis, Curaçao",
+      "opening_status": "deceased",
+      "career_to_opening_zh": "出生于布雷达，在教区学校受教育。1849年11月23日以执事身份抵库拉索，1850年5月25日晋铎。创办并主持圣伊丽莎白医院，又筹建圣托马斯学院，负担学院大部分建造费用。",
+      "source_conflict_zh": "基金会传记明确抵岛日，荷语人物条目和BOEi记1848年出发，未将出发年作抵达年。",
+      "related_organization_ids": [
+        "organization:cw_elisabeth",
+        "organization:cw_thomas"
+      ],
+      "source_ids": [
+        "cfk",
+        "csef",
+        "seh5",
+        "seh7",
+        "k943",
+        "k956"
+      ]
+    }
+  ]
+}

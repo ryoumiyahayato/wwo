@@ -525,3 +525,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `curacao_administration.json` 四表按 `gap:curacao` 新增24键，行政与法院16、军警4、附属场所4。新增人物4、任命5、军事6。累计1096键，主体636、附属与场所384、其他76。人物676、技术417、事件361、军事239。无正式政体键，未改政府或舰队配置。
 
 [《哥达年鉴》第987页](https://archive.org/details/almanachdegotha00unse_81/page/987/mode/1up)仍列旧财政主管与旧秘书，按[《殖民报告》第三篇第2页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n940/mode/1up)分列1899年10月及12月改任、1900年1月检察长变动。[巴尔热传记](https://parlement.com/id/vg09lkxqcotx)区分任命与到任。六岛的九所法院另见[附表B²](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n953/mode/1up)。驻军士官兵编制225，实有175，军医、药剂及军官分栏。泽兰号3月到访不作元旦驻舰，原索默尔斯代克号仍在苏里南表。
+
+### C51　库拉索六岛学校、宗教与照护
+
+`curacao_education_welfare.json` 三表新增47键，教育委员会、宗教社群4、医疗委员会及市民医院计7主体，学校、分部与照护场所40。人物2含开局前已故创办人1，事件4。累计1143键，主体643、附属与场所424、其他76。人物678含已故29，技术417，事件365，军事239。
+
+[学校附表D](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n956/mode/1up)列本岛23校3402人，两组院属学校各有四部。撤并旧校、修院与孤儿院人数均未另加。[其他五岛2058人](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n943/mode/1up)含荷属圣马丁首府公校57人。[基金会院史](https://www.sef.cw/ziekenzorg-voor-het-st-elisabeth-hospitaal)及[基肯斯传记](https://www.sef.cw/biografieen)载1855年创院、1856年授权购地、1857年首栋院舍建成。
