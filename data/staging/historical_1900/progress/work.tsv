@@ -3334,3 +3334,10 @@ cshapes_gw_565	资源	部分有据	正在进行	Sandfontein周边水文、植被
 cshapes_gw_565	交通	部分有据	正在进行	Sandfontein及附近考察旱路	transport/kalahari_sandfontein_journey.tsv	考察行程不作常年班期
 cshapes_gw_571	资源	部分有据	正在进行	Sandfontein周边水文、植被及牲畜饮水	resources/kalahari_sandfontein_{locators,x1}.tsv	旱季调查及邻地证据不外推全区
 cshapes_gw_571	交通	部分有据	正在进行	Sandfontein及附近考察旱路	transport/kalahari_sandfontein_journey.tsv	考察行程不作常年班期
+cshapes_gw_565	政治	部分有据	正在进行	西南非洲后三章驻地、旧Upingtonia及Ovakuanjama首领辖区	geography/southwest_africa_places.tsv | geography/jurisdiction_candidates.tsv	边区教站所列区章不等同实控范围
+cshapes_gw_565	人口	部分有据	正在进行	西部与北部驻站人员、会众和跨境群体	population/southwest_africa_local_returns.tsv | geography/southwest_africa_places.tsv	年度疟疾死亡、工人数与居地分类分开
+cshapes_gw_571	资源	部分有据	正在进行	Nossob流域河谷、干井与饮水	resources/kalahari_nossob_{locators,x1}.tsv	1904年起考察，仅对照
+cshapes_gw_561	资源	部分有据	正在进行	Nossob流域河谷、干井与饮水	resources/kalahari_nossob_{locators,x1}.tsv	1904年起考察，仅对照
+cshapes_gw_571	产业	部分有据	正在进行	贝专纳兰南部生计、瓜类等	industry/kalahari_nossob_subsistence.tsv	1904年起考察，仅对照
+cshapes_gw_571	经济	部分有据	正在进行	屋税及兽皮抵纳	economy/kalahari_nossob_hut_tax.tsv	1904年起考察，仅对照
+cshapes_gw_571	交通	部分有据	正在进行	考察补给与口粮	transport/kalahari_nossob_supply.tsv	1904年起考察，仅对照
