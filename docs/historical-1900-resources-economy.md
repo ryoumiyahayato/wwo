@@ -267,3 +267,13 @@
 - 铁路以 [里程表](../data/staging/historical_1900/transport/rail_opening_lengths.tsv) 中具有对应经济行的 36 处及[马来半岛两处](../data/staging/historical_1900/transport/malaya_rail_scope.tsv)为准。经济表 `rows` 与运输表 `domestic_rows` 的同一 `entity_id` 下同时保存里程和两个模拟界限。旧工具按 `rail_km` 重算 `network_class`，会连带改变运行参数。另表 `named_rail.json` 的具名线路和通车史不从该总里程展开，按该表原键、引文与上文分段史料对应。
 - [矿点绑定工具](../tools/resource_geography/bind_1900_occurrences.py) 依次读取 `sites-1900.json` 和 `mrds-1900.json`，以有效区间筛点，按传入图形顺序取最后一个相交地区，限登记地区和 14 类矿品，聚合 `development_status`。同一范围和边界顺序下，重制 [矿点汇总](../rust/strategic-host/src/mineral_lifecycle/occurrences_1900.json) 要保留具名目录中 Bonanza 的元旦状态。仅依 `discovered_on` 的年份与 1900 比较会把当年 7 月的发现提前到元旦。独立的地区表 `first_commercial_year` 不从该汇总产生，须保留上列四处开采史及各自的来源。该字段由 `resource_geography/endowments.rs` 读取，原有可用比例与日上限另列。
 - 企业主表的商号、引文与校准文字也独立于旧经济生成工具。四处名称另有展示副本，键见[企业沿革](../data/staging/historical_1900/industry/enterprise_history.tsv)。恢复早期企业资料会造成主表和副本的名称差异。
+
+## 法国合作社、工资与内河航运
+
+[《Annuaire statistique de la France》1900 年卷](https://archive.org/details/annuaire-statistique-de-la-france_1900_20)为以下八表的主要来源。网页叶号为印刷页加 37。[1901 年卷](https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n286/mode/1up)另载 1899 年主次线里程及货运周转量。两卷均属后出汇编。下列为历史候选，未改动开局市场和运输数。
+
+- [消费合作社零售价](../data/staging/historical_1900/economy/france_cooperative_retail_1899.tsv)见第 313–314 页，按 1899 年季度、16 个省及全国栏保留有数的 377 行。面包、鲜肉、咸猪肉和黄油按公斤，马铃薯及煤按公担，葡萄酒和牛奶按升，价格为生丁。全国栏另列销量和当季报数社数，同一季八种商品重复列出社数。各季样本有别，不能推为全国居民总消费。第一季社数 451 和第三季煤量 51,064 公担暂存待核。商品键只示相关品类。
+- [矿工与建筑业工资](../data/staging/historical_1900/economy/france_mine_building_wages.tsv)见第 528–529 页，共 23 行。1896–1899 年法国三类矿业平均年薪按法郎，1899 年巴黎十一工种按每小时法郎。不得用建筑业报价和假定工时倒算全年所得。
+- [河段与运河](../data/staging/historical_1900/transport/france_inland_reaches.tsv)见第 225–229 页。1899 年载货船筏数、平均装载吨数、实运吨数、吨公里分列。连续航行可能在多段登记。同名河道分段保留，以两端及城市段定位。摩泽尔河 Frouard 至德国边境的船筏数、实运吨数欠清，留空。其他模糊末位待对照航运原报。
+- [里程](../data/staging/historical_1900/transport/france_inland_lengths.tsv)与[干线](../data/staging/historical_1900/transport/france_inland_lines.tsv)见第 229–230 页。1899 年有通行记录的河湖 7,284 公里、运河 4,851 公里，按线路分主线 6,007 公里和次线 6,128 公里。汽船所经 4,557 公里是子集。1898 年另列。两种分类各合 12,135 公里，表中 revised_waterway_km 仅为候选，法定可航总长度与有通行记录长度尚待区分。两张正式紧凑表保留 8,500 公里。
+- [货种](../data/staging/historical_1900/transport/france_inland_cargo.tsv)和[沿线流向](../data/staging/historical_1900/transport/france_inland_flows.tsv)见第 231–232 页，分上下行，以吨公里计。1899 年合计 4,489,055,681 吨公里，与里程表及主次线表同量，不重复合计。沿线发到及过境不同于对外贸易。[国际水运](../data/staging/historical_1900/transport/france_inland_international.tsv)按第 232 页以法国为进出口方，记货重公吨，仅将分项关联比利时和德国。两国合计与货类总计均不分摊至各港。
