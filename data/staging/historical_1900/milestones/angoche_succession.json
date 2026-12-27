@@ -1,0 +1,103 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:angoche",
+  "sources": {
+    "ml255": "https://archive.org/details/angochebrevemem00lupigoog/page/n255/mode/1up",
+    "ml172": "https://archive.org/details/angochebrevemem00lupigoog/page/n172/mode/1up",
+    "ml173": "https://archive.org/details/angochebrevemem00lupigoog/page/n173/mode/1up",
+    "ml174": "https://archive.org/details/angochebrevemem00lupigoog/page/n174/mode/1up",
+    "ml230": "https://archive.org/details/angochebrevemem00lupigoog/page/n230/mode/1up",
+    "ml211": "https://archive.org/details/angochebrevemem00lupigoog/page/n211/mode/1up",
+    "anbon": "https://www.researchgate.net/publication/270795025_the_Ascendance_of_Angoche"
+  },
+  "reference_scope_zh": "ml 为1903至1905年曾任当地长官的Eduardo do Couto Lupi所著《Angoche》，1907年里斯本刊。数字为扫描序号。anbon 为Liazzat J. K. Bonate, The Ascendance of Angoche, Lusotopie 2003, pp.115–140。葡英文王表与学术研究分列。安戈谢岛、大陆及桑加热的首领和称号不作单线更替。",
+  "records": [
+    {
+      "record_id": "history:mz_morla_document",
+      "name_zh": "莫尔拉签署土地文件",
+      "date": "1895",
+      "organization_ids": [
+        "organization:mz_anella"
+      ],
+      "scope_zh": "卢皮第250页记博德金取得签名，文件称向其让地。未见原件及法律生效依据。",
+      "source_ids": [
+        "ml255"
+      ],
+      "person_ids": [
+        "person:historical_mz_morla_iii",
+        "person:historical_mz_bodkin"
+      ]
+    },
+    {
+      "record_id": "history:mz_sangage_succession",
+      "name_zh": "桑加热继承之争",
+      "date": "1898",
+      "organization_ids": [
+        "organization:mz_sangage"
+      ],
+      "scope_zh": "布安·阿马迪去世后各方竞争。第167至169页的世系与第225页叙事对奥马尔对手的称呼有别。",
+      "source_ids": [
+        "ml172",
+        "ml173",
+        "ml174",
+        "ml230"
+      ],
+      "person_ids": [
+        "person:historical_mz_buan_amadi",
+        "person:historical_mz_momadi_omar",
+        "person:historical_mz_mussa_ibrahimo",
+        "person:historical_mz_mussa_piri"
+      ]
+    },
+    {
+      "record_id": "history:mz_morla_dispute",
+      "name_zh": "莫尔拉与葡方长官决裂",
+      "date": "1900",
+      "organization_ids": [
+        "organization:mz_anella"
+      ],
+      "scope_zh": "葡方长官对莫尔拉施以暴力。记年无月日，不前置。",
+      "source_ids": [
+        "ml211",
+        "ml230"
+      ],
+      "person_ids": [
+        "person:historical_mz_morla_iii"
+      ]
+    },
+    {
+      "record_id": "history:mz_mluli_sultan",
+      "name_zh": "法雷莱在姆卢利获推举",
+      "date": "1902-Q3",
+      "organization_ids": [
+        "organization:mz_angoche_inland"
+      ],
+      "scope_zh": "卢皮记第三季度末。博纳特第137页将其称号限定在邻近的大陆地区。",
+      "source_ids": [
+        "ml230",
+        "anbon"
+      ],
+      "person_ids": [
+        "person:historical_mz_farelay"
+      ]
+    },
+    {
+      "record_id": "history:mz_angoche_exile",
+      "name_zh": "安戈谢两首领被俘",
+      "date": "1910",
+      "organization_ids": [
+        "organization:mz_angoche_island",
+        "organization:mz_angoche_inland"
+      ],
+      "scope_zh": "博纳特第139页称法雷莱与易卜拉欣在葡方军事行动中被俘，后被放逐至几内亚。",
+      "source_ids": [
+        "anbon"
+      ],
+      "person_ids": [
+        "person:historical_mz_ibrahimo_angoche",
+        "person:historical_mz_farelay"
+      ]
+    }
+  ]
+}

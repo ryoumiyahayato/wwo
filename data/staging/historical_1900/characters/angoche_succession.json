@@ -1,0 +1,251 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:angoche",
+  "sources": {
+    "ml218": "https://archive.org/details/angochebrevemem00lupigoog/page/n218/mode/1up",
+    "ml221": "https://archive.org/details/angochebrevemem00lupigoog/page/n221/mode/1up",
+    "mzan": "https://pt.wikipedia.org/wiki/Sultanato_de_Angoche",
+    "anbon": "https://www.researchgate.net/publication/270795025_the_Ascendance_of_Angoche",
+    "anfa": "https://pt.wikipedia.org/wiki/Farelay",
+    "ml216": "https://archive.org/details/angochebrevemem00lupigoog/page/n216/mode/1up",
+    "ml217": "https://archive.org/details/angochebrevemem00lupigoog/page/n217/mode/1up",
+    "ml222": "https://archive.org/details/angochebrevemem00lupigoog/page/n222/mode/1up",
+    "ml230": "https://archive.org/details/angochebrevemem00lupigoog/page/n230/mode/1up",
+    "mzae": "https://en.wikipedia.org/wiki/Angoche_Sultanate",
+    "ml172": "https://archive.org/details/angochebrevemem00lupigoog/page/n172/mode/1up",
+    "ml173": "https://archive.org/details/angochebrevemem00lupigoog/page/n173/mode/1up",
+    "ml174": "https://archive.org/details/angochebrevemem00lupigoog/page/n174/mode/1up",
+    "ml208": "https://archive.org/details/angochebrevemem00lupigoog/page/n208/mode/1up",
+    "ml210": "https://archive.org/details/angochebrevemem00lupigoog/page/n210/mode/1up",
+    "ml211": "https://archive.org/details/angochebrevemem00lupigoog/page/n211/mode/1up",
+    "ml255": "https://archive.org/details/angochebrevemem00lupigoog/page/n255/mode/1up",
+    "ml223": "https://archive.org/details/angochebrevemem00lupigoog/page/n223/mode/1up",
+    "ml254": "https://archive.org/details/angochebrevemem00lupigoog/page/n254/mode/1up",
+    "ml256": "https://archive.org/details/angochebrevemem00lupigoog/page/n256/mode/1up"
+  },
+  "reference_scope_zh": "ml 为1903至1905年曾任当地长官的Eduardo do Couto Lupi所著《Angoche》，1907年里斯本刊。数字为扫描序号。anbon 为Liazzat J. K. Bonate, The Ascendance of Angoche, Lusotopie 2003, pp.115–140。葡英文王表与学术研究分列。安戈谢岛、大陆及桑加热的首领和称号不作单线更替。",
+  "people": [
+    {
+      "person_id": "person:historical_mz_ibrahimo_angoche",
+      "name_zh": "易卜拉欣·本·苏莱曼",
+      "name_original": "Ibrahim",
+      "opening_office": {
+        "organization_id": "organization:mz_angoche_island",
+        "title_zh": "苏丹",
+        "title_original": "Sultão"
+      },
+      "career_to_opening_zh": "苏莱曼·本·拉贾之子，在卡塔莫约岛负责安戈谢的海上事务。1896至1897年战事中与法雷莱分别派兵支援大陆盟友。",
+      "source_ids": [
+        "ml218",
+        "ml221",
+        "mzan",
+        "anbon"
+      ],
+      "aliases": [
+        "Ibrahimo",
+        "Ibraimu ibne Solimão"
+      ],
+      "kinship": [
+        {
+          "person_id": "person:historical_mz_farelay",
+          "relationship_zh": "兄弟"
+        }
+      ],
+      "later_zh": "1910年葡军征服当地时被俘，后被流放到葡属几内亚。",
+      "scope_zh": "苏丹称号依博纳特第133、136、139页。卢皮第213页称其为王位竞争者。葡文王表列1889至1910年，未据此认定确切即位日。"
+    },
+    {
+      "person_id": "person:historical_mz_farelay",
+      "name_zh": "奥马尔·本·纳科戈·法雷莱",
+      "name_original": "Omar bin Nacogo Farallahi",
+      "opening_office": {
+        "organization_id": "organization:mz_angoche_inland",
+        "title_zh": "大陆首领",
+        "title_original": "mwene"
+      },
+      "career_to_opening_zh": "穆萨·宽托的甥侄一辈亲属，幼年在帕拉帕托穆斯林学校读书。后驻大陆，控制商队通道，参与奴隶贸易。1890年进攻帕拉帕托，后曾缔约，又与马拉韦等地首领结盟。1896年10月再次进攻。",
+      "source_ids": [
+        "anfa",
+        "anbon",
+        "ml216",
+        "ml217",
+        "ml218",
+        "ml221",
+        "ml222",
+        "ml230",
+        "mzae"
+      ],
+      "aliases": [
+        "Muhamuhéva",
+        "Mahamuieva",
+        "Farelay",
+        "Farallahi"
+      ],
+      "kinship": [
+        {
+          "person_id": "person:historical_mz_ibrahimo_angoche",
+          "relationship_zh": "兄弟"
+        }
+      ],
+      "later_zh": "1902年第三季度末在姆卢利被推为当地苏丹，称Monga-mwene。1910年被俘，后流放葡属几内亚。",
+      "scope_zh": "英维正文称1890年得胜、王表列1903年。卢皮第225页与博纳特第137页同指1902年在姆卢利受拥立。博纳特第133页注102称生卒日无考。"
+    },
+    {
+      "person_id": "person:historical_mz_marave",
+      "name_zh": "马拉韦",
+      "name_original": "Marave",
+      "opening_office": null,
+      "career_to_opening_zh": "穆纳波地区首领，与法雷莱达成攻守同盟，参加穆任加战事。",
+      "source_ids": [
+        "ml218",
+        "ml221",
+        "anbon"
+      ],
+      "aliases": [
+        "Maravi"
+      ]
+    },
+    {
+      "person_id": "person:historical_mz_buan_amadi",
+      "name_zh": "布安·阿马迪",
+      "name_original": "Buan-Amadi",
+      "opening_office": null,
+      "career_to_opening_zh": "桑加热谢赫。葡方在其任内曾得到当地支持。1898年去世，引发继承争议。",
+      "source_ids": [
+        "ml172",
+        "ml173",
+        "ml230"
+      ],
+      "death_date": "1898",
+      "dated_office": {
+        "organization_id": "organization:mz_sangage",
+        "title_zh": "谢赫",
+        "title_original": "Xeque"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_momadi_omar",
+      "name_zh": "穆罕默德·奥马尔",
+      "name_original": "Momadi Omar",
+      "opening_office": null,
+      "career_to_opening_zh": "桑加热争位者，得到法雷莱支持。布安·阿马迪去世后曾获葡方承认。",
+      "source_ids": [
+        "ml173",
+        "ml174",
+        "ml218",
+        "ml230"
+      ],
+      "aliases": [
+        "Momadé Omar",
+        "Momadi-Omar"
+      ],
+      "organization_ids": [
+        "organization:mz_sangage"
+      ],
+      "later_zh": "1904年被捕并流放到安哥拉。",
+      "scope_zh": "获承认的具体起止未定，未填元旦独任。"
+    },
+    {
+      "person_id": "person:historical_mz_mussa_ibrahimo",
+      "name_zh": "穆萨·易卜拉欣",
+      "name_original": "Mussa Ibrahimo",
+      "opening_office": null,
+      "career_to_opening_zh": "卢皮在桑加热世系中列为布安·阿马迪去世时与奥马尔争位者。",
+      "source_ids": [
+        "ml172",
+        "ml173",
+        "ml174",
+        "ml230"
+      ],
+      "organization_ids": [
+        "organization:mz_sangage"
+      ],
+      "later_zh": "卢皮著书时为谢赫，第168页有其照片。",
+      "scope_zh": "第225页另称维齐尔Mussa-Piri为应继承者。缺同一人物确证，未将两名作别名。"
+    },
+    {
+      "person_id": "person:historical_mz_mussa_piri",
+      "name_zh": "穆萨·皮里",
+      "name_original": "Mussa-Piri",
+      "opening_office": null,
+      "career_to_opening_zh": "桑加热维齐尔。卢皮回述布安·阿马迪死后之争，称其因不满葡方处理而前往尼亚穆阿图阿。",
+      "source_ids": [
+        "ml230"
+      ],
+      "dated_office": {
+        "organization_id": "organization:mz_sangage",
+        "title_zh": "维齐尔",
+        "title_original": "Uazir"
+      },
+      "scope_zh": "离开与归来年月未定。"
+    },
+    {
+      "person_id": "person:historical_mz_morla_iii",
+      "name_zh": "第三任莫尔拉",
+      "name_original": "Morla-muno",
+      "opening_office": {
+        "organization_id": "organization:mz_anella",
+        "title_zh": "首领",
+        "title_original": "Morla-muno"
+      },
+      "career_to_opening_zh": "第二任于1888年底传出死讯后继承此号，与奎尔内阿一方交战。1895年在博德金出示的土地文件上签名。",
+      "source_ids": [
+        "ml208",
+        "ml210",
+        "ml211",
+        "ml230",
+        "ml255"
+      ],
+      "death_date": "1902",
+      "later_zh": "1900年与葡方地方长官争执时遭到殴打。1902年去世，年少继任者与奎尔内阿休战。",
+      "scope_zh": "第三任依卢皮叙述次序，未作为整个氏族世系的王号。"
+    },
+    {
+      "person_id": "person:historical_mz_kuernea",
+      "name_zh": "奎尔内阿",
+      "name_original": "Kuernéa-muno",
+      "opening_office": {
+        "organization_id": "organization:mz_aiadje",
+        "title_zh": "首领",
+        "title_original": "Kuernéa-muno"
+      },
+      "career_to_opening_zh": "与莫尔拉一支长期冲突，1890年代后期与法雷莱一方结盟。",
+      "source_ids": [
+        "ml208",
+        "ml211",
+        "ml223",
+        "ml230"
+      ],
+      "later_zh": "与第三任莫尔拉的继任者达成休战。",
+      "scope_zh": "沿袭名号，未将1860年代早期活动归给本任。"
+    },
+    {
+      "person_id": "person:historical_mz_madjiua",
+      "name_zh": "马吉瓦",
+      "name_original": "Madjiua-muno",
+      "opening_office": null,
+      "career_to_opening_zh": "纳马古拉领主，阿内拉主要首领之一，在第三任莫尔拉掌权后参与向葡方索取参战报偿。",
+      "source_ids": [
+        "ml210"
+      ],
+      "organization_ids": [
+        "organization:mz_anella"
+      ]
+    },
+    {
+      "person_id": "person:historical_mz_bodkin",
+      "name_zh": "阿瑟·威廉·博德金",
+      "name_original": "Arthur William Bodkin",
+      "opening_office": null,
+      "career_to_opening_zh": "1894年自称美国医生，到莫尔拉驻地后声称找到金矿。1895年率另四人携设备赴苏库比尔，取得莫尔拉签名。1898年偕一人再来，两人自称英国人。",
+      "source_ids": [
+        "ml254",
+        "ml255",
+        "ml256"
+      ],
+      "later_zh": "1902年再到岛上与港镇。",
+      "scope_zh": "卢皮称1895年一行携带多种物资但未离苏库比尔勘探，1898年也未勘探。未列英国领事，亦不据其自述填国籍或执业资格。"
+    }
+  ]
+}

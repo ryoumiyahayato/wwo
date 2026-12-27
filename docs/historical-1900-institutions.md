@@ -579,3 +579,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `nyassa_chiefs.json` 五表增首领辖地4、县署与摄政会2、远征队2、人物13、技术1、事件7、军事8。累计1216键，主体667、附属与场所467、其他82。人物729，技术452，事件403，军事252。
 
 [葡方远征报告](https://archive.org/details/companhiadenyas00vilhgoog/page/n251/mode/1up)载1899年焚毁村庄后撤走。1900年维加斯纵队按葡方集结名册与[英手册](https://archive.org/details/handbkportuguesenyasaland)回述分列，不相加。[马塔卡、姆塔里卡两家继承](https://archive.org/details/companhiadenyas00vilhgoog/page/n295/mode/1up)均在1903年，前者三种异报保留，后者区分摄政和继位。
+
+### C60　安戈谢岛、内陆及桑加热
+
+`angoche_succession.json` 三表增王廷与谢赫领2、营地和学校2、氏族与网络3、人物键11、事件5。累计1223键，主体669、附属与场所469、其他85。人物键740，含开局前已故30，桑加热两名是否同人待定。技术452，事件408，军事252。
+
+[博纳特《安戈谢的兴起》第133、136至139页](https://www.researchgate.net/publication/270795025_the_Ascendance_of_Angoche)区分岛上苏丹易卜拉欣与经营内陆商路的兄弟法雷莱。[卢皮第225页](https://archive.org/details/angochebrevemem00lupigoog/page/n230/mode/1up)记法雷莱于1902年第三季度末在姆卢利受推举。1895年博德金带装备进港却未见实勘，土地文件不作矿权。

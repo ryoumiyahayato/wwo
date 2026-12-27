@@ -1,0 +1,135 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:angoche",
+  "sources": {
+    "anbon": "https://www.researchgate.net/publication/270795025_the_Ascendance_of_Angoche",
+    "ml169": "https://archive.org/details/angochebrevemem00lupigoog/page/n169/mode/1up",
+    "ml170": "https://archive.org/details/angochebrevemem00lupigoog/page/n170/mode/1up",
+    "ml218": "https://archive.org/details/angochebrevemem00lupigoog/page/n218/mode/1up",
+    "mzan": "https://pt.wikipedia.org/wiki/Sultanato_de_Angoche",
+    "ml223": "https://archive.org/details/angochebrevemem00lupigoog/page/n223/mode/1up",
+    "ml216": "https://archive.org/details/angochebrevemem00lupigoog/page/n216/mode/1up",
+    "ml221": "https://archive.org/details/angochebrevemem00lupigoog/page/n221/mode/1up",
+    "ml171": "https://archive.org/details/angochebrevemem00lupigoog/page/n171/mode/1up",
+    "ml172": "https://archive.org/details/angochebrevemem00lupigoog/page/n172/mode/1up",
+    "ml173": "https://archive.org/details/angochebrevemem00lupigoog/page/n173/mode/1up",
+    "ml174": "https://archive.org/details/angochebrevemem00lupigoog/page/n174/mode/1up",
+    "ml230": "https://archive.org/details/angochebrevemem00lupigoog/page/n230/mode/1up",
+    "ml207": "https://archive.org/details/angochebrevemem00lupigoog/page/n207/mode/1up",
+    "ml208": "https://archive.org/details/angochebrevemem00lupigoog/page/n208/mode/1up",
+    "ml210": "https://archive.org/details/angochebrevemem00lupigoog/page/n210/mode/1up",
+    "ml211": "https://archive.org/details/angochebrevemem00lupigoog/page/n211/mode/1up"
+  },
+  "reference_scope_zh": "ml 为1903至1905年曾任当地长官的Eduardo do Couto Lupi所著《Angoche》，1907年里斯本刊。数字为扫描序号。anbon 为Liazzat J. K. Bonate, The Ascendance of Angoche, Lusotopie 2003, pp.115–140。葡英文王表与学术研究分列。安戈谢岛、大陆及桑加热的首领和称号不作单线更替。",
+  "organizations": [
+    {
+      "organization_id": "organization:mz_angoche_island",
+      "name_zh": "安戈谢岛王廷",
+      "name_original": "Sultanato de Angoche",
+      "kind": "sultanate_court",
+      "source_ids": [
+        "anbon",
+        "ml169",
+        "ml170",
+        "ml218",
+        "mzan",
+        "ml223"
+      ],
+      "seat": "Catamoyo",
+      "scope_zh": "岛上苏丹掌管海上贸易事务，政治联系伸向姆卢利。1861年以后王位竞争多次出现，1899年葡军进驻岛上未能直接控制所有本地交易与内陆属地。"
+    },
+    {
+      "organization_id": "organization:mz_angoche_inland",
+      "name_zh": "安戈谢大陆商路同盟",
+      "name_original": null,
+      "kind": "political_network",
+      "source_ids": [
+        "anbon",
+        "ml216",
+        "ml218",
+        "ml221"
+      ],
+      "scope_zh": "法雷莱在大陆与地方首领缔约，向运橡胶和花生等货物的商队收费，也向帕拉帕托店铺要求缴款。参与奴隶掳掠和贩运。盟友与成员随时期而变。",
+      "person_ids": [
+        "person:historical_mz_farelay",
+        "person:historical_mz_ibrahimo_angoche",
+        "person:historical_mz_marave"
+      ]
+    },
+    {
+      "organization_id": "organization:mz_mutuguti_camp",
+      "name_zh": "穆图古蒂营地",
+      "name_original": "N’ringa do Mutuguti",
+      "kind": "camp",
+      "source_ids": [
+        "ml216",
+        "ml218"
+      ],
+      "parent_organization_id": "organization:mz_angoche_inland",
+      "scope_zh": "位于姆皮里戈马与穆图古蒂两河之间的通道，离帕拉帕托约50至60公里。卢皮特指营地未设防。记早年据点，元旦是否仍用未定。"
+    },
+    {
+      "organization_id": "organization:mz_parapato_school",
+      "name_zh": "帕拉帕托穆斯林学校",
+      "name_original": "escola musulmana",
+      "kind": "school",
+      "source_ids": [
+        "ml216"
+      ],
+      "scope_zh": "卢皮记法雷莱幼年在此就学，原文只有类型称呼。未证元旦持续办学。",
+      "alumni_ids": [
+        "person:historical_mz_farelay"
+      ]
+    },
+    {
+      "organization_id": "organization:mz_sangage",
+      "name_zh": "桑加热谢赫领",
+      "name_original": "Xequado de Sangage",
+      "kind": "sheikhdom",
+      "source_ids": [
+        "ml170",
+        "ml171",
+        "ml172",
+        "ml173",
+        "ml174",
+        "ml230"
+      ],
+      "scope_zh": "安戈谢以北的河口政权。当地传统称从桑库尔迁来，取得土地后与安戈谢保持名义从属关系。1898年谢赫去世后两支争位，葡方先后承认不同人。"
+    },
+    {
+      "organization_id": "organization:mz_anella",
+      "name_zh": "因班梅拉阿内拉氏族",
+      "name_original": "Á-nélla",
+      "kind": "clan",
+      "source_ids": [
+        "ml207",
+        "ml208",
+        "ml210",
+        "ml211",
+        "ml230"
+      ],
+      "scope_zh": "因班梅拉内部集团，首领沿袭莫尔拉称号。两族有长期竞争，1890年代对葡方和安戈谢的结盟取向不一。",
+      "person_ids": [
+        "person:historical_mz_morla_iii"
+      ]
+    },
+    {
+      "organization_id": "organization:mz_aiadje",
+      "name_zh": "因班梅拉阿亚热氏族",
+      "name_original": "Á-iádje",
+      "kind": "clan",
+      "source_ids": [
+        "ml207",
+        "ml208",
+        "ml210",
+        "ml211",
+        "ml230"
+      ],
+      "scope_zh": "因班梅拉内部集团，首领沿袭奎尔内阿称号。两族有长期竞争，1890年代对葡方和安戈谢的结盟取向不一。",
+      "person_ids": [
+        "person:historical_mz_kuernea"
+      ]
+    }
+  ]
+}
