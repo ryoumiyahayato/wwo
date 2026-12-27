@@ -1,0 +1,11 @@
+task_id	period	feature	status	measure	value	unit	basis	source
+gap:jiaozhou	1898-09-02	Tsingtao	free port opened				for all nations	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=70
+gap:jiaozhou	1899-07-01	Kiaochow Custom House	opened				office at Tsingtao under convention of 17 April 1899	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=66
+gap:jiaozhou	winter_1898	large harbour breakwater	started	length	2690	m	5 m wide	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=75
+gap:jiaozhou	report_1901	large harbour dredging	in progress	target_depth	10	m	three dredgers	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=75
+gap:jiaozhou	report_1901	first pier	under construction	length	1395	m	stone	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=75
+gap:jiaozhou	report_1901	second pier	under construction	length	1230	m	general cargo	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=75
+gap:jiaozhou	report_1901	small harbour pier	in use	length	160	m	one steamer either side. branch to main railway	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=75
+gap:jiaozhou	report_1901	outer anchorage	in use				coasters prefer lighterage near godowns	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=75
+gap:jiaozhou	1901	Tsingtao to Chefoo	cable laid				Podbielski	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=75
+gap:jiaozhou	1901	Tsingtao to Shanghai	cable laid				Podbielski	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=75
