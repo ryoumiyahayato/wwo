@@ -305,3 +305,11 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [官署分辖](../data/staging/historical_1900/geography/new_guinea_administration.tsv)按荷文《殖民报告》1898 至 1901 年的特尔纳特章与德属新几内亚年度报告对照。荷方控制官于 1898 年 11 月 8 日在马诺夸里、12 月 1 日在法克法克就职。西南岸办事处次年仍在海边，1900 年 1 月才大部迁到山坡。拉贾安帕特两位首领一度受北区控制官监督，两岛仍属西及南区。德方 1899 年 4 月 1 日接管时，威廉皇帝领的行政驻地从施特凡斯奥特迁腓特烈威廉港。总督驻赫伯茨赫厄。
 
 [岛组](../data/staging/historical_1900/population/bismarck_solomons_islands.tsv)与[职业身份](../data/staging/historical_1900/population/bismarck_solomons_occupations.tsv)同录 1899 年元旦俾斯麦和所罗门群岛部分外来居民 332 人，两表不可累加。[次年回报](../data/staging/historical_1900/population/german_new_guinea_returns.tsv)另列新劳恩堡当地居民以及公司分站雇工。全保护领 353 只指年报所称欧洲居民，还缺东加罗林，不作全区人口分配。
+
+## 荷印第五次五年调查及王侯辖地
+
+1900 年《东方各埠行名录》第 543 页用 Netherlands India。总督代表荷兰女王，巴达维亚有最高法院，茂物是总督常住地。[两王廷](../data/staging/historical_1900/geography/java_vorstenlanden.tsv)另有契约权。梭罗在三宝垄的部分飞地自元旦起交接，Sélo 暂除外，租予欧洲人的土地随租期届满陆续交接。1902 年《殖民报告》附录 A 表 I 的飞地脚注说明面积归账，未用作开局人口区界。
+
+- [84 处行政驻地](../data/staging/historical_1900/population/java_madoera_seats_1900.tsv)据表 II。巴达维亚 115,887，泗水 146,944，梭罗 109,459。为 1901 年初资料，保留原开局城市约数。各驻地总量不等于各区城镇人口，日惹区在表中未另分区。
+- [17 区职业](../data/staging/historical_1900/population/java_madoera_occupations_1900.tsv)对应[既有合区](../data/historical_population_1900/collections/java_madoera/GEOGRAPHY.md)。五对驻扎区按统计时合并口径。第五次五年调查各村实查日不同，年报正文 A 说明据变动登记订至年末。同册表 I 巴达维亚区 1,938,066 人与 CBS 年鉴 1,937,066 人相差 1,000。两表本地登记栏分别 1,831,974 和 1,830,974，开局法律登记与总量不改。
+- [正式 v46 社会分项](../data/historical_population_1900/opening_social_v46.json)采用年报表 V，两组分别为驻扎区及分区首府、其余地区。只录本地登记成年男子。第 6 栏为四类农业人员小计，兼业者在其他行业有专栏标为已列入第 6 栏。按人头用第 29 栏有职业者减第 6 栏得其他职业，第 30 栏无职业，三项覆盖第 31 栏本地登记成年男子。无职业不代表失业。表 I 同区全体平民为分母，其余各登记组、女性与儿童留未分配。原报成年年龄阈值未定，[既有分龄](../data/historical_population_1900/collections/java_madoera/JAVA_AGE_FOLLOWUP.md)保留。未从其他年份推入漏报的私产人口。

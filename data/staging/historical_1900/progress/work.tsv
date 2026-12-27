@@ -2427,3 +2427,23 @@ gap:ontong_java	人口	部分有据	正在进行	Lord Howe Is.原录英国人2�
 united_states_1900	产业	部分有据	正在进行	利马1885、产井和州内油田统计	industry/us_oil_beginnings.tsv + industry/us_oil_completions.tsv + industry/us_oil_district_output.tsv + industry/us_oil_field_returns.tsv + industry/us_oil_ohio_accounts.tsv + industry/us_oil_ohio_stocks.tsv + industry/us_oil_state_returns.tsv + data/world_map/historical/district_resources_1900.json	开局前后月份分开，蒙彼利埃和弗洛伦斯首年待查
 united_states_1900	经济	部分有据	正在进行	利马1885、产井和州内油田统计	economy/us_oil_lima_prices.tsv + economy/us_oil_ohio_payroll.tsv	开局前后月份分开，蒙彼利埃和弗洛伦斯首年待查
 united_states_1900	交通	部分有据	正在进行	利马1885、产井和州内油田统计	transport/us_oil_lima_runs.tsv	开局前后月份分开，蒙彼利埃和弗洛伦斯首年待查
+cshapes_gw_850	政治	部分有据	正在进行	首府和总督居所、王廷及飞地移交	geography/java_vorstenlanden.tsv + geography/political_review.tsv + geography/opening_names_and_relations.tsv + data/world_map/historical/display_names_zh.json	原始约本及部分租约期满日待查
+cshapes_gw_850	人口	部分有据	正在进行	爪哇与马都拉驻地人口及本地登记成年男子职业	population/java_madoera_seats_1900.tsv + population/java_madoera_occupations_1900.tsv + data/historical_population_1900/opening_social_v46.json	年末合区，成年未按年龄划界，未覆盖者维持未知
+gap:yogyakarta	政治	部分有据	正在进行	首府和总督居所、王廷及飞地移交	geography/java_vorstenlanden.tsv	原始约本及部分租约期满日待查
+gap:yogyakarta	人口	部分有据	正在进行	驻扎区及首府原报人口与同区局部职业	population/java_madoera_seats_1900.tsv + population/java_madoera_occupations_1900.tsv + data/historical_population_1900/opening_social_v46.json	年末合区，成年未按年龄划界，未覆盖者维持未知
+gap:surakarta	政治	部分有据	正在进行	首府和总督居所、王廷及飞地移交	geography/java_vorstenlanden.tsv	原始约本及部分租约期满日待查
+gap:surakarta	人口	部分有据	正在进行	驻扎区及首府原报人口与同区局部职业	population/java_madoera_seats_1900.tsv + population/java_madoera_occupations_1900.tsv + data/historical_population_1900/opening_social_v46.json	年末合区，成年未按年龄划界，未覆盖者维持未知
+kingdom_of_belgium	交通	部分有据	正在进行	比利时接入的比利时铁路分段开通日	data/alpha/historical_transport_network_1900/named_rail.json + transport/belgium_rail_sections.tsv + transport/belgium_rail_extent.tsv	仪式、试运和营业日分开
+kingdom_of_belgium	经济	部分有据	正在进行	比利时三等票价表	economy/belgium_rail_fares.tsv	早期金额，未作开局现值
+country_fra	交通	部分有据	正在进行	法国接入的比利时铁路分段开通日	data/alpha/historical_transport_network_1900/named_rail.json + transport/belgium_rail_sections.tsv + transport/belgium_lille_works.tsv	仪式、试运和营业日分开
+country_fra	经济	部分有据	正在进行	法境基建支出	economy/belgium_frontier_capital.tsv	早期金额，未作开局现值
+kingdom_of_netherlands	交通	部分有据	正在进行	荷兰接入的比利时铁路分段开通日	data/alpha/historical_transport_network_1900/named_rail.json + transport/belgium_rail_sections.tsv	仪式、试运和营业日分开
+cshapes_gw_912	组织	部分有据	正在进行	新几内亚公司经营区及附属机构与拉卢姆、福赛思	organizations/ralum_forsayth.json + organizations/new_guinea_company.json + data/world_map/historical/civic_organizations_1900.json	经营区与行政司法区分开，跨辖区名册不累加
+cshapes_gw_912	人物	部分有据	正在进行	新几内亚公司经营区及附属机构与拉卢姆、福赛思	characters/ralum_forsayth.json + characters/new_guinea_company.json	经营区与行政司法区分开，跨辖区名册不累加
+cshapes_gw_912	科技	部分有据	正在进行	新几内亚公司经营区及附属机构与拉卢姆、福赛思	technology/ralum_forsayth.json + technology/new_guinea_company.json + milestones/ralum_forsayth.json + milestones/new_guinea_company.json	经营区与行政司法区分开，跨辖区名册不累加
+gap:bismarck	组织	部分有据	正在进行	新几内亚公司经营区及附属机构与拉卢姆、福赛思	organizations/ralum_forsayth.json + organizations/new_guinea_company.json + data/world_map/historical/civic_organizations_1900.json	经营区与行政司法区分开，跨辖区名册不累加
+gap:bismarck	人物	部分有据	正在进行	新几内亚公司经营区及附属机构与拉卢姆、福赛思	characters/ralum_forsayth.json + characters/new_guinea_company.json	经营区与行政司法区分开，跨辖区名册不累加
+gap:bismarck	科技	部分有据	正在进行	新几内亚公司经营区及附属机构与拉卢姆、福赛思	technology/ralum_forsayth.json + technology/new_guinea_company.json + milestones/ralum_forsayth.json + milestones/new_guinea_company.json	经营区与行政司法区分开，跨辖区名册不累加
+gap:kaiser_wilhelmsland	组织	部分有据	正在进行	新几内亚公司经营区及附属机构	organizations/new_guinea_company.json	经营区与行政司法区分开，跨辖区名册不累加
+gap:kaiser_wilhelmsland	人物	部分有据	正在进行	新几内亚公司经营区及附属机构	characters/new_guinea_company.json	经营区与行政司法区分开，跨辖区名册不累加
+gap:kaiser_wilhelmsland	科技	部分有据	正在进行	新几内亚公司经营区及附属机构	technology/new_guinea_company.json + milestones/new_guinea_company.json	经营区与行政司法区分开，跨辖区名册不累加

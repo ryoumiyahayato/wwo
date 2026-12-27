@@ -22,24 +22,24 @@
 
 | 范围 | 列入名录 | 已调查 | 至少部分有据 | 完成 |
 |---|---:|---:|---:|---:|
-| 所有任务 | 515 | 406 | 393 | 0 |
+| 所有任务 | 515 | 408 | 395 | 0 |
 | 开局政体 | 148 | 148 | 148 | 0 |
 | 后出快照与开局管辖对照 | 3 | 3 | 3 | 0 |
 | 开局地图管辖项 | 9 | 9 | 9 | 0 |
-| 待厘定范围 | 355 | 246 | 233 | 0 |
-| 政治 | 515 | 286 | 286 | 0 |
-| 人口 | 515 | 317 | 192 | 0 |
+| 待厘定范围 | 355 | 248 | 235 | 0 |
+| 政治 | 515 | 288 | 288 | 0 |
+| 人口 | 515 | 319 | 195 | 0 |
 | 资源 | 515 | 156 | 156 | 0 |
 | 产业 | 515 | 57 | 57 | 0 |
 | 经济 | 515 | 100 | 100 | 0 |
 | 交通 | 515 | 173 | 173 | 0 |
-| 组织 | 515 | 101 | 91 | 0 |
-| 人物 | 515 | 105 | 100 | 0 |
-| 科技 | 515 | 68 | 68 | 0 |
+| 组织 | 515 | 104 | 94 | 0 |
+| 人物 | 515 | 108 | 103 | 0 |
+| 科技 | 515 | 71 | 71 | 0 |
 | 军事 | 515 | 104 | 92 | 0 |
 
 下级地区参考 5,838 条中，517 条对应已开展的分项调查，0 条完成。其中法国 16 省有[1899 年消费合作社价格](economy/france_cooperative_retail_1899.tsv)，仅计经济分项。美国部分另有[阿拉斯加普查区和夏威夷各岛分区](population/alaska_hawaii_1900_districts.tsv)，[80 行城村记录](population/us_1900_localities.tsv)及[社会原表](population/alaska_hawaii_1900_social.tsv)与其交叉。弗吉尼亚、西弗吉尼亚的[煤矿](industry/us_virginias_coal.tsv)、哥伦比亚特区、日德九处地方参考仅按人口、舰船、矿业或任职等直接涉及分项登记。
-统计分区参考 1,470 条中，141 条对应已开展的分项调查，0 条完成。菲律宾的六省和苏里高统计区均有[同名省域对读](geography/philippines_provinces.tsv)及[战后分项](population/philippines_1903_returns.tsv)。[两省市镇](population/philippines_1903_municipalities.tsv)不纳入元旦政区计数。
+统计分区参考 1,470 条中，158 条对应已开展的分项调查，0 条完成。菲律宾的六省和苏里高统计区均有[同名省域对读](geography/philippines_provinces.tsv)及[战后分项](population/philippines_1903_returns.tsv)。[两省市镇](population/philippines_1903_municipalities.tsv)不纳入元旦政区计数。爪哇、马都拉 17 个统计区新增[原报职业](population/java_madoera_occupations_1900.tsv)及[驻地人口](population/java_madoera_seats_1900.tsv)，17 区只在统计分区中计一次。
 
 [法国内河跨境货重](transport/france_inland_international.tsv)按法国进出口方向列示。比利时和德国各只关联本国对应列，三方均仅计交通分项。
 

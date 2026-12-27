@@ -31735,6 +31735,26 @@
             "Indigenous registration": 1337036
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_banjoemas",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Banjoemas I and II, cols. 6, 29–31.",
+          "observed_total": 1368298,
+          "observed_unknown": 986382,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 226684,
+            "其他职业": 84427,
+            "无职业": 64005
+          },
+          "unknown": 968818
         }
       }
     },
@@ -31764,6 +31784,26 @@
             "Indigenous registration": 783744
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_bantam",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Bantam I and II, cols. 6, 29–31.",
+          "observed_total": 812170,
+          "observed_unknown": 625692,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 159125,
+            "其他职业": 9214,
+            "无职业": 12253
+          },
+          "unknown": 605942
         }
       }
     },
@@ -31793,6 +31833,26 @@
             "Indigenous registration": 1787592
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_batavia_krawang",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Batavia I and II, cols. 6, 29–31.",
+          "observed_total": 1938066,
+          "observed_unknown": 1496094,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 307712,
+            "其他职业": 57337,
+            "无职业": 66647
+          },
+          "unknown": 1461311
         }
       }
     },
@@ -31822,6 +31882,26 @@
             "Indigenous registration": 810824
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_besoeki",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Besoeki I and II, cols. 6, 29–31.",
+          "observed_total": 837081,
+          "observed_unknown": 645473,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 157325,
+            "其他职业": 17977,
+            "无职业": 11845
+          },
+          "unknown": 630447
         }
       }
     },
@@ -31851,6 +31931,26 @@
             "Indigenous registration": 1614400
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_cheribon",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Cheribon I and II, cols. 6, 29–31.",
+          "observed_total": 1660679,
+          "observed_unknown": 1232225,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 294435,
+            "其他职业": 39224,
+            "无职业": 89446
+          },
+          "unknown": 1216842
         }
       }
     },
@@ -31880,6 +31980,26 @@
             "Indigenous registration": 1020879
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_djokjakarta",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Djokjakarta I and II, cols. 6, 29–31.",
+          "observed_total": 1084327,
+          "observed_unknown": 806467,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 170571,
+            "其他职业": 69167,
+            "无职业": 23688
+          },
+          "unknown": 764572
         }
       }
     },
@@ -31908,6 +32028,26 @@
             "Indigenous registration": 1445934
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_kediri",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Kediri I and II, cols. 6, 29–31.",
+          "observed_total": 1512921,
+          "observed_unknown": 1170944,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 217097,
+            "其他职业": 21084,
+            "无职业": 91791
+          },
+          "unknown": 1129839
         }
       }
     },
@@ -31937,6 +32077,26 @@
             "Indigenous registration": 2312693
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_kedoe_bagelen",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Kedoe I and II, cols. 6, 29–31.",
+          "observed_total": 2358545,
+          "observed_unknown": 1741666,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 448283,
+            "其他职业": 54186,
+            "无职业": 106169
+          },
+          "unknown": 1718400
         }
       }
     },
@@ -31966,6 +32126,26 @@
             "Indigenous registration": 1204050
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_madioen",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Madioen I and II, cols. 6, 29–31.",
+          "observed_total": 1233653,
+          "observed_unknown": 935323,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 218496,
+            "其他职业": 8886,
+            "无职业": 65215
+          },
+          "unknown": 917350
         }
       }
     },
@@ -31995,6 +32175,26 @@
             "Indigenous registration": 1725213
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_madoera",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Madoera I and II, cols. 6, 29–31.",
+          "observed_total": 1758511,
+          "observed_unknown": 1353106,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 300752,
+            "其他职业": 51621,
+            "无职业": 46943
+          },
+          "unknown": 1332784
         }
       }
     },
@@ -32024,6 +32224,26 @@
             "Indigenous registration": 1762848
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_pasoeroean_probolinggo",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Pasoeroean I and II, cols. 6, 29–31.",
+          "observed_total": 1824467,
+          "observed_unknown": 1382707,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 261232,
+            "其他职业": 117775,
+            "无职业": 51970
+          },
+          "unknown": 1348955
         }
       }
     },
@@ -32053,6 +32273,26 @@
             "Indigenous registration": 1845435
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_pekalongan_tegal",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Pekalongan I and II, cols. 6, 29–31.",
+          "observed_total": 1893176,
+          "observed_unknown": 1406463,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 304791,
+            "其他职业": 75416,
+            "无职业": 98981
+          },
+          "unknown": 1384716
         }
       }
     },
@@ -32082,6 +32322,26 @@
             "Indigenous registration": 2360286
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_preanger_regentschappen",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Preanger-Regentschappen I and II, cols. 6, 29–31.",
+          "observed_total": 2435582,
+          "observed_unknown": 1822814,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 461427,
+            "其他职业": 71865,
+            "无职业": 63077
+          },
+          "unknown": 1774033
         }
       }
     },
@@ -32111,6 +32371,26 @@
             "Indigenous registration": 1422503
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_rembang",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Rembang I and II, cols. 6, 29–31.",
+          "observed_total": 1470525,
+          "observed_unknown": 1082065,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 271769,
+            "其他职业": 33011,
+            "无职业": 75873
+          },
+          "unknown": 1060318
         }
       }
     },
@@ -32140,6 +32420,26 @@
             "Indigenous registration": 2590223
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_semarang_japara",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Semarang I and II, cols. 6, 29–31.",
+          "observed_total": 2685015,
+          "observed_unknown": 2048158,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 449204,
+            "其他职业": 68463,
+            "无职业": 106802
+          },
+          "unknown": 2008316
         }
       }
     },
@@ -32169,6 +32469,26 @@
             "Indigenous registration": 2286165
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_soerabaja",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Soerabaja I and II, cols. 6, 29–31.",
+          "observed_total": 2360909,
+          "observed_unknown": 1747742,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 383260,
+            "其他职业": 168225,
+            "无职业": 52372
+          },
+          "unknown": 1721204
         }
       }
     },
@@ -32198,6 +32518,26 @@
             "Indigenous registration": 1428488
           },
           "unknown": 0
+        },
+        "occupation": {
+          "classification_id": "java_madoera_1900_indigenous_adult_male_occupation",
+          "source_ids": [
+            "nl_kv_1902_java_occupations"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "java_madoera_soerakarta",
+          "observed_scope": "Only adult men in the Indigenous register. I covers regional and division seats, II the remainder. Women, children and all other registers remain unallocated. No numerical age threshold assumed. Use the combined residency boundaries in this return. Private-estate coverage is incomplete.",
+          "locator": "Koloniaal Verslag 1902 I, Bijlage A, Table I pp. 4–5, Table V pp. 16–17, Soerakarta I and II, cols. 6, 29–31.",
+          "observed_total": 1512773,
+          "observed_unknown": 1146105,
+          "method": "Pool the two parts of the same reported area. Apply each count and the unclassified balance as shares of the full civilian return to the fixed opening total by largest remainders. Keep earlier population and registration controls unchanged.",
+          "definition": "Table V gives persons, not job entries. Include each cultivator once under column 6, including workers also recorded under C through K. Other occupations are column 29 less column 6. Column 30 is returned without occupation or trade and does not identify job seekers.",
+          "counts": {
+            "农业": 268094,
+            "其他职业": 40292,
+            "无职业": 40974
+          },
+          "unknown": 1092007
         }
       }
     },

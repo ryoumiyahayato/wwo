@@ -4040,5 +4040,15 @@
     "locator": "1900 comparison columns, Table 14 p.1165 and Table 27 p.1174",
     "rights": "Historic US federal statistical return. Numeric facts transcribed.",
     "collection": "us_territorial_social_1900"
+  },
+  {
+    "id": "nl_kv_1902_java_occupations",
+    "title": "Koloniaal Verslag 1902, I. Nederlandsch (Oost-) Indië, Bijlage A",
+    "publisher": "Handelingen der Staten-Generaal. Bijlagen 1902–1903. 5. Ned.-Indië. Leiden University Libraries.",
+    "url": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1902/page/n195/mode/2up",
+    "locator": "Chapter A, Tables I (pp. 4–5) and V (pp. 16–17), Java en Madoera, 31 December 1900. Regional seats are in Table II pp. 8–9.",
+    "rights": "Numerical facts from the published report.",
+    "collection": "java_madoera",
+    "note": "Fifth quinquennial return. The dates of local enumeration differ. Chapter A explains adjustment to year end using mutation registers. The 17 statistical areas already combine five pairs of residencies. The Batavia return in this appendix is 1,938,066 instead of 1,937,066 in the earlier annual series. The earlier registration controls remain unchanged."
   }
 ]
