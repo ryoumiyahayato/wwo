@@ -475,3 +475,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 整理44条正式组织简介，累计91条不同记录。保留身份、人数及内部估算范围。[英国职工大会](https://www.tuc.org.uk/sites/default/files/extras/congresspresidents.pdf#page=1)第32届普利茅斯列384名代表、181个工会、代表会员120万，与开局量相同，不能与所属工会相加。[贝尔福](https://www.gov.uk/government/history/past-prime-ministers/arthur-james-balfour)1891年初任下院领袖，1895年复任。
 
 [大原社会问题研究所](https://oisr-org.ws.hosei.ac.jp/research/dglb/explanation/exp_detail/?exp_id=4-012-9000232)明确1897年7月5日劳动组合期成会及其与铁工的关系，未提供原说明中1899年约5700人的数额，暂留内部待追，5000初值不动。[商务社](https://encykorea.aks.ac.kr/Article/E0027082)分负商左社、褓商右社。[伊朗兄弟协会](https://www.iranicaonline.org/articles/anjoman-e-okowwat/)所述同一回历日期分别折为12月19、21日，采用月份，110为首次正式会议的到会人数。
+
+### C43　属地和地方社会组织简介
+
+斯卡圭至希瓦段55条简介采用原档案、章程、会史和研究所载的具体活动，保留原始链接、原有来源说明、人数及限定。复工后社会组织累计146条不同记录，含三批简介集中处理132条。按原有组织记录计，不将商站、学校等统一算作独立法人。西奥塔圣路加男校在1900年内停办，放入内部依据。
+
+[苏里南篇第11页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n677/mode/1up)补银行1899年输入铸币，10万盾荷兰银币及144500盾外国铸币。帕拉马里博商贸人员网络与银行主体分开，铸币输入额与年平均金属准备也分开。

@@ -6903,7 +6903,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 45,
-      "opening_note": "淘金者在通往克朗代克的港口结成兄弟会，成员范围限于斯卡圭分会。",
+      "opening_note": "1899年2月，前往斯卡圭的淘金者在船上结成北极兄弟会，第一分会设在斯卡圭。",
       "polity": "cshapes_gw_3",
       "continent": "North America",
       "id": "organization:civic_skagway_arctic_brotherhood",
@@ -6925,7 +6925,7 @@
       "source": [
         {
           "url": "https://www.loc.gov/item/ak0597/",
-          "claim": "美国国会图书馆的会馆调查记录了 Arctic Brotherhood 于1899年2月在开往斯卡圭的船上成立，并指明当地第一分会。"
+          "claim": "美国国会图书馆的会馆调查记录了 Arctic Brotherhood 于1899年2月在开往斯卡圭的船上成立，并指明当地第一分会。原表范围与身份说明。淘金者在通往克朗代克的港口结成兄弟会，成员范围限于斯卡圭分会。"
         }
       ],
       "entity_form": "association_network",
@@ -6936,7 +6936,7 @@
       "ideology_tag": "agrarian",
       "legality": "legal",
       "initial_members_estimate": 42,
-      "opening_note": "檀香山的糖业雇主组织，人数只计业主代表和会务人员。",
+      "opening_note": "1895年，夏威夷糖业种植园主自愿结成协会，在檀香山协调行业事务。",
       "polity": "cshapes_gw_4",
       "continent": "Oceania",
       "id": "organization:civic_hawaii_sugar_planters",
@@ -6958,7 +6958,7 @@
       "source": [
         {
           "url": "https://archivescollection.anu.edu.au/index.php/hawaiian-sugar-planters-association",
-          "claim": "澳大利亚国立大学档案目录记载 Hawaiian Sugar Planters’ Association 于1895年由种植园主自愿组成。"
+          "claim": "澳大利亚国立大学档案目录记载 Hawaiian Sugar Planters’ Association 于1895年由种植园主自愿组成。原表范围与身份说明。檀香山的糖业雇主组织，人数只计业主代表和会务人员。"
         },
         {
           "url": "https://dlnr.hawaii.gov/ahamoku/files/2022/04/lt7.pdf#page=172",
@@ -6973,7 +6973,7 @@
       "ideology_tag": "syndicalist",
       "legality": "legal",
       "initial_members_estimate": 170,
-      "opening_note": "以圣胡安为联络中心，区分早期地区工人联合会和后来的美国劳联隶属关系。",
+      "opening_note": "1899年，圣地亚哥·伊格莱西亚斯·潘廷等人另组自由工人联合会。7月成立中央机构，在圣胡安设立办事处。",
       "polity": "cshapes_gw_6",
       "continent": "North America",
       "id": "organization:civic_puerto_rico_flt",
@@ -6995,7 +6995,7 @@
       "source": [
         {
           "url": "https://estudiosgallegos.revistas.csic.es/index.php/estudiosgallegos/article/download/299/305/303#page=14",
-          "claim": "西班牙高等科学研究理事会刊载的研究记载 Federación Libre de Trabajadores 于1899年7月设立中央机构和圣胡安办事处。"
+          "claim": "西班牙高等科学研究理事会刊载的研究记载 Federación Libre de Trabajadores 于1899年7月设立中央机构和圣胡安办事处。原表范围与身份说明。以圣胡安为联络中心，区分早期地区工人联合会和后来的美国劳联隶属关系。"
         },
         {
           "url": "https://enciclopediapr.org/content/santiago-iglesias-pantin/",
@@ -7010,7 +7010,7 @@
       "ideology_tag": "reformist",
       "legality": "legal",
       "initial_members_estimate": 35,
-      "opening_note": "当地爱尔兰社群筹款济贫、兴办学校，人数只计参与会务者。",
+      "opening_note": "1806年，圣约翰斯的爱尔兰社群成立慈善会，筹款济贫并兴办学校。",
       "polity": "colony_of_newfoundland",
       "continent": "North America",
       "id": "organization:civic_st_johns_benevolent_irish",
@@ -7032,7 +7032,7 @@
       "source": [
         {
           "url": "https://www.heritage.nf.ca/articles/society/benevolent-irish-society.php",
-          "claim": "纽芬兰与拉布拉多历史资料库追溯 Benevolent Irish Society 于1806年在圣约翰斯成立及其慈善教育工作。"
+          "claim": "纽芬兰与拉布拉多历史资料库追溯 Benevolent Irish Society 于1806年在圣约翰斯成立及其慈善教育工作。原表范围与身份说明。当地爱尔兰社群筹款济贫、兴办学校，人数只计参与会务者。"
         }
       ],
       "entity_form": "association_network",
@@ -7043,7 +7043,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 27,
-      "opening_note": "成员限于拿骚的英格兰系分会。内部仪式不影响其公开会务。",
+      "opening_note": "皇家维多利亚分会于1837年在拿骚成立，属于英格兰共济会系统。",
       "polity": "cshapes_gw_31",
       "continent": "North America",
       "id": "organization:civic_nassau_royal_victoria_443",
@@ -7065,7 +7065,7 @@
       "source": [
         {
           "url": "https://linfordresearch.info/fordownload/Fmy%20Universal/4%20FmyU%20v1%20pt3%20S%26C%20America.pdf#page=44",
-          "claim": "加勒比共济会史记载拿骚 Royal Victoria Lodge No. 443 于1837年成立。"
+          "claim": "加勒比共济会史记载拿骚 Royal Victoria Lodge No. 443 于1837年成立。原表范围与身份说明。成员限于拿骚的英格兰系分会。内部仪式不影响其公开会务。"
         },
         {
           "url": "https://freemasonrybahamas.org/2019/12/31/masonic-paper-freemasonry-in-the-bahamas/",
@@ -7146,7 +7146,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 40,
-      "opening_note": "西班牙港商人就岛内贸易共商事务，采用当时的特立尼达商会名称。",
+      "opening_note": "特立尼达商会于1879年3月14日成立，西班牙港商人在此商议岛内贸易事务。",
       "polity": "cshapes_gw_52",
       "continent": "North America",
       "id": "organization:civic_trinidad_chamber",
@@ -7168,7 +7168,7 @@
       "source": [
         {
           "url": "https://chamber.org.tt/wp-content/uploads/AnnualReport/ar2014/files/ttcic-ar-2014.pdf#page=44",
-          "claim": "特立尼达和多巴哥工商会年报将商会创立日列为1879年3月14日，并载西班牙港会址。"
+          "claim": "特立尼达和多巴哥工商会年报将商会创立日列为1879年3月14日，并载西班牙港会址。原表范围与身份说明。西班牙港商人就岛内贸易共商事务，采用当时的特立尼达商会名称。"
         }
       ],
       "entity_form": "business_network",
@@ -7179,7 +7179,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 32,
-      "opening_note": "布里奇敦商人的议事组织，保留当时使用的 Commercial Hall 名称。",
+      "opening_note": "1825年起，布里奇敦的商人便在商业会所聚会议事。",
       "polity": "cshapes_gw_53",
       "continent": "North America",
       "id": "organization:civic_barbados_commercial_hall",
@@ -7201,7 +7201,7 @@
       "source": [
         {
           "url": "https://gisbarbados.gov.bb/blog/business-leaders-urged-to-drive-next-stage-of-growth/",
-          "claim": "巴巴多斯政府新闻局追溯商会前身，记载商人从1825年起聚集于 Commercial Hall。"
+          "claim": "巴巴多斯政府新闻局追溯商会前身，记载商人从1825年起聚集于 Commercial Hall。原表范围与身份说明。布里奇敦商人的议事组织，保留当时使用的 Commercial Hall 名称。"
         }
       ],
       "entity_form": "business_network",
@@ -7212,7 +7212,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 18,
-      "opening_note": "只计皮特尔角城港商代表，与巴斯特尔商会分列。",
+      "opening_note": "1832年7月31日的法令在皮特尔角城和巴斯特尔两港各设一家商会。",
       "polity": "cshapes_gw_65",
       "continent": "North America",
       "id": "organization:civic_pointe_a_pitre_chambre",
@@ -7234,7 +7234,7 @@
       "source": [
         {
           "url": "https://www.guadeloupe.cci.fr/sites/g/files/mwbcuj1136/files/2024-02/CAHIER%20DES%20CLAUSES%20TECHNIQUES%20PARTICULIERES%20transport%20a%C3%A9rien.pdf?tstmp=1707235982#page=3",
-          "claim": "瓜德罗普工商会文件列出1832年7月31日分别设立 Pointe-à-Pitre 和 Basse-Terre 两家商会的法令。"
+          "claim": "瓜德罗普工商会文件列出1832年7月31日分别设立 Pointe-à-Pitre 和 Basse-Terre 两家商会的法令。原表范围与身份说明。只计皮特尔角城港商代表，与巴斯特尔商会分列。"
         }
       ],
       "entity_form": "business_network",
@@ -7245,7 +7245,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 24,
-      "opening_note": "以法兰西堡为活动锚点，涵盖与圣皮埃尔港相联系的商人。",
+      "opening_note": "1848年，法兰西堡与圣皮埃尔两港的商务机构采用马提尼克商会之名。",
       "polity": "cshapes_gw_66",
       "continent": "North America",
       "id": "organization:civic_martinique_chambre",
@@ -7267,7 +7267,7 @@
       "source": [
         {
           "url": "https://martinique.cci.fr/ccim-institution.aspx",
-          "claim": "马提尼克工商会沿革记载法兰西堡和圣皮埃尔的商务机构于1848年采用 Chambre de Commerce de la Martinique 名称。"
+          "claim": "马提尼克工商会沿革记载法兰西堡和圣皮埃尔的商务机构于1848年采用 Chambre de Commerce de la Martinique 名称。原表范围与身份说明。以法兰西堡为活动锚点，涵盖与圣皮埃尔港相联系的商人。"
         }
       ],
       "entity_form": "business_network",
@@ -7278,7 +7278,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 9,
-      "opening_note": "伯利兹城耶稣会士主持的男校，按教职协作人员估计。",
+      "opening_note": "1887年，耶稣会士卡西安·吉列特在伯利兹城开办男校。",
       "polity": "cshapes_gw_80",
       "continent": "North America",
       "id": "organization:civic_belize_st_johns_select_school",
@@ -7300,7 +7300,7 @@
       "source": [
         {
           "url": "https://www.sjc.edu.bz/copy-of-mission-identity",
-          "claim": "校史记载耶稣会士 Cassian Gillett 于1887年开办 St. John’s College 的前身 Select School。"
+          "claim": "校史记载耶稣会士 Cassian Gillett 于1887年开办 St. John’s College 的前身 Select School。原表范围与身份说明。伯利兹城耶稣会士主持的男校，按教职协作人员估计。"
         }
       ],
       "entity_form": "organized_association",
@@ -7311,7 +7311,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 38,
-      "opening_note": "德梅拉拉港口的工商界代表组织，沿用殖民地时期的市商会名称。",
+      "opening_note": "德梅拉拉港口的工商界于1889年成立乔治敦市商会，翌年第3号条例赋予商会法人地位。",
       "polity": "cshapes_gw_110",
       "continent": "South America",
       "id": "organization:civic_georgetown_chamber",
@@ -7333,7 +7333,7 @@
       "source": [
         {
           "url": "https://www.parliament.gov.gy/documents/documents-laid/14164-the_chamber_of_commerce_of_the_city_of_georgetown_demerara_guyana.pdf#page=6",
-          "claim": "圭亚那议会馆藏的 Chamber of Commerce of the City of Georgetown 报告注明1889年成立、1890年第3号条例赋予法人地位。"
+          "claim": "圭亚那议会馆藏的 Chamber of Commerce of the City of Georgetown 报告注明1889年成立、1890年第3号条例赋予法人地位。原表范围与身份说明。德梅拉拉港口的工商界代表组织，沿用殖民地时期的市商会名称。"
         }
       ],
       "entity_form": "business_network",
@@ -7344,7 +7344,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 19,
-      "opening_note": "以殖民地本地银行的信贷和票据业务为联系，人数只计经营骨干。",
+      "opening_note": "帕拉马里博商人通过苏里南银行办理信贷和票据业务。1899年，该行输入荷兰银币及外国铸币，合值244500荷兰盾。",
       "polity": "cshapes_gw_115",
       "continent": "South America",
       "id": "organization:civic_paramaribo_surinaamsche_bank",
@@ -7366,7 +7366,11 @@
       "source": [
         {
           "url": "https://www.dsb.sr/assets/dsb-jaarverslag-2025_finalweb.pdf#page=3",
-          "claim": "De Surinaamsche Bank 行史将该行在帕拉马里博的设立追溯至1865年1月19日。"
+          "claim": "De Surinaamsche Bank 行史将该行在帕拉马里博的设立追溯至1865年1月19日。原表范围与身份说明。以殖民地本地银行的信贷和票据业务为联系，人数只计经营骨干。输入额为全年流量。"
+        },
+        {
+          "url": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n677/mode/1up",
+          "claim": "《殖民报告》1900年苏里南篇第11页。1899年输入荷兰银币10万盾、外国铸币144500盾。年均金属准备832641.62盾另列。"
         }
       ],
       "entity_form": "business_network",
@@ -7476,7 +7480,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 16,
-      "opening_note": "英国煤商在圣维森特岛大港经营船舶补煤，登记当地业务人员。",
+      "opening_note": "1875年，科里兄弟商行进入圣维森特岛的船煤市场，在明德卢大港为过往船舶供应燃煤。",
       "polity": "cshapes_gw_402",
       "continent": "Africa",
       "id": "organization:civic_mindelo_cory_brothers",
@@ -7498,7 +7502,7 @@
       "source": [
         {
           "url": "https://repositorio.ipv.pt/server/api/core/bitstreams/4e969c97-14b1-47b9-8b91-2b09e8b79dcc/content#page=169",
-          "claim": "葡萄牙维塞乌理工学院所藏港口史记载 Cory Brothers & Co. 于1875年进入当地船煤贸易。"
+          "claim": "葡萄牙维塞乌理工学院所藏港口史记载 Cory Brothers & Co. 于1875年进入当地船煤贸易。原表范围与身份说明。英国煤商在圣维森特岛大港经营船舶补煤，登记当地业务人员。"
         },
         {
           "url": "https://api.eciencia.cv/server/api/core/bitstreams/7eb95e1d-634b-4ae6-b50b-48433756403f/content#page=33",
@@ -7583,7 +7587,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 8,
-      "opening_note": "校址取当时称巴瑟斯特的班珠尔，人数仅计校务与教学人员。",
+      "opening_note": "卫理公会在冈比亚河口的巴瑟斯特开办男校，1881年已有在校生记录。",
       "polity": "cshapes_gw_420",
       "continent": "Africa",
       "id": "organization:civic_bathurst_wesleyan_boys",
@@ -7605,7 +7609,7 @@
       "source": [
         {
           "url": "https://eprints.soas.ac.uk/32195/1/Mahoney.pdf#page=193",
-          "claim": "伦敦大学亚非学院所藏冈比亚史研究记载1881年巴瑟斯特男校学生数。"
+          "claim": "伦敦大学亚非学院所藏冈比亚史研究记载1881年巴瑟斯特男校学生数。原表范围与身份说明。校址取当时称巴瑟斯特的班珠尔，人数仅计校务与教学人员。"
         },
         {
           "url": "https://gambia.actionaid.org/sites/gambia/files/publications/A%20Political%20History%20of%20The%20Gambia-1816-1994.pdf#page=46",
@@ -7620,7 +7624,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 15,
-      "opening_note": "活动地为法属苏丹的卡伊商站，区别于塞内加尔沿海商号和后来开设的巴马科分支。",
+      "opening_note": "莫雷尔与普罗姆商行于1893年进入法属苏丹的卡伊开展贸易。",
       "polity": "cshapes_gw_430",
       "continent": "Africa",
       "id": "organization:civic_kayes_maurel_prom",
@@ -7642,7 +7646,7 @@
       "source": [
         {
           "url": "https://www.memoireonline.com/05/07/451/m_contribution-histoire-economique-soudan-francais-commerce-colonial-1870-19606.html",
-          "claim": "法属苏丹殖民贸易史的商号表将 Maurel et Prom 进入卡伊的时间列为1893年，巴马科为1902年。"
+          "claim": "法属苏丹殖民贸易史的商号表将 Maurel et Prom 进入卡伊的时间列为1893年，巴马科为1902年。原表范围与身份说明。活动地为法属苏丹的卡伊商站，区别于塞内加尔沿海商号和后来开设的巴马科分支。"
         }
       ],
       "entity_form": "business_network",
@@ -7653,7 +7657,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 20,
-      "opening_note": "塞内加尔河口的商人代表组织，地点取圣路易港。",
+      "opening_note": "1869年12月29日颁令设立圣路易商会，代表塞内加尔河口的商人。该命令刊于1870年3月的公报。",
       "polity": "cshapes_gw_433",
       "continent": "Africa",
       "id": "organization:civic_saint_louis_senegal_chambre",
@@ -7675,7 +7679,7 @@
       "source": [
         {
           "url": "https://cciasl.sn/historique-chambre-de-commerce/",
-          "claim": "圣路易工商农业会会史引述1869年12月29日设立商会的命令与1870年3月刊登该命令的公报。"
+          "claim": "圣路易工商农业会会史引述1869年12月29日设立商会的命令与1870年3月刊登该命令的公报。原表范围与身份说明。塞内加尔河口的商人代表组织，地点取圣路易港。"
         }
       ],
       "entity_form": "business_network",
@@ -7723,7 +7727,7 @@
       "ideology_tag": "agrarian",
       "legality": "legal",
       "initial_members_estimate": 23,
-      "opening_note": "以沿海贸易和种植园经营为主，登记当地业务网络。",
+      "opening_note": "法国孔格公司于1894年成立，承接韦尔迪耶在象牙海岸的业务，经营沿海贸易和种植园。",
       "polity": "cshapes_gw_437",
       "continent": "Africa",
       "id": "organization:civic_kong_cote_ivoire",
@@ -7745,7 +7749,7 @@
       "source": [
         {
           "url": "https://entreprises-coloniales.fr/afrique-occidentale/Kong_1894-1923.pdf#page=1",
-          "claim": "法国殖民企业史资料汇编将 Compagnie française de Kong 的存续期列为1894至1923年，叙述其承接韦尔迪耶在象牙海岸的业务。"
+          "claim": "法国殖民企业史资料汇编将 Compagnie française de Kong 的存续期列为1894至1923年，叙述其承接韦尔迪耶在象牙海岸的业务。原表范围与身份说明。以沿海贸易和种植园经营为主，登记当地业务网络。"
         },
         {
           "url": "https://entreprises-coloniales.fr/afrique-occidentale/Grand-Bassam.pdf#page=64",
@@ -7846,7 +7850,7 @@
       "ideology_tag": "reformist",
       "legality": "legal",
       "initial_members_estimate": 46,
-      "opening_note": "海岸角的地方领袖与知识界围绕土地权利组织请愿，按政治倡议团体登记。",
+      "opening_note": "1897年5月17日，地方领袖和知识界人士在海岸角成立协会，围绕土地权利组织请愿。",
       "polity": "cshapes_gw_452",
       "continent": "Africa",
       "id": "organization:civic_cape_coast_arps",
@@ -7868,7 +7872,7 @@
       "source": [
         {
           "url": "https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/aborigines-rights-protection-society",
-          "claim": "非洲史百科记载 Gold Coast Aborigines’ Rights Protection Society 于1897年在海岸角成立。"
+          "claim": "非洲史百科记载 Gold Coast Aborigines’ Rights Protection Society 于1897年在海岸角成立。原表范围与身份说明。海岸角的地方领袖与知识界围绕土地权利组织请愿，按政治倡议团体登记。"
         },
         {
           "url": "https://curriculumresources.edu.gh/wp-content/uploads/2025/09/History-online.pdf#page=134",
@@ -7883,7 +7887,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 7,
-      "opening_note": "洛美圣言会传教站附设的早期学校，人数只计办学者。",
+      "opening_note": "圣言会于1892年8月在洛美设立传教站，附设学校在9月已有学生就读。",
       "polity": "cshapes_gw_460",
       "continent": "Africa",
       "id": "organization:civic_lome_svd_school",
@@ -7905,7 +7909,7 @@
       "source": [
         {
           "url": "https://horizon.documentation.ird.fr/exl-doc/pleins_textes/divers18-05/37404.pdf#page=37",
-          "claim": "法国发展研究院所藏多哥教育史记载圣言会于1892年8月在洛美设站，同年9月已有学生就读。"
+          "claim": "法国发展研究院所藏多哥教育史记载圣言会于1892年8月在洛美设站，同年9月已有学生就读。原表范围与身份说明。洛美圣言会传教站附设的早期学校，人数只计办学者。"
         }
       ],
       "entity_form": "organized_association",
@@ -7986,7 +7990,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 13,
-      "opening_note": "以刚果河北岸的传教站为单位，和奥古阿尔此前的林佐洛传教站分开。",
+      "opening_note": "1887年，奥古阿尔在刚果河北岸的布拉柴维尔开设传教站。",
       "polity": "cshapes_gw_484",
       "continent": "Africa",
       "id": "organization:civic_brazzaville_augouard",
@@ -8008,7 +8012,7 @@
       "source": [
         {
           "url": "https://horizon.documentation.ird.fr/exl-doc/pleins_textes/pleins_textes_7/carton01/25694.pdf#page=3",
-          "claim": "法国发展研究院馆藏《布拉柴维尔街道所见刚果史》记载奥古阿尔于1887年在布拉柴维尔开设传教站。"
+          "claim": "法国发展研究院馆藏《布拉柴维尔街道所见刚果史》记载奥古阿尔于1887年在布拉柴维尔开设传教站。原表范围与身份说明。以刚果河北岸的传教站为单位，和奥古阿尔此前的林佐洛传教站分开。"
         }
       ],
       "entity_form": "association_network",
@@ -8019,7 +8023,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 32,
-      "opening_note": "按卡巴卡身边的首领议事圈登记，限于布干达传统会议。",
+      "opening_note": "布干达的高级首领参加卢基科会议，协助卡巴卡议政，首席大臣卡蒂基罗在会中居于要位。",
       "polity": "cshapes_gw_500",
       "continent": "Africa",
       "id": "organization:civic_buganda_lukiiko",
@@ -8041,7 +8045,7 @@
       "source": [
         {
           "url": "https://thecitizenreport.ug/wp-content/uploads/2022/05/Evolution-of-British-Legal-Authority-in-Buganda.pdf#page=26",
-          "claim": "布干达法律史记载 Lukiiko 由高级首领组成，首席大臣卡蒂基罗居要位。"
+          "claim": "布干达法律史记载 Lukiiko 由高级首领组成，首席大臣卡蒂基罗居要位。原表范围与身份说明。按卡巴卡身边的首领议事圈登记，限于布干达传统会议。"
         },
         {
           "url": "https://ir-library.ku.ac.ke/server/api/core/bitstreams/d8327544-0508-4c98-90e0-5e94f23235af/content#page=105",
@@ -8056,7 +8060,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 22,
-      "opening_note": "以港口货物装卸和铁路劳务承包为业，只计商行经办人。",
+      "opening_note": "吉万吉于1891年在蒙巴萨开办事务所，经营港口装卸业务，1896年又承接乌干达铁路劳务合同。",
       "polity": "cshapes_gw_501",
       "continent": "Africa",
       "id": "organization:civic_mombasa_jeevanjee",
@@ -8078,7 +8082,7 @@
       "source": [
         {
           "url": "https://academia-ke.org/wp-content/uploads/2020/08/History-of-Kisumu-SAMPLE.pdf#page=15",
-          "claim": "《基苏木史》叙述 A. M. Jeevanjee 于1891年在蒙巴萨开办事务所、1896年承接乌干达铁路劳务合同的经过。"
+          "claim": "《基苏木史》叙述 A. M. Jeevanjee 于1891年在蒙巴萨开办事务所、1896年承接乌干达铁路劳务合同的经过。原表范围与身份说明。以港口货物装卸和铁路劳务承包为业，只计商行经办人。"
         }
       ],
       "entity_form": "business_network",
@@ -8089,7 +8093,7 @@
       "ideology_tag": "agrarian",
       "legality": "legal",
       "initial_members_estimate": 30,
-      "opening_note": "1891年后按贸易企业登记，活动地取达累斯萨拉姆。",
+      "opening_note": "1891年德意志帝国接管当地行政事务后，德意志东非公司继续在沿海经营贸易。",
       "polity": "cshapes_gw_510",
       "continent": "Africa",
       "id": "organization:civic_doag_dar_es_salaam",
@@ -8111,7 +8115,7 @@
       "source": [
         {
           "url": "https://ts.archivfuehrer-kolonialzeit.de/deutsch-ostafrikanische-gesellschaft-berlin-bestand",
-          "claim": "德国殖民档案指南记载 Deutsch-Ostafrikanische Gesellschaft 在1891年帝国接管后继续经营商业。"
+          "claim": "德国殖民档案指南记载 Deutsch-Ostafrikanische Gesellschaft 在1891年帝国接管后继续经营商业。原表范围与身份说明。1891年后按贸易企业登记，活动地取达累斯萨拉姆。"
         },
         {
           "url": "https://retrobibliothek.de/retrobib/seite.html?id=137228",
@@ -8126,7 +8130,7 @@
       "ideology_tag": "nationalist",
       "legality": "underground",
       "initial_members_estimate": 110,
-      "opening_note": "取1899年哈桑追随者在布劳一带的宗教政治活动，限于该派。当地当局已公开反对其动员。",
+      "opening_note": "1899年，萨利希教团中追随哈桑的人在布劳一带集结，当地英国当局公开反对哈桑的动员。",
       "polity": "cshapes_gw_521",
       "continent": "Africa",
       "id": "organization:civic_burao_salihiyya",
@@ -8148,7 +8152,7 @@
       "source": [
         {
           "url": "https://arcadia.sba.uniroma3.it/bitstream/2307/4110/1/A%20modern%20history%20of%20Somalia.pdf#page=41",
-          "claim": "《索马里现代史》记载1899年萨利希教团追随者在布劳的集体活动。"
+          "claim": "《索马里现代史》记载1899年萨利希教团追随者在布劳的集体活动。原表范围与身份说明。取1899年哈桑追随者在布劳一带的宗教政治活动，限于该派。当地当局已公开反对其动员。"
         },
         {
           "url": "https://arcadia.sba.uniroma3.it/bitstream/2307/2960/1/The%20scramble%20in%20the%20Horn%20of%20Africa.%20History%20of%20Somalia%20%281827-1977%29.pdf#page=341",
@@ -8163,7 +8167,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 21,
-      "opening_note": "仅计吉布提起点的工程与商务组织，巴黎总公司人员不计入。",
+      "opening_note": "1897年3月12日，埃塞俄比亚帝国铁路公司获准在法属索马里海岸修建铁路，线路从吉布提出发。",
       "polity": "cshapes_gw_522",
       "continent": "Africa",
       "id": "organization:civic_djibouti_imperial_railway",
@@ -8185,7 +8189,7 @@
       "source": [
         {
           "url": "https://www.entreprises-coloniales.fr/madagascar-et-djibouti/Cie_imperiale_chfer_ethiopiens.pdf#page=172",
-          "claim": "铁路公司史料记载 Compagnie impériale des chemins de fer éthiopiens 于1897年3月12日获准在法属索马里海岸建设吉布提方向线路。"
+          "claim": "铁路公司史料记载 Compagnie impériale des chemins de fer éthiopiens 于1897年3月12日获准在法属索马里海岸建设吉布提方向线路。原表范围与身份说明。仅计吉布提起点的工程与商务组织，巴黎总公司人员不计入。"
         }
       ],
       "entity_form": "business_network",
@@ -8229,7 +8233,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 30,
-      "opening_note": "安哥拉沿岸商人的行业协会，按参与商事协商的代表估计。",
+      "opening_note": "罗安达的沿岸商人通过商业协会商议贸易事务。协会章程于1864年8月20日获批。",
       "polity": "cshapes_gw_540",
       "continent": "Africa",
       "id": "organization:civic_luanda_associacao_comercial",
@@ -8251,7 +8255,7 @@
       "source": [
         {
           "url": "https://novaresearch.unl.pt/files/36510082/Hist_ria_do_Mutualismo_nas_ex_col_nias_portuguesas.pdf#page=119",
-          "claim": "里斯本新大学的葡属殖民地互助组织史引录1864年8月20日获批的 Associação Comercial de Luanda 章程。"
+          "claim": "里斯本新大学的葡属殖民地互助组织史引录1864年8月20日获批的 Associação Comercial de Luanda 章程。原表范围与身份说明。安哥拉沿岸商人的行业协会，按参与商事协商的代表估计。"
         }
       ],
       "entity_form": "business_network",
@@ -8262,7 +8266,7 @@
       "ideology_tag": "agrarian",
       "legality": "legal",
       "initial_members_estimate": 34,
-      "opening_note": "登记马尼卡、索法拉特许区内的公司经营人员，锚点取贝拉。",
+      "opening_note": "莫桑比克公司于1891年设立，在马尼卡和索法拉特许区经营业务。",
       "polity": "cshapes_gw_541",
       "continent": "Africa",
       "id": "organization:civic_beira_companhia_mocambique",
@@ -8284,7 +8288,7 @@
       "source": [
         {
           "url": "https://www.aatt.org/site/index.php?id=1640&op=Nucleo",
-          "claim": "葡萄牙档案馆协会的 Companhia de Moçambique 馆藏介绍记载其于1891年创设及在马尼卡、索法拉的业务范围。"
+          "claim": "葡萄牙档案馆协会的 Companhia de Moçambique 馆藏介绍记载其于1891年创设及在马尼卡、索法拉的业务范围。原表范围与身份说明。登记马尼卡、索法拉特许区内的公司经营人员，锚点取贝拉。"
         }
       ],
       "entity_form": "business_network",
@@ -8295,7 +8299,7 @@
       "ideology_tag": "reformist",
       "legality": "legal",
       "initial_members_estimate": 16,
-      "opening_note": "尼亚萨湖西北高地的教会教育机构，人数按教学和管理骨干计。",
+      "opening_note": "利文斯托尼亚传教会于1894年迁往尼亚萨湖西北高地，学校向多个地区招生。",
       "polity": "cshapes_gw_553",
       "continent": "Africa",
       "id": "organization:civic_livingstonia_mission",
@@ -8317,7 +8321,7 @@
       "source": [
         {
           "url": "https://dhjg5nm5426ht.cloudfront.net/general-downloads/ampltd-digital-guides/livingstonia_mission_archives_1874-1934.pdf?v=1749043424#page=2",
-          "claim": "《Livingstonia Mission Archives, 1874–1934》目录记载1894年迁往高地及当地学校的跨地区招生。"
+          "claim": "《Livingstonia Mission Archives, 1874–1934》目录记载1894年迁往高地及当地学校的跨地区招生。原表范围与身份说明。尼亚萨湖西北高地的教会教育机构，人数按教学和管理骨干计。"
         }
       ],
       "entity_form": "organized_association",
@@ -8328,7 +8332,7 @@
       "ideology_tag": "agrarian",
       "legality": "legal",
       "initial_members_estimate": 130,
-      "opening_note": "开普殖民地的布尔人政治组织，活动锚点取霍夫迈尔设有支部的开普敦。",
+      "opening_note": "1880年成立的开普布尔人政治组织，霍夫迈尔是主要领导人，在开普敦设有支部。",
       "polity": "cshapes_gw_561",
       "continent": "Africa",
       "id": "organization:civic_cape_afrikaner_bond",
@@ -8350,7 +8354,7 @@
       "source": [
         {
           "url": "https://sahistory.org.za/article/afrikaner-bond",
-          "claim": "南非历史在线记述 Afrikaner Bond 于1880年创立，记载霍夫迈尔的主导地位和开普敦支部。"
+          "claim": "南非历史在线记述 Afrikaner Bond 于1880年创立，记载霍夫迈尔的主导地位和开普敦支部。原表范围与身份说明。开普殖民地的布尔人政治组织，活动锚点取霍夫迈尔设有支部的开普敦。"
         }
       ],
       "entity_form": "organized_association",
@@ -8394,7 +8398,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 32,
-      "opening_note": "公司在南非共和国的经营部门。1899年进入战时政府管制，保留公司身份。",
+      "opening_note": "荷兰南非铁路公司于1887年成立，在阿姆斯特丹和比勒陀利亚设有办事机构。1899年，南非共和国政府对公司实行战时管制。",
       "polity": "south_african_republic",
       "continent": "Africa",
       "id": "organization:civic_pretoria_nzasm",
@@ -8416,7 +8420,7 @@
       "source": [
         {
           "url": "https://collecties.zuidafrikahuis.nl/HttpHandler/icoon.ico?file=521976#page=1",
-          "claim": "荷兰南非之家档案目录记载 NZASM 于1887年建立，在阿姆斯特丹和比勒陀利亚设点，并于1899年受政府管制。"
+          "claim": "荷兰南非之家档案目录记载 NZASM 于1887年建立，在阿姆斯特丹和比勒陀利亚设点，并于1899年受政府管制。原表范围与身份说明。公司在南非共和国的经营部门。1899年进入战时政府管制，保留公司身份。"
         }
       ],
       "entity_form": "business_network",
@@ -8427,7 +8431,7 @@
       "ideology_tag": "reformist",
       "legality": "legal",
       "initial_members_estimate": 19,
-      "opening_note": "布隆方丹医师和志愿者组织救护工作，人数限于委员会及其协调人员。",
+      "opening_note": "1899年9月，拉姆斯博顿医生在布隆方丹组织救护委员会，医师与志愿者共同开展救护工作。",
       "polity": "orange_free_state",
       "continent": "Africa",
       "id": "organization:civic_bloemfontein_roode_kruis",
@@ -8449,7 +8453,7 @@
       "source": [
         {
           "url": "https://international-review.icrc.org/sites/default/files/irc_97_900-full.pdf#page=65",
-          "claim": "《红十字国际评论》记载拉姆斯博顿医生于1899年9月组建救护委员会。"
+          "claim": "《红十字国际评论》记载拉姆斯博顿医生于1899年9月组建救护委员会。原表范围与身份说明。布隆方丹医师和志愿者组织救护工作，人数限于委员会及其协调人员。"
         },
         {
           "url": "https://www.pelteret.co.za/content/000224/Vereeniging-Het-Roode-Kruis-van-Geneva.pdf#page=1",
@@ -8464,7 +8468,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 20,
-      "opening_note": "公司围绕殖民地土地和矿产特许权开展经营。温得和克用作登记锚点。",
+      "opening_note": "德意志西南非洲殖民公司在当地取得了土地和采矿特许权。",
       "polity": "cshapes_gw_565",
       "continent": "Africa",
       "id": "organization:civic_dkg_suedwestafrika",
@@ -8486,7 +8490,7 @@
       "source": [
         {
           "url": "https://www.nan.gov.na/documents/3219017/6877780/Findaid_1-1-028%2B%281%29.pdf/8e1da371-4f0b-3091-28ea-baa50a754dde?t=1759997828549#page=3",
-          "claim": "纳米比亚国家档案馆的检索指南记载 Deutsche Kolonialgesellschaft für Südwestafrika 的土地、采矿特许权以及1890年代的相关函件。"
+          "claim": "纳米比亚国家档案馆的检索指南记载 Deutsche Kolonialgesellschaft für Südwestafrika 的土地、采矿特许权以及1890年代的相关函件。原表范围与身份说明。公司围绕殖民地土地和矿产特许权开展经营。温得和克用作登记锚点。"
         }
       ],
       "entity_form": "business_network",
@@ -8497,7 +8501,7 @@
       "ideology_tag": "reformist",
       "legality": "legal",
       "initial_members_estimate": 12,
-      "opening_note": "依托莫里贾的教会印刷与塞索托语出版活动，按编印骨干计。",
+      "opening_note": "巴黎福音传教会在莫里贾印行塞索托语出版物，马比耶于1882年引进新印刷机。",
       "polity": "cshapes_gw_570",
       "continent": "Africa",
       "id": "organization:civic_morija_mission_press",
@@ -8519,7 +8523,7 @@
       "source": [
         {
           "url": "https://open.uct.ac.za/server/api/core/bitstreams/eacf0a8d-51df-4af1-94cc-3ca4cf1b1013/content#page=115",
-          "claim": "开普敦大学馆藏南部非洲印刷史记载巴黎福音传教会在 Morija 的印刷活动和1882年马比耶引入新印刷机的经过。"
+          "claim": "开普敦大学馆藏南部非洲印刷史记载巴黎福音传教会在 Morija 的印刷活动和1882年马比耶引入新印刷机的经过。原表范围与身份说明。依托莫里贾的教会印刷与塞索托语出版活动，按编印骨干计。"
         }
       ],
       "entity_form": "association_network",
@@ -8530,7 +8534,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 38,
-      "opening_note": "登记卡马三世时期恩瓜托人的中央议事圈。地点取迁往塞罗韦之前的旧帕拉佩。",
+      "opening_note": "1889年起，帕拉佩成为恩瓜托人的首府。卡马三世时期，恩瓜托人在这里举行公共议事会。",
       "polity": "cshapes_gw_571",
       "continent": "Africa",
       "id": "organization:civic_palapye_bangwato_kgotla",
@@ -8552,7 +8556,7 @@
       "source": [
         {
           "url": "https://www.mafokomanuscriptservices.com/etexts/WritingBHinBW.pdf#page=57",
-          "claim": "博茨瓦纳史研究记述 BaNgwato 社会各层级的 Kgotla 制度。"
+          "claim": "博茨瓦纳史研究记述 BaNgwato 社会各层级的 Kgotla 制度。原表范围与身份说明。登记卡马三世时期恩瓜托人的中央议事圈。地点取迁往塞罗韦之前的旧帕拉佩。"
         },
         {
           "url": "https://www.thuto.org/ubh/about/tour/hctour0.htm",
@@ -8571,7 +8575,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 17,
-      "opening_note": "以王太后拉博齐贝尼摄政初期的传统顾问圈为限。姆巴巴内仅作登记锚点。",
+      "opening_note": "1899年12月王位更替后，王太后拉博齐贝尼摄政，利科科顾问会参与王室议政。",
       "polity": "cshapes_gw_572",
       "continent": "Africa",
       "id": "organization:civic_swazi_liqoqo",
@@ -8593,7 +8597,7 @@
       "source": [
         {
           "url": "https://uir.unisa.ac.za/bitstream/10500/3200/1/dissertation_magongo_e.pdf#page=65",
-          "claim": "南非大学论文讨论 Liqoqo 枢密顾问传统及1899年开始的摄政期。"
+          "claim": "南非大学论文讨论 Liqoqo 枢密顾问传统及1899年开始的摄政期。原表范围与身份说明。以王太后拉博齐贝尼摄政初期的传统顾问圈为限。姆巴巴内仅作登记锚点。"
         },
         {
           "url": "https://www.library.uneswa.ac.sz/pastpapers/quest/huma/his/2016/h626m2016.pdf#page=3",
@@ -8608,7 +8612,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 17,
-      "opening_note": "塔那那利佛昂帕里贝街区的耶稣会教育机构，限于本院教职群体。",
+      "opening_note": "1888年，耶稣会在塔那那利佛昂帕里贝街区开办圣米歇尔书院。",
       "polity": "cshapes_gw_580",
       "continent": "Africa",
       "id": "organization:civic_amparibe_saint_michel",
@@ -8630,7 +8634,7 @@
       "source": [
         {
           "url": "https://catalogue.bnf.fr/ark:/12148/cb12465572t",
-          "claim": "法国国家图书馆团体规范记录确认 Collège Saint-Michel 于1888年由耶稣会在塔那那利佛昂帕里贝创办。"
+          "claim": "法国国家图书馆团体规范记录确认 Collège Saint-Michel 于1888年由耶稣会在塔那那利佛昂帕里贝创办。原表范围与身份说明。塔那那利佛昂帕里贝街区的耶稣会教育机构，限于本院教职群体。"
         }
       ],
       "entity_form": "organized_association",
@@ -8711,7 +8715,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 10,
-      "opening_note": "西斯内罗斯镇的沿海商站，经营渔产贸易。仅登记当地业务组织。",
+      "opening_note": "1893年，西班牙跨大西洋公司租下西斯内罗斯镇的沿海商站，发展渔产出口业务。",
       "polity": "cshapes_gw_610",
       "continent": "Africa",
       "id": "organization:civic_rio_de_oro_trasatlantica",
@@ -8733,7 +8737,7 @@
       "source": [
         {
           "url": "https://www.academia.edu/6062176/_Vestigios_del_pasado_colonial_espa%C3%B1ol_en_R%C3%ADo_de_Oro_S%C3%A1hara_Occidental_La_L%C3%ADnea_de_Fortines_de_Villa_Cisneros_HISPANIA_NOVA_10_157_179",
-          "claim": "《Hispania Nova》关于西斯内罗斯镇的研究记载1893年商站租给 Compañía Trasatlántica，随后发展渔业出口。"
+          "claim": "《Hispania Nova》关于西斯内罗斯镇的研究记载1893年商站租给 Compañía Trasatlántica，随后发展渔业出口。原表范围与身份说明。西斯内罗斯镇的沿海商站，经营渔产贸易。仅登记当地业务组织。"
         },
         {
           "url": "https://dialnet.unirioja.es/descarga/articulo/7684465.pdf#page=16",
@@ -8818,7 +8822,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 47,
-      "opening_note": "以卡萨拉为中心的米尔加尼家族教团，登记复建时期的地方联络圈。",
+      "opening_note": "英埃当局允许哈特米亚教团恢复活动，并准许阿里·米尔加尼返回卡萨拉重建教团清真寺。",
       "polity": "cshapes_gw_625",
       "continent": "Africa",
       "id": "organization:civic_kassala_khatmiyya",
@@ -8840,7 +8844,7 @@
       "source": [
         {
           "url": "https://irep.iium.edu.my/12009/1/anglo-egyptian_sudan.pdf#page=6",
-          "claim": "英埃苏丹史研究记载新政权容许 Khatmiyya 教团活动，并准许阿里·米尔加尼返回卡萨拉重建教团清真寺。"
+          "claim": "英埃苏丹史研究记载新政权容许 Khatmiyya 教团活动，并准许阿里·米尔加尼返回卡萨拉重建教团清真寺。原表范围与身份说明。以卡萨拉为中心的米尔加尼家族教团，登记复建时期的地方联络圈。"
         }
       ],
       "entity_form": "association_network",
@@ -8851,7 +8855,7 @@
       "ideology_tag": "reformist",
       "legality": "legal",
       "initial_members_estimate": 33,
-      "opening_note": "以开罗为中心，由地方人士筹资救济贫民，人数限于会务与募捐骨干。",
+      "opening_note": "穆罕默德·阿卜杜等人参与开罗的慈善事业。协会于1892年10月定名，募集资金救济贫民并开办学校。",
       "polity": "khedivate_of_egypt",
       "continent": "Africa",
       "id": "organization:civic_cairo_islamic_benevolent",
@@ -8873,7 +8877,7 @@
       "source": [
         {
           "url": "https://fikrmag.com/3918/",
-          "claim": "埃及民间团体史记载 الجمعية الخيرية الإسلامية 于1892年10月定名及穆罕默德·阿卜杜等人的参与。"
+          "claim": "埃及民间团体史记载 الجمعية الخيرية الإسلامية 于1892年10月定名及穆罕默德·阿卜杜等人的参与。原表范围与身份说明。以开罗为中心，由地方人士筹资救济贫民，人数限于会务与募捐骨干。"
         },
         {
           "url": "https://www.um.edu.mt/library/oar/bitstream/123456789/18994/1/13_MJES__712002.pdf#page=20",
@@ -8888,7 +8892,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 34,
-      "opening_note": "只计巴尼亚斯联盟中迁居迪拜的支系及其首领圈，范围不及其他酋长国。",
+      "opening_note": "1833年，马克图姆·本·布提率巴尼亚斯联盟中的阿勒布法拉萨支系迁居迪拜，建立当地的统治家族。",
       "polity": "trucial_states",
       "continent": "Asia",
       "id": "organization:civic_dubai_al_bu_falasah",
@@ -8910,7 +8914,7 @@
       "source": [
         {
           "url": "https://carnegie-production-assets.s3.amazonaws.com/static/files/PageVittori_DubaiCorruption_final.pdf#page=29",
-          "claim": "卡内基研究报告追溯 Al Bu Falasah 于1833年在马克图姆·本·布提率领下迁居迪拜并建立统治家族的过程。"
+          "claim": "卡内基研究报告追溯 Al Bu Falasah 于1833年在马克图姆·本·布提率领下迁居迪拜并建立统治家族的过程。原表范围与身份说明。只计巴尼亚斯联盟中迁居迪拜的支系及其首领圈，范围不及其他酋长国。"
         }
       ],
       "entity_form": "informal_political_network",
@@ -8991,7 +8995,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 22,
-      "opening_note": "以在马累定居、经营仓栈的西印度商人为限，按商户代表估算。",
+      "opening_note": "19世纪60年代，来自印度西部的博赫拉商人获准在马累定居，设立货栈。",
       "polity": "cshapes_gw_781",
       "continent": "Asia",
       "id": "organization:civic_male_bohra_merchants",
@@ -9013,7 +9017,7 @@
       "source": [
         {
           "url": "https://documents1.worldbank.org/curated/en/623461468050700667/pdf/multi-page.pdf#page=37",
-          "claim": "世界银行马尔代夫经济报告记载19世纪60年代 Bohra 商人获准在马累定居、设立货栈。"
+          "claim": "世界银行马尔代夫经济报告记载19世纪60年代 Bohra 商人获准在马累定居、设立货栈。原表范围与身份说明。以在马累定居、经营仓栈的西印度商人为限，按商户代表估算。"
         }
       ],
       "entity_form": "business_network",
@@ -9057,7 +9061,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 20,
-      "opening_note": "以琅勃拉邦王室供养的寺院为中心，计入常住僧团骨干。",
+      "opening_note": "香通寺受琅勃拉邦王室护持，在1887年的战乱中得以保存。",
       "polity": "cshapes_gw_812",
       "continent": "Asia",
       "id": "organization:civic_luang_prabang_xieng_thong",
@@ -9079,7 +9083,7 @@
       "source": [
         {
           "url": "https://seasite.niu.edu/lao/culture/LuangPrabang/watxiengthong.htm",
-          "claim": "北伊利诺伊大学老挝文化资料记载 Wat Xieng Thong 受王室护持，寺院在1887年的战乱中留存。"
+          "claim": "北伊利诺伊大学老挝文化资料记载 Wat Xieng Thong 受王室护持，寺院在1887年的战乱中留存。原表范围与身份说明。以琅勃拉邦王室供养的寺院为中心，计入常住僧团骨干。"
         }
       ],
       "entity_form": "association_network",
@@ -9090,7 +9094,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 25,
-      "opening_note": "组织交趾支那港商讨论贸易事务，活动地取西贡。",
+      "opening_note": "1868年9月30日颁令成立西贡商会，交趾支那的港商通过商会商议贸易事务。",
       "polity": "cshapes_gw_815",
       "continent": "Asia",
       "id": "organization:civic_saigon_chambre",
@@ -9112,7 +9116,7 @@
       "source": [
         {
           "url": "https://www.entreprises-coloniales.fr/inde-indochine/Chambre_commerce_Saigon.pdf#page=1",
-          "claim": "法国殖民企业史资料汇编收录1868年9月30日创建 Chambre de commerce de Saïgon 的法令。"
+          "claim": "法国殖民企业史资料汇编收录1868年9月30日创建 Chambre de commerce de Saïgon 的法令。原表范围与身份说明。组织交趾支那港商讨论贸易事务，活动地取西贡。"
         }
       ],
       "entity_form": "business_network",
@@ -9123,7 +9127,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 40,
-      "opening_note": "吉隆坡福建移民办理乡务与义山管理，按会馆理事和经办人估计。",
+      "opening_note": "吉隆坡的福建移民在19世纪80年代已有会馆，办理同乡事务，管理福建义山。",
       "polity": "cshapes_gw_821",
       "continent": "Asia",
       "id": "organization:civic_selangor_hokkien",
@@ -9145,7 +9149,7 @@
       "source": [
         {
           "url": "https://history.engchoonkl.org.my/%E5%90%89%E9%9A%86%E5%9D%A1%E6%B0%B8%E6%98%A5%E4%BA%BA%E5%A4%A7%E4%BA%8B%E8%BF%B9/%E7%8B%AC%E7%AB%8B%E5%89%8D%E7%9A%84%E6%B0%B8%E6%98%A5%E4%BA%BA/",
-          "claim": "吉隆坡永春会馆史料追溯1885年前后的福建会馆。"
+          "claim": "吉隆坡永春会馆史料追溯1885年前后的福建会馆。原表范围与身份说明。吉隆坡福建移民办理乡务与义山管理，按会馆理事和经办人估计。"
         },
         {
           "url": "https://jati.um.edu.my/index.php/JCLC/article/download/10756/7526/21398#page=1",
@@ -9201,7 +9205,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 8,
-      "opening_note": "由当地圣公会主持办学，限于山打根校务人员。",
+      "opening_note": "圣公会的威廉·亨利·埃尔顿于1888年来到山打根，参与当地圣米迦勒学校的教育工作。",
       "polity": "cshapes_gw_823",
       "continent": "Asia",
       "id": "organization:civic_sandakan_st_michael",
@@ -9223,7 +9227,7 @@
       "source": [
         {
           "url": "https://www.dailyexpress.com.my/read/2966/75-years-of-st-michael-s",
-          "claim": "沙巴《每日快报》校史记述 William Henry Elton 于1888年赴山打根及其与圣米迦勒学校的关系。"
+          "claim": "沙巴《每日快报》校史记述 William Henry Elton 于1888年赴山打根及其与圣米迦勒学校的关系。原表范围与身份说明。由当地圣公会主持办学，限于山打根校务人员。"
         },
         {
           "url": "https://stmicsdk.org/about-us/our-history/",
@@ -9304,7 +9308,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 18,
-      "opening_note": "水村按工艺聚居的铁匠群体，计入相互协作的作坊代表，未推定有成文章程。",
+      "opening_note": "文莱水村的铁匠聚居在班代勿西，村名源自当地铁匠的职业。",
       "polity": "sultanate_of_brunei",
       "continent": "Asia",
       "id": "organization:civic_brunei_pandai_besi",
@@ -9326,7 +9330,7 @@
       "source": [
         {
           "url": "https://www.jupem.gov.my/v1/wp-content/uploads/2016/05/Hj-Mohd-Rozan-An-introduction-to-the-history-of-geographical-place-names-in-Brunei.pdf#page=11",
-          "claim": "文莱地名史以 Kampong Pandai Besi 说明工种与村名的关系。"
+          "claim": "文莱地名史以 Kampong Pandai Besi 说明工种与村名的关系。原表范围与身份说明。水村按工艺聚居的铁匠群体，计入相互协作的作坊代表，未推定有成文章程。"
         },
         {
           "url": "https://www.researchgate.net/publication/381226528_GAMBARAN_BUDAYA_MASYARAKAT_BRUNEI_ABAD_KE-16_MASIHI_MENURUT_LAPORAN_PIGAFETTA_SATU_TINJAUAN",
@@ -9415,7 +9419,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 7,
-      "opening_note": "内陆教会学校，按早期校务骨干估计，区分后来的扩建阶段。",
+      "opening_note": "1898年，教会在帝汶内陆的索伊巴达开办书院。",
       "polity": "cshapes_gw_860",
       "continent": "Asia",
       "id": "organization:civic_soibada_colegio",
@@ -9437,7 +9441,7 @@
       "source": [
         {
           "url": "https://ciencia.ucp.pt/files/105406449/96778830.pdf#page=2",
-          "claim": "葡萄牙天主教大学收录的帝汶教育史研究将 Soibada 书院的开办追溯至1898年。"
+          "claim": "葡萄牙天主教大学收录的帝汶教育史研究将 Soibada 书院的开办追溯至1898年。原表范围与身份说明。内陆教会学校，按早期校务骨干估计，区分后来的扩建阶段。"
         }
       ],
       "entity_form": "organized_association",
@@ -9448,7 +9452,7 @@
       "ideology_tag": "syndicalist",
       "legality": "legal",
       "initial_members_estimate": 28,
-      "opening_note": "西澳首府各工会推派代表协调劳工事务，沿用改组前的珀斯名称。",
+      "opening_note": "1891年起，珀斯各工会推派代表，通过理事会协调劳工事务。",
       "polity": "cshapes_gw_902",
       "continent": "Oceania",
       "id": "organization:civic_perth_trades_labour",
@@ -9470,7 +9474,7 @@
       "source": [
         {
           "url": "https://www.atua.org.au/biogs/ALE0842b.htm",
-          "claim": "澳大利亚工会档案记载 Perth Trades & Labor Council 以此组织形式活动于1891至1907年。"
+          "claim": "澳大利亚工会档案记载 Perth Trades & Labor Council 以此组织形式活动于1891至1907年。原表范围与身份说明。西澳首府各工会推派代表协调劳工事务，沿用改组前的珀斯名称。"
         }
       ],
       "entity_form": "organized_association",
@@ -9481,7 +9485,7 @@
       "ideology_tag": "syndicalist",
       "legality": "legal",
       "initial_members_estimate": 52,
-      "opening_note": "阿德莱德工会间的代表机构，人数按参加协调的代表估计。",
+      "opening_note": "1884年1月31日，南澳大利亚各工会代表在阿德莱德的布里斯托尔酒馆开会，成立联合理事会。",
       "polity": "cshapes_gw_903",
       "continent": "Oceania",
       "id": "organization:civic_adelaide_united_trades_labour",
@@ -9503,7 +9507,7 @@
       "source": [
         {
           "url": "https://www.slsa.sa.gov.au/union-movement-south-australia-a-brief-history",
-          "claim": "南澳州立图书馆记载1884年1月31日各工会代表在阿德莱德布里斯托尔酒馆开会成立联合理事会。"
+          "claim": "南澳州立图书馆记载1884年1月31日各工会代表在阿德莱德布里斯托尔酒馆开会成立联合理事会。原表范围与身份说明。阿德莱德工会间的代表机构，人数按参加协调的代表估计。"
         }
       ],
       "entity_form": "organized_association",
@@ -9727,7 +9731,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 6,
-      "opening_note": "恩格拉群岛美拉尼西亚传教会的男校，1900年内停办。开局仅估计教员及校务人员。",
+      "opening_note": "美拉尼西亚传教会于1896年在恩格拉群岛的西奥塔开办圣路加男校。",
       "polity": "cshapes_gw_940",
       "continent": "Oceania",
       "id": "organization:civic_siota_st_luke",
@@ -9749,7 +9753,7 @@
       "source": [
         {
           "url": "https://www.solomonencyclopaedia.net/biogs/E000195b.htm",
-          "claim": "《所罗门群岛历史百科》记载1896年在 Siota 开办 St Luke’s 男校及教师任期。"
+          "claim": "《所罗门群岛历史百科》记载1896年在 Siota 开办 St Luke’s 男校及教师任期。原表范围与身份说明。恩格拉群岛美拉尼西亚传教会的男校，1900年内停办。开局仅估计教员及校务人员。"
         },
         {
           "url": "https://www.solomonencyclopaedia.net/biogs/E000764b.htm",
@@ -9768,7 +9772,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 44,
-      "opening_note": "按与会的原住民酋长议事圈登记。会议地点随届次变化，苏瓦仅作首府锚点。",
+      "opening_note": "斐济于1875年设立酋长会议。1876年，与会酋长讨论了土地问题。",
       "polity": "cshapes_gw_950",
       "continent": "Oceania",
       "id": "organization:civic_fiji_bose_chiefs",
@@ -9790,7 +9794,7 @@
       "source": [
         {
           "url": "https://fijianhistory.com/great-council-of-chiefs",
-          "claim": "斐济史资料记载1875年设立 Council of Chiefs。"
+          "claim": "斐济史资料记载1875年设立 Council of Chiefs。原表范围与身份说明。按与会的原住民酋长议事圈登记。会议地点随届次变化，苏瓦仅作首府锚点。"
         },
         {
           "url": "https://maa.cam.ac.uk/fiji-chiefs-and-governors",
@@ -9875,7 +9879,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 31,
-      "opening_note": "拉各斯港工商界的代表团体，登记当地商人协商网络。",
+      "opening_note": "拉各斯商会成立于1888年，代表港口工商界商议贸易事务。",
       "polity": "cshapes_gw_4781",
       "continent": "Africa",
       "id": "organization:civic_lagos_chamber",
@@ -9897,7 +9901,7 @@
       "source": [
         {
           "url": "https://www.lagoschamber.com/profile/",
-          "claim": "拉各斯工商会的机构简介注明创立年份为1888年。"
+          "claim": "拉各斯工商会的机构简介注明创立年份为1888年。原表范围与身份说明。拉各斯港工商界的代表团体，登记当地商人协商网络。"
         }
       ],
       "entity_form": "business_network",
@@ -9978,7 +9982,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 17,
-      "opening_note": "以摩加迪沙为活动锚点，只计贝纳迪尔特许经营中的商务人员。",
+      "opening_note": "贝纳迪尔意大利商业公司凭特许权在索马里沿岸经营贸易，摩加迪沙是商人活动的港口之一。",
       "polity": "cshapes_gw_5200",
       "continent": "Africa",
       "id": "organization:civic_mogadishu_benadir",
@@ -10000,7 +10004,7 @@
       "source": [
         {
           "url": "https://asisp.intesasanpaolo.com/intesa-web/detail/IT-ISP-AS00002-0032702/compagnie-commerciali-e-affari-l-estero-soc-an-commerciale-italiana-del-benadir",
-          "claim": "意大利联合圣保罗银行历史档案保存1897至1901年贝纳迪尔商业公司文件。"
+          "claim": "意大利联合圣保罗银行历史档案保存1897至1901年贝纳迪尔商业公司文件。原表范围与身份说明。以摩加迪沙为活动锚点，只计贝纳迪尔特许经营中的商务人员。"
         },
         {
           "url": "https://arcadia.sba.uniroma3.it/bitstream/2307/5257/1/Italian%20Somaliland.pdf#page=15",
@@ -10015,7 +10019,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 24,
-      "opening_note": "教师和教务人员围绕高等经学课程组织教学，人数不含学生。",
+      "opening_note": "米尔阿拉伯经学院是19世纪布哈拉著名的经学院，教授高等经学课程。",
       "polity": "emirate_of_bukhara",
       "continent": "Asia",
       "id": "organization:civic_bukhara_mir_arab",
@@ -10037,7 +10041,7 @@
       "source": [
         {
           "url": "https://uniwork.buxdu.uz/resurs/13040_2_E1CDDF7EE05D0C7901CD4A57F6FB50EDF92EFB8A.pdf#page=55",
-          "claim": "布哈拉大学所藏教育史资料记载 Mir Arab 为19世纪布哈拉著名经学院。"
+          "claim": "布哈拉大学所藏教育史资料记载 Mir Arab 为19世纪布哈拉著名经学院。原表范围与身份说明。教师和教务人员围绕高等经学课程组织教学，人数不含学生。"
         },
         {
           "url": "https://www.safron.uz/places/mir-i-arab-madrasah",
@@ -10052,7 +10056,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 16,
-      "opening_note": "希瓦城内由汗王资助的经学院，活动范围限于该院教习与管理人员。",
+      "opening_note": "穆罕默德·拉希姆汗二世下令在希瓦城内兴建经学院，1876年建成。",
       "polity": "khanate_of_khiva",
       "continent": "Asia",
       "id": "organization:civic_khiva_rahim_khan_madrasa",
@@ -10074,7 +10078,7 @@
       "source": [
         {
           "url": "https://xorazmiy.uz/eng/pages/view/495",
-          "claim": "花剌子模地方文化资料记载穆罕默德·拉希姆汗二世下令兴建的经学院于1876年建成。"
+          "claim": "花剌子模地方文化资料记载穆罕默德·拉希姆汗二世下令兴建的经学院于1876年建成。原表范围与身份说明。希瓦城内由汗王资助的经学院，活动范围限于该院教习与管理人员。"
         }
       ],
       "entity_form": "organized_association",
