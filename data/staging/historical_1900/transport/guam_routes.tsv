@@ -1,0 +1,27 @@
+task_id	period	location	mode	status	approximate_miles	observation_zh	printed_page	source
+gap:guam	1900-02	Piti–Agana	road	journey	5	从登岸点至宫舍。	6	https://archive.org/details/reportonislandof00whee/page/n9/mode/1up
+gap:guam	1900-02	Agana–Pago	horse	journey	7	沿线多密林，聚落少。	7	https://archive.org/details/reportonislandof00whee/page/n16/mode/1up
+gap:guam	1900-02-09	Agana–Asan–Agat–Umata–Merizo–Ynarajan	road	journey	30	当日全程约数，未分配各段里程。	8	https://archive.org/details/reportonislandof00whee/page/n17/mode/1up
+gap:guam	1900-02-10	Ynarajan–San Luis de Apra	horse	journey	15	6时30分出发，13时30分抵达。	8	https://archive.org/details/reportonislandof00whee/page/n17/mode/1up
+gap:guam	1900-02-10	San Luis de Apra–Sumai	boat	journey		小舟渡往村落，再转乘往 Warren 号。	8	https://archive.org/details/reportonislandof00whee/page/n17/mode/1up
+gap:guam	1900-02	Piti–Agana	road	existing		道路良好，往西北沿海续两英里亦佳。	15	https://archive.org/details/reportonislandof00whee/page/n44/mode/1up
+gap:guam	1900-02	Apra–Agat	road	existing		至 Agat 及再往前数英里路况好。	15	https://archive.org/details/reportonislandof00whee/page/n44/mode/1up
+gap:guam	1900-02	Beyond Agat	road	existing		海边路绕岩岬有涉水处，部分陡坡难行车。	15	https://archive.org/details/reportonislandof00whee/page/n44/mode/1up
+gap:guam	1900-02	North of Umata on east coast	trail	existing		仅有小径。	15	https://archive.org/details/reportonislandof00whee/page/n44/mode/1up
+gap:guam	1900-02	Agana–Pago	road	existing		作者称道路失修多年，前页又称尚可。	16	https://archive.org/details/reportonislandof00whee/page/n45/mode/1up
+gap:guam	1900-02	Ynarajan–Apra	trail	existing		河岸附近小径狭窄，路堑深至马头。	16	https://archive.org/details/reportonislandof00whee/page/n45/mode/1up
+gap:guam	1900-02	Guam	coastal	seasonal_access		雨季除 Piti 经 Agana 一线外道路恶化，沿海聚落仍可走海路。	16	https://archive.org/details/reportonislandof00whee/page/n45/mode/1up
+gap:guam	1900-02	Agat	anchorage	existing		东北风时可泊，礁石使上岸困难。	28	https://archive.org/details/reportonislandof00whee/page/n61/mode/1up
+gap:guam	1900-02	San Luis de Apra	shipping	observed		Solace 号7日、Brutus 号9日抵达，曾有四大船和一小商船同在港内。	29	https://archive.org/details/reportonislandof00whee/page/n62/mode/1up
+gap:guam	1900-02	Cabras	rail	proposed		拟跨浅水通往岛上，未见通车凭据。	29	https://archive.org/details/reportonislandof00whee/page/n62/mode/1up
+gap:guam	1900-02	Fort Santa Cruz	anchorage	sailing_directions		常泊处在堡北约两链，泥底水深4至15噚，入内末段航道宽不逾125码。	30	https://archive.org/details/reportonislandof00whee/page/n63/mode/1up
+gap:guam	1900-02	San Luis de Apra	anchorage	sailing_directions		推荐锚地珊瑚沙底，深22噚。	30	https://archive.org/details/reportonislandof00whee/page/n63/mode/1up
+gap:guam	1900-02	Ponto Piti	pier	existing		有小码头，适合往 Agana 者登岸。	30	https://archive.org/details/reportonislandof00whee/page/n63/mode/1up
+gap:guam	1900-02	Santa Cruz	boat	water_supply		潮高进河，低潮装桶，候潮返回。	30	https://archive.org/details/reportonislandof00whee/page/n63/mode/1up
+gap:guam	1900-02	Sumaye	ship_supply	existing		牛肉、家禽、蛋与蔬菜可供船用。	30	https://archive.org/details/reportonislandof00whee/page/n63/mode/1up
+gap:guam	1900-02	Agana	anchorage	existing		水浅，仅容小船。	31	https://archive.org/details/reportonislandof00whee/page/n72/mode/1up
+gap:guam	published_1905	Merizo–Inalahan	road	cart_barrier		沼泽阻断车行。	135	https://archive.org/details/usefulplantsofis00saffrich/page/n184/mode/1up
+gap:guam	published_1905	Inalahan–Pago	raft	existing		须在两处河口乘多层竹筏渡河。	135	https://archive.org/details/usefulplantsofis00saffrich/page/n184/mode/1up
+gap:guam	published_1905	Inalahan–Apra	trail	existing		陡坡红黏土路面湿滑，过河处路堑深。	135	https://archive.org/details/usefulplantsofis00saffrich/page/n184/mode/1up
+gap:guam	published_1905	Agana–Yigo;Santa Rosa;Mataguag;Mogfog;Finaguayog	road	existing		通往农业区的道路可通车但状况差。	135	https://archive.org/details/usefulplantsofis00saffrich/page/n184/mode/1up
+gap:guam	1901_report	Northeast of Agana	road	proposed	15	拟建农业牧区干道，全新铺设估约45000比索，另议两年投入30000比索。	135	https://archive.org/details/usefulplantsofis00saffrich/page/n184/mode/1up

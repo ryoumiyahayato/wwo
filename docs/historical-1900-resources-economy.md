@@ -313,3 +313,12 @@
 - [进出口和补给规则](../data/staging/historical_1900/economy/guam_trade_rules.tsv)同读第 1、2、6、8 号令。美国领土来货原则免税，酒类例外。即使税目列价，仍须另看进口与购销许可。椰干进口从价 20%，出口外国港每吨 3 比索，运美国港免税。牛、猪、禽、蛋、米、玉米、甘薯禁出口与在港补给许可分列。仓内关税基点及双边规则未改。
 - [土地与劳动](../data/staging/historical_1900/economy/guam_land_and_labour.tsv)区分缺乏谋生职业者的最低饲养要求和实际畜群。元旦起按年领取养犬证，但没有记载费额。禁债役公告元旦签署，2 月 22 日生效。第 10 号令至 1 月 5 日才取代旧地税，[分级税额](../data/staging/historical_1900/economy/guam_land_tax.tsv)按公顷年额，[运输不便区](../data/staging/historical_1900/economy/guam_land_tax_relief.tsv)按地区减免。税区与聚落可能不同界，相关键沿用[人口表](../data/staging/historical_1900/population/pacific_local_reports.tsv)。第 37 页称访问时尚未征收地税，口述未改良山地每公顷 10 分与第 47 页第六类明文 5 分有异，保留法令数字。
 - [报价和教师月薪](../data/staging/historical_1900/economy/guam_prices_wages.tsv)据第 14–17 页。访问时点为 1900 年 2 月。日本及英国为报告中提及的转售市场，未核当地成交。墨西哥银币、金元和以物支付不能直接换算为其他市场的基础生丁价。
+
+### 关岛椰园、季风与运输
+
+把 Wheeler 第 6–17、28–31、34 页与 [W. E. Safford《关岛有用植物》](https://archive.org/details/usefulplantsofis00saffrich/page/n8/mode/1up)对读。后书为史密森学会美国国家博物馆《美国国家植物标本馆丛刊》第九卷，1905 年 4 月发行。以下沿用 gap:guam，保留原地名异写，未改运行参数。
+
+- [道路港池与行程](../data/staging/historical_1900/transport/guam_routes.tsv)分列实访、航海指南、通行条件与拟建工程。Wheeler 第 6–8 页以 2 月 6 日抵岛、10 日离岛计，第 51 页另述 8 日至 12 日，具体日程从正文。旅程总长含重合路段，不相加为公路总里程。阿普拉港四大船同时在泊仅为观察，优选锚地 22 噚不能充作进港航道水深。卡布拉斯铁路为提议。Safford 第 135 页引 1901 年海军部长报告第一部分第 82–83 页，农业区干道全建与两年分期投入是两种方案。
+- [土地水源](../data/staging/historical_1900/resources/guam_land_water.tsv)及[生产和劳力](../data/staging/historical_1900/industry/guam_production.tsv)区分适用木材、实际加工与生计活动。Safford 第 242 页的[椰园树数](../data/staging/historical_1900/industry/guam_coconut_plantations.tsv)为五名经营者各自所辖地块合计，未列调查日期、树龄和结果株数。每株年产椰干 25–30 磅是一般较好收成，不能推算企业实产。当地行距 5–6 米，作者建议 7–10 米。
+- [1900 年两次风灾](../data/staging/historical_1900/resources/guam_storm_losses.tsv)按地点记录。5 月水毁三桥，11 月后椰干停产与停止出口分见第 44、242 页，不能倒推元旦。[阿加尼亚海军站逐月观测](../data/staging/historical_1900/resources/guam_agana_weather_1902.tsv)据第 41–43 页 Cleveland Abbe Jr. 汇编。温度与雨量双单位照印，4 月 3.87 英寸与 98.04 毫米换算不合。雨日按超越各阈值累计，风向天数含半日，原表点线留空。单站 1902 年记录不能替代多年均值。
+- [1903 年商品来路、椰干与现币](../data/staging/historical_1900/economy/guam_trade_1903.tsv)分列财政年度和原文单记年份。[随后工价与零售](../data/staging/historical_1900/economy/guam_later_quotes.tsv)据第 136 页来信，1904 年 3 月粮价与无确切日期的工价分别记录。后者未给工时，前者米袋无重量，不用于折算 1900 年实际工资。

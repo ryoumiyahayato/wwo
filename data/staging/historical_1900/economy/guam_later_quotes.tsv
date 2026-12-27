@@ -1,0 +1,11 @@
+task_id	period	item	relation	amount	unit	basis_zh	printed_page	source
+gap:guam	letter_by_1905	general_labour	gt	1	silver_dollar_per_day	居民来信。	136	https://archive.org/details/usefulplantsofis00saffrich/page/n185/mode/1up
+gap:guam	letter_by_1905	carpenter	eq	3	dollar_per_day	来信与普通劳工并列，未另注币种。	136	https://archive.org/details/usefulplantsofis00saffrich/page/n185/mode/1up
+gap:guam	letter_by_1905	mason	eq	3	dollar_per_day	来信与普通劳工并列，未另注币种。	136	https://archive.org/details/usefulplantsofis00saffrich/page/n185/mode/1up
+gap:guam	letter_by_1905	servant	ge	20	silver_peso_per_month	最低应聘要求。	136	https://archive.org/details/usefulplantsofis00saffrich/page/n185/mode/1up
+gap:guam	1904-03	rice	eq	25	dollar_per_sack	袋重未给。	136	https://archive.org/details/usefulplantsofis00saffrich/page/n185/mode/1up
+gap:guam	1904-03	flour	eq	13	dollar_per_100_lb_barrel	每桶100磅。	136	https://archive.org/details/usefulplantsofis00saffrich/page/n185/mode/1up
+gap:guam	1904-03	corn	eq	37.25	cent_per_ganta	量器未折为标准重量。	136	https://archive.org/details/usefulplantsofis00saffrich/page/n185/mode/1up
+gap:guam	1904-03	chicken	eq	1.25	dollar_per_bird	按只。	136	https://archive.org/details/usefulplantsofis00saffrich/page/n185/mode/1up
+gap:guam	1904-03	egg	eq	6.5	cent_per_piece	按枚。	136	https://archive.org/details/usefulplantsofis00saffrich/page/n185/mode/1up
+gap:guam	1904-03	meat	eq	25	cent_per_lb	肉类未分种。	136	https://archive.org/details/usefulplantsofis00saffrich/page/n185/mode/1up

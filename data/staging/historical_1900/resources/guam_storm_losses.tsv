@@ -1,0 +1,12 @@
+task_id	event_period	location	category	observation_zh	printed_page	source
+gap:guam	1900-05-26/1900-05-27	Guam	crops	面包果、椰子、咖啡与可可落果，香蕉类撕裂，南部家禽死亡。	43	https://archive.org/details/usefulplantsofis00saffrich/page/n50/mode/1up
+gap:guam	1900-05-26/1900-05-27	Sumai	port	码头棚及诊疗所毁坏。	43	https://archive.org/details/usefulplantsofis00saffrich/page/n50/mode/1up
+gap:guam	1900-05-26/1900-05-27	Merizo	rice	稻田受毁。	43	https://archive.org/details/usefulplantsofis00saffrich/page/n50/mode/1up
+gap:guam	1900-05-26/1900-05-27	Umata	maize	玉米死亡。	43	https://archive.org/details/usefulplantsofis00saffrich/page/n50/mode/1up
+gap:guam	1900-05-26/1900-05-27	Inalahan	road	洪水冲毁三座桥梁。	43	https://archive.org/details/usefulplantsofis00saffrich/page/n50/mode/1up
+gap:guam	1900-05-26/1900-05-27	San Luis de Apra	shipping	Brutus 号走锚触礁，未严重受损。	44	https://archive.org/details/usefulplantsofis00saffrich/page/n51/mode/1up
+gap:guam	1900-11-13	San Luis de Apra	shipping	Yosemite 号被吹出港后沉没，五名舰员遇难。	44	https://archive.org/details/usefulplantsofis00saffrich/page/n51/mode/1up
+gap:guam	1900-11-13	Guam	flood	低地与 Agana 街道被淹，作物受毁，当年岛上死亡中34例归于台风。	44	https://archive.org/details/usefulplantsofis00saffrich/page/n51/mode/1up
+gap:guam	after_1900-11-13	Guam	relief	粮食短缺，政府救济支出近一万美元。	44	https://archive.org/details/usefulplantsofis00saffrich/page/n51/mode/1up
+gap:guam	year_after_1900-11-13	Guam	copra_output	作者报告灾后一年未产椰干。	44	https://archive.org/details/usefulplantsofis00saffrich/page/n51/mode/1up
+gap:guam	year_after_hurricane_1900	Guam	copra_export	据1901年总督报告灾后一年未出口一吨椰干，树叶受毁后椰树至少需两年恢复。	242	https://archive.org/details/usefulplantsofis00saffrich/page/n351/mode/1up
