@@ -1,0 +1,7 @@
+task_id	admin_id	mine_name	organization_id	period	area	activity	European_min	European_max	local_min	local_max	detail	report_year	source
+cshapes_gw_850	4341	Ledok / Cepu oil	organization:nl_dordtsche_petroleum	1896	Panolan	total_listing	10	10	327	327	LLL staff column	1897	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1897/page/n688/mode/1up
+cshapes_gw_850	4341	Ledok / Cepu oil	organization:nl_dordtsche_petroleum	1896	Panolan	drilling	1	1	28	28	Assistant director breakdown	1897	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1897/page/n688/mode/1up
+cshapes_gw_850	4341	Ledok / Cepu oil	organization:nl_dordtsche_petroleum	1896	Panolan	pumping_to_Ngareng			6	6	Assistant director breakdown	1897	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1897/page/n688/mode/1up
+cshapes_gw_850	4341	Ledok / Cepu oil	organization:nl_dordtsche_petroleum	1896	Ngareng	refinery	9	9	151	151	Assistant director breakdown	1897	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1897/page/n688/mode/1up
+cshapes_gw_850	4341	Ledok / Cepu oil	organization:nl_dordtsche_petroleum	1896	Bangle and Samarang	filling	6	6	110	120	Both locations	1897	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1897/page/n688/mode/1up
+cshapes_gw_850	4341	Ledok / Cepu oil	organization:nl_dordtsche_petroleum	1896	Panolan	plant_extension			150	250	Additional jobs	1897	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1897/page/n688/mode/1up
