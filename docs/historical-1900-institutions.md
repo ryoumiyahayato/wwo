@@ -451,3 +451,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 正式政府原有威廉明娜、皮尔松和德博福特，补司法、内政、海军、陆军、水利商业及工业、殖民地六位大臣。复工以来正式名簿新增18人。原三人、阿姆斯特丹定位和人员池不动。[政府及议会实际驻海牙](https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Hague,_The)。`netherlands_pierson.json` 三表新增13个主体目录键，含正式政府及经济表荷兰银行原键。九人均与正式人物对应，其中六人为本批新增，三人沿用。另列六项沿革。
 
 [1900年年鉴第983页](https://archive.org/details/almanachdegotha00unse_81/page/983/mode/1up)以1897年7月26日为题。[内阁条](https://parlement.com/kabinet-pierson-1897-1901)明确27日宣誓，皮尔松28日起兼任大臣会议主席。陆军大臣埃兰曾兼代海军至1898年1月12日，此后由前内阁主席的兄弟雅各布·亚历山大·鲁埃尔出任海军大臣。议会、国务委员会和名誉国务大臣不列入八部。
+
+### C39　卢森堡艾申政府与军警
+
+正式补内政、财政、公共工程三人，细化艾申本人的三项兼任。保留大公、政府组织与人员原键。商会按[自述](https://www.cc.lu/en/missions/our-history)交代1841年设立及首任会长的主张，人数估计移至来源说明，数字保留。复工后政府新增21、原职称改2，社会组织修订14。
+
+五目录同名 `luxembourg_eyschen.json` 新增主体10键，含正式政府、商会原键。人物7键，含正式5位中的原2及新增3。技术3、沿革6、军事编制2。[年鉴960页](https://archive.org/details/almanachdegotha00unse_81/page/960/mode/1up)与[政府沿革53页](https://sip.gouvernement.lu/dam-assets/publications/brochure-livre/minist-etat/sip/livre/gouvernements_depuis_1848_-_version_2011/Gouvernements_depuis_1848-version_2011.pdf#page=54)合读。国务委员会和高等法院院长兼任，独立于四人政府。电话1897、电报1898、军警法定编制见[962页](https://archive.org/details/almanachdegotha00unse_81/page/962/mode/1up)。志愿兵包括军乐手，250人为特殊情况上限。累计868目录键，主体514、分支场所287、网络等67。人物639含正式53，技术401、沿革343、军事223，军队单位及舰船档数未变。

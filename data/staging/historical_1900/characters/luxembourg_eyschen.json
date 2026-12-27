@@ -1,0 +1,192 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "grand_duchy_of_luxembourg",
+  "polity_id": "grand_duchy_of_luxembourg",
+  "sources": {
+    "fa": "https://fr.wikipedia.org/wiki/Adolphe_(grand-duc_de_Luxembourg)",
+    "th60": "https://sip.gouvernement.lu/dam-assets/publications/brochure-livre/minist-etat/sip/livre/gouvernements_depuis_1848_-_version_2011/Gouvernements_depuis_1848-version_2011.pdf#page=61",
+    "g960": "https://archive.org/details/almanachdegotha00unse_81/page/960/mode/1up",
+    "th43": "https://sip.gouvernement.lu/dam-assets/publications/brochure-livre/minist-etat/sip/livre/gouvernements_depuis_1848_-_version_2011/Gouvernements_depuis_1848-version_2011.pdf#page=44",
+    "th49": "https://sip.gouvernement.lu/dam-assets/publications/brochure-livre/minist-etat/sip/livre/gouvernements_depuis_1848_-_version_2011/Gouvernements_depuis_1848-version_2011.pdf#page=50",
+    "th52": "https://sip.gouvernement.lu/dam-assets/publications/brochure-livre/minist-etat/sip/livre/gouvernements_depuis_1848_-_version_2011/Gouvernements_depuis_1848-version_2011.pdf#page=53",
+    "th53": "https://sip.gouvernement.lu/dam-assets/publications/brochure-livre/minist-etat/sip/livre/gouvernements_depuis_1848_-_version_2011/Gouvernements_depuis_1848-version_2011.pdf#page=54",
+    "fe": "https://fr.wikipedia.org/wiki/Paul_Eyschen",
+    "fk": "https://fr.wikipedia.org/wiki/Henri_Kirpach",
+    "lcoun": "https://conseil-etat.public.lu/fr/conseil-d-etat/historique/membresdepuis1857.html",
+    "ll1894.pdf": "https://data.legilux.public.lu/file/eli-etat-leg-memorial-1894-38-fr-pdf.pdf",
+    "fm": "https://fr.wikipedia.org/wiki/Mathias_Mongenast",
+    "lm": "https://lb.wikipedia.org/wiki/Mathias_Mongenast",
+    "lr": "https://lb.wikipedia.org/wiki/Charles_Rischard",
+    "fr": "https://fr.wikipedia.org/wiki/Charles_Rischard",
+    "lv": "https://lb.wikipedia.org/wiki/Henri_Vannerus",
+    "fva": "https://fr.wikipedia.org/wiki/Henri_Vann%C3%A9rus",
+    "ljk": "https://lb.wikipedia.org/wiki/Jean_Joseph_Koppes"
+  },
+  "reference_scope_zh": "g为《哥达年鉴》1900年版印刷页码，th为Guy Thewes所著卢森堡历届政府沿革2011年版印刷页码。国务委员会官录、法语与卢森堡语传记补充任期。军警取年鉴所引法定编制，非元旦点名在岗。",
+  "people": [
+    {
+      "person_id": "person:historical_adolphe_luxembourg",
+      "name_zh": "阿道夫",
+      "name_original": "Adolphe de Nassau",
+      "birth_date": "1817-07-24",
+      "birth_place": "Schloss Biebrich",
+      "death_date": "1905-11-17",
+      "opening_office": {
+        "organization_id": "organization:gov_grand_duchy_of_luxembourg",
+        "title_zh": "卢森堡大公",
+        "title_original": "Grand-Duc de Luxembourg",
+        "from": "1890"
+      },
+      "career_to_opening_zh": "拿骚的威廉与萨克森-希尔德布格豪森的路易丝之子，1839至1866年为拿骚公爵。1890年威廉三世去世后继承卢森堡大公位，结束与荷兰共戴一君的时期。",
+      "source_ids": [
+        "fa",
+        "th60"
+      ]
+    },
+    {
+      "person_id": "person:historical_paul_eyschen",
+      "name_zh": "保罗·艾申",
+      "name_original": "Paul Eyschen",
+      "birth_date": "1841-09-09",
+      "birth_place": "Diekirch",
+      "death_date": "1915-10-12",
+      "opening_office": {
+        "organization_id": "organization:gov_grand_duchy_of_luxembourg",
+        "title_zh": "国务大臣、政府主席兼外交总监",
+        "title_original": "Ministre d’État, Président du gouvernement, Directeur général des Affaires étrangères",
+        "from": "1888-09-22"
+      },
+      "career_to_opening_zh": "在巴黎与波恩研习法律，1865年取得律师资格，翌年代表维尔茨当选众议员。1868年任宪法修订报告人，1870年参与赴梅斯与色当的救护工作。1875年起驻德代表本国，1876年7月7日出掌司法，历经布洛豪森和蒂尔日两届政府。",
+      "source_ids": [
+        "g960",
+        "th43",
+        "th49",
+        "th52",
+        "th53",
+        "fe"
+      ],
+      "later_zh": "1915年10月12日在任上逝世。"
+    },
+    {
+      "person_id": "person:historical_henri_kirpach",
+      "name_zh": "亨利·基尔帕赫",
+      "name_original": "Henri Kirpach",
+      "birth_date": "1841-03-02",
+      "birth_place": "Mamer",
+      "death_year": 1911,
+      "opening_office": {
+        "organization_id": "organization:gov_grand_duchy_of_luxembourg",
+        "title_zh": "内政总监",
+        "title_original": "Directeur général de l’Intérieur",
+        "from": "1878-08-06"
+      },
+      "career_to_opening_zh": "在海德堡、巴黎求学，获博士学位，在卢森堡执律师业。1875年6月代表卡佩伦进入众议院，1878年任内政总监，其弟泰奥多尔接任议席。",
+      "source_ids": [
+        "g960",
+        "th43",
+        "th49",
+        "th53",
+        "fk",
+        "lcoun",
+        "ll1894.pdf"
+      ],
+      "later_zh": "1910年1月9日卸任。法语传记载1911年4月25日卒，国务委员会名簿的任期终点为26日，暂记卒年。"
+    },
+    {
+      "person_id": "person:historical_mathias_mongenast",
+      "name_zh": "马蒂亚斯·蒙热纳斯特",
+      "name_original": "Mathias Mongenast",
+      "birth_date": "1843-07-12",
+      "birth_place": "Diekirch",
+      "death_date": "1926-01-10",
+      "opening_office": {
+        "organization_id": "organization:gov_grand_duchy_of_luxembourg",
+        "title_zh": "财政总监",
+        "title_original": "Directeur général des Finances",
+        "from": "1882-10-12"
+      },
+      "career_to_opening_zh": "同名父亲为教师，母亲为安妮·卡特琳·朗塞。受律师训练，1870年与作家玛蒂尔德·格莱泽内结婚。自布洛豪森内阁起主持财政，1896年代表本国参加布达佩斯电报会议。",
+      "source_ids": [
+        "g960",
+        "th43",
+        "th49",
+        "th53",
+        "fm",
+        "lm",
+        "lcoun"
+      ],
+      "later_zh": "1915年10月12日起兼代国务大臣，11月6日卸去两职。1916至1917年任国务委员会主席。"
+    },
+    {
+      "person_id": "person:historical_charles_rischard",
+      "name_zh": "夏尔·里夏尔",
+      "name_original": "Charles Joseph Rischard",
+      "birth_date": "1841-05-15",
+      "birth_place": "Diekirch",
+      "death_date": "1914-06-12",
+      "opening_office": {
+        "organization_id": "organization:gov_grand_duchy_of_luxembourg",
+        "title_zh": "公共工程总监",
+        "title_original": "Directeur général des Travaux publics",
+        "from": "1896-06-23"
+      },
+      "career_to_opening_zh": "1868年进入迪基希地方法院，1872年出任法官，次年转任卢森堡地方法院法官。1883年4月17日起掌邮电，1888年2月15日至1896年6月23日任国务委员。出掌公共工程，年鉴兼列铁路。",
+      "source_ids": [
+        "g960",
+        "th53",
+        "lr",
+        "fr",
+        "lcoun"
+      ],
+      "later_zh": "1905年10月25日交卸，由夏尔·德瓦哈接任。"
+    },
+    {
+      "person_id": "person:historical_henri_vannerus",
+      "name_zh": "亨利·瓦内吕斯",
+      "name_original": "Henri Vannérus",
+      "birth_date": "1833-07-29",
+      "birth_place": "Diekirch",
+      "death_date": "1921-05-16",
+      "opening_office": {
+        "organization_id": "organization:lu_conseil_etat",
+        "title_zh": "国务委员会主席",
+        "title_original": "Président du Conseil d’État",
+        "from": "1895-05-23"
+      },
+      "career_to_opening_zh": "父亲是迪基希市长兼公证人。曾任当地法院院长，两度主管司法，1874年12月27日转任国务委员。1888至1889年首任主席，1888至1894年亦主持考古学会。",
+      "source_ids": [
+        "g960",
+        "lcoun",
+        "lv",
+        "fva"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:lu_cour_superieure",
+          "title_zh": "高等法院院长"
+        }
+      ],
+      "later_zh": "第二任国务委员会主席任期截至1914年12月28日。"
+    },
+    {
+      "person_id": "person:historical_jean_joseph_koppes",
+      "name_zh": "让·约瑟夫·科佩斯",
+      "name_original": "Jean-Joseph Koppes",
+      "birth_date": "1843-09-16",
+      "birth_place": "Kanech",
+      "death_date": "1918-11-29",
+      "opening_office": {
+        "organization_id": "organization:lu_diocese",
+        "title_zh": "卢森堡主教",
+        "title_original": "Évêque de Luxembourg",
+        "from": "1883-09-28"
+      },
+      "career_to_opening_zh": "父为教师Jean Koppes，母为Anne-Marie Ernster，在十二名子女中居第三。中学毕业后入卢森堡修院，1868年8月28日晋铎，任圣母堂助理司铎，1873年转埃施圣若瑟堂，向旅美亲友募款偿还建堂债务。",
+      "source_ids": [
+        "g960",
+        "ljk"
+      ]
+    }
+  ]
+}

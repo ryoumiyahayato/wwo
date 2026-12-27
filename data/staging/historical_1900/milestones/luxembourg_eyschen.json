@@ -1,0 +1,90 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "grand_duchy_of_luxembourg",
+  "polity_id": "grand_duchy_of_luxembourg",
+  "sources": {
+    "th60": "https://sip.gouvernement.lu/dam-assets/publications/brochure-livre/minist-etat/sip/livre/gouvernements_depuis_1848_-_version_2011/Gouvernements_depuis_1848-version_2011.pdf#page=61",
+    "fa": "https://fr.wikipedia.org/wiki/Adolphe_(grand-duc_de_Luxembourg)",
+    "th53": "https://sip.gouvernement.lu/dam-assets/publications/brochure-livre/minist-etat/sip/livre/gouvernements_depuis_1848_-_version_2011/Gouvernements_depuis_1848-version_2011.pdf#page=54"
+  },
+  "reference_scope_zh": "g为《哥达年鉴》1900年版印刷页码，th为Guy Thewes所著卢森堡历届政府沿革2011年版印刷页码。国务委员会官录、法语与卢森堡语传记补充任期。军警取年鉴所引法定编制，非元旦点名在岗。",
+  "records": [
+    {
+      "record_id": "history:lu_dynasty",
+      "name_zh": "卢森堡君位更替",
+      "date": "1890",
+      "organization_ids": [
+        "organization:gov_grand_duchy_of_luxembourg"
+      ],
+      "scope_zh": "政府沿革列11月23日威廉三世去世、12月9日阿道夫登位，两节点分开。",
+      "source_ids": [
+        "th60",
+        "fa"
+      ],
+      "person_ids": [
+        "person:historical_adolphe_luxembourg"
+      ]
+    },
+    {
+      "record_id": "history:lu_mutual",
+      "name_zh": "互助会立法",
+      "date": "1891-07-11",
+      "organization_ids": [
+        "organization:gov_grand_duchy_of_luxembourg"
+      ],
+      "scope_zh": "涉及互助救济会，不据此推算实际会员。",
+      "source_ids": [
+        "th60"
+      ]
+    },
+    {
+      "record_id": "history:lu_athenee",
+      "name_zh": "古典中学与工业学校分设法",
+      "date": "1892-03-28",
+      "organization_ids": [
+        "organization:gov_grand_duchy_of_luxembourg"
+      ],
+      "scope_zh": "涉及卢森堡雅典娜中学的两个教学系统分设及工业学校组织。",
+      "source_ids": [
+        "th60"
+      ]
+    },
+    {
+      "record_id": "history:lu_artisans",
+      "name_zh": "设立工艺学校法",
+      "date": "1896-03-14",
+      "organization_ids": [
+        "organization:gov_grand_duchy_of_luxembourg"
+      ],
+      "scope_zh": "记立法日期，不推定开学日期。",
+      "source_ids": [
+        "th60"
+      ]
+    },
+    {
+      "record_id": "history:lu_works",
+      "name_zh": "恢复公共工程总监专任",
+      "date": "1896-06-23",
+      "organization_ids": [
+        "organization:gov_grand_duchy_of_luxembourg"
+      ],
+      "scope_zh": "1892年10月26日起该部门事务由其他成员分担。里夏尔就任后四人分工恢复。",
+      "source_ids": [
+        "th53"
+      ]
+    },
+    {
+      "record_id": "history:lu_credit",
+      "name_zh": "农业和职业信贷立法",
+      "date": "1900-03-27",
+      "organization_ids": [
+        "organization:gov_grand_duchy_of_luxembourg"
+      ],
+      "scope_zh": "年初以后的立法。同日另有组织农业协会的法律。",
+      "source_ids": [
+        "th60"
+      ]
+    }
+  ]
+}

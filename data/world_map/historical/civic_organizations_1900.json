@@ -4055,7 +4055,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 100,
-      "opening_note": "1841年设立的商界代表组织；人数为代表及活动者假设，非强制会员企业数。",
+      "opening_note": "1841年10月1日公布大公设立商会的法令。首任会长费迪南·佩斯卡托雷倡议卢森堡加入德意志关税同盟。",
       "polity": "grand_duchy_of_luxembourg",
       "continent": "Europe",
       "id": "organization:civic_lu_chamber",
@@ -4077,7 +4077,7 @@
       "source": [
         {
           "url": "https://www.cc.lu/en/missions/our-history",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "商会自述载设立法令公布日期及首任会长的关税主张。人数为代表及活动者估计，不是强制会员企业数。路线与意识形态标签为情景设定。"
         }
       ],
       "entity_form": "business_network",

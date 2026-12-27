@@ -1,0 +1,48 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "grand_duchy_of_luxembourg",
+  "polity_id": "grand_duchy_of_luxembourg",
+  "sources": {
+    "g962": "https://archive.org/details/almanachdegotha00unse_81/page/962/mode/1up"
+  },
+  "reference_scope_zh": "g为《哥达年鉴》1900年版印刷页码，th为Guy Thewes所著卢森堡历届政府沿革2011年版印刷页码。国务委员会官录、法语与卢森堡语传记补充任期。军警取年鉴所引法定编制，非元旦点名在岗。",
+  "records": [
+    {
+      "record_id": "history:lu_gendarmes",
+      "name_zh": "卢森堡宪兵连",
+      "date": "1900年版",
+      "organization_ids": [
+        "organization:lu_force_armee"
+      ],
+      "scope_zh": "1连，军官2人、兵135人，分驻32站。",
+      "source_ids": [
+        "g962"
+      ],
+      "companies": 1,
+      "officers": 2,
+      "men": 135,
+      "stations": 32
+    },
+    {
+      "record_id": "history:lu_volontaires",
+      "name_zh": "卢森堡志愿兵连",
+      "date": "1900年版",
+      "organization_ids": [
+        "organization:lu_force_armee"
+      ],
+      "scope_zh": "1连，军官6人、兵140至170人，已含39名军乐手。例外可增至250人。",
+      "source_ids": [
+        "g962"
+      ],
+      "companies": 1,
+      "officers": 6,
+      "men_range": [
+        140,
+        170
+      ],
+      "musicians_included": 39,
+      "exceptional_men_limit": 250
+    }
+  ]
+}

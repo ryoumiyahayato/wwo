@@ -4302,7 +4302,19 @@
       },
       "person:historical_paul_eyschen": {
         "name_zh": "保罗·艾申",
-        "title_zh": "政府首脑"
+        "title_zh": "国务大臣、政府主席兼外交总监"
+      },
+      "person:historical_henri_kirpach": {
+        "name_zh": "亨利·基尔帕赫",
+        "title_zh": "内政总监"
+      },
+      "person:historical_mathias_mongenast": {
+        "name_zh": "马蒂亚斯·蒙热纳斯特",
+        "title_zh": "财政总监"
+      },
+      "person:historical_charles_rischard": {
+        "name_zh": "夏尔·里夏尔",
+        "title_zh": "公共工程总监"
       },
       "person:historical_alexander_obrenovic": {
         "name_zh": "亚历山大一世·奥布雷诺维奇",

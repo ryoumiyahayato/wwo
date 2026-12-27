@@ -1421,7 +1421,7 @@
       "organization_name": "卢森堡大公国政府",
       "seat": "hub:grand_duchy_of_luxembourg:luxembourg",
       "district": "modern_admin1_fallback:LUX-908:grand_duchy_of_luxembourg",
-      "source": "https://en.wikipedia.org/wiki/Adolphe,_Grand_Duke_of_Luxembourg ; https://en.wikipedia.org/wiki/Paul_Eyschen",
+      "source": "https://en.wikipedia.org/wiki/Adolphe,_Grand_Duke_of_Luxembourg ; https://en.wikipedia.org/wiki/Paul_Eyschen ; https://archive.org/details/almanachdegotha00unse_81/page/960/mode/1up ; https://sip.gouvernement.lu/dam-assets/publications/brochure-livre/minist-etat/sip/livre/gouvernements_depuis_1848_-_version_2011/Gouvernements_depuis_1848-version_2011.pdf#page=54 ; https://sip.gouvernement.lu/dam-assets/publications/brochure-livre/minist-etat/sip/livre/gouvernements_depuis_1848_-_version_2011/Gouvernements_depuis_1848-version_2011.pdf#page=53 ; https://fr.wikipedia.org/wiki/Henri_Kirpach ; https://fr.wikipedia.org/wiki/Mathias_Mongenast ; https://lb.wikipedia.org/wiki/Charles_Rischard",
       "members": [
         {
           "person": "person:historical_adolphe_luxembourg",
@@ -1435,7 +1435,28 @@
           "name": "保罗·艾申",
           "birth_year": 1841,
           "sex": "male",
-          "title": "政府首脑"
+          "title": "国务大臣、政府主席兼外交总监"
+        },
+        {
+          "person": "person:historical_henri_kirpach",
+          "name": "亨利·基尔帕赫",
+          "birth_year": 1841,
+          "sex": "male",
+          "title": "内政总监"
+        },
+        {
+          "person": "person:historical_mathias_mongenast",
+          "name": "马蒂亚斯·蒙热纳斯特",
+          "birth_year": 1843,
+          "sex": "male",
+          "title": "财政总监"
+        },
+        {
+          "person": "person:historical_charles_rischard",
+          "name": "夏尔·里夏尔",
+          "birth_year": 1841,
+          "sex": "male",
+          "title": "公共工程总监"
         }
       ]
     },

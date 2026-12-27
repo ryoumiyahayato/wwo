@@ -1,0 +1,51 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "grand_duchy_of_luxembourg",
+  "polity_id": "grand_duchy_of_luxembourg",
+  "sources": {
+    "g962": "https://archive.org/details/almanachdegotha00unse_81/page/962/mode/1up",
+    "th60": "https://sip.gouvernement.lu/dam-assets/publications/brochure-livre/minist-etat/sip/livre/gouvernements_depuis_1848_-_version_2011/Gouvernements_depuis_1848-version_2011.pdf#page=61"
+  },
+  "reference_scope_zh": "g为《哥达年鉴》1900年版印刷页码，th为Guy Thewes所著卢森堡历届政府沿革2011年版印刷页码。国务委员会官录、法语与卢森堡语传记补充任期。军警取年鉴所引法定编制，非元旦点名在岗。",
+  "records": [
+    {
+      "record_id": "history:lu_telephone",
+      "name_zh": "城市与长途电话网",
+      "date": "1897",
+      "organization_ids": [
+        "organization:lu_postes_telegraphes"
+      ],
+      "scope_zh": "全国列站与终端1582。城市网络66个，线路68公里，导线797公里，通话1037322次。长途电路121条，线路683公里，导线2234公里，通话1021746次。终端与通话分列。",
+      "source_ids": [
+        "g962"
+      ],
+      "stage": "network_operation"
+    },
+    {
+      "record_id": "history:lu_telegraph",
+      "name_zh": "电报交换与线网",
+      "date": "1898",
+      "organization_ids": [
+        "organization:lu_postes_telegraphes"
+      ],
+      "scope_zh": "电报局151所，线路957公里，导线1888公里。本国电报32514份，对外114684份，合计147198份，收入62657法郎。",
+      "source_ids": [
+        "g962"
+      ],
+      "stage": "network_operation"
+    },
+    {
+      "record_id": "history:lu_grey",
+      "name_zh": "迪弗当日轧机轧出当地首根格雷型钢梁",
+      "date": "1901",
+      "organization_ids": [],
+      "scope_zh": "后续的当地轧制节点，无法据此确认1900年元旦已量产或原理首创。",
+      "source_ids": [
+        "th60"
+      ],
+      "stage": "later_first_local_output",
+      "place": "Differdange"
+    }
+  ]
+}
