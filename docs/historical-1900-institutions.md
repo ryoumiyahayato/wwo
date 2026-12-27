@@ -463,3 +463,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 [年鉴692页](https://archive.org/details/almanachdegotha00unse_81/page/692/mode/1up)首席大臣兼财政、公共工程。工业及劳工写 Liebaert，代铁路邮电写 Libaert。[荷语表](https://nl.wikipedia.org/wiki/Regering-De_Smet_de_Naeyer_II)明列1900年2月5日才分任，[法语表](https://fr.wikipedia.org/wiki/Gouvernement_de_Smet_de_Naeyer_II)也作一人。农业大臣依荷语传记全名 Maurice Louis，陆军大臣的两种拼写保留。利奥波德二世兼任刚果自由邦君主，原总督继续分列。
 
 正式政府新增4人，首席大臣补兼职，复工以来共新增25、原职称改3。三目录 `belgium_smet.json` 新增主体15键，含政府与天主教党两原键。人物8均对应正式表，含原4及新增4，沿革2。累计883目录键，主体529、分支场所287、网络等67。人物647含正式61，沿革345。
+
+### C41　社会组织简介第一组
+
+从穆罕默德查伊至法国激进派区段，33条正式简介将人数假设、角色边界、后世同名与登记口径等保留在各自原来源的内部说明，数字、名称、领导关系与身份不动。原资料的整体说明同步调整限定所在字段。现有宿主载入 `opening_note`，未据此认定所有界面均展示。复工以来社会组织累计47处不同记录。
+
+[1900年天津名录123页](https://archive.org/details/directorychina1900/page/123/mode/1up)同列招商局与开平矿务局，后者分唐山、林西、天津、塘沽等处职员。官商网络、企业、矿场分列。报刊《新时代》的[法语资料](https://fr.wikipedia.org/wiki/Les_Temps_nouveaux_(journal))另列创办人与首期。
