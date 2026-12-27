@@ -1,0 +1,5 @@
+task_id	原报范围	回历年	原报首日	原报末日	所及人口	未覆盖	出生	原出生率‰	死亡	原死亡率‰	原净增率‰	来源URL	页
+gap:gourara	Gourara	1323	1905-03-08	1906-02-04	20473	0	752	36.7	937	45.7	-9.0	https://archive.org/details/lesoasissaharien00mart	221–222
+gap:touat	Touat (partie)	1323	1905-03-08	1906-02-04	10904	6588	281	25.7	289	26.5	-0.8	https://archive.org/details/lesoasissaharien00mart	221–222
+gap:tidikelt	Tidikelt	1323	1905-03-08	1906-02-04	11136	0	207	18.5	180	16.1	2.4	https://archive.org/details/lesoasissaharien00mart	221–222
+gap:gourara|gap:touat|gap:tidikelt	Ensemble des groupes observés	1323	1905-03-08	1906-02-04	42513	6588	1240	29.1	1406	33.0	-3.9	https://archive.org/details/lesoasissaharien00mart	221–222

@@ -1,0 +1,11 @@
+task_id	原报范围	记录时间	人数	人数上限	口径	限制	来源URL	页
+gap:gourara|gap:touat	Gourara	1891版	80000		早期约数	原报含Sba，范围与1906年表不同	https://archive.org/details/saharaalgrieng00depo	29
+gap:touat	Touat	1891版	120000		早期约数	不含旧表单归Gourara的Sba	https://archive.org/details/saharaalgrieng00depo	36
+gap:tidikelt	Tidikelt	1891版	25000		早期约数	原表称约数，未见同界普查	https://archive.org/details/saharaalgrieng00depo	42
+gap:touat	Tamentit	1900-07	5000	6000	行军记述	产业中心，未明聚落与全区之分	https://archive.org/details/laconqutedesoa00till	64
+gap:gourara	Gourara	1906-03	20473		议事会分区填报	年龄按当地人生阶段估算。原数不回填元旦开局	https://archive.org/details/lesoasissaharien00mart	218–221
+gap:touat	Touat	1906-03	17492		议事会分区填报	年龄按当地人生阶段估算。原数不回填元旦开局	https://archive.org/details/lesoasissaharien00mart	218–219, 222 n.1
+gap:tidikelt	Tidikelt	1906-03	11136		议事会分区填报	年龄按当地人生阶段估算。原数不回填元旦开局	https://archive.org/details/lesoasissaharien00mart	218–221
+gap:gourara|gap:touat|gap:tidikelt	Territoire des Oasis sahariennes	1906-03	49101		议事会分区填报	年龄按当地人生阶段估算。原数不回填元旦开局	https://archive.org/details/lesoasissaharien00mart	220
+gap:gourara|gap:touat|gap:tidikelt	Commune indigène des Oasis	1905统计书，1907-02刊	59729		马丁转述	马丁认为系抄写错误，待核原统计及后版勘误	https://archive.org/details/lesoasissaharien00mart	220 n.2
+gap:touat	Adrar	1900-07	7000		行军记述	24个城堡聚落所组成绿洲，非单城	https://archive.org/details/laconqutedesoa00till/page/n67/mode/1up	64

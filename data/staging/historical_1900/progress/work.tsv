@@ -2572,3 +2572,26 @@ cshapes_gw_930	科技	部分有据	正在进行	蒂奥、内普伊矿业与关�
 country_fra	组织	部分有据	正在进行	蒂奥、内普伊矿业与关联生产企业	organizations/thio_nepoui_mining.json + milestones/thio_nepoui_mining.json	跨地生产或资本联系，分厂与主体区分
 german_empire	组织	部分有据	正在进行	蒂奥、内普伊矿业与关联生产企业	organizations/thio_nepoui_mining.json + milestones/thio_nepoui_mining.json	跨地生产或资本联系，分厂与主体区分
 british_isles_1900	组织	部分有据	正在进行	蒂奥、内普伊矿业与关联生产企业	organizations/thio_nepoui_mining.json + milestones/thio_nepoui_mining.json	跨地生产或资本联系，分厂与主体区分
+gap:gourara	政治	部分有据	正在进行	古拉拉地方议事、苏丹授职与进驻	geography/saharan_oases_history.tsv	驻军与地方辖界分列，原约待查
+gap:gourara	人口	部分有据	正在进行	早期估数、1906年分组及回历1323年生死	population/saharan_oases_summary.tsv + population/saharan_oases_age_1906.tsv + population/saharan_oases_vital_1323.tsv	后年调查按当地年龄阶段，未折回开局
+gap:gourara	资源	部分有据	正在进行	早年地名及枣椰与后年按树龄登记	resources/algeria_locators.tsv + resources/algeria_palms_1891.tsv + resources/algeria_palms_1906.tsv + resources/algeria_oases_extraction.tsv	旧图430只作索引，统计边界随年改变
+gap:gourara	产业	部分有据	正在进行	枣椰分树龄估产	industry/algeria_date_yield_estimates.tsv	估算不代实产
+gap:gourara	经济	部分有据	正在进行	粮食、树价与交易	economy/algeria_oases_grain.tsv + economy/algeria_oases_tree_prices.tsv + economy/algeria_oases_barter.tsv + economy/algeria_oases_caravan_prices.tsv	各年及合报分开
+gap:gourara	交通	部分有据	正在进行	商队与区际驮运	transport/algeria_oases_caravans.tsv + transport/algeria_oases_traffic.tsv	后年商路与流量待对早期记录
+gap:touat	政治	部分有据	正在进行	图阿特地方议事、苏丹授职与进驻	geography/saharan_oases_history.tsv	驻军与地方辖界分列，原约待查
+gap:touat	人口	部分有据	正在进行	早期估数、1906年分组及回历1323年生死	population/saharan_oases_summary.tsv + population/saharan_oases_age_1906.tsv + population/saharan_oases_vital_1323.tsv	出生死亡仅及10904人
+gap:touat	资源	部分有据	正在进行	早年地名及枣椰与后年按树龄登记	resources/algeria_locators.tsv + resources/algeria_palms_1891.tsv + resources/algeria_palms_1906.tsv + resources/algeria_oases_extraction.tsv	旧图430只作索引，统计边界随年改变
+gap:touat	产业	部分有据	正在进行	枣椰分树龄估产	industry/algeria_date_yield_estimates.tsv	估算不代实产
+gap:touat	经济	部分有据	正在进行	粮食、树价与交易	economy/algeria_oases_grain.tsv + economy/algeria_oases_tree_prices.tsv	各年及合报分开
+gap:touat	交通	部分有据	正在进行	商队与区际驮运	transport/algeria_oases_caravans.tsv + transport/algeria_oases_traffic.tsv	后年商路与流量待对早期记录
+gap:tidikelt	政治	部分有据	正在进行	提迪凯勒特地方议事、苏丹授职与进驻	geography/saharan_oases_history.tsv	驻军与地方辖界分列，原约待查
+gap:tidikelt	人口	部分有据	正在进行	早期估数、1906年分组及回历1323年生死	population/saharan_oases_summary.tsv + population/saharan_oases_age_1906.tsv + population/saharan_oases_vital_1323.tsv	后年调查按当地年龄阶段，未折回开局
+gap:tidikelt	资源	部分有据	正在进行	早年地名及枣椰与后年按树龄登记	resources/algeria_locators.tsv + resources/algeria_palms_1891.tsv + resources/algeria_palms_1906.tsv	旧图430只作索引，统计边界随年改变
+gap:tidikelt	产业	部分有据	正在进行	枣椰分树龄估产	industry/algeria_date_yield_estimates.tsv	估算不代实产
+gap:tidikelt	经济	部分有据	正在进行	粮食、树价与交易	economy/algeria_oases_grain.tsv + economy/algeria_oases_tree_prices.tsv	各年及合报分开
+gap:tidikelt	交通	部分有据	正在进行	商队与区际驮运	transport/algeria_oases_caravans.tsv + transport/algeria_oases_traffic.tsv	后年商路与流量待对早期记录
+cshapes_gw_615	政治	部分有据	正在进行	瓦尔格拉事务局及法军进驻时点	geography/saharan_oases_history.tsv	1902年后分区不倒推
+moroccan_sultanate	政治	部分有据	正在进行	三片绿洲的苏丹授职、地方主张及交涉	geography/saharan_oases_history.tsv	授职和实际控制分开
+cshapes_gw_850	军事	部分有据	正在进行	1899年末民团、宫廷和地方武装	military/indies_auxiliaries.json	不含正规军和专任警察
+gap:yogyakarta	军事	部分有据	正在进行	1899年末宫廷卫队	military/indies_auxiliaries.json	日惹一格疑脱字
+gap:surakarta	军事	部分有据	正在进行	1899年末宫廷卫队	military/indies_auxiliaries.json	不含正规军和专任警察

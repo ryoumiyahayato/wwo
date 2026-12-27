@@ -1,0 +1,19 @@
+task_id	时间	地点	层次	史实	限制	来源URL	定位
+gap:gourara|gap:touat|gap:tidikelt	1892–1896	Oasis sahariennes	苏丹授职	1892年摩洛哥苏丹授地方卡伊德。1895年派驻El-Hadj，1896年继以Idris分掌Ihamed、Simmou分掌Sefianes	两派辖众与三片地理分区不重合，对西部游牧群体的约束有限	https://archive.org/details/lesoasissaharien00mart	190–191
+gap:gourara|gap:touat|gap:tidikelt	1890年代	Touat, Gourara, Tidikelt	争议概述	摩洛哥任命与地方执行的强度有不同评价，法方军事征服分段完成	百科用于引出分歧，不能据单一民族或叙述确定界线	https://fr.wikipedia.org/wiki/Touat | https://en.wikipedia.org/wiki/Tuat | https://archive.org/details/lesoasissaharien00mart	Touat, Histoire | Tuat, History | Martin 191
+cshapes_gw_615	1899-11	Ouargla	已设机构	Pein为瓦尔格拉阿拉伯事务局长，受阿尔及利亚总督命率护卫出发	3018仅作既有图幅辅助。1902年以后撒哈拉行政建制不前移	https://archive.org/details/laconqutedesoa00till | https://fr.wikipedia.org/wiki/Ouargla	Tillion 14–15 | Ouargla, Administration
+gap:tidikelt	1899-12	Haci-Mongar	地方声明	因萨拉赫的名流和卡伊德遣使留函，称本地及提迪凯勒特属摩洛哥苏丹	声明先于法军入堡，仅说明当时主张	https://archive.org/details/lesoasissaharien00mart	136
+gap:tidikelt	1899-12-28	In-Salah	进堡	Pein所部入堡，收当地降服后夜返营	次日进驻另列	https://archive.org/details/laconqutedesoa00till	15–17
+gap:tidikelt	1899-12-29	In-Salah	驻营及升旗	护卫队和考察队在城内驻营，法国三色旗升起	法方记载与马丁叙述相合，不等于整区占领	https://archive.org/details/lesoasissaharien00mart | https://archive.org/details/laconqutedesoa00till	Martin 137 | Tillion 13, 17
+gap:tidikelt	1899-12-30	Aïn-Salah	异说	马丁所引地方记述把夺取城堡系于回历1317年八月26日，原作者折为12月30日	保留原书换算。三种日期均在元旦前	https://archive.org/details/lesoasissaharien00mart	138
+gap:tidikelt	1900-01-01	Tidikelt	实际管辖	法军守因萨拉赫。Inghar仍有地方抵抗，苏丹授职网络未整体失效	3007地点对应不产生全域控制，元旦以后交战另列	https://archive.org/details/lesoasissaharien00mart | https://archive.org/details/laconqutedesoa00till	Martin 136–139 | Tillion 17–18
+gap:gourara	1900-01-01	Gourara	实际管辖	Simmou及地方卡伊德、议事会活动，提米蒙尚无法军驻守	受命与地方动员能力有别	https://archive.org/details/lesoasissaharien00mart | https://archive.org/details/laconqutedesoa00till	Martin 164–165, 191–192 | Tillion 45, 53
+gap:touat	1900-01-01	Touat	实际管辖	Idris及地方卡伊德、聚落议事会活动，不能把因萨拉赫军情套用于阿德拉尔	蒂米的帕夏和图阿特绿洲的地方议事会并存	https://archive.org/details/lesoasissaharien00mart | https://archive.org/details/laconqutedesoa00till	Martin 136–139, 167, 191 | Tillion 37, 64
+gap:tidikelt	1900-01	Inghar	驻防范围	马丁述1月24日法军攻堡受阻，3月再攻	In-Rhar、Inghar并记	https://archive.org/details/lesoasissaharien00mart	139–140
+gap:tidikelt|gap:touat	1900-03	In-Rhar	军事控制	法方记17日启程，18日扎营，次日攻堡，俘蒂米帕夏。马丁详述与书末回顾月份有歧异	马丁回顾作2月，详述3月。待对原始军报	https://archive.org/details/lesoasissaharien00mart | https://archive.org/details/laconqutedesoa00till	Tillion 33–37 | Martin 156–158, 191–192
+gap:gourara	1900-05-22	Timmimoun	异说	马丁记Ménestrel纵队抵达，当日升旗	Simmou及卡伊德已离去，日期与军事史不合	https://archive.org/details/lesoasissaharien00mart	164–165
+gap:gourara	1900-05-24	El Hadj Guelman	投书	Khenafsa和Oulad Saïd的地方议事会来营，提米蒙议事会寄信表示服从	投书不等于入城	https://archive.org/details/laconqutedesoa00till	53
+gap:gourara	1900-05-26	Timimoun	军事占领	据军事史上午11时在主堡升法国三色旗	与马丁异说分列。后续仍有战斗	https://archive.org/details/laconqutedesoa00till	53, 126–128
+gap:touat	1900-07	Tamentit, Adrar, Timmi	到访与地方服从	Servière一行经Sali、Zaouia-Kounta、Tamentit至Adrar。马丁称7月30日到Timmi	军事巡访、议事会接待和持续管辖分开	https://archive.org/details/lesoasissaharien00mart | https://archive.org/details/laconqutedesoa00till	Martin 167 | Tillion 63–64
+gap:gourara|gap:touat|gap:tidikelt	1901-07-20；1902-04-20	Frontière franco-marocaine	后出协议	法摩议定书与后续协定涉及驻防、关卡、往来及财产	仅据马丁摘要，不作为元旦法定界线	https://archive.org/details/lesoasissaharien00mart	182–184
+gap:gourara|gap:touat|gap:tidikelt	1906年调查时期	Oasis sahariennes	后出行政	Gourara设poste，Touat和Tidikelt设annexe，各区议事会由kébir或caïd传达命令	旧任者和其后裔可能续任，不将1906任职或区界前推	https://archive.org/details/lesoasissaharien00mart	193–196, 216
