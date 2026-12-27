@@ -1,0 +1,16 @@
+task_id	范围	城市键	地名录键	年份或版年	人数或下限	人数上限	口径	应用	来源	定位
+moroccan_sultanate	Morocco			1899	5000000		一般估计，南部界线不定	全国对照	https://en.wikisource.org/wiki/Page:Statesman%27s_Year-Book_1899_American_Edition.djvu/1155	p.799
+moroccan_sultanate	Maroc			1900	8000000		概数，面积栏另明排除图阿特及沙漠	不据面积限定推人口分界	https://archive.org/details/almanachdegotha00unse_81	p.963
+moroccan_sultanate	Maroc			1900	5000000		摩洛哥计划高专署引1984年估计	保留原人口根	https://www.hcp.ma/file/231890/	1及表1
+moroccan_sultanate	Fez	place:fez	reba:chandler:445	1899	140000		估数	对照	https://en.wikisource.org/wiki/Page:Statesman%27s_Year-Book_1899_American_Edition.djvu/1156	p.800
+moroccan_sultanate	Fez	place:fez	reba:chandler:445	1900	140000	150000	年鉴估计	对照	https://archive.org/details/almanachdegotha00unse_81	p.963
+moroccan_sultanate	Fez	place:fez	reba:chandler:445	1901版		100000	推测不足上限，含王廷驻留期间	分旧城及新城讨论，保留异说	https://archive.org/details/landofmoorscompr00meak	p.252
+moroccan_sultanate	Fez	place:fez	reba:chandler:445	1900	96000		汇编城镇，范围可含近郊	补普通城市，未作分区分配	data/historical_population_1900/gazetteer/cities.jsonl	cities_europe:1288
+moroccan_sultanate	Marrakesh	place:marrakech	reba:chandler:885	1900	40000	50000	年鉴称Maroc	对照	https://archive.org/details/almanachdegotha00unse_81	p.963
+moroccan_sultanate	Marrakesh	place:marrakech	reba:chandler:885	1901版	50000	60000	作者估计	对照	https://archive.org/details/landofmoorscompr00meak	p.312
+moroccan_sultanate	Marrakesh	place:marrakech	reba:chandler:885	1900	120000		汇编城镇，范围可含近郊	既有开局点，未据异说替换	data/historical_population_1900/gazetteer/cities.jsonl	cities_europe:1449
+moroccan_sultanate	Tangier			1899	30000		城市估计	不同于驻外使团人数	https://en.wikisource.org/wiki/Page:Statesman%27s_Year-Book_1899_American_Edition.djvu/1156	p.800
+moroccan_sultanate	Mequinez			1901版	30000	40000	作者在诸说间估计	旧王城	https://archive.org/details/landofmoorscompr00meak	Mequinez, The population has been varyingly estimated
+moroccan_sultanate	Rabat	place:rabat		1901版	30000		作者自估，与萨累分列	既有城市补人口	https://archive.org/details/landofmoorscompr00meak	p.173, The writer
+moroccan_sultanate	Salli			1901版	20000		作者自估，与拉巴特分列	不入拉巴特城市总量	https://archive.org/details/landofmoorscompr00meak	p.173, The writer
+moroccan_sultanate	Rabat	place:rabat		1911版	26000	30000	后出估数	仅旁证	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Rabat	Rabat, commercial town

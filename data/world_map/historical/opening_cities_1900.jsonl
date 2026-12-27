@@ -299,7 +299,7 @@
 {"id":"place:pretoria","name":"Pretoria","name_zh":"比勒陀利亚","capital_of":"south_african_republic","coordinates":[28.227483,-25.704975]}
 {"id":"place:providence","name":"Providence","city_id":"reba:chandler:1146","coordinates":[-71.412833,41.823989],"population":175597}
 {"id":"place:quito","name":"Quito","name_zh":"基多","capital_of":"ecuador_1900","coordinates":[-78.5,-0.21667]}
-{"id":"place:rabat","name":"Rabat","name_zh":"拉巴特","capital_of":"moroccan_sultanate","coordinates":[-6.83,34.02]}
+{"id":"place:rabat","name":"Rabat","name_zh":"拉巴特","capital_of":"moroccan_sultanate","coordinates":[-6.83,34.02],"population":30000}
 {"id":"place:rangoon","name":"Rangoon","city_id":"reba:chandler:1561","coordinates":[96.15611,16.80528],"population":234881}
 {"id":"place:recife","name":"Recife","city_id":"reba:chandler:1184","coordinates":[-34.88111,-8.05389],"population":155000}
 {"id":"place:reims","name":"Reims","city_id":"reba:chandler:1187","coordinates":[4.02853,49.26526],"population":108385}
@@ -404,3 +404,4 @@
 {"id":"place:zanzibar_city","name":"Zanzibar City","name_zh":"桑给巴尔城","capital_of":"sultanate_of_zanzibar","coordinates":[39.1956,-6.16698]}
 {"id":"place:zhenjiang","name":"Zhenjiang","city_id":"reba:chandler:302","coordinates":[119.416667,32.2],"population":168000}
 {"id":"place:zurich","name":"Zurich","city_id":"reba:chandler:1596","coordinates":[8.548064,47.381934],"population":150703}
+{"id":"place:fez","name":"Fez","name_zh":"非斯","coordinates":[-5.01,34.033333],"population":96000}

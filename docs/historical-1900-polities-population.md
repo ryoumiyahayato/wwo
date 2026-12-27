@@ -342,3 +342,9 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 
 - 1896 年 5 月 20 日的合并安排、旧治奥博克、塔朱拉苏丹及吉布提总督的职权见[管辖对照](../data/staging/historical_1900/geography/jurisdiction_candidates.tsv)。殖民部编撰者 Vignéras 在 [1900 年博览会官书](https://archive.org/details/noticesurlactef00vigngoog)第 5、10、12–14 页列明资料来源、殖民地名称和总督所掌行政司法。全境沿用与达荷美相同的属地配对，塔朱拉湾及内部保护关系另记。522 的元旦开局起日与 1 月 24 日底图观测起点均保留。英方 521 依当年殖民部名录索引使用 Somaliland Protectorate，522 的英文 French Somaliland 见 [Vivian](https://archive.org/details/abyssiniathrough00vivi) 第 46–47 页。英方九份协议按条文区分限制割地、设驻员、接受保护及限制对外缔约。1898 年 10 月从亚丁系统转英国外交部另记。
 - [沿岸居民表](../data/staging/historical_1900/population/somali_coast_returns.tsv)将吉布提 1899 年 13,000 与 1900 年 12,000、15,000 分列。城市采用部书第 12、71 页的 15,000。[Jibuti 专条](https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jibuti)明确系于 1900 年铁路施工期，可能沿用同一估计。欧洲人 2,000 已在内，未另加。原报第 27 页的殖民地本地人口估计缺普查支撑，经济根 42,647 保留。柏培拉旺季约 30,000–35,000 人含商队，泽拉和布尔哈尔亦随季节迁入迁出。三地均未据旺季估数补常住人口。
+
+### 摩洛哥王廷和历史城市
+
+[1899 年《政治家年鉴》](https://en.wikisource.org/wiki/Page:Statesman%27s_Year-Book_1899_American_Edition.djvu/1156)第 800 页列非斯为首都，马拉喀什为南都。[1900 年《哥达年鉴》](https://archive.org/details/almanachdegotha00unse_81)第 962–963 页区分苏丹政府和驻丹吉尔使团，称非斯为首都。[Harris](https://archive.org/details/moroccothatwas00harrrich)第 36、41、53–54 页记王廷实驻南都及北行前后。大维齐尔掌政时和去世后的驻地相接，支持元旦王廷在马拉喀什，仍缺当日起居录。拉巴特成为常设首都较晚。正式首都仍与史实不符。[运输目录](../rust/strategic-host/src/transport/historical.rs)按首都原名与坐标生成节点，并在第 646 行另设非斯市场位置。地点键及两者的物资和交通关系有待一并处理，未以更换拉巴特名称来代替变更驻地。
+
+[城市对照](../data/staging/historical_1900/population/moroccan_cities.tsv)记录非斯普通城市键 `place:fez` 对应[历史名录](../data/historical_population_1900/gazetteer/cities.jsonl) `reba:chandler:445`，沿用 1900 年 96,000 人及原坐标。景观名录中的 X 类决定保留。年鉴估计 14 万至 15 万，[Meakin](https://archive.org/details/landofmoorscompr00meak)第 252 页认为即使宫廷在城也不足 10 万。拉巴特按该书第 173 页作者自估 30,000 人，与北岸萨累 20,000 人分列。马拉喀什保留名录值 120,000，另存年鉴和当地地志异说。各城均不叠加到 4,723,473 的经济控制。

@@ -2595,3 +2595,13 @@ moroccan_sultanate	政治	部分有据	正在进行	三片绿洲的苏丹授职�
 cshapes_gw_850	军事	部分有据	正在进行	1899年末民团、宫廷和地方武装	military/indies_auxiliaries.json	不含正规军和专任警察
 gap:yogyakarta	军事	部分有据	正在进行	1899年末宫廷卫队	military/indies_auxiliaries.json	日惹一格疑脱字
 gap:surakarta	军事	部分有据	正在进行	1899年末宫廷卫队	military/indies_auxiliaries.json	不含正规军和专任警察
+moroccan_sultanate	政治	部分有据	正在进行	年鉴首都、王廷、外交团及旗色	geography/political_review.tsv | geography/administrative_seats.tsv | geography/jurisdiction_candidates.tsv | geography/flags.tsv	首都旧锚点与王廷驻地分列
+moroccan_sultanate	人口	部分有据	正在进行	全国与六城估计、非斯和拉巴特开局城市	population/moroccan_cities.tsv | data/world_map/historical/opening_cities_1900.jsonl	同城估数异说，城市与经济控制分开
+cshapes_gw_850	组织	部分有据	正在进行	爪哇宫廷与君主沿革	organizations/java_courts.json + milestones/java_courts.json	宫廷与荷属行政层次分开
+cshapes_gw_850	人物	部分有据	正在进行	爪哇宫廷与君主沿革	characters/java_courts.json + milestones/java_courts.json	宫廷与荷属行政层次分开
+gap:yogyakarta	组织	部分有据	正在进行	爪哇宫廷与君主沿革	organizations/java_courts.json + milestones/java_courts.json	宫廷与荷属行政层次分开
+gap:yogyakarta	人物	部分有据	正在进行	爪哇宫廷与君主沿革	characters/java_courts.json + milestones/java_courts.json	宫廷与荷属行政层次分开
+gap:surakarta	组织	部分有据	正在进行	爪哇宫廷与君主沿革	organizations/java_courts.json + milestones/java_courts.json	宫廷与荷属行政层次分开
+gap:surakarta	人物	部分有据	正在进行	爪哇宫廷与君主沿革	characters/java_courts.json + milestones/java_courts.json	宫廷与荷属行政层次分开
+cshapes_gw_615	交通	部分有据	正在进行	铁路营业统计与通车日期	transport/algeria_rail_1899.tsv + transport/algeria_rail_combined.tsv + transport/algeria_rail_opening.tsv + transport/algeria_rail_sections.tsv	两地合计与各地分报重合
+beylicate_of_tunis	交通	部分有据	正在进行	跨境铁路与两地合报	transport/algeria_rail_1899.tsv + transport/algeria_rail_combined.tsv + transport/algeria_rail_opening.tsv + transport/algeria_rail_sections.tsv	两地合计与各地分报重合
