@@ -259,3 +259,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `organizations`、`characters`、`milestones`、`technology` 下的 `guinea_boffa_conakry.json` 收录 15 个机构（博法复用正式键）、12 名人物、12 条年表和一项女校职业训练。[科纳克里教区所录来信、赠地协议及修女回忆](https://www.archidiocese-conakry.org/histoire.html)与[另一版沿革](https://www.archidioceseconakry.fr/archidiocese-de-conakry.html)可区分筹建、祝福礼、会院设立及捐地。卡蒂国王的印记与让-雅克签署分列。正式博法简介只取 1875 年致信主教和 1877 年 6 月祝福礼。教区版本间主教职掌所指待考。
 
 [Famechon 1900 年刊第 124 至 125 页](https://archive.org/details/noticesurlaguin00fameuoft/page/n127/mode/1up)与 Petit 第 667 至 668 页分列已办学、建校拨款及教师派遣。女子教育从借屋开课开始，迁居和校舍建成另计。医院原址、另建新院与护理人员也分别记录。
+
+### 塞拉利昂教育与报刊
+
+`organizations`、`characters`、`technology` 和 `milestones` 下的 `sierra_leone_education.json` 有 12 个机构及报刊条目，福拉湾学院复用正式键。另列 17 名人物并引用既有卡迪尤、2 项技术、8 项年表。[塞拉利昂法令第 106 章](https://www.sierra-leone.org/Laws/Cap%20106.pdf)追溯学院的创办，正式简介补入创办、教育职能与加入达勒姆大学的年份。原始规模估计和身份不变。
+
+[《殖民部名录》1900 年第 212 至 214 页](https://archive.org/details/colonial-office-list-1900/page/n322/mode/1up)的教育委员名单以职务及人名混列，书记员另记。督学马克兼委员，[教育家梅的传记](https://dacb.org/stories/sierra-leone/may-joseph/)记他曾谢绝督学职务。卫斯理男校速记教学、梅氏兄弟办报和政府印刷职员分列。报刊注明创办与停刊年份，不把已停刊的报纸计作元旦业务。

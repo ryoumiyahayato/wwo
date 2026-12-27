@@ -1,0 +1,270 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_451",
+  "reference_scope_zh": "取同版教育、印刷及政府职员名册，附学校创办人、学生和撰稿人的经历。教育委员与教育处督学有交叉。联名不表示元旦实到。",
+  "sources": {
+    "rjc": "https://en.wikipedia.org/wiki/John_Taylor_Smith",
+    "cl324": "https://archive.org/details/colonial-office-list-1900/page/n324/mode/1up",
+    "bar138": "https://archive.org/details/fiftyyearsinwest00barriala/page/138/mode/1up",
+    "bar148": "https://archive.org/details/fiftyyearsinwest00barriala/page/148/mode/1up",
+    "cl323": "https://archive.org/details/colonial-office-list-1900/page/n323/mode/1up",
+    "ract": "https://en.wikipedia.org/wiki/List_of_colonial_governors_of_Sierra_Leone",
+    "rsmy": "https://en.wikipedia.org/wiki/Philip_Crampton_Smyly",
+    "shero3": "https://www.sierra-leone.org/Heroes/heroes3.html",
+    "rlewis1": "https://en.wikipedia.org/wiki/Samuel_Lewis_(Sierra_Leone)",
+    "rmay2": "https://dacb.org/stories/sierra-leone/may-joseph/",
+    "rfa": "https://en.wikipedia.org/wiki/Edward_Wilmot_Blyden",
+    "rblyd": "https://dacb.org/stories/liberia/blyden-edward/",
+    "rcro": "https://en.wikipedia.org/wiki/Samuel_Ajayi_Crowther",
+    "rfbc": "https://en.wikipedia.org/wiki/Fourah_Bay_College"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_john_taylor_smith",
+      "name_zh": "约翰·泰勒·史密斯",
+      "name_original": "John Taylor Smith",
+      "career_to_opening_zh": "曾考察卡萨寄宿学校，1897年5月27日祝圣为塞拉利昂主教，兼教育委员。",
+      "source_ids": [
+        "rjc",
+        "cl324",
+        "bar138",
+        "bar148"
+      ],
+      "related_organization_ids": [
+        "organization:sl_education_board"
+      ],
+      "alias_original": "John Taylor-Smith",
+      "birth_date": "1860-04-20",
+      "death_date": "1938-03-28"
+    },
+    {
+      "person_id": "person:historical_sl_jc_gore",
+      "name_zh": "J. C. 戈尔",
+      "name_original": "J. C. Gore",
+      "career_to_opening_zh": "曾于1897年代理殖民地行政，名录列中校、殖民秘书。",
+      "source_ids": [
+        "cl323",
+        "cl324",
+        "ract"
+      ],
+      "related_organization_ids": [
+        "organization:sl_education_board"
+      ],
+      "reported_full_name": "James Cassamaijor Gore"
+    },
+    {
+      "person_id": "person:historical_philip_crampton_smyly",
+      "name_zh": "菲利普·克兰普顿·斯迈利",
+      "name_original": "Philip Crampton Smyly",
+      "career_to_opening_zh": "塞拉利昂律政司。首席法官任命在1901年11月，未提前。",
+      "source_ids": [
+        "cl324",
+        "rsmy"
+      ],
+      "related_organization_ids": [
+        "organization:sl_education_board"
+      ],
+      "death_year": 1953,
+      "birth_date": "1866-03-28"
+    },
+    {
+      "person_id": "person:historical_sl_eo_johnson",
+      "name_zh": "E. O. 约翰逊",
+      "name_original": "E. O. Johnson",
+      "career_to_opening_zh": "殖民司库，以职务列入教育委员会。",
+      "source_ids": [
+        "cl323",
+        "cl324"
+      ],
+      "related_organization_ids": [
+        "organization:sl_education_board"
+      ]
+    },
+    {
+      "person_id": "person:historical_sl_mj_marke",
+      "name_zh": "M. J. 马克",
+      "name_original": "M. J. Marke",
+      "career_to_opening_zh": "督学，兼教育委员。与讲座作者查尔斯·马克分列。",
+      "source_ids": [
+        "cl324"
+      ],
+      "related_organization_ids": [
+        "organization:sl_education_board",
+        "organization:sl_education"
+      ]
+    },
+    {
+      "person_id": "person:historical_sl_samuel_lewis",
+      "name_zh": "塞缪尔·刘易斯",
+      "name_original": "Sir Samuel Lewis",
+      "career_to_opening_zh": "弗里敦律师，1882年加入立法会，曾任市长。参与1881年讲座。1900年名录列立法会非官守议员与教育委员。",
+      "source_ids": [
+        "shero3",
+        "rlewis1",
+        "rmay2",
+        "cl323",
+        "cl324"
+      ],
+      "related_organization_ids": [
+        "organization:sl_education_board"
+      ],
+      "birth_date": "1843-11-13",
+      "death_date": "1903-07-09"
+    },
+    {
+      "person_id": "person:historical_joseph_claudius_may",
+      "name_zh": "约瑟夫·克劳迪厄斯·梅",
+      "name_original": "Joseph Claudius May",
+      "career_to_opening_zh": "弗里敦人，父亲为约鲁巴裔教师约瑟夫·梅。曾在英国学习师范与皮特曼速记。回国后主管卫斯理男校，组织讲座，创办报刊，担任教育委员。传记记其辞谢督学一职。",
+      "source_ids": [
+        "cl324",
+        "rmay2"
+      ],
+      "related_organization_ids": [
+        "organization:sl_education_board",
+        "organization:sl_wesleyan_high_school",
+        "organization:sl_wesleyan_synod",
+        "organization:sl_weekly_news",
+        "organization:sl_methodist_herald"
+      ],
+      "brother_id": "person:historical_cornelius_may",
+      "birth_date": "1845-08-14",
+      "death_date": "1902-10-14"
+    },
+    {
+      "person_id": "person:historical_sl_o_moore",
+      "name_zh": "O. 穆尔",
+      "name_original": "Rev. O. Moore",
+      "career_to_opening_zh": "牧师，教育委员会委员。",
+      "source_ids": [
+        "cl324"
+      ],
+      "related_organization_ids": [
+        "organization:sl_education_board"
+      ]
+    },
+    {
+      "person_id": "person:historical_sl_j_proudfoot",
+      "name_zh": "J. 普劳德富特",
+      "name_original": "Rev. J. Proudfoot",
+      "career_to_opening_zh": "牧师，教育委员会委员。",
+      "source_ids": [
+        "cl324"
+      ],
+      "related_organization_ids": [
+        "organization:sl_education_board"
+      ]
+    },
+    {
+      "person_id": "person:historical_sl_t_taylor",
+      "name_zh": "T. 泰勒",
+      "name_original": "T. Taylor",
+      "career_to_opening_zh": "教育委员会书记员，未列为委员。总督办公室亦见同名缩写，是否兼任未明。",
+      "source_ids": [
+        "cl323",
+        "cl324"
+      ],
+      "related_organization_ids": [
+        "organization:sl_education_board"
+      ]
+    },
+    {
+      "person_id": "person:historical_cornelius_may",
+      "name_zh": "科尼利厄斯·梅",
+      "name_original": "Cornelius May",
+      "career_to_opening_zh": "与兄弟合编卫理公报，协助出版塞拉利昂周报。",
+      "source_ids": [
+        "rmay2"
+      ],
+      "related_organization_ids": [
+        "organization:sl_weekly_news",
+        "organization:sl_methodist_herald"
+      ],
+      "brother_id": "person:historical_joseph_claudius_may"
+    },
+    {
+      "person_id": "person:historical_edward_wilmot_blyden",
+      "name_zh": "爱德华·威尔莫特·布莱登",
+      "name_original": "Edward Wilmot Blyden",
+      "career_to_opening_zh": "生于圣托马斯岛，后移居利比里亚，曾在利比里亚学院教授古典语言，参与西非报刊活动。1887年出版 Christianity, Islam and the Negro Race。",
+      "source_ids": [
+        "rfa",
+        "rblyd",
+        "rmay2"
+      ],
+      "related_organization_ids": [
+        "organization:sl_weekly_news"
+      ],
+      "birth_date": "1832-08-03",
+      "death_date": "1912-02-07"
+    },
+    {
+      "person_id": "person:historical_samuel_ajayi_crowther",
+      "name_zh": "塞缪尔·阿贾伊·克劳瑟",
+      "name_original": "Samuel Ajayi Crowther",
+      "career_to_opening_zh": "约鲁巴语言学者及圣公会主教，1827年福拉湾学院开办时首名入学者。",
+      "source_ids": [
+        "rcro",
+        "rfbc"
+      ],
+      "related_organization_ids": [
+        "organization:civic_freetown_fourah_bay"
+      ],
+      "birth_year_approx": 1809,
+      "death_date": "1891-12-31"
+    },
+    {
+      "person_id": "person:historical_sl_gt_parker",
+      "name_zh": "G. T. 帕克",
+      "name_original": "G. T. Parker",
+      "career_to_opening_zh": "殖民地印刷科职员，职级取1900年名录。",
+      "source_ids": [
+        "cl323"
+      ],
+      "related_organization_ids": [
+        "organization:sl_printing_branch"
+      ],
+      "title_original": "Government Printer"
+    },
+    {
+      "person_id": "person:historical_sl_jc_gilpin",
+      "name_zh": "J. C. 吉尔平",
+      "name_original": "J. C. Gilpin",
+      "career_to_opening_zh": "殖民地印刷科职员，职级取1900年名录。",
+      "source_ids": [
+        "cl323"
+      ],
+      "related_organization_ids": [
+        "organization:sl_printing_branch"
+      ],
+      "title_original": "2nd Printer"
+    },
+    {
+      "person_id": "person:historical_sl_tb_macauley",
+      "name_zh": "T. B. 麦考利",
+      "name_original": "T. B. Macauley",
+      "career_to_opening_zh": "殖民地印刷科职员，职级取1900年名录。",
+      "source_ids": [
+        "cl323"
+      ],
+      "related_organization_ids": [
+        "organization:sl_printing_branch"
+      ],
+      "title_original": "1st Class Compositor"
+    },
+    {
+      "person_id": "person:historical_sl_ec_johnston",
+      "name_zh": "E. C. 约翰斯顿",
+      "name_original": "E. C. Johnston",
+      "career_to_opening_zh": "殖民地印刷科职员，职级取1900年名录。",
+      "source_ids": [
+        "cl323"
+      ],
+      "related_organization_ids": [
+        "organization:sl_printing_branch"
+      ],
+      "title_original": "1st Class Compositor"
+    }
+  ]
+}

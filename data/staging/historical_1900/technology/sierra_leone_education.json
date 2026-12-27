@@ -1,0 +1,32 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_451",
+  "reference_scope_zh": "教学引进和排字职业实绩。无细年者仅记阶段和见载依据。",
+  "sources": {
+    "rmay2": "https://dacb.org/stories/sierra-leone/may-joseph/",
+    "cl323": "https://archive.org/details/colonial-office-list-1900/page/n323/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:sl_shorthand",
+      "name_zh": "皮特曼速记进入卫斯理男校",
+      "organization_id": "organization:sl_wesleyan_high_school",
+      "stage": "teaching_transfer",
+      "scope_zh": "梅在英国学习速记，返乡后引入学校课程。未据校长任命年推定首次授课日。",
+      "source_ids": [
+        "rmay2"
+      ]
+    },
+    {
+      "record_id": "history:sl_print",
+      "name_zh": "弗里敦政府印刷排字",
+      "organization_id": "organization:sl_printing_branch",
+      "stage": "professional_application",
+      "scope_zh": "名录列两名一等排字工及两名印刷员。未指定设备类型与产量。",
+      "source_ids": [
+        "cl323"
+      ]
+    }
+  ]
+}

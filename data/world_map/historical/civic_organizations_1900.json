@@ -7773,7 +7773,7 @@
       "ideology_tag": "reformist",
       "legality": "legal",
       "initial_members_estimate": 19,
-      "opening_note": "学院在弗里敦东部提供高等教育，以教员和教务人员为核心。",
+      "opening_note": "英国圣公会差会于1827年在弗里敦创办福拉湾学院。学院培养教士等专业人才，1876年成为达勒姆大学的附属学院。",
       "polity": "cshapes_gw_451",
       "continent": "Africa",
       "id": "organization:civic_freetown_fourah_bay",
@@ -7800,6 +7800,18 @@
         {
           "url": "https://www.sierra-leone.org/Laws/Cap%20106.pdf#page=1",
           "claim": "塞拉利昂学院条例追溯其1827年创办。"
+        },
+        {
+          "url": "https://archive.org/details/colonial-office-list-1900/page/n322/mode/1up",
+          "claim": "《殖民部名录》1900年版第212页将福拉湾学院列为圣公会差会的培训学院，附属于达勒姆大学。"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/History_of_Durham_University",
+          "claim": "达勒姆大学校史条目将巴巴多斯科德林顿学院和塞拉利昂福拉湾学院建立附属关系的年份分别列为1875与1876年。"
+        },
+        {
+          "url": "https://whc.unesco.org/en/tentativelists/5744/",
+          "claim": "塞拉利昂提交联合国教科文组织的旧校舍记录说明弗里敦东部办学地点及1827年开办。"
         }
       ],
       "entity_form": "organized_association",

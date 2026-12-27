@@ -1,0 +1,102 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_451",
+  "reference_scope_zh": "起讫日期取文献所及，区分学校创办、任命、附属关系及报刊停办。",
+  "sources": {
+    "rjn": "https://www.sierra-leone.org/Laws/Cap%20106.pdf",
+    "rww": "https://whc.unesco.org/en/tentativelists/5744/",
+    "rfbc": "https://en.wikipedia.org/wiki/Fourah_Bay_College",
+    "rgram": "https://en.wikipedia.org/wiki/Sierra_Leone_Grammar_School",
+    "rmay2": "https://dacb.org/stories/sierra-leone/may-joseph/",
+    "rdurt": "https://en.wikipedia.org/wiki/History_of_Durham_University",
+    "cl322": "https://archive.org/details/colonial-office-list-1900/page/n322/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:sl_fbc",
+      "name_zh": "福拉湾学院创办",
+      "date": "1827",
+      "stage": "established",
+      "organization_id": "organization:civic_freetown_fourah_bay",
+      "source_ids": [
+        "rjn",
+        "rww",
+        "rfbc"
+      ]
+    },
+    {
+      "record_id": "history:sl_grammar",
+      "name_zh": "弗里敦圣公会文法学校开办",
+      "date": "1845",
+      "stage": "established",
+      "organization_id": "organization:sl_cms_grammar",
+      "source_ids": [
+        "rgram",
+        "rmay2"
+      ]
+    },
+    {
+      "record_id": "history:sl_principal",
+      "name_zh": "卫斯理男校任命首任校长",
+      "date": "1874",
+      "stage": "appointment",
+      "organization_id": "organization:sl_wesleyan_high_school",
+      "source_ids": [
+        "rmay2"
+      ]
+    },
+    {
+      "record_id": "history:sl_affiliation",
+      "name_zh": "福拉湾学院与达勒姆大学建立附属关系",
+      "date": "1876",
+      "stage": "affiliation",
+      "organization_id": "organization:civic_freetown_fourah_bay",
+      "source_ids": [
+        "rfbc",
+        "rdurt",
+        "cl322"
+      ]
+    },
+    {
+      "record_id": "history:sl_inspect",
+      "name_zh": "政府设立学校补助与督学制度",
+      "date": "1882",
+      "stage": "public_policy",
+      "organization_id": "organization:sl_education",
+      "source_ids": [
+        "cl322"
+      ]
+    },
+    {
+      "record_id": "history:sl_herald",
+      "name_zh": "卫理公报与西非教育时报创办",
+      "date": "1882",
+      "stage": "publication",
+      "organization_id": "organization:sl_methodist_herald",
+      "source_ids": [
+        "rmay2"
+      ]
+    },
+    {
+      "record_id": "history:sl_weekly",
+      "name_zh": "塞拉利昂周报首期发行",
+      "date": "1884-09-06",
+      "stage": "publication",
+      "organization_id": "organization:sl_weekly_news",
+      "source_ids": [
+        "rmay2"
+      ]
+    },
+    {
+      "record_id": "history:sl_closed",
+      "name_zh": "卫理公报与西非教育时报停刊",
+      "date": "1888",
+      "stage": "publication_ceased",
+      "organization_id": "organization:sl_methodist_herald",
+      "source_ids": [
+        "rmay2"
+      ]
+    }
+  ]
+}

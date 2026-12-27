@@ -1,0 +1,251 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_451",
+  "reference_scope_zh": "《殖民部名录》1900年版第212至214页并用学校沿革、塞拉利昂法令和人物传记。教育委员会按官职及个人列名，总督卡迪尤沿用 colonial_officeholders 既有键。英国学校、差会及两种报刊分列。",
+  "sources": {
+    "rdua": "https://en.wikipedia.org/wiki/Durham_University",
+    "rdurt": "https://en.wikipedia.org/wiki/History_of_Durham_University",
+    "cl64": "https://archive.org/details/colonial-office-list-1900/page/n64/mode/1up",
+    "cl322": "https://archive.org/details/colonial-office-list-1900/page/n322/mode/1up",
+    "rjn": "https://www.sierra-leone.org/Laws/Cap%20106.pdf",
+    "rgram": "https://en.wikipedia.org/wiki/Sierra_Leone_Grammar_School",
+    "rww": "https://whc.unesco.org/en/tentativelists/5744/",
+    "rfbc": "https://en.wikipedia.org/wiki/Fourah_Bay_College",
+    "rfbcb": "https://usl.edu.sl/fbc-bicentenary",
+    "bar138": "https://archive.org/details/fiftyyearsinwest00barriala/page/138/mode/1up",
+    "rmay2": "https://dacb.org/stories/sierra-leone/may-joseph/",
+    "rblyd": "https://dacb.org/stories/liberia/blyden-edward/",
+    "cl323": "https://archive.org/details/colonial-office-list-1900/page/n323/mode/1up",
+    "cl324": "https://archive.org/details/colonial-office-list-1900/page/n324/mode/1up",
+    "ract": "https://en.wikipedia.org/wiki/List_of_colonial_governors_of_Sierra_Leone"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:uk_durham_university",
+      "name_zh": "达勒姆大学",
+      "name_original": "University of Durham",
+      "kind": "university",
+      "source_ids": [
+        "rdua",
+        "rdurt",
+        "cl64",
+        "cl322"
+      ],
+      "scope_zh": "1875年与巴巴多斯科德林顿学院、1876年与福拉湾学院先后建立附属关系。校址分列。",
+      "place_original": "Durham"
+    },
+    {
+      "organization_id": "organization:uk_church_missionary_society",
+      "name_zh": "英国圣公会差会",
+      "name_original": "Church Missionary Society",
+      "kind": "mission_society",
+      "source_ids": [
+        "rjn",
+        "rgram",
+        "cl322"
+      ],
+      "scope_zh": "创办福拉湾学院，另在弗里敦设文法学校。"
+    },
+    {
+      "organization_id": "organization:civic_freetown_fourah_bay",
+      "name_zh": "弗里敦福拉湾学院",
+      "name_original": "Fourah Bay College",
+      "kind": "college",
+      "source_ids": [
+        "rjn",
+        "rww",
+        "rfbc",
+        "rfbcb",
+        "rdurt",
+        "cl322",
+        "bar138"
+      ],
+      "scope_zh": "1827年由英国圣公会差会创办。弗里敦东部学舍为旧址。1892年开办的卡萨寄宿学校接受过本校校长考察。",
+      "subregion_id": "be_sierra_freetown",
+      "established": "1827",
+      "parent_id": "organization:uk_church_missionary_society",
+      "binding": "existing_civic",
+      "affiliated_to_id": "organization:uk_durham_university",
+      "affiliated_from": "1876",
+      "place_original": "Freetown"
+    },
+    {
+      "organization_id": "organization:sl_cms_grammar",
+      "name_zh": "弗里敦圣公会文法学校",
+      "name_original": "C.M.S. Grammar School",
+      "kind": "secondary_school",
+      "source_ids": [
+        "cl322",
+        "rgram",
+        "rmay2"
+      ],
+      "scope_zh": "1845年创办的男子中学。",
+      "subregion_id": "be_sierra_freetown",
+      "parent_id": "organization:uk_church_missionary_society",
+      "established": "1845",
+      "alias_original": "Sierra Leone Grammar School",
+      "place_original": "Freetown"
+    },
+    {
+      "organization_id": "organization:sl_wesleyan_high_school",
+      "name_zh": "弗里敦卫斯理男子中学",
+      "name_original": "Wesleyan Boys High School",
+      "kind": "secondary_school",
+      "source_ids": [
+        "cl322",
+        "rmay2"
+      ],
+      "scope_zh": "1874年委任首任校长，初有学生八名。课程包括速记、音乐与体育。",
+      "subregion_id": "be_sierra_freetown",
+      "first_principal_id": "person:historical_joseph_claudius_may",
+      "initial_pupils": 8,
+      "place_original": "Freetown"
+    },
+    {
+      "organization_id": "organization:sl_educational_institute",
+      "name_zh": "弗里敦教育学馆",
+      "name_original": "Educational Institute",
+      "kind": "secondary_school",
+      "source_ids": [
+        "cl322"
+      ],
+      "scope_zh": "名录所列弗里敦三所男子中学之一。另称城内有三所女子中学，未列校名。",
+      "subregion_id": "be_sierra_freetown",
+      "place_original": "Freetown"
+    },
+    {
+      "organization_id": "organization:sl_wesleyan_synod",
+      "name_zh": "塞拉利昂卫斯理宗议会",
+      "name_original": "Wesleyan Synod",
+      "kind": "synod",
+      "source_ids": [
+        "rmay2"
+      ],
+      "scope_zh": "约瑟夫·克劳迪厄斯·梅曾长期任秘书，未确定1900年任期。"
+    },
+    {
+      "organization_id": "organization:sl_weekly_news",
+      "name_zh": "塞拉利昂周报",
+      "name_original": "Sierra Leone Weekly News",
+      "kind": "newspaper",
+      "source_ids": [
+        "rmay2",
+        "rblyd"
+      ],
+      "scope_zh": "约瑟夫·克劳迪厄斯·梅创办，科尼利厄斯协助，布莱登经常供稿。",
+      "subregion_id": "be_sierra_freetown",
+      "first_issue": "1884-09-06",
+      "founder_id": "person:historical_joseph_claudius_may",
+      "contributors": [
+        "person:historical_cornelius_may",
+        "person:historical_edward_wilmot_blyden"
+      ],
+      "place_original": "Freetown"
+    },
+    {
+      "organization_id": "organization:sl_methodist_herald",
+      "name_zh": "卫理公报与西非教育时报",
+      "name_original": "Methodist Herald and West African Educational Times",
+      "kind": "newspaper",
+      "source_ids": [
+        "rmay2"
+      ],
+      "scope_zh": "梅氏兄弟共同编辑。1888年停刊，不列为元旦在刊报纸。",
+      "subregion_id": "be_sierra_freetown",
+      "first_year": 1882,
+      "last_year": 1888,
+      "editor_ids": [
+        "person:historical_joseph_claudius_may",
+        "person:historical_cornelius_may"
+      ],
+      "place_original": "Freetown"
+    },
+    {
+      "organization_id": "organization:sl_education_board",
+      "name_zh": "塞拉利昂教育委员会",
+      "name_original": "Board of Education",
+      "kind": "education_board",
+      "source_ids": [
+        "cl323",
+        "cl324",
+        "rmay2",
+        "ract"
+      ],
+      "scope_zh": "前五席以官职列名。总督、秘书长、律政司及司库按同册官职回联，主教及后五人直接具名。未据名册推定某日出席。书记员单列。",
+      "roster": [
+        {
+          "person_id": "person:historical_f_cardew",
+          "designation_original": "Governor, President"
+        },
+        {
+          "person_id": "person:historical_john_taylor_smith",
+          "designation_original": "Bishop of Sierra Leone"
+        },
+        {
+          "person_id": "person:historical_sl_jc_gore",
+          "designation_original": "Colonial Secretary"
+        },
+        {
+          "person_id": "person:historical_philip_crampton_smyly",
+          "designation_original": "Attorney-General"
+        },
+        {
+          "person_id": "person:historical_sl_eo_johnson",
+          "designation_original": "Colonial Treasurer"
+        },
+        {
+          "person_id": "person:historical_sl_mj_marke",
+          "designation_original": "Inspector of Schools"
+        },
+        {
+          "person_id": "person:historical_sl_samuel_lewis",
+          "designation_original": "Sir Samuel Lewis"
+        },
+        {
+          "person_id": "person:historical_joseph_claudius_may",
+          "designation_original": "Rev. J. Claudius May"
+        },
+        {
+          "person_id": "person:historical_sl_o_moore",
+          "designation_original": "Rev. O. Moore"
+        },
+        {
+          "person_id": "person:historical_sl_j_proudfoot",
+          "designation_original": "Rev. J. Proudfoot"
+        }
+      ],
+      "clerk_id": "person:historical_sl_t_taylor"
+    },
+    {
+      "organization_id": "organization:sl_education",
+      "name_zh": "塞拉利昂教育处",
+      "name_original": "Educational Department",
+      "kind": "education_department",
+      "source_ids": [
+        "cl322",
+        "cl324"
+      ],
+      "scope_zh": "1882年起实行政府补助及督学制度。1900年版记殖民地小学84所、学生9101人，均属教派办学并收费。未确指统计日或保护地全域。",
+      "reported_elementary_schools": 84,
+      "reported_pupils": 9101,
+      "inspector_id": "person:historical_sl_mj_marke"
+    },
+    {
+      "organization_id": "organization:sl_printing_branch",
+      "name_zh": "塞拉利昂政府印刷科",
+      "name_original": "Printing Branch",
+      "kind": "government_press",
+      "source_ids": [
+        "cl323"
+      ],
+      "scope_zh": "隶殖民秘书部门。名录列政府印刷员、第二印刷员及两名一等排字工。",
+      "workers": [
+        "person:historical_sl_gt_parker",
+        "person:historical_sl_jc_gilpin",
+        "person:historical_sl_tb_macauley",
+        "person:historical_sl_ec_johnston"
+      ]
+    }
+  ]
+}
