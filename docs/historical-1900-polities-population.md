@@ -398,3 +398,9 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [两期人口对照](../data/staging/historical_1900/population/danish_dependencies_1901.tsv)沿用[人口库已存丹麦统计年鉴转录](../data/historical_population_1900/collections/danish/README.md)，本次丹麦统计局影印链接未能重开。[法罗地方表](https://runeberg.org/trap/3-5/0867.html)另载 1901 年 2 月 1 日总人口 15,230、托尔斯港 1,656。其[生计表](../data/staging/historical_1900/population/faroe_livelihoods_1901.tsv)按户主主要生计计全家，不作个人就业分布。法罗、格陵兰和丹属西印度均未新增开局人口根。
 
 冰岛 1901 年 11 月 1 日终数 78,470。四镇 10,113 人、乡村 68,357 人，按两类比例分配原开局 78,086 人，整数最大余数法得城市 10,064、农村 68,022。v46 仅增此项边际分布。雷克雅未克城镇行 6,682 人，沿用实际观测数补原城市。它已包含在四镇中。[后出百科](https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Iceland)所载全岛 78,489 与首府约 6,700 另存异文。东部 Seyðisfjörður 自 1894 年单列，1890 年在东北乡村内。
+
+### 联合王国与三个王室属地
+
+[大不列颠](https://www.legislation.gov.uk/apgb/Geo3/39-40/67)和[爱尔兰](https://www.legislation.gov.uk/aip/Geo3/40/38)两份联合法第一条明载 1801 年 1 月 1 日合并，王国英文名 United Kingdom of Great Britain and Ireland。沿用原源名与键，补显示名。[1901 年普查总报告附表 45–46](https://archive.org/details/b32183161_0001/page/n315/mode/1up)将联合王国 41,458,721 人与马恩岛 54,752、海峡群岛 95,618 及海外军人和商船海员 367,736 分列。未把它们加至英国既有本土人口。
+
+[三地普查及地方资料](../data/staging/historical_1900/population/british_seas_1901.tsv)另列马恩岛六区、十七教区、四镇及三岁以上人口的马恩语使用率。地志表所列全岛 54,613、道格拉斯 19,149 低于普查汇编的 54,752、19,223。尚缺分区普查原件说明差异，未拆派余额。泽西、根西本岛分列十二、十教区。根西辖区还包括奥尔德尼等岛，地志所列根西本岛 40,446 人不能视为整个辖区。

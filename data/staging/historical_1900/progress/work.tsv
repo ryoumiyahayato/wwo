@@ -2949,3 +2949,26 @@ cshapes_gw_115	产业	部分有据	正在进行	1899年七处糖业园地的产�
 cshapes_gw_115	组织	部分有据	正在进行	保险代理、商行、委员会及学校	{organizations,characters}/{suriname_insurance,paramaribo_education,suriname_district_schools}.json	代理与本地企业区分，任期待核
 cshapes_gw_115	人物	部分有据	正在进行	医生和任教者	{organizations,characters}/{suriname_insurance,paramaribo_education,suriname_district_schools}.json	代理与本地企业区分，任期待核
 cshapes_gw_115	科技	部分有据	正在进行	帕拉马里博及外区普通学校、马罗恩学校和移民子女学校课程与沿革	{technology,milestones}/{paramaribo_education,suriname_district_schools}.json	所授课程不推普及程度
+british_isles_1900	政治	部分有据	正在进行	联合王国两法定名、两院与海上旗制	geography/political_review.tsv | geography/flags.tsv	上院合计待核，王室属地与联合王国本土分列
+gap:man	政治	部分有据	正在进行	马恩岛，Tynwald	geography/jurisdiction_candidates.tsv	六个sheading，下有十七教区及四镇的居民统计。非1919年后普选制
+gap:jersey	政治	部分有据	正在进行	泽西岛，States of Jersey	geography/jurisdiction_candidates.tsv	十二教区。圣赫利尔兼主要市镇和港口，不能将教区人口径直视为城区人口
+gap:guernsey	政治	部分有据	正在进行	根西辖区，States of Guernsey	geography/jurisdiction_candidates.tsv	含根西本岛、奥尔德尼、萨克、赫姆及热图等。圣彼得港为根西首城，十教区仅指根西本岛
+british_isles_1900	人口	部分有据	正在进行	本土总数与三处王室属地分报	population/british_seas_1901.tsv	海外军人与商船海员另列
+gap:man	人口	部分有据	正在进行	普查额、马恩语比例及六区十七教区四镇	population/british_seas_1901.tsv	地志全岛与道格拉斯比普查数少139及74人，原因待核
+gap:jersey	人口	部分有据	正在进行	十二教区、全岛人口及圣赫利尔	population/british_seas_1901.tsv	教区与市镇边界待查
+gap:guernsey	人口	部分有据	正在进行	本岛十教区、四个附属岛及主要城镇	population/british_seas_1901.tsv	岛与辖区范围不同，赫姆及热图人口独立数未获
+gap:chefoo	产业	部分有据	正在进行	烟台丝业与酿酒	industry/china_chefoo_mills.tsv	不外推全省
+gap:chefoo	经济	部分有据	正在进行	烟台汇率、净贸易与丝货	economy/china_chefoo_{exchange,net_trade,silk_exports}.tsv	不外推全省
+gap:chefoo	交通	部分有据	正在进行	烟台轮帆船进出	transport/china_chefoo_shipping.tsv	不外推全省
+gap:jiaozhou	产业	部分有据	正在进行	租地公用设施、水源与青岛工场	industry/china_{jiaozhou_utilities,tsingtau_workshops}.tsv	仅租地，1900年3月工程与元旦分列
+gap:jiaozhou	经济	部分有据	正在进行	租地地价与工资	economy/china_jiaozhou_land_wages.tsv	仅租地，1900年3月工程与元旦分列
+gap:jiaozhou	交通	部分有据	正在进行	租地港运与铁路	transport/china_{jiaozhou_harbour,jiaozhou_railway,tsingtau_works}.tsv	仅租地，1900年3月工程与元旦分列
+qing_empire	经济	部分有据	正在进行	胶海关贸易和币制	economy/china_kiaochow_{customs,net_trade}.tsv	胶海关贸易不含租地内消费
+qing_empire	交通	部分有据	正在进行	胶海关帆船	transport/china_kiaochow_junks.tsv	胶海关贸易不含租地内消费
+cshapes_gw_115	组织	部分有据	正在进行	苏里南电话站网、公用点、军警及电缆	organizations/suriname_telecommunications.json	公用点与局站分开
+gap:curacao	组织	部分有据	正在进行	库拉索殖民当局、各岛司法与军备	organizations/curacao_administration.json	司法辖域与驻地分开
+cshapes_gw_115	人物	部分有据	正在进行	苏里南电话站网、公用点、军警及电缆	characters/suriname_telecommunications.json	公用点与局站分开
+gap:curacao	人物	部分有据	正在进行	库拉索殖民当局、各岛司法与军备	characters/curacao_administration.json	司法辖域与驻地分开
+cshapes_gw_115	科技	部分有据	正在进行	苏里南电话站网、公用点、军警及电缆	technology/suriname_telecommunications.json	公用点与局站分开
+cshapes_gw_115	军事	部分有据	正在进行	苏里南电话站网、公用点、军警及电缆	military/suriname_telecommunications.json	公用点与局站分开
+gap:curacao	军事	部分有据	正在进行	库拉索殖民当局、各岛司法与军备	military/curacao_administration.json	司法辖域与驻地分开

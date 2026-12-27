@@ -1,0 +1,65 @@
+task_id	reference_id	上级	原名	范围	1891合计	1901男	1901女	1901合计	单位	史料URL	定位	口径
+british_isles_1900	british_isles_1900		United Kingdom	当日在册	37732922	20102408	21356313	41458721	人	https://archive.org/details/b32183161_0001/page/n315/mode/1up	Census 1901 General Report Appendix A p.302 Tables 45–46 | p.189	1901-03-31。英格兰及威尔士、苏格兰、爱尔兰，域外军人、商船海员及王室属地另列
+gap:man	gap:man		Isle of Man	当日在册	55608	25496	29256	54752	人	https://archive.org/details/b32183161_0001/page/n315/mode/1up	Census 1901 General Report Appendix A p.302 Tables 45–46 | p.189	1901-03-31。不包含在联合王国行内
+gap:jersey|gap:guernsey	channel_islands		Channel Islands	当日在册	92234	45080	50538	95618	人	https://archive.org/details/b32183161_0001/page/n315/mode/1up	Census 1901 General Report Appendix A p.302 Tables 45–46 | p.189	1901-03-31。两辖区合计，不在联合王国行内
+gap:man	man_douglas	gap:man	Douglas	普查汇编主要城镇	19525			19223	人	https://www.tradeshouselibrary.org/uploads/4/7/7/2/47723681/census_of_the_british_empire._1901.pdf	Census of the British Empire 1901 Table 3 p.8	后出百科数字较低
+gap:jersey	je_st_helier	gap:jersey	St. Helier	普查汇编主要城镇	29133			27866	人	https://www.tradeshouselibrary.org/uploads/4/7/7/2/47723681/census_of_the_british_empire._1901.pdf	Census of the British Empire 1901 Table 3 p.8	未分教区和狭义城界
+gap:guernsey	gg_st_peter_port	gap:guernsey	St. Peter Port	普查汇编主要城镇	17008			18264	人	https://www.tradeshouselibrary.org/uploads/4/7/7/2/47723681/census_of_the_british_empire._1901.pdf	Census of the British Empire 1901 Table 3 p.8	与百科教区数一致
+gap:man		gap:man	Manx only	仅马恩语				0.1	%	https://archive.org/details/b32183161_0001/page/n183/mode/1up	General Report p.170	三岁及以上人口的百分比，未推算实际人数
+gap:man		gap:man	Manx and English	马恩语及英语				8.9	%	https://archive.org/details/b32183161_0001/page/n183/mode/1up	General Report p.170	三岁及以上人口的百分比，未推算实际人数
+gap:man	gap:man		Isle of Man	地志合计				54613	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	比普查总数少139，城镇边界或船舶计数原因未定
+gap:man	man_sheading_rushen	gap:man	Rushen	sheading					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Chief Political Divisions and Towns	各设一名coroner，分区不叠加教区
+gap:man	man_malew	man_sheading_rushen	Malew	教区				2113	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_castletown	man_sheading_rushen	Castletown	镇				1963	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_arbory	man_sheading_rushen	Arbory	教区				802	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_rushen	man_sheading_rushen	Rushen	教区				3277	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_sheading_middle	gap:man	Middle	sheading					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Chief Political Divisions and Towns	各设一名coroner，分区不叠加教区
+gap:man	man_santon	man_sheading_middle	Santon	教区				468	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_braddan	man_sheading_middle	Braddan	教区				2177	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_douglas	man_sheading_middle	Douglas	镇				19149	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	比普查汇编少74人，保留异文
+gap:man	man_onchan	man_sheading_middle	Onchan	教区				3942	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_sheading_glenfaba	gap:man	Glenfaba	sheading					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Chief Political Divisions and Towns	地志人口表作Glenfalca，沿正文Glenfaba
+gap:man	man_marown	man_sheading_glenfaba	Marown	教区				973	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_german	man_sheading_glenfaba	German	教区				1230	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_peel	man_sheading_glenfaba	Peel	镇				3306	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_patrick	man_sheading_glenfaba	Patrick	教区				1925	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_sheading_garff	gap:man	Garff	sheading					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Chief Political Divisions and Towns	各设一名coroner，分区不叠加教区
+gap:man	man_lonan	man_sheading_garff	Lonan	教区				2513	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_maughold	man_sheading_garff	Maughold	教区				887	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_ramsey	man_sheading_garff	Ramsey	镇				4672	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_sheading_ayre	gap:man	Ayre	sheading					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Chief Political Divisions and Towns	各设一名coroner，分区不叠加教区
+gap:man	man_lezayre	man_sheading_ayre	Lezayre	教区				1389	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_bride	man_sheading_ayre	Bride	教区				539	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_andreas	man_sheading_ayre	Andreas	教区				1144	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_sheading_michael	gap:man	Michael	sheading					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Chief Political Divisions and Towns	各设一名coroner，分区不叠加教区
+gap:man	man_jurby	man_sheading_michael	Jurby	教区				504	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_ballaugh	man_sheading_michael	Ballaugh	教区				712	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:man	man_michael	man_sheading_michael	Michael	教区				928	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Man,_Isle_of	Sheadings, Parishes and Towns, 1901	以地志表内分区为准
+gap:jersey	gap:jersey	channel_islands	Jersey	本岛	54518			52576	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jersey	Government, population	按岛分列
+gap:guernsey	gap:guernsey	channel_islands	Guernsey	本岛	35243			40446	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guernsey	Government, population	另有属岛，不能作辖区总数
+gap:guernsey	gg_alderney	gap:guernsey	Alderney	属岛				2062	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Channel_Islands	卷5 pp.840–841，Government	单岛已另计于海峡群岛总数中。赫姆及热图缺分岛数，不据余额分配
+gap:guernsey	gg_sark	gap:guernsey	Sark	属岛				504	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Channel_Islands	卷5 pp.840–841，Government	单岛已另计于海峡群岛总数中。赫姆及热图缺分岛数，不据余额分配
+gap:guernsey	gg_herm	gap:guernsey	Herm	属岛					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Channel_Islands	卷5 pp.840–841，Government	单岛已另计于海峡群岛总数中。赫姆及热图缺分岛数，不据余额分配
+gap:guernsey	gg_jethou	gap:guernsey	Jethou	属岛					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Channel_Islands	卷5 pp.840–841，Government	单岛已另计于海峡群岛总数中。赫姆及热图缺分岛数，不据余额分配
+gap:jersey	je_st_helier	gap:jersey	St Helier	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jersey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:jersey	je_grouville	gap:jersey	Grouville	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jersey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:jersey	je_st_brelade	gap:jersey	St Brelade	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jersey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:jersey	je_st_clement	gap:jersey	St Clement	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jersey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:jersey	je_st_john	gap:jersey	St John	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jersey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:jersey	je_st_laurence	gap:jersey	St Laurence	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jersey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:jersey	je_st_martin	gap:jersey	St Martin	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jersey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:jersey	je_st_mary	gap:jersey	St Mary	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jersey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:jersey	je_st_ouen	gap:jersey	St Ouen	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jersey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:jersey	je_st_peter	gap:jersey	St Peter	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jersey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:jersey	je_st_saviour	gap:jersey	St Saviour	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jersey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:jersey	je_trinity	gap:jersey	Trinity	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jersey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:guernsey	gg_st_peter_port	gap:guernsey	St Peter Port	教区				18264	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guernsey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:guernsey	gg_st_sampson	gap:guernsey	St Sampson	教区				5614	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guernsey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:guernsey	gg_vale	gap:guernsey	Vale	教区				5082	人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guernsey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:guernsey	gg_catel	gap:guernsey	Câtel	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guernsey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:guernsey	gg_st_saviour	gap:guernsey	St Saviour	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guernsey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:guernsey	gg_st_andrew	gap:guernsey	St Andrew	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guernsey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:guernsey	gg_st_martin	gap:guernsey	St Martin	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guernsey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:guernsey	gg_forest	gap:guernsey	Forest	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guernsey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:guernsey	gg_st_peter_du_bois	gap:guernsey	St Peter du Bois	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guernsey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值
+gap:guernsey	gg_torteval	gap:guernsey	Torteval	教区					人	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guernsey	Parishes	已有同名城镇的范围不相加。未列人口的教区保留空值

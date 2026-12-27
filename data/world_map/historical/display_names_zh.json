@@ -151,7 +151,8 @@
       },
       "british_isles_1900": {
         "name_zh": "大不列颠及爱尔兰联合王国",
-        "short_name_zh": "大不列颠及爱尔兰联合王国"
+        "short_name_zh": "大不列颠及爱尔兰联合王国",
+        "name_en": "United Kingdom of Great Britain and Ireland"
       },
       "kingdom_of_netherlands": {
         "name_zh": "尼德兰王国",

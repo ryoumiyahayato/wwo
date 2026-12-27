@@ -6100,3 +6100,52 @@ gap:faroe	dk_faroe_syssel_nordero		dk_faroe	Syssel，地方治安辖区	Norderø
 gap:faroe	dk_faroe_syssel_vaago		dk_faroe	Syssel，地方治安辖区	Vaagø	https://runeberg.org/trap/3-5/0878.html，Trap 3版卷5 p.842	正在进行
 gap:faroe	dk_faroe_syssel_sando		dk_faroe	Syssel，地方治安辖区	Sandø	https://runeberg.org/trap/3-5/0878.html，Trap 3版卷5 p.842	正在进行
 gap:faroe	dk_faroe_syssel_sydero		dk_faroe	Syssel，地方治安辖区	Syderø	https://runeberg.org/trap/3-5/0878.html，Trap 3版卷5 p.842	正在进行
+gap:man	man_sheading_rushen		gap:man	sheading	Rushen	population/british_seas_1901.tsv	正在进行
+gap:man	man_malew		man_sheading_rushen	教区	Malew	population/british_seas_1901.tsv	正在进行
+gap:man	man_arbory		man_sheading_rushen	教区	Arbory	population/british_seas_1901.tsv	正在进行
+gap:man	man_rushen		man_sheading_rushen	教区	Rushen	population/british_seas_1901.tsv	正在进行
+gap:man	man_sheading_middle		gap:man	sheading	Middle	population/british_seas_1901.tsv	正在进行
+gap:man	man_santon		man_sheading_middle	教区	Santon	population/british_seas_1901.tsv	正在进行
+gap:man	man_braddan		man_sheading_middle	教区	Braddan	population/british_seas_1901.tsv	正在进行
+gap:man	man_onchan		man_sheading_middle	教区	Onchan	population/british_seas_1901.tsv	正在进行
+gap:man	man_sheading_glenfaba		gap:man	sheading	Glenfaba	population/british_seas_1901.tsv	正在进行
+gap:man	man_marown		man_sheading_glenfaba	教区	Marown	population/british_seas_1901.tsv	正在进行
+gap:man	man_german		man_sheading_glenfaba	教区	German	population/british_seas_1901.tsv	正在进行
+gap:man	man_patrick		man_sheading_glenfaba	教区	Patrick	population/british_seas_1901.tsv	正在进行
+gap:man	man_sheading_garff		gap:man	sheading	Garff	population/british_seas_1901.tsv	正在进行
+gap:man	man_lonan		man_sheading_garff	教区	Lonan	population/british_seas_1901.tsv	正在进行
+gap:man	man_maughold		man_sheading_garff	教区	Maughold	population/british_seas_1901.tsv	正在进行
+gap:man	man_sheading_ayre		gap:man	sheading	Ayre	population/british_seas_1901.tsv	正在进行
+gap:man	man_lezayre		man_sheading_ayre	教区	Lezayre	population/british_seas_1901.tsv	正在进行
+gap:man	man_bride		man_sheading_ayre	教区	Bride	population/british_seas_1901.tsv	正在进行
+gap:man	man_andreas		man_sheading_ayre	教区	Andreas	population/british_seas_1901.tsv	正在进行
+gap:man	man_sheading_michael		gap:man	sheading	Michael	population/british_seas_1901.tsv	正在进行
+gap:man	man_jurby		man_sheading_michael	教区	Jurby	population/british_seas_1901.tsv	正在进行
+gap:man	man_ballaugh		man_sheading_michael	教区	Ballaugh	population/british_seas_1901.tsv	正在进行
+gap:man	man_michael		man_sheading_michael	教区	Michael	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_alderney		gap:guernsey	属岛	Alderney	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_sark		gap:guernsey	属岛	Sark	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_herm		gap:guernsey	属岛	Herm	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_jethou		gap:guernsey	属岛	Jethou	population/british_seas_1901.tsv	正在进行
+gap:jersey	je_st_helier		gap:jersey	教区	St Helier	population/british_seas_1901.tsv	正在进行
+gap:jersey	je_grouville		gap:jersey	教区	Grouville	population/british_seas_1901.tsv	正在进行
+gap:jersey	je_st_brelade		gap:jersey	教区	St Brelade	population/british_seas_1901.tsv	正在进行
+gap:jersey	je_st_clement		gap:jersey	教区	St Clement	population/british_seas_1901.tsv	正在进行
+gap:jersey	je_st_john		gap:jersey	教区	St John	population/british_seas_1901.tsv	正在进行
+gap:jersey	je_st_laurence		gap:jersey	教区	St Laurence	population/british_seas_1901.tsv	正在进行
+gap:jersey	je_st_martin		gap:jersey	教区	St Martin	population/british_seas_1901.tsv	正在进行
+gap:jersey	je_st_mary		gap:jersey	教区	St Mary	population/british_seas_1901.tsv	正在进行
+gap:jersey	je_st_ouen		gap:jersey	教区	St Ouen	population/british_seas_1901.tsv	正在进行
+gap:jersey	je_st_peter		gap:jersey	教区	St Peter	population/british_seas_1901.tsv	正在进行
+gap:jersey	je_st_saviour		gap:jersey	教区	St Saviour	population/british_seas_1901.tsv	正在进行
+gap:jersey	je_trinity		gap:jersey	教区	Trinity	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_st_peter_port		gap:guernsey	教区	St Peter Port	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_st_sampson		gap:guernsey	教区	St Sampson	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_vale		gap:guernsey	教区	Vale	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_catel		gap:guernsey	教区	Câtel	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_st_saviour		gap:guernsey	教区	St Saviour	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_st_andrew		gap:guernsey	教区	St Andrew	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_st_martin		gap:guernsey	教区	St Martin	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_forest		gap:guernsey	教区	Forest	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_st_peter_du_bois		gap:guernsey	教区	St Peter du Bois	population/british_seas_1901.tsv	正在进行
+gap:guernsey	gg_torteval		gap:guernsey	教区	Torteval	population/british_seas_1901.tsv	正在进行
