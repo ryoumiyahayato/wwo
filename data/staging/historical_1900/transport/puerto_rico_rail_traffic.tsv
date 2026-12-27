@@ -1,0 +1,4 @@
+task_id	network	organization_id	year	passengers	freight_tons	printed_page	source
+cshapes_gw_6	S	organization:pr_san_juan_railroad	1897	557437	9123	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	W	organization:pr_western_railroad	1897	141355	12370	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1897	138379	59108	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up

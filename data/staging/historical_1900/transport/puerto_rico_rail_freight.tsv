@@ -1,0 +1,13 @@
+task_id	network	organization_id	period	pair	cargo	amount	unit	minimum_kg	scope_zh	printed_page	source
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	San Juan–Camuy	express_up_to_10_kg	60	centavo			157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	San Juan–Camuy	express_41_to_50_kg	3	$		低速按两档快运报价一半。	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	San Juan–Camuy	class_1	15	$/ton	50		158	https://archive.org/details/reportonislandof00unit/page/n167/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	San Juan–Camuy	class_2	12.50	$/ton	50		158	https://archive.org/details/reportonislandof00unit/page/n167/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	San Juan–Camuy	class_3	10	$/ton	50		158	https://archive.org/details/reportonislandof00unit/page/n167/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	San Juan–Camuy	class_4	7	$/ton	50		158	https://archive.org/details/reportonislandof00unit/page/n167/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	Camuy–San Juan	coffee	4.95	$/ton		印39并列糖与咖啡同价。	158	https://archive.org/details/reportonislandof00unit/page/n167/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	San Juan–Barceloneta	farm_produce_and_fruits	2.56	$/ton		65公里。	158	https://archive.org/details/reportonislandof00unit/page/n167/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	Arecibo–San Juan	sugar	3.85	$/ton		86公里。	158	https://archive.org/details/reportonislandof00unit/page/n167/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	San Juan–Camuy	rum_and_other_liquors	6.51	$/ton			158	https://archive.org/details/reportonislandof00unit/page/n167/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	Camuy–San Juan	sugar_muscovado_or_refined	4.95	$/1000kg	6000	最低29.70。	39	https://archive.org/details/reportonislandof00unit/page/n48/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	Camuy–San Juan	flour_oats_rice_or_corn	7	$/ton		最低35。	39	https://archive.org/details/reportonislandof00unit/page/n48/mode/1up

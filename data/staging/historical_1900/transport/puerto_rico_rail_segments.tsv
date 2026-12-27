@@ -1,0 +1,36 @@
+task_id	network	organization_id	period	section	origin	destination	status	value	unit	scope_zh	printed_page	source
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	A1	San Juan	Arecibo	permanent	86	km		157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	A2	Arecibo	Camuy	provisional	14	km		157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	A3	Aguadilla	Mayaguez Beach	permanent	44	km		157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	C1	Mayaguez Beach	Hormigueros	provisional	11	km		157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	C2	Yauco	Ponce	permanent	35	km		157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	B1	Martin Peña	Carolina	provisional	14	km		157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	total			permanent	165	km	不含临时营业。	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	total			provisional	39	km	已开办临时营业。	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	total			open	204	km	全六段合计。	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report		San Juan	Camuy	complete	62	mi	与公司 A1、A2 重叠。	38	https://archive.org/details/reportonislandof00unit/page/n47/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report		Camuy	Aguadilla	gap	25	mi		38	https://archive.org/details/reportonislandof00unit/page/n47/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report		Aguadilla	Hormigueros	complete	34	mi	与公司 A3、C1 重叠。	38	https://archive.org/details/reportonislandof00unit/page/n47/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report		Hormigueros	Yauco	gap	21	mi		38	https://archive.org/details/reportonislandof00unit/page/n47/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report		Yauco	Ponce	complete	22	mi	与 C2 重叠。	38	https://archive.org/details/reportonislandof00unit/page/n47/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	subtotal	San Juan	Ponce	built	118	mi	经西海岸，未含两处中断的46英里。	38	https://archive.org/details/reportonislandof00unit/page/n47/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report		San Juan	Carolina	approx_built	14	mi	端点和单位均与公司 B1 有别。	38	https://archive.org/details/reportonislandof00unit/page/n47/mode/1up
+cshapes_gw_6	S	organization:pr_san_juan_railroad	1899_report		San Juan	Rio Piedras	route	7	mi		38	https://archive.org/details/reportonislandof00unit/page/n47/mode/1up
+cshapes_gw_6	S	organization:pr_san_juan_railroad	1879		San Juan	Martin Pena	built			先至此地。	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	S	organization:pr_san_juan_railroad	1880		San Juan	Rio Piedras	completed			铺至终点。	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	S	organization:pr_san_juan_railroad	1899_report		San Juan	Rio Piedras	track	7.5	mi	含侧线。	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	W	organization:pr_western_railroad	1898-12-03		San Juan	Bayamon	open	10	km	含接驳水路。	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	W	organization:pr_western_railroad	1898-12-03		Cataño	Bayamon	land	7	km	起点见印38。	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	W	organization:pr_western_railroad	1898-12-03		San Juan	Cataño	water	3	km	非轨道。	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	N		1898		Añasco	Alto Sano	completed_track	11	mi	原称1898年建，另见印159。	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	N		1897-12	first_section	Añasco		in_operation_since	17	km	1899年1月10日工程师记述。	159	https://archive.org/details/reportonislandof00unit/page/n168/mode/1up
+cshapes_gw_6	N		1899-01-10	project	Añasco	Lares	planned	43	km	含已建首段。	159	https://archive.org/details/reportonislandof00unit/page/n168/mode/1up
+cshapes_gw_6	-		1899_report	total			all_lines	154	mi	含两条市郊轨道。	38	https://archive.org/details/reportonislandof00unit/page/n47/mode/1up
+cshapes_gw_6	-		1899_census	total			approx	159	mi	全岛概数，未细分。	12	https://archive.org/details/reportoncensusof00unitiala/page/n17/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899-09-30	total			projected_approx	338	mi	沿海环岛工程。	43	https://archive.org/details/reportofbriggeng00puer/page/n50/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899-09-30	total			constructed	132	mi	八月风灾后大部修复，已成部分在营。	43	https://archive.org/details/reportofbriggeng00puer/page/n50/mode/1up
+cshapes_gw_6	S	organization:pr_san_juan_railroad	1899-09-30		San Juan		tramway	7	mi	称美国公司经营，未指名。	43	https://archive.org/details/reportofbriggeng00puer/page/n50/mode/1up
+cshapes_gw_6	W	organization:pr_western_railroad	1899-09-30		Cataño	Bayamon	tramway	4	mi		43	https://archive.org/details/reportofbriggeng00puer/page/n50/mode/1up
+cshapes_gw_6	N		1899-09-30				service_suspended	17	km	风灾后未复运，原页未具名，以长度和特许清单关联。	43	https://archive.org/details/reportofbriggeng00puer/page/n50/mode/1up
+cshapes_gw_6	N		military_government_to_1900-04-30				service_not_restored	17	km	军政府总结重申受灾后未恢复。	209	https://archive.org/details/reportofmilitary00puer/page/n328/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	military_government_to_1900-04-30	total			constructed	132	mi	已建段营业，续领该段津贴的请求被拒。	209	https://archive.org/details/reportofmilitary00puer/page/n328/mode/1up

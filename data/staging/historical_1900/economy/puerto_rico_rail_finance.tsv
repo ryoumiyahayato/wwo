@@ -1,0 +1,8 @@
+task_id	network	organization_id	period	item	qualifier	amount	unit	scope_zh	printed_page	source
+cshapes_gw_6	S	organization:pr_san_juan_railroad	1899_report	construction_and_equipment	reported	232500	peso		156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	W	organization:pr_western_railroad	1898-12-03	coal_price	average	12	peso/ton		156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	N		1899_report	construction	reported	275000	$	未擅定美元。	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	N		1899-01-10	construction	working_section	17000	$/km	仅开行段，异口径不反推总额。	159	https://archive.org/details/reportonislandof00unit/page/n168/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899-09-30	guarantee_rate	concession	8	percent	原特许，非实付。	43	https://archive.org/details/reportofbriggeng00puer/page/n50/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899-09-30	guarantee_base	nearly	10000000	peso	未按期完工，权利未决。	43	https://archive.org/details/reportofbriggeng00puer/page/n50/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899-09-30	guarantee_interest	nearly	800000	peso/year	未据此填入预算。	43	https://archive.org/details/reportofbriggeng00puer/page/n50/mode/1up

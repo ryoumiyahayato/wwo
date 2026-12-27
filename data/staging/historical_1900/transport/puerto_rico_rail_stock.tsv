@@ -1,0 +1,20 @@
+task_id	network	organization_id	period	item	count	printed_page	source
+cshapes_gw_6	S	organization:pr_san_juan_railroad	1899_report	station_buildings	4	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	S	organization:pr_san_juan_railroad	1899_report	engines	5	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	S	organization:pr_san_juan_railroad	1899_report	passenger_cars	15	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	S	organization:pr_san_juan_railroad	1899_report	baggage_cars	1	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	S	organization:pr_san_juan_railroad	1899_report	freight_cars	16	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	W	organization:pr_western_railroad	1898-12-03	locomotives	2	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	W	organization:pr_western_railroad	1898-12-03	passenger_coaches	5	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	W	organization:pr_western_railroad	1898-12-03	other_cars	17	156	https://archive.org/details/reportonislandof00unit/page/n165/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	locomotives	18	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	passenger_coaches	26	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	mail_coaches	3	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	baggage_wagons	4	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	closed_cars_E	90	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1898-11-21	open_cars_F_H_HH	240	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	N		1899_report	stations_with_buildings	2	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	N		1899_report	locomotives	2	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	N		1899_report	passenger_cars	4	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	N		1899_report	baggage_cars	2	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	N		1899_report	freight_cars	8	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up

@@ -1,0 +1,8 @@
+task_id	network	organization_id	period	pair	ticket	class_1	class_2	class_3	currency	printed_page	source
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	San Juan–Camuy	single	4.95	3.85	2.75	peso	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	San Juan–Camuy	excursion	8.14	5.92	3.70	peso	157	https://archive.org/details/reportonislandof00unit/page/n166/mode/1up
+cshapes_gw_6	W	organization:pr_western_railroad	1899_report	San Juan–Bayamon	ordinary	30	20		centavo	158	https://archive.org/details/reportonislandof00unit/page/n167/mode/1up
+cshapes_gw_6	W	organization:pr_western_railroad	1899_report	San Juan–Bayamon	excursion	40	30		centavo	158	https://archive.org/details/reportonislandof00unit/page/n167/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	San Juan–Camuy	approx_per_mile	8	6	4.5	centavo	38	https://archive.org/details/reportonislandof00unit/page/n47/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	San Juan–Yauco	including_mail_coach_approx	30			$	38	https://archive.org/details/reportonislandof00unit/page/n47/mode/1up
+cshapes_gw_6	F	organization:pr_porto_rico_railroad	1899_report	San Juan–Yauco	bad_roads_or_private_coach	40 or 50			$	38	https://archive.org/details/reportonislandof00unit/page/n47/mode/1up
