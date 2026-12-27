@@ -776,3 +776,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `basutoland_communications.json` 三表增3键、1人、3项技术。累计1410键，主体781、附属及场所535、其他94。人物908，事件545，技术522，军事304及另列舰档。马塞卢邮局与官办邮储分别按局所和附属业务登记，村际传讯人按非正式网络登记。
 
 - C87两版名录与 `transport/basutoland_services.tsv` 同源，1901版七处电报站包含1900版所列两处。马塞卢局长未径作储蓄或电报主管。[马丁印99至100页](https://archive.org/details/basutolanditsleg00martrich/page/99/mode/1up)对比接力高声传讯和电报消息，限巴苏陀兰南部战事见闻。
+
+### C90　莫里贾的出版、教学与工场
+
+`basutoland_morija.json` 四表增11键、6人、4节点、6项技术。累计1421键，主体782、附属及场所544、其他95。人物914，含开局前已故38人，事件549，技术528，军事304及另列舰档。巴黎福音传教会、当地分支、传教站、学校、出版设施与报刊分层归档。阿道夫·马比耶只记生前经历。
+
+- [莫里贾档案馆](https://www.morijamuseum.org/archivalcollection)的馆藏说明与[1908年分站表](https://archive.org/details/75thanniversaryo00pari/page/n1/mode/1up)、[法册印264、378页](https://archive.org/details/livredordelamiss00boeg/page/378/mode/1up)对读。[印637页](https://archive.org/details/livredordelamiss00boeg/page/637/mode/1up)明确圣经学校校长与休假代职。莫福洛据[百科传记](https://www.britannica.com/biography/Thomas-Mokopu-Mofolo)及[印659页](https://archive.org/details/livredordelamiss00boeg/page/659/mode/1up)，战时中断日期未定。
+- [印653至655页](https://archive.org/details/livredordelamiss00boeg/page/654/mode/1up)转引卡萨利斯1900年报告，书局年度销售与印刷所印本书价分列供经济专题复用。[英译第三版印28页](https://archive.org/details/historyofbasutol00unse/page/28/mode/1up)职工数为1890年。大型机移装两说、1882年引进滚筒机、1904年组装工场及1905年已投入运转的动力设备另列。对读[英册印15至16页](https://archive.org/details/75thanniversaryo00pari/page/n17/mode/1up)与[1938年史印276至277页](https://archive.org/details/centuryofmission00elle/page/276/mode/1up)，后期周刊和双周刊异说不倒推。

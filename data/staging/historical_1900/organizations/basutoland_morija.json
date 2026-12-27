@@ -1,0 +1,204 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "lspe": "https://fr.wikipedia.org/wiki/Soci%C3%A9t%C3%A9_des_missions_%C3%A9vang%C3%A9liques_de_Paris",
+    "lsmus7": "https://www.morijamuseum.org/archivalcollection",
+    "ann1": "https://archive.org/details/75thanniversaryo00pari/page/n1/mode/1up",
+    "or264": "https://archive.org/details/livredordelamiss00boeg/page/264/mode/1up",
+    "ell265": "https://archive.org/details/centuryofmission00elle/page/265/mode/1up",
+    "ell266": "https://archive.org/details/centuryofmission00elle/page/266/mode/1up",
+    "or654": "https://archive.org/details/livredordelamiss00boeg/page/654/mode/1up",
+    "or378": "https://archive.org/details/livredordelamiss00boeg/page/378/mode/1up",
+    "ell263": "https://archive.org/details/centuryofmission00elle/page/263/mode/1up",
+    "or653": "https://archive.org/details/livredordelamiss00boeg/page/653/mode/1up",
+    "ell231": "https://archive.org/details/centuryofmission00elle/page/231/mode/1up",
+    "ann25": "https://archive.org/details/75thanniversaryo00pari/page/n25/mode/1up",
+    "or652": "https://archive.org/details/livredordelamiss00boeg/page/652/mode/1up",
+    "ell126": "https://archive.org/details/centuryofmission00elle/page/126/mode/1up",
+    "ann16": "https://archive.org/details/75thanniversaryo00pari/page/n16/mode/1up",
+    "ann17": "https://archive.org/details/75thanniversaryo00pari/page/n17/mode/1up",
+    "lh28": "https://archive.org/details/historyofbasutol00unse/page/28/mode/1up",
+    "ell160": "https://archive.org/details/centuryofmission00elle/page/160/mode/1up",
+    "ell277": "https://archive.org/details/centuryofmission00elle/page/277/mode/1up",
+    "or637": "https://archive.org/details/livredordelamiss00boeg/page/637/mode/1up",
+    "ann14": "https://archive.org/details/75thanniversaryo00pari/page/n14/mode/1up"
+  },
+  "reference_scope_zh": "or 加数字指《Livre d’or de la mission du Lessouto》法文印页。ann 加数字为1908年75周年英册扫描页，卷首人员分布为1908年，任职名单另见印23至24页。ell 加数字为 V. Ellenberger 1938 年莫里贾英译本印页。lh 为英译第三版《History of the Basutoland Mission》印页，书名页止1905年。书价、销售额和订户等按各期口径记录。名称采用各机构当年称呼，1908年职员表仅证后续。",
+  "organizations": [
+    {
+      "organization_id": "organization:fr_paris_evangelical_mission",
+      "name_zh": "巴黎福音传教会",
+      "name_original": "Société des missions évangéliques de Paris",
+      "kind": "mission_society",
+      "scope_zh": "1822年在巴黎成立，派往南部非洲的传教士来自法国、瑞士等地。1833年在巴索托地区建立据点。",
+      "source_ids": [
+        "lspe",
+        "lsmus7",
+        "ann1",
+        "or264"
+      ],
+      "aliases": [
+        "Paris Evangelical Missionary Society",
+        "Paris Evangelical Mission Society",
+        "SMEP",
+        "PEMS"
+      ]
+    },
+    {
+      "organization_id": "organization:ls_paris_mission",
+      "name_zh": "巴黎福音传教会巴苏陀兰传教团",
+      "name_original": "Mission du Lessouto",
+      "kind": "mission_branch",
+      "scope_zh": "在多处驻站开展教会、学校和出版事务。1898年在莫里贾议决由欧洲传教士与当地牧师共同议处教务。",
+      "source_ids": [
+        "lsmus7",
+        "ann1",
+        "ell265",
+        "ell266",
+        "or654"
+      ],
+      "parent_id": "organization:fr_paris_evangelical_mission",
+      "aliases": [
+        "Basutoland Mission"
+      ]
+    },
+    {
+      "organization_id": "organization:ls_morija",
+      "name_zh": "莫里贾传教站",
+      "name_original": "Morija",
+      "kind": "mission_station",
+      "scope_zh": "创于1833年。1894年传教站由路易·马比耶接任，印务、书局及圣经学校另由卡萨利斯接手。",
+      "source_ids": [
+        "ann1",
+        "or378",
+        "ell263"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    },
+    {
+      "organization_id": "organization:ls_masitise",
+      "name_zh": "马西蒂塞传教站",
+      "name_original": "Masitise",
+      "kind": "mission_station",
+      "scope_zh": "1866年由埃朗贝热创建，曾安置传教团的大型印刷机。",
+      "source_ids": [
+        "or264",
+        "or653",
+        "ann1"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    },
+    {
+      "organization_id": "organization:ls_qalo",
+      "name_zh": "卡洛传教站",
+      "name_original": "Qalo",
+      "kind": "mission_station",
+      "scope_zh": "1889年卡萨利斯在乔尔·莫拉波驻地设立，1893年由施里斯特勒接手。",
+      "source_ids": [
+        "or378",
+        "ell231"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    },
+    {
+      "organization_id": "organization:ls_likhoele",
+      "name_zh": "利霍埃莱传教站",
+      "name_original": "Likhoele",
+      "kind": "mission_station",
+      "scope_zh": "初称 Makeneng，莱罗托利多次要求设站，教会史记1887年开设。他迁居后改名。1893年卡萨利斯调来。",
+      "source_ids": [
+        "ell231",
+        "or378",
+        "ann25"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    },
+    {
+      "organization_id": "organization:ls_bethesda",
+      "name_zh": "贝塞斯达传教站",
+      "name_original": "Bethesda",
+      "kind": "mission_station",
+      "scope_zh": "又称 Maphutseng。1862年埃朗贝热接替热尔蒙，整理受损的铅字印刷设备。",
+      "source_ids": [
+        "or264",
+        "or652",
+        "ell126",
+        "ann1"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    },
+    {
+      "organization_id": "organization:ls_morija_print",
+      "name_zh": "莫里贾印刷所",
+      "name_original": "Imprimerie de Morija",
+      "kind": "printing_works",
+      "scope_zh": "小型印刷机与从马西蒂塞转来的大型机先后投入使用，兼做装订，印制报纸、地理、算术和识字读本。1890年雇用当地工人18人。卡萨利斯1900年报告称1899年印本合计书价33637.60法郎。",
+      "source_ids": [
+        "or653",
+        "or654",
+        "ann16",
+        "ann17",
+        "lh28",
+        "ell126"
+      ],
+      "parent_id": "organization:ls_paris_mission",
+      "aliases": [
+        "Morija Printing Works"
+      ],
+      "source_note_zh": "1908名录所列1841和1861年涉及传教团较早印务与莫里贾本地印刷。工人只取1890年，书价非实收。"
+    },
+    {
+      "organization_id": "organization:ls_morija_books",
+      "name_zh": "莫里贾塞索托文书局",
+      "name_original": "Sesuto Book Depot",
+      "kind": "book_depot",
+      "scope_zh": "组织学校文具、教材及本地和欧洲印本供应，另设外地寄送业务。1898年销售41445法郎，1899年54031法郎，报告所列增额12586法郎。",
+      "source_ids": [
+        "or653",
+        "or654",
+        "ann1",
+        "ann17",
+        "ell126"
+      ],
+      "parent_id": "organization:ls_paris_mission",
+      "aliases": [
+        "Dépôt de livres",
+        "Librairie de Morija"
+      ],
+      "source_note_zh": "英译史作1862年设立，1908英册作1863年，法册印653页把增办书籍部门与1882年扩印相叙。未定统一始业日。营业额不与印本书价加总。"
+    },
+    {
+      "organization_id": "organization:ls_leselinyana",
+      "name_zh": "《莱索托小光报》",
+      "name_original": "Leselinyana la Lesotho",
+      "kind": "newspaper",
+      "scope_zh": "马比耶在莫里贾创刊的塞索托文报纸。1865年停刊，1870年复刊，1880至1881年再停。",
+      "source_ids": [
+        "ell126",
+        "ell160",
+        "or653",
+        "ann17",
+        "ell277"
+      ],
+      "printer_id": "organization:ls_morija_print",
+      "source_note_zh": "1908英册称双周刊、订户逾1300，后出史述同一时期称周刊、发行1500份。订户与份数区分，均不填元旦发行量。"
+    },
+    {
+      "organization_id": "organization:ls_morija_bible_school",
+      "name_zh": "莫里贾圣经学校",
+      "name_original": "École biblique de Morija",
+      "kind": "training_school",
+      "scope_zh": "设宗教课程与基础课程。卡萨利斯任校长，亨丽埃特·科谢负责校务生活管理并与当地教师分担课程。",
+      "source_ids": [
+        "or637",
+        "ann1",
+        "ann14",
+        "ell263"
+      ],
+      "parent_id": "organization:ls_paris_mission",
+      "source_note_zh": "1908年册首表记创于1878年，法册从1882年起列马比耶主持。未与培养牧师的神学校合并。"
+    }
+  ]
+}

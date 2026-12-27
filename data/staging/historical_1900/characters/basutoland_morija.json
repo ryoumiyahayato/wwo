@@ -1,0 +1,183 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "or264": "https://archive.org/details/livredordelamiss00boeg/page/264/mode/1up",
+    "ann24": "https://archive.org/details/75thanniversaryo00pari/page/n24/mode/1up",
+    "ell126": "https://archive.org/details/centuryofmission00elle/page/126/mode/1up",
+    "ell254": "https://archive.org/details/centuryofmission00elle/page/254/mode/1up",
+    "ell263": "https://archive.org/details/centuryofmission00elle/page/263/mode/1up",
+    "or637": "https://archive.org/details/livredordelamiss00boeg/page/637/mode/1up",
+    "or653": "https://archive.org/details/livredordelamiss00boeg/page/653/mode/1up",
+    "or378": "https://archive.org/details/livredordelamiss00boeg/page/378/mode/1up",
+    "or654": "https://archive.org/details/livredordelamiss00boeg/page/654/mode/1up",
+    "or655": "https://archive.org/details/livredordelamiss00boeg/page/655/mode/1up",
+    "ann25": "https://archive.org/details/75thanniversaryo00pari/page/n25/mode/1up",
+    "ell276": "https://archive.org/details/centuryofmission00elle/page/276/mode/1up",
+    "ann1": "https://archive.org/details/75thanniversaryo00pari/page/n1/mode/1up",
+    "or652": "https://archive.org/details/livredordelamiss00boeg/page/652/mode/1up",
+    "ell262": "https://archive.org/details/centuryofmission00elle/page/262/mode/1up",
+    "bwj": "https://en.wikipedia.org/wiki/Jules_Ellenberger",
+    "mofbio": "https://www.britannica.com/biography/Thomas-Mokopu-Mofolo",
+    "lsmoen": "https://en.wikipedia.org/wiki/Thomas_Mofolo",
+    "lsmode": "https://de.wikipedia.org/wiki/Thomas_Mofolo",
+    "lstm": "https://fr.wikipedia.org/wiki/Thomas_Mofolo",
+    "or659": "https://archive.org/details/livredordelamiss00boeg/page/659/mode/1up",
+    "ell277": "https://archive.org/details/centuryofmission00elle/page/277/mode/1up"
+  },
+  "reference_scope_zh": "or 加数字指《Livre d’or de la mission du Lessouto》法文印页。ann 加数字为1908年75周年英册扫描页，卷首人员分布为1908年，任职名单另见印23至24页。ell 加数字为 V. Ellenberger 1938 年莫里贾英译本印页。lh 为英译第三版《History of the Basutoland Mission》印页，书名页止1905年。书价、销售额和订户等按各期口径记录。名称采用各机构当年称呼，1908年职员表仅证后续。",
+  "people": [
+    {
+      "person_id": "person:historical_ls_adolphe_mabille",
+      "name_zh": "阿道夫·马比耶",
+      "name_original": "Adolphe Mabille",
+      "birth_year": 1836,
+      "birthplace_original": "Baulmes, Vaud",
+      "death_date": "1894-05-20",
+      "death_place_original": "Morija",
+      "status": "died_before_opening",
+      "career_to_opening_zh": "1859年从巴黎出发，1860年到达巴苏陀兰。驻莫里贾，训练印刷学徒、创办报纸，主持印刷所、书局与圣经学校。1894年去世，传教站和其他事业分由其子与卡萨利斯接手。",
+      "organization_ids": [
+        "organization:ls_morija",
+        "organization:ls_morija_print",
+        "organization:ls_morija_books",
+        "organization:ls_leselinyana",
+        "organization:ls_morija_bible_school"
+      ],
+      "source_ids": [
+        "or264",
+        "ann24",
+        "ell126",
+        "ell254",
+        "ell263",
+        "or637",
+        "or653"
+      ]
+    },
+    {
+      "person_id": "person:historical_ls_alfred_casalis",
+      "name_zh": "阿尔弗雷德·卡萨利斯",
+      "name_original": "Alfred Casalis",
+      "opening_office": {
+        "organization_id": "organization:ls_morija_bible_school",
+        "title_zh": "校长",
+        "title_original": "Directeur"
+      },
+      "career_to_opening_zh": "1862年生于伯尔尼。1889年到巴苏陀兰创办卡洛站，1893年转马凯嫩。1894年接手莫里贾圣经学校、书局及印刷所，兼顾授课、校样和函件。",
+      "source_ids": [
+        "or378",
+        "or637",
+        "or654",
+        "or655",
+        "ann25",
+        "ell276"
+      ],
+      "birth_year": 1862,
+      "birthplace_original": "Berne",
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:ls_morija_print",
+          "title_zh": "负责人",
+          "title_original": "Direction"
+        },
+        {
+          "organization_id": "organization:ls_morija_books",
+          "title_zh": "负责人",
+          "title_original": "Direction"
+        }
+      ],
+      "after_opening_zh": "1900年向传教团会议报告印务，提议延聘专业印工、扩建工场并添购印机。1902至1903年休假由马尔佐夫代管学校。1904年携设备与拉巴特返抵，1906年离任回法国。"
+    },
+    {
+      "person_id": "person:historical_ls_louis_mabille",
+      "name_zh": "路易·马比耶",
+      "name_original": "Louis Mabille",
+      "opening_office": {
+        "organization_id": "organization:ls_morija",
+        "title_zh": "传教士",
+        "title_original": "Missionnaire"
+      },
+      "career_to_opening_zh": "生于莫里贾，1892年赴巴苏陀兰，1894年接替父亲在莫里贾的传教工作。",
+      "source_ids": [
+        "or378",
+        "ann25",
+        "ann1",
+        "ell263"
+      ],
+      "birth_year": 1869,
+      "birthplace_original": "Morija",
+      "parent_person_id": "person:historical_ls_adolphe_mabille"
+    },
+    {
+      "person_id": "person:historical_ls_ellenberger",
+      "name_zh": "弗雷德里克·埃朗贝热",
+      "name_original": "Frédéric Ellenberger",
+      "opening_office": {
+        "organization_id": "organization:ls_masitise",
+        "title_zh": "传教士",
+        "title_original": "Missionnaire"
+      },
+      "career_to_opening_zh": "1860年从巴黎出发，1861年到达，1862年接掌贝塞斯达站，利用印刷技术重新整理传教团铅字，1866年建立马西蒂塞站。曾亲自在莫里贾安装移交的大型印刷机。",
+      "source_ids": [
+        "or264",
+        "or652",
+        "or653",
+        "ann24",
+        "ell262",
+        "bwj"
+      ],
+      "aliases": [
+        "D. F. Ellenberger"
+      ],
+      "birth_year": 1835,
+      "birthplace_original": "Yverdon, Vaud",
+      "after_opening_zh": "1905年退休。",
+      "related_person_ids": [
+        "person:historical_bw_ellenberger"
+      ],
+      "family_zh": "曾在贝专纳兰任职的朱尔·埃朗贝热之父。"
+    },
+    {
+      "person_id": "person:historical_ls_henriette_cochet",
+      "name_zh": "亨丽埃特·科谢",
+      "name_original": "Henriette Cochet",
+      "opening_office": {
+        "organization_id": "organization:ls_morija_bible_school",
+        "title_zh": "校务生活主管兼教师",
+        "title_original": "Direction du ménage et enseignement"
+      },
+      "career_to_opening_zh": "1894年起在学校管理日常生活，和当地教师分担教学。",
+      "source_ids": [
+        "or637",
+        "ann1"
+      ],
+      "source_note_zh": "法册另记 Mikaèlè Mofokéng 和 Nathané Sékhésa，未将后出名录的同工情况直接推为开局全体。"
+    },
+    {
+      "person_id": "person:historical_ls_thomas_mofolo",
+      "name_zh": "托马斯·莫科普·莫福洛",
+      "name_original": "Thomas Mokopu Mofolo",
+      "birth_date": "1876-12-22",
+      "death_date": "1948-09-08",
+      "birthplace_original": "Khojane, Basutoland",
+      "death_place_original": "Teyateyaneng",
+      "family_education_zh": "父母为 Abner 和 Aleta。先后在科莫科蒙和马西蒂塞求学，后入莫里贾。1898年取得教师证。",
+      "career_to_opening_zh": "取得教师证后进入莫里贾书局。",
+      "organization_ids": [
+        "organization:ls_morija_books"
+      ],
+      "after_opening_zh": "曾在莱洛阿伦学木工，在开普和巴苏陀兰教书。1907年在圣经学校任教并兼书局秘书，小说《东方旅人》在《莱索托小光报》连载，同年成书。1910年、1925年又出版《皮岑》和《恰卡》。",
+      "source_note_zh": "生卒、毕业及书局工作以《大英百科全书》为主。家人与早年学校据英语和德语传记。法文条目中间名作 Mopoku。英语条目称战时缺纸中断工作，1904年返回，未据长期任职推定元旦岗位。",
+      "source_ids": [
+        "mofbio",
+        "lsmoen",
+        "lsmode",
+        "lstm",
+        "or659",
+        "ann1",
+        "ell277"
+      ]
+    }
+  ]
+}

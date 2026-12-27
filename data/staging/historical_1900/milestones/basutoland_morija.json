@@ -1,0 +1,97 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "ell254": "https://archive.org/details/centuryofmission00elle/page/254/mode/1up",
+    "ell263": "https://archive.org/details/centuryofmission00elle/page/263/mode/1up",
+    "or378": "https://archive.org/details/livredordelamiss00boeg/page/378/mode/1up",
+    "or637": "https://archive.org/details/livredordelamiss00boeg/page/637/mode/1up",
+    "or654": "https://archive.org/details/livredordelamiss00boeg/page/654/mode/1up",
+    "ell126": "https://archive.org/details/centuryofmission00elle/page/126/mode/1up",
+    "ell160": "https://archive.org/details/centuryofmission00elle/page/160/mode/1up",
+    "or653": "https://archive.org/details/livredordelamiss00boeg/page/653/mode/1up",
+    "or659": "https://archive.org/details/livredordelamiss00boeg/page/659/mode/1up",
+    "ell277": "https://archive.org/details/centuryofmission00elle/page/277/mode/1up",
+    "mofbio": "https://www.britannica.com/biography/Thomas-Mokopu-Mofolo"
+  },
+  "reference_scope_zh": "or 加数字指《Livre d’or de la mission du Lessouto》法文印页。ann 加数字为1908年75周年英册扫描页，卷首人员分布为1908年，任职名单另见印23至24页。ell 加数字为 V. Ellenberger 1938 年莫里贾英译本印页。lh 为英译第三版《History of the Basutoland Mission》印页，书名页止1905年。书价、销售额和订户等按各期口径记录。名称采用各机构当年称呼，1908年职员表仅证后续。",
+  "records": [
+    {
+      "record_id": "history:ls_mabille_succession",
+      "name_zh": "莫里贾站务与印刷教育交接",
+      "date": "1894",
+      "organization_ids": [
+        "organization:ls_morija",
+        "organization:ls_morija_print",
+        "organization:ls_morija_books",
+        "organization:ls_morija_bible_school"
+      ],
+      "scope_zh": "马比耶于5月20日去世。路易接管传教站，卡萨利斯另接三项事务，不合为一个职位。",
+      "source_ids": [
+        "ell254",
+        "ell263",
+        "or378",
+        "or637"
+      ],
+      "person_ids": [
+        "person:historical_ls_adolphe_mabille",
+        "person:historical_ls_louis_mabille",
+        "person:historical_ls_alfred_casalis"
+      ]
+    },
+    {
+      "record_id": "history:ls_morija_books",
+      "name_zh": "卡萨利斯报告书局销售与印务",
+      "date": "1900",
+      "organization_ids": [
+        "organization:ls_morija_print",
+        "organization:ls_morija_books"
+      ],
+      "scope_zh": "1898和1899年销售由41445增至54031法郎，1899年所印书籍总标价33637.60法郎。报告中提出更换印机、扩建工场和聘请专业印工，不能据此认定设备已到。",
+      "source_ids": [
+        "or654"
+      ],
+      "person_ids": [
+        "person:historical_ls_alfred_casalis"
+      ]
+    },
+    {
+      "record_id": "history:ls_news",
+      "name_zh": "莫里贾出版塞索托文报纸",
+      "date": "1863",
+      "organization_ids": [
+        "organization:ls_leselinyana",
+        "organization:ls_morija_print"
+      ],
+      "scope_zh": "马比耶创刊。1865年起停刊，1870年恢复，1880至1881年再度停印。",
+      "source_ids": [
+        "ell126",
+        "ell160",
+        "or653"
+      ],
+      "person_ids": [
+        "person:historical_ls_adolphe_mabille"
+      ]
+    },
+    {
+      "record_id": "history:ls_mofolo_first_book",
+      "name_zh": "莫福洛的《东方旅人》由连载结集",
+      "date": "1907",
+      "organization_ids": [
+        "organization:ls_morija_books",
+        "organization:ls_leselinyana",
+        "organization:ls_morija_bible_school"
+      ],
+      "scope_zh": "塞索托文小说 Moeti oa Bochabela 在莫里贾报刊连载并于同年印成一册，作者兼任教师和书局秘书。",
+      "source_ids": [
+        "or659",
+        "ell277",
+        "mofbio"
+      ],
+      "person_ids": [
+        "person:historical_ls_thomas_mofolo"
+      ]
+    }
+  ]
+}

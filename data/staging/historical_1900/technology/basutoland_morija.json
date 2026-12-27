@@ -1,0 +1,132 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "ann16": "https://archive.org/details/75thanniversaryo00pari/page/n16/mode/1up",
+    "or653": "https://archive.org/details/livredordelamiss00boeg/page/653/mode/1up",
+    "ell126": "https://archive.org/details/centuryofmission00elle/page/126/mode/1up",
+    "ell195": "https://archive.org/details/centuryofmission00elle/page/195/mode/1up",
+    "or652": "https://archive.org/details/livredordelamiss00boeg/page/652/mode/1up",
+    "ann17": "https://archive.org/details/75thanniversaryo00pari/page/n17/mode/1up",
+    "lh28": "https://archive.org/details/historyofbasutol00unse/page/28/mode/1up",
+    "or654": "https://archive.org/details/livredordelamiss00boeg/page/654/mode/1up",
+    "or655": "https://archive.org/details/livredordelamiss00boeg/page/655/mode/1up",
+    "ann25": "https://archive.org/details/75thanniversaryo00pari/page/n25/mode/1up",
+    "ell276": "https://archive.org/details/centuryofmission00elle/page/276/mode/1up"
+  },
+  "reference_scope_zh": "or 加数字指《Livre d’or de la mission du Lessouto》法文印页。ann 加数字为1908年75周年英册扫描页，卷首人员分布为1908年，任职名单另见印23至24页。ell 加数字为 V. Ellenberger 1938 年莫里贾英译本印页。lh 为英译第三版《History of the Basutoland Mission》印页，书名页止1905年。书价、销售额和订户等按各期口径记录。名称采用各机构当年称呼，1908年职员表仅证后续。",
+  "records": [
+    {
+      "record_id": "technology:ls_morija_typesetting",
+      "name_zh": "莫里贾用小型印刷机培养学徒",
+      "date": "1860至1861年",
+      "stage": "equipment_transfer_and_training",
+      "organization_ids": [
+        "organization:ls_morija_print"
+      ],
+      "scope_zh": "英册记1860年英国友人赠机，法册记1861年已有印本。马比耶训练学徒、印制小册子。后出教会史印195页另记1859年重启，未据为本机投产日。",
+      "source_ids": [
+        "ann16",
+        "or653",
+        "ell126",
+        "ell195"
+      ],
+      "person_ids": [
+        "person:historical_ls_adolphe_mabille"
+      ]
+    },
+    {
+      "record_id": "technology:ls_bethesda_sort",
+      "name_zh": "贝塞斯达重新整理印刷设备",
+      "date": "1862至1863年",
+      "stage": "equipment_recovery",
+      "organization_ids": [
+        "organization:ls_bethesda"
+      ],
+      "scope_zh": "贝尔谢巴印刷器材在1858年受损。埃朗贝热整理混杂铅字，在贝塞斯达恢复排印。",
+      "source_ids": [
+        "or652",
+        "ell126"
+      ],
+      "person_ids": [
+        "person:historical_ls_ellenberger"
+      ]
+    },
+    {
+      "record_id": "technology:ls_press_move",
+      "name_zh": "从马西蒂塞移装传教团大型印刷机",
+      "date": "1874或1875年",
+      "stage": "equipment_relocation",
+      "organization_ids": [
+        "organization:ls_masitise",
+        "organization:ls_morija_print"
+      ],
+      "scope_zh": "法册称1874年移交，埃朗贝热安装；后出教会史作1875年。移装已有设备，莫里贾此前已有小机。",
+      "source_ids": [
+        "or653",
+        "ell195"
+      ],
+      "person_ids": [
+        "person:historical_ls_ellenberger",
+        "person:historical_ls_adolphe_mabille"
+      ]
+    },
+    {
+      "record_id": "technology:ls_press_cylinder",
+      "name_zh": "从欧洲引入滚筒印刷机",
+      "date": "1882",
+      "stage": "equipment_import",
+      "organization_ids": [
+        "organization:ls_morija_print"
+      ],
+      "scope_zh": "马比耶从欧洲返回时带回滚筒印刷机及配套器材，扩大印刷和装订能力。1890年见当地工人18人，产品有识字、地理和算术读物。",
+      "source_ids": [
+        "ann17",
+        "or653",
+        "lh28"
+      ],
+      "person_ids": [
+        "person:historical_ls_adolphe_mabille"
+      ]
+    },
+    {
+      "record_id": "technology:ls_print_hall",
+      "name_zh": "莫里贾装配法国铁架印刷工场",
+      "date": "1904",
+      "stage": "post_opening_construction",
+      "organization_ids": [
+        "organization:ls_morija_print"
+      ],
+      "scope_zh": "卡萨利斯带回法国可拆装铁构架。当地制作土坯填充墙面，设大玻璃窗和锌屋面，数周内完成安装。",
+      "source_ids": [
+        "or654",
+        "or655"
+      ],
+      "person_ids": [
+        "person:historical_ls_alfred_casalis"
+      ]
+    },
+    {
+      "record_id": "technology:ls_press_motor",
+      "name_zh": "印刷所改用发动机驱动的新设备",
+      "date": "1904至1905年",
+      "stage": "post_opening_mechanization",
+      "organization_ids": [
+        "organization:ls_morija_print"
+      ],
+      "scope_zh": "日内瓦印工 Ch. Labarthe 于1904年随卡萨利斯到达，新设备1905年已投入运转。1908册称 oil engine，1938史称 petrol motor，暂不定燃料或具体机型。",
+      "source_ids": [
+        "or654",
+        "or655",
+        "ann17",
+        "ann25",
+        "ell276",
+        "lh28"
+      ],
+      "person_ids": [
+        "person:historical_ls_alfred_casalis"
+      ]
+    }
+  ]
+}
