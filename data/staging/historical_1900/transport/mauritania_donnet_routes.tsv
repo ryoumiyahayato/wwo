@@ -1,0 +1,14 @@
+market_index	study_admin_ids	local_task_id	period	reported_place	subject	amount	unit	scope_zh	printed_page	source
+cshapes_gw_430	6172;6181	gap:trazra;gap:adrar	1901_account	Atlantic–Adrar	caravan route			经 Afthouth、Tarad、Agneitir 东折，经 Inchiri 至 Adrar。	20	https://archive.org/details/ensaharatraver00donn/page/n25/mode/1up
+cshapes_gw_430			1901_account	Tiris	caravan route			另一路直北，作者未完成至 Adrar 的计划行程。	20	https://archive.org/details/ensaharatraver00donn/page/n25/mode/1up
+cshapes_gw_430	6172	gap:trazra;gap:brakna	1901_account	Chamama	caravan route			特拉扎和布拉克纳沿塞内加尔河至 Podor、Dagana 商人使用的河站。	20	https://archive.org/details/ensaharatraver00donn/page/n25/mode/1up
+cshapes_gw_430	6181	gap:adrar	1901_account	Adrar	caravan transit			苏丹地区通 Río de Oro 和摩洛哥南部商路中转。	20	https://archive.org/details/ensaharatraver00donn/page/n25/mode/1up
+cshapes_gw_430	6172;6181	gap:trazra;gap:adrar	1901_account	Inchiri–El-Hafeïra–Ouadan	caravan interchange			特拉扎商队在 Ouadan 与北穿沙漠的其他商队会合。	20	https://archive.org/details/ensaharatraver00donn/page/n25/mode/1up
+cshapes_gw_430	6168		1894	El Mehambar	anchored boat distance	50	m	近岸渔船遭强取，不能作正常租赁。	204	https://archive.org/details/ensaharatraver00donn/page/n209/mode/1up
+cshapes_gw_430	6168		1894	El Mehambar	negotiation duration	0.5	hour	逼迫船主随行，未载运价。	205	https://archive.org/details/ensaharatraver00donn/page/n210/mode/1up
+cshapes_gw_430	6168;6165		1894	Banc d’Arguin	tidal sailing			搁浅后翌晨借涨潮向北续航。	214	https://archive.org/details/ensaharatraver00donn/page/n219/mode/1up
+cshapes_gw_430	6165;6166		1894	towards Agadir	troubled passage	2	day	含停车、搁浅、损坏与逆风，非全程时刻表。	216	https://archive.org/details/ensaharatraver00donn/page/n221/mode/1up
+cshapes_gw_430	6165;6166		1894	beyond Agadir	time to landfall	4	hour	补水后续航，登陆点未具名。	216	https://archive.org/details/ensaharatraver00donn/page/n221/mode/1up
+cshapes_gw_430	6165;6166		1894	beyond Agadir	water depth upper estimate	50–60	cm	该段原文称未超过五六十厘米，不认作常年水深。	216	https://archive.org/details/ensaharatraver00donn/page/n221/mode/1up
+cshapes_gw_430	6166		1894	Tasiast	onward camels	6	head	同批购驼转陆运。	218	https://archive.org/details/ensaharatraver00donn/page/n223/mode/1up
+cshapes_gw_430	6166		1894	Tasiast	party	7	person	随队行人，非每驼定额。	218	https://archive.org/details/ensaharatraver00donn/page/n223/mode/1up
