@@ -1,0 +1,9 @@
+task_id	reference_id	期间	原报口径	数值低	数值高	口径说明	来源	定位
+gap:rabih	chari_dikwa	1900	城市人口	50000	50000	编纂估计。原点13.91646,12.02396，polity未解析且可能含郊区，未接正式。Dikoa驻军及边镇兵力合估不与此数相加	data/world_map/historical/city_landscape_1900/candidates.jsonl	reba:chandler:385，cities_europe:1266
+gap:rabih	chari_kousseri	1897	城区居民	12000	12000	航行见闻约数，驻军另叙。1900年包围攻守期间未取得同口径实数	https://archive.org/details/lachutedelempire00gentile	Gentil p.94
+gap:rabih	chari_mara	1897	渔镇居民	5000	6000	作者称五六千人，法方1900年过境记房屋未给同口径新数	https://archive.org/details/lachutedelempire00gentile | https://archive.org/details/missionsaharienn00four	Gentil p.94 | Foureau pp.681–684
+gap:rabih	chari_fagui	1900年3月前后	迁移			居民在对岸，不记零人	https://archive.org/details/missionsaharienn00four	Foureau p.690
+gap:rabih	chari_kalamoule	1900年3月前后	迁移			居民在右岸，不记零人	https://archive.org/details/missionsaharienn00four	Foureau p.690
+gap:bagirmi		1897	宗教与识字			Gentil称穆斯林过半、识字者少数，不将定性叙述变为份额	https://archive.org/details/lachutedelempire00gentile	Gentil p.88
+gap:bagirmi		1897	人口组成			列Boulalas、Foulbés、Arabes，未报各群体人数，非详尽人口分类	https://archive.org/details/lachutedelempire00gentile	Gentil p.89
+gap:dar_kuti	chari_ndele	1912年刊	村落	2	2	仅Baguirmiens两村，另有博尔努人、豪萨人和其他迁入者。未明示两村村名	https://archive.org/details/largiondutchadet02carb	Carbou II pp.225–226

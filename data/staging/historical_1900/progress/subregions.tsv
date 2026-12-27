@@ -6530,3 +6530,20 @@ cshapes_gw_484	fc_petit_06		cshapes_gw_484	région 1902	Oubangui	geography/frenc
 cshapes_gw_484	fc_petit_06_1		fc_petit_06	lieu entre parenthèses 1902	Bangui	geography/french_congo_regions.tsv	正在进行
 cshapes_gw_484	fc_petit_06_2		fc_petit_06	lieu entre parenthèses 1902	Semio	geography/french_congo_regions.tsv	正在进行
 cshapes_gw_481	fc_petit_07		cshapes_gw_481	cercle indépendant 1902	Libreville	geography/french_congo_regions.tsv	正在进行
+gap:rabih	chari_dikwa		gap:rabih	治所	Dikoa	geography/chari_authorities.tsv	正在进行
+gap:rabih	chari_kouka		gap:rabih	旧都	Kouka	geography/chari_authorities.tsv	正在进行
+gap:rabih	chari_kousseri		gap:rabih	驻城	Koussouri	geography/chari_authorities.tsv	正在进行
+gap:rabih	chari_logone		gap:rabih	驻城	Karnak-Logone	geography/chari_authorities.tsv	正在进行
+gap:rabih	chari_goulfei		gap:rabih	驻城	Goulfeï	geography/chari_authorities.tsv	正在进行
+gap:rabih	chari_mara		gap:rabih	镇	Mara	geography/chari_authorities.tsv	正在进行
+gap:rabih	chari_fagui		gap:rabih	村	Fagui	geography/chari_authorities.tsv	正在进行
+gap:rabih	chari_kalamoule		gap:rabih	村	Kalamoulé	geography/chari_authorities.tsv	正在进行
+gap:rabih	chari_teurbat		gap:rabih	村	Teurbat-El-Khâdem	geography/chari_authorities.tsv	正在进行
+gap:bagirmi	chari_massenya		gap:bagirmi	王廷	Massénia	geography/chari_authorities.tsv	正在进行
+gap:wadai	chari_abeche		gap:wadai	王廷	Abéché	geography/chari_authorities.tsv	正在进行
+gap:dar_kuti	chari_ndele		gap:dar_kuti	王廷	Ndélé	geography/chari_authorities.tsv	正在进行
+gap:kanem	chari_debenenki		gap:kanem	授职地	Debenenki	geography/chari_authorities.tsv	正在进行
+gap:kanem	chari_ngouri		gap:kanem	驻地	N’Gouri	geography/chari_authorities.tsv	正在进行
+gap:kanem	chari_mao		gap:kanem	绿洲	Mâo	geography/chari_authorities.tsv	正在进行
+gap:kanem	chari_mondo		gap:kanem	绿洲	Mondo	geography/chari_authorities.tsv	正在进行
+gap:kanem	chari_biralali		gap:kanem	教团据点	Bir Alali	geography/chari_authorities.tsv	正在进行

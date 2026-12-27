@@ -1,0 +1,18 @@
+task_id	reference_id	原报地名	异名	时段	身份	关联范围	原报及限度	来源	定位
+gap:rabih	chari_dikwa	Dikoa	Dikwa	1893–1900	治所	cshapes_gw_470	博尔努实际治所，德方势力范围与驻军分列	https://archive.org/details/rabahetlesarabes00deco | https://archive.org/details/lachutedelempire00gentile | https://archive.org/details/dassultanatbornu00schu	Itinéraire pp.13–17 | Gentil pp.169,177,225–226 | Schultze pp.12–14
+gap:rabih	chari_kouka	Kouka	Kukawa	1893–1894	旧都	cshapes_gw_470	1894年划界仍用旧都作地理参点，不因此认作元旦首都	https://archive.org/details/rabahetlesarabes00deco | https://archive.org/details/mapofafricabytre02hert	Itinéraire p.13 | Hertslet II no.198 p.660
+gap:rabih	chari_kousseri	Koussouri	Koussri；Kousri	1897–1900	驻城	cshapes_gw_470	1897年行记另记后撤消息。1900年3月3日法军攻取，4月22日城外大战为另一事件	https://archive.org/details/lachutedelempire00gentile | https://archive.org/details/rabahetlesarabes00deco | https://archive.org/details/missionsaharienn00four	Gentil p.94 | Itinéraire pp.15–16 | Foureau pp.676–677,692–696
+gap:rabih	chari_logone	Karnak-Logone	Logone	1899–1900	驻城	cshapes_gw_470	库诺后退路，1900年4月Fadel Allah撤往迪夸	https://archive.org/details/rabahetlesarabes00deco | https://archive.org/details/missionsaharienn00four	Itinéraire pp.15–16 | Foureau, 24 février n.1
+gap:rabih	chari_goulfei	Goulfeï	Goulféï	1897–1900	驻城	cshapes_gw_470|cshapes_gw_484	左岸城内为拉比赫军。1899年12月10日抵对岸的Joalland驻营，不作入城。1900年2月法方估守军300至400，指Fadalallah及Gueddam部	https://archive.org/details/lachutedelempire00gentile | https://archive.org/details/missionsaharienn00four | https://archive.org/details/rabahetlesarabes00deco	Gentil pp.94,176–177 | Foureau pp.675–677 | Itinéraire p.15
+gap:rabih	chari_mara	Mara		1897–1900	镇	cshapes_gw_470	左岸渔镇，未证常驻军	https://archive.org/details/lachutedelempire00gentile | https://archive.org/details/missionsaharienn00four	Gentil p.94 | Foureau pp.681–684
+gap:rabih	chari_fagui	Fagui		1900年3月前后	村	cshapes_gw_470	马拉至库塞里沿途。村民暂徙对岸，不推政权或永久迁空	https://archive.org/details/missionsaharienn00four	Foureau p.690
+gap:rabih	chari_kalamoule	Kalamoulé		1900年3月前后	村	cshapes_gw_470	马拉至库塞里沿途。居民移往右岸，未报人数	https://archive.org/details/missionsaharienn00four	Foureau p.690
+gap:rabih	chari_teurbat	Teurbat-El-Khâdem		1900年3月前后	村	cshapes_gw_470	马拉至库塞里沿途，有人在村，逐村控制待证	https://archive.org/details/missionsaharienn00four	Foureau p.690
+gap:bagirmi	chari_massenya	Massénia	Massenya	1897	王廷	cshapes_gw_484	1897年仍驻，未将后续军队会合地点作为移都	https://archive.org/details/lachutedelempire00gentile	Gentil pp.86–89
+gap:wadai	chari_abeche	Abéché		1898–1901	王廷	cshapes_gw_484	苏丹、djerma与诸aguid分别追踪，宫廷动乱时点待考	https://archive.org/details/largiondutchadet02carb	Carbou II pp.133–136,143
+gap:dar_kuti	chari_ndele	Ndélé	N’Délé	1890年代至1908	王廷	cshapes_gw_484	后出贡纳与法国交涉分列，另有迁入者村落	https://archive.org/details/largiondutchadet02carb | https://en.wikipedia.org/wiki/Dar_al_Kuti	Carbou II pp.158,224–226
+gap:kanem	chari_debenenki	Debenenki		1899年末	授职地	cshapes_gw_484	Gentil记经此推立Zeraff，非证明王都	https://archive.org/details/lachutedelempire00gentile	Gentil pp.175–176
+gap:kanem	chari_ngouri	N’Gouri	Negouri	1899年末–1900年2月	驻地	cshapes_gw_484	法方留守部队，绿洲种植另报，地名对应待核	https://archive.org/details/lachutedelempire00gentile | https://archive.org/details/missionsaharienn00four	Gentil pp.175–176 | Foureau p.668
+gap:kanem	chari_mao	Mâo		1900年2月	绿洲	gap:wadai	见于绿洲合述，未以与相邻驻地同属卡涅姆认定进驻	https://archive.org/details/missionsaharienn00four	Foureau p.668
+gap:kanem	chari_mondo	Mondo		1900年2月	绿洲	gap:wadai	见于绿洲合述，不能据此认定进驻	https://archive.org/details/missionsaharienn00four	Foureau p.668
+gap:kanem	chari_biralali	Bir Alali		1901–1902	教团据点	cshapes_gw_484	1901年11月抵抗及1902年1月18日被攻取在后，早期设立待查	https://archive.org/details/largiondutchadet02carb	Carbou II p.143
