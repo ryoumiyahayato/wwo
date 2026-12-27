@@ -7,7 +7,12 @@
     "cn370": "https://archive.org/details/ldpd_11897910_001/page/n370/mode/1up",
     "cn516": "https://archive.org/details/ldpd_11897910_001/page/n516/mode/1up",
     "bwbot": "https://www.worldstatesmen.org/Botswana.html",
-    "bwj": "https://en.wikipedia.org/wiki/Jules_Ellenberger"
+    "bwj": "https://en.wikipedia.org/wiki/Jules_Ellenberger",
+    "bail29": "https://archive.org/details/mafekingadiaryof00bail/page/29/mode/1up",
+    "maf85": "https://archive.org/details/mafekingmail00mafe/page/n85/mode/1up",
+    "bail10": "https://archive.org/details/mafekingadiaryof00bail/page/10/mode/1up",
+    "maf73": "https://archive.org/details/mafekingmail00mafe/page/n73/mode/1up",
+    "maf112": "https://archive.org/details/mafekingmail00mafe/page/n112/mode/1up"
   },
   "reference_scope_zh": "co、cn 分别为1900与1901年《殖民部名录》，数字为扫描页。名册所列员额及驻地与围城期间实际所在分开。任期与生卒年参 World Statesmen，具名传记另列。bwroll 为 Rob S Burrett 2004 年《Gaborone and the Anglo-Boer War, 1899–1902》。",
   "people": [
@@ -85,11 +90,16 @@
       "source_ids": [
         "co331",
         "cn370",
-        "bwbot"
+        "bwbot",
+        "bail10",
+        "maf73",
+        "maf85",
+        "maf112"
       ],
       "birth_year": 1851,
       "death_year": 1917,
-      "after_opening_zh": "任期表列1902至1906年任北区助理专员，1906至1916年任驻地专员。"
+      "after_opening_zh": "1900年1月10日守军令任为简易法庭成员，次日排班。任期表列1902至1906年任北区助理专员，1906至1916年任驻地专员。",
+      "siege_duties_zh": "协助主持马弗京防务工程，12月9日奉令在塞西尔患病时代理参谋长，12月20日仍以代理人签令。"
     },
     {
       "person_id": "person:historical_bw_walford",
@@ -103,8 +113,11 @@
       "career_to_opening_zh": "两版名录均列欧洲警队之首，本地警队军官亦受其指挥。",
       "source_ids": [
         "co331",
-        "cn370"
-      ]
+        "cn370",
+        "bail29",
+        "maf85"
+      ],
+      "siege_duties_zh": "马弗京初期防务由沃尔福德与英属南非警察负责炮丘。12月22日报公布的运动会委员会名册列 J. A. H. Walford，中校。未以该部总额代驻地人数。"
     }
   ]
 }

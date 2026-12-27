@@ -1,0 +1,39 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_561",
+  "sources": {
+    "bail31": "https://archive.org/details/mafekingadiaryof00bail/page/31/mode/1up",
+    "maf2": "https://archive.org/details/mafekingmail00mafe/page/n2/mode/1up"
+  },
+  "reference_scope_zh": "maf 数字为《The Mafeking Mail》围城简报合订本扫描页，bail 数字为 F. D. Baillie《Mafeking: A Diary of the Siege》印页。马弗京在开普殖民地，保护地警队与官员沿用原键。任命、签令、见报、值庭与守军后来点名分别计时。",
+  "records": [
+    {
+      "record_id": "technology:mafe_telephones",
+      "name_zh": "外围据点指挥所电话联络",
+      "date": "1899",
+      "stage": "local_application",
+      "organization_ids": [
+        "organization:za_mafeking_garrison"
+      ],
+      "scope_zh": "贝利日记记外围据点与总指挥部用电话联系。仅指守军指挥所间应用，未推及市民用户。",
+      "source_ids": [
+        "bail31"
+      ]
+    },
+    {
+      "record_id": "technology:mafe_printing",
+      "name_zh": "围城简报机印与手工排字",
+      "date": "1899 / 1900",
+      "stage": "local_application",
+      "organization_ids": [
+        "organization:za_townshend_son",
+        "organization:za_mafeking_mail"
+      ],
+      "scope_zh": "合订本序言记排字手托、印刷辊及机印分工。因缺辊模和制辊材料，旧辊继续使用，纸张亦短缺。1900年7月回顾，不定为某日新采用。",
+      "source_ids": [
+        "maf2"
+      ]
+    }
+  ]
+}

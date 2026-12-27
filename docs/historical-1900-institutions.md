@@ -749,3 +749,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [劳埃德1895年修订增补本](https://archive.org/details/threegreatafric00lloygoog)，印20页洗礼簿、111至117页迁治与亲属、134页恩加米湖亲属和授课许可。卡马的父亲、外甥和儿子有相近的译写，分开处理。印155至176页、246至255页与两版名册对读，保留巴托恩住处与卡涅活动、塞贝莱起年异说。
 - 印265、273至282页述9月6日抵英，11月6日仅两位首领出席，7日复函原文、回函异议及20日三人觐见。与马圭尔、维多利亚及张伯伦旧身份相连。拟划线不是交地或通车日。[1893年卡马传](https://archive.org/details/storyanafricanc00brugoog)印60、68页述牛拉犁、分区教室与电报局。[哈里斯1922年传记](https://archive.org/details/khamagreatafrica00harr)印82及97页回溯教室、通报和迁都申请。卡涅学校讲授见闻按知识传播计。
+
+### C86　马弗京围城期间的派驻官员、治安与报馆
+
+`mafeking_siege.json` 五表增9键、4人、4节点、2项技术、4条军事。人物旧表 `colonial_officeholders.json` 和 `bechuanaland_authorities.json` 补古尔德-亚当斯、沃尔福德和潘泽拉的战时职务。累计1403键，主体779、附属与场所532、其他92。人物889，事件537，技术519，军事297及另列舰档。
+
+- 《马弗京邮报》[12月9日令](https://archive.org/details/mafekingmail00mafe/page/n73/mode/1up)、[第36号所刊20日令与21日勘误](https://archive.org/details/mafekingmail00mafe/page/n85/mode/1up)列法庭轮值、参谋长代理与铁路控制。莫尔的资序限现场可任事的官铁人员。[1月9日](https://archive.org/details/mafekingmail00mafe/page/n110/mode/1up)已见塞西尔本人签令，[次日](https://archive.org/details/mafekingmail00mafe/page/n112/mode/1up)始见潘泽拉获任法庭成员。通令排班未直接当作次日实到。
+- [元旦第42号](https://archive.org/details/mafekingmail00mafe/page/n96/mode/1up)载图书馆委员会募款消息与印行署名。[合订本序言](https://archive.org/details/mafekingmail00mafe/page/n2/mode/1up)载排字、机印与员工轮值守城。[步枪队与铁路分队名册](https://archive.org/details/mafekingmail00mafe/page/n4/mode/1up)分栏标题不通用，后编名册不作元旦人数。对读[贝利围城日记](https://archive.org/details/mafekingadiaryof00bail)印12、28至31、69至71及101页，城防队、保护地团与警察分列。

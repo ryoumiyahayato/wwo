@@ -16,7 +16,10 @@
     "cn554": "https://archive.org/details/ldpd_11897910_001/page/n554/mode/1up",
     "bwg": "https://en.wikipedia.org/wiki/Hamilton_Goold-Adams",
     "bwgs0": "https://adb.anu.edu.au/biography/gooldadams-sir-hamilton-john-6425",
-    "bwbot": "https://www.worldstatesmen.org/Botswana.html"
+    "bwbot": "https://www.worldstatesmen.org/Botswana.html",
+    "maf73": "https://archive.org/details/mafekingmail00mafe/page/n73/mode/1up",
+    "maf85": "https://archive.org/details/mafekingmail00mafe/page/n85/mode/1up",
+    "bail70": "https://archive.org/details/mafekingadiaryof00bail/page/70/mode/1up"
   },
   "reference_scope_zh": "英国殖民部1900年名录第xx至xxi页。原名保留表中爵称或姓名缩写，略去勋衔。职务与同目录上层 organizations/colonial_offices.json 按 office_id 对应。任命与到任分记。名录不能排除代理、休假或出版前后换任，所有 reported_offices 仅为同期名录记录。蒙特塞拉特、纳闽不据任命推定到任。",
   "people": [
@@ -815,7 +818,10 @@
         "cn554",
         "bwg",
         "bwgs0",
-        "bwbot"
+        "bwbot",
+        "maf73",
+        "maf85",
+        "bail70"
       ],
       "full_name_original": "Hamilton John Goold-Adams",
       "birth_date": "1858-06-27",
@@ -826,7 +832,8 @@
       "career_to_opening_zh": "殖民部履历列苏格兰皇家燧发枪团。1885年8月领贝专纳兰边警一队，1888年任指挥官，1893至1895年再任，1893年率野战部队参与对恩德贝莱人的战争。任期表记1897年12月21日起任驻地专员。",
       "after_opening_zh": "传记记马弗京围困后半期指挥城防队，起日不详。1900年离任，1901年1月转奥兰治河殖民地，后任昆士兰总督。",
       "source_note_zh": "殖民部履历把少校列在1889年，英语人物页列1895年，晋级时点未定。1901版印439页称新职为副总督，人物页称副专员，留待官报区分。澳大利亚传记辞典用于出生地、日期及父系。",
-      "organization_id": "organization:bw_resident_commission"
+      "organization_id": "organization:bw_resident_commission",
+      "siege_duties_zh": "1899年12月9日守军令列其为下一周马弗京监狱巡察官，安排其主持11日简易法庭。20日通令又列21日主持人。贝利当时把城防队总指挥列作维维安，不把传记后期指挥职提前。"
     },
     {
       "person_id": "person:historical_gy_lagden",

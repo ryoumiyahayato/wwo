@@ -1,0 +1,76 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_561",
+  "sources": {
+    "maf6": "https://archive.org/details/mafekingmail00mafe/page/n6/mode/1up",
+    "maf85": "https://archive.org/details/mafekingmail00mafe/page/n85/mode/1up",
+    "maf96": "https://archive.org/details/mafekingmail00mafe/page/n96/mode/1up",
+    "maf112": "https://archive.org/details/mafekingmail00mafe/page/n112/mode/1up"
+  },
+  "reference_scope_zh": "maf 数字为《The Mafeking Mail》围城简报合订本扫描页，bail 数字为 F. D. Baillie《Mafeking: A Diary of the Siege》印页。马弗京在开普殖民地，保护地警队与官员沿用原键。任命、签令、见报、值庭与守军后来点名分别计时。",
+  "records": [
+    {
+      "record_id": "history:mafe_slip",
+      "name_zh": "围城简报第1号",
+      "date": "1899-11-01",
+      "organization_ids": [
+        "organization:za_mafeking_mail",
+        "organization:za_townshend_son"
+      ],
+      "scope_zh": "报社解释上周六因技术困难未出刊，改为视炮击情况逐日刊发。日期指简报第1号。",
+      "source_ids": [
+        "maf6"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:mafe_control",
+      "name_zh": "守军令指定铁路事务负责人",
+      "date": "1899-12-20",
+      "organization_ids": [
+        "organization:za_mafeking_garrison",
+        "organization:cape_government_railways"
+      ],
+      "scope_zh": "负责人向守军指挥官负责。21日勘误补入 available 一词，资序限可任事者。两令见22日第36号。",
+      "source_ids": [
+        "maf85"
+      ],
+      "person_ids": [
+        "person:historical_za_jr_more",
+        "person:historical_bw_panzera"
+      ]
+    },
+    {
+      "record_id": "history:mafe_library",
+      "name_zh": "公共图书馆收到驻军成员募款消息",
+      "date": "1900-01-01",
+      "organization_ids": [
+        "organization:za_mafeking_library",
+        "organization:za_mafeking_mail"
+      ],
+      "scope_zh": "简报第42号称已募得30英镑1先令，日期为报道日，非单日捐款额或图书馆预算。",
+      "source_ids": [
+        "maf96"
+      ],
+      "person_ids": [],
+      "amount_original": "Thirty Pounds One Shilling"
+    },
+    {
+      "record_id": "history:mafe_court",
+      "name_zh": "任命潘泽拉为简易法庭成员",
+      "date": "1900-01-10",
+      "organization_ids": [
+        "organization:za_mafeking_garrison",
+        "organization:za_mafeking_summary_court"
+      ],
+      "scope_zh": "第50号刊通令援引1899年10月12日及11月17日公告，派潘泽拉参加次日庭审，维维安主持。",
+      "source_ids": [
+        "maf112"
+      ],
+      "person_ids": [
+        "person:historical_bw_panzera"
+      ]
+    }
+  ]
+}

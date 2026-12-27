@@ -1,0 +1,136 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_561",
+  "sources": {
+    "maf73": "https://archive.org/details/mafekingmail00mafe/page/n73/mode/1up",
+    "maf85": "https://archive.org/details/mafekingmail00mafe/page/n85/mode/1up",
+    "maf110": "https://archive.org/details/mafekingmail00mafe/page/n110/mode/1up",
+    "bail29": "https://archive.org/details/mafekingadiaryof00bail/page/29/mode/1up",
+    "maf112": "https://archive.org/details/mafekingmail00mafe/page/n112/mode/1up",
+    "bail69": "https://archive.org/details/mafekingadiaryof00bail/page/69/mode/1up",
+    "bail70": "https://archive.org/details/mafekingadiaryof00bail/page/70/mode/1up",
+    "maf2": "https://archive.org/details/mafekingmail00mafe/page/n2/mode/1up",
+    "maf5": "https://archive.org/details/mafekingmail00mafe/page/n5/mode/1up",
+    "maf4": "https://archive.org/details/mafekingmail00mafe/page/n4/mode/1up",
+    "bail71": "https://archive.org/details/mafekingadiaryof00bail/page/71/mode/1up",
+    "bail28": "https://archive.org/details/mafekingadiaryof00bail/page/28/mode/1up",
+    "maf6": "https://archive.org/details/mafekingmail00mafe/page/n6/mode/1up",
+    "maf96": "https://archive.org/details/mafekingmail00mafe/page/n96/mode/1up"
+  },
+  "reference_scope_zh": "maf 数字为《The Mafeking Mail》围城简报合订本扫描页，bail 数字为 F. D. Baillie《Mafeking: A Diary of the Siege》印页。马弗京在开普殖民地，保护地警队与官员沿用原键。任命、签令、见报、值庭与守军后来点名分别计时。",
+  "organizations": [
+    {
+      "organization_id": "organization:za_mafeking_garrison",
+      "name_zh": "马弗京守军司令部",
+      "name_original": "Mafeking Garrison",
+      "kind": "garrison_command",
+      "scope_zh": "在贝登-鲍威尔指挥下发布通令，战时协调城防、铁路与简易法庭等事务。",
+      "source_ids": [
+        "maf73",
+        "maf85",
+        "maf110",
+        "bail29"
+      ],
+      "commander_id": "person:historical_robert_baden_powell"
+    },
+    {
+      "organization_id": "organization:za_mafeking_summary_court",
+      "name_zh": "马弗京简易法庭",
+      "name_original": "Court of Summary Jurisdiction",
+      "kind": "court",
+      "scope_zh": "轮值审理，通令列出次日主持者与成员。1899年12月9日令任命 William Forsyth 为书记员，负责分送定罪文书副本。",
+      "source_ids": [
+        "maf73",
+        "maf85",
+        "maf110",
+        "maf112"
+      ],
+      "source_note_zh": "不能将一般法庭口译人员据此直接挂为此庭成员。"
+    },
+    {
+      "organization_id": "organization:za_mafeking_guard",
+      "name_zh": "马弗京城防队",
+      "name_original": "Town Guard",
+      "kind": "town_guard",
+      "scope_zh": "按区编队。贝利围城初期记述列维维安为总指挥。报馆全体员工亦服役，排字工作常因出勤中断。",
+      "source_ids": [
+        "bail69",
+        "bail70",
+        "maf2",
+        "maf5"
+      ]
+    },
+    {
+      "organization_id": "organization:za_mafeking_rail_division",
+      "name_zh": "马弗京城防队铁路分队",
+      "name_original": "Town Guard, Railway Division",
+      "kind": "defence_detachment",
+      "scope_zh": "单列于城防队分册之外。合订本名册列莫尔队长、G. Waine 为装甲列车司机、A. Moffat 为司炉。此分队表无明确点名日期，不移用上栏步枪队5月17日的日期。",
+      "source_ids": [
+        "maf4",
+        "maf5",
+        "bail71"
+      ],
+      "parent_id": "organization:za_mafeking_guard"
+    },
+    {
+      "organization_id": "organization:za_protectorate_regiment",
+      "name_zh": "保护地团",
+      "name_original": "Protectorate Regiment",
+      "kind": "mounted_corps",
+      "scope_zh": "围城期间驻马弗京，曾在西部前哨、当地居民区及预备队部署。与保护地警队和北上线路的罗得西亚团分列。",
+      "source_ids": [
+        "bail28",
+        "bail29",
+        "bail69"
+      ]
+    },
+    {
+      "organization_id": "organization:za_bechuanaland_rifles",
+      "name_zh": "贝专纳兰步枪队",
+      "name_original": "Bechuanaland Rifles",
+      "kind": "rifles",
+      "scope_zh": "贝利日记列其为驻防力量之一，提到其中一个骑乘分队。合订本所附点名册截至1900年5月17日。",
+      "source_ids": [
+        "bail69",
+        "bail71",
+        "maf4"
+      ]
+    },
+    {
+      "organization_id": "organization:za_mafeking_mail",
+      "name_zh": "马弗京邮报",
+      "name_original": "The Mafeking Mail",
+      "kind": "newspaper",
+      "scope_zh": "因技术困难停出原定周六刊，围城期间改发简报。1899年11月1日简报第1号，1900年1月1日第42号。",
+      "source_ids": [
+        "maf6",
+        "maf96"
+      ],
+      "publisher_id": "organization:za_townshend_son",
+      "editor_id": "person:historical_za_whales"
+    },
+    {
+      "organization_id": "organization:za_townshend_son",
+      "name_zh": "汤森父子印刷所",
+      "name_original": "Townshend & Son",
+      "kind": "printer_publisher",
+      "scope_zh": "设于马弗京市场广场。报端列为印刷及发行商，围城简报合订本序言另记机印工 H. Moss、排字工 J. Robinson。",
+      "source_ids": [
+        "maf2",
+        "maf96"
+      ]
+    },
+    {
+      "organization_id": "organization:za_mafeking_library",
+      "name_zh": "马弗京公共图书馆",
+      "name_original": "Mafeking Public Library",
+      "kind": "library",
+      "scope_zh": "图书馆委员会主席向报馆通报驻军成员为图书馆募款，缓解经费困难。",
+      "source_ids": [
+        "maf96"
+      ]
+    }
+  ]
+}

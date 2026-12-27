@@ -1,0 +1,110 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_561",
+  "sources": {
+    "bwbp": "https://en.wikipedia.org/wiki/Robert_Baden-Powell%2C_1st_Baron_Baden-Powell",
+    "maf73": "https://archive.org/details/mafekingmail00mafe/page/n73/mode/1up",
+    "maf85": "https://archive.org/details/mafekingmail00mafe/page/n85/mode/1up",
+    "bail29": "https://archive.org/details/mafekingadiaryof00bail/page/29/mode/1up",
+    "bwde": "https://en.wikipedia.org/wiki/Lord_Edward_Cecil",
+    "maf110": "https://archive.org/details/mafekingmail00mafe/page/n110/mode/1up",
+    "maf4": "https://archive.org/details/mafekingmail00mafe/page/n4/mode/1up",
+    "bail12": "https://archive.org/details/mafekingadiaryof00bail/page/12/mode/1up",
+    "bail71": "https://archive.org/details/mafekingadiaryof00bail/page/71/mode/1up",
+    "maf96": "https://archive.org/details/mafekingmail00mafe/page/n96/mode/1up",
+    "maf2": "https://archive.org/details/mafekingmail00mafe/page/n2/mode/1up"
+  },
+  "reference_scope_zh": "maf 数字为《The Mafeking Mail》围城简报合订本扫描页，bail 数字为 F. D. Baillie《Mafeking: A Diary of the Siege》印页。马弗京在开普殖民地，保护地警队与官员沿用原键。任命、签令、见报、值庭与守军后来点名分别计时。",
+  "people": [
+    {
+      "person_id": "person:historical_robert_baden_powell",
+      "name_zh": "罗伯特·斯蒂芬森·史密斯·贝登-鲍威尔",
+      "name_original": "Robert Stephenson Smyth Baden-Powell",
+      "opening_office": {
+        "organization_id": "organization:za_mafeking_garrison",
+        "title_zh": "马弗京守军指挥官",
+        "title_original": "Colonel Commanding the Garrison"
+      },
+      "career_to_opening_zh": "就读查特豪斯公学，1876年入伍，曾在印度和非洲服役。1899年指挥马弗京守军，保留保护地团一个中队作为预备队。",
+      "source_ids": [
+        "bwbp",
+        "maf73",
+        "maf85",
+        "bail29"
+      ],
+      "birth_date": "1857-02-22",
+      "birth_place_original": "Paddington, London",
+      "death_date": "1941-01-08",
+      "death_place_original": "Nyeri, Kenya",
+      "family_zh": "父贝登·鲍威尔为牛津大学几何学教授，母亨丽埃塔·格雷丝。",
+      "aliases": [
+        "Robert Stephenson Smyth Powell",
+        "R. S. S. Baden Powell"
+      ]
+    },
+    {
+      "person_id": "person:historical_edward_cecil",
+      "name_zh": "爱德华·赫伯特·加斯科因-塞西尔",
+      "name_original": "Edward Herbert Gascoyne-Cecil",
+      "opening_office": {
+        "organization_id": "organization:za_mafeking_garrison",
+        "title_zh": "参谋长",
+        "title_original": "Chief Staff Officer"
+      },
+      "career_to_opening_zh": "就读伊顿公学，1887年入近卫掷弹兵团，1896年在埃及任基钦纳副官。1899年随贝登-鲍威尔赴南非。12月9日因病由潘泽拉暂代职务。",
+      "source_ids": [
+        "bwde",
+        "maf73",
+        "maf85",
+        "maf110"
+      ],
+      "birth_date": "1867-07-12",
+      "death_date": "1918-12-13",
+      "father_id": "person:historical_salisbury",
+      "family_zh": "索尔兹伯里侯爵与乔治安娜·夏洛特的第四子。",
+      "after_opening_zh": "1900年1月9日已亲署通令，未掌握实际复职日。",
+      "source_note_zh": "列常职，未据跨年两份签令推定元旦代理状态。"
+    },
+    {
+      "person_id": "person:historical_za_jr_more",
+      "name_zh": "莫尔",
+      "name_original": "J. R. More",
+      "opening_office": {
+        "organization_id": "organization:cape_government_railways",
+        "title_zh": "区工程师",
+        "title_original": "District Engineer"
+      },
+      "career_to_opening_zh": "贝利记10月14日铁路志愿队的莫尔参与装甲列车建造和运转。12月20日通令由当时可任事的开普官铁现场资深人员莫尔上尉负责铁路运作和器材，直至恢复通车。",
+      "source_ids": [
+        "maf4",
+        "maf85",
+        "bail12",
+        "bail71"
+      ],
+      "other_duties": [
+        {
+          "organization_id": "organization:za_mafeking_rail_division",
+          "title_zh": "铁路分队指挥官",
+          "title_original": "Commandant"
+        }
+      ],
+      "source_note_zh": "姓名从驻军令及铁路分队名册。贝利日记印12页作 More，印71页作 Moore，后者为异拼候选。"
+    },
+    {
+      "person_id": "person:historical_za_whales",
+      "name_zh": "惠尔斯",
+      "name_original": "G. N. H. Whales",
+      "opening_office": {
+        "organization_id": "organization:za_mafeking_mail",
+        "title_zh": "编辑兼经理",
+        "title_original": "Editor and Manager"
+      },
+      "career_to_opening_zh": "元旦号刊尾署名。合订本序言述及报馆员工同时参加城防队。",
+      "source_ids": [
+        "maf96",
+        "maf2"
+      ]
+    }
+  ]
+}

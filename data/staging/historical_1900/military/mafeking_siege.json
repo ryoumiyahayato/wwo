@@ -1,0 +1,73 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_561",
+  "sources": {
+    "bail12": "https://archive.org/details/mafekingadiaryof00bail/page/12/mode/1up",
+    "maf4": "https://archive.org/details/mafekingmail00mafe/page/n4/mode/1up",
+    "bail28": "https://archive.org/details/mafekingadiaryof00bail/page/28/mode/1up",
+    "bail29": "https://archive.org/details/mafekingadiaryof00bail/page/29/mode/1up",
+    "maf73": "https://archive.org/details/mafekingmail00mafe/page/n73/mode/1up",
+    "maf85": "https://archive.org/details/mafekingmail00mafe/page/n85/mode/1up",
+    "maf110": "https://archive.org/details/mafekingmail00mafe/page/n110/mode/1up",
+    "bail101": "https://archive.org/details/mafekingadiaryof00bail/page/101/mode/1up"
+  },
+  "reference_scope_zh": "maf 数字为《The Mafeking Mail》围城简报合订本扫描页，bail 数字为 F. D. Baillie《Mafeking: A Diary of the Siege》印页。马弗京在开普殖民地，保护地警队与官员沿用原键。任命、签令、见报、值庭与守军后来点名分别计时。",
+  "records": [
+    {
+      "record_id": "military:mafe_train",
+      "name_zh": "铁路志愿队装甲列车支援巡逻队",
+      "date": "1899-10-14",
+      "organization_id": "organization:za_mafeking_rail_division",
+      "scope_zh": "贝利记列车由铁路志愿队莫尔中尉参与建造运行，英属南非警察威廉斯上尉指挥。未据此并作贝专纳兰北段罗得西亚方面的同类列车。",
+      "source_ids": [
+        "bail12",
+        "maf4"
+      ],
+      "person_ids": [
+        "person:historical_za_jr_more"
+      ]
+    },
+    {
+      "record_id": "military:mafe_outposts",
+      "name_zh": "马弗京初期驻防分工",
+      "date": "1899-10",
+      "organization_id": "organization:za_mafeking_garrison",
+      "scope_zh": "铁路志愿队守维多利亚堡，贝专纳兰警察分部长官沃尔福德与英属南非警察守炮丘。保护地团派一中队入预备队，开普警察和铁路志愿队归维维安指挥。",
+      "source_ids": [
+        "bail28",
+        "bail29"
+      ],
+      "person_ids": [
+        "person:historical_bw_walford",
+        "person:historical_robert_baden_powell"
+      ]
+    },
+    {
+      "record_id": "military:mafe_acting",
+      "name_zh": "守军临时代行参谋长职务",
+      "date": "1899-12-09",
+      "organization_id": "organization:za_mafeking_garrison",
+      "scope_zh": "塞西尔患病，潘泽拉暂代。12月20日代理署令，次年1月9日已由塞西尔署令。",
+      "source_ids": [
+        "maf73",
+        "maf85",
+        "maf110"
+      ],
+      "person_ids": [
+        "person:historical_edward_cecil",
+        "person:historical_bw_panzera"
+      ]
+    },
+    {
+      "record_id": "military:mafe_new_year",
+      "name_zh": "马弗京元旦受炮击",
+      "date": "1900-01-01",
+      "organization_id": "organization:za_mafeking_garrison",
+      "scope_zh": "贝利当日日记载守城一方木工 Slater 丧生。仅记其所述个案，不作当日总伤亡。",
+      "source_ids": [
+        "bail101"
+      ]
+    }
+  ]
+}
