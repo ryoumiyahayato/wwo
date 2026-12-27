@@ -1,0 +1,29 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "k721": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n721/mode/1up",
+    "k726": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n726/mode/1up",
+    "a322": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=322"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。k为《殖民报告》1900年苏里南篇扫描页。外区学校按当地教育督察年报链接。",
+  "records": [
+    {
+      "record_id": "technology:sr_domburg_woodwork",
+      "name_zh": "东堡木工实习教学",
+      "year": "1899",
+      "organization_ids": [
+        "organization:sr_gov_domburg"
+      ],
+      "stage": "practical_instruction",
+      "scope_zh": "1月16日第381号决议再拨100盾给上帕拉区长，为东堡站男生开木工实习，年内平均12人参加。此处只按同地公校建立关联，原文未指明校内工场。",
+      "source_ids": [
+        "k721",
+        "k726",
+        "a322"
+      ]
+    }
+  ]
+}

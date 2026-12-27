@@ -1,0 +1,46 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "jsp4": "https://nl.wikipedia.org/wiki/J.G._Spalburg",
+    "spdb": "https://www.dbnl.org/auteurs/auteur.php?id=spal003",
+    "spbio": "https://www.dbnl.org/tekst/kemp009suri02_01/kemp009suri02_01_0019.php",
+    "k728": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n728/mode/1up",
+    "q192": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=196",
+    "b350": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=350"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。k为《殖民报告》1900年苏里南篇扫描页。外区学校按当地教育督察年报链接。",
+  "people": [
+    {
+      "person_id": "person:historical_sr_j_g_spalburg",
+      "name_zh": "约翰·乔治·斯帕尔堡",
+      "name_original": "Johan George Spalburg",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_mar_drie_tabbetjes",
+          "title_zh": "校长",
+          "title_original": "hoofd"
+        }
+      ],
+      "career_to_opening_zh": "曾向赫尔斯通学习音乐，1892年主持Zelfoefening乐团。曾在夏洛滕堡任教，1896年赴塔帕纳霍尼河上的恩久卡人社区办学，1899年底为三级教师。1898年著文介绍中央师范学校，1899年出版《马罗韦讷及其居民概述》。",
+      "source_ids": [
+        "jsp4",
+        "spdb",
+        "spbio",
+        "k728",
+        "q192",
+        "b350"
+      ],
+      "birth_date": "1866-07-20",
+      "birth_place": "Paramaribo",
+      "death_date": "1917-12-05",
+      "death_place": "Paramaribo",
+      "mentor_id": "person:historical_sr_j_n_helstone",
+      "earlier_organization_id": "organization:sr_ebg_charlottenburg",
+      "later_organization_id": "organization:sr_ebg_albina",
+      "later_zh": "1900年离开德里塔贝切，回帕拉马里博，后在阿尔比纳任教并兼管风琴师。次版阿尔比纳人数的统计日不等于调任日。其日记1979年出版。"
+    }
+  ]
+}

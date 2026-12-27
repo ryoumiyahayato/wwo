@@ -1,0 +1,835 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "k726": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n726/mode/1up",
+    "a318": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=318",
+    "b325": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=325",
+    "a326": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=326",
+    "b333": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=333",
+    "a322": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=322",
+    "b329": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=329",
+    "k722": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n722/mode/1up",
+    "k721": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n721/mode/1up",
+    "a339": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=339",
+    "b346": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=346",
+    "q187": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=191",
+    "b342": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=342",
+    "q185": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=189",
+    "b338": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=338",
+    "a315": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=315",
+    "b322": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=322",
+    "jsp4": "https://nl.wikipedia.org/wiki/J.G._Spalburg",
+    "q179": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=183",
+    "q181": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=185",
+    "a341": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=341",
+    "a336": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=336",
+    "b343": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=343",
+    "q192": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=196",
+    "b350": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=350",
+    "k728": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n728/mode/1up",
+    "spdb": "https://www.dbnl.org/auteurs/auteur.php?id=spal003",
+    "k672": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n672/mode/1up",
+    "k727": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n727/mode/1up"
+  },
+  "reference_scope_zh": "k为《殖民报告》1900年苏里南篇扫描页，主据附表G¹第6至8页。q为《1900年苏里南年鉴》印刷页，a、b分别为1900、1901年鉴文字版PDF页码。name_original按分栏保留原地点或校名，中文有按地及类别所作的释名。人员为年鉴编印时记录，马罗恩和移民子女两栏校长按年报原序。合署地区未据河名指派行政键。",
+  "elementary_rolls": {
+    "date": "1899-12-31",
+    "colony": {
+      "schools": 53,
+      "boys": 3668,
+      "girls": 3472,
+      "pupils": 7140
+    },
+    "paramaribo": {
+      "schools": 24,
+      "boys": 2723,
+      "girls": 2765,
+      "pupils": 5488
+    },
+    "districts": {
+      "schools": 29,
+      "boys": 945,
+      "girls": 707,
+      "pupils": 1652,
+      "government": 693,
+      "moravian": 639,
+      "catholic": 320
+    },
+    "scope_zh": "第6页正文帕拉马里博女生2767，附表G¹第6页2765，取附表。另列马罗恩社区185、英属印度移民子女148，师范、工艺及幼儿教育均不在7140之内。"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:sr_gov_nieuw_meerzorg",
+      "name_zh": "新梅尔佐赫公立学校",
+      "name_original": "Nieuw-Meerzorg",
+      "kind": "government_school",
+      "source_ids": [
+        "k726",
+        "a318",
+        "b325"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 94,
+      "subregion_id": "sr_beneden_commewijne",
+      "staff_listing": "J. J. S. Gemmel",
+      "previous": {
+        "date": "1899-07-31",
+        "pupils": 97
+      },
+      "scope_zh": "新梅尔佐赫庄园，勿与下苏里南的Meerzorg混同。"
+    },
+    {
+      "organization_id": "organization:sr_gov_marienburg",
+      "name_zh": "马里恩堡公立学校",
+      "name_original": "Mariënburg",
+      "kind": "government_school",
+      "source_ids": [
+        "k726",
+        "a318",
+        "b325"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 62,
+      "subregion_id": "sr_beneden_commewijne",
+      "staff_listing": "A. F. G. Gravenberch",
+      "previous": {
+        "date": "1899-07-31",
+        "pupils": 64
+      },
+      "estate_group_id": "site:su_zoelen_marienburg",
+      "scope_zh": "校长兼译员。另有移民子女学校。"
+    },
+    {
+      "organization_id": "organization:sr_gov_nieuw_amsterdam",
+      "name_zh": "新阿姆斯特丹堡公立学校",
+      "name_original": "Fort Nieuw-Amsterdam",
+      "kind": "government_school",
+      "source_ids": [
+        "k726",
+        "a326",
+        "b333"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 33,
+      "subregion_id": "sr_beneden_suriname",
+      "staff_listing": "D. A. Jessurun",
+      "previous": {
+        "date": "1899-06-30",
+        "pupils": 33
+      }
+    },
+    {
+      "organization_id": "organization:sr_gov_hannover",
+      "name_zh": "汉诺威公立学校",
+      "name_original": "Hannover",
+      "kind": "government_school",
+      "source_ids": [
+        "k726",
+        "a322",
+        "b329"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 29,
+      "staff_listing": "G. Durfort",
+      "scope_zh": "年鉴上苏里南与上帕拉合栏，作Hanover，校长休假。"
+    },
+    {
+      "organization_id": "organization:sr_gov_onverwacht",
+      "name_zh": "翁费尔瓦赫特公立学校",
+      "name_original": "Onverwacht",
+      "kind": "government_school",
+      "source_ids": [
+        "k726",
+        "a322",
+        "b329"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 28,
+      "staff_listing": "J. J. O. d’Anavia",
+      "previous": {
+        "date": "1899-06-30",
+        "pupils": 31
+      },
+      "scope_zh": "临时校长。次版改列J. W. J. Butner。"
+    },
+    {
+      "organization_id": "organization:sr_gov_onoribo",
+      "name_zh": "奥诺里博公立学校",
+      "name_original": "Onoribo",
+      "kind": "government_school",
+      "source_ids": [
+        "k726",
+        "a322",
+        "b329",
+        "k722"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 27,
+      "subregion_id": "sr_boven_para",
+      "staff_listing": "J. W. Zunder",
+      "previous": {
+        "date": "1899-06-30",
+        "pupils": 25
+      }
+    },
+    {
+      "organization_id": "organization:sr_gov_domburg",
+      "name_zh": "东堡公立学校",
+      "name_original": "Domburg",
+      "kind": "government_school",
+      "source_ids": [
+        "k726",
+        "a322",
+        "b329",
+        "k721"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 63,
+      "subregion_id": "sr_boven_para",
+      "staff_listing": "H. F. van ’t Kruijs",
+      "previous": {
+        "date": "1899-06-30",
+        "pupils": 67
+      }
+    },
+    {
+      "organization_id": "organization:sr_gov_hague",
+      "name_zh": "哈赫公立学校",
+      "name_original": "Hague",
+      "kind": "government_school",
+      "source_ids": [
+        "k726",
+        "a339",
+        "b346"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 44,
+      "subregion_id": "sr_coronie",
+      "staff_listing": "R. F. Sordam",
+      "previous": {
+        "date": "1899-06-30",
+        "pupils": 44
+      }
+    },
+    {
+      "organization_id": "organization:sr_gov_totness",
+      "name_zh": "托特内斯公立学校",
+      "name_original": "Totness",
+      "kind": "government_school",
+      "source_ids": [
+        "k726",
+        "a339",
+        "b346"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 43,
+      "subregion_id": "sr_coronie",
+      "staff_listing": "A. W. P. Rhenardus",
+      "previous": {
+        "date": "1899-06-30",
+        "pupils": 45
+      },
+      "scope_zh": "临时校长，另列同姓女士临时教授女工。"
+    },
+    {
+      "organization_id": "organization:sr_gov_weltevreden",
+      "name_zh": "韦尔特弗雷登公立学校",
+      "name_original": "Weltevreden",
+      "kind": "government_school",
+      "source_ids": [
+        "k726",
+        "q187"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 75,
+      "subregion_id": "sr_nickerie",
+      "staff_listing": "J. W. J. Butner",
+      "previous": {
+        "date": "1899-06-30",
+        "pupils": 74
+      }
+    },
+    {
+      "organization_id": "organization:sr_gov_ma_mere",
+      "name_zh": "马梅尔公立学校",
+      "name_original": "Ma mère",
+      "kind": "government_school",
+      "source_ids": [
+        "k726",
+        "q187"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 46,
+      "subregion_id": "sr_nickerie",
+      "staff_listing": "H. Assen",
+      "previous": {
+        "date": "1899-06-30",
+        "pupils": 52
+      }
+    },
+    {
+      "organization_id": "organization:sr_gov_nieuw_nickerie",
+      "name_zh": "新尼克里公立学校",
+      "name_original": "Nieuw-Nickerie",
+      "kind": "government_school",
+      "source_ids": [
+        "k726",
+        "q187",
+        "b342"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 105,
+      "subregion_id": "sr_nickerie",
+      "staff_listing": "A. A. Heckers",
+      "previous": {
+        "date": "1899-06-30",
+        "pupils": 105
+      },
+      "scope_zh": "次版改列H. Goudman Wildeboer。"
+    },
+    {
+      "organization_id": "organization:sr_gov_catharina_sophia",
+      "name_zh": "卡塔里娜索菲娅公立学校",
+      "name_original": "Catharina Sophia",
+      "kind": "government_school",
+      "source_ids": [
+        "k726",
+        "q185",
+        "b338"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 44,
+      "staff_listing": "M. G. Elstak",
+      "previous": {
+        "date": "1899-06-30",
+        "pupils": 40
+      }
+    },
+    {
+      "organization_id": "organization:sr_ebg_charlottenburg",
+      "name_zh": "夏洛滕堡弟兄会学校",
+      "name_original": "Charlottenburg",
+      "kind": "moravian_school",
+      "source_ids": [
+        "k726",
+        "a315",
+        "b322",
+        "jsp4"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 63,
+      "subregion_id": "sr_cottica",
+      "staff_listing": "P. W. Rust",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 76
+      }
+    },
+    {
+      "organization_id": "organization:sr_ebg_leliendaal",
+      "name_zh": "莱利恩达尔弟兄会学校",
+      "name_original": "Leliëndaal",
+      "kind": "moravian_school",
+      "source_ids": [
+        "k726",
+        "q179",
+        "b325"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 58,
+      "subregion_id": "sr_beneden_commewijne",
+      "staff_listing": "F. R. Schutman",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 48
+      },
+      "scope_zh": "次版元旦56人，保留年报年末58人，两次记载相差2人。"
+    },
+    {
+      "organization_id": "organization:sr_ebg_nieuw_amsterdam",
+      "name_zh": "新阿姆斯特丹堡弟兄会学校",
+      "name_original": "Nieuw-Amsterdam",
+      "kind": "moravian_school",
+      "source_ids": [
+        "k726",
+        "a326",
+        "k722",
+        "b333"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 43,
+      "subregion_id": "sr_beneden_suriname",
+      "staff_listing": "E. A. J. Themen",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 44
+      },
+      "scope_zh": "1899年初在Clevia，长假后迁堡内。与堡内公立学校分别计。"
+    },
+    {
+      "organization_id": "organization:sr_ebg_bersaba",
+      "name_zh": "贝尔萨巴弟兄会学校",
+      "name_original": "Bersaba",
+      "kind": "moravian_school",
+      "source_ids": [
+        "k726",
+        "q181",
+        "b329"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 48,
+      "staff_listing": "L. D. Aksel",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 50
+      }
+    },
+    {
+      "organization_id": "organization:sr_ebg_bergendal",
+      "name_zh": "贝赫恩达尔弟兄会学校",
+      "name_original": "Bergendal",
+      "kind": "moravian_school",
+      "source_ids": [
+        "k726",
+        "q181",
+        "b329"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 22,
+      "subregion_id": "sr_boven_suriname",
+      "staff_listing": "L. Huringen",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 23
+      }
+    },
+    {
+      "organization_id": "organization:sr_ebg_carolina",
+      "name_zh": "卡罗利纳弟兄会学校",
+      "name_original": "Carolina",
+      "kind": "moravian_school",
+      "source_ids": [
+        "k726",
+        "q181",
+        "b329"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 35,
+      "staff_listing": "M. J. Schelts",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 39
+      }
+    },
+    {
+      "organization_id": "organization:sr_ebg_salem",
+      "name_zh": "萨勒姆弟兄会学校",
+      "name_original": "Salem",
+      "kind": "moravian_school",
+      "source_ids": [
+        "k726",
+        "a339",
+        "a341",
+        "b346"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 159,
+      "subregion_id": "sr_coronie",
+      "staff_listing": "C. J. Oostburg",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 176
+      },
+      "scope_zh": "年鉴教会栏及次版拼Oostburg，前版学校栏文字转录为Costburg。"
+    },
+    {
+      "organization_id": "organization:sr_ebg_waterloo",
+      "name_zh": "滑铁卢弟兄会学校",
+      "name_original": "Waterloo",
+      "kind": "moravian_school",
+      "source_ids": [
+        "k726",
+        "a336",
+        "b343"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 76,
+      "subregion_id": "sr_nickerie",
+      "staff_listing": "J. T. Omzigtig",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 65
+      },
+      "estate_group_id": "site:su_waterloo"
+    },
+    {
+      "organization_id": "organization:sr_ebg_nieuw_nickerie",
+      "name_zh": "新尼克里弟兄会学校",
+      "name_original": "Nieuw-Nickerie",
+      "kind": "moravian_school",
+      "source_ids": [
+        "k726",
+        "a336",
+        "b343"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 103,
+      "subregion_id": "sr_nickerie",
+      "staff_listing": "J. G. Wagenaars",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 98
+      },
+      "scope_zh": "次版中间名首字母作E，保留异文。"
+    },
+    {
+      "organization_id": "organization:sr_ebg_albina",
+      "name_zh": "阿尔比纳弟兄会学校",
+      "name_original": "Albina",
+      "kind": "moravian_school",
+      "source_ids": [
+        "k726",
+        "q192",
+        "b350",
+        "jsp4"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 32,
+      "subregion_id": "sr_marowijne",
+      "staff_listing": "C. W. Blijd",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 32
+      },
+      "later_teacher_id": "person:historical_sr_j_g_spalburg"
+    },
+    {
+      "organization_id": "organization:sr_rk_marianella",
+      "name_zh": "玛丽亚内拉天主教学校",
+      "name_original": "Marianella",
+      "kind": "catholic_school",
+      "source_ids": [
+        "k726",
+        "a322",
+        "b329"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 43,
+      "staff_listing": "L. Lammerschap",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 45
+      }
+    },
+    {
+      "organization_id": "organization:sr_rk_maria",
+      "name_zh": "玛丽霍普圣玛利亚天主教学校",
+      "name_original": "Mary’s hope, Mariaschool",
+      "kind": "catholic_school",
+      "source_ids": [
+        "k726",
+        "a339",
+        "b346"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 77,
+      "subregion_id": "sr_coronie",
+      "staff_listing": "J. G. Schröder",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 78
+      }
+    },
+    {
+      "organization_id": "organization:sr_rk_theresia",
+      "name_zh": "玛丽霍普圣特蕾西亚天主教学校",
+      "name_original": "Mary’s hope, Theresiaschool",
+      "kind": "catholic_school",
+      "source_ids": [
+        "k726",
+        "a339",
+        "b346"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 84,
+      "subregion_id": "sr_coronie",
+      "staff_listing": "A. M. van Kuijkhoven",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 80
+      }
+    },
+    {
+      "organization_id": "organization:sr_rk_alphonsus",
+      "name_zh": "新尼克里圣阿方索天主教学校",
+      "name_original": "Nieuw-Nickerie, St. Alphonsusschool",
+      "kind": "catholic_school",
+      "source_ids": [
+        "k726",
+        "a336",
+        "b343"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 44,
+      "subregion_id": "sr_nickerie",
+      "staff_listing": "W. van der Heijden",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 78
+      }
+    },
+    {
+      "organization_id": "organization:sr_rk_clara",
+      "name_zh": "新尼克里圣克拉拉天主教学校",
+      "name_original": "Nieuw-Nickerie, Claraschool",
+      "kind": "catholic_school",
+      "source_ids": [
+        "k726",
+        "a336",
+        "b343"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 50,
+      "subregion_id": "sr_nickerie",
+      "staff_listing": "A. F. M. Meijer",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 60
+      }
+    },
+    {
+      "organization_id": "organization:sr_rk_gerardus",
+      "name_zh": "阿尔比纳圣杰拉德天主教学校",
+      "name_original": "Albina, Gerardus Majellaschool",
+      "kind": "catholic_school",
+      "source_ids": [
+        "k726",
+        "q192",
+        "b350"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 22,
+      "subregion_id": "sr_marowijne",
+      "scope_zh": "两版年鉴列St. Albinaschool，名称与年报不同。未将其人数和教师并入本条。"
+    },
+    {
+      "organization_id": "organization:sr_mar_kwattahede",
+      "name_zh": "夸塔赫德马罗恩社区学校",
+      "name_original": "Kwattahede",
+      "kind": "maroon_community_school",
+      "source_ids": [
+        "k728",
+        "q185",
+        "b338"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 12,
+      "staff_listing": "D. J. Hiwat",
+      "boys": 5,
+      "girls": 7,
+      "river": "Boven-Saramacca"
+    },
+    {
+      "organization_id": "organization:sr_mar_makaipingo",
+      "name_zh": "马凯平戈马罗恩社区学校",
+      "name_original": "Makaipingo",
+      "kind": "maroon_community_school",
+      "source_ids": [
+        "k728",
+        "q185",
+        "b338"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 11,
+      "staff_listing": "C. E. Bern",
+      "boys": 8,
+      "girls": 3,
+      "river": "Boven-Saramacca",
+      "scope_zh": "地方年鉴作Hakaiapingo。"
+    },
+    {
+      "organization_id": "organization:sr_mar_koffiekamp",
+      "name_zh": "科菲坎普马罗恩社区学校",
+      "name_original": "Koffiekamp",
+      "kind": "maroon_community_school",
+      "source_ids": [
+        "k728",
+        "q181",
+        "b329"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 31,
+      "staff_listing": "L. C. Drakesteyn",
+      "boys": 17,
+      "girls": 14,
+      "river": "Boven-Suriname",
+      "scope_zh": "年鉴拼Drakenstein。年报31人，次版年鉴标元旦20人。"
+    },
+    {
+      "organization_id": "organization:sr_mar_gansee",
+      "name_zh": "甘塞马罗恩社区学校",
+      "name_original": "Gansee",
+      "kind": "maroon_community_school",
+      "source_ids": [
+        "k728",
+        "q181",
+        "b329"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 71,
+      "staff_listing": "D. P. IJveraar",
+      "boys": 44,
+      "girls": 27,
+      "river": "Boven-Suriname",
+      "teacher_grade": 4
+    },
+    {
+      "organization_id": "organization:sr_mar_botopasie",
+      "name_zh": "博托帕西马罗恩社区学校",
+      "name_original": "Botopasie",
+      "kind": "maroon_community_school",
+      "source_ids": [
+        "k728",
+        "q181",
+        "b329"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 24,
+      "staff_listing": "J. Albitrouw",
+      "boys": 13,
+      "girls": 11,
+      "river": "Boven-Suriname"
+    },
+    {
+      "organization_id": "organization:sr_mar_kopenkrisie",
+      "name_zh": "科彭克里西马罗恩社区学校",
+      "name_original": "Kopenkrisie",
+      "kind": "maroon_community_school",
+      "source_ids": [
+        "k728",
+        "q185",
+        "b338"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 10,
+      "staff_listing": "Chr. Kraag",
+      "boys": 8,
+      "girls": 2,
+      "river": "Coppename",
+      "scope_zh": "年鉴作Copuskrissi。"
+    },
+    {
+      "organization_id": "organization:sr_mar_drie_tabbetjes",
+      "name_zh": "德里塔贝切马罗恩社区学校",
+      "name_original": "Drie Tabbetjes",
+      "kind": "maroon_community_school",
+      "source_ids": [
+        "k728",
+        "q192",
+        "spdb",
+        "jsp4"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 20,
+      "staff_listing": "J. G. Spalburg",
+      "boys": 19,
+      "girls": 1,
+      "river": "Tapanahony",
+      "teacher_grade": 3,
+      "head_id": "person:historical_sr_j_g_spalburg",
+      "previous": {
+        "date": "1899-01-01",
+        "pupils": 25
+      }
+    },
+    {
+      "organization_id": "organization:sr_mar_lange_tabbetje",
+      "name_zh": "兰格塔贝切马罗恩社区学校",
+      "name_original": "Lange Tabbetje",
+      "kind": "maroon_community_school",
+      "source_ids": [
+        "k728",
+        "q192",
+        "b350"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 6,
+      "staff_listing": "J. J. Pang-Atjok",
+      "boys": 3,
+      "girls": 3,
+      "river": "Marowijne",
+      "scope_zh": "次版Langatabbetje列9人，注Paramacca。年报为6人，未合并地理别称。"
+    },
+    {
+      "organization_id": "organization:sr_ind_marienburg",
+      "name_zh": "马里恩堡英属印度移民子女学校",
+      "name_original": "Mariënburg",
+      "kind": "british_indian_immigrant_school",
+      "source_ids": [
+        "k728",
+        "q179",
+        "b325"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 44,
+      "staff_listing": "Tazal-Ali",
+      "boys": 38,
+      "girls": 6,
+      "estate_group_id": "site:su_zoelen_marienburg",
+      "scope_zh": "地方年鉴作Fazal Ali，次版另列Bindessuri Persad。"
+    },
+    {
+      "organization_id": "organization:sr_ind_zoelen",
+      "name_zh": "祖伦英属印度移民子女学校",
+      "name_original": "Zoelen",
+      "kind": "british_indian_immigrant_school",
+      "source_ids": [
+        "k728",
+        "q179",
+        "b325"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 34,
+      "staff_listing": "Matadin",
+      "boys": 28,
+      "girls": 6,
+      "estate_group_id": "site:su_zoelen_marienburg"
+    },
+    {
+      "organization_id": "organization:sr_ind_alliance",
+      "name_zh": "联盟庄园英属印度移民子女学校",
+      "name_original": "Alliance",
+      "kind": "british_indian_immigrant_school",
+      "source_ids": [
+        "k728",
+        "q179",
+        "b325"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 38,
+      "staff_listing": "Kasipersad",
+      "boys": 25,
+      "girls": 13,
+      "estate_group_id": "site:su_alliance",
+      "scope_zh": "地方年鉴同地作Kasipershad，次版为Rampershad。"
+    },
+    {
+      "organization_id": "organization:sr_ind_combe",
+      "name_zh": "孔贝英属印度移民子女学校",
+      "name_original": "Voorstad Combé",
+      "kind": "british_indian_immigrant_school",
+      "source_ids": [
+        "k728",
+        "k672"
+      ],
+      "as_of": "1899-12-31",
+      "pupils": 32,
+      "staff_listing": "Rampersad",
+      "boys": 28,
+      "girls": 4
+    }
+  ]
+}

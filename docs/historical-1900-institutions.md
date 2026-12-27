@@ -507,3 +507,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `paramaribo_education.json` 四表新增目录34键，工艺学校基金主体1、其他学校及馆舍32、裁剪班1。含元旦尚未开学的奥兰治学校。新增教师5人，回补行政及医务人物4人、教师协会1条，技术3，事件4。累计1020键，主体614、附属与场所330、其他76。人物668，技术408，事件353。
 
 [学校名录](https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=166)按统计日与[次版](https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=294)分列。天主教市区女校两版合数1008、930，均与四校分列不合，不分摊差额。[教育督察报告](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n722/mode/1up)说明旧生转学、威廉学校改制与奥兰治学校1月8日开学；1899年底教师协会普通会员135人，名誉5人。植物学试课与尚待实施的园内实习分开。工艺学校开学18名学生、35名旁听者。赫尔斯通据[列乌温传记及所录毕业证书](https://www.dbnl.org/tekst/_ema001eman01_01/_ema001eman01_01_0009.php/)保留生年异文。
+
+### C48　苏里南外区公校、教会学校与社区学校
+
+`suriname_district_schools.json` 四表新增学校场所41、人物1、技术1、事件2。累计1061键，主体614、附属与场所371、其他76。人物669，技术409，事件355。
+
+[年报附表G¹第6至8页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n726/mode/1up)分别列外区29校1652人、马罗恩社区8校185人和英属印度移民子女4校148人。仅第一项在7140名普通与扩展小学学生之内。市区女生附表2765，正文2767。两版年鉴辨明克莱维亚迁校及斯帕尔堡转任。同一糖业统计单元内马里恩堡两校与祖伦一校分列。[范肯彭书目](https://www.dbnl.org/tekst/kemp009suri02_01/kemp009suri02_01_0019.php)与[作者档案](https://www.dbnl.org/auteurs/auteur.php?id=spal003)补足斯帕尔堡著述和生卒。

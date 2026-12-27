@@ -1,0 +1,46 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "a326": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=326",
+    "k722": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n722/mode/1up",
+    "k726": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n726/mode/1up",
+    "b333": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=333",
+    "k672": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n672/mode/1up",
+    "k673": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n673/mode/1up"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。k为《殖民报告》1900年苏里南篇扫描页。外区学校按当地教育督察年报链接。",
+  "records": [
+    {
+      "record_id": "history:sr_clevia_move",
+      "name_zh": "克莱维亚弟兄会学校迁往新阿姆斯特丹堡",
+      "year": "1899",
+      "organization_ids": [
+        "organization:sr_ebg_nieuw_amsterdam"
+      ],
+      "scope_zh": "长假以后迁校。1899年初旧址44人，年末堡内43人，次版教师仍为E. A. J. Themen。",
+      "source_ids": [
+        "a326",
+        "k722",
+        "k726",
+        "b333"
+      ]
+    },
+    {
+      "record_id": "history:sr_school_savings",
+      "name_zh": "苏里南推行学生储蓄",
+      "date": "1882-05",
+      "organization_ids": [
+        "organization:sr_inspectie",
+        "organization:su_koloniale_spaarbank"
+      ],
+      "scope_zh": "由督学经办，1899年底2332名学生参加。",
+      "source_ids": [
+        "k672",
+        "k673"
+      ]
+    }
+  ]
+}
