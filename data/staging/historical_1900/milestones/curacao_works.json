@@ -1,0 +1,92 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:curacao",
+  "sources": {
+    "p798": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up",
+    "k945": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up",
+    "f798": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up",
+    "k946": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n946/mode/1up"
+  },
+  "reference_scope_zh": "荷属库拉索及属岛，六岛为一辖区，圣马丁仅荷方。k为荷兰1900年《殖民报告》第三篇扫描序号，g为1900年《哥达年鉴》印刷页。p798为1899年卷，f798与f828为1901年卷及其出口附表注。技术按地域证据并列，未见具体经营单位时不代拟。矿权变更、矿山整修与出口分列。",
+  "records": [
+    {
+      "record_id": "history:cw_gold_stoppage",
+      "name_zh": "阿鲁巴岛金矿停工",
+      "date": "1898-05",
+      "organization_ids": [
+        "organization:aw_island_gold_mining"
+      ],
+      "scope_zh": "原经营者停工，重订开发条件。",
+      "source_ids": [
+        "p798",
+        "k945"
+      ]
+    },
+    {
+      "record_id": "history:cw_gold_award",
+      "name_zh": "阿鲁巴金属矿特许决定",
+      "date": "1899-01-31",
+      "organization_ids": [
+        "organization:aw_island_gold_mining",
+        "organization:cw_gouvernement"
+      ],
+      "scope_zh": "第76号决定，新合同2月11日签订。前卷称金银铜独占范围为岛上西北半部。",
+      "source_ids": [
+        "p798",
+        "k945"
+      ]
+    },
+    {
+      "record_id": "history:cw_gold_delay",
+      "name_zh": "阿鲁巴金矿开工期限延后",
+      "date": "1899-12-27",
+      "organization_ids": [
+        "organization:aw_island_gold_mining",
+        "organization:cw_gouvernement"
+      ],
+      "scope_zh": "第786号决定将原定1900年1月1日开工延至7月1日。第787号决定限制收购款与增资，未完成矿权转让。",
+      "source_ids": [
+        "k945"
+      ]
+    },
+    {
+      "record_id": "history:cw_gold_transfer",
+      "name_zh": "阿鲁巴金矿特许权公证让渡",
+      "date": "1900-06-16",
+      "organization_ids": [
+        "organization:aw_island_gold_mining",
+        "organization:aw_gold_concession"
+      ],
+      "scope_zh": "殖民当局同意原公司将全部特许权让与新公司。",
+      "source_ids": [
+        "f798"
+      ]
+    },
+    {
+      "record_id": "history:cw_phosphate_extension",
+      "name_zh": "阿鲁巴磷矿特许续期",
+      "date": "1900-01-09",
+      "organization_ids": [
+        "organization:aw_phosphaat",
+        "organization:cw_gouvernement"
+      ],
+      "scope_zh": "第28号决定，考虑交货合同需提前数月签订，延长一年。",
+      "source_ids": [
+        "k945"
+      ]
+    },
+    {
+      "record_id": "history:cw_storm",
+      "name_zh": "辛普森湾风灾损毁渔具",
+      "date": "1899-09-08",
+      "organization_ids": [
+        "organization:cw_simpsonsbaai"
+      ],
+      "scope_zh": "风灾后由当局安排救助。",
+      "source_ids": [
+        "k946"
+      ]
+    }
+  ]
+}

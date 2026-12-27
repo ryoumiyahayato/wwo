@@ -1,0 +1,178 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:curacao",
+  "sources": {
+    "k943": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n943/mode/1up",
+    "k944": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n944/mode/1up",
+    "k945": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up",
+    "f798": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up",
+    "f828": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up",
+    "k946": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n946/mode/1up"
+  },
+  "reference_scope_zh": "荷属库拉索及属岛，六岛为一辖区，圣马丁仅荷方。k为荷兰1900年《殖民报告》第三篇扫描序号，g为1900年《哥达年鉴》印刷页。p798为1899年卷，f798与f828为1901年卷及其出口附表注。技术按地域证据并列，未见具体经营单位时不代拟。矿权变更、矿山整修与出口分列。",
+  "records": [
+    {
+      "record_id": "technology:cw_garrison_boat",
+      "name_zh": "为库拉索驻军建造新艇",
+      "date": "1899",
+      "stage": "local_construction",
+      "organization_ids": [
+        "organization:cw_openbare_werken",
+        "organization:cw_garnizoen"
+      ],
+      "scope_zh": "公共工程部门年度工程包括为驻军造艇。没有舰名或舰型，不增战舰数。",
+      "source_ids": [
+        "k943"
+      ]
+    },
+    {
+      "record_id": "technology:cw_waterfort",
+      "name_zh": "瓦特堡排水与里夫堡桥梁整修",
+      "date": "1899",
+      "stage": "public_works",
+      "organization_ids": [
+        "organization:cw_openbare_werken"
+      ],
+      "scope_zh": "瓦特堡设置排水槽，修理瓦特堡和里夫堡士官宿舍，并维修涂刷里夫堡桥。",
+      "source_ids": [
+        "k943"
+      ]
+    },
+    {
+      "record_id": "technology:cw_harbour",
+      "name_zh": "威廉斯塔德码头修缮与港池疏浚",
+      "date": "1899",
+      "stage": "maintenance",
+      "organization_ids": [
+        "organization:cw_openbare_werken"
+      ],
+      "scope_zh": "公共工程处修复部分码头。年报另记港内疏浚104日、挖出4739立方米，后者未指明具体承包人。",
+      "source_ids": [
+        "k943"
+      ]
+    },
+    {
+      "record_id": "technology:cw_telegraph",
+      "name_zh": "库拉索国际电报业务",
+      "date": "1899",
+      "stage": "operational_traffic",
+      "organization_ids": [
+        "organization:fr_cfct"
+      ],
+      "scope_zh": "法国电报电缆公司汇报。1898年4468封37401词，1899年4078封31725词。当地按每年45000盾收入担保补差，不与苏里南固定补贴合并。",
+      "source_ids": [
+        "k944"
+      ]
+    },
+    {
+      "record_id": "technology:cw_windmill",
+      "name_zh": "库拉索引入风力抽水机",
+      "date": "1899",
+      "stage": "import_and_local_use",
+      "organization_ids": [],
+      "scope_zh": "近年从美国输入风车，配合挖井抽取地下水，部分小块园地种菜果供应城区。旱期有水源不足的限制。",
+      "source_ids": [
+        "k945"
+      ]
+    },
+    {
+      "record_id": "technology:cw_fences",
+      "name_zh": "库拉索果菜地使用带刺铁丝围栏",
+      "date": "1899",
+      "stage": "agricultural_use",
+      "organization_ids": [],
+      "scope_zh": "用于保护新栽植株免受小牲畜啃食。未报本地制造商。",
+      "source_ids": [
+        "k945"
+      ]
+    },
+    {
+      "record_id": "technology:cw_sisal",
+      "name_zh": "库拉索剑麻试种",
+      "date": "1899",
+      "stage": "trial",
+      "organization_ids": [],
+      "scope_zh": "部分私人继续试种，部分已放弃，产出仍待数年。送巴黎展会的绳样来自其他植物，不作剑麻投产。",
+      "source_ids": [
+        "k945"
+      ]
+    },
+    {
+      "record_id": "technology:cw_cigarettes",
+      "name_zh": "库拉索以进口烟叶制卷烟",
+      "date": "1899",
+      "stage": "local_manufacture",
+      "organization_ids": [],
+      "scope_zh": "当地已有若干人采用经纽约输入的哈瓦那烟叶制卷烟并出售。未注明工场或机械化程度。",
+      "source_ids": [
+        "k945"
+      ]
+    },
+    {
+      "record_id": "technology:cw_bricks",
+      "name_zh": "博奈尔铺路砖库存销售",
+      "date": "1899",
+      "stage": "inactive_production",
+      "organization_ids": [
+        "organization:cw_steenbakkerij"
+      ],
+      "scope_zh": "1896年库存9万块，四年内约售1万块，不能视作1899年的烧造量。",
+      "source_ids": [
+        "k945"
+      ]
+    },
+    {
+      "record_id": "technology:cw_iron_assay",
+      "name_zh": "荷属圣马丁铁矿样品送验",
+      "date": "1899",
+      "stage": "external_assay",
+      "organization_ids": [],
+      "scope_zh": "美国检验样品含铁55%，报价不足以支持开采。",
+      "source_ids": [
+        "k945"
+      ],
+      "subregion_id": "cw_st_martin_nl"
+    },
+    {
+      "record_id": "technology:cw_phosphate",
+      "name_zh": "阿鲁巴磷矿开采",
+      "date": "1899",
+      "stage": "commercial_extraction",
+      "organization_ids": [
+        "organization:aw_phosphaat"
+      ],
+      "scope_zh": "年内28艘船运出磷酸钙。次卷提及科罗拉多山与库莱布拉山两矿，未将出口按矿分摊。",
+      "source_ids": [
+        "k945",
+        "f798"
+      ]
+    },
+    {
+      "record_id": "technology:cw_gold",
+      "name_zh": "阿鲁巴金矿整修",
+      "date": "1900-06",
+      "stage": "site_preparation",
+      "organization_ids": [
+        "organization:aw_gold_concession"
+      ],
+      "scope_zh": "新特许人开始整修，次年年报附表注明1900年未产金。",
+      "source_ids": [
+        "f798",
+        "f828"
+      ]
+    },
+    {
+      "record_id": "technology:cw_fish",
+      "name_zh": "荷属圣马丁干鱼加工及外销",
+      "date": "1899",
+      "stage": "processing_and_export",
+      "organization_ids": [],
+      "scope_zh": "干鱼主要销往瓜德罗普。年报另载辛普森湾为当地主要渔区，未将干鱼全部归该湾。",
+      "source_ids": [
+        "k946"
+      ],
+      "subregion_id": "cw_st_martin_nl"
+    }
+  ]
+}

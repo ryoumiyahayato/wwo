@@ -1,0 +1,118 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:curacao",
+  "sources": {
+    "k945": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up",
+    "f798": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up",
+    "p798": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up",
+    "f828": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up",
+    "k944": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n944/mode/1up",
+    "k965": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n965/mode/1up",
+    "k943": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n943/mode/1up",
+    "k946": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n946/mode/1up"
+  },
+  "reference_scope_zh": "荷属库拉索及属岛，六岛为一辖区，圣马丁仅荷方。k为荷兰1900年《殖民报告》第三篇扫描序号，g为1900年《哥达年鉴》印刷页。p798为1899年卷，f798与f828为1901年卷及其出口附表注。技术按地域证据并列，未见具体经营单位时不代拟。矿权变更、矿山整修与出口分列。",
+  "organizations": [
+    {
+      "organization_id": "organization:aw_phosphaat",
+      "name_zh": "阿鲁巴磷矿公司",
+      "name_original": "Aruba phosphaatmaatschappij",
+      "kind": "mining_company",
+      "subregion_id": "cw_aruba",
+      "source_ids": [
+        "k945",
+        "f798"
+      ],
+      "scope_zh": "特许期至1901年1月26日。科罗拉多山、库莱布拉山两矿据次卷同一公司1900年与上年比较。",
+      "mines": [
+        "Cerro Colorado",
+        "Cerro Culebra"
+      ],
+      "later_zh": "1900年1月9日获准续至1902年1月26日，12月22日再获准续至1903年1月26日。"
+    },
+    {
+      "organization_id": "organization:aw_island_gold_mining",
+      "name_zh": "阿鲁巴岛金矿有限公司",
+      "name_original": "Aruba Island Gold Mining Company Limited",
+      "kind": "mining_company",
+      "subregion_id": "cw_aruba",
+      "source_ids": [
+        "p798",
+        "k945",
+        "f798",
+        "f828"
+      ],
+      "scope_zh": "1898年5月停工。1899年卷称该年2月订约方为原公司，1900年卷叙述新旧公司筹备接交。按公证转让日区分，不把拟受让人当成元旦运营商。",
+      "opening_status": "work_suspended",
+      "later_zh": "1900年5月复工，6月16日将全部特许权转让。次卷出口附注仅将旧公司所运天然金列入该年出口。"
+    },
+    {
+      "organization_id": "organization:aw_gold_concession",
+      "name_zh": "阿鲁巴黄金特许有限公司",
+      "name_original": "Aruba Gold Concession Limited",
+      "kind": "mining_company",
+      "subregion_id": "cw_aruba",
+      "source_ids": [
+        "k945",
+        "f798",
+        "f828"
+      ],
+      "scope_zh": "1899年12月决定规定拟购旧公司权益所用款额上限，未据此倒推出新公司成立日。",
+      "opening_status": "later_concession_holder",
+      "transfer_date": "1900-06-16",
+      "later_zh": "1900年6月开工，约200人取得工作。当年仅整修矿场，没有产金或出口黄金。"
+    },
+    {
+      "organization_id": "organization:cw_gouvernementsbank",
+      "name_zh": "库拉索政府银行",
+      "name_original": "Gouvernements-Bank op Curaçao",
+      "kind": "government_bank",
+      "source_ids": [
+        "k944",
+        "k965"
+      ],
+      "scope_zh": "1899年末银行状态表分列有背书的贴现汇票、存放钱币项下款项及政府借款。",
+      "outstanding_1900_01_01_guilders": {
+        "discounted_bills": "321705.00",
+        "deposited_specie_item": "23350.00",
+        "government_loans": "93973.90"
+      }
+    },
+    {
+      "organization_id": "organization:cw_spaar_en_beleenbank",
+      "name_zh": "库拉索储蓄典当银行",
+      "name_original": "Spaar- en beleenbank",
+      "kind": "savings_and_pledge_bank",
+      "source_ids": [
+        "k943"
+      ],
+      "financial_year": 49,
+      "period": "1898-07-01/1899-07-01",
+      "balance_sheet_guilders": "528530.14"
+    },
+    {
+      "organization_id": "organization:cw_steenbakkerij",
+      "name_zh": "博奈尔砖窑",
+      "name_original": "Steenbakkerij op Bonaire",
+      "kind": "brickworks",
+      "source_ids": [
+        "k945"
+      ],
+      "subregion_id": "cw_bonaire",
+      "opening_status": "inactive",
+      "scope_zh": "1896年以来停工，1899年仍在出售库存砖。拟待库存售毕复工。"
+    },
+    {
+      "organization_id": "organization:cw_simpsonsbaai",
+      "name_zh": "辛普森湾渔户",
+      "name_original": "Visschers van de Simpsonsbaai",
+      "kind": "local_livelihood_group",
+      "source_ids": [
+        "k946"
+      ],
+      "subregion_id": "cw_st_martin_nl",
+      "scope_zh": "地理与生计群体，未见协会的正式名称或组织章程。风灾后获500盾援助，恢复捕捞。"
+    }
+  ]
+}

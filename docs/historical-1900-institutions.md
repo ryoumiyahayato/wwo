@@ -531,3 +531,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `curacao_education_welfare.json` 三表新增47键，教育委员会、宗教社群4、医疗委员会及市民医院计7主体，学校、分部与照护场所40。人物2含开局前已故创办人1，事件4。累计1143键，主体643、附属与场所424、其他76。人物678含已故29，技术417，事件365，军事239。
 
 [学校附表D](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n956/mode/1up)列本岛23校3402人，两组院属学校各有四部。撤并旧校、修院与孤儿院人数均未另加。[其他五岛2058人](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n943/mode/1up)含荷属圣马丁首府公校57人。[基金会院史](https://www.sef.cw/ziekenzorg-voor-het-st-elisabeth-hospitaal)及[基肯斯传记](https://www.sef.cw/biografieen)载1855年创院、1856年授权购地、1857年首栋院舍建成。
+
+### C52　荷属安的列斯公共工程、矿业与电报
+
+`curacao_works.json` 三表新增7键，矿业公司3含后任受让人，银行2、停产砖窑1、渔户群体1。技术13、事件6。累计1150键，主体648、附属与场所425、其他77。人物678，技术430，事件371，军事239。
+
+[阿鲁巴前期合同](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up)、[延期复工](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up)、[1900年6月16日让渡](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up)、[出口附注](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up)分述旧公司停工、新公司接收与整修。风力抽水机属进口应用，铁矿化验与剑麻试种不作投产。[驻军造艇及港工](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n943/mode/1up)不增舰数。电报沿用苏里南表的法国电报电缆公司。
