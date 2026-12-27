@@ -34,23 +34,51 @@
     "bar84": "https://archive.org/details/fiftyyearsinwest00barriala/page/84/mode/1up",
     "bar87": "https://archive.org/details/fiftyyearsinwest00barriala/page/87/mode/1up",
     "bar123": "https://archive.org/details/fiftyyearsinwest00barriala/page/123/mode/1up",
-    "bar147": "https://archive.org/details/fiftyyearsinwest00barriala/page/147/mode/1up"
+    "bar147": "https://archive.org/details/fiftyyearsinwest00barriala/page/147/mode/1up",
+    "ox109": "https://archive.org/details/b24873275_0005/page/n138/mode/1up",
+    "oecumenicaldocu00bindgoog": "https://archive.org/details/oecumenicaldocu00bindgoog",
+    "thecreeds00binduoft": "https://archive.org/details/thecreeds00binduoft",
+    "martyrofpongasbe00caswiala": "https://archive.org/details/martyrofpongasbe00caswiala",
+    "ca1": "https://archive.org/details/martyrofpongasbe00caswiala/page/1/mode/1up",
+    "ca5": "https://archive.org/details/martyrofpongasbe00caswiala/page/5/mode/1up",
+    "ca6": "https://archive.org/details/martyrofpongasbe00caswiala/page/6/mode/1up",
+    "ca10": "https://archive.org/details/martyrofpongasbe00caswiala/page/10/mode/1up",
+    "bar62": "https://archive.org/details/fiftyyearsinwest00barriala/page/62/mode/1up",
+    "bar13": "https://archive.org/details/fiftyyearsinwest00barriala/page/13/mode/1up",
+    "bar14": "https://archive.org/details/fiftyyearsinwest00barriala/page/14/mode/1up",
+    "bar66": "https://archive.org/details/fiftyyearsinwest00barriala/page/66/mode/1up",
+    "bar101": "https://archive.org/details/fiftyyearsinwest00barriala/page/101/mode/1up",
+    "bar107": "https://archive.org/details/fiftyyearsinwest00barriala/page/107/mode/1up",
+    "ca287": "https://archive.org/details/martyrofpongasbe00caswiala/page/287/mode/1up",
+    "ca291": "https://archive.org/details/martyrofpongasbe00caswiala/page/291/mode/1up"
   },
   "people": [
     {
       "person_id": "person:historical_bb_th_bindley",
       "name_zh": "赫伯特·宾德利",
-      "name_original": "T. H. Bindley",
-      "career_to_opening_zh": "科德林顿学院院长，校史任期1890至1910年。殖民部名录载年薪450镑并提供住房。",
+      "name_original": "Thomas Herbert Bindley",
+      "career_to_opening_zh": "1890年起任巴巴多斯科德林顿学院院长。1896年出版信经研究，1899年著述扉页列院长、巴巴多斯座堂法政牧师。殖民部名录载年薪450镑并提供住房。",
       "source_ids": [
         "rhst",
         "cl67",
-        "rcod"
+        "rcod",
+        "ox109",
+        "oecumenicaldocu00bindgoog",
+        "thecreeds00binduoft"
       ],
       "related_organization_ids": [
         "organization:bb_codrington_college"
       ],
-      "alias_original": "Herbert Bindley"
+      "alias_original": "Herbert Bindley",
+      "other_forms_original": [
+        "T. H. Bindley",
+        "T. Herbert Bindley"
+      ],
+      "family_zh": "父托马斯·罗伯特·伯恩·宾德利居斯塔福德郡斯梅西克，托马斯·赫伯特为次子。",
+      "education_zh": "1880年10月18日入牛津大学默顿学院，时年18岁。1884年获文学学士，1887年获文学硕士。1896年著作已署神学学士。",
+      "principal_from_year": 1890,
+      "post_opening_principal_until_year": 1910,
+      "source_note_zh": "福斯特《牛津大学校友录》1715至1886年部分，第109页第30条。以书名页默顿学院及科德林顿任职互证身份。"
     },
     {
       "person_id": "person:historical_bb_hj_wolseley",
@@ -80,13 +108,19 @@
       "person_id": "person:historical_hamble_james_leacock",
       "name_zh": "汉布尔·詹姆斯·利科克",
       "name_original": "Hamble James Leacock",
-      "career_to_opening_zh": "生于巴巴多斯，曾就读科德林顿学院。1855年11月与杜波特到弗里敦，参与创办里奥庞戈传教事业。正文与附录的名字顺序不一。",
+      "career_to_opening_zh": "在巴巴多斯斯佩茨敦办私校，后主持圣露西教区公校。1826年受任执事，曾在圣文森特和尼维斯任教职。任圣伦纳德礼拜堂牧师时自愿赴西非，1855年11月与杜波特到弗里敦，继赴里奥庞戈。",
       "source_ids": [
         "bar41",
         "bar153",
         "bar154",
         "rhl",
-        "gnanc"
+        "gnanc",
+        "martyrofpongasbe00caswiala",
+        "ca1",
+        "ca5",
+        "ca6",
+        "ca10",
+        "bar62"
       ],
       "related_organization_ids": [
         "organization:rio_pongo_fallangia",
@@ -94,13 +128,17 @@
       ],
       "alias_original": "Jas. Hamble Leacock",
       "birth_date": "1795-02-04",
-      "death_date": "1856-08-20"
+      "death_date": "1856-08-20",
+      "birthplace_original": "Cluff’s Bay, St. Lucy, Barbados",
+      "family_zh": "约翰·朗·利科克与丽贝卡·哈德森的次子。任尼维斯查尔斯敦圣保罗堂牧师期间经历妻子及一名子女去世。",
+      "education_zh": "就读科德林顿学院，后随圣露西堂牧师哈特学习神学。",
+      "source_difference_zh": "1857年Caswall传记正文第6及10页和英语条目作1827年，卷首勘误明确将受任执事及前往圣文森特改为1826年。勘误未单列升牧日期。"
     },
     {
       "person_id": "person:historical_jha_duport",
       "name_zh": "约翰·杜波特",
-      "name_original": "J. H. A. Duport",
-      "career_to_opening_zh": "曾在科德林顿和巴特西学习，初以传道员身份赴西非。编写苏苏语启蒙读本，参与里奥努涅斯传教及教堂重建。",
+      "name_original": "John Henry A. Duport",
+      "career_to_opening_zh": "1855年以传道员身份到西非。1856年继利科克主持传教站并于年内受任执事。1857年着手译礼文、编写苏苏语启蒙读本，翌年准备语法与词表。后赴里奥努涅斯，1871年住地失火后重建教堂。病中赴英，葬于利物浦。",
       "source_ids": [
         "bar41",
         "bar65",
@@ -108,7 +146,15 @@
         "bar102",
         "bar153",
         "bar154",
-        "gnanc"
+        "gnanc",
+        "bar13",
+        "bar14",
+        "bar62",
+        "bar66",
+        "bar101",
+        "bar107",
+        "ca287",
+        "ca291"
       ],
       "related_organization_ids": [
         "organization:bb_codrington_college",
@@ -116,7 +162,15 @@
         "organization:rio_pongo_fallangia",
         "organization:rio_pongo_nunez"
       ],
-      "alias_original": "John Duport"
+      "alias_original": "John Duport",
+      "other_forms_original": [
+        "J. H. Duport",
+        "J. H. A. Duport"
+      ],
+      "education_zh": "在圣基茨接受小学教育，后在巴巴多斯科德林顿学院与英国巴特西师范学院受训。",
+      "death_date": "1873-09-20",
+      "burial_original": "St. James’ Cemetery, Liverpool",
+      "source_note_zh": "Caswall传记第287至291页收其亲笔信，第291页署名John Henry A. Duport。不得据缩写A推定第三名全称。"
     },
     {
       "person_id": "person:historical_abel_phillips",

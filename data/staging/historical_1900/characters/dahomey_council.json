@@ -24,14 +24,15 @@
     "p179": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n197/mode/1up",
     "pix": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n14/mode/1up",
     "px": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n15/mode/1up",
-    "bjl": "https://fr.wikipedia.org/wiki/Victor_Liotard"
+    "bjl": "https://fr.wikipedia.org/wiki/Victor_Liotard",
+    "bjl3": "https://www.persee.fr/doc/pharm_0035-2349_1957_num_45_152_6630"
   },
   "people": [
     {
       "person_id": "person:historical_victor_ballot",
       "name_zh": "维克托·巴洛",
       "name_original": "Marie Paul Victor Ballot",
-      "career_to_opening_zh": "生于马提尼克法兰西堡。曾在留尼汪、马达加斯加服役，1880年在塞内加尔任职，1887年主管贝宁法国据点，1889年任驻扎官。年鉴与元旦名册均列总督兼行政会主席。",
+      "career_to_opening_zh": "1872年在罗什福尔入伍，随海军陆战队第3团驻留尼汪和马达加斯加圣玛丽岛。1877年8月8日退役，曾任下夏朗德省署及罗什福尔区署职员。1880年在塞内加尔任三级区长，1887年主管贝宁法国据点，1889年任驻扎官。1894年获任达荷美总督，元旦名册列行政会主席。",
       "source_ids": [
         "p532",
         "gotha",
@@ -57,7 +58,12 @@
       ],
       "source_difference_zh": "World Statesmen 的生卒年与法国国家图书馆和海外科学院不同，取后两者。1900年离任与1899年离岗由人代理可以并存。",
       "birth_date": "1853-10-11",
-      "death_date": "1939-03-17"
+      "death_date": "1939-03-17",
+      "birthplace_original": "Fort-de-France, Martinique",
+      "deathplace_original": "Paris",
+      "family_zh": "父为海军外科医师。",
+      "grade_history_zh": "1891年为四级总督，1897年升至一级。总督职级与在达荷美的具体任命分开。",
+      "post_opening_zh": "海外科学院记其1900年离任，后任瓜德罗普总督。"
     },
     {
       "person_id": "person:historical_dahomey_pascal",
@@ -275,16 +281,23 @@
       "person_id": "person:historical_victor_liotard",
       "name_zh": "维克托·利奥塔尔",
       "name_original": "Victor Théophile Liotard",
-      "career_to_opening_zh": "生于法属印度金德讷格尔。1883年任海军药剂师，在瓜德罗普、法属圭亚那、法属苏丹与加蓬供职，1891年赴乌班吉。被任命为达荷美总督在1900年9月。",
+      "career_to_opening_zh": "在瓜德罗普短暂停留后接受海军药学训练。1884至1885年驻法属圭亚那萨吕群岛。后在瑟堡与上塞内加尔和尼日尔地区供职，1887年参加远征。1891年赴刚果地区，后负责乌班吉河流域事务，1898年经班吉返法。",
       "source_ids": [
         "pix",
         "px",
         "bjl",
-        "bjbar"
+        "bjbar",
+        "bjl3"
       ],
       "post_opening_designation": "1900-09-20",
       "birth_date": "1858-07-17",
-      "death_date": "1916-08-22"
+      "death_date": "1916-08-22",
+      "birthplace_original": "Chandernagor, Inde française",
+      "deathplace_original": "Sète",
+      "family_zh": "父皮埃尔·路易·夏尔·利奥塔尔，母埃莱娜·伊丽莎白·弗朗索瓦丝·迪吕普·德东巴尔。",
+      "education_zh": "就读罗什福尔海军医学院。据Des Cilleuls传记，1883年7月28日在波尔多获一级药剂师资格。",
+      "source_note_zh": "法文条目称1881年获辅助药剂职，药学史传记称24岁入罗什福尔学习。入校年存疑。",
+      "post_opening_office_original": "Gouverneur du Dahomey"
     }
   ]
 }

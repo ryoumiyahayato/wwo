@@ -277,3 +277,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 四张 `guinea_marseille_research.json` 分存 14 个组织及附属设施、12 位人物、14 项技术记录、8 条年表。经[1900 年马赛馆方自述](https://archive.org/details/linstitutetlemus00inst/page/n13/mode/1up)、[几内亚海关负责人法默雄的记载](https://archive.org/details/noticesurlaguin00fameuoft/page/n106/mode/1up)、朱梅勒 1898 年专著和埃克尔 1902 年回述，把当地食用、手工制皂、外来引种、研究与工业试用分开。[1896 年向鹿特丹试运拉米籽](https://archive.org/details/lesgrainesgrass00heckgoog/page/181/mode/1up)后商号停止采购，次季收购预测和巴黎展品均不记为元旦产量。
 
 博物馆和研究所按当时自述合记，1893 年创设与 1896 年揭幕分列，馆书第 5 页补贴各分项与合计有出入。企业键 `organization:cfao` 与经济专题协调。未按塞内加尔花生藏品将努涅斯匿名引种商号定为该公司。人物履历并用法国 CTHS 学者名录与 [Daumalin 对博恩的研究](https://journals.openedition.org/cdlm/8278)，迪博夫斯基与博恩日期分歧保留原说。
+
+### 西非与加勒比人物补传
+
+在 `characters/{rio_pongo_mission,guinea_boffa_conakry,dahomey_council,sierra_leone_education}.json` 按原键补 13 人。以[《牛津大学校友录》](https://archive.org/details/b24873275_0005/page/n138/mode/1up)和本人著作扉页补宾德利全名及学位，以 [Caswall 1857 年传记](https://archive.org/details/martyrofpongasbe00caswiala)勘误订利科克执事年、卷末信件补杜波特署名。用[巴莱论文扉页](https://archive.org/details/BIUSante_TPAR1880x410/page/n0/mode/1up)、[非洲人物传记](https://dacb.org/stories/sierra-leone/may-joseph/)及《伦敦公报》补任职、教育、家庭与著作，后出任命不提前。刘易斯出任市长年份的分歧未消。
+
+`organizations` 和 `milestones` 的 `sierra_leone_education.json` 另增两机构及三件事。用[利比里亚大学校史](https://ul.edu.lr/new/about-us/)区分首任校长就职与正式开课，布莱登的[就职演讲](https://archive.org/details/aimsmethodsoflib00blyd)只定演讲日期。弗里敦市议会[1899 年借款获准](https://archive.org/details/cu31924071240505/page/1632/mode/1up)不代表已借足款项。

@@ -11,7 +11,8 @@
     "gnball2": "https://cths.fr/an/savant.php?id=110071",
     "gnball": "https://fr.wikipedia.org/wiki/No%C3%ABl_Ballay",
     "gneba": "https://en.wikipedia.org/wiki/No%C3%ABl_Ballay",
-    "gotha": "https://archive.org/details/almanachdegotha00unse_81/page/781/mode/1up"
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81/page/781/mode/1up",
+    "ba0": "https://archive.org/details/BIUSante_TPAR1880x410/page/n0/mode/1up"
   },
   "people": [
     {
@@ -173,13 +174,14 @@
       "person_id": "person:historical_noel_ballay",
       "name_zh": "诺埃尔·巴莱",
       "name_original": "Noël Eugène Ballay",
-      "career_to_opening_zh": "法国海军医师，随布拉柴考察非洲，后任加蓬与法属几内亚总督。倡议延请克吕尼修女护理科纳克里医院。1900年11月才任法属西非总督。",
+      "career_to_opening_zh": "海军医师。1875年随布拉柴前往奥果韦河，后参加刚果边界事务。1886年任加蓬副总督，1889年辞任。1890年赴布鲁塞尔参加禁止奴隶贸易会议。1891年起任法属几内亚总督，倡议延请克吕尼修女护理科纳克里医院。",
       "source_ids": [
         "gnball2",
         "gnball",
         "gneba",
         "gotha",
-        "gnbo"
+        "gnbo",
+        "ba0"
       ],
       "related_organization_ids": [
         "organization:gn_conakry_hospital",
@@ -191,7 +193,20 @@
         "1902-01-27"
       ],
       "reported_title_original": "Gouverneur de Guinée française",
-      "birth_date": "1847-07-14"
+      "birth_date": "1847-07-14",
+      "education_zh": "先后就读于家乡市镇小学和沙特尔中学，继学医学。1874年获巴黎医院见习生铜奖，1880年8月在巴黎医学院以奥果韦河为题提交医学博士论文。",
+      "birthplace_original": "Fontenay-sur-Eure",
+      "deathplace_original": "Saint-Louis du Sénégal",
+      "thesis_original": "L’Ogooué (Afrique équatoriale occidentale)",
+      "post_opening_appointment": {
+        "office_original": "Gouverneur général de l’Afrique-Occidentale française",
+        "date": "1900-11-01",
+        "source_ids": [
+          "gnball",
+          "gneba"
+        ]
+      },
+      "source_note_zh": "论文扉页实印出生地、生日与铜奖年份，答辩日格留空。CTHS及法文条目记卒于1月27日，英文条目记26日。"
     }
   ]
 }

@@ -17,26 +17,50 @@
     "rfa": "https://en.wikipedia.org/wiki/Edward_Wilmot_Blyden",
     "rblyd": "https://dacb.org/stories/liberia/blyden-edward/",
     "rcro": "https://en.wikipedia.org/wiki/Samuel_Ajayi_Crowther",
-    "rfbc": "https://en.wikipedia.org/wiki/Fourah_Bay_College"
+    "rfbc": "https://en.wikipedia.org/wiki/Fourah_Bay_College",
+    "boff5": "https://en.wikipedia.org/wiki/Mayor_of_Freetown",
+    "sl1632": "https://archive.org/details/cu31924071240505/page/1632/mode/1up",
+    "botay1": "https://www.thegazette.co.uk/London/issue/27379/page/7653/data.pdf",
+    "bosmy1": "https://www.thegazette.co.uk/London/issue/27378/page/7472/data.pdf",
+    "bchef": "https://fr.wikipedia.org/wiki/Edward_Wilmot_Blyden",
+    "bul1": "https://ul.edu.lr/new/about-us/",
+    "bolib3": "https://en.wikipedia.org/wiki/University_of_Liberia",
+    "aimsmethodsoflib00blyd": "https://archive.org/details/aimsmethodsoflib00blyd",
+    "negroinancienthi00blyd": "https://archive.org/details/negroinancienthi00blyd",
+    "bocr1": "https://www.bu.edu/missiology/missionary-biography/c-d/crowther-samuel-adjai-or-ajayi-c-1807-1891/",
+    "bcrg": "https://de.wikipedia.org/wiki/Samuel_Ajayi_Crowther",
+    "bcrf": "https://fr.wikipedia.org/wiki/Samuel_Ajayi_Crowther",
+    "agrammaryorubal00crowgoog": "https://archive.org/details/agrammaryorubal00crowgoog"
   },
   "people": [
     {
       "person_id": "person:historical_john_taylor_smith",
       "name_zh": "约翰·泰勒·史密斯",
       "name_original": "John Taylor Smith",
-      "career_to_opening_zh": "曾考察卡萨寄宿学校，1897年5月27日祝圣为塞拉利昂主教，兼教育委员。",
+      "career_to_opening_zh": "1885年受任执事，1886年升牧。1885至1890年在彭奇圣保罗堂任职，1890至1897年任弗里敦圣乔治座堂副主任及教区传教士，曾考察卡萨寄宿学校。1897年5月27日祝圣为塞拉利昂主教，兼教育委员。",
       "source_ids": [
         "rjc",
         "cl324",
         "bar138",
-        "bar148"
+        "bar148",
+        "botay1"
       ],
       "related_organization_ids": [
-        "organization:sl_education_board"
+        "organization:sl_education_board",
+        "organization:rio_pongo_african_committee"
       ],
       "alias_original": "John Taylor-Smith",
       "birth_date": "1860-04-20",
-      "death_date": "1938-03-28"
+      "death_date": "1938-03-28",
+      "birthplace_original": "Kendal, Westmorland",
+      "family_zh": "父约翰·史密斯。",
+      "post_opening_appointment": {
+        "office_original": "Chaplain-General to the Forces",
+        "effective_date": "1901-11-01",
+        "source_ids": [
+          "botay1"
+        ]
+      }
     },
     {
       "person_id": "person:historical_sl_jc_gore",
@@ -57,16 +81,25 @@
       "person_id": "person:historical_philip_crampton_smyly",
       "name_zh": "菲利普·克兰普顿·斯迈利",
       "name_original": "Philip Crampton Smyly",
-      "career_to_opening_zh": "塞拉利昂律政司。首席法官任命在1901年11月，未提前。",
+      "career_to_opening_zh": "塞拉利昂律政司，列入立法会及教育委员会。",
       "source_ids": [
         "cl324",
-        "rsmy"
+        "rsmy",
+        "cl323",
+        "bosmy1"
       ],
       "related_organization_ids": [
         "organization:sl_education_board"
       ],
       "death_year": 1953,
-      "birth_date": "1866-03-28"
+      "birth_date": "1866-03-28",
+      "post_opening_appointment": {
+        "office_original": "Chief Justice of Sierra Leone",
+        "notice_date": "1901-11-18",
+        "source_ids": [
+          "bosmy1"
+        ]
+      }
     },
     {
       "person_id": "person:historical_sl_eo_johnson",
@@ -98,25 +131,31 @@
       "person_id": "person:historical_sl_samuel_lewis",
       "name_zh": "塞缪尔·刘易斯",
       "name_original": "Sir Samuel Lewis",
-      "career_to_opening_zh": "弗里敦律师，1882年加入立法会，曾任市长。参与1881年讲座。1900年名录列立法会非官守议员与教育委员。",
+      "career_to_opening_zh": "1872年返弗里敦执业。1881年参加梅组织的讲座，1882年加入立法会，曾任市长。1896年获封骑士。1900年名录列为立法会非官守议员与教育委员。",
       "source_ids": [
         "shero3",
         "rlewis1",
         "rmay2",
         "cl323",
-        "cl324"
+        "cl324",
+        "boff5",
+        "sl1632"
       ],
       "related_organization_ids": [
-        "organization:sl_education_board"
+        "organization:sl_education_board",
+        "organization:sl_freetown_city_council"
       ],
       "birth_date": "1843-11-13",
-      "death_date": "1903-07-09"
+      "death_date": "1903-07-09",
+      "family_zh": "父威廉·刘易斯从事房地产及农产品贸易，母范妮。双亲来自约鲁巴地区埃格巴人群。",
+      "education_zh": "1866年赴英，在中殿律师学院学习并随塞缪尔·丹克斯·沃迪实习，1871年取得出庭律师资格。",
+      "mayoral_dates_zh": "地方人物传记作1865年，与其律师经历及1893年市政条例不合。英语人物条目作1895年，市长列表作1897年，首任日期留待当届公报确认。"
     },
     {
       "person_id": "person:historical_joseph_claudius_may",
       "name_zh": "约瑟夫·克劳迪厄斯·梅",
       "name_original": "Joseph Claudius May",
-      "career_to_opening_zh": "弗里敦人，父亲为约鲁巴裔教师约瑟夫·梅。曾在英国学习师范与皮特曼速记。回国后主管卫斯理男校，组织讲座，创办报刊，担任教育委员。传记记其辞谢督学一职。",
+      "career_to_opening_zh": "少年时在詹姆斯·麦克福伊商号工作。1870年返塞拉利昂后从事初等教育，1874年受任卫斯理男子中学首任校长，1880年2月受任牧师。1881年组织公众讲座。与兄弟合编卫理公报，1884年创办塞拉利昂周报。哈夫洛克任内受聘为教育委员，辞谢督学职位，另任文官考试考官。",
       "source_ids": [
         "cl324",
         "rmay2"
@@ -130,7 +169,11 @@
       ],
       "brother_id": "person:historical_cornelius_may",
       "birth_date": "1845-08-14",
-      "death_date": "1902-10-14"
+      "death_date": "1902-10-14",
+      "birthplace_original": "Charles Street, Freetown",
+      "family_zh": "父约瑟夫·梅是获释的约鲁巴人，任教师和卫斯理派牧师。三岁随父母到冈比亚河麦卡锡岛，居住六年。1887年与克里斯蒂安娜·布尔结婚。",
+      "education_zh": "曾在惠灵顿村校学习。1865年赴英国，先后在伦敦博罗路学院、汤顿女王学院和威斯敏斯特师范学校修课，向艾萨克·皮特曼学习速记。",
+      "family_history_zh": "Turay传记称夫妇育有七名子女，其中三名早夭。未据此推算元旦家庭人口。克里斯蒂安娜于1900年去世，梅于1902年再婚。"
     },
     {
       "person_id": "person:historical_sl_o_moore",
@@ -173,7 +216,7 @@
       "person_id": "person:historical_cornelius_may",
       "name_zh": "科尼利厄斯·梅",
       "name_original": "Cornelius May",
-      "career_to_opening_zh": "与兄弟合编卫理公报，协助出版塞拉利昂周报。",
+      "career_to_opening_zh": "1882至1888年与约瑟夫·克劳迪厄斯·梅合编卫理公报，另协助出版1884年创刊的塞拉利昂周报。",
       "source_ids": [
         "rmay2"
       ],
@@ -187,32 +230,55 @@
       "person_id": "person:historical_edward_wilmot_blyden",
       "name_zh": "爱德华·威尔莫特·布莱登",
       "name_original": "Edward Wilmot Blyden",
-      "career_to_opening_zh": "生于圣托马斯岛，后移居利比里亚，曾在利比里亚学院教授古典语言，参与西非报刊活动。1887年出版 Christianity, Islam and the Negro Race。",
+      "career_to_opening_zh": "1850年赴美申请入读神学院受拒，继赴利比里亚。1858年受任长老会牧师。1863年利比里亚学院开课时参与教学，曾任国务卿。1881年1月5日发表校长就职演说，主张非洲教师培养当地青年。为塞拉利昂周报撰稿，1887年出版《基督教、伊斯兰教与黑人》。",
       "source_ids": [
         "rfa",
         "rblyd",
-        "rmay2"
+        "rmay2",
+        "bchef",
+        "bul1",
+        "bolib3",
+        "aimsmethodsoflib00blyd",
+        "negroinancienthi00blyd"
       ],
       "related_organization_ids": [
-        "organization:sl_weekly_news"
+        "organization:sl_weekly_news",
+        "organization:lr_liberia_college"
       ],
       "birth_date": "1832-08-03",
-      "death_date": "1912-02-07"
+      "death_date": "1912-02-07",
+      "birthplace_original": "St. Thomas, Danish West Indies",
+      "deathplace_original": "Freetown, Sierra Leone",
+      "education_zh": "少年时受牧师约翰·诺克斯指导，1851年入蒙罗维亚亚历山大中学，后学习神学、希腊文及拉丁文。",
+      "family_zh": "双亲信奉荷兰归正教会。与萨拉·耶茨结婚，夫妇育有三名子女。",
+      "family_history_zh": "传记另记他和安娜·厄斯金在弗里敦生活并育有子女。未推断元旦同住关系。",
+      "chronology_zh": "任校长起年两条英文资料分作1880与1881，均记至1884年。就职演讲扉页有确日，正文说明已获选，未以演讲日代选举日。",
+      "inaugural_address": "The Aims and Methods of a Liberal Education for Africans"
     },
     {
       "person_id": "person:historical_samuel_ajayi_crowther",
       "name_zh": "塞缪尔·阿贾伊·克劳瑟",
       "name_original": "Samuel Ajayi Crowther",
-      "career_to_opening_zh": "约鲁巴语言学者及圣公会主教，1827年福拉湾学院开办时首名入学者。",
+      "career_to_opening_zh": "少年遭掳卖，英国海军截获运奴船后在塞拉利昂获释。1825年受洗。1841年随尼日尔河考察队工作，1843年受任牧师，参与阿贝奥库塔传教。1852年出版约鲁巴语语法，1857年率非洲传教人员赴尼日尔河流域，1864年任主教。主持约鲁巴语圣经翻译。",
       "source_ids": [
         "rcro",
-        "rfbc"
+        "rfbc",
+        "bocr1",
+        "bcrg",
+        "bcrf",
+        "agrammaryorubal00crowgoog"
       ],
       "related_organization_ids": [
-        "organization:civic_freetown_fourah_bay"
+        "organization:civic_freetown_fourah_bay",
+        "organization:uk_church_missionary_society"
       ],
       "birth_year_approx": 1809,
-      "death_date": "1891-12-31"
+      "death_date": "1891-12-31",
+      "birthplace_original": "Osogun",
+      "deathplace_original": "Lagos",
+      "education_zh": "1827年入福拉湾学院，学习希腊语、拉丁语和泰姆奈语，后在伦敦圣公会差会学院学习。",
+      "family_zh": "妻苏珊·阿萨诺。1881年与儿子丹德森在马德拉岛参加会议。",
+      "source_note_zh": "出生年份德英条目约1809年，法文另列1806年，Walls传记约1807年。福拉湾首批学生，无须判定注册序号。"
     },
     {
       "person_id": "person:historical_sl_gt_parker",

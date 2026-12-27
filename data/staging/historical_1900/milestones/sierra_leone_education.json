@@ -10,7 +10,10 @@
     "rgram": "https://en.wikipedia.org/wiki/Sierra_Leone_Grammar_School",
     "rmay2": "https://dacb.org/stories/sierra-leone/may-joseph/",
     "rdurt": "https://en.wikipedia.org/wiki/History_of_Durham_University",
-    "cl322": "https://archive.org/details/colonial-office-list-1900/page/n322/mode/1up"
+    "cl322": "https://archive.org/details/colonial-office-list-1900/page/n322/mode/1up",
+    "sl1632": "https://archive.org/details/cu31924071240505/page/1632/mode/1up",
+    "bul1": "https://ul.edu.lr/new/about-us/",
+    "aimsmethodsoflib00blyd": "https://archive.org/details/aimsmethodsoflib00blyd"
   },
   "records": [
     {
@@ -96,6 +99,48 @@
       "organization_id": "organization:sl_methodist_herald",
       "source_ids": [
         "rmay2"
+      ]
+    },
+    {
+      "record_id": "history:lr_liberia_college_teaching",
+      "name_zh": "利比里亚学院开课",
+      "date": "1863-02",
+      "stage": "teaching_started",
+      "organization_id": "organization:lr_liberia_college",
+      "person_ids": [
+        "person:historical_edward_wilmot_blyden"
+      ],
+      "source_ids": [
+        "bul1"
+      ]
+    },
+    {
+      "record_id": "history:lr_blyden_inaugural",
+      "name_zh": "布莱登发表利比里亚学院校长就职演说",
+      "date": "1881-01-05",
+      "stage": "inaugural_address",
+      "organization_id": "organization:lr_liberia_college",
+      "person_ids": [
+        "person:historical_edward_wilmot_blyden"
+      ],
+      "source_ids": [
+        "aimsmethodsoflib00blyd"
+      ]
+    },
+    {
+      "record_id": "history:sl_council_borrowing_order",
+      "name_zh": "弗里敦市议会获准在本地借款",
+      "date": "1899-02-24",
+      "stage": "approved_only",
+      "organization_id": "organization:sl_freetown_city_council",
+      "scope_zh": "1899年第578号公报。市基金担保，年息上限4%，偿债基金分季或半年向司库缴纳。仅批准借款，未认定实际筹足。",
+      "authorized_gbp": 600,
+      "repayment_terms_years": [
+        25,
+        30
+      ],
+      "source_ids": [
+        "sl1632"
       ]
     }
   ]

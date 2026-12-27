@@ -18,7 +18,13 @@
     "rblyd": "https://dacb.org/stories/liberia/blyden-edward/",
     "cl323": "https://archive.org/details/colonial-office-list-1900/page/n323/mode/1up",
     "cl324": "https://archive.org/details/colonial-office-list-1900/page/n324/mode/1up",
-    "ract": "https://en.wikipedia.org/wiki/List_of_colonial_governors_of_Sierra_Leone"
+    "ract": "https://en.wikipedia.org/wiki/List_of_colonial_governors_of_Sierra_Leone",
+    "sl1632": "https://archive.org/details/cu31924071240505/page/1632/mode/1up",
+    "rlewis1": "https://en.wikipedia.org/wiki/Samuel_Lewis_(Sierra_Leone)",
+    "shero3": "https://www.sierra-leone.org/Heroes/heroes3.html",
+    "bul1": "https://ul.edu.lr/new/about-us/",
+    "aimsmethodsoflib00blyd": "https://archive.org/details/aimsmethodsoflib00blyd",
+    "negroinancienthi00blyd": "https://archive.org/details/negroinancienthi00blyd"
   },
   "organizations": [
     {
@@ -246,6 +252,38 @@
         "person:historical_sl_tb_macauley",
         "person:historical_sl_ec_johnston"
       ]
+    },
+    {
+      "organization_id": "organization:sl_freetown_city_council",
+      "name_zh": "弗里敦市议会",
+      "name_original": "City Council of Freetown",
+      "kind": "municipal_council",
+      "source_ids": [
+        "sl1632",
+        "rlewis1",
+        "shero3"
+      ],
+      "scope_zh": "1893年第6号市政条例授予议会筹借资金的权力，须经总督会同行政会批准。塞缪尔·刘易斯曾任市长，任期起讫待考。",
+      "subregion_id": "be_sierra_freetown",
+      "former_mayor_id": "person:historical_sl_samuel_lewis",
+      "place_original": "Freetown"
+    },
+    {
+      "organization_id": "organization:lr_liberia_college",
+      "name_zh": "利比里亚学院",
+      "name_original": "Liberia College",
+      "kind": "college",
+      "source_ids": [
+        "bul1",
+        "aimsmethodsoflib00blyd",
+        "negroinancienthi00blyd"
+      ],
+      "scope_zh": "1862年首任校长就职，1863年2月开始授课，学生七人。布莱登曾任教授及校长。校址与其在弗里敦参与的报刊分列。",
+      "task_id": "republic_of_liberia",
+      "teaching_started": "1863-02",
+      "initial_students": 7,
+      "former_president_id": "person:historical_edward_wilmot_blyden",
+      "place_original": "Monrovia"
     }
   ]
 }
