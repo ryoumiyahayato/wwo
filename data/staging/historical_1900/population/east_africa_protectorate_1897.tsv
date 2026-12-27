@@ -1,0 +1,20 @@
+task_id	subregion_id	原报行	原报层级	Arabs	Swahilis and free Negroes	Slaves	Pagan Tribes	Indians and other non-Arab Asiatics	Europeans and Eurasians	Somalis	Total	时点	来源	定位	口径
+cshapes_gw_501	eap_p11	Vanga	district	359	589	2153	22000	9	3		25113	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n27/mode/1up	Hardinge p.26	
+cshapes_gw_501	eap_p12	Mombasa	district	650	15623	4667	22078	6482	295		49795	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n27/mode/1up	Hardinge p.26	含海岛和大陆，不能作首府人口
+cshapes_gw_501	eap_p13	Malindi	district	2836	3864	5442	88100	207	11		100460	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n27/mode/1up	Hardinge p.26	
+cshapes_gw_501	eap_p1	Seyyidieh	province	3845	20076	12262	132178	6698	309		175368	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n27/mode/1up	Hardinge p.26	
+cshapes_gw_501	eap_p21	Lamu	district	1519	18716	9624	1000	798	10		31667	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n27/mode/1up	Hardinge p.26	与城镇口径不同
+cshapes_gw_501	eap_p22	Tana River	district	16			50000		12		50028	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n27/mode/1up	Hardinge p.26	
+cshapes_gw_501	eap_p23	Port Durnford	district		1500		2000		1		3501	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n27/mode/1up	Hardinge p.26	
+gap:witu	eap_p24	Sultanate of Witu	sultanate	189	10740	4373	1000	40			16342	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n27/mode/1up	Hardinge p.26	正文15242。王廷及英驻员驻维图，未并入拉穆
+cshapes_gw_501	eap_p2	Tanaland	province	1724	30956	13997	54000	838	23		101538	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n27/mode/1up	Hardinge p.26	含维图
+cshapes_gw_501	eap_p31	Lower Juba	district	286	1313		285	43	5	2170	4102	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n27/mode/1up	Hardinge p.26	正文亦称Kismayu District
+cshapes_gw_501	eap_p32	Ogaden and Gosha	district		12000		3000			10000	25000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n27/mode/1up	Hardinge p.26	正文亦称Upper Juba，第二列原表行注Wa Gosha
+cshapes_gw_501	eap_p3	Jubaland	province	286	13313		3285	43	5	12170	29102	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n27/mode/1up	Hardinge p.26	Somalis在省表自成一项
+cshapes_gw_501	eap_p41	Teita	district				20000		10		20010	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n28/mode/1up	Hardinge p.27	正文Teita and Taveta
+cshapes_gw_501	eap_p42	Athi	district				300000		31		300031	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n28/mode/1up	Hardinge p.27	又称Machakos，正文大区含Kitui，此处单列
+cshapes_gw_501	eap_p43	Kenia	district				323000		13		323013	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n28/mode/1up	Hardinge p.27	又称Kikuyu
+cshapes_gw_501	eap_p44	Kitui	statistical district		20		401000				400020	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n28/mode/1up	Hardinge p.27	正文拟自Athi划出。原行两项合401020，比印合计多1000
+cshapes_gw_501	eap_p4	Ukamba	province				1044000		54		1044074	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n28/mode/1up	Hardinge p.27	第二列原报省合计留空，但Kitui有20。省总数与逐区末栏加总相差1000
+cshapes_gw_501		Territories not yet under direct administration	unadministered				1150000				1150000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n28/mode/1up	Hardinge p.27	原报特注猜估，行政未及，缺分区
+cshapes_gw_501		Total of Protectorate	protectorate	5855	76535	26259	1383463	7579	391		2500082	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n28/mode/1up	Hardinge p.27	表注Somalis并计于第二列。末栏含未直接治理区域的猜估，分类合数与总额不合

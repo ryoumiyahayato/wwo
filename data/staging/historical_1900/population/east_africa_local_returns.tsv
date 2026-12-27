@@ -18,3 +18,59 @@ cshapes_gw_510	doa_bez_03	Wilhelmsthal	Einwohner	200	1901年版	https://archive.
 cshapes_gw_510	doa_bez_09	Kisaki	Einwohner	330	1899-01-01	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n327/mode/1up	Fitzner p.314	驻站人口及原报两组，非同名区或整个盆地
 cshapes_gw_510	doa_bez_09	Kisaki	Wabunga	191	1899-01-01	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n327/mode/1up	Fitzner p.314	驻站人口及原报两组，非同名区或整个盆地
 cshapes_gw_510	doa_bez_09	Kisaki	Wakhutu	139	1899-01-01	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n327/mode/1up	Fitzner p.314	驻站人口及原报两组，非同名区或整个盆地
+cshapes_gw_501	eap_local_vanga	Vanga	population	600	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n6/mode/1up	Hardinge p.5	1895年焚毁后重建，1894年访约三千
+cshapes_gw_501	eap_local_wasein	Wasein	population	1341	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n6/mode/1up	Hardinge p.5	含Shimoni，两地合报
+cshapes_gw_501	eap_local_gazi	Gazi	population	343	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n6/mode/1up	Hardinge p.5	叛乱后人口回返中
+cshapes_gw_501	eap_local_freretown	Freretown	population	2000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n7/mode/1up	Hardinge p.6	Kisaoni，含附近Wanyika，接近此数。教站地产中七百改宗者已含
+cshapes_gw_501	eap_local_jomvu	Jomvu	population	1100	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n7/mode/1up	Hardinge p.6	大陆一侧
+cshapes_gw_501	eap_local_rabai	Rabai	population	3000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n7/mode/1up	Hardinge p.6	约数，含七百获释基督徒及家属
+cshapes_gw_501	eap_local_ribe	Ribe	population	4000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n7/mode/1up	Hardinge p.6	约数，内约一千基督徒
+cshapes_gw_501	eap_local_ganjoni	Ganjoni	population	500	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n8/mode/1up	Hardinge p.7	又名Mazera’s。名义属Duruma，正文认为更近海岸带
+cshapes_gw_501	eap_local_malindi	Malindi	population	4000–5000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n10/mode/1up	Hardinge p.9	区治，约数范围
+cshapes_gw_501	eap_local_tanganiko	Tanganiko	population	2000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n10/mode/1up	Hardinge p.9	1895年被毁后重建
+cshapes_gw_501	eap_local_lamu	Lamu	population	7000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n15/mode/1up	Hardinge p.14	省治，指城
+gap:witu	eap_local_witu	Witu	population	6000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n17/mode/1up	Hardinge p.16	1890年毁后重建的王都
+gap:witu	eap_local_mkonumbi	Mkonumbi	population	1000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n17/mode/1up	Hardinge p.16	王都以东约22英里港口
+gap:witu	eap_local_wangeh	Wangeh	population	1000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n17/mode/1up	Hardinge p.16	东部村落
+gap:witu	eap_local_hindi	Hindi	population	800	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n17/mode/1up	Hardinge p.16	东部驻地
+gap:witu	eap_local_dodori	Dodori	population	600	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n17/mode/1up	Hardinge p.16	东部村落
+cshapes_gw_501	eap_local_kismayu	Kismayu	population	1304	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n17/mode/1up	Hardinge p.16	副专员驻地，原文城镇范围
+cshapes_gw_501	eap_local_koyama	Koyama	population	200	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n17/mode/1up	Hardinge p.16	岛屿
+cshapes_gw_501	eap_local_towala	Towala	population	300	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n17/mode/1up	Hardinge p.16	岛屿
+cshapes_gw_501	eap_local_vanga	Vanga	population	3000	约1894	https://archive.org/details/india.history.resource.106625/page/n5/mode/1up	Hardinge p.4	1895年8月焚毁前一年访，约数
+cshapes_gw_501	eap_p12s2	Freretown to Kurwitu	population	2000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n7/mode/1up	Hardinge p.6	约数，含Mtwapa、Jauri、Kijipoa、Kurwitu等村
+cshapes_gw_501	eap_p12s3	Choigni and Jibana Hills	Wanyika	2000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n7/mode/1up	Hardinge p.6	原报特定群体估计，未必全区
+cshapes_gw_501	eap_p12s4	Shimba	population	4000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n7/mode/1up	Hardinge p.6	约数，Washimba和Walongo两支
+cshapes_gw_501	eap_p12s5	Duruma	Waduruma	6000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n7/mode/1up	Hardinge p.6	群体估计，三支合报
+cshapes_gw_501	eap_p23	Port Durnford	population	2000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n16/mode/1up	Hardinge p.15	正文估计最多此数，分区表3501，原报不同
+gap:witu	eap_p24	Sultanate of Witu	population	15242	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n17/mode/1up	Hardinge p.16	面积约1200平方英里，同报省表16342
+cshapes_gw_501	eap_p12s1	Mombasa Island	population	25000	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n6/mode/1up	Hardinge p.5	全岛约九平方英里，含城镇和种植园，不含大陆
+cshapes_gw_501	eap_local_mombasa	Mombasa town	population	15000–20000	1897年版	https://archive.org/details/africapilot03greaiala/page/n526/mode/1up	The Africa Pilot III pp.492–493	镇人口估计区间
+cshapes_gw_501	eap_local_mombasa	Mombasa town	population	20000	1898年版	https://archive.org/details/bananitransition00newm/page/n144/mode/1up | https://archive.org/details/india.history.resource.106625/page/n8/mode/1up	Newman, Banani p.127 | Hardinge p.7	原文镇人口约数，正式仅填place:mombasa。Hardinge用于辨认港区，不取其范围未详的分组总额
+cshapes_gw_510	doa_bez_01	Dar-es-Salaam	population	15000	1899	https://archive.org/details/africapilotpart3supp1900/page/n60/mode/1up	Supplement to The Africa Pilot III (1900) p.29	约数，含欧洲人300至400。与Fitzner手册约两万人分列，年份较确。未填给多多马
+cshapes_gw_501	eap_p12s1	Mombasa	Total population	24711	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	原表Mombasa未明示边界，含铁路人员，未断为镇或岛，不含入区数之外
+cshapes_gw_501	eap_p12s1	Mombasa	1. Europeans	101	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	原表小计，分项合107
+cshapes_gw_501	eap_p12s1	Mombasa	1a. Protectorate officials with families	24	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	文武及家属
+cshapes_gw_501	eap_p12s1	Mombasa	1b. Railway officials and employees with families	39	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	含家属。铁路工场及宿舍在岛西端Kilindini
+cshapes_gw_501	eap_p12s1	Mombasa	1c. Church of England missionaries	12	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	1d. Roman Catholic missionaries	8	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	1e. English firms	10	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	代表及雇员
+cshapes_gw_501	eap_p12s1	Mombasa	1f. German firms	2	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	代表及雇员
+cshapes_gw_501	eap_p12s1	Mombasa	1g. Greeks, contractors	4	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	1h. Greeks, Central Hotel	2	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	1i. Roumanians, Africa Hotel	2	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	1j. Miscellaneous	4	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	2. Goanese and Eurasians	167	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	3. British Indians	5962	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	原表小计，分项合5862
+cshapes_gw_501	eap_p12s1	Mombasa	3a. Khojas	169	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	3b. Bohras	253	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	3c. Scindis	298	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	3d. Banians	108	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	3e. Punjab Mahommedans, labourers	4799	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	劳工，未说明全部受雇于铁路
+cshapes_gw_501	eap_p12s1	Mombasa	3f. Punjab Mahommedans, soldiers	200	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	人口分类，不推编制
+cshapes_gw_501	eap_p12s1	Mombasa	3g. Parsees	35	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	4. Beluchis	494	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	含波斯等海湾以北亚洲来者
+cshapes_gw_501	eap_p12s1	Mombasa	5. Arabs	596	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	6. Free Swahilis	14574	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	
+cshapes_gw_501	eap_p12s1	Mombasa	7. Native prisoners	150	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	跨各群体，按原表单列
+cshapes_gw_501	eap_p12s1	Mombasa	8. Slaves	2667	1897-07-20	https://archive.org/details/india.history.resource.106625/page/n9/mode/1up	Hardinge p.8	原表法定身份分类

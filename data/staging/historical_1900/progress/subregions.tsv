@@ -7018,3 +7018,47 @@ gap:bunyoro	ug_bunyoro_09			local subdivision (Unyoro)	Buruli	geography/uganda_l
 gap:bunyoro	ug_bunyoro_10			local subdivision (Unyoro)	Chiope	geography/uganda_local_divisions.tsv	正在进行
 gap:bunyoro	ug_bunyoro_11			local subdivision (Unyoro)	Kikangara	geography/uganda_local_divisions.tsv	正在进行
 gap:bunyoro	ug_bunyoro_12			local subdivision (Unyoro)	Kibero	geography/uganda_local_divisions.tsv	正在进行
+cshapes_gw_501	eap_p1		cshapes_gw_501	province	Seyyidieh	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p2		cshapes_gw_501	province	Tanaland	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p3		cshapes_gw_501	province	Jubaland	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p4		cshapes_gw_501	province	Ukamba	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p11		eap_p1	district	Vanga	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p12		eap_p1	district	Mombasa	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p13		eap_p1	district	Malindi	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p21		eap_p2	district	Lamu	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p22		eap_p2	district	Tana River	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p23		eap_p2	district	Port Durnford	geography/east_africa_districts.tsv	正在进行
+gap:witu	eap_p24		eap_p2	sultanate	Sultanate of Witu	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p31		eap_p3	district	Lower Juba	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p32		eap_p3	district	Ogaden and Gosha	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p41		eap_p4	district	Teita	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p42		eap_p4	district	Athi	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p43		eap_p4	district	Kenia	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p44		eap_p4	statistical district	Kitui	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p12s1		eap_p12	sub-district	Mombasa Island and the immediately adjacent mainland	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p12s2		eap_p12	sub-district	Freretown to Kurwitu	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p12s3		eap_p12	sub-district	Rabai, Ribe and Chogni Hills	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p12s4		eap_p12	sub-district	Shimba	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_p12s5		eap_p12	sub-district	Duruma	geography/east_africa_districts.tsv	正在进行
+gap:witu	eap_p24_w		eap_p24	Wali jurisdiction	Mkonumbi	geography/east_africa_districts.tsv	正在进行
+gap:witu	eap_p24_e		eap_p24	Wali jurisdiction	Hindi	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_vanga		eap_p11	settlement	Vanga	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_wasein		eap_p11	settlement	Wasein	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_gazi		eap_p11	settlement	Gazi	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_mombasa		eap_p12s1	settlement	Mombasa	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_freretown		eap_p12s1	settlement	Freretown	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_jomvu		eap_p12s1	settlement	Jomvu	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_rabai		eap_p12s3	local district	Rabai	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_ribe		eap_p12s3	local district	Ribe	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_ganjoni		eap_p12s5	settlement	Ganjoni	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_malindi		eap_p13	settlement	Malindi	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_tanganiko		eap_p13	settlement	Tanganiko	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_lamu		eap_p21	settlement	Lamu	geography/east_africa_districts.tsv	正在进行
+gap:witu	eap_local_witu		eap_p24	settlement	Witu	geography/east_africa_districts.tsv	正在进行
+gap:witu	eap_local_mkonumbi		eap_p24_w	settlement	Mkonumbi	geography/east_africa_districts.tsv	正在进行
+gap:witu	eap_local_wangeh		eap_p24_e	settlement	Wangeh	geography/east_africa_districts.tsv	正在进行
+gap:witu	eap_local_hindi		eap_p24_e	settlement	Hindi	geography/east_africa_districts.tsv	正在进行
+gap:witu	eap_local_dodori		eap_p24_e	settlement	Dodori	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_kismayu		eap_p31	settlement	Kismayu	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_koyama		eap_p31	island	Koyama	geography/east_africa_districts.tsv	正在进行
+cshapes_gw_501	eap_local_towala		eap_p31	island	Towala	geography/east_africa_districts.tsv	正在进行

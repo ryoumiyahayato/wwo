@@ -3402,3 +3402,19 @@ cshapes_gw_565	交通	部分有据	正在进行	卡拉哈里边缘水源、土�
 cshapes_gw_571	资源	部分有据	正在进行	卡拉哈里边缘水源、土地利用与旱路	resources/kalahari_kung_{locators,water}.tsv	6352与邻幅参照，位置和归属分列
 cshapes_gw_571	产业	部分有据	正在进行	卡拉哈里边缘水源、土地利用与旱路	industry/kalahari_kung_land_use.tsv	6352与邻幅参照，位置和归属分列
 cshapes_gw_571	交通	部分有据	正在进行	卡拉哈里边缘水源、土地利用与旱路	transport/kalahari_kung_travel.tsv	6352与邻幅参照，位置和归属分列
+cshapes_gw_501	政治	部分有据	正在进行	专员所述三种权源、四省、11区和维图，另表统计Kitui	geography/jurisdiction_candidates.tsv | geography/east_africa_districts.tsv | geography/opening_names_and_relations.tsv	行政界与统计界有别
+cshapes_gw_501	人口	部分有据	正在进行	四省及未治地区估计、蒙巴萨镇与同名各口径、各地实录	population/east_africa_protectorate_1897.tsv | population/east_africa_local_returns.tsv | ../../world_map/historical/opening_cities_1900.jsonl	内陆未普查。英属印度及欧洲人小项与原合计有异
+sultanate_of_zanzibar	政治	部分有据	正在进行	苏丹主权与英方授权的时间和辖境	geography/jurisdiction_candidates.tsv | geography/opening_names_and_relations.tsv	独立类别关联政府，暂保留
+gap:witu	政治	部分有据	正在进行	王廷复立、两处Wali与英驻员	geography/jurisdiction_candidates.tsv | geography/east_africa_districts.tsv	1887边界为文述，未改地图
+gap:witu	人口	部分有据	正在进行	维图正文及统计表与王都和四处聚落	population/east_africa_protectorate_1897.tsv | population/east_africa_local_returns.tsv	总额两处不一
+cshapes_gw_510	人口	部分有据	正在进行	达累斯萨拉姆1899年居民约15000	population/east_africa_local_returns.tsv	异于1901年版约20000
+cshapes_gw_561	组织	部分有据	正在进行	马弗京围城、铁路职员与军令	organizations/mafeking_siege.json | milestones/mafeking_siege.json	年度官衔与实际在任及事件分别记录
+cshapes_gw_561	人物	部分有据	正在进行	马弗京围城、铁路职员与军令	characters/mafeking_siege.json | milestones/mafeking_siege.json	年度官衔与实际在任及事件分别记录
+cshapes_gw_561	科技	部分有据	正在进行	马弗京围城、铁路职员与军令	technology/mafeking_siege.json | milestones/mafeking_siege.json	年度官衔与实际在任及事件分别记录
+cshapes_gw_561	军事	部分有据	正在进行	马弗京围城、铁路职员与军令	military/mafeking_siege.json | milestones/mafeking_siege.json	年度官衔与实际在任及事件分别记录
+cshapes_gw_570	组织	部分有据	正在进行	巴苏陀兰驻地专员、骑警和军政沿革	organizations/basutoland_commission.json | milestones/basutoland_commission.json	年度官衔与实际在任及事件分别记录
+cshapes_gw_570	人物	部分有据	正在进行	巴苏陀兰驻地专员、骑警和军政沿革	characters/basutoland_commission.json | milestones/basutoland_commission.json | characters/colonial_officeholders.json	年度官衔与实际在任及事件分别记录
+cshapes_gw_570	军事	部分有据	正在进行	巴苏陀兰驻地专员、骑警和军政沿革	military/basutoland_commission.json | milestones/basutoland_commission.json	年度官衔与实际在任及事件分别记录
+cshapes_gw_571	人物	部分有据	正在进行	马弗京围城关联人员	characters/mafeking_siege.json	跨区人员原有身份沿用
+gap:trazra	经济	部分有据	正在进行	干鱼贸易去向	economy/mauritania_mirik_exchange.tsv	以去向记，不移入海岸生产
+gap:adrar	经济	部分有据	正在进行	干鱼贸易去向	economy/mauritania_mirik_exchange.tsv	以去向记，不移入海岸生产
