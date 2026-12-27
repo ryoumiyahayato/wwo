@@ -10257,8 +10257,8 @@
         "capacity_ceiling_milli": 90000000,
         "available_1900_bp": 100,
         "opening_output_milli": 0,
-        "first_commercial_year": null,
-        "source": "https://www.history.alberta.ca/energyheritage/coal/early-coal-history-to-1900/default.aspx",
+        "first_commercial_year": 1882,
+        "source": "https://archive.org/details/lethbridge-its-coal-industry/page/n14/mode/1up",
         "note": "Early drift mines in the District of Alberta, North-West Territories."
       },
       {

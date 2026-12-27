@@ -1,0 +1,23 @@
+task_id	admin_id	year	colliery	level	category_as_reported	persons	daily_dollars_low	daily_dollars_high	printed_page	source
+dominion_of_canada	9688	1874	Departure Bay	all	Whites	73	2	4	17	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1874.pdf#page=16
+dominion_of_canada	9688	1874	Departure Bay	all	Chinese	60	1.25	1.25	17	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1874.pdf#page=16
+dominion_of_canada	9688	1874	Departure Bay	all	Indians	12	1.25	1.25	17	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1874.pdf#page=16
+dominion_of_canada	9688	1899	Nanaimo	below	Supervision and Clerical Assistance	13			832	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1899.pdf#page=318
+dominion_of_canada	9688	1899	Nanaimo	above	Supervision and Clerical Assistance	15			832	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1899.pdf#page=318
+dominion_of_canada	9688	1899	Nanaimo	below	Whites - Miners	530	3	4.5	832	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1899.pdf#page=318
+dominion_of_canada	9688	1899	Nanaimo	below	Labourers	385	2.5	3	832	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1899.pdf#page=318
+dominion_of_canada	9688	1899	Nanaimo	above	Labourers	36	2.5	2.5	832	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1899.pdf#page=318
+dominion_of_canada	9688	1899	Nanaimo	above	Mechanics and Skilled Labour	81	3	4	832	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1899.pdf#page=318
+dominion_of_canada	9688	1899	Nanaimo	below	Boys	60	1	2	832	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1899.pdf#page=318
+dominion_of_canada	9688	1899	Nanaimo	above	Boys	8	1	1.5	832	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1899.pdf#page=318
+dominion_of_canada	9688	1899	Nanaimo	above	Chinese	189	1.125	1.25	832	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1899.pdf#page=318
+dominion_of_canada	9688	1900	Wellington Town	below	Supervision and Clerical	1			962	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1900.pdf#page=282
+dominion_of_canada	9688	1900	Wellington Town	above	Supervision and Clerical	2			962	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1900.pdf#page=282
+dominion_of_canada	9688	1900	Wellington Town	below	Whites - Miners	186	3	4.5	962	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1900.pdf#page=282
+dominion_of_canada	9688	1900	Wellington Town	below	Miners’ Helpers	24	2.5	3	962	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1900.pdf#page=282
+dominion_of_canada	9688	1900	Wellington Town	above	Labourers	7	2	2.5	962	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1900.pdf#page=282
+dominion_of_canada	9688	1900	Wellington Town	below	Mechanics and Skilled Labour	9	3	3	962	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1900.pdf#page=282
+dominion_of_canada	9688	1900	Wellington Town	above	Mechanics and Skilled Labour	10	2.5	3	962	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1900.pdf#page=282
+dominion_of_canada	9688	1900	Wellington Town	below	Boys	7	1.5	2	962	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1900.pdf#page=282
+dominion_of_canada	9688	1900	Wellington Town	above	Japanese	2	1	1	962	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1900.pdf#page=282
+dominion_of_canada	9688	1900	Wellington Town	above	Chinese	27	1	1.5	962	https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1900.pdf#page=282

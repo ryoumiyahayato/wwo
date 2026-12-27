@@ -363,3 +363,13 @@
 表列门槛分别为金 2,000 盎司、银 50,000 盎司、铜和铅各 500 公吨、铁 10,000 公吨、锑 100 公吨、锰矿石和硫各 1,000 公吨、煤 100,000 公吨、原油 10,000 桶。带星号的 Ōmori、Hisaichi、Hiragane、Hosokura 按合计价值入选，记作 `combined_value`。砂金另标，市之川同栏的锑 154 公吨、粗锑 51 公吨分列。油田只报原油桶数。
 
 足尾、别子分别产铜 6,762 和 4,739 公吨，夕张产煤 425,943 公吨、列工人 4,025 人，釜石的 20,060 公吨按铁计，新津 186,439 桶为油田总量。原表是 1902 年主要矿山实绩，矿业权人、年度产量与列报劳工均按该表保留。开局矿点的设计上限、1900 年实际产量、开局劳力和库存仍各自独立。
+
+### 加拿大西部煤矿的开采、实产、销运和工资
+
+[莱斯布里奇地方史线索](https://en.wikipedia.org/wiki/History_of_Lethbridge)与[阿尔伯塔能源史时间轴](https://www.history.alberta.ca/energyheritage/coal/early-coal-history-to-1900/default.aspx)区分 1874 年舍兰矿和 1882 年高尔特矿。[市史《Lethbridge: Its Coal Industry》印页 14](https://archive.org/details/lethbridge-its-coal-industry/page/n14/mode/1up)载 1882 年 10 月 13 日开掘，至 12 月已由西北骑警运煤至麦克劳德堡。正式 `district_resources_1900.json` 莱斯布里奇高尔特煤矿补投产年 1882，来源改为该页。
+
+- `industry/canada_galt_chronology.tsv` 8 行，另据[加拿大传记辞典](https://www.biographi.ca/en/bio/galt_alexander_tilloch_12E.html)登记铁路。开局经营者为 Alberta Railway & Coal Co.，一、二号平硐 1893 年已关。`industry/canada_galt_output.tsv` 收市史印页 35 的 1883–1903 年 21 个年值，矿群号 0003 包括多个井口。1899 年 173,676 公吨，1900、1901 年均印 150,030 公吨。档案 PDF 第 36 幅影像重复印页 34，取[原扫描第 35 叶](https://archive.org/download/lethbridge-its-coal-industry/coal_jp2.zip/coal_jp2%2Fcoal_0035.jp2)辨字。
+- [不列颠哥伦比亚省 1899 年矿务报告印页 829–835](https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1899.pdf#page=314)说明煤矿条例第 53 条下需矿主同意公开明细。惠灵顿和联合矿拒绝，故 `industry/canada_bc_press_coal.tsv` 11 行和 `transport/canada_bc_press_shipments.tsv` 12 行据报刊月报汇编分列。1899 年报刊汇总产量 1,166,251 吨，官方全岛申报 1,203,199 长吨 15 英担。年报在月表之外另列 Extension 外运 11,386 吨。照录各栏及原合计，未用差额分摊。
+- `industry/canada_bc_coal_returns.tsv` 37 行保留吨、英担两栏。1899、1900 年年报明列吨重 2,240 磅，早期 [1874 年印页 17](https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1874.pdf#page=16)照原表 tons。全岛与单矿有包含关系。1899 年全岛矿用煤含炼焦和机车，1900 年炼焦另列。原表未分报的目的地不另赋值。
+- `economy/canada_bc_colliery_wages.tsv` 22 行按当时报表的井上、井下、工种和列报分组保留工资区间，单一报价上下界相同，不据旧分类推断个体身份。另见 1899 年印页 829 全岛劳工栏井下 2,499、井上 868、印刷合计 3,317，三数不合，未据此按矿分配。
+- `industry/canada_bc_operations.tsv` 10 行。1899 年旧惠灵顿矿一号井改抽水、三号和六号井采毕。[1900 年报印页 953、961–962](https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1900.pdf#page=281)列 R. Dunsmuir & Sons 的旧矿仅五号井生产，当年实产 100,792 长吨 13 英担，秋季收尾。另有同称 Wellington 的 Extension 矿，不能并为旧矿。[罗伯特·邓斯缪尔传](https://www.biographi.ca/en/bio/dunsmuir_robert_11E.html)记 1869 年发现煤层，[地方条目](https://en.wikipedia.org/wiki/Wellington,_British_Columbia)另列 1871 年租约和 1872 年土地授予，尚待最早商业出煤记录。旧矿年报实绩未改为设计上限或开局现货。
