@@ -1,0 +1,145 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "df177": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n177/mode/1up",
+    "go555": "https://archive.org/details/almanachdegotha00unse_81/page/n555/mode/1up",
+    "df386": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n386/mode/1up",
+    "df206": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n206/mode/1up",
+    "df392": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n392/mode/1up",
+    "df193": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n193/mode/1up",
+    "df390": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n390/mode/1up",
+    "go556": "https://archive.org/details/almanachdegotha00unse_81/page/n556/mode/1up",
+    "df211": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n211/mode/1up",
+    "df393": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n393/mode/1up",
+    "df180": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n180/mode/1up",
+    "sw241": "https://archive.org/details/elfjahregouvern00leutgoog/page/n241/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。go555及go556 为《哥达年鉴》1900年版印518至519页。nal0、nali、nafrl0 是《新德意志传记》。lexbook 加卷号指1920年《德国殖民地辞典》。各年度编额与驻地不能合算。",
+  "organizations": [
+    {
+      "organization_id": "organization:na_windhoek_office",
+      "name_zh": "温得和克区署",
+      "name_original": "Bezirkshauptmannschaft Windhoek",
+      "kind": "district_office",
+      "scope_zh": "《哥达》列由林德奎斯特兼任，手册改列杜夫特。总督署与区署驻同城。",
+      "source_ids": [
+        "df177",
+        "go555",
+        "df386"
+      ],
+      "district_ref": "swa_bezirk_01",
+      "parent_id": "organization:na_governor"
+    },
+    {
+      "organization_id": "organization:na_omaruru_office",
+      "name_zh": "奥马鲁鲁区署",
+      "name_original": "Bezirkshauptmannschaft Omaruru",
+      "kind": "district_office",
+      "scope_zh": "驻地野战第二连指挥官兼任区长。",
+      "source_ids": [
+        "df177",
+        "df206",
+        "df392"
+      ],
+      "district_ref": "swa_bezirk_05",
+      "parent_id": "organization:na_governor"
+    },
+    {
+      "organization_id": "organization:na_keetmanshoop_office",
+      "name_zh": "基特曼斯胡普区署",
+      "name_original": "Bezirkshauptmannschaft Keetmanshoop",
+      "kind": "district_office",
+      "scope_zh": "《哥达》列戈利内利。手册记汉森代理区署事务并兼任南区法官。",
+      "source_ids": [
+        "df177",
+        "go555",
+        "df193",
+        "df390"
+      ],
+      "district_ref": "swa_bezirk_03",
+      "parent_id": "organization:na_governor"
+    },
+    {
+      "organization_id": "organization:na_outjo_office",
+      "name_zh": "奥乔区署",
+      "name_original": "Bezirkshauptmannschaft Outjo",
+      "kind": "district_office",
+      "scope_zh": "《哥达》列弗兰克。手册所列克利福特兼任第四连指挥官。",
+      "source_ids": [
+        "df177",
+        "go556",
+        "df211",
+        "df393"
+      ],
+      "district_ref": "swa_bezirk_06",
+      "parent_id": "organization:na_governor"
+    },
+    {
+      "organization_id": "organization:na_field_1",
+      "name_zh": "德属西南非洲野战第一连",
+      "name_original": "1. Feldkompagnie",
+      "kind": "field_company",
+      "scope_zh": "留驻指挥部所在地，另有野战炮兵连。",
+      "source_ids": [
+        "df180",
+        "sw241"
+      ],
+      "parent_id": "organization:na_schutztruppe",
+      "garrison_original": "Windhoek"
+    },
+    {
+      "organization_id": "organization:na_field_2",
+      "name_zh": "德属西南非洲野战第二连",
+      "name_original": "2. Feldkompagnie",
+      "kind": "field_company",
+      "scope_zh": "1898年调往奥马鲁鲁，番号据驻站名册。",
+      "source_ids": [
+        "df392",
+        "sw241"
+      ],
+      "parent_id": "organization:na_schutztruppe",
+      "garrison_original": "Omaruru"
+    },
+    {
+      "organization_id": "organization:na_field_3",
+      "name_zh": "德属西南非洲野战第三连",
+      "name_original": "3. Feldkompagnie",
+      "kind": "field_company",
+      "scope_zh": "1897年调往基特曼斯胡普，番号据驻站名册。",
+      "source_ids": [
+        "df390",
+        "sw241"
+      ],
+      "parent_id": "organization:na_schutztruppe",
+      "garrison_original": "Keetmanshoop"
+    },
+    {
+      "organization_id": "organization:na_field_4",
+      "name_zh": "德属西南非洲野战第四连",
+      "name_original": "4. Feldkompagnie",
+      "kind": "field_company",
+      "scope_zh": "1896年末已有一连驻奥乔，番号据驻站名册。",
+      "source_ids": [
+        "df393",
+        "sw241"
+      ],
+      "parent_id": "organization:na_schutztruppe",
+      "garrison_original": "Outjo"
+    },
+    {
+      "organization_id": "organization:na_field_art",
+      "name_zh": "德属西南非洲野战炮兵连",
+      "name_original": "Feldbatterie",
+      "kind": "artillery_battery",
+      "scope_zh": "由温得和克驻地资料与勒特魏因回忆互证。后设的山炮连另计。",
+      "source_ids": [
+        "df180",
+        "sw241"
+      ],
+      "parent_id": "organization:na_schutztruppe",
+      "garrison_original": "Windhoek"
+    }
+  ]
+}

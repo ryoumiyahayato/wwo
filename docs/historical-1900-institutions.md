@@ -818,3 +818,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - 里克曼传从[辞典卷三印171页末](https://archive.org/details/bub_gb_bY4zAQAAMAAJ/page/171/mode/1up)起，与[加马姆斯](https://archive.org/details/bub_gb_jYszAQAAMAAJ/page/n793/mode/1up)所记1906年退休、1907年止任有差。军马兽医和总督署顾问沿用一个人键。
 - [辞典卷二](https://archive.org/details/bub_gb_roszAQAAMAAJ)印621页 Nauchas 记1895年，[卷一印725页](https://archive.org/details/bub_gb_jYszAQAAMAAJ/page/n843/mode/1up)与[卷三印53页](https://archive.org/details/bub_gb_bY4zAQAAMAAJ/page/53/mode/1up)记1899年。廷卡斯迁址未据此分配年份。[勒特魏因印354至355页](https://archive.org/details/elfjahregouvern00leutgoog/page/n393/mode/1up)与[1903年年表](https://www.klausdierks.com/Chronology/60.htm)将存量、调出、回场留种与场外服务人数分开。
+
+### C96　西南非洲总督署与野战部队
+
+`southwest_africa_field_force.json` 组织、人物、里程碑和军事四表增9个附属机关与部队键、6人、2节点、6军制和部署记录。累计1459键，主体788、附属及场所576、其他95。人物946，事件580，技术545，军事314及另列舰档。
+
+- [哥达年鉴印518至519页](https://archive.org/details/almanachdegotha00unse_81/page/n555/mode/1up)仍列林德奎斯特兼代总督、区长和财政军需，但殖民辞典卷二印456至457页记1898年底返德。[德国传记](https://www.deutsche-biographie.de/gnd117025259.html#ndbcontent)确认他曾回外交部，管理开普敦总领馆与正式授衔亦非同时。[勒特魏因](https://www.deutsche-biographie.de/gnd118779745.html#ndbcontent)正式掌军有异说，元旦兼职可证。[弗兰克](https://www.deutsche-biographie.de/gnd124436595.html#ndbcontent)与克利福特分记两版奥乔名册。
+- [手册印165页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n178/mode/1up)两连与一名兽医，对照印167、371、374、376、377页驻地名册另有四连及两名兽医。[前总督印211至212页](https://archive.org/details/elfjahregouvern00leutgoog/page/n241/mode/1up)可见1896至1898年逐步移驻和1902年后增额，驻地和上级建制分开记，不折算开局实员。

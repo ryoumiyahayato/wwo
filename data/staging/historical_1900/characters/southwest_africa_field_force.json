@@ -1,0 +1,214 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "nal0": "https://www.deutsche-biographie.de/gnd118779745.html#ndbcontent",
+    "naml": "https://www.klausdierks.com/Biographies/Biographies_L.htm",
+    "lexbook2": "https://archive.org/details/bub_gb_roszAQAAMAAJ",
+    "sw239": "https://archive.org/details/elfjahregouvern00leutgoog/page/n239/mode/1up",
+    "go555": "https://archive.org/details/almanachdegotha00unse_81/page/n555/mode/1up",
+    "df386": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n386/mode/1up",
+    "natl": "https://de.wikipedia.org/wiki/Theodor_Leutwein",
+    "namm": "https://www.klausdierks.com/Biographies/Biographies_M.htm",
+    "sw244": "https://archive.org/details/elfjahregouvern00leutgoog/page/n244/mode/1up",
+    "sw392": "https://archive.org/details/elfjahregouvern00leutgoog/page/n392/mode/1up",
+    "nali": "https://www.deutsche-biographie.de/gnd117025259.html#ndbcontent",
+    "nalin": "https://de.wikipedia.org/wiki/Friedrich_von_Lindequist",
+    "go556": "https://archive.org/details/almanachdegotha00unse_81/page/n556/mode/1up",
+    "df393": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n393/mode/1up",
+    "nafrl0": "https://www.deutsche-biographie.de/gnd124436595.html#ndbcontent",
+    "nafr": "https://de.wikipedia.org/wiki/Victor_Franke",
+    "namf": "https://www.klausdierks.com/Biographies/Biographies_F.htm",
+    "nact57": "https://www.klausdierks.com/Chronology/57.htm",
+    "nact58": "https://www.klausdierks.com/Chronology/58.htm",
+    "lexbook1": "https://archive.org/details/bub_gb_jYszAQAAMAAJ",
+    "naerc": "https://de.wikipedia.org/wiki/Friedrich_von_Erckert",
+    "df392": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n392/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。go555及go556 为《哥达年鉴》1900年版印518至519页。nal0、nali、nafrl0 是《新德意志传记》。lexbook 加卷号指1920年《德国殖民地辞典》。各年度编额与驻地不能合算。",
+  "people": [
+    {
+      "person_id": "person:historical_na_leutwein",
+      "name_zh": "特奥多尔·戈特希尔夫·勒特魏因",
+      "name_original": "Theodor Gotthilf Leutwein",
+      "opening_office": {
+        "organization_id": "organization:na_governor",
+        "title_zh": "总督",
+        "title_original": "Gouverneur"
+      },
+      "career_to_opening_zh": "在康斯坦茨读中学，后于弗赖堡学法律两学期。1868年加入巴登第五步兵团，1887年起在奈瑟、赫尔斯费尔德军校任教。1893年底奉派赴西南非洲。1894年9月迫使维特博伊接受保护条款。1895年6月27日正式出任地方行政长官，1898年改称总督并推动斯瓦科普蒙德至温得和克铁路。1899年晋中校。",
+      "source_ids": [
+        "nal0",
+        "naml",
+        "lexbook2",
+        "sw239",
+        "go555",
+        "df386",
+        "natl"
+      ],
+      "birth_date": "1849-05-09",
+      "birthplace_original": "Strümpfelbrunn, Baden",
+      "death_date": "1921-04-13",
+      "deathplace_original": "Freiburg im Breisgau",
+      "family_zh": "父亚当为牧师，母索菲，母姓汉泽。1874年与弗里达·马梅尔结婚。",
+      "other_roles": [
+        {
+          "organization_id": "organization:na_schutztruppe",
+          "title_zh": "司令",
+          "title_original": "Kommandeur"
+        }
+      ],
+      "additional_authority_zh": "对英国鲸湾港领地拥有领事权限。",
+      "after_opening_zh": "1901年晋上校。1904年6月将兵权交给特罗塔，11月交卸总督事务，1905年正式免职。",
+      "source_note_zh": "正式接掌兵权时间《新德意志传记》作1897年11月10日，殖民辞典卷二印452至453页作1895年，迪尔克斯记1894年弗朗索瓦离开后。只确定元旦时兼任。"
+    },
+    {
+      "person_id": "person:historical_na_mueller",
+      "name_zh": "弗朗茨·路德维希·威廉·米勒",
+      "name_original": "Franz Ludwig Wilhelm Mueller",
+      "opening_office": {
+        "organization_id": "organization:na_schutztruppe",
+        "title_zh": "副司令",
+        "title_original": "Stellvertretender Kommandeur"
+      },
+      "career_to_opening_zh": "1868年入伍。1894年晋少校，1895年调入西南非洲部队，1897至1898年指挥对斯瓦特博伊人及西北部赫雷罗人的作战。提议改进官马管理。",
+      "source_ids": [
+        "namm",
+        "lexbook2",
+        "df386",
+        "sw244",
+        "sw392"
+      ],
+      "aliases": [
+        "Franz Ludwig Wilhelm Müller"
+      ],
+      "birthplace_original": "Friedrichsthal",
+      "after_opening_zh": "1900年晋中校，1903年赴喀麦隆任保护部队司令，1908年退休。",
+      "source_note_zh": "职务可与手册印370页对读，1900年晋衔月日未定，不回填中校。迪尔克斯记1850年9月7日生。"
+    },
+    {
+      "person_id": "person:historical_na_lindequist",
+      "name_zh": "弗里德里希·冯·林德奎斯特",
+      "name_original": "Friedrich von Lindequist",
+      "opening_office": null,
+      "career_to_opening_zh": "先在格赖夫斯瓦尔德读中学，后在该地、蒂宾根及柏林修习法律。1886年进施泰廷高等法院，1889年转特里尔，1892年调外交部殖民司。1894年赴西南非洲，1896年任行政长官常任代理。1898年底返德回殖民司。",
+      "source_ids": [
+        "go555",
+        "nali",
+        "lexbook2",
+        "naml",
+        "nalin"
+      ],
+      "birth_date": "1862-09-15",
+      "birthplace_original": "Wostewitz, Rügen",
+      "death_date": "1945-06-25",
+      "deathplace_original": "Macherslust bei Eberswalde",
+      "family_zh": "父奥洛夫务农后任铁路职员，母安娜·霍夫曼。",
+      "former_roles": [
+        {
+          "organization_id": "organization:na_governor",
+          "title_zh": "常任代理",
+          "title_original": "Ständiger Vertreter"
+        },
+        {
+          "organization_id": "organization:na_windhoek_office",
+          "title_zh": "区长",
+          "title_original": "Bezirkshauptmann"
+        }
+      ],
+      "after_opening_zh": "1900年受命管理开普敦总领馆，1902年正式任总领事。1905年8月至1907年5月任西南非洲总督。",
+      "source_note_zh": "《哥达》1900年版仍列代理兼温得和克区长及财政、军需负责人。殖民辞典卷二印456至457页明记1898年底返德。卒日采用《新德意志传记》与迪尔克斯，德语百科作6月15日。"
+    },
+    {
+      "person_id": "person:historical_na_franke",
+      "name_zh": "埃里希·维克托·卡尔·奥古斯特·弗兰克",
+      "name_original": "Erich Victor Carl August Franke",
+      "opening_office": null,
+      "career_to_opening_zh": "1887年入工兵部队。1896年转往西南非洲，先后任地方行政职。1897年底至1898年初参加对斯瓦特博伊人的作战，1899年赴奥乔。",
+      "source_ids": [
+        "go556",
+        "df386",
+        "df393",
+        "nafrl0",
+        "nafr",
+        "namf",
+        "nact57",
+        "nact58"
+      ],
+      "birth_date": "1866-07-21",
+      "birthplace_original": "Zuckmantel, Österreichisch Schlesien",
+      "death_date": "1936-09-07",
+      "deathplace_original": "Hamburg",
+      "family_zh": "父为西里西亚庄园主，母玛丽亚·比朔夫。",
+      "directory_office": {
+        "organization_id": "organization:na_outjo_office",
+        "title_zh": "区长",
+        "title_original": "Capitaine du district"
+      },
+      "aliases": [
+        "Viktor Franke",
+        "Francke"
+      ],
+      "after_opening_zh": "1900年10月访问翁东加和夸尼亚马统治者。1901年4月赴泽斯方丹设站，1902年5月卸当地职。",
+      "source_note_zh": "手册奥乔另列克利福特，温得和克列 Francke，元旦实任待考。《新德意志传记》、德语人物条生年1866，迪尔克斯作1865且奥乔任止与本人年表不合。"
+    },
+    {
+      "person_id": "person:historical_na_erckert",
+      "name_zh": "约翰内斯·费利克斯·弗里德里希·冯·埃尔克特",
+      "name_original": "Johannes Felix Friedrich von Erckert",
+      "opening_office": null,
+      "career_to_opening_zh": "曾在瓦尔施塔特与利希特费尔德接受军训，1889年入第二掷弹兵团。赴智利任教官，1897年回德，1899年转入西南非洲保护部队。",
+      "source_ids": [
+        "lexbook1",
+        "naerc",
+        "df392"
+      ],
+      "birth_date": "1869-12-30",
+      "birthplace_original": "Bromberg, Posen",
+      "death_date": "1908-03-16",
+      "deathplace_original": "Seatsub",
+      "family_zh": "父奥托·阿尔弗雷德·费利克斯为少校，母埃玛·弗里德里克·卡罗利娜。",
+      "after_opening_zh": "1900年5月始任奥马鲁鲁地方职，1902年离开保护部队，1904年11月复入，1908年阵亡。",
+      "directory_roles": [
+        {
+          "organization_id": "organization:na_omaruru_office",
+          "title_zh": "区长",
+          "title_original": "Bezirkshauptmann"
+        },
+        {
+          "organization_id": "organization:na_field_2",
+          "title_zh": "第二连指挥官",
+          "title_original": "Führer der 2. Feldkompagnie"
+        }
+      ],
+      "source_note_zh": "殖民辞典卷一印570至571页赴智利作1896，德语人物条作1895。"
+    },
+    {
+      "person_id": "person:historical_na_kliefoth",
+      "name_zh": "赫尔穆特·古斯塔夫·克利福特",
+      "name_original": "Helmuth Gustav Kliefoth",
+      "opening_office": null,
+      "career_to_opening_zh": "",
+      "source_ids": [
+        "df393",
+        "nact58",
+        "go556"
+      ],
+      "directory_roles": [
+        {
+          "organization_id": "organization:na_outjo_office",
+          "title_zh": "区长",
+          "title_original": "Bezirkshauptmann"
+        },
+        {
+          "organization_id": "organization:na_field_4",
+          "title_zh": "第四连指挥官",
+          "title_original": "Führer der 4. Feldkompagnie"
+        }
+      ],
+      "after_opening_zh": "1901年6月与乌宽比王内贡博发生对峙，克利福特撤退。",
+      "source_note_zh": "全名按迪尔克斯年表。1901年版记上尉，未据此排除上年名册的弗兰克。"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "sw239": "https://archive.org/details/elfjahregouvern00leutgoog/page/n239/mode/1up",
+    "naml": "https://www.klausdierks.com/Biographies/Biographies_L.htm",
+    "nal0": "https://www.deutsche-biographie.de/gnd118779745.html#ndbcontent"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。go555及go556 为《哥达年鉴》1900年版印518至519页。nal0、nali、nafrl0 是《新德意志传记》。lexbook 加卷号指1920年《德国殖民地辞典》。各年度编额与驻地不能合算。",
+  "records": [
+    {
+      "record_id": "history:na_imperial_force",
+      "name_zh": "保护部队改隶帝国",
+      "date": "1894",
+      "organization_ids": [
+        "organization:na_schutztruppe"
+      ],
+      "scope_zh": "勒特魏因回忆原属私订契约的部队奉内阁令改制，原有驻军早于此年。",
+      "source_ids": [
+        "sw239"
+      ],
+      "person_ids": [
+        "person:historical_na_leutwein"
+      ]
+    },
+    {
+      "record_id": "history:na_governor_appointment",
+      "name_zh": "勒特魏因获总督称号",
+      "date": "1898-04-18",
+      "organization_ids": [
+        "organization:na_governor"
+      ],
+      "scope_zh": "日期据迪尔克斯人物辞典。1895年正式担任地方行政长官的日期与此不同。",
+      "source_ids": [
+        "naml",
+        "nal0",
+        "sw239"
+      ],
+      "person_ids": [
+        "person:historical_na_leutwein"
+      ]
+    }
+  ]
+}

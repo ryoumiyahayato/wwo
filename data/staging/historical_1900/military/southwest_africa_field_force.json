@@ -1,0 +1,97 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "sw240": "https://archive.org/details/elfjahregouvern00leutgoog/page/n240/mode/1up",
+    "sw241": "https://archive.org/details/elfjahregouvern00leutgoog/page/n241/mode/1up",
+    "df390": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n390/mode/1up",
+    "df180": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n180/mode/1up",
+    "df392": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n392/mode/1up",
+    "df393": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n393/mode/1up",
+    "df178": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n178/mode/1up",
+    "df387": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n387/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。go555及go556 为《哥达年鉴》1900年版印518至519页。nal0、nali、nafrl0 是《新德意志传记》。lexbook 加卷号指1920年《德国殖民地辞典》。各年度编额与驻地不能合算。",
+  "records": [
+    {
+      "record_id": "military:na_stations_1895",
+      "name_zh": "七个军区与三十五个驻站",
+      "date": "1895",
+      "organization_id": "organization:na_schutztruppe",
+      "scope_zh": "军区部队兼理警务与行政。军区与后来的六个行政区分开。",
+      "source_ids": [
+        "sw240"
+      ]
+    },
+    {
+      "record_id": "military:na_field_1896",
+      "name_zh": "野战部队分驻与编额",
+      "date": "1896 year-end",
+      "organization_id": "organization:na_schutztruppe",
+      "scope_zh": "四个野战连和一个野战炮兵连，其中三个野战连及炮兵连驻温得和克，一个野战连驻奥乔。全军编额军官33名含军医5名，另约900人。",
+      "source_ids": [
+        "sw241"
+      ]
+    },
+    {
+      "record_id": "military:na_field_1897",
+      "name_zh": "向基特曼斯胡普调驻",
+      "date": "1897",
+      "organization_id": "organization:na_schutztruppe",
+      "scope_zh": "调一野战连往基特曼斯胡普。撤回部分增援后全军编额军官31名，另约700人。",
+      "source_ids": [
+        "sw241",
+        "df390"
+      ],
+      "unit_ref": "organization:na_field_3"
+    },
+    {
+      "record_id": "military:na_field_1898",
+      "name_zh": "向奥马鲁鲁调驻",
+      "date": "1898",
+      "organization_id": "organization:na_schutztruppe",
+      "scope_zh": "再调一连到奥马鲁鲁。温得和克留司令部、第一野战连和野战炮兵连。名册所列第二至第四连驻地分别为奥马鲁鲁、基特曼斯胡普、奥乔。",
+      "source_ids": [
+        "sw241",
+        "df180",
+        "df392",
+        "df390",
+        "df393"
+      ],
+      "unit_refs": [
+        "organization:na_field_1",
+        "organization:na_field_2",
+        "organization:na_field_3",
+        "organization:na_field_4",
+        "organization:na_field_art"
+      ]
+    },
+    {
+      "record_id": "military:na_handbook_strength",
+      "name_zh": "保护部队手册总述",
+      "date": "1901 edition",
+      "organization_id": "organization:na_schutztruppe",
+      "scope_zh": "手册印165页列军官17名、医官7名、兽医1名、军士及士兵710名。同页称两野战连驻温得和克，与印167页及各驻地名册冲突。印371页另列两名军马兽医。未据总述反推元旦实有。",
+      "source_ids": [
+        "df178",
+        "df180",
+        "df387",
+        "df390",
+        "df392",
+        "df393",
+        "sw241"
+      ]
+    },
+    {
+      "record_id": "military:na_mountain",
+      "name_zh": "增设山炮连后的编额",
+      "date": "1902",
+      "organization_id": "organization:na_schutztruppe",
+      "scope_zh": "新编山炮连增60人及军方下级职员3人。全军编额军官及医官42、军马兽医1、军士及士兵约780。其后野战约500、警务约280，其中30至40名兼办或专办海关，不能再加。",
+      "source_ids": [
+        "sw241"
+      ]
+    }
+  ]
+}
