@@ -2869,3 +2869,27 @@ gap:yogyakarta	军事	部分有据	正在进行	日惹王宫仪仗十二项	mili
 cshapes_gw_850	组织	部分有据	正在进行	爪哇学校与报刊、学会人物与技术补录	organizations/java_schools_press.json + milestones/java_schools_press.json	出版与教学分项待续
 cshapes_gw_850	人物	部分有据	正在进行	爪哇学校与报刊、学会人物与技术补录	characters/java_schools_press.json + milestones/java_schools_press.json + characters/batavia_genootschap.json	出版与教学分项待续
 cshapes_gw_850	科技	部分有据	正在进行	爪哇学校与报刊、学会人物与技术补录	technology/java_schools_press.json + milestones/java_schools_press.json + technology/batavia_genootschap.json	出版与教学分项待续
+kingdom_of_spain	人口	部分有据	正在进行	第三卷四十省分龄男女原表，另九省已有直接分报	population/spain_1900_provincial_age.tsv | ../../historical_population_1900/opening_structure_v46.json	1900年末在场结构沿用至年初，年龄未报单列
+gap:canary	人口	部分有据	正在进行	加那利全省在场，分龄男女二十二档	population/spain_1900_provincial_age.tsv	省合计不拆两省或岛际
+cshapes_gw_850	资源	部分有据	正在进行	爪哇帕诺兰和切普井场与矿权	resources/indies_panolan_history.tsv	年内经营与开局存量分列
+cshapes_gw_850	产业	部分有据	正在进行	爪哇帕诺兰和切普原油、产品和工人	industry/indies_panolan_output.tsv | industry/indies_panolan_workers.tsv	年内经营与开局存量分列
+cshapes_gw_850	经济	部分有据	正在进行	爪哇帕诺兰和切普经营与合同	economy/indies_panolan_fees.tsv	年内经营与开局存量分列
+cshapes_gw_850	交通	部分有据	正在进行	爪哇帕诺兰和切普外运	transport/indies_panolan_flows.tsv	年内经营与开局存量分列
+cshapes_gw_850	资源	部分有据	正在进行	巨港三矿权及穆阿拉埃尼姆井场与矿权	resources/indies_palembang_wells.tsv	年内经营与开局存量分列
+cshapes_gw_850	产业	部分有据	正在进行	巨港三矿权及穆阿拉埃尼姆原油、产品和工人	industry/indies_palembang_oil.tsv | industry/indies_palembang_workers.tsv	年内经营与开局存量分列
+cshapes_gw_850	经济	部分有据	正在进行	巨港三矿权及穆阿拉埃尼姆经营与合同	economy/indies_palembang_contracts.tsv	年内经营与开局存量分列
+cshapes_gw_850	交通	部分有据	正在进行	巨港三矿权及穆阿拉埃尼姆外运	transport/indies_palembang_oil_routes.tsv	年内经营与开局存量分列
+cshapes_gw_850	资源	部分有据	正在进行	兰卡特与古泰等油田井场与矿权	resources/indies_langkat_koetei_rights.tsv	年内经营与开局存量分列
+cshapes_gw_850	产业	部分有据	正在进行	兰卡特与古泰等油田原油、产品和工人	industry/indies_langkat_koetei_output.tsv | industry/indies_langkat_koetei_labor.tsv	年内经营与开局存量分列
+cshapes_gw_850	经济	部分有据	正在进行	兰卡特与古泰等油田经营与合同	economy/indies_langkat_koetei_terms.tsv	年内经营与开局存量分列
+cshapes_gw_850	交通	部分有据	正在进行	兰卡特与古泰等油田外运	transport/indies_langkat_straits.tsv	年内经营与开局存量分列
+cshapes_gw_827	交通	部分有据	正在进行	兰卡特至槟榔屿与新加坡到货	transport/indies_langkat_straits.tsv	1892–1893实到
+gap:aceh	产业	部分有据	正在进行	Peureula油产	industry/indies_langkat_koetei_output.tsv	1900年内产量，次年授矿权
+kingdom_of_netherlands	组织	部分有据	正在进行	皮尔逊内阁机构与沿革	organizations/netherlands_pierson.json | milestones/netherlands_pierson.json	限中央政府及所涉机构
+kingdom_of_netherlands	人物	部分有据	正在进行	皮尔逊内阁大臣及兼任	characters/netherlands_pierson.json | milestones/netherlands_pierson.json	限中央政府及所涉机构
+grand_duchy_of_luxembourg	组织	部分有据	正在进行	艾申政府机构与沿革	organizations/luxembourg_eyschen.json | milestones/luxembourg_eyschen.json	限中央政府及所涉机构
+grand_duchy_of_luxembourg	人物	部分有据	正在进行	艾申政府大臣及兼任	characters/luxembourg_eyschen.json | milestones/luxembourg_eyschen.json	限中央政府及所涉机构
+kingdom_of_belgium	组织	部分有据	正在进行	德斯梅特内阁机构与沿革	organizations/belgium_smet.json | milestones/belgium_smet.json	限中央政府及所涉机构
+kingdom_of_belgium	人物	部分有据	正在进行	德斯梅特内阁大臣及兼任	characters/belgium_smet.json | milestones/belgium_smet.json	限中央政府及所涉机构
+grand_duchy_of_luxembourg	军事	部分有据	正在进行	宪兵驻站与兵额	military/luxembourg_eyschen.json	
+grand_duchy_of_luxembourg	科技	部分有据	正在进行	邮电网络及终端	technology/luxembourg_eyschen.json	1897年申报

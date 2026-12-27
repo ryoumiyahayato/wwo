@@ -368,3 +368,9 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [普查第一卷](https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf)第 72、320、323、327 页对应[北非和西海岸登记](../data/staging/historical_1900/population/spain_african_possessions.tsv)、[两城三期人口](../data/staging/historical_1900/population/ceuta_melilla_census_series.tsv)及[几内亚湾五岛两处大陆据点](../data/staging/historical_1900/population/spanish_guinea_1900.tsv)。1900 年末休达在场 13,269、法定 13,843，梅利利亚在场 8,956、法定 10,182。加的斯省原报 452,659 在场，扣休达得 439,390。第 320 页 10,412 人不含休达，里奥德奥罗在场 130 人含 49 名访客。第三卷第 292–293 页合报的 1,456 人另含 Alhucemas、Chafarinas 和 Peñón de la Gomera。几内亚湾另表在场 24,011，人中 14,658 未报性别。原报明示固定住所限制，未证全境覆盖。西班牙半岛与岛屿的原开局人口控制不变。
 
 [1888 年 2 月 26 日公报](https://www.boe.es/gazeta/dias/1888/02/26/pdfs/GMD-1888-57.pdf)第 525–526 页，原令署 2 月 17 日，首条用 *posesiones españolas del golfo de Guinea*，英文名按此译出。总督兼海军站长，两年任期。圣伊萨贝尔咨议会由总督召集。第 5 条另定三地市镇法官委任。[1904 年令](https://www.boe.es/gazeta/dias/1904/07/12/pdfs/GMD-1904-194.pdf)序言将前令记作 18 日，采用原件日期。后令首条合并辖地与四区分法和[1900 年法西协定](https://www.boe.es/gazeta/dias/1901/03/30/pdfs/GMD-1901-89.pdf)第 4 条大陆划界均不前移。
+
+### 西班牙各省原报分龄
+
+[1900 年普查第三卷](https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%283%29.pdf)各省 *Resumen de la provincia* 的 *Habitantes según su edad* 两行与[第一卷](https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf)第 323 页的在场男女总数对读。[四十省分龄](../data/staging/historical_1900/population/spain_1900_provincial_age.tsv)按当时省号、印页和影印页定位，省号沿用 I 卷名录。1900 年 12 月 31 日在场合计 12,593,027 人，含年龄未报 6,887 人。未满五岁合报，五至十岁逐岁，十一至五十岁按五岁一档，五十一至一百岁按十岁一档，一百岁以上和未报各一档。符号 » 表示该格无人。比斯开第 284–285 页九岁女性 3,426，亦见该列读写分项 246、1,748 和 1,432。萨拉戈萨第 290–291 页同列末字在书缝，以各互斥读写栏 272、1,026 和 2,721 合得 4,019。两处读写未报均无。
+
+正式 `opening_structure_v46.json` 中这四十省沿用 `es_census_1900_provincial_population` 的分区、男女控制及既有年龄档编号，明细来自 `es_census_1900_age_marital`，逐省标在 locator。每档为年末实报。四十省合计开局 12,557,539 人，原开局余额和整数最大余数换算不动。另九省已有各自的年龄表，加的斯仍逐格扣除休达。49 省均有直接年龄性别原报。年内构成变化未知。c8faa66 的同名快照保留旧算法，按省别男女、在全国扣除九省后的分龄比例分配其余四十省。旧比例不与现行原报并计。
