@@ -1,0 +1,21 @@
+task_ids	order	area	first_section_year	period_1880	km_1880	period_1890	km_1890	period_1900	km_1900	scope_zh	printed_page	source
+german_empire	1	Allemagne	1835	1880-12-31	33885	1890-12-31	42869	1900-12-31	51391	注①含二级及窄轨，不含三级铁路。	407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+austria_hungary|cshapes_gw_3461|cshapes_gw_3462	2	Autriche-Hongrie	1837	1880-12-31	18512	1890-12-31	26553	1900-12-31	36883	包含波斯尼亚及黑塞哥维那。	407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+kingdom_of_belgium	3	Belgique	1835	1880-12-31	4112	1890-12-31	5207	1900-12-31	6345	注②含地方轻轨。	407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+kingdom_of_denmark	4	Danemark	1844	1880-12-31	1592	1890-12-31	1986	1900-12-31	3001		407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+kingdom_of_spain	5	Espagne	1848	1880-12-31	7480	1890-12-31	9878	1900-12-31	13357		407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+country_fra	6	France	1828	1880-12-31	25925	1890-12-31	36672	1900-12-31	42826		407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+british_isles_1900|gap:jersey|cshapes_gw_338|gap:man	7	Grande-Bretagne et Irlande	1825	1880-12-31	28854	1890-12-31	32726	1900-12-31	35296	明列泽西、马耳他、马恩岛。	407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+kingdom_of_greece	8	Grèce	1869	1880-12-31	11	1890-12-31	776	1900-12-31	972		407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+kingdom_of_italy	9	Italie	1839	1880-12-31	8713	1890-12-31	12907	1900-12-31	15787		407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+grand_duchy_of_luxembourg	10	Luxembourg	1859	1880-12-31	292	1890-12-31	413	1900-12-31	466		407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+sweden_norway_union	11	Norvège	1853	1880-12-31	1059	1890-12-31	1562	1900-12-31	2053	与瑞典分列。	407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+kingdom_of_netherlands	12	Pays-Bas	1839	1880-12-31	1841	1890-12-31	2610	1900-12-31	2743		407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+kingdom_of_portugal	13	Portugal	1854	1880-12-31	1206	1890-12-31	2125	1900-12-31	2376		407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+kingdom_of_romania	14	Roumanie	1860	1880-12-31	1381	1890-12-31	2494	1900-12-31	3098		407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+russian_empire|gap:finland	15	Russie	1838	1880-12-31	23521	1890-12-31	30940	1900-12-31	48107	欧洲部分，含芬兰。	407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+kingdom_of_serbia	16	Serbie	1884	1880-12-31		1890-12-31	510	1900-12-31		1900栏可辨57，末位残缺。	407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+sweden_norway_union	17	Suède	1851	1880-12-31	5761	1890-12-31	8018	1900-12-31	11320	与挪威分列。	407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+swiss_confederation	18	Suisse	1844	1880-12-31	2470	1890-12-31	3198	1900-12-31	3783		407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+ottoman_empire|principality_of_bulgaria	19	Turquie, Bulgarie et Roumélie orientale	1860	1880-12-31	1394	1890-12-31	1719	1900-12-31	3142	欧洲部分合计。	407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2
+		Total		1880	168018	1890	223193	1900	283521	各地以本表所列核算期归入对应年份。	407	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=2

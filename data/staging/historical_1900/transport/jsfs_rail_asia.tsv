@@ -1,0 +1,16 @@
+task_ids	order	area	first_section_year	period_1880	km_1880	period_1890	km_1890	period_1900	km_1900	scope_zh	printed_page	source
+russian_empire	1	Russie d’Asie	1882	1880-12-31		1890-12-31	1433	1900-12-31	8084	亚洲部分。	410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+korean_empire	2	Corée	1898	1880-12-31		1890-12-31		1900-12-31	42		410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+ottoman_empire	3	Turquie d’Asie	1860	1880-12-31	372	1890-12-31	800	1900-12-31	2760	亚洲部分。	410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+persia_qajar	4	Perse	1888	1880-12-31		1890-12-31	30	1900-12-31	54		410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+qing_empire	5	Chine	1876	1880-12-31	7	1890-12-31	173	1900-12-31	498		410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+empire_of_japan|taiwan_under_japan	6	Japon	1875	1880-12-31	122	1890-12-31	2333	1900-04-01	5858	注①含台湾，注②限定1900年4月1日。	410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+cshapes_gw_750	7	Inde	1853	1880-12-31	14729	1890-12-31	26299	1900-12-31	39634	英属。	410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+cshapes_gw_780	8	Ceylan	1868	1880-12-31	200	1890-12-31	308	1900-12-31	478		410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+cshapes_gw_821	9	Protectorat sur les États malais	1885	1880-12-31		1890-12-31	55	1900-12-31	417	原称马来诸邦保护地，未细列成员。	410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+gap:portuguese_india	10	Inde portugaise	1885	1880-12-31		1890-12-31	54	1900-12-31	82		410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+cshapes_gw_850	11	Indes néerlandaises	1867	1880-12-31	450	1890-12-31	1361	1900-12-31	2226	仅爪哇与苏门答腊。	410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+gap:french_india	12	Inde	1879	1880-12-31	12	1890-12-31	12	1900-12-31	27	法属。	410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+cshapes_gw_811|cshapes_gw_812|cshapes_gw_815	13	Indo-Chine	1885	1880-12-31		1890-12-31	71	1900-12-31	236	法属全区，非各地均有铁路。	410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+kingdom_of_siam	14	Siam	1897	1880-12-31		1890-12-31		1900-12-31	327		410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
+		Total		1880	15892	1890	32929	1900	60725	各地以本表所列核算期归入对应年份。	410	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=5
