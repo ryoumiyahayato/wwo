@@ -159,7 +159,7 @@
       "parent_organization_id": "organization:gov_kingdom_of_belgium"
     },
     {
-      "organization_id": "organization:be_banque_nationale",
+      "organization_id": "organization:banque_nationale_belgique",
       "name_zh": "比利时国家银行",
       "name_original": "Banque nationale",
       "kind": "bank",
