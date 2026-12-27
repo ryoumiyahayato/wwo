@@ -1,0 +1,14 @@
+task_id	organization_id	period	item	amount	unit	coverage_zh	reference	source
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1897	capital	18000000	franc	巴黎公司资本。	128	https://archive.org/details/lacapsaancienne00bodegoog/page/n158/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	incorporation	shares	36000	bearer shares	面值实缴。	cac1903	https://dfih.fr/issuers/2872/yearbook-ocr?source=annuaire_cac_1903
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	incorporation	par	500	franc/share	普通股面值。	cac1903	https://dfih.fr/issuers/2872/yearbook-ocr?source=annuaire_cac_1903
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	incorporation	profit_parts	14400	parts	利润份额另计。	cac1903	https://dfih.fr/issuers/2872/yearbook-ocr?source=annuaire_cac_1903
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	incorporation	profit_parts_de_Robert	7200	parts	特许权出资对价。	cac1903	https://dfih.fr/issuers/2872/yearbook-ocr?source=annuaire_cac_1903
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	incorporation	profit_parts_other	7200	parts	原认购人每五股一份。	cac1903	https://dfih.fr/issuers/2872/yearbook-ocr?source=annuaire_cac_1903
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	contract	rail_construction	45000	franc/km	Duparchy, Dollfus et Wiriot 单线米轨包价，车辆、引水、车间、小器材及家具由公司另供。	128	https://archive.org/details/lacapsaancienne00bodegoog/page/n158/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1899	phosphates_exported_Sfax	1936008	franc	经斯法克斯出口。	138	https://archive.org/details/lacapsaancienne00bodegoog/page/n168/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1899	gross_profit	296794	franc	公司口径，表题兼列 Chahal 庄园与苏塞至斯法克斯汽车业务。	138	https://archive.org/details/lacapsaancienne00bodegoog/page/n168/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1899	net_profit	113509	franc	同表。	138	https://archive.org/details/lacapsaancienne00bodegoog/page/n168/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1900	phosphates_exported_Sfax	3748122	franc	经斯法克斯出口。	138	https://archive.org/details/lacapsaancienne00bodegoog/page/n168/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1900	gross_profit	1571101	franc	公司口径。	138	https://archive.org/details/lacapsaancienne00bodegoog/page/n168/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1900	net_profit	1156419	franc	同表。	138	https://archive.org/details/lacapsaancienne00bodegoog/page/n168/mode/1up

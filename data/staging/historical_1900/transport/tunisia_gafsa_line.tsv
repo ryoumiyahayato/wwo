@@ -1,0 +1,23 @@
+task_id	organization_id	period	location	event_or_measure	quantity	unit	basis_zh	reference	source
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1898-12-24	Metlaoui	track_reached			铺轨到站。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1899-04_early	Sfax–Metlaoui	trains_possible			可通车。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1899-04-19	Sfax–Metlaoui	first_phosphate_consignment			营业货运证据。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1899-11-20	Sfax–Metlaoui	inauguration			典礼。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	route	Oued Chaffar	from_Sfax	29	km	沿线定位。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	route	Maharès	from_Sfax	36	km	沿线定位。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	route	Oued Chahal	from_Sfax	50	km	沿线定位。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	route	Graïba	from_Sfax	63	km	沿线定位。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	route	Mezzouna	from_Sfax	98	km	沿线定位。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	route	Maknassy	from_Sfax	123	km	沿线定位。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	route	Aïn Zannouch	from_Sfax	162	km	沿线定位。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	route	Gafsa station	from_Sfax	205	km	车站位置。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	route	Oued Metlaoui	from_Sfax	243.325	km	全程干线。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	route	Metlaoui station–drying works	private_connection	1500	m	另列专线。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	route	drying works–mine	mine_connection	3500	m	另列矿线。	129	https://archive.org/details/lacapsaancienne00bodegoog/page/n159/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	track	Sfax–Metlaoui	maximum_grade	15	mm/m	去程。	130	https://archive.org/details/lacapsaancienne00bodegoog/page/n160/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	track	Metlaoui–Sfax	maximum_grade	8	mm/m	回程。	130	https://archive.org/details/lacapsaancienne00bodegoog/page/n160/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	track	Sfax–Metlaoui	minimum_curve_radius	200	m	干线。	130	https://archive.org/details/lacapsaancienne00bodegoog/page/n160/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	track	Sfax–Metlaoui	rail_weight	25	kg/m	每根长10米。	130	https://archive.org/details/lacapsaancienne00bodegoog/page/n160/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	track	Sfax–Metlaoui	sleeper_weight	35	kg	金属枕长1.75米。	130	https://archive.org/details/lacapsaancienne00bodegoog/page/n160/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1899	Sfax–Metlaoui	phosphate_wagons	120	wagons	另有少量客车。	132	https://archive.org/details/lacapsaancienne00bodegoog/page/n162/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1899	Sfax–Metlaoui	locomotives	12	locomotives	当年车队。	132	https://archive.org/details/lacapsaancienne00bodegoog/page/n162/mode/1up

@@ -1,0 +1,5 @@
+task_id	organization_id	period	series	tonnes	scope_zh	reference	source
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1899	production	70000	《矿业年报》按公吨报公司产量，未按铁路运输行尾数更正。	mi512-513	https://archive.org/details/gri_33125014726935/page/n556/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1900-H1	production	83000	同报上半年。	mi512-513	https://archive.org/details/gri_33125014726935/page/n556/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1900	sales	171298	全年销售。	137	https://archive.org/details/lacapsaancienne00bodegoog/page/n167/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1901	sales	178047	全年销售。	137	https://archive.org/details/lacapsaancienne00bodegoog/page/n167/mode/1up

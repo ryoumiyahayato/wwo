@@ -1,0 +1,4 @@
+task_id	organization_id	year	phosphate_t	other_freight_t	passengers	all_receipts_francs	basis_zh	reference	source
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1899	70018	10000		137112	旅客未列，收入含磷矿账面运费，现金收入另有分列。	134	https://archive.org/details/lacapsaancienne00bodegoog/page/n164/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1900	178159	15000	21000	1736502	收入同口径，不能推算矿山净利。	134	https://archive.org/details/lacapsaancienne00bodegoog/page/n164/mode/1up
+beylicate_of_tunis	organization:tn_phosphates_rail_gafsa	1901	172346	16794	22139		法外交部与本表总收入有异，另见分网收入表。	134	https://archive.org/details/lacapsaancienne00bodegoog/page/n164/mode/1up
