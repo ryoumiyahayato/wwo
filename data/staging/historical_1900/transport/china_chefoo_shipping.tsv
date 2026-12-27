@@ -1,0 +1,11 @@
+task_id	year	steamer_movements	steamer_tons	sail_movements	sail_tons	total_movements	total_tons	source
+gap:chefoo	1892	2540	2112807	83	38128	2623	2150935	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=43
+gap:chefoo	1893	2403	1997039	66	32634	2469	2029673	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=43
+gap:chefoo	1894	2065	1743995	67	31269	2132	1775264	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=43
+gap:chefoo	1895	1755	1638855	54	30990	1809	1669845	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=43
+gap:chefoo	1896	2499	2242378	39	23437	2538	2265815	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=43
+gap:chefoo	1897	2560	2370647	31	14654	2591	2385301	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=43
+gap:chefoo	1898	2536	2302439	27	17998	2563	2320437	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=43
+gap:chefoo	1899	3261	2704112	30	22096	3291	2726208	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=43
+gap:chefoo	1900	2703	2075600	12	15856	2715	2091456	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=43
+gap:chefoo	1901	4990	3486889	8	6220	4998	3493109	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=43
