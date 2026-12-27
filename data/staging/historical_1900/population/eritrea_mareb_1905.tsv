@@ -1,0 +1,7 @@
+task_id	reference_id	原区号	Regioni	年	Uomini	Donne	Ragazzi	Ragazze	人口合计	Cattolici	Protestanti	Cofti	Mussulmani	Falascià	Baza	宗教栏合计	每平方公里人数	来源	定位	口径
+cshapes_gw_531	er_mareb_01	1	Mai Tzaadà	1905	1476	1653	1097	1044	5270	35	0	4710	525	0	0	5270	7.86	https://archive.org/details/relazionesullaco03erit/page/n662/mode/1up	Martini III p.1793，含注1	原报分列男女及儿童。Baza是当地族称，保留原栏，不配为信仰。未载儿童年龄线
+cshapes_gw_531	er_mareb_02	2	Maragùs	1905	823	927	762	746	3258	1	16	2906	335	0	0	3258	9.81	https://archive.org/details/relazionesullaco03erit/page/n662/mode/1up	Martini III p.1793，含注1	原报分列男女及儿童。Baza是当地族称，保留原栏，不配为信仰。未载儿童年龄线
+cshapes_gw_531	er_mareb_03	3	Gundèt	1905	261	281	242	177	961	1	0	959	1	0	0	961	11.30	https://archive.org/details/relazionesullaco03erit/page/n662/mode/1up	Martini III p.1793，含注1	原报分列男女及儿童。Baza是当地族称，保留原栏，不配为信仰。未载儿童年龄线
+cshapes_gw_531	er_mareb_04	4	Cohain	1905	835	855	567	597	2854	0	0	2515	339	0	0	2854	2.50	https://archive.org/details/relazionesullaco03erit/page/n662/mode/1up	Martini III p.1793，含注1	原报分列男女及儿童。Baza是当地族称，保留原栏，不配为信仰。未载儿童年龄线
+cshapes_gw_531	er_mareb_05	5	Zaid-Accolòm	1905	307	293	199	197	996	0	0	866	12	5	113	996	1.00	https://archive.org/details/relazionesullaco03erit/page/n662/mode/1up	Martini III p.1793，含注1	原报分列男女及儿童。Baza是当地族称，保留原栏，不配为信仰。未载儿童年龄线
+cshapes_gw_531	er_mareb		Marèb	1905	3702	4009	2867	2761	13339	37	16	11956	1212	5	113	13339	4.13	https://archive.org/details/relazionesullaco03erit/page/n662/mode/1up	Martini III p.1793，含注1	含军队分遣队，原注扣除后12672人。未按各区分扣。下表牲畜名次与此表不同

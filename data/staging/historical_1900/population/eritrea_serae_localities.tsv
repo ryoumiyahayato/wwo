@@ -1,0 +1,14 @@
+task_id	reference_id	原区	地点	原报国籍	Uomini	Donne	Ragazzi	原报合计	来源	定位	原报范围及内含
+cshapes_gw_531	er_serae_local_01	Mai Tacalà	Adi Ugri	Italiani	87	6	18		https://archive.org/details/relazionesullaco03erit/page/n632/mode/1up	Martini III p.1763	专区治所。原注含职员3、军官18、士兵57、宪兵3，不外加
+cshapes_gw_531	er_serae_local_01	Mai Tacalà	Adi Ugri	Greci	3	0	0		https://archive.org/details/relazionesullaco03erit/page/n632/mode/1up	Martini III p.1763	希腊人列于同表
+cshapes_gw_531	er_serae_local_01	Mai Tacalà	Adi Ugri	Indiani	7	0	0		https://archive.org/details/relazionesullaco03erit/page/n632/mode/1up	Martini III p.1763	印度人列于同表，不能将表名直接理解为现代出生洲别
+cshapes_gw_531	er_serae_local_01	Mai Tacalà	Adi Ugri	Siriani	5	0	0		https://archive.org/details/relazionesullaco03erit/page/n632/mode/1up	Martini III p.1763	叙利亚人列于同表
+cshapes_gw_531	er_serae_local_02	Tzellimà	Godofelassi	Italiani	5	0	0		https://archive.org/details/relazionesullaco03erit/page/n632/mode/1up	Martini III p.1763	骑兵中队的意籍人员
+cshapes_gw_531	er_serae_local_03	Tzellimà	Umberto I	Italiani	4	4	6		https://archive.org/details/relazionesullaco03erit/page/n632/mode/1up	Martini III p.1763	原报地点
+cshapes_gw_531	er_serae_local_04	Tzellimà	Mai Feccià	Italiani	1	1	4		https://archive.org/details/relazionesullaco03erit/page/n632/mode/1up	Martini III p.1763	原报地点
+cshapes_gw_531	er_serae_local_05	Tzellimà	Addi Refai	Italiani	1	1	3		https://archive.org/details/relazionesullaco03erit/page/n632/mode/1up	Martini III p.1763	原报地点
+cshapes_gw_531	er_serae_local_06	Tzellimà	Debaroa e concessioni limitrofe	Italiani	8	1	0		https://archive.org/details/relazionesullaco03erit/page/n632/mode/1up	Martini III p.1763	含邻近特许地及意籍宪兵2人
+cshapes_gw_531	er_serae		Seraè	Popolazione europea	121	13	31	165	https://archive.org/details/relazionesullaco03erit/page/n632/mode/1up	Martini III p.1763	六地九行合报，按原栏目命名。
+cshapes_gw_531	er_serae_local_01		Adi Ugri	europei				126	https://archive.org/details/relazionesullaco03erit/page/n632/mode/1up	Martini III p.1763	四个国籍行的合计，已含在专区内
+cshapes_gw_531	er_serae_local_01		Adi Ugri	indigeni				2706	https://archive.org/details/relazionesullaco03erit/page/n632/mode/1up	Martini III p.1763	内含于Mai Tacalà当地居民，勿与上级累加
+cshapes_gw_531	er_serae		Seraè	Popolazione complessiva				24897	https://archive.org/details/relazionesullaco03erit/page/n632/mode/1up	Martini III p.1763	包含原报本地人口24732和另表165

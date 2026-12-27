@@ -7210,3 +7210,51 @@ gap:majeerteen	so_alula		gap:majeerteen	港口	Bender Alula	geography/somalia_lo
 gap:majeerteen	so_filuk		gap:majeerteen	港口	Bender Filuk	geography/somalia_localities.tsv	正在进行
 gap:majeerteen	so_cassem		gap:majeerteen	港口	Bender Cassem	geography/somalia_localities.tsv	正在进行
 gap:warsangali	so_gori		gap:warsangali	签约地点	Bander Gori	geography/somalia_localities.tsv	正在进行
+cshapes_gw_531	er_commission_massaua		cshapes_gw_531	行政及司法辖地	Massaua	geography/eritrea_administrative_returns.tsv	正在进行
+cshapes_gw_531	er_commission_asmara		cshapes_gw_531	行政及司法辖地	Asmara	geography/eritrea_administrative_returns.tsv	正在进行
+cshapes_gw_531	er_commission_cheren		cshapes_gw_531	行政及司法辖地	Cheren	geography/eritrea_administrative_returns.tsv	正在进行
+cshapes_gw_531	er_commission_assab		cshapes_gw_531	行政及司法辖地	Assab	geography/eritrea_administrative_returns.tsv	正在进行
+cshapes_gw_531	er_acchele_guzai		cshapes_gw_531	行政及司法辖地	Acchelè Guzai	geography/eritrea_administrative_returns.tsv	正在进行
+cshapes_gw_531	er_mareb		cshapes_gw_531	行政及司法辖地	Mareb	geography/eritrea_administrative_returns.tsv	正在进行
+cshapes_gw_531	er_barca_mogareb		cshapes_gw_531	行政及司法辖地	Barca Mogareb	geography/eritrea_administrative_returns.tsv	正在进行
+cshapes_gw_531	er_scimezana		cshapes_gw_531	行政及司法辖地	Scimezana	geography/eritrea_administrative_returns.tsv	正在进行
+cshapes_gw_531	er_serae		cshapes_gw_531	行政及司法辖地	Seraè	geography/eritrea_administrative_returns.tsv	正在进行
+cshapes_gw_531	er_decchi_tesfa		cshapes_gw_531	行政及司法辖地	Decchi Tesfà	geography/eritrea_administrative_returns.tsv	正在进行
+cshapes_gw_531	er_sahel		cshapes_gw_531	行政及司法辖地	Sahel	geography/eritrea_administrative_returns.tsv	正在进行
+cshapes_gw_531	er_gasc_setit		cshapes_gw_531	行政及司法辖地	Gasc e Setit	geography/eritrea_administrative_returns.tsv	正在进行
+cshapes_gw_531	er_dancalia_north		cshapes_gw_531	地方调查范围	Dancalia Settentrionale	geography/eritrea_administrative_returns.tsv	正在进行
+cshapes_gw_531	er_serae_01		er_serae	普查分区	Mai Tacalà	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_02		er_serae	普查分区	Decchi Melgà	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_03		er_serae	普查分区	Dubub	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_04		er_serae	普查分区	Guehcià	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_05		er_serae	普查分区	Afalbà	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_06		er_serae	普查分区	Arfè Grottò	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_07		er_serae	普查分区	Ad Arfì	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_08		er_serae	普查分区	Decchi Dighnà	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_09		er_serae	普查分区	Uistè Gulti	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_10		er_serae	普查分区	Teramni	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_11		er_serae	普查分区	Tedrer (Temzà)	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_12		er_serae	普查分区	Anaghir	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_13		er_serae	普查分区	Medrì Uod Seberà	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_14		er_serae	普查分区	Medrì Felassì e Cuno Reddà	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_15		er_serae	普查分区	Decchi Aitaes	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_16		er_serae	普查分区	Quolla Seraè	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_17		er_serae	普查分区	Dembelas	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_18		er_serae	普查分区	Tzellimà	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_19		er_serae	普查分区	Seffàa	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_20		er_serae	普查分区	Liban	population/eritrea_serae.tsv	正在进行
+cshapes_gw_531	er_serae_local_01		er_serae_01	普查居民地	Adi Ugri	population/eritrea_serae_localities.tsv	正在进行
+cshapes_gw_531	er_serae_local_02		er_serae_18	普查居民地	Godofelassi	population/eritrea_serae_localities.tsv	正在进行
+cshapes_gw_531	er_serae_local_03		er_serae_18	普查居民地	Umberto I	population/eritrea_serae_localities.tsv	正在进行
+cshapes_gw_531	er_serae_local_04		er_serae_18	普查居民地	Mai Feccià	population/eritrea_serae_localities.tsv	正在进行
+cshapes_gw_531	er_serae_local_05		er_serae_18	普查居民地	Addi Refai	population/eritrea_serae_localities.tsv	正在进行
+cshapes_gw_531	er_serae_local_06		er_serae_18	合报地区	Debaroa e concessioni limitrofe	population/eritrea_serae_localities.tsv	正在进行
+cshapes_gw_531	er_mareb_01		er_mareb	普查分区	Mai Tzaadà	population/eritrea_mareb_1905.tsv	正在进行
+cshapes_gw_531	er_mareb_02		er_mareb	普查分区	Maragùs	population/eritrea_mareb_1905.tsv	正在进行
+cshapes_gw_531	er_mareb_03		er_mareb	普查分区	Gundèt	population/eritrea_mareb_1905.tsv	正在进行
+cshapes_gw_531	er_mareb_04		er_mareb	普查分区	Cohain	population/eritrea_mareb_1905.tsv	正在进行
+cshapes_gw_531	er_mareb_05		er_mareb	普查分区	Zaid-Accolòm	population/eritrea_mareb_1905.tsv	正在进行
+cshapes_gw_531	er_adiberai		er_commission_massaua	村	Adiberai	population/eritrea_massaua.tsv	正在进行
+cshapes_gw_531	er_archico		er_commission_massaua	村	Archico	population/eritrea_massaua.tsv	正在进行
+cshapes_gw_531	er_otumlo		er_commission_massaua	村	Otumlo	population/eritrea_massaua.tsv	正在进行
+cshapes_gw_531	er_moncullo		er_commission_massaua	村	Moncullo	population/eritrea_massaua.tsv	正在进行

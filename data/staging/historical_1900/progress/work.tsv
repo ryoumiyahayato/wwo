@@ -3505,3 +3505,14 @@ british_isles_1900	人口	部分有据	正在进行	1901年表142，38区四类�
 cshapes_gw_565	组织	部分有据	正在进行	维特博伊相关组织、军事和地方首领	organizations/southwest_africa_witbooi.json	迁驻与异名另辨
 cshapes_gw_565	人物	部分有据	正在进行	维特博伊相关组织、军事和地方首领	characters/southwest_africa_witbooi.json	迁驻与异名另辨
 cshapes_gw_565	军事	部分有据	正在进行	维特博伊相关组织、军事和地方首领	military/southwest_africa_witbooi.json	迁驻与异名另辨
+cshapes_gw_531	人口	部分有据	正在进行	马萨瓦城与四村、塞拉埃20区和六地、马雷布五区性别宗教	population/eritrea_massaua.tsv | population/eritrea_serae.tsv | population/eritrea_serae_localities.tsv | population/eritrea_mareb_1905.tsv	后期报表。四村和港城合计可合，分项差10。各地驻军另辨
+cshapes_gw_531	政治	部分有据	正在进行	1898年四专区三驻区，后续拆分、改区与1906年调查	geography/eritrea_administrative_returns.tsv	同名地区前后不一定同界，未明分设年月的不推开局
+cshapes_gw_565	政治	部分有据	正在进行	贝塔尼、贝尔谢巴、南格鲁特方丹与里特方丹地方首领	geography/southwest_africa_jurisdictions.tsv	Hans与Jan分支说及迁徙地并列
+cshapes_gw_565	组织	部分有据	正在进行	纳马各支首领、组织与地方记事	organizations/southwest_africa_nama.json	据名录、传记及分支分别记载
+cshapes_gw_565	人物	部分有据	正在进行	纳马各支首领、组织与地方记事	characters/southwest_africa_nama.json	据名录、传记及分支分别记载
+cshapes_gw_565	科技	部分有据	正在进行	纳马各支首领、组织与地方记事	technology/southwest_africa_nama.json	据名录、传记及分支分别记载
+cshapes_gw_565	军事	部分有据	正在进行	纳马各支首领、组织与地方记事	military/southwest_africa_nama.json	据名录、传记及分支分别记载
+cshapes_gw_501	资源	部分有据	正在进行	蒙巴萨港、工场、邮务和货物分项	resources/mombasa_harbours.tsv	港口、镇与岛分别记载
+cshapes_gw_501	产业	部分有据	正在进行	蒙巴萨港、工场、邮务和货物分项	industry/mombasa_workshops.tsv	港口、镇与岛分别记载
+cshapes_gw_501	交通	部分有据	正在进行	蒙巴萨港、工场、邮务和货物分项	transport/mombasa_facilities.tsv | transport/mombasa_mail.tsv	港口、镇与岛分别记载
+cshapes_gw_501	经济	部分有据	正在进行	蒙巴萨港、工场、邮务和货物分项	economy/mombasa_goods.tsv	港口、镇与岛分别记载

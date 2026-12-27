@@ -1,0 +1,4 @@
+task_id	reference_id	范围	原报合计	欧洲人或同等归类者	原报本地人	来源	定位	边界及冲突
+cshapes_gw_531	er_massaua	Massaua città	2625	975	1650	https://archive.org/details/relazionesullaco03erit/page/n686/mode/1up	Martini III p.1817 Popolazione	同书称依据最近一次普查，未明年次。城市不含往返四邻村夜宿的居民，未用以代替1900估数
+cshapes_gw_531	er_adiberai | er_archico | er_otumlo | er_moncullo	Adiberai, Archico, Otumlo e Moncullo	4858	118	4750	https://archive.org/details/relazionesullaco03erit/page/n686/mode/1up	Martini III p.1817 Popolazione	四村合计，许多人因商务白天在城中，晚上因气候住在城外。两类分列较合计多10人，不推算各村
+cshapes_gw_531		Massaua e dintorni	7483	1093	6390	https://archive.org/details/relazionesullaco03erit/page/n686/mode/1up	Martini III p.1817 Popolazione	城市加四村总数可合，本地人两部分相加为6400，与四村同一处10人冲突。未改动4750或6390
