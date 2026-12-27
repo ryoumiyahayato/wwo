@@ -2115,3 +2115,10 @@ cshapes_gw_510	政治	部分有据	正在进行	治所及职能、旗制资料	g
 cshapes_gw_500	政治	部分有据	正在进行	治所及职能	geography/administrative_seats.tsv#cshapes_gw_500	
 cshapes_gw_501	政治	部分有据	正在进行	治所及职能、旗制资料	geography/administrative_seats.tsv#cshapes_gw_501 + geography/flags.tsv#cshapes_gw_501	
 sultanate_of_zanzibar	政治	部分有据	正在进行	旗制资料	geography/flags.tsv#sultanate_of_zanzibar	
+country_fra	经济	部分有据	正在进行	1899年16省和全国消费合作社分季零售价格及全国销量	economy/france_cooperative_retail_1899.tsv	仅报表合作社，首季家数和三季度煤量另核
+country_fra	经济	部分有据	正在进行	1896–1899年全国矿工年薪与1899年巴黎建筑工种时薪	economy/france_mine_building_wages.tsv	年度与小时单位分列，不能推广到全体工人
+country_fra	交通	部分有据	正在进行	1899年内河通行河段、线路、汽船子集及1898年里程对照	transport/france_inland_reaches.tsv + transport/france_inland_lines.tsv + transport/france_inland_lengths.tsv	通行记录与法定可航里程待辨，摩泽尔河两栏待核
+country_fra	交通	部分有据	正在进行	1899年内河分货类及区段出入、过境周转量	transport/france_inland_cargo.tsv + transport/france_inland_flows.tsv	吨公里按不同分类交叉，非进出口货重
+country_fra	交通	部分有据	正在进行	1899年法国对比利时及德国的内河分货类进出口吨数	transport/france_inland_international.tsv	两侧分项与合计重叠
+kingdom_of_belgium	交通	部分有据	正在进行	1899年法国内河进出口货重的比利时分项	transport/france_inland_international.tsv#partner_task_id=kingdom_of_belgium	法国报表视角，仅法比水运
+german_empire	交通	部分有据	正在进行	1899年法国内河进出口货重的德国分项	transport/france_inland_international.tsv#partner_task_id=german_empire	法国报表视角，仅法德水运
