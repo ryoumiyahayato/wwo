@@ -1,0 +1,310 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "k668": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n668/mode/1up",
+    "a310": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=310",
+    "k713": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n713/mode/1up",
+    "k714": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n714/mode/1up",
+    "k715": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n715/mode/1up",
+    "k669": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n669/mode/1up",
+    "k941": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n941/mode/1up"
+  },
+  "reference_scope_zh": "a为《1900年苏里南年鉴》荷兰文学数字图书馆文字版PDF页码，1899年出版。g为1900年《哥达年鉴》印刷页。k为《殖民报告》1900年版卷内扫描序号，苏里南篇第1至4页、附表E¹及库拉索篇第3页。人名表与休假、代理、回任分别据名录及年报。",
+  "records": [
+    {
+      "record_id": "military:sr_city",
+      "name_zh": "帕拉马里博市民兵",
+      "organization_id": "organization:sr_schutterij",
+      "date": "1899-12-31",
+      "scope_zh": "1899年122名义务人员中87人编入亲身服役，另列年末存量。",
+      "source_ids": [
+        "k668",
+        "a310"
+      ],
+      "officers": 24,
+      "ncos_and_men": 407,
+      "prior_year_end": {
+        "officers": 27,
+        "ncos_and_men": 406
+      }
+    },
+    {
+      "record_id": "military:sr_districts",
+      "name_zh": "各区武装民团",
+      "organization_id": "organization:sr_burgermacht",
+      "date": "1899-12-31",
+      "scope_zh": "不含帕拉马里博市民兵。",
+      "source_ids": [
+        "k668"
+      ],
+      "officers": 63,
+      "ncos_and_men": 1568
+    },
+    {
+      "record_id": "military:sr_troops",
+      "name_zh": "殖民地驻军兵种编配",
+      "organization_id": "organization:sr_troepen",
+      "date": "1899-12-31",
+      "scope_zh": "两个步兵连、一个炮兵分队。两名非现役医药人员未计入，另列备忘人员不追加。",
+      "source_ids": [
+        "k668"
+      ],
+      "officers": 20,
+      "ncos_and_men": 383,
+      "columns": [
+        "unit",
+        "officers",
+        "ncos_and_men"
+      ],
+      "composition": [
+        [
+          "staf",
+          4,
+          5
+        ],
+        [
+          "2 compagnieën infanterie",
+          9,
+          360
+        ],
+        [
+          "1 detachement artillerie",
+          1,
+          18
+        ],
+        [
+          "officieren van gezondheid",
+          4,
+          0
+        ],
+        [
+          "apothekers",
+          2,
+          0
+        ]
+      ],
+      "memorandum_zh": "一名军医临时主管精神病院，19名步兵借调警察，2名步兵被拘，1名在军医院任护理员。"
+    },
+    {
+      "record_id": "military:sr_posts",
+      "name_zh": "殖民地驻军分驻",
+      "organization_id": "organization:sr_troepen",
+      "date": "1899-12-31",
+      "scope_zh": "同一批驻军按驻地的另一张分表。军医另列帕拉马里博4、尼克里0，药剂官2未分地点。除分驻士官兵366人以外，还有17人在军医院。",
+      "source_ids": [
+        "k668"
+      ],
+      "columns": [
+        "station",
+        "officers",
+        "ncos_and_men"
+      ],
+      "stations": [
+        [
+          "Paramaribo",
+          10,
+          246
+        ],
+        [
+          "Fort Nieuw-Amsterdam",
+          2,
+          59
+        ],
+        [
+          "Nickerie",
+          1,
+          30
+        ],
+        [
+          "Albina",
+          1,
+          30
+        ],
+        [
+          "Leyden",
+          0,
+          1
+        ]
+      ],
+      "hospitalized_ncos_and_men": 17
+    },
+    {
+      "record_id": "military:sr_police",
+      "name_zh": "苏里南警员编制及派遣",
+      "organization_id": "organization:sr_politie",
+      "date": "1900-01-01",
+      "scope_zh": "警务署上级人员名册与警员定额分列。原表将临时兼管新阿姆斯特丹堡监狱的一名督察仍列帕拉马里博，大沙蒂永值勤人员列在Domburg项下。不得另加驻军备忘的19人。",
+      "source_ids": [
+        "k713",
+        "k714",
+        "k715"
+      ],
+      "headcount": 175,
+      "detached": 86,
+      "paramaribo": 85,
+      "domestic_leave": 2,
+      "foreign_leave": 2,
+      "ranks_zh": [
+        "总督察",
+        "督察",
+        "助理督察",
+        "警长",
+        "一等警员",
+        "二等警员",
+        "三等警员",
+        "四等警员"
+      ],
+      "rank_totals": [
+        1,
+        3,
+        2,
+        25,
+        20,
+        35,
+        65,
+        24
+      ],
+      "posts": [
+        [
+          "Poelepantje",
+          7
+        ],
+        [
+          "Fort Nieuw-Amsterdam",
+          6
+        ],
+        [
+          "Opzichters in Beneden-Para",
+          1
+        ],
+        [
+          "Domburg",
+          6
+        ],
+        [
+          "Onoribo",
+          3
+        ],
+        [
+          "Boschland",
+          4
+        ],
+        [
+          "Republiek",
+          2
+        ],
+        [
+          "Carolina",
+          2
+        ],
+        [
+          "Berg en Dal",
+          3
+        ],
+        [
+          "Frederiksdorp",
+          6
+        ],
+        [
+          "Mariënburg",
+          5
+        ],
+        [
+          "Ephrata",
+          3
+        ],
+        [
+          "Sommelsdijk",
+          4
+        ],
+        [
+          "Groningen",
+          4
+        ],
+        [
+          "Nassau",
+          3
+        ],
+        [
+          "Mindrineti",
+          3
+        ],
+        [
+          "Uitkijk",
+          3
+        ],
+        [
+          "Coronie",
+          4
+        ],
+        [
+          "Nieuw-Nickerie",
+          6
+        ],
+        [
+          "Paradise",
+          1
+        ],
+        [
+          "Albina",
+          10
+        ]
+      ]
+    },
+    {
+      "record_id": "military:sr_hospital",
+      "name_zh": "驻军军医部门诊疗与配药",
+      "organization_id": "organization:sr_hospitaal",
+      "date": "1899",
+      "scope_zh": "年度诊疗包括平民，不能当作军事伤亡。驻军药房处方按军民两种用途分列。",
+      "source_ids": [
+        "k669"
+      ],
+      "treated": 4620,
+      "by_service": [
+        [
+          "Paramaribo, militair hospitaal",
+          3237
+        ],
+        [
+          "garnizoensdienst",
+          684
+        ],
+        [
+          "Nickerie",
+          217
+        ],
+        [
+          "Fort Nieuw-Amsterdam",
+          188
+        ],
+        [
+          "Albina",
+          294
+        ]
+      ],
+      "hospital_military": 235,
+      "navy_included": 20,
+      "prescriptions_military": 3518,
+      "prescriptions_civil": 24440
+    },
+    {
+      "record_id": "military:nl_sommelsdijk_west_indies",
+      "name_zh": "索默尔斯代克号西印度巡驻",
+      "date": "1900-01-01",
+      "vessel_original": "Hr. Ms. korvet Sommelsdijk",
+      "organization_id": "organization:nl_marine",
+      "inferred_station_task_id": "gap:curacao",
+      "scope_zh": "年鉴列库拉索为主站。1899年12月19日自阿鲁巴返回，下次航程为1900年1月22日前往博奈尔，据此推在库拉索。苏里南年报说泽兰号1899年5月8日离去后年内未再有荷军舰来访。",
+      "later_zh": "1900年2月15日自博奈尔驶往苏里南，3月3日抵帕拉马里博，6月2日离开返回库拉索。泽兰号另于3月2日抵库拉索。",
+      "source_ids": [
+        "k669",
+        "k941",
+        "a310"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,256 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "psnw": "https://parlement.com/node/21224",
+    "snw2": "https://nl.wikipedia.org/wiki/Warmolt_Tonckens_(1848-1922)",
+    "a45": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=45",
+    "a279": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=279",
+    "a280": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=280",
+    "k667": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n667/mode/1up",
+    "k669": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n669/mode/1up",
+    "g987": "https://archive.org/details/almanachdegotha00unse_81/page/987/mode/1up",
+    "sno": "https://nl.wikipedia.org/wiki/Jan_Wouter_van_Oosterzee",
+    "a284": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=284",
+    "srhe": "https://nl.wikipedia.org/wiki/Cornelis_Johannes_Heylidy",
+    "a282": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=282",
+    "a288": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=288",
+    "k670": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n670/mode/1up",
+    "srbl": "https://nl.wikipedia.org/wiki/George_Henry_Barnet_Lyon",
+    "srb": "https://nl.wikipedia.org/wiki/Herman_Dani%C3%ABl_Benjamins",
+    "k668": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n668/mode/1up",
+    "a310": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=310",
+    "a312": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=312"
+  },
+  "reference_scope_zh": "a为《1900年苏里南年鉴》荷兰文学数字图书馆文字版PDF页码，1899年出版。g为1900年《哥达年鉴》印刷页。k为《殖民报告》1900年版卷内扫描序号，苏里南篇第1至4页、附表E¹及库拉索篇第3页。人名表与休假、代理、回任分别据名录及年报。",
+  "people": [
+    {
+      "person_id": "person:historical_warmolt_tonckens",
+      "name_zh": "瓦尔莫尔特·通克斯",
+      "name_original": "Warmolt Tonckens J.Lzn.",
+      "birth_date": "1848-11-22",
+      "birth_place": "Peize",
+      "death_date": "1922-09-09",
+      "opening_office": {
+        "organization_id": "organization:sr_gouvernement",
+        "title_zh": "苏里南总督",
+        "title_original": "Gouverneur van Suriname",
+        "from": "1896-05-12"
+      },
+      "career_to_opening_zh": "牧师约阿希穆斯·伦辛·通克斯之子，以父名缩写区别于同名的祖父。1873年在格罗宁根获法学博士，曾任律师、报刊编辑和督学。1886年5月1日起任苏里南政府秘书，1888至1889年及1894年两度代理总督。1899年因病赴荷，12月18日已返苏里南。",
+      "source_ids": [
+        "psnw",
+        "snw2",
+        "a45",
+        "a279",
+        "a280",
+        "k667",
+        "k669",
+        "g987"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:sr_bestuur",
+          "title_zh": "行政会议主席",
+          "title_original": "voorzitter"
+        },
+        {
+          "organization_id": "organization:sr_gouvernement",
+          "title_zh": "陆海军总司令",
+          "title_original": "Opperbevelhebber van Land- en Zeemacht"
+        }
+      ],
+      "later_zh": "1902年10月4日卸任，继任者为科内利斯·莱利。"
+    },
+    {
+      "person_id": "person:historical_jan_wouter_van_oosterzee",
+      "name_zh": "扬·沃特·范奥斯特泽",
+      "name_original": "Jan Wouter van Oosterzee",
+      "birth_date": "1845-03-24",
+      "birth_place": "Rotterdam",
+      "death_date": "1917-10-17",
+      "opening_office": {
+        "organization_id": "organization:sr_parket",
+        "title_zh": "检察长",
+        "title_original": "Procureur-generaal",
+        "from": "1898"
+      },
+      "career_to_opening_zh": "父亲为鹿特丹律师。1869年3月20日获莱顿大学法学博士。曾在诺德韦克任书记官，后在阿平厄丹、阿尔克马尔、鹿特丹与海牙任法官。1899年6月5日至12月18日代理苏里南总督，7月25至29日访问尼克里各校和帕拉代斯聚落。",
+      "source_ids": [
+        "sno",
+        "a45",
+        "a280",
+        "a284",
+        "k667",
+        "k669",
+        "g987"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:sr_bestuur",
+          "title_zh": "行政会议副主席",
+          "title_original": "ondervoorzitter"
+        }
+      ],
+      "later_zh": "检察长任至1903年。"
+    },
+    {
+      "person_id": "person:historical_cornelis_johannes_heylidy",
+      "name_zh": "科内利斯·约翰内斯·海利迪",
+      "name_original": "Cornelis Johannes Heylidy",
+      "birth_date": "1833-07-15",
+      "birth_place": "Paramaribo",
+      "death_date": "1912-11-18",
+      "opening_office": {
+        "organization_id": "organization:sr_staten",
+        "title_zh": "殖民议会议长",
+        "title_original": "voorzitter",
+        "from": "1896"
+      },
+      "career_to_opening_zh": "1857年在乌得勒支以苏里南刑事诉讼史获博士，返乡执业。1868年获委任为议员。1869年任法院书记官，1875年任法官。曾多次任议会副议长。1899年尤达休假时代理院长。",
+      "source_ids": [
+        "srhe",
+        "a282",
+        "a288",
+        "k669",
+        "k670",
+        "g987"
+      ],
+      "aliases": [
+        "Cornelis Johannes Heijlidij"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:sr_hof",
+          "title_zh": "法官",
+          "title_original": "lid",
+          "from": "1875"
+        },
+        {
+          "organization_id": "organization:sr_onderwijs",
+          "title_zh": "教育委员会主席",
+          "title_original": "voorzitter"
+        }
+      ],
+      "later_zh": "1903年接任法院院长，至1904年仍任议长，1911年卸下院长职务。"
+    },
+    {
+      "person_id": "person:historical_george_henry_barnet_lyon",
+      "name_zh": "乔治·亨利·巴内特·里昂",
+      "name_original": "George Henry Barnet Lyon",
+      "birth_date": "1849-01-07",
+      "birth_place": "Paramaribo",
+      "death_date": "1918-12-01",
+      "opening_office": {
+        "organization_id": "organization:sr_immigratie",
+        "title_zh": "移民总办",
+        "title_original": "agent-generaal",
+        "from": "1892-02-03"
+      },
+      "career_to_opening_zh": "少年时期在布鲁塞尔和聚特芬生活学习，1871年获莱顿大学法学博士，回乡参与管理父亲的种植园。1876至1892年任议员，先后兼任临时法官、代理副检察长及代理检察长。1891年接手移民事务，次年获正式任命。",
+      "source_ids": [
+        "srbl",
+        "a280",
+        "a288",
+        "g987"
+      ],
+      "aliases": [
+        "G. H. Barnet Lijon"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:sr_bestuur",
+          "title_zh": "行政委员",
+          "title_original": "lid"
+        },
+        {
+          "organization_id": "organization:sr_hof",
+          "title_zh": "候补法官",
+          "title_original": "lid-plaatsvervanger",
+          "from": "1896"
+        }
+      ],
+      "later_zh": "候补法官任至1903年。"
+    },
+    {
+      "person_id": "person:historical_herman_daniel_benjamins",
+      "name_zh": "赫尔曼·达尼埃尔·本亚明斯",
+      "name_original": "Herman Daniël Benjamins",
+      "birth_date": "1850-02-25",
+      "birth_place": "Paramaribo",
+      "death_date": "1933-01-23",
+      "opening_office": {
+        "organization_id": "organization:sr_inspectie",
+        "title_zh": "苏里南督学",
+        "title_original": "inspecteur voor het onderwijs",
+        "from": "1878"
+      },
+      "career_to_opening_zh": "在莱顿研习数学和自然科学，任督学后推广荷兰语教育，挤压苏里南克里奥尔语的使用。元旦前后正在境外休假。",
+      "source_ids": [
+        "srb",
+        "a288",
+        "k668",
+        "g987"
+      ],
+      "later_zh": "1900年1月回任，3月1日任特别行政委员。1910年卸任督学，后与斯内勒曼共同主编《荷属西印度百科全书》。"
+    },
+    {
+      "person_id": "person:historical_sr_d_h_havelaar",
+      "name_zh": "哈弗拉尔",
+      "name_original": "D. H. Havelaar",
+      "opening_office": {
+        "organization_id": "organization:sr_bouw",
+        "title_zh": "工程局临时主管",
+        "title_original": "tijdelijk chef van het Bouwdepartement"
+      },
+      "career_to_opening_zh": "荷属东印度水利与公共工程部门一等工程师。1898年6月30日第75号王令任命为苏里南特别行政委员。",
+      "source_ids": [
+        "a280",
+        "k667",
+        "k668",
+        "g987"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:sr_bestuur",
+          "title_zh": "特别行政委员",
+          "title_original": "buitengewoon lid",
+          "from": "1898-06-30"
+        }
+      ],
+      "later_zh": "1900年3月1日第9号王令改授普通委员。"
+    },
+    {
+      "person_id": "person:historical_sr_o_a_peters",
+      "name_zh": "彼得斯",
+      "name_original": "O. A. Peters",
+      "opening_office": {
+        "organization_id": "organization:sr_troepen",
+        "title_zh": "军医部门主管",
+        "title_original": "chef van den militairen geneeskundigen dienst"
+      },
+      "career_to_opening_zh": "一等军医官，兼军法庭成员。驻军军医部门另有三名二等军医官与两名二等药剂官。",
+      "source_ids": [
+        "a310",
+        "a312",
+        "g987"
+      ]
+    },
+    {
+      "person_id": "person:historical_sr_w_l_loth",
+      "name_zh": "洛特",
+      "name_original": "W. L. Loth",
+      "opening_office": {
+        "organization_id": "organization:sr_schutterij",
+        "title_zh": "市民兵团指挥官",
+        "title_original": "Majoor-commandant"
+      },
+      "career_to_opening_zh": "少校，兼市民兵团管理委员会主席。",
+      "source_ids": [
+        "a310"
+      ]
+    }
+  ]
+}

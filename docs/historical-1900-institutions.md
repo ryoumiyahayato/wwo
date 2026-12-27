@@ -481,3 +481,11 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 斯卡圭至希瓦段55条简介采用原档案、章程、会史和研究所载的具体活动，保留原始链接、原有来源说明、人数及限定。复工后社会组织累计146条不同记录，含三批简介集中处理132条。按原有组织记录计，不将商站、学校等统一算作独立法人。西奥塔圣路加男校在1900年内停办，放入内部依据。
 
 [苏里南篇第11页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n677/mode/1up)补银行1899年输入铸币，10万盾荷兰银币及144500盾外国铸币。帕拉马里博商贸人员网络与银行主体分开，铸币输入额与年平均金属准备也分开。
+
+### C44　苏里南行政、警察与驻军
+
+`suriname_administration.json` 四目录新增15键，治理、议会、法院等14个主体和军医院一处附属设施。人物8，含5份完整生卒日、籍贯与履历。议会13席任期与通译6人列在机关档内，未按行另建人物。沿革4，军事7。目录累计898键，主体543、分支场所288、其他67。人物655，沿革349，军事230，单舰巡驻作为事件资料，无新增舰艇基础档。
+
+[《1900年苏里南年鉴》第26页](https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=45)刊印时代理总督任末留空。[总督传](https://parlement.com/node/21224)载1896年5月12日正式上任。[殖民报告](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n669/mode/1up)明确代理至1899年12月18日止。教育督学1月才返回，3月与工程局长的新任命后列。
+
+[警察附表E¹](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n714/mode/2up)列1900年元旦21个外派栏、8级编制，含4人休假。[驻军](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n668/mode/1up)两张表按兵种、驻地各述一遍，另有17名士官兵住院。海军据[库拉索第3页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n941/mode/1up)与苏里南第3页互证，索默尔斯代克号不在元旦的苏里南驻地数内。

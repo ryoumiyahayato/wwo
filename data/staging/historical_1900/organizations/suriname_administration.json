@@ -1,0 +1,294 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "a45": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=45",
+    "a279": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=279",
+    "a280": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=280",
+    "k667": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n667/mode/1up",
+    "k669": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n669/mode/1up",
+    "g987": "https://archive.org/details/almanachdegotha00unse_81/page/987/mode/1up",
+    "k668": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n668/mode/1up",
+    "a282": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=282",
+    "k670": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n670/mode/1up",
+    "srhe": "https://nl.wikipedia.org/wiki/Cornelis_Johannes_Heylidy",
+    "a284": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=284",
+    "a288": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=288",
+    "srbl": "https://nl.wikipedia.org/wiki/George_Henry_Barnet_Lyon",
+    "k714": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n714/mode/1up",
+    "k715": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n715/mode/1up",
+    "a310": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=310",
+    "a312": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=312"
+  },
+  "reference_scope_zh": "a为《1900年苏里南年鉴》荷兰文学数字图书馆文字版PDF页码，1899年出版。g为1900年《哥达年鉴》印刷页。k为《殖民报告》1900年版卷内扫描序号，苏里南篇第1至4页、附表E¹及库拉索篇第3页。人名表与休假、代理、回任分别据名录及年报。",
+  "organizations": [
+    {
+      "organization_id": "organization:sr_gouvernement",
+      "name_zh": "苏里南总督署",
+      "name_original": "Gouvernement van Suriname",
+      "kind": "colonial_administration",
+      "scope_zh": "总督兼陆海军总司令，任行政会议主席。年鉴编印时检察长代理，总督已于1899年12月18日返回。",
+      "source_ids": [
+        "a45",
+        "a279",
+        "a280",
+        "k667",
+        "k669",
+        "g987"
+      ],
+      "seat_id": "place:paramaribo",
+      "related_organization_ids": [
+        "organization:nl_kolonien"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_bestuur",
+      "name_zh": "苏里南行政会议",
+      "name_original": "Raad van Bestuur",
+      "kind": "executive_council",
+      "scope_zh": "总督、检察长分任正副主席。财政主管、巴内特·里昂及W. A. van Emden列普通委员，范埃姆登休假。公共工程主管哈弗拉尔列特别委员，政府秘书兼会议秘书。",
+      "source_ids": [
+        "a280",
+        "k668",
+        "g987"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_secretarie",
+      "name_zh": "苏里南政府秘书处",
+      "name_original": "Gouvernements-Secretarie",
+      "kind": "government_secretariat",
+      "scope_zh": "C. F. Schoch为秘书，A. T. Oliviera为主任办事员。秘书休假由奥利维拉代任在1900年5月以后。",
+      "source_ids": [
+        "a280",
+        "k668"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_staten",
+      "name_zh": "苏里南殖民议会",
+      "name_original": "Koloniale Staten",
+      "kind": "legislature",
+      "scope_zh": "正副议长与其他11名议员。各届委任与选举分列。1900至1901会期改组在元旦后。",
+      "source_ids": [
+        "a282",
+        "g987",
+        "k668"
+      ],
+      "roster_as_printed": [
+        {
+          "member": "C. J. Heylidy",
+          "retirement_year": 1904
+        },
+        {
+          "member": "A. Salomons",
+          "retirement_year": 1902
+        },
+        {
+          "member": "J. da Costa",
+          "retirement_year": 1900
+        },
+        {
+          "member": "A. van ’t Hoogerhuijs",
+          "retirement_year": 1900
+        },
+        {
+          "member": "S. M. Swijt",
+          "retirement_year": 1900
+        },
+        {
+          "member": "R. A. Tammenga",
+          "retirement_year": 1900
+        },
+        {
+          "member": "J. E. Muller",
+          "retirement_year": 1900
+        },
+        {
+          "member": "G. J. Vanier",
+          "retirement_year": 1900
+        },
+        {
+          "member": "M. S. van Praag",
+          "retirement_year": 1902
+        },
+        {
+          "member": "F. C. Gefken",
+          "retirement_year": 1902
+        },
+        {
+          "member": "T. Libertador Ellis",
+          "retirement_year": 1904
+        },
+        {
+          "member": "F. C. Curiel",
+          "retirement_year": 1900
+        },
+        {
+          "member": "D. Coutinho",
+          "retirement_year": 1904
+        }
+      ],
+      "clerk": "H. Benjamins"
+    },
+    {
+      "organization_id": "organization:sr_hof",
+      "name_zh": "苏里南高等法院",
+      "name_original": "Hof van Justitie",
+      "kind": "judiciary",
+      "scope_zh": "院长戴维·尤达1899年8月休假，12月已返任。休假期间由海利迪代理。",
+      "source_ids": [
+        "g987",
+        "a282",
+        "k669",
+        "k670",
+        "srhe"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_parket",
+      "name_zh": "苏里南总检察署",
+      "name_original": "Parket van den Procureur Generaal",
+      "kind": "public_prosecutor",
+      "scope_zh": "检察长范奥斯特泽代理总督期间由F. Siewertz van Reesema暂掌检察事务。副检察长P. Hofstede Crull休假，年鉴另列G. A. van Emden代理。",
+      "source_ids": [
+        "a284",
+        "k669",
+        "k670",
+        "g987"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_immigratie",
+      "name_zh": "苏里南移民局",
+      "name_original": "Immigratiedepartement",
+      "kind": "colonial_administration",
+      "scope_zh": "负责移民事务，涉及英属印度与爪哇契约劳工招募。",
+      "source_ids": [
+        "a288",
+        "g987",
+        "srbl"
+      ],
+      "interpreters": [
+        {
+          "name_original": "John Smidt",
+          "role_zh": "汉语首席通译"
+        },
+        {
+          "name_original": "J. Wilson",
+          "role_zh": "首席通译"
+        },
+        {
+          "name_original": "Seetalpersad",
+          "role_zh": "印度斯坦语通译"
+        },
+        {
+          "name_original": "Dwarka",
+          "role_zh": "印度斯坦语通译"
+        },
+        {
+          "name_original": "Toolsee",
+          "role_zh": "印度斯坦语通译"
+        },
+        {
+          "name_original": "J. de Leon",
+          "role_zh": "马来语及爪哇语通译，兼在帕拉马里博司法及警务部门服务"
+        }
+      ]
+    },
+    {
+      "organization_id": "organization:sr_onderwijs",
+      "name_zh": "苏里南教育委员会",
+      "name_original": "Commissie van Onderwijs",
+      "kind": "education_committee",
+      "scope_zh": "议长海利迪另任教育委员会主席。督学H. D. Benjamins与殖民议会书记官H. Benjamins分别记载。",
+      "source_ids": [
+        "a288",
+        "a282",
+        "k668"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_bouw",
+      "name_zh": "苏里南工程局",
+      "name_original": "Bouwdepartement",
+      "kind": "public_works",
+      "scope_zh": "暂由荷印水利与公共工程部门一等工程师D. H. Havelaar主持。",
+      "source_ids": [
+        "k668",
+        "g987"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_politie",
+      "name_zh": "苏里南警务署",
+      "name_original": "Commissariaat van Politie",
+      "kind": "police",
+      "scope_zh": "D. Schuitemaker为警务长，C. U. J. Huber为总督察。一级文员J. W. Burne兼办金矿和巴拉塔胶行业合同。",
+      "source_ids": [
+        "a284",
+        "k670",
+        "k714",
+        "k715"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_troepen",
+      "name_zh": "苏里南殖民地驻军",
+      "name_original": "Troepen en Garnizoen te Paramaribo",
+      "kind": "colonial_troops",
+      "scope_zh": "O. W. Westerouen van Meeteren少校指挥。步兵两连与炮兵分队，另有幕僚和军医部门。",
+      "source_ids": [
+        "a310",
+        "g987",
+        "k668"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_schutterij",
+      "name_zh": "帕拉马里博市民兵团",
+      "name_original": "Schutterij te Paramaribo",
+      "kind": "city_militia",
+      "scope_zh": "W. L. Loth少校指挥。军乐队由M. J. Bromet少尉主管，曾在公共广场演出。",
+      "source_ids": [
+        "a310",
+        "k668"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_burgermacht",
+      "name_zh": "苏里南各区武装民团",
+      "name_original": "Gewapende burgermacht",
+      "kind": "district_militia",
+      "scope_zh": "各区长官外出巡视时有武装民团的军官或士官随行。",
+      "source_ids": [
+        "k668"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_hospitaal",
+      "name_zh": "帕拉马里博军医院",
+      "name_original": "Militair Hospitaal te Paramaribo",
+      "kind": "military_hospital",
+      "scope_zh": "驻军少校指挥官兼负监管。1899年7月1日新的军医院管理制度生效。",
+      "source_ids": [
+        "a312",
+        "k669"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_inspectie",
+      "name_zh": "苏里南教育督察处",
+      "name_original": "Onderwijs",
+      "kind": "education_inspectorate",
+      "scope_zh": "督学H. D. Benjamins休假至1900年1月，3月才入行政会议任特别委员。教育委员会另列。",
+      "source_ids": [
+        "a288",
+        "k668",
+        "g987"
+      ]
+    }
+  ]
+}

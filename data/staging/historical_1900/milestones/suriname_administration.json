@@ -1,0 +1,80 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "a45": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=45",
+    "k667": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n667/mode/1up",
+    "k669": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n669/mode/1up",
+    "k668": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n668/mode/1up"
+  },
+  "reference_scope_zh": "a为《1900年苏里南年鉴》荷兰文学数字图书馆文字版PDF页码，1899年出版。g为1900年《哥达年鉴》印刷页。k为《殖民报告》1900年版卷内扫描序号，苏里南篇第1至4页、附表E¹及库拉索篇第3页。人名表与休假、代理、回任分别据名录及年报。",
+  "records": [
+    {
+      "record_id": "history:sr_acting",
+      "name_zh": "检察长代理总督",
+      "date": "1899-06-05",
+      "organization_ids": [
+        "organization:sr_gouvernement",
+        "organization:sr_parket"
+      ],
+      "person_ids": [
+        "person:historical_jan_wouter_van_oosterzee",
+        "person:historical_warmolt_tonckens"
+      ],
+      "scope_zh": "按治理规章第26条行使总督职权。年鉴第26页代理期末留空。",
+      "source_ids": [
+        "a45",
+        "k667",
+        "k669"
+      ]
+    },
+    {
+      "record_id": "history:sr_return",
+      "name_zh": "苏里南总督归任",
+      "date": "1899-12-18",
+      "organization_ids": [
+        "organization:sr_gouvernement"
+      ],
+      "person_ids": [
+        "person:historical_warmolt_tonckens",
+        "person:historical_jan_wouter_van_oosterzee"
+      ],
+      "scope_zh": "代理职务截至当日，检察长本职和行政会议副主席身份保留。",
+      "source_ids": [
+        "k667",
+        "k669"
+      ]
+    },
+    {
+      "record_id": "history:sr_district",
+      "name_zh": "尼克里与科罗尼改行一般区制",
+      "date": "1899-12-14",
+      "organization_ids": [
+        "organization:sr_gouvernement"
+      ],
+      "person_ids": [],
+      "scope_zh": "第45号公报所载条例撤销两区原Raden Hoofd-ingelanden委员会。",
+      "source_ids": [
+        "k668"
+      ]
+    },
+    {
+      "record_id": "history:sr_appointment",
+      "name_zh": "行政会议改任",
+      "date": "1900-03-01",
+      "organization_ids": [
+        "organization:sr_bestuur"
+      ],
+      "person_ids": [
+        "person:historical_sr_d_h_havelaar",
+        "person:historical_herman_daniel_benjamins"
+      ],
+      "scope_zh": "第9号王令将哈弗拉尔改为普通委员，督学本亚明斯补为特别委员。",
+      "source_ids": [
+        "k668"
+      ]
+    }
+  ]
+}
