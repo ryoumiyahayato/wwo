@@ -1,0 +1,21 @@
+task_id	related_line	segment	period	event	quantity	unit	source
+qing_empire	rail:cn:tianjin_tangshan	to Tongku	early_April_1888	section_completed			https://archive.org/details/railwayenterpri00kent/page/31/mode/1up
+qing_empire	rail:cn:tianjin_tangshan	to Tientsin	1888-08	reached_before_regular_service			https://archive.org/details/railwayenterpri00kent/page/31/mode/1up
+qing_empire	rail:cn:tianjin_tangshan	to Tientsin	1888-10	Li Hung Chang inspection			https://archive.org/details/railwayenterpri00kent/page/31/mode/1up
+qing_empire	rail:cn:tianjin_tangshan	Tongshan-Tientsin	1888-11	service	2	trains_per_day	https://archive.org/details/railwayenterpri00kent/page/32/mode/1up
+qing_empire	rail:cn:tianjin_tangshan	Tongshan-Tientsin	1888	route_length	81	miles	https://archive.org/details/railwayenterpri00kent/page/31/mode/1up
+qing_empire	rail:cn:tianjin_tangshan	Tongshan-Tientsin	1888	construction_cost_about	3000	GBP_per_mile	https://archive.org/details/railwayenterpri00kent/page/32/mode/1up
+qing_empire	rail:cn:tianjin_tangshan	Tongshan	1888	railway shops moved from Hsukochuang			https://archive.org/details/railwayenterpri00kent/page/32/mode/1up
+qing_empire		Tangku-Taku	1888	branch_laid			https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=364
+qing_empire	rail:cn:tangshan_shanhaiguan	Linsi-Lan-chou	1891-10	section_opened			https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=364
+qing_empire	rail:cn:tangshan_shanhaiguan	to Shanhaikwan	by_spring_1894	through_traffic_possible_after_Lan_ho_bridge			https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=364
+qing_empire	rail:cn:lugouqiao_tianjin	Tientsin-Lu-kou-chiao	1895-12-07	construction_edict			https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=364
+qing_empire		Feng-tai-Ma-chia-pu	1897-09-30	formal_opening_to_Ma-chia-pu	5	spur_miles	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=364
+qing_empire		Peking-Tientsin	1899-05-01	supplementary_track_regular_use			https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=365
+qing_empire	rail:cn:lugouqiao_baoding	Lukouchiao-Paotingfu	winter_1896	survey	80	route_miles	https://archive.org/details/railwayenterpri00kent/page/103/mode/1up
+qing_empire	rail:cn:lugouqiao_baoding	Lukouchiao-Paotingfu	spring_1897	construction_started			https://archive.org/details/railwayenterpri00kent/page/103/mode/1up
+qing_empire	rail:cn:lugouqiao_baoding	Lukouchiao-Paotingfu	construction	English Sandberg rails; remainder Hanyang	30	miles	https://archive.org/details/railwayenterpri00kent/page/103/mode/1up
+qing_empire	rail:cn:lugouqiao_baoding	Lukouchiao-Paotingfu	by_1899-01	reached_Paotingfu			https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=365
+qing_empire	rail:cn:lugouqiao_baoding	Lukouchiao-Paotingfu	1899-10-01	operating_transfer			https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=189 https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=365
+qing_empire		Imperial Railways of North China	report_1905	main_lines	558	miles	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=365
+qing_empire		Imperial Railways of North China	report_1905	sidings	110	miles	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=365

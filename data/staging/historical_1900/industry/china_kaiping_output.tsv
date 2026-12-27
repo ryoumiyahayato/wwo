@@ -1,0 +1,9 @@
+task_id	organization_id	period	scope	item	quantity	unit	relation	source
+qing_empire	organization:cn_kaiping_mining	1878	company	private_joint_stock_formation			Chinese promoters	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=332
+qing_empire	organization:cn_kaiping_mining	1881	Kaiping mines	coal_production_began			Tangshan calibration 9715	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=332
+qing_empire	organization:cn_kaiping_mining	1889	Linsi	colliery_opened			separate operation	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=332
+qing_empire	organization:cn_kaiping_mining	1897	company	coal_output	538520	tons	reported	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=332
+qing_empire	organization:cn_kaiping_mining	1898	company	coal_output	731792	tons	reported	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=332
+qing_empire	organization:cn_kaiping_mining	1899	company	coal_output			above 1898	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=332
+qing_empire	organization:cn_kaiping_mining	1900	company	plant_damage_and_flooding			water remained for months	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=332
+qing_empire		1901-02-15	successor	amalgamation_initiated			Chinese and foreign capital after British registration	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=332

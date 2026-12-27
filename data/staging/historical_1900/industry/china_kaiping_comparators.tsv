@@ -1,0 +1,5 @@
+task_id	period	item	measure	quantity	unit	basis	source
+qing_empire	1902	Kaiping coalfield	extent	23	miles	along Tientsin-Newchwang line	https://archive.org/details/gri_33125014727057/page/137/mode/1up
+qing_empire	1903	Kaiping collieries	coal	700000	tons	produced and sold; successor company	https://archive.org/details/gri_33125014727115/page/65/mode/1up
+qing_empire	1903	Shan-si province	coal	50000	tons	uncertain estimate for anthracite and bituminous coal	https://archive.org/details/gri_33125014727115/page/65/mode/1up
+qing_empire	1903	Kiao-Chou	coal	3300	tons	mines opened in 1903; geographical term as reported	https://archive.org/details/gri_33125014727115/page/65/mode/1up

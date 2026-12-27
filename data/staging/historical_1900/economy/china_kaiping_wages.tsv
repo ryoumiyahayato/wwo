@@ -1,0 +1,4 @@
+task_id	report_year	category_printed	low	high	unit	source
+qing_empire	1902	coolie labor	10	15	cents_per_day	https://archive.org/details/gri_33125014727057/page/137/mode/1up
+qing_empire	1902	native labor	12	20	cents_per_day	https://archive.org/details/gri_33125014727057/page/137/mode/1up
+qing_empire	1902	skilled mechanics	24	36	cents_per_day	https://archive.org/details/gri_33125014727057/page/137/mode/1up
