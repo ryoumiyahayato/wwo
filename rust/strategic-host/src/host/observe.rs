@@ -300,6 +300,7 @@ impl Host {
         Some(serde_json::json!({
             "coordinates":selection.coordinates,
             "cell":cell,
+            "topology":cell.topology(),
             "cell_id":cell.id(),
             "parents":[five, twenty_five, cell.region()],
             "projected_bounds_m":cell.bounds_m(),
@@ -402,7 +403,7 @@ impl Host {
             "terrain_detail":self.renderer.as_ref().and_then(Renderer::close_terrain_status),
             "workspace":format!("{:?}",self.hud.page),"menu":format!("{:?}",self.hud.menu),"messages":self.hud.messages,
             "session":session,"lobby":lobby,
-            "military_grid":{"active":self.military_grid_active(),"step_m":u32::from(self.military_grid_size())*1000,"selected":military_selection.map(|selection|selection.cell),
+            "military_grid":{"active":self.military_grid_active(),"topology":self.military_grid_topology(),"step_m":u32::from(self.military_grid_size())*1000,"selected":military_selection.map(|selection|selection.cell),
                 "selected_tactical":military_selection.and_then(SelectedMilitaryCell::tactical_cell),
                 "terrain_ready":false,"enter_pending":false},
             "land_battle":land_battle,

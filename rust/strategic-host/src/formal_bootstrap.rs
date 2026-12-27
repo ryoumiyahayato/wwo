@@ -13,6 +13,7 @@ use crate::{
     formal_stock::PersonalHolding,
     formal_wages::WageClaims,
     formal_work::{Job, WorkOpening, WorkState},
+    military_grid::GridTopology,
     transport::{operations::{Operations, OperationsState}, SegmentAvailability, TransportNetwork},
 };
 #[path = "formal_finance.rs"]
@@ -487,6 +488,9 @@ pub struct InitialWorld {
     travel: travel_live::TravelState,
     migration: migration::MigrationState,
     freight: freight::FreightBook,
+    // Immutable for the life of this world; save restoration supplies it before
+    // the opening and any derived spatial indices are assembled.
+    military_grid_topology: GridTopology,
     land_battle: Option<WorldLandBattle>,
     pub(crate) org_registry: crate::org_core::Organizations,
     armies: army::ArmyBook,
@@ -519,6 +523,10 @@ pub struct Consumption {
 }
 
 impl InitialWorld {
+    pub fn military_grid_topology(&self) -> GridTopology {
+        self.military_grid_topology
+    }
+
     pub fn goods_held(&self) -> impl Iterator<Item = (&str, i64, bool)> {
         self.holdings.get(&self.player).into_iter().flatten().filter_map(|(good, holding)| {
             let available = holding.available();
@@ -1036,6 +1044,10 @@ impl InitialWorld {
 
     pub(crate) fn ensure_native_save_ready(&self) -> io::Result<()> {
         self.ensure_no_incomplete_day()?;
+        if self.military_grid_topology() == GridTopology::EdgeV2 {
+            // Do not replace a working slot with mixed-topology military state.
+            self.validate_military_grid_topology()?;
+        }
         let credit = &self.finance.private_credit;
         // Legacy worlds without private banking have no credit settlement day.
         if credit.settled_day != self.clock.current_day()

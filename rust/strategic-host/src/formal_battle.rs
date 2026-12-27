@@ -50,7 +50,7 @@ impl LandEngagement {
         let mut occupied = false;
         for unit in battle.units.iter().filter(|unit| unit.health > 0) {
             let lon_lat = region.local_to_lon_lat(unit.position.map(f64::from));
-            if MilitaryCell::at(lon_lat, self.objective.size_km) == Some(self.objective)
+            if MilitaryCell::at_with_topology(lon_lat, self.objective.size_km, self.objective.topology()) == Some(self.objective)
                 && terrain.world_site_at(lon_lat).and_then(|site| site.admin_id) == Some(self.admin_id)
             {
                 if unit.team != self.attacking_team { return false; }
@@ -357,7 +357,7 @@ impl InitialWorld {
         &mut self, cell: MilitaryCell, target: [f64; 2], attacking_team: LandTeam,
         attacking_government_org_id: &str, terrain: &BattlefieldTerrain, battle: LandBattle,
     ) -> io::Result<()> {
-        let objective = MilitaryCell::at(target, 1).filter(|objective| contains_objective(cell, *objective))
+        let objective = self.world_military_cell_at(target, 1).filter(|objective| contains_objective(cell, *objective))
             .ok_or_else(|| invalid("occupation objective is outside the deployment cell"))?;
         let admin_id = terrain.world_site_at(target).and_then(|site| site.admin_id)
             .ok_or_else(|| invalid("occupation objective has no formal district"))?;
@@ -390,6 +390,7 @@ impl InitialWorld {
         &mut self, cell: MilitaryCell, battle: LandBattle, engagement: Option<LandEngagement>,
     ) -> io::Result<()> {
         if !cell.is_valid() || !cell.region().is_valid() || self.land_battle_in_progress()
+            || (cell.band.is_some() && cell.topology() != self.military_grid_topology())
             || !battle.validate() || battle.elapsed_steps() != 0 || battle.outcome.is_some()
         {
             return Err(io::Error::other("invalid land exercise deployment"));
@@ -560,7 +561,7 @@ impl InitialWorld {
         if let Some((district,objective,a,b,won)) = parties {
             let city = objective.and_then(|cell| self.administrative_opening.places.iter()
                 .find(|(place, district_id)| Some(**district_id) == district && self.place_coordinates(place)
-                    .and_then(|point| MilitaryCell::at(point,cell.size_km)) == Some(cell)).map(|(place,_)|place.clone()));
+                    .and_then(|point| self.world_military_cell_at(point, cell.size_km)) == Some(cell)).map(|(place,_)|place.clone()));
             self.report_battle(id,district,city,&a,&b,won,captured,outcome);
         }
     }
@@ -611,7 +612,7 @@ impl InitialWorld {
                 LandBattleActivity::Impact(position, artillery) => (position, artillery, true),
             };
             let lon_lat = region.local_to_lon_lat(position.map(f64::from));
-            if MilitaryCell::at(lon_lat, 50) != Some(region) { return; }
+            if MilitaryCell::at_with_topology(lon_lat, 50, region.topology()) != Some(region) { return; }
             let Some(BattleWorldSite { admin_id, building_parcel }) = terrain.world_site_at(lon_lat) else { return; };
             if let Some(id) = admin_id.filter(|id| administrative.get(*id).is_some()) {
                 if contests.insert(id) {
@@ -621,7 +622,7 @@ impl InitialWorld {
             }
             if impact && objective.is_some_and(|(key, district)|
                 key.size_km == 5 && keys.contains(&key) && admin_id == Some(district)
-                && MilitaryCell::at(lon_lat, 5) == Some(key)) {
+                && MilitaryCell::at_with_topology(lon_lat, 5, key.topology()) == Some(key)) {
                 if let Some(parcel) = building_parcel.filter(|parcel| !parcel.city_id.trim().is_empty()) {
                     impacts.push(parcel);
                 }
@@ -789,6 +790,30 @@ impl InitialWorld {
         self.parcel_revision = super::next_parcel_revision();
         let state = self.land_battle.as_mut().expect("land battle with parcel history");
         state.parcel_events.push(CityParcelBattleEvent { parcel, at: self.clock.snapshot(), building });
+    }
+
+    pub(super) fn validate_land_battle_grid_topology(&self) -> io::Result<()> {
+        let topology = self.military_grid_topology();
+        let matches = |cell: MilitaryCell| cell.band.is_some() && cell.topology() == topology;
+        let same_grid = |state: &WorldLandBattle| {
+            if state.region.band.is_none() {
+                // Existing Lambert exercises have no campaign objective, control effect,
+                // or versioned cells. Keep their original fixed-metre terrain frame.
+                state.cell().band.is_none() && state.engagement.is_none() && state.control_change.is_none()
+            } else {
+                matches(state.region) && matches(state.cell())
+                    && state.engagement.as_ref().is_none_or(|e| matches(e.objective))
+                    && state.control_change.as_ref().is_none_or(|c| matches(c.objective))
+            }
+        };
+        if self.land_battle.iter().chain(&self.land_battle_history).any(|state| !same_grid(state))
+            // Older saves can have a stale Lambert archive row until orphan trimming.
+            // Its type is Legacy; linked coastal landings still validate a banded target.
+            || self.retired_land_battles.landings.values().any(|landing| landing.cell.topology() != topology)
+        {
+            return Err(invalid("saved land battle uses a different military grid topology"));
+        }
+        Ok(())
     }
 
     pub(super) fn restore_land_battles(

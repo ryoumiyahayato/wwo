@@ -7,7 +7,7 @@ use crate::{
     formal_service::ServiceTarget,
     org_core::Organizations,
     land_battle::{LandBattle, LandBattleOutcome, LandTeam},
-    military_grid::MilitaryCell,
+    military_grid::{GridTopology, MilitaryCell},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -221,6 +221,26 @@ fn march(army: &mut StrategicArmy) {
 }
 
 impl InitialWorld {
+    pub(crate) fn world_military_cell_at(&self, point: [f64; 2], size_km: u8) -> Option<MilitaryCell> {
+        MilitaryCell::at_with_topology(point, size_km, self.military_grid_topology())
+    }
+
+    /// A saved army, destination or contact must belong to its world's selected address space.
+    /// Never change a persisted cell by rounding a point into another grid.
+    pub(crate) fn validate_military_grid_topology(&self) -> io::Result<()> {
+        let topology = self.military_grid_topology();
+        let world_cell = |cell: MilitaryCell| cell.band.is_some() && cell.topology() == topology;
+        if self.armies.units.values().any(|a| {
+            !world_cell(a.cell) || a.destination.is_some_and(|c| !world_cell(c))
+        }) || self.armies.contact.keys().any(|&cell| !world_cell(cell)) {
+            return Err(invalid("saved army position uses a different military grid topology"));
+        }
+        if !self.salvage_matches_grid_topology() || !self.landing_targets_match_grid_topology() {
+            return Err(invalid("saved salvage or landing uses a different military grid topology"));
+        }
+        self.validate_land_battle_grid_topology()
+    }
+
     /// Prepare a loyalty change without touching personnel, equipment or their
     /// original service reservations. The caller commits only after paid terms.
     pub(in crate::formal_bootstrap) fn prepare_subverted_army(&mut self, id: &str, government: &str) -> io::Result<StrategicArmy> {
@@ -251,7 +271,7 @@ impl InitialWorld {
         }
         self.administrative_opening.district_at(army.point).or_else(|| {
             let origin = origin?;
-            (MilitaryCell::at(origin, 5)? == MilitaryCell::at(army.point, 5)?).then_some(army.district)
+            (self.world_military_cell_at(origin, 5)? == self.world_military_cell_at(army.point, 5)?).then_some(army.district)
         })
     }
 
@@ -269,7 +289,7 @@ impl InitialWorld {
         cell: MilitaryCell,
         members: u64,
     ) -> io::Result<String> {
-        if !strategic(cell) || MilitaryCell::at(point, cell.size_km) != Some(cell) {
+        if !strategic(cell) || self.world_military_cell_at(point, cell.size_km) != Some(cell) {
             return Err(invalid("select a strategic grid cell"));
         }
         // A coarse cell can contain multiple settlements. Use its nearest eligible settlement.
@@ -284,7 +304,7 @@ impl InitialWorld {
                     .controlling_government_org_id
                     .as_deref()?;
                 let site = self.place_coordinates(place)?;
-                if MilitaryCell::at(site, cell.size_km) != Some(cell)
+                if self.world_military_cell_at(site, cell.size_km) != Some(cell)
                     || !self.player_directs(owner)
                     || self.army_recruitment_site(place).is_none()
                 {
@@ -428,7 +448,7 @@ impl InitialWorld {
                 || !self.registration_allows_recruitment(district)
             { continue; }
             let Some((_, pool)) = self.army_recruitment_site(place) else { continue };
-            if !self.place_coordinates(place).and_then(|point| MilitaryCell::at(point, 5)).is_some_and(strategic) {
+            if !self.place_coordinates(place).and_then(|point| self.world_military_cell_at(point, 5)).is_some_and(strategic) {
                 continue;
             }
             let (mut members, _) = self.army_volunteers(owner, district, pool, FIRST_RESERVE_CAP)?;
@@ -519,7 +539,7 @@ impl InitialWorld {
         let point = self
             .place_coordinates(place)
             .ok_or_else(|| invalid("recruiting place has no grid position"))?;
-        let cell = MilitaryCell::at(point, size_km)
+        let cell = self.world_military_cell_at(point, size_km)
             .filter(|c| strategic(*c))
             .ok_or_else(|| invalid("invalid strategic scale"))?;
         let (eligible, assignments) = self.army_volunteers(owner, district, &pool, members)?;
@@ -598,6 +618,7 @@ impl InitialWorld {
 
     fn validate_army_march(&self, owner: &str, id: &str, destination: MilitaryCell) -> io::Result<()> {
         if !strategic(destination)
+            || destination.topology() != self.military_grid_topology()
             || destination.interior_point().is_none()
             || !self.can_order_army_march(owner, id)
         {
@@ -622,6 +643,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn land_march_point(&self, cell: MilitaryCell) -> io::Result<Option<[f64; 2]>> {
+        if cell.topology() != self.military_grid_topology() { return Ok(None); }
         let Some(center) = cell.interior_point() else { return Ok(None); };
         let land = |point| self.administrative_opening.land_segment(point, point);
         if land(center)? { return Ok(Some(center)); }
@@ -635,7 +657,7 @@ impl InitialWorld {
                 for x in -radius..=radius {
                     if x.abs().max(y.abs()) != radius { continue; }
                     let point = cell.local_to_lon_lat([origin + f64::from(x) * step, origin + f64::from(y) * step]);
-                    if MilitaryCell::at(point, cell.size_km) == Some(cell) && land(point)? {
+                    if self.world_military_cell_at(point, cell.size_km) == Some(cell) && land(point)? {
                         return Ok(Some(point));
                     }
                 }
@@ -649,7 +671,7 @@ impl InitialWorld {
         // full shoreline intersections inside each leg, not just its endpoints.
         loop {
             let (next, arrived) = march_leg(start, end, MARCH_LEG_METRES as f64);
-            if MilitaryCell::at(next, 5).is_none()
+            if self.world_military_cell_at(next, 5).is_none()
                 || !self.administrative_opening.land_segment(start, next)? {
                 return Ok(false);
             }
@@ -812,7 +834,7 @@ impl InitialWorld {
                     self.cancel_invalid_army_march(id, error);
                     break;
                 }
-                let Some(cell) = MilitaryCell::at(next, goal.size_km) else {
+                let Some(cell) = self.world_military_cell_at(next, goal.size_km) else {
                     self.cancel_invalid_army_march(id, "march leaves the supported military map");
                     break;
                 };
@@ -1118,9 +1140,9 @@ impl InitialWorld {
                 || self.military_organization(&a.organization).is_none()
                 || self.army_recruitment_site(&a.recruiting_place) != Some((a.district, &a.pool))
                 || !strategic(a.cell)
-                || MilitaryCell::at(a.point, a.cell.size_km) != Some(a.cell)
+                || self.world_military_cell_at(a.point, a.cell.size_km) != Some(a.cell)
                 || a.destination.is_some_and(|c| {
-                    !strategic(c) || c.interior_point().is_none() || a.strength == 0
+                    !strategic(c) || c.topology() != self.military_grid_topology() || c.interior_point().is_none() || a.strength == 0
                 })
                 || a.strength.checked_add(a.condition.wounded)
                     .and_then(|n| n.checked_add(a.condition.captured))
@@ -1140,7 +1162,7 @@ impl InitialWorld {
         let mut assigned = BTreeSet::new();
         let mut front = false;
         for (&cell, c) in &self.armies.contact {
-            if !strategic(cell) || !assigned.insert(c.attacker.id.as_str())
+            if !strategic(cell) || cell.topology() != self.military_grid_topology() || !assigned.insert(c.attacker.id.as_str())
                 || c.defender.as_ref().is_some_and(|d| !assigned.insert(d.id.as_str()))
             { return Err(bad()); }
             if c.battle_id == 0 {
@@ -1230,8 +1252,9 @@ impl InitialWorld {
         if !self.army_embarked(id) {
             return Err(invalid("return to port requires an embarked army"));
         }
+        let topology = self.military_grid_topology();
         let army = self.armies.units.get_mut(id).ok_or_else(|| invalid("unknown returning army"))?;
-        let cell = MilitaryCell::at(point, army.cell.size_km)
+        let cell = MilitaryCell::at_with_topology(point, army.cell.size_km, topology)
             .ok_or_else(|| invalid("invalid return port position"))?;
         army.point = point;
         army.cell = cell;
@@ -1254,7 +1277,11 @@ impl InitialWorld {
         if !self.army_embarked(id) {
             return Err(invalid("disembarkation requires an embarked army"));
         }
-        let objective = MilitaryCell::at(point, 1).ok_or_else(||invalid("invalid landing objective"))?;
+        // Verify geometric identity before moving the saved army or changing readiness.
+        if !strategic(cell) || self.world_military_cell_at(point, cell.size_km) != Some(cell) {
+            return Err(invalid("invalid landing position"));
+        }
+        let objective = self.world_military_cell_at(point, 1).ok_or_else(||invalid("invalid landing objective"))?;
         let army = self.armies.units.get_mut(id).ok_or_else(||invalid("unknown landing army"))?;
         army.point = point; army.cell = cell; army.destination = None;
         // Disembarkation disrupts the formation even with naval superiority.

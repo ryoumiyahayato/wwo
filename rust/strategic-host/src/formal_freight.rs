@@ -2338,7 +2338,7 @@ impl InitialWorld {
         let district = self.military_reserve_district(&parcel.city_id)?;
         let points = super::enterprise_construction::allocated_reserve_points(
             &self.enterprise_opening.city_models, &BTreeSet::from([parcel.city_id.as_str()]))?;
-        let cell = points.into_iter().find(|(key, _)| key == parcel).and_then(|(_,p)| MilitaryCell::at(p, 5))
+        let cell = points.into_iter().find(|(key, _)| key == parcel).and_then(|(_,p)| MilitaryCell::at_with_topology(p, 5, self.military_grid_topology()))
             .ok_or_else(|| invalid("reserve has no located five-kilometre parcel"))?;
         Ok((district,cell))
     }
@@ -2364,7 +2364,7 @@ impl InitialWorld {
 
     pub(crate) fn validate_concession_entry(&self, mover: &str, next: [f64;2]) -> io::Result<()> {
         if self.military_reserve_uses().next().is_none() { return Ok(()); }
-        let cell = MilitaryCell::at(next,5).ok_or_else(|| invalid("invalid reserve position"))?;
+        let cell = MilitaryCell::at_with_topology(next, 5, self.military_grid_topology()).ok_or_else(|| invalid("invalid reserve position"))?;
         if self.administration().concessions().any(|(_,l)| l.cell == cell &&
             !l.permits(mover, cell, self.is_at_war(&l.host, &l.foreign))) {
             return Err(invalid("进入外国军用租界须先进入战争状态"));

@@ -481,12 +481,26 @@ impl InitialWorld {
         }
         Ok(continuing)
     }
-    fn exit_cells(&self,id:&str,cell:MilitaryCell) -> [Option<MilitaryCell>;4] {
-        let unit=&self.armies.units[id];
-        cell.same_band_neighbors().map(|next|next.filter(|&c| !self.armies.units.iter().any(|(oid,other)|
-            other.strength>0 && !self.army_unavailable_for_land(oid)
-            && self.at_war(&unit.government,&other.government)
-            && MilitaryCell::at(other.point,c.size_km)==Some(c))))
+    fn retreat_edges(&self, cell: MilitaryCell) -> [Vec<MilitaryCell>; 4] {
+        match cell.topology() {
+            GridTopology::Legacy => cell.same_band_neighbors().map(|c| c.into_iter().collect()),
+            GridTopology::EdgeV2 => cell.edge_neighbors(),
+        }
+    }
+
+    fn blocks_exit(&self, id: &str, cell: MilitaryCell) -> bool {
+        let unit = &self.armies.units[id];
+        self.armies.units.iter().any(|(other_id, other)| {
+            other.strength > 0 && !self.army_unavailable_for_land(other_id)
+                && self.at_war(&unit.government, &other.government)
+                && self.world_military_cell_at(other.point, cell.size_km) == Some(cell)
+        })
+    }
+
+    fn exit_cells<'a>(&'a self, id: &'a str, edges: &'a [Vec<MilitaryCell>; 4])
+        -> impl Iterator<Item = MilitaryCell> + 'a
+    {
+        edges.iter().flatten().copied().filter(move |&c| !self.blocks_exit(id, c))
     }
 
     fn unblockaded_port_at(&self, sites: &board::Sites, cell: MilitaryCell, owner: &str) -> io::Result<bool> {
@@ -494,7 +508,7 @@ impl InitialWorld {
         let bridge = self.diplomacy_status_bridge(None);
         let mut known = false;
         for port in super::super::navy::catalogue()?.ports.values() {
-            let Some(location) = port.lon_lat.and_then(|p| MilitaryCell::at(p, 5)) else { continue };
+            let Some(location) = port.lon_lat.and_then(|p| self.world_military_cell_at(p, 5)) else { continue };
             if !same_space(location, cell) { continue; }
             match bridge.port_for_government(&port.id, owner)?.and_then(|status| status.outbound.fully_blockaded()) {
                 Some(false) => return Ok(true),
@@ -516,9 +530,10 @@ impl InitialWorld {
             || !same_space(army.cell,enemy.cell) {return Ok(());}
         let cell=sites.strategic_cell(army.point,army.cell.size_km).ok_or_else(||invalid("invalid retreat position"))?;
         if self.unblockaded_port_at(&sites, cell, &army.government)? { return Ok(()); }
-        let exits=self.exit_cells(id,cell);
-        if exits.iter().any(Option::is_some) {
-            for c in exits.into_iter().flatten() {
+        let edges = self.retreat_edges(cell);
+        let exits: Vec<_> = self.exit_cells(id, &edges).collect();
+        if !exits.is_empty() {
+            for c in exits {
                 if let Some(point)=self.land_march_point(c)? {
                     if self.land_march_connected(army.point,point)? {
                         let a=self.armies.units.get_mut(id).unwrap();
@@ -529,9 +544,13 @@ impl InitialWorld {
             }
             return Ok(());
         }
-        // Missing neighbours at a clipped band edge are not evidence of an
-        // enemy unit. Require all four distinct blocked map positions.
-        if cell.same_band_neighbors().into_iter().flatten().collect::<BTreeSet<_>>().len()!=4 {return Ok(());}
+        // Keep the existing four distinct threatened positions rule. An
+        // absent side or ambiguous T-junction is not evidence for capture.
+        if !edges.iter().all(|side| side.len() == 1)
+            || edges.into_iter().flatten().collect::<BTreeSet<_>>().len() != 4
+        {
+            return Ok(());
+        }
         let owner=enemy.government.clone();
         let location=self.deployed_district(army).unwrap_or(army.district);
         let patterns=army.ordnance.pattern_issue;
@@ -687,9 +706,9 @@ mod p75_grid {
             let enemy=format!("army:neighbor{i}");
             w.recruit_army(&enemy,JP,"place:tokyo",20,25).unwrap();
             place(&mut w,&enemy,next.unwrap());
-            if i<3 {assert!(w.exit_cells(id,cell).iter().any(Option::is_some));}
+            if i<3 {assert!(w.exit_cells(id, &w.retreat_edges(cell)).next().is_some());}
         }
-        assert_eq!(w.exit_cells(id,cell),[None;4]);
+        assert!(w.exit_cells(id, &w.retreat_edges(cell)).next().is_none());
         let pool=w.armies()[id].pool.clone();
         let residents=w.population.resident_pool(&pool).unwrap();
         w.armies.units.get_mut(id).unwrap().ordnance.equipment_milli=

@@ -185,8 +185,8 @@ impl InitialWorld {
             && army.destination.is_none()
             && self.player_current_place()
                 .and_then(|place| self.place_coordinates(place))
-                .and_then(|point| MilitaryCell::at(point, 5))
-                .is_some_and(|cell| MilitaryCell::at(army.point, 5) == Some(cell))
+                .and_then(|point| self.world_military_cell_at(point, 5))
+                .is_some_and(|cell| self.world_military_cell_at(army.point, 5) == Some(cell))
     }
 
     /// Only the player's serving unit may reveal the employer's non-ruling
@@ -552,8 +552,8 @@ impl InitialWorld {
             .iter()
             .find(|(p, _)| {
                 self.place_coordinates(p)
-                    .and_then(|p| MilitaryCell::at(p, 5))
-                    == MilitaryCell::at(point, 5)
+                    .and_then(|p| self.world_military_cell_at(p, 5))
+                    == self.world_military_cell_at(point, 5)
             })
             .map(|(name, _)| name.clone())
             .ok_or_else(|| invalid("no local recruiting site"))?;

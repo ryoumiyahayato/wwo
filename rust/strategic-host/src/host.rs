@@ -27,7 +27,7 @@ use std::{
     sync::Arc, time::{Duration, Instant, SystemTime},
 };
 use winit::{event_loop::EventLoop, window::Window};
-use wwo_map_lab::{battlefield_terrain::BattlefieldTerrain, military_grid::MilitaryCell};
+use wwo_map_lab::{battlefield_terrain::BattlefieldTerrain, military_grid::{GridTopology, MilitaryCell}};
 use wwo_map_lab::diagnostics::{self, Diagnostic, DiagnosticReport, Severity};
 
 pub(crate) enum HostEvent {
@@ -67,29 +67,38 @@ struct Pose {camera:Camera,object:Option<Object>}
 #[derive(Clone, Copy)]
 struct SelectedMilitaryCell { cell: MilitaryCell, coordinates: [f64; 2] }
 
-fn military_land_cell(point: [f64; 2], size: u8, water: Option<bool>) -> Option<MilitaryCell> {
+fn military_land_cell(point: [f64; 2], size: u8, topology: GridTopology, water: Option<bool>) -> Option<MilitaryCell> {
     // Keep unresolved QWG pages unpickable until the renderer can draw them.
     if water != Some(false) { return None; }
-    MilitaryCell::at(point, size)
+    MilitaryCell::at_with_topology(point, size, topology)
 }
 
 #[test]
 fn military_grid_land_mask_preserves_band_and_polar_limits() {
-    for size in [1, 5, 25, 50] {
-        for point in [[5.99999, 38.], [6., 38.], [-180., -79.99], [180., 79.99], [0., 80.]] {
-            assert_eq!(military_land_cell(point, size, None), None);
-            assert_eq!(military_land_cell(point, size, Some(true)), None);
-            let picked = military_land_cell(point, size, Some(false)).unwrap();
-            assert_eq!(Some(picked), MilitaryCell::at(point, size));
+    for topology in [GridTopology::Legacy, GridTopology::EdgeV2] {
+        for size in [1, 5, 25, 50] {
+            for point in [[5.99999, 38.], [6., 38.], [-180., -79.99], [180., 79.99], [0., 80.]] {
+                assert_eq!(military_land_cell(point, size, topology, None), None);
+                assert_eq!(military_land_cell(point, size, topology, Some(true)), None);
+                let picked = military_land_cell(point, size, topology, Some(false)).unwrap();
+                assert_eq!(picked.topology(), topology);
+                assert_eq!(Some(picked), MilitaryCell::at_with_topology(point, size, topology));
+                if topology == GridTopology::Legacy {
+                    assert_eq!(Some(picked), MilitaryCell::at(point, size));
+                }
+                let tactical = SelectedMilitaryCell { cell: picked, coordinates: point }
+                    .tactical_cell().unwrap();
+                assert_eq!(tactical.topology(), topology);
+            }
+            assert_eq!(military_land_cell([6., 80.01], size, topology, Some(false)), None);
+            assert_eq!(military_land_cell([6., -80.01], size, topology, Some(false)), None);
         }
-        assert_eq!(military_land_cell([6., 80.01], size, Some(false)), None);
-        assert_eq!(military_land_cell([6., -80.01], size, Some(false)), None);
     }
 }
 
 impl SelectedMilitaryCell {
     fn tactical_cell(self) -> Option<MilitaryCell> {
-        MilitaryCell::at(self.coordinates, 1)
+        MilitaryCell::at_with_topology(self.coordinates, 1, self.cell.topology())
     }
 }
 struct Focus {start:Instant, elapsed:Duration, camera:Camera, target:[f64;2], mpp:f64}
@@ -124,6 +133,7 @@ struct PublishedMap {
 struct Host {
     published_map: Option<PublishedMap>,
     last_grid_km: Option<u8>,
+    published_military_grid_topology: GridTopology,
     natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<HostEvent>)>,
     events:winit::event_loop::EventLoopProxy<HostEvent>,
     landmarks:Option<landmarks::Landmarks>,
@@ -418,7 +428,7 @@ impl Host {
             screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,jump_started:None,last_present:started,employment,market_focus_serial:0,
             surface_hidden:false,surface_retry_at:started,
             military_pick:None,last_camera_input:None,wheel_zoom:None,sim_deferred_since:None,
-            published_map:None,last_grid_km:None,staff_map:Default::default(),selected_army:None,pending_army:None,published_cell:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
+            published_map:None,last_grid_km:None,published_military_grid_topology:GridTopology::Legacy,staff_map:Default::default(),selected_army:None,pending_army:None,published_cell:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
             map_pointer_release:false,panel_pointer_press:false};
         #[cfg(windows)]
         if let Some(native) = &mut host.config.native { native.set_world_events(host.events.clone()); }
@@ -839,13 +849,44 @@ impl Host {
             && self.hud.military_grid && self.camera.mpp < 5000.
     }
 
+    fn military_grid_topology(&self) -> GridTopology {
+        if let Some(world) = self.written_world() { return world.military_grid_topology(); }
+        // Settlement and panel reads temporarily borrow native worlds. Non-native
+        // feeds have no explicit topology and must retain their legacy behavior.
+        if self.native_session_active() { self.published_military_grid_topology }
+        else { GridTopology::Legacy }
+    }
+
+    fn military_pointer_on_map(&self) -> bool {
+        self.cursor.into_iter().zip(self.size)
+            .all(|(pixel, limit)| pixel >= 0. && pixel < f64::from(limit))
+            && !self.is_panel(self.cursor) && self.population_debug.is_none() && self.drag.is_none()
+    }
+
     fn military_cell_at(&self, point: [f64; 2], size: u8) -> Option<MilitaryCell> {
-        military_land_cell(point, size, self.renderer.as_ref()?.military_water_at(&self.camera, self.size, point))
+        let topology = self.military_grid_topology();
+        let cell = military_land_cell(point, size, topology,
+            self.renderer.as_ref()?.military_water_at(&self.camera, self.size, point))?;
+        // A 5 km military site is selectable only if the world confirms that
+        // exact cell rather than falling back to its 25 km parent.
+        if topology == GridTopology::EdgeV2 && size == 5
+            && self.written_world()?.military_site_grid(point, size) != Some(cell)
+        {
+            return None;
+        }
+        Some(cell)
     }
 
     fn military_grid_size(&self) -> u8 {
         if self.camera.mpp < 180. {
             if self.written_world().is_none() { return self.last_grid_km.unwrap_or(25); }
+            if self.military_grid_topology() == GridTopology::EdgeV2 {
+                let pointer = if self.military_pointer_on_map() {
+                    self.camera.vector(self.cursor, self.size).map(camera::geographic)
+                } else { None };
+                return pointer.or(self.military_pick)
+                    .and_then(|point| self.military_cell_at(point, 5)).map_or(25, |_| 5);
+            }
             let focus = self.camera.vector(self.cursor,self.size).map(camera::geographic)
                 .filter(|&p|self.military_cell_at(p,5).is_some()).or(self.military_pick);
             focus.and_then(|p| self.written_world()?.military_site_grid(p,5)).map_or(25, |c| c.size_km)
@@ -869,10 +910,17 @@ impl Host {
             return None;
         }
         let coordinates = self.military_pick?;
+        let topology = self.military_grid_topology();
         let Some(world)=self.written_world() else {
-            return self.published_cell.filter(|s|s.coordinates==coordinates && s.cell.size_km==self.military_grid_size());
+            let size = self.military_grid_size();
+            return self.published_cell.filter(|s|s.coordinates==coordinates && s.cell.size_km==size
+                && s.cell.topology()==topology);
         };
-        let cell = world.military_site_grid(coordinates,if self.camera.mpp < 180. {5} else {self.military_grid_size()})?;
+        let cell = if topology == GridTopology::EdgeV2 {
+            self.military_cell_at(coordinates, self.military_grid_size())?
+        } else {
+            world.military_site_grid(coordinates, if self.camera.mpp < 180. { 5 } else { self.military_grid_size() })?
+        };
         Some(SelectedMilitaryCell { cell, coordinates })
     }
 
@@ -1021,8 +1069,13 @@ impl Host {
         Some(text)
     }
 
-    fn click_military_cell(&mut self,coordinates:[f64;2])->bool {
+    fn click_military_cell(&mut self, coordinates: [f64; 2], cursor: [f64; 2]) -> bool {
         if !self.military_grid_active(){return false;}
+        if self.military_grid_topology() == GridTopology::EdgeV2 {
+            // Scripted observation clicks, like regular pointer input, use the
+            // actual click location for both LOD and ground-to-cell conversion.
+            self.cursor = cursor;
+        }
         if self.military_cell_at(coordinates,self.military_grid_size()).is_some() {
             self.military_pick=Some(coordinates);
             self.country_click=None;
@@ -1337,12 +1390,15 @@ impl Host {
         let coord=self.camera.vector(self.cursor,self.size).map(camera::geographic);
         let military_grid_km=self.military_grid_active().then(||self.military_grid_size());
         self.last_grid_km=military_grid_km;
+        self.published_military_grid_topology = self.military_grid_topology();
         if let Some(size)=military_grid_km {
-            let on_map=self.cursor.into_iter().zip(self.size).all(|(pixel,limit)|pixel>=0.&&pixel<f64::from(limit))
-                && !self.is_panel(self.cursor) && self.population_debug.is_none() && self.drag.is_none();
-            let hover=coord.filter(|_|on_map).and_then(|point|self.military_cell_at(point,size));
+            let hover=coord.filter(|_|self.military_pointer_on_map()).and_then(|point|self.military_cell_at(point,size));
             self.published_cell=self.visible_military_selection();
-            view.set_military_grid(size,self.published_cell.map(|selection|selection.cell),hover,None);
+            let selected=self.published_cell.map(|selection|selection.cell);
+            match self.published_military_grid_topology {
+                GridTopology::Legacy => view.set_military_grid(size,selected,hover,None),
+                GridTopology::EdgeV2 => view.set_military_grid_edge_v2(size,selected,hover),
+            }
         }
         view.map_style[0]=if self.in_lobby() {0.} else {self.player_polity().map_or(0.,|i|(i+1) as f32)};
         let lobby_selected = (self.in_lobby()

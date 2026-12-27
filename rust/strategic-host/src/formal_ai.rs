@@ -552,11 +552,12 @@ impl InitialWorld {
         let own = state.battle.report(team);
         let other = state.battle.report(defending_team);
         let advance = own.operational >= other.operational && own.operational > 0 && !self.player_directs(attacker);
-        let neighbors = objective.same_band_neighbors();
+        let neighbors = objective.same_band_edge_neighbors();
         let threatened = row.contested
             || state.battle.units.iter().filter(|u| u.team == team && u.health > 0).any(|u| {
                 let point = state.region.local_to_lon_lat(u.position.map(f64::from));
-                MilitaryCell::at(point, 1).is_some_and(|cell| cell == objective || neighbors.contains(&Some(cell)))
+                MilitaryCell::at_with_topology(point, 1, self.military_grid_topology())
+                    .is_some_and(|cell| cell == objective || neighbors.iter().flatten().any(|&next| next == cell))
             });
         let defend = threatened && other.operational > 0 && !self.player_directs(defender);
         let Some(at) = state.region.local_at(objective.center_lon_lat()) else { return };

@@ -22,6 +22,7 @@ fn parcel_index([x, z]: [f32; 2]) -> usize {
 // cell can host a field battle, but cannot transfer an administrative district.
 #[derive(Default)]
 pub(super) struct Sites {
+    topology: GridTopology,
     pub(super) supply: super::supply::SupplyNetwork,
     pub(super) supply_cells: BTreeMap<MilitaryCell, Option<AdminId>>,
     districts: BTreeMap<MilitaryCell, BTreeMap<MilitaryCell, Option<AdminId>>>,
@@ -36,14 +37,12 @@ fn inside(point: MilitaryCell, container: MilitaryCell) -> bool {
 
 impl Sites {
     fn register(&mut self, point: [f64; 2], district: AdminId, key: bool) {
-        if let Some(local) = MilitaryCell::at(point, 5) {
-            self.supply_cells.entry(local).and_modify(|d| {
-                if *d != Some(district) { *d = None; }
-            }).or_insert(Some(district));
-        }
-        let Some(cell) = MilitaryCell::at(point, 5) else {
+        let Some(cell) = MilitaryCell::at_with_topology(point, 5, self.topology) else {
             return;
         };
+        self.supply_cells.entry(cell).and_modify(|d| {
+            if *d != Some(district) { *d = None; }
+        }).or_insert(Some(district));
         let row = self
             .districts
             .entry(cell.region())
@@ -59,7 +58,7 @@ impl Sites {
     }
 
     fn from_world(world: &InitialWorld) -> io::Result<Self> {
-        let mut sites = Self::default();
+        let mut sites = Self { topology: world.military_grid_topology(), ..Self::default() };
         for (place, &district) in &world.administrative_opening.places {
             if let Some(point) = world.place_coordinates(place) {
                 // A formal settlement is a strategic control point in the game.
@@ -89,7 +88,7 @@ impl Sites {
             let Some(_) = occupied.get(&parcel) else {
                 continue;
             };
-            let Some(region) = MilitaryCell::at(point, 50) else {
+            let Some(region) = world.world_military_cell_at(point, 50) else {
                 continue;
             };
             if let Ok(district) = world.military_reserve_district(&parcel.city_id) {
@@ -128,7 +127,7 @@ impl Sites {
     /// The 5 km lanes used internally by transport are not strategic sites.
     pub(super) fn strategic_cell(&self, point: [f64; 2], requested: u8) -> Option<MilitaryCell> {
         if !matches!(requested, 5 | 25 | 50) { return None; }
-        let cell = MilitaryCell::at(point, requested)?;
+        let cell = MilitaryCell::at_with_topology(point, requested, self.topology)?;
         if requested == 5 && !self.keys.contains(&cell) { cell.parent() } else { Some(cell) }
     }
 
@@ -163,6 +162,7 @@ impl Sites {
         region: MilitaryCell,
         saved_site: Option<(MilitaryCell, AdminId)>,
     ) -> io::Result<BattlefieldTerrain> {
+        let topology = self.topology;
         // A local game grid. Streets use the same procedural town pattern in
         // every registered settlement; no survey, imagery or real buildings enter it.
         let width = WIDTH;
@@ -170,14 +170,14 @@ impl Sites {
         let mut districts = self.districts.get(&region).cloned().unwrap_or_default();
         if let Some((objective, id)) = saved_site {
             // Only legacy engagement addresses may be finer than a strategic key.
-            if let Some(key) = objective.interior_point().and_then(|point| MilitaryCell::at(point, 5)) {
+            if let Some(key) = objective.interior_point().and_then(|point| MilitaryCell::at_with_topology(point, 5, topology)) {
                 districts.entry(key).or_insert(Some(id));
             }
         }
         // Street detail is generated only for the requested occupied site.
         // A regional inspection must not expand every settlement in the region.
         let selected = saved_site.and_then(|(c,_)| c.interior_point())
-            .and_then(|p| MilitaryCell::at(p,5));
+            .and_then(|p| MilitaryCell::at_with_topology(p, 5, topology));
         for cell in districts.keys().filter(|cell| Some(**cell) == selected && self.keys.contains(cell)) {
             let Some(center) = cell.interior_point().and_then(|p| region.local_at(p)) else {
                 continue;
@@ -207,7 +207,7 @@ impl Sites {
         Ok(
             BattlefieldTerrain::from_game_parcels(SPACING, parcels)?.with_world_sites(
                 move |point| BattleWorldSite {
-                    admin_id: MilitaryCell::at(point, 5)
+                    admin_id: MilitaryCell::at_with_topology(point, 5, topology)
                         .and_then(|c| districts.get(&c).copied().flatten()),
                     building_parcel: region
                         .local_at(point)
@@ -240,7 +240,7 @@ impl InitialWorld {
     /// waypoints and legacy engagement addresses never grant street access.
     pub fn military_site_grid(&self, point: [f64;2], requested: u8) -> Option<MilitaryCell> {
         if requested != 5 {
-            return matches!(requested,25|50).then(|| MilitaryCell::at(point,requested)).flatten();
+            return matches!(requested,25|50).then(|| self.world_military_cell_at(point, requested)).flatten();
         }
         let cache = &self.armies.cache;
         if cache.revision == Some(self.parcel_revision) { return cache.sites.strategic_cell(point, requested); }

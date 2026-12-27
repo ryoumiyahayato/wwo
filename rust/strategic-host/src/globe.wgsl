@@ -20,6 +20,7 @@ struct View {
     military_legacy: vec4f, // stored Lambert-93 parent, in grid indices
     military_chart: vec4f, // longitude width, Earth radius, latitude limit, last band
     administration: vec4u, // fixed theme, historical selection owner, fixed selection, first land-piece row
+    military_edge_v2: vec4u, // x = isolated EdgeV2 geometry; unused lanes stay zero
 };
 struct MilitaryMark {
     cell: vec4f, // easting index, northing index, step metres, active
@@ -2240,6 +2241,238 @@ fn military_coarse_stroke(chart:vec4f,lat:f32,step:f32,lines:vec2f,seam:f32)->f3
     return ink;
 }
 
+// EdgeV2 coordinate mapping. Match military_grid.rs: 50 km mother rows,
+// 25/5/1 km subdivisions, and a shared polar latitude in the last rows.
+const EDGE_V2_MOTHER:f32 = 50000.;
+const EDGE_V2_TAPER_BEGIN:f32 = 8600000.;
+const EDGE_V2_TAPER_END:f32 = 8800000.;
+const EDGE_V2_CAP:f32 = 8897099.611388745;
+
+struct EdgeV2Row {
+    inner:f32,
+    outer:f32,
+}
+
+fn military_edge_v2_north(raw:f32, phi:f32, earth:f32, half_cos:f32)->f32 {
+    let by_lat=earth*atan2(sin(phi),cos(phi)*half_cos);
+    return mix(raw,by_lat,smoothstep(EDGE_V2_TAPER_BEGIN,EDGE_V2_TAPER_END,abs(raw)));
+}
+
+fn military_edge_v2_row(y:f32, earth:f32, half_tan:f32)->EdgeV2Row {
+    let j=floor(y/EDGE_V2_MOTHER);
+    let lo=max(j*EDGE_V2_MOTHER,-EDGE_V2_CAP);
+    let hi=min((j+1.)*EDGE_V2_MOTHER,EDGE_V2_CAP);
+    let width=min(military_band_limit(lo,earth,half_tan),military_band_limit(hi,earth,half_tan));
+    let inner=max(0.,floor(width/EDGE_V2_MOTHER)-1.)*EDGE_V2_MOTHER;
+    let middle=military_band_limit((lo+hi)*.5,earth,half_tan);
+    let redistributed=clamp(floor((middle-inner)/EDGE_V2_MOTHER+.5),1.,2.)*EDGE_V2_MOTHER;
+    return EdgeV2Row(inner,inner+redistributed);
+}
+
+fn military_edge_v2_east(x:f32, width:f32, row:EdgeV2Row)->f32 {
+    if abs(x)<=row.inner {return x;}
+    return sign(x)*(row.inner+(abs(x)-row.inner)*(row.outer-row.inner)/(width-row.inner));
+}
+
+fn military_edge_v2_raw_east(x:f32, width:f32, row:EdgeV2Row)->f32 {
+    if abs(x)<=row.inner {return x;}
+    return sign(x)*(row.inner+(abs(x)-row.inner)*(width-row.inner)/(row.outer-row.inner));
+}
+
+fn military_edge_v2_column(x:f32, row:EdgeV2Row, step:f32)->f32 {
+    // East-open/west-closed bands. f32 rounding at the meridian must
+    // not create a column outside the valid band.
+    return clamp(floor(x/step),-row.outer/step,row.outer/step-1.);
+}
+
+fn military_edge_v2_scale(raw:vec2f,y:f32,row:EdgeV2Row,band:f32,phi:f32,
+                          world:vec3f,dx:vec3f,dy:vec3f,earth:f32,half:f32)->vec2f {
+    // Analytic derivatives in the current band and current mother row.
+    // Never finite-difference a coordinate jump across a meridian or T-join.
+    let central=radians((band+.5)*view.military_chart.x-180.);
+    let east=vec3f(cos(central),0.,-sin(central));
+    let forward=vec3f(sin(central),0.,cos(central));
+    let z=dot(world,forward);
+    let cos2=max(.0001,z*z+world.y*world.y);
+    let across=east*inverseSqrt(cos2);
+    let along=(vec3f(0.,z,0.)-world.y*forward)/cos2;
+    var gx=earth*vec2f(dot(dx,across),dot(dy,across));
+    var gy=earth*vec2f(dot(dx,along),dot(dy,along));
+    let t=clamp((abs(raw.y)-EDGE_V2_TAPER_BEGIN)/(EDGE_V2_TAPER_END-EDGE_V2_TAPER_BEGIN),0.,1.);
+    if t>0. {
+        let hc=cos(half);
+        let sp=sin(phi);
+        let cp=cos(phi);
+        let gy_lat=earth*hc*vec2f(dx.y,dy.y)/(max(.01,cp)*(sp*sp+cp*cp*hc*hc));
+        let dt=6.*t*(1.-t)*sign(raw.y)/(EDGE_V2_TAPER_END-EDGE_V2_TAPER_BEGIN);
+        gy=mix(gy,gy_lat,t*t*(3.-2.*t))+(earth*atan2(sp,cp*hc)-raw.y)*dt*gy;
+    }
+    if abs(raw.x)>row.inner {
+        let ht=tan(half);
+        let tangent=ht*cos(y/earth);
+        let width=earth*atan(tangent);
+        let d_width=-ht*sin(y/earth)/(1.+tangent*tangent);
+        let stretch=(row.outer-row.inner)/(width-row.inner);
+        gx=stretch*(gx-sign(raw.x)*(abs(raw.x)-row.inner)*d_width*gy/(width-row.inner));
+    }
+    return max(vec2f(.01),vec2f(length(gx),length(gy)));
+}
+
+fn military_edge_v2_raw_at(x:f32, y:f32, row:EdgeV2Row,
+                           earth:f32, half_tan:f32, half_cos:f32)->vec2f {
+    let along=y/earth;
+    let width=military_band_limit(y,earth,half_tan);
+    let raw_x=military_edge_v2_raw_east(x,width,row)/earth;
+    var raw_y=y;
+    if abs(y)>EDGE_V2_TAPER_BEGIN {
+        let cx=cos(raw_x);
+        // Inverse the smooth polar blend at fixed raw X. Inside the taper
+        // this iteration has a near-identity forward derivative, and outside
+        // it is already exact. These samples only select nearshore coarse ink.
+        for (var i=0u;i<4u;i++) {
+            let phi=asin(clamp(cx*sin(raw_y/earth),-1.,1.));
+            raw_y+=y-military_edge_v2_north(raw_y,phi,earth,half_cos);
+        }
+    }
+    return vec2f(raw_x,select(along,raw_y/earth,abs(y)>EDGE_V2_TAPER_BEGIN));
+}
+
+fn military_edge_v2_cell_dry(index:vec2f,band:f32,step:f32,earth:f32,half:f32)->bool {
+    let lo_y=max(index.y*step,-EDGE_V2_CAP);
+    let hi_y=min((index.y+1.)*step,EDGE_V2_CAP);
+    if lo_y>=hi_y {return false;}
+    let lo_x=index.x*step;
+    let hi_x=(index.x+1.)*step;
+    let half_tan=tan(half);
+    let half_cos=cos(half);
+    let mid_y=(lo_y+hi_y)*.5;
+    let row=military_edge_v2_row(mid_y,earth,half_tan);
+    if lo_x < -row.outer || hi_x > row.outer {return false;}
+    let central=(band+.5)*view.military_chart.x-180.;
+    if military_sample_dry(military_edge_v2_raw_at((lo_x+hi_x)*.5,mid_y,row,earth,half_tan,half_cos),central) {
+        return true;
+    }
+    for (var r=0u;r<2u;r++) {
+        let y=select(lo_y,hi_y,r==1u);
+        for (var c=0u;c<2u;c++) {
+            let x=select(lo_x,hi_x,c==1u);
+            if military_sample_dry(military_edge_v2_raw_at(x,y,row,earth,half_tan,half_cos),central) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+fn military_edge_v2_coarse(chart:vec4f,y:f32,row:EdgeV2Row,x:f32,step:f32,
+                           lines:vec2f,seam:f32,earth:f32,half:f32)->f32 {
+    if view.water_clock==0u || view.chart_origin.w>.5 || max(max(lines.x,lines.y),seam)<=0. {
+        return 0.;
+    }
+    let row_idx=floor(y/step);
+    let cell=vec2f(military_edge_v2_column(x,row,step),row_idx);
+    var ink=0.;
+    if max(lines.x,lines.y)>0. {
+        if military_edge_v2_cell_dry(cell,chart.z,step,earth,half) {
+            ink=max(lines.x,lines.y);
+        } else {
+            let side_x=select(-1.,1.,fract(x/step)>=.5);
+            if lines.x>0. && military_edge_v2_cell_dry(cell+vec2f(side_x,0.),chart.z,step,earth,half) {
+                ink=lines.x;
+            }
+            if lines.y>0. {
+                let side_y=select(-1.,1.,fract(y/step)>=.5);
+                let other_north=row_idx+side_y;
+                // A neighbouring mother row may have fewer edge columns.
+                // Re-index X on its actual side before probing the shore.
+                let boundary=round(y/step)*step;
+                let half_tan=tan(half);
+                let other_row=military_edge_v2_row((other_north+.5)*step,earth,half_tan);
+                let other_width=military_band_limit(boundary,earth,half_tan);
+                let other_east=military_edge_v2_east(chart.x,other_width,other_row);
+                let other_x=military_edge_v2_column(other_east,other_row,step);
+                if lines.y>ink && military_edge_v2_cell_dry(vec2f(other_x,other_north),chart.z,step,earth,half) {
+                    ink=lines.y;
+                }
+                let corner=min(lines.x,lines.y);
+                let other_side=select(-1.,1.,fract(other_east/step)>=.5);
+                if corner>ink && military_edge_v2_cell_dry(vec2f(other_x+other_side,other_north),chart.z,step,earth,half) {
+                    ink=corner;
+                }
+            }
+        }
+    }
+    if seam>ink {
+        let count=abs(view.military_chart.w)+1.;
+        let west=(chart.z+select(-1.,0.,chart.x>=0.)+count)%count;
+        let east=(west+1.)%count;
+        let edge=row.outer/step;
+        if military_edge_v2_cell_dry(vec2f(edge-1.,row_idx),west,step,earth,half)
+            || military_edge_v2_cell_dry(vec2f(-edge,row_idx),east,step,earth,half) {ink=seam;}
+    }
+    return ink;
+}
+
+fn military_edge_v2_mark(mark:MilitaryMark,chart:vec4f,y:f32,width:f32,phi:f32,world:vec3f,
+                         dx:vec3f,dy:vec3f,earth:f32,half:f32,clip_px:f32)->vec2f {
+    if mark.cell.w==0. || mark.band.y!=0u || mark.band.x!=u32(chart.z) {return vec2f(0.);}
+    // Marks can straddle a mother-row boundary. Use the marked cell's
+    // own transform there, never the neighbouring row's X coordinate.
+    let row=military_edge_v2_row((mark.cell.y+.5)*mark.cell.z,earth,tan(half));
+    let point=vec2f(military_edge_v2_east(chart.x,width,row),y);
+    let scale=military_edge_v2_scale(chart.xy,y,row,chart.z,phi,world,dx,dy,earth,half);
+    return military_mark(mark,point,u32(chart.z),false,scale,clip_px);
+}
+
+fn military_edge_v2_shade(base:vec3f,ll:vec2f,world:vec3f,dx:vec3f,dy:vec3f,
+                          dry:bool,coarse:bool,mpp:f32)->vec3f {
+    if abs(ll.y)>view.military_chart.z || (!dry && !coarse) {return base;}
+    let step=view.map_style.w;
+    let earth=view.military_chart.y;
+    let half=radians(view.military_chart.x*.5);
+    let phi=radians(ll.y);
+    let chart=military_point(ll);
+    let y=clamp(military_edge_v2_north(chart.y,phi,earth,cos(half)),-EDGE_V2_CAP,EDGE_V2_CAP);
+    let half_tan=tan(half);
+    let row=military_edge_v2_row(y,earth,half_tan);
+    let width=military_band_limit(y,earth,half_tan);
+    let x=military_edge_v2_east(chart.x,width,row);
+    let scale=military_edge_v2_scale(chart.xy,y,row,chart.z,phi,world,dx,dy,earth,half);
+    let point=vec2f(x,y);
+    let gap=abs(fract(point/step+vec2f(.5))-.5)*step/scale;
+    var lines=vec2f(1.)-smoothstep(vec2f(.15),vec2f(1.08),gap);
+    // Outer edges are the shared meridian, not two independently drawn
+    // transverse strokes. Keep actual internal columns and all row joins.
+    if abs(round(x/step)*step)>=row.outer {lines.x=0.;}
+    if abs(round(y/step)*step)>EDGE_V2_CAP {lines.y=0.;}
+    var seam_px=1.e6;
+    if chart.w<step+4.*max(scale.x,scale.y) {
+        let meridian=radians((chart.z+select(0.,1.,chart.x>=0.))*view.military_chart.x-180.);
+        let normal=vec3f(cos(meridian),0.,-sin(meridian));
+        let transverse=dot(world,normal);
+        let per_pixel=earth*length(vec2f(dot(dx,normal),dot(dy,normal)))
+            *inverseSqrt(max(.01,1.-transverse*transverse));
+        seam_px=chart.w/max(.01,per_pixel);
+    }
+    let seam=.54*(1.-smoothstep(.15,1.08,seam_px));
+    let polar_px=(EDGE_V2_CAP-abs(y))/scale.y;
+    let polar=1.-smoothstep(.15,1.08,polar_px);
+    let fade=1.-smoothstep(3200.,5000.,mpp);
+    var stroke=max(max(lines.x,lines.y),max(seam,polar));
+    if !dry && coarse {
+        stroke=military_edge_v2_coarse(chart,y,row,x,step,lines,seam,earth,half);
+    }
+    let alpha=select(.45,select(.17,.35,dry),coarse);
+    var c=mix(base,vec3f(.72,.81,.63),stroke*alpha*fade);
+    if !dry {return c;}
+    let clip=min(seam_px,polar_px);
+    let selected=military_edge_v2_mark(view.military_selected,chart,y,width,phi,world,dx,dy,earth,half,clip);
+    let hover=military_edge_v2_mark(view.military_hover,chart,y,width,phi,world,dx,dy,earth,half,clip);
+    c=mix(c,vec3f(.72,.81,.63),(.055*hover.x+.52*hover.y)*fade);
+    c=mix(c,vec3f(.25,.18,.56),(.20*selected.x+.64*selected.y)*fade);
+    return mix(c,vec3f(.93,.85,1.),smoothstep(.42,1.,selected.y)*fade);
+}
+
 fn legacy_military_point(ll:vec2f)->vec2f {
     let phi=radians(clamp(ll.y,-85.,85.));
     let e=.08181919*sin(phi);
@@ -3006,6 +3239,12 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             let water=select(terrain.a,select(data.b,terrain.a,use_natural),fixed);
             color=mix(color,vec3f(.97,.77,.34),opacity*politics*(1.-water));
         }
+    }
+    if draw_grid && view.military_edge_v2.x!=0u {
+        var mask=shore.sample;
+        if base_mpp>=4200. {mask=projected_water_sample(pixel);}
+        let dry=(mask&3u)==1u || (mask==0u && military_overflow_dry(pixel));
+        return military_edge_v2_shade(color,ll,normal_world,world_dx,world_dy,dry,coarse_grid,base_mpp);
     }
     if draw_grid {
         let chart=military_point(ll);

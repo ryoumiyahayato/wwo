@@ -16,7 +16,7 @@ use std::{fs::File,io,ops::Range,path::{Path,PathBuf},sync::{atomic::{AtomicBool
 use wgpu::util::DeviceExt;
 use winit::window::Window;
 use wwo_map_lab::diagnostics::{self, Diagnostic};
-use wwo_map_lab::military_grid::{MilitaryCell, BAND_COUNT, BAND_LONGITUDE_DEGREES, GRID_EARTH_RADIUS_M, MAX_GRID_LATITUDE_DEGREES};
+use wwo_map_lab::military_grid::{GridTopology, MilitaryCell, BAND_COUNT, BAND_LONGITUDE_DEGREES, GRID_EARTH_RADIUS_M, MAX_GRID_LATITUDE_DEGREES};
 
 mod blocks;
 mod flag_pages;
@@ -60,6 +60,8 @@ pub struct View {
     military_legacy:[f32;4],
     military_chart:[f32;4],
     pub administration:[u32;4],
+    // Keep all original View member offsets and the QWG sign flag unchanged.
+    military_edge_v2:[u32;4],
 }
 impl View {
     pub fn new(camera:&Camera,size:[u32;2])->Self {
@@ -105,6 +107,7 @@ impl View {
 
     pub fn set_military_grid(&mut self, size_km:u8, selected:Option<MilitaryCell>,
         hover:Option<MilitaryCell>, legacy:Option<MilitaryCell>) {
+        self.military_edge_v2=[0;4];
         self.map_style[3]=f32::from(size_km)*1000.;
         self.military_chart=[BAND_LONGITUDE_DEGREES as f32,GRID_EARTH_RADIUS_M as f32,
             MAX_GRID_LATITUDE_DEGREES as f32,f32::from(BAND_COUNT-1)];
@@ -112,6 +115,13 @@ impl View {
         self.military_hover=hover.filter(|cell|Some(*cell)!=selected).map(MilitaryMark::new)
             .unwrap_or_else(MilitaryMark::zeroed);
         self.military_legacy=legacy.map_or([0.;4],MilitaryCell::highlight);
+    }
+
+    pub fn set_military_grid_edge_v2(&mut self, size_km: u8,
+        selected: Option<MilitaryCell>, hover: Option<MilitaryCell>) {
+        let is_edge_v2=|cell: &MilitaryCell| cell.topology()==GridTopology::EdgeV2;
+        self.set_military_grid(size_km,selected.filter(is_edge_v2),hover.filter(is_edge_v2),None);
+        self.military_edge_v2[0]=1;
     }
 }
 #[repr(C)]

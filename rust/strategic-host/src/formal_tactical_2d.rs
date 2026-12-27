@@ -7,6 +7,7 @@ use super::{
 use crate::{
     battlefield_terrain::{GameGround, GameParcel},
     formal_bootstrap::army::{ArmyComposition, ArmyCondition, ArmySupply},
+    military_grid::GridTopology,
     land_battle::FormationTerrain,
 };
 use std::{
@@ -67,7 +68,11 @@ fn approaches(
     let mut paths = BTreeMap::from([(objective, (target, None))]);
     let mut queue = VecDeque::from([objective]);
     while let Some(cell) = queue.pop_front() {
-        for next in cell.same_band_neighbors().into_iter().flatten() {
+        let neighbors = match cell.topology() {
+            GridTopology::Legacy => cell.same_band_neighbors().map(|c| c.into_iter().collect()),
+            GridTopology::EdgeV2 => cell.same_band_edge_neighbors(),
+        };
+        for next in neighbors.into_iter().flatten() {
             if !super::contains_objective(deployment, next) || paths.contains_key(&next) {
                 continue;
             }
@@ -213,7 +218,7 @@ impl TacticalEntrySnapshot {
         } else {
             deployment
                 .interior_point()
-                .and_then(|p| MilitaryCell::at(p, 1))
+                .and_then(|p| world.world_military_cell_at(p, 1))
                 .ok_or_else(|| invalid("missing tactical field centre"))?
         };
         let forces = [
@@ -377,7 +382,15 @@ impl TacticalBattle {
         self.advance(0);
         self.advance(1);
         let [a, b] = [self.tile(0).cell, self.tile(1).cell];
-        let contact = a.east.abs_diff(b.east) + a.north.abs_diff(b.north) <= 1;
+        let contact = match (a.topology(), b.topology()) {
+            (GridTopology::Legacy, GridTopology::Legacy) => {
+                a.east.abs_diff(b.east) + a.north.abs_diff(b.north) <= 1
+            }
+            (GridTopology::EdgeV2, GridTopology::EdgeV2) => {
+                a == b || a.same_band_edge_neighbors().into_iter().flatten().any(|cell| cell == b)
+            }
+            _ => false,
+        };
         if contact && self.sides.iter().all(|s| s.surviving > 0) {
             self.exchange();
         }

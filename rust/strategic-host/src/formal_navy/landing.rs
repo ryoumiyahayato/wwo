@@ -88,14 +88,14 @@ impl InitialWorld {
             .and_then(|p| p.lon_lat)
             .ok_or_else(|| invalid("landing port has no registered position"))?;
         let cell = match target {
-            LandingTarget::Port(_) => MilitaryCell::at(p, 5),
+            LandingTarget::Port(_) => MilitaryCell::at_with_topology(p, 5, self.military_grid_topology()),
             LandingTarget::CoastalCell { cell, .. } => Some(*cell),
         }
         .filter(|c| {
             matches!(c.size_km, 5 | 25 | 50)
                 && c.band.is_some()
                 && c.is_valid()
-                && MilitaryCell::at(p, c.size_km) == Some(*c)
+                && MilitaryCell::at_with_topology(p, c.size_km, self.military_grid_topology()) == Some(*c)
         })
         .ok_or_else(|| invalid("coastal military cell must contain the registered landing port"))?;
         Ok((p, cell))
@@ -150,7 +150,7 @@ impl InitialWorld {
         let origin_point = from
             .lon_lat
             .ok_or_else(|| invalid("embarkation port has no coordinates"))?;
-        if MilitaryCell::at(origin_point, a.cell.size_km) != Some(a.cell) {
+        if MilitaryCell::at_with_topology(origin_point, a.cell.size_km, self.military_grid_topology()) != Some(a.cell) {
             return Err(invalid("army must first march to embarkation port"));
         }
         let f = self
@@ -530,6 +530,16 @@ impl InitialWorld {
         }
         Ok(())
     }
+    pub(in crate::formal_bootstrap) fn landing_targets_match_grid_topology(&self) -> bool {
+        let topology = self.military_grid_topology();
+        self.navy.landings.values().all(|landing| match &landing.target {
+            // A named port stores no cell; landing_point resolves it in this world.
+            LandingTarget::Port(_) => true,
+            LandingTarget::CoastalCell { cell, .. } =>
+                cell.band.is_some() && cell.topology() == topology,
+        })
+    }
+
     pub(in crate::formal_bootstrap) fn validate_landings(&self) -> io::Result<()> {
         let c = catalogue()?;
         let mut unavailable = BTreeSet::new();
@@ -591,7 +601,7 @@ impl InitialWorld {
                     (archived.cell, archived.ended_minute)
                 };
                 let (point, cell) = self.landing_point(&l.target)?;
-                if battle_cell != cell || MilitaryCell::at(point, a.cell.size_km) != Some(a.cell)
+                if battle_cell != cell || MilitaryCell::at_with_topology(point, a.cell.size_km, self.military_grid_topology()) != Some(a.cell)
                     || a.destination.is_some() || self.armies.engaged(&l.army)
                     || self.armies.pending.contains(&l.army) || l.beachhead_until_day.is_some() || l.returning
                 {

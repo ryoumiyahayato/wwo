@@ -132,6 +132,9 @@ struct WorldSnapshotData {
     transport: OperationsState,
     #[serde(default)]
     freight: freight::FreightBook,
+    // Missing means the exact legacy 6-degree grid, not today's new-world default.
+    #[serde(default)]
+    military_grid_topology: GridTopology,
     #[serde(default)]
     land_battle: Option<WorldLandBattle>,
     #[serde(default)]
@@ -238,6 +241,10 @@ impl InitialWorld {
         if !self.wages.evidence().is_empty() { snapshot["wage_evidence"] = serde_json::json!(self.wages.evidence()); }
         if !self.wages.loss_opening().is_empty() { snapshot["wage_loss_opening"] = serde_json::json!(self.wages.loss_opening()); }
         snapshot["technology_v2"] = serde_json::json!(&self.technology_v2);
+        // Keep the legacy wire shape unchanged when a pre-EdgeV2 world is resaved.
+        if self.military_grid_topology() != GridTopology::Legacy {
+            snapshot["military_grid_topology"] = serde_json::json!(self.military_grid_topology());
+        }
         if !self.retired_land_battles.is_empty() {
             snapshot["retired_land_battles"] = serde_json::json!(&self.retired_land_battles);
         }
@@ -290,20 +297,33 @@ impl WorldBootstrap {
         self.restore_using_opening(saved, written_access, None, EconomicOpening::BatchX)
     }
 
+    #[cfg(test)]
     pub(crate) fn native_opening_for_slot(&self, source: &str, place: Option<&str>,
         version: Option<u32>, office: bool, layout: MarketLayout,
         economic_opening: EconomicOpening) -> io::Result<InitialWorld> {
+        self.native_opening_for_slot_with_topology(source, place, version, office, layout,
+            economic_opening, GridTopology::Legacy)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn native_opening_for_slot_with_topology(&self, source: &str, place: Option<&str>,
+        version: Option<u32>, office: bool, layout: MarketLayout,
+        economic_opening: EconomicOpening, topology: GridTopology) -> io::Result<InitialWorld> {
         self.opening_with_economic_revision(source, place, None, None, version, office,
-            None, layout, 0, economic_opening)
+            None, layout, 0, economic_opening, topology)
     }
 
     pub(crate) fn restore_using_opening(&self, saved: WorldSnapshot, written_access: Option<bool>,
-        base: Option<(MarketLayout, Arc<Value>)>, economic_opening: EconomicOpening) -> io::Result<InitialWorld> {
+        base: Option<(MarketLayout, GridTopology, Arc<Value>)>, economic_opening: EconomicOpening) -> io::Result<InitialWorld> {
         let WorldSnapshot(saved) = saved;
+        let topology = saved.military_grid_topology;
+        if base.as_ref().is_some_and(|(_, expected, _)| *expected != topology) {
+            return Err(invalid("military grid topology differs from the native opening"));
+        }
         // Reconstruct firms and their subscription centers with the saved layout.
         // restore_local still validates the complete key set, units and stocks.
         let layout = MarketLayout::from_centers(|id| saved.local_markets.as_ref().is_some_and(|m| m.contains_key(id)));
-        if base.as_ref().is_some_and(|(expected, _)| *expected != layout) {
+        if base.as_ref().is_some_and(|(expected, _, _)| *expected != layout) {
             return Err(invalid("market layout differs from the native opening"));
         }
         let version = match &saved.population {
@@ -318,11 +338,11 @@ impl WorldBootstrap {
         }
         let mut ledger = Ledger::restore(&saved.ledger, true)?;
         let mut world = self.opening_with_economic_revision(&saved.opening, saved.opening_place.as_deref(),
-            None, None, version, saved.opening_appointment.is_some(), Some(&ledger), layout, 0, economic_opening)?;
+            None, None, version, saved.opening_appointment.is_some(), Some(&ledger), layout, 0, economic_opening, topology)?;
         world.native_opening = match base {
-            Some((_, value)) => value,
-            None => self.native_opening_for_slot(&saved.opening, saved.opening_place.as_deref(), version,
-                saved.opening_appointment.is_some(), layout, economic_opening)?.native_opening,
+            Some((_, _, value)) => value,
+            None => self.native_opening_for_slot_with_topology(&saved.opening, saved.opening_place.as_deref(), version,
+                saved.opening_appointment.is_some(), layout, economic_opening, topology)?.native_opening,
         };
         if world.opening_appointment != saved.opening_appointment { return Err(invalid("unknown opening appointment")); }
         if let Some(members) = &saved.organization_members {
@@ -599,6 +619,9 @@ impl WorldBootstrap {
         if report.has_errors() { return Err(report.into_io()); }
         world.retired_land_battles = saved.retired_land_battles;
         world.restore_land_battles(saved.land_battle, saved.land_battle_history)?;
+        // Reject mismatched persisted topology; never move an old unit,
+        // rewrite a pending destination, or reinterpret a tactical metre frame.
+        world.validate_military_grid_topology()?;
         let invalid_booking = world.player_day.booking.is_some_and(|booking| {
             !world.player_alive() || world.work.booking(&world.player).is_some()
                 || world.service.named_target(&world.player).is_some() || world.passenger_in_transit()

@@ -2,6 +2,7 @@
 //! another save, an in-memory session, or a previous day's ordering.
 use super::*;
 use crate::formal_bootstrap::MarketLayout;
+use crate::military_grid::GridTopology;
 use crate::transport::{RouteLeg, TransportNetwork};
 
 fn bad() -> io::Error {
@@ -319,6 +320,9 @@ fn batches(fields: &mut serde_json::Map<String, Value>, loading: bool) -> io::Re
 // commercial owners explicit even before the first quote publication.
 // Only the neutral comparison tree is pruned. Legacy deltas stay unchanged.
 pub(crate) fn prepare(mut neutral: Value, layout: MarketLayout) -> io::Result<Value> {
+    // A topology tag is a format discriminator, never an inherited default.
+    // Even an unchanged EdgeV2 world must store it in the WWOB delta body.
+    neutral.as_object_mut().ok_or_else(bad)?.remove("military_grid_topology");
     if layout != MarketLayout::Legacy {
         neutral.as_object_mut().and_then(|root| root.remove("opening")).ok_or_else(bad)?;
         for id in layout.centers() {
@@ -411,6 +415,12 @@ pub(super) fn pack(world: &InitialWorld) -> io::Result<Value> {
     Ok(Value::Array(vec![place, version, Value::Bool(office), snapshot]))
 }
 
+fn explicit_topology(patch: &serde_json::Map<String, Value>) -> io::Result<GridTopology> {
+    patch.get("military_grid_topology")
+        .map(|value| serde_json::from_value(value.clone()).map_err(io::Error::other))
+        .transpose().map(|topology| topology.unwrap_or_default())
+}
+
 pub(super) fn load(
     mut body: Value,
     bootstrap: &WorldBootstrap,
@@ -428,6 +438,9 @@ pub(super) fn load(
         value.as_object().or_else(|| value.get(0)?.as_object())
     }
     let patch = object(&body[3]).ok_or_else(bad)?;
+    // Read the explicit tag before reconstructing the neutral opening and
+    // any geometry-dependent state. Null and unknown strings are invalid.
+    let topology = explicit_topology(patch)?;
     let markets = patch.get("local_markets").and_then(object);
     // A three-city opening can already own other Wave1 warehouses. A stock
     // change there does not make the warehouse an explicit commercial owner.
@@ -443,8 +456,8 @@ pub(super) fn load(
     {
         return Err(bad());
     }
-    let opening = bootstrap.native_opening_for_slot(&header.opening, place.as_deref(), version, office,
-        layout, header.economic_opening)?;
+    let opening = bootstrap.native_opening_for_slot_with_topology(&header.opening, place.as_deref(), version, office,
+        layout, header.economic_opening, topology)?;
     let mut snapshot = expand(body[3].take(), &opening.native_opening)?;
     if snapshot["opening_place"].as_str() != place.as_deref()
         || snapshot["population"]["opening_version"] != json!(version)
@@ -459,7 +472,30 @@ pub(super) fn load(
     bootstrap.restore_using_opening(
         serde_json::from_value(snapshot)?,
         Some(header.written_access.unwrap_or(true)),
-        Some((layout, base)),
+        Some((layout, topology, base)),
         header.economic_opening,
     )
+}
+
+#[cfg(test)]
+mod military_topology_tests {
+    use super::*;
+
+    #[test]
+    fn delta_tag_is_not_inherited_and_unknown_tags_are_rejected() {
+        let legacy = json!({"other": 3});
+        assert_eq!(explicit_topology(legacy.as_object().unwrap()).unwrap(), GridTopology::Legacy);
+
+        let v2 = json!({"other": 3, "military_grid_topology": GridTopology::EdgeV2});
+        let mut patch = v2.clone();
+        assert!(changes(&mut patch, &legacy));
+        assert_eq!(patch, json!({"military_grid_topology": "edge_v2"}));
+        assert_eq!(explicit_topology(patch.as_object().unwrap()).unwrap(), GridTopology::EdgeV2);
+        assert_eq!(expand(patch, &legacy).unwrap(), v2);
+
+        for tag in [json!(null), json!(5), json!("future_grid")] {
+            let patch = json!({"military_grid_topology": tag});
+            assert!(explicit_topology(patch.as_object().unwrap()).is_err());
+        }
+    }
 }

@@ -159,14 +159,19 @@ impl InitialWorld {
         let (cell, district) = if let Some((cell, district)) = target {
             (cell, Some(district))
         } else {
-            (MilitaryCell::at(a.point, 1)?, self.deployed_district(a))
+            (MilitaryCell::at_with_topology(a.point, 1, self.military_grid_topology())?,
+                self.deployed_district(a))
         };
         if let Some(ground) = sites.and_then(|s| s.tile_ground(cell)) {
             result.blocked_tile = !ground.passable();
             result.cover_reduction_bp = cover_reduction(ground);
         }
         let mut fort = Some(false);
-        for (place, point) in forts.filter(|(_, p)| MilitaryCell::at(*p, cell.size_km) == Some(cell)) {
+        for (place, point) in forts.filter(|(_, p)| {
+            // A bandless Lambert cell is not a geographic staff-grid tile.
+            cell.band.is_some()
+                && MilitaryCell::at_with_topology(*p, cell.size_km, cell.topology()) == Some(cell)
+        }) {
             result.fort_on_tile = true;
             let registered = self
                 .administrative_opening

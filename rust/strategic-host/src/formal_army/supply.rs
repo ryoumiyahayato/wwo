@@ -58,7 +58,7 @@ impl SupplyNetwork {
             let Some(point) = w.place_coordinates(id) else {
                 continue;
             };
-            let Some(cell) = MilitaryCell::at(point, 5) else {
+            let Some(cell) = w.world_military_cell_at(point, 5) else {
                 continue;
             };
             // A terminal in harbour water can use the district of its explicit
@@ -120,7 +120,7 @@ impl InitialWorld {
 
 // Across a six-degree meridian the two bands have equal northing and
 // opposite easting. Only clipped cells intersecting the seam share a side.
-fn seam_neighbor(cell: MilitaryCell) -> Option<MilitaryCell> {
+fn legacy_seam_neighbor(cell: MilitaryCell) -> Option<MilitaryCell> {
     let [west, south, east, north] = cell.bounds_m();
     let edge = |y: f64| {
         GRID_EARTH_RADIUS_M * ((y / GRID_EARTH_RADIUS_M).cos() * 3_f64.to_radians().tan()).atan()
@@ -149,8 +149,16 @@ fn seam_neighbor(cell: MilitaryCell) -> Option<MilitaryCell> {
     })
 }
 
+fn supply_neighbors(cell: MilitaryCell) -> impl Iterator<Item = MilitaryCell> {
+    let edge = (cell.topology() == GridTopology::EdgeV2).then(|| cell.edge_neighbors());
+    let legacy = edge.is_none().then(|| cell.same_band_neighbors());
+    edge.into_iter().flatten().flatten()
+        .chain(legacy.into_iter().flatten().flatten())
+        .chain(legacy.and_then(|_| legacy_seam_neighbor(cell)))
+}
+
 fn grid_distance(from: MilitaryCell, to: MilitaryCell) -> u32 {
-    if from.band == to.band {
+    if from.topology() == GridTopology::Legacy && from.band == to.band {
         return from.north.abs_diff(to.north) + from.east.abs_diff(to.east);
     }
     let [x, y] = from.center_lon_lat();
@@ -209,12 +217,7 @@ impl SupplySearch<'_> {
         let mut frontier = BinaryHeap::from([Reverse((distance(from.cell), from.cell))]);
         let mut seen = BTreeSet::from([from.cell]);
         while let Some(Reverse((_, cell))) = frontier.pop() {
-            for next in cell
-                .same_band_neighbors()
-                .into_iter()
-                .flatten()
-                .chain(seam_neighbor(cell))
-            {
+            for next in supply_neighbors(cell) {
                 if !seen.insert(next) || self.occupied(next) {
                     continue;
                 }
@@ -407,12 +410,7 @@ impl SupplySearch<'_> {
             if remaining.is_empty() {
                 continue;
             }
-            for next in cell
-                .same_band_neighbors()
-                .into_iter()
-                .flatten()
-                .chain(seam_neighbor(cell))
-            {
+            for next in supply_neighbors(cell) {
                 // Named land-side stops and sources can lie on a quay in the
                 // raster. Admit the exact terminal cell only for its controller.
                 let endpoint = goals[controller].contains(&next);
@@ -438,7 +436,7 @@ impl SupplySearch<'_> {
 
 impl Sites {
     pub(super) fn procurement_sources(&self, world: &InitialWorld, army: &StrategicArmy) -> Vec<(String, String, bool)> {
-        let Some(cell) = MilitaryCell::at(army.point, 5) else { return Vec::new() };
+        let Some(cell) = world.world_military_cell_at(army.point, 5) else { return Vec::new() };
         let search = SupplySearch { sites: self, world, owner: &army.government,
             enemies: world.armies().iter().filter(|(id,a)| !world.army_unavailable_for_land(id) && a.strength > 0 && world.at_war(&army.government, &a.government)).map(|(_,a)| a.cell).collect() };
         let district = self.supply.station_cells.get(&cell).copied().flatten()
@@ -452,7 +450,7 @@ impl Sites {
         for (place, &d) in &world.administrative_opening.places {
             if search.controller(d) != Some(&army.government) { continue; }
             let Some(point) = world.place_coordinates(place) else { continue };
-            let Some(source_cell) = MilitaryCell::at(point, 5) else { continue };
+            let Some(source_cell) = world.world_military_cell_at(point, 5) else { continue };
             let Some(unit) = world.market_unit_at(place) else { continue };
             candidates.push((grid_distance(cell, source_cell), place, unit, Stop { cell: source_cell, district: d }));
         }
@@ -476,7 +474,7 @@ impl Sites {
     }
 
     pub(super) fn army_supplied_excluding(&self, world: &InitialWorld, army: &StrategicArmy, exclude: Option<&str>) -> bool {
-        let Some(cell) = MilitaryCell::at(army.point, 5) else {
+        let Some(cell) = world.world_military_cell_at(army.point, 5) else {
             return false;
         };
         let search = SupplySearch {
@@ -507,7 +505,7 @@ impl Sites {
         let place = |id: &str| {
             let point = world.place_coordinates(id)?;
             Some(Stop {
-                cell: MilitaryCell::at(point, 5)?,
+                cell: world.world_military_cell_at(point, 5)?,
                 district: world
                     .administrative_opening
                     .district_for_place(id, Some(point))?,

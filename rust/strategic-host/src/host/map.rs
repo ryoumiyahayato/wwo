@@ -782,7 +782,7 @@ impl Host {
         {
             return;
         }
-        if coordinates.is_some_and(|q|self.click_military_cell(q)){return;}
+        if coordinates.is_some_and(|q|self.click_military_cell(q,p)){return;}
         if self.hud.page==HudPage::Map {
             // Observers have no government desk. Route terrain clicks through
             // the same country record / double-click focus as nameplate hits.

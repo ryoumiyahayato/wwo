@@ -508,7 +508,7 @@ impl InitialWorld {
                     return None;
                 }
                 let point = net.node_coordinates(net.routing_node(place)?)?;
-                let cell = MilitaryCell::at(point, a.cell.size_km)?;
+                let cell = MilitaryCell::at_with_topology(point, a.cell.size_km, self.military_grid_topology())?;
                 cell.interior_point()?;
                 Some(((port, rail), cell))
             })

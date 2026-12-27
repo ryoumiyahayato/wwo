@@ -66,7 +66,7 @@ impl InitialWorld {
             (withdrawals[side].contains(&district) && !self.armies.engaged(id)
                 && !self.army_unavailable_for_land(id)).then(||
                 (id.clone(), a.government.clone(), self.place_coordinates(&a.recruiting_place)
-                    .and_then(|p| MilitaryCell::at(p, a.cell.size_km))))
+                    .and_then(|p| self.world_military_cell_at(p, a.cell.size_km))))
         }).collect();
         for (id, owner, home) in leaving {
             self.armies.pending.retain(|p| p != &id);

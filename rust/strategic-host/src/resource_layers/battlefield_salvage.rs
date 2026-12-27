@@ -275,14 +275,14 @@ impl InitialWorld {
             .land_battle_record()
             .filter(|battle| self.armies.engaged(id) && self.armies.contact_battle_id() == Some(battle.id));
         let cell = match contact.map_or(army.cell, |battle| battle.cell()) {
-            cell if cell.size_km == 50 => MilitaryCell::at(army.point, 25)?,
+            cell if cell.size_km == 50 => MilitaryCell::at_with_topology(army.point, 25, self.military_grid_topology())?,
             cell if cell.size_km == 1 => cell.parent()?,
             cell => cell,
         };
         if !strategic(cell) || !matches!(cell.size_km, 5 | 25) {
             return None;
         }
-        let district = if MilitaryCell::at(army.point, cell.size_km) == Some(cell) {
+        let district = if MilitaryCell::at_with_topology(army.point, cell.size_km, self.military_grid_topology()) == Some(cell) {
             self.deployed_district(army)?
         } else {
             // A coarser attacker may share a deployment with a finer defender.
@@ -351,7 +351,7 @@ impl InitialWorld {
             if held == Control::Unclaimed
                 && army.destination.is_none()
                 && controller == Some(army.organization.as_str())
-                && MilitaryCell::at(army.point, site.cell.size_km) == Some(site.cell)
+                && MilitaryCell::at_with_topology(army.point, site.cell.size_km, self.military_grid_topology()) == Some(site.cell)
                 && self.deployed_district(army) == Some(site.district)
             {
                 held = Control::Stationed {
@@ -378,6 +378,14 @@ impl InitialWorld {
         }
         let controls = sites.into_iter().map(|s| (s, self.salvage_control(s))).collect();
         self.armies.salvage.tick(day, &controls, &mut self.armies.depots);
+    }
+
+    pub(in crate::formal_bootstrap) fn salvage_matches_grid_topology(&self) -> bool {
+        let topology = self.military_grid_topology();
+        self.armies.salvage.piles.iter().all(|pile| {
+            let cell = pile.site.cell;
+            cell.band.is_some() && cell.topology() == topology
+        })
     }
 
     pub(super) fn validate_battlefield_salvage(&self) -> io::Result<()> {

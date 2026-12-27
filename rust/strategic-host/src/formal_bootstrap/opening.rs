@@ -4,7 +4,7 @@ use super::{
     local_id, migration, organization_activity::OrganizationActivity,
     organization_registration::{OrganizationDirectory, OrganizationMembers}, read_list, travel_live,
     EconomicOpening, InitialWorld, MarketLayout, OpeningActivities, OpeningArea, OpeningPerson, OpeningSite, PlayerDay,
-    WorldBootstrap, WorldSources, OPENINGS,
+    GridTopology, WorldBootstrap, WorldSources, OPENINGS,
 };
 use crate::{
     administrative::{AdministrativeOpening, REGIONAL_MAP_RELEASE},
@@ -426,7 +426,7 @@ impl WorldBootstrap {
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
         saved_ledger: Option<&Ledger>, market_layout: MarketLayout, player_cash_bonus: i64) -> io::Result<InitialWorld> {
         self.opening_with_economic_revision(source_id, place, prologue, health, version, office,
-            saved_ledger, market_layout, player_cash_bonus, EconomicOpening::BatchX)
+            saved_ledger, market_layout, player_cash_bonus, EconomicOpening::BatchX, GridTopology::EdgeV2)
     }
 
     pub(super) fn markets_for_economic_revision(&self, revision: EconomicOpening) -> &Arc<MarketInputs> {
@@ -440,7 +440,7 @@ impl WorldBootstrap {
     pub(super) fn opening_with_economic_revision(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
         saved_ledger: Option<&Ledger>, market_layout: MarketLayout, player_cash_bonus: i64,
-        economic_opening: EconomicOpening) -> io::Result<InitialWorld> {
+        economic_opening: EconomicOpening, military_grid_topology: GridTopology) -> io::Result<InitialWorld> {
         let requested = version.unwrap_or(1);
         let sources = if requested == self.historical_population.version() {
             &self.world
@@ -632,6 +632,7 @@ impl WorldBootstrap {
                 written_job_notice,
                 ..PlayerDay::default()
             },
+            military_grid_topology,
             land_battle: None,
             org_registry: Default::default(),
             armies: Default::default(),
@@ -673,7 +674,7 @@ impl WorldBootstrap {
             // versioned opening that will be available on another machine.
             world.native_opening = if prologue.is_some() {
                 self.opening_with_economic_revision(source_id, place, None, None, version, office,
-                    None, market_layout, 0, economic_opening)?.native_opening
+                    None, market_layout, 0, economic_opening, military_grid_topology)?.native_opening
             } else {
                 // Write explicit IDs for every site. A pre-P76 delta must
                 // leave the component absent, including for runtime workshops.

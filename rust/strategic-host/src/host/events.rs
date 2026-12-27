@@ -445,6 +445,10 @@ impl Host {
             self.staff_map=Default::default();
             self.published_map=None;
             self.last_grid_km=None;
+            // Reset the published topology on replacement; never inherit it
+            // from a different campaign. A worker read does not enter this path.
+            self.published_military_grid_topology = self.written_world()
+                .map_or(super::GridTopology::Legacy, |world| world.military_grid_topology());
             if let Some(catalogue)=&mut self.city_models { catalogue.idle_plans(); }
             self.battle_terrain = None;
             if let Some(renderer) = &mut self.renderer { renderer.clear_battle(); }

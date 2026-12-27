@@ -19,14 +19,135 @@ pub const BAND_LONGITUDE_DEGREES: f64 = 6.0;
 pub const BAND_COUNT: u8 = 60;
 pub const MAX_GRID_LATITUDE_DEGREES: f64 = 80.0;
 
+/// Military grid identity is part of a saved address, not a rendering option.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GridTopology {
+    #[default]
+    Legacy,
+    EdgeV2,
+}
+
+impl GridTopology {
+    fn is_legacy(&self) -> bool {
+        *self == Self::Legacy
+    }
+}
+
+// Keep these constants and the EdgeRow formula in sync with the shaders.
+// The cap is spherical transverse northing at 80° lat and 3° longitude offset.
+pub const EDGE_V2_CAP_M: f64 = 8_897_099.611_388_745;
+pub const EDGE_V2_POLAR_START_M: f64 = 8_600_000.0;
+pub const EDGE_V2_POLAR_END_M: f64 = 8_800_000.0;
+const MOTHER_STEP_M: f64 = 50_000.0;
+
+#[derive(Clone, Copy)]
+struct EdgeRow {
+    fixed: f64,
+    outer: f64,
+}
+
+impl EdgeRow {
+    fn for_index(index: i32) -> Option<Self> {
+        let south = (f64::from(index) * MOTHER_STEP_M).max(-EDGE_V2_CAP_M);
+        let north = ((f64::from(index) + 1.0) * MOTHER_STEP_M).min(EDGE_V2_CAP_M);
+        if south >= north {
+            return None;
+        }
+        let minimum = Self::limit(south).min(Self::limit(north));
+        let fixed = ((minimum / MOTHER_STEP_M).floor() - 1.0).max(0.0) * MOTHER_STEP_M;
+        let midpoint = Self::limit((south + north) * 0.5);
+        let slots = (((midpoint - fixed) / MOTHER_STEP_M + 0.5).floor()).clamp(1.0, 2.0);
+        Some(Self {
+            fixed,
+            outer: fixed + slots * MOTHER_STEP_M,
+        })
+    }
+
+    fn at_north(north: f64) -> Option<Self> {
+        let index = ((north + ROUNDOFF_METRES) / MOTHER_STEP_M).floor() as i32;
+        Self::for_index(index)
+    }
+
+    fn limit(north: f64) -> f64 {
+        let half = (BAND_LONGITUDE_DEGREES * 0.5).to_radians();
+        GRID_EARTH_RADIUS_M * (half.tan() * (north / GRID_EARTH_RADIUS_M).cos()).atan()
+    }
+
+    fn to_grid(self, east: f64, north: f64) -> f64 {
+        let limit = Self::limit(north);
+        if east.abs() <= self.fixed {
+            east
+        } else {
+            east.signum() * (self.fixed
+                + (east.abs() - self.fixed) * (self.outer - self.fixed) / (limit - self.fixed))
+        }
+    }
+
+    fn from_grid(self, east: f64, north: f64) -> f64 {
+        let limit = Self::limit(north);
+        if east.abs() <= self.fixed {
+            east
+        } else {
+            east.signum() * (self.fixed
+                + (east.abs() - self.fixed) * (limit - self.fixed) / (self.outer - self.fixed))
+        }
+    }
+
+    fn east_indices(self, step: f64) -> std::ops::RangeInclusive<i32> {
+        let half_count = (self.outer / step) as i32;
+        -half_count..=half_count - 1
+    }
+}
+
+fn edge_v2_north(raw_north: f64, latitude_rad: f64) -> f64 {
+    let t = ((raw_north.abs() - EDGE_V2_POLAR_START_M)
+        / (EDGE_V2_POLAR_END_M - EDGE_V2_POLAR_START_M)).clamp(0.0, 1.0);
+    if t == 0.0 {
+        return raw_north;
+    }
+    let half = (BAND_LONGITUDE_DEGREES * 0.5).to_radians();
+    let seam_north = GRID_EARTH_RADIUS_M
+        * latitude_rad.sin().atan2(latitude_rad.cos() * half.cos());
+    raw_north + t * t * (3.0 - 2.0 * t) * (seam_north - raw_north)
+}
+
+fn edge_v2_raw_north(east: f64, north: f64) -> f64 {
+    if north.abs() <= EDGE_V2_POLAR_START_M {
+        return north;
+    }
+    // East measures an arc perpendicular to the central meridian. With east
+    // fixed, geographic latitude and the corrected northing both increase
+    // monotonically with raw northing in the cap strip.
+    let cross_cos = (east / GRID_EARTH_RADIUS_M).cos();
+    let mut lo = north - 10_000.0;
+    let mut hi = north + 10_000.0;
+    for _ in 0..45 {
+        let mid = (lo + hi) * 0.5;
+        let latitude = (cross_cos * (mid / GRID_EARTH_RADIUS_M).sin()).asin();
+        if edge_v2_north(mid, latitude) < north {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    (lo + hi) * 0.5
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct MilitaryBand {
     longitude: u8,
+    #[serde(default, skip_serializing_if = "GridTopology::is_legacy")]
+    topology: GridTopology,
 }
 
 impl MilitaryBand {
-    pub fn at([lon, lat]: [f64; 2]) -> Option<Self> {
+    pub fn at(lon_lat: [f64; 2]) -> Option<Self> {
+        Self::at_with_topology(lon_lat, GridTopology::Legacy)
+    }
+
+    pub fn at_with_topology([lon, lat]: [f64; 2], topology: GridTopology) -> Option<Self> {
         if !(-180.0..=180.0).contains(&lon)
             || !(-MAX_GRID_LATITUDE_DEGREES..=MAX_GRID_LATITUDE_DEGREES).contains(&lat)
         {
@@ -41,7 +162,11 @@ impl MilitaryBand {
         } else {
             longitude
         };
-        Some(Self { longitude })
+        Some(Self { longitude, topology })
+    }
+
+    pub fn topology(self) -> GridTopology {
+        self.topology
     }
 
     pub fn index(self) -> u8 {
@@ -80,6 +205,22 @@ impl MilitaryBand {
         ])
     }
 
+    /// Coordinates used for grid indices and cell-local coordinates. The
+    /// unwarped physical projection remains available via `project`.
+    pub fn project_grid(self, lon_lat: [f64; 2]) -> Option<[f64; 2]> {
+        let [east, north] = self.project(lon_lat)?;
+        if self.topology == GridTopology::Legacy {
+            return Some([east, north]);
+        }
+        let north = edge_v2_north(north, lon_lat[1].to_radians());
+        Some([EdgeRow::at_north(north)?.to_grid(east, north), north])
+    }
+
+    fn unproject_edge(self, [east, north]: [f64; 2], row: EdgeRow) -> Option<[f64; 2]> {
+        let raw_east = row.from_grid(east, north);
+        self.unproject([raw_east, edge_v2_raw_north(raw_east, north)])
+    }
+
     fn unproject(self, [east, north]: [f64; 2]) -> Option<[f64; 2]> {
         let (sin_cross, cos_cross) = (east / GRID_EARTH_RADIUS_M).sin_cos();
         let (sin_along, cos_along) = (north / GRID_EARTH_RADIUS_M).sin_cos();
@@ -103,12 +244,39 @@ pub struct MilitaryCell {
 
 impl MilitaryCell {
     pub fn at(lon_lat: [f64; 2], size_km: u8) -> Option<Self> {
+        Self::at_with_topology(lon_lat, size_km, GridTopology::Legacy)
+    }
+
+    pub fn at_with_topology(
+        lon_lat: [f64; 2],
+        size_km: u8,
+        topology: GridTopology,
+    ) -> Option<Self> {
         if !matches!(size_km, 1 | 5 | 25 | 50) {
             return None;
         }
-        let band = MilitaryBand::at(lon_lat)?;
-        let [east, north] = band.project(lon_lat)?;
-        Some(Self::projected_cell([east, north], size_km, Some(band)))
+        let band = MilitaryBand::at_with_topology(lon_lat, topology)?;
+        let [east, north] = band.project_grid(lon_lat)?;
+        let mut cell = Self::projected_cell([east, north], size_km, Some(band));
+        if topology == GridTopology::EdgeV2 {
+            // The band owns its west meridian and never its east meridian.
+            // Do not let the sub-micrometre flooring tolerance step out of
+            // the assigned band even when roundoff puts X exactly on the seam.
+            let limits = cell.edge_row()?.east_indices(cell.step_m());
+            cell.east = cell.east.clamp(*limits.start(), *limits.end());
+        }
+        Some(cell)
+    }
+
+    pub fn topology(self) -> GridTopology {
+        self.band.map_or(GridTopology::Legacy, MilitaryBand::topology)
+    }
+
+    fn edge_row(self) -> Option<EdgeRow> {
+        if !matches!(self.size_km, 1 | 5 | 25 | 50) {
+            return None;
+        }
+        EdgeRow::for_index(self.north.div_euclid(i32::from(50 / self.size_km)))
     }
 
     pub fn legacy_at(lon_lat: [f64; 2], size_km: u8) -> Option<Self> {
@@ -136,7 +304,10 @@ impl MilitaryCell {
 
     pub fn id(self) -> String {
         let chart = if let Some(band) = self.band {
-            format!("teqd_z{}", band.index())
+            match band.topology() {
+                GridTopology::Legacy => format!("teqd_z{}", band.index()),
+                GridTopology::EdgeV2 => format!("teqd_edge_v2_z{}", band.index()),
+            }
         } else {
             String::from("l93")
         };
@@ -157,6 +328,11 @@ impl MilitaryCell {
         if band.index() >= BAND_COUNT || !matches!(self.size_km, 1 | 5 | 25 | 50) {
             return false;
         }
+        if band.topology() == GridTopology::EdgeV2 {
+            let [_, south, _, north] = self.bounds_m();
+            return south < EDGE_V2_CAP_M && north > -EDGE_V2_CAP_M
+                && self.edge_row().is_some_and(|row| row.east_indices(self.step_m()).contains(&self.east));
+        }
         // At the nearest northing to the equator, the band is widest and the
         // latitude limit cuts the least. More distant rows cannot intersect
         // if this row misses the cell. Test the clipped cell, not its center.
@@ -165,9 +341,18 @@ impl MilitaryCell {
         horizontal_span([min_x, max_x], near_y) >= -ROUNDOFF_METRES
     }
 
-    /// Neighbors to the north, east, south, and west that share a segment
-    /// of positive length after clipping both cells to this band's limits.
+    /// One compatibility neighbor to the north, east, south, and west.
+    /// EdgeV2 picks the greatest shared edge (lower easting breaks ties);
+    /// callers that need all neighbors at a T-junction must use
+    /// `same_band_edge_neighbors` or `edge_neighbors` instead.
     pub fn same_band_neighbors(self) -> [Option<Self>; 4] {
+        if self.topology() == GridTopology::EdgeV2 {
+            return self.edge_v2_same_band().map(|list| {
+                list.into_iter().max_by(|(a, a_span), (b, b_span)| {
+                    a_span.total_cmp(b_span).then_with(|| b.east.cmp(&a.east))
+                }).map(|(cell, _)| cell)
+            });
+        }
         if self.band.is_none() || !self.is_valid() {
             return [None; 4];
         }
@@ -185,6 +370,86 @@ impl MilitaryCell {
                 ..self
             })
         })
+    }
+
+    /// All north/east/south/west neighbors that share positive edge length
+    /// within this band. An EdgeV2 row boundary can have a T-junction.
+    pub fn same_band_edge_neighbors(self) -> [Vec<Self>; 4] {
+        if self.topology() == GridTopology::Legacy {
+            return self.same_band_neighbors().map(|cell| cell.into_iter().collect());
+        }
+        self.edge_v2_same_band().map(|side| side.into_iter().map(|(cell, _)| cell).collect())
+    }
+
+    /// Unique neighbor across the west or east meridian, if this EdgeV2 cell
+    /// actually reaches it. The two charts share the entire meridian segment.
+    pub fn edge_v2_seam_neighbor(self) -> Option<Self> {
+        let band = self.band?;
+        if band.topology() != GridTopology::EdgeV2 || !self.is_valid() {
+            return None;
+        }
+        let limits = self.edge_row()?.east_indices(self.step_m());
+        let longitude = if self.east == *limits.start() {
+            (band.longitude + BAND_COUNT - 1) % BAND_COUNT
+        } else if self.east == *limits.end() {
+            (band.longitude + 1) % BAND_COUNT
+        } else {
+            return None;
+        };
+        let cell = Self {
+            band: Some(MilitaryBand { longitude, ..band }),
+            east: -self.east - 1,
+            ..self
+        };
+        cell.is_valid().then_some(cell)
+    }
+
+    /// The positive-length edge graph; legacy addresses keep their original
+    /// same-band definition, while EdgeV2 additionally joins the meridians.
+    pub fn edge_neighbors(self) -> [Vec<Self>; 4] {
+        let mut result = self.same_band_edge_neighbors();
+        if let Some(seam) = self.edge_v2_seam_neighbor() {
+            result[if self.east < 0 { 3 } else { 1 }].push(seam);
+        }
+        result
+    }
+
+    fn edge_v2_same_band(self) -> [Vec<(Self, f64)>; 4] {
+        let mut result: [Vec<(Self, f64)>; 4] = std::array::from_fn(|_| Vec::new());
+        if !self.is_valid() {
+            return result;
+        }
+        let Some(row) = self.edge_row() else { return result; };
+        let step = self.step_m();
+        let [west, south, east, north] = self.bounds_m();
+        let north = north.min(EDGE_V2_CAP_M);
+        let south = south.max(-EDGE_V2_CAP_M);
+        for (side, dx) in [(1, 1), (3, -1)] {
+            let next = Self { east: self.east + dx, ..self };
+            if next.is_valid() {
+                result[side].push((next, north - south));
+            }
+        }
+        for (side, dy, boundary) in [(0, 1, north), (2, -1, south)] {
+            let across = Self { north: self.north + dy, ..self };
+            let Some(next_row) = across.edge_row() else { continue; };
+            if boundary.abs() >= EDGE_V2_CAP_M { continue; }
+            let left = row.from_grid(west, boundary);
+            let right = row.from_grid(east, boundary);
+            let limits = next_row.east_indices(step);
+            let first = (next_row.to_grid(left, boundary) / step).floor() as i32;
+            let last = (next_row.to_grid(right, boundary) / step).ceil() as i32 - 1;
+            for next_east in first.max(*limits.start())..=last.min(*limits.end()) {
+                let next = Self { east: next_east, ..across };
+                let low = next_row.from_grid(f64::from(next_east) * step, boundary);
+                let high = next_row.from_grid((f64::from(next_east) + 1.0) * step, boundary);
+                let overlap = right.min(high) - left.max(low);
+                if overlap > ROUNDOFF_METRES && next.is_valid() {
+                    result[side].push((next, overlap));
+                }
+            }
+        }
+        result
     }
 
     pub fn parent(self) -> Option<Self> {
@@ -215,6 +480,8 @@ impl MilitaryCell {
         }
     }
 
+    /// Nominal bounds in the address chart, not the physical TEQD bounds
+    /// of an EdgeV2 edge cell. Use `local_to_lon_lat` for true ground vertices.
     pub fn bounds_m(self) -> [f64; 4] {
         let step = self.step_m();
         let [origin_x, origin_y] = if self.band.is_some() {
@@ -229,7 +496,12 @@ impl MilitaryCell {
 
     pub fn center_lon_lat(self) -> [f64; 2] {
         let [west, south, east, north] = self.bounds_m();
-        self.unproject([(west + east) * 0.5, (south + north) * 0.5])
+        let middle = if self.topology() == GridTopology::EdgeV2 {
+            (south.max(-EDGE_V2_CAP_M) + north.min(EDGE_V2_CAP_M)) * 0.5
+        } else {
+            (south + north) * 0.5
+        };
+        self.unproject([(west + east) * 0.5, middle])
     }
 
     /// Label anchor inside the actual cell, not the projected centre of a rectangle
@@ -242,7 +514,12 @@ impl MilitaryCell {
     /// A point inside the actual clipped cell, including at band and latitude edges.
     pub(crate) fn interior_point(self) -> Option<[f64; 2]> {
         let center = self.center_lon_lat();
-        if Self::at(center, self.size_km) == Some(self) { return Some(center); }
+        if Self::at_with_topology(center, self.size_km, self.topology()) == Some(self) {
+            return Some(center);
+        }
+        // A valid EdgeV2 cell is a quadrilateral in its actual row; its
+        // inverse interior center always suffices without legacy clipping.
+        if self.topology() == GridTopology::EdgeV2 { return None; }
         let band = self.band?;
         if !self.is_valid() { return None; }
         let [west, south, east, north] = self.bounds_m();
@@ -277,10 +554,18 @@ impl MilitaryCell {
 
     pub fn local_at(self, lon_lat: [f64; 2]) -> Option<[f32; 2]> {
         let [easting, northing] = if let Some(band) = self.band {
-            if MilitaryBand::at(lon_lat) != Some(band) {
+            if MilitaryBand::at_with_topology(lon_lat, band.topology()) != Some(band) {
                 return None;
             }
-            band.project(lon_lat)?
+            let [east, north] = band.project(lon_lat)?;
+            if band.topology() == GridTopology::EdgeV2 {
+                // Use this cell's mother row at its north/south boundary, not
+                // the possibly different row to which a new click belongs.
+                let north = edge_v2_north(north, lon_lat[1].to_radians());
+                [self.edge_row()?.to_grid(east, north), north]
+            } else {
+                [east, north]
+            }
         } else {
             legacy_project(lon_lat)?
         };
@@ -316,7 +601,11 @@ impl MilitaryCell {
 
     fn unproject(self, xy: [f64; 2]) -> [f64; 2] {
         if let Some(band) = self.band {
-            band.unproject(xy).unwrap_or([f64::NAN; 2])
+            if band.topology() == GridTopology::EdgeV2 {
+                self.edge_row().and_then(|row| band.unproject_edge(xy, row)).unwrap_or([f64::NAN; 2])
+            } else {
+                band.unproject(xy).unwrap_or([f64::NAN; 2])
+            }
         } else {
             legacy_unproject(xy)
         }
@@ -442,7 +731,7 @@ mod tests {
     #[test]
     fn geographic_edges_have_one_band() {
         for longitude in 0..BAND_COUNT {
-            let band = MilitaryBand { longitude };
+            let band = MilitaryBand { longitude, topology: GridTopology::Legacy };
             let [west, south, east, north] = band.geographic_bounds().unwrap();
             for lat in [south, -34.61, 0.0, 49.0, north] {
                 assert_eq!(MilitaryBand::at([west, lat]), Some(band));
@@ -495,4 +784,69 @@ mod tests {
             r#"{"size_km":50,"east":1,"north":0}"#
         );
     }
+
+    #[test]
+    fn edge_v2_keeps_old_wire_identity_and_squares_off_the_known_wedge() {
+        let legacy_south = MilitaryCell::at([5.9954, 47.41], 25).unwrap();
+        let legacy_north = MilitaryCell::at([5.997, 47.59], 25).unwrap();
+        assert_eq!(legacy_south.id(), "military:teqd_z30_s25_x9_y211");
+        assert_eq!(legacy_north.id(), "military:teqd_z30_s25_x8_y211");
+        let wire = r#"{"size_km":25,"east":9,"north":211,"band":{"longitude":30}}"#;
+        assert_eq!(serde_json::to_string(&legacy_south).unwrap(), wire);
+        assert_eq!(serde_json::from_str::<MilitaryCell>(wire).unwrap(), legacy_south);
+
+        for (south, north, x, name) in [
+            ([5.9954, 47.41], [5.997, 47.59], 9, "military:teqd_edge_v2_z30_s25_x9_y211"),
+            ([6.0046, 47.41], [6.003, 47.59], -10, "military:teqd_edge_v2_z31_s25_x-10_y211"),
+        ] {
+            let a = MilitaryCell::at_with_topology(south, 25, GridTopology::EdgeV2).unwrap();
+            let b = MilitaryCell::at_with_topology(north, 25, GridTopology::EdgeV2).unwrap();
+            assert_eq!(a, b);
+            assert_eq!(a.east, x);
+            assert_eq!(a.id(), name);
+            let bytes = serde_json::to_string(&a).unwrap();
+            assert!(bytes.contains(r#""topology":"edge_v2""#));
+            assert_eq!(serde_json::from_str::<MilitaryCell>(&bytes).unwrap(), a);
+        }
+    }
+
+    #[test]
+    fn edge_v2_hierarchy_caps_and_dateline_are_real_and_reciprocal() {
+        for p in [[0., 80.], [0., -80.], [179.999, 79.99], [180., -80.], [6.01, 47.44], [-37., 23.]] {
+            let mut cell = MilitaryCell::at_with_topology(p, 1, GridTopology::EdgeV2).unwrap();
+            for size in [1, 5, 25, 50] {
+                assert_eq!(cell, MilitaryCell::at_with_topology(p, size, GridTopology::EdgeV2).unwrap());
+                assert!(cell.is_valid());
+                let anchor = cell.label_anchor().unwrap();
+                assert_eq!(MilitaryCell::at_with_topology(anchor, size, GridTopology::EdgeV2), Some(cell));
+                assert!(cell.local_at(anchor).is_some());
+                cell = cell.parent().unwrap_or(cell);
+            }
+        }
+        for lon in [0., 180., -180.] {
+            for latitude in [-80., -47.41, 0., 47.59, 80.] {
+                let cell = MilitaryCell::at_with_topology([lon, latitude], 25, GridTopology::EdgeV2).unwrap();
+                let west = cell.edge_v2_seam_neighbor().unwrap();
+                assert_eq!(west.edge_v2_seam_neighbor(), Some(cell));
+                assert_eq!(west.band.unwrap().index(), (cell.band.unwrap().index() + BAND_COUNT - 1) % BAND_COUNT);
+                assert_eq!(cell.edge_neighbors()[3], vec![west]);
+                assert_eq!(west.edge_neighbors()[1], vec![cell]);
+            }
+        }
+        assert_eq!(
+            MilitaryCell::at_with_topology([180., 79.0], 1, GridTopology::EdgeV2),
+            MilitaryCell::at_with_topology([-180., 79.0], 1, GridTopology::EdgeV2),
+        );
+        assert!(MilitaryCell::at_with_topology([0., 80.01], 1, GridTopology::EdgeV2).is_none());
+    }
+
+    #[test]
+    fn edge_v2_t_junction_returns_both_actual_same_band_neighbors() {
+        let band = Some(MilitaryBand::at_with_topology([5., 47.7], GridTopology::EdgeV2).unwrap());
+        let north = MilitaryCell { size_km: 50, east: 3, north: 106, band };
+        let south = north.same_band_edge_neighbors()[2].clone();
+        assert_eq!(south.iter().map(|x| (x.east, x.north)).collect::<Vec<_>>(), vec![(3, 105), (4, 105)]);
+        assert!(south.into_iter().all(|x| x.same_band_edge_neighbors()[0].contains(&north)));
+    }
+
 }
