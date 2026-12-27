@@ -57,6 +57,10 @@ fn vs(@builtin(vertex_index) vertex:u32,
     }
     let district = origin.w > 1.;
     let grove = origin.w < 0.;
+    let wild=grove && raw_x.w> -16.;
+    let forest_coat=select(0.,floor(z.w*.5),wild);
+    let forest_band=floor((forest_coat+32.)/65.);
+    let closure=forest_band/15.;
     var rise = p.y;
     var plan = p.xz;
     var normal = normalize(n);
@@ -67,22 +71,28 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // retain the authored proportions and original rotation range.
         let tree=f32(forest_tree(vertex,x.w));
         let v=fract(vec3f(7.13,11.71,17.43)*(-origin.w)+tree*vec3f(.618,.414,.732))-.5;
-        let wild=raw_x.w> -16.;
         let a=select(.36,.84,wild)*v.x;
         let turn=mat2x2f(cos(a),sin(a),-sin(a),cos(a));
         let footprint=select(vec2f(1.),vec2f(.83,.88)+vec2f(.33,.23)*v.zx,wild);
         plan=turn*(plan*footprint);
-        let size=1.+select(.34,.64,wild)*v.y;
-        // Compress the upper whorls of selected conifers, interleaving
-        // short shoulders with intact tips. Broadleaf crowns spread their
-        // highlight over a flatter top. Keep palms and gardens intact.
-        let upper=max(0.,rise-1.47-.58*v.x);
-        let cut=select(0.,select(.16,.41,x.w== -1.)*smoothstep(-.35,.44,v.z),
-            wild && (x.w>=0. || x.w== -1. || x.w== -4.));
+        let size=1.+select(.34,.42+.48*closure,wild)*v.y;
+        // Give open trees a broad, low top. A few tall crowns rise
+        // through a closed stand. Draw the upper branches of the lower
+        // stratum together, without moving a trunk or widening the site.
+        let shaped=wild && x.w!= -3.;
+        let upper=max(0.,rise-1.31-.49*v.x);
+        let subordinate=smoothstep(-.44,.32,v.z-.32*v.y);
+        let cut=select(0.,select(.35-.19*closure,.58,x.w== -1.)*subordinate,shaped);
+        let lean=select(0.,(.08+.17*subordinate)*closure,shaped);
+        let t=clamp(upper*.62,0.,1.);
+        let width=1.-lean*t*t*(3.-2.*t);
+        let grad=-lean*3.72*t*(1.-t);
+        let vertical=normal.y-dot(normal.xz,p.xz)*grad/width;
+        plan*=width;
         rise=.055+(rise-.055-upper*cut)*size;
-        let facing=turn*(normal.xz/footprint);
+        let facing=turn*(normal.xz/(footprint*width));
         let stretch=size*(1.-select(0.,cut,upper>0.));
-        normal=normalize(vec3f(facing.x,normal.y/stretch,facing.y));
+        normal=normalize(vec3f(facing.x,vertical/stretch,facing.y));
         warmth=clamp((-origin.w-1.)*4.+v.z,-1.,1.);
     }
     let foot = origin.xyz + x.xyz * plan.x + z.xyz * plan.y;
@@ -110,8 +120,8 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // The two static garden values are footprint radii in model
         // space. Only streamed woodland carries leaf phase and snow.
         let garden=raw_x.w<= -16.;
-        let exposure=floor(z.w*.5);
-        let cover=select(z.w-2.*exposure,0.,garden);
+        let exposure=forest_coat-65.*forest_band;
+        let cover=select(z.w-2.*forest_coat,0.,garden);
         let snow=smoothstep(.08,.78,normal.y)*cover;
         var leaves=color.rgb;
         if garden {
@@ -149,7 +159,11 @@ fn vs(@builtin(vertex_index) vertex:u32,
             let plane=smoothstep(-.18,.54,sun+.22*aspect);
             let top=shoulder*(.28+.72*plane);
             let bounce=mix(vec3f(.022,.042,.045),vec3f(.091,.081,.028),.5+.5*aspect);
-            leaves*=.85+.19*shoulder+.12*aspect;
+            // Sheltered branches share a cool midtone. Isolate the
+            // warm facets on emergent crowns instead of every tip.
+            let level=smoothstep(.83,2.33,height);
+            leaves*=.85+.19*shoulder+.12*aspect-.23*closure*(1.-level);
+            leaves+=closure*vec3f(-.014,.008,.012)*shoulder;
             leaves+=top*select(bounce,bounce*vec3f(.76,.94,1.16),pine);
         }
         let frosted=mix(leaves,vec3f(.49,.556,.584),snow*.89);

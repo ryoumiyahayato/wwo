@@ -479,13 +479,13 @@ impl Display<'_> {
         let desk = &self.hud.desk;
         let mut orders = desk.research_orders.borrow_mut();
         orders.clear();
-        for (i, (_, name)) in CATEGORIES.iter().enumerate() {
-            list.entries.push(Entry::Category((*name).into(), i));
-        }
         let (category, field) = CATEGORIES[desk.category];
         let records = w.player_technology(category);
         if records.is_empty() {
-            list.note("当前没有你能管理的研发机构或企业。");
+            list.heading("本类别暂无你能管理的研发机构或企业。");
+        }
+        for (i, (_, name)) in CATEGORIES.iter().enumerate() {
+            list.entries.push(Entry::Category((*name).into(), i));
         }
         for record in records {
             list.heading(w.organization_display_name(record.owner, self.skin.english()));

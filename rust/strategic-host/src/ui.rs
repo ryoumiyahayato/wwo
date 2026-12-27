@@ -531,13 +531,13 @@ pub type Layers = [(Mesh,Ink);13];
 #[cfg(test)]
 pub fn compose(world:&World,atlas:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(Vec<(Mesh,Ink)>,Vec<Hit>) {
     let mut windows=floating::Stack::default();
-    let (mut layers,mut hits,_)=compose_frame(world,atlas,ui,markers,&mut windows);
+    let (mut layers,mut hits,_)=compose_frame(world,atlas,ui,markers,&mut windows,&[]);
     windows.publish(&mut floating::Layout::default(),&mut layers,&mut hits);
     (layers,hits)
 }
 
 pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>,
-    windows:&mut floating::Stack)->(Vec<(Mesh,Ink)>,Vec<Hit>,Option<[f32;4]>) {
+    windows:&mut floating::Stack,sites:&[crate::cold_scene::SiteBounds])->(Vec<(Mesh,Ink)>,Vec<Hit>,Option<[f32;4]>) {
     let [w,h]=ui.size.map(|x|x as f32);
     let mut map=Mesh::default();let mut labels_mesh=Mesh::default();
     let mut panels=Mesh::default();let text=Mesh::default();let mut flags=Mesh::default();
@@ -618,6 +618,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         || (ui.mode==Mode::Military && ui.camera.mpp<crate::camera::CITY_INK_MPP && ui.formal.written_world.is_some())) {
         ui.resources.draw_overview(ui.camera,ui.size,ui.year,ui.mode,ui.formal.written_world,&mut map);
     }
+    let overview_end=map.vertices.len();
     if map_page {
         ui.thematic.draw_layer(&ui.formal,&mut occupied,&mut map,&mut marker_type);
         if network_active {
@@ -755,6 +756,16 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     } else {None};
     let mut plates=Mesh::default();
     crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,resource_legend.map(|(_,_,area)|area),markers,&mut marker_art,&mut marker_type,&mut map,&mut plates,&mut hits));
+    if !sites.is_empty() && atlas_visible && atlas_sheet.is_none() && !resource_detail
+        && !ui.thematic.atlas.open && ui.labels && ui.mode.landmarks() {
+        // Industry is last and non-interactive. Do not displace a marker,
+        // change its hit area, or feed these reservations back into city LOD.
+        let count=occupied.len();
+        occupied.extend(hits.iter().map(|hit|hit.area));
+        landmark_callout::sites(ui.formal.skin,[w,h],sites,&mut occupied,
+            &map.vertices[..overview_end],&mut plates,&mut marker_type);
+        occupied.truncate(count);
+    }
     // Finish the entire base HUD, including compass lettering, before the
     // first window. Reverse hit traversal then follows the same painter order.
     if let Some(world)=ui.formal.written_world {

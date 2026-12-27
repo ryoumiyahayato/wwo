@@ -155,7 +155,14 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     // compress the silhouette on exposed slopes and vary the upper line
     // with shelter. Avoid stretching slender tropical stands into spires.
     let shelter=clamp(.65*depth+.35*packing-.35*smoothstep(.12,.49,grade),0.,1.);
-    let profile=mix(vec3f(.72,.75,.54),vec3f(1.,1.04,.81),shelter)[kind];
+    // Keep low, scattered trees distinct from closed moist woodland
+    // within the same mesh class. Never change the selected species,
+    // the root position or the radius used to clear the stand.
+    let moist=smoothstep(.36,.78,site.moisture+.14*cover.damp);
+    let closure_light=clamp(.56*woodland+.28*depth+.16*packing,0.,1.);
+    let canopy=moist*closure_light*(1.-.65*sparse);
+    let profile=mix(vec3f(.68,.65,.53),vec3f(1.,.93,.83),shelter)[kind]
+        *mix(.77,1.24,canopy);
     let crown_height=select((411.+156.*woodland)*mix(.67,1.12,depth)*profile,858.,palm);
     let rise=mix(natural,crown_height,stand)*variation/unit*mix(.65,1.,packing)
         *mix(.83,1.14,landscape_random(seed+843u));
@@ -200,10 +207,10 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let tint=mix(.90,1.06,landscape_random(seed+301u))+.13*(depth-.5);
     let origin=pos-y*.055;
     // tint also seeds each tree's transform. Keep it independent of the
-    // DEM. Put signed exposure in two-unit steps above the [0,1] snow
-    // fraction of the streamed row, leaving static city rows untouched.
+    // DEM. Store 16 canopy bands and 65 exposure bands in the integral
+    // part of the streamed row. Retain the fractional snow amount.
     let aspect=clamp(-dot(slope,LANDSCAPE_SUN.xy)*4.6,-1.,1.);
-    let coat=2.*round(32.*aspect)+snow;
+    let coat=2.*(65.*round(15.*canopy)+round(32.*aspect))+snow;
     grove_out.rows[kind*16384u+index]=array<f32,15>(x.x,x.y,x.z,foliage,y.y,y.z,alpha,
         z.x,z.y,z.z,coat,origin.x,origin.y,origin.z,-tint);
 }

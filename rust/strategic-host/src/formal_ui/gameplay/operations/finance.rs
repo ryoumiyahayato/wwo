@@ -157,10 +157,10 @@ fn loans(list: &mut List, state: &State, w: &InitialWorld) {
         count += 1;
     }
     if count == 0 { list.note("本人经营或持股的企业暂无可见贷款记录"); }
-    list.heading("民间银行营业状态");
+    list.heading("民间银行登记 · 组织名称 / 营业状态");
     let mut banks = 0;
     for bank in w.private_credit().banks() {
-        list.text(format!("{} · {}", org_name(w, &bank.organization), bank_status(bank.status)));
+        list.text(format!("{} / {}", org_name(w, &bank.organization), bank_status(bank.status)));
         banks += 1;
     }
     if banks == 0 { list.note("当前世界尚未登记民间银行"); }

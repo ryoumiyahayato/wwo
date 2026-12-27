@@ -886,7 +886,7 @@ impl TransportScene {
         }
 
         // Only reduce ordinary ink on the distant political globe. Leave
-        // transport selection, hit radii and caption clearances unchanged.
+        // transport selection and the full hit radii unchanged.
         let terminal_scale = if mode == Mode::Political && !picking && camera.level == camera::Level::World {
             1. - 0.59 * camera::smooth(6500., 20500., camera.mpp) as f32
         } else { 1. };
@@ -948,17 +948,19 @@ impl TransportScene {
                         let supply_port = military && port;
                         let radius = map_markers::DIAMOND_RADIUS + if supply_port { 2. } else { 0. };
                         if context || highlighted_terminal {
-                            // Include the selection brackets and their half-stroke on hover.
-                            let extent = radius + 3. + 0.7;
+                            let ink_radius = if !highlighted_terminal && status.is_none() {
+                                radius * terminal_scale
+                            } else { radius };
+                            // Reserve brackets at full size on an active terminal.
+                            // A compact caption already adds at least two pixels
+                            // around its own frame. Keep the entire pick disc clear.
+                            let extent = (ink_radius + 3.7).max(radius);
                             self.terminal_bounds.push([position.x-extent, position.y-extent, extent*2., extent*2.]);
                             if supply_port {
                                 map_markers::diamond(&mut self.overlay, position.to_array(), radius, SUPPLY_SEA, true);
                                 map_markers::diamond(&mut self.overlay, position.to_array(), 3., [255; 4], true);
                             } else {
                                 let first=self.overlay.vertices.len();
-                                let ink_radius = if !highlighted_terminal && status.is_none() {
-                                    radius * terminal_scale
-                                } else { radius };
                                 terminal_marker(&mut self.overlay, position, ink_radius, port, has_direct_link);
                                 // Keep the original hit envelope and all availability marks.
                                 if picking && selected_route.is_some() && !highlighted_terminal {

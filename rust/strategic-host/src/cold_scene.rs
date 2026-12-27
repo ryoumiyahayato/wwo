@@ -318,6 +318,32 @@ impl View {
         columns[1][3] = (1. - camera::smooth(pose.limit_mpp * 0.82, pose.limit_mpp, self.mpp)) as f32;
         Some(Matrix(columns))
     }
+
+    // Same projected corners, opacity and page suppression as the resident
+    // landmark captions. Never use the centre of a resource cell as a proxy.
+    fn caption_bounds(&self, pose: Pose, covered: &impl Fn(Geo) -> bool) -> Option<(Geo, [f32; 4])> {
+        let Matrix([x,y,z,o]) = self.matrix(pose)?;
+        let point = camera::geographic(pose.up.to_array());
+        if covered(point) || y[3] < 0.5 { return None; }
+        let [w,h] = self.size.map(|n| n as f32);
+        let MeshBounds { min, max } = pose.asset.bounds;
+        let mut lo = [f32::INFINITY; 2];
+        let mut hi = [f32::NEG_INFINITY; 2];
+        for u in [min[0],max[0]] {
+            for v in [min[1],max[1]] {
+                for t in [min[2],max[2]] {
+                    let axis = |i:usize| o[i]+u*x[i]+v*y[i]+t*z[i];
+                    let corner = [(1.+axis(0))*w*0.5,(1.-axis(1))*h*0.5];
+                    for i in 0..2 {
+                        lo[i] = lo[i].min(corner[i]);
+                        hi[i] = hi[i].max(corner[i]);
+                    }
+                }
+            }
+        }
+        if (hi[0]-lo[0]).max(hi[1]-lo[1]) < 4. { return None; }
+        Some((point,[lo[0]-2.,lo[1]-2.,hi[0]-lo[0]+4.,hi[1]-lo[1]+4.]))
+    }
 }
 
 // Three camera-facing puffs per visible stack. These share the shadow
@@ -501,6 +527,25 @@ fn batch(report: Report<'_>, start: u32, end: u32, done: usize, total: usize) ->
     report(start + ((end - start) as usize * done / total.max(1)) as u32)
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum SiteKind {
+    Steel, Coal, Oil, Iron, Port, Grain, Wharf, Estate, Sawmill,
+}
+
+impl SiteKind {
+    // Only the dedicated meshes in worksites::materials qualify.
+    fn from_finish(finish: f32) -> Option<Self> {
+        Some(match finish as u8 {
+            1 => Self::Steel, 2 => Self::Coal, 3 => Self::Oil, 4 => Self::Iron,
+            5 => Self::Port, 6 => Self::Grain, 8 => Self::Wharf,
+            9 => Self::Estate, 10 => Self::Sawmill,
+            _ => return None,
+        })
+    }
+}
+
+pub(crate) type SiteBounds = (SiteKind, [f32; 4]);
+
 pub(crate) struct Scene {
     pub(crate) forest: forests::Forest,
     pub(crate) rails: crate::transport_scene::GroundRails,
@@ -510,6 +555,7 @@ pub(crate) struct Scene {
     worksites: worksites::Worksites,
     site_details: Option<worksites::Details>,
     finishes: Vec<f32>,
+    site_indices: Vec<usize>,
     landmarks: BTreeMap<String, usize>,
     heritage: Vec<usize>,
     supercities: BTreeMap<GpuMeshId, String>,
@@ -669,7 +715,12 @@ impl Scene {
         report(76)?;
         fixed.extend(plan.crossings.models);
         let materials = worksites::materials(&catalog);
-        let finishes = fixed.iter().map(|pose| materials.get(&pose.asset.id).copied().unwrap_or(0.)).collect();
+        let mut site_indices = Vec::new();
+        let finishes = fixed.iter().enumerate().map(|(i,pose)| {
+            let finish = materials.get(&pose.asset.id).copied().unwrap_or(0.);
+            if SiteKind::from_finish(finish).is_some() { site_indices.push(i); }
+            finish
+        }).collect();
         // The stationary footprint and finish are independent of camera,
         // simulation time and UI mode. Only the projected axes and centre
         // change. Preserve f32 precision and the original 24-bit pigments.
@@ -712,6 +763,7 @@ impl Scene {
             worksites: plan.worksites,
             site_details: worksites::Details::upload(device, &catalog, &totals),
             finishes,
+            site_indices,
             heritage,
             traffic,
             fleet: consignments::Fleet::read(&catalog)?,
@@ -774,34 +826,25 @@ impl Scene {
         &self, camera: &Camera, size: [u32; 2], covered: impl Fn(Geo) -> bool,
     ) -> Vec<(Geo, [f32; 4])> {
         let view = View::new(camera, size);
-        let [w,h] = size.map(|n| n as f32);
         let mut result = Vec::new();
         for &index in &self.heritage {
             let pose = self.fixed[index];
             if pose.pigment != SITE_PIGMENT { continue; }
-            let Some(Matrix([x,y,z,o])) = view.matrix(pose) else { continue; };
-            let point = camera::geographic(pose.up.to_array());
-            if covered(point) || y[3] < 0.5 { continue; }
-            let MeshBounds { min, max } = pose.asset.bounds;
-            let mut lo = [f32::INFINITY; 2];
-            let mut hi = [f32::NEG_INFINITY; 2];
-            for u in [min[0],max[0]] {
-                for v in [min[1],max[1]] {
-                    for t in [min[2],max[2]] {
-                        let axis = |i:usize| o[i]+u*x[i]+v*y[i]+t*z[i];
-                        let corner = [(1.+axis(0))*w*0.5,(1.-axis(1))*h*0.5];
-                        for i in 0..2 {
-                            lo[i] = lo[i].min(corner[i]);
-                            hi[i] = hi[i].max(corner[i]);
-                        }
-                    }
-                }
-            }
-            if (hi[0]-lo[0]).max(hi[1]-lo[1]) < 4. { continue; }
-            let area = [lo[0]-2.,lo[1]-2.,hi[0]-lo[0]+4.,hi[1]-lo[1]+4.];
-            result.push((point,area));
+            if let Some(row) = view.caption_bounds(pose, &covered) { result.push(row); }
         }
         result
+    }
+
+    pub(crate) fn site_bounds(
+        &self, camera: &Camera, size: [u32; 2], covered: impl Fn(Geo) -> bool,
+    ) -> Vec<SiteBounds> {
+        let view = View::new(camera, size);
+        let [w,h] = size.map(|n| n as f32);
+        self.site_indices.iter().filter_map(|&i| {
+            let (_,area @ [x,y,a,b]) = view.caption_bounds(self.fixed[i], &covered)?;
+            if x < 0. || y < 0. || x+a > w || y+b > h { return None; }
+            Some((SiteKind::from_finish(self.finishes[i])?,area))
+        }).collect()
     }
 
     pub(crate) fn visible(&self) -> bool {

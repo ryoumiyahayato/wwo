@@ -180,13 +180,12 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
             list.route_summary.push(format!("收货地名册 · 第 {} / {pages} 页", state.page + 1));
             list.route_summary.push(firm);
             list.route_summary.push(format!("计划每批 {cargo}"));
-            if state.page > 0 { list.button("名册上一页", Control::Commerce(Page(state.page-1))); }
+            if pages > 1 {
+                list.destination_pages = Some((state.page, pages));
+            }
             for i in (0..state.destinations.len()).skip(state.page*PAGE).take(PAGE) {
                 let name = destination_label(w, &state.destinations, i);
                 list.button(format!("{:02}  {name}", i % PAGE + 1), Control::Commerce(Destination(i)));
-            }
-            if state.destinations.len() > (state.page+1)*PAGE {
-                list.button("名册下一页", Control::Commerce(Page(state.page+1)));
             }
             return;
         }
