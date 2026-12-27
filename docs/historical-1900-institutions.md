@@ -699,3 +699,11 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 [原宪法第42至47条](https://archive.org/details/cu31924030542165/page/293/mode/1up)、[1856年补充规定](https://archive.org/details/cu31924030542165/page/305/mode/1up)与[1900年哥达印977](https://archive.org/details/almanachdegotha00unse_81/page/n1014/mode/1up)区分两名当然委员、三名议会选举委员及记录员。[克鲁格回忆录印264](https://archive.org/details/memoirsofpaulkru00kruguoft/page/264/mode/1up)明确费舍尔拒任邻国国务秘书，故1898年的当选与赖茨实际任职分别存录。[1900年4月2日总统咨文](https://archive.org/details/memoirsofpaulkru00kruguoft/page/381/mode/1up)说明临时迁政府，未改元旦驻点。[赫尔佐格](https://web.archive.org/web/20181003011358/https://www.afrikanergeskiedenis.co.za/generaals/biografiese-profiele/profiel-generaal-jbm-hertzog/)随军法律事务与原法官席位共用身份。
 
 `gw_564`、`orange_free_state`、`organization:gov_orange_free_state`、`place:bloemfontein` 有既有登记。首府节点未见直接对应的正式官署行政区。红十字会使用政体兜底区9500且无席位绑定，未按该号或现代区位补政府原表。
+
+### C79　历史事件中的接口说明
+
+正式 `events_1900.json` 仅修订54条背景，累计涉及55个事件。原条目的 `source` 是各史实的出处，位于同一事件内。宣战、赔款、军舰、人物生死、政权交接等背景删去接口、结算、底图和分支处理说明，保留历史叙述。参见[古巴政权交接](https://history.state.gov/historicaldocuments/frus1902/d6)、[墨西哥革命年表](https://www.loc.gov/exhibits/mexican-revolution-and-the-united-states/timeline.html)、[日韩吞并条约文件](https://history.state.gov/historicaldocuments/frus1910/d705)、[七月危机](https://encyclopedia.1914-1918-online.net/article/july-crisis-1914-1-1/)、[华盛顿会议](https://history.state.gov/milestones/1921-1936/naval-conference)及原条其他链接。地方约束、莫雷洛斯、调停与后续会议、会议派、复辟及两条制宪路径共8条假设仍用条件句，与历史已发生的行动区别。
+
+`russo_japanese_war/hostilities` 与 `july_ultimatum/escalate` 选项带外交状态提示，`barbados_agricultural_conference/minutes`、`isabel_choiseul_transfer/islands` 等仍有材料范围或操作说明。涉及政区、款额、留款时长的选项保留玩家决策所需的范围。所有选项与效果均未改动。
+
+`qing_abdication` 据[宣统三年十二月二十五日退位诏书](https://zh.wikisource.org/wiki/清帝退位詔書)所载「定為共和立憲國體」「與民軍協商統一辦法」叙及1912年2月12日诏令，不把南北统一协商当成南京临时政府的成立日期。
