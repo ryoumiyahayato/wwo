@@ -1,0 +1,14 @@
+task_id	period	locality	plant	activity	detail	source
+qing_empire	1900	Fati	Arnhold, Karberg, & Co.	oil_tank_and_warehouse	local_tinning_intended	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125
+qing_empire	1890	Canton	Chinese lighting company	started	old_plant	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125
+qing_empire	1899	Canton	Chinese lighting company	liquidation	1890_venture	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125
+qing_empire	1898	Canton	second lighting company	formed	plant_resold_repeatedly	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125
+qing_empire	1899	Canton	second lighting company	failed	later_foreign_acquisition	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125
+qing_empire	report_1901	Canton	sawmill	planks	reused_old_electric_plant	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125
+qing_empire	report_1901	Canton	filatures	silk	steam_driven	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125
+qing_empire	report_1901	Canton	flour_mills	flour	steam_driven	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125
+qing_empire	report_1901	Canton	engineering_shops	launch_engines	complete	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125
+qing_empire	report_1901	Canton	dockyards	launch_construction	twin_screw_double_ender_stern_wheeler	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125
+qing_empire	report_1901	Canton	dockyards	launch_repair	continuous	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125
+qing_empire	report_1901	Canton	stone_working	kerosene_engines	unsuccessful_trial	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125
+qing_empire	1891	Canton riverbank	fire_pumps	pump_houses	iron_pipes_rooftop_hydrants	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125

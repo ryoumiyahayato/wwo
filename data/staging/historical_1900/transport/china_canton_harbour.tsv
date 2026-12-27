@@ -1,0 +1,13 @@
+task_id	period	locality	feature	low	high	unit	basis	source
+gap:shameen	1900_directory	Shameen	anchorage		150	yd	within_from_river_wall	https://archive.org/details/directorychina1900/page/277/mode/1up
+gap:shameen	1900_directory	Shameen	Imperial_Chinese_Telegraphs				T. King manager	https://archive.org/details/directorychina1900/page/283/mode/1up
+gap:shameen	after_1900-06	Shamien	silt_at_buoy_berths	3	4	ft	dredging_undertaken	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=118
+gap:shameen	1901	Shamien and Fati	rocks				survey_removal_quote_too_high	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=118
+gap:shameen	report_1901	Shamien	sampans		75	boat	limit_at_steps	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=118
+gap:shameen	report_1901	Shamien	junks				relocated_to_Macao_Fort_Reach_section_3	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=118
+qing_empire	1900_directory	Canton to Hongkong	daily_steamer	95	95	mile	approximate	https://archive.org/details/directorychina1900/page/277/mode/1up
+qing_empire	1900_directory	Canton to Macao	daily_steamer				regular	https://archive.org/details/directorychina1900/page/277/mode/1up
+qing_empire	1900	Wangsha	reclamation				quayside_godowns_planned	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=116
+qing_empire	1893	Macao Fort Reach	buoy				Birds_Nest_Fort_Rock	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=118
+qing_empire	1898	Blenheim Passage	buoy				Junk_Rock	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=118
+qing_empire	1901-09-15	High Island	passage_lights_discontinued				new_green_beacon	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=118
