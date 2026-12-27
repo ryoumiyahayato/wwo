@@ -1,0 +1,57 @@
+task_id	reference_id	地名	统计年	性别	原表职业	占本性别就业者百分比	史料URL	表页	口径
+cshapes_gw_781	mv_atol_male	Málé Atoll	1911	男	Fishing	66	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_male	Málé Atoll	1911	女	Coir makers	36	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_nilandi	Nilandi Atoll	1911	男	Fishing	60	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_nilandi	Nilandi Atoll	1911	女	Coir makers	41	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_nilandi	Nilandi Atoll	1911	女	Husk beaters	37	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_mulaka	Mulaka Atoll	1911	男	Fishing	60	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_mulaka	Mulaka Atoll	1911	女	Thatch makers	32	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_mulaka	Mulaka Atoll	1911	女	Cowrie collectors	26	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_fadiffolu	Fadiffolu Atoll	1911	男	Fishing	72	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_fadiffolu	Fadiffolu Atoll	1911	女	Sail makers (working with coconut leaves)	65	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_felidi	Felidi Atoll	1911	男	Fishing	75	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_felidi	Felidi Atoll	1911	女	Thatch makers	35	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_kolumadulu	Kolumadulu Atoll	1911	男	Fishing	66	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_kolumadulu	Kolumadulu Atoll	1911	男	Thatch makers	7	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_kolumadulu	Kolumadulu Atoll	1911	男	Carpenters	7	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_kolumadulu	Kolumadulu Atoll	1911	女	Husk beaters	41	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_kolumadulu	Kolumadulu Atoll	1911	女	Coir makers	38	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_ari	Ari Atoll	1911	男	Fishing	49	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_ari	Ari Atoll	1911	男	Carpenters	13	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_ari	Ari Atoll	1911	男	Coconut pluckers	10	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_ari	Ari Atoll	1911	女	Coir makers	37	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_miladummadulu	Miladummadulu Atoll	1911	男	Fishing	68	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_miladummadulu	Miladummadulu Atoll	1911	女	Coir makers	65	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_malosmadulu	Malosmadulu Atoll	1911	男	Fishing	63	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_malosmadulu	Malosmadulu Atoll	1911	男	Carpenters	5	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_malosmadulu	Malosmadulu Atoll	1911	男	Weavers	14	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_malosmadulu	Malosmadulu Atoll	1911	女	Coir makers	68	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_malosmadulu	Malosmadulu Atoll	1911	女	Spinners	10	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_hadummati	Hadummati Atoll	1911	男	Fishing	48	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_hadummati	Hadummati Atoll	1911	女	Coir makers	59	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_hadummati	Hadummati Atoll	1911	女	Cowrie collectors	28	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_addo	Addo Atoll	1911	男	Fishing	44	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_addo	Addo Atoll	1911	男	Cultivators	17	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_addo	Addo Atoll	1911	男	Toddy drawers	7	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_addo	Addo Atoll	1911	女	Coir makers	42	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_addo	Addo Atoll	1911	女	Cultivators	38	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_addo	Addo Atoll	1911	女	Lace makers	6	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_tiladumati	Tiladumati Atoll	1911	男	Fishing	61	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_tiladumati	Tiladumati Atoll	1911	男	Thatch makers	10	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_tiladumati	Tiladumati Atoll	1911	男	Coconut pluckers	10	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_tiladumati	Tiladumati Atoll	1911	男	Carpenters	4	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_tiladumati	Tiladumati Atoll	1911	女	Husk beaters	57	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_tiladumati	Tiladumati Atoll	1911	女	Coir makers	23	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_tiladumati	Tiladumati Atoll	1911	女	Sail makers	8	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_tiladumati	Tiladumati Atoll	1911	女	Vegetable sellers	4	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	place:male	Málé Island	1911	男	Soldiers	36	https://archive.org/details/b28069365	Denham p.506 J	所列主要职业，未列者不能并作无业。军人限本岛男性就业人员调查，非驻军实数
+cshapes_gw_781	place:male	Málé Island	1911	男	Government servants	19	https://archive.org/details/b28069365	Denham p.506 J	所列主要职业，未列者不能并作无业。军人限本岛男性就业人员调查，非驻军实数
+cshapes_gw_781	place:male	Málé Island	1911	男	Domestic servants	15	https://archive.org/details/b28069365	Denham p.506 J	所列主要职业，未列者不能并作无业。军人限本岛男性就业人员调查，非驻军实数
+cshapes_gw_781	place:male	Málé Island	1911	男	Shopkeepers	7	https://archive.org/details/b28069365	Denham p.506 J	所列主要职业，未列者不能并作无业。军人限本岛男性就业人员调查，非驻军实数
+cshapes_gw_781	place:male	Málé Island	1911	女	Dressmakers	49	https://archive.org/details/b28069365	Denham p.506 J	所列主要职业，未列者不能并作无业。军人限本岛男性就业人员调查，非驻军实数
+cshapes_gw_781	place:male	Málé Island	1911	女	Domestic servants	22	https://archive.org/details/b28069365	Denham p.506 J	所列主要职业，未列者不能并作无业。军人限本岛男性就业人员调查，非驻军实数
+cshapes_gw_781	mv_atol_huwadu	Huwadu Atoll	1911	男	Fishing	66	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_huwadu	Huwadu Atoll	1911	男	Carpenters	7	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_huwadu	Huwadu Atoll	1911	女	Mat weavers	52	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_huwadu	Huwadu Atoll	1911	女	Sail makers	17	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业
+cshapes_gw_781	mv_atol_huwadu	Huwadu Atoll	1911	女	Coir makers	13	https://archive.org/details/b28069365	Denham p.506 J	只列主要职业，未列者不能并作无业

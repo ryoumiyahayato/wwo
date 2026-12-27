@@ -2403,3 +2403,11 @@ united_states_1900	交通	部分有据	正在进行	苏必利尔湖铁矿首运�
 cshapes_gw_911	组织	部分有据	正在进行	两局及地方治安官任职和警队、村警、政府船	organizations/british_new_guinea.json + milestones/british_new_guinea.json	默里任西区治安官月份不明，分年留录
 cshapes_gw_911	人物	部分有据	正在进行	两局及地方治安官任职和警队、村警、政府船	characters/british_new_guinea.json + characters/colonial_officeholders.json	默里任西区治安官月份不明，分年留录
 cshapes_gw_911	军事	部分有据	正在进行	两局及地方治安官任职和警队、村警、政府船	military/british_new_guinea.json	默里任西区治安官月份不明，分年留录
+cshapes_gw_781	政治	部分有据	正在进行	苏丹王廷、税务代理及13岛组和马累四街区，旗帜适用场合	geography/political_review.tsv | geography/maldive_divisions.tsv | geography/flags.tsv	保护约原文及王旗待查。后期资料不作为元旦驻地
+cshapes_gw_781	人口	部分有据	正在进行	纳税口径、首府与群岛旧估，1911年房户男女年龄识字和主要职业	population/maldive_estimates.tsv | population/maldive_census_1911.tsv | population/maldive_workers_1911.tsv	后出普查不倒推。Fadiffolu原表各栏有差，统计地理未入正式根
+united_states_1900	产业	部分有据	正在进行	洛杉矶油田两期名录、分区产量、井数、油价及输送	industry/us_los_angeles_chronology.tsv + industry/us_los_angeles_field_returns.tsv + industry/us_los_angeles_operators.tsv + industry/us_los_angeles_stocks.tsv + industry/us_los_angeles_storage.tsv + industry/us_los_angeles_well_returns.tsv	1895及1900名录互见，首年品类有差
+united_states_1900	经济	部分有据	正在进行	洛杉矶油田两期名录、分区产量、井数、油价及输送	economy/us_los_angeles_prices.tsv	1895及1900名录互见，首年品类有差
+united_states_1900	交通	部分有据	正在进行	洛杉矶油田两期名录、分区产量、井数、油价及输送	transport/us_los_angeles_pipelines.tsv	1895及1900名录互见，首年品类有差
+cshapes_gw_911	组织	部分有据	正在进行	传教站与学校、希里往来网络及技术	organizations/papua_mission_schools.json + organizations/papua_hiri.json + milestones/papua_mission_schools.json + milestones/papua_hiri.json + data/world_map/historical/civic_organizations_1900.json	仅所见学校、贸易及习惯组织，早期跨区关联另列
+cshapes_gw_911	人物	部分有据	正在进行	传教站与学校、希里往来网络及技术	characters/papua_mission_schools.json + characters/papua_hiri.json	仅所见学校、贸易及习惯组织，早期跨区关联另列
+cshapes_gw_911	科技	部分有据	正在进行	传教站与学校、希里往来网络及技术	technology/papua_mission_schools.json + technology/papua_hiri.json	仅所见学校、贸易及习惯组织，早期跨区关联另列

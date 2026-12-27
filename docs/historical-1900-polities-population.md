@@ -293,3 +293,9 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 - [年龄表](../data/staging/historical_1900/population/malaya_age_sex_1901.tsv)的四邦合计 670,042，未列雪兰莪 1,213 和彭亨 7,340 人。海峡殖民地表 4 年龄底数 556,605，含威省及天定流动男 99 人，但槟榔屿另有 381 人未报年龄。圣诞岛和科科斯另见脚注。八十岁以上总计栏与男女之和有差，保留原印数，不作正式分配。
 - [三地人口对照](../data/staging/historical_1900/population/malaya_population_ledger.tsv)从研究表 `world_accounts.json` 的 `ft_british_malaya` 到[经济表](../data/alpha/historical_world_economy_1900/countries_compact.json)三项 `population_allocations`。研究账户本身标为 `research_only`。[清单](../data/historical_population_1900/runtime-manifest.json)的现行统计分区经 v46、v45、v44 继承 v43，未给这三地另设原报组。年龄和社会资料取当版。[开局读取](../rust/strategic-host/src/formal_population/opening.rs)按经济根重新分摊其下统计分区并重算年龄和社会分布。单增普查分区仍会回到 73,764、1,407,562 与 391,460 三项经济人口。[城市名录读取](../rust/strategic-host/src/world/opening_cities.rs)赋地点人口，不增加所属根人口。
 - 若要改正海峡殖民地人口少于新加坡一市的错配，须先厘清[原重建](https://www.uc3m.es/investigacion/federico-tena-population)的马来亚与暹罗年度边界、柔佛独立估计及共同总量的未分配部分，再连同经济根和旧档人口依据统筹。尚未取得研究附录全文。不采用三地面积倒推市区或按相对人口比例消除差额。
+
+## 马尔代夫的岛组与王廷
+
+[贝尔 1883 年的分区](../data/staging/historical_1900/geography/maldive_divisions.tsv)列 13 个行政岛组，部分包含数个自然环礁。马累四街区中马凡努有王宫。岛组税务官可留居马累，另派代理人收税。1899 年 10 月至 1900 年 4 月加德纳考察所见的苏丹及维齐尔与殖民部 1900 年名录所记赴锡兰遣使并存。商船常用红旗，不据此改王廷标识。
+
+[旧估与税籍](../data/staging/historical_1900/population/maldive_estimates.tsv)的范围不一，1905 年马累约四千为本岛估计。1911 年 3 月 10 日开始的[普查](../data/staging/historical_1900/population/maldive_census_1911.tsv)至 1912 年 8 月才收齐，217 个有人居住岛共 72,237 人。马累本岛 5,236 人另于同名岛组 3,027 人。Fadiffolu 岛组原印 2,886 人，但男女分别为 1,536 和 1,360，保留三栏。年龄档占全体，识字率按性别及年龄，均照录原百分比。[主要职业](../data/staging/historical_1900/population/maldive_workers_1911.tsv)的分母是本性别就业人员。未将后出普查外推至开局的经济总账、城市或驻军。

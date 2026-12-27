@@ -1,0 +1,18 @@
+task_id	reference_id	parent_reference	Bell序号	名称	范围	性质	史料URL	定位	限制
+cshapes_gw_781	mv_atol_tiladumati		1	Tiladummatí	Ihavandiffuḷu、Tiladummatí	行政岛组	https://archive.org/details/india.history.resource.117320	Bell III p.9、V p.67	1883年分组。税务官可住马累并派代理人，勿据此推岛组驻地。1911年人口另列马累本岛
+cshapes_gw_781	mv_atol_miladummadulu		2	Miladummaduḷu	Makunudu、Miladummaduḷu	行政岛组	https://archive.org/details/india.history.resource.117320	Bell III p.9、V p.67	1883年分组。税务官可住马累并派代理人，勿据此推岛组驻地。1911年人口另列马累本岛
+cshapes_gw_781	mv_atol_fadiffolu		3	Fádiffoḷu	Fádiffoḷu	行政岛组	https://archive.org/details/india.history.resource.117320	Bell III p.9、V p.67	1883年分组。税务官可住马累并派代理人，勿据此推岛组驻地。1911年人口另列马累本岛
+cshapes_gw_781	mv_atol_malosmadulu		4	Máḷosmaduḷu	北、南Máḷosmaduḷu及Goidú	行政岛组	https://archive.org/details/india.history.resource.117320	Bell III p.9、V p.67	1883年分组。税务官可住马累并派代理人，勿据此推岛组驻地。1911年人口另列马累本岛
+cshapes_gw_781	mv_atol_male		5	Mále	Kaharidú、Gaufaru礁及岛、北南Mále	行政岛组	https://archive.org/details/india.history.resource.117320	Bell III p.9、V p.67	1883年分组。税务官可住马累并派代理人，勿据此推岛组驻地。1911年人口另列马累本岛
+cshapes_gw_781	mv_atol_ari		6	Ari	Toḍḍú岛、Rasdú及Ari	行政岛组	https://archive.org/details/india.history.resource.117320	Bell III p.9、V p.67	1883年分组。税务官可住马累并派代理人，勿据此推岛组驻地。1911年人口另列马累本岛
+cshapes_gw_781	mv_atol_felidi		7	Felidu	Felidu、Wattaru礁	行政岛组	https://archive.org/details/india.history.resource.117320	Bell III p.9、V p.67	1883年分组。税务官可住马累并派代理人，勿据此推岛组驻地。1911年人口另列马累本岛
+cshapes_gw_781	mv_atol_mulaka		8	Mulaku	Mulaku Atol	行政岛组	https://archive.org/details/india.history.resource.117320	Bell III p.9、V p.67	1883年分组。税务官可住马累并派代理人，勿据此推岛组驻地。1911年人口另列马累本岛
+cshapes_gw_781	mv_atol_nilandi		9	Nilandu	北南Nilandu	行政岛组	https://archive.org/details/india.history.resource.117320	Bell III p.9、V p.67	1883年分组。税务官可住马累并派代理人，勿据此推岛组驻地。1911年人口另列马累本岛
+cshapes_gw_781	mv_atol_kolumadulu		10	Koḷumaduḷu	Koḷumaduḷu	行政岛组	https://archive.org/details/india.history.resource.117320	Bell III p.9、V p.67	1883年分组。税务官可住马累并派代理人，勿据此推岛组驻地。1911年人口另列马累本岛
+cshapes_gw_781	mv_atol_hadummati		11	Haddummatí	Haddummatí	行政岛组	https://archive.org/details/india.history.resource.117320	Bell III p.9、V p.67	1883年分组。税务官可住马累并派代理人，勿据此推岛组驻地。1911年人口另列马累本岛
+cshapes_gw_781	mv_atol_huwadu		12	Huvadu	又称Suvádiva	行政岛组	https://archive.org/details/india.history.resource.117320	Bell III p.9、V p.67	1883年分组。税务官可住马累并派代理人，勿据此推岛组驻地。1911年人口另列马累本岛
+cshapes_gw_781	mv_atol_addo		13	Aḍḍú	Mulaku岛及Aḍḍú环礁	行政岛组	https://archive.org/details/india.history.resource.117320	Bell III p.9、V p.67	1883年分组。税务官可住马累并派代理人，勿据此推岛组驻地。1911年人口另列马累本岛
+cshapes_gw_781	mv_male_ward_galoluge	place:male		Galolugé	马累街区	街区	https://archive.org/details/india.history.resource.117320	Bell III pp.12–13	早期文献作五区，此为Bell所记四区。无同期界址和街区人口
+cshapes_gw_781	mv_male_ward_hemveru	place:male		Hemvéru	马累街区	街区	https://archive.org/details/india.history.resource.117320	Bell III pp.12–13	早期文献作五区，此为Bell所记四区。无同期界址和街区人口
+cshapes_gw_781	mv_male_ward_machchangoli	place:male		Machchangoli	马累街区	街区	https://archive.org/details/india.history.resource.117320	Bell III pp.12–13	早期文献作五区，此为Bell所记四区。无同期界址和街区人口
+cshapes_gw_781	mv_male_ward_mafannu	place:male		Máfannu	马累街区，宫殿所在	街区	https://archive.org/details/india.history.resource.117320	Bell III pp.12–13	早期文献作五区，此为Bell所记四区。无同期界址和街区人口

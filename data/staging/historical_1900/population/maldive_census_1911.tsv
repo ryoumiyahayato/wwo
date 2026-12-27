@@ -1,0 +1,16 @@
+task_id	reference_id	地名	统计年	房屋	家庭	人数	男	女	年龄0–10百分比	年龄10–15百分比	年龄15–20百分比	年龄20以上百分比	男0–10识字率	男10–15识字率	男15–20识字率	男20以上识字率	女0–10识字率	女10–15识字率	女15–20识字率	女20以上识字率	史料URL	表页	说明
+cshapes_gw_781	cshapes_gw_781	Maldive Islands	1911	13820	13966	72237	39244	32993	30.3	10.6	9.7	49.4	3	41	60	72	4	45	60	71	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。群岛总计，217个有人居住岛
+cshapes_gw_781	mv_atol_male	Málé Atoll	1911	554	572	3027	1680	1347	29.2	12.6	9.2	49.0	6	40	64	71	7	47	66	69	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。马累环礁，不含马累本岛
+cshapes_gw_781	mv_atol_nilandi	Nilandi Atoll	1911	648	777	3797	2078	1719	31.3	11.2	10.1	47.4	3	40	65	74	5	46	67	69	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。岛组同名对照，不据此推元旦界线
+cshapes_gw_781	mv_atol_mulaka	Mulaka Atoll	1911	301	354	1660	948	712	33.0	8.9	9.2	48.9	12	57	66	81	9	69	80	80	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。岛组同名对照，不据此推元旦界线
+cshapes_gw_781	mv_atol_fadiffolu	Fadiffolu Atoll	1911	419	540	2886	1536	1360	36.4	9.6	9.0	45.0	8	46	64	70	8	52	66	65	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。原表男女分项之和较所印总计多10，保留各栏
+cshapes_gw_781	mv_atol_felidi	Felidi Atoll	1911	368	488	2367	1289	1078	30.9	13.3	8.4	47.3	12	51	76	88	13	62	78	88	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。岛组同名对照，不据此推元旦界线
+cshapes_gw_781	mv_atol_kolumadulu	Kolumadulu Atoll	1911	680	763	4066	2228	1838	29.3	13.0	10.2	47.4	5	46	65	78	9	52	81	75	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。岛组同名对照，不据此推元旦界线
+cshapes_gw_781	mv_atol_ari	Ari Atoll	1911	813	857	4004	2254	1750	28.7	9.8	10.1	51.4	8	39	61	69	5	41	54	58	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。岛组同名对照，不据此推元旦界线
+cshapes_gw_781	mv_atol_miladummadulu	Miladummadulu Atoll	1911	1657	1754	8068	4409	3659	30.7	10.0	9.0	50.3	0.4	22	48	63	1	27	44	54	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。岛组同名对照，不据此推元旦界线
+cshapes_gw_781	mv_atol_malosmadulu	Malosmadulu Atoll	1911	1590	1651	7958	4370	3588	30.5	10.3	9.3	49.9	0.4	27	46	64	0.4	27	49	60	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。岛组同名对照，不据此推元旦界线
+cshapes_gw_781	mv_atol_hadummati	Hadummati Atoll	1911	603	471	2855	1599	1256	29.4	9.6	9.1	51.9	1	19	38	56	2	24	41	59	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。岛组同名对照，不据此推元旦界线
+cshapes_gw_781	mv_atol_addo	Addo Atoll	1911	1136	998	6335	3312	3023	28.7	11.2	11.1	49.0	1	84	91	90	1	85	91	95	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。岛组同名对照，不据此推元旦界线
+cshapes_gw_781	mv_atol_tiladumati	Tiladumati Atoll	1911	2405	2456	12600	6805	5795	32.1	9.8	9.2	48.8	0.4	19	39	54	0.2	15	32	39	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。岛组同名对照，不据此推元旦界线
+cshapes_gw_781	place:male	Málé Island	1911	1148	866	5236	2829	2407	21.9	12.2	11.2	54.7	8	62	82	94	14	71	83	89	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。马累本岛，勿当作市界
+cshapes_gw_781	mv_atol_huwadu	Huwadu Atoll	1911	1498	1419	7378	3907	3471	32.7	10.2	9.9	47.2	2	54	68	82	4	55	68	81	https://archive.org/details/b28069365	Denham pp.500、504–505 A、H、I	原表百分数，未倒推年龄人数。岛组同名对照，不据此推元旦界线

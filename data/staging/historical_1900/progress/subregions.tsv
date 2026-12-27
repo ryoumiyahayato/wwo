@@ -5818,3 +5818,20 @@ cshapes_gw_821	fms_1901_pahang_ulu_pahang		gap:pahang	census_district	Ulu Pahang
 cshapes_gw_821	fms_1901_pahang_temerloh		gap:pahang	census_district	Temerloh	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
 cshapes_gw_821	fms_1901_pahang_pekan		gap:pahang	census_district	Pekan	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
 cshapes_gw_821	fms_1901_pahang_kuantan		gap:pahang	census_district	Kuantan	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_781	mv_atol_tiladumati			行政岛组	Tiladummatí	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_atol_miladummadulu			行政岛组	Miladummaduḷu	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_atol_fadiffolu			行政岛组	Fádiffoḷu	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_atol_malosmadulu			行政岛组	Máḷosmaduḷu	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_atol_male			行政岛组	Mále	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_atol_ari			行政岛组	Ari	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_atol_felidi			行政岛组	Felidu	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_atol_mulaka			行政岛组	Mulaku	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_atol_nilandi			行政岛组	Nilandu	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_atol_kolumadulu			行政岛组	Koḷumaduḷu	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_atol_hadummati			行政岛组	Haddummatí	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_atol_huwadu			行政岛组	Huvadu	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_atol_addo			行政岛组	Aḍḍú	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_male_ward_galoluge		place:male	街区	Galolugé	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_male_ward_hemveru		place:male	街区	Hemvéru	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_male_ward_machchangoli		place:male	街区	Machchangoli	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_781	mv_male_ward_mafannu		place:male	街区	Máfannu	geography/maldive_divisions.tsv	正在进行

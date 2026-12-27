@@ -1,0 +1,6 @@
+task_id	地点	时点	口径	下限	上限	单一估数	来源	定位	限制
+cshapes_gw_781	place:male	1883	本岛居民	2000	3000		https://archive.org/details/india.history.resource.117320	Bell p.13	未另列城区
+cshapes_gw_781	cshapes_gw_781	1883	全群岛			30000	https://archive.org/details/india.history.resource.117320	Bell V, Inhabitants	约数
+cshapes_gw_781	cshapes_gw_781	约1886–1887	纳税人口15至60岁			36000	https://archive.org/details/b28069365	Denham p.499	原报写距今约25年前。未及15及高于60岁者不计，非全人口
+cshapes_gw_781	cshapes_gw_781	1900	全群岛			30000	https://archive.org/details/colonial-office-list-1900/	Ceylon p.85	粗估。未见独立计数，不能与Bell等权平均
+cshapes_gw_781	place:male	1905	马累本岛			4000	https://archive.org/details/wcoastindiapilot1909	West Coast of India Pilot pp.343、365–367，Town—Pier	后出约数，章节亦提示部分资料陈旧，未另列城区
