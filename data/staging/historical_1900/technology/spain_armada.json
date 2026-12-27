@@ -1,0 +1,132 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "kingdom_of_spain",
+  "sources": {
+    "prref10": "https://vidamaritima.com/2011/09/los-cruceros-acorazados-de-la-clase-princesa-de-asturias/",
+    "esvt": "https://es.wikipedia.org/wiki/La_Maquinista_Terrestre_y_Mar%C3%ADtima",
+    "cr": "https://es.wikipedia.org/wiki/Carlos_V_(1898)",
+    "crrf2": "https://www.spanamwar.com/carlosV.htm",
+    "num": "https://es.wikipedia.org/wiki/Numancia_(1864)",
+    "vit": "https://es.wikipedia.org/wiki/Vitoria_(1867)",
+    "memo": "https://www.boe.es/gazeta/dias/1900/05/19/pdfs/GMD-1900-139.pdf#page=2",
+    "esle": "https://es.wikipedia.org/wiki/Lepanto_(1898)",
+    "rio": "https://es.wikipedia.org/wiki/R%C3%ADo_de_la_Plata_(1900)",
+    "eiro": "https://en.wikipedia.org/wiki/Spanish_cruiser_R%C3%ADo_de_la_Plata",
+    "ext": "https://es.wikipedia.org/wiki/Extremadura_(1902)",
+    "extref2": "https://www.revistanaval.com/armada/buques1/extremad.htm",
+    "navy68": "https://archive.org/details/brassey-s-naval-annual-1901/page/68/mode/1up",
+    "escat3": "https://es.wikipedia.org/wiki/Catalu%C3%B1a_(1903)"
+  },
+  "reference_scope_zh": "西班牙《马德里公报》1900年第139号印836至837页与1901年第4号印38、42页。Brassey 海军年鉴1901年版印68至69页与西英舰历作参照。王令第1条各类舰名为5、4、1、7、4、5，部分舰史概称25，逐名依原令。列入处置名单不等于元旦可用或实际退役。第2、3条两舰重合。各舰船厂仅为承造地，舰名异体、改名共用档案，不按本表调整舰队、预算、装备及开局技术状态。",
+  "records": [
+    {
+      "record_id": "technology:es_navy_mtm",
+      "name_zh": "巴塞罗那制造两舰三胀蒸汽机",
+      "date": "1893-04-15",
+      "stage": "manufacture_in_progress",
+      "organization_id": "organization:es_maquinista",
+      "vessel_ids": [
+        "vessel:es_princesa",
+        "vessel:es_cataluna"
+      ],
+      "scope_zh": "《航海与商业杂志》第116期报道制造中的主机。自然通风10500指示马力、强制通风15000指示马力是设计口径。",
+      "source_ids": [
+        "prref10",
+        "esvt"
+      ]
+    },
+    {
+      "record_id": "technology:es_navy_carlos",
+      "name_zh": "加的斯建造巡洋舰并配套外国产品",
+      "date": "1897",
+      "stage": "domestic_construction_with_imported_equipment",
+      "organization_id": "organization:es_vea_murguia",
+      "vessel_ids": [
+        "vessel:es_carlos_v"
+      ],
+      "scope_zh": "西班牙主机与锅炉，德国装甲，法国炮塔在勒阿弗尔安装。",
+      "source_ids": [
+        "cr",
+        "crrf2"
+      ]
+    },
+    {
+      "record_id": "technology:es_navy_numancia",
+      "name_zh": "两旧铁甲舰在土伦改装",
+      "date": "1896",
+      "stage": "sent_abroad_for_refit",
+      "organization_id": "organization:es_armada",
+      "vessel_ids": [
+        "vessel:es_numancia",
+        "vessel:es_vitoria"
+      ],
+      "scope_zh": "撤换帆装，改装武备，努曼西亚号更换锅炉。日期指送改年份。",
+      "source_ids": [
+        "num",
+        "vit",
+        "memo"
+      ]
+    },
+    {
+      "record_id": "technology:es_navy_lepanto",
+      "name_zh": "勒班陀号在加的斯试航",
+      "date": "1899-01-26",
+      "stage": "sea_trial",
+      "organization_id": "organization:es_cartagena",
+      "vessel_ids": [
+        "vessel:es_lepanto"
+      ],
+      "scope_zh": "舰史列试航15节，原设计20节。未外推实战速度。",
+      "source_ids": [
+        "esle"
+      ]
+    },
+    {
+      "record_id": "technology:es_navy_rio",
+      "name_zh": "法国承造的拉普拉塔河号入役",
+      "date": "1899-08-01",
+      "stage": "foreign_built_in_service",
+      "organization_id": "organization:fr_fcm_havre",
+      "vessel_ids": [
+        "vessel:es_rio"
+      ],
+      "scope_zh": "建造、下水在法国。入役后同月已见于西班牙费罗尔。",
+      "source_ids": [
+        "rio",
+        "eiro"
+      ]
+    },
+    {
+      "record_id": "technology:es_navy_extremadura",
+      "name_zh": "加的斯建造的埃斯特雷马杜拉号下水",
+      "date": "1900-04-29",
+      "stage": "later_launch",
+      "organization_id": "organization:es_vea_murguia",
+      "vessel_ids": [
+        "vessel:es_extremadura"
+      ],
+      "scope_zh": "西班牙船厂承造、海外侨民集资。试航与交付均较晚。",
+      "source_ids": [
+        "ext",
+        "extref2",
+        "navy68"
+      ]
+    },
+    {
+      "record_id": "technology:es_navy_cataluna",
+      "name_zh": "卡塔赫纳建造的加泰罗尼亚号下水",
+      "date": "1900-09-24",
+      "stage": "later_launch",
+      "organization_id": "organization:es_cartagena",
+      "vessel_ids": [
+        "vessel:es_cataluna"
+      ],
+      "scope_zh": "尚未完成舾装，年鉴所列动力参数未作试航结果。",
+      "source_ids": [
+        "escat3",
+        "navy68"
+      ]
+    }
+  ]
+}

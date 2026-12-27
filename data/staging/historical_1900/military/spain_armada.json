@@ -1,0 +1,681 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "kingdom_of_spain",
+  "sources": {
+    "xx": "https://es.wikipedia.org/wiki/Alfonso_XIII_(1896)",
+    "xxrf1": "https://www.spanamwar.com/AlfonsoXIII.htm",
+    "may": "https://www.boe.es/gazeta/dias/1900/05/19/pdfs/GMD-1900-139.pdf#page=3",
+    "esxf": "https://es.wikipedia.org/wiki/Alfonso_XII_(1891)",
+    "esve": "https://es.wikipedia.org/wiki/Conde_de_Venadito_(1883)",
+    "esis": "https://es.wikipedia.org/wiki/Isabel_II_(1889)",
+    "jan": "https://www.boe.es/gazeta/dias/1901/01/04/pdfs/GMD-1901-4.pdf#page=2",
+    "esmar": "https://es.wikipedia.org/wiki/Marqu%C3%A9s_de_la_Ensenada_(1894)",
+    "esmarrf2": "https://vidamaritima.com/2011/04/el-crucero-marques-de-la-ensenada/",
+    "sale": "https://www.boe.es/gazeta/dias/1901/01/04/pdfs/GMD-1901-4.pdf#page=6",
+    "este": "https://es.wikipedia.org/wiki/Temerario_(ca%C3%B1onero_torpedero)",
+    "navy68": "https://archive.org/details/brassey-s-naval-annual-1901/page/68/mode/1up",
+    "num": "https://es.wikipedia.org/wiki/Numancia_(1864)",
+    "memo": "https://www.boe.es/gazeta/dias/1900/05/19/pdfs/GMD-1900-139.pdf#page=2",
+    "vit": "https://es.wikipedia.org/wiki/Vitoria_(1867)",
+    "esinf": "https://es.wikipedia.org/wiki/Infanta_Isabel_(1883)",
+    "espel": "https://es.wikipedia.org/wiki/Pelayo_(1888)",
+    "cr": "https://es.wikipedia.org/wiki/Carlos_V_(1898)",
+    "crrf2": "https://www.spanamwar.com/carlosV.htm",
+    "esna": "https://es.wikipedia.org/wiki/Nautilus_(1886)",
+    "esle": "https://es.wikipedia.org/wiki/Lepanto_(1898)",
+    "rio": "https://es.wikipedia.org/wiki/R%C3%ADo_de_la_Plata_(1900)",
+    "eiro": "https://en.wikipedia.org/wiki/Spanish_cruiser_R%C3%ADo_de_la_Plata",
+    "ext": "https://es.wikipedia.org/wiki/Extremadura_(1902)",
+    "extref2": "https://www.revistanaval.com/armada/buques1/extremad.htm",
+    "escat3": "https://es.wikipedia.org/wiki/Catalu%C3%B1a_(1903)",
+    "prref10": "https://vidamaritima.com/2011/09/los-cruceros-acorazados-de-la-clase-princesa-de-asturias/",
+    "pr": "https://es.wikipedia.org/wiki/Princesa_de_Asturias_(1903)",
+    "escis3": "https://es.wikipedia.org/wiki/Cardenal_Cisneros_(1903)",
+    "esrex": "https://es.wikipedia.org/wiki/Reina_Regente_(1910)"
+  },
+  "reference_scope_zh": "西班牙《马德里公报》1900年第139号印836至837页与1901年第4号印38、42页。Brassey 海军年鉴1901年版印68至69页与西英舰历作参照。王令第1条各类舰名为5、4、1、7、4、5，部分舰史概称25，逐名依原令。列入处置名单不等于元旦可用或实际退役。第2、3条两舰重合。各舰船厂仅为承造地，舰名异体、改名共用档案，不按本表调整舰队、预算、装备及开局技术状态。",
+  "vessels": [
+    {
+      "vessel_id": "vessel:es_alfonso_xiii",
+      "name_original": "Alfonso XIII",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero",
+      "opening_status": "partial_training_use",
+      "scope_zh": "1896年起部分完工即供训练，1898年未随卡马拉舰队作战。部分记载把1900年5月18日列为正式入役日，但当日王令实为除籍处置。",
+      "source_ids": [
+        "xx",
+        "xxrf1",
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ],
+      "builder_site_id": "organization:es_ferrol",
+      "launched": "1891-08-31"
+    },
+    {
+      "vessel_id": "vessel:es_alfonso_xii",
+      "name_original": "Alfonso XII",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero",
+      "opening_status": "conversion_ordered",
+      "scope_zh": "1899年返国，7月15日奉命改炮术练习舰，在费罗尔拆卸原有装备。",
+      "source_ids": [
+        "esxf",
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ],
+      "builder_site_id": "organization:es_ferrol",
+      "launched": "1887-08-21"
+    },
+    {
+      "vessel_id": "vessel:es_conde",
+      "name_original": "Conde de Venadito",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero",
+      "opening_status": "prior_service",
+      "scope_zh": "1899年4月23日奉费罗尔命令营救遇险轮船。舰史记1902年7月18日退役，后留作趸船。",
+      "source_ids": [
+        "esve",
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ],
+      "builder_site_id": "organization:es_cartagena",
+      "launched": "1888-08-20"
+    },
+    {
+      "vessel_id": "vessel:es_isabel_ii",
+      "name_original": "Isabel II",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero",
+      "opening_status": "prior_service",
+      "scope_zh": "1889年入役。舰史称1902年退役，将1901年1月3日直接写作撤销前令，有别于公报。 1901年1月3日授权向议会提出恢复使用法案。",
+      "source_ids": [
+        "esis",
+        "jan",
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ],
+      "builder_site_id": "organization:es_ferrol",
+      "launched": "1886-02-19"
+    },
+    {
+      "vessel_id": "vessel:es_ensenada",
+      "name_original": "Marqués de la Ensenada",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero",
+      "opening_status": "returned_from_cuba",
+      "scope_zh": "1899年春自古巴返国。 1900年12月31日公告定于翌年1月15日第二次拍卖。",
+      "source_ids": [
+        "esmar",
+        "esmarrf2",
+        "sale",
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ],
+      "builder_site_id": "organization:es_la_carraca",
+      "launched": "1890-02-25"
+    },
+    {
+      "vessel_id": "vessel:es_temerario",
+      "name_original": "Temerario",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Cañonero torpedero",
+      "opening_status": "prior_service",
+      "scope_zh": "1898年因锅炉问题滞留南美，1899年初返航。舰史记1901年起沿海巡防，1916年退役。 1901年1月3日授权向议会提出恢复使用法案。",
+      "source_ids": [
+        "este",
+        "jan",
+        "may"
+      ],
+      "builder_site_original": "Varadero de Santa Rosalía, Cartagena",
+      "decree_1900_05_18_articles": [
+        1
+      ],
+      "launched": "1889-10-29"
+    },
+    {
+      "vessel_id": "vessel:es_martin",
+      "name_original": "Martín Alonso Pinzón",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Cañonero torpedero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。 1901年1月3日授权向议会提出恢复使用法案。",
+      "source_ids": [
+        "jan",
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_vicente",
+      "name_original": "Vicente Yáñez Pinzón",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Cañonero torpedero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。 1901年1月3日授权向议会提出恢复使用法案。",
+      "source_ids": [
+        "jan",
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_molins",
+      "name_original": "Marqués de Molins",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Cañonero torpedero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_valdes",
+      "name_original": "General Valdés",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Transporte",
+      "opening_status": "not_established",
+      "scope_zh": "西班牙公报分类为运输船。布拉西年鉴列入鱼雷炮舰，采用王令分类。",
+      "source_ids": [
+        "navy68",
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_eulalia",
+      "name_original": "Eulalia",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Cañonero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_pilar",
+      "name_original": "Pilar",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Cañonero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_condor",
+      "name_original": "Condor",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Cañonero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_aguila",
+      "name_original": "Aguila",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Cañonero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_segura",
+      "name_original": "Segura",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Cañonero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_cuervo",
+      "name_original": "Cuervo",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Cañonero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_tarifa",
+      "name_original": "Tarifa",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Cañonero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_retamosa",
+      "name_original": "Retamosa",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Torpedero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。 1900年12月31日公告定于翌年1月15日第二次拍卖。",
+      "source_ids": [
+        "sale",
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_rigel",
+      "name_original": "Rigel",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Torpedero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_ejercito",
+      "name_original": "Ejército",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Torpedero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_castor",
+      "name_original": "Castor",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Torpedero",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_concha",
+      "name_original": "Concha",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Escampavía",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_gaditana",
+      "name_original": "Gaditana",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Escampavía",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_mariana",
+      "name_original": "Mariana",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Escampavía",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_ardilla",
+      "name_original": "Ardilla",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Escampavía",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_guinda",
+      "name_original": "Guinda",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Escampavía",
+      "opening_status": "not_established",
+      "scope_zh": "仅见后续除籍处置令，年初用途与实际退役日待证。",
+      "source_ids": [
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        1
+      ]
+    },
+    {
+      "vessel_id": "vessel:es_numancia",
+      "name_original": "Numancia",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Fragata blindada",
+      "opening_status": "coastal_conversion",
+      "scope_zh": "1896年送土伦改岸防舰。1900年5月部令说明评价其岸防用途，先补充训练人员，待须更换锅炉或大修时方除籍。",
+      "source_ids": [
+        "num",
+        "memo",
+        "may"
+      ],
+      "reported_exit_year": "1912",
+      "decree_1900_05_18_articles": [
+        2,
+        3
+      ],
+      "builder_site_id": "organization:fr_fcm_seyne",
+      "launched": "1863-11-19",
+      "reported_service_start": "1864-12"
+    },
+    {
+      "vessel_id": "vessel:es_vitoria",
+      "name_original": "Vitoria",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Fragata blindada",
+      "opening_status": "coastal_conversion",
+      "scope_zh": "1896年送土伦改岸防舰。1900年5月部令说明评价其岸防用途，先补充训练人员，待须更换锅炉或大修时方除籍。",
+      "source_ids": [
+        "vit",
+        "memo",
+        "may"
+      ],
+      "reported_exit_year": "1911",
+      "decree_1900_05_18_articles": [
+        2,
+        3
+      ],
+      "builder_site_id": "organization:uk_thames_ironworks",
+      "launched": "1865-11-04",
+      "reported_service_start": "1867-11-15"
+    },
+    {
+      "vessel_id": "vessel:es_infanta_isabel",
+      "name_original": "Infanta Isabel",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero",
+      "opening_status": "prior_service",
+      "scope_zh": "与两艘改装岸防舰同属条件除籍之列，未列入第3条增员舰。1902年仍赴加那利群岛接应鱼雷艇。",
+      "source_ids": [
+        "esinf",
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        2
+      ],
+      "builder_site_id": "organization:es_la_carraca",
+      "launched": "1885-06-24",
+      "reported_service_start": "1887"
+    },
+    {
+      "vessel_id": "vessel:es_pelayo",
+      "name_original": "Pelayo",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Acorazado",
+      "opening_status": "prior_service",
+      "scope_zh": "在法国拉塞讷建造。1898年随卡马拉舰队驶抵苏伊士。5月部令说明列近期改装及待修项目。",
+      "source_ids": [
+        "espel",
+        "memo",
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        3
+      ],
+      "builder_site_id": "organization:fr_fcm_seyne",
+      "launched": "1887-02-05",
+      "reported_service_start": "1888-09-09"
+    },
+    {
+      "vessel_id": "vessel:es_carlos_v",
+      "name_original": "Carlos V",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero",
+      "opening_status": "prior_service",
+      "scope_zh": "1897年在勒阿弗尔安装法制炮塔，1898年参加卡马拉舰队。西语条目表头与正文记下水在1895年3月10日或13日，英语舰史作12日。西语表与正文分别列1897年6月入役及1898年6月完工。王令说明按巡洋舰评估。",
+      "source_ids": [
+        "cr",
+        "crrf2",
+        "memo",
+        "may"
+      ],
+      "aliases": [
+        "Emperador Carlos V"
+      ],
+      "decree_1900_05_18_articles": [
+        3
+      ],
+      "builder_site_id": "organization:es_vea_murguia",
+      "launched": "1895-03"
+    },
+    {
+      "vessel_id": "vessel:es_nautilus",
+      "name_original": "Nautilus",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Corbeta",
+      "opening_status": "training_ship",
+      "scope_zh": "原格拉斯哥建造的商用帆船 Carrick Castle，1886年购入，专供海军学员实习。",
+      "source_ids": [
+        "esna",
+        "memo",
+        "may"
+      ],
+      "builder_site_original": "Glasgow",
+      "aliases": [
+        "Carrick Castle"
+      ],
+      "decree_1900_05_18_articles": [
+        3
+      ],
+      "launched": "1866",
+      "reported_service_start": "1886"
+    },
+    {
+      "vessel_id": "vessel:es_lepanto",
+      "name_original": "Lepanto",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero",
+      "opening_status": "trials_reported",
+      "scope_zh": "1899年1月26日在加的斯试航。1900年5月王令拟在该舰开设炮术、轮机和鱼雷实习学校。不能把名录中列为现役理解为完成海试。",
+      "source_ids": [
+        "esle",
+        "may"
+      ],
+      "decree_1900_05_18_articles": [
+        4
+      ],
+      "builder_site_id": "organization:es_cartagena",
+      "launched": "1893-11-16"
+    },
+    {
+      "vessel_id": "vessel:es_rio",
+      "name_original": "Río de la Plata",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero protegido",
+      "opening_status": "in_service",
+      "scope_zh": "1899年8月在费罗尔与训练分舰队会合。1900年2月访蒙得维的亚，3月在布宜诺斯艾利斯受赠战旗。",
+      "source_ids": [
+        "rio",
+        "eiro",
+        "memo"
+      ],
+      "builder_site_id": "organization:fr_fcm_havre",
+      "launched": "1898-09-17",
+      "reported_service_start": "1899-08-01"
+    },
+    {
+      "vessel_id": "vessel:es_liniers",
+      "name_original": "General Liniers",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero protegido",
+      "opening_status": "construction_suspended",
+      "scope_zh": "原名波多黎各，1898年1月委建，1899年4月12日更名后工程中止。",
+      "source_ids": [
+        "rio",
+        "eiro"
+      ],
+      "aliases": [
+        "Puerto Rico"
+      ],
+      "builder_site_id": "organization:es_la_carraca"
+    },
+    {
+      "vessel_id": "vessel:es_extremadura",
+      "name_original": "Extremadura",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero protegido",
+      "opening_status": "under_construction",
+      "scope_zh": "墨西哥西班牙侨民集资。1900年4月方下水。西语舰史同列1902年5月31日和8月交付两说，Revista Naval 作5月31日。",
+      "source_ids": [
+        "ext",
+        "extref2",
+        "navy68",
+        "memo"
+      ],
+      "laid_down": "1899-02-23",
+      "builder_site_id": "organization:es_vea_murguia",
+      "launched": "1900-04-29"
+    },
+    {
+      "vessel_id": "vessel:es_cataluna",
+      "name_original": "Cataluña",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero acorazado",
+      "opening_status": "under_construction",
+      "scope_zh": "元旦未下水。西语舰历表与首段记1908年交付，另一段作1903年，暂不录入确切服役日。",
+      "source_ids": [
+        "escat3",
+        "navy68",
+        "prref10"
+      ],
+      "laid_down": "1890-01-23",
+      "builder_site_id": "organization:es_cartagena",
+      "launched": "1900-09-24"
+    },
+    {
+      "vessel_id": "vessel:es_princesa",
+      "name_original": "Princesa de Asturias",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero acorazado",
+      "opening_status": "launched_incomplete",
+      "scope_zh": "下水后长期舾装，1903年6月10日由船厂交付。",
+      "source_ids": [
+        "pr",
+        "prref10"
+      ],
+      "builder_site_id": "organization:es_la_carraca",
+      "launched": "1896-10-17",
+      "reported_service_start": "1903-06-10"
+    },
+    {
+      "vessel_id": "vessel:es_cisneros",
+      "name_original": "Cardenal Cisneros",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero acorazado",
+      "opening_status": "launched_incomplete",
+      "scope_zh": "在费罗尔埃斯泰罗船坞建造，1902年8月进行海试，早于阿斯图里亚斯公主号交付。",
+      "source_ids": [
+        "escis3",
+        "prref10"
+      ],
+      "builder_site_id": "organization:es_ferrol",
+      "launched": "1897-03-19",
+      "reported_service_start": "1903-03-30"
+    },
+    {
+      "vessel_id": "vessel:es_regente",
+      "name_original": "Reina Regente",
+      "navy_id": "organization:es_armada",
+      "classification_original": "Crucero protegido",
+      "opening_status": "under_construction",
+      "scope_zh": "此为1897年开工的第二艘同名巡洋舰，前舰已沉没。",
+      "source_ids": [
+        "esrex"
+      ],
+      "laid_down": "1897-03-19",
+      "builder_site_id": "organization:es_ferrol",
+      "launched": "1906-09-20",
+      "reported_service_start": "1910-10-08"
+    }
+  ]
+}

@@ -713,3 +713,11 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 正式 `events_1900.json` 续清理41条背景，累计涉及96个事件。删去统计运算、不应如何解读的旁白及模拟说明，保留所述事项、原引资料及适用单位。如[巴哈马贸易](https://en.wikisource.org/wiki/The_New_International_Encyclop%C3%A6dia/Bahamas)是进出口额，路易港601人是城市死亡登记中的疟疾项，[瓜德罗普等地的展项](https://cnum.cnam.fr/pgi/redir.php?ident=4XAE69.4&onglet=d)出自巴黎世博会行政技术总报告第四卷印317、341至342页。喀麦隆和法属刚果边界测量用德国联邦档案馆照片档号137-022146。其余仍按各事件内 `source` 定位，仅本格拉铁路一条同时更正题名，未变动选项及事件规则。
 
 本格拉铁路据[葡萄牙《铁路公报》第309号第6页](https://www.cp.pt/info/documents/d/cp/1900-gazeta-n309?download=true#page=6)所刊1900年10月20日部令及第10页工程会商，区分1899年授权、1900年勘测方案及指令所定的1901年元旦预计开工日期，不据此认定如期开工。原题误把国王经海军与海外部下达开工命令写成授权环节，故改为拟定开工日期。
+
+### C81　西班牙海军整顿、建造与改装
+
+`spain_armada.json` 组织、军事、技术、里程碑四表增4个主体、5处设施、40份舰艇档案、7项工程记录、5个时点。累计1366键，主体750、附属与场所525、其他91。人物860，事件511，技术508，军事285条另列舰艇，恢复以来增82舰档。泰晤士铁工造船厂复用日本海军表原键。正式 `fleet:spanish_home` 为合并估算，无具名舰艇可按此直接调整。
+
+- [1900年5月19日《马德里公报》印836至837页](https://www.boe.es/gazeta/dias/1900/05/19/pdfs/GMD-1900-139.pdf#page=3)第1条依次列5巡洋舰、4鱼雷炮舰、1运输舰、7炮舰、4鱼雷艇、5缉私船，共26个舰名。部分舰史称25。按王令保留 General Valdés 的运输船类别，与[布拉西年鉴](https://archive.org/details/brassey-s-naval-annual-1901/page/68/mode/1up)有异。第2条换炉或大修时除籍者3名，其中 Numancia 和 Vitoria 亦在第3条可先增员的5舰内。第4条为 Lepanto 实习学校。前三条与第4条去重共33名，另列引进、建造、改名停建等7舰。未据5月在册反推元旦可用。
+- [1901年1月4日公报印38页](https://www.boe.es/gazeta/dias/1901/01/04/pdfs/GMD-1901-4.pdf#page=2)第一栏底至第二栏顶，授权提交 Isabel II、Temerario、Vicente Yáñez Pinzón 和 Martín Alonso Pinzón 的法案。不同于[西语舰史](https://es.wikipedia.org/wiki/Isabel_II_(1889))直接写作撤销前令。同号印42页另有物资局在1900年12月31日签发的第二次拍卖公告。
+- [西班牙舰史整理](https://vidamaritima.com/2011/09/los-cruceros-acorazados-de-la-clase-princesa-de-asturias/)引1893年4月15日《航海与商业杂志》、1894年《自然》及1955年厂史。两舰动力来源与在制状态据同期材料，技术数值区分设计与试航。外购、试航、下水、交付和训练用途分开存录。

@@ -1,0 +1,149 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "kingdom_of_spain",
+  "sources": {
+    "memo": "https://www.boe.es/gazeta/dias/1900/05/19/pdfs/GMD-1900-139.pdf#page=2",
+    "may": "https://www.boe.es/gazeta/dias/1900/05/19/pdfs/GMD-1900-139.pdf#page=3",
+    "jan": "https://www.boe.es/gazeta/dias/1901/01/04/pdfs/GMD-1901-4.pdf#page=2",
+    "esxf": "https://es.wikipedia.org/wiki/Alfonso_XII_(1891)",
+    "esrex": "https://es.wikipedia.org/wiki/Reina_Regente_(1910)",
+    "escis3": "https://es.wikipedia.org/wiki/Cardenal_Cisneros_(1903)",
+    "escat3": "https://es.wikipedia.org/wiki/Catalu%C3%B1a_(1903)",
+    "prref10": "https://vidamaritima.com/2011/09/los-cruceros-acorazados-de-la-clase-princesa-de-asturias/",
+    "esve": "https://es.wikipedia.org/wiki/Conde_de_Venadito_(1883)",
+    "pr": "https://es.wikipedia.org/wiki/Princesa_de_Asturias_(1903)",
+    "esmar": "https://es.wikipedia.org/wiki/Marqu%C3%A9s_de_la_Ensenada_(1894)",
+    "eiro": "https://en.wikipedia.org/wiki/Spanish_cruiser_R%C3%ADo_de_la_Plata",
+    "cr": "https://es.wikipedia.org/wiki/Carlos_V_(1898)",
+    "ext": "https://es.wikipedia.org/wiki/Extremadura_(1902)",
+    "extref2": "https://www.revistanaval.com/armada/buques1/extremad.htm",
+    "crrf2": "https://www.spanamwar.com/carlosV.htm",
+    "num": "https://es.wikipedia.org/wiki/Numancia_(1864)",
+    "espel": "https://es.wikipedia.org/wiki/Pelayo_(1888)",
+    "rio": "https://es.wikipedia.org/wiki/R%C3%ADo_de_la_Plata_(1900)",
+    "esvt": "https://es.wikipedia.org/wiki/La_Maquinista_Terrestre_y_Mar%C3%ADtima"
+  },
+  "reference_scope_zh": "西班牙《马德里公报》1900年第139号印836至837页与1901年第4号印38、42页。Brassey 海军年鉴1901年版印68至69页与西英舰历作参照。王令第1条各类舰名为5、4、1、7、4、5，部分舰史概称25，逐名依原令。列入处置名单不等于元旦可用或实际退役。第2、3条两舰重合。各舰船厂仅为承造地，舰名异体、改名共用档案，不按本表调整舰队、预算、装备及开局技术状态。",
+  "organizations": [
+    {
+      "organization_id": "organization:es_armada",
+      "name_zh": "西班牙海军",
+      "name_original": "Armada",
+      "kind": "naval_service",
+      "place_original": "España",
+      "source_ids": [
+        "memo",
+        "may",
+        "jan"
+      ],
+      "scope_zh": "王令对舰籍、拨款、教学用途分别立条，海军军区和训练编队另有名册。未按1900年5月列名推断年初在港服役情况。",
+      "parent_organization_id": "organization:es_marina"
+    },
+    {
+      "organization_id": "organization:es_ferrol",
+      "name_zh": "费罗尔海军工厂",
+      "name_original": "Arsenal de Ferrol",
+      "kind": "naval_arsenal",
+      "place_original": "Ferrol",
+      "source_ids": [
+        "esxf",
+        "esrex",
+        "escis3"
+      ],
+      "scope_zh": "阿方索十二世号在此拆改。费罗尔在造舰按船名区分，埃斯泰罗船坞只按厂区关联，不把后来的经营公司前移。"
+    },
+    {
+      "organization_id": "organization:es_cartagena",
+      "name_zh": "卡塔赫纳海军工厂",
+      "name_original": "Arsenal de Cartagena",
+      "kind": "naval_arsenal",
+      "place_original": "Cartagena",
+      "source_ids": [
+        "escat3",
+        "prref10",
+        "esve"
+      ],
+      "scope_zh": "承建韦纳迪托伯爵号与加泰罗尼亚号。后者采用1893年同期工程记载与船历，未采1955年回顾所称费罗尔。"
+    },
+    {
+      "organization_id": "organization:es_la_carraca",
+      "name_zh": "拉卡拉卡海军工厂",
+      "name_original": "Arsenal de La Carraca",
+      "kind": "naval_arsenal",
+      "place_original": "San Fernando, Cádiz",
+      "source_ids": [
+        "pr",
+        "prref10",
+        "esmar",
+        "eiro"
+      ],
+      "scope_zh": "阿斯图里亚斯公主号在此建造。波多黎各号改名后停建。"
+    },
+    {
+      "organization_id": "organization:es_vea_murguia",
+      "name_zh": "贝亚·穆尔吉亚船厂",
+      "name_original": "Vea-Murguía",
+      "kind": "shipyard",
+      "place_original": "Cádiz",
+      "source_ids": [
+        "cr",
+        "ext",
+        "extref2",
+        "crrf2"
+      ],
+      "scope_zh": "负责卡洛斯五世号、埃斯特雷马杜拉号的建造。部分文献作 Vega y Murguía。按船厂沿用厂名，不推定股份持有人。"
+    },
+    {
+      "organization_id": "organization:fr_fcm",
+      "name_zh": "地中海冶金造船公司",
+      "name_original": "Forges et Chantiers de la Méditerranée",
+      "kind": "shipbuilder",
+      "place_original": "France",
+      "source_ids": [
+        "num",
+        "espel",
+        "eiro"
+      ],
+      "scope_zh": "地中海与英吉利海峡岸的两处承造设施分别关联西班牙外购舰艇。"
+    },
+    {
+      "organization_id": "organization:fr_fcm_seyne",
+      "name_zh": "地中海冶金造船公司拉塞讷船厂",
+      "name_original": "Forges et Chantiers de la Méditerranée, La Seyne",
+      "kind": "shipyard",
+      "place_original": "La Seyne",
+      "source_ids": [
+        "num",
+        "espel"
+      ],
+      "scope_zh": "按西班牙舰艇承造地点登记。",
+      "parent_organization_id": "organization:fr_fcm"
+    },
+    {
+      "organization_id": "organization:fr_fcm_havre",
+      "name_zh": "地中海冶金造船公司勒阿弗尔船厂",
+      "name_original": "Forges et Chantiers de la Méditerranée, Le Havre",
+      "kind": "shipyard",
+      "place_original": "Le Havre",
+      "source_ids": [
+        "eiro",
+        "rio"
+      ],
+      "scope_zh": "按西班牙舰艇承造地点登记。",
+      "parent_organization_id": "organization:fr_fcm"
+    },
+    {
+      "organization_id": "organization:es_maquinista",
+      "name_zh": "陆海机械公司",
+      "name_original": "La Maquinista Terrestre y Marítima",
+      "kind": "engineering_company",
+      "place_original": "Barcelona",
+      "source_ids": [
+        "esvt",
+        "prref10"
+      ],
+      "scope_zh": "承办阿斯图里亚斯公主号和加泰罗尼亚号的蒸汽主机。1893年4月《航海与商业杂志》第116期描述在制动力设备，厂名简称 MTM。"
+    }
+  ]
+}

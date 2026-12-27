@@ -1,0 +1,98 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "kingdom_of_spain",
+  "sources": {
+    "rio": "https://es.wikipedia.org/wiki/R%C3%ADo_de_la_Plata_(1900)",
+    "eiro": "https://en.wikipedia.org/wiki/Spanish_cruiser_R%C3%ADo_de_la_Plata",
+    "may": "https://www.boe.es/gazeta/dias/1900/05/19/pdfs/GMD-1900-139.pdf#page=3",
+    "memo": "https://www.boe.es/gazeta/dias/1900/05/19/pdfs/GMD-1900-139.pdf#page=2",
+    "navy68": "https://archive.org/details/brassey-s-naval-annual-1901/page/68/mode/1up",
+    "sale": "https://www.boe.es/gazeta/dias/1901/01/04/pdfs/GMD-1901-4.pdf#page=6",
+    "jan": "https://www.boe.es/gazeta/dias/1901/01/04/pdfs/GMD-1901-4.pdf#page=2"
+  },
+  "reference_scope_zh": "西班牙《马德里公报》1900年第139号印836至837页与1901年第4号印38、42页。Brassey 海军年鉴1901年版印68至69页与西英舰历作参照。王令第1条各类舰名为5、4、1、7、4、5，部分舰史概称25，逐名依原令。列入处置名单不等于元旦可用或实际退役。第2、3条两舰重合。各舰船厂仅为承造地，舰名异体、改名共用档案，不按本表调整舰队、预算、装备及开局技术状态。",
+  "records": [
+    {
+      "record_id": "history:es_armada_liniers",
+      "name_zh": "波多黎各号改名",
+      "date": "1899-04-12",
+      "source_ids": [
+        "rio",
+        "eiro"
+      ],
+      "scope_zh": "造舰工程后来中断。",
+      "organization_ids": [
+        "organization:es_armada"
+      ],
+      "vessel_ids": [
+        "vessel:es_liniers"
+      ]
+    },
+    {
+      "record_id": "history:es_armada_rio",
+      "name_zh": "拉普拉塔河号加入西班牙海军",
+      "date": "1899-08-01",
+      "source_ids": [
+        "rio",
+        "eiro"
+      ],
+      "scope_zh": "外购舰入役。",
+      "organization_ids": [
+        "organization:es_armada"
+      ],
+      "vessel_ids": [
+        "vessel:es_rio"
+      ]
+    },
+    {
+      "record_id": "history:es_armada_order",
+      "name_zh": "西班牙摄政王太后颁海军整顿王令",
+      "date": "1900-05-18",
+      "source_ids": [
+        "may",
+        "memo",
+        "navy68"
+      ],
+      "scope_zh": "第1条共列26名，拟拆除武装并除籍，船壳能作浮动仓库者另处置，其余出售或拆毁。第2条遇需换炉或大修时除籍。第3条先以腾出的人事经费补员训练。第4条拟设实习学校。次日印发。",
+      "organization_ids": [
+        "organization:es_armada"
+      ],
+      "vessel_ids": []
+    },
+    {
+      "record_id": "history:es_armada_sale",
+      "name_zh": "海军物资局再次公告出售三舰",
+      "date": "1900-12-31",
+      "source_ids": [
+        "sale"
+      ],
+      "scope_zh": "拟于次年1月15日拍卖，下列两艘列在5月名单，另一艘 Diligente 不在该名单。未记作成交。",
+      "organization_ids": [
+        "organization:es_armada"
+      ],
+      "vessel_ids": [
+        "vessel:es_ensenada",
+        "vessel:es_retamosa"
+      ]
+    },
+    {
+      "record_id": "history:es_armada_bill",
+      "name_zh": "摄政王太后授权提出四舰重新使用法案",
+      "date": "1901-01-03",
+      "source_ids": [
+        "jan"
+      ],
+      "scope_zh": "仅授权海军大臣向议会提交议案，未据此确定重新启用之日。",
+      "organization_ids": [
+        "organization:es_armada"
+      ],
+      "vessel_ids": [
+        "vessel:es_isabel_ii",
+        "vessel:es_temerario",
+        "vessel:es_vicente",
+        "vessel:es_martin"
+      ]
+    }
+  ]
+}
