@@ -573,17 +573,27 @@ Vignéras [第 56–64 页](https://archive.org/download/noticesurlactef00vigngo
 - Martin 在[第 300–301 页](https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=320)称 1906 年各地议事会首次按地类、龄级和品种详细调查。[地类和龄级表](../data/staging/historical_1900/resources/algeria_palms_1906.tsv) 16 行，含原表小计和总计。gharsa 未结果，aardha 已收一二季，mekernefa 第三至五季，bekra 盛果，kebira 衰退，charefa 老树。总数 1,429,652 株含幼树、雄树等。第 306 页明言各区旱地漏报，两版不能据差额推死亡、砍伐或种植变化。
 - [估产表](../data/staging/historical_1900/industry/algeria_date_yield_estimates.tsv) 13 行依[第 304–305 页](https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=324)。wet 合并园地和湿地，dry 指旱地，空格保留原表未计产的龄级。估产按雄树占三十分之一扣减，单位为公担。第 305 页盛果栏印 Tekra，前表和正文为 Bekra。古拉拉园地及湿地 aardha 原印 1,864.67，与三地合计 7,202.60 不相合，保留两数。全书估常年 212,815.82 公担，1905 年外运 14,000 驮。作者另估常年出口约 2 万公担、当地可用约 19.2 万公担。这些数不能作 1899 年实收或面积。
 
+### 三片绿洲的粮源、驼队和现价
+
+以下均据 [Martin 第一卷](https://archive.org/details/lesoasissaharien00mart) 占领后的考察和各站报告，归入同地后年比较。缺确切观察年的树价和季节采矿以 1908 版标识。
+
+- [三项采矿](../data/staging/historical_1900/resources/algeria_oases_extraction.tsv)中，硝石约 36 人七八月开采，全部年收仅约两驮。作者称可采地块少，取后多年方能再采。盐多供当地，不据此估制盐厂产能。[枣椰树价](../data/staging/historical_1900/economy/algeria_oases_tree_prices.tsv) 11 组，限园地或湿地初入盛果期的优株，Akabli 每株两 metkals 合四法郎，古拉拉上部一带可达四十法郎。
+- [粮谷供给](../data/staging/historical_1900/economy/algeria_oases_grain.tsv) 16 行。1904 年图阿特冬粮为区长估计，余区及夏粮多为作者推算。古拉拉冬粮[同页](https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329)正文 21,000 公担，表列 23,000 公担。1904 年驻军和图阿雷格人购买后的日均可用量与 1904–05 两年未扣驻军购买的日均量都写作 300 克，分列。
+- [区际驮运](../data/staging/historical_1900/transport/algeria_oases_traffic.tsv) 8 行，1905 年古拉拉去图阿特缺报，最后两行同印 Tidikelt 至 Gourara，不改方向。单向 66 驴驮、179 骆驼驮，来回数由原作者加倍。[外来商队](../data/staging/historical_1900/transport/algeria_oases_caravans.tsv) 13 行，按来路的 1905 年表载南奥兰 9,383 头，年度大商队叙述另列 17,556 头，前表有商队缺规模。1906 年并列 9,150 和 840，后文仅以第一数估算饲料，两项不得合算为对应贸易表运力。
+- [商队价格及货流](../data/staging/historical_1900/economy/algeria_oases_caravan_prices.tsv) 53 行，分 1906 年古拉拉到货、过境图阿特、带回货和停留消费。四品种椰枣共 9,250 驮。表中 25 公斤装黄油、原毛、干肉和咖啡的数量单价与总值存在出入，另有公斤价异文。载畜饲料的袋数单价也不能复现原估开支。均保留原印，驮重未统一换算。
+- [以枣易货](../data/staging/historical_1900/economy/algeria_oases_barter.tsv)五项与现金价分列。[第 323–324 页](https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=345)称税款限期使卖者急需现钱，hamira 每驮上冬 30 法郎，本季 24 法郎。作者将进货现金表 316,000 法郎与实际交换折值约 400,000 法郎区别，后者减去带回货及消费约 338,000 法郎，估商队带走现金差额 62,000 法郎，另文记带来 58,000 法郎。这里不作收支平衡调整，也不据此改开局信用或一般物价。
+
 ## 数量口径
 
-截至撒哈拉枣椰园。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
+截至图阿特市场。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
 
 | 领域 | 分界时已有 | 接续新增 | 合计 |
 |---|---:|---:|---:|
-| 资源 | 22 表 1,239 行 | 30 表 459 行 | 52 表 1,698 行 |
+| 资源 | 22 表 1,239 行 | 31 表 462 行 | 53 表 1,701 行 |
 | 产业 | 18 表 416 行 | 64 表 1,480 行 | 82 表 1,896 行 |
-| 经济 | 33 表 2,310 行 | 61 表 991 行 | 94 表 3,301 行 |
-| 交通 | 49 表 1,394 行 | 53 表 749 行 | 102 表 2,143 行 |
-| 合计 | 122 表 5,359 行 | 208 表 3,679 行 | 330 表 9,038 行 |
+| 经济 | 33 表 2,310 行 | 65 表 1,076 行 | 98 表 3,386 行 |
+| 交通 | 49 表 1,394 行 | 55 表 770 行 | 104 表 2,164 行 |
+| 合计 | 122 表 5,359 行 | 215 表 3,788 行 | 337 表 9,147 行 |
 
 表内有总分项、跨区流量、重复年度、估值异文、关联和分类。日本 28 行矿权对应仅联系 80 行矿产表及其他旧主体。达荷美 3 行代理关系附于 84 条名录。洛杉矶两版井主、同一航线正反向票价、分矿与装港数量、油区与各州合报均有交集。资源表包括旧有 330 区定位资料，本轮西瓦和西奈 3 区、红海 1 区、利比亚 2 区、阿根廷 2 区、法属索马里 2 区、撒哈拉绿洲 1 区为其中 11 区补证，面积仍待定。表数与记录数不用于推计独立矿井、企业、地区或任务完成量。
 
