@@ -6,6 +6,7 @@ use crate::formal_macro::MacroEconomy;
 use crate::formal_population::Population;
 use crate::formal_wages::WageClaims;
 use crate::legacy_variant;
+use crate::military_grid::GridTopology;
 use crate::diagnostics::{Diagnostic, DiagnosticReport};
 use flate2::read::ZlibDecoder;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -217,7 +218,45 @@ pub fn native_slot_summary_with_format(path: &Path) -> io::Result<(NativeSlotSum
     Ok((summary, encoding.format()))
 }
 
+#[derive(Clone, Copy)]
+enum NativeAdmission {
+    StoredTopology,
+    CurrentGame,
+}
+
+impl NativeAdmission {
+    fn validate(self, topology: GridTopology) -> io::Result<()> {
+        if matches!(self, Self::CurrentGame) && topology != GridTopology::EdgeV2 {
+            return Err(Diagnostic::error(
+                "save.native.grid_topology", "save.native", "save.load",
+                "此存档使用旧版军事格网，当前版本无法载入。请开始新游戏。",
+                "This save uses the old military grid and cannot be loaded in this version. Start a new game.",
+            ).with_field("military_grid_topology").with_expected("edge_v2").with_actual("legacy").into_io());
+        }
+        Ok(())
+    }
+}
+
+fn saved_grid_topology(tag: Option<&Value>) -> io::Result<GridTopology> {
+    tag.map(|value| serde_json::from_value(value.clone()).map_err(io::Error::other))
+        .transpose().map(|topology| topology.unwrap_or_default())
+}
+
+/// Low-level native decoder, also used by historical verification tools.
 pub fn read_native_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<InitialWorld> {
+    read_native_slot_with_admission(path, bootstrap, NativeAdmission::StoredTopology)
+}
+
+/// Playable native slots must carry the current military-grid topology.
+pub fn read_native_game_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<InitialWorld> {
+    read_native_slot_with_admission(path, bootstrap, NativeAdmission::CurrentGame)
+}
+
+fn read_native_slot_with_admission(
+    path: &Path,
+    bootstrap: &WorldBootstrap,
+    admission: NativeAdmission,
+) -> io::Result<InitialWorld> {
     let file = fs::File::open(path)
         .map_err(|error| native_save_error(path, "save.load", None, None, error))?;
     let length = file.metadata()
@@ -235,9 +274,17 @@ pub fn read_native_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<I
     }
     let clock = summary.validate()?;
     let world = if matches!(encoding, NativeEncoding::Binary) {
-        delta::load(read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?, bootstrap, &summary)?
+        delta::load(read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?,
+            bootstrap, &summary, admission)?
     } else {
-        let saved: WorldSnapshot = read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?;
+        let saved: WorldSnapshot = if matches!(admission, NativeAdmission::CurrentGame) {
+            // Read the explicit marker before WorldSnapshot restores ledger aliases.
+            let value: Value = read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?;
+            admission.validate(saved_grid_topology(value.get("military_grid_topology"))?)?;
+            value.try_into()?
+        } else {
+            read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?
+        };
         bootstrap.restore_using_opening(saved, Some(summary.written_access.unwrap_or(true)),
             None, summary.economic_opening)?
     };

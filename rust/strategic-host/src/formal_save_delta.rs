@@ -2,7 +2,6 @@
 //! another save, an in-memory session, or a previous day's ordering.
 use super::*;
 use crate::formal_bootstrap::MarketLayout;
-use crate::military_grid::GridTopology;
 use crate::transport::{RouteLeg, TransportNetwork};
 
 fn bad() -> io::Error {
@@ -416,15 +415,14 @@ pub(super) fn pack(world: &InitialWorld) -> io::Result<Value> {
 }
 
 fn explicit_topology(patch: &serde_json::Map<String, Value>) -> io::Result<GridTopology> {
-    patch.get("military_grid_topology")
-        .map(|value| serde_json::from_value(value.clone()).map_err(io::Error::other))
-        .transpose().map(|topology| topology.unwrap_or_default())
+    saved_grid_topology(patch.get("military_grid_topology"))
 }
 
 pub(super) fn load(
     mut body: Value,
     bootstrap: &WorldBootstrap,
     header: &NativeSlotSummary,
+    admission: NativeAdmission,
 ) -> io::Result<InitialWorld> {
     if body.as_array().is_none_or(|v| v.len() != 4) {
         return Err(bad());
@@ -441,6 +439,7 @@ pub(super) fn load(
     // Read the explicit tag before reconstructing the neutral opening and
     // any geometry-dependent state. Null and unknown strings are invalid.
     let topology = explicit_topology(patch)?;
+    admission.validate(topology)?;
     let markets = patch.get("local_markets").and_then(object);
     // A three-city opening can already own other Wave1 warehouses. A stock
     // change there does not make the warehouse an explicit commercial owner.

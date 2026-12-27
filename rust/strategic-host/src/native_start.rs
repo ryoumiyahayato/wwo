@@ -15,7 +15,7 @@ use wwo_map_lab::{
     diagnostics::{self, Diagnostic, DiagnosticReport, Severity},
     formal_bootstrap::{freight::FreightState, mode_name, DaySettlement, InitialWorld, PersonalActivity, WorldBootstrap},
     formal_clock::{GameClock, TimeControl, MINUTES_PER_DAY},
-    formal_save::{native_slot_summary_with_format, read_native_slot, write_native_slot},
+    formal_save::{native_slot_summary_with_format, read_native_game_slot, write_native_slot},
     land_battle::{self, LandBattleControls},
     military_grid::MilitaryCell,
     transport::{ModeSet, NodeCoverage, Route, operations::Plan},
@@ -392,7 +392,7 @@ impl NativeSession {
 
     fn load(&mut self, slot: u8) -> io::Result<()> {
         let path = self.slot_path(slot);
-        self.finish_load(slot, read_native_slot(&path, &self.bootstrap))
+        self.finish_load(slot, read_native_game_slot(&path, &self.bootstrap))
     }
 
     fn finish_load(&mut self, slot: u8, result: io::Result<InitialWorld>) -> io::Result<()> {
@@ -408,7 +408,13 @@ impl NativeSession {
                 let details = diagnostic.details();
                 if let Some(row) = self.slots.iter_mut().find(|row| row.slot == slot) {
                     row.can_read = false;
-                    row.description = "存档文件不可读取 · 点击查看诊断".into();
+                    row.description = if diagnostic.report.diagnostics.iter()
+                        .any(|item| item.code == "save.native.grid_topology")
+                    {
+                        "旧版格网存档 · 请开始新游戏".into()
+                    } else {
+                        "存档文件不可读取 · 点击查看诊断".into()
+                    };
                     row.diagnostic = Some(diagnostic);
                 }
                 #[cfg(windows)]
@@ -435,7 +441,7 @@ impl NativeSession {
         let bootstrap=self.bootstrap.clone();
         let prepare: Box<dyn FnOnce() -> io::Result<InitialWorld> + Send> = if let Some(index)=slot {
             let path=self.slot_path(index);
-            Box::new(move || read_native_slot(&path,&bootstrap))
+            Box::new(move || read_native_game_slot(&path,&bootstrap))
         } else if self.world.is_none() {
             match request {
                 Request::Lobby {verb:"observe",..} => Box::new(move || Self::observer_world(&bootstrap)),
