@@ -1,0 +1,7 @@
+task_id	year	scope	classified_floatable_km	classified_navigable_km	classified_total_km	frequented_floatable_km	frequented_navigable_km	frequented_total_km	state_operated_km	concession_km	page	source
+country_fra	1898	rivers_lakes_ponds	2925	8832	11757	788	6630	7418	7498	10	15	https://archive.org/details/statistiquedela01frangoog/page/n22/mode/1up
+country_fra	1898	canals		4930	4930		4851	4851	4606	245	15	https://archive.org/details/statistiquedela01frangoog/page/n22/mode/1up
+country_fra	1898	total	2925	13762	16687	788	11481	12269	12014	255	15	https://archive.org/details/statistiquedela01frangoog/page/n22/mode/1up
+country_fra	1902	rivers_lakes_ponds	2931	8826	11757	607	6820	7427	7417	10	9	https://archive.org/details/statistiquedelan1902fran/page/n18/mode/1up
+country_fra	1902	canals		4930	4930		4849	4849	4604	245	9	https://archive.org/details/statistiquedelan1902fran/page/n18/mode/1up
+country_fra	1902	total	2931	13756	16687	607	11669	12276	12021	255	9	https://archive.org/details/statistiquedelan1902fran/page/n18/mode/1up

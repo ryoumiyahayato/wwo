@@ -89,14 +89,14 @@ country_fra	1899	1	436	administrative_region:france_seine	Seine	pommes de terre	
 country_fra	1899	1	436	administrative_region:france_seine	Seine	vin		litre	55			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
 country_fra	1899	1	436	administrative_region:france_seine	Seine	lait	milk	litre	29			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
 country_fra	1899	1	436	administrative_region:france_seine	Seine	charbon	coal	quintal	386			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
-country_fra	1899	1			Ensemble du territoire	pain	bread	kg	28	14695779	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
-country_fra	1899	1			Ensemble du territoire	viande fraîche	meat	kg	164	320044	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
-country_fra	1899	1			Ensemble du territoire	lard		kg	173	118061	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
-country_fra	1899	1			Ensemble du territoire	beurre	butter	kg	293	60998	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
-country_fra	1899	1			Ensemble du territoire	pommes de terre	potatoes	quintal	818	3174	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
-country_fra	1899	1			Ensemble du territoire	vin		litre	39	2868404	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
-country_fra	1899	1			Ensemble du territoire	lait	milk	litre	25	57655	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
-country_fra	1899	1			Ensemble du territoire	charbon	coal	quintal	313	106330	451	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	pain	bread	kg	28	14695779	452	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	viande fraîche	meat	kg	164	320044	452	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	lard		kg	173	118061	452	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	beurre	butter	kg	293	60998	452	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	pommes de terre	potatoes	quintal	818	3174	452	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	vin		litre	39	2868404	452	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	lait	milk	litre	25	57655	452	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
+country_fra	1899	1			Ensemble du territoire	charbon	coal	quintal	313	106330	452	313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
 country_fra	1899	2	2	administrative_region:france_aisne	Aisne	pain	bread	kg	27			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
 country_fra	1899	2	2	administrative_region:france_aisne	Aisne	viande fraîche	meat	kg	173			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up
 country_fra	1899	2	2	administrative_region:france_aisne	Aisne	lard		kg	167			313	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n350/mode/1up

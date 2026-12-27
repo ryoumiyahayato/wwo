@@ -1,4 +1,4 @@
-task_id	year	classification	length_frequented_km	tonne_km	previous_waterway_km	revised_waterway_km	page	source	reprint
+task_id	year	classification	length_frequented_km	tonne_km	formal_waterway_km	candidate_frequented_km	page	source	reprint
 country_fra	1898	principal	6007	4377169186			230	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up	
 country_fra	1898	secondary	6262	199826092			230	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up	
 country_fra	1898	all	12269	4576995278			230	https://archive.org/details/annuaire-statistique-de-la-france_1900_20/page/n267/mode/1up	

@@ -1,0 +1,10 @@
+task_id	class	concession	parent_or_group	km_1898	km_1902	related_reaches_1899	source_1898	source_1902
+country_fra	river	Lez canalisé		10	10	Lez	https://archive.org/details/statistiquedela01frangoog/page/n22/mode/1up	https://archive.org/details/statistiquedelan1902fran/page/n18/mode/1up
+country_fra	canal	Beuvry	Aire	3	3		https://archive.org/details/statistiquedela01frangoog/page/n22/mode/1up	https://archive.org/details/statistiquedelan1902fran/page/n18/mode/1up
+country_fra	canal	Bourgidou	Rhône à Cette	11	11		https://archive.org/details/statistiquedela01frangoog/page/n22/mode/1up	https://archive.org/details/statistiquedelan1902fran/page/n18/mode/1up
+country_fra	canal	Lunel		9	9	Lunel	https://archive.org/details/statistiquedela01frangoog/page/n22/mode/1up	https://archive.org/details/statistiquedelan1902fran/page/n18/mode/1up
+country_fra	canal	Ourcq, Saint-Denis, Saint-Martin	Canaux de Paris	120	120	Ourcq|Saint-Denis|Saint-Martin	https://archive.org/details/statistiquedela01frangoog/page/n22/mode/1up	https://archive.org/details/statistiquedelan1902fran/page/n18/mode/1up
+country_fra	canal	Sambre à l’Oise		67	67	Sambre à l’Oise	https://archive.org/details/statistiquedela01frangoog/page/n22/mode/1up	https://archive.org/details/statistiquedelan1902fran/page/n18/mode/1up
+country_fra	canal	Souchez canalisée	Lens à la Deûle	3	3	Lens	https://archive.org/details/statistiquedela01frangoog/page/n22/mode/1up	https://archive.org/details/statistiquedelan1902fran/page/n18/mode/1up
+country_fra	canal	Sylvéréal	Rhône à Cette	9	9	Sylvéréal	https://archive.org/details/statistiquedela01frangoog/page/n22/mode/1up	https://archive.org/details/statistiquedelan1902fran/page/n18/mode/1up
+country_fra	canal	Vassy à Saint-Dizier	Haute-Marne	23	23	Haute Marne, embranchement de Vassy	https://archive.org/details/statistiquedela01frangoog/page/n22/mode/1up	https://archive.org/details/statistiquedelan1902fran/page/n18/mode/1up
