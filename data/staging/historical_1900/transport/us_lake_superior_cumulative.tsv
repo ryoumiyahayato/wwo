@@ -1,0 +1,8 @@
+task_id	range	from_year	through_year	shipments_long_tons	source
+united_states_1900	Marquette	1856	1900	59592793	https://archive.org/details/mineralresources1900dayd/page/n51/mode/1up
+united_states_1900	Menominee	1877	1900	34015979	https://archive.org/details/mineralresources1900dayd/page/n51/mode/1up
+united_states_1900	Gogebic	1884	1900	31216635	https://archive.org/details/mineralresources1900dayd/page/n51/mode/1up
+united_states_1900	Vermilion	1884	1900	15191180	https://archive.org/details/mineralresources1900dayd/page/n51/mode/1up
+united_states_1900	Mesabi	1892	1900	31400077	https://archive.org/details/mineralresources1900dayd/page/n51/mode/1up
+united_states_1900	miscellaneous		1900	2320	https://archive.org/details/mineralresources1900dayd/page/n51/mode/1up
+united_states_1900	total	1856	1900	171418984	https://archive.org/details/mineralresources1900dayd/page/n51/mode/1up

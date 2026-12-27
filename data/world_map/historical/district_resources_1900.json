@@ -10617,8 +10617,8 @@
         "capacity_ceiling_milli": 30000000,
         "available_1900_bp": 7500,
         "opening_output_milli": 0,
-        "first_commercial_year": null,
-        "source": "https://www2.census.gov/library/publications/decennial/1930/mines-and-quarries/03450424ch4.pdf#page=65",
+        "first_commercial_year": 1848,
+        "source": "https://archive.org/details/historyreviewofc00swinrich/page/100/mode/1up",
         "note": "Lake Superior hematite around Ishpeming, on the Upper Peninsula."
       },
       {
@@ -10647,8 +10647,8 @@
         "capacity_ceiling_milli": 30000000,
         "available_1900_bp": 750,
         "opening_output_milli": 0,
-        "first_commercial_year": null,
-        "source": "https://www2.census.gov/library/publications/decennial/1930/mines-and-quarries/03450424ch4.pdf#page=65",
+        "first_commercial_year": 1885,
+        "source": "https://archive.org/details/ironoreslakesup06murrgoog/page/n87/mode/1up",
         "note": "Wisconsin end of the Gogebic Range adjoining Michigan."
       },
       {

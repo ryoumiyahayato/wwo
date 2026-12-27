@@ -1,0 +1,24 @@
+task_id	year	range	ore	iron_top_pct	iron_bottom_pct	phosphorus_top_pct	phosphorus_bottom_pct	silica_top_pct	silica_bottom_pct	manganese_top_pct	manganese_bottom_pct	moisture_pct	source_page_class	source
+united_states_1900	1900	Marquette	East New York	60.33	54.45	.050	.045	9.82	8.86	.188	.1696	9.74	printed	https://archive.org/details/mineralresources1900dayd/page/n53/mode/1up
+united_states_1900	1900	Marquette	Imperial	51.400	46.095	.256	.2295	13.490	12.097	.198	.1775	10.32	printed	https://archive.org/details/mineralresources1900dayd/page/n53/mode/1up
+united_states_1900	1900	Marquette	Jackson Pit 7	54.43	50.84	.073	.068	14.55	13.59	.31	.29	6.60	printed	https://archive.org/details/mineralresources1900dayd/page/n53/mode/1up
+united_states_1900	1900	Marquette	Jackson South	44.13	40.9791	.058	.05386	31.45	29.2045	3.62	3.3615	7.14	printed	https://archive.org/details/mineralresources1900dayd/page/n53/mode/1up
+united_states_1900	1900	Marquette	Lake	59.600	51.762	.104	.0903	6.170	5.358	.527	.4576	13.15	printed	https://archive.org/details/mineralresources1900dayd/page/n53/mode/1up
+united_states_1900	1900	Marquette	Lake Bessemer	63.80	56.641	.038	.0337	5.470	4.856	.271	.2406	11.22	printed	https://archive.org/details/mineralresources1900dayd/page/n53/mode/1up
+united_states_1900	1900	Gogebic	Ashland	61.41	54.636	.044	.0391					11.03	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Aurora	62.13	55.59	.031	.028	5.80	5.19			10.53	mine_season_shipment	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Best	54.81	47.58	.061	.0529	17.76	15.41	1.04	.90	13.18	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Bonnie	51.28	45.66	.032	.028	11.44	10.187	5.69	5.066	10.95	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Brotherton	62.95	56.511	.030	.0269	7.23	6.49	.43	.3878	10.24	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Cary Empire	58.45	52.5466	.053	.04765	3.65	3.2814	3.98	3.578	10.10	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Colby No 1	56.70	51.59	.066	.060	3.20	2.91	6.820	6.205	9.020	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Colby No 2	60.60	54.66	.080	.072	4.00	3.61	2.25	2.03	9.80	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Hennepin	59.23	53.308	.045	.040					9.998	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Iron Belt	60.32	53.54	.044	.039	8.45	7.50	.22	.20	11.24	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Ironton	62.10	55.64	.050	.045	5.40	4.84	.99	.89	10.40	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Jack Pot	52.97	46.61	.039	.034					12.00	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Lawrence	60.22	53.61	.059	.053	8.00	7.12	.50	.45	10.98	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Melrose No 2	60.73	53.93	.048	.0426	5.78	5.13	1.14	1.01		printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Meteor	62.37	56.29	.036	.032	4.10	3.70	.540	.49	9.750	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Mikado	58.10	50.1694	.138	.11916	15.05	12.9957	.35	.3022	13.65	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
+united_states_1900	1900	Gogebic	Montreal	65.73	60.64	.038	.035	2.60	2.40	.66	.61	7.75	printed	https://archive.org/details/mineralresources1900dayd/page/n56/mode/1up
