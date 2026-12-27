@@ -1,0 +1,176 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "两位明确已故者保留为研究成果与授业关系的历史人物。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "ncxc": "https://cths.fr/an/savant.php?id=110260",
+    "ncxh": "https://kiki.huh.harvard.edu/databases/botanist_search.php?mode=details&id=45383",
+    "ncxt": "https://collections.tepapa.govt.nz/Person/50972",
+    "ncwx": "https://fr.wikipedia.org/wiki/Xavier_Montrouzier",
+    "ncwca": "https://fr.wikipedia.org/wiki/Cath%C3%A9drale_Saint-Joseph_de_Noum%C3%A9a",
+    "ncM1860": "https://archive.org/details/biostor-157430",
+    "ncM1861": "https://archive.org/details/biostor-61369",
+    "ncM1863": "https://archive.org/details/biostor-134559",
+    "ncM1874": "https://archive.org/details/biostor-134560",
+    "xc100025": "https://cths.fr/an/societe.php?id=100025",
+    "xc2815": "https://cths.fr/an/societe.php?id=2815",
+    "ncMBeau": "https://archive.org/details/BIUSante_110133x132x09",
+    "ncSenBeau": "https://www.senat.fr/senateur-3eme-republique/beauvisage_georges1129r3.html",
+    "ncxBeau": "https://cths.fr/an/savant.php?id=2560",
+    "ncwb": "https://fr.wikipedia.org/wiki/Georges_Eug%C3%A8ne_Charles_Beauvisage",
+    "ncMar": "https://cths.fr/an/savant.php?id=5820",
+    "ncxlm": "https://fr.wikipedia.org/wiki/Marcel_de_Serres"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_xavier_montrouzier",
+      "name_zh": "格扎维埃·蒙特鲁齐耶",
+      "name_original": "Xavier Montrouzier",
+      "related_organization_ids": [
+        "organization:nc_mariste",
+        "organization:nc_saint_louis",
+        "organization:nc_hopital_militaire",
+        "organization:nc_saint_joseph_cathedrale",
+        "organization:fr_entomologique",
+        "organization:fr_bordeaux_linneenne",
+        "organization:fr_lyon_linneenne",
+        "organization:fr_lyon_agriculture",
+        "organization:fr_paris_anthropologie",
+        "organization:fr_lyon_medecine_pharmacie",
+        "organization:fr_montpellier_sciences"
+      ],
+      "career_to_opening_zh": "生于蒙彼利埃。先后在圣阿弗里克与巴黎路易大帝中学求学，随马塞尔·德塞尔学习博物学。圣母会传教士，1846年在所罗门群岛，1847至1852年在伍德拉克岛。1853年赴松树岛、蒂艾与巴拉德，1855年在努美阿，1857至1858年在阿尔岛、利富岛等地。1876至1893年任努美阿军医院司铎。退休后在圣路易去世。动植物著述和藏品经法国学会及大学整理。",
+      "source_ids": [
+        "ncxc",
+        "ncxh",
+        "ncxt",
+        "ncwx",
+        "ncwca",
+        "ncM1860",
+        "ncM1861",
+        "ncM1863",
+        "ncM1874",
+        "xc100025",
+        "xc2815"
+      ],
+      "aliases": [
+        "Hyacinthe Jean Xavier Montrouzier",
+        "Jean Xavier Hyacinthe Montrouzier",
+        "Montrouz."
+      ],
+      "birthplace_original": "Montpellier",
+      "death_date": "1897-05-16",
+      "death_place_original": "Saint-Louis",
+      "opening_status": "deceased",
+      "variants_zh": "出生日期CTHS题头作1821年12月3日，法文条目作1820年12月3日，哈佛、Te Papa及CTHS所列1931、1968年传记题名均用1820。里昂植物学会创立晚于人物索引所列1853年，暂不据此确认为该会会员。里昂农业学会索引止于1897年，独立会史止于1862年。",
+      "historical_memberships": [
+        {
+          "organization_id": "organization:fr_lyon_linneenne",
+          "start_year": 1853,
+          "role": "corresponding_member"
+        },
+        {
+          "organization_id": "organization:fr_bordeaux_linneenne",
+          "start_year": 1854,
+          "role": "member"
+        },
+        {
+          "organization_id": "organization:fr_lyon_agriculture",
+          "start_year": 1855,
+          "role": "member"
+        },
+        {
+          "organization_id": "organization:fr_entomologique",
+          "start_year": 1859,
+          "role": "member"
+        },
+        {
+          "organization_id": "organization:fr_paris_anthropologie",
+          "start_year": 1860,
+          "role": "member"
+        }
+      ],
+      "mentor_person_id": "person:historical_marcel_de_serres"
+    },
+    {
+      "person_id": "person:historical_georges_beauvisage",
+      "name_zh": "乔治·博维萨日",
+      "name_original": "Georges Eugène Charles Beauvisage",
+      "related_organization_ids": [
+        "organization:fr_caisse_depots",
+        "organization:fr_paris_geographie_commerciale",
+        "organization:fr_paris_medecine",
+        "organization:fr_lyon_medecine_pharmacie",
+        "organization:fr_lyon_botanique",
+        "organization:fr_lyon_herbier_faculte",
+        "organization:fr_lyon_jardin_ville",
+        "organization:fr_lyon_jardin_faculte",
+        "organization:fr_lyon_municipalite",
+        "organization:fr_lyon_pharmacie"
+      ],
+      "career_to_opening_zh": "父路易·埃内斯特为法国存托局总经理办公室主任。1860至1869年就读路易大帝中学，1869至1875年供职存托局并撰写地理文章。1881年2月25日答辩获巴黎医学博士，次年获自然科学学位，1883年获博物学任教资格，转里昂主持课程实习。1884年入里昂植物学会，1891年获一级药剂师资格。1893年向学会介绍蒙特鲁齐耶藏品。1896年起任里昂市议员并任副市长。",
+      "source_ids": [
+        "ncMBeau",
+        "ncSenBeau",
+        "ncxBeau",
+        "ncxc",
+        "ncwb"
+      ],
+      "birth_date": "1852-01-29",
+      "birthplace_original": "Paris",
+      "death_year": 1925,
+      "death_place_original": "Lyon",
+      "variants_zh": "参议院和法语传记作4月8日卒，CTHS作8月4日。本人1891年履历称1888年已任学会主席，CTHS另列1894年，未补连续任期。",
+      "later_zh": "参议院传记记1903年任正教授，1909年1月3日当选罗讷省参议员。"
+    },
+    {
+      "person_id": "person:historical_marcel_de_serres",
+      "name_zh": "马塞尔·德塞尔",
+      "name_original": "Pierre Toussaint Marcel de Serres de Mesplès",
+      "related_organization_ids": [
+        "organization:fr_montpellier_sciences",
+        "organization:fr_montpellier_academie"
+      ],
+      "career_to_opening_zh": "学法律出身，1809年赴奥地利、蒂罗尔和巴伐利亚考察，7月19日获任蒙彼利埃理学院矿物及地质学教授。1814年任蒙彼利埃上诉法院法官。教过蒙特鲁齐耶，1847年至去世任蒙彼利埃科学与文学学院科学部第9席。",
+      "source_ids": [
+        "ncMar",
+        "ncxlm",
+        "ncxc"
+      ],
+      "birth_date": "1780-11-03",
+      "death_date": "1862-07-22",
+      "birthplace_original": "Montpellier",
+      "death_place_original": "Montpellier",
+      "opening_status": "deceased"
+    },
+    {
+      "person_id": "person:historical_nc_sm_souverbie",
+      "name_zh": "苏韦尔比",
+      "name_original": "Souverbie",
+      "related_organization_ids": [
+        "organization:fr_journal_conchyliologie"
+      ],
+      "career_to_opening_zh": "署名医生，与蒙特鲁齐耶合刊新喀里多尼亚贝类研究。1863、1874年论著分别区分两人负责的文章，不把全部命名归给单一著者。",
+      "source_ids": [
+        "ncM1863",
+        "ncM1874"
+      ],
+      "bibliographic_name": "S. M. Souverbie"
+    },
+    {
+      "person_id": "person:historical_fr_a_doue",
+      "name_zh": "杜埃",
+      "name_original": "A. Doué",
+      "related_organization_ids": [
+        "organization:fr_entomologique"
+      ],
+      "career_to_opening_zh": "1860年3月28日在巴黎签署蒙特鲁齐耶调查的介绍文字，交代其他学会成员修订分类以及一部分记录缺少对照标本。",
+      "source_ids": [
+        "ncM1860"
+      ],
+      "role_limit_zh": "按年刊署名，未据此认定具体学会职务。"
+    }
+  ]
+}

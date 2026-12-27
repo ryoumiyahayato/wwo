@@ -1,0 +1,291 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "当地履历在前，法国学会、院系和收藏按所在地分列。关联里昂农业学会及里昂植物学会时以会史区分机构存续和个人索引。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "xc100025": "https://cths.fr/an/societe.php?id=100025",
+    "ncxc": "https://cths.fr/an/savant.php?id=110260",
+    "xc2815": "https://cths.fr/an/societe.php?id=2815",
+    "xc2115": "https://cths.fr/an/societe.php?id=2115",
+    "xc1193": "https://cths.fr/an/societe.php?id=1193",
+    "ncM1860": "https://archive.org/details/biostor-157430",
+    "xc122": "https://cths.fr/an/societe.php?id=122",
+    "xc1517": "https://cths.fr/an/societe.php?id=1517",
+    "xc1119": "https://cths.fr/an/societe.php?id=1119",
+    "ncMar": "https://cths.fr/an/savant.php?id=5820",
+    "xc2849": "https://cths.fr/an/societe.php?id=2849",
+    "ncMBeau": "https://archive.org/details/BIUSante_110133x132x09",
+    "ncxBeau": "https://cths.fr/an/savant.php?id=2560",
+    "xc100356": "https://cths.fr/an/societe.php?id=100356",
+    "ncSenBeau": "https://www.senat.fr/senateur-3eme-republique/beauvisage_georges1129r3.html",
+    "ncxlm": "https://fr.wikipedia.org/wiki/Marcel_de_Serres",
+    "ncxh": "https://kiki.huh.harvard.edu/databases/botanist_search.php?mode=details&id=45383",
+    "ncM1863": "https://archive.org/details/biostor-134559",
+    "ncM1874": "https://archive.org/details/biostor-134560",
+    "m81": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=81",
+    "ncwca": "https://fr.wikipedia.org/wiki/Cath%C3%A9drale_Saint-Joseph_de_Noum%C3%A9a"
+  },
+  "related_task_ids": [
+    "country_fra",
+    "cshapes_gw_911"
+  ],
+  "organizations": [
+    {
+      "organization_id": "organization:fr_lyon_botanique",
+      "name_zh": "里昂植物学会",
+      "name_original": "Société botanique de Lyon",
+      "kind": "learned_society",
+      "scope_zh": "刊行会报与会刊，1893年有新喀里多尼亚植物标本的审阅记录。1922年才并入里昂林奈学会。",
+      "source_ids": [
+        "xc100025",
+        "ncxc"
+      ],
+      "polity_id": "country_fra",
+      "foundation_year": 1872
+    },
+    {
+      "organization_id": "organization:fr_lyon_agriculture",
+      "name_zh": "里昂农业学会",
+      "name_original": "Société d’agriculture de Lyon",
+      "kind": "learned_society",
+      "scope_zh": "伍德拉克岛博物调查成果刊载于该会年刊。学会条目记1862年并入里昂工业科学学会，不能按人物索引任期设为独立在会至1897年。",
+      "source_ids": [
+        "xc2815",
+        "ncxc"
+      ],
+      "polity_id": "country_fra",
+      "foundation_year": 1761
+    },
+    {
+      "organization_id": "organization:fr_paris_anthropologie",
+      "name_zh": "巴黎人类学会",
+      "name_original": "Société d’anthropologie de Paris",
+      "kind": "learned_society",
+      "scope_zh": "保罗·布罗卡发起。蒙特鲁齐耶会籍起年为1860年。",
+      "source_ids": [
+        "xc2115",
+        "ncxc"
+      ],
+      "polity_id": "country_fra",
+      "foundation_year": 1859
+    },
+    {
+      "organization_id": "organization:fr_entomologique",
+      "name_zh": "法国昆虫学会",
+      "name_original": "Société entomologique de France",
+      "kind": "learned_society",
+      "scope_zh": "18名发起人。学会年刊刊出新喀里多尼亚群岛调查，随文交代作者与审订者分工。",
+      "source_ids": [
+        "xc1193",
+        "ncxc",
+        "ncM1860"
+      ],
+      "polity_id": "country_fra",
+      "foundation_year": 1832
+    },
+    {
+      "organization_id": "organization:fr_bordeaux_linneenne",
+      "name_zh": "波尔多林奈学会",
+      "name_original": "Société linnéenne de Bordeaux",
+      "kind": "learned_society",
+      "scope_zh": "6月25日创立，1828年6月15日获公益认可。蒙特鲁齐耶会籍自1854年。",
+      "source_ids": [
+        "xc122",
+        "ncxc"
+      ],
+      "polity_id": "country_fra",
+      "foundation_year": 1818
+    },
+    {
+      "organization_id": "organization:fr_lyon_linneenne",
+      "name_zh": "里昂林奈学会",
+      "name_original": "Société linnéenne de Lyon",
+      "kind": "learned_society",
+      "scope_zh": "蒙特鲁齐耶1853年起为通讯会员。与同城植物学会分开。",
+      "source_ids": [
+        "xc1517",
+        "ncxc"
+      ],
+      "polity_id": "country_fra",
+      "foundation_year": 1822
+    },
+    {
+      "organization_id": "organization:fr_montpellier_academie",
+      "name_zh": "蒙彼利埃科学与文学学院",
+      "name_original": "Académie des sciences et lettres de Montpellier",
+      "kind": "learned_society",
+      "scope_zh": "德塞尔1847年至1862年任科学部第9席。",
+      "source_ids": [
+        "xc1119",
+        "ncMar"
+      ],
+      "polity_id": "country_fra",
+      "foundation_year": 1846
+    },
+    {
+      "organization_id": "organization:fr_paris_geographie_commerciale",
+      "name_zh": "巴黎商业地理学会",
+      "name_original": "Société de géographie commerciale de Paris",
+      "kind": "learned_society",
+      "scope_zh": "博维萨日自述1876年入会，1877年任分组秘书、理事。",
+      "source_ids": [
+        "xc2849",
+        "ncMBeau",
+        "ncxBeau"
+      ],
+      "polity_id": "country_fra",
+      "foundation_year": 1873
+    },
+    {
+      "organization_id": "organization:fr_lyon_pharmacie",
+      "name_zh": "里昂药学会",
+      "name_original": "Société de pharmacie de Lyon",
+      "kind": "learned_society",
+      "scope_zh": "法国学术团体名录列博维萨日为会员，入会年份未详。",
+      "source_ids": [
+        "xc100356",
+        "ncMBeau",
+        "ncxBeau"
+      ],
+      "polity_id": "country_fra",
+      "foundation_year": 1806
+    },
+    {
+      "organization_id": "organization:fr_lyon_medecine_pharmacie",
+      "name_zh": "里昂医学药学联合学院",
+      "name_original": "Faculté mixte de médecine et de pharmacie de Lyon",
+      "kind": "faculty",
+      "scope_zh": "博维萨日1883年获博物学任教资格，主管实习。佩鲁移交的藏品包括蒙特鲁齐耶采自新喀里多尼亚的标本。",
+      "source_ids": [
+        "ncMBeau",
+        "ncxc",
+        "ncSenBeau"
+      ],
+      "polity_id": "country_fra"
+    },
+    {
+      "organization_id": "organization:fr_montpellier_sciences",
+      "name_zh": "蒙彼利埃理学院",
+      "name_original": "Faculté des sciences de Montpellier",
+      "kind": "faculty",
+      "scope_zh": "德塞尔任教。蒙特鲁齐耶有另一批标本在此。CTHS和哈佛对两处藏品地理来源叙述不尽相同。",
+      "source_ids": [
+        "ncMar",
+        "ncxlm",
+        "ncxc",
+        "ncxh"
+      ],
+      "polity_id": "country_fra"
+    },
+    {
+      "organization_id": "organization:fr_paris_medecine",
+      "name_zh": "巴黎医学院",
+      "name_original": "Faculté de médecine de Paris",
+      "kind": "faculty",
+      "scope_zh": "1881至1883年博维萨日任博物学实验课助教。",
+      "source_ids": [
+        "ncMBeau"
+      ],
+      "polity_id": "country_fra"
+    },
+    {
+      "organization_id": "organization:fr_lyon_jardin_faculte",
+      "name_zh": "里昂医药学院植物园",
+      "name_original": "Jardin botanique de la Faculté de Lyon",
+      "kind": "botanical_garden",
+      "scope_zh": "市政当局于1887至1888年冬兴建，园务由博维萨日组织。首年种植近900种植物，主要获金头公园市政部门帮助。",
+      "source_ids": [
+        "ncMBeau"
+      ],
+      "polity_id": "country_fra",
+      "parent_organization_id": "organization:fr_lyon_medecine_pharmacie"
+    },
+    {
+      "organization_id": "organization:fr_lyon_jardin_ville",
+      "name_zh": "里昂市立植物园",
+      "name_original": "Jardin botanique de la ville de Lyon",
+      "kind": "botanical_garden",
+      "scope_zh": "学院园址建成前的植物学教学场所。1888年起部分演示可以转至学院内部。",
+      "source_ids": [
+        "ncMBeau"
+      ],
+      "polity_id": "country_fra",
+      "parent_organization_id": "organization:fr_lyon_municipalite"
+    },
+    {
+      "organization_id": "organization:fr_lyon_herbier_faculte",
+      "name_zh": "里昂医药学院植物标本室",
+      "name_original": "Herbier de la Faculté de Lyon",
+      "kind": "herbarium",
+      "scope_zh": "教学干标本与活体植物园分开。未把哈佛记录所载LY全部标本等同这一时期的学院收藏。",
+      "source_ids": [
+        "ncMBeau",
+        "ncxc",
+        "ncxh"
+      ],
+      "polity_id": "country_fra",
+      "parent_organization_id": "organization:fr_lyon_medecine_pharmacie"
+    },
+    {
+      "organization_id": "organization:fr_lyon_municipalite",
+      "name_zh": "里昂市政府",
+      "name_original": "Municipalité de Lyon",
+      "kind": "municipal_government",
+      "scope_zh": "承担大学植物园初期工程，博维萨日1896年起参与市政。",
+      "source_ids": [
+        "ncMBeau",
+        "ncSenBeau"
+      ],
+      "polity_id": "country_fra"
+    },
+    {
+      "organization_id": "organization:fr_caisse_depots",
+      "name_zh": "法国存托局",
+      "name_original": "Caisse des dépôts et consignations",
+      "kind": "public_finance",
+      "scope_zh": "博维萨日父子曾任职的金融机构。与巴黎商业地理学会分列。",
+      "source_ids": [
+        "ncSenBeau"
+      ],
+      "polity_id": "country_fra"
+    },
+    {
+      "organization_id": "organization:fr_journal_conchyliologie",
+      "name_zh": "《贝类学杂志》",
+      "name_original": "Journal de Conchyliologie",
+      "kind": "periodical",
+      "scope_zh": "1863年第11卷和1874年第22卷刊出新喀里多尼亚贝类论著。",
+      "source_ids": [
+        "ncM1863",
+        "ncM1874"
+      ],
+      "polity_id": "country_fra"
+    },
+    {
+      "organization_id": "organization:nc_saint_louis",
+      "name_zh": "圣路易传教站",
+      "name_original": "Mission de Saint-Louis",
+      "kind": "mission_station",
+      "scope_zh": "1885年设置印刷所，1893至1897年蒙特鲁齐耶在此退休生活。",
+      "source_ids": [
+        "m81",
+        "ncxc"
+      ],
+      "press_id": "organization:nc_saint_louis_press"
+    },
+    {
+      "organization_id": "organization:nc_hopital_militaire",
+      "name_zh": "努美阿军医院",
+      "name_original": "Hôpital militaire de Nouméa",
+      "kind": "hospital",
+      "scope_zh": "蒙特鲁齐耶1876至1893年在此担任随院司铎。",
+      "source_ids": [
+        "ncxc",
+        "ncwca"
+      ],
+      "seat_id": "place:noumea"
+    }
+  ]
+}

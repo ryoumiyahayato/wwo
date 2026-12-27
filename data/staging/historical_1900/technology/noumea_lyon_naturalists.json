@@ -1,0 +1,123 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "ncxc": "https://cths.fr/an/savant.php?id=110260",
+    "ncM1860": "https://archive.org/details/biostor-157430",
+    "ncM1861": "https://archive.org/details/biostor-61369",
+    "ncM1863": "https://archive.org/details/biostor-134559",
+    "ncM1874": "https://archive.org/details/biostor-134560",
+    "ncMBeau": "https://archive.org/details/BIUSante_110133x132x09",
+    "ncxh": "https://kiki.huh.harvard.edu/databases/botanist_search.php?mode=details&id=45383"
+  },
+  "records": [
+    {
+      "record_id": "history:nc_woodlark",
+      "name_zh": "伍德拉克岛博物调查与出版",
+      "stage": "fieldwork_publication",
+      "organization_ids": [
+        "organization:fr_lyon_agriculture"
+      ],
+      "person_ids": [
+        "person:historical_xavier_montrouzier"
+      ],
+      "scope_zh": "1847至1852年居岛。CTHS列1855年年刊第七卷昆虫篇、1856年第八卷鱼类篇，杜埃1860年回述称1857年出版。保留两种出版口径。",
+      "source_ids": [
+        "ncxc",
+        "ncM1860"
+      ],
+      "related_task_id": "cshapes_gw_911"
+    },
+    {
+      "record_id": "history:nc_entomology",
+      "name_zh": "新喀里多尼亚诸岛昆虫调查",
+      "stage": "fieldwork_and_revision",
+      "organization_ids": [
+        "organization:fr_entomologique"
+      ],
+      "person_ids": [
+        "person:historical_xavier_montrouzier",
+        "person:historical_fr_a_doue"
+      ],
+      "scope_zh": "蒙特鲁齐耶撰写岛屿调查。杜埃说明部分材料残损或无模式标本，分类需要保留；法国学会其他成员参与审订。区分1858年学会会议、1860年导言和翌年续篇。",
+      "source_ids": [
+        "ncM1860",
+        "ncM1861"
+      ]
+    },
+    {
+      "record_id": "history:nc_shells",
+      "name_zh": "新喀里多尼亚贝类图录",
+      "stage": "joint_publication",
+      "organization_ids": [
+        "organization:fr_journal_conchyliologie"
+      ],
+      "person_ids": [
+        "person:historical_nc_sm_souverbie",
+        "person:historical_xavier_montrouzier"
+      ],
+      "scope_zh": "1863年刊本从第270页起，1874年续刊自第187页起。后者将两名作者的分项分别标为第20篇和第17篇。",
+      "source_ids": [
+        "ncM1863",
+        "ncM1874"
+      ]
+    },
+    {
+      "record_id": "history:nc_garden",
+      "name_zh": "里昂医药学院植物园教学",
+      "stage": "teaching_infrastructure",
+      "organization_ids": [
+        "organization:fr_lyon_medecine_pharmacie",
+        "organization:fr_lyon_jardin_faculte",
+        "organization:fr_lyon_jardin_ville",
+        "organization:fr_lyon_municipalite"
+      ],
+      "person_ids": [
+        "person:historical_georges_beauvisage"
+      ],
+      "scope_zh": "1887至1888年冬由市政府建设，博维萨日负责园务与分类，首年近900种，1888年后可在院内教学。为教学设施使用记录。",
+      "source_ids": [
+        "ncMBeau"
+      ]
+    },
+    {
+      "record_id": "history:nc_collection_review",
+      "name_zh": "新喀里多尼亚植物标本复审",
+      "stage": "collection_study",
+      "organization_ids": [
+        "organization:fr_lyon_botanique",
+        "organization:fr_lyon_medecine_pharmacie",
+        "organization:fr_montpellier_sciences"
+      ],
+      "person_ids": [
+        "person:historical_georges_beauvisage",
+        "person:historical_xavier_montrouzier"
+      ],
+      "scope_zh": "1893年7月4日学会会议有标本审阅记录。CTHS记里昂有新喀里多尼亚模式标本，另有蒙彼利埃藏品。哈佛目录称MPU亦存部分新喀里多尼亚材料。两地藏件数量不作推估。",
+      "source_ids": [
+        "ncxc",
+        "ncxh"
+      ]
+    },
+    {
+      "record_id": "history:nc_herbarium",
+      "name_zh": "教学标本与植物园配套",
+      "stage": "teaching_application",
+      "organization_ids": [
+        "organization:fr_lyon_medecine_pharmacie",
+        "organization:fr_lyon_herbier_faculte",
+        "organization:fr_lyon_jardin_faculte"
+      ],
+      "person_ids": [
+        "person:historical_georges_beauvisage"
+      ],
+      "scope_zh": "博维萨日1891年履历第10页称以干标本弥补季节造成的教学材料不足。没有直接证据表明使用了蒙特鲁齐耶的特定标本。",
+      "source_ids": [
+        "ncMBeau"
+      ]
+    }
+  ]
+}

@@ -397,3 +397,11 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 [地方史第242页](https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=242)区别1899年6月22日原则赞成亚韦农校、7月18日决定设利富岛师范学校、12月28日批准职业课。亚韦设校令为1900年2月8日。利富岛纳塔洛双语半月刊已在1894年停办。[Petit第712页](https://archive.org/details/lescoloniesfran02petiuoft/page/712/mode/1up)没有把乡村师生数定位到元旦。
 
 [弗雷斯教阶记录](https://www.catholic-hierarchy.org/bishop/bfray.html)的卒月与[法国国家图书馆](https://data.bnf.fr/ark:/12148/cb116586139)及地方史不同，保留两说。德旺贝任职据地方史第63页图注和正文补入。畜主联合会1896年提议禁输澳牛未获议会多数通过。
+
+### C30　新喀里多尼亚博物调查与法国学会
+
+`noumea_lyon_naturalists.json` 四表新增20个目录键，按主体11、附属单位及场所8、刊物1，另5人、6条技术与研究资料、8条沿革。累计目录775键，其中主体452、分支或场所265、网络及其他58。人物577键，明确早于开局去世者至少27人。技术367条，沿革288条。
+
+[蒙特鲁齐耶履历](https://cths.fr/an/savant.php?id=110260)与[哈佛植物学家名录](https://kiki.huh.harvard.edu/databases/botanist_search.php?mode=details&id=45383)有出生年异文。1853年通讯会籍归里昂林奈学会。索引另一条同年植物学会会籍早于[1872年建会](https://cths.fr/an/societe.php?id=100025)，不采用该起年。蒙特鲁齐耶和老师德塞尔均已去世。
+
+[1860年调查刊本第229至230页](https://archive.org/details/biostor-157430)列1858年会议、杜埃导言和学会审订分工。[博维萨日1891年自述](https://archive.org/details/BIUSante_110133x132x09)区分里昂市内和学院两个植物园。[法国参议院传记](https://www.senat.fr/senateur-3eme-republique/beauvisage_georges1129r3.html)和[学术名录](https://cths.fr/an/savant.php?id=2560)有卒日异文，参议员与正教授身份均晚于开局。

@@ -1,0 +1,151 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "工作地点及时间不可按发表地、刊年反推。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "ncxc": "https://cths.fr/an/savant.php?id=110260",
+    "xc100025": "https://cths.fr/an/societe.php?id=100025",
+    "xc1517": "https://cths.fr/an/societe.php?id=1517",
+    "ncM1860": "https://archive.org/details/biostor-157430",
+    "ncMBeau": "https://archive.org/details/BIUSante_110133x132x09",
+    "ncSenBeau": "https://www.senat.fr/senateur-3eme-republique/beauvisage_georges1129r3.html",
+    "ncxBeau": "https://cths.fr/an/savant.php?id=2560"
+  },
+  "records": [
+    {
+      "record_id": "history:nc_lyon_linnaean",
+      "name_zh": "蒙特鲁齐耶列里昂林奈学会通讯会员",
+      "stage": "membership",
+      "organization_ids": [
+        "organization:fr_lyon_linneenne"
+      ],
+      "person_ids": [
+        "person:historical_xavier_montrouzier"
+      ],
+      "scope_zh": "另一个同城植物学会晚至1872年才成立。",
+      "source_ids": [
+        "ncxc",
+        "xc100025",
+        "xc1517"
+      ],
+      "year": 1853
+    },
+    {
+      "record_id": "history:nc_entomology_meeting",
+      "name_zh": "法国昆虫学会所载调查会议",
+      "stage": "meeting",
+      "organization_ids": [
+        "organization:fr_entomologique"
+      ],
+      "person_ids": [
+        "person:historical_xavier_montrouzier"
+      ],
+      "scope_zh": "会议日期按1860年刊篇首。作者是否亲自出席未明。",
+      "source_ids": [
+        "ncM1860"
+      ],
+      "date": "1858-03-24"
+    },
+    {
+      "record_id": "history:nc_entomology_note",
+      "name_zh": "杜埃交代调查稿审订",
+      "stage": "signed_note",
+      "organization_ids": [
+        "organization:fr_entomologique"
+      ],
+      "person_ids": [
+        "person:historical_fr_a_doue",
+        "person:historical_xavier_montrouzier"
+      ],
+      "scope_zh": "巴黎署名导言第230页，学会卷期与会议时间分列。",
+      "source_ids": [
+        "ncM1860"
+      ],
+      "date": "1860-03-28"
+    },
+    {
+      "record_id": "history:nc_botany_founded",
+      "name_zh": "里昂植物学会成立",
+      "stage": "foundation",
+      "organization_ids": [
+        "organization:fr_lyon_botanique"
+      ],
+      "person_ids": [],
+      "scope_zh": "独立建会年份据学会名录。",
+      "source_ids": [
+        "xc100025"
+      ],
+      "year": 1872
+    },
+    {
+      "record_id": "history:nc_lyon_lectures",
+      "name_zh": "里昂博物学教学任职",
+      "stage": "appointment",
+      "organization_ids": [
+        "organization:fr_lyon_medecine_pharmacie"
+      ],
+      "person_ids": [
+        "person:historical_georges_beauvisage"
+      ],
+      "scope_zh": "1883年11月起主持医药学生实习课。",
+      "source_ids": [
+        "ncMBeau",
+        "ncSenBeau"
+      ],
+      "month": "1883-11"
+    },
+    {
+      "record_id": "history:nc_beau_election",
+      "name_zh": "博维萨日加入里昂植物学会",
+      "stage": "membership",
+      "organization_ids": [
+        "organization:fr_lyon_botanique"
+      ],
+      "person_ids": [
+        "person:historical_georges_beauvisage"
+      ],
+      "scope_zh": "本人履历与学会档案索引同年，CTHS引1月8日会议。",
+      "source_ids": [
+        "ncMBeau",
+        "ncxBeau"
+      ],
+      "date": "1884-01-08"
+    },
+    {
+      "record_id": "history:nc_lyon_review",
+      "name_zh": "学会讨论蒙特鲁齐耶植物标本",
+      "stage": "meeting",
+      "organization_ids": [
+        "organization:fr_lyon_botanique"
+      ],
+      "person_ids": [
+        "person:historical_georges_beauvisage",
+        "person:historical_xavier_montrouzier"
+      ],
+      "scope_zh": "载会报1893年第11卷第39页，蒙特鲁齐耶为采集者。",
+      "source_ids": [
+        "ncxc"
+      ],
+      "date": "1893-07-04"
+    },
+    {
+      "record_id": "history:nc_montrouzier_retrospective",
+      "name_zh": "蒙特鲁齐耶身后研究",
+      "stage": "meeting",
+      "organization_ids": [
+        "organization:fr_lyon_botanique"
+      ],
+      "person_ids": [
+        "person:historical_georges_beauvisage",
+        "person:historical_xavier_montrouzier"
+      ],
+      "scope_zh": "里昂植物学会11月9日会议涉及蒙特鲁齐耶所命名的Entrecasteauxia属。",
+      "source_ids": [
+        "ncxc"
+      ],
+      "date": "1897-11-09"
+    }
+  ]
+}
