@@ -303,7 +303,7 @@
 {"id":"place:rangoon","name":"Rangoon","city_id":"reba:chandler:1561","coordinates":[96.15611,16.80528],"population":234881}
 {"id":"place:recife","name":"Recife","city_id":"reba:chandler:1184","coordinates":[-34.88111,-8.05389],"population":155000}
 {"id":"place:reims","name":"Reims","city_id":"reba:chandler:1187","coordinates":[4.02853,49.26526],"population":108385}
-{"id":"place:reykjavik","name":"Reykjavik","name_zh":"雷克雅未克","capital_of":"iceland_under_denmark","coordinates":[-21.95,64.15]}
+{"id":"place:reykjavik","name":"Reykjavik","name_zh":"雷克雅未克","capital_of":"iceland_under_denmark","coordinates":[-21.95,64.15],"population":6682}
 {"id":"place:riga","name":"Riga","city_id":"reba:chandler:1193","coordinates":[24.099965,56.950024],"population":282230}
 {"id":"place:rio_de_janeiro","name":"Rio de Janeiro","city_id":"reba:chandler:1194","capital_of":"brazil_1900","coordinates":[-43.212117,-22.907308],"population":744000}
 {"id":"place:rochester","name":"Rochester","city_id":"reba:chandler:1200","coordinates":[-77.610922,43.161031],"population":162608}

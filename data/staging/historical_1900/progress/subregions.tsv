@@ -6086,3 +6086,17 @@ cshapes_gw_912	gap:northern_marianas			行政及司法辖地	Mariannes	geography
 cshapes_gw_930	nc_1898_noumea_et_les_loyaute			1898年辖区	Nouméa et les Loyauté	geography/oceania_districts.tsv	正在进行
 cshapes_gw_930	nc_1898_cote_est			1898年辖区	Côte Est	geography/oceania_districts.tsv	正在进行
 cshapes_gw_930	nc_1898_cote_ouest			1898年辖区	Côte Ouest	geography/oceania_districts.tsv	正在进行
+iceland_under_denmark	dk_island_south		iceland_under_denmark	普查列区	Sønder Amt	population/danish_dependencies_1901.tsv | geography/jurisdiction_candidates.tsv	正在进行
+iceland_under_denmark	dk_island_west		iceland_under_denmark	普查列区	Vester Amt	population/danish_dependencies_1901.tsv | geography/jurisdiction_candidates.tsv	正在进行
+iceland_under_denmark	dk_island_northeast		iceland_under_denmark	普查列区	Nord- og Øster Amt	population/danish_dependencies_1901.tsv | geography/jurisdiction_candidates.tsv	正在进行
+gap:greenland	dk_greenland_north		dk_greenland	西岸监察区	Nordgrønland	population/danish_dependencies_1901.tsv | geography/jurisdiction_candidates.tsv	正在进行
+gap:greenland	dk_greenland_south		dk_greenland	西岸监察区	Sydgrønland	population/danish_dependencies_1901.tsv | geography/jurisdiction_candidates.tsv	正在进行
+gap:danish_west_indies	dk_st_croix		dk_west_indies	岛屿普查区	St. Croix	population/danish_dependencies_1901.tsv | geography/jurisdiction_candidates.tsv	正在进行
+gap:danish_west_indies	dk_st_thomas		dk_west_indies	岛屿普查区	St. Thomas	population/danish_dependencies_1901.tsv | geography/jurisdiction_candidates.tsv	正在进行
+gap:danish_west_indies	dk_st_jan		dk_west_indies	岛屿普查区	St. Jan	population/danish_dependencies_1901.tsv | geography/jurisdiction_candidates.tsv	正在进行
+gap:faroe	dk_faroe_syssel_stromo		dk_faroe	Syssel，地方治安辖区	Strømø	https://runeberg.org/trap/3-5/0878.html，Trap 3版卷5 p.842	正在进行
+gap:faroe	dk_faroe_syssel_ostero		dk_faroe	Syssel，地方治安辖区	Østerø	https://runeberg.org/trap/3-5/0878.html，Trap 3版卷5 p.842	正在进行
+gap:faroe	dk_faroe_syssel_nordero		dk_faroe	Syssel，地方治安辖区	Norderø	https://runeberg.org/trap/3-5/0878.html，Trap 3版卷5 p.842	正在进行
+gap:faroe	dk_faroe_syssel_vaago		dk_faroe	Syssel，地方治安辖区	Vaagø	https://runeberg.org/trap/3-5/0878.html，Trap 3版卷5 p.842	正在进行
+gap:faroe	dk_faroe_syssel_sando		dk_faroe	Syssel，地方治安辖区	Sandø	https://runeberg.org/trap/3-5/0878.html，Trap 3版卷5 p.842	正在进行
+gap:faroe	dk_faroe_syssel_sydero		dk_faroe	Syssel，地方治安辖区	Syderø	https://runeberg.org/trap/3-5/0878.html，Trap 3版卷5 p.842	正在进行

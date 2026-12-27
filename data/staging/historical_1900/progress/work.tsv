@@ -2935,3 +2935,17 @@ cshapes_gw_115	组织	部分有据	正在进行	帕拉马里博社会团体	orga
 cshapes_gw_115	人物	部分有据	正在进行	帕拉马里博名录人物	characters/paramaribo_societies.json	
 cshapes_gw_115	科技	部分有据	正在进行	苏里南测绘技术	technology/paramaribo_societies.json	
 cshapes_gw_115	经济	部分有据	正在进行	1897–1900殖民储蓄银行存取档次及投资	economy/suriname_savings.tsv | economy/suriname_savings_bands.tsv | economy/suriname_savings_investments.tsv | economy/suriname_savings_special.tsv	返英印人员收回存折数不等于人数
+kingdom_of_denmark	政治	部分有据	正在进行	Danmark的立法、行政与驻地及王国旗制	geography/political_review.tsv | geography/flags.tsv	政府名录里的兼代职务需另核元旦任期。法罗参政与冰岛特别立法分别登记
+iceland_under_denmark	政治	部分有据	正在进行	Ísland的立法、行政与驻地及王国旗制	geography/political_review.tsv | geography/flags.tsv	1874年8月1日施行，未用1904年后驻岛大臣制。普查三列与官员驻地两组分开
+gap:faroe	政治	部分有据	正在进行	Færø Amt，设 Lagting	geography/jurisdiction_candidates.tsv	六警区与七教区有别，1903年选区变更不前推
+gap:greenland	政治	部分有据	正在进行	西岸南北两监察区	geography/jurisdiction_candidates.tsv	南北两区在西岸，普查南东合报，不能据两处驻所推定全境管辖强度
+gap:danish_west_indies	政治	部分有据	正在进行	圣克罗伊单设殖民议会，圣托马斯与圣约翰合设一会	geography/jurisdiction_candidates.tsv	两会各辖范围与三岛普查分组不同
+iceland_under_denmark	人口	部分有据	正在进行	三列区四镇三组乡村，雷克雅未克城镇人口及冰岛城乡分布接入	population/danish_dependencies_1901.tsv	1901年11月终数，邻年比例与开局人数分开，未按口岸迁入调整
+gap:faroe	人口	部分有据	正在进行	托尔斯港及乡村，两次普查与八类生计	population/danish_dependencies_1901.tsv | population/faroe_livelihoods_1901.tsv	全家归类不可作劳动力，警区人口待补
+gap:greenland	人口	部分有据	正在进行	西岸南北、东岸人口与南东合报	population/danish_dependencies_1901.tsv	东岸1901年始列，不能将前期缺报视为无人
+gap:danish_west_indies	人口	部分有据	正在进行	三岛各镇与乡村、出生地分项	population/danish_dependencies_1901.tsv	未将岛内出生地视为国籍，未另造人口根
+cshapes_gw_115	经济	部分有据	正在进行	1898–99年苏里南银行账表与两版汇票牌价	economy/suriname_bank_{accounts,reserve,mortgages,terms,exchange,drafts}.tsv	两期报价不代实际结算
+cshapes_gw_115	产业	部分有据	正在进行	1899年七处糖业园地的产量、用工与经营主体	industry/suriname_{sugar,sugar_directory,crop_groups}.tsv	经营权和园地产量不重复计算
+cshapes_gw_115	组织	部分有据	正在进行	保险代理、商行、委员会及学校	{organizations,characters}/{suriname_insurance,paramaribo_education,suriname_district_schools}.json	代理与本地企业区分，任期待核
+cshapes_gw_115	人物	部分有据	正在进行	医生和任教者	{organizations,characters}/{suriname_insurance,paramaribo_education,suriname_district_schools}.json	代理与本地企业区分，任期待核
+cshapes_gw_115	科技	部分有据	正在进行	帕拉马里博及外区普通学校、马罗恩学校和移民子女学校课程与沿革	{technology,milestones}/{paramaribo_education,suriname_district_schools}.json	所授课程不推普及程度

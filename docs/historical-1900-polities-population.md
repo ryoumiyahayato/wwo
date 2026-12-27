@@ -390,3 +390,11 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [圣伊萨贝尔及费尔南多波旧数](../data/staging/historical_1900/population/fernando_po_estimates.tsv)中，[Labra 第 23 页](https://archive.org/details/lasposesioneses00labrgoog/page/n30)和 [Baumann 第 119 页](https://archive.org/details/fernandopounddie00baum)分别将 1,106 人记为 1877 年不含内陆的登记和 1879 年城镇人口。年代和范围未定，留原城名及原有空缺。两作者对殖民当局和地方社会的叙述均受其立场影响。1900 年末岛上在场 20,742 人，按固定住所限制和未分性别项单列，年末原报不替代全岛估计。
 
 [Coll 第 39、77 页](https://archive.org/details/segundamemoriade00coll)记圣胡安角传教站与河岸邻村，1899 年沿岸范围尚有分歧。[López 第 6–9 页](https://archive.org/details/fernandopoylagui00lpez)叙委员从加的斯出发和 7 月 20 日巴塔交接，[北界报告第 55 页](https://archive.org/details/demarcacindelaf00dalgoog)明记该法西勘界委员会活动在 1901 年。结合 1901 年 3 月互换批准书的日期，区分王令、协定、驻队更替、地方村落及探测范围。1900 年末巴塔登记 54 名临时到访者，圣胡安角 248 人，均不能据以推断元旦已接管大陆全境。
+
+### 丹麦本土与北大西洋、西印度各地
+
+[冰岛特别事务宪法](https://web.archive.org/web/20150910110505/http://www.forsaetisraduneyti.is/media/stjornarskra/1874_stjornarskra.pdf)与[1900 年《哥达年鉴》](https://archive.org/details/almanachdegotha00unse_81)的 Danemark 章分别说明特别事务的立法权、议会和官署。岛上的南、西两区共一官，北、东两区共一官。[法罗地志](https://runeberg.org/trap/3-5/0877.html)记郡议会选举依七教区，警务另分六区。格陵兰西岸监察区与统计所及东岸分开记载。丹属西印度按 [1863 年殖民法沿革](https://runeberg.org/salmonsen/2/5/0869.html)记录两个议会，普查仍分三岛。
+
+[两期人口对照](../data/staging/historical_1900/population/danish_dependencies_1901.tsv)沿用[人口库已存丹麦统计年鉴转录](../data/historical_population_1900/collections/danish/README.md)，本次丹麦统计局影印链接未能重开。[法罗地方表](https://runeberg.org/trap/3-5/0867.html)另载 1901 年 2 月 1 日总人口 15,230、托尔斯港 1,656。其[生计表](../data/staging/historical_1900/population/faroe_livelihoods_1901.tsv)按户主主要生计计全家，不作个人就业分布。法罗、格陵兰和丹属西印度均未新增开局人口根。
+
+冰岛 1901 年 11 月 1 日终数 78,470。四镇 10,113 人、乡村 68,357 人，按两类比例分配原开局 78,086 人，整数最大余数法得城市 10,064、农村 68,022。v46 仅增此项边际分布。雷克雅未克城镇行 6,682 人，沿用实际观测数补原城市。它已包含在四镇中。[后出百科](https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Iceland)所载全岛 78,489 与首府约 6,700 另存异文。东部 Seyðisfjörður 自 1894 年单列，1890 年在东北乡村内。

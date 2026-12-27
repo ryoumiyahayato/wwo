@@ -55943,6 +55943,31 @@
           "unknown": 119083
         }
       }
+    },
+    {
+      "unit_id": "iceland_under_denmark",
+      "opening_total": 78086,
+      "marginal_distributions": {
+        "residence": {
+          "classification_id": "iceland_1901_reported_residence",
+          "source_ids": [
+            "dk_yearbook_1903_dependencies"
+          ],
+          "observed_date": "1901-11-01",
+          "observed_unit_id": "iceland_under_denmark",
+          "observed_scope": "Island, all inhabitants of the four towns and the rural districts.",
+          "locator": "Statistisk Aarbog 1903, Tabel C, B.1 p. 179, Island. Kbst. or Købst. and Landdistr. by amt, final total in footnote.",
+          "observed_total": 78470,
+          "observed_unknown": 0,
+          "method": "Apply the 1901 shares to the existing opening control by integer largest remainders, breaking ties by category key. No adjustment for migration between dates.",
+          "definition": "Urban counts Reykjavik, Isafjörður, Akureyri and Seyðisfjörður (10,113). Rural counts the three published district groups (68,357). Seyðisfjörður became a separate town in 1894.",
+          "counts": {
+            "城市": 10064,
+            "农村": 68022
+          },
+          "unknown": 0
+        }
+      }
     }
   ]
 }
