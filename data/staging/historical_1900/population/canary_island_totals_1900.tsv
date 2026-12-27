@@ -1,0 +1,9 @@
+task_id	province	observed_date	island	municipalities	cedulas	resident_present_male	resident_present_female	resident_absent_male	resident_absent_female	transient_male	transient_female	de_facto	de_jure	source	basis
+gap:canary	es_census_1900_province_12	1900-12-31	Tenerife	32	29912	59922	71651	4626	1103	4872	1563	138008	137302	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I pp.73–75，依原报行政归属逐项汇计
+gap:canary	es_census_1900_province_12	1900-12-31	Gran Canaria	22	28370	58359	66247	2677	776	1839	1026	127471	128059	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I pp.73–75，依原报行政归属逐项汇计
+gap:canary	es_census_1900_province_12	1900-12-31	Gomera	6	3260	7040	8246	426	50	41	31	15358	15762	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I pp.73–75，依原报行政归属逐项汇计
+gap:canary	es_census_1900_province_12	1900-12-31	Fuerteventura	8	2803	5486	5687	293	196	265	231	11669	11662	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I pp.73–75，依原报行政归属逐项汇计
+gap:canary	es_census_1900_province_12	1900-12-31	Lanzarote	8	4224	8024	9255	880	172	155	122	17556	18331	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I pp.73–75，依原报行政归属逐项汇计，含特吉塞所属Alegranza
+gap:canary	es_census_1900_province_12	1900-12-31	Palma	13	10488	17307	24224	4422	550	247	216	41994	46503	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I pp.73–75，依原报行政归属逐项汇计
+gap:canary	es_census_1900_province_12	1900-12-31	Hierro	1	1664	2945	3558	217	69	3	2	6508	6789	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I pp.73–75，依原报行政归属逐项汇计
+gap:canary	es_census_1900_province_12	1900-12-31	Canarias	90	80721	159083	188868	13541	2916	7422	3191	358564	364408	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.75 原报全省合计

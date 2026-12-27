@@ -2909,3 +2909,28 @@ cshapes_gw_115	组织	部分有据	正在进行	政府与驻地机构	organizati
 cshapes_gw_115	人物	部分有据	正在进行	官员名录及沿革	characters/suriname_administration.json | milestones/suriname_administration.json	年鉴及年度报告时点分列
 cshapes_gw_115	军事	部分有据	正在进行	驻军与航程分列	military/suriname_administration.json | milestones/suriname_administration.json	年鉴及年度报告时点分列
 gap:curacao	军事	部分有据	正在进行	年鉴海军主站及前后航程	military/suriname_administration.json	元旦停泊按到离时间推定
+gap:canary	人口	部分有据	正在进行	九十市镇、七岛及所辖小岛在场与法定人口	population/canary_municipalities_1900.tsv | population/canary_island_totals_1900.tsv	省府和拉斯帕尔马斯均为市镇全境
+gap:fernando_po	人口	部分有据	正在进行	圣伊萨贝尔早期人口和费尔南多波分项	population/fernando_po_estimates.tsv | population/spanish_guinea_1900.tsv	全岛原报未分性别14658名，岛内估数冲突
+gap:rio_muni	人口	部分有据	正在进行	巴塔及圣胡安角在场和暂住	population/spanish_guinea_1900.tsv	巴塔54人均为临时在场，圣胡安角248人不推腹地
+gap:canary	政治	部分有据	正在进行	按原市镇号对应司法区与岛	geography/jurisdiction_candidates.tsv	
+gap:fernando_po	政治	部分有据	正在进行	圣伊萨贝尔总督治所及科里斯科湾副职	geography/jurisdiction_candidates.tsv	
+gap:rio_muni	政治	部分有据	正在进行	大陆海角、驻站和条约交接	geography/jurisdiction_candidates.tsv	
+united_states_1900	经济	部分有据	正在进行	United States贸易，1898、1899、1900	economy/world_trade_north_america.tsv	1899年金银合计有异文
+dominion_of_canada	经济	部分有据	正在进行	Canada贸易，1898、1899、1900	economy/world_trade_north_america.tsv	
+colony_of_newfoundland	经济	部分有据	正在进行	Newfoundland贸易，1898、1899、1900	economy/world_trade_north_america.tsv	含拉布拉多
+mexican_republic	经济	部分有据	正在进行	Mexico贸易，1898、1899、1900	economy/world_trade_north_america.tsv	
+costa_rica_1900	经济	部分有据	正在进行	Costa Rica贸易，1898、1899、1900	economy/world_trade_north_america.tsv	
+gap:bermuda	经济	部分有据	正在进行	Bermuda贸易，1898、1899、1900	economy/world_trade_north_america.tsv	
+cshapes_gw_80	经济	部分有据	正在进行	British Honduras贸易，1898、1899、1900	economy/world_trade_north_america.tsv	
+cshapes_gw_53	经济	部分有据	正在进行	Barbados贸易，1898、1899、1900	economy/world_trade_north_america.tsv	
+cshapes_gw_51	经济	部分有据	正在进行	Jamaica贸易，1898、1899、1900	economy/world_trade_north_america.tsv	进口限消费口径
+cshapes_gw_52	经济	部分有据	正在进行	Trinidad贸易，1898、1899、1900	economy/world_trade_north_america.tsv	含多巴哥
+cshapes_gw_65	经济	部分有据	正在进行	Guadeloupe贸易，1898、1899、1900	economy/world_trade_north_america.tsv	
+cshapes_gw_66	经济	部分有据	正在进行	Martinique贸易，1898、1899、1900	economy/world_trade_north_america.tsv	
+gap:st_pierre	经济	部分有据	正在进行	St. Pierre and Miquelon贸易，1898、1899、1900	economy/world_trade_north_america.tsv	
+gap:curacao	经济	部分有据	正在进行	Curaçao进口，1898、1899、1900	economy/world_trade_north_america.tsv	只及库拉索进口，其他岛不均分
+gap:curacao	经济	部分有据	正在进行	1897–1899本岛进口、五岛出口	economy/curacao_imports.tsv | economy/curacao_exports.tsv	圣马丁限荷属一侧
+gap:curacao	交通	部分有据	正在进行	过境、外运货种与原去向	transport/curacao_transit.tsv | transport/curacao_outward_goods.tsv	圣马丁限荷属一侧
+cshapes_gw_115	组织	部分有据	正在进行	帕拉马里博社会团体	organizations/paramaribo_societies.json	
+cshapes_gw_115	人物	部分有据	正在进行	帕拉马里博名录人物	characters/paramaribo_societies.json	
+cshapes_gw_115	科技	部分有据	正在进行	苏里南测绘技术	technology/paramaribo_societies.json	

@@ -1,0 +1,7 @@
+task_id	scope	locality	date_basis	reported_population	definition	source	locator	use
+gap:fernando_po	island coastal	Fernando Póo	1877	1106	引普查，不含内陆	https://archive.org/details/lasposesioneses00labrgoog/page/n30	p.23	同时代作者所述登记年和城岛口径有别
+gap:fernando_po	town	Santa Isabel	1885	1284	Labra称听闻首府已有约此数	https://archive.org/details/lasposesioneses00labrgoog/page/n30	p.23	非普查原表
+gap:fernando_po	town	Santa Isabel	1879	1106	德国行记转述普查，男792、女314，含克鲁劳工	https://archive.org/details/fernandopounddie00baum	pp.119–120 n.2	依两项相加，年份与Labra所述不同
+gap:fernando_po	town	Santa Isabel	1888年书中记当时	1500	约数	https://archive.org/details/fernandopounddie00baum	pp.119–120	非元旦观察
+gap:fernando_po	island	Fernando Póo	1899年述最近一次普查	15000	殖民报告以岛上原住民为对象之约数	https://archive.org/details/segundamemoriade00coll	p.160	登记年不明
+gap:fernando_po	island	Fernando Póo	1901-12-17演讲所述	22000	讲者称最近普查布比人口约数，另引外人估计40000人	https://archive.org/details/fernandopoylagui00lpez	p.30	口径与普查第一卷不合，不替换年末原表

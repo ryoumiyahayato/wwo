@@ -382,3 +382,11 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 各省 *Instrucción elemental* 报不会读 11,863,778、只会读 495,628、会读写 6,214,782、未报 20,217。省表 *Saben escribir* 依卷首 *Estado núm. 6* 男女两表（影印第 25–28 页）完整类别 *Saben leer y escribir* 归入会读写。采用省总表各栏在场人数，分母含幼儿。卷首按年龄计算的百分比从四至六岁起，不能用作全体分布。
 
 正式 `opening_social_v46.json` 为每省增读写分布。保留原有九省婚姻分布，其余四十省改用各自的婚姻分布，同时移除原 `es_1900_civil_status_scope` 的合并婚姻分配。该统计组及成员关系仍在原人口控制表。旧合并分配及推算出处见 c8faa66 的同名快照。省别原数依各省开局人数按最大余数法分别换算，未报亦参与换算。总开局 18,511,807 人，婚姻与读写未报折合 5,985 和 20,100 人，二者独立，不推断个人交叉属性。
+
+#### 加那利市镇和几内亚湾岛陆
+
+第一卷第 73 页名录将[九十个市镇](../data/staging/historical_1900/population/canary_municipalities_1900.tsv)分别按七司法区、七个主要岛屿和有人居住的 Alegranza 小岛列出。第 74–75 页逐市镇男女、暂离、临时到访、在场和法定数，» 记零。cédulas 是收回的登记表份数。[按岛汇计](../data/staging/historical_1900/population/canary_island_totals_1900.tsv)将 Alegranza 随 Teguise 并入兰萨罗特。司法区并非岛界，Guía 两个同名市镇分别见大加那利的第 30 号和特内里费的第 31 号。拉斯帕尔马斯市镇在场 44,517，省会圣克鲁斯-德特内里费 38,419，后者含临时到访 4,544，另见第 324 页省会表。未取市镇人数充作城区常住人数。
+
+[圣伊萨贝尔及费尔南多波旧数](../data/staging/historical_1900/population/fernando_po_estimates.tsv)中，[Labra 第 23 页](https://archive.org/details/lasposesioneses00labrgoog/page/n30)和 [Baumann 第 119 页](https://archive.org/details/fernandopounddie00baum)分别将 1,106 人记为 1877 年不含内陆的登记和 1879 年城镇人口。年代和范围未定，留原城名及原有空缺。两作者对殖民当局和地方社会的叙述均受其立场影响。1900 年末岛上在场 20,742 人，按固定住所限制和未分性别项单列，年末原报不替代全岛估计。
+
+[Coll 第 39、77 页](https://archive.org/details/segundamemoriade00coll)记圣胡安角传教站与河岸邻村，1899 年沿岸范围尚有分歧。[López 第 6–9 页](https://archive.org/details/fernandopoylagui00lpez)叙委员从加的斯出发和 7 月 20 日巴塔交接，[北界报告第 55 页](https://archive.org/details/demarcacindelaf00dalgoog)明记该法西勘界委员会活动在 1901 年。结合 1901 年 3 月互换批准书的日期，区分王令、协定、驻队更替、地方村落及探测范围。1900 年末巴塔登记 54 名临时到访者，圣胡安角 248 人，均不能据以推断元旦已接管大陆全境。
