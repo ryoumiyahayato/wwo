@@ -1,0 +1,201 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "对应各家王室的人事、财政及辖权变动。与地理表同一协议属于交叉引用，非另一笔转让。",
+  "source_notes_zh": "kv0、kv3为1900年《殖民报告》东印度卷第2至3页，kv1、kv2为1901年同卷第2至3页。a19为1899年末武装分表，d548为1900年英文Directory & Chronicle第548页。王宫网页yjk与印尼语、荷兰语、英语传记补人名、家系及生平。",
+  "sources": {
+    "kv0": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n9/mode/1up",
+    "ymn": "https://id.wikipedia.org/wiki/Mangkunegara_VI",
+    "ysep": "https://id.wikipedia.org/wiki/Kesultanan_Kasepuhan",
+    "kv1": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n11/mode/1up",
+    "ypp6": "https://id.wikipedia.org/wiki/Paku_Alam_VI",
+    "kv2": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n12/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:id_solo_fiscal",
+      "name_zh": "芒库内加拉财政交还",
+      "stage": "in_effect",
+      "organization_ids": [
+        "organization:id_mangkunegaran"
+      ],
+      "person_ids": [
+        "person:historical_mangkunegara_vi"
+      ],
+      "scope_zh": "1899年4月15日决定，6月1日生效。荷印报告将财政好转归于王公节用、糖价良好及靛蓝价格回升。",
+      "source_ids": [
+        "kv0",
+        "ymn"
+      ],
+      "effective_date": "1899-06-01"
+    },
+    {
+      "record_id": "history:id_yogyakarta_tax",
+      "name_zh": "日惹苏丹同意房地税扩围",
+      "stage": "assent",
+      "organization_ids": [
+        "organization:id_yogyakarta_kraton"
+      ],
+      "person_ids": [
+        "person:historical_hamengkubuwana_vii"
+      ],
+      "scope_zh": "1899年7月苏丹向驻扎官表示同意。次年1月10日第8号决定记录此事，未说明首笔征收日期。",
+      "source_ids": [
+        "kv0"
+      ],
+      "date_precision": "month",
+      "date": "1899-07"
+    },
+    {
+      "record_id": "history:id_yogyakarta_acting",
+      "name_zh": "日惹首席大臣出缺与代理",
+      "stage": "acting",
+      "organization_ids": [
+        "organization:id_yogyakarta_kraton"
+      ],
+      "person_ids": [
+        "person:historical_boemidjo"
+      ],
+      "scope_zh": "1899年7月原任去世后，由布米佐暂代，具体起代日未载。",
+      "source_ids": [
+        "kv0"
+      ]
+    },
+    {
+      "record_id": "history:id_kasepuhan_transfer",
+      "name_zh": "井里汶卡瑟普汉家务交接",
+      "stage": "in_effect",
+      "organization_ids": [
+        "organization:id_kasepuhan"
+      ],
+      "person_ids": [
+        "person:historical_mohamad_jamaludin_aluda"
+      ],
+      "scope_zh": "阿卢达接任，母亲同时卸下管理事务。",
+      "source_ids": [
+        "kv0",
+        "ysep"
+      ],
+      "date": "1899-10-13"
+    },
+    {
+      "record_id": "history:id_solo_land",
+      "name_zh": "梭罗飞地分批交接",
+      "stage": "partial_transfer",
+      "organization_ids": [
+        "organization:id_surakarta_kraton"
+      ],
+      "person_ids": [
+        "person:historical_pakubuwana_x"
+      ],
+      "scope_zh": "元旦移交kedjawen地块。欧洲人租地仍待各约届满，塞洛暂除外。1900年1月10日第5号决定批准协议。",
+      "source_ids": [
+        "kv0"
+      ],
+      "date": "1900-01-01"
+    },
+    {
+      "record_id": "history:id_solo_swap",
+      "name_zh": "梭罗两家议换飞地与警务改组",
+      "stage": "proposal",
+      "organization_ids": [
+        "organization:id_surakarta_kraton",
+        "organization:id_mangkunegaran"
+      ],
+      "person_ids": [
+        "person:historical_pakubuwana_x",
+        "person:historical_mangkunegara_vi"
+      ],
+      "scope_zh": "两家交换飞地尚未实行。1899年7月19日第22号决定委拟芒库内加拉辖地警务改组，方案于1900年4月提交。次年报告仍称交换有损梭罗收入、警务尚在谈判。",
+      "source_ids": [
+        "kv0",
+        "kv1"
+      ]
+    },
+    {
+      "record_id": "history:id_yogyakarta_premier",
+      "name_zh": "日惹首席大臣获实授",
+      "stage": "after_opening",
+      "organization_ids": [
+        "organization:id_yogyakarta_kraton"
+      ],
+      "person_ids": [
+        "person:historical_boemidjo"
+      ],
+      "scope_zh": "第6号决定结束代理并授新名衔。",
+      "source_ids": [
+        "kv0"
+      ],
+      "date": "1900-03-17"
+    },
+    {
+      "record_id": "history:id_pakualam_succession",
+      "name_zh": "帕库阿拉曼家长出缺",
+      "stage": "after_opening",
+      "organization_ids": [
+        "organization:id_pakualaman"
+      ],
+      "person_ids": [
+        "person:historical_paku_alam_v",
+        "person:historical_paku_alam_vi"
+      ],
+      "scope_zh": "五世在日惹去世，不把长子后来的正式任命提前到当天。",
+      "source_ids": [
+        "kv1",
+        "ypp6"
+      ],
+      "date": "1900-11-06"
+    },
+    {
+      "record_id": "history:id_pakualam_oath",
+      "name_zh": "诺托库苏莫签署誓约",
+      "stage": "after_opening",
+      "organization_ids": [
+        "organization:id_pakualaman"
+      ],
+      "person_ids": [
+        "person:historical_paku_alam_vi"
+      ],
+      "scope_zh": "誓约规定与荷印政府的关系，主要参照1896年芒库内加拉六世就任前订立的契约。",
+      "source_ids": [
+        "kv1",
+        "kv2"
+      ],
+      "date": "1901-02-27"
+    },
+    {
+      "record_id": "history:id_pakualam_decree",
+      "name_zh": "帕库阿拉姆六世任命",
+      "stage": "after_opening",
+      "organization_ids": [
+        "organization:id_pakualaman"
+      ],
+      "person_ids": [
+        "person:historical_paku_alam_vi"
+      ],
+      "scope_zh": "第9号决定任命并批准誓约，授上校衔。",
+      "source_ids": [
+        "kv1"
+      ],
+      "date": "1901-03-26"
+    },
+    {
+      "record_id": "history:id_pakualam_accession",
+      "name_zh": "帕库阿拉姆六世登位礼",
+      "stage": "after_opening",
+      "organization_ids": [
+        "organization:id_pakualaman"
+      ],
+      "person_ids": [
+        "person:historical_paku_alam_vi"
+      ],
+      "scope_zh": "印尼语传记的登位礼日迟于任命，传记统治期以父卒年起算。",
+      "source_ids": [
+        "ypp6",
+        "kv1"
+      ],
+      "date": "1901-04-11"
+    }
+  ]
+}

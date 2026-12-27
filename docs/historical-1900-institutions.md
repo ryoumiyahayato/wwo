@@ -417,3 +417,7 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 ### C32　荷属东印度民团与宫廷武装
 
 `military/indies_auxiliaries.json` 据[1900年报告附录A表19](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n208/mode/1up)列1899年末民团驻地15行、两宫龙骑卫队2行、芒库内加拉军团3行、马都拉地方军3行。军事 records 累计209条。内拉与艾岛共用编制、实有人数分报。日惹士官及兵实数原印5，与[正文](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n68/mode/1up)有出入，故保留字面、数值待定。军团炮兵已于1898年裁撤，英文名录沿用的三兵种说未采。此表不含专任警察与正规军。
+
+### C33　爪哇王廷和井里汶王室
+
+`java_courts.json` 三表列机构主体5、人物新增7、沿革11。对应 `geography/java_vorstenlanden.tsv` 的两处调查键及井里汶王室一支。四家王公和井里汶家长均不当作荷印中央内阁成员。[日惹王宫](https://www.kratonjogja.id/)记哈孟古布沃诺七世1877年8月13日继位，荷文传记另记父卒及登位日。[1900年报告](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n9/mode/1up)区分布米佐代理与实授，确认芒库内加拉财政已于1899年6月交还，飞地互换和警务改组尚待落实。[1901年报告](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n11/mode/1up)区分帕库阿拉姆五世卒日、六世签誓约日与任命日。

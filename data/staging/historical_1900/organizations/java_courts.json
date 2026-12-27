@@ -1,0 +1,97 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "五个王廷或王室机构。不在正式政府中增设职位。前四者地区沿用geography/java_vorstenlanden.tsv的两处调查键。",
+  "source_notes_zh": "kv0、kv3为1900年《殖民报告》东印度卷第2至3页，kv1、kv2为1901年同卷第2至3页。a19为1899年末武装分表，d548为1900年英文Directory & Chronicle第548页。王宫网页yjk与印尼语、荷兰语、英语传记补人名、家系及生平。",
+  "sources": {
+    "yjk": "https://www.kratonjogja.id/raja-raja/8-sri-sultan-hamengku-buwono-vii/",
+    "kv0": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n9/mode/1up",
+    "d548": "https://archive.org/details/directorychina1900/page/548/mode/1up",
+    "a19": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n208/mode/1up",
+    "ys": "https://id.wikipedia.org/wiki/Pakubuwana_X",
+    "kv1": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n11/mode/1up",
+    "ymn": "https://id.wikipedia.org/wiki/Mangkunegara_VI",
+    "ypp5": "https://id.wikipedia.org/wiki/Paku_Alam_V",
+    "ysep": "https://id.wikipedia.org/wiki/Kesultanan_Kasepuhan"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:id_yogyakarta_kraton",
+      "name_zh": "日惹苏丹王廷",
+      "name_original": "Kraton Ngayogyakarta Hadiningrat",
+      "kind": "sultanate_court",
+      "scope_zh": "苏丹通过驻扎官向荷印政府表明税务立场。首席大臣职位由政府办理补缺。",
+      "source_ids": [
+        "yjk",
+        "kv0",
+        "d548",
+        "a19"
+      ],
+      "area_key": "gap:yogyakarta",
+      "related_military_record_ids": [
+        "history:id_return_yogyakarta_dragoons"
+      ]
+    },
+    {
+      "organization_id": "organization:id_surakarta_kraton",
+      "name_zh": "梭罗王廷",
+      "name_original": "Kasunanan Surakarta",
+      "kind": "susuhunan_court",
+      "scope_zh": "苏苏胡南就领地飞地与荷印政府订约，另与同处梭罗的芒库内加拉家族议换辖地。",
+      "source_ids": [
+        "ys",
+        "kv0",
+        "kv1",
+        "d548",
+        "a19"
+      ],
+      "area_key": "gap:surakarta",
+      "related_military_record_ids": [
+        "history:id_return_surakarta_dragoons"
+      ]
+    },
+    {
+      "organization_id": "organization:id_mangkunegaran",
+      "name_zh": "芒库内加拉王廷",
+      "name_original": "Praja Mangkunegaran",
+      "kind": "princely_house",
+      "scope_zh": "梭罗境内另立的王公家政与辖地机关。1899年恢复自理财政，军团各级军官任用另受驻扎官批准或总督任命。",
+      "source_ids": [
+        "kv0",
+        "kv1",
+        "ymn",
+        "a19"
+      ],
+      "area_key": "gap:surakarta",
+      "related_military_record_ids": [
+        "history:id_return_legion_staff",
+        "history:id_return_legion_infantry",
+        "history:id_return_legion_cavalry"
+      ]
+    },
+    {
+      "organization_id": "organization:id_pakualaman",
+      "name_zh": "帕库阿拉曼王廷",
+      "name_original": "Kadipaten Pakualaman",
+      "kind": "princely_house",
+      "scope_zh": "日惹另立的王公家族，以帕库阿拉姆五世为首。五世曾任本家军团指挥官，其子弟也赴荷兰求学。",
+      "source_ids": [
+        "kv1",
+        "ypp5"
+      ],
+      "area_key": "gap:yogyakarta"
+    },
+    {
+      "organization_id": "organization:id_kasepuhan",
+      "name_zh": "井里汶卡瑟普汉王廷",
+      "name_original": "Kasepuhan, Cheribon",
+      "kind": "dynastic_house",
+      "scope_zh": "井里汶原苏丹家族三支之一。保留苏丹名位及王室事务管理，区别于荷印行政区和当地县长。",
+      "source_ids": [
+        "kv0",
+        "ysep"
+      ]
+    }
+  ]
+}

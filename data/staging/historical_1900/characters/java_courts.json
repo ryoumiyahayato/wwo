@@ -1,0 +1,145 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "按同人串联王号、旧名及代理身份。日期分歧见各条，后任身份不前置。",
+  "source_notes_zh": "kv0、kv3为1900年《殖民报告》东印度卷第2至3页，kv1、kv2为1901年同卷第2至3页。a19为1899年末武装分表，d548为1900年英文Directory & Chronicle第548页。王宫网页yjk与印尼语、荷兰语、英语传记补人名、家系及生平。",
+  "sources": {
+    "yjk": "https://www.kratonjogja.id/raja-raja/8-sri-sultan-hamengku-buwono-vii/",
+    "yhb": "https://id.wikipedia.org/wiki/Hamengkubuwana_VII",
+    "yhbn": "https://nl.wikipedia.org/wiki/Hamengkoeboewono_VII",
+    "d548": "https://archive.org/details/directorychina1900/page/548/mode/1up",
+    "kv0": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n9/mode/1up",
+    "yd7": "https://id.wikipedia.org/wiki/Danureja_VII",
+    "ys": "https://id.wikipedia.org/wiki/Pakubuwana_X",
+    "ysX": "https://en.wikipedia.org/wiki/Pakubuwono_X",
+    "kv1": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n11/mode/1up",
+    "ymn": "https://id.wikipedia.org/wiki/Mangkunegara_VI",
+    "ypp5": "https://id.wikipedia.org/wiki/Paku_Alam_V",
+    "ypp6": "https://id.wikipedia.org/wiki/Paku_Alam_VI",
+    "ysep": "https://id.wikipedia.org/wiki/Kesultanan_Kasepuhan"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_hamengkubuwana_vii",
+      "name_zh": "哈孟古布沃诺七世",
+      "name_original": "Sri Sultan Hamengku Buwono VII",
+      "related_organization_ids": [
+        "organization:id_yogyakarta_kraton"
+      ],
+      "career_to_opening_zh": "幼名Gusti Raden Mas Murtejo，六世与第二位正妃GKR Sultan之子。1872年立为储君。王宫以1877年8月13日为承继日，1899年7月同意对登记于苏丹臣民名下的有关地块征房地税。",
+      "source_ids": [
+        "yjk",
+        "yhb",
+        "yhbn",
+        "d548",
+        "kv0"
+      ],
+      "birth_date": "1839-02-04",
+      "birthplace_original": "Kraton Yogyakarta",
+      "death_date": "1921-12-30",
+      "variants_zh": "荷文传记按1877年7月20日父卒起算统治，另记12月22日登位。目录拼作Hamangkoe Boewono VII。",
+      "later_zh": "1921年退位，同年逝世。"
+    },
+    {
+      "person_id": "person:historical_boemidjo",
+      "name_zh": "布米佐",
+      "name_original": "Boemidjo",
+      "related_organization_ids": [
+        "organization:id_yogyakarta_kraton"
+      ],
+      "career_to_opening_zh": "原为资深外任首长，年报记作boepati najoko wedono。日惹首席大臣1899年7月去世后，暂代其职。",
+      "source_ids": [
+        "kv0",
+        "yd7"
+      ],
+      "later_zh": "1900年3月17日第6号决定授首席大臣实职，并用名衔raden adipati Danoe Redjo。",
+      "variants_zh": "不按近代译名的世次强认身份，另有1912年始任的Danurejo VII。"
+    },
+    {
+      "person_id": "person:historical_pakubuwana_x",
+      "name_zh": "帕库布沃诺十世",
+      "name_original": "Sri Susuhunan Pakubuwana X",
+      "related_organization_ids": [
+        "organization:id_surakarta_kraton"
+      ],
+      "career_to_opening_zh": "原名Gusti Raden Mas Sayyidin Malikul Kusna，九世与Kustiyah之子。幼年立储，1893年3月16日父卒，3月30日登位。与荷印政府约定分期移交三宝垄境内飞地。",
+      "source_ids": [
+        "ys",
+        "ysX",
+        "d548",
+        "kv0"
+      ],
+      "birth_date": "1866-11-29",
+      "birthplace_original": "Surakarta",
+      "death_year": 1939,
+      "variants_zh": "目录作Pakoe Boewono X。印尼语正文、同页生平表与英语传记对卒日有2月20日、22日两说，日暂不定。"
+    },
+    {
+      "person_id": "person:historical_mangkunegara_vi",
+      "name_zh": "芒库内加拉六世",
+      "name_original": "Mangkunegara VI",
+      "related_organization_ids": [
+        "organization:id_mangkunegaran"
+      ],
+      "career_to_opening_zh": "幼名Suyitno，又名Dayaningrat。四世与Dunuk之子，母亲为三世之女。1896年订立与荷印政府关系的契约，11月21日继兄五世。1899年6月起重新自理财政。",
+      "source_ids": [
+        "kv0",
+        "kv1",
+        "ymn"
+      ],
+      "birth_date": "1857-03-01",
+      "birthplace_original": "Pura Ageng Mangkunegaran, Surakarta",
+      "death_date": "1928-06-25",
+      "death_place_original": "Surabaya",
+      "later_zh": "1916年1月退位，继任者为兄长之子。"
+    },
+    {
+      "person_id": "person:historical_paku_alam_v",
+      "name_zh": "帕库阿拉姆五世",
+      "name_original": "Paku Alam V",
+      "related_organization_ids": [
+        "organization:id_pakualaman"
+      ],
+      "career_to_opening_zh": "二世之子，原名Noto Wiloyo。任帕库阿拉曼军团指挥官，1878年继任家长，先用Prabu Suryodilogo名号，1883年获准改用帕库阿拉姆五世。自1891年起安排子孙赴荷留学。",
+      "source_ids": [
+        "ypp5",
+        "kv1"
+      ],
+      "birthplace_original": "Yogyakarta",
+      "death_date": "1900-11-06",
+      "death_place_original": "Djokjokarta",
+      "variants_zh": "印尼语资料对生年有1833和1835两说，对1878年登位日也有异文。年报能定承继年与卒日。"
+    },
+    {
+      "person_id": "person:historical_paku_alam_vi",
+      "name_zh": "诺托库苏莫",
+      "name_original": "Notokusumo",
+      "related_organization_ids": [
+        "organization:id_pakualaman"
+      ],
+      "career_to_opening_zh": "帕库阿拉姆五世的嫡长子，曾就读荷兰制高级市民学校，未完成学业，能读写荷兰语。",
+      "source_ids": [
+        "ypp6",
+        "kv1"
+      ],
+      "death_date": "1902-06-09",
+      "variants_zh": "年报拼作Noto Koesoemo。印尼语传记列1856和1860两种生年。",
+      "later_zh": "父卒后以少校名衔签誓约，1901年3月获任帕库阿拉姆六世并授上校衔，4月举行登位礼。"
+    },
+    {
+      "person_id": "person:historical_mohamad_jamaludin_aluda",
+      "name_zh": "穆罕默德·贾马鲁丁·阿卢达",
+      "name_original": "Mohamad Jamaludin Aluda",
+      "related_organization_ids": [
+        "organization:id_kasepuhan"
+      ],
+      "career_to_opening_zh": "井里汶卡瑟普汉支前代代理者的唯一嫡子。父亲1885年去世，母亲1889年5月接管家务。1899年10月13日年满23岁，接掌该支管理及苏丹塞普名位。",
+      "source_ids": [
+        "kv0",
+        "ysep"
+      ],
+      "variants_zh": "荷文原名Mohamad Djamaloedin Aloeda。印尼语同页分别列1889、1899年，以同期年报列明的亲掌日期为准。"
+    }
+  ]
+}
