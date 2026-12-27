@@ -3493,3 +3493,11 @@ cshapes_gw_565	组织	部分有据	正在进行	瑙豪斯、驻军和温得和�
 cshapes_gw_565	人物	部分有据	正在进行	瑙豪斯、驻军和温得和克地区人事、教育与军制分项	characters/southwest_africa_nauchas.json | characters/southwest_africa_field_force.json | characters/southwest_africa_windhoek.json | characters/southwest_africa_augustineum.json	驻地、机构与管区分别归集
 cshapes_gw_565	科技	部分有据	正在进行	瑙豪斯、驻军和温得和克地区人事、教育与军制分项	technology/southwest_africa_nauchas.json | technology/southwest_africa_windhoek.json | technology/southwest_africa_augustineum.json	驻地、机构与管区分别归集
 cshapes_gw_565	军事	部分有据	正在进行	瑙豪斯、驻军和温得和克地区人事、教育与军制分项	military/southwest_africa_nauchas.json | military/southwest_africa_field_force.json	驻地、机构与管区分别归集
+cshapes_gw_565	政治	部分有据	正在进行	奥马鲁鲁首领继任与首领权界	geography/southwest_africa_jurisdictions.tsv	不从头衔推得对所有社群的直接管辖
+cshapes_gw_565	组织	部分有据	正在进行	赫雷罗各地首领与权界、军事	organizations/southwest_africa_ovaherero.json	按原辖地与姓名键追踪
+cshapes_gw_565	人物	部分有据	正在进行	赫雷罗各地首领与权界、军事	characters/southwest_africa_ovaherero.json	按原辖地与姓名键追踪
+cshapes_gw_565	军事	部分有据	正在进行	赫雷罗各地首领与权界、军事	military/southwest_africa_ovaherero.json	按原辖地与姓名键追踪
+cshapes_gw_531	交通	部分有据	正在进行	马萨瓦铁路、桥梁与港运	transport/eritrea_rail_route.tsv | transport/eritrea_rail_bridges.tsv | transport/eritrea_massawa_flows.tsv	各版时点不齐，未追用后期线路
+cshapes_gw_531	经济	部分有据	正在进行	铁路账目、雇工与税收	economy/eritrea_rail_accounts.tsv | economy/eritrea_massawa_pay.tsv	各版时点不齐，未追用后期线路
+cshapes_gw_531	资源	部分有据	正在进行	分区和当地物产、逐月气象	resources/eritrea_massawa_months.tsv | resources/eritrea_massawa_zones.tsv | resources/eritrea_massawa_local.tsv	各版时点不齐，未追用后期线路
+cshapes_gw_531	产业	部分有据	正在进行	马萨瓦服务设施	industry/eritrea_massawa_services.tsv	各版时点不齐，未追用后期线路

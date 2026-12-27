@@ -70,3 +70,11 @@ c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	17	java_
 2026-12-27 04:05–05:56 UTC	人口	地区与社会属性	增补	33	scotland_1901_reported_gaelic	data/historical_population_1900/opening_social_v46.json	population/scotland_1901_gaelic.tsv	三岁起，仅原报的两种盖尔语分项，余留未分配
 2026-12-27 04:05–05:56 UTC	人口	地区与社会属性	增补	33	scotland_1901_reported_residence	data/historical_population_1900/opening_social_v46.json	population/scotland_1901_residence.tsv	苏格兰民政郡按原报镇及村乡
 2026-12-27 04:05–05:56 UTC	人口	地区与社会属性	增补	5	wales_1901_reported_language	data/historical_population_1900/opening_social_v46.json	population/wales_1901_language.tsv	威尔士五郡，年幼及未报归未知
+2026-12-27 05:56–07:50 UTC	政治	政体英文名	增补	7	cshapes_gw_565,cshapes_gw_510,cshapes_gw_500,cshapes_gw_501,sultanate_of_zanzibar,cshapes_gw_531,cshapes_gw_5200	data/world_map/historical/display_names_zh.json	geography/opening_names_and_relations.tsv	德属西南非洲、德属东非、乌干达与东非保护地、桑给巴尔、厄立特里亚及意属索马里兰。最后一项沿用图源同名的地理通称
+2026-12-27 05:56–07:50 UTC	城市	现有城市人口	增补	1	place:mombasa	data/world_map/historical/opening_cities_1900.jsonl	population/east_africa_local_returns.tsv	20000，1898年版镇人口约数，未取全岛与铁路用工
+2026-12-27 05:56–07:50 UTC	城市	现有城市人口	增补	1	place:addis_ababa	data/world_map/historical/opening_cities_1900.jsonl	population/horn_ethiopia_eritrea.tsv	50000，常住约数，不计临时部众
+2026-12-27 05:56–07:50 UTC	城市	现有城市人口	增补	1	place:asmara	data/world_map/historical/opening_cities_1900.jsonl	population/horn_ethiopia_eritrea.tsv	5800，同城两组约数合计
+2026-12-27 05:56–07:50 UTC	城市	现有城市人口	增补	1	place:mogadishu	data/world_map/historical/opening_cities_1900.jsonl	population/somalia_benadir_stations.tsv	8000，1897年离任报告全城估数，两区原报合计较低
+2026-12-27 05:56–07:50 UTC	城市	普通城市	新增	1	place:cork	data/world_map/historical/opening_cities_1900.jsonl	population/ireland_1901_city_areas.tsv	科克1901年郡自治市76122，地点名录原键reba:chandler:332
+2026-12-27 05:56–07:50 UTC	人口	地区与社会属性	增补	38	ireland_1901_reported_literacy	data/historical_population_1900/opening_social_v46.json	population/ireland_1901_education.tsv	爱尔兰38区，满五岁按三类登记，未足五岁留空
+2026-12-27 05:56–07:50 UTC	人口	地区与社会属性	增补	1	ireland_1901_reported_residence	data/historical_population_1900/opening_social_v46.json	population/ireland_1901_towns.tsv	爱尔兰全岛城乡，含107个原报城镇，另列21镇归在其余地区
