@@ -1,0 +1,469 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "as_of": "1899-12-31",
+  "sources": {
+    "kv00_a19": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n208/mode/1up",
+    "kv00_n68": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n68/mode/1up",
+    "kv00_n57": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n57/mode/1up",
+    "kv99": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899",
+    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901",
+    "d545": "https://archive.org/details/directorychina1900/page/545/mode/1up"
+  },
+  "reference_scope_zh": "荷属东印度1900年《殖民报告》东印度卷附录A第19表。非陆军直属武装按原表驻地和分队记载，排除专司警务者。人数以Sterkte实列，与Formatie编制、Dienstpaarden役马匹数分开。民团均为步兵，爪哇、巴东、望加锡未定员额，其余民团的军官、士兵分别合并两身份栏，主要为本地市民，欧洲人未分列。Europ.与Inlanders仅沿用表中行政分类。零表示该行此栏的无员符号，未列马栏数值的项目未报役马。",
+  "joint_establishment": {
+    "stations": [
+      "Neira op Banda",
+      "Aij"
+    ],
+    "officers": 7,
+    "ncos_and_men": 168
+  },
+  "command_zh": [
+    "两宫卫队由政府出资，归地方长官指挥、爪哇第二军区司令监督。1899年配发九五式卡宾枪。全属地年末1634支含库存和其他单位，不能分摊到这两队。",
+    "芒库内加拉军团由王室维持、政府负担经费。步骑兵各由本部军官率领，另有陆军派遣的步兵上尉、骑兵中尉及五名士官负责指导。",
+    "马都拉三队只收本岛人。士官和士兵住营地附近村落，负责守卫官库、监狱和仓库并押运。各列包括医院人员。另派的三名上尉教官受驻扎官指挥，向爪哇第三军区司令负责。"
+  ],
+  "comparison_zh": "1899年报告第66页记芒库内加拉军团1898年改组撤销半个轻野炮连。英文《Directory & Chronicle》1900版第545页仍概述军团有炮兵、约850人，另记民团约3000人和马都拉军1400人，均不用作年末实数。1901年报告附录B第19表为次年末对照。",
+  "records": [
+    {
+      "record_id": "history:id_return_batavia",
+      "name_zh": "巴达维亚民团",
+      "name_original": "Schutterij",
+      "station": "Batavia",
+      "strength_column": "Europ.",
+      "reported_strength": {
+        "officers": 26,
+        "ncos_and_men": 735
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ],
+      "excluded_drummers_or_buglers": 18,
+      "scope_zh": "另不计乐队。"
+    },
+    {
+      "record_id": "history:id_return_semarang",
+      "name_zh": "三宝垄民团",
+      "name_original": "Schutterij",
+      "station": "Samarang",
+      "strength_column": "Europ.",
+      "reported_strength": {
+        "officers": 16,
+        "ncos_and_men": 283
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ],
+      "excluded_drummers_or_buglers": 6,
+      "scope_zh": "另不计乐队。"
+    },
+    {
+      "record_id": "history:id_return_surabaya",
+      "name_zh": "泗水民团",
+      "name_original": "Schutterij",
+      "station": "Soerabaja",
+      "strength_column": "Europ.",
+      "reported_strength": {
+        "officers": 20,
+        "ncos_and_men": 453
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ],
+      "excluded_drummers_or_buglers": 10,
+      "scope_zh": "另不计乐队。"
+    },
+    {
+      "record_id": "history:id_return_yogyakarta",
+      "name_zh": "日惹民团",
+      "name_original": "Schutterij",
+      "station": "Djokjokarta",
+      "strength_column": "Europ.",
+      "reported_strength": {
+        "officers": 3,
+        "ncos_and_men": 57
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ]
+    },
+    {
+      "record_id": "history:id_return_surakarta",
+      "name_zh": "梭罗民团",
+      "name_original": "Schutterij",
+      "station": "Soerakarta",
+      "strength_column": "Europ.",
+      "reported_strength": {
+        "officers": 4,
+        "ncos_and_men": 57
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ]
+    },
+    {
+      "record_id": "history:id_return_padang",
+      "name_zh": "巴东民团",
+      "name_original": "Schutterij",
+      "station": "Padang",
+      "strength_column": "Europ.",
+      "reported_strength": {
+        "officers": 4,
+        "ncos_and_men": 75
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ]
+    },
+    {
+      "record_id": "history:id_return_makassar",
+      "name_zh": "望加锡民团",
+      "name_original": "Schutterij",
+      "station": "Makasser",
+      "strength_column": "Europ.",
+      "reported_strength": {
+        "officers": 5,
+        "ncos_and_men": 86
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ]
+    },
+    {
+      "record_id": "history:id_return_manado",
+      "name_zh": "万鸦老民团",
+      "name_original": "Schutterij",
+      "station": "Menado",
+      "strength_column": "combined",
+      "reported_strength": {
+        "officers": 5,
+        "ncos_and_men": 171
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68",
+        "kv99"
+      ],
+      "scope_zh": "双栏均不含乐队。1899年3月曾派2名军官和50人到苏马拉塔守卫约一周，不能另加。",
+      "establishment": {
+        "officers": 5,
+        "ncos_and_men": 171
+      }
+    },
+    {
+      "record_id": "history:id_return_ambon",
+      "name_zh": "安汶民团",
+      "name_original": "Schutterij",
+      "station": "Amboina",
+      "strength_column": "combined",
+      "reported_strength": {
+        "officers": 13,
+        "ncos_and_men": 409
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68",
+        "kv99"
+      ],
+      "scope_zh": "编制及实有人数均含长矛兵。1898年1月地震后曾配合警方守卫财物。",
+      "establishment": {
+        "officers": 17,
+        "ncos_and_men": 376
+      }
+    },
+    {
+      "record_id": "history:id_return_saparua",
+      "name_zh": "萨帕鲁阿民团",
+      "name_original": "Schutterij",
+      "station": "Saparoea",
+      "strength_column": "combined",
+      "reported_strength": {
+        "officers": 5,
+        "ncos_and_men": 126
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ],
+      "establishment": {
+        "officers": 6,
+        "ncos_and_men": 142
+      }
+    },
+    {
+      "record_id": "history:id_return_hila",
+      "name_zh": "希拉民团",
+      "name_original": "Schutterij",
+      "station": "Hila",
+      "strength_column": "combined",
+      "reported_strength": {
+        "officers": 1,
+        "ncos_and_men": 30
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ],
+      "establishment": {
+        "officers": 1,
+        "ncos_and_men": 36
+      }
+    },
+    {
+      "record_id": "history:id_return_kajeli",
+      "name_zh": "布鲁岛卡耶利民团",
+      "name_original": "Schutterij",
+      "station": "Kajeli op Boeroe",
+      "strength_column": "combined",
+      "reported_strength": {
+        "officers": 0,
+        "ncos_and_men": 21
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ],
+      "establishment": {
+        "officers": 0,
+        "ncos_and_men": 20
+      }
+    },
+    {
+      "record_id": "history:id_return_neira",
+      "name_zh": "班达内拉民团",
+      "name_original": "Schutterij",
+      "station": "Neira op Banda",
+      "strength_column": "combined",
+      "reported_strength": {
+        "officers": 6,
+        "ncos_and_men": 89
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ],
+      "scope_zh": "本行实数不含艾岛分遣队。"
+    },
+    {
+      "record_id": "history:id_return_ai",
+      "name_zh": "艾岛民团分遣队",
+      "name_original": "Schutterij",
+      "station": "Aij",
+      "strength_column": "combined",
+      "reported_strength": {
+        "officers": 0,
+        "ncos_and_men": 15
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ],
+      "scope_zh": "内拉派出。脚注g明确15人未列入内拉实数。"
+    },
+    {
+      "record_id": "history:id_return_ternate",
+      "name_zh": "特尔纳特民团",
+      "name_original": "Schutterij",
+      "station": "Ternate",
+      "strength_column": "combined",
+      "reported_strength": {
+        "officers": 4,
+        "ncos_and_men": 99
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ],
+      "establishment": {
+        "officers": 4,
+        "ncos_and_men": 80
+      }
+    },
+    {
+      "record_id": "history:id_return_surakarta_dragoons",
+      "name_zh": "梭罗宫廷龙骑卫队",
+      "name_original": "Lijfwacht-dragonders",
+      "station": "Soerakarta",
+      "strength_column": "Europ.",
+      "reported_strength": {
+        "officers": 1,
+        "ncos_and_men": 46,
+        "service_horses": 40
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68",
+        "kv99",
+        "kv00_n57",
+        "kv01"
+      ],
+      "establishment": {
+        "officers": 1,
+        "ncos_and_men": 49,
+        "service_horses": 40
+      }
+    },
+    {
+      "record_id": "history:id_return_yogyakarta_dragoons",
+      "name_zh": "日惹宫廷龙骑卫队",
+      "name_original": "Lijfwacht-dragonders",
+      "station": "Djokjokarta",
+      "strength_column": "Europ.",
+      "reported_strength": {
+        "officers": 1,
+        "ncos_and_men": null,
+        "service_horses": 44
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68",
+        "kv99",
+        "kv00_n57",
+        "kv01"
+      ],
+      "printed_ncos_and_men": "5",
+      "ambiguity_zh": "原图仅排出5，正文称除民团外均齐员，与表列定额53相差悬殊。1898年末两队合列士官及兵102，1900年末日惹单列52，均不足以补写这一格。",
+      "establishment": {
+        "officers": 1,
+        "ncos_and_men": 53,
+        "service_horses": 44
+      }
+    },
+    {
+      "record_id": "history:id_return_legion_staff",
+      "name_zh": "芒库内加拉军团司令部",
+      "name_original": "Legioen van pangeran Mangkoe Negoro, Staf",
+      "station": "Soerakarta",
+      "strength_column": "Inlanders",
+      "reported_strength": {
+        "officers": 5,
+        "ncos_and_men": 0
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68",
+        "kv99",
+        "d545"
+      ],
+      "establishment": {
+        "officers": 5,
+        "ncos_and_men": 0
+      }
+    },
+    {
+      "record_id": "history:id_return_legion_infantry",
+      "name_zh": "芒库内加拉军团步兵营",
+      "name_original": "Legioen van pangeran Mangkoe Negoro, bataljon infanterie",
+      "station": "Soerakarta",
+      "strength_column": "Inlanders",
+      "reported_strength": {
+        "officers": 18,
+        "ncos_and_men": 710,
+        "service_horses": 2
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68",
+        "kv99",
+        "d545"
+      ],
+      "establishment": {
+        "officers": 18,
+        "ncos_and_men": 701,
+        "service_horses": 2
+      }
+    },
+    {
+      "record_id": "history:id_return_legion_cavalry",
+      "name_zh": "芒库内加拉军团骑兵半中队",
+      "name_original": "Legioen van pangeran Mangkoe Negoro, ½ eskadron cavalerie",
+      "station": "Soerakarta",
+      "strength_column": "Inlanders",
+      "reported_strength": {
+        "officers": 3,
+        "ncos_and_men": 67,
+        "service_horses": 62
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68",
+        "kv99",
+        "d545"
+      ],
+      "establishment": {
+        "officers": 3,
+        "ncos_and_men": 64,
+        "service_horses": 63
+      }
+    },
+    {
+      "record_id": "history:id_return_bangkalan",
+      "name_zh": "马都拉岛邦卡兰地方军",
+      "name_original": "Barissans op Madura, staf en infanterie",
+      "station": "Bangkallan",
+      "strength_column": "Inlanders",
+      "reported_strength": {
+        "officers": 18,
+        "ncos_and_men": 682
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ],
+      "hospital_personnel_included": 3,
+      "establishment": {
+        "officers": 18,
+        "ncos_and_men": 684
+      }
+    },
+    {
+      "record_id": "history:id_return_pamekasan",
+      "name_zh": "马都拉岛帕默卡桑地方军",
+      "name_original": "Barissans op Madura, staf en infanterie",
+      "station": "Pamakassan",
+      "strength_column": "Inlanders",
+      "reported_strength": {
+        "officers": 10,
+        "ncos_and_men": 345
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ],
+      "hospital_personnel_included": 3,
+      "establishment": {
+        "officers": 10,
+        "ncos_and_men": 345
+      }
+    },
+    {
+      "record_id": "history:id_return_sumenep",
+      "name_zh": "马都拉岛苏默讷普地方军",
+      "name_original": "Barissans op Madura, staf en infanterie",
+      "station": "Sumanap",
+      "strength_column": "Inlanders",
+      "reported_strength": {
+        "officers": 10,
+        "ncos_and_men": 314
+      },
+      "source_ids": [
+        "kv00_a19",
+        "kv00_n68"
+      ],
+      "hospital_personnel_included": 3,
+      "establishment": {
+        "officers": 10,
+        "ncos_and_men": 345
+      }
+    }
+  ]
+}

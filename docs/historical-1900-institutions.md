@@ -413,3 +413,7 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 [卡罗尔第38至39页](https://archive.org/details/enqutescolonial00carogoog/page/n73/mode/1up)将伦敦国际矿业业务分为四支。内普伊的英国出资公司只采用书中经营名称，不能与1902年成立的美国控股公司混同。[特里耶第208页](https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=208)载贝恩海姆转让后继续任经理至1900年1月，未给确日。议长科尔里的原记录 `characters/noumea_councils.json` 只补同姓工程师为可能关联。
 
 [Bencivengo第11至12段及33至38段](https://journals.openedition.org/ephaistos/11874)区分服刑劳工合同上限与实际到岗，沙莱角、乌鲁埃两厂已停，勒阿弗尔和英德生产线分列。蒂奥海上转运设备1906年建成，蒂奥传教站冶炼厂1912年才投用。[德意志传记](https://www.deutsche-biographie.de/gnd116613173.html#ndbcontent)区分伊瑟隆与施韦特两厂。开局前的研究与工业化、当地使用与跨国处理分别记录。
+
+### C32　荷属东印度民团与宫廷武装
+
+`military/indies_auxiliaries.json` 据[1900年报告附录A表19](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n208/mode/1up)列1899年末民团驻地15行、两宫龙骑卫队2行、芒库内加拉军团3行、马都拉地方军3行。军事 records 累计209条。内拉与艾岛共用编制、实有人数分报。日惹士官及兵实数原印5，与[正文](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n68/mode/1up)有出入，故保留字面、数值待定。军团炮兵已于1898年裁撤，英文名录沿用的三兵种说未采。此表不含专任警察与正规军。
