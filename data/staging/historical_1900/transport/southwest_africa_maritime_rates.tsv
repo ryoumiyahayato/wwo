@@ -1,0 +1,24 @@
+task_id	subregion_id	landing_port	origin	tariff_class	item	amount	currency_or_scale	per	printed_page	source
+cshapes_gw_565			Hamburg	passenger	I	700	Mark	person	158	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n171/mode/1up
+cshapes_gw_565			Hamburg	passenger	II	500	Mark	person	158	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n171/mode/1up
+cshapes_gw_565			Hamburg	passenger	Zwischendeck	300	Mark	person	158	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n171/mode/1up
+cshapes_gw_565			Hamburg	passenger	under_12	50	percent	of_fare	158	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n171/mode/1up
+cshapes_gw_565				landing	passenger	5	Mark	person	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Hamburg	1	Reis in Säcken	35	Mark	1000 kg	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Hamburg	2	Genever, Rum, Sprit, Reis in Fässern und in Demijohns, leere Demijohns	35	Mark	cbm	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Hamburg	3	Salz in Säcken	30	Mark	1000 kg	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Hamburg	4	Briketts, Cement, Eisen, Eiserne Töpfe, Kohlen lose, Ziegelsteine	30	Mark	1000 kg	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Hamburg	4a	Bauholz, Fässer leer, Kalk, Kohlen in Fässern, Säcke leer, Seife, Steinzeug	30	Mark	cbm	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Hamburg	5	Maßgut: Bier, Brot, leichte Eisenwaren, Farben, Filz, Gewehre, Glaswaren, Hafer, Kauries, kohlensaures Wasser, Liköre, Maschinen, Mehl, Mobilien, Petroleum in Kisten, Proviant, Spirituosen, Tabak, Tauwerk, Teer, Thonpfeifen, Wein	40	Mark	cbm	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Hamburg	5a	Schwergut: Eiserne Hauer, schwere Eisenwaren	40	Mark	1000 kg	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Hamburg	6	Baumwollwaren, Droguen, Knöpfe, Messingwaren, Parfümerien, Perlen, Wollwaren, andere nicht genannte Güter, Maßgut	40	Mark	cbm	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Hamburg	6	Schwergut	40	Mark	1000 kg	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Hamburg	7	Schießpulver	45	Mark	cbm	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Hamburg	8	Boote auf Deck bis 8 m	250	Mark	boat	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Hamburg	9	Ochsenwagen bis 10 cbm	300	Mark	wagon	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Hamburg	10	Kontanten und Wertgegenstände	0.5	percent	of_value	159	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n172/mode/1up
+cshapes_gw_565			Kapstadt	freight	Feine Güter	65/0	s/d	in full pr. 40 c. engl. oder 1000 kg	160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+cshapes_gw_565			Kapstadt	freight	Gewöhnliche Güter	52/6	s/d	in full pr. 40 c. engl. oder 1000 kg	160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+cshapes_gw_565	swa_04_01	Swakopmund		landing	freight	5	Mark	cbm oder 1000 kg	160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+gap:walvis_bay		Walfischbai		landing	freight	5	Mark	cbm oder 1000 kg	160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+cshapes_gw_565	swa_03_23	Lüderitzbucht		landing	freight	5	Mark	cbm oder 1000 kg	160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up

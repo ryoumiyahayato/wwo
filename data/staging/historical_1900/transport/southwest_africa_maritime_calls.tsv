@@ -1,0 +1,8 @@
+task_id	subregion_id	departure	call	operator_or_ship	departure_frequency	call_type	regional_trip_days_approx	printed_page	source
+cshapes_gw_565	swa_04_01	Hamburg	Swakopmund	organization:woermann_line	monthly_day_25	regular	30	158	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n171/mode/1up
+gap:walvis_bay		Hamburg	Walfischbai	organization:woermann_line	monthly_day_25	regular	30	158	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n171/mode/1up
+cshapes_gw_565	swa_03_23	Hamburg	Lüderitzbucht	organization:woermann_line	monthly_day_25	regular	30	158	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n171/mode/1up
+cshapes_gw_565	swa_03_23	Kapstadt	Lüderitzbucht	vessel:leutwein	every_4_weeks	regular		160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+cshapes_gw_565	swa_04_01	Kapstadt	Swakopmund	vessel:leutwein	every_4_weeks	regular		160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+gap:walvis_bay		Kapstadt	Walfischbai	vessel:leutwein	every_4_weeks	regular		160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+cshapes_gw_565	swa_04_02	Kapstadt	Kap Cross	vessel:leutwein	every_4_weeks	on_demand		160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up

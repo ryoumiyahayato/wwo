@@ -1,0 +1,9 @@
+task_id	locality	subregion_id	other_end	other_subregion_id	status	feature	amount	unit	printed_page	source
+cshapes_gw_565	Auasgebirge				completed	width	6	m	160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+cshapes_gw_565	Auasgebirge				completed	length_approx	1	deutsche Meile	160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+cshapes_gw_565	Salem	swa_05_04	Tsaobis	swa_05_03	improved	coast_road			160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+cshapes_gw_565	Groß-Barmen	swa_01_20	Otyimbingwe	swa_05_02	improved	coast_road			160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+cshapes_gw_565	Barmen		jenseits Sneyrivier		completed	cleared_width	8	m	160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+cshapes_gw_565	Sneyrivier	swa_05_13			installed	water_pumps			160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+cshapes_gw_565	Quaipüts				installed	water_pumps			160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+cshapes_gw_565	Lüderitzbucht	swa_03_23	Keetmanshoop	swa_03_01	under_construction	road			160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
