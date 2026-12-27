@@ -54,3 +54,19 @@ c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	17	java_
 2026-12-27 02:55–04:05 UTC	人口	地区与社会属性	分省替换	40	es_census_1900_province_01至49，扣除08、11、16、29、30、31、34、40、45	data/historical_population_1900/opening_social_v46.json	population/spain_1900_provincial_social.tsv	原合并婚姻分布按省原报下分。另九省保留原报，仅具体化定义，未重复计数
 2026-12-27 02:55–04:05 UTC	人口	地区与社会属性	清理	1	es_1900_civil_status_scope	data/historical_population_1900/opening_social_v46.json	population/spain_1900_provincial_social.tsv	移除旧合并婚姻分布，统计组仍保留。清理量单列，不计为存续新增
 2026-12-27 02:55–04:05 UTC	人口	地区与社会属性	增补	49	es_census_1900_province_01至49	data/historical_population_1900/opening_social_v46.json	population/spain_1900_provincial_social.tsv	全年龄在场人口读写，逐省按原开局数配比
+2026-12-27 04:05–05:56 UTC	政治	政体英文名	增补	1	british_isles_1900	data/world_map/historical/display_names_zh.json	geography/political_review.tsv	联合法国名 United Kingdom of Great Britain and Ireland
+2026-12-27 04:05–05:56 UTC	政治	政体英文名	增补	3	cshapes_gw_541,congo_free_state,cshapes_gw_484	data/world_map/historical/display_names_zh.json	geography/opening_names_and_relations.tsv	葡属东非、刚果自由邦、法属刚果。法属刚果和加蓬沿原分幅
+2026-12-27 04:05–05:56 UTC	政治	首府同址名称	增补	1	cshapes_gw_540	data/world_map/historical/display_names_zh.json	geography/opening_names_and_relations.tsv	罗安达补同时期英语名称
+2026-12-27 04:05–05:56 UTC	政治	首府同址名称	改正	1	cshapes_gw_470	data/world_map/historical/display_names_zh.json	geography/opening_names_and_relations.tsv	喀麦隆城，Kamerunstadt，同一地点另有城市行
+2026-12-27 04:05–05:56 UTC	城市	现有城市人口	增补	1	place:reykjavik	data/world_map/historical/opening_cities_1900.jsonl	population/danish_dependencies_1901.tsv	6682，1901年11月1日镇人口
+2026-12-27 04:05–05:56 UTC	城市	现有城市人口	增补	1	place:maputo	data/world_map/historical/opening_cities_1900.jsonl	population/mozambique_local_returns.tsv	6370，洛伦索马贵斯1901年1月1日普查。前阶段改地名，跨阶段同键
+2026-12-27 04:05–05:56 UTC	城市	现有城市人口	增补	1	place:luanda	data/world_map/historical/opening_cities_1900.jsonl	population/angola_local_returns.tsv	15000，近年地志同城约数
+2026-12-27 04:05–05:56 UTC	城市	现有城市人口	增补	1	place:boma	data/world_map/historical/opening_cities_1900.jsonl	population/congo_residents.tsv	2000，1898年考察、1900年刊城区约数
+2026-12-27 04:05–05:56 UTC	城市	现有城市人口	增补	1	place:lome	data/world_map/historical/opening_cities_1900.jsonl	population/togo_enumerations.tsv	4000，1899版地理志镇人口，另存异说
+2026-12-27 04:05–05:56 UTC	城市	现有城市人口	改正	1	place:aberdeen	data/world_map/historical/opening_cities_1900.jsonl	population/scotland_1901_cities.tsv	原153114，采用含船在场153503
+2026-12-27 04:05–05:56 UTC	城市	普通城市	新增	3	place:paisley,place:coatbridge,place:motherwell	data/world_map/historical/opening_cities_1900.jsonl	population/scotland_1901_cities.tsv	1901年分市镇实报79363、36991、30418。同址旧候选键见原表参考
+2026-12-27 04:05–05:56 UTC	城市	同址中外文名	改正	1	place:duala	data/world_map/historical/opening_cities_1900.jsonl	geography/opening_names_and_relations.tsv	喀麦隆城，Kamerunstadt，与470首府同址
+2026-12-27 04:05–05:56 UTC	人口	地区与社会属性	增补	1	iceland_1901_reported_residence	data/historical_population_1900/opening_social_v46.json	population/danish_dependencies_1901.tsv	冰岛全岛城乡
+2026-12-27 04:05–05:56 UTC	人口	地区与社会属性	增补	33	scotland_1901_reported_gaelic	data/historical_population_1900/opening_social_v46.json	population/scotland_1901_gaelic.tsv	三岁起，仅原报的两种盖尔语分项，余留未分配
+2026-12-27 04:05–05:56 UTC	人口	地区与社会属性	增补	33	scotland_1901_reported_residence	data/historical_population_1900/opening_social_v46.json	population/scotland_1901_residence.tsv	苏格兰民政郡按原报镇及村乡
+2026-12-27 04:05–05:56 UTC	人口	地区与社会属性	增补	5	wales_1901_reported_language	data/historical_population_1900/opening_social_v46.json	population/wales_1901_language.tsv	威尔士五郡，年幼及未报归未知

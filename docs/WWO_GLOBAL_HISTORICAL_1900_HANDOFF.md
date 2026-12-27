@@ -3,9 +3,9 @@
 **2026-12-27 00:06 UTC，用户明确恢复第一轮。** 延续原分支及硬边界，主代理统筹和管理 Git。执行代理为 A `a_polities`（high）、B `b_economy`（medium）、C `c_institutions`（medium）。2026-12-26 因额度暂停的记录及原分工、数字、接续点均为历史快照。当前进度看[资料目录](../data/staging/historical_1900/README.md)和[分项表](../data/staging/historical_1900/progress/work.tsv)。
 
 - 法国八表已补专题 `78f1914`、进度 `209e43b`。已订第一季合作社家数和摩泽尔船筏、货重。1899 年内河记录里程仍需分出浮运。
-- [A 政治及人口](historical-1900-polities-population.md)截至 04:05 UTC [政体横查](../data/staging/historical_1900/geography/political_review.tsv) 80/160，西班牙 49 省已采用原报年龄、婚姻与读写分布。三处撒哈拉争议范围与旧图分列。约束和[正式增改统计](../data/staging/historical_1900/progress/record_counts.md)另存。下一步兼顾 98 处未启动范围、尚未横查的政体与旧人口估计。
-- [B 资源产业经济交通](historical-1900-resources-economy.md)已补北美和荷印矿点商业年份、阿尔及利亚线路、各地农产贸易及西印度港口分报。储量、土地利用、跨区贸易和当年在产仍须逐地考证。
-- [C 组织人物科技军事](historical-1900-institutions.md)已补日德海军与任官、荷比卢政府、西非和太平洋地方机构、苏里南军政与社团。代理职起讫、编制实数与跨地同人仍待对照。
+- [A 政治及人口](historical-1900-polities-population.md)截至 05:56 UTC [政体横查](../data/staging/historical_1900/geography/political_review.tsv) 90/160。冰岛、苏格兰与威尔士新增 72 项社会分布，葡属非洲、刚果、喀麦隆及多哥兰的城市、站区和条约分列。见[正式增改统计](../data/staging/historical_1900/progress/record_counts.md)。下一步从多哥内地、德属西南非洲和东非接续，并行深补既查地区与 72 处未启动范围。
+- [B 资源产业经济交通](historical-1900-resources-economy.md)已补清季口岸、苏里南银行、贝拉港及铁路、撒哈拉绿洲、突尼斯铁路和磷矿。海关统计区、租地内销及跨境运量仍须逐表区分。
+- [C 组织人物科技军事](historical-1900-institutions.md)已补葡萄牙及其在非洲的公司、地方官署和王权、荷属美洲组织与清季南洋官员、学堂、电报及棉厂。任命与到任、在编与在场、跨地同人仍待对照。
 
 ## 2026-12-26 暂停时的历史快照
 
