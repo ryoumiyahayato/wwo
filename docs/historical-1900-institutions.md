@@ -555,3 +555,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `characters/mozambique_company.json` 原键深补2人，`organizations/central_africa_1899.json` 补英属南非公司董事及总办处，`organizations/beit_businesses.json` 新增4主体含前身，均有业务沿革。累计1182键，主体658、附属与场所447、其他77。人物仍695，技术438，事件381，军事243。
 
 [殖民部1900年册](https://archive.org/details/colonial-office-list-1900/page/n333/mode/1up)与[1899年12月28日函](https://archive.org/details/documentosoffic00mogoog/page/n17/mode/1up)列不同董事会。贝特离开英属南非公司董事会后仍为它提名的铁路董事，见[Albrecht专著](https://archive.org/details/oapen-20.500.12657-27587)及[德文传记](https://www.deutsche-biographie.de/117583391.html)。马圭尔教育与执业据[牛津校友录](https://archive.org/details/alumnioxonienses03univ_0)及[律师名册](https://archive.org/details/cu31924096849850)同名条，未将家庭住址作出生地。
+
+### C56　尼亚萨公司的特许、监督与董事
+
+`nyassa_company.json` 五表15键，承办商、特许公司和驻地司法监督机关4，附属11。人物6含葡萄牙政府原键1及下批待入内阁1，技术1、事件7、军事1。累计1197键，主体662、附属与场所458、其他77。人物701，技术439，事件388，军事244。
+
+[1899年公司专章](https://archive.org/details/portuguesenyass00edgcgoog/page/n92/mode/1up)与[所附法令](https://archive.org/details/portuguesenyass00edgcgoog/page/n320/mode/1up)分清董事会、监督专员、领地总督和驻地政府监督署。王令正文及编注日期不同，依正文，保留异文。[总督报告题页1905](https://archive.org/details/companhiadenyas00vilhgoog/page/n10/mode/1up)，序为1904。伊博迁治分步进行，未把阿梅利亚港选址当作迁治日。

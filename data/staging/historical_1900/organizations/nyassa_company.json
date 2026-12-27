@@ -1,0 +1,228 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:niassa_company",
+  "sources": {
+    "mpn80": "https://archive.org/details/portuguesenyass00edgcgoog/page/n80/mode/1up",
+    "mpn92": "https://archive.org/details/portuguesenyass00edgcgoog/page/n92/mode/1up",
+    "mpn300": "https://archive.org/details/portuguesenyass00edgcgoog/page/n300/mode/1up",
+    "mpn318": "https://archive.org/details/portuguesenyass00edgcgoog/page/n318/mode/1up",
+    "mpn319": "https://archive.org/details/portuguesenyass00edgcgoog/page/n319/mode/1up",
+    "mph": "https://archive.org/details/handbkportuguesenyasaland",
+    "mznc": "https://pt.wikipedia.org/wiki/Companhia_do_Niassa",
+    "mpn320": "https://archive.org/details/portuguesenyass00edgcgoog/page/n320/mode/1up",
+    "mpn102": "https://archive.org/details/portuguesenyass00edgcgoog/page/n102/mode/1up",
+    "mn227": "https://archive.org/details/companhiadenyas00vilhgoog/page/n227/mode/1up",
+    "mn228": "https://archive.org/details/companhiadenyas00vilhgoog/page/n228/mode/1up",
+    "mpn101": "https://archive.org/details/portuguesenyass00edgcgoog/page/n101/mode/1up"
+  },
+  "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。1897年3月董事任命与1900年1月葡内阁分开，未推公司兼任延续。两名大臣传记与葡语第49届内阁表分别记1900年6月26与25日任止，后续任止暂记月。官署以当时法规为准，后出地点变化另列。",
+  "organizations": [
+    {
+      "organization_id": "organization:mz_companhia_niassa",
+      "name_zh": "尼亚萨公司",
+      "name_original": "Companhia do Nyassa",
+      "kind": "chartered_company",
+      "source_ids": [
+        "mpn80",
+        "mpn92",
+        "mpn300",
+        "mpn318",
+        "mpn319",
+        "mph",
+        "mznc",
+        "mpn320"
+      ],
+      "aliases": [
+        "Companhia do Niassa",
+        "Nyassa Company"
+      ],
+      "legal_constitution": "1893-03-16",
+      "place": "Lisboa",
+      "founding_concessionaire": "organization:pt_bernardo_daupias",
+      "capital_authorized_gbp": 1000000,
+      "board_report_1899": {
+        "directors": 15,
+        "portuguese": 8
+      },
+      "government_appointments_1897_03_24": [
+        "person:historical_mz_laranjo",
+        "person:historical_jose_maria_alpoim",
+        "person:historical_antonio_eduardo_vilaca"
+      ],
+      "scope_zh": "葡政府授权经营原德尔加杜角区，由特许承办商组织股份公司。英书第65页称1894年10月27日接收，第73页称29日开始行政。1899年董事15人，1920年英手册第52页10人属后期。葡语百科所列1890年与迁总部伦敦说未作法定成立及总部依据。"
+    },
+    {
+      "organization_id": "organization:pt_bernardo_daupias",
+      "name_zh": "贝尔纳多·道皮亚斯商行",
+      "name_original": "Bernardo Daupias & Co.",
+      "kind": "concessionaire",
+      "source_ids": [
+        "mpn300",
+        "mpn318"
+      ],
+      "scope_zh": "承接1891年特许并负组织公司之责，与后来组成的尼亚萨公司分列。"
+    },
+    {
+      "organization_id": "organization:mz_nyassa_london",
+      "name_zh": "尼亚萨公司伦敦分部",
+      "name_original": "London section",
+      "kind": "company_office",
+      "source_ids": [
+        "mpn92",
+        "mpn318"
+      ],
+      "parent_organization_id": "organization:mz_companhia_niassa",
+      "scope_zh": "除行使主权外负责财务与一般管理。"
+    },
+    {
+      "organization_id": "organization:mz_nyassa_paris",
+      "name_zh": "尼亚萨公司巴黎办事处",
+      "name_original": "Paris office",
+      "kind": "company_office",
+      "source_ids": [
+        "mpn92",
+        "mpn318"
+      ],
+      "parent_organization_id": "organization:mz_companhia_niassa",
+      "scope_zh": "1899年三地办事处之一。"
+    },
+    {
+      "organization_id": "organization:mz_nyassa_lisbon",
+      "name_zh": "尼亚萨公司里斯本办事处",
+      "name_original": "Lisbon office",
+      "kind": "company_office",
+      "source_ids": [
+        "mpn92",
+        "mpn318"
+      ],
+      "parent_organization_id": "organization:mz_companhia_niassa",
+      "scope_zh": "公司法定组成地设办事处。"
+    },
+    {
+      "organization_id": "organization:mz_nyassa_governo",
+      "name_zh": "尼亚萨公司领地政府",
+      "name_original": "Governo dos Territórios",
+      "kind": "territorial_administration",
+      "source_ids": [
+        "mpn92",
+        "mpn102",
+        "mn227",
+        "mn228",
+        "mph"
+      ],
+      "seat": "Ibo",
+      "parent_organization_id": "organization:mz_companhia_niassa",
+      "scope_zh": "葡籍总督向公司董事会负责。1899年除伊博岛外大陆列五处县治运作。1902年起分步迁档案、印刷等，司法和政府监督尚在伊博，英手册第58页将正式迁首府记在1907年。"
+    },
+    {
+      "organization_id": "organization:mz_ibo_intendencia",
+      "name_zh": "葡政府驻伊博监督署",
+      "name_original": "Intendência",
+      "kind": "state_office",
+      "source_ids": [
+        "mn227",
+        "mn228",
+        "mph"
+      ],
+      "seat": "Ibo",
+      "scope_zh": "国家代表，负责公司与葡政府交涉。 1897年11月3日《行政基础》第8及32条。"
+    },
+    {
+      "organization_id": "organization:mz_ibo_court",
+      "name_zh": "伊博地方法院",
+      "name_original": "Julgado da comarca",
+      "kind": "state_office",
+      "source_ids": [
+        "mn227",
+        "mn228",
+        "mph"
+      ],
+      "seat": "Ibo",
+      "scope_zh": "司法人员由国家任命，司法服务与公司分设。 1897年11月3日《行政基础》第8及32条。"
+    },
+    {
+      "organization_id": "organization:mz_nyassa_secretaria",
+      "name_zh": "尼亚萨领地秘书处",
+      "name_original": "Secretaria do governo",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mn228",
+        "mpn101"
+      ],
+      "parent_organization_id": "organization:mz_nyassa_governo",
+      "scope_zh": "1897年11月3日行政条款所列应随总督驻地设置的服务。1902年政府复函以全部就绪为正式迁治条件。"
+    },
+    {
+      "organization_id": "organization:mz_nyassa_fazenda",
+      "name_zh": "尼亚萨财政处",
+      "name_original": "Serviço de fazenda",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mn228",
+        "mpn101"
+      ],
+      "parent_organization_id": "organization:mz_nyassa_governo",
+      "scope_zh": "1897年11月3日行政条款所列应随总督驻地设置的服务。1902年政府复函以全部就绪为正式迁治条件。"
+    },
+    {
+      "organization_id": "organization:mz_nyassa_customs",
+      "name_zh": "尼亚萨海关与港务处",
+      "name_original": "Serviço aduaneiro e de portos",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mn228",
+        "mpn101"
+      ],
+      "parent_organization_id": "organization:mz_nyassa_governo",
+      "scope_zh": "1897年11月3日行政条款所列应随总督驻地设置的服务。1902年政府复函以全部就绪为正式迁治条件。"
+    },
+    {
+      "organization_id": "organization:mz_nyassa_correio",
+      "name_zh": "尼亚萨邮政处",
+      "name_original": "Correio",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mn228",
+        "mpn101"
+      ],
+      "parent_organization_id": "organization:mz_nyassa_governo",
+      "scope_zh": "1897年11月3日行政条款所列应随总督驻地设置的服务。1902年政府复函以全部就绪为正式迁治条件。"
+    },
+    {
+      "organization_id": "organization:mz_nyassa_policia",
+      "name_zh": "尼亚萨警察署",
+      "name_original": "Corpo de polícia",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mn228",
+        "mpn101"
+      ],
+      "parent_organization_id": "organization:mz_nyassa_governo",
+      "scope_zh": "1897年11月3日行政条款所列应随总督驻地设置的服务。1902年政府复函以全部就绪为正式迁治条件。"
+    },
+    {
+      "organization_id": "organization:mz_nyassa_saude",
+      "name_zh": "尼亚萨卫生处",
+      "name_original": "Serviço de saúde",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mn228",
+        "mpn101"
+      ],
+      "parent_organization_id": "organization:mz_nyassa_governo",
+      "scope_zh": "1897年11月3日行政条款所列应随总督驻地设置的服务。1902年政府复函以全部就绪为正式迁治条件。"
+    },
+    {
+      "organization_id": "organization:mz_nyassa_imprensa",
+      "name_zh": "尼亚萨领地印刷所",
+      "name_original": "Imprensa",
+      "kind": "printing_office",
+      "source_ids": [
+        "mn228"
+      ],
+      "parent_organization_id": "organization:mz_nyassa_secretaria",
+      "scope_zh": "秘书处附属，1902年后随档案转迁。未证元旦设备。"
+    }
+  ]
+}

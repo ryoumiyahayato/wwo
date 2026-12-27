@@ -1,0 +1,23 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:niassa_company",
+  "sources": {
+    "mpn101": "https://archive.org/details/portuguesenyass00edgcgoog/page/n101/mode/1up",
+    "mpn102": "https://archive.org/details/portuguesenyass00edgcgoog/page/n102/mode/1up"
+  },
+  "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。1897年3月董事任命与1900年1月葡内阁分开，未推公司兼任延续。两名大臣传记与葡语第49届内阁表分别记1900年6月26与25日任止，后续任止暂记月。官署以当时法规为准，后出地点变化另列。",
+  "records": [
+    {
+      "record_id": "military:mz_nyassa_police",
+      "name_zh": "尼亚萨公司水陆警务",
+      "date": "1899",
+      "organization_id": "organization:mz_nyassa_policia",
+      "scope_zh": "1897年11月3日获准设置水陆警力。1899年公司报告述海上缉私，9月公司轮船出发，仅为出航记载，船名与抵达时间未列。",
+      "source_ids": [
+        "mpn101",
+        "mpn102"
+      ]
+    }
+  ]
+}

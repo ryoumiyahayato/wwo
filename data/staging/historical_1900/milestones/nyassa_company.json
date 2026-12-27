@@ -1,0 +1,128 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:niassa_company",
+  "sources": {
+    "mpn80": "https://archive.org/details/portuguesenyass00edgcgoog/page/n80/mode/1up",
+    "mpn300": "https://archive.org/details/portuguesenyass00edgcgoog/page/n300/mode/1up",
+    "mpn318": "https://archive.org/details/portuguesenyass00edgcgoog/page/n318/mode/1up",
+    "mpn319": "https://archive.org/details/portuguesenyass00edgcgoog/page/n319/mode/1up",
+    "mpn320": "https://archive.org/details/portuguesenyass00edgcgoog/page/n320/mode/1up",
+    "mph": "https://archive.org/details/handbkportuguesenyasaland",
+    "mpn92": "https://archive.org/details/portuguesenyass00edgcgoog/page/n92/mode/1up",
+    "mpn101": "https://archive.org/details/portuguesenyass00edgcgoog/page/n101/mode/1up",
+    "mn87": "https://archive.org/details/companhiadenyas00vilhgoog/page/n87/mode/1up",
+    "mn27": "https://archive.org/details/companhiadenyas00vilhgoog/page/n27/mode/1up",
+    "mn227": "https://archive.org/details/companhiadenyas00vilhgoog/page/n227/mode/1up",
+    "mn228": "https://archive.org/details/companhiadenyas00vilhgoog/page/n228/mode/1up"
+  },
+  "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。1897年3月董事任命与1900年1月葡内阁分开，未推公司兼任延续。两名大臣传记与葡语第49届内阁表分别记1900年6月26与25日任止，后续任止暂记月。官署以当时法规为准，后出地点变化另列。",
+  "records": [
+    {
+      "record_id": "history:mz_nyassa_charter",
+      "name_zh": "德尔加杜角特许令",
+      "date": "1891-09-26",
+      "organization_ids": [
+        "organization:mz_companhia_niassa"
+      ],
+      "scope_zh": "正文第65页作21日，附录第281至283页所引法令均作26日。9月28日里斯本公报第217号刊布。此时授权承办商筹组公司。",
+      "source_ids": [
+        "mpn80",
+        "mpn300",
+        "mpn318",
+        "mpn319",
+        "mpn320",
+        "mph"
+      ]
+    },
+    {
+      "record_id": "history:mz_nyassa_revision",
+      "name_zh": "尼亚萨公司名称与资本核定",
+      "date": "1893-03-09",
+      "organization_ids": [
+        "organization:mz_companhia_niassa"
+      ],
+      "scope_zh": "次日公报第56号刊布。取名尼亚萨公司，资本定为100万英镑，原第29及30条期限由25年改35年，铁路经营期限另为99年。",
+      "source_ids": [
+        "mpn318",
+        "mpn319"
+      ]
+    },
+    {
+      "record_id": "history:mz_nyassa_constitution",
+      "name_zh": "里斯本正式组成尼亚萨公司",
+      "date": "1893-03-16",
+      "organization_ids": [
+        "organization:mz_companhia_niassa"
+      ],
+      "scope_zh": "发起人采纳王室已批准的章程。",
+      "source_ids": [
+        "mpn80",
+        "mpn318",
+        "mph"
+      ]
+    },
+    {
+      "record_id": "history:mz_nyassa_handover",
+      "name_zh": "尼亚萨公司接管沿海行政",
+      "date": "1894-10",
+      "organization_ids": [
+        "organization:mz_companhia_niassa",
+        "organization:mz_nyassa_governo"
+      ],
+      "scope_zh": "接收与行政起始按英书分记27日及29日。最初四区为伊博、通盖、莫辛布瓦和基桑加。",
+      "source_ids": [
+        "mpn80",
+        "mpn92",
+        "mph"
+      ]
+    },
+    {
+      "record_id": "history:mz_nyassa_directors",
+      "name_zh": "葡王室任命公司专员及三名董事",
+      "date": "1897-03-24",
+      "organization_ids": [
+        "organization:mz_companhia_niassa"
+      ],
+      "scope_zh": "公司公报第一期所载两令同日，王室派科埃略任监督专员，另任拉兰若、阿尔波因、维拉萨为董事。",
+      "source_ids": [
+        "mpn318",
+        "mpn320"
+      ],
+      "person_ids": [
+        "person:historical_mz_coelho",
+        "person:historical_mz_laranjo",
+        "person:historical_jose_maria_alpoim",
+        "person:historical_antonio_eduardo_vilaca"
+      ]
+    },
+    {
+      "record_id": "history:mz_nyassa_rules",
+      "name_zh": "领地临时行政基础获准",
+      "date": "1897-11-03",
+      "organization_ids": [
+        "organization:mz_nyassa_governo"
+      ],
+      "scope_zh": "明确税务与水陆警务等，首部茅屋税规章亦为同日。1900年征收仍限沿海县。",
+      "source_ids": [
+        "mpn101",
+        "mn87",
+        "mn27"
+      ]
+    },
+    {
+      "record_id": "history:mz_nyassa_relocation",
+      "name_zh": "葡政府复函限定移驻阿梅利亚港条件",
+      "date": "1902-03-12",
+      "organization_ids": [
+        "organization:mz_nyassa_governo"
+      ],
+      "scope_zh": "公司先迁档案，继迁印刷与财政等，司法和政府监督仍在伊博。不可回填元旦已迁。",
+      "source_ids": [
+        "mn227",
+        "mn228"
+      ],
+      "phase": "after_opening"
+    }
+  ]
+}

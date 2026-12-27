@@ -1,0 +1,27 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:niassa_company",
+  "sources": {
+    "mpn101": "https://archive.org/details/portuguesenyass00edgcgoog/page/n101/mode/1up",
+    "mpn102": "https://archive.org/details/portuguesenyass00edgcgoog/page/n102/mode/1up"
+  },
+  "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。1897年3月董事任命与1900年1月葡内阁分开，未推公司兼任延续。两名大臣传记与葡语第49届内阁表分别记1900年6月26与25日任止，后续任止暂记月。官署以当时法规为准，后出地点变化另列。",
+  "records": [
+    {
+      "record_id": "technology:mz_nyassa_stamps",
+      "name_zh": "加盖尼亚萨字样的莫桑比克邮票",
+      "date": "1897-11",
+      "stage": "interim_overprint_in_use",
+      "organization_ids": [
+        "organization:mz_companhia_niassa",
+        "organization:mz_nyassa_correio"
+      ],
+      "scope_zh": "10月27日获准采用加盖票，11月总督出发时携临时票。未确证本地印制或准确邮局首售日期。",
+      "source_ids": [
+        "mpn101",
+        "mpn102"
+      ]
+    }
+  ]
+}

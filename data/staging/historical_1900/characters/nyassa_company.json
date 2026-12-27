@@ -1,0 +1,171 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:niassa_company",
+  "sources": {
+    "mpn92": "https://archive.org/details/portuguesenyass00edgcgoog/page/n92/mode/1up",
+    "mpn93": "https://archive.org/details/portuguesenyass00edgcgoog/page/n93/mode/1up",
+    "mn87": "https://archive.org/details/companhiadenyas00vilhgoog/page/n87/mode/1up",
+    "mpn102": "https://archive.org/details/portuguesenyass00edgcgoog/page/n102/mode/1up",
+    "mn270": "https://archive.org/details/companhiadenyas00vilhgoog/page/n270/mode/1up",
+    "mpn318": "https://archive.org/details/portuguesenyass00edgcgoog/page/n318/mode/1up",
+    "mpn320": "https://archive.org/details/portuguesenyass00edgcgoog/page/n320/mode/1up",
+    "mzco": "https://pt.wikipedia.org/wiki/Eduardo_Jos%C3%A9_Coelho",
+    "mzla": "https://pt.wikipedia.org/wiki/Jos%C3%A9_Frederico_Laranjo",
+    "g1009": "https://archive.org/details/almanachdegotha00unse_81/page/1009/mode/1up",
+    "mzal": "https://pt.wikipedia.org/wiki/Jos%C3%A9_Maria_de_Alpoim",
+    "mzalbn": "https://id.bnportugal.gov.pt/aut/catbnp/224061",
+    "pt49": "https://pt.wikipedia.org/wiki/49.%C2%BA_governo_da_Monarquia_Constitucional",
+    "mzvil": "https://pt.wikipedia.org/wiki/Ant%C3%B3nio_Eduardo_Vila%C3%A7a",
+    "mzvilpo": "https://www.politipedia.pt/vilaca-antonio-eduardo-augusto-1852-1914/"
+  },
+  "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。1897年3月董事任命与1900年1月葡内阁分开，未推公司兼任延续。两名大臣传记与葡语第49届内阁表分别记1900年6月26与25日任止，后续任止暂记月。官署以当时法规为准，后出地点变化另列。",
+  "people": [
+    {
+      "person_id": "person:historical_mz_rollao_preto",
+      "name_zh": "罗朗·普雷图",
+      "name_original": "Rollão Preto",
+      "opening_office": null,
+      "career_to_opening_zh": "首任领地总督，任至1896年底。总督报告回溯首部茅屋税规章采纳他的提案，1897年11月才公布。",
+      "source_ids": [
+        "mpn92",
+        "mpn93",
+        "mn87"
+      ],
+      "dated_office": {
+        "end_year": 1896,
+        "organization_id": "organization:mz_nyassa_governo",
+        "title_zh": "总督",
+        "title_original": "Governador"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_guerreiro_amorim",
+      "name_zh": "格雷罗·德阿莫林",
+      "name_original": "Guerreiro de Amorim",
+      "opening_office": {
+        "organization_id": "organization:mz_nyassa_governo",
+        "title_zh": "总督",
+        "title_original": "Governador"
+      },
+      "career_to_opening_zh": "代理期后于1897年10月受任，11月携葡银币和加盖邮票赴任。董事会曾向其通报马塔卡此前所请。",
+      "source_ids": [
+        "mpn93",
+        "mpn102",
+        "mn270"
+      ],
+      "appointment": "1897-10",
+      "aliases": [
+        "Captain Joan Guerreiro d’Amorim"
+      ],
+      "scope_zh": "依1899年出版时现任记载，尚无元旦逐日任免表。"
+    },
+    {
+      "person_id": "person:historical_mz_coelho",
+      "name_zh": "爱德华多·若泽·科埃略",
+      "name_original": "Eduardo José Coelho",
+      "opening_office": null,
+      "career_to_opening_zh": "1861年科英布拉大学法律专业毕业，在沙维什执业，任布拉干萨民政长官、进步党议员，1889年任工务大臣。1897年3月24日王令任驻尼亚萨公司专员。",
+      "source_ids": [
+        "mpn318",
+        "mpn320",
+        "mzco"
+      ],
+      "birth_date": "1835-09-17",
+      "birthplace_original": "Redial, Vilela do Tâmega, Chaves",
+      "death_date": "1913-04-05",
+      "deathplace_original": "Lisboa",
+      "dated_office": {
+        "appointment": "1897-03-24",
+        "title_zh": "王室专员",
+        "supervised_organization_id": "organization:mz_companhia_niassa"
+      },
+      "scope_zh": "采用王令正文日期，附录第281页编注作3月19日。"
+    },
+    {
+      "person_id": "person:historical_mz_laranjo",
+      "name_zh": "若泽·弗雷德里科·拉兰若",
+      "name_original": "José Frederico Laranjo",
+      "opening_office": null,
+      "career_to_opening_zh": "1877年获科英布拉大学法学博士，翌年任教。曾主编《波塔莱格雷区报》，任进步党议员，1897年获任公司董事，1898年获任贵族院议员。",
+      "source_ids": [
+        "mpn320",
+        "mzla"
+      ],
+      "birth_year": 1846,
+      "birthplace_original": "Castelo de Vide",
+      "death_year": 1910,
+      "deathplace_original": "Lisboa",
+      "dated_office": {
+        "appointment": "1897-03-24",
+        "organization_id": "organization:mz_companhia_niassa",
+        "title_zh": "葡政府任命董事",
+        "title_original": "Administrador"
+      }
+    },
+    {
+      "person_id": "person:historical_jose_maria_alpoim",
+      "name_zh": "若泽·马里亚·德·阿尔波因",
+      "name_original": "José Maria de Alpoim Cerqueira Borges Cabral",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_portugal",
+        "title_zh": "司法与教务大臣",
+        "start_date": "1898-08-18"
+      },
+      "dated_office": {
+        "appointment": "1897-03-24",
+        "organization_id": "organization:mz_companhia_niassa",
+        "title_zh": "葡政府任命董事",
+        "title_original": "Administrador"
+      },
+      "career_to_opening_zh": "1878年科英布拉大学法律专业毕业，曾任梅桑弗里乌、拉梅古两县行政长官。1897年任尼亚萨公司董事，1898年8月18日接掌司法与教务。",
+      "deathplace_original": "Lisboa",
+      "source_ids": [
+        "mpn320",
+        "g1009",
+        "mzal",
+        "mzalbn",
+        "pt49"
+      ],
+      "birth_date": "1858-06-02",
+      "birthplace_original": "Casa da Rede, Santa Cristina, Mesão Frio",
+      "death_date": "1916-12-12",
+      "family_zh": "弗朗西斯科·博尔热斯·塞尔凯拉·德阿尔波因·卡布拉尔与阿曼西亚·杜尔塞·萨莫拉·德克韦多·阿尔波因的长子。",
+      "later_zh": "本届任期至1900年6月。晚年另任政府驻公司代表，未据此续算董事任期。"
+    },
+    {
+      "person_id": "person:historical_antonio_eduardo_vilaca",
+      "name_zh": "安东尼奥·爱德华多·维拉萨",
+      "name_original": "António Eduardo Augusto de Sousa Azevedo Vilaça",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_portugal",
+        "title_zh": "海军与海外领地大臣",
+        "start_date": "1898-08-18"
+      },
+      "dated_office": {
+        "appointment": "1897-03-24",
+        "organization_id": "organization:mz_companhia_niassa",
+        "title_zh": "葡政府任命董事",
+        "title_original": "Administrador"
+      },
+      "career_to_opening_zh": "陆军工程军官、里斯本工业学院教师，加入进步党，1897年任尼亚萨公司董事时列工程兵上尉，1898年8月18日任海军与海外领地大臣。",
+      "deathplace_original": "Lisboa",
+      "source_ids": [
+        "mpn320",
+        "g1009",
+        "mzvil",
+        "mzvilpo",
+        "pt49"
+      ],
+      "aliases": [
+        "Antonio Eduardo Villaca",
+        "Ed. Villaça"
+      ],
+      "birth_date": "1852-12-14",
+      "birthplace_original": "Sé, Braga",
+      "death_date": "1914-01-28",
+      "family_zh": "父本托·若泽·费雷拉·维拉萨，母玛丽亚·安热利娜·巴尔博萨·德阿劳若·德索萨·阿泽韦多。",
+      "later_zh": "本届任期至1900年6月，后另任外交大臣。"
+    }
+  ]
+}
