@@ -1,0 +1,158 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "sw334": "https://archive.org/details/elfjahregouvern00leutgoog/page/n334/mode/1up",
+    "sw356": "https://archive.org/details/elfjahregouvern00leutgoog/page/n356/mode/1up",
+    "namf": "https://www.klausdierks.com/Biographies/Biographies_F.htm",
+    "df396": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n396/mode/1up",
+    "sw184": "https://archive.org/details/elfjahregouvern00leutgoog/page/n184/mode/1up",
+    "namc": "https://www.klausdierks.com/Biographies/Biographies_C.htm",
+    "df388": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n388/mode/1up",
+    "namg": "https://www.klausdierks.com/Biographies/Biographies_G.htm",
+    "sw46": "https://archive.org/details/elfjahregouvern00leutgoog/page/n46/mode/1up",
+    "df390": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n390/mode/1up",
+    "nanamN": "https://www.klausdierks.com/Biographies/Biographies_N.htm",
+    "sw279": "https://archive.org/details/elfjahregouvern00leutgoog/page/n279/mode/1up",
+    "df151": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up",
+    "sw173": "https://archive.org/details/elfjahregouvern00leutgoog/page/n173/mode/1up",
+    "nact54": "https://www.klausdierks.com/Chronology/54.htm",
+    "nams": "https://www.klausdierks.com/Biographies/Biographies_S.htm",
+    "df394": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n394/mode/1up",
+    "sw357": "https://archive.org/details/elfjahregouvern00leutgoog/page/n357/mode/1up",
+    "nanam2": "https://www.klausdierks.com/Biographies/Biographies_H.htm",
+    "df389": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n389/mode/1up",
+    "df191": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n191/mode/1up",
+    "namk": "https://www.klausdierks.com/Biographies/Biographies_K.htm",
+    "df192": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up",
+    "df391": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n391/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。地方行政、教会、谱系和德方所认支系分列。nact 加数字为迪尔克斯年表。纳马语异名依原出处保留排印符号。",
+  "organizations": [
+    {
+      "organization_id": "organization:na_bethany",
+      "name_zh": "贝塔尼首领辖区",
+      "name_original": "!Aman",
+      "kind": "local_chiefdom",
+      "scope_zh": "保罗与科内利乌斯两支争夺首领职位。1898年两支对登记枪支意见相左。",
+      "source_ids": [
+        "sw334",
+        "sw356",
+        "namf"
+      ],
+      "place_ref": "swa_03_10",
+      "location_original": "Bethanien",
+      "reference": "geography/southwest_africa_jurisdictions.tsv"
+    },
+    {
+      "organization_id": "organization:na_bondelswarts",
+      "name_zh": "邦德尔斯瓦茨首领辖区",
+      "name_original": "!Gami-#nun",
+      "kind": "local_chiefdom",
+      "scope_zh": "驻瓦姆巴德。1898年割出基特曼斯胡普及附属牧场等地。",
+      "source_ids": [
+        "df396",
+        "sw184",
+        "namc"
+      ],
+      "place_ref": "swa_03_02",
+      "location_original": "Warmbad",
+      "reference": "geography/southwest_africa_jurisdictions.tsv"
+    },
+    {
+      "organization_id": "organization:na_berseba",
+      "name_zh": "贝尔谢巴首领辖区",
+      "name_original": "|Hai-|khauan",
+      "kind": "local_chiefdom",
+      "scope_zh": "首领戈利亚兼任教员。当地另有莱茵传教站。",
+      "source_ids": [
+        "df388",
+        "namg",
+        "sw46",
+        "sw334"
+      ],
+      "place_ref": "swa_03_18",
+      "location_original": "Berseba",
+      "reference": "geography/southwest_africa_jurisdictions.tsv"
+    },
+    {
+      "organization_id": "organization:na_red_nation",
+      "name_zh": "红族首领辖区",
+      "name_original": "Kai||khaun",
+      "kind": "local_chiefdom",
+      "scope_zh": "马纳塞一支曾与维特博伊人冲突，1894年后分批回归。有关争讼审理方式在条约中留待后议。",
+      "source_ids": [
+        "df390",
+        "nanamN",
+        "sw279"
+      ],
+      "place_ref": "swa_01_17",
+      "location_original": "Hoakhanas",
+      "reference": "geography/southwest_africa_jurisdictions.tsv"
+    },
+    {
+      "organization_id": "organization:na_swartbooi",
+      "name_zh": "斯瓦特博伊首领辖区",
+      "name_original": "||Khau-|gôan",
+      "kind": "local_chiefdom",
+      "scope_zh": "名册系于弗朗茨方丹。1897至1898年冲突后有成员遭拘押转移，未按此驻地计算全体。",
+      "source_ids": [
+        "df151",
+        "df388",
+        "sw173",
+        "nact54",
+        "nams"
+      ],
+      "place_ref": "swa_06_02",
+      "location_original": "Franzfontein",
+      "reference": "geography/southwest_africa_jurisdictions.tsv"
+    },
+    {
+      "organization_id": "organization:na_hawoben",
+      "name_zh": "费尔德斯洪德拉赫首领辖区",
+      "name_original": "||Hawoben",
+      "kind": "local_chiefdom",
+      "scope_zh": "手册列在里特方丹，居民另分布于其西北。首领有汉斯、扬兄弟分支记载，未确立单一代表。",
+      "source_ids": [
+        "df151",
+        "df394",
+        "sw356",
+        "sw357",
+        "nanam2"
+      ],
+      "place_ref": "swa_03_05",
+      "location_original": "Rietfontein",
+      "reference": "geography/southwest_africa_jurisdictions.tsv"
+    },
+    {
+      "organization_id": "organization:na_fransman",
+      "name_zh": "弗兰斯曼首领辖区",
+      "name_original": "!Khara-khoen",
+      "kind": "local_chiefdom",
+      "scope_zh": "驻戈哈斯。1894年订约时德方没有就地布设驻站，1901年版手册已列当地驻军。",
+      "source_ids": [
+        "df389",
+        "df191",
+        "sw46",
+        "namk"
+      ],
+      "place_ref": "swa_02_06",
+      "location_original": "Gokhas",
+      "reference": "geography/southwest_africa_jurisdictions.tsv"
+    },
+    {
+      "organization_id": "organization:na_nomtsas",
+      "name_zh": "诺姆察斯农场",
+      "name_original": "Nomtsas",
+      "kind": "farm",
+      "scope_zh": "在南赫鲁特方丹北面。赫尔曼经营牛和美利奴羊，并在谷地种桑。",
+      "source_ids": [
+        "df191",
+        "df192",
+        "df391"
+      ],
+      "place_ref": "swa_02_08"
+    }
+  ]
+}

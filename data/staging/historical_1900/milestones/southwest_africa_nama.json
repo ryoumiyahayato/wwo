@@ -1,0 +1,96 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "sw45": "https://archive.org/details/elfjahregouvern00leutgoog/page/n45/mode/1up",
+    "sw46": "https://archive.org/details/elfjahregouvern00leutgoog/page/n46/mode/1up",
+    "namk": "https://www.klausdierks.com/Biographies/Biographies_K.htm",
+    "sw173": "https://archive.org/details/elfjahregouvern00leutgoog/page/n173/mode/1up",
+    "nams": "https://www.klausdierks.com/Biographies/Biographies_S.htm",
+    "nact54": "https://www.klausdierks.com/Chronology/54.htm",
+    "sw183": "https://archive.org/details/elfjahregouvern00leutgoog/page/n183/mode/1up",
+    "sw184": "https://archive.org/details/elfjahregouvern00leutgoog/page/n184/mode/1up",
+    "sw185": "https://archive.org/details/elfjahregouvern00leutgoog/page/n185/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。地方行政、教会、谱系和德方所认支系分列。nact 加数字为迪尔克斯年表。纳马语异名依原出处保留排印符号。",
+  "records": [
+    {
+      "record_id": "history:na_koper_treaty",
+      "name_zh": "西蒙·科珀在戈哈斯签约",
+      "date": "1894-03",
+      "organization_ids": [
+        "organization:na_fransman",
+        "organization:na_governor"
+      ],
+      "scope_zh": "德方连续谈判并最后通牒，未在当地留驻部队，改从吉贝翁派巡逻队。",
+      "source_ids": [
+        "sw45",
+        "sw46",
+        "namk"
+      ],
+      "person_ids": [
+        "person:historical_na_simon_koper",
+        "person:historical_na_leutwein"
+      ]
+    },
+    {
+      "record_id": "history:na_swartbooi_succession",
+      "name_zh": "拉扎勒斯获德方扶立",
+      "date": "1897–1898",
+      "organization_ids": [
+        "organization:na_swartbooi"
+      ],
+      "scope_zh": "德方记1897年拘押戴维后扶立拉扎勒斯，地方谱系作1898年3月。1898年3月17日另有格鲁特贝格战事，未把战日作任命日。",
+      "source_ids": [
+        "sw173",
+        "nams",
+        "nact54"
+      ],
+      "person_ids": [
+        "person:historical_na_lazarus_swartbooi"
+      ]
+    },
+    {
+      "record_id": "history:na_six_captains",
+      "name_zh": "基特曼斯胡普六首领会议",
+      "date": "1898-10-22",
+      "organization_ids": [
+        "organization:na_bethany",
+        "organization:na_bondelswarts",
+        "organization:na_governor"
+      ],
+      "scope_zh": "勒特魏因召集会议。由林德奎斯特主持，其余四名首领参与审理两名反对登记者，事后判负担行动费用。",
+      "source_ids": [
+        "sw183",
+        "sw184",
+        "nact54"
+      ],
+      "person_ids": [
+        "person:historical_na_wilhelm_christian",
+        "person:historical_na_paul_frederiks",
+        "person:historical_na_leutwein",
+        "person:historical_na_lindequist"
+      ]
+    },
+    {
+      "record_id": "history:na_southern_lands",
+      "name_zh": "枪支登记争议后的割地",
+      "date": "1898",
+      "organization_ids": [
+        "organization:na_bondelswarts",
+        "organization:na_bethany"
+      ],
+      "scope_zh": "威廉割出基特曼斯胡普及附属牧场和卡布斯马站。保罗另被要求让出奥兰治河下游地块，又交出贝塔尼15公顷园地抵费，后者随后换为两处农场。换地日未明。",
+      "source_ids": [
+        "sw184",
+        "sw185",
+        "nact54"
+      ],
+      "person_ids": [
+        "person:historical_na_wilhelm_christian",
+        "person:historical_na_paul_frederiks"
+      ]
+    }
+  ]
+}

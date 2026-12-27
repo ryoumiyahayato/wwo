@@ -1,0 +1,271 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "namf": "https://www.klausdierks.com/Biographies/Biographies_F.htm",
+    "nap1": "https://de.wikipedia.org/wiki/Paul_Frederiks",
+    "sw46": "https://archive.org/details/elfjahregouvern00leutgoog/page/n46/mode/1up",
+    "sw184": "https://archive.org/details/elfjahregouvern00leutgoog/page/n184/mode/1up",
+    "sw334": "https://archive.org/details/elfjahregouvern00leutgoog/page/n334/mode/1up",
+    "sw356": "https://archive.org/details/elfjahregouvern00leutgoog/page/n356/mode/1up",
+    "sw357": "https://archive.org/details/elfjahregouvern00leutgoog/page/n357/mode/1up",
+    "namc": "https://www.klausdierks.com/Biographies/Biographies_C.htm",
+    "nact58": "https://www.klausdierks.com/Chronology/58.htm",
+    "df396": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n396/mode/1up",
+    "sw355": "https://archive.org/details/elfjahregouvern00leutgoog/page/n355/mode/1up",
+    "namg": "https://www.klausdierks.com/Biographies/Biographies_G.htm",
+    "sw183": "https://archive.org/details/elfjahregouvern00leutgoog/page/n183/mode/1up",
+    "df388": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n388/mode/1up",
+    "nanamN": "https://www.klausdierks.com/Biographies/Biographies_N.htm",
+    "df390": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n390/mode/1up",
+    "nact62": "https://www.klausdierks.com/Chronology/62.htm",
+    "sw498": "https://archive.org/details/elfjahregouvern00leutgoog/page/n498/mode/1up",
+    "nams": "https://www.klausdierks.com/Biographies/Biographies_S.htm",
+    "nact54": "https://www.klausdierks.com/Chronology/54.htm",
+    "sw173": "https://archive.org/details/elfjahregouvern00leutgoog/page/n173/mode/1up",
+    "df151": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up",
+    "nanam2": "https://www.klausdierks.com/Biographies/Biographies_H.htm",
+    "df394": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n394/mode/1up",
+    "df389": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n389/mode/1up",
+    "namk": "https://www.klausdierks.com/Biographies/Biographies_K.htm",
+    "nasc": "https://de.wikipedia.org/wiki/Simon_Kooper"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。地方行政、教会、谱系和德方所认支系分列。nact 加数字为迪尔克斯年表。纳马语异名依原出处保留排印符号。",
+  "people": [
+    {
+      "person_id": "person:historical_na_paul_frederiks",
+      "name_zh": "保罗·弗雷德里克斯",
+      "name_original": "Paul Frederiks",
+      "opening_office": {
+        "organization_id": "organization:na_bethany",
+        "title_zh": "首领",
+        "title_original": "Kapitän"
+      },
+      "career_to_opening_zh": "1893年12月3日接替父亲约瑟夫二世出任首领，次年与堂亲科内利乌斯争位。1894年同德国西南非洲殖民公司私订协议，1898年抵制枪支登记，受罚割地。",
+      "source_ids": [
+        "namf",
+        "nap1",
+        "sw46",
+        "sw184",
+        "sw334",
+        "sw356"
+      ],
+      "death_date": "1906-12-21",
+      "related_person_ids": [
+        "person:historical_na_cornelius_frederiks"
+      ],
+      "contract_party_id": "organization:de_kolonialgesellschaft_swa",
+      "aliases": [
+        "Paul Fredericks"
+      ],
+      "after_opening_zh": "1904年没有跟随科内利乌斯一方反德。"
+    },
+    {
+      "person_id": "person:historical_na_cornelius_frederiks",
+      "name_zh": "科内利乌斯·弗雷德里克斯",
+      "name_original": "Cornelius Frederiks",
+      "opening_office": null,
+      "career_to_opening_zh": "教会长老，亨德里克·维特博伊的女婿。1894年与保罗争位失利后追随岳父抵抗德军，和解返乡后曾为德方警员。1898年在登记枪支问题上支持德方。",
+      "source_ids": [
+        "namf",
+        "sw46",
+        "sw334",
+        "sw356",
+        "sw357"
+      ],
+      "related_person_ids": [
+        "person:historical_na_paul_frederiks",
+        "person:historical_na_hendrik_witbooi"
+      ],
+      "community_id": "organization:na_bethany",
+      "death_date": "1907-02-16",
+      "deathplace_original": "Shark Island",
+      "after_opening_zh": "1904年初在德方指挥下作战，10月随维特博伊起兵反德。"
+    },
+    {
+      "person_id": "person:historical_na_wilhelm_christian",
+      "name_zh": "威廉·克里斯蒂安",
+      "name_original": "Wilhelm Christian",
+      "opening_office": {
+        "organization_id": "organization:na_bondelswarts",
+        "title_zh": "首领",
+        "title_original": "Kapitän"
+      },
+      "career_to_opening_zh": "1869年3月继任，1876年12月22日在瓦姆巴德与帕尔格雷夫交涉。1885年未接受比特纳提议的私人条约。1897年协助德军作战，1898年反对枪支登记。",
+      "source_ids": [
+        "namc",
+        "nact58",
+        "df396",
+        "sw355",
+        "sw184"
+      ],
+      "aliases": [
+        "Wilhelm Christiaan",
+        "Willem Christian",
+        "#Nao Xab Xau-||ômab"
+      ],
+      "death_date": "1901-10-03",
+      "deathplace_original": "Warmbad",
+      "family_zh": "有子扬·亚伯拉罕和约翰内斯。",
+      "after_opening_zh": "死后由扬·亚伯拉罕继任。",
+      "source_note_zh": "前总督印316页记卒于1902年。取迪尔克斯父子两传及1901年年表。另有同名后辈1918年才任职。"
+    },
+    {
+      "person_id": "person:historical_na_jc_goliath",
+      "name_zh": "约翰内斯·克里斯蒂安·戈利亚",
+      "name_original": "Johannes Christian Goliath",
+      "opening_office": {
+        "organization_id": "organization:na_berseba",
+        "title_zh": "首领",
+        "title_original": "Kapitän der Nama"
+      },
+      "career_to_opening_zh": "师从传教士黑格纳，兼事教学。继迪德里克任首领。1898年同意枪支登记。",
+      "source_ids": [
+        "namg",
+        "sw46",
+        "sw334",
+        "sw183",
+        "df388"
+      ],
+      "aliases": [
+        "Christian Goliath",
+        "|Nâixab |Aiomab"
+      ],
+      "source_note_zh": "辞典记1895年继任，前总督叙1894年往访时用首领称谓，未据回忆行文定提前就任。"
+    },
+    {
+      "person_id": "person:historical_na_manasse_noreseb",
+      "name_zh": "马纳塞·诺雷塞布·加马布",
+      "name_original": "Manasse !Noreseb Gamab",
+      "opening_office": {
+        "organization_id": "organization:na_red_nation",
+        "title_zh": "首领",
+        "title_original": "Kapitän der Roten Nation"
+      },
+      "career_to_opening_zh": "父加梅布，母加米斯。十九世纪八十年代初掌权，1885年9月与德国订立保护条约。与维特博伊长期交战，1894年12月后重返霍阿哈纳斯。",
+      "source_ids": [
+        "nanamN",
+        "df390",
+        "nact62",
+        "sw498"
+      ],
+      "aliases": [
+        "Manasse Noreseb",
+        "Manasse !Noresib"
+      ],
+      "death_date": "1905-12-01",
+      "deathplace_original": "Gubuoms",
+      "after_opening_zh": "1904年与旧敌维特博伊结盟，1905年战死。"
+    },
+    {
+      "person_id": "person:historical_na_lazarus_swartbooi",
+      "name_zh": "拉扎勒斯·斯瓦特博伊",
+      "name_original": "Lazarus Swartbooi",
+      "opening_office": {
+        "organization_id": "organization:na_swartbooi",
+        "title_zh": "首领",
+        "title_original": "Kapitän der Swartboois"
+      },
+      "career_to_opening_zh": "与亲属戴维争位，获德方支持。戴维被拘后由德方扶立。",
+      "source_ids": [
+        "nams",
+        "nact54",
+        "sw173",
+        "df388",
+        "df151"
+      ],
+      "aliases": [
+        "Lazarus Zwartbooi",
+        "!Kharab !Hanamûmab"
+      ],
+      "death_year": 1905,
+      "after_opening_zh": "1904年德方为防其参加维特博伊的起义而将他拘押。",
+      "source_note_zh": "勒特魏因印144页把扶立放在1897年5月拘捕后、11月以前，迪尔克斯记1898年3月。不同于南赫鲁特方丹的斯瓦特。"
+    },
+    {
+      "person_id": "person:historical_na_hans_hendrik",
+      "name_zh": "汉斯·亨德里克",
+      "name_original": "Hans Hendrik",
+      "opening_office": null,
+      "career_to_opening_zh": "谱系记1887至1889年任首领，其后率领倾向维特博伊的一支。",
+      "source_ids": [
+        "nanam2",
+        "df394",
+        "sw356",
+        "sw357",
+        "sw498"
+      ],
+      "aliases": [
+        "Hans Hendrick",
+        "Hans Hendriks",
+        "!Hao-khom gaib !Nanimab"
+      ],
+      "directory_office": {
+        "organization_id": "organization:na_hawoben",
+        "title_zh": "首领",
+        "title_original": "Kapitän der Veldschoendrager"
+      },
+      "related_person_ids": [
+        "person:historical_na_jan_hendrik"
+      ],
+      "source_note_zh": "手册与勒特魏因仍称汉斯为首领，与地方谱系的扬接任并列。"
+    },
+    {
+      "person_id": "person:historical_na_jan_hendrik",
+      "name_zh": "扬·亨德里克",
+      "name_original": "Jan Hendrik",
+      "opening_office": null,
+      "career_to_opening_zh": "谱系记1889年继兄弟汉斯任首领，领导与德国合作的一支。",
+      "source_ids": [
+        "nanam2",
+        "df394",
+        "sw357"
+      ],
+      "aliases": [
+        "Bob Hendrik",
+        "!Kharab !Hao-khomab"
+      ],
+      "genealogical_role": {
+        "organization_id": "organization:na_hawoben",
+        "title_zh": "首领",
+        "title_original": "Captain"
+      },
+      "related_person_ids": [
+        "person:historical_na_hans_hendrik"
+      ],
+      "death_year": 1924,
+      "deathplace_original": "Windhoek",
+      "source_note_zh": "人物辞典汉斯条、扬条所列扬的任期终点分别为1905、1922年。"
+    },
+    {
+      "person_id": "person:historical_na_simon_koper",
+      "name_zh": "西蒙·科珀",
+      "name_original": "Simon Koper",
+      "opening_office": {
+        "organization_id": "organization:na_fransman",
+        "title_zh": "首领",
+        "title_original": "Kapitän der Franzman Nama"
+      },
+      "career_to_opening_zh": "迁居戈哈斯后，1894年3月在德方军事压力下签约。1898年没有响应反对枪支登记的行动。",
+      "source_ids": [
+        "df389",
+        "namk",
+        "nasc",
+        "sw46",
+        "sw183",
+        "sw357"
+      ],
+      "aliases": [
+        "Simon Copper",
+        "Simon Cooper",
+        "Simon Kopper",
+        "Simon Kooper",
+        "!Gomxab"
+      ],
+      "death_date": "1913-01-31",
+      "deathplace_original": "Lokgwabe, Bechuanaland",
+      "source_note_zh": "1913年卒地按今博茨瓦纳境内地名，不据传记英国属地泛称推定政治隶属。"
+    }
+  ]
+}

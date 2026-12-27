@@ -1,0 +1,37 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "sw46": "https://archive.org/details/elfjahregouvern00leutgoog/page/n46/mode/1up",
+    "nact49": "https://www.klausdierks.com/Chronology/49.htm",
+    "sw185": "https://archive.org/details/elfjahregouvern00leutgoog/page/n185/mode/1up",
+    "sw184": "https://archive.org/details/elfjahregouvern00leutgoog/page/n184/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。地方行政、教会、谱系和德方所认支系分列。nact 加数字为迪尔克斯年表。纳马语异名依原出处保留排印符号。",
+  "records": [
+    {
+      "record_id": "military:na_gibeon_garrison",
+      "name_zh": "吉贝翁驻军设立",
+      "date": "1894-03-24",
+      "organization_id": "organization:na_schutztruppe",
+      "scope_zh": "德军在旧教堂设站，留军士博尔及原记14支枪。以吉贝翁为出发点巡查戈哈斯方向。",
+      "source_ids": [
+        "sw46",
+        "nact49"
+      ],
+      "place_ref": "swa_02_01"
+    },
+    {
+      "record_id": "military:na_bethany_show",
+      "name_zh": "德军前往贝塔尼",
+      "date": "1898-11",
+      "organization_id": "organization:na_schutztruppe",
+      "scope_zh": "月初向贝塔尼进军，意在使受罚首领交付罚款。未据此记作战斗。",
+      "source_ids": [
+        "sw185",
+        "sw184"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "df191": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n191/mode/1up",
+    "df192": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up",
+    "df391": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n391/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。地方行政、教会、谱系和德方所认支系分列。nact 加数字为迪尔克斯年表。纳马语异名依原出处保留排印符号。",
+  "records": [
+    {
+      "record_id": "technology:na_nomtsas_mulberry",
+      "name_zh": "诺姆察斯种桑",
+      "date": "1901 edition",
+      "stage": "local_cultivation",
+      "organization_ids": [
+        "organization:na_nomtsas"
+      ],
+      "scope_zh": "手册记谷地种植桑树，作为拟办养蚕业的准备。养蚕、制丝仍未见实绩。",
+      "source_ids": [
+        "df191",
+        "df192",
+        "df391"
+      ]
+    }
+  ]
+}

@@ -853,3 +853,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [勒特魏因回忆录印54至59页](https://archive.org/details/elfjahregouvern00leutgoog/page/n71/mode/1up)分列1894年9月3日来函、15日条约及1895年11月16日增订条文。1895年1月戈哈斯70骑是另次到场，未据增订条文推定役额。
 - [同书印166至169页](https://archive.org/details/elfjahregouvern00leutgoog/page/n195/mode/1up)及[1901年地方年表](https://www.klausdierks.com/Chronology/58.htm)将南赫鲁特方丹冲突记作1901年，印300页表列1900年。斯瓦特一方枪数、勒科一方人数分列，驻地与北方同名地分开。
+
+### C101　纳马首领与1898年争议
+
+`southwest_africa_nama.json` 五表增8键、9人、4节点、2军事及1技术。累计1486键，主体802、附属及场所588、其他96。人物974，事件605，技术550，军事323及另列舰档。
+
+- [汉斯、扬兄弟传](https://www.klausdierks.com/Biographies/Biographies_H.htm)与[驻地名录](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n394/mode/1up)记录不同支系，未定唯一在任。威廉·克里斯蒂安卒日采用父子传与[1901年年表](https://www.klausdierks.com/Chronology/58.htm)，另留前总督所记1902年。
+- [前总督印154至156页](https://archive.org/details/elfjahregouvern00leutgoog/page/n184/mode/1up)区分1898年10月首领会议、费用摊派、园地抵费和后续换地。诺姆察斯养蚕仍属计划，技术只计已经种桑。
