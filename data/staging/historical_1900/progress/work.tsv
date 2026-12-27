@@ -2714,3 +2714,5 @@ cshapes_gw_901	产业	部分有据	正在进行	1898–1900小麦收成，New So
 cshapes_gw_904	产业	部分有据	正在进行	1898–1900小麦收成，Victoria	industry/world_crops_wheat.tsv	
 cshapes_gw_906	产业	部分有据	正在进行	1898–1900小麦收成，Tasmania	industry/world_crops_wheat.tsv	
 cshapes_gw_920	产业	部分有据	正在进行	1898–1900小麦收成，New Zealand	industry/world_crops_wheat.tsv	
+cshapes_gw_610	政治	部分有据	正在进行	撒哈拉海岸军政副总督、北界与条约时序	geography/political_review.tsv | geography/opening_names_and_relations.tsv | geography/jurisdiction_candidates.tsv	保护与实控范围分列，腹地未定
+gap:canary	政治	部分有据	正在进行	加那利军政机关承担撒哈拉海岸事务	geography/jurisdiction_candidates.tsv | https://www.boe.es/gazeta/dias/1887/04/07/pdfs/GMD-1887-97.pdf	军政管辖与民政普查分开

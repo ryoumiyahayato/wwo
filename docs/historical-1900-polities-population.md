@@ -354,3 +354,9 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [《哥达年鉴》1900 年版](https://archive.org/details/almanachdegotha00unse_81)第 780 页在法国省长名单后、一般殖民地条目前列阿尔及利亚总督及三省省长。[Wahl](https://archive.org/details/lalgrie00wahluoft)第 263–275 页交代总督代表共和国、阿尔及尔治所、1898 年财政代表团和 1900 年 12 月 19 日特别预算立法。元旦不套用 1901 年后财政权限或南部领地制度。保留现有法国管辖和控制方识别旗。
 
 [1901 年法国统计年鉴](https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up)第 434–435 页列[三省十七区](../data/staging/historical_1900/population/algeria_districts_1901.tsv)和[三年人口变动](../data/staging/historical_1900/population/algeria_vital_events.tsv)。各区归入本省民政合计，省合计另含军政。阿尔及尔区 213,062 是治所聚居栏，不是单独阿尔及尔市人数。Mostaganem 一行市镇人口原印 247,080 与两种住地合数及另计人口不合。1900 年活产内项亦有异。均不据此另造数字。[既有统计整理](../data/historical_population_1900/collections/algeria_population/sources.json)保留几种范围。年鉴初报 4,739,331 与 Wahl 第 181–182 页 4,739,556 差 225 人，集中于阿尔及尔省及民政合计。另估新入绿洲 61,919 人不并入元旦。1896 年第 III 表未列低龄两档人数且合计有异，未折算。经济归账 4,882,736 不因后年报表改动。
+
+### 西属撒哈拉海岸
+
+[1885 年 7 月 10 日王令](https://www.boe.es/gazeta/dias/1885/07/15/pdfs/GMD-1885-196.pdf)第 1 至 5 条将 1884 年 12 月 26 日宣布保护的海岸交海外部，任王室专员。[1887 年 4 月 6 日王令](https://www.boe.es/gazeta/dias/1887/04/07/pdfs/GMD-1887-97.pdf)次日刊于第 97 号首页，第 1 条称 *territorios de la costa Sahárica*，自白角西湾至博哈多尔角划归加那利群岛军政机关。原文对后者印北纬 20 度 8 分，与地名不合，未用于划线。第 2 条称副总督为 *Subgobernador político militar de Río Oro*。第 3 条由陆军大臣执行。[沿革研究](https://ddd.uab.cat/pub/tesis/2014/hdl_10803_131287/pido1de1.pdf)第 190–192 页保留当时关于保护及实控的争议。西斯内罗斯镇仅是常设据点。正式双语名按第 1 条译为西属撒哈拉海岸、Spanish Saharan Coast，沿用旧索引和控制方，保留底稿原字符串。与[1946 年组合辖区](https://es.wikipedia.org/wiki/África_Occidental_Española)区分。
+
+上述令不包括朱比角与萨基亚阿姆拉。圣克鲁斯小海的旧约设点权和遗址争议见研究第 103–105 页，不将后来的伊夫尼提前并入。[法西协定](https://www.boe.es/gazeta/dias/1901/03/30/pdfs/GMD-1901-89.pdf)第 1 条及附文另有半岛和伊吉勒盐场界限。协定 1900 年 6 月 27 日签订，1901 年 3 月 22 日互换批准书，3 月 30 日刊行。保留地图来源时段，不据之后划界推元旦内陆实控。

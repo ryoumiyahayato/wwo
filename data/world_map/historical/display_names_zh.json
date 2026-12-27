@@ -406,8 +406,9 @@
         "short_name_zh": "摩洛哥苏丹国"
       },
       "cshapes_gw_610": {
-        "name_zh": "西属西非",
-        "short_name_zh": "西属西非"
+        "name_zh": "西属撒哈拉海岸",
+        "short_name_zh": "西属撒哈拉海岸",
+        "name_en": "Spanish Saharan Coast"
       },
       "cshapes_gw_615": {
         "name_zh": "法属阿尔及利亚",
