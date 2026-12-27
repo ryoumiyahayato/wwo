@@ -549,3 +549,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `beira_works.json` 五表新增7键，葡监督署1、军屯民屯及交通场所5与电报局1。人物6均有开局后签报或职务，未视为元旦同职。技术8、事件4、军事4。累计1178键，主体654、附属与场所447、其他77。人物695，技术438，事件381，军事243。
 
 [改轨协议回引](https://archive.org/details/documentosoffic00mogoog/page/n120/mode/1up)记旧轨两英尺，同[铁路史研究](https://utahrails.net/articles/central-africa-railroads.php)，与[伦敦律师函](https://archive.org/details/documentosoffic00mogoog/page/n13/mode/1up)差两英寸。海关卸料轻轨、正线翻修、新轨试行和1900年8月首车分列。[1898年初已撤军屯](https://archive.org/details/lacompagniedemoz00bonn/page/n37/mode/1up)与[1900年2月军事警察驻队](https://archive.org/details/documentosoffic00mogoog/page/n10/mode/1up)不能合并。
+
+### C55　贝拉铁路董事与英属南非公司
+
+`characters/mozambique_company.json` 原键深补2人，`organizations/central_africa_1899.json` 补英属南非公司董事及总办处，`organizations/beit_businesses.json` 新增4主体含前身，均有业务沿革。累计1182键，主体658、附属与场所447、其他77。人物仍695，技术438，事件381，军事243。
+
+[殖民部1900年册](https://archive.org/details/colonial-office-list-1900/page/n333/mode/1up)与[1899年12月28日函](https://archive.org/details/documentosoffic00mogoog/page/n17/mode/1up)列不同董事会。贝特离开英属南非公司董事会后仍为它提名的铁路董事，见[Albrecht专著](https://archive.org/details/oapen-20.500.12657-27587)及[德文传记](https://www.deutsche-biographie.de/117583391.html)。马圭尔教育与执业据[牛津校友录](https://archive.org/details/alumnioxonienses03univ_0)及[律师名册](https://archive.org/details/cu31924096849850)同名条，未将家庭住址作出生地。

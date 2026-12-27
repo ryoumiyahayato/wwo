@@ -1,0 +1,68 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "british_isles_1900",
+  "sources": {
+    "mrb": "https://archive.org/details/oapen-20.500.12657-27587",
+    "mzdb": "https://www.deutsche-biographie.de/117583391.html",
+    "mzbno": "https://snl.no/Alfred_Beit"
+  },
+  "reference_scope_zh": "人物业务关系跨汉堡、伦敦与南非，不按任务键推注册地。Albrecht《Alfred Beit》见商事训练、金伯利、罗得斯及英属南非公司诸章与卷末年表。前身与继任商行分期，不合计在业数。",
+  "organizations": [
+    {
+      "organization_id": "organization:de_lippert",
+      "name_zh": "利珀特商行",
+      "name_original": "Lippert & Co.",
+      "kind": "business",
+      "related_person_id": "person:historical_mz_beit",
+      "scope_zh": "汉堡商行，有海外羊毛进口业务。贝特在此受训，1875年派往南非经营钻石，1879年脱离商行。",
+      "source_ids": [
+        "mzdb",
+        "mrb"
+      ]
+    },
+    {
+      "organization_id": "organization:jules_porges",
+      "name_zh": "朱尔·波热商行",
+      "name_original": "Jules Porgès & Co.",
+      "kind": "business",
+      "related_person_id": "person:historical_mz_beit",
+      "scope_zh": "经营南非钻石，1884年贝特为驻南非代表，1888年入伙。波热于1889年底退出，由韦恩赫与贝特商行接续。",
+      "source_ids": [
+        "mrb",
+        "mzdb"
+      ],
+      "successor_id": "organization:wernher_beit",
+      "predecessor_only": true
+    },
+    {
+      "organization_id": "organization:wernher_beit",
+      "name_zh": "韦恩赫与贝特商行",
+      "name_original": "Wernher, Beit & Co.",
+      "kind": "business",
+      "related_person_id": "person:historical_mz_beit",
+      "scope_zh": "韦恩赫与贝特于1890年接续波热商行，经营南非金矿和钻石投资。",
+      "source_ids": [
+        "mrb",
+        "mzdb"
+      ],
+      "predecessor_id": "organization:jules_porges"
+    },
+    {
+      "organization_id": "organization:de_beers",
+      "name_zh": "戴比尔斯联合矿业公司",
+      "name_original": "De Beers Consolidated Mines Ltd.",
+      "kind": "business",
+      "related_person_id": "person:historical_mz_beit",
+      "scope_zh": "1888年由罗得斯在贝特协助下组建，整合钻石业务。贝特任终身理事，1889年该公司另投英属南非公司。",
+      "source_ids": [
+        "mrb",
+        "mzbno"
+      ],
+      "investment_1889": {
+        "organization_id": "organization:british_south_africa_company",
+        "amount_gbp": 200000
+      }
+    }
+  ]
+}

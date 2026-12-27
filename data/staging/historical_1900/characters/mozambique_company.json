@@ -17,7 +17,16 @@
     "md5": "https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up",
     "md12": "https://archive.org/details/documentosoffic00mogoog/page/n12/mode/1up",
     "md15": "https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up",
-    "md19": "https://archive.org/details/documentosoffic00mogoog/page/n19/mode/1up"
+    "md19": "https://archive.org/details/documentosoffic00mogoog/page/n19/mode/1up",
+    "mrh": "https://archive.org/details/ahistoryrhodesi00hensgoog",
+    "mrb": "https://archive.org/details/oapen-20.500.12657-27587",
+    "mzdb": "https://www.deutsche-biographie.de/117583391.html",
+    "mzbno": "https://snl.no/Alfred_Beit",
+    "mzbeithis": "https://beittrust.org.uk/beit-trust-history/",
+    "mco333": "https://archive.org/details/colonial-office-list-1900/page/n333/mode/1up",
+    "mro": "https://archive.org/details/alumnioxonienses03univ_0",
+    "mmb": "https://archive.org/details/cu31924096849850",
+    "mrom": "https://archive.org/details/cecilrhodesbiogr00maguuoft"
   },
   "reference_scope_zh": "mb 为莫桑比克公司前总稽查1899年法文著作，md 为公司1904年刊与葡政府铁路往还公函，后缀数字为扫描序号。mb名册截至1898年1月，巴黎伦敦人名依原表，未认作元旦全数留任。md所收1899年12月28日律师函为两家铁路董事近期开列。公司业务兼英国南非公司与英界以西铁路，铁路工程承包者不占特许经营者席位。",
   "people": [
@@ -135,37 +144,81 @@
     },
     {
       "person_id": "person:historical_mz_beit",
-      "name_zh": "A·贝特",
-      "name_original": "A. Beit",
+      "name_zh": "阿尔弗雷德·贝特",
+      "name_original": "Alfred Beit",
       "opening_office": {
         "organization_id": "organization:mz_beira_railway",
         "title_zh": "董事",
         "title_original": "Director"
       },
-      "career_to_opening_zh": "英属南非公司提名董事之一，瓦格纳与其同商号。",
+      "career_to_opening_zh": "1875年受利珀特商行派遣在南非经营钻石，1879年独立。1884年留任波热商行驻南非代表，1888年入伙，并协助罗得斯组建戴比尔斯联合矿业。1889年任英属南非公司董事，1897年詹姆森袭击事件调查后被要求辞任。1899年12月仍是该公司向贝拉铁路提名的董事之一，瓦格纳与他同商号。",
       "source_ids": [
         "md17",
-        "md18"
+        "md18",
+        "mrh",
+        "mrb",
+        "mzdb",
+        "mzbno",
+        "mzbeithis",
+        "mco333"
       ],
       "as_of": "1899-12-28",
-      "concurrent_offices": []
+      "concurrent_offices": [],
+      "aliases": [
+        "A. Beit"
+      ],
+      "birth_date": "1853-02-15",
+      "birthplace_original": "Hamburg",
+      "death_date": "1906-07-16",
+      "deathplace_original": "London",
+      "family_zh": "父齐格弗里德，母劳拉·哈恩，弟奥托·约翰后来继承商号权益。未婚。",
+      "education_zh": "就读海因里希·施莱登私校，在汉堡和阿姆斯特丹受商业训练。",
+      "later_zh": "后重返英属南非公司董事会。1906年遗嘱设贝特铁路基金。",
+      "related_organization_ids": [
+        "organization:de_lippert",
+        "organization:jules_porges",
+        "organization:de_beers",
+        "organization:wernher_beit",
+        "organization:british_south_africa_company"
+      ],
+      "source_scope_zh": "姓名由Hensman第153页董事名单与索引、Albrecht传记交叉对应。传记第19至22、35至39、85与末尾年表，Möring《新德意志传记》第2卷第23页。"
     },
     {
       "person_id": "person:historical_mz_maguire",
-      "name_zh": "R·马圭尔",
-      "name_original": "R. Maguire",
+      "name_zh": "詹姆斯·罗奇福特·马圭尔",
+      "name_original": "James Rochfort Maguire",
       "opening_office": {
         "organization_id": "organization:mz_beira_railway",
         "title_zh": "董事",
         "title_original": "Director"
       },
-      "career_to_opening_zh": "与贝特分占英属南非公司两个提名席位。",
+      "career_to_opening_zh": "1888年参与同洛本古拉谈判采矿特许。詹姆森袭击事件前后在英属南非公司董事会代表身在南非的罗得斯。1899年12月与贝特同为公司提名的贝拉铁路董事，殖民部1900年册另列其本人为英属南非公司董事。",
       "source_ids": [
         "md17",
-        "md18"
+        "md18",
+        "mro",
+        "mmb",
+        "mrom",
+        "mrh",
+        "mco333"
       ],
       "as_of": "1899-12-28",
-      "concurrent_offices": []
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:british_south_africa_company",
+          "title_zh": "董事",
+          "title_original": "Director"
+        }
+      ],
+      "aliases": [
+        "R. Maguire",
+        "Rochfort Maguire",
+        "James Rochefort Maguire"
+      ],
+      "birth_year": 1853,
+      "family_zh": "约翰·马圭尔牧师次子，律师名册列父名John Mullock Maguire，家址在爱尔兰西米斯郡基尔贝根贝尔蒙特。",
+      "education_zh": "1874年10月17日注册牛津大学默顿学院，1877年获学士，1879至1886年任万灵学院研究员，1881年获硕士。1878年11月19日入内殿律师学院，1883年1月26日获出庭律师资格。",
+      "source_scope_zh": "两册Foster名录依姓名、父亲职业与次子身份、牛津学位及内殿资格相合。罗得斯传第45页、Hensman第153页及殖民部1900年册第221页用于对接南非同人。"
     },
     {
       "person_id": "person:historical_mz_wagner",

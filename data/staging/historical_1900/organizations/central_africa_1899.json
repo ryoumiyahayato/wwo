@@ -24,7 +24,10 @@
     "liv341": "https://archive.org/details/daybreakinliving00jack/page/n341/mode/1up",
     "liv353": "https://archive.org/details/daybreakinliving00jack/page/n353/mode/1up",
     "buch": "https://en.wikipedia.org/wiki/John_Buchanan_(settler)",
-    "ca30": "https://archive.org/details/in.ernet.dli.2015.279145/page/n29/mode/1up"
+    "ca30": "https://archive.org/details/in.ernet.dli.2015.279145/page/n29/mode/1up",
+    "mco333": "https://archive.org/details/colonial-office-list-1900/page/n333/mode/1up",
+    "mco334": "https://archive.org/details/colonial-office-list-1900/page/n334/mode/1up",
+    "md17": "https://archive.org/details/documentosoffic00mogoog/page/n17/mode/1up"
   },
   "reference_scope_zh": "ca 为1899年2月英属中非保护地摘要，rh 为1899年1月南罗得西亚摘要，编号按印刷页。liv 为1900年版 Daybreak in Livingstonia 的影印页序。材料涉及不同年份，未标日期者只证资料编纂时所述。地区指调查或活动范围，未据此认定注册地、管辖权或国籍。",
   "organizations": [
@@ -149,8 +152,30 @@
       "source_ids": [
         "ca46",
         "rh47",
-        "bsac"
-      ]
+        "bsac",
+        "mco333",
+        "mco334",
+        "md17"
+      ],
+      "london_head_office": "15, St. Swithin’s Lane, London, E.C.",
+      "board_report_1900": {
+        "president": "Duke of Abercorn",
+        "vice_president": "Earl Grey",
+        "other_directors": [
+          "C. J. Rhodes",
+          "Lord Gifford",
+          "Sir Sidney Shippard",
+          "Rochfort Maguire",
+          "P. Lyttelton Gell"
+        ],
+        "manager": "H. Wilson Fox",
+        "secretary": "J. F. Jones"
+      },
+      "beira_railway_nominees_1899_12_28": [
+        "person:historical_mz_beit",
+        "person:historical_mz_maguire"
+      ],
+      "board_scope_zh": "殖民部年度名册亦述1900年1月10日股东会，非元旦逐日名册。两位提名铁路董事中只马圭尔同列本公司董事。"
     },
     {
       "organization_id": "organization:bca_bsap",
