@@ -1,0 +1,10 @@
+task_id	period	related_organizations	item	amount	unit	basis	source
+gap:mozambique_company	1899-12-15	organization:mz_beira_junction_railway organization:mz_beira_railway	charge_to_mashonaland	42500	GBP_per_year	noncumulative prior lien on net earnings for gauge conversion	https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up
+gap:mozambique_company	1899-12-15	organization:mz_beira_junction_railway	share_of_charge	42/222	fraction	of annual 42500	https://archive.org/details/documentosoffic00mogoog/page/n16/mode/1up
+gap:mozambique_company	1899-12-15	organization:mz_beira_junction_railway	share_of_charge	8000	GBP_per_year	approximate equivalent	https://archive.org/details/documentosoffic00mogoog/page/n16/mode/1up
+gap:mozambique_company	1899-12-15	organization:mz_beira_junction_railway organization:mz_beira_railway organization:mashonaland_railway	net_profit_required	177500	GBP_per_year	Beira to Salisbury; excluding dividends	https://archive.org/details/documentosoffic00mogoog/page/n16/mode/1up
+gap:mozambique_company	1899-12-15	organization:mz_beira_junction_railway organization:mz_beira_railway	net_profit_required	117500	GBP_per_year	Beira to frontier; part of full route	https://archive.org/details/documentosoffic00mogoog/page/n16/mode/1up
+gap:mozambique_company	1900-01-01	organization:mz_beira_junction_railway	interest_due	7500	GBP	postponement announced in prospect 1899-12-15	https://archive.org/details/documentosoffic00mogoog/page/n16/mode/1up
+gap:mozambique_company	1899-12-15	organization:mz_beira_railway	proposed_replacement_debentures	60	percent_of_holdings	4.5 percent debentures for Junction holders	https://archive.org/details/documentosoffic00mogoog/page/n16/mode/1up
+gap:mozambique_company	1899-12-15	organization:mz_beira_railway	proposed_income_bonds	40	percent_of_holdings	same proposal	https://archive.org/details/documentosoffic00mogoog/page/n16/mode/1up
+gap:mozambique_company	1899-12-28	organization:mz_beira_junction_railway organization:mz_beira_railway	liquidation_contingency	850000	GBP	capital due on liquidation of either company	https://archive.org/details/documentosoffic00mogoog/page/n19/mode/1up

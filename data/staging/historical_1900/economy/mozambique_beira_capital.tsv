@@ -1,0 +1,8 @@
+task_id	organization_id	date	instrument	unit	amount	interest_pct	authorized_amount_if_stated	basis	source
+gap:mozambique_company	organization:mz_beira_junction_railway	1899-12-15	debentures	GBP	250000	6		practically all issued	https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up
+gap:mozambique_company	organization:mz_beira_railway	1899-12-15	share_count	shares	600000			no nominal value	https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up
+gap:mozambique_company	organization:mz_beira_railway	1899-12-15	debentures_A	GBP	250000	6			https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up
+gap:mozambique_company	organization:mz_beira_railway	1899-12-15	debentures_B	GBP	250000	6			https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up
+gap:mozambique_company	organization:mz_beira_railway	1899-12-15	debentures_C	GBP	500000	6	600000	part of authorized issue	https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up
+cshapes_gw_552	organization:mashonaland_railway	1899-12-15	share_capital	GBP	450000				https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up
+cshapes_gw_552	organization:mashonaland_railway	1899-12-15	debentures	GBP	2050000	5	2500000	Chartered Company guarantee	https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up

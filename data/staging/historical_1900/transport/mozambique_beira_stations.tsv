@@ -1,0 +1,16 @@
+task_id	date	sequence	station	stop_as_reported	miles_from_beira	km_from_beira	source
+gap:mozambique_company	1899-09-07	1	Beira	—			https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	2	Dondo	Não pára	18	29	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	3	Fontesvilla	Pára	36	58	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	4	Bamboo Creek	Pára	61	99	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	5	Siluvu Hills	Não pára	75	121	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	6	Inchope	Pára	85	136	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	7	Amatongas	Pára	98	158	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	8	Manangebas	Pára	116	187	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	9	Gondolo	Não pára	129	208	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	10	Mandigos	Pára	144	232	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	11	Chimoio	Não pára	154	248	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	12	Vanduzi	Não pára	169	272	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	13	Revue	Pára	184	297	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	14	Macequece	Pára	200	323	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	1899-09-07	15	Menini	Pára	210	339	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up

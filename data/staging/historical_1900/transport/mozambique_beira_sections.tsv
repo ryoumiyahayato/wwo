@@ -1,0 +1,11 @@
+task_id	related_organization	section	period	miles	basis	source
+gap:mozambique_company	organization:mz_beira_junction_railway	Beira-Fontesvilla	1899-09-07	36	station mileage	https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up
+gap:mozambique_company	organization:mz_beira_junction_railway	Beira-Fontesville	1898_account	37	ox freight example	https://archive.org/details/lacompagniedemoz00bonn/page/53/mode/1up
+gap:mozambique_company	organization:mz_beira_junction_railway	Beira-Fontesville	1899-12-15	42	corporate segment	https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up
+gap:mozambique_company	organization:mz_beira_junction_railway	Beira-Fontesvilla	1896-10	35	extension completed	https://utahrails.net/articles/central-africa-railroads.php
+gap:mozambique_company	organization:mz_beira_railway	Fontesville-frontier	1899-12-15	180	approximate corporate segment	https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up
+cshapes_gw_552	organization:mashonaland_railway	frontier-Salisbury	1899-12-15	170	corporate segment	https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up
+gap:mozambique_company	organization:mz_beira_railway	Beira-Umtali	1898-02-16	222	through route; first regular freight	https://utahrails.net/articles/central-africa-railroads.php
+cshapes_gw_552	organization:mashonaland_railway	Umtali-Salisbury	1899-05		tracklaying complete; freight transfer at Umtali	https://utahrails.net/articles/central-africa-railroads.php
+gap:mozambique_company	organization:mz_beira_railway	east of Umtali	1899-11	40	approximate reach of conversion from Umtali	https://utahrails.net/articles/central-africa-railroads.php
+gap:mozambique_company	organization:mz_beira_railway	Umtali-Beira	1900-08-01		inaugural train on converted line	https://utahrails.net/articles/central-africa-railroads.php
