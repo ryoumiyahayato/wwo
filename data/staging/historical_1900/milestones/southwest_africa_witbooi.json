@@ -1,0 +1,105 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "sw71": "https://archive.org/details/elfjahregouvern00leutgoog/page/n71/mode/1up",
+    "sw74": "https://archive.org/details/elfjahregouvern00leutgoog/page/n74/mode/1up",
+    "sw75": "https://archive.org/details/elfjahregouvern00leutgoog/page/n75/mode/1up",
+    "sw76": "https://archive.org/details/elfjahregouvern00leutgoog/page/n76/mode/1up",
+    "sw85": "https://archive.org/details/elfjahregouvern00leutgoog/page/n85/mode/1up",
+    "nams": "https://www.klausdierks.com/Biographies/Biographies_S.htm",
+    "sw195": "https://archive.org/details/elfjahregouvern00leutgoog/page/n195/mode/1up",
+    "sw196": "https://archive.org/details/elfjahregouvern00leutgoog/page/n196/mode/1up",
+    "sw197": "https://archive.org/details/elfjahregouvern00leutgoog/page/n197/mode/1up",
+    "sw198": "https://archive.org/details/elfjahregouvern00leutgoog/page/n198/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。nact58、nact62 是迪尔克斯1901、1905年表。手册中的吉贝翁政府、教会和首领分别建档。",
+  "records": [
+    {
+      "record_id": "history:na_gibeon_letter",
+      "name_zh": "维特博伊致函勒特魏因",
+      "date": "1894-09-03",
+      "organization_ids": [
+        "organization:na_witbooi"
+      ],
+      "scope_zh": "据回忆录印54页所收来函，维特博伊自 Gurus 请求勒特魏因停止追击。",
+      "source_ids": [
+        "sw71"
+      ],
+      "person_ids": [
+        "person:historical_na_hendrik_witbooi",
+        "person:historical_na_leutwein"
+      ]
+    },
+    {
+      "record_id": "history:na_naukluft_treaty",
+      "name_zh": "诺克卢夫特保护条约",
+      "date": "1894-09-15",
+      "organization_ids": [
+        "organization:na_witbooi",
+        "organization:na_governor"
+      ],
+      "scope_zh": "约文由维特博伊和部属首领签署。勒特魏因回忆起草后由对方当面要求他签字。",
+      "source_ids": [
+        "sw74",
+        "sw75",
+        "sw76"
+      ],
+      "person_ids": [
+        "person:historical_na_hendrik_witbooi",
+        "person:historical_na_leutwein"
+      ]
+    },
+    {
+      "record_id": "history:na_gibeon_article",
+      "name_zh": "吉贝翁增订军役条款",
+      "date": "1895-11-16",
+      "organization_ids": [
+        "organization:na_witbooi",
+        "organization:na_governor"
+      ],
+      "scope_zh": "补充第九条约束首领及继任者。适役人数、装备等年度申报细节留首领与地方长官另约。",
+      "source_ids": [
+        "sw74",
+        "sw85"
+      ],
+      "person_ids": [
+        "person:historical_na_hendrik_witbooi",
+        "person:historical_na_leutwein"
+      ]
+    },
+    {
+      "record_id": "history:na_swart_agreement",
+      "name_zh": "南赫鲁特方丹首领与德方订约",
+      "date": "1896",
+      "organization_ids": [
+        "organization:na_grootfontein_south_basters"
+      ],
+      "scope_zh": "人物辞典记缔约年份，回忆录述及当地军役与雷霍博特关系，未据此照搬全部轮训期限。",
+      "source_ids": [
+        "nams",
+        "sw195",
+        "sw196"
+      ],
+      "person_ids": [
+        "person:historical_na_claas_swart"
+      ]
+    },
+    {
+      "record_id": "history:na_rehoboth_trial",
+      "name_zh": "雷霍博特军法审判",
+      "date": "1901-03-14",
+      "organization_ids": [
+        "organization:na_grootfontein_south_basters",
+        "organization:na_rehoboth_basters"
+      ],
+      "scope_zh": "南赫鲁特方丹冲突后22人受审，雷霍博特人参与审理。7人获释，3人一度被判死刑，后改判十年拘禁并除去军籍。",
+      "source_ids": [
+        "sw197",
+        "sw198"
+      ],
+      "person_ids": []
+    }
+  ]
+}

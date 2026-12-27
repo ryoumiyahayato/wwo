@@ -846,3 +846,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [手册印140页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n153/mode/1up)与[1899年11月纪事](https://www.klausdierks.com/Chronology/55.htm)区分塞缪尔名义总首领与各地实际权限。[勒特魏因印27页](https://archive.org/details/elfjahregouvern00leutgoog/page/n44/mode/1up)、印165至166及314页与[蒂塞塞塔传](https://www.klausdierks.com/Biographies/Biographies_T.htm)合证1898年迈克尔继父位。1900年末北行另见奥乔克利福特，未提前。
 - [印504页](https://archive.org/details/elfjahregouvern00leutgoog/page/n549/mode/1up)1904年3月11日发令节录，迈克尔一方约1000支枪，传记约500支。均为德方估计，不作人数。
+
+### C100　维特博伊的驻地、通信与军役
+
+`southwest_africa_witbooi.json` 组织、人物、里程碑及军事四表增4键、4人、5节点、5军事条目。累计1478键，主体795、附属及场所587、其他96。人物965，事件601，技术549，军事321及另列舰档。
+
+- [勒特魏因回忆录印54至59页](https://archive.org/details/elfjahregouvern00leutgoog/page/n71/mode/1up)分列1894年9月3日来函、15日条约及1895年11月16日增订条文。1895年1月戈哈斯70骑是另次到场，未据增订条文推定役额。
+- [同书印166至169页](https://archive.org/details/elfjahregouvern00leutgoog/page/n195/mode/1up)及[1901年地方年表](https://www.klausdierks.com/Chronology/58.htm)将南赫鲁特方丹冲突记作1901年，印300页表列1900年。斯瓦特一方枪数、勒科一方人数分列，驻地与北方同名地分开。

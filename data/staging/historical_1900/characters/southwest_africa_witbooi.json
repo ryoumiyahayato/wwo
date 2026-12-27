@@ -1,0 +1,129 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "nanam": "https://www.klausdierks.com/Biographies/Biographies_W.htm",
+    "nahb": "https://de.wikipedia.org/wiki/Hendrik_Witbooi",
+    "namo": "https://www.klausdierks.com/Biographies/Biographies_O.htm",
+    "df389": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n389/mode/1up",
+    "sw74": "https://archive.org/details/elfjahregouvern00leutgoog/page/n74/mode/1up",
+    "sw76": "https://archive.org/details/elfjahregouvern00leutgoog/page/n76/mode/1up",
+    "sw339": "https://archive.org/details/elfjahregouvern00leutgoog/page/n339/mode/1up",
+    "nact62": "https://www.klausdierks.com/Chronology/62.htm",
+    "navre2": "https://safrika.org/Names/RhenMiss.html",
+    "nams": "https://www.klausdierks.com/Biographies/Biographies_S.htm",
+    "df151": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up",
+    "sw196": "https://archive.org/details/elfjahregouvern00leutgoog/page/n196/mode/1up",
+    "sw197": "https://archive.org/details/elfjahregouvern00leutgoog/page/n197/mode/1up",
+    "nact58": "https://www.klausdierks.com/Chronology/58.htm",
+    "df386": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n386/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。nact58、nact62 是迪尔克斯1901、1905年表。手册中的吉贝翁政府、教会和首领分别建档。",
+  "people": [
+    {
+      "person_id": "person:historical_na_hendrik_witbooi",
+      "name_zh": "亨德里克·维特博伊",
+      "name_original": "Hendrik Witbooi",
+      "opening_office": {
+        "organization_id": "organization:na_witbooi",
+        "title_zh": "首领",
+        "title_original": "Kapitän der Witboois"
+      },
+      "career_to_opening_zh": "在佩拉长大，随家人北迁。1864年吉贝翁冲突中负伤。受教于传教士奥尔普，1875年任教会长老。1888年继其父任首领。曾在诺克卢夫特抵抗德军，1894年9月与勒特魏因订约，后多次应召出兵。",
+      "source_ids": [
+        "nanam",
+        "nahb",
+        "namo",
+        "df389",
+        "sw74",
+        "sw76",
+        "sw339",
+        "nact62"
+      ],
+      "aliases": [
+        "!Nanseb gaib |Gâbemab",
+        "Korota",
+        "Hendrik Witboi",
+        "Hendrik Wittboy"
+      ],
+      "family_zh": "祖父基多、父摩西先后任首领。",
+      "education_contact_id": "person:historical_na_johannes_olpp_sr",
+      "death_date": "1905-10-29",
+      "deathplace_original": "Vaalgras (Koichas)",
+      "after_opening_zh": "1904年10月转而起兵抗德，1905年10月在瓦尔赫拉斯战斗中中弹身亡，其子伊萨克继任。",
+      "source_note_zh": "出生约1830年，佩拉为成长地，出生地和出生年均未精定。"
+    },
+    {
+      "person_id": "person:historical_na_johannes_olpp_sr",
+      "name_zh": "约翰内斯·奥尔普",
+      "name_original": "Johannes Olpp",
+      "opening_office": null,
+      "career_to_opening_zh": "出身面包师家庭，学过裁缝。1864年受按立，1865至1868年在贝尔谢巴协助克伦莱因，学习纳马语。1868年转赴吉贝翁，教导亨德里克·维特博伊。1879年因病离开，仍与维特博伊通信。1883年起在黑尔福德任传教会代理，1889年起负责女校。",
+      "source_ids": [
+        "namo",
+        "navre2",
+        "nahb"
+      ],
+      "birth_date": "1837-07-05",
+      "birthplace_original": "Merklingen",
+      "death_date": "1920-02-13",
+      "deathplace_original": "Herford",
+      "family_zh": "妻路易丝·瓦格纳，同名儿子也任传教士。",
+      "related_person_ids": [
+        "person:historical_na_johannes_olpp_jr",
+        "person:historical_na_hendrik_witbooi"
+      ],
+      "former_role": {
+        "organization_id": "organization:na_gibeon_mission",
+        "title_zh": "传教士",
+        "title_original": "Missionar"
+      }
+    },
+    {
+      "person_id": "person:historical_na_claas_swart",
+      "name_zh": "克拉斯·斯瓦特",
+      "name_original": "Claas Swart",
+      "opening_office": {
+        "organization_id": "organization:na_grootfontein_south_basters",
+        "title_zh": "首领",
+        "title_original": "Captain"
+      },
+      "career_to_opening_zh": "1896年与德国订约。当地巴斯特人承担与雷霍博特相似的战时服役义务。",
+      "source_ids": [
+        "nams",
+        "df151",
+        "sw196",
+        "sw197",
+        "nact58"
+      ],
+      "aliases": [
+        "Klas Zwarts",
+        "Class Swarts",
+        "Nikolas Zwart"
+      ],
+      "death_year": 1901,
+      "after_opening_zh": "1901年率部抵抗德国驻员，死于冲突。年表作 Class Swart。"
+    },
+    {
+      "person_id": "person:historical_na_von_lekow",
+      "name_zh": "埃格蒙特·冯·勒科",
+      "name_original": "Egmont von Lekow",
+      "opening_office": null,
+      "career_to_opening_zh": "",
+      "source_ids": [
+        "df386",
+        "nact58",
+        "sw196",
+        "sw197"
+      ],
+      "directory_office": {
+        "organization_id": "organization:na_schutztruppe",
+        "title_zh": "少尉",
+        "title_original": "Leutnant"
+      },
+      "after_opening_zh": "1901年以新任地方长官身份负责调查南赫鲁特方丹属众自备马匹情况，遇抵抗后率部交战。",
+      "source_note_zh": "手册印370页只列姓与军衔，驻地职责据后出纪事。"
+    }
+  ]
+}

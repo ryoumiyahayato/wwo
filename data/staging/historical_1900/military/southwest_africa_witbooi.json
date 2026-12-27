@@ -1,0 +1,90 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "sw74": "https://archive.org/details/elfjahregouvern00leutgoog/page/n74/mode/1up",
+    "sw94": "https://archive.org/details/elfjahregouvern00leutgoog/page/n94/mode/1up",
+    "sw95": "https://archive.org/details/elfjahregouvern00leutgoog/page/n95/mode/1up",
+    "sw85": "https://archive.org/details/elfjahregouvern00leutgoog/page/n85/mode/1up",
+    "sw339": "https://archive.org/details/elfjahregouvern00leutgoog/page/n339/mode/1up",
+    "nanam": "https://www.klausdierks.com/Biographies/Biographies_W.htm",
+    "sw195": "https://archive.org/details/elfjahregouvern00leutgoog/page/n195/mode/1up",
+    "sw196": "https://archive.org/details/elfjahregouvern00leutgoog/page/n196/mode/1up",
+    "sw197": "https://archive.org/details/elfjahregouvern00leutgoog/page/n197/mode/1up",
+    "sw198": "https://archive.org/details/elfjahregouvern00leutgoog/page/n198/mode/1up",
+    "nact58": "https://www.klausdierks.com/Chronology/58.htm",
+    "nams": "https://www.klausdierks.com/Biographies/Biographies_S.htm"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。nact58、nact62 是迪尔克斯1901、1905年表。手册中的吉贝翁政府、教会和首领分别建档。",
+  "records": [
+    {
+      "record_id": "military:na_witbooi_arms",
+      "name_zh": "维特博伊部保留武器",
+      "date": "1894-09-15",
+      "organization_id": "organization:na_witbooi",
+      "scope_zh": "据勒特魏因对第七条的叙述，部众可保留武器与弹药。战时缴获的德式步枪约定稍后交还，约五个月后归还。",
+      "source_ids": [
+        "sw74"
+      ]
+    },
+    {
+      "record_id": "military:na_witbooi_gochas",
+      "name_zh": "维特博伊率骑手前往戈哈斯",
+      "date": "1895-01",
+      "organization_id": "organization:na_witbooi",
+      "scope_zh": "勒特魏因1月22日进驻后，维特博伊率70骑到达。德方嘱其监督卡瓦斯人迁居，数月后迁居安排未能维持。",
+      "source_ids": [
+        "sw94",
+        "sw95"
+      ],
+      "person_ids": [
+        "person:historical_na_hendrik_witbooi"
+      ]
+    },
+    {
+      "record_id": "military:na_witbooi_service",
+      "name_zh": "维特博伊部应召义务",
+      "date": "1895-11-16",
+      "organization_id": "organization:na_witbooi",
+      "scope_zh": "约定接获德方行政长官召令后率适役男子应召。只记契约义务，没有固定编额。",
+      "source_ids": [
+        "sw74",
+        "sw85"
+      ]
+    },
+    {
+      "record_id": "military:na_witbooi_alliances",
+      "name_zh": "维特博伊部历次随军",
+      "date": "1896–1898",
+      "organization_id": "organization:na_witbooi",
+      "scope_zh": "德方回忆列1896年对东部赫雷罗及卡瓦斯、1897年对阿非利卡内尔部、1898年对斯瓦特博伊人作战。维特博伊部在上述战事中协助德方。",
+      "source_ids": [
+        "sw339",
+        "nanam"
+      ],
+      "person_ids": [
+        "person:historical_na_hendrik_witbooi"
+      ]
+    },
+    {
+      "record_id": "military:na_grootfontein_south",
+      "name_zh": "南赫鲁特方丹冲突",
+      "date": "1901",
+      "organization_id": "organization:na_grootfontein_south_basters",
+      "scope_zh": "勒特魏因正文印166至169页记斯瓦特方约20至25支枪，勒科率约15名武装人员，多来自维特博伊部。温得和克与吉贝翁的增援未到前已投降。德方一名骑兵和一名维特博伊士兵死亡，斯瓦特方首领和三名部众死亡。",
+      "source_ids": [
+        "sw195",
+        "sw196",
+        "sw197",
+        "sw198",
+        "sw339",
+        "nact58",
+        "nams"
+      ],
+      "leader_id": "person:historical_na_claas_swart",
+      "opposing_leader_id": "person:historical_na_von_lekow",
+      "source_note_zh": "印300页附表写1900年，采同书正文及地方年表1901年。枪支与人数不相加。"
+    }
+  ]
+}
