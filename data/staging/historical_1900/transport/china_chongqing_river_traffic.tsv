@@ -1,0 +1,6 @@
+task_id	period	scope	direction	vessel_movements	tons	basis	source
+gap:chongqing	1901	唐家沱	inward	5647	158606	likin-paying junks additional to chartered. tonnage approximate	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=110
+gap:chongqing	1901	唐家沱	outward	6080	175980	likin-paying junks additional to chartered. tonnage approximate	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=110
+gap:chongqing	annual_estimate	瀘州、敘府	both	750	15000	probable carrying capacity	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=110
+gap:chongqing	annual_estimate	Little River	both	5000	80000	approximate aggregate tonnage	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=110
+gap:chongqing	annual_estimate	Chungking native craft	both	20000	500000	reported overall estimate of at least this many junks	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=110

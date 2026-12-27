@@ -1,0 +1,9 @@
+task_id	period	service	coverage	amount	unit	basis	source
+gap:chongqing	report_1901	parcels	Szechwan	60	cash_per_catty	from. commonly negotiated	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=111
+gap:chongqing	report_1901	parcels	outside Szechwan	200	cash_per_catty	commonly negotiated	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=111
+gap:chongqing	report_1901	bank draft insurance	Szechwan	6	per_mille	fee	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=111
+gap:chongqing	report_1901	bank draft insurance	outside Szechwan	2	percent	fee	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=111
+gap:chongqing	report_1901	sycee insurance	all	2	times_draft_fee	fee	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=111
+gap:chongqing	report_1901	insurance compensation	negligence of hong	1	fraction_of_value	loss by negligence	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=111
+gap:chongqing	report_1901	insurance compensation	robbery	0.5	fraction_of_value	except armed robbery killing courier	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=111
+gap:chongqing	report_1901	insurance compensation	armed robbery killing courier	0	fraction_of_value	no refund	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=111
