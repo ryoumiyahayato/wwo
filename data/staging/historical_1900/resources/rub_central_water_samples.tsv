@@ -1,4 +1,4 @@
-market_keys	district_ids	journey	site	dry_solids_110C_g_L	Ca_g_L	Mg_g_L	SO4_g_L	chloride_g_L	printed_page	source
-cshapes_gw_750	7454	1930–31	Khor Dhahiya	6.0	0.48	0.36	2.84	0.24	369	https://archive.org/details/in.ernet.dli.2015.175783/page/n413/mode/1up
-cshapes_gw_750	7454	1930–31	Shanna	6.7	0.7	0.08	1.06	2.6	369	https://archive.org/details/in.ernet.dli.2015.175783/page/n413/mode/1up
-cshapes_gw_750	7454	1930–31	Bahat Al Jamal	10.8	0.72	0.24	3.2	2.8	369	https://archive.org/details/in.ernet.dli.2015.175783/page/n413/mode/1up
+market_keys	district_ids	edition_year	expedition	journey	site	dry_solids_110C_g_L	Ca_g_L	Mg_g_L	SO4_g_L	chloride_g_L	printed_page	source
+cshapes_gw_750	7454	1932	1930–31	1930–31	Khor Dhahiya	6.0	0.48	0.36	2.84	0.24	369	https://archive.org/details/in.ernet.dli.2015.175783/page/n413/mode/1up
+cshapes_gw_750	7454	1932	1930–31	1930–31	Shanna	6.7	0.7	0.08	1.06	2.6	369	https://archive.org/details/in.ernet.dli.2015.175783/page/n413/mode/1up
+cshapes_gw_750	7454	1932	1930–31	1930–31	Bahat Al Jamal	10.8	0.72	0.24	3.2	2.8	369	https://archive.org/details/in.ernet.dli.2015.175783/page/n413/mode/1up
