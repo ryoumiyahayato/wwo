@@ -1,0 +1,19 @@
+task_id	enterprise_key	reporting_party	party_name	period_end	months	measure	usd	printed_page	source
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1898-05-31	12	all_receipts	4832050	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1898-05-31	12	expenses_costs_depreciation_etc	3748705	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1898-05-31	12	net_profits	1083345	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1898-05-31	12	cash_dividend	400000	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1898-05-31	12	carried_to_profit_loss	683344	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1898-05-31	12	unfinished_orders_approx	6500000	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1898-05-31	12	profit_loss_credit	5369100	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1899-04-30	11	all_receipts	4200000	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1899-04-30	11	expenses_costs_depreciation_etc	3150000	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1899-04-30	11	net_profits	1050000	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1899-04-30	11	cash_dividend	600000	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1899-04-30	11	carried_to_profit_loss	450000	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1899-04-30	11	unfinished_orders_approx	6716900	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_iron	Bethlehem Iron Co.	1899-04-30	11	profit_loss_credit	3320038	77	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18990708.pdf#page=29
+united_states_1900	bethlehem_steel	organization:bethlehem_steel	Bethlehem Steel Co.	1900-04-30	12	operations_income	2122000	1251	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19000623.pdf#page=35
+united_states_1900	bethlehem_steel	organization:bethlehem_steel	Bethlehem Steel Co.	1900-04-30	12	rent_to_iron_co	450000	1251	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19000623.pdf#page=35
+united_states_1900	bethlehem_steel	organization:bethlehem_steel	Bethlehem Steel Co.	1900-04-30	12	steel_company_dividend	600000	1251	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19000623.pdf#page=35
+united_states_1900	bethlehem_steel	organization:bethlehem_steel	Bethlehem Steel Co.	1900-04-30	12	surplus	1072000	1251	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19000623.pdf#page=35
