@@ -1,0 +1,177 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:angoche",
+  "sources": {
+    "anfa5": "https://pt.wikipedia.org/wiki/Eduardo_Augusto_Ferreira_da_Costa",
+    "ancam": "https://archive.org/details/acampanhacontra00ultrgoog",
+    "ml222": "https://archive.org/details/angochebrevemem00lupigoog/page/n222/mode/1up",
+    "ml223": "https://archive.org/details/angochebrevemem00lupigoog/page/n223/mode/1up",
+    "anesc": "https://archive.org/details/estudosobreaadm00costgoog",
+    "anc4": "https://pt.wikipedia.org/wiki/Joaquim_Augusto_Mouzinho_de_Albuquerque",
+    "anmao": "https://www.arqnet.pt/dicionario/albuquerquemoujoaq.html",
+    "ma": "https://archive.org/details/providenciaspub00albugoog",
+    "mp": "https://archive.org/details/providenciaspub01albugoog",
+    "ancam38": "https://archive.org/details/acampanhacontra00ultrgoog/page/n38/mode/1up",
+    "ancam83": "https://archive.org/details/acampanhacontra00ultrgoog/page/n83/mode/1up",
+    "ancam85": "https://archive.org/details/acampanhacontra00ultrgoog/page/n85/mode/1up",
+    "ml": "https://archive.org/details/angochebrevemem00lupigoog",
+    "ancam39": "https://archive.org/details/acampanhacontra00ultrgoog/page/n39/mode/1up"
+  },
+  "reference_scope_zh": "ml 为1903至1905年曾任当地长官的Eduardo do Couto Lupi所著《Angoche》，1907年里斯本刊。数字为扫描序号。anbon 为Liazzat J. K. Bonate, The Ascendance of Angoche, Lusotopie 2003, pp.115–140。ancam 为葡海军暨海外部1897年《A campanha contra os Namarraes》，第33、34、78、80页。anesc 为科斯塔1903年民政研究。军事记录按任务计，同舰不据多次出现增计船数。",
+  "people": [
+    {
+      "person_id": "person:historical_mz_eduardo_costa",
+      "name_zh": "爱德华多·奥古斯托·费雷拉·达科斯塔",
+      "name_original": "Eduardo Augusto Ferreira da Costa",
+      "opening_office": null,
+      "career_to_opening_zh": "1875至1879年就读军事学院。以参谋军官身份参加对贡古尼亚纳的战事，后任莫桑比克区长。1897年签署军报，任内加强帕拉帕托驻防。",
+      "source_ids": [
+        "anfa5",
+        "ancam",
+        "ml222",
+        "ml223",
+        "anesc"
+      ],
+      "birth_date": "1865-10-14",
+      "birth_place": "Lisboa",
+      "death_date": "1907-05-01",
+      "death_place": "Luanda",
+      "dated_office": {
+        "year": 1897,
+        "organization_id": "organization:mz_distrito_mocambique",
+        "title_zh": "区长",
+        "title_original": "Governador do districto"
+      },
+      "later_zh": "1903年出版非洲殖民地民政研究，序述曾任区长和秘书长，后任安哥拉总督。"
+    },
+    {
+      "person_id": "person:historical_mz_mouzinho",
+      "name_zh": "若阿金·奥古斯托·穆齐尼奥·德阿尔布克尔克",
+      "name_original": "Joaquim Augusto Mouzinho de Albuquerque",
+      "opening_office": null,
+      "career_to_opening_zh": "父若泽·迪奥戈曾掌电报与灯塔事务。1871年入骑兵，先后在理工学校和陆军学校学习。1895年参加莫桑比克战事，俘获贡古尼亚纳。1896年5月就任全省总督，11月获王室专员任命，1898年离职，返国后负责王储教育。",
+      "source_ids": [
+        "anc4",
+        "anmao",
+        "ma",
+        "mp",
+        "ancam"
+      ],
+      "aliases": [
+        "J. Mousinho de Albuquerque"
+      ],
+      "birth_date": "1855-11",
+      "birth_place": "Quinta da Várzea, Batalha",
+      "death_date": "1902-01-08",
+      "death_place": "Lisboa",
+      "scope_zh": "葡辞典作11月10日，葡文百科引言与正文分作11日、12日，保留月。"
+    },
+    {
+      "person_id": "person:historical_mz_xavier_mattos",
+      "name_zh": "若阿金·戈梅斯·沙维尔·德马托斯",
+      "name_original": "Joaquim Gomes Xavier de Mattos",
+      "opening_office": null,
+      "career_to_opening_zh": "1896年指挥扎伊尔号炮舰，受命统辖帕拉帕托兵力，在信号站高地筑垒并测绘港口入口，获王室专员提议表扬。",
+      "source_ids": [
+        "ancam38",
+        "ancam83"
+      ],
+      "dated_office": {
+        "organization_id": "organization:pt_armada_real",
+        "year": 1896,
+        "title_original": "capitão tenente",
+        "vessel": "Zaire"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_francisco_santos",
+      "name_zh": "弗朗西斯科·爱德华多·多斯桑托斯",
+      "name_original": "Francisco Eduardo dos Santos",
+      "opening_office": null,
+      "career_to_opening_zh": "1896年扎伊尔号海军上尉，受舰长之命调查地方冲突，报告军政人员间的争执。",
+      "source_ids": [
+        "ancam38",
+        "ancam85"
+      ],
+      "dated_office": {
+        "organization_id": "organization:pt_armada_real",
+        "year": 1896,
+        "title_original": "primeiro tenente",
+        "vessel": "Zaire"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_arthur_campos",
+      "name_zh": "阿图尔·德坎波斯",
+      "name_original": "Arthur de Campos",
+      "opening_office": null,
+      "career_to_opening_zh": "1896年内维斯·费雷拉号指挥官，该船在安戈谢侦察时受到射击。",
+      "source_ids": [
+        "ancam38",
+        "ancam85",
+        "ml222"
+      ],
+      "dated_office": {
+        "organization_id": "organization:pt_armada_real",
+        "year": 1896,
+        "title_original": "segundo tenente, commandante",
+        "vessel": "Neves Ferreira"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_eduardo_lupi",
+      "name_zh": "爱德华多·多库托·卢皮",
+      "name_original": "Eduardo do Couto Lupi",
+      "opening_office": null,
+      "career_to_opening_zh": "1896至1897年军报名册列在内维斯·费雷拉号任海军见习军官。",
+      "source_ids": [
+        "ancam85",
+        "ml"
+      ],
+      "aliases": [
+        "Eduardo de Couto Lupi"
+      ],
+      "later_zh": "1903年7月4日至1905年12月5日任安戈谢地方长官。1907年在里斯本出版当地地理、历史、经济及行政专著。",
+      "dated_office": {
+        "organization_id": "organization:pt_armada_real",
+        "year": 1896,
+        "title_original": "guarda marinha",
+        "vessel": "Neves Ferreira"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_gregorio_mascarenhas",
+      "name_zh": "格雷戈里奥·努内斯·德马斯卡雷尼亚斯",
+      "name_original": "Gregório Nunes de Mascarenhas",
+      "opening_office": null,
+      "career_to_opening_zh": "1896年莫马站守军军士，安戈谢战事爆发时撤出，遗下一门炮。报告称莫马苏丹将炮交给莫苏里尔。",
+      "source_ids": [
+        "ancam39",
+        "ml222"
+      ],
+      "dated_office": {
+        "year": 1896,
+        "organization_id": "organization:mz_angoche_post_moma",
+        "title_zh": "军士",
+        "title_original": "segundo sargento"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_julio_goncalves",
+      "name_zh": "儒利奥·贡萨尔维斯",
+      "name_original": "Júlio Gonçalves",
+      "opening_office": null,
+      "career_to_opening_zh": "1896年年底到帕拉帕托接任驻军指挥官，重整警备。",
+      "source_ids": [
+        "ml222"
+      ],
+      "dated_office": {
+        "year": 1896,
+        "organization_id": "organization:mz_parapato_command",
+        "title_zh": "上尉指挥官",
+        "title_original": "capitão"
+      }
+    }
+  ]
+}

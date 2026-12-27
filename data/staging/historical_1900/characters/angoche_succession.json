@@ -22,7 +22,9 @@
     "ml255": "https://archive.org/details/angochebrevemem00lupigoog/page/n255/mode/1up",
     "ml223": "https://archive.org/details/angochebrevemem00lupigoog/page/n223/mode/1up",
     "ml254": "https://archive.org/details/angochebrevemem00lupigoog/page/n254/mode/1up",
-    "ml256": "https://archive.org/details/angochebrevemem00lupigoog/page/n256/mode/1up"
+    "ml256": "https://archive.org/details/angochebrevemem00lupigoog/page/n256/mode/1up",
+    "ancam38": "https://archive.org/details/acampanhacontra00ultrgoog/page/n38/mode/1up",
+    "ancam83": "https://archive.org/details/acampanhacontra00ultrgoog/page/n83/mode/1up"
   },
   "reference_scope_zh": "ml 为1903至1905年曾任当地长官的Eduardo do Couto Lupi所著《Angoche》，1907年里斯本刊。数字为扫描序号。anbon 为Liazzat J. K. Bonate, The Ascendance of Angoche, Lusotopie 2003, pp.115–140。葡英文王表与学术研究分列。安戈谢岛、大陆及桑加热的首领和称号不作单线更替。",
   "people": [
@@ -40,7 +42,9 @@
         "ml218",
         "ml221",
         "mzan",
-        "anbon"
+        "anbon",
+        "ancam38",
+        "ancam83"
       ],
       "aliases": [
         "Ibrahimo",
@@ -53,7 +57,7 @@
         }
       ],
       "later_zh": "1910年葡军征服当地时被俘，后被流放到葡属几内亚。",
-      "scope_zh": "苏丹称号依博纳特第133、136、139页。卢皮第213页称其为王位竞争者。葡文王表列1889至1910年，未据此认定确切即位日。"
+      "scope_zh": "1897年《A campanha contra os Namarraes》第33、78页明记1896年10月法雷莱与安戈谢苏丹易卜拉欣协同。苏丹称号依博纳特第133、136、139页。卢皮第213页称其为王位竞争者。葡文王表列1889至1910年，未据此认定确切即位日。"
     },
     {
       "person_id": "person:historical_mz_farelay",
@@ -74,7 +78,9 @@
         "ml221",
         "ml222",
         "ml230",
-        "mzae"
+        "mzae",
+        "ancam38",
+        "ancam83"
       ],
       "aliases": [
         "Muhamuhéva",
@@ -89,7 +95,7 @@
         }
       ],
       "later_zh": "1902年第三季度末在姆卢利被推为当地苏丹，称Monga-mwene。1910年被俘，后流放葡属几内亚。",
-      "scope_zh": "英维正文称1890年得胜、王表列1903年。卢皮第225页与博纳特第137页同指1902年在姆卢利受拥立。博纳特第133页注102称生卒日无考。"
+      "scope_zh": "1897年《A campanha contra os Namarraes》第33、78页明记1896年10月法雷莱与安戈谢苏丹易卜拉欣协同。英维正文称1890年得胜、王表列1903年。卢皮第225页与博纳特第137页同指1902年在姆卢利受拥立。博纳特第133页注102称生卒日无考。"
     },
     {
       "person_id": "person:historical_mz_marave",

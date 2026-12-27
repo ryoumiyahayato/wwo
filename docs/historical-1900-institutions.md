@@ -585,3 +585,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `angoche_succession.json` 三表增王廷与谢赫领2、营地和学校2、氏族与网络3、人物键11、事件5。累计1223键，主体669、附属与场所469、其他85。人物键740，含开局前已故30，桑加热两名是否同人待定。技术452，事件408，军事252。
 
 [博纳特《安戈谢的兴起》第133、136至139页](https://www.researchgate.net/publication/270795025_the_Ascendance_of_Angoche)区分岛上苏丹易卜拉欣与经营内陆商路的兄弟法雷莱。[卢皮第225页](https://archive.org/details/angochebrevemem00lupigoog/page/n230/mode/1up)记法雷莱于1902年第三季度末在姆卢利受推举。1895年博德金带装备进港却未见实勘，土地文件不作矿权。
+
+### C61　安戈谢驻军、港测与工艺
+
+`angoche_ports.json` 五表增海军及区政府2、分支场所5、生产者合记1、人物8、技术10、事件4、军事10。旧档 `characters/angoche_succession.json` 两人补同期称谓。累计1231键，主体671、附属与场所474、其他86。人物键748，技术462，事件412，军事262。
+
+[1897年军报第33页](https://archive.org/details/acampanhacontra00ultrgoog/page/n38/mode/1up)与[第78页](https://archive.org/details/acampanhacontra00ultrgoog/page/n83/mode/1up)均称易卜拉欣为苏丹，后页载马托斯测量港口入口。[舰员名录](https://archive.org/details/acampanhacontra00ultrgoog/page/n85/mode/1up)有卢皮早年海军任职。技术分开局前港测2、后续调查4、后出地方手艺记录4。1899年三站不套用后续十三处计划。

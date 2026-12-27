@@ -1,0 +1,87 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:angoche",
+  "sources": {
+    "ancam38": "https://archive.org/details/acampanhacontra00ultrgoog/page/n38/mode/1up",
+    "ancam83": "https://archive.org/details/acampanhacontra00ultrgoog/page/n83/mode/1up",
+    "ml221": "https://archive.org/details/angochebrevemem00lupigoog/page/n221/mode/1up",
+    "ml222": "https://archive.org/details/angochebrevemem00lupigoog/page/n222/mode/1up",
+    "ml223": "https://archive.org/details/angochebrevemem00lupigoog/page/n223/mode/1up",
+    "ml225": "https://archive.org/details/angochebrevemem00lupigoog/page/n225/mode/1up",
+    "ml": "https://archive.org/details/angochebrevemem00lupigoog"
+  },
+  "reference_scope_zh": "ml 为1903至1905年曾任当地长官的Eduardo do Couto Lupi所著《Angoche》，1907年里斯本刊。数字为扫描序号。anbon 为Liazzat J. K. Bonate, The Ascendance of Angoche, Lusotopie 2003, pp.115–140。ancam 为葡海军暨海外部1897年《A campanha contra os Namarraes》，第33、34、78、80页。anesc 为科斯塔1903年民政研究。军事记录按任务计，同舰不据多次出现增计船数。",
+  "records": [
+    {
+      "record_id": "history:mz_angoche_attacks",
+      "name_zh": "易卜拉欣与法雷莱两方进攻帕拉帕托",
+      "date": "1896-10",
+      "organization_ids": [
+        "organization:mz_angoche_island",
+        "organization:mz_angoche_inland",
+        "organization:mz_parapato_command"
+      ],
+      "scope_zh": "穆齐尼奥10月23日接报，称7、8、11、13日遇袭，明确称易卜拉欣为安戈谢苏丹。",
+      "source_ids": [
+        "ancam38",
+        "ancam83",
+        "ml221",
+        "ml222"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho",
+        "person:historical_mz_ibrahimo_angoche",
+        "person:historical_mz_farelay"
+      ]
+    },
+    {
+      "record_id": "history:mz_angoche_district",
+      "name_zh": "安戈谢纳入莫桑比克区",
+      "date": "1896-12",
+      "organization_ids": [
+        "organization:mz_distrito_mocambique",
+        "organization:mz_parapato_command"
+      ],
+      "scope_zh": "新设地区随后加强港镇警备。",
+      "source_ids": [
+        "ml222",
+        "ml223"
+      ],
+      "person_ids": [
+        "person:historical_mz_eduardo_costa"
+      ]
+    },
+    {
+      "record_id": "history:mz_angoche_three_posts",
+      "name_zh": "葡方驻入安戈谢岛与莫马港",
+      "date": "1899-H1",
+      "organization_ids": [
+        "organization:mz_angoche_post_moma",
+        "organization:mz_angoche_post_muchellele",
+        "organization:mz_angoche_post_quilua"
+      ],
+      "scope_zh": "在中间人谈判后设立三站。1896年拟设地点包括金加和桑加热，未按当时方案实行。",
+      "source_ids": [
+        "ancam38",
+        "ml223",
+        "ml225"
+      ]
+    },
+    {
+      "record_id": "history:mz_angoche_lupi",
+      "name_zh": "卢皮任安戈谢长官",
+      "date": "1903-07-04/1905-12-05",
+      "organization_ids": [
+        "organization:mz_parapato_command"
+      ],
+      "scope_zh": "题名页记任期，时称capitão-mór。",
+      "source_ids": [
+        "ml"
+      ],
+      "person_ids": [
+        "person:historical_mz_eduardo_lupi"
+      ]
+    }
+  ]
+}

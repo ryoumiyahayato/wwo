@@ -1,0 +1,171 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:angoche",
+  "sources": {
+    "ancam38": "https://archive.org/details/acampanhacontra00ultrgoog/page/n38/mode/1up",
+    "ancam83": "https://archive.org/details/acampanhacontra00ultrgoog/page/n83/mode/1up",
+    "ml42": "https://archive.org/details/angochebrevemem00lupigoog/page/n42/mode/1up",
+    "ml40": "https://archive.org/details/angochebrevemem00lupigoog/page/n40/mode/1up",
+    "ml39": "https://archive.org/details/angochebrevemem00lupigoog/page/n39/mode/1up",
+    "ml83": "https://archive.org/details/angochebrevemem00lupigoog/page/n83/mode/1up",
+    "ml96": "https://archive.org/details/angochebrevemem00lupigoog/page/n96/mode/1up",
+    "ml97": "https://archive.org/details/angochebrevemem00lupigoog/page/n97/mode/1up",
+    "ml98": "https://archive.org/details/angochebrevemem00lupigoog/page/n98/mode/1up"
+  },
+  "reference_scope_zh": "ml 为1903至1905年曾任当地长官的Eduardo do Couto Lupi所著《Angoche》，1907年里斯本刊。数字为扫描序号。anbon 为Liazzat J. K. Bonate, The Ascendance of Angoche, Lusotopie 2003, pp.115–140。ancam 为葡海军暨海外部1897年《A campanha contra os Namarraes》，第33、34、78、80页。anesc 为科斯塔1903年民政研究。军事记录按任务计，同舰不据多次出现增计船数。",
+  "records": [
+    {
+      "record_id": "technology:mz_zaire_survey",
+      "name_zh": "帕拉帕托港口入口测量",
+      "date": "1896",
+      "stage": "hydrographic_survey",
+      "organization_ids": [
+        "organization:pt_armada_real",
+        "organization:mz_parapato_harbour"
+      ],
+      "scope_zh": "1897年军报第78页提议表扬马托斯，记载其指挥扎伊尔号赴援时测量入口。未将本次测量与港区全图等同。",
+      "source_ids": [
+        "ancam38",
+        "ancam83"
+      ],
+      "person_ids": [
+        "person:historical_mz_xavier_mattos"
+      ]
+    },
+    {
+      "record_id": "technology:mz_parapato_chart",
+      "name_zh": "安东尼奥·埃内斯港图",
+      "date": "1897",
+      "stage": "hydrographic_survey",
+      "organization_ids": [
+        "organization:mz_parapato_harbour"
+      ],
+      "scope_zh": "卢皮第37页将入口、港池和水道测图记在1897和1902年，未将两次成果拆成两套完整图。",
+      "source_ids": [
+        "ml42"
+      ],
+      "later_zh": "1902年续测。成书时有岸标，航道浮标还在设置。"
+    },
+    {
+      "record_id": "technology:mz_angoche_mlela",
+      "name_zh": "姆莱拉入口测图",
+      "date": "1902",
+      "stage": "hydrographic_survey",
+      "organization_ids": [
+        "organization:pt_armada_real"
+      ],
+      "scope_zh": "测绘河口。",
+      "source_ids": [
+        "ml40"
+      ],
+      "vessel_original": "S. Gabriel"
+    },
+    {
+      "record_id": "technology:mz_angoche_moma",
+      "name_zh": "莫马河口调查",
+      "date": "1903-09",
+      "stage": "hydrographic_survey",
+      "organization_ids": [
+        "organization:pt_armada_real"
+      ],
+      "scope_zh": "调查莫马和马塔达内两河河口。",
+      "source_ids": [
+        "ml39"
+      ],
+      "vessel_original": "Chaimite"
+    },
+    {
+      "record_id": "technology:mz_angoche_moebasi",
+      "name_zh": "莫埃巴西港调查与测图",
+      "date": "1903年底至1904年初",
+      "stage": "hydrographic_survey",
+      "organization_ids": [
+        "organization:pt_armada_real"
+      ],
+      "scope_zh": "运输舰与炮舰军官先后测绘。",
+      "source_ids": [
+        "ml40"
+      ],
+      "vessel_original": "Álvaro de Caminha / Bengo"
+    },
+    {
+      "record_id": "technology:mz_angoche_mlela_river",
+      "name_zh": "姆莱拉河调查",
+      "date": "1904",
+      "stage": "hydrographic_survey",
+      "organization_ids": [
+        "organization:pt_armada_real"
+      ],
+      "scope_zh": "调查河流，与此前河口测图分开。",
+      "source_ids": [
+        "ml40"
+      ],
+      "vessel_original": "Bengo"
+    },
+    {
+      "record_id": "technology:mz_angoche_iron",
+      "name_zh": "马夸铁匠制铁器",
+      "date": "by 1907",
+      "stage": "local_practice_reported",
+      "organization_ids": [
+        "organization:mz_angoche_artisans"
+      ],
+      "scope_zh": "既加工进口铁，也有冶炼矿石的记载，产品有矛、刀、斧、锄。卢皮未给具体起年，不据成书时见闻指定元旦覆盖率。",
+      "source_ids": [
+        "ml83",
+        "ml96",
+        "ml97",
+        "ml98"
+      ]
+    },
+    {
+      "record_id": "technology:mz_angoche_boats",
+      "name_zh": "独木舟与缀合船板造船",
+      "date": "by 1907",
+      "stage": "local_practice_reported",
+      "organization_ids": [
+        "organization:mz_angoche_artisans"
+      ],
+      "scope_zh": "casquinha以整木挖成，dérrére以绳索缀合树皮板，可用于河海航行。卢皮未给具体起年，不据成书时见闻指定元旦覆盖率。",
+      "source_ids": [
+        "ml83",
+        "ml96",
+        "ml97",
+        "ml98"
+      ]
+    },
+    {
+      "record_id": "technology:mz_angoche_pots",
+      "name_zh": "安戈谢岛制陶",
+      "date": "by 1907",
+      "stage": "local_practice_reported",
+      "organization_ids": [
+        "organization:mz_angoche_artisans"
+      ],
+      "scope_zh": "烧制水罐、煮食用具等，岛上的moringues尤为知名。卢皮未给具体起年，不据成书时见闻指定元旦覆盖率。",
+      "source_ids": [
+        "ml83",
+        "ml96",
+        "ml97",
+        "ml98"
+      ]
+    },
+    {
+      "record_id": "technology:mz_angoche_soil",
+      "name_zh": "农作物残体还田",
+      "date": "by 1907",
+      "stage": "local_practice_reported",
+      "organization_ids": [
+        "organization:mz_angoche_artisans"
+      ],
+      "scope_zh": "部分耕地收获后埋入茎叶或将其烧灰，间隔较长时间才短期休耕。卢皮未给具体起年，不据成书时见闻指定元旦覆盖率。",
+      "source_ids": [
+        "ml83",
+        "ml96",
+        "ml97",
+        "ml98"
+      ]
+    }
+  ]
+}

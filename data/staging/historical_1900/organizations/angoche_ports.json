@@ -1,0 +1,141 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:angoche",
+  "sources": {
+    "ancam38": "https://archive.org/details/acampanhacontra00ultrgoog/page/n38/mode/1up",
+    "ancam83": "https://archive.org/details/acampanhacontra00ultrgoog/page/n83/mode/1up",
+    "ancam85": "https://archive.org/details/acampanhacontra00ultrgoog/page/n85/mode/1up",
+    "ml223": "https://archive.org/details/angochebrevemem00lupigoog/page/n223/mode/1up",
+    "ml225": "https://archive.org/details/angochebrevemem00lupigoog/page/n225/mode/1up",
+    "ancam": "https://archive.org/details/acampanhacontra00ultrgoog",
+    "anesc": "https://archive.org/details/estudosobreaadm00costgoog",
+    "ml222": "https://archive.org/details/angochebrevemem00lupigoog/page/n222/mode/1up",
+    "ml42": "https://archive.org/details/angochebrevemem00lupigoog/page/n42/mode/1up",
+    "ancam39": "https://archive.org/details/acampanhacontra00ultrgoog/page/n39/mode/1up",
+    "ml39": "https://archive.org/details/angochebrevemem00lupigoog/page/n39/mode/1up",
+    "ml43": "https://archive.org/details/angochebrevemem00lupigoog/page/n43/mode/1up",
+    "ml83": "https://archive.org/details/angochebrevemem00lupigoog/page/n83/mode/1up",
+    "ml96": "https://archive.org/details/angochebrevemem00lupigoog/page/n96/mode/1up",
+    "ml98": "https://archive.org/details/angochebrevemem00lupigoog/page/n98/mode/1up"
+  },
+  "reference_scope_zh": "ml 为1903至1905年曾任当地长官的Eduardo do Couto Lupi所著《Angoche》，1907年里斯本刊。数字为扫描序号。anbon 为Liazzat J. K. Bonate, The Ascendance of Angoche, Lusotopie 2003, pp.115–140。ancam 为葡海军暨海外部1897年《A campanha contra os Namarraes》，第33、34、78、80页。anesc 为科斯塔1903年民政研究。军事记录按任务计，同舰不据多次出现增计船数。",
+  "organizations": [
+    {
+      "organization_id": "organization:pt_armada_real",
+      "name_zh": "葡萄牙皇家海军",
+      "name_original": "Armada Real",
+      "kind": "navy",
+      "parent_organization_id": "organization:pt_marinha",
+      "source_ids": [
+        "ancam38",
+        "ancam83",
+        "ancam85",
+        "ml223",
+        "ml225"
+      ],
+      "scope_zh": "1896年派军舰援帕拉帕托并测量港口入口。其后以海军人员操纵港内炮艇，1902年印度洋海军分队又在当地沿岸行动。"
+    },
+    {
+      "organization_id": "organization:mz_distrito_mocambique",
+      "name_zh": "莫桑比克区政府",
+      "name_original": "Governo do districto de Moçambique",
+      "kind": "district_government",
+      "source_ids": [
+        "ancam",
+        "anesc",
+        "ml222",
+        "ml223"
+      ],
+      "scope_zh": "1896年12月底设，辖安戈谢。区长科斯塔向全省总督报告1897年内陆行动。与莫桑比克全省政府分开。"
+    },
+    {
+      "organization_id": "organization:mz_parapato_command",
+      "name_zh": "安戈谢驻军司令部",
+      "name_original": "Commando militar superior de Angoche",
+      "kind": "local_military_command",
+      "source_ids": [
+        "ancam38",
+        "ml222",
+        "ml223",
+        "ml225",
+        "ml42"
+      ],
+      "seat": "Parapato",
+      "alternate_place": "António Ennes",
+      "scope_zh": "在大陆港镇指挥当地警备。1896年海军支援时由军舰指挥官统辖兵力，随后由贡萨尔维斯接掌驻地军务。后出书称当地为capitania-mór，未倒用此称。"
+    },
+    {
+      "organization_id": "organization:mz_angoche_post_moma",
+      "name_zh": "莫马驻站",
+      "name_original": "Posto de Môma",
+      "kind": "military_post",
+      "source_ids": [
+        "ancam39",
+        "ml222",
+        "ml223",
+        "ml225",
+        "ml39"
+      ],
+      "place": "Porto de Môma",
+      "scope_zh": "1896年旧站撤走，1899年重新设站。卢皮指出驻站影响不及广大腹地。"
+    },
+    {
+      "organization_id": "organization:mz_angoche_post_muchellele",
+      "name_zh": "穆谢莱莱驻站",
+      "name_original": "Posto de Muchellele",
+      "kind": "military_post",
+      "source_ids": [
+        "ancam39",
+        "ml222",
+        "ml223",
+        "ml225",
+        "ml39"
+      ],
+      "place": "Ilha de Angoche",
+      "scope_zh": "1899年驻岛站之一。卢皮指出驻站影响不及广大腹地。"
+    },
+    {
+      "organization_id": "organization:mz_angoche_post_quilua",
+      "name_zh": "基卢阿驻站",
+      "name_original": "Posto de Quilua",
+      "kind": "military_post",
+      "source_ids": [
+        "ancam39",
+        "ml222",
+        "ml223",
+        "ml225",
+        "ml39"
+      ],
+      "place": "Ilha de Angoche",
+      "scope_zh": "位于岛上，与同名南侧水道口区别。卢皮指出驻站影响不及广大腹地。"
+    },
+    {
+      "organization_id": "organization:mz_parapato_harbour",
+      "name_zh": "安东尼奥·埃内斯港",
+      "name_original": "Porto de António Ennes",
+      "kind": "harbour",
+      "source_ids": [
+        "ancam83",
+        "ml42",
+        "ml43"
+      ],
+      "aliases": [
+        "Parapato"
+      ],
+      "scope_zh": "弯曲航道通内港，卢皮记锚地长约三四英里，入港受潮汐制约。"
+    },
+    {
+      "organization_id": "organization:mz_angoche_artisans",
+      "name_zh": "安戈谢地区工匠和农户",
+      "name_original": null,
+      "kind": "local_producers",
+      "source_ids": [
+        "ml83",
+        "ml96",
+        "ml98"
+      ],
+      "scope_zh": "卢皮记录的马夸人农户、铁匠、造船及制陶者等。产地跨沿海聚落与内陆，未见统一组织。"
+    }
+  ]
+}

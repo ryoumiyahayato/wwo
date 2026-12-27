@@ -1,0 +1,190 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:angoche",
+  "sources": {
+    "ml217": "https://archive.org/details/angochebrevemem00lupigoog/page/n217/mode/1up",
+    "ml218": "https://archive.org/details/angochebrevemem00lupigoog/page/n218/mode/1up",
+    "anbon": "https://www.researchgate.net/publication/270795025_the_Ascendance_of_Angoche",
+    "ml221": "https://archive.org/details/angochebrevemem00lupigoog/page/n221/mode/1up",
+    "ancam38": "https://archive.org/details/acampanhacontra00ultrgoog/page/n38/mode/1up",
+    "ancam83": "https://archive.org/details/acampanhacontra00ultrgoog/page/n83/mode/1up",
+    "ml222": "https://archive.org/details/angochebrevemem00lupigoog/page/n222/mode/1up",
+    "ancam39": "https://archive.org/details/acampanhacontra00ultrgoog/page/n39/mode/1up",
+    "ancam85": "https://archive.org/details/acampanhacontra00ultrgoog/page/n85/mode/1up",
+    "ml223": "https://archive.org/details/angochebrevemem00lupigoog/page/n223/mode/1up",
+    "ancam": "https://archive.org/details/acampanhacontra00ultrgoog",
+    "ml225": "https://archive.org/details/angochebrevemem00lupigoog/page/n225/mode/1up",
+    "ml226": "https://archive.org/details/angochebrevemem00lupigoog/page/n226/mode/1up",
+    "ml227": "https://archive.org/details/angochebrevemem00lupigoog/page/n227/mode/1up"
+  },
+  "reference_scope_zh": "ml 为1903至1905年曾任当地长官的Eduardo do Couto Lupi所著《Angoche》，1907年里斯本刊。数字为扫描序号。anbon 为Liazzat J. K. Bonate, The Ascendance of Angoche, Lusotopie 2003, pp.115–140。ancam 为葡海军暨海外部1897年《A campanha contra os Namarraes》，第33、34、78、80页。anesc 为科斯塔1903年民政研究。军事记录按任务计，同舰不据多次出现增计船数。",
+  "records": [
+    {
+      "record_id": "military:mz_angoche_tamega",
+      "name_zh": "塔梅加号参与帕拉帕托防守",
+      "date": "1890-02-24",
+      "organization_id": "organization:mz_parapato_command",
+      "scope_zh": "卢皮将2月10日、24日两次进攻分列，24日炮舰在港开火。",
+      "source_ids": [
+        "ml217",
+        "ml218",
+        "anbon"
+      ],
+      "vessel_original": "Tâmega",
+      "person_ids": [
+        "person:historical_mz_farelay"
+      ]
+    },
+    {
+      "record_id": "military:mz_angoche_mujenga",
+      "name_zh": "安戈谢两方在穆任加的援军",
+      "date": "1896",
+      "organization_id": "organization:mz_angoche_inland",
+      "scope_zh": "卢皮记法雷莱和易卜拉欣各派50名inhabacos，每人另有一名被奴役者随行。博纳特第136页称这些随行人员也承担战斗任务。",
+      "source_ids": [
+        "ml221",
+        "anbon"
+      ],
+      "person_ids": [
+        "person:historical_mz_farelay",
+        "person:historical_mz_ibrahimo_angoche",
+        "person:historical_mz_marave"
+      ],
+      "contingents": [
+        {
+          "person_id": "person:historical_mz_farelay",
+          "inhabacos": 50
+        },
+        {
+          "person_id": "person:historical_mz_ibrahimo_angoche",
+          "inhabacos": 50
+        }
+      ]
+    },
+    {
+      "record_id": "military:mz_angoche_zaire",
+      "name_zh": "扎伊尔号赴援帕拉帕托",
+      "date": "1896-10/1896-11-26",
+      "organization_id": "organization:mz_parapato_command",
+      "scope_zh": "原驻军有警察稽查分队与地方武装。马托斯统辖各部，在信号站高地修筑独立防御工事，军舰炮击布济奥岛村庄，并派艇监视水道。11月26日离开。",
+      "source_ids": [
+        "ancam38",
+        "ancam83",
+        "ml222"
+      ],
+      "vessel_original": "Zaire",
+      "person_ids": [
+        "person:historical_mz_xavier_mattos",
+        "person:historical_mz_francisco_santos"
+      ]
+    },
+    {
+      "record_id": "military:mz_angoche_moma_1896",
+      "name_zh": "莫马旧站撤退",
+      "date": "1896",
+      "organization_id": "organization:mz_angoche_post_moma",
+      "scope_zh": "守军撤向帕拉帕托，留下一门炮。军报称撤退前该站未遇攻击，卢皮记有穆萨·姆奈雷的威胁。",
+      "source_ids": [
+        "ancam39",
+        "ml222"
+      ],
+      "person_ids": [
+        "person:historical_mz_gregorio_mascarenhas"
+      ]
+    },
+    {
+      "record_id": "military:mz_angoche_neves",
+      "name_zh": "内维斯·费雷拉号在安戈谢水道遇袭",
+      "date": "1896-12-13",
+      "organization_id": "organization:mz_parapato_command",
+      "scope_zh": "军报称侦察岛与河流时遭苏丹部众射击。卢皮记轮船在支汊淤泥中搁浅一潮。名单列指挥官、见习军官和一名见习轮机员，非全舰定员。",
+      "source_ids": [
+        "ancam38",
+        "ancam85",
+        "ml222"
+      ],
+      "vessel_original": "Neves Ferreira",
+      "person_ids": [
+        "person:historical_mz_arthur_campos",
+        "person:historical_mz_eduardo_lupi",
+        "person:historical_mz_ibrahimo_angoche"
+      ]
+    },
+    {
+      "record_id": "military:mz_angoche_reinforcement",
+      "name_zh": "帕拉帕托驻军改编",
+      "date": "1896-12/1899-06",
+      "organization_id": "organization:mz_parapato_command",
+      "scope_zh": "卢皮追记30名军伍的警察稽查分队被140余人的战斗连替换，海军派员驾驶马拉夸内号小炮艇。1897年6月19日报告第168页仍要求组织第十连，未据此判定番号、到港日或元旦兵数。",
+      "source_ids": [
+        "ml223",
+        "ancam"
+      ],
+      "vessel_original": "Marracuéne",
+      "person_ids": [
+        "person:historical_mz_eduardo_costa"
+      ]
+    },
+    {
+      "record_id": "military:mz_angoche_moma_1899",
+      "name_zh": "莫马港复设驻站",
+      "date": "1899-H1",
+      "organization_id": "organization:mz_angoche_post_moma",
+      "scope_zh": "当地谈判后设站，未见开局实员表。",
+      "source_ids": [
+        "ml223",
+        "ml225"
+      ]
+    },
+    {
+      "record_id": "military:mz_angoche_muchellele_1899",
+      "name_zh": "穆谢莱莱驻岛",
+      "date": "1899-H1",
+      "organization_id": "organization:mz_angoche_post_muchellele",
+      "scope_zh": "当地谈判后设站，未见开局实员表。",
+      "source_ids": [
+        "ml223",
+        "ml225"
+      ]
+    },
+    {
+      "record_id": "military:mz_angoche_quilua_1899",
+      "name_zh": "基卢阿驻岛",
+      "date": "1899-H1",
+      "organization_id": "organization:mz_angoche_post_quilua",
+      "scope_zh": "当地谈判后设站，未见开局实员表。",
+      "source_ids": [
+        "ml223",
+        "ml225"
+      ]
+    },
+    {
+      "record_id": "military:mz_angoche_coast_plan",
+      "name_zh": "安戈谢沿海驻站方案",
+      "date": "after 1902",
+      "organization_id": "organization:mz_parapato_command",
+      "scope_zh": "1902年海军行动以后规划十三处，除本部外拟七处各十人，其余五处各二三十人。原文区分设想与执行，另述第六连及第十连部分兵员参与行动。",
+      "source_ids": [
+        "ml225",
+        "ml226",
+        "ml227"
+      ],
+      "nominal_posts": [
+        "Sangage",
+        "António Ennes",
+        "Boila",
+        "Muchellele",
+        "Quilua",
+        "Lardy",
+        "Môma",
+        "Nabury",
+        "Moebasi",
+        "M’lela",
+        "Iuse",
+        "M’lay",
+        "Tejungo"
+      ]
+    }
+  ]
+}
