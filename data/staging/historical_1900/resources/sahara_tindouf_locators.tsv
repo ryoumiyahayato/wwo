@@ -1,0 +1,4 @@
+task_id	local_task_id	historical_place	geoname_id	locator	feature	longitude	latitude	containing_outline_ids	scope_zh	locator_source
+cshapes_gw_430	gap:tindouf	Tenduf	2476301	Tindouf	PPLA	-8.14743	27.67111	2993;9395	今城地名，不能替代被毁前旧城、牧地及园界。	https://www.geonames.org/2476301/
+cshapes_gw_430	gap:tindouf	Hamada de Tindouf	2476299	Hamada de Tindouf	HMDA	-8.47258	27.66241	2993;9395	石漠地名，非植被样地。	https://www.geonames.org/2476299/
+cshapes_gw_430	gap:tindouf	Sebkha de Tindouf	2476298	Sebkha de Tindouf	SBKH	-7.52862	27.76115	2993;9395	地形点，不能认定为作者传闻的盐泽。	https://www.geonames.org/2476298/
