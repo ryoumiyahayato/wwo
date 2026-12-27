@@ -1,0 +1,6 @@
+task_id	hub	direction	included	km	lieues	page	source
+kingdom_of_belgium	Malines	Nord	Anvers	25.5	5	XVIII	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=22
+kingdom_of_belgium	Malines	Ouest	Ostende | Mouscron | Tournay	202.5	40.5	XVIII	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=22
+kingdom_of_belgium	Malines	Est	frontière prussienne | St-Trond	147.5	29.5	XVIII	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=22
+kingdom_of_belgium	Malines	Midi	Bruxelles | Quiévrain | Charleroy | Namur	186	37.5	XVIII	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=22
+kingdom_of_belgium	Malines	Total	État	561.5	112.5	XVIII	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=22

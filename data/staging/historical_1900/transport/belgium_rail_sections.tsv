@@ -1,0 +1,34 @@
+task_id	rail_ids	origin	destination	date	km	event	scope	printed_page_or_section	source
+kingdom_of_belgium	rail:be:brussels_antwerp|rail:be:brussels_ghent|rail:be:brussels_liege	Bruxelles	Malines	1835-05-05	20	inauguration		10	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=14
+kingdom_of_belgium	rail:be:brussels_antwerp	Mechelen	Antwerpen	1836-05-03		opening	旧终点Borgerhout。	25	https://sites.google.com/view/belgischespoorlijnen/spoorlijnen/21-30
+kingdom_of_belgium	rail:be:brussels_ghent	Malines	Termonde	1837-01-02	27	inauguration		6	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=10
+kingdom_of_belgium	rail:be:brussels_ghent	Termonde	Wetteren	1837-09-15	16	inauguration		14	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=18
+kingdom_of_belgium	rail:be:brussels_ghent	Wetteren	Gand	1837-09-28	13	inauguration		14	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=18
+kingdom_of_belgium	rail:be:ghent_bruges	Gand	Bruges	1838-08-12	44	inauguration		12	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=16
+kingdom_of_belgium	rail:be:bruges_ostend	Bruges	Ostende	1838-08-28	21	inauguration		12	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=16
+kingdom_of_belgium	rail:be:brussels_liege	Malines	Louvain	1837-09-10	24	inauguration		14	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=18
+kingdom_of_belgium	rail:be:brussels_liege	Louvain	Tirlemont	1837-09-22	18	inauguration	BelRail同日。另有21及28日之说，仅作中间段。	14	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=18
+kingdom_of_belgium	rail:be:brussels_liege	Tirlemont	Ans	1838-04-02	46	inauguration		8	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=12
+kingdom_of_belgium	rail:be:brussels_liege	Ans	Liège	1842-05-01	5	inauguration	与两种比利时路线史一致。	10	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=14
+kingdom_of_belgium	rail:be:brussels_liege	Ans	Liège	1842-07-17		inclined_planes	同书另列斜坡工程。	12	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=16
+kingdom_of_belgium	rail:be:liege_aachen	Liège	Chênée	1842-11-01	5	inauguration		16	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=20
+kingdom_of_belgium	rail:be:liege_aachen	Chênée	Chaudfontaine	1843-07-02	4	inauguration		12	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=16
+kingdom_of_belgium	rail:be:liege_aachen	Chaudfontaine	Verviers	1843-07-17	17	inauguration		12	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=16
+kingdom_of_belgium	rail:be:liege_aachen	Verviers	Aix-la-Chapelle	1843-10-15	31	inauguration	两国间典礼，分段开放另见37号线。	14	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=18
+kingdom_of_belgium	rail:be:liege_aachen	Liège-Guillemins	Chênée	1842-10-16		section_history	BelRail分段日期与手册典礼异文。	37	https://www.belrail.be/F/infrastructure/lignes/037.html
+kingdom_of_belgium	rail:be:liege_aachen	Chênée	Chaudfontaine	1843-07-01		section_history	BelRail分段日期与手册典礼异文。	37	https://www.belrail.be/F/infrastructure/lignes/037.html
+kingdom_of_belgium	rail:be:liege_aachen	Chaudfontaine	Verviers-Ouest	1843-07-18		section_history	BelRail分段日期与手册典礼异文。	37	https://www.belrail.be/F/infrastructure/lignes/037.html
+kingdom_of_belgium	rail:be:liege_aachen	Verviers-Ouest	Welkenraedt	1843-10-24		section_history	BelRail分段日期与手册典礼异文。	37	https://www.belrail.be/F/infrastructure/lignes/037.html
+kingdom_of_belgium	rail:be:ghent_lille	Gand	Deynze	1839-08-25	17	inauguration		12	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=16
+kingdom_of_belgium	rail:be:ghent_lille	Deynze	Courtrai	1839-09-22	27	inauguration		14	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=18
+kingdom_of_belgium	rail:be:ghent_lille	Mouscron	France	1842-08-11		first_crossing	首列比方列车越境。	12	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=16
+kingdom_of_belgium	rail:be:ghent_lille	Courtrai	Mouscron et Tournai	1842-10-23	31	inauguration	含图尔奈，不能全部计入里尔线。	14	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=18
+kingdom_of_belgium	rail:be:ghent_lille	Mouscron	Tourcoing	1842-11-06		inauguration		16	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=20
+kingdom_of_belgium	rail:be:ghent_lille	Mouscron	Roubaix	1842-11-14		inauguration		16	https://www.tassignon.be/trains/PDF/CFB_1844.pdf#page=20
+kingdom_of_belgium	rail:be:ghent_lille	Courtrai	Roubaix	1842-11		service	法国工程总局只给月份。	438	https://archive.org/details/bub_gb_9shBAAAAcAAJ/page/438/mode/1up
+kingdom_of_belgium	rail:be:ghent_lille	Belgique	Lille	1843-06		track_complete	轨道竣工，军方设站问题尚待解决。	438	https://archive.org/details/bub_gb_9shBAAAAcAAJ/page/438/mode/1up
+kingdom_of_belgium	rail:be:ghent_lille	Belgique	Lille	1843-07-06		service	市费设Lion-d’Or临时站，报告明记自此由里尔营业。	438	https://archive.org/details/bub_gb_9shBAAAAcAAJ/page/438/mode/1up
+kingdom_of_belgium	rail:be:ghent_lille	Belgique	Lille	1844-01-25		relocated	迁里尔与Fives之间正式站，撤临时站。	439	https://archive.org/details/bub_gb_9shBAAAAcAAJ/page/439/mode/1up
+kingdom_of_belgium	rail:be:antwerp_roosendaal	Antwerpen	Roosendaal	1854-04		trial	试运。	Geschiedenis	https://www.lijn-12.be/geschiedenis.php
+kingdom_of_belgium	rail:be:antwerp_roosendaal	Antwerpen	Roosendaal	1854-06-26		ceremony	两机牵引17车，沿途停Ekeren、Kapellen、Kalmthout、Essen。	Geschiedenis	https://www.lijn-12.be/geschiedenis.php
+kingdom_of_belgium	rail:be:antwerp_roosendaal	Antwerpen	Roosendaal	1854-07-03		station_open	荷兰终站启用。	Roosendaal	https://www.stationsweb.nl/station.asp?station=roosendaal

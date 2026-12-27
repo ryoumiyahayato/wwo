@@ -1,0 +1,4 @@
+task_id	rail_id	lot	from	to	metres	earthworks_m3_approx	page	source
+country_fra	rail:be:ghent_lille	1|2	Chaussée de Fives	Wasquehal	4679.00	304000	423	https://archive.org/details/bub_gb_9shBAAAAcAAJ/page/423/mode/1up
+country_fra	rail:be:ghent_lille	3	Wasquehal	près de Roubaix	3409.34	544000	424	https://archive.org/details/bub_gb_9shBAAAAcAAJ/page/424/mode/1up
+country_fra	rail:be:ghent_lille	4	près de Roubaix	frontière	5168.66	253000	425	https://archive.org/details/bub_gb_9shBAAAAcAAJ/page/425/mode/1up
