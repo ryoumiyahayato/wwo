@@ -1,0 +1,154 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:mozambique_company",
+  "sources": {
+    "mb144": "https://archive.org/details/lacompagniedemoz00bonn/page/n144/mode/1up",
+    "mzum": "https://utahrails.net/articles/central-africa-railroads.php",
+    "mb143": "https://archive.org/details/lacompagniedemoz00bonn/page/n143/mode/1up",
+    "md23": "https://archive.org/details/documentosoffic00mogoog/page/n23/mode/1up",
+    "md120": "https://archive.org/details/documentosoffic00mogoog/page/n120/mode/1up",
+    "md121": "https://archive.org/details/documentosoffic00mogoog/page/n121/mode/1up",
+    "md6": "https://archive.org/details/documentosoffic00mogoog/page/n6/mode/1up",
+    "md13": "https://archive.org/details/documentosoffic00mogoog/page/n13/mode/1up",
+    "md129": "https://archive.org/details/documentosoffic00mogoog/page/n129/mode/1up",
+    "md25": "https://archive.org/details/documentosoffic00mogoog/page/n25/mode/1up",
+    "md7": "https://archive.org/details/documentosoffic00mogoog/page/n7/mode/1up",
+    "mzet": "https://pt.wikipedia.org/wiki/Caminho_de_Ferro_de_Machipanda"
+  },
+  "reference_scope_zh": "mb 为莫桑比克公司前总稽查1899年法文著作，md 为公司1904年刊与葡政府铁路往还公函，后缀数字为扫描序号。铁路原合同日期据1901年草案回引，不把该草案本身当作生效合同。mzum为Don Strack 1984年研究，供改轨时序参考。军警与政府职员各按签报日期列任职，不能据1900年2月后材料推定元旦任职。",
+  "records": [
+    {
+      "record_id": "technology:mz_rail_freight",
+      "name_zh": "乌姆塔利窄轨货运",
+      "date": "1898-02-16",
+      "stage": "commercial_service",
+      "organization_ids": [
+        "organization:mz_beira_railway",
+        "organization:mz_beira_junction_railway",
+        "organization:uk_pauling"
+      ],
+      "scope_zh": "铁路史研究记定期货运自2月16日开始，承建商一度租营。3月1日原时刻表列贝拉至乌姆塔利双向。",
+      "source_ids": [
+        "mb144",
+        "mzum"
+      ]
+    },
+    {
+      "record_id": "technology:mz_rail_telegraph",
+      "name_zh": "贝拉铁路沿线与对外电报",
+      "date": "1899",
+      "stage": "operational_service",
+      "organization_ids": [
+        "organization:mz_beira_railway",
+        "organization:mz_beira_rail_telegraph"
+      ],
+      "scope_zh": "1899年出版时已列出铁路与罗得西亚、南非其他地区、欧洲三类费率。欧洲经海缆按词计费，不据此认定贝拉为海缆登陆点。",
+      "source_ids": [
+        "mb143",
+        "md23"
+      ]
+    },
+    {
+      "record_id": "technology:mz_umtali_transfer",
+      "name_zh": "乌姆塔利换装运输",
+      "date": "1899-05",
+      "stage": "operational_interchange",
+      "organization_ids": [
+        "organization:mashonaland_railway",
+        "organization:mz_beira_railway"
+      ],
+      "scope_zh": "索尔兹伯里方向采用3英尺6英寸，贝拉方向2英尺，异轨货物在乌姆塔利转装。",
+      "source_ids": [
+        "mzum",
+        "md120",
+        "md121"
+      ]
+    },
+    {
+      "record_id": "technology:mz_beira_gauge",
+      "name_zh": "乌姆塔利向贝拉改轨",
+      "date": "1899-09-02",
+      "stage": "conversion_in_progress",
+      "organization_ids": [
+        "organization:mz_beira_railway",
+        "organization:mz_beira_junction_railway",
+        "organization:mashonaland_railway",
+        "organization:uk_pauling"
+      ],
+      "scope_zh": "5月19日协议要求葡段两路由2英尺改用马绍纳兰的3英尺6英寸轨距。领地总督报告9月已施工，11月约到乌姆塔利以东40英里。1900年3月律师函所记旧轨2英尺2英寸与合同不合，采用合同。",
+      "source_ids": [
+        "md6",
+        "md13",
+        "md120",
+        "md121",
+        "md129",
+        "mzum"
+      ],
+      "old_gauge_inches": 24,
+      "target_gauge_inches": 42,
+      "workforce_report_zh": "总督转述约1000名白人与6000名当地工人，为殖民当局用语及近数，非企业全员册。"
+    },
+    {
+      "record_id": "technology:mz_beira_bridges",
+      "name_zh": "沿线桥梁改建",
+      "date": "1899-09-02",
+      "stage": "construction_with_imported_materials",
+      "organization_ids": [
+        "organization:uk_pauling",
+        "organization:mz_beira_railway"
+      ],
+      "scope_zh": "桥梁砌体施工已展开，钢构及固定设备正运输。首船抵料3800吨，另一船约4000吨正卸，均为改轨工程物料合计，不能作为钢材吨数。",
+      "source_ids": [
+        "md6",
+        "mzum"
+      ]
+    },
+    {
+      "record_id": "technology:mz_beira_rail_unloading",
+      "name_zh": "贝拉海关卸料轻轨",
+      "date": "1899-09-02",
+      "stage": "equipment_in_use",
+      "organization_ids": [
+        "organization:mz_beira_alfandega"
+      ],
+      "scope_zh": "海关为工程材料转运铺设0.60米轨道，非干线改轨尺度。",
+      "source_ids": [
+        "md6"
+      ]
+    },
+    {
+      "record_id": "technology:mz_beira_rail_trial",
+      "name_zh": "阿马通加斯至曼迪戈斯新轨试行",
+      "date": "1900-03-10",
+      "stage": "post_opening_trial",
+      "organization_ids": [
+        "organization:mz_beira_railway",
+        "organization:mz_manica_sofala"
+      ],
+      "scope_zh": "马尼卡区长乘车上行报告新段首次试验，沿途四次脱轨，其中两次在阿马通加斯至东戈拉间的新轨。3月16日伦敦律师函转述边境至希莫尤并用两种轨距，希莫尤至贝拉仍靠旧轨，不能以此概述代替区段试行。",
+      "source_ids": [
+        "md25",
+        "md13"
+      ]
+    },
+    {
+      "record_id": "technology:mz_beira_regauged",
+      "name_zh": "改轨列车抵贝拉",
+      "date": "1900-08-01",
+      "stage": "post_opening_through_service",
+      "organization_ids": [
+        "organization:mz_beira_railway",
+        "organization:mz_beira_junction_railway",
+        "organization:mashonaland_railway"
+      ],
+      "scope_zh": "据Don Strack 1984年铁路地理研究，改轨首车由乌姆塔利驶抵贝拉。1899年9月及10月函所说次年1月是原定工期。",
+      "source_ids": [
+        "md6",
+        "md7",
+        "mzum",
+        "mzet"
+      ]
+    }
+  ]
+}

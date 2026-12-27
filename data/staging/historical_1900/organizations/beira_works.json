@@ -1,0 +1,106 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:mozambique_company",
+  "sources": {
+    "mb37": "https://archive.org/details/lacompagniedemoz00bonn/page/n37/mode/1up",
+    "mb174": "https://archive.org/details/lacompagniedemoz00bonn/page/n174/mode/1up",
+    "mb175": "https://archive.org/details/lacompagniedemoz00bonn/page/n175/mode/1up",
+    "mb38": "https://archive.org/details/lacompagniedemoz00bonn/page/n38/mode/1up",
+    "md10": "https://archive.org/details/documentosoffic00mogoog/page/n10/mode/1up",
+    "mb143": "https://archive.org/details/lacompagniedemoz00bonn/page/n143/mode/1up",
+    "md23": "https://archive.org/details/documentosoffic00mogoog/page/n23/mode/1up",
+    "md120": "https://archive.org/details/documentosoffic00mogoog/page/n120/mode/1up",
+    "md129": "https://archive.org/details/documentosoffic00mogoog/page/n129/mode/1up"
+  },
+  "reference_scope_zh": "mb 为莫桑比克公司前总稽查1899年法文著作，md 为公司1904年刊与葡政府铁路往还公函，后缀数字为扫描序号。铁路原合同日期据1901年草案回引，不把该草案本身当作生效合同。mzum为Don Strack 1984年研究，供改轨时序参考。军警与政府职员各按签报日期列任职，不能据1900年2月后材料推定元旦任职。",
+  "organizations": [
+    {
+      "organization_id": "organization:mz_co_macequece",
+      "name_zh": "马塞克塞军屯",
+      "name_original": "Colonie militaire de Macequece",
+      "kind": "disbanded_settlement",
+      "source_ids": [
+        "mb37",
+        "mb174",
+        "mb175"
+      ],
+      "parent_organization_id": "organization:mz_companhia_mocambique",
+      "scope_zh": "1897年初在高地创设，至1898年1月底已经撤销。",
+      "active_at_opening": false
+    },
+    {
+      "organization_id": "organization:mz_co_revue",
+      "name_zh": "雷武埃河谷民屯",
+      "name_original": "Colonie agricole civile",
+      "kind": "agricultural_settlement",
+      "source_ids": [
+        "mb37",
+        "mb38"
+      ],
+      "parent_organization_id": "organization:mz_companhia_mocambique",
+      "scope_zh": "1897年初创办，1898年1月底因热病停工，部分人员转贝拉医院。后续状态待考。"
+    },
+    {
+      "organization_id": "organization:mz_beira_intendencia",
+      "name_zh": "葡政府驻贝拉监督署",
+      "name_original": "Intendência do governo na Beira",
+      "kind": "state_oversight_office",
+      "source_ids": [
+        "md10"
+      ],
+      "as_of": "1900-02-17",
+      "scope_zh": "就中立义务、工程运输与公司领地总督往来。驻地国家监督机关与公司机关分列，未定元旦任职人。"
+    },
+    {
+      "organization_id": "organization:mz_beira_rail_telegraph",
+      "name_zh": "贝拉铁路电报局",
+      "name_original": "Service télégraphique de la Compagnie du Beira Railway",
+      "kind": "telegraph_office",
+      "source_ids": [
+        "mb143",
+        "md23"
+      ],
+      "parent_organization_id": "organization:mz_beira_railway",
+      "seat": "Beira",
+      "scope_zh": "按工作日、周六和英方节假日分时对外收报。1900年葡政府索取国际线路合同及服务章程。"
+    },
+    {
+      "organization_id": "organization:mz_beira_rail_workshops",
+      "name_zh": "马绍纳兰铁路贝拉工场",
+      "name_original": "Mashonaland Railway workshops at Beira",
+      "kind": "railway_workshops",
+      "source_ids": [
+        "md120",
+        "md129"
+      ],
+      "parent_organization_id": "organization:mashonaland_railway",
+      "scope_zh": "1901年营业协议草案列入马绍纳兰铁路设施。草案未定签署日，工场不据此倒填1900年初。",
+      "as_of": "1901"
+    },
+    {
+      "organization_id": "organization:mz_beira_junction_pier",
+      "name_zh": "贝拉联络铁路栈桥",
+      "name_original": "Junction Railway pier at Beira",
+      "kind": "railway_pier",
+      "source_ids": [
+        "md120"
+      ],
+      "parent_organization_id": "organization:mz_beira_junction_railway",
+      "as_of": "1901",
+      "scope_zh": "草案将联络铁路栈桥与贝拉铁路码头分列。"
+    },
+    {
+      "organization_id": "organization:mz_beira_rail_pier",
+      "name_zh": "贝拉铁路码头",
+      "name_original": "Beira Railway pier or wharf at Beira",
+      "kind": "railway_pier",
+      "source_ids": [
+        "md120"
+      ],
+      "parent_organization_id": "organization:mz_beira_railway",
+      "as_of": "1901",
+      "scope_zh": "1901年草案所载，未定启用日。"
+    }
+  ]
+}

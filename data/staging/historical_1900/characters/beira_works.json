@@ -1,0 +1,123 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:mozambique_company",
+  "sources": {
+    "md10": "https://archive.org/details/documentosoffic00mogoog/page/n10/mode/1up",
+    "md8": "https://archive.org/details/documentosoffic00mogoog/page/n8/mode/1up",
+    "md11": "https://archive.org/details/documentosoffic00mogoog/page/n11/mode/1up",
+    "md23": "https://archive.org/details/documentosoffic00mogoog/page/n23/mode/1up",
+    "md25": "https://archive.org/details/documentosoffic00mogoog/page/n25/mode/1up",
+    "md15": "https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up"
+  },
+  "reference_scope_zh": "mb 为莫桑比克公司前总稽查1899年法文著作，md 为公司1904年刊与葡政府铁路往还公函，后缀数字为扫描序号。铁路原合同日期据1901年草案回引，不把该草案本身当作生效合同。mzum为Don Strack 1984年研究，供改轨时序参考。军警与政府职员各按签报日期列任职，不能据1900年2月后材料推定元旦任职。",
+  "people": [
+    {
+      "person_id": "person:historical_mz_krusse_gomes",
+      "name_zh": "克鲁塞·戈梅斯",
+      "name_original": "Krusse Gomes",
+      "opening_office": null,
+      "career_to_opening_zh": null,
+      "source_ids": [
+        "md10"
+      ],
+      "later_zh": "监督官提及其统领驻地军事警察。",
+      "dated_office": {
+        "date": "1900-02-17",
+        "organization_id": "organization:mz_beira_militar",
+        "title_zh": "马塞克塞驻队上尉",
+        "title_original": "capitão"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_saldanha_castro",
+      "name_zh": "阿尔瓦罗·德萨尔达尼亚·卡斯特罗",
+      "name_original": "Álvaro de Saldanha e Castro",
+      "opening_office": null,
+      "career_to_opening_zh": null,
+      "source_ids": [
+        "md10"
+      ],
+      "later_zh": "以政府监督官身份复函领地总督，就工程材料核准、中立管制及部门分工作答。",
+      "dated_office": {
+        "date": "1900-02-17",
+        "organization_id": "organization:mz_beira_intendencia",
+        "title_zh": "葡政府驻贝拉监督官",
+        "title_original": "intendente"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_meyrelles_canto",
+      "name_zh": "F·梅雷莱斯·多坎托",
+      "name_original": "F. Meyrelles do Canto",
+      "opening_office": null,
+      "career_to_opening_zh": null,
+      "source_ids": [
+        "md8",
+        "md11"
+      ],
+      "later_zh": "答复鲍林公司工程材料运输，并向里斯本公司报告。不与全省总督相混。",
+      "dated_office": {
+        "date": "1900-02-19",
+        "organization_id": "organization:mz_manica_sofala",
+        "title_zh": "马尼卡和索法拉领地总督",
+        "title_original": "governador"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_eduardo_costa",
+      "name_zh": "爱德华多·达科斯塔",
+      "name_original": "Eduardo da Costa",
+      "opening_office": null,
+      "career_to_opening_zh": null,
+      "source_ids": [
+        "md11"
+      ],
+      "later_zh": "向马尼卡区长发电传达公司领地总督的中立管制要求，次日签证副本。仅依签名，未并入同姓名军官。",
+      "dated_office": {
+        "date": "1900-02-18",
+        "organization_id": "organization:mz_manica_sofala",
+        "title_zh": "秘书长",
+        "title_original": "secretario geral"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_oliveira_duque",
+      "name_zh": "奥利韦拉·杜克",
+      "name_original": "Oliveira Duque",
+      "opening_office": null,
+      "career_to_opening_zh": null,
+      "source_ids": [
+        "md23",
+        "md25"
+      ],
+      "later_zh": "炮兵上尉，赴任后从新马塞克塞呈报列车试行与脱轨事件，5月14日由里斯本转报。",
+      "dated_office": {
+        "date": "1900-03-10",
+        "organization_id": "organization:mz_manica_sofala",
+        "title_zh": "马尼卡区长",
+        "title_original": "chefe da circumscripção de Manica"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_carlos_roma_bocage",
+      "name_zh": "卡洛斯·罗马·杜博卡热",
+      "name_original": "Carlos Roma du Bocage",
+      "opening_office": null,
+      "career_to_opening_zh": null,
+      "source_ids": [
+        "md8",
+        "md15",
+        "md23",
+        "md25"
+      ],
+      "later_zh": "接替丰特斯侯爵任职。5月14日说履职将近两个半月。勿与1898年董事长Barbosa du Bocage混同。",
+      "dated_office": {
+        "date": "1900-04-02",
+        "organization_id": "organization:mz_companhia_mocambique",
+        "title_zh": "执行董事",
+        "title_original": "administrador delegado"
+      }
+    }
+  ]
+}

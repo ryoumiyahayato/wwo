@@ -1,0 +1,70 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:mozambique_company",
+  "sources": {
+    "mb24": "https://archive.org/details/lacompagniedemoz00bonn/page/n24/mode/1up",
+    "mb25": "https://archive.org/details/lacompagniedemoz00bonn/page/n25/mode/1up",
+    "mb33": "https://archive.org/details/lacompagniedemoz00bonn/page/n33/mode/1up",
+    "mb34": "https://archive.org/details/lacompagniedemoz00bonn/page/n34/mode/1up",
+    "mb37": "https://archive.org/details/lacompagniedemoz00bonn/page/n37/mode/1up",
+    "mb174": "https://archive.org/details/lacompagniedemoz00bonn/page/n174/mode/1up",
+    "mb175": "https://archive.org/details/lacompagniedemoz00bonn/page/n175/mode/1up",
+    "md10": "https://archive.org/details/documentosoffic00mogoog/page/n10/mode/1up",
+    "md11": "https://archive.org/details/documentosoffic00mogoog/page/n11/mode/1up"
+  },
+  "reference_scope_zh": "mb 为莫桑比克公司前总稽查1899年法文著作，md 为公司1904年刊与葡政府铁路往还公函，后缀数字为扫描序号。铁路原合同日期据1901年草案回引，不把该草案本身当作生效合同。mzum为Don Strack 1984年研究，供改轨时序参考。军警与政府职员各按签报日期列任职，不能据1900年2月后材料推定元旦任职。",
+  "records": [
+    {
+      "record_id": "military:mz_charter_police",
+      "name_zh": "特许地军警与葡政府保留权",
+      "date": "1899",
+      "organization_id": "organization:mz_companhia_mocambique",
+      "scope_zh": "公司承担陆海警务义务。政府保留驻军、补偿征用及军政船舶免费进入辖港等权利。列制度，不推实驻兵额。",
+      "source_ids": [
+        "mb24",
+        "mb25"
+      ]
+    },
+    {
+      "record_id": "military:mz_police_structure",
+      "name_zh": "贝拉军事警察与民事警察分设",
+      "date": "1898-01-01",
+      "organization_id": "organization:mz_beira_militar",
+      "scope_zh": "领地总督兼掌军民事务，军事、民事警察并列于贝拉十一总署。全行政人员数不可折为警员数。",
+      "source_ids": [
+        "mb33",
+        "mb34"
+      ],
+      "related_organization_ids": [
+        "organization:mz_manica_sofala",
+        "organization:mz_beira_civil"
+      ]
+    },
+    {
+      "record_id": "military:mz_macequece_settlement",
+      "name_zh": "马塞克塞军屯撤销",
+      "date": "1898-01",
+      "organization_id": "organization:mz_co_macequece",
+      "scope_zh": "公司创建的农业军屯在1898年1月底已不存在。其址与后来军事警察的部署分记。",
+      "source_ids": [
+        "mb37",
+        "mb174",
+        "mb175"
+      ]
+    },
+    {
+      "record_id": "military:mz_macequece_police",
+      "name_zh": "马塞克塞军事警察分遣队",
+      "date": "1900-02-17",
+      "organization_id": "organization:mz_beira_militar",
+      "scope_zh": "葡监督官致公司总督函明指该地有克鲁塞·戈梅斯上尉指挥的警队，可协助海关执行葡方中立管制。未证元旦部署或数额。",
+      "source_ids": [
+        "md10",
+        "md11"
+      ],
+      "commander_id": "person:historical_mz_krusse_gomes",
+      "phase": "after_opening"
+    }
+  ]
+}

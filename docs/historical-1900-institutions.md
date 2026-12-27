@@ -543,3 +543,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `mozambique_company.json` 三表新增21键，特许公司、三家铁路及承包商5，董事会下设委员会及监事会4、领地政府与11总署12。11名人物，6事件。累计1171键，主体653、附属与场所441、其他77。人物689，技术430，事件377，军事239。
 
 [档案指南](https://www.aatt.org/site/index.php?op=Nucleo&id=1640)与[前总稽查的名册](https://archive.org/details/lacompagniedemoz00bonn/page/n31/mode/1up)分清1888年前身、1891年特许、1892年法定组成。1898年葡法英董事、监事及政府专员分列，未假定两年后全员在职。[1899年末律师函](https://archive.org/details/documentosoffic00mogoog/page/n17/mode/1up)与[1900年5月报告](https://archive.org/details/documentosoffic00mogoog/page/n32/mode/1up)区别两名董事缺席、委托与换任，两条葡境铁路的4名共同董事各一键。英国南非公司复用英属中非表。
+
+### C54　贝拉改轨、通信与警务
+
+`beira_works.json` 五表新增7键，葡监督署1、军屯民屯及交通场所5与电报局1。人物6均有开局后签报或职务，未视为元旦同职。技术8、事件4、军事4。累计1178键，主体654、附属与场所447、其他77。人物695，技术438，事件381，军事243。
+
+[改轨协议回引](https://archive.org/details/documentosoffic00mogoog/page/n120/mode/1up)记旧轨两英尺，同[铁路史研究](https://utahrails.net/articles/central-africa-railroads.php)，与[伦敦律师函](https://archive.org/details/documentosoffic00mogoog/page/n13/mode/1up)差两英寸。海关卸料轻轨、正线翻修、新轨试行和1900年8月首车分列。[1898年初已撤军屯](https://archive.org/details/lacompagniedemoz00bonn/page/n37/mode/1up)与[1900年2月军事警察驻队](https://archive.org/details/documentosoffic00mogoog/page/n10/mode/1up)不能合并。
