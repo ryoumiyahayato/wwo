@@ -287,7 +287,7 @@
 {"id":"place:poona","name":"Poona","city_id":"reba:chandler:1153","coordinates":[73.851892,18.516394],"population":153320}
 {"id":"place:port_au_prince","name":"Port-au-Prince","name_zh":"太子港","capital_of":"haiti_1900","coordinates":[-72.335,18.5392]}
 {"id":"place:port_louis","name":"Port Louis","name_zh":"路易港","capital_of":"cshapes_gw_590","coordinates":[57.4989,-20.1619]}
-{"id":"place:port_moresby","name":"Port Moresby","name_zh":"莫尔兹比港","capital_of":"cshapes_gw_911","coordinates":[147.193,-9.46471]}
+{"id":"place:port_moresby","name":"Port Moresby","name_zh":"莫尔兹比港","capital_of":"cshapes_gw_911","coordinates":[147.193,-9.46471],"population":1040}
 {"id":"place:port_of_spain","name":"Port-of-Spain","name_zh":"西班牙港","capital_of":"cshapes_gw_52","coordinates":[-61.5167,10.65]}
 {"id":"place:porto","name":"Porto","city_id":"reba:chandler:1041","coordinates":[-8.627064,41.167972],"population":175000}
 {"id":"place:porto_novo","name":"Porto-Novo","name_zh":"波多诺伏","capital_of":"cshapes_gw_434","coordinates":[2.61667,6.48333],"population":50000}

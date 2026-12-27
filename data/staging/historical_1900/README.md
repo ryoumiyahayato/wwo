@@ -33,12 +33,12 @@
 | 产业 | 515 | 55 | 55 | 0 |
 | 经济 | 515 | 99 | 99 | 0 |
 | 交通 | 515 | 173 | 173 | 0 |
-| 组织 | 515 | 99 | 89 | 0 |
-| 人物 | 515 | 104 | 99 | 0 |
-| 科技 | 515 | 65 | 65 | 0 |
+| 组织 | 515 | 100 | 90 | 0 |
+| 人物 | 515 | 105 | 100 | 0 |
+| 科技 | 515 | 67 | 67 | 0 |
 | 军事 | 515 | 102 | 90 | 0 |
 
-下级地区参考 5,748 条中，425 条对应已开展的分项调查，0 条完成。其中法国 16 省有[1899 年消费合作社价格](economy/france_cooperative_retail_1899.tsv)，仅计经济分项。美国部分另有[阿拉斯加普查区和夏威夷各岛分区](population/alaska_hawaii_1900_districts.tsv)，[80 行城村记录](population/us_1900_localities.tsv)及[社会原表](population/alaska_hawaii_1900_social.tsv)与其交叉。哥伦比亚特区、日德九处地方参考仅按人口、舰船、矿业或任职等直接涉及分项登记。
+下级地区参考 5,748 条中，427 条对应已开展的分项调查，0 条完成。其中法国 16 省有[1899 年消费合作社价格](economy/france_cooperative_retail_1899.tsv)，仅计经济分项。美国部分另有[阿拉斯加普查区和夏威夷各岛分区](population/alaska_hawaii_1900_districts.tsv)，[80 行城村记录](population/us_1900_localities.tsv)及[社会原表](population/alaska_hawaii_1900_social.tsv)与其交叉。弗吉尼亚、西弗吉尼亚的[煤矿](industry/us_virginias_coal.tsv)、哥伦比亚特区、日德九处地方参考仅按人口、舰船、矿业或任职等直接涉及分项登记。
 统计分区参考 1,470 条中，141 条对应已开展的分项调查，0 条完成。菲律宾的六省和苏里高统计区均有[同名省域对读](geography/philippines_provinces.tsv)及[战后分项](population/philippines_1903_returns.tsv)。[两省市镇](population/philippines_1903_municipalities.tsv)不纳入元旦政区计数。
 
 [法国内河跨境货重](transport/france_inland_international.tsv)按法国进出口方向列示。比利时和德国各只关联本国对应列，三方均仅计交通分项。

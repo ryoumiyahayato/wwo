@@ -53482,6 +53482,114 @@
           "unknown": 180756
         }
       }
+    },
+    {
+      "unit_id": "cshapes_gw_950",
+      "opening_total": 120255,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "fj_1901_partial_marital_status",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "fiji_rotuma",
+          "observed_scope": "Only the white population of the Fiji Islands, all ages, excluding Rotuma. The denominator includes everyone enumerated in both returns together with all other groups in the colony.",
+          "locator": "Census of the British Empire 1901, Fiji Islands and Rotuma, p. 268 Table 1 and p. 269, Table 5. Census night March 31 is shown as April 1 on p. 71.",
+          "observed_total": 120124,
+          "observed_unknown": 117677,
+          "method": "Scale recorded persons and all other residents together to the opening control by largest remainders, breaking ties by key. The residual retains the unclassified population. No assumptions about change between dates.",
+          "definition": "Unmarried includes children. All residents outside this one 2,447-person schedule remain unallocated.",
+          "counts": {
+            "未婚": 1521,
+            "已婚": 828,
+            "丧偶": 101
+          },
+          "unknown": 117805
+        },
+        "occupation": {
+          "classification_id": "fj_1901_partial_occupation",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "fiji_rotuma",
+          "observed_scope": "White population schedules only, with Fiji Islands and Rotuma listed separately. The denominator includes everyone enumerated in both returns together with all other groups in the colony.",
+          "locator": "Census of the British Empire 1901, Fiji Islands and Rotuma, p. 268 Table 1 and p. 270, Table 6. Census night March 31 is shown as April 1 on p. 71.",
+          "observed_total": 120124,
+          "observed_unknown": 118953,
+          "method": "Scale recorded persons and all other residents together to the opening control by largest remainders, breaking ties by key. The residual retains the unclassified population. No assumptions about change between dates.",
+          "definition": "Fiji Islands, 1,161 persons returned as occupied. Rotuma, ten occupational entries by headcount, excluding one gentleman and one unstated. No extrapolation to other schedules.",
+          "counts": {
+            "会计": 39,
+            "面包师": 10,
+            "酒吧女侍": 1,
+            "铁匠": 18,
+            "造船工": 14,
+            "船工": 1,
+            "锅炉工": 8,
+            "制靴工": 4,
+            "砌砖工": 1,
+            "屠夫": 11,
+            "木匠": 80,
+            "药剂师": 9,
+            "雪茄工": 1,
+            "公务员": 90,
+            "办事员": 43,
+            "厨师": 1,
+            "桶匠": 1,
+            "铜匠": 3,
+            "蒸馏工": 2,
+            "医生及牙医": 4,
+            "布商": 1,
+            "裁缝": 3,
+            "电工": 1,
+            "工程师": 40,
+            "机务司机": 11,
+            "渔民": 1,
+            "钳工": 15,
+            "牧场主": 11,
+            "旅店业主": 8,
+            "医院勤务员": 7,
+            "劳工": 3,
+            "地主": 22,
+            "律师": 5,
+            "寄宿舍业主": 7,
+            "商船船长": 33,
+            "传教士": 36,
+            "护士": 8,
+            "油漆工": 1,
+            "铺轨工": 1,
+            "种植园经理": 23,
+            "种植园主": 120,
+            "犁耕工": 16,
+            "印刷工": 9,
+            "招募员": 1,
+            "鞍匠": 4,
+            "制帆工": 2,
+            "水手": 82,
+            "教师及传教修女": 67,
+            "牧工": 6,
+            "店主和商人": 132,
+            "仓库管理员": 49,
+            "煮糖工": 6,
+            "测量员": 5,
+            "白铁匠": 2,
+            "钟表匠": 2,
+            "监工": 49,
+            "学徒": 4,
+            "理发师及珠宝匠等": 22,
+            "女店员": 7,
+            "天主教神父": 2,
+            "商人": 2,
+            "店主": 1,
+            "船长": 1,
+            "大副": 1,
+            "传教修女": 2
+          },
+          "unknown": 119083
+        }
+      }
     }
   ]
 }

@@ -556,6 +556,7 @@
         "short_name_zh": "塔斯马尼亚殖民地"
       },
       "cshapes_gw_911": {
+        "name_en": "British New Guinea",
         "name_zh": "英属新几内亚",
         "short_name_zh": "英属新几内亚"
       },
@@ -572,10 +573,12 @@
         "short_name_zh": "法属新喀里多尼亚"
       },
       "cshapes_gw_940": {
+        "name_en": "British Solomon Islands Protectorate",
         "name_zh": "英属所罗门群岛",
         "short_name_zh": "英属所罗门群岛"
       },
       "cshapes_gw_950": {
+        "name_en": "Colony of Fiji",
         "name_zh": "斐济殖民地",
         "short_name_zh": "斐济殖民地"
       },

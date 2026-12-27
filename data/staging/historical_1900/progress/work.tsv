@@ -2267,3 +2267,18 @@ cshapes_gw_434	组织	部分有据	正在进行	行政会等18项	organizations/
 cshapes_gw_434	人物	部分有据	正在进行	元旦名册13位及后任1位	characters/dahomey_council.json	行政会主席名录与代理状态分列
 cshapes_gw_434	军事	部分有据	正在进行	军警运输四项及具名艇三艘	military/dahomey_council.json	行政会主席名录与代理状态分列
 cshapes_gw_434	科技	部分有据	正在进行	五项技术及五节点	technology/dahomey_council.json + milestones/dahomey_council.json	行政会主席名录与代理状态分列
+cshapes_gw_950	政治	部分有据	正在进行	斐济英名、罗图马及下级管治名录	geography/western_pacific_districts.tsv + data/world_map/historical/display_names_zh.json	部分专员兼辖，十七省及七区全名待查
+cshapes_gw_911	政治	部分有据	正在进行	英属新几内亚英名、治安区及驻地	geography/western_pacific_districts.tsv + data/world_map/historical/display_names_zh.json	分区正文与名录不一，1901年六区未前推
+cshapes_gw_940	政治	部分有据	正在进行	保护地英名、驻地异写和扩围时序	geography/political_review.tsv + data/world_map/historical/display_names_zh.json	盖佐站开办日待补
+cshapes_gw_950	人口	部分有据	正在进行	两群岛人口、原表岁组、婚姻与职业、早期估数及传教团自报	population/western_pacific_places.tsv + population/fiji_rotuma_1901_people.tsv + population/fiji_rotuma_1901_occupations.tsv + data/historical_population_1900/opening_structure_v46.json + data/historical_population_1900/opening_social_v46.json	年龄可分3953、婚姻2447、职业1171，均仅覆盖原报部分
+cshapes_gw_911	人口	部分有据	正在进行	港城两组约数，莫尔兹比港约1040人	population/western_pacific_places.tsv + data/world_map/historical/opening_cities_1900.jsonl#place:port_moresby	无全境实查，城市沿用两版同一估数
+cshapes_gw_438	组织	部分有据	正在进行	博法、科纳克里组织15项	organizations/guinea_boffa_conakry.json	机构含一项复用，学校等沿革与在任另分
+cshapes_gw_438	人物	部分有据	正在进行	博法、科纳克里人物12项	characters/guinea_boffa_conakry.json	机构含一项复用，学校等沿革与在任另分
+cshapes_gw_438	科技	部分有据	正在进行	博法、科纳克里科技1项	technology/guinea_boffa_conakry.json + milestones/guinea_boffa_conakry.json	机构含一项复用，学校等沿革与在任另分
+cshapes_gw_451	组织	部分有据	正在进行	弗里敦教育和报刊组织12项	organizations/sierra_leone_education.json	机构含一项复用，学校等沿革与在任另分
+cshapes_gw_451	人物	部分有据	正在进行	弗里敦教育和报刊人物17项	characters/sierra_leone_education.json	机构含一项复用，学校等沿革与在任另分
+cshapes_gw_451	科技	部分有据	正在进行	弗里敦教育和报刊科技2项	technology/sierra_leone_education.json + milestones/sierra_leone_education.json	机构含一项复用，学校等沿革与在任另分
+united_states_1900	资源	部分有据	正在进行	波卡洪塔斯矿场商业开采年	data/world_map/historical/district_resources_1900.json#9682 + industry/us_pocahontas_accounts.tsv	矿口归县，港口长吨不混短吨
+united_states_1900	产业	部分有据	正在进行	弗吉尼亚和西弗吉尼亚两州县别及矿区产量和焦炭	industry/us_virginias_coal.tsv + industry/us_appalachian_districts.tsv + industry/us_flat_top_coke.tsv	矿口归县，港口长吨不混短吨
+united_states_1900	经济	部分有据	正在进行	矿价与用工	industry/us_virginias_coal.tsv + industry/us_pocahontas_accounts.tsv	矿口归县，港口长吨不混短吨
+united_states_1900	交通	部分有据	正在进行	煤运路线与港口装船、滞留	transport/us_appalachian_coal_routes.tsv + transport/us_lamberts_point_shipments.tsv + transport/us_lamberts_point_queue.tsv	矿口归县，港口长吨不混短吨

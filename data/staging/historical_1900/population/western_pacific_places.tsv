@@ -1,0 +1,23 @@
+task_id	关联地点	名称	史料时点	分组	男	女	人	范围与采纳	来源URL	定位
+cshapes_gw_950		Fiji and Rotumah	1898	Europeans	2444	1483	3927	年估数，照录分项与合计。原组名不作自报身份，勿与1901分表相加	https://archive.org/details/colonial-office-list-1900/	p.101 Population, Estimated 1898
+cshapes_gw_950		Fiji and Rotumah	1898	Half-Castes	615	623	1238	年估数，照录分项与合计。原组名不作自报身份，勿与1901分表相加	https://archive.org/details/colonial-office-list-1900/	p.101 Population, Estimated 1898
+cshapes_gw_950		Fiji and Rotumah	1898	Indians	8293	4027	12320	年估数，照录分项与合计。原组名不作自报身份，勿与1901分表相加	https://archive.org/details/colonial-office-list-1900/	p.101 Population, Estimated 1898
+cshapes_gw_950		Fiji and Rotumah	1898	Polynesians	1772	302	2074	年估数，照录分项与合计。原组名不作自报身份，勿与1901分表相加	https://archive.org/details/colonial-office-list-1900/	p.101 Population, Estimated 1898
+cshapes_gw_950		Fiji and Rotumah	1898	Fijians	52656	46298	98954	年估数，照录分项与合计。原组名不作自报身份，勿与1901分表相加	https://archive.org/details/colonial-office-list-1900/	p.101 Population, Estimated 1898
+cshapes_gw_950		Fiji and Rotumah	1898	Rotumans	1034	1131	2165	年估数，照录分项与合计。原组名不作自报身份，勿与1901分表相加	https://archive.org/details/colonial-office-list-1900/	p.101 Population, Estimated 1898
+cshapes_gw_950		Fiji and Rotumah	1898	Others	431	629	1060	年估数，照录分项与合计。原组名不作自报身份，勿与1901分表相加	https://archive.org/details/colonial-office-list-1900/	p.101 Population, Estimated 1898
+cshapes_gw_950		Fiji and Rotumah	1898	Total	67245	54493	121738	年估数，照录分项与合计。原组名不作自报身份，勿与1901分表相加	https://archive.org/details/colonial-office-list-1900/	p.101 Population, Estimated 1898
+cshapes_gw_950		Fiji	1898年末	Wesleyan			94609	两传教团自报，未证两团间及与其他登记的互斥关系，不作全境宗教分布	https://archive.org/details/colonial-office-list-1900/	p.102 missions
+cshapes_gw_950		Fiji	1898年末	Roman Catholic Mission			9220	两传教团自报，未证两团间及与其他登记的互斥关系，不作全境宗教分布	https://archive.org/details/colonial-office-list-1900/	p.102 missions
+cshapes_gw_950		Fiji	1898年末	Total			103829	两传教团自报，未证两团间及与其他登记的互斥关系，不作全境宗教分布	https://archive.org/details/colonial-office-list-1900/	p.102 missions
+cshapes_gw_950		Fiji	1899年末	Wesleyan			94032	两传教团自报，未证两团间及与其他登记的互斥关系，不作全境宗教分布	https://archive.org/details/ldpd_11897910_001	Fiji, Population missions
+cshapes_gw_950		Fiji	1899年末	Roman Catholic Mission			9195	两传教团自报，未证两团间及与其他登记的互斥关系，不作全境宗教分布	https://archive.org/details/ldpd_11897910_001	Fiji, Population missions
+cshapes_gw_950		Fiji	1899年末	Total			103227	两传教团自报，未证两团间及与其他登记的互斥关系，不作全境宗教分布	https://archive.org/details/ldpd_11897910_001	Fiji, Population missions
+cshapes_gw_950		Rotumah	1891	全岛			2219	两教约三分之二与其余的表述未拆人数	https://archive.org/details/colonial-office-list-1900/	pp.100–101 Rotumah
+cshapes_gw_950	place:suva	Suva and suburbs	1891	White population			834	含郊区且只报一个群体，不作苏瓦全市人口	https://archive.org/details/colonial-office-list-1900/	p.102 Constitution
+cshapes_gw_950		Levuka	1900名录	Population			450	名录未明定日期及城界	https://archive.org/details/colonial-office-list-1900/	p.102 Constitution
+cshapes_gw_911		British New Guinea	1900名录	Native population			350000	全境约数，明称未普查，不改统计控制	https://archive.org/details/colonial-office-list-1900/	British New Guinea, Mode of Government 前一段
+cshapes_gw_911		British New Guinea	1900名录	European population			500	全境约数，明称未普查，不改统计控制	https://archive.org/details/colonial-office-list-1900/	British New Guinea, Mode of Government 前一段
+cshapes_gw_911	place:port_moresby	Port Moresby	1900、1901名录	Natives			1000	原报about one thousand	https://archive.org/details/colonial-office-list-1900/ | https://archive.org/details/ldpd_11897910_001	p.29 Political Divisions | British New Guinea, Political Divisions
+cshapes_gw_911	place:port_moresby	Port Moresby	1900、1901名录	Europeans			40	原报some two score	https://archive.org/details/colonial-office-list-1900/ | https://archive.org/details/ldpd_11897910_001	p.29 Political Divisions | British New Guinea, Political Divisions
+cshapes_gw_911	place:port_moresby	Port Moresby	1900、1901名录	Population			1040	两项同域人口近似合计，已补城市。上下两版同文，周边另述耕地，未计访客或邻村增项。未见确日或市界	https://archive.org/details/colonial-office-list-1900/ | https://archive.org/details/ldpd_11897910_001	p.29 Political Divisions | British New Guinea, Political Divisions
