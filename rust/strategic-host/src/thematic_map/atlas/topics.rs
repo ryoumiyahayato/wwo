@@ -6,11 +6,6 @@ pub(crate) fn tr(text: Label, english: bool) -> &'static str {
     if english { text.1 } else { text.0 }
 }
 
-pub(crate) const SECTIONS: &[Label] = &[
-    ("人口社会", "Society"), ("政区外交", "States"), ("工商市场", "Economy"),
-    ("民生战事", "Welfare & war"), ("自然地理", "Physical"), ("农林土地", "Land use"),
-];
-
 #[derive(Clone, Copy)]
 pub(crate) enum Scale {
     Class,

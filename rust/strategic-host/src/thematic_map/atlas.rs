@@ -2,7 +2,8 @@
 //! simulation queries. The map, the legend and the inspector share the same bands.
 mod topics;
 mod source;
-pub(crate) use topics::{Topic, SECTIONS};
+pub(crate) use topics::Topic;
+pub(crate) mod catalog;
 use topics::{tr, Scale};
 use std::collections::BTreeMap;
 use wwo_map_lab::{
@@ -315,14 +316,15 @@ impl Sheet {
 #[derive(Clone, Copy)]
 pub(crate) enum Choice {
     Network(crate::transport_scene::logistics::network::Lens),
-    Toggle, Section(usize), Read(Topic), Clear, Resources, Governments, Government(usize),
+    Toggle, Root(crate::ui::Mode), Section(catalog::Group), Read(Topic), Clear, Resources, Governments, Government(usize),
     RosterPage(usize), LegendPage(usize), Isolate(usize),
 }
 
 #[derive(Default)]
 pub(crate) struct Atlas {
     pub open: bool,
-    pub section: usize,
+    pub root: Option<crate::ui::Mode>,
+    pub section: Option<catalog::Group>,
     pub picking: bool,
     pub roster_page: usize,
     pub selected: Option<Topic>,
@@ -339,7 +341,8 @@ impl Atlas {
     pub(super) fn choose(&mut self, choice: Choice) {
         match choice {
             Choice::Toggle => { self.open = !self.open; self.picking = false; }
-            Choice::Section(index) => { self.section = index; self.picking = false; }
+            Choice::Root(mode) => { self.open = true; self.picking = false; self.root = Some(mode); self.section = None; }
+            Choice::Section(group) => { self.section = Some(group); self.picking = false; }
             Choice::Read(topic) => {
                 self.select(Some(topic));
                 self.open = false;

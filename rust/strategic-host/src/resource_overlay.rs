@@ -158,6 +158,8 @@ pub struct Patch {
     pub kind: ResourceKind,
     pub color: [u8; 4],
     pub fraction_bp: u16,
+    // Shared corner samples are interpolated by the existing land-mask pipeline.
+    pub colors: [[u8; 4]; 4],
 }
 
 #[derive(Serialize)]
@@ -434,56 +436,194 @@ fn visible_point(camera: &Camera, size: [u32; 2], point: [f64; 2]) -> Option<[f3
     Some(p.map(|v| v as f32))
 }
 
-fn view(camera: &Camera, size: [u32; 2]) -> Bounds {
-    let angle = camera.extent(size, 24.);
-    let [lon, lat] = camera.coordinates();
-    let degrees = angle.to_degrees();
-    let mut result = Bounds { south: (lat - degrees).max(-90.),
-        north: (lat + degrees).min(90.), ..Bounds::WORLD };
-    if lat.abs() + degrees < 90. {
-        let span = (angle.sin() / lat.to_radians().cos()).clamp(0., 1.).asin().to_degrees();
-        result.west = (lon - span + 180.).rem_euclid(360.) - 180.;
-        result.east = (lon + span + 180.).rem_euclid(360.) - 180.;
+// Display-only mipmaps of the native 1900 LUH2 raster. Unknown cells have zero
+// ink; the original data (including its distinction between zero and unknown)
+// remains authoritative for selection, quantities and production.
+struct CoverBand {
+    span: f64,
+    cols: i32,
+    rows: i32,
+    values: Vec<[u16; 2]>,
+}
+
+impl CoverBand {
+    fn from_source(level: usize, steps: usize) -> Self {
+        let cols = 1440 / steps;
+        let rows = 720 / steps;
+        let mut values = vec![[0; 2]; cols * rows];
+        for (i, kind) in [ResourceType::AgriculturalLand, ResourceType::Forest].into_iter().enumerate() {
+            let grid = LandGrid::opening(kind).expect("embedded land fractions");
+            for cell in grid.in_view(Bounds::WORLD, level) {
+                let index = usize::from(cell.row) / steps * cols + usize::from(cell.col) / steps;
+                values[index][i] = cell.fraction_bp.unwrap_or(0);
+            }
+        }
+        Self { span: steps as f64 * 0.25, cols: cols as i32, rows: rows as i32, values }
     }
-    result
+
+    fn global(coarse: &Self) -> Self {
+        // 12-degree overview: weight the 3x3 four-degree cells by spherical area.
+        let cols = coarse.cols / 3;
+        let rows = coarse.rows / 3;
+        let mut values = Vec::with_capacity((cols * rows) as usize);
+        for y in 0..rows {
+            for x in 0..cols {
+                let mut sum = [0.; 2];
+                let mut area = 0.;
+                for dy in 0..3 {
+                    let yy = 3 * y + dy;
+                    let weight = (90. - (f64::from(yy) + 0.5) * coarse.span).to_radians().cos();
+                    for dx in 0..3 {
+                        let v = coarse.values[(yy * coarse.cols + 3 * x + dx) as usize];
+                        for i in 0..2 { sum[i] += f64::from(v[i]) * weight; }
+                        area += weight;
+                    }
+                }
+                values.push(sum.map(|s| (s / area).round() as u16));
+            }
+        }
+        Self { span: coarse.span * 3., cols, rows, values }
+    }
+
+    fn sample(&self, ll: [f64; 2]) -> [f32; 2] {
+        sample_cover(ll, self.span, self.cols, self.rows, |x, y| {
+            self.values[(y * self.cols + x) as usize]
+        })
+    }
+}
+
+fn sample_cover(ll: [f64; 2], span: f64, cols: i32, rows: i32,
+                get: impl Fn(i32, i32) -> [u16; 2]) -> [f32; 2] {
+    // Cells represent areas centered half a sample in from the LUH2 boundary.
+    // Interpolation uses a periodic longitude and clamped polar rows.
+    let gx = (ll[0] + 180.).rem_euclid(360.) / span - 0.5;
+    let gy = (90. - ll[1]) / span - 0.5;
+    let (x, y) = (gx.floor() as i32, gy.floor() as i32);
+    let (fx, fy) = ((gx - gx.floor()) as f32, (gy - gy.floor()) as f32);
+    let mut v = [0.; 2];
+    for (yy, wy) in [(y, 1.-fy), (y+1, fy)] {
+        for (xx, wx) in [(x, 1.-fx), (x+1, fx)] {
+            let raw = get(xx.rem_euclid(cols), yy.clamp(0, rows-1));
+            for i in 0..2 { v[i] += wx * wy * f32::from(raw[i]); }
+        }
+    }
+    v
+}
+
+struct CoverField {
+    // Native 0.25-degree samples stay in LandGrid, not a second global copy.
+    fine: [&'static LandGrid; 2],
+    bands: [CoverBand; 3],
+}
+
+impl CoverField {
+    fn opening() -> &'static Self {
+        static FIELD: OnceLock<CoverField> = OnceLock::new();
+        FIELD.get_or_init(|| {
+            let one = CoverBand::from_source(1, 4);
+            let four = CoverBand::from_source(2, 16);
+            let twelve = CoverBand::global(&four);
+            Self { fine: [ResourceType::AgriculturalLand, ResourceType::Forest]
+                .map(|kind| LandGrid::opening(kind).expect("embedded land fractions")),
+                bands: [one, four, twelve] }
+        })
+    }
+
+    fn sample(&self, ll: [f64; 2], footprint_deg: f64) -> [f32; 2] {
+        let spans = [0.25, 1., 4., 12.];
+        let lookup = |level: usize| -> [f32; 2] {
+            if level > 0 { return self.bands[level - 1].sample(ll); }
+            sample_cover(ll, 0.25, 1440, 720, |x,y| {
+                let center = [f64::from(x) * 0.25 - 179.875, 89.875 - f64::from(y) * 0.25];
+                self.fine.map(|g| g.at(center).and_then(|c| c.fraction_bp).unwrap_or(0))
+            })
+        };
+        if footprint_deg <= spans[0] { return lookup(0); }
+        for level in 0..3 {
+            if footprint_deg < spans[level+1] {
+                let t = camera::smooth(spans[level], spans[level+1], footprint_deg) as f32;
+                let (a,b) = (lookup(level), lookup(level+1));
+                return std::array::from_fn(|i| a[i] + t * (b[i] - a[i]));
+            }
+        }
+        lookup(3)
+    }
+}
+
+fn cover_ink(v: [f32; 2], fade: f32) -> [u8; 4] {
+    let total = v[0] + v[1];
+    let forest = if total > 0. { v[1] / total } else { 0.5 };
+    let crop = ResourceKind::Cropland.color();
+    let wood = ResourceKind::Forest.color();
+    let mut color = [0; 4];
+    for i in 0..3 {
+        color[i] = (f32::from(crop[i]) + forest * (f32::from(wood[i])-f32::from(crop[i]))).round() as u8;
+    }
+    color[3] = (40. * (total / 10_000.).clamp(0., 1.).sqrt() * fade).round() as u8;
+    color
 }
 
 fn land_patches(camera: &Camera, size: [u32; 2], filter: Option<ResourceKind>, b: Budget) -> Vec<Patch> {
-    // At theater/city close-up distance only symbols remain so terrain and roofs stay clear.
-    if camera.mpp < camera::CITY_INK_MPP { return Vec::new(); }
-    let level = match b.lod { Lod::Far => 2, Lod::Middle => 1, Lod::Near => 0 };
-    let mut cells = BTreeMap::new();
-    for (kind, source) in [(ResourceKind::Cropland, ResourceType::AgriculturalLand),
-        (ResourceKind::Forest, ResourceType::Forest)] {
-        if filter.is_some_and(|f| f != kind) { continue; }
-        let grid = LandGrid::opening(source).expect("embedded resource land cover");
-        for cell in grid.in_view(view(camera, size), level) {
-            let Some(fraction) = cell.fraction_bp.filter(|&v| v > 0) else { continue; };
-            let old = cells.entry((cell.row, cell.col)).or_insert((kind, cell, fraction));
-            if fraction > old.2 { *old = (kind, cell, fraction); }
+    if camera.mpp <= camera::CITY_INK_MPP
+        || !matches!(filter, None | Some(ResourceKind::Forest | ResourceKind::Cropland)) {
+        return Vec::new();
+    }
+    let fade = camera::smooth(camera::CITY_INK_MPP, 1_250., camera.mpp) as f32;
+    let center = camera.projection(size).1;
+    let pitch = camera.pitch().cos();
+    let limb = camera::EARTH / camera.mpp
+        * (1. + camera.blend() * (std::f64::consts::FRAC_PI_2 - 1.));
+    let (left, right) = ((center[0]-limb).max(0.), (center[0]+limb).min(f64::from(size[0])));
+    let (top, bottom) = ((center[1]-limb*pitch).max(0.), (center[1]+limb*pitch).min(f64::from(size[1])));
+    if left >= right || top >= bottom { return Vec::new(); }
+
+    // A fixed screen tessellation only interpolates RGBA. The *field*, all four
+    // source bands and their coordinates live on the globe. The patch budget
+    // reduces sampling resolution uniformly, never drops individual land cells
+    // or shifts a row-major stride when the visible record count changes.
+    let count = b.patches.min(640);
+    let aspect = f64::from(size[0]) / f64::from(size[1]);
+    let nx = ((count as f64 * aspect).sqrt().round() as usize).clamp(1, count);
+    let ny = (count / nx).max(1);
+    let dx = (right - left) / nx as f64;
+    let dy = (bottom - top) / ny as f64;
+    let footprint = ((dx.max(dy/pitch) * camera.mpp) / camera::EARTH).to_degrees();
+    let field = CoverField::opening();
+    let mut samples = Vec::with_capacity((nx+1)*(ny+1));
+    for row in 0..=ny {
+        for col in 0..=nx {
+            let p = [left + col as f64 * dx, top + row as f64 * dy];
+            let x = p[0] - center[0];
+            let y = p[1] - center[1];
+            let r = x.hypot(y/pitch) / limb;
+            // For triangles straddling the rim, extend the limb value outwards.
+            // The shared GPU land-cell pass clips the exact globe and coastline.
+            let k = (1. - 1e-9) / r.max(1. - 1e-9);
+            let sample = [center[0]+x*k, center[1]+y*k];
+            let mut v = camera.vector(sample, size).map(|n| {
+                let radial = (1. - r.min(1.).powi(2)).sqrt().max(0.25);
+                field.sample(camera::geographic(n), footprint / radial)
+            }).unwrap_or([0.; 2]);
+            if filter == Some(ResourceKind::Cropland) { v[1] = 0.; }
+            if filter == Some(ResourceKind::Forest) { v[0] = 0.; }
+            samples.push((p.map(|s| s as f32), v, cover_ink(v, fade)));
         }
     }
-    let mut projected = Vec::new();
-    for (_, (kind, cell, fraction)) in cells {
-        let Bounds { west, south, east, north } = cell.bounds();
-        let corners = [[west, north], [east, north], [east, south], [west, south]];
-        let projected_corners = corners.map(|p| camera.project(p, size));
-        let [Some(a), Some(c), Some(d), Some(e)] = projected_corners else { continue; };
-        let points = [a, c, d, e].map(|p| p.map(|v| v as f32));
-        if !points.iter().flatten().all(|v| v.is_finite()) { continue; }
-        let min_x = points.iter().map(|p| p[0]).fold(f32::INFINITY, f32::min);
-        let max_x = points.iter().map(|p| p[0]).fold(f32::NEG_INFINITY, f32::max);
-        let min_y = points.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
-        let max_y = points.iter().map(|p| p[1]).fold(f32::NEG_INFINITY, f32::max);
-        if max_x < 0. || min_x > size[0] as f32 || max_y < 56.
-            || min_y > size[1].saturating_sub(53) as f32 { continue; }
-        let mut color = kind.color();
-        color[3] = (12. + 28. * (f32::from(fraction) / 10_000.).sqrt()) as u8;
-        projected.push(Patch { points, kind, color, fraction_bp: fraction });
+    let mut patches = Vec::with_capacity(nx*ny);
+    for row in 0..ny {
+        for col in 0..nx {
+            let p = row*(nx+1)+col;
+            let nodes = [p,p+1,p+nx+2,p+nx+1].map(|i| samples[i]);
+            let colors = nodes.map(|n| n.2);
+            if colors.iter().all(|c| c[3] == 0) { continue; }
+            let avg: [f32; 2] = std::array::from_fn(|i| nodes.iter().map(|n| n.1[i]).sum::<f32>()*0.25);
+            let (kind, amount) = if avg[0] >= avg[1] { (ResourceKind::Cropland,avg[0]) }
+                                 else { (ResourceKind::Forest,avg[1]) };
+            patches.push(Patch { points: nodes.map(|n| n.0), kind, color: cover_ink(avg, fade),
+                fraction_bp: amount.round().clamp(0., 10_000.) as u16, colors });
+        }
     }
-    // Even sampling avoids a north-to-south truncation wall when capped.
-    let stride = projected.len().div_ceil(b.patches).max(1);
-    projected.into_iter().step_by(stride).take(b.patches).collect()
+    patches
 }
 
 struct Cluster<'a> {
@@ -638,7 +778,13 @@ fn build(source: &[Record], camera: &Camera, size: [u32; 2], year: i32,
     if size[0] < 16 || size[1] < 125 || !camera.mpp.is_finite() || camera.mpp <= 0.
         || !camera.axes.iter().flatten().all(|v| v.is_finite()) { return result; }
     if patches { result.patches = land_patches(camera, size, filter, b); }
-    for patch in &result.patches { result.mesh.shape(&patch.points, patch.color); }
+    for patch in &result.patches {
+        let start = result.mesh.vertices.len();
+        result.mesh.shape(&patch.points, patch.color);
+        for (vertex, color) in result.mesh.vertices[start..].iter_mut().zip(patch.colors) {
+            vertex.color = color;
+        }
+    }
     result.land_indices = result.mesh.indices.len() as u32;
     let mut occupied: BTreeMap<(i32, i32), Cluster<'_>> = BTreeMap::new();
     for record in source {

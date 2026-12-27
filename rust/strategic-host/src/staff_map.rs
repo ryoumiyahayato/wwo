@@ -9,6 +9,8 @@ use crate::{
 use wwo_map_lab::{
     formal_bootstrap::{
         army::{ArmyComposition, StrategicArmy},
+        organization_diplomacy::{Conflict, DiplomaticAction, DiplomaticOrder, TreatyKind},
+        telegraph::{DispatchQuery, Section},
         InitialWorld,
     },
     land_battle::LandTeam,
@@ -47,6 +49,86 @@ impl View<'_> {
     fn command_selected(&self, id: &str) -> bool {
         self.selected_army == Some(id) && self.world.player_commands_army(id)
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CounterSide { Own, Enemy, Neutral }
+
+/// Only call after the normal public/deployed visibility filter.
+fn counter_side(world: &InitialWorld, commanded: bool, government: &str, viewer: &[&str]) -> CounterSide {
+    if viewer.contains(&government) || commanded {
+        CounterSide::Own
+    } else if viewer.iter().any(|id| world.bilateral_relation(id, government)
+        .is_some_and(|r| r.conflict == Conflict::War))
+    {
+        CounterSide::Enemy
+    } else {
+        CounterSide::Neutral
+    }
+}
+
+fn same_pair(order: &DiplomaticOrder, a: &str, b: &str) -> bool {
+    (order.issuer == a && order.counterparty == b)
+        || (order.issuer == b && order.counterparty == a)
+}
+
+/// Only an actual, publicly reported defensive accession can mark a
+/// third-party counter. Missing bounded news/history is unknown.
+fn confirmed_co_belligerents<'a>(
+    world: &'a InitialWorld,
+    viewer: &[&str],
+) -> BTreeMap<&'a str, Option<CounterSide>> {
+    let mut result = BTreeMap::new();
+    if viewer.is_empty() || !world.diplomatic_events().iter().any(|e| matches!(&e.order.decision, DiplomaticAction::DefendAlly { .. })) {
+        return result;
+    }
+    use DiplomaticAction::*;
+    let delivered: BTreeMap<_, _> = world.player_telegraph(DispatchQuery {
+        section: Some(Section::Diplomacy),
+        headlines_only: true,
+        ..Default::default()
+    }).map(|dispatch| (dispatch.source_id.as_str(), &dispatch.organizations)).collect();
+    let events = world.diplomatic_events();
+    let current_action = |a: &str, b: &str| {
+        events.iter().rev().map(|event| &event.order).find(|order| {
+            same_pair(order, a, b) && matches!(&order.decision,
+                DeclareWar | DefendAlly { .. } | Armistice { .. } | MakePeace { .. }
+                | MakePeaceWithReparations { .. } | ConcludePeace { .. })
+        })
+    };
+    let at_war = |a: &str, b: &str| world.bilateral_relation(a, b)
+        .is_some_and(|tie| tie.conflict == Conflict::War);
+    let today = world.clock().current_day();
+    for order in events.iter().map(|event| &event.order) {
+        let DefendAlly { declaration, principal } = &order.decision else { continue };
+        let ally = order.issuer.as_str();
+        let opponent = order.counterparty.as_str();
+        if viewer.contains(&ally) || !delivered.get(order.id.as_str()).is_some_and(|parties|
+            parties.iter().any(|party| party == ally) && parties.iter().any(|party| party == opponent)) {
+            continue;
+        }
+        let side = if viewer.contains(&principal.as_str()) && !viewer.contains(&opponent) {
+            CounterSide::Own
+        } else if !viewer.contains(&principal.as_str()) && viewer.contains(&opponent) {
+            CounterSide::Enemy
+        } else {
+            continue;
+        };
+        if !at_war(ally, opponent) || !at_war(principal, opponent)
+            || !current_action(ally, opponent).is_some_and(|current| current.id == order.id)
+            || !current_action(principal, opponent).is_some_and(|current|
+                current.id == *declaration && matches!(&current.decision, DeclareWar))
+            || !world.bilateral_relation(ally, principal).is_some_and(|tie|
+                tie.conflict == Conflict::Peace && tie.treaties.iter().any(|t|
+                    t.kind == TreatyKind::Alliance && t.until_day.is_none_or(|d| i64::from(d) > today)))
+        {
+            continue;
+        }
+        result.entry(ally).and_modify(|existing| {
+            if *existing != Some(side) { *existing = None; }
+        }).or_insert(Some(side));
+    }
+    result
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -369,6 +451,12 @@ impl Layer {
             let selected = matches!(&self.selected,Some(Target::Army(active)) if active==*id);
             (!selected, std::cmp::Reverse(a.strength))
         });
+        // Only consult bounded public diplomacy for frames that actually place counters.
+        let viewer: Vec<_> = if visible.is_empty() { Vec::new() } else {
+            v.world.government_scaffolds().filter(|g| v.world.player_commands_government(&g.organization))
+                .map(|g| g.organization.as_str()).collect()
+        };
+        let allies = confirmed_co_belligerents(v.world, &viewer);
         for (id, a, observed) in visible {
             if frame.hits.len() >= lod.limit {
                 break;
@@ -388,16 +476,19 @@ impl Layer {
                 let [x, y, w, h] = r;
                 under.line(anchor, [x + w / 2., y + h / 2.], 1., [214, 180, 115, 197]);
             }
-            let slot = v
-                .world
-                .government_scaffolds()
+            let commanded = v.world.player_commands_army(id);
+            let side = counter_side(v.world, commanded, &a.government, &viewer);
+            let ally = allies.get(a.government.as_str()).copied().flatten()
+                .filter(|candidate| !commanded && (side == CounterSide::Neutral || *candidate == side));
+            let slot = ally.and_then(|_| v.world.government_scaffolds()
                 .find(|g| g.organization == a.government)
-                .and_then(|g| flag(&g.polity));
+                .and_then(|g| flag(&g.polity)));
             counter(
                 &mut base,
                 &mut flags,
                 r,
                 slot,
+                ally.unwrap_or(side),
                 emblem(a.effective_composition()),
                 a.ordnance.rail_supported,
                 status(a),
@@ -548,41 +639,42 @@ fn counter(
     flags: &mut Mesh,
     [x, y, w, h]: Rect,
     slot: Option<u8>,
+    side: CounterSide,
     k: Emblem,
     rail: bool,
     bars: [Option<f32>; 3],
     selected: bool,
 ) {
     let p = crate::skin1900::palette();
-    m.rect(x + 1., y + 2., w, h, [6, 12, 22, 185]);
-    m.rect(x, y, w, h, if selected { p.ivory } else { p.edge });
-    m.rect(x+1., y+1., w-2., h-2., p.shade);
-    m.rect(x+2., y+2., w-4., h-13., if selected { p.accent } else { p.face });
     if selected {
-        for (dx, sx) in [(x, 1.), (x+w, -1.)] {
-            for (dy, sy) in [(y, 1.), (y+h, -1.)] {
-                m.line([dx, dy+sy*1.5], [dx+sx*9., dy+sy*1.5], 3., p.gold);
-                m.line([dx+sx*1.5, dy], [dx+sx*1.5, dy+sy*7.], 3., p.gold);
-            }
+        for (d, alpha) in [(3., 55), (2., 130), (1., 235)] {
+            let glow = [p.ivory[0], p.ivory[1], p.ivory[2], alpha];
+            m.rect(x - d, y - d, w + 2. * d, 1., glow);
+            m.rect(x - d, y + h + d - 1., w + 2. * d, 1., glow);
+            m.rect(x - d, y - d + 1., 1., h + 2. * d - 2., glow);
+            m.rect(x + w + d - 1., y - d + 1., 1., h + 2. * d - 2., glow);
         }
     }
+    let edge = match side {
+        CounterSide::Own => [123, 198, 222, 255],
+        CounterSide::Enemy => [225, 178, 79, 255],
+        CounterSide::Neutral => p.edge,
+    };
+    m.rect(x, y, w, h, edge);
+    m.rect(x+1., y+1., w-2., h-2., p.shade);
+    m.rect(x+2., y+2., w-4., h-13., p.face);
     let cy = y + (h - 9.) * 0.5;
-    let fw = (w * 0.41).min(24.);
-    m.rect(x + 3., cy - fw * 0.25 - 1., fw + 2., fw * 0.5 + 2., p.shade);
+    let flank = (w * 0.23).min(14.);
     if let Some(slot) = slot {
-        flags.flag([x + 4., cy - fw * 0.25, fw, fw * 0.5], slot);
-    } else {
-        m.line([x + 6., cy], [x + fw + 2., cy], 1.4, p.edge);
+        let fw = flank - 3.;
+        flags.flag([x + 3., cy - fw * 0.25, fw, fw * 0.5], slot);
     }
-    // The rail badge and dominant branch occupy separate compartments.
-    let show_rail = rail && w > 47.;
-    let start = x + fw + 7.;
-    let stop = x + w - if show_rail { 11. } else { 3. };
-    let radius = ((stop - start) * 0.44).min((h - 13.) * 0.43);
-    m.rect(start-1., y+3., 1., h-15., p.line);
-    mark(m, [(start+stop)*0.5, cy], radius, k);
-    if show_rail {
-        mark(m, [x + w - 6., cy], 3.2, Emblem::Rail);
+    // A missing special-unit/formation identifier stays blank. Never infer rank.
+    let radius = ((w - 2.*flank - 4.)*0.46).min((h - 13.) * 0.43);
+    mark(m, [x+w*0.5, cy], radius, k);
+    // Keep the existing source-backed rail badge; reserve the rest of this flank.
+    if rail && w > 47. {
+        mark(m, [x + w - flank*0.5, cy], 3.2, Emblem::Rail);
     }
     for (i, (value, color)) in bars
         .into_iter()

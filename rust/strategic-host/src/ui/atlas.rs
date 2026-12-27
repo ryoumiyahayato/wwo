@@ -1,23 +1,14 @@
 //! The selector and its key use the ordinary floating window stack. Every swatch
 //! is backed by the same sheet as the district table in the renderer.
 use super::{Action, Hit, Mesh, Mode, Ui, floating::Kind};
-use crate::{formal_ui::close_button, skin1900, thematic_map::{Command, atlas::{Choice, Topic, Sheet, SECTIONS, UNKNOWN, FILTERED, MISSING_FILTERED}}};
-use wwo_map_lab::thematic_overlays::ThematicLayer;
+use crate::{formal_ui::close_button, skin1900, thematic_map::{Command, atlas::{Choice, Topic, Sheet, catalog::{Entry,Group,root_label}, UNKNOWN, FILTERED, MISSING_FILTERED}}};
+
 
 type Rect = [f32; 4];
 const PER_PAGE: usize = 6;
 const ROSTER_PAGE: usize = 14;
 
 fn choose(choice: Choice) -> Action { Action::Thematic(Command::Atlas(choice)) }
-
-pub(super) fn button_rect([width,height]: [u32;2]) -> Rect {
-    let w = width as f32;
-    if width >= 1160 {
-        [w*0.5 + (w*0.056).clamp(52.,78.) + 76., height as f32-47., 113., 36.]
-    } else {
-        [w*0.5-55.,height as f32-118.,110.,35.]
-    }
-}
 
 pub(super) fn selector_rect(ui: &Ui<'_>) -> Rect {
     let [w,h] = ui.size.map(|v| v as f32);
@@ -70,13 +61,6 @@ impl Controls<'_, '_> {
     }
 }
 
-pub(super) fn button(ui: &Ui<'_>, m: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
-    let a = &ui.thematic.atlas;
-    let skin = ui.formal.skin;
-    let mut c = Controls {ui,m,text,hits};
-    c.tab(button_rect(ui.size),skin.choose("专题地图","Map atlas"),choose(Choice::Toggle),a.open || a.selected.is_some());
-}
-
 pub(super) fn selector(ui: &Ui<'_>, m: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
     let a = &ui.thematic.atlas;
     let skin = ui.formal.skin;
@@ -98,34 +82,33 @@ pub(super) fn selector(ui: &Ui<'_>, m: &mut Mesh, text: &mut Mesh, hits: &mut Ve
         c.tab([x,y+334.,w,31.],skin.choose("返回专题目录","Back to atlas"),choose(Choice::Governments),false);
         return;
     }
-    c.header(Kind::Atlas,area,skin.choose("专题地图","Map atlas"),Choice::Toggle);
-    use crate::transport_scene::logistics::network::Lens;
-    let network=ui.mode==Mode::Economic && ui.logistics.lens()!=Lens::Freight;
-    let fourth=(w-15.)/4.;
-    for (i,(mode,zh,en)) in [(Mode::Geographic,"地理","Terrain"),(Mode::Political,"政治","Political"),
-        (Mode::Economic,"经济物流","Logistics"),(Mode::Military,"军事","Military")].into_iter().enumerate() {
-        c.tab([x+i as f32*(fourth+5.),y+45.,fourth,31.],skin.choose(zh,en),Action::Mode(mode),
-            mode==ui.mode && !network && !ui.resources.open && a.selected.is_none() && ui.thematic.layer(ui.mode).is_none());
+    let root=a.root.unwrap_or(ui.mode);
+    let (zh,en)=root_label(root);
+    c.header(Kind::Atlas,area,skin.choose(zh,en),Choice::Toggle);
+    let group=a.section.filter(|g|g.root()==root);
+    let mut n:usize=0;
+    for (i,g) in Group::ALL.iter().copied().filter(|g|g.root()==root).enumerate() {
+        c.tab(row(i,50.,36.),g.label(skin.english()),choose(Choice::Section(g)),group==Some(g));
+        n=i+1;
     }
-    let third=(w-10.)/3.;
-    skin1900::rule(c.m,x,y+84.,w);
-    for (i,&(zh,en)) in SECTIONS.iter().enumerate() {
-        c.tab([x+(i%3) as f32*(third+5.),y+93.+(i/3) as f32*34.,third,30.],
-            skin.choose(zh,en),choose(Choice::Section(i)),a.section==i);
+    let top=54.+n.div_ceil(2) as f32*36.;
+    skin1900::rule(c.m,x,top,w);
+    if let Some(group)=group {
+        for (i,entry) in Entry::all().filter(|e|e.group()==group).enumerate() {
+            let active=match entry {
+                Entry::District(t)=>a.selected==Some(t), Entry::Resources=>ui.resources.open,
+                Entry::Unrest=>ui.thematic.layer(ui.mode).is_some(),
+                Entry::Network(lens)=>ui.mode==Mode::Economic && ui.logistics.lens()==lens && !ui.resources.open,
+                Entry::Supply=>ui.mode==Mode::Military && !ui.formal.hud.military_grid,
+                Entry::Deployment=>ui.mode==Mode::Military && ui.formal.hud.military_grid,
+            };
+            c.tab(row(i,top+10.,34.),entry.title(skin.english()),Action::Catalog(entry),active);
+        }
+    } else {
+        skin.tab_label(c.text,skin.choose("选择分类查看专题","Choose a category to see its layers"),
+            [x,top+13.,w,28.],skin1900::palette().muted);
     }
-    skin1900::rule(c.m,x,y+166.,w);
-    for (i,&topic) in Topic::ALL.iter().filter(|topic|topic.section()==a.section).enumerate() {
-        c.tab(row(i,175.,36.),topic.title(skin.english()),choose(Choice::Read(topic)),a.selected==Some(topic));
-    }
-    skin1900::rule(c.m,x,y+324.,w);
-    let slot=(w-16.)/5.;
-    let footer=|i:f32|[x+i*(slot+4.),y+334.,slot,31.];
-    c.tab(footer(0.),skin.choose("交通网络","Routes"),choose(Choice::Network(Lens::Routes)),network);
-    c.tab(footer(1.),skin.choose("市场分布","Markets"),choose(Choice::Read(Topic::Markets)),a.selected==Some(Topic::Markets));
-    c.tab(footer(2.),skin.choose("资源分布","Resources"),choose(Choice::Resources),ui.resources.open);
-    c.tab(footer(3.),skin.choose("动荡","Unrest"),
-        Action::Thematic(Command::Select(ThematicLayer::Unrest)),ui.thematic.layer(ui.mode).is_some());
-    c.tab(footer(4.),skin.choose("清除专题","Clear"),choose(Choice::Clear),false);
+    c.tab([x,y+334.,w,31.],skin.choose("返回当前主图","Show base map"),Action::Mode(root),false);
 }
 
 pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {

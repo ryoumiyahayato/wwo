@@ -95,14 +95,15 @@ pub struct Draft {
     pub polity_id: String,
     pub selected_tags: Vec<String>,
     pub starter: StarterItem,
-    pub golden_finger: GoldenFinger,
+    // None in normal play; only the explicit debug launch may choose a power.
+    golden_finger: Option<GoldenFinger>,
     pub remember_last: bool,
     pub random_nonce: u64,
     language: Option<Language>,
 }
 
 impl Draft {
-    pub fn new_for_opening(country: usize, opening: &Opening) -> Self {
+    pub fn new_for_opening(country: usize, opening: &Opening, debug_abilities: bool) -> Self {
         let polity_id = opening.id.clone();
         let language = opening.language;
         let pickable = opening_pickable_traits();
@@ -112,7 +113,7 @@ impl Draft {
             vec!["guild_apprentice".to_owned(), "robust_body".to_owned()]
         };
         let mut starter = StarterItem::Cash;
-        let mut golden_finger = GoldenFinger::InsightFulcrum;
+        let mut golden_finger = debug_abilities.then_some(GoldenFinger::InsightFulcrum);
         let saved = QuickOpeningConfig::load_preferences();
         let remember_last = saved.as_ref().is_none_or(|cfg| cfg.remember_last);
         let mut chosen_place = opening.sites.iter().find(|site| site.unavailable.is_none())
@@ -120,7 +121,9 @@ impl Draft {
 
         if let Some(saved) = saved.filter(|cfg| cfg.remember_last) {
             starter = saved.starter;
-            golden_finger = saved.golden_finger;
+            if debug_abilities {
+                golden_finger = saved.golden_finger.or(golden_finger);
+            }
             if saved.polity == polity_id && opening.sites.iter()
                 .any(|site| site.id == saved.place && site.unavailable.is_none()) {
                 chosen_place = saved.place;
@@ -193,8 +196,8 @@ impl Draft {
     }
 
     pub fn select_golden(&mut self, index: usize) {
-        if let Some(&item) = GoldenFinger::ALL.get(index) {
-            self.golden_finger = item;
+        if let (Some(slot), Some(&item)) = (self.golden_finger.as_mut(), GoldenFinger::ALL.get(index)) {
+            *slot = item;
         }
     }
 
@@ -256,7 +259,9 @@ impl Draft {
             guard += 1;
         }
         self.starter = StarterItem::ALL[(next() as usize) % StarterItem::ALL.len()];
-        self.golden_finger = GoldenFinger::ALL[(next() as usize) % GoldenFinger::ALL.len()];
+        if let Some(slot) = self.golden_finger.as_mut() {
+            *slot = GoldenFinger::ALL[(next() as usize) % GoldenFinger::ALL.len()];
+        }
         self.sync_opening();
     }
 
@@ -311,8 +316,8 @@ const ORIGIN_COLUMNS: usize = 5;
 
 pub(crate) fn quick_height() -> f32 {
     let rows = opening_pickable_traits().len().div_ceil(ORIGIN_COLUMNS);
-    // Location, three headings, option rows and the launch buttons.
-    282. + 36. * rows as f32
+    // Ordinary mode has no debug ability heading or option row.
+    217. + 36. * rows as f32
 }
 
 fn quick_choice(
@@ -391,7 +396,7 @@ impl Display<'_> {
     ) {
         let skin = self.skin;
         let theme = crate::skin1900::palette();
-        let scale = height / quick_height();
+        let scale = height / (quick_height() + if draft.golden_finger.is_some() { 65. } else { 0. });
         let row = 31. * scale;
         let gap = 5. * scale;
         let right = left + width;
@@ -480,14 +485,16 @@ impl Display<'_> {
         }
         y += row + 10. * scale;
 
-        heading(text, &format!("金手指 · {}", draft.golden_finger.summary_zh()), y, width);
-        y += 24. * scale;
-        let stride = (width + gap) / GoldenFinger::ALL.len() as f32;
-        for (i, item) in GoldenFinger::ALL.into_iter().enumerate() {
-            button(surface, text, hits, [left + i as f32 * stride, y, stride - gap, row],
-                item.label_zh(), Some(Command::PrologueGolden(i)), draft.golden_finger == item);
+        if let Some(selected) = draft.golden_finger {
+            heading(text, &format!("调试能力 · {}", selected.summary_zh()), y, width);
+            y += 24. * scale;
+            let stride = (width + gap) / GoldenFinger::ALL.len() as f32;
+            for (i, item) in GoldenFinger::ALL.into_iter().enumerate() {
+                button(surface, text, hits, [left + i as f32 * stride, y, stride - gap, row],
+                    item.label_zh(), Some(Command::PrologueGolden(i)), selected == item);
+            }
+            y += row + 10. * scale;
         }
-        y += row + 10. * scale;
 
         crate::skin1900::rule(surface, left, y, width);
         let footer = 34. * scale;
@@ -500,6 +507,6 @@ impl Display<'_> {
         }
         let start = if nav.is_some() { Command::Enter } else { Command::PrologueNext };
         button(surface, text, hits, [right - half, foot, half, footer],
-            "开始人生", site.map(|_| start), site.is_some());
+            if skin.english() { "Start" } else { "开始" }, site.map(|_| start), site.is_some());
     }
 }

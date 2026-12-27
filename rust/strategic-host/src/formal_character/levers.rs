@@ -93,7 +93,9 @@ pub struct QuickOpeningConfig {
     pub place: String,
     pub origin_tags: Vec<String>,
     pub starter: StarterItem,
-    pub golden_finger: GoldenFinger,
+    // Old preference strings deserialize as Some; missing means no debug ability.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub golden_finger: Option<GoldenFinger>,
     #[serde(default = "default_true")]
     pub remember_last: bool,
 }
@@ -387,7 +389,7 @@ impl CharacterEngineState {
         self.starter_leverage_used = false;
         self.leveraged_orgs.clear();
         self.cash_bribed_orgs.clear();
-        self.golden_finger = Some(config.golden_finger);
+        self.golden_finger = config.golden_finger;
         self.golden_cooldown_until_day = 0;
         self.bridge_source_org = None;
         self.brokered_pairs.clear();

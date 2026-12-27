@@ -9,6 +9,18 @@ use crate::formal_ui::{
 fn diplomatic_receipt(w:&InitialWorld,order:&DiplomaticOrder,accepted:bool,english:bool)->Option<String> {
     use wwo_map_lab::formal_bootstrap::organization_diplomacy::DiplomaticAction::*;
     let target=w.organization_display_name(&order.counterparty,english);
+    use wwo_map_lab::formal_bootstrap::organization_diplomacy::TreatyKind;
+    if matches!(&order.decision, Conclude { treaty: TreatyKind::Embargo, .. }
+            | Terminate { treaty: TreatyKind::Embargo }) {
+        return Some(match (w.trade_restrictions(&order.issuer, &order.counterparty).map(|r| r.embargo), english) {
+            (Some(true), true) => format!("Trade embargo against {target}: in force."),
+            (Some(false), true) => format!("Trade embargo against {target}: not in force."),
+            (None, true) => format!("Trade embargo against {target}: status unavailable."),
+            (Some(true), false) => format!("对{target}的贸易禁运已生效。"),
+            (Some(false), false) => format!("目前未对{target}实施贸易禁运。"),
+            (None, false) => format!("对{target}的贸易禁运：暂无可查记录。"),
+        });
+    }
     let action=match (&order.decision,english,accepted) {
         (DeclareWar,false,_)=>format!("已向{target}宣战。"),
         (DeclareWar,true,_)=>format!("War declared against {target}."),
@@ -107,9 +119,19 @@ impl Host {
             let meeting = assessment.meeting.as_deref_mut().unwrap();
             meeting.advance(dt);
             let choices = meeting.choices();
-            let hint = if order.missing_cession(choices) {
-                self.skin.choose("割地条件须放入左盘", "Offer the territory on the left pan")
-            } else { "" };
+            use wwo_map_lab::formal_bootstrap::organization_diplomacy::DiplomaticAction::*;
+            use wwo_map_lab::negotiation_balance::{ChipKind, Pan};
+            let payment = matches!(&order.decision,
+                MakePeaceWithReparations { .. } | ConcludePeace { payment: Some(_), .. });
+            let left_missing = choices[ChipKind::Material.index()] != Some(Pan::Left);
+            let hint = match (order.missing_cession(choices), payment && left_missing) {
+                (true, true) => self.skin.choose("割地和赔款均须放入左盘", "Offer territory and reparations on the left pan"),
+                (true, false) => self.skin.choose("割地条件须放入左盘", "Offer the territory on the left pan"),
+                (false, true) => self.skin.choose("赔款条件须放入左盘", "Offer reparations on the left pan"),
+                _ if left_missing && matches!(&order.decision, GrantPortTerms { .. } | PledgeCustoms { .. }) =>
+                    self.skin.choose("实物条款须放入左盘", "Offer the material term on the left pan"),
+                _ => "",
+            };
             (assessment.meeting.as_deref().unwrap(), assessment.accepts_choices(order, choices), hint)
         };
         let message = if desk.message.is_empty() { hint } else { &desk.message };

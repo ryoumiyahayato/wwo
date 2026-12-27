@@ -124,8 +124,7 @@ impl State {
     }
 
     pub(crate) fn needs_snapshot(&self, mode: Mode) -> bool {
-        self.layer(mode).is_some() || (mode == Mode::Political &&
-            self.atlas.selected.is_some_and(atlas::Topic::market_snapshot))
+        self.layer(mode).is_some() || self.atlas.selected.is_some_and(atlas::Topic::market_snapshot)
     }
 
     pub fn update(&mut self, world: &InitialWorld, map: &crate::world::World, english: bool) -> bool {
@@ -136,11 +135,9 @@ impl State {
 
     /// Called only when uploading a new palette, never from per-pixel or hover code.
     pub fn apply_palette(&self, mode: Mode, bytes: &mut [u8]) {
-        if mode == Mode::Political {
-            if let Some(sheet) = &self.atlas.sheet {
-                sheet.paint(bytes, self.atlas.isolate);
-                return;
-            }
+        if let Some(sheet) = &self.atlas.sheet {
+            sheet.paint(bytes, self.atlas.isolate);
+            return;
         }
         let Some(layer) = self.layer(mode) else { return; };
         let Some(snapshot) = self.cache.snapshot() else { return; };

@@ -232,6 +232,13 @@ impl MilitaryCell {
         self.unproject([(west + east) * 0.5, (south + north) * 0.5])
     }
 
+    /// Label anchor inside the actual cell, not the projected centre of a rectangle
+    /// that can lie in the next band. Does not change the cell ID or its metric frame.
+    pub fn label_anchor(self) -> Option<[f64; 2]> {
+        if self.band.is_some() { self.interior_point() }
+        else { self.is_valid().then(|| self.center_lon_lat()) }
+    }
+
     /// A point inside the actual clipped cell, including at band and latitude edges.
     pub(crate) fn interior_point(self) -> Option<[f64; 2]> {
         let center = self.center_lon_lat();

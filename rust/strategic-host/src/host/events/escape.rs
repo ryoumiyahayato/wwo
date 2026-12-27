@@ -116,7 +116,7 @@ impl Host {
                 self.hud.transport_steps = false;
             }
             Kind::MarketMap => self.market_command("market_back", 0),
-            Kind::Search => self.search = None,
+            Kind::Search => self.end_map_search(),
             Kind::Messages => self.hud.messages = false,
             Kind::Country => self.country_action(CountryAction::Close),
             Kind::PlaceDetails => self.action(Action::Details),

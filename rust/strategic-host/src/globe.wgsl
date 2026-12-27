@@ -2179,6 +2179,7 @@ fn military_cell_dry(index:vec2f,band:f32,step:f32)->bool {
         if clipped {
             ends.x=max(lo.x,acos(min(1.,sin(pole)/max(.000001,sin(y)))));
             ends.y=min(hi.x,atan(tan(half_band)*cos(y)));
+            if ends.y<ends.x {continue;}
         }
         for (var col=0u;col<2u;col++) {
             if military_sample_dry(vec2f(ends[col],y)*quadrant,central) {return true;}
@@ -2187,11 +2188,10 @@ fn military_cell_dry(index:vec2f,band:f32,step:f32)->bool {
     return false;
 }
 
-fn military_coarse_stroke(chart:vec4f,lat:f32,step:f32,gap:vec2f,seam_px:f32)->f32 {
-    if view.water_clock==0u || view.chart_origin.w>.5 || min(min(gap.x,gap.y),seam_px)>=1.08 {
+fn military_coarse_stroke(chart:vec4f,lat:f32,step:f32,lines:vec2f,seam:f32)->f32 {
+    if view.water_clock==0u || view.chart_origin.w>.5 || max(max(lines.x,lines.y),seam)<=0. {
         return 0.;
     }
-    let lines=vec2f(1.)-smoothstep(vec2f(.15),vec2f(1.08),gap);
     let cell=floor(chart.xy/step);
     var ink=0.;
     if max(lines.x,lines.y)>0. {
@@ -2207,7 +2207,6 @@ fn military_coarse_stroke(chart:vec4f,lat:f32,step:f32,gap:vec2f,seam_px:f32)->f
             if corner>ink && military_cell_dry(cell+side,chart.z,step) {ink=corner;}
         }
     }
-    let seam=1.-smoothstep(.15,1.08,seam_px);
     if seam>ink {
         // Both charts evaluate the same pair at their shared meridian.
         // Reflect the easting index and wrap the neighbour at the dateline.
@@ -2215,7 +2214,9 @@ fn military_coarse_stroke(chart:vec4f,lat:f32,step:f32,gap:vec2f,seam_px:f32)->f
         let phi=radians(lat);
         let boundary=view.military_chart.y*vec2f(asin(cos(phi)*sin(half_band)),
             atan2(sin(phi),cos(phi)*cos(half_band)));
-        let edge=floor(boundary/step);
+        // The edge on the west belongs to the interval immediately below X.
+        // When the two boundaries coincide, floor would sample a zero-area cell.
+        let edge=vec2f(ceil(boundary.x/step)-1.,floor(boundary.y/step));
         let count=abs(view.military_chart.w)+1.;
         let west=(chart.z+select(-1.,0.,chart.x>=0.)+count)%count;
         let east=(west+1.)%count;
@@ -3012,22 +3013,47 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         var mask=shore.sample;
         if base_mpp>=4200. {mask=projected_water_sample(pixel);}
         let grid_land=(mask&3u)==1u || (mask==0u && military_overflow_dry(pixel));
-        let dry=grid_land && shore.wet<=0. && surface_water<=0.;
+        // The CPU picks from the QWG class (or its overflow bit), not the
+        // fractional paint covering neighbouring shoreline pixels.
+        let dry=grid_land;
         let closed=coarse_grid && !legacy;
         if !closed && !dry {return color;}
         let gap=abs(fract(point/step+vec2f(.5))-.5)*step/pixel_m;
         let polar_m=view.military_chart.y*radians(view.military_chart.z-abs(ll.y));
-        let clip_px=select(min(chart.w/pixel_m.x,polar_m/pixel_m.y),1.e6,legacy);
+        // The seam is a meridian, not a line of constant transverse easting.
+        // Use its own screen normal for line width; both incident charts then
+        // agree even at oblique camera angles and at the antimeridian.
+        var seam_px=1.e6;
+        if !legacy && chart.w<step+4.*max(pixel_m.x,pixel_m.y) {
+            let meridian=radians((chart.z+select(0.,1.,chart.x>=0.))*view.military_chart.x-180.);
+            let normal=vec3f(cos(meridian),0.,-sin(meridian));
+            let transverse=dot(normal_world,normal);
+            let scale=view.military_chart.y*length(vec2f(dot(world_dx,normal),dot(world_dy,normal)))
+                *inverseSqrt(max(.01,1.-transverse*transverse));
+            seam_px=chart.w/max(.01,scale);
+        }
+        let clip_px=select(min(seam_px,polar_m/pixel_m.y),1.e6,legacy);
         let fade=(1.-smoothstep(3200.,5000.,base_mpp))*select(0.,1.,clip_px>=0.);
-        let seam_px=chart.w/pixel_m.x;
+        var lines=vec2f(1.)-smoothstep(vec2f(.15),vec2f(1.08),gap);
+        let seam=1.-smoothstep(.15,1.08,seam_px);
+        if !legacy && chart.w<step+4.*max(pixel_m.x,pixel_m.y) && lines.x>0. {
+            // At this northing only |X| <= limit is on this chart. A metric
+            // line outside it cannot spill back across the clip. For an actual
+            // narrow edge strip, resolve the seam first and bring its inner
+            // stroke up to full contrast as the two edges separate in pixels.
+            let limit=view.military_chart.y*atan(tan(radians(view.military_chart.x*.5))
+                *cos(chart.y/view.military_chart.y));
+            let nearest=abs(round(chart.x/step)*step);
+            let clearance=limit-nearest;
+            lines.x*=smoothstep(0.,2.4,clearance/pixel_m.x);
+        }
         let polar_fade=smoothstep(0.,min(.6*step,8.*pixel_m.y),polar_m);
         var stroke=0.;
         if closed && fade>0. {
-            stroke=military_coarse_stroke(chart,ll.y,step,gap,seam_px)*polar_fade;
+            stroke=military_coarse_stroke(chart,ll.y,step,lines,seam)*polar_fade;
         } else {
-            let lines=vec2f(1.)-smoothstep(vec2f(.22),vec2f(.95),gap);
             stroke=max(lines.x,lines.y);
-            if !legacy {stroke=max(stroke,1.-smoothstep(.22,.95,seam_px))*polar_fade;}
+            if !legacy {stroke=max(stroke,seam)*polar_fade;}
         }
         // Retain the full cell outline while subduing its step over water.
         let grid_alpha=select(.45,select(.17,.35,dry),closed);

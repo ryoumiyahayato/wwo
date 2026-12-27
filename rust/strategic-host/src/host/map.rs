@@ -138,7 +138,7 @@ impl Host {
         self.wheel_zoom=None;
         self.focus=None;self.save_pose();self.camera.focus(target,mpp,self.size);
         self.jump_started=(!self.in_lobby() && self.window.is_some()).then(Instant::now);
-        self.velocity=[0.;2];self.details=false;self.search=None;self.dirty=true;
+        self.velocity=[0.;2];self.details=false;self.end_map_search();self.dirty=true;
     }
     fn focus_on(&mut self,object:Object,(target,mpp):([f64;2],f64)) {
         if !matches!(object,Object::Polity(i) if self.world.polities[i].display_only) {
@@ -171,7 +171,7 @@ impl Host {
             }
             self.locate(target,mpp);
         }
-        self.search=None;
+        self.end_map_search();
         if let Object::Polity(polity)=object{self.open_country(polity);}else{self.select(Some(object));}
     }
     pub(super) fn thematic_available(&self) -> bool {
@@ -191,6 +191,8 @@ impl Host {
                 if self.thematic.atlas.selected.is_some() || self.thematic.atlas.open {
                     self.thematic.command(self.mode,crate::thematic_map::Command::Atlas(crate::thematic_map::atlas::Choice::Clear));
                 }
+                self.resources.open=false;
+                self.thematic.command(self.mode,crate::thematic_map::Command::Overview);
                 self.hud.floating.restore(Kind::Legend(mode));
                 if mode == Mode::Economic {
                     self.logistics.set_lens(Default::default());
@@ -232,8 +234,14 @@ impl Host {
                 }
                 self.hud.menu=HudMenu::None;
                 self.details=false;self.country=None;
-                self.search=if self.search.is_some(){None}else{Some(String::new())};
-                if self.search.is_some() { self.population_debug=None; }
+                if self.search.is_some() {self.end_map_search();} else {
+                    self.search=Some(String::new());
+                    self.population_debug=None;
+                    self.thematic.atlas.open=false;
+                    self.hud.floating.restore(ui::floating::Kind::Search);
+                    self.hud.floating.raise(ui::floating::Kind::Search);
+                    if let Some(window)=&self.window {window.set_ime_allowed(true);}
+                }
             }
             Action::Close=>self.select(None),
             Action::Details=>{
@@ -304,6 +312,25 @@ impl Host {
                 #[cfg(not(windows))]
                 let _=cmd;
             }
+            Action::Catalog(entry)=>{
+                use crate::thematic_map::{atlas::{catalog::Entry,Choice},Command};
+                // Menu, search and keyboard all take this same dispatch path.
+                self.end_map_search();
+                let root=entry.group().root();
+                self.action(Action::Mode(root));
+                self.resources.open=false;
+                match entry {
+                    Entry::District(t)=>self.action(Action::Thematic(Command::Atlas(Choice::Read(t)))),
+                    Entry::Network(lens)=>self.action(Action::Thematic(Command::Atlas(Choice::Network(lens)))),
+                    Entry::Resources=>self.action(Action::Thematic(Command::Atlas(Choice::Resources))),
+                    Entry::Unrest=>self.action(Action::Thematic(Command::Select(wwo_map_lab::thematic_overlays::ThematicLayer::Unrest))),
+                    Entry::Deployment|Entry::Supply=>{
+                        self.hud.military_grid=entry==Entry::Deployment;
+                        self.hud.floating.restore(ui::floating::Kind::Legend(root));
+                        self.hud.floating.raise(ui::floating::Kind::Legend(root));
+                    }
+                }
+            }
             Action::Thematic(command)=>{
                 use crate::thematic_map::{Command, atlas::Choice};
                 use ui::floating::Kind;
@@ -316,7 +343,7 @@ impl Host {
                     self.hud.floating.restore(Kind::LogisticsLegend);
                     self.hud.floating.raise(Kind::LogisticsLegend);
                 } else if matches!(command,Command::Atlas(Choice::Resources)) {
-                    self.action(Action::Mode(Mode::Geographic));
+                    self.action(Action::Mode(Mode::Economic));
                     if !self.resources.open {
                         self.action(Action::Resources(crate::resource_map::Command::Toggle));
                     }
@@ -326,12 +353,17 @@ impl Host {
                         self.resources.open=false;
                     }
                     if matches!(command,Command::Atlas(Choice::Read(_)) | Command::Select(_)) {
-                        if self.mode!=Mode::Political {self.action(Action::Mode(Mode::Political));}
+                        let root=match command {
+                            Command::Atlas(Choice::Read(t))=>crate::thematic_map::atlas::catalog::Entry::District(t).group().root(),
+                            _=>Mode::Political,
+                        };
+                        if self.mode!=root {self.action(Action::Mode(root));}
+                        self.resources.open=false;
                         self.hud.floating.restore(Kind::Legend(self.mode));
                         self.hud.floating.raise(Kind::Legend(self.mode));
                     }
                     self.thematic.command(self.mode,command);
-                    if self.thematic.atlas.open {self.hud.floating.raise(Kind::Atlas);}
+                    if self.thematic.atlas.open {self.hud.floating.restore(Kind::Atlas);self.hud.floating.raise(Kind::Atlas);}
                     self.last_palette=None;
                 }
             }
@@ -348,7 +380,19 @@ impl Host {
         }
         self.dirty=true;
     }
-    pub(super) fn search_results(&self)->Vec<Object> {
+    pub(super) fn end_map_search(&mut self) {
+        if self.search.take().is_some() {
+            if let Some(window)=&self.window {window.set_ime_allowed(false);}
+        }
+    }
+    pub(super) fn type_map_search(&mut self, value:&str) {
+        if let Some(query)=&mut self.search {
+            let room=80usize.saturating_sub(query.chars().count());
+            query.extend(value.chars().filter(|c|!c.is_control()).take(room));self.dirty=true;
+        }
+    }
+    pub(super) fn search_results(&self)->Vec<ui::SearchHit> {
+        use ui::SearchHit;
         let q=self.search.as_deref().unwrap_or("").trim().to_lowercase();
         if q.is_empty(){return Vec::new();}
         let items=self.world.places.iter().enumerate().map(|(i,p)|(Object::Place(i),p.rank,&p.name,&p.id))
@@ -356,14 +400,29 @@ impl Host {
         let mut rows:Vec<_>=items.filter_map(|(o,rank,name,id)| {
             let localized=ui::object_name(&self.world,&self.skin,o).to_lowercase();
             let name=name.to_lowercase();
-            ((name.contains(&q)||localized.contains(&q)||id.contains(&q)||q.strip_prefix("state:")==Some(id))&&self.available(o))
-                .then(||(localized!=q&&name!=q,!localized.starts_with(&q)&&!name.starts_with(&q),rank,localized,o))
+            if !(name.contains(&q)||localized.contains(&q)||id.contains(&q)||q.strip_prefix("state:")==Some(id))
+                || !self.available(o) {return None;}
+            let score=if localized==q || name==q || id==&q {0} else if localized.starts_with(&q)||name.starts_with(&q){1}else{2};
+            Some((score,0u8,rank,localized,SearchHit::Place(o)))
         }).collect();
+        if self.native_session_active() {
+            for entry in crate::thematic_map::atlas::catalog::Entry::all() {
+                if let Some(score)=entry.match_rank(&q) {
+                    rows.push((score,1,0,entry.title(self.skin.english()).to_owned(),SearchHit::Topic(entry)));
+                }
+            }
+        }
         rows.sort_by(|a,b|(&a.0,&a.1,&a.2,&a.3).cmp(&(&b.0,&b.1,&b.2,&b.3)));
-        rows.into_iter().take(6).map(|r|r.4).collect()
+        rows.into_iter().take(8).map(|r|r.4).collect()
     }
     pub(super) fn accept_search(&mut self) {
-        if let Some(o)=self.search_results().first().copied(){self.locate_object(o);return;}
+        if let Some(result)=self.search_results().first().copied(){
+            match result {
+                ui::SearchHit::Place(o)=>self.locate_object(o),
+                ui::SearchHit::Topic(entry)=>self.action(Action::Catalog(entry)),
+            }
+            return;
+        }
         if let Some(q)=self.search.as_ref() {
             let values:Result<Vec<f64>,_>=q.split(|c:char|c.is_whitespace()||c==',').filter(|s|!s.is_empty()).map(str::parse).collect();
             if let Ok(v)=values {
@@ -372,7 +431,7 @@ impl Host {
                 }
             }
         }
-        self.feedback=self.skin.choose("没有匹配的地点或国家","No matching place or country").into();
+        self.feedback=self.skin.choose("没有匹配的地点、国家或专题","No matching place, country or layer").into();
     }
     fn political_page_at(&self, point: [f64; 2]) -> Option<(&crate::world::Tile, &super::Page)> {
         let [lon, lat] = point;
@@ -388,7 +447,7 @@ impl Host {
 
     pub(super) fn fixed_administrative_view(&self) -> bool {
         self.world.fixed_admin_slots() > 0 && !self.in_lobby()
-            && matches!(self.mode, Mode::Political | Mode::Economic)
+            && (matches!(self.mode, Mode::Political | Mode::Economic) || self.thematic.atlas.selected.is_some())
     }
 
     // Rendering and page requests must agree on the connected territory.

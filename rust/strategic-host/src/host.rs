@@ -879,18 +879,18 @@ impl Host {
             return None;
         }
         let selection = self.visible_military_selection()?;
-        let [lon,lat] = selection.cell.center_lon_lat();
+        let [lon,lat] = selection.cell.label_anchor().unwrap_or(selection.coordinates);
         let km = selection.cell.size_km;
         let mut message = if self.skin.english() {
-            format!("Selected map cell · {km} km · centre {lon:.2}° lon, {lat:.2}° lat")
+            format!("Selected map cell · {km} km · {lon:.2}° lon, {lat:.2}° lat")
         } else {
-            format!("地图选格 · {km} 公里 · 格心经度 {lon:.2}°、纬度 {lat:.2}°")
+            format!("地图选格 · {km} 公里 · 经度 {lon:.2}°、纬度 {lat:.2}°")
         };
         let [w,h] = self.size.map(f64::from);
-        let in_view = self.camera.project(selection.cell.center_lon_lat(), self.size)
+        let in_view = self.camera.project([lon,lat], self.size)
             .is_some_and(|[x,y]| (0.0..w).contains(&x) && (0.0..h).contains(&y));
         if !in_view {
-            message.push_str(self.skin.choose("  ·  格心在屏外", "  ·  Centre off screen"));
+            message.push_str(self.skin.choose("  ·  参考点在屏外", "  ·  Map point off screen"));
         }
         if selection.cell.size_km > 1 && !self.observing() {
             let end_of_cell_label = message.len();
@@ -918,7 +918,7 @@ impl Host {
     }
 
     fn military_cell_label(&self, cell: MilitaryCell) -> String {
-        let [lon, lat] = cell.center_lon_lat();
+        let [lon, lat] = cell.label_anchor().unwrap_or_else(|| cell.center_lon_lat());
         if self.skin.english() {
             format!("{} km military area · longitude {lon:.2}°, latitude {lat:.2}°", cell.size_km)
         } else {
@@ -1135,13 +1135,18 @@ impl Host {
         }
         self.dirty = true;
     }
+    /// A district choropleth uses the existing fixed-ID political ink,
+    /// without changing the user's selected root map or simulation mode.
+    fn terrain_ink_mode(&self) -> Mode {
+        if !self.in_lobby() && self.thematic.atlas.selected.is_some() {Mode::Political} else {self.mode}
+    }
     fn needs_regional_political_tiles(&self) -> bool {
         // Startup transfers the catalogue to Renderer via natural.take().
         // A geographic view must not reload political textures after that.
         (self.natural.is_none() && !self.renderer.as_ref().is_some_and(Renderer::has_near_ground))
             || self.state.timeline.is_some()
             || self.in_lobby()
-            || matches!(self.mode, Mode::Political | Mode::Economic)
+            || matches!(self.terrain_ink_mode(), Mode::Political | Mode::Economic)
             || (self.mode == Mode::Military && self.military_grid_active())
             || matches!(self.selected, Some(Object::Administration(_) | Object::Polity(_)))
             || self.country.is_some()
@@ -1149,11 +1154,11 @@ impl Host {
     fn picking_only(&self) -> bool {
         // On geographic terrain the only regional draw is city_ink.
         // It reads city_data, never the owner or the cover texture.
-        if self.mode==Mode::Geographic {
+        if self.terrain_ink_mode()==Mode::Geographic {
             return !self.needs_regional_political_tiles() && self.trial.road_layer==0
                 && self.renderer.as_ref().is_some_and(|r|r.has_near_ground());
         }
-        self.camera.mpp<crate::flag_territory::FLAG_END_MPP && self.camera.blend()==1. && self.mode==Mode::Political
+        self.camera.mpp<crate::flag_territory::FLAG_END_MPP && self.camera.blend()==1. && self.terrain_ink_mode()==Mode::Political
             && self.map_detail_active() && self.state.timeline.is_none()
             && (self.camera.mpp<crate::flag_territory::FLAG_START_MPP
                 || (self.connected_flag_view() && self.country.is_none() && self.opening_nav.map_area.is_none()
@@ -1293,8 +1298,7 @@ impl Host {
         }
         crate::map_timing::timed("lod_tiles", || self.refresh_tiles(now));
         #[cfg(windows)]
-        if self.mode == Mode::Political && (self.thematic.layer(self.mode).is_some()
-            || self.thematic.atlas.selected.is_some()) && !self.in_lobby() {
+        if (self.thematic.layer(self.mode).is_some() || self.thematic.atlas.selected.is_some()) && !self.in_lobby() {
             if let Some(world)=self.config.native.as_ref().and_then(native_start::NativeSession::active_world) {
                 if self.thematic.update(world,&self.world,self.skin.english()) {self.last_palette=None;}
             }
@@ -1316,7 +1320,7 @@ impl Host {
             self.trial.season_preview=None;
         }
         let season=self.trial.season_preview.unwrap_or(self.state.date);
-        view.settings=[season.season_day(),self.mode.index() as f32,u8::from(active) as f32,self.map_style_theme.shader_index()];
+        view.settings=[season.season_day(),self.terrain_ink_mode().index() as f32,u8::from(active) as f32,self.map_style_theme.shader_index()];
         view.set_water_phase(self.water_phase as f32);
         view.set_water_paused(!sim_running);
         view.set_month(season.month_phase());
@@ -1426,7 +1430,7 @@ impl Host {
         let loading = self.loading() && !flying;
         let transport_world=written_world.filter(|_|!loading&&!self.in_lobby()&&!self.hud.menu.modal());
         let planning_transport = self.planning_transport();
-        let economic = self.mode==Mode::Economic && !planning_transport;
+        let economic = self.mode==Mode::Economic && self.thematic.atlas.selected.is_none() && !planning_transport;
         let show_routes = self.mode.route_overlay() || planning_transport;
         let routes = transport_world.filter(|_| show_routes);
         let on_map = !loading && !self.in_lobby() && !self.hud.menu.modal() && self.native_session_active();
@@ -1575,7 +1579,7 @@ impl Host {
         let base_hit_count=hits.len();
         hits.extend(windows.hits());
         crate::map_timing::stage_end("ui_inclusive",ui_start);
-        if on_map && matches!(self.mode, Mode::Political | Mode::Economic)
+        if on_map && matches!(self.terrain_ink_mode(), Mode::Political | Mode::Economic)
             && self.hud.page == HudPage::Map && self.hud.menu == HudMenu::None && !self.hud.messages
             && self.population_debug.is_none() && !self.hud.market_map && !show_transport_detail
             && self.drag.is_none() && self.focus.is_none() && self.wheel_zoom.is_none()
@@ -1584,7 +1588,7 @@ impl Host {
         {
             if let Some(area) = hover_admin {
                 let state = area.admin_id.and_then(|id| self.state.administration(id));
-                let sheet = self.thematic.atlas.sheet.as_ref().filter(|_| self.mode == Mode::Political);
+                let sheet = self.thematic.atlas.sheet.as_ref();
                 self.district_hover.draw(&formal, &self.world, area, state, hover_owner, sheet,
                     scope_debug, reference, if show_logistics {self.logistics.station_bounds()} else {&[]}, &hits, &mut meshes);
             }

@@ -117,6 +117,7 @@ fn counter_has_true_flag_aspect_and_three_distinct_slots() {
         &mut flags,
         [40., 80., 59., 32.],
         Some(23),
+        CounterSide::Own,
         kind,
         true,
         [Some(1.), Some(0.75), Some(0.5)],

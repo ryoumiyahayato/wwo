@@ -27,6 +27,8 @@ impl Mode {
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Object {Place(usize),Polity(usize),Administration(usize)}
+#[derive(Clone, Copy)]
+pub(crate) enum SearchHit { Place(Object), Topic(crate::thematic_map::atlas::catalog::Entry) }
 #[derive(Clone,Copy)]
 pub enum CountryView {Summary,Record,Affairs{page:usize,summary:bool},Directory(usize),Region {page:usize,index:usize}}
 #[derive(Clone,Copy)]
@@ -52,6 +54,7 @@ pub enum Action {
     Resources(crate::resource_map::Command),
     Logistics(crate::logistics_ui::Command),
     Thematic(crate::thematic_map::Command),
+    Catalog(crate::thematic_map::atlas::catalog::Entry),
 }
 #[derive(Clone,Copy)]
 pub struct Hit {pub area:[f32;4],pub action:Action}
@@ -73,7 +76,7 @@ pub struct Ui<'a> {
     pub details:bool,
     pub country:Option<CountryPanel>,
     pub search:Option<&'a str>,
-    pub search_results:&'a [Object],
+    pub(crate) search_results:&'a [SearchHit],
     pub econ_label:&'a str,
     pub econ_legend:&'a [(String,[u8;4])],
     pub resources: &'a crate::resource_map::State,
@@ -445,7 +448,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
     if let Some([x,y])=player {
             if x>=0.&&x<w&&y>=0.&&y<h {
                 let gap=if ui.mode==Mode::Economic && ui.logistics.node_at([f64::from(x),f64::from(y)]).is_some()
-                    || ui.mode==Mode::Political && matches!(ui.thematic.atlas.selected,Some(crate::thematic_map::atlas::Topic::Markets | crate::thematic_map::atlas::Topic::Capacity)) {14.} else {0.};
+                    || matches!(ui.thematic.atlas.selected,Some(crate::thematic_map::atlas::Topic::Markets | crate::thematic_map::atlas::Topic::Capacity)) {14.} else {0.};
                 let cy=y-17.-gap;
                 let blue=[67,143,227,255];
                 let white=[255;4];
@@ -581,7 +584,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     if ui.gameplay_visible && ui.formal.hud.desk.drawer!=crate::formal_ui::gameplay::Drawer::Closed {occupied.push(ui.formal.hud.drawer_bounds(ui.size));}
     if let Some(rect)=ui.formal.page_rect(){occupied.push(rect);}
     let resource_detail=ui.resource_controls && ui.resources.open;
-    let logistics=ui.mode==Mode::Economic && ui.resource_controls && ui.formal.native_session;
+    let logistics=ui.mode==Mode::Economic && ui.thematic.atlas.selected.is_none() && ui.resource_controls && ui.formal.native_session;
     // Search hides the controls while the map still draws the stations.
     let label_limit=95+ui.logistics_station_bounds.len();
     if logistics && !layout.hidden(Kind::Logistics) {occupied.push(ui.logistics_ui.panel_bounds(ui.formal.hud,ui.size));}
@@ -596,9 +599,8 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         && !ui.formal.population_debug;
     let atlas_visible=map_page && ui.formal.native_session && ui.formal.hud.menu==crate::formal_ui::Menu::None
         && ui.search.is_none() && ui.country.is_none() && !ui.details && ui.transport_detail.is_none();
-    let atlas_sheet=ui.thematic.atlas.sheet.as_ref().filter(|_|atlas_visible && ui.mode==Mode::Political);
+    let atlas_sheet=ui.thematic.atlas.sheet.as_ref().filter(|_|atlas_visible);
     if atlas_visible {
-        occupied.push(atlas::button_rect(ui.size));
         if ui.thematic.atlas.open {occupied.push(atlas::selector_rect(&ui));}
     }
     if let Some(sheet)=atlas_sheet.filter(|_| !layout.hidden(Kind::Legend(ui.mode))) {
@@ -766,7 +768,6 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     if ui.gameplay_visible {
         ui.formal.crisis_badge(ui.formal.hud.crisis_badge.get(),&mut panels,&mut hud_type,&mut hits);
     }
-    if atlas_visible {atlas::button(&ui,&mut panels,&mut hud_type,&mut hits);}
     let (base_surface, base_text) = (panels, hud_type);
     let (mut panels, mut hud_type) = (Mesh::default(), Mesh::default());
     let mut finish_window = |surface: &mut Mesh, text: &mut Mesh, controls:&mut Vec<Hit>| {
@@ -878,13 +879,17 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         let [x,y,width,_]=search_area;
         hits.push(Hit{area:search_area,action:Action::Floating(Kind::Search)});
         crate::skin1900::panel(&mut panels,search_area);
-        skin.text(&mut hud_type,skin.choose("搜索地点、国家或经纬度","Search for a place, country, or coordinates"),0,[x+15.,y+9.],420.,theme.gold);
+        skin.text(&mut hud_type,skin.choose("搜索地点、国家、专题或经纬度","Search places, countries, layers or coordinates"),0,[x+15.,y+9.],420.,theme.gold);
         panels.rect(x+13.,y+31.,width-26.,32.,theme.shade);
         crate::skin1900::rule(&mut panels,x+13.,y+63.,width-26.);
         skin.text(&mut hud_type,&format!("{query}_"),1,[x+19.,y+33.],412.,theme.ivory);
-        for (i,&object) in ui.search_results.iter().enumerate() {
+        for (i,&result) in ui.search_results.iter().enumerate() {
+            let (label,action)=match result {
+                SearchHit::Place(o)=>(format!("{} · {}",skin.choose("地点","Place"),object_name(world,skin,o)), Action::Select(o)),
+                SearchHit::Topic(entry)=>(format!("{} · {}",skin.choose("专题","Layer"),entry.title(skin.english())),Action::Catalog(entry)),
+            };
             ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+15.,y+71.+i as f32*30.,420.,27.],
-                object_name(world,skin,object),Some(Action::Select(object)),i==0);
+                &label,Some(action),i==0);
         }
     }
     finish_window(&mut panels,&mut hud_type,&mut hits);

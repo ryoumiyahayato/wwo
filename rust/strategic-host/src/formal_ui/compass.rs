@@ -4,10 +4,8 @@ use std::{f32::consts::{PI, TAU}, time::Instant};
 const TRAVEL_SECONDS: f32 = 0.15;
 const RADIUS: f32 = 23.;
 const GAP: f32 = 3.;
-const SEALS: [(Mode, f32, &str, &str); 3] = [
-    (Mode::Political, -0.77, "政治", "Politics"),
-    (Mode::Economic, 0., "经济", "Economy"),
-    (Mode::Military, 0.77, "军事", "Military"),
+const SEALS: [(Mode, f32); 4] = [
+    (Mode::Geographic,-0.78),(Mode::Political,-0.26),(Mode::Economic,0.26),(Mode::Military,0.78),
 ];
 
 fn center([w,h]: [f32;2], angle: f32, t: f32) -> [f32;2] {
@@ -24,8 +22,6 @@ pub(crate) struct Compass {
 }
 
 impl Compass {
-    pub(crate) fn open(&self) -> bool { self.open }
-
     pub(crate) fn toggle(&mut self, now: Instant) {
         self.advance(now);
         self.open = !self.open;
@@ -41,9 +37,9 @@ impl Compass {
         true
     }
 
-    pub(crate) fn target(&self, button: Mode, current: Mode) -> Option<Mode> {
+    pub(crate) fn target(&self, button: Mode) -> Option<Mode> {
         if !self.open || self.travel < 0.5 { return None; }
-        Some(if current == button { Mode::Geographic } else { button })
+        Some(button)
     }
 }
 
@@ -141,7 +137,7 @@ impl Display<'_> {
         if !self.show_seals() { return; }
         let size = self.size.map(|n| n as f32);
         let r = RADIUS + 2.;
-        occupied.extend(SEALS.map(|(_, angle, _, _)| {
+        occupied.extend(SEALS.map(|(_, angle)| {
             let [x,y] = center(size, angle, 1.);
             [x-r, y-r, r*2., r*2.]
         }));
@@ -154,7 +150,8 @@ impl Display<'_> {
         let edge = globe_radius(w) + 18.;
         let t = 1. - (1. - drawer.travel).powi(3);
         let r = RADIUS * (0.78 + 0.22*t);
-        for (mode, angle, zh, en) in SEALS {
+        for (mode, angle) in SEALS {
+            let (zh,en)=crate::thematic_map::atlas::catalog::root_label(mode);
             let center @ [x,y] = center([w,h], angle, t);
             let hit = Hit { area: [x-r,y-r,r*2.,r*2.], action: Action::Hud(Command::MapSeal(mode)) };
             let hover = drawer.open && contains(&hit,self.cursor);
@@ -186,7 +183,7 @@ impl Display<'_> {
                     v.color[3] = (255. * ((distance-edge)/2.).clamp(0.,1.) * t.min(0.5)*2.) as u8;
                 }
             }
-            if drawer.target(mode,self.mode).is_some() { hits.push(hit); }
+            if drawer.target(mode).is_some() { hits.push(hit); }
         }
     }
 }

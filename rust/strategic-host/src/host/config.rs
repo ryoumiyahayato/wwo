@@ -14,6 +14,7 @@ pub(super) struct Config {
     pub(super) preferences: Option<PathBuf>,
     pub(super) terrain_candidate: Option<PathBuf>,
     pub(super) background: bool,
+    pub(super) debug_opening_abilities: bool,
     pub(super) terrain_review: bool,
     pub(super) terrain_selection: terrain::LayerSelection,
     pub(super) terrain_layer_candidate: Option<PathBuf>,
@@ -32,7 +33,7 @@ impl Config {
     pub(super) fn parse()->io::Result<Self> {
         let home=std::env::current_exe()?.parent().unwrap().to_owned();
         let mut result=Self{root:home.join("data"),world:None,requests:None,scenario:None,observe:None,audit_output:None,managed:false,preferences:None,terrain_candidate:None,background:false,
-            terrain_review:false,terrain_selection:terrain::LayerSelection::Auto,terrain_layer_candidate:None,
+            debug_opening_abilities:false,terrain_review:false,terrain_selection:terrain::LayerSelection::Auto,terrain_layer_candidate:None,
             terrain_close_sample:None,terrain_detail:None,battlefield_data:None,
             #[cfg(windows)] native:None};
         let mut args=std::env::args_os().skip(1).peekable();
@@ -53,6 +54,7 @@ impl Config {
                 #[cfg(all(windows, feature = "visual-audit"))]
                 Some("--visual-audit")=>result.audit_output=Some(path(&mut args)?),
                 Some("--background")=>result.background=true,
+                Some("--debug-opening-abilities")=>result.debug_opening_abilities=true,
                 Some("--preferences")=>result.preferences=Some(path(&mut args)?),
                 Some("--terrain-candidate")=>result.terrain_candidate=Some(path(&mut args)?),
                 Some("--terrain-review")=>result.terrain_review=true,

@@ -77,14 +77,19 @@ impl Host {
                 self.hud.messages = false;
                 self.search = None;
                 self.hud.compass.toggle(Instant::now());
-                if !self.hud.compass.open() && self.mode != Mode::Political {
-                    self.action(Action::Mode(Mode::Political));
-                }
+                // Folding the control never changes the current map.
+                self.thematic.atlas.open = false;
+                self.thematic.atlas.picking = false;
             }
             HudCommand::MapSeal(button) => {
                 if self.hud.menu != HudMenu::None || !matches!(self.hud.page,HudPage::Map|HudPage::Travel) { return; }
-                if let Some(mode) = self.hud.compass.target(button, self.mode) {
+                if let Some(mode) = self.hud.compass.target(button) {
                     self.action(Action::Mode(mode));
+                    if self.native_session_active() {
+                        self.hud.page=HudPage::Map;
+                        self.action(Action::Thematic(crate::thematic_map::Command::Atlas(
+                            crate::thematic_map::atlas::Choice::Root(mode))));
+                    }
                 }
             }
             HudCommand::Page(HudPage::Technology) if self.native_session_active() => {
@@ -682,6 +687,8 @@ impl Host {
         if !self.in_lobby() { return; }
         self.opening_nav.last_input = Instant::now();
         match command {
+            // Story screens are not ordinary opening destinations.
+            Command::Page(Page::Prologue | Page::Cloud) => return,
             Command::Page(page) => {
                 self.lobby_page = page;
                 self.country_directory.search_active = false;
@@ -757,7 +764,7 @@ impl Host {
                     self.lobby_country = index;
                     self.opening_nav.stage = SelectionStage::Profile;
                     self.prologue = self.opening_choice().filter(|opening| opening.native)
-                        .map(|opening| prologue_ui::Draft::new_for_opening(index, opening));
+                        .map(|opening| prologue_ui::Draft::new_for_opening(index, opening, self.config.debug_opening_abilities));
                     self.sync_quick_site();
                     let polity = &self.world.polities[index];
                     let (target, mpp) = self.visuals.record(index).focus(self.size).unwrap_or((polity.coordinates, 3000.));
@@ -885,7 +892,7 @@ impl Host {
                     || self.state.lobby.as_ref().is_none_or(|state| !state.selection_ready || state.busy) { return; }
                 if let Some(opening) = self.opening_choice() {
                     if opening.native {
-                        self.lobby_action(Command::PrologueNext);
+                        self.enter_prologue_world();
                     } else {
                         let id = opening.id.clone();
                         self.lobby_request = true;

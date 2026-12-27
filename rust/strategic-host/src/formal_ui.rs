@@ -2,6 +2,7 @@ use crate::{skin1900::{self, palette}, overlay::Mesh, ui::{Action,CountryAction,
     world::{Admin,Polity,World}};
 pub(crate) mod compass;
 mod character_card;
+mod mirror_avatar;
 pub(crate) mod country_affairs;
 pub(crate) use character_card::CharacterCard;
 pub(crate) mod gameplay;
@@ -1004,7 +1005,7 @@ impl Display<'_> {
                 visual.tab_label(text, label, badge, if hover { palette().ivory } else { palette().gold });
             }
         }
-        self.draw_character_card(panels,art,text,hits);
+        self.draw_player_mirror(art,clock,hits);
         if !observer && self.page_rect().is_none_or(|[_,y,_,height]| y+height<h-168. || self.hud.page!=Page::Market) {
           for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
             let [cx,cy]=portrait_action_center(i,h);
@@ -1765,8 +1766,11 @@ impl Display<'_> {
             format!("{} · {}",say("组织","Organisations"),social.relationships.as_deref().filter(|r|!r.is_empty()).map_or_else(||absent.into(),|r|r.join("、"))),
             format!("{} · {}",social.family_background.as_deref().unwrap_or(absent),social.education.as_deref().unwrap_or(absent)),
         ];
+        // The former always-open HUD card now lives in the character folio.
+        // Only reserve its column when there are actual published details.
+        let label_width = self.draw_opening_details(t, character, [x+22., y+83.+extra, w-44., 105.]);
         for (index, entry) in entries.iter().enumerate() {
-            skin.text(t, entry, 0, [x+22.,y+83.+extra+index as f32*22.], w-44., palette().ivory);
+            skin.text(t, entry, 0, [x+22.,y+83.+extra+index as f32*22.], label_width, palette().ivory);
         }
         let history = if profile.history.is_empty() { absent.to_owned() } else { profile.history.join("、") };
         let oral_work = self.session.and_then(|session| session.activities.as_ref())

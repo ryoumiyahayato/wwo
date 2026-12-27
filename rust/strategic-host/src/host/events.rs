@@ -242,7 +242,8 @@ impl Host {
             match key {
                 Key::Named(NamedKey::Backspace)=>{self.search.as_mut().unwrap().pop();}
                 Key::Named(NamedKey::Enter)=>self.accept_search(),
-                Key::Character(value) if self.search.as_ref().unwrap().len()<60=>self.search.as_mut().unwrap().push_str(&value),
+                Key::Named(NamedKey::Space)=>self.type_map_search(" "),
+                Key::Character(value)=>self.type_map_search(&value),
                 _=>(),
             }
             self.dirty=true;return;
@@ -1403,6 +1404,8 @@ impl ApplicationHandler<HostEvent> for Host {
                     self.last_camera_input=Some(Instant::now());self.zoom(self.cursor,steps);
                 }
             }
+            WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.search.is_some()
+                && self.keyboard_window()==Some(ui::floating::Kind::Search)=>self.type_map_search(&text),
             WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.hud.market_search.is_some()
                 && self.keyboard_window()==Some(self.hud.page_kind(self.state.session.as_ref()))=>self.type_market_search(&text),
             WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.hud.transport_directory.is_some()
