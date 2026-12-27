@@ -5690,3 +5690,16 @@ cshapes_gw_434	aof_434_borgou			cercle，1899年普查	Borgou	data/staging/histo
 cshapes_gw_434	aof_434_djougou_kouande			cercle，1899年普查	Djougou-Kouandé	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
 cshapes_gw_434	aof_434_gourma			cercle，1899年普查	Gourma	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
 cshapes_gw_434	aof_434_moyen_niger			cercle，1899年普查	Moyen-Niger	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+gap:guam	gu1901_agana			普查居民地	Agaña and its dependent villages	data/staging/historical_1900/population/marianas_census.tsv	正在进行
+gap:guam	gu1901_agat			普查居民地	Agat (village proper)	data/staging/historical_1900/population/marianas_census.tsv	正在进行
+gap:guam	gu1901_sumai			普查居民地	Agat (district of Sumai)	data/staging/historical_1900/population/marianas_census.tsv	正在进行
+gap:guam	gu1901_merizo			普查居民地	Merizo (village proper)	data/staging/historical_1900/population/marianas_census.tsv	正在进行
+gap:guam	gu1901_umata			普查居民地	Merizo (district of Umatag)	data/staging/historical_1900/population/marianas_census.tsv	正在进行
+gap:guam	gu1901_ynarajan			普查居民地	Inalahan	data/staging/historical_1900/population/marianas_census.tsv	正在进行
+gap:northern_marianas	de_marianen1902_rota			普查岛屿	Rota (or Luta)	data/staging/historical_1900/population/marianas_census.tsv	正在进行
+gap:northern_marianas	de_marianen1902_tinian			普查岛屿	Tinian	data/staging/historical_1900/population/marianas_census.tsv	正在进行
+gap:northern_marianas	de_marianen1902_saipan			普查岛屿	Saipan	data/staging/historical_1900/population/marianas_census.tsv	正在进行
+gap:northern_marianas	de_marianen1902_sarigan			普查岛屿	Sarigan (or Sariguan)	data/staging/historical_1900/population/marianas_census.tsv	正在进行
+gap:northern_marianas	de_marianen1902_alamagan			普查岛屿	Alamágan	data/staging/historical_1900/population/marianas_census.tsv	正在进行
+gap:northern_marianas	de_marianen1902_pagan			普查岛屿	Págan	data/staging/historical_1900/population/marianas_census.tsv	正在进行
+gap:northern_marianas	de_marianen1902_agrigan			普查岛屿	Agrigan	data/staging/historical_1900/population/marianas_census.tsv	正在进行

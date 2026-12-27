@@ -2187,3 +2187,9 @@ gap:guam	经济	部分有据	正在进行	161税目、进出口许可、教师�
 cshapes_gw_590	组织	部分有据	正在进行	农业商会、两局与市政，九区选民	organizations/mauritius_councils.json + data/world_map/historical/civic_organizations_1900.json	局员代理终期及农业技术来源待核
 cshapes_gw_590	人物	部分有据	正在进行	两局与市政任职	characters/mauritius_councils.json	局员代理终期及农业技术来源待核
 cshapes_gw_590	科技	部分有据	正在进行	选育、引种与糖厂应用	technology/mauritius_councils.json + milestones/mauritius_councils.json	局员代理终期及农业技术来源待核
+gap:guam	人口	部分有据	正在进行	1901年8月关岛六地居民、国籍身份、出生地、读写及年龄的男女分项	population/marianas_census.tsv + population/pacific_local_reports.tsv	七岁整归属及到访估算与普查的地方范围待核
+gap:northern_marianas	人口	部分有据	正在进行	1902年4月德国辖七岛居民及国籍合报	population/marianas_census.tsv + population/pacific_local_reports.tsv	1900/01迁入与1902普查存量不能累加
+gap:guam	资源	部分有据	正在进行	土地、水源、阿加尼亚观测站及风灾损失	resources/guam_land_water.tsv + resources/guam_agana_weather_1902.tsv + resources/guam_storm_losses.tsv	后出站点及产销统计不作开局实测数
+gap:guam	产业	部分有据	正在进行	渔业、椰园五经营者及生产记录	industry/guam_coconut_plantations.tsv + industry/guam_production.tsv	后出站点及产销统计不作开局实测数
+gap:guam	交通	部分有据	正在进行	到访报告港口和道路	transport/guam_routes.tsv	后出站点及产销统计不作开局实测数
+gap:guam	经济	部分有据	正在进行	后期物价与1903年贸易对读	economy/guam_later_quotes.tsv + economy/guam_trade_1903.tsv	后出站点及产销统计不作开局实测数

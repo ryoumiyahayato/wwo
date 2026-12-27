@@ -1,0 +1,41 @@
+task_id	普查年月	项目	原表分组	男	女	合计	reference_id	旧表对读键	来源	表页	范围与限制
+gap:guam	1901-08	居住地	Agaña and its dependent villages	3216	3616	6832	gu1901_agana	wheeler_agana	https://archive.org/details/usefulplantsofis00saffrich/page/n186/mode/1up	p.137 Table I	含附村，不能直接视作城内人口
+gap:guam	1901-08	居住地	Agat (village proper)	397	446	843	gu1901_agat	wheeler_agat	https://archive.org/details/usefulplantsofis00saffrich/page/n186/mode/1up	p.137 Table I	村本部，Sumai 另列
+gap:guam	1901-08	居住地	Agat (district of Sumai)	331	365	696	gu1901_sumai	wheeler_sumai	https://archive.org/details/usefulplantsofis00saffrich/page/n186/mode/1up	p.137 Table I	Agat 分区，非独立市
+gap:guam	1901-08	居住地	Merizo (village proper)	237	279	516	gu1901_merizo	wheeler_merizo	https://archive.org/details/usefulplantsofis00saffrich/page/n186/mode/1up	p.137 Table I	村本部，Umatag 另列。原页合计516
+gap:guam	1901-08	居住地	Merizo (district of Umatag)	123	126	249	gu1901_umata	wheeler_umata	https://archive.org/details/usefulplantsofis00saffrich/page/n186/mode/1up	p.137 Table I	Merizo 分区
+gap:guam	1901-08	居住地	Inalahan	262	278	540	gu1901_ynarajan	wheeler_ynarajan	https://archive.org/details/usefulplantsofis00saffrich/page/n186/mode/1up	p.137 Table I	Ynarajan 旧拼对读，未确认同界
+gap:guam	1901-08	居住地	Total	4566	5110	9676		wheeler_guam	https://archive.org/details/usefulplantsofis00saffrich/page/n186/mode/1up	p.137 Table I	仅居民。临居者、美军和海军基地雇员均排除。Wheeler 到访估算时点及口径另列
+gap:guam	1901-08	原报国籍身份	Citizens of the island	4539	5091	9630			https://archive.org/details/usefulplantsofis00saffrich/page/n186/mode/1up	p.137 Table II	原表前两行同属 Subjects of the United States。岛民与美国公民分列，勿据此认定现代国籍或民族
+gap:guam	1901-08	原报国籍身份	Citizens of the United States	6	8	14			https://archive.org/details/usefulplantsofis00saffrich/page/n186/mode/1up	p.137 Table II	原表前两行同属 Subjects of the United States。岛民与美国公民分列，勿据此认定现代国籍或民族
+gap:guam	1901-08	原报国籍身份	Spaniards	6	8	14			https://archive.org/details/usefulplantsofis00saffrich/page/n186/mode/1up	p.137 Table II	原表前两行同属 Subjects of the United States。岛民与美国公民分列，勿据此认定现代国籍或民族
+gap:guam	1901-08	原报国籍身份	Italians	0	2	2			https://archive.org/details/usefulplantsofis00saffrich/page/n186/mode/1up	p.137 Table II	原表前两行同属 Subjects of the United States。岛民与美国公民分列，勿据此认定现代国籍或民族
+gap:guam	1901-08	原报国籍身份	Japanese	12	1	13			https://archive.org/details/usefulplantsofis00saffrich/page/n186/mode/1up	p.137 Table II	原表前两行同属 Subjects of the United States。岛民与美国公民分列，勿据此认定现代国籍或民族
+gap:guam	1901-08	原报国籍身份	Chinese	3	0	3			https://archive.org/details/usefulplantsofis00saffrich/page/n186/mode/1up	p.137 Table II	原表前两行同属 Subjects of the United States。岛民与美国公民分列，勿据此认定现代国籍或民族
+gap:guam	1901-08	出生地	Island of Guam	4460	5079	9539			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 Table III	按出生地点，群岛内其余各岛及夏威夷均单列
+gap:guam	1901-08	出生地	Other islands of the group	15	7	22			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 Table III	按出生地点，群岛内其余各岛及夏威夷均单列
+gap:guam	1901-08	出生地	Philippines	56	9	65			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 Table III	按出生地点，群岛内其余各岛及夏威夷均单列
+gap:guam	1901-08	出生地	United States	5	7	12			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 Table III	按出生地点，群岛内其余各岛及夏威夷均单列
+gap:guam	1901-08	出生地	Hawaiian Islands	0	2	2			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 Table III	按出生地点，群岛内其余各岛及夏威夷均单列
+gap:guam	1901-08	出生地	Other countries	30	6	36			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 Table III	按出生地点，群岛内其余各岛及夏威夷均单列
+gap:guam	1901-08	教育与年龄	Knowing how to read and write	2203	1236	3439			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 Table IV	头五行分列第六行教育状况。原报以上下7岁划分，整7岁归属不明
+gap:guam	1901-08	教育与年龄	Able to read and to sign name	40	30	70			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 Table IV	头五行分列第六行教育状况。原报以上下7岁划分，整7岁归属不明
+gap:guam	1901-08	教育与年龄	Able to read only	665	1775	2440			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 Table IV	头五行分列第六行教育状况。原报以上下7岁划分，整7岁归属不明
+gap:guam	1901-08	教育与年龄	Able to sign name only	11	5	16			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 Table IV	头五行分列第六行教育状况。原报以上下7岁划分，整7岁归属不明
+gap:guam	1901-08	教育与年龄	Absolutely illiterate (over 7 years old)	541	965	1506			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 Table IV	头五行分列第六行教育状况。原报以上下7岁划分，整7岁归属不明
+gap:guam	1901-08	教育与年龄	Total number above the age of 7 years	3460	4011	7471			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 Table IV	头五行分列第六行教育状况。原报以上下7岁划分，整7岁归属不明
+gap:guam	1901-08	教育与年龄	Number of children younger than 7 years	1106	1099	2205			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 Table IV	头五行分列第六行教育状况。原报以上下7岁划分，整7岁归属不明
+gap:northern_marianas	1902-04	各岛	Rota (or Luta)			490	de_marianen1902_rota		https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	七个有人岛之一。不含关岛，非元旦统计
+gap:northern_marianas	1902-04	各岛	Tinian			95	de_marianen1902_tinian		https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	七个有人岛之一。不含关岛，非元旦统计
+gap:northern_marianas	1902-04	各岛	Saipan			1631	de_marianen1902_saipan		https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	七个有人岛之一。不含关岛，非元旦统计
+gap:northern_marianas	1902-04	各岛	Sarigan (or Sariguan)			8	de_marianen1902_sarigan		https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	七个有人岛之一。不含关岛，非元旦统计
+gap:northern_marianas	1902-04	各岛	Alamágan			8	de_marianen1902_alamagan		https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	七个有人岛之一。不含关岛，非元旦统计
+gap:northern_marianas	1902-04	各岛	Págan			137	de_marianen1902_pagan		https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	七个有人岛之一。不含关岛，非元旦统计
+gap:northern_marianas	1902-04	各岛	Agrigan			32	de_marianen1902_agrigan		https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	七个有人岛之一。不含关岛，非元旦统计
+gap:northern_marianas	1902-04	各岛	Total			2401		hassert_marianen	https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	德辖马里亚纳，另见早期1938及1900/01年度2132，迁移不可重复计入
+gap:northern_marianas	1902-04	原报国籍组	Native Chamorros and Caroline Islanders			2357			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	原文按 nationality 分组，混合籍贯与族属，保留合报
+gap:northern_marianas	1902-04	原报国籍组	Malayans			3			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	原文按 nationality 分组，混合籍贯与族属，保留合报
+gap:northern_marianas	1902-04	原报国籍组	Japanese			18			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	原文按 nationality 分组，混合籍贯与族属，保留合报
+gap:northern_marianas	1902-04	原报国籍组	Chilians, Peruvians, and Mexicans			15			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	原文按 nationality 分组，混合籍贯与族属，保留合报
+gap:northern_marianas	1902-04	原报国籍组	Spaniards			3			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	原文按 nationality 分组，混合籍贯与族属，保留合报
+gap:northern_marianas	1902-04	原报国籍组	Germans			7			https://archive.org/details/usefulplantsofis00saffrich/page/n187/mode/1up	p.138 引 Fitzner, Globus 84 (1903) p.21	原文按 nationality 分组，混合籍贯与族属，保留合报
