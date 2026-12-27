@@ -183,3 +183,15 @@
 - [1900年版第35页](https://archive.org/details/colonial-office-list-1900/page/n101/mode/1up)与次版第93页的加拿大常备与现役民兵分项不包括按法律描述的预备义务人口。拉各斯第135页与次版第195页列豪萨警察844人，次版合表741人，民警从329变为421，配枪亦异。未确定变化日期。
 - 新南威尔士第178页与次版第7页、[昆士兰第202页](https://archive.org/details/colonial-office-list-1900/page/n306/mode/1up)与次版第20至21页区分预备人员及学员。昆士兰后表1900年7月31日陆军实有4,108人，已含赴南非375人。[澳大利亚战争纪念馆藏品说明](https://www.awm.gov.au/collection/C238967)记盖恩达号1899年拆除六英寸炮。两期舰上报数和舰型资料的额数分开使用。
 - [毛里求斯1899年蓝皮书 G1至G2](https://archive.org/details/blue-book-mauritius-1899/page/n113/mode/1up)列津贴日率和军费十一项。军费总额132,168英镑同[次版名录第217页](https://archive.org/details/ldpd_11897910_001/page/n312/mode/1up)，殖民地分担以原币分别记录。两堡和两座炮台已完工并设炮，但原文没有逐项完工日。1900年第6号条例另定35,000卢比，未提前代入1899年关税返还替代津贴。
+
+## 英属中非保护地人事
+
+两表 `central_africa_offices.json` 沿用专员署和保护地舰队，补两处部门、八职、三人。英国殖民部[1900年版第294页](https://archive.org/details/colonial-office-list-1900/page/n424/mode/1up)与[次版第309页](https://archive.org/details/ldpd_11897910_001/page/n422/mode/1up)均列曼宁兼任军警长官。科布、戈弗雷及曼宁另与[印度陆军名册第60页](https://archive.org/details/in.ernet.dli.2015.284977/page/n61/mode/1up)的派出单位对读。戈弗雷、卡伦等四名只留职务栏印本拼法。
+
+[外交部履历表](https://archive.org/details/foreign-office-list-1900) Statement of Services 按 Manning 和 Sharpe 姓名定位。夏普两段代理均早于1897年7月15日实授。曼宁地方军衔、名誉晋升及官书仍沿用的旧衔分列。[1899年10月3日伦敦公报](https://www.thegazette.co.uk/London/issue/27122/page/6005/data.pdf)给出的晋升日期是次日。
+
+## 毛里求斯互助与抚恤
+
+`organizations/mauritius_friendly_societies.json` 依[1898](https://archive.org/details/blue-book-mauritius-1898/page/n319/mode/1up)、[1899](https://archive.org/details/blue-book-mauritius-1899/page/n311/mode/1up)、[1900](https://archive.org/details/blue-book-mauritius-1900/page/n307/mode/1up)三期蓝皮书R2列11家组织、32个年度回报。公共工程署工人互助会的44名会员另有亲属42名、子女105名。公务员遗属基金与公务员互助会分立，前者的所据条例年份有两说，修正条例见[1899年I1第32项](https://archive.org/details/blue-book-mauritius-1899/page/n124/mode/1up)。
+
+Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后两期改列1899年1月31日的法人特许，见[I2第9项](https://archive.org/details/blue-book-mauritius-1899/page/n125/mode/1up)。只按同名回报存录，不取后一个日期作活动起点。会名无法核定汉字原名的仅存原刊拼法。互助宗旨和会员数不提供正式组织所需的政治与职业分类。

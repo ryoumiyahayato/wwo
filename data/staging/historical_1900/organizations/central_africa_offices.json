@@ -1,0 +1,164 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "offices": [
+    {
+      "office_id": "office:bca_commissioner",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "organization_id": "organization:bca_gov",
+      "title_original": "Commissioner and Consul-General",
+      "title_zh": "专员兼总领事",
+      "listed_name": "Alfred Sharpe",
+      "salary_gbp": 1400,
+      "listed_person_id": "person:historical_alfred_sharpe",
+      "source_ids": [
+        "cl00_294",
+        "cl01_309"
+      ]
+    },
+    {
+      "office_id": "office:bca_deputy",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "organization_id": "organization:bca_gov",
+      "title_original": "Consul and Deputy Commissioner",
+      "title_zh": "领事兼副专员",
+      "listed_name": "Lieut.-Col. W. H. Manning",
+      "salary_gbp": 800,
+      "listed_person_id": "person:historical_william_henry_manning",
+      "source_ids": [
+        "cl00_294",
+        "cl01_309"
+      ]
+    },
+    {
+      "office_id": "office:bca_assistant_deputy",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "organization_id": "organization:bca_gov",
+      "title_original": "Assistant Deputy Commissioner",
+      "title_zh": "助理副专员",
+      "listed_name": "Capt. F. B. Pearce",
+      "salary_gbp": 700,
+      "source_ids": [
+        "cl00_294",
+        "cl01_309"
+      ]
+    },
+    {
+      "office_id": "office:bca_command",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "organization_id": "organization:bca_military_police",
+      "title_original": "Commandant",
+      "title_zh": "军警长官",
+      "listed_name": "Lieut.-Col. W. H. Manning",
+      "listed_person_id": "person:historical_william_henry_manning",
+      "related_record_id": "history:bca_sikh",
+      "source_ids": [
+        "cl00_294",
+        "cl01_309"
+      ]
+    },
+    {
+      "office_id": "office:bca_second",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "organization_id": "organization:bca_military_police",
+      "title_original": "Second Officer",
+      "title_zh": "军警第二官",
+      "listed_name": "Lieut. A. S. Cobbe",
+      "salary_gbp": 600,
+      "listed_person_id": "person:historical_alexander_stanhope_cobbe",
+      "related_record_id": "history:bca_rifles",
+      "source_ids": [
+        "cl00_294",
+        "cl01_309"
+      ]
+    },
+    {
+      "office_id": "office:bca_third",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "organization_id": "organization:bca_military_police",
+      "title_original": "Third Officer",
+      "title_zh": "军警第三官",
+      "listed_name": "Lieut. C. Godfrey",
+      "salary_gbp": 500,
+      "related_record_id": "history:bca_sikh",
+      "source_ids": [
+        "cl00_294",
+        "cl01_309"
+      ]
+    },
+    {
+      "office_id": "office:bca_naval",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "organization_id": "organization:bca_naval",
+      "title_original": "Commander",
+      "title_zh": "海军事务长官",
+      "listed_name": "P. Cullen",
+      "salary_range_gbp": [
+        520,
+        700
+      ],
+      "source_ids": [
+        "cl00_294",
+        "cl01_309"
+      ]
+    },
+    {
+      "office_id": "office:bca_naval_second",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "organization_id": "organization:bca_naval",
+      "title_original": "Second Officer",
+      "title_zh": "海军事务第二官",
+      "listed_name": "E. L. Rhoades",
+      "salary_range_gbp": [
+        350,
+        500
+      ],
+      "source_ids": [
+        "cl00_294",
+        "cl01_309"
+      ]
+    }
+  ],
+  "sources": {
+    "cl00_294": "https://archive.org/details/colonial-office-list-1900/page/n424/mode/1up",
+    "cl01_309": "https://archive.org/details/ldpd_11897910_001/page/n422/mode/1up"
+  },
+  "reference_scope_zh": "1900年英国殖民部名录第294页与1901年版第309页对读，保护地专员署与舰队见 organizations/central_africa_1899.json。两版相同职衔不能证明当日均在驻所。原表未标始末的薪额不是当年实领。",
+  "organizations": [
+    {
+      "organization_id": "organization:bca_military_police",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_original": "Military and Police",
+      "name_zh": "英属中非军警部门",
+      "kind": "military_and_police",
+      "parent_id": "organization:bca_gov",
+      "source_ids": [
+        "cl00_294",
+        "cl01_309"
+      ]
+    },
+    {
+      "organization_id": "organization:bca_naval",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_original": "Naval Department",
+      "name_zh": "英属中非海军事务部门",
+      "kind": "naval_department",
+      "parent_id": "organization:bca_gov",
+      "source_ids": [
+        "cl00_294",
+        "cl01_309"
+      ],
+      "related_organization_id": "organization:bca_flotilla"
+    }
+  ]
+}

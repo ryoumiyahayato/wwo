@@ -1,0 +1,428 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "r1898": "https://archive.org/details/blue-book-mauritius-1898/page/n319/mode/1up",
+    "r1899": "https://archive.org/details/blue-book-mauritius-1899/page/n311/mode/1up",
+    "r1900": "https://archive.org/details/blue-book-mauritius-1900/page/n307/mode/1up",
+    "i1": "https://archive.org/details/blue-book-mauritius-1899/page/n124/mode/1up",
+    "i2": "https://archive.org/details/blue-book-mauritius-1899/page/n125/mode/1up"
+  },
+  "reference_scope_zh": "毛里求斯蓝皮书三期R2，另参1899年I1、I2。会员数按各期原栏，未证当日点名。金额按投资资金栏记录，只有明载年末余额者列余额日。政府资助为1899年表末栏，false指原表明确否。名称按1899年印本，未定本名者保留原刊拼法。1900年卷的当年数仅供后续参照。",
+  "organizations": [
+    {
+      "organization_id": "organization:mu_works_aid",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "The Mutual Aid Society of Government workmen employed in the Public Works Department",
+      "kind": "friendly_society",
+      "purpose_zh": "会员生病或去世时援助会员及其家庭。",
+      "name_zh": "毛里求斯公共工程署工人互助会",
+      "proclamation_number": 17,
+      "proclamation_date": "1890-06-04",
+      "started": "1879",
+      "reported_household_categories_1899": {
+        "relatives": 42,
+        "children": 105
+      },
+      "funds_1899_rupees": {
+        "savings_bank": 1361.14,
+        "in_hand": 106.67
+      },
+      "scope_zh": "亲属与子女分列，不加给会员。1898年会名较短，依创办年、公告及连续回报勾连。",
+      "government_assistance_1899": {
+        "annual_rupees": 500
+      },
+      "returns": [
+        {
+          "year": 1898,
+          "members": 44,
+          "amount_rupees": 1516.71
+        },
+        {
+          "year": 1899,
+          "members": 44,
+          "amount_rupees": 1467.81
+        },
+        {
+          "year": 1900,
+          "members": 44,
+          "amount_rupees": 649.28
+        }
+      ],
+      "source_ids": [
+        "r1898",
+        "r1899",
+        "r1900"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_widows_orphans",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "The Widows and Orphans’ Pension Fund",
+      "kind": "pension_fund",
+      "purpose_zh": "向生前参加基金的公务员的遗孀与孤儿提供抚恤。",
+      "name_zh": "毛里求斯公务员遗属抚恤基金",
+      "ordinance_as_reported": {
+        "1898": "2 of 1886",
+        "1899": "2 of 1886",
+        "1900": "2 of 1896"
+      },
+      "amendment_ordinance": "32 of 1899",
+      "amendment_law_date": "1899-10-30",
+      "scope_zh": "次年所引条例年份不同。修正条例按法例表日期，未推定生效日期。",
+      "government_assistance_1899": {
+        "percent_on_mean_monthly_balance": 6
+      },
+      "returns": [
+        {
+          "year": 1898,
+          "members": 1449,
+          "amount_rupees": 455806.56,
+          "balance_date": "1898-12-31"
+        },
+        {
+          "year": 1899,
+          "members": 1474,
+          "amount_rupees": 507694.43,
+          "balance_date": "1899-12-31"
+        },
+        {
+          "year": 1900,
+          "members": 1579,
+          "amount_rupees": 558539.72,
+          "balance_date": "1900-12-31"
+        }
+      ],
+      "source_ids": [
+        "r1898",
+        "r1899",
+        "r1900",
+        "i1"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_civil_mutual",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "The Mauritius Civil Service Mutual Aid Association",
+      "kind": "friendly_society",
+      "purpose_zh": "依章程协助会员在指定情形下筹款。",
+      "name_zh": "毛里求斯公务员互助会",
+      "started": "1893-11-07",
+      "ordinance": "22 of 1894",
+      "government_assistance_1899": false,
+      "returns": [
+        {
+          "year": 1898,
+          "members": 1250,
+          "amount_rupees": 78825,
+          "balance_date": "1898-12-31"
+        },
+        {
+          "year": 1899,
+          "members": 1500,
+          "amount_rupees": 97748,
+          "balance_date": "1899-12-31"
+        },
+        {
+          "year": 1900,
+          "members": 1650,
+          "amount_rupees": 116940,
+          "balance_date": "1900-12-31"
+        }
+      ],
+      "source_ids": [
+        "r1898",
+        "r1899",
+        "r1900"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_parc_boulets",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Société d’Assistance Mutuelle des Officiers, Ouvriers, Apprentis et Manœuvres de l’Atelier du Gouvt., Parc-à-Boulets",
+      "kind": "friendly_society",
+      "purpose_zh": "分担会员及相关人员的丧葬支出。",
+      "name_zh": "帕尔卡布莱政府工场互助会",
+      "proclamation_number": 6,
+      "proclamation_date": "1894-01-31",
+      "ordinance": "22 of 1874",
+      "scope_zh": "1898年列282人，次年仅74人，范围是否变化未明。",
+      "government_assistance_1899": false,
+      "returns": [
+        {
+          "year": 1898,
+          "members": 282,
+          "amount_rupees": 498.02
+        },
+        {
+          "year": 1899,
+          "members": 74,
+          "amount_rupees": 336.23
+        },
+        {
+          "year": 1900,
+          "members": 80,
+          "amount_rupees": 301.09
+        }
+      ],
+      "source_ids": [
+        "r1898",
+        "r1899",
+        "r1900"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_hospitaliers",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Société des Hospitaliers Sauveteurs de Maurice",
+      "kind": "friendly_society",
+      "purpose_zh": "公共灾害时开展救助。",
+      "name_zh": "毛里求斯灾害救助会",
+      "proclamation_number": 26,
+      "proclamation_date": "1895-07-05",
+      "ordinance": "22 of 1874",
+      "government_assistance_1899": false,
+      "returns": [
+        {
+          "year": 1898,
+          "members": 70,
+          "amount_rupees": 527.33,
+          "balance_date": "1898-12-31"
+        },
+        {
+          "year": 1899,
+          "members": 157,
+          "amount_rupees": 314.33,
+          "balance_date": "1899-12-31"
+        },
+        {
+          "year": 1900,
+          "members": 157,
+          "amount_rupees": 389.58,
+          "balance_date": "1900-12-31"
+        }
+      ],
+      "source_ids": [
+        "r1898",
+        "r1899",
+        "r1900"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_fraternelle",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "La Fraternelle",
+      "kind": "friendly_society",
+      "purpose_zh": "在火灾、洪灾和飓风中救人，抢救和看护财物。",
+      "name_zh": "友爱救援会",
+      "proclamation_number": 12,
+      "proclamation_date": "1897-02-01",
+      "ordinance": "22 of 1874",
+      "government_assistance_1899": false,
+      "returns": [
+        {
+          "year": 1898,
+          "members": 32,
+          "amount_rupees": 245.61,
+          "balance_date": "1898-12-31"
+        },
+        {
+          "year": 1899,
+          "members": 33,
+          "amount_rupees": 348.3,
+          "balance_date": "1899-12-31"
+        },
+        {
+          "year": 1900,
+          "members": 32,
+          "amount_rupees": 397.58,
+          "balance_date": "1900-12-31"
+        }
+      ],
+      "source_ids": [
+        "r1898",
+        "r1899",
+        "r1900"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_chan_cha",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Société de Secours Mutuelle “Chan-Cha”",
+      "kind": "friendly_society",
+      "purpose_zh": "救济会员的遗孀、孤儿与贫困亲属。",
+      "proclamation_number": 52,
+      "proclamation_date": "1883-10-08",
+      "ordinance": "22 of 1874",
+      "government_assistance_1899": false,
+      "returns": [
+        {
+          "year": 1898,
+          "members": 500,
+          "amount_rupees": 1000
+        },
+        {
+          "year": 1899,
+          "members": 500,
+          "amount_rupees": 1000
+        },
+        {
+          "year": 1900,
+          "members": 600,
+          "amount_rupees": 1600
+        }
+      ],
+      "source_ids": [
+        "r1898",
+        "r1899",
+        "r1900"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_fock_diak",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Société de Secours Mutuels “Fock-Diak”",
+      "kind": "friendly_society",
+      "purpose_zh": "救助会员及其遗孀和孤儿。",
+      "proclamation_number": 4,
+      "proclamation_date": "1885-01-30",
+      "ordinance": "22 of 1874",
+      "government_assistance_1899": false,
+      "returns": [
+        {
+          "year": 1898,
+          "members": 210,
+          "amount_rupees": 900
+        },
+        {
+          "year": 1899,
+          "members": 230,
+          "amount_rupees": 850
+        },
+        {
+          "year": 1900,
+          "members": 270,
+          "amount_rupees": 2600
+        }
+      ],
+      "source_ids": [
+        "r1898",
+        "r1899",
+        "r1900"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_tiong_foah",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "“Tiong Foah Fooykoon” Société de Secours Mutuels",
+      "kind": "friendly_society",
+      "purpose_zh": "救助会员及其供养的贫困者。",
+      "proclamation_number": 9,
+      "proclamation_date": "1899-01-31",
+      "ordinance": "22 of 1874",
+      "prior_proclamation": {
+        "number": 21,
+        "date": "1887-05-14",
+        "source_id": "r1898"
+      },
+      "scope_zh": "先期同名团体并非到1899年才有活动。I2明记授予法人特许，未单凭名称推断两次公告的法律连续性。",
+      "government_assistance_1899": false,
+      "returns": [
+        {
+          "year": 1898,
+          "members": 800,
+          "amount_rupees": 500
+        },
+        {
+          "year": 1899,
+          "members": 1000,
+          "amount_rupees": 750
+        },
+        {
+          "year": 1900,
+          "members": 800,
+          "amount_rupees": 1500
+        }
+      ],
+      "source_ids": [
+        "r1898",
+        "r1899",
+        "r1900",
+        "i2"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_nam_shun",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "The Nam-Shun-Fooy-Koon Mutual and Friendly Help Society",
+      "kind": "friendly_society",
+      "purpose_zh": "从事慈善救助。",
+      "proclamation_number": 20,
+      "proclamation_date": "1894-07-18",
+      "ordinance": "22 of 1874",
+      "scope_zh": "1898年会员栏作40，后两期显著增加，未自行补位。",
+      "government_assistance_1899": false,
+      "returns": [
+        {
+          "year": 1898,
+          "members": 40,
+          "amount_rupees": 2500
+        },
+        {
+          "year": 1899,
+          "members": 470,
+          "amount_rupees": 1800
+        },
+        {
+          "year": 1900,
+          "members": 850,
+          "amount_rupees": 1200
+        }
+      ],
+      "source_ids": [
+        "r1898",
+        "r1899",
+        "r1900"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_nasratoule",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Nasratoule Islam",
+      "kind": "friendly_society",
+      "purpose_zh": "会员生病或去世时援助会员及其家庭。",
+      "proclamation_number": 24,
+      "proclamation_date": "1898-11-18",
+      "ordinance": "22 of 1874",
+      "scope_zh": "1898年卷R2未列，不能据此认为当年没有活动。",
+      "government_assistance_1899": false,
+      "returns": [
+        {
+          "year": 1899,
+          "members": 94,
+          "amount_rupees": 435.36
+        },
+        {
+          "year": 1900,
+          "members": 56,
+          "amount_rupees": 334.25
+        }
+      ],
+      "source_ids": [
+        "r1899",
+        "r1900"
+      ]
+    }
+  ]
+}

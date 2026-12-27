@@ -1,0 +1,134 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "cl00_294": "https://archive.org/details/colonial-office-list-1900/page/n424/mode/1up",
+    "cl01_309": "https://archive.org/details/ldpd_11897910_001/page/n422/mode/1up",
+    "fo00": "https://archive.org/details/foreign-office-list-1900",
+    "ial60": "https://archive.org/details/in.ernet.dli.2015.284977/page/n61/mode/1up",
+    "gaz26897": "https://www.thegazette.co.uk/London/issue/26897/page/5444/data.pdf",
+    "gaz27045": "https://www.thegazette.co.uk/London/issue/27045/page/463/data.pdf",
+    "gaz27122": "https://www.thegazette.co.uk/London/issue/27122/page/6005/data.pdf",
+    "gaz27308": "https://www.thegazette.co.uk/London/issue/27308/page/2855/data.pdf",
+    "gaz27376": "https://www.thegazette.co.uk/London/issue/27376/page/7294/data.pdf",
+    "wm": "https://en.wikipedia.org/wiki/William_Manning_(colonial_administrator)",
+    "ac": "https://en.wikipedia.org/wiki/Alexander_Cobbe",
+    "ash": "https://en.wikipedia.org/wiki/Alfred_Sharpe"
+  },
+  "reference_scope_zh": "1900年英国殖民部名录第294页与1901年版第309页对读，保护地专员署与舰队见 organizations/central_africa_1899.json。两版相同职衔不能证明当日均在驻所。原表未标始末的薪额不是当年实领。 人物姓名与出生资料按各传记，职务及日期以同期外交部履历、印度陆军名册与伦敦公报为主。",
+  "people": [
+    {
+      "person_id": "person:historical_alfred_sharpe",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_original": "Alfred Sharpe",
+      "name_zh": "阿尔弗雷德·夏普",
+      "birth_date": "1853-05-19",
+      "death_date": "1935-12-10",
+      "reported_offices": [
+        {
+          "office_id": "office:bca_commissioner"
+        }
+      ],
+      "birth_place": "Lancaster, Lancashire",
+      "career_to_opening_zh": "1891年2月14日任尼亚萨兰副领事，1893年2月18日任赞比西河以北英方势力范围副领事，1894年2月1日升领事。1896年4月1日获副专员职级。",
+      "acting_commissioner_periods": [
+        [
+          "1894-05-07",
+          "1895-05-03"
+        ],
+        [
+          "1896-04-16",
+          "1897-07-14"
+        ]
+      ],
+      "promoted_commissioner": "1897-07-15",
+      "scope_zh": "英国外交部名录 Statement of Services 的 Sharpe, Alfred 一条区分代理与实任。英维概述取1896年起，未作正式晋升日。",
+      "source_ids": [
+        "cl00_294",
+        "cl01_309",
+        "fo00",
+        "ash"
+      ]
+    },
+    {
+      "person_id": "person:historical_william_henry_manning",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_original": "William Henry Manning",
+      "name_zh": "威廉·亨利·曼宁",
+      "birth_date": "1863-07-19",
+      "death_date": "1932-01-01",
+      "reported_offices": [
+        {
+          "office_id": "office:bca_deputy"
+        },
+        {
+          "office_id": "office:bca_command"
+        }
+      ],
+      "birth_place": "Droitwich",
+      "appointed_deputy_and_consul": "1897-07-15",
+      "corps_as_listed": "1st Sikhs",
+      "rank_history": [
+        {
+          "date": "1897-10-06",
+          "rank": "local Lieutenant-Colonel",
+          "source_id": "gaz26897"
+        },
+        {
+          "date": "1898-06-24",
+          "rank": "Major",
+          "source_id": "gaz27045"
+        },
+        {
+          "date": "1899-10-04",
+          "rank": "brevet Lieutenant-Colonel",
+          "source_id": "gaz27122"
+        },
+        {
+          "date": "1901-10-01",
+          "rank": "local Brigadier-General",
+          "stage": "later_reference",
+          "source_id": "gaz27376"
+        }
+      ],
+      "scope_zh": "英国外交部名录 Statement of Services 的 Manning, William Henry 条列领事，未采英维传记总领事一说。印度陆军名册第60页以名誉少校列名，第27122号伦敦公报列名誉中校，自1899年10月4日起。军警长官栏没有单列薪额。",
+      "source_ids": [
+        "cl00_294",
+        "cl01_309",
+        "fo00",
+        "ial60",
+        "gaz26897",
+        "gaz27045",
+        "gaz27122",
+        "gaz27376",
+        "wm"
+      ]
+    },
+    {
+      "person_id": "person:historical_alexander_stanhope_cobbe",
+      "task_id": "cshapes_gw_553",
+      "polity_id": "cshapes_gw_553",
+      "name_original": "Alexander Stanhope Cobbe",
+      "name_zh": "亚历山大·斯坦霍普·科布",
+      "birth_date": "1870",
+      "death_date": "1931-06-29",
+      "reported_offices": [
+        {
+          "office_id": "office:bca_second"
+        }
+      ],
+      "birth_place": "Nainital",
+      "corps_as_listed": "32nd Pioneers",
+      "scope_zh": "英维导言与生平分载6月6日与5日，仅用出生年。英维载1899年10月任第一营副职及地方上尉，两期名录列中尉。1901年伦敦公报以印度参谋团上尉列全名，不将后期军衔或授勋前移。",
+      "source_ids": [
+        "cl00_294",
+        "cl01_309",
+        "ial60",
+        "ac",
+        "gaz27308"
+      ]
+    }
+  ]
+}
