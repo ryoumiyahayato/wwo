@@ -1,0 +1,257 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "以本地应用与勘察记录为主。比例尺分母、勘测距离、拟建长度与通车里程分列，不授予发明、普及或全国生产能力。",
+  "sources": {
+    "f127": "https://archive.org/details/noticesurlaguin00fameuoft/page/n130/mode/1up",
+    "sa374": "https://archive.org/details/deconakryauniger00sale/page/374/mode/1up",
+    "f128": "https://archive.org/details/noticesurlaguin00fameuoft/page/n131/mode/1up",
+    "f130": "https://archive.org/details/noticesurlaguin00fameuoft/page/n133/mode/1up",
+    "sa403": "https://archive.org/details/deconakryauniger00sale/page/403/mode/1up",
+    "sa375": "https://archive.org/details/deconakryauniger00sale/page/375/mode/1up",
+    "sa404": "https://archive.org/details/deconakryauniger00sale/page/404/mode/1up",
+    "pet664": "https://archive.org/details/lescoloniesfranc01peti/page/664/mode/1up",
+    "pet672": "https://archive.org/details/lescoloniesfranc01peti/page/672/mode/1up",
+    "pet673": "https://archive.org/details/lescoloniesfranc01peti/page/673/mode/1up",
+    "sa376": "https://archive.org/details/deconakryauniger00sale/page/376/mode/1up",
+    "sa381": "https://archive.org/details/deconakryauniger00sale/page/381/mode/1up",
+    "pet665": "https://archive.org/details/lescoloniesfranc01peti/page/665/mode/1up",
+    "sa400": "https://archive.org/details/deconakryauniger00sale/page/400/mode/1up",
+    "sa401": "https://archive.org/details/deconakryauniger00sale/page/401/mode/1up",
+    "notessurlesmammi00macl": "https://archive.org/details/notessurlesmammi00macl"
+  },
+  "source_notes_zh": "f加数字为法默雄《法属几内亚概况》1900年版印刷页，pet为Petit《法国殖民地》卷一1902年版，sa为E. Salesses《从科纳克里到尼日尔河》1899年刊本。",
+  "records": [
+    {
+      "record_id": "history:gn_telegraph",
+      "name_zh": "几内亚电报网",
+      "stage": "network_in_use",
+      "organization_ids": [
+        "organization:gn_postes"
+      ],
+      "person_ids": [],
+      "scope_zh": "1900年概况记既有四线。另列原法属苏丹地区线路及一项规划，不把规划算通线。",
+      "source_ids": [
+        "f127",
+        "sa374"
+      ],
+      "construction_start_year": 1896,
+      "existing_routes_original": [
+        [
+          "Conakry",
+          "Manéah",
+          "Friguiagbé",
+          "Bambaya",
+          "Kaba",
+          "Faranah",
+          "Kouroussa"
+        ],
+        [
+          "Bambaya",
+          "Timbo"
+        ],
+        [
+          "Conakry",
+          "Dubréka",
+          "Boffa",
+          "Boké",
+          "Kadé",
+          "ligne sénégalaise"
+        ],
+        [
+          "Manéah",
+          "Pharmoréah"
+        ]
+      ],
+      "attached_route_original": [
+        "Kayes",
+        "Kita",
+        "Niagassola",
+        "Siguiri",
+        "Kankan",
+        "Kouroussa",
+        "Faranah"
+      ],
+      "project_original": [
+        "Kankan",
+        "Bissandougou",
+        "Beyla"
+      ]
+    },
+    {
+      "record_id": "history:gn_job_print",
+      "name_zh": "几内亚政府公报与表格印刷",
+      "stage": "local_production",
+      "organization_ids": [
+        "organization:gn_imprimerie"
+      ],
+      "person_ids": [],
+      "scope_zh": "本地工人承印公报、政府业务表格及付费私人印件。资料没有机器型号、引进年及年印数。",
+      "source_ids": [
+        "f128",
+        "f130"
+      ]
+    },
+    {
+      "record_id": "history:gn_niger_astro",
+      "name_zh": "尼日尔河源头天文定位",
+      "stage": "field_application",
+      "organization_ids": [
+        "organization:gn_passaga"
+      ],
+      "person_ids": [
+        "person:historical_gn_passaga",
+        "person:historical_gn_cayrade",
+        "person:historical_gn_millot"
+      ],
+      "scope_zh": "随边界测绘确定河源天文位置。另书的气压测高值属于其他调查者。",
+      "source_ids": [
+        "sa374",
+        "sa403"
+      ],
+      "period": "1895–1896"
+    },
+    {
+      "record_id": "history:gn_road_bridges",
+      "name_zh": "弗里吉亚贝公路桥梁改造",
+      "stage": "replacement_in_use",
+      "organization_ids": [
+        "organization:gn_route_niger"
+      ],
+      "person_ids": [
+        "person:historical_gn_leprince"
+      ],
+      "scope_zh": "公路替换大部分木桥。法默雄记铁桥与砌体桥，萨莱斯补记特别说明铁桥。里程为科纳克里至弗里吉亚贝的可用车路，未通尼日尔河。",
+      "source_ids": [
+        "sa374",
+        "sa375",
+        "sa404",
+        "f128",
+        "pet664"
+      ],
+      "operable_km": 135
+    },
+    {
+      "record_id": "history:gn_ox_transport",
+      "name_zh": "富拉赶车人的牛车货运",
+      "stage": "local_application",
+      "organization_ids": [
+        "organization:gn_route_niger"
+      ],
+      "person_ids": [
+        "person:historical_gn_leprince",
+        "person:historical_ernest_noirot"
+      ],
+      "scope_zh": "沿海通车路设商队旅舍和牛栏，富拉赶车人用役牛载运重货。努瓦罗1898年到廷博使用两辆牛车运送行李，内地货运仍多依靠人力。",
+      "source_ids": [
+        "sa404",
+        "pet672",
+        "pet673"
+      ],
+      "approx_waystation_interval_km": 25
+    },
+    {
+      "record_id": "history:gn_rail_strip",
+      "name_zh": "几内亚铁路初步勘测",
+      "stage": "preliminary_design",
+      "organization_ids": [
+        "organization:gn_salesses_1897",
+        "organization:gn_rail_niger"
+      ],
+      "person_ids": [
+        "person:historical_eugene_salesses",
+        "person:historical_gn_millot",
+        "person:historical_gn_naude"
+      ],
+      "scope_zh": "萨莱斯报告米轨初步选线，小半径曲线和跨河桥梁纳入设计。1902年汇编的详测带与踏勘里程另列，不能折为营业里程。",
+      "source_ids": [
+        "sa375",
+        "sa376",
+        "sa381",
+        "pet665"
+      ],
+      "plan_km": 680,
+      "proposed_gauge_m": 1,
+      "minimum_curve_radius_m": 100,
+      "maximum_bridge_span_m": 35,
+      "strip_scale_denominator": 5000,
+      "strip_width_m": 400,
+      "reported_strip_km": 550,
+      "reported_new_itineraries_km": 3500
+    },
+    {
+      "record_id": "history:gn_rail_resurvey",
+      "name_zh": "孔库雷河谷铁路复测",
+      "stage": "survey_completed",
+      "organization_ids": [
+        "organization:gn_naude_1898",
+        "organization:gn_rail_niger"
+      ],
+      "person_ids": [
+        "person:historical_gn_naude",
+        "person:historical_gn_nicolas",
+        "person:historical_gn_dubus",
+        "person:historical_gn_vandamme"
+      ],
+      "scope_zh": "利用前队物资，以平板仪、佩涅罗盘、带测斜仪的尺、望远镜水准仪与无液气压计复测。所列分段为计划，未与实绩相加。",
+      "source_ids": [
+        "sa400",
+        "sa401"
+      ],
+      "planned_km": {
+        "Konkouré": 204,
+        "Timbo": 30,
+        "Soarella–Banko–Kouroussa": 170,
+        "Tabili–Koniakori": 45
+      },
+      "strip_scale_denominator": 5000,
+      "completed_strip_km": 445,
+      "approx_reconnaissance_km": 200
+    },
+    {
+      "record_id": "history:gn_level_niger",
+      "name_zh": "科纳克里至尼日尔河水准测量",
+      "stage": "field_application",
+      "organization_ids": [
+        "organization:gn_salesses_1897",
+        "organization:gn_naude_1898"
+      ],
+      "person_ids": [
+        "person:historical_eugene_salesses",
+        "person:historical_gn_naude"
+      ],
+      "scope_zh": "由海岸联测至卡尔达马尼亚及库鲁萨两处的尼日尔河。水位所据日期未详，值仅作当时测量资料。",
+      "source_ids": [
+        "sa400",
+        "sa403"
+      ],
+      "historical_readings_m": {
+        "Niger à Kouroussa": 365.75,
+        "col de Sourni": 713.38,
+        "col de Koumi": 717.48,
+        "Dindéa": 642.9,
+        "Tinkisso à Kouroukoro": 399.92
+      }
+    },
+    {
+      "record_id": "history:gn_maclaud_survey",
+      "name_zh": "富塔贾隆路线图与自然标本",
+      "stage": "field_application",
+      "organization_ids": [
+        "organization:gn_maclaud"
+      ],
+      "person_ids": [
+        "person:historical_gn_maclaud"
+      ],
+      "scope_zh": "马克洛测绘巴芬河左岸支流等地，调查图巴至卡代河段通航条件，并带回植物和岩石标本。与萨莱斯铁路勘测所报同长的路线记录并非同一量测，不合计。",
+      "source_ids": [
+        "pet665",
+        "notessurlesmammi00macl"
+      ],
+      "period": "1898–1899",
+      "reported_itineraries_km": 3500,
+      "scale_denominator": 50000
+    }
+  ]
+}

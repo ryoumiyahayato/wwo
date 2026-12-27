@@ -1,0 +1,249 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "1900年开工为后见事实，不提前到元旦。",
+  "sources": {
+    "sa367": "https://archive.org/details/deconakryauniger00sale/page/367/mode/1up",
+    "pet664": "https://archive.org/details/lescoloniesfranc01peti/page/664/mode/1up",
+    "sa374": "https://archive.org/details/deconakryauniger00sale/page/374/mode/1up",
+    "sa375": "https://archive.org/details/deconakryauniger00sale/page/375/mode/1up",
+    "sa376": "https://archive.org/details/deconakryauniger00sale/page/376/mode/1up",
+    "sa379": "https://archive.org/details/deconakryauniger00sale/page/379/mode/1up",
+    "pet665": "https://archive.org/details/lescoloniesfranc01peti/page/665/mode/1up",
+    "sa381": "https://archive.org/details/deconakryauniger00sale/page/381/mode/1up",
+    "sa400": "https://archive.org/details/deconakryauniger00sale/page/400/mode/1up",
+    "sa401": "https://archive.org/details/deconakryauniger00sale/page/401/mode/1up",
+    "sa365": "https://archive.org/details/deconakryauniger00sale/page/365/mode/1up",
+    "sa399": "https://archive.org/details/deconakryauniger00sale/page/399/mode/1up",
+    "sa402": "https://archive.org/details/deconakryauniger00sale/page/402/mode/1up",
+    "f128": "https://archive.org/details/noticesurlaguin00fameuoft/page/n131/mode/1up"
+  },
+  "source_notes_zh": "f加数字为法默雄《法属几内亚概况》1900年版印刷页，pet为Petit《法国殖民地》卷一1902年版，sa为E. Salesses《从科纳克里到尼日尔河》1899年刊本。",
+  "records": [
+    {
+      "record_id": "history:gn_road_arrival",
+      "name_zh": "公路勘察队抵科纳克里",
+      "stage": "landed",
+      "organization_ids": [
+        "organization:gn_salesses_1895"
+      ],
+      "person_ids": [
+        "person:historical_eugene_salesses",
+        "person:historical_gn_de_bernis"
+      ],
+      "scope_zh": "初拟以法拉纳为公路终点。",
+      "source_ids": [
+        "sa367",
+        "pet664"
+      ],
+      "date": "1895-11-07"
+    },
+    {
+      "record_id": "history:gn_mambia",
+      "name_zh": "公路抵曼比亚",
+      "stage": "road_reached",
+      "organization_ids": [
+        "organization:gn_route_niger"
+      ],
+      "person_ids": [
+        "person:historical_gn_leprince"
+      ],
+      "scope_zh": "既有车路越过从海岸算起的前两级台地。",
+      "source_ids": [
+        "sa374"
+      ],
+      "date": "1897"
+    },
+    {
+      "record_id": "history:gn_rail_arrival",
+      "name_zh": "铁路勘测队抵科纳克里",
+      "stage": "landed",
+      "organization_ids": [
+        "organization:gn_salesses_1897"
+      ],
+      "person_ids": [
+        "person:historical_eugene_salesses",
+        "person:historical_gn_millot",
+        "person:historical_gn_naude",
+        "person:historical_gn_turpin",
+        "person:historical_gn_grenot",
+        "person:historical_gn_dubus",
+        "person:historical_gn_godfrin",
+        "person:historical_gn_lachaud"
+      ],
+      "scope_zh": "在海岸筹备内地勘测。",
+      "source_ids": [
+        "sa375",
+        "pet664"
+      ],
+      "date": "1897-10-14"
+    },
+    {
+      "record_id": "history:gn_rail_depart",
+      "name_zh": "铁路勘测队离开科纳克里",
+      "stage": "field_departure",
+      "organization_ids": [
+        "organization:gn_salesses_1897"
+      ],
+      "person_ids": [
+        "person:historical_eugene_salesses",
+        "person:historical_gn_millot",
+        "person:historical_gn_naude"
+      ],
+      "scope_zh": "经弗里吉亚贝、古莱阿和班巴亚分路勘测。",
+      "source_ids": [
+        "pet664",
+        "sa376"
+      ],
+      "date": "1897-11-09"
+    },
+    {
+      "record_id": "history:gn_rail_kouroussa",
+      "name_zh": "铁路勘测队在库鲁萨会合",
+      "stage": "provisional_terminus",
+      "organization_ids": [
+        "organization:gn_salesses_1897"
+      ],
+      "person_ids": [
+        "person:historical_eugene_salesses",
+        "person:historical_gn_millot",
+        "person:historical_gn_franceries"
+      ],
+      "scope_zh": "选定库鲁萨上游的卡尔达马尼亚为拟议终点。",
+      "source_ids": [
+        "sa379",
+        "pet665"
+      ],
+      "date": "1898-01-01",
+      "subregion_id": "aof_438_kouroussa"
+    },
+    {
+      "record_id": "history:gn_rail_field",
+      "name_zh": "萨莱斯结束铁路初测",
+      "stage": "survey_completed",
+      "organization_ids": [
+        "organization:gn_salesses_1897"
+      ],
+      "person_ids": [
+        "person:historical_eugene_salesses"
+      ],
+      "scope_zh": "队伍完成野外测量，后续尚需编成初步设计。",
+      "source_ids": [
+        "sa381"
+      ],
+      "date": "1898-06-04"
+    },
+    {
+      "record_id": "history:gn_naude_depart",
+      "name_zh": "诺代率复测队从马赛出航",
+      "stage": "embarked",
+      "organization_ids": [
+        "organization:gn_naude_1898"
+      ],
+      "person_ids": [
+        "person:historical_gn_naude",
+        "person:historical_gn_nicolas",
+        "person:historical_gn_dubus",
+        "person:historical_gn_vandamme"
+      ],
+      "scope_zh": "陆地复测及巴黎初步设计分工。",
+      "source_ids": [
+        "sa400",
+        "sa401"
+      ],
+      "date": "1898-10-25"
+    },
+    {
+      "record_id": "history:gn_salesses_paris",
+      "name_zh": "萨莱斯在巴黎地理学会报告考察",
+      "stage": "presentation",
+      "organization_ids": [
+        "organization:gn_salesses_1895",
+        "organization:gn_salesses_1897"
+      ],
+      "person_ids": [
+        "person:historical_eugene_salesses",
+        "person:historical_gn_millot"
+      ],
+      "scope_zh": "报告时间早于诺代复测完成。1899年刊本还收录后续进展。",
+      "source_ids": [
+        "sa365",
+        "sa399"
+      ],
+      "date": "1898-12-09"
+    },
+    {
+      "record_id": "history:gn_naude_return",
+      "name_zh": "诺代复测队回到马赛",
+      "stage": "returned",
+      "organization_ids": [
+        "organization:gn_naude_1898"
+      ],
+      "person_ids": [
+        "person:historical_gn_naude",
+        "person:historical_gn_nicolas",
+        "person:historical_gn_dubus",
+        "person:historical_gn_vandamme"
+      ],
+      "scope_zh": "返程抵达日期，非线路批准日期。",
+      "source_ids": [
+        "sa401"
+      ],
+      "date": "1899-07-17"
+    },
+    {
+      "record_id": "history:gn_rail_konkoure",
+      "name_zh": "孔库雷河谷改线获准",
+      "stage": "approval_reported",
+      "organization_ids": [
+        "organization:gn_naude_1898",
+        "organization:gn_rail_niger",
+        "organization:gn_fouta"
+      ],
+      "person_ids": [
+        "person:historical_gn_naude",
+        "person:historical_ernest_noirot"
+      ],
+      "scope_zh": "殖民部长已同意绕行孔库雷河谷，比旧线增约50公里，避开大斯卡西河桥并可服务德莫库利马市场。廷博支线受可能迁治影响尚待定。",
+      "source_ids": [
+        "sa401",
+        "sa402"
+      ],
+      "report_year": 1899
+    },
+    {
+      "record_id": "history:gn_rail_loan",
+      "name_zh": "几内亚铁路举债",
+      "stage": "loan_contracted",
+      "organization_ids": [
+        "organization:gn_rail_niger",
+        "organization:gn_gouvernement"
+      ],
+      "person_ids": [],
+      "scope_zh": "1901年预计再借一千万法郎。第二笔在本书仍为计划。",
+      "source_ids": [
+        "f128"
+      ],
+      "date": "1899",
+      "francs": 8000000
+    },
+    {
+      "record_id": "history:gn_rail_start",
+      "name_zh": "几内亚铁路开始施工",
+      "stage": "post_opening_year",
+      "organization_ids": [
+        "organization:gn_rail_niger"
+      ],
+      "person_ids": [
+        "person:historical_eugene_salesses"
+      ],
+      "scope_zh": "1902年汇编追述1900年开工。法默雄预期1901年机车可至马内阿，并非实际通车记录。",
+      "source_ids": [
+        "pet665",
+        "f128"
+      ],
+      "date": "1900"
+    }
+  ]
+}

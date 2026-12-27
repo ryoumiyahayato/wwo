@@ -1,0 +1,218 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "法属几内亚公共服务、勘察队及铁路筹备。按任务分开临时队伍，1895至1899年各队不作常设机构。",
+  "sources": {
+    "f126": "https://archive.org/details/noticesurlaguin00fameuoft/page/n129/mode/1up",
+    "f127": "https://archive.org/details/noticesurlaguin00fameuoft/page/n130/mode/1up",
+    "sa374": "https://archive.org/details/deconakryauniger00sale/page/374/mode/1up",
+    "f128": "https://archive.org/details/noticesurlaguin00fameuoft/page/n131/mode/1up",
+    "sa404": "https://archive.org/details/deconakryauniger00sale/page/404/mode/1up",
+    "sa405": "https://archive.org/details/deconakryauniger00sale/page/405/mode/1up",
+    "pet665": "https://archive.org/details/lescoloniesfranc01peti/page/665/mode/1up",
+    "f130": "https://archive.org/details/noticesurlaguin00fameuoft/page/n133/mode/1up",
+    "sa365": "https://archive.org/details/deconakryauniger00sale/page/365/mode/1up",
+    "sa367": "https://archive.org/details/deconakryauniger00sale/page/367/mode/1up",
+    "pet664": "https://archive.org/details/lescoloniesfranc01peti/page/664/mode/1up",
+    "sa375": "https://archive.org/details/deconakryauniger00sale/page/375/mode/1up",
+    "sa376": "https://archive.org/details/deconakryauniger00sale/page/376/mode/1up",
+    "sa377": "https://archive.org/details/deconakryauniger00sale/page/377/mode/1up",
+    "sa379": "https://archive.org/details/deconakryauniger00sale/page/379/mode/1up",
+    "sa381": "https://archive.org/details/deconakryauniger00sale/page/381/mode/1up",
+    "sa399": "https://archive.org/details/deconakryauniger00sale/page/399/mode/1up",
+    "sa400": "https://archive.org/details/deconakryauniger00sale/page/400/mode/1up",
+    "sa401": "https://archive.org/details/deconakryauniger00sale/page/401/mode/1up",
+    "notessurlesmammi00macl": "https://archive.org/details/notessurlesmammi00macl"
+  },
+  "source_notes_zh": "f加数字为法默雄《法属几内亚概况》1900年版印刷页，pet为Petit《法国殖民地》卷一1902年版，sa为E. Salesses《从科纳克里到尼日尔河》1899年刊本。",
+  "organizations": [
+    {
+      "organization_id": "organization:gn_postes",
+      "name_zh": "几内亚邮电处",
+      "name_original": "Postes et télégraphes",
+      "kind": "postal_telegraph_service",
+      "source_ids": [
+        "f126",
+        "f127",
+        "sa374"
+      ],
+      "scope_zh": "中央收寄处设在科纳克里，各主要聚落设局。名录未计新划归地区邮局人员，海关兼办邮务人员不重复计入。",
+      "parent_id": "organization:gn_gouvernement",
+      "reported_personnel": {
+        "commis principal chef de service": 1,
+        "commis européens": 5,
+        "commis indigènes": 15,
+        "surveillant européen": 1,
+        "surveillants, courriers ou facteurs indigènes": 36
+      },
+      "related_organization_id": "organization:gn_douanes",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_ponts_chaussees",
+      "name_zh": "几内亚桥路工程处",
+      "name_original": "Ponts et Chaussées de la Colonie",
+      "kind": "public_works",
+      "source_ids": [
+        "f127",
+        "f128"
+      ],
+      "scope_zh": "一名殖民工程监督员主管，两名欧洲办事员及人数不定的本地雇员。负责地籍、政府建筑、住房、港口和街道等工程。通往尼日尔河的公路施工已移交。",
+      "parent_id": "organization:gn_gouvernement",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_route_niger",
+      "name_zh": "科纳克里至尼日尔河公路工程处",
+      "name_original": "Route de Conakry au Niger",
+      "kind": "public_works",
+      "source_ids": [
+        "f127",
+        "f128",
+        "sa374",
+        "sa404",
+        "sa405"
+      ],
+      "scope_zh": "由桥路工程处转交海军炮兵人员主持，道路仅通至弗里吉亚贝。政府补贴和地方财源合用。",
+      "parent_id": "organization:gn_gouvernement",
+      "previous_office_id": "organization:gn_ponts_chaussees",
+      "reported_director_id": "person:historical_gn_leprince"
+    },
+    {
+      "organization_id": "organization:gn_rail_niger",
+      "name_zh": "几内亚尼日尔河铁路工程处",
+      "name_original": "Chemin de fer du Niger",
+      "kind": "public_works",
+      "source_ids": [
+        "f127",
+        "f128",
+        "pet665"
+      ],
+      "scope_zh": "1900年概况将铁路与公路、桥路工程处并列。开工在本年之内，不能据此确定元旦已有完整机关编制。",
+      "parent_id": "organization:gn_gouvernement",
+      "related_missions": [
+        "organization:gn_salesses_1897",
+        "organization:gn_naude_1898"
+      ],
+      "opening_status": "project"
+    },
+    {
+      "organization_id": "organization:gn_imprimerie",
+      "name_zh": "几内亚政府印刷所",
+      "name_original": "Imprimerie du gouvernement",
+      "kind": "public_printing",
+      "source_ids": [
+        "f128",
+        "f130"
+      ],
+      "scope_zh": "主管为欧洲人，印刷工由本地雇员担任，兼承接私人印件。",
+      "parent_id": "organization:gn_gouvernement"
+    },
+    {
+      "organization_id": "organization:gn_salesses_1895",
+      "name_zh": "萨莱斯公路勘察队",
+      "name_original": "Première mission Salesses",
+      "kind": "road_survey",
+      "source_ids": [
+        "sa365",
+        "sa367",
+        "pet664"
+      ],
+      "scope_zh": "勘察由科纳克里通往法拉纳的道路，重点在班巴亚以西。一名军官及两名军士，列出其中两人。",
+      "period": "1895–1896",
+      "members_identified": [
+        "person:historical_eugene_salesses",
+        "person:historical_gn_de_bernis"
+      ],
+      "related_project_id": "organization:gn_route_niger"
+    },
+    {
+      "organization_id": "organization:gn_passaga",
+      "name_zh": "帕萨加边界勘测队",
+      "name_original": "Mission Passaga",
+      "kind": "boundary_survey",
+      "source_ids": [
+        "sa374",
+        "pet664"
+      ],
+      "scope_zh": "英法边界划定与尼日尔河源的天文定位。与同期公路勘测分列。",
+      "period": "1895–1896",
+      "members_identified": [
+        "person:historical_gn_passaga",
+        "person:historical_gn_cayrade",
+        "person:historical_gn_millot"
+      ]
+    },
+    {
+      "organization_id": "organization:gn_salesses_1897",
+      "name_zh": "萨莱斯铁路勘测队",
+      "name_original": "Deuxième mission Salesses",
+      "kind": "rail_survey",
+      "source_ids": [
+        "sa375",
+        "sa376",
+        "sa377",
+        "sa379",
+        "sa381",
+        "pet664",
+        "pet665"
+      ],
+      "scope_zh": "三名军官与五名军士，分段勘测，另征用当地劳役开辟通道。上尼日尔河段得到当地军政人员协助。",
+      "period": "1897–1898",
+      "officers_and_ncos": [
+        "person:historical_eugene_salesses",
+        "person:historical_gn_millot",
+        "person:historical_gn_naude",
+        "person:historical_gn_turpin",
+        "person:historical_gn_grenot",
+        "person:historical_gn_dubus",
+        "person:historical_gn_godfrin",
+        "person:historical_gn_lachaud"
+      ],
+      "related_project_id": "organization:gn_rail_niger",
+      "contact_ids": [
+        "person:historical_gn_franceries",
+        "person:historical_ernest_noirot"
+      ]
+    },
+    {
+      "organization_id": "organization:gn_naude_1898",
+      "name_zh": "诺代铁路复测队",
+      "name_original": "Mission de Naudé",
+      "kind": "rail_survey",
+      "source_ids": [
+        "sa399",
+        "sa400",
+        "sa401",
+        "pet665"
+      ],
+      "scope_zh": "诺代率三名军士出发勘定替代线路，铁路初步设计在巴黎同时进行。",
+      "period": "1898–1899",
+      "members_identified": [
+        "person:historical_gn_naude",
+        "person:historical_gn_nicolas",
+        "person:historical_gn_dubus",
+        "person:historical_gn_vandamme"
+      ],
+      "related_project_id": "organization:gn_rail_niger"
+    },
+    {
+      "organization_id": "organization:gn_maclaud",
+      "name_zh": "马克洛富塔贾隆考察队",
+      "name_original": "Exploration du Fouta-Djalon par le Dr Maclaud",
+      "kind": "geographical_survey",
+      "source_ids": [
+        "pet665",
+        "notessurlesmammi00macl"
+      ],
+      "scope_zh": "沿廷博、巴芬河、丁吉拉耶至拉贝等地考察，查访当地居民、交通与贸易，从卡代经法塔拉河及里奥庞戈回程。",
+      "period": "1898–1899",
+      "members_identified": [
+        "person:historical_gn_maclaud"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,278 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "萨莱斯的报告列第二、第三队全体军官与军士。法国人名仅据原有署名，随行人员和当地劳工未获具名。",
+  "sources": {
+    "sa365": "https://archive.org/details/deconakryauniger00sale/page/365/mode/1up",
+    "sa367": "https://archive.org/details/deconakryauniger00sale/page/367/mode/1up",
+    "sa375": "https://archive.org/details/deconakryauniger00sale/page/375/mode/1up",
+    "sa381": "https://archive.org/details/deconakryauniger00sale/page/381/mode/1up",
+    "sa399": "https://archive.org/details/deconakryauniger00sale/page/399/mode/1up",
+    "pet664": "https://archive.org/details/lescoloniesfranc01peti/page/664/mode/1up",
+    "pet665": "https://archive.org/details/lescoloniesfranc01peti/page/665/mode/1up",
+    "gngs": "https://fr.wikipedia.org/wiki/Eug%C3%A8ne_Salesses",
+    "gngs_2": "https://data.bnf.fr/ark:/12148/cb153742579",
+    "gngs4_5": "https://www.persee.fr/doc/outre_0300-9513_1968_num_55_198_1454",
+    "sa374": "https://archive.org/details/deconakryauniger00sale/page/374/mode/1up",
+    "sa376": "https://archive.org/details/deconakryauniger00sale/page/376/mode/1up",
+    "sa368": "https://archive.org/details/deconakryauniger00sale/page/368/mode/1up",
+    "sa400": "https://archive.org/details/deconakryauniger00sale/page/400/mode/1up",
+    "sa401": "https://archive.org/details/deconakryauniger00sale/page/401/mode/1up",
+    "sa404": "https://archive.org/details/deconakryauniger00sale/page/404/mode/1up",
+    "sa405": "https://archive.org/details/deconakryauniger00sale/page/405/mode/1up",
+    "f128": "https://archive.org/details/noticesurlaguin00fameuoft/page/n131/mode/1up",
+    "sa380": "https://archive.org/details/deconakryauniger00sale/page/380/mode/1up",
+    "sa377": "https://archive.org/details/deconakryauniger00sale/page/377/mode/1up",
+    "biostor-268462": "https://archive.org/details/biostor-268462",
+    "notessurlesmammi00macl": "https://archive.org/details/notessurlesmammi00macl"
+  },
+  "source_notes_zh": "f加数字为法默雄《法属几内亚概况》1900年版印刷页，pet为Petit《法国殖民地》卷一1902年版，sa为E. Salesses《从科纳克里到尼日尔河》1899年刊本。",
+  "people": [
+    {
+      "person_id": "person:historical_eugene_salesses",
+      "name_zh": "欧仁·萨莱斯",
+      "name_original": "Eugène Pierre Mathurin Salesses",
+      "career_to_opening_zh": "巴黎综合理工学院出身，1886年晋工兵上尉。1895年率公路勘察队到达科纳克里，获杜韦里耶奖。1897年率第二队勘测铁路，兼赴塞拉利昂考察既有铁路。1898年参加马塔迪至利奥波德维尔铁路通车典礼，12月在巴黎地理学会报告几内亚勘测。",
+      "source_ids": [
+        "sa365",
+        "sa367",
+        "sa375",
+        "sa381",
+        "sa399",
+        "pet664",
+        "pet665",
+        "gngs",
+        "gngs_2",
+        "gngs4_5"
+      ],
+      "related_organization_ids": [
+        "organization:gn_salesses_1895",
+        "organization:gn_salesses_1897",
+        "organization:gn_rail_niger"
+      ],
+      "birthplace_reports": {
+        "gngs": "Villecomtal",
+        "gngs_2": "Paris"
+      },
+      "death_date_reports": {
+        "gngs": "1931-06-06",
+        "gngs_2": "1931-06-07"
+      },
+      "work_original": "De Conakry au Niger",
+      "post_opening_zh": "1900年主持铁路施工。任职年限与开工日期另行区分。",
+      "source_difference_zh": "法文百科将首次任务概括为铁路计划。按本人及1902年复述，首次勘察公路，第二次才正式奉命勘测铁路。",
+      "birth_date": "1858-10-06"
+    },
+    {
+      "person_id": "person:historical_gn_millot",
+      "name_zh": "米约",
+      "name_original": "Millot",
+      "career_to_opening_zh": "上尉。先随帕萨加划界，再随萨莱斯勘察铁路。勘察法拉纳至库鲁萨间尼日尔河和孔库雷河上游，获法国荣誉军团勋章。",
+      "source_ids": [
+        "sa365",
+        "sa374",
+        "sa375",
+        "sa376",
+        "pet664",
+        "pet665"
+      ],
+      "related_organization_ids": [
+        "organization:gn_passaga",
+        "organization:gn_salesses_1897"
+      ]
+    },
+    {
+      "person_id": "person:historical_gn_naude",
+      "name_zh": "诺代",
+      "name_original": "Naudé",
+      "career_to_opening_zh": "工兵助理。与萨莱斯、迪比斯一同登卡库利马山，主持大部铁路详测。1898至1899年率队再赴几内亚，完成线路变更勘测。",
+      "source_ids": [
+        "sa368",
+        "sa375",
+        "sa376",
+        "sa399",
+        "sa400",
+        "sa401",
+        "pet665"
+      ],
+      "related_organization_ids": [
+        "organization:gn_salesses_1897",
+        "organization:gn_naude_1898"
+      ],
+      "rank_original": "adjoint du génie"
+    },
+    {
+      "person_id": "person:historical_gn_leprince",
+      "name_zh": "勒普兰斯",
+      "name_original": "Leprince",
+      "career_to_opening_zh": "海军炮兵人员，主持尼日尔河公路续建，沿电报线开辟商队通道，组织牛车运输，获法国荣誉军团骑士勋章。",
+      "source_ids": [
+        "sa374",
+        "sa404",
+        "sa405",
+        "f128"
+      ],
+      "related_organization_ids": [
+        "organization:gn_route_niger"
+      ],
+      "rank_original": "garde d’artillerie de marine"
+    },
+    {
+      "person_id": "person:historical_gn_de_bernis",
+      "name_zh": "德贝尔尼斯",
+      "name_original": "de Bernis",
+      "career_to_opening_zh": "军士，随萨莱斯参加首轮公路勘察，后参加布勒托内远征，在伊洛身亡。",
+      "source_ids": [
+        "sa367",
+        "sa380"
+      ],
+      "related_organization_ids": [
+        "organization:gn_salesses_1895"
+      ],
+      "opening_status": "deceased"
+    },
+    {
+      "person_id": "person:historical_gn_dubus",
+      "name_zh": "迪比斯",
+      "name_original": "Dubus",
+      "career_to_opening_zh": "工兵军士。随萨莱斯登卡库利马山。其后又随诺代复测铁路。",
+      "source_ids": [
+        "sa368",
+        "sa375",
+        "sa399",
+        "sa400"
+      ],
+      "related_organization_ids": [
+        "organization:gn_salesses_1897",
+        "organization:gn_naude_1898"
+      ]
+    },
+    {
+      "person_id": "person:historical_gn_grenot",
+      "name_zh": "格勒诺",
+      "name_original": "Grenot",
+      "career_to_opening_zh": "工兵军士。曾赴马达加斯加并获军事奖章，参加几内亚铁路勘测，在科纳克里医院身亡。",
+      "source_ids": [
+        "sa375",
+        "sa377",
+        "sa380"
+      ],
+      "related_organization_ids": [
+        "organization:gn_salesses_1897",
+        "organization:gn_conakry_hospital"
+      ],
+      "opening_status": "deceased"
+    },
+    {
+      "person_id": "person:historical_gn_passaga",
+      "name_zh": "帕萨加",
+      "name_original": "Passaga",
+      "career_to_opening_zh": "上尉，参与英法边界勘测与尼日尔河源头定位。",
+      "source_ids": [
+        "sa374",
+        "pet664"
+      ],
+      "related_organization_ids": [
+        "organization:gn_passaga"
+      ]
+    },
+    {
+      "person_id": "person:historical_gn_cayrade",
+      "name_zh": "凯拉德",
+      "name_original": "Cayrade",
+      "career_to_opening_zh": "上尉，参与英法边界勘测与尼日尔河源头定位。",
+      "source_ids": [
+        "sa374",
+        "pet664"
+      ],
+      "related_organization_ids": [
+        "organization:gn_passaga"
+      ]
+    },
+    {
+      "person_id": "person:historical_gn_turpin",
+      "name_zh": "蒂尔潘",
+      "name_original": "Turpin",
+      "career_to_opening_zh": "工兵军士，随萨莱斯勘测几内亚铁路。",
+      "source_ids": [
+        "sa375",
+        "sa381"
+      ],
+      "related_organization_ids": [
+        "organization:gn_salesses_1897"
+      ]
+    },
+    {
+      "person_id": "person:historical_gn_godfrin",
+      "name_zh": "戈德弗兰",
+      "name_original": "Godfrin",
+      "career_to_opening_zh": "工兵军士，随萨莱斯勘测几内亚铁路。",
+      "source_ids": [
+        "sa375",
+        "sa381"
+      ],
+      "related_organization_ids": [
+        "organization:gn_salesses_1897"
+      ]
+    },
+    {
+      "person_id": "person:historical_gn_lachaud",
+      "name_zh": "拉绍",
+      "name_original": "Lachaud",
+      "career_to_opening_zh": "军士。参加铁路勘测，因病提前送返。",
+      "source_ids": [
+        "sa375",
+        "sa381"
+      ],
+      "related_organization_ids": [
+        "organization:gn_salesses_1897"
+      ]
+    },
+    {
+      "person_id": "person:historical_gn_nicolas",
+      "name_zh": "尼古拉",
+      "name_original": "Nicolas",
+      "career_to_opening_zh": "上士，1898至1899年随诺代勘测铁路替代线。",
+      "source_ids": [
+        "sa399",
+        "sa400",
+        "sa401"
+      ],
+      "related_organization_ids": [
+        "organization:gn_naude_1898"
+      ],
+      "rank_original": "adjudant"
+    },
+    {
+      "person_id": "person:historical_gn_vandamme",
+      "name_zh": "旺达姆",
+      "name_original": "Vandamme",
+      "career_to_opening_zh": "军士，1898至1899年随诺代勘测铁路替代线。",
+      "source_ids": [
+        "sa399",
+        "sa400",
+        "sa401"
+      ],
+      "related_organization_ids": [
+        "organization:gn_naude_1898"
+      ],
+      "rank_original": "sergent"
+    },
+    {
+      "person_id": "person:historical_gn_maclaud",
+      "name_zh": "马克洛",
+      "name_original": "Ch. Maclaud",
+      "career_to_opening_zh": "医师。1895年寄送几内亚爬行动物标本至巴黎。1898至1899年在富塔贾隆从事地形测绘、天文气象观测与动植物采集，并调查贸易路线。",
+      "source_ids": [
+        "pet665",
+        "biostor-268462",
+        "notessurlesmammi00macl"
+      ],
+      "related_organization_ids": [
+        "organization:gn_maclaud"
+      ],
+      "post_opening_zh": "1906年发表几内亚哺乳动物研究，追述早先考察。"
+    }
+  ]
+}
