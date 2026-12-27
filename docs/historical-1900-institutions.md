@@ -469,3 +469,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 从穆罕默德查伊至法国激进派区段，33条正式简介将人数假设、角色边界、后世同名与登记口径等保留在各自原来源的内部说明，数字、名称、领导关系与身份不动。原资料的整体说明同步调整限定所在字段。现有宿主载入 `opening_note`，未据此认定所有界面均展示。复工以来社会组织累计47处不同记录。
 
 [1900年天津名录123页](https://archive.org/details/directorychina1900/page/123/mode/1up)同列招商局与开平矿务局，后者分唐山、林西、天津、塘沽等处职员。官商网络、企业、矿场分列。报刊《新时代》的[法语资料](https://fr.wikipedia.org/wiki/Les_Temps_nouveaux_(journal))另列创办人与首期。
+
+### C42　洪都拉斯至美国区段
+
+整理44条正式组织简介，累计91条不同记录。保留身份、人数及内部估算范围。[英国职工大会](https://www.tuc.org.uk/sites/default/files/extras/congresspresidents.pdf#page=1)第32届普利茅斯列384名代表、181个工会、代表会员120万，与开局量相同，不能与所属工会相加。[贝尔福](https://www.gov.uk/government/history/past-prime-ministers/arthur-james-balfour)1891年初任下院领袖，1895年复任。
+
+[大原社会问题研究所](https://oisr-org.ws.hosei.ac.jp/research/dglb/explanation/exp_detail/?exp_id=4-012-9000232)明确1897年7月5日劳动组合期成会及其与铁工的关系，未提供原说明中1899年约5700人的数额，暂留内部待追，5000初值不动。[商务社](https://encykorea.aks.ac.kr/Article/E0027082)分负商左社、褓商右社。[伊朗兄弟协会](https://www.iranicaonline.org/articles/anjoman-e-okowwat/)所述同一回历日期分别折为12月19、21日，采用月份，110为首次正式会议的到会人数。

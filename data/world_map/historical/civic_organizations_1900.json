@@ -3160,7 +3160,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 3000,
-      "opening_note": "1891年成立；不提前加入1902年国民党。",
+      "opening_note": "1891年成立的洪都拉斯自由派政党。",
       "polity": "honduras_1900",
       "continent": "North America",
       "id": "organization:civic_hn_liberal",
@@ -3182,7 +3182,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Liberal_Party_of_Honduras",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1891年成立；不提前加入1902年国民党。"
         }
       ],
       "entity_form": "organized_association",
@@ -3292,7 +3292,7 @@
       "ideology_tag": "nationalist",
       "legality": "legal",
       "initial_members_estimate": 5000,
-      "opening_note": "1885年成立；英属印度政治组织，不计入53个主权国家。",
+      "opening_note": "1885年12月28日至31日在孟买召开首届大会，由班纳吉主持。",
       "polity": "cshapes_gw_750",
       "continent": "Asia",
       "id": "organization:civic_in_congress",
@@ -3314,7 +3314,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Indian_National_Congress",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1885年成立；英属印度政治组织，不计入53个主权国家。"
         }
       ],
       "entity_form": "organized_association",
@@ -3325,7 +3325,7 @@
       "ideology_tag": "reformist",
       "legality": "legal",
       "initial_members_estimate": 100,
-      "opening_note": "1899年扎希尔·道莱创建的兄弟协会，区别于1861年已遭取缔的早期遗忘之家。1899年12月获王室许可；非武装革命组织。",
+      "opening_note": "1899年12月扎希尔·道莱获准成立兄弟协会。首次正式会议在他家中举行，由他挑选的110人出席。",
       "polity": "persia_qajar",
       "continent": "Asia",
       "id": "organization:civic_ir_ekhwat",
@@ -3347,7 +3347,7 @@
       "source": [
         {
           "url": "https://www.iranicaonline.org/articles/anjoman-e-okowwat/",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1899年扎希尔·道莱创建的兄弟协会，区别于1861年已遭取缔的早期遗忘之家。1899年12月获王室许可；非武装革命组织。《伊朗百科全书》同一回历日期分别折为公历19日和21日，保留月份。110为出席人数。"
         }
       ],
       "entity_form": "association_network",
@@ -3424,7 +3424,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 150,
-      "opening_note": "统一后议会派系，不赋予现代党员制。",
+      "opening_note": "意大利统一后形成的议会派系，19世纪70年代起在政坛居于重要地位。",
       "polity": "kingdom_of_italy",
       "continent": "Europe",
       "id": "organization:civic_it_historical_left",
@@ -3446,7 +3446,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Historical_Left",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。统一后议会派系，不赋予现代党员制。"
         }
       ],
       "entity_form": "informal_political_network",
@@ -3490,7 +3490,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 40,
-      "opening_note": "1904年正式建党前的议会极左激进派。",
+      "opening_note": "1877年起，意大利议会极左派中的激进派以松散团体的形式活动。",
       "polity": "kingdom_of_italy",
       "continent": "Europe",
       "id": "organization:civic_it_radical",
@@ -3512,7 +3512,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Italian_Radical_Party",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1904年正式建党前的议会极左激进派。"
         }
       ],
       "entity_form": "informal_political_network",
@@ -3556,7 +3556,7 @@
       "ideology_tag": "militarist",
       "legality": "legal",
       "initial_members_estimate": 150,
-      "opening_note": "明治寡头中的长州人脉；不将藩阀当作另一个政府。",
+      "opening_note": "明治政府中出身长州藩的政治人物结成的派系。",
       "polity": "empire_of_japan",
       "continent": "Asia",
       "id": "organization:civic_jp_choshu",
@@ -3578,7 +3578,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Meiji_oligarchy",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。明治寡头中的长州人脉；不将藩阀当作另一个政府。"
         }
       ],
       "entity_form": "informal_political_network",
@@ -3589,7 +3589,7 @@
       "ideology_tag": "nationalist",
       "legality": "semi_legal",
       "initial_members_estimate": 500,
-      "opening_note": "1881年成立；不是1901年才成立的黑龙会。",
+      "opening_note": "1881年，向阳社改称玄洋社，社名取自九州与朝鲜半岛之间的玄界滩。",
       "polity": "empire_of_japan",
       "continent": "Asia",
       "id": "organization:civic_jp_genyosha",
@@ -3611,7 +3611,7 @@
       "source": [
         {
           "url": "https://newhistories.sites.sheffield.ac.uk/volumes/2013-14/volume-5/issue-5-open-theme/the-origins-of-japanese-nationalism",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1881年成立；不是1901年才成立的黑龙会。"
         }
       ],
       "entity_form": "association_network",
@@ -3704,7 +3704,7 @@
       "ideology_tag": "socialist",
       "legality": "legal",
       "initial_members_estimate": 5000,
-      "opening_note": "1897年7月成立，1899年达到约5700人；使用近期开局估计。",
+      "opening_note": "1897年7月5日，高野房太郎、片山潜等组织劳动组合期成会，在各地演讲，倡议工人结成工会。",
       "polity": "empire_of_japan",
       "continent": "Asia",
       "id": "organization:civic_jp_kiseikai",
@@ -3726,7 +3726,7 @@
       "source": [
         {
           "url": "https://oisr-org.ws.hosei.ac.jp/research/dglb/explanation/exp_detail/?exp_id=4-012-9000232",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1897年7月成立，1899年达到约5700人；使用近期开局估计。原引大原社会问题研究所条目载发起人与活动，无5700人数字。该数待另寻统计原据，初值5000仍为情景估计。"
         }
       ],
       "entity_form": "organized_association",
@@ -3737,7 +3737,7 @@
       "ideology_tag": "socialist",
       "legality": "legal",
       "initial_members_estimate": 2500,
-      "opening_note": "1897年12月成立；开局处于早期工会衰退前后，人数为情景估计。",
+      "opening_note": "京滨一带的铁工参加劳动组合期成会的演讲会，1897年12月成立铁工组合。同月《劳动世界》创刊。",
       "polity": "empire_of_japan",
       "continent": "Asia",
       "id": "organization:civic_jp_metal",
@@ -3759,7 +3759,11 @@
       "source": [
         {
           "url": "https://manifold.uhpress.hawaii.edu/projects/the-birth-of-the-japanese-labor-movement",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1897年12月成立；开局处于早期工会衰退前后，人数为情景估计。"
+        },
+        {
+          "url": "https://oisr-org.ws.hosei.ac.jp/research/dglb/explanation/exp_detail/?exp_id=4-012-9000232",
+          "claim": "法政大学大原社会问题研究所劳动组合期成会条列铁工参加演讲、结社及刊物创办。"
         }
       ],
       "entity_form": "organized_association",
@@ -3770,7 +3774,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 1500,
-      "opening_note": "1870年创办，1893年合资会社；并非后来三菱集团法人。",
+      "opening_note": "岩崎弥太郎于1870年创办三菱的前身。1893年成立三菱合资会社。",
       "polity": "empire_of_japan",
       "continent": "Asia",
       "id": "organization:civic_jp_mitsubishi",
@@ -3792,7 +3796,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Mitsubishi",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1870年创办，1893年合资会社；并非后来三菱集团法人。"
         }
       ],
       "entity_form": "business_network",
@@ -3902,7 +3906,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 700,
-      "opening_note": "1880年安田银行及关联金融业务；不提前使用后来的控股公司身份。",
+      "opening_note": "安田家族以1880年成立的安田银行为中心，为中小商人和实业家提供金融服务。",
       "polity": "empire_of_japan",
       "continent": "Asia",
       "id": "organization:civic_jp_yasuda",
@@ -3924,7 +3928,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Yasuda_zaibatsu",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1880年安田银行及关联金融业务；不提前使用后来的控股公司身份。"
         }
       ],
       "entity_form": "business_network",
@@ -3935,7 +3939,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 2000,
-      "opening_note": "1899年成立的商民团体，承接皇国协会背景；官许商人组织，不注册为政府机关。",
+      "opening_note": "1899年商务社设立，原属皇国协会的行商转入该社，负商编为左社，褓商编为右社。",
       "polity": "korean_empire",
       "continent": "Asia",
       "id": "organization:civic_kr_sangmusa",
@@ -3957,7 +3961,7 @@
       "source": [
         {
           "url": "https://encykorea.aks.ac.kr/Article/E0027082",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1899年成立的商民团体，承接皇国协会背景；官许商人组织，不注册为政府机关。"
         }
       ],
       "entity_form": "business_network",
@@ -3968,7 +3972,7 @@
       "ideology_tag": "reformist",
       "legality": "underground",
       "initial_members_estimate": 10000,
-      "opening_note": "1894年起义被镇压后的分散宗教政治网络；不提前使用1905年天道教名称。",
+      "opening_note": "1894年起义遭镇压后，东学信众分散活动，维持宗教和政治联系。",
       "polity": "korean_empire",
       "continent": "Asia",
       "id": "organization:civic_kr_tonghak",
@@ -3990,7 +3994,7 @@
       "source": [
         {
           "url": "https://academic.oup.com/hawaii-scholarship-online/book/16613/chapter-abstract/173680579",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1894年起义被镇压后的分散宗教政治网络；不提前使用1905年天道教名称。"
         }
       ],
       "entity_form": "association_network",
@@ -4001,7 +4005,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 300,
-      "opening_note": "1867年成立；秘密仪式和公开法人地位可以并存。",
+      "opening_note": "1867年成立的利比里亚共济会组织。",
       "polity": "republic_of_liberia",
       "continent": "Africa",
       "id": "organization:civic_lr_masons",
@@ -4023,7 +4027,7 @@
       "source": [
         {
           "url": "https://grandlodgeliberia.org/learn/history.html",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1867年成立；秘密仪式和公开法人地位可以并存。"
         }
       ],
       "entity_form": "association_network",
@@ -4100,7 +4104,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 3000,
-      "opening_note": "18世纪末形成的苏菲教团及政治影响网络；宗教组织并非默认地下组织。",
+      "opening_note": "18世纪末兴起的苏菲教团，在摩洛哥政坛具有影响力。",
       "polity": "moroccan_sultanate",
       "continent": "Africa",
       "id": "organization:civic_ma_darqawa",
@@ -4122,7 +4126,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Darqawiyya",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。18世纪末形成的苏菲教团及政治影响网络；宗教组织并非默认地下组织。"
         }
       ],
       "entity_form": "informal_political_network",
@@ -4166,7 +4170,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 300,
-      "opening_note": "尼古拉一世统治下的王朝、部族首领支持网络；政治派系，不虚构尚未出现的议会政党。",
+      "opening_note": "黑山亲王尼古拉一世的王族亲属与部族首领构成了支持亲王的政治力量。",
       "polity": "principality_of_montenegro",
       "continent": "Europe",
       "id": "organization:civic_me_petrovic",
@@ -4188,7 +4192,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Nicholas_I_of_Montenegro",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。尼古拉一世统治下的王朝、部族首领支持网络；政治派系，不虚构尚未出现的议会政党。"
         }
       ],
       "entity_form": "informal_political_network",
@@ -4265,7 +4269,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 500,
-      "opening_note": "1890年夸乌特莫克啤酒厂及其创业家族网络；不提前登记1900年5月的蒙特雷钢厂。",
+      "opening_note": "1890年，加尔萨和萨达两家成员参与创办蒙特雷的夸乌特莫克啤酒厂。",
       "polity": "mexican_republic",
       "continent": "North America",
       "id": "organization:civic_mx_monterrey",
@@ -4287,7 +4291,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Cervecer%C3%ADa_Cuauht%C3%A9moc_Moctezuma",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1890年夸乌特莫克啤酒厂及其创业家族网络；不提前登记1900年5月的蒙特雷钢厂。"
         }
       ],
       "entity_form": "business_network",
@@ -4496,7 +4500,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 200,
-      "opening_note": "1885年政变后掌权的拉纳家族支系；非现代政党。",
+      "opening_note": "1885年政变后，拉纳家族的沙姆谢尔一支掌握尼泊尔政权。",
       "polity": "kingdom_of_nepal",
       "continent": "Asia",
       "id": "organization:civic_np_shamsher",
@@ -4518,7 +4522,7 @@
       "source": [
         {
           "url": "https://www.cambridge.org/core/books/abs/history-of-nepal/nepal-under-the-shamsher-ranas-1885-1951/D3F0B17AA398EB4AC056522C38701DDB",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1885年政变后掌权的拉纳家族支系；非现代政党。"
         }
       ],
       "entity_form": "informal_political_network",
@@ -4595,7 +4599,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 1000,
-      "opening_note": "与希纳维并立的历史政治阵营；不把部族全人口计为成员。",
+      "opening_note": "加菲里与希纳维是阿曼两大部族政治阵营，1872年的部族名录按两派列出各部。",
       "polity": "sultanate_of_muscat_oman",
       "continent": "Asia",
       "id": "organization:civic_om_ghafiri",
@@ -4617,7 +4621,7 @@
       "source": [
         {
           "url": "https://www.qdl.qa/en/archive/81055/vdc_100023276264.0x000004",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。与希纳维并立的历史政治阵营；不把部族全人口计为成员。"
         }
       ],
       "entity_form": "informal_political_network",
@@ -4628,7 +4632,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 1000,
-      "opening_note": "1872年档案已经记载的部族政治阵营；人数为核心参与者而非所属部族人口。",
+      "opening_note": "1872年的阿曼部族名录列出希纳维各部，并记述其宗教归属和居住地区。",
       "polity": "sultanate_of_muscat_oman",
       "continent": "Asia",
       "id": "organization:civic_om_hinawi",
@@ -4650,7 +4654,7 @@
       "source": [
         {
           "url": "https://www.qdl.qa/en/archive/81055/vdc_100023276264.0x000005",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1872年档案已经记载的部族政治阵营；人数为核心参与者而非所属部族人口。"
         }
       ],
       "entity_form": "informal_political_network",
@@ -4694,7 +4698,7 @@
       "ideology_tag": "reformist",
       "legality": "underground",
       "initial_members_estimate": 1000,
-      "opening_note": "1889年成立的秘密组织；不是1908年公开执政党。",
+      "opening_note": "1889年成立的奥斯曼秘密政治组织。",
       "polity": "ottoman_empire",
       "continent": "Asia",
       "id": "organization:civic_ot_cup",
@@ -4716,7 +4720,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Committee_of_Union_and_Progress",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1889年成立的秘密组织；不是1908年公开执政党。"
         }
       ],
       "entity_form": "association_network",
@@ -4727,7 +4731,7 @@
       "ideology_tag": "socialist",
       "legality": "underground",
       "initial_members_estimate": 1500,
-      "opening_note": "1887年日内瓦成立；此项仅登记奥斯曼境内活动网络。",
+      "opening_note": "1887年在日内瓦成立，成员在奥斯曼帝国境内开展活动。",
       "polity": "ottoman_empire",
       "continent": "Asia",
       "id": "organization:civic_ot_hunchak",
@@ -4749,7 +4753,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Social_Democrat_Hunchakian_Party",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1887年日内瓦成立；此项仅登记奥斯曼境内活动网络。"
         }
       ],
       "entity_form": "association_network",
@@ -4760,7 +4764,7 @@
       "ideology_tag": "nationalist",
       "legality": "underground",
       "initial_members_estimate": 5000,
-      "opening_note": "1893年萨洛尼卡成立；马其顿内部革命组织为便于识别的后世通称，不宣称1900年正式名称已统一。",
+      "opening_note": "1893年在萨洛尼卡成立，围绕马其顿与亚德里亚堡地区开展革命活动。",
       "polity": "ottoman_empire",
       "continent": "Asia",
       "id": "organization:civic_ot_imro",
@@ -4782,7 +4786,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Internal_Macedonian_Revolutionary_Organization",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1893年萨洛尼卡成立；马其顿内部革命组织为便于识别的后世通称，不宣称1900年正式名称已统一。"
         }
       ],
       "entity_form": "association_network",
@@ -4793,7 +4797,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 1000,
-      "opening_note": "1863年英法资本重组；指金融商业网络，不新建主权政府。",
+      "opening_note": "奥斯曼银行于1856年依英国特许状成立，1863年改组为英法合资的帝国奥斯曼银行，总部设在君士坦丁堡。",
       "polity": "ottoman_empire",
       "continent": "Asia",
       "id": "organization:civic_ot_ottoman_bank",
@@ -4815,7 +4819,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Ottoman_Bank",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1863年英法资本重组；指金融商业网络，不新建主权政府。"
         }
       ],
       "entity_form": "business_network",
@@ -5255,7 +5259,7 @@
       "ideology_tag": "nationalist",
       "legality": "underground",
       "initial_members_estimate": 3000,
-      "opening_note": "1890年第比利斯成立，跨境网络按总部所在地登记。",
+      "opening_note": "1890年在第比利斯成立，组织亚美尼亚人开展跨境政治活动。",
       "polity": "russian_empire",
       "continent": "Europe",
       "id": "organization:civic_ru_armenian_arf",
@@ -5277,7 +5281,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Armenian_Revolutionary_Federation",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1890年第比利斯成立，跨境网络按总部所在地登记。"
         }
       ],
       "entity_form": "association_network",
@@ -5454,7 +5458,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 1000,
-      "opening_note": "1785年法令形成的地方贵族团体；不是全国议会。",
+      "opening_note": "莫斯科地方贵族依1785年的贵族法令组成会议。",
       "polity": "russian_empire",
       "continent": "Europe",
       "id": "organization:civic_ru_nobility_moscow",
@@ -5476,7 +5480,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Assembly_of_the_Nobility",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1785年法令形成的地方贵族团体；不是全国议会。"
         }
       ],
       "entity_form": "informal_political_network",
@@ -5521,7 +5525,7 @@
       "ideology_tag": "socialist",
       "legality": "underground",
       "initial_members_estimate": 3000,
-      "opening_note": "1898年成立后中央遭捕，地方组织继续地下活动；尚无布尔什维克/孟什维克分裂。",
+      "opening_note": "1898年成立后，中央成员遭逮捕，地方组织继续地下活动。",
       "polity": "russian_empire",
       "continent": "Europe",
       "id": "organization:civic_ru_rsdlp",
@@ -5544,7 +5548,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Russian_Social_Democratic_Labour_Party",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1898年成立后中央遭捕，地方组织继续地下活动；尚无布尔什维克/孟什维克分裂。"
         }
       ],
       "entity_form": "organized_association",
@@ -5555,7 +5559,7 @@
       "ideology_tag": "socialist",
       "legality": "underground",
       "initial_members_estimate": 500,
-      "opening_note": "1895年成立，开局按地下活动网络表示。",
+      "opening_note": "1895年在圣彼得堡成立，以秘密结社方式开展工人运动。",
       "polity": "russian_empire",
       "continent": "Europe",
       "id": "organization:civic_ru_struggle",
@@ -5577,7 +5581,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/League_of_Struggle_for_the_Emancipation_of_the_Working_Class",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1895年成立，开局按地下活动网络表示。"
         }
       ],
       "entity_form": "association_network",
@@ -5786,7 +5790,7 @@
       "ideology_tag": "reformist",
       "legality": "legal",
       "initial_members_estimate": 500,
-      "opening_note": "1872年成立的和谐协会；工匠互助与劳动联合载体，非现代产业工会。",
+      "opening_note": "1872年成立，萨尔瓦多的手工业者通过协会开展互助。",
       "polity": "el_salvador_1900",
       "continent": "North America",
       "id": "organization:civic_sv_concordia",
@@ -5808,7 +5812,7 @@
       "source": [
         {
           "url": "https://ri.ufg.edu.sv/jspui/bitstream/11592/128/1/La%20estructura%20social%20poscolonial%20en%20El%20Salvador.pdf",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1872年成立的和谐协会；工匠互助与劳动联合载体，非现代产业工会。"
         }
       ],
       "entity_form": "organized_association",
@@ -5819,7 +5823,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 300,
-      "opening_note": "1856年创办，19世纪后期经营暹罗柚木贸易；本项为暹罗经营节点。",
+      "opening_note": "1856年创办，19世纪后期经营暹罗柚木贸易。",
       "polity": "kingdom_of_siam",
       "continent": "Asia",
       "id": "organization:civic_th_borneo",
@@ -5841,7 +5845,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Borneo_Company_Limited",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1856年创办，19世纪后期经营暹罗柚木贸易；本项为暹罗经营节点。"
         }
       ],
       "entity_form": "business_network",
@@ -5852,7 +5856,7 @@
       "ideology_tag": "nationalist",
       "legality": "underground",
       "initial_members_estimate": 1000,
-      "opening_note": "19世纪华人移民商工社会的分散会社；不宣称全国统一总部。1897年后秘密会社受法律禁止；采用曼谷活动区域锚点。",
+      "opening_note": "19世纪，暹罗华人移民通过结拜和秘密会社建立互助联系。世纪末，暹罗政府开始取缔秘密会社。",
       "polity": "kingdom_of_siam",
       "continent": "Asia",
       "id": "organization:civic_th_hongmen",
@@ -5874,7 +5878,7 @@
       "source": [
         {
           "url": "https://so01.tci-thaijo.org/index.php/arv/article/view/240245",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。19世纪华人移民商工社会的分散会社；不宣称全国统一总部。1897年后秘密会社受法律禁止；采用曼谷活动区域锚点。"
         }
       ],
       "entity_form": "association_network",
@@ -5885,7 +5889,7 @@
       "ideology_tag": "reformist",
       "legality": "legal",
       "initial_members_estimate": 100,
-      "opening_note": "19世纪后期朱拉隆功周围的改革派王公政治网络。登记延续的王室改革派关系网络，而非断言1874年会社法人一直存续。",
+      "opening_note": "1870年代，朱拉隆功周围的改革派王公推动集中行政权，改革财政和人力征用制度。",
       "polity": "kingdom_of_siam",
       "continent": "Asia",
       "id": "organization:civic_th_young_siam",
@@ -5907,7 +5911,7 @@
       "source": [
         {
           "url": "https://waseda.repo.nii.ac.jp/record/65196/files/Honbun-8713.pdf",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。19世纪后期朱拉隆功周围的改革派王公政治网络。登记延续的王室改革派关系网络，而非断言1874年会社法人一直存续。"
         }
       ],
       "entity_form": "informal_political_network",
@@ -5984,7 +5988,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 100000,
-      "opening_note": "1834年形成；1900年党魁为索尔兹伯里，未将1902年继任者提前绑定。",
+      "opening_note": "英国保守党形成于1834年，19世纪末由索尔兹伯里领导。",
       "polity": "british_isles_1900",
       "continent": "Europe",
       "id": "organization:civic_uk_conservative",
@@ -6006,7 +6010,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Conservative_Party_(UK)",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1834年形成；1900年党魁为索尔兹伯里，未将1902年继任者提前绑定。"
         }
       ],
       "entity_form": "organized_association",
@@ -6017,7 +6021,7 @@
       "ideology_tag": "socialist",
       "legality": "legal",
       "initial_members_estimate": 861,
-      "opening_note": "1884年成立的政治研究与改革团体；不是议会党团。",
+      "opening_note": "1884年成立的政治研究与社会改革团体。",
       "polity": "british_isles_1900",
       "continent": "Europe",
       "id": "organization:civic_uk_fabian",
@@ -6039,7 +6043,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Fabian_Society",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1884年成立的政治研究与改革团体；不是议会党团。"
         }
       ],
       "entity_form": "informal_political_network",
@@ -6050,7 +6054,7 @@
       "ideology_tag": "socialist",
       "legality": "legal",
       "initial_members_estimate": 13000,
-      "opening_note": "1893年成立；不是1900年2月才成立的工党代表委员会。",
+      "opening_note": "1893年成立，主张劳工在议会中拥有独立的政治代表。",
       "polity": "british_isles_1900",
       "continent": "Europe",
       "id": "organization:civic_uk_ilp",
@@ -6072,7 +6076,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Independent_Labour_Party",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1893年成立；不是1900年2月才成立的工党代表委员会。"
         }
       ],
       "entity_form": "organized_association",
@@ -6083,7 +6087,7 @@
       "ideology_tag": "nationalist",
       "legality": "underground",
       "initial_members_estimate": 3000,
-      "opening_note": "1858年都柏林成立；不用已经衰落的美国芬尼亚兄弟会替代爱尔兰本土组织。",
+      "opening_note": "1858年在都柏林成立的爱尔兰共和派组织。",
       "polity": "british_isles_1900",
       "continent": "Europe",
       "id": "organization:civic_uk_irb",
@@ -6105,7 +6109,7 @@
       "source": [
         {
           "url": "https://www.dib.ie/biography/stephens-james-a8277",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1858年都柏林成立；不用已经衰落的美国芬尼亚兄弟会替代爱尔兰本土组织。"
         }
       ],
       "entity_form": "association_network",
@@ -6116,7 +6120,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 100000,
-      "opening_note": "1859年形成，开局仍为主要议会政党。",
+      "opening_note": "1859年形成，19世纪末仍是英国主要议会政党之一。",
       "polity": "british_isles_1900",
       "continent": "Europe",
       "id": "organization:civic_uk_liberal",
@@ -6138,7 +6142,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Liberal_Party_(UK)",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1859年形成，开局仍为主要议会政党。"
         }
       ],
       "entity_form": "organized_association",
@@ -6248,7 +6252,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 1000,
-      "opening_note": "19世纪跨国金融家族的伦敦业务网络；人数为核心从业与代理网络估计。",
+      "opening_note": "罗斯柴尔德家族在伦敦经营金融业务，与家族在欧洲其他城市的商号保持联系。",
       "polity": "british_isles_1900",
       "continent": "Europe",
       "id": "organization:civic_uk_rothschild",
@@ -6270,7 +6274,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/N_M_Rothschild_%26_Sons",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。19世纪跨国金融家族的伦敦业务网络；人数为核心从业与代理网络估计。"
         }
       ],
       "entity_form": "business_network",
@@ -6281,7 +6285,7 @@
       "ideology_tag": "socialist",
       "legality": "legal",
       "initial_members_estimate": 1200000,
-      "opening_note": "1868年成立；人数指所属工会会员口径，与下属工会可能重叠。",
+      "opening_note": "1868年首次召开大会。1899年在普利茅斯举行的第32届大会上，384名代表来自181个工会，代表120万名会员。",
       "polity": "british_isles_1900",
       "continent": "Europe",
       "id": "organization:civic_uk_tuc",
@@ -6303,7 +6307,11 @@
       "source": [
         {
           "url": "https://www.tuc.org.uk/research-analysis/reports/past-congresses",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1868年成立；人数指所属工会会员口径，与下属工会可能重叠。"
+        },
+        {
+          "url": "https://www.tuc.org.uk/sites/default/files/extras/congresspresidents.pdf#page=1",
+          "claim": "历届大会表第32届。按大会列报的代表会员数，不能与所属工会相加。"
         }
       ],
       "entity_form": "organized_association",
@@ -6314,7 +6322,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 300,
-      "opening_note": "贝尔福自1891年任下院领袖；此项指议会组织而非另建一个保守党。",
+      "opening_note": "贝尔福于1891年出任第一财政大臣和下院领袖，1895年保守党重新执政时再任两职。",
       "polity": "british_isles_1900",
       "continent": "Europe",
       "id": "organization:civic_uk_unionist_commons",
@@ -6336,7 +6344,11 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Arthur_Balfour",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。贝尔福自1891年任下院领袖；此项指议会组织而非另建一个保守党。早期表述可能引起连续任职的误解，按英国政府传记区分两次。"
+        },
+        {
+          "url": "https://www.gov.uk/government/history/past-prime-ministers/arthur-james-balfour",
+          "claim": "英国政府贝尔福传记列1891年和1895年两次任命。"
         }
       ],
       "entity_form": "informal_political_network",
@@ -6347,7 +6359,7 @@
       "ideology_tag": "socialist",
       "legality": "legal",
       "initial_members_estimate": 550000,
-      "opening_note": "1886年成立；工会联合会会员口径。",
+      "opening_note": "1886年，多个行业工会在俄亥俄州哥伦布联合成立美国劳工联合会。",
       "polity": "united_states_1900",
       "continent": "North America",
       "id": "organization:civic_us_afl",
@@ -6369,7 +6381,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/American_Federation_of_Labor",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1886年成立；工会联合会会员口径。"
         }
       ],
       "entity_form": "organized_association",
@@ -6446,7 +6458,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 1000,
-      "opening_note": "1895年采用摩根公司；不提前注册1901年美国钢铁。",
+      "opening_note": "1895年，摩根在纽约的金融商号改用摩根公司之名。",
       "polity": "united_states_1900",
       "continent": "North America",
       "id": "organization:civic_us_morgan",
@@ -6468,7 +6480,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/J.P._Morgan_%26_Co.",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1895年采用摩根公司；不提前注册1901年美国钢铁。"
         }
       ],
       "entity_form": "business_network",
@@ -6545,7 +6557,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 300000,
-      "opening_note": "1854年成立；成员估计为组织活动者，不是总统选举得票数。",
+      "opening_note": "美国共和党于1854年成立。",
       "polity": "united_states_1900",
       "continent": "North America",
       "id": "organization:civic_us_republican",
@@ -6567,7 +6579,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Republican_Party_(United_States)",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1854年成立；成员估计为组织活动者，不是总统选举得票数。"
         }
       ],
       "entity_form": "organized_association",
@@ -6710,7 +6722,7 @@
       "ideology_tag": "socialist",
       "legality": "legal",
       "initial_members_estimate": 10000,
-      "opening_note": "1893年成立；不是1905年世界产业工人。",
+      "opening_note": "1893年成立的美国西部矿工组织。",
       "polity": "united_states_1900",
       "continent": "North America",
       "id": "organization:civic_us_wfm",
@@ -6732,7 +6744,7 @@
       "source": [
         {
           "url": "https://en.wikipedia.org/wiki/Western_Federation_of_Miners",
-          "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+          "claim": "组织沿革与开局身份。人数、路线与意识形态标签为情景设定，非来源逐项统计。原表范围与身份说明。1893年成立；不是1905年世界产业工人。"
         }
       ],
       "entity_form": "organized_association",
