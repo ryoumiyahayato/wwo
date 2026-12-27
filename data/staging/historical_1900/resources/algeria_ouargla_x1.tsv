@@ -1,0 +1,18 @@
+task_id	admin_id	period	site	item	low	high	unit	scope_zh	source
+cshapes_gw_615	3018	1879_edition	Ouargla	maintained_artesian_wells	140	140	well	三街区井匠合报约数，维护旧井。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=118
+cshapes_gw_615	3018	1879_edition	Ouargla	average_depth	35	40	m	70至80 drâa，原书给换算。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=118
+cshapes_gw_615	3018	1879_edition	Ouargla	water_temperature	24.5	26	deg_C	自流井出水。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=118
+cshapes_gw_615	3018	1877-08-30_06:30	Aïn Bou Sâag	depth	50	50	m	近城堡，距约150米。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=119
+cshapes_gw_615	3018	1877-08-30_06:30	Aïn Bou Sâag	water	26	26	deg_C	泉水实测。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=119
+cshapes_gw_615	3018	1877-08-30_06:30	Aïn Bou Sâag	air	25	25	deg_C	泉旁距地一米荫处。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=119
+cshapes_gw_615	3018	1877-08-27_17:00	Aïn Si Diyab	water	24.5	24.5	deg_C	距城垣约600米。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=119
+cshapes_gw_615	3018	1877-08-27_17:00	Aïn Si Diyab	air	38.5	38.5	deg_C	齐人高荫处。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=119
+cshapes_gw_615	3018	1877_observation	Aïn Si Diyab	flow	500	500	L_per_min	估流量。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=119
+cshapes_gw_615	3018	1879_edition	Ouargla	artesian_flow	600	600	L_per_min	作者估均值，不能按维护井数推全年供水。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=119
+cshapes_gw_615	3018	1879_edition	Rouissat road	shallow_well	1.5	2	m	沿路低地有无需浇灌的成树，新园以浅井浇幼株和苜蓿田，兼种南瓜、西瓜。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=119
+cshapes_gw_615	3018	1879_edition	Ouargla	irrigation				低畦以矮泥墙分隔，沿高处渠水漫灌。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=119
+cshapes_gw_615	3018	1879_edition	Ouargla and Rouissat	oasis_envelope	64	64	km2	约南北八公里、东西八公里，含鲁伊萨特所属棕榈，非净植面积。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=121
+cshapes_gw_615	3018	1879_edition	Aïn Beïda	grazing				Châamba 东及东南放牧，收枣时回到沙丘脚下棕榈园。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=123
+cshapes_gw_615	3018	1879_edition	Ouargla to Rouissat	grazing				Béni Çour 东南放牧，集结处枣椰不浇不耕。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=123
+cshapes_gw_615	3018	1879_edition	Ouargla SW	grazing				Mokhadma 西南放牧，秋聚林间空地。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=123
+cshapes_gw_615	3018	1879_edition	Ouargla to Ngouça	migration				Sâïd Othba 与 Fatnassa 牧至提亚雷特附近，九月底南归，城北枣椰位于灌溉小园。	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=123

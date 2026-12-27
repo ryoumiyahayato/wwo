@@ -1,0 +1,7 @@
+task_id	admin_id	period	area	measure	amount	unit	basis	source
+cshapes_gw_615	3018	1878	pays d’Ouargla	tax	178300	franc	includes_war_contribution	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=126
+cshapes_gw_615	3018	1878	pays d’Ouargla	palm_equivalent	0.7423	franc_per_tree	printed_rate	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=126
+cshapes_gw_615	3018	1878	pays d’Ouargla	agha_share	15000	franc	included_prescribed	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=126
+cshapes_gw_615	3018	1879_edition	pays d’Ouargla	estimate_above_roll	110946	tree	author_reported_difference	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=126
+cshapes_gw_615	3018	1879_edition	pays d’Ouargla	mosque_endowment	12000	tree	approximate_within_difference	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=126
+cshapes_gw_615	3018	1900_edition	Agalik d’Ouargla	lezma_fixe	142397.15	franc	fixed_assessment	https://archive.org/download/durgimefiscalen00bonzgoog/durgimefiscalen00bonzgoog.pdf#page=51

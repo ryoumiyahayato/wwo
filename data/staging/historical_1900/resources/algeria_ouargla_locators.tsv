@@ -1,0 +1,6 @@
+task_id	historical_place	geoname_id	locator	feature	longitude	latitude	containing_outline_ids	scope_zh	locator_source
+cshapes_gw_615	Ouargla	2485801	Ouargla	PPLA	5.32502	31.94932	3018;9433	聚落点，不定绿洲林界。	https://www.geonames.org/2485801/
+cshapes_gw_615	Rouissat	2482886	Rouissat	PPL	5.35018	31.92427	3018;9433	低处浅层地下水区沿途参照。	https://www.geonames.org/2482886/
+cshapes_gw_615	Ngouça	2486174	N’Goussa	PPL	5.30961	32.14021	3018;9433	城北聚落，途中另有小园。	https://www.geonames.org/2486174/
+cshapes_gw_615	Chotth	2501284	Chott	PPL	5.38985	31.95104	3018;9433	与盐沼同名，取村。	https://www.geonames.org/2501284/
+cshapes_gw_615	Aïn Beïda	2508186	’Aïn el Beïda	PPL	5.39954	31.9377	3018;9433	会营地邻近的今聚落参照。	https://www.geonames.org/2508186/

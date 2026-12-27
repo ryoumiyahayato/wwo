@@ -1,0 +1,12 @@
+task_id	admin_id	edition	season	product	low	high	unit	basis	source
+cshapes_gw_615	3018	1879	summer	wheat	50	50	franc_per_hl	one_vendor_two_litres_for_one_franc	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=117
+cshapes_gw_615	3018	1879	summer	fresh_meat	1.5	1.5	franc_per_kg	average_estimate	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=117
+cshapes_gw_615	3018	1879	summer	dates		15	franc_per_160_L	upper_price	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=117
+cshapes_gw_615	3018	1879	summer	liquid_goat_butter	5	5	franc_per_kg	rancid_single_purchase	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=117
+cshapes_gw_615	3018	1879	summer	sugar	3	3	franc_per_kg	single_purchase_old_loaf	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=117
+cshapes_gw_615	3018	1879	summer	small_hen	3		franc_per_bird	minimum_observed	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=117
+cshapes_gw_615	3018	1879	summer	eggs	1.20		franc_per_dozen	minimum_observed	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=117
+cshapes_gw_615	3018	1879	winter	wheat	27	30	franc_per_hl	continued_page_103	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=117
+cshapes_gw_615	3018	1879	winter	meat	50	60	centime_per_kg	range	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=118
+cshapes_gw_615	3018	1879	after_harvest	choice_dates	12.50	12.50	franc_per_160_L	çaa	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=118
+cshapes_gw_615	3018	1879	after_harvest	ordinary_dates	10	10	franc_per_160_L	çaa	https://archive.org/download/lepaysderirhaou00larggoog/lepaysderirhaou00larggoog.pdf#page=118

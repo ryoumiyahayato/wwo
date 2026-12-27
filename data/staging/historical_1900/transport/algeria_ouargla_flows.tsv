@@ -1,0 +1,6 @@
+task_id	admin_id	period	origin	destination	cargo_or_mode	proposed_km	proposed_intermediate_stations	basis	source
+cshapes_gw_615	3018	1893_report	Ouargla	Mzab	dates			main_export_market	https://archive.org/details/projetdecheminde00brou/page/30/mode/1up
+cshapes_gw_615	3018	1893_report	Ouargla	Tell	sheep_and_wool			seasonal	https://archive.org/details/projetdecheminde00brou/page/30/mode/1up
+cshapes_gw_615	3018	1893_report	Tell	Ouargla	cereals			return	https://archive.org/details/projetdecheminde00brou/page/30/mode/1up
+cshapes_gw_615	3018	1893_inquiry	Biskra	Touggourt	rail	210	6	proposal	https://archive.org/details/projetdecheminde00brou/page/9/mode/1up
+cshapes_gw_615	3018	1893_inquiry	Touggourt	Ouargla	rail	170	5	proposal	https://archive.org/details/projetdecheminde00brou/page/9/mode/1up
