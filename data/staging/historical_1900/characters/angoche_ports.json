@@ -16,12 +16,15 @@
     "ancam83": "https://archive.org/details/acampanhacontra00ultrgoog/page/n83/mode/1up",
     "ancam85": "https://archive.org/details/acampanhacontra00ultrgoog/page/n85/mode/1up",
     "ml": "https://archive.org/details/angochebrevemem00lupigoog",
-    "ancam39": "https://archive.org/details/acampanhacontra00ultrgoog/page/n39/mode/1up"
+    "ancam39": "https://archive.org/details/acampanhacontra00ultrgoog/page/n39/mode/1up",
+    "eal": "https://id.loc.gov/authorities/names/no97008640.json",
+    "canv1": "https://www.worldstatesmen.org/Angola.html",
+    "md11": "https://archive.org/details/documentosoffic00mogoog/page/n11/mode/1up"
   },
   "reference_scope_zh": "ml 为1903至1905年曾任当地长官的Eduardo do Couto Lupi所著《Angoche》，1907年里斯本刊。数字为扫描序号。anbon 为Liazzat J. K. Bonate, The Ascendance of Angoche, Lusotopie 2003, pp.115–140。ancam 为葡海军暨海外部1897年《A campanha contra os Namarraes》，第33、34、78、80页。anesc 为科斯塔1903年民政研究。军事记录按任务计，同舰不据多次出现增计船数。",
   "people": [
     {
-      "person_id": "person:historical_mz_eduardo_costa",
+      "person_id": "person:historical_mz_eduardo_ferreira_costa",
       "name_zh": "爱德华多·奥古斯托·费雷拉·达科斯塔",
       "name_original": "Eduardo Augusto Ferreira da Costa",
       "opening_office": null,
@@ -31,7 +34,10 @@
         "ancam",
         "ml222",
         "ml223",
-        "anesc"
+        "anesc",
+        "eal",
+        "canv1",
+        "md11"
       ],
       "birth_date": "1865-10-14",
       "birth_place": "Lisboa",
@@ -43,7 +49,12 @@
         "title_zh": "区长",
         "title_original": "Governador do districto"
       },
-      "later_zh": "1903年出版非洲殖民地民政研究，序述曾任区长和秘书长，后任安哥拉总督。"
+      "later_zh": "1903年出版非洲殖民地民政研究。任职年表列1903年5月26日至1904年3月17日担任安哥拉总督。",
+      "aliases": [
+        "Eduardo da Costa",
+        "Ferreira da Costa, Eduardo Augusto"
+      ],
+      "scope_zh": "美国国会图书馆规范名录把1903年《Estudo sobre a administração civil》题名页简称与全名相联。该书序言自述任过秘书长，第4节农事气象部分谈及本人作马尼卡、索法拉农务组织研究，未说明秘书长任地。贝拉1900年2月18日电同署Eduardo da Costa，履历尚缺明确连接，暂按职务资料分键。"
     },
     {
       "person_id": "person:historical_mz_mouzinho",

@@ -609,3 +609,11 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `lourenco_marques_ports.json` 五表增12键、1人、4项设备与勤务规定、6事件、4军情。累计1268键，主体688、附属与场所494、其他86。人物键753，技术470，事件428，军事276。
 
 [引航员公会](https://archive.org/details/providenciaspub00albugoog/page/n376/mode/1up)早于新章。公会管理委员会和收款柜持钥人是两组职务。[港章第3条](https://archive.org/details/providenciaspub00albugoog/page/n664/mode/1up)代理顺序与8月临时任事分开。[奥尔内拉斯署名](https://archive.org/details/providenciaspub00albugoog/page/n702/mode/1up)和军报均称参谋长，葡文百科导语的总督说未采。
+
+### C65　葡属刚果区长与驻地官署
+
+`cabinda_governors.json` 组织、人物、里程碑三表增11键、13人、10事件。累计1279键，主体693、附属与场所500、其他86。人物档案键766，技术470，事件438，军事276。
+
+[卡宾达驻地医生所编名表](https://archive.org/details/contribuioparao00silvgoog/page/n168/mode/1up)的到任、离港栏与任免脚注有时相隔数月。以[1900年鉴](https://archive.org/details/almanachdegotha00unse_81/page/1011/mode/1up)补各区署年鉴职称和驻地，另据葡文传记分开未到任人选与相邻地区实职。卡宾达港、驻地与葡属刚果区沿用地理表层级。
+
+人物计数修订。C54贝拉与C61安戈谢原各计一档，误用了同一键。C64时753份对应752键。本批将 `angoche_ports.json` 人物、里程碑及军事三表的全名军官分至 `mz_eduardo_ferreira_costa`，贝拉电文仍用 `mz_eduardo_costa`。拆分1，合并0。[美国国会图书馆著者记录](https://id.loc.gov/authorities/names/no97008640.json)证实军官著作使用简称，未足以确认贝拉署名也指此人。累计按档案键，不能据此断定为两位不同人物。

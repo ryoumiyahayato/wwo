@@ -1,0 +1,177 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:cabinda",
+  "sources": {
+    "ms18": "https://archive.org/details/contribuioparao00silvgoog/page/n18/mode/1up",
+    "ms168": "https://archive.org/details/contribuioparao00silvgoog/page/n168/mode/1up",
+    "canv1": "https://www.worldstatesmen.org/Angola.html#Cabinda"
+  },
+  "reference_scope_zh": "ms 为João de Mattos e Silva《Contribuição para o estudo da região de Cabinda》，里斯本1904年刊，后缀数字为扫描页。作者自述在卡宾达为卫生代表近九年，主要记述港镇及周边情况。第11、154至155页。g1011为哥达年鉴1900年版第1011页。任命与履职、免职与离港分开，刚果区不同于卡宾达驻地。仅见年鉴的邻区官员保留名录时点。",
+  "records": [
+    {
+      "record_id": "history:ao_congo_created",
+      "name_zh": "葡属刚果设区",
+      "date": "1885-06-18",
+      "organization_ids": [
+        "organization:ao_congo_governo"
+      ],
+      "scope_zh": "葡方将卡宾达及扎伊尔河以南、以东部分地区设为安哥拉省下属行政区，原令未定治所。",
+      "source_ids": [
+        "ms18"
+      ],
+      "person_ids": [],
+      "phase": "before_opening"
+    },
+    {
+      "record_id": "history:ao_congo_rules",
+      "name_zh": "葡属刚果区基本规章",
+      "date": "1887-05-31",
+      "organization_ids": [
+        "organization:ao_congo_governo"
+      ],
+      "scope_zh": "卫生代表回顾区政沿革所记规章日期，与实际入驻分开。",
+      "source_ids": [
+        "ms18"
+      ],
+      "person_ids": [],
+      "phase": "before_opening"
+    },
+    {
+      "record_id": "history:ao_congo_landed",
+      "name_zh": "区政府抵卡宾达",
+      "date": "1887-07-14",
+      "organization_ids": [
+        "organization:ao_congo_governo"
+      ],
+      "scope_zh": "随队医生马托斯·席尔瓦记船队上岸，首任实职区长到任。",
+      "source_ids": [
+        "ms18",
+        "ms168"
+      ],
+      "person_ids": [
+        "person:historical_ao_neves_ferreira"
+      ],
+      "phase": "before_opening"
+    },
+    {
+      "record_id": "history:ao_congo_xavier_acting",
+      "name_zh": "里贝罗代行区政",
+      "date": "1897-09-12",
+      "organization_ids": [
+        "organization:ao_congo_governo"
+      ],
+      "scope_zh": "戈梅斯离开后由代理秘书里贝罗代行。",
+      "source_ids": [
+        "ms168",
+        "canv1"
+      ],
+      "person_ids": [
+        "person:historical_ao_gonzaga_ribeiro",
+        "person:historical_ao_ernesto_gomes"
+      ],
+      "phase": "before_opening"
+    },
+    {
+      "record_id": "history:ao_congo_xavier",
+      "name_zh": "沙维尔到任",
+      "date": "1897-10-09",
+      "organization_ids": [
+        "organization:ao_congo_governo"
+      ],
+      "scope_zh": "7月1日任命，10月接掌区政。",
+      "source_ids": [
+        "ms168",
+        "canv1"
+      ],
+      "person_ids": [
+        "person:historical_ao_leitao_xavier"
+      ],
+      "phase": "before_opening"
+    },
+    {
+      "record_id": "history:ao_congo_moutinho",
+      "name_zh": "沙维尔免职及穆蒂纽任命",
+      "date": "1900-09-19",
+      "organization_ids": [
+        "organization:ao_congo_governo"
+      ],
+      "scope_zh": "任命未转为实际履职。",
+      "source_ids": [
+        "ms168"
+      ],
+      "person_ids": [
+        "person:historical_ao_leitao_xavier",
+        "person:historical_ao_ferreira_moutinho"
+      ],
+      "phase": "after_opening"
+    },
+    {
+      "record_id": "history:ao_congo_aguiar",
+      "name_zh": "阿吉亚尔获任",
+      "date": "1900-10-19",
+      "organization_ids": [
+        "organization:ao_congo_governo"
+      ],
+      "scope_zh": "同日穆蒂纽免职。继任者10月30日又被免职，未到任。",
+      "source_ids": [
+        "ms168"
+      ],
+      "person_ids": [
+        "person:historical_ao_ferreira_moutinho",
+        "person:historical_ao_maria_aguiar"
+      ],
+      "phase": "after_opening"
+    },
+    {
+      "record_id": "history:ao_congo_valle",
+      "name_zh": "瓦莱代理",
+      "date": "1900-11-01",
+      "organization_ids": [
+        "organization:ao_congo_governo"
+      ],
+      "scope_zh": "据10月27日省令到任。此前区长沙维尔11月10日才离开当地。",
+      "source_ids": [
+        "ms168"
+      ],
+      "person_ids": [
+        "person:historical_ao_pereira_valle",
+        "person:historical_ao_leitao_xavier"
+      ],
+      "phase": "after_opening"
+    },
+    {
+      "record_id": "history:ao_congo_monteiro",
+      "name_zh": "蒙泰罗获任",
+      "date": "1900-11-30",
+      "organization_ids": [
+        "organization:ao_congo_governo"
+      ],
+      "scope_zh": "未就任，代理区长仍在职。",
+      "source_ids": [
+        "ms168"
+      ],
+      "person_ids": [
+        "person:historical_ao_fonseca_monteiro"
+      ],
+      "phase": "after_opening"
+    },
+    {
+      "record_id": "history:ao_congo_coutinho",
+      "name_zh": "库蒂纽接任",
+      "date": "1901-03-17",
+      "organization_ids": [
+        "organization:ao_congo_governo"
+      ],
+      "scope_zh": "前一年12月22日获任，同日代理区长结束履职。",
+      "source_ids": [
+        "ms168"
+      ],
+      "person_ids": [
+        "person:historical_ao_pereira_valle",
+        "person:historical_ao_pedro_coutinho"
+      ],
+      "phase": "after_opening"
+    }
+  ]
+}

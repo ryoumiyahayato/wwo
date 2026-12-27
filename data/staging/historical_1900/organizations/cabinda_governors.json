@@ -1,0 +1,182 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:cabinda",
+  "sources": {
+    "g1011": "https://archive.org/details/almanachdegotha00unse_81/page/1011/mode/1up",
+    "va96": "https://archive.org/details/ascoloniasportu00vascgoog/page/n192/mode/1up",
+    "ms18": "https://archive.org/details/contribuioparao00silvgoog/page/n18/mode/1up",
+    "va03": "https://archive.org/details/ascoloniasportu01vascgoog/page/n211/mode/1up",
+    "ms168": "https://archive.org/details/contribuioparao00silvgoog/page/n168/mode/1up",
+    "ms167": "https://archive.org/details/contribuioparao00silvgoog/page/n167/mode/1up"
+  },
+  "reference_scope_zh": "ms 为João de Mattos e Silva《Contribuição para o estudo da região de Cabinda》，里斯本1904年刊，后缀数字为扫描页。作者自述在卡宾达为卫生代表近九年，主要记述港镇及周边情况。第11、154至155页。g1011为哥达年鉴1900年版第1011页。任命与履职、免职与离港分开，刚果区不同于卡宾达驻地。仅见年鉴的邻区官员保留名录时点。",
+  "organizations": [
+    {
+      "organization_id": "organization:ao_governo_geral",
+      "name_zh": "安哥拉省总督府",
+      "name_original": "Governo geral de Angola",
+      "kind": "colonial_government",
+      "source_ids": [
+        "g1011",
+        "va96",
+        "ms18"
+      ],
+      "task_id": "cshapes_gw_540",
+      "scope_zh": "辖葡属刚果等区。总督与区长分职，刚果区政府驻卡宾达。"
+    },
+    {
+      "organization_id": "organization:ao_congo_governo",
+      "name_zh": "葡属刚果区政府",
+      "name_original": "Governo do districto de Congo",
+      "kind": "district_government",
+      "source_ids": [
+        "g1011",
+        "va96",
+        "va03",
+        "ms18",
+        "ms168"
+      ],
+      "parent_organization_id": "organization:ao_governo_geral",
+      "task_id": "cshapes_gw_540",
+      "district_key": "ao_congo",
+      "seat": "Cabinda",
+      "scope_zh": "包括卡宾达港及扎伊尔河南岸地区。驻地据地理表angola_districts.tsv。"
+    },
+    {
+      "organization_id": "organization:ao_benguella_governo",
+      "name_zh": "本格拉区政府",
+      "name_original": "Governo do districto de Benguella",
+      "kind": "district_government",
+      "source_ids": [
+        "g1011",
+        "va96",
+        "va03"
+      ],
+      "parent_organization_id": "organization:ao_governo_geral",
+      "task_id": "cshapes_gw_540",
+      "district_key": "ao_benguella",
+      "seat": "S. Filippe de Benguella",
+      "scope_zh": "1900年年鉴列丰塞卡·蒙泰罗任区长。驻地据地理表angola_districts.tsv。"
+    },
+    {
+      "organization_id": "organization:ao_mossamedes_governo",
+      "name_zh": "莫萨梅德斯区政府",
+      "name_original": "Governo do districto de Mossamedes",
+      "kind": "district_government",
+      "source_ids": [
+        "g1011",
+        "va96",
+        "va03"
+      ],
+      "parent_organization_id": "organization:ao_governo_geral",
+      "task_id": "cshapes_gw_540",
+      "district_key": "ao_mossamedes",
+      "seat": "Mossamedes",
+      "scope_zh": "1900年年鉴列阿吉亚尔任区长。驻地据地理表angola_districts.tsv。"
+    },
+    {
+      "organization_id": "organization:ao_lunda_governo",
+      "name_zh": "隆达区政府",
+      "name_original": "Governo do districto de Lunda",
+      "kind": "district_government",
+      "source_ids": [
+        "g1011",
+        "va96",
+        "va03"
+      ],
+      "parent_organization_id": "organization:ao_governo_geral",
+      "task_id": "cshapes_gw_540",
+      "district_key": "ao_lunda",
+      "seat": "Capenda Camalemba",
+      "scope_zh": "1900年年鉴列Sarmento为区长，区署改制时间另见行政区划表。驻地据地理表angola_districts.tsv。"
+    },
+    {
+      "organization_id": "organization:ao_congo_secretaria",
+      "name_zh": "葡属刚果区秘书处",
+      "name_original": "Secretaria do governo do districto do Congo",
+      "kind": "district_office",
+      "source_ids": [
+        "ms167",
+        "ms168"
+      ],
+      "parent_organization_id": "organization:ao_congo_governo",
+      "scope_zh": "区长交替期间由秘书代管。区秘书先由王命任职，后改由省令任命。"
+    },
+    {
+      "organization_id": "organization:ao_cabinda_residencia",
+      "name_zh": "卡宾达驻地官署",
+      "name_original": "Residência de Cabinda",
+      "kind": "residency",
+      "source_ids": [
+        "va96",
+        "va03"
+      ],
+      "parent_organization_id": "organization:ao_congo_governo",
+      "district_key": "ao_cabinda",
+      "seat": "Cabinda",
+      "task_id": "gap:cabinda",
+      "scope_zh": "1896及1903年地志列于刚果区下。与驻同地的区政府分开。"
+    },
+    {
+      "organization_id": "organization:ao_cacongo_residencia",
+      "name_zh": "卡孔戈驻地官署",
+      "name_original": "Residência de Cacongo",
+      "kind": "residency",
+      "source_ids": [
+        "va96",
+        "va03"
+      ],
+      "parent_organization_id": "organization:ao_congo_governo",
+      "district_key": "ao_cacongo",
+      "seat": "Landana",
+      "task_id": "gap:cabinda",
+      "scope_zh": "1896及1903年地志列于刚果区下。"
+    },
+    {
+      "organization_id": "organization:ao_ambrizete_residencia",
+      "name_zh": "安布里泽特驻地官署",
+      "name_original": "Residência de Ambrizete",
+      "kind": "residency",
+      "source_ids": [
+        "va96",
+        "va03"
+      ],
+      "parent_organization_id": "organization:ao_congo_governo",
+      "district_key": "ao_ambrizete",
+      "seat": "Ambrizete",
+      "task_id": "cshapes_gw_540",
+      "scope_zh": "1896及1903年地志列于刚果区下。"
+    },
+    {
+      "organization_id": "organization:ao_zaire_residencia",
+      "name_zh": "扎伊尔驻地官署",
+      "name_original": "Residência de Santo Antonio do Zaire",
+      "kind": "residency",
+      "source_ids": [
+        "va96",
+        "va03"
+      ],
+      "parent_organization_id": "organization:ao_congo_governo",
+      "district_key": "ao_zaire",
+      "seat": "Santo Antonio do Zaire",
+      "task_id": "cshapes_gw_540",
+      "scope_zh": "1896及1903年地志列于刚果区下。"
+    },
+    {
+      "organization_id": "organization:ao_salvador_residencia",
+      "name_zh": "圣萨尔瓦多驻地官署",
+      "name_original": "Residência de S. Salvador do Congo",
+      "kind": "residency",
+      "source_ids": [
+        "va96",
+        "va03"
+      ],
+      "parent_organization_id": "organization:ao_congo_governo",
+      "district_key": "ao_salvador",
+      "seat": "S. Salvador do Congo",
+      "task_id": "cshapes_gw_540",
+      "scope_zh": "1896及1903年地志列于刚果区下。"
+    }
+  ]
+}

@@ -1,0 +1,259 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:cabinda",
+  "sources": {
+    "g1011": "https://archive.org/details/almanachdegotha00unse_81/page/1011/mode/1up",
+    "carc": "https://pt.wikipedia.org/wiki/Ant%C3%B3nio_Duarte_Ramada_Curto",
+    "caal": "https://pt.wikipedia.org/wiki/Lista_de_governadores_de_Angola",
+    "canv1": "https://www.worldstatesmen.org/Angola.html#Cabinda",
+    "ms168": "https://archive.org/details/contribuioparao00silvgoog/page/n168/mode/1up",
+    "cajm": "https://pt.wikipedia.org/wiki/Jaime_da_Fonseca_Monteiro",
+    "ms18": "https://archive.org/details/contribuioparao00silvgoog/page/n18/mode/1up",
+    "canv": "https://pt.wikipedia.org/wiki/Jo%C3%A3o_Ant%C3%B3nio_de_Brissac_das_Neves_Ferreira",
+    "canv0": "https://www.arqnet.pt/dicionario/nevesferreiraja.html",
+    "ms167": "https://archive.org/details/contribuioparao00silvgoog/page/n167/mode/1up",
+    "cahq": "https://pt.wikipedia.org/wiki/Henrique_Quirino_da_Fonseca",
+    "caco": "https://pt.wikipedia.org/wiki/Pedro_de_Azevedo_Coutinho",
+    "caco1": "https://actd.iict.pt/view/actd:AHUD21728"
+  },
+  "reference_scope_zh": "ms 为João de Mattos e Silva《Contribuição para o estudo da região de Cabinda》，里斯本1904年刊，后缀数字为扫描页。作者自述在卡宾达为卫生代表近九年，主要记述港镇及周边情况。第11、154至155页。g1011为哥达年鉴1900年版第1011页。任命与履职、免职与离港分开，刚果区不同于卡宾达驻地。仅见年鉴的邻区官员保留名录时点。",
+  "people": [
+    {
+      "person_id": "person:historical_ao_ramada_curto",
+      "name_zh": "安东尼奥·杜阿尔特·拉马达·库尔托",
+      "name_original": "António Duarte Ramada Curto",
+      "opening_office": {
+        "organization_id": "organization:ao_governo_geral",
+        "title_zh": "安哥拉总督",
+        "title_original": "Governador-geral de Angola"
+      },
+      "career_to_opening_zh": "父若泽为医师，母克劳迪娅。曾任海军医官，1890至1892年任里斯本殖民博物馆馆长，1897年开始首任安哥拉总督。",
+      "source_ids": [
+        "g1011",
+        "carc",
+        "caal",
+        "canv1"
+      ],
+      "birth_place": "Sesimbra",
+      "scope_zh": "葡文传记作1849年1月25日生，World Statesmen作1848年。生年待考。",
+      "later_zh": "1900年卸任，1904至1906年再代理总督。"
+    },
+    {
+      "person_id": "person:historical_ao_leitao_xavier",
+      "name_zh": "路易斯·贝尔纳迪诺·莱唐·沙维尔",
+      "name_original": "Luiz Bernardino Leitão Xavier",
+      "opening_office": {
+        "organization_id": "organization:ao_congo_governo",
+        "title_zh": "区长",
+        "title_original": "Governador do districto"
+      },
+      "career_to_opening_zh": "1897年7月1日获任，10月9日到任。任职表列海军少校，1900年鉴列海军中校。",
+      "source_ids": [
+        "ms168",
+        "g1011",
+        "canv1"
+      ],
+      "appointed": "1897-07-01",
+      "assumed_office": "1897-10-09",
+      "later_zh": "1900年9月19日免职，11月10日离卡宾达。11月1日代理人已到任。",
+      "scope_zh": "World Statesmen所列生年晚于任期，不采。"
+    },
+    {
+      "person_id": "person:historical_ao_maria_aguiar",
+      "name_zh": "若昂·马里亚·德阿吉亚尔",
+      "name_original": "João Maria d’Aguiar",
+      "opening_office": {
+        "organization_id": "organization:ao_mossamedes_governo",
+        "title_zh": "区长",
+        "title_original": "Governador do districto"
+      },
+      "career_to_opening_zh": "工兵上尉，1900年年鉴列为莫萨梅德斯区长。",
+      "source_ids": [
+        "g1011",
+        "ms168",
+        "canv1"
+      ],
+      "later_zh": "1900年10月19日获任葡属刚果区长，30日免职，未到任。"
+    },
+    {
+      "person_id": "person:historical_ao_fonseca_monteiro",
+      "name_zh": "雅伊梅·达丰塞卡·蒙泰罗",
+      "name_original": "Jayme da Fonseca Monteiro",
+      "opening_office": {
+        "organization_id": "organization:ao_benguella_governo",
+        "title_zh": "区长",
+        "title_original": "Governador do districto"
+      },
+      "career_to_opening_zh": "海军军官，1900年年鉴列为本格拉区长。",
+      "source_ids": [
+        "g1011",
+        "ms168",
+        "cajm",
+        "canv1"
+      ],
+      "aliases": [
+        "Jaime da Fonseca Monteiro"
+      ],
+      "birth_year": 1870,
+      "death_year": 1938,
+      "later_zh": "1900年11月30日获任葡属刚果区长，未到任。"
+    },
+    {
+      "person_id": "person:historical_ao_sarmento",
+      "name_zh": "萨尔门托",
+      "name_original": "Ver. Sarmento",
+      "opening_office": {
+        "organization_id": "organization:ao_lunda_governo",
+        "title_zh": "区长",
+        "title_original": "Governador do districto"
+      },
+      "career_to_opening_zh": "1900年版年鉴列为隆达区长，工兵上尉。",
+      "source_ids": [
+        "g1011"
+      ],
+      "scope_zh": "年鉴缩写，未补全名。"
+    },
+    {
+      "person_id": "person:historical_ao_neves_ferreira",
+      "name_zh": "若昂·安东尼奥·德布里萨克·达斯内维斯·费雷拉",
+      "name_original": "João António de Brissac das Neves Ferreira",
+      "opening_office": null,
+      "career_to_opening_zh": "1863年加入海军，1880年受命赴本格拉任区长。1885年10月参加在英国采购葡属刚果区物资的委员会。1887年7月14日到任，1888年9月17日离卡宾达。后出任莫桑比克总督。",
+      "source_ids": [
+        "ms18",
+        "ms168",
+        "canv",
+        "canv0",
+        "canv1"
+      ],
+      "birth_date": "1846-02-28",
+      "birth_place": "Belém",
+      "death_date": "1902-07-05",
+      "death_place": "Funchal",
+      "dated_office": {
+        "organization_id": "organization:ao_congo_governo",
+        "title_zh": "区长",
+        "title_original": "Governador do districto",
+        "start": "1887-07-14"
+      },
+      "scope_zh": "葡辞典网页区长任命年误作1835，晚近百科作1885。World Statesmen将João作José，依原表和葡辞典。"
+    },
+    {
+      "person_id": "person:historical_ao_pereira_trindade",
+      "name_zh": "弗朗西斯科·欧热尼奥·佩雷拉·达特林达德",
+      "name_original": "Francisco Eugénio Pereira da Trindade",
+      "opening_office": null,
+      "career_to_opening_zh": "葡本土步兵少校，刚果区首位实际任职秘书，在首两任区长离任后先后代行区政。",
+      "source_ids": [
+        "ms167",
+        "ms168",
+        "canv1"
+      ],
+      "dated_office": {
+        "year": 1888,
+        "organization_id": "organization:ao_congo_secretaria",
+        "title_zh": "区秘书",
+        "title_original": "Secretario"
+      }
+    },
+    {
+      "person_id": "person:historical_ao_gonzaga_ribeiro",
+      "name_zh": "路易斯·贡萨加·里贝罗",
+      "name_original": "Luiz Gonzaga Ribeiro",
+      "opening_office": null,
+      "career_to_opening_zh": "海军少校，曾驻卡孔戈，在希绍罗死后接替代理秘书，1897年又代理区政。",
+      "source_ids": [
+        "ms168",
+        "canv1"
+      ],
+      "dated_office": {
+        "organization_id": "organization:ao_cacongo_residencia",
+        "title_zh": "驻地官",
+        "title_original": "Residente"
+      }
+    },
+    {
+      "person_id": "person:historical_ao_ernesto_gomes",
+      "name_zh": "埃内斯托·奥古斯托·戈梅斯·德索萨",
+      "name_original": "Ernesto Augusto Gomes de Sousa",
+      "opening_office": null,
+      "career_to_opening_zh": "1889年12月5日受命赴刚果区，1890年2月13日免职，未到任。1897年3月5日实际接任，7月1日免职，9月12日离开卡宾达。",
+      "source_ids": [
+        "ms168",
+        "canv1"
+      ],
+      "dated_office": {
+        "organization_id": "organization:ao_congo_governo",
+        "title_zh": "区长",
+        "title_original": "Governador do districto",
+        "start": "1897-03-05"
+      },
+      "scope_zh": "World Statesmen另列1896年短期，地方名表列秘书代理，未据此增任。"
+    },
+    {
+      "person_id": "person:historical_ao_quirino_fonseca",
+      "name_zh": "恩里克·基里诺·达丰塞卡",
+      "name_original": "Henrique Quirino da Fonseca",
+      "opening_office": null,
+      "career_to_opening_zh": "1895年升海军少尉，曾任刚果区秘书。1897年11月至次年4月指挥卡孔戈号炮艇。1898年7月在里斯本结婚，曾任奥良港长，1899年回安哥拉任总督副官。",
+      "source_ids": [
+        "ms168",
+        "cahq"
+      ],
+      "birth_date": "1868-06-04",
+      "birth_place": "Santa Luzia, Funchal",
+      "death_date": "1939-12-06",
+      "death_place": "Anjos, Lisboa",
+      "dated_office": {
+        "year": 1899,
+        "organization_id": "organization:ao_governo_geral",
+        "title_zh": "总督副官",
+        "title_original": "Ajudante de campo"
+      },
+      "scope_zh": "地方表注11记其秘书并代理区政。葡文传记将早期秘书经历系于1897年，未据此确定其元旦具体派职。"
+    },
+    {
+      "person_id": "person:historical_ao_ferreira_moutinho",
+      "name_zh": "若阿金·费雷拉·穆蒂纽",
+      "name_original": "Joaquim Ferreira Moutinho",
+      "opening_office": null,
+      "career_to_opening_zh": null,
+      "source_ids": [
+        "ms168",
+        "canv1"
+      ],
+      "later_zh": "本土步兵上尉。1900年9月19日获任刚果区长，10月19日免职，未到任。"
+    },
+    {
+      "person_id": "person:historical_ao_pereira_valle",
+      "name_zh": "奥古斯托·佩雷拉·多瓦莱",
+      "name_original": "Augusto Pereira do Valle",
+      "opening_office": null,
+      "career_to_opening_zh": null,
+      "source_ids": [
+        "ms168",
+        "canv1"
+      ],
+      "later_zh": "海军上尉。1900年10月27日省令任代理区长，11月1日到任，1901年3月17日交卸。"
+    },
+    {
+      "person_id": "person:historical_ao_pedro_coutinho",
+      "name_zh": "佩德罗·德阿泽韦多·库蒂纽",
+      "name_original": "Pedro d’Azevedo Coutinho",
+      "opening_office": null,
+      "career_to_opening_zh": "父路易斯任法官，母玛丽亚·雅辛塔。入海军。",
+      "source_ids": [
+        "ms168",
+        "caco",
+        "caco1",
+        "canv1"
+      ],
+      "birth_date": "1865-08-17",
+      "birth_place": "Faro",
+      "death_date": "1942-01-30",
+      "death_place": "Lisboa",
+      "later_zh": "1900年12月22日获任，1901年3月17日接任刚果区长，8月17日免职。后任澳门总督。"
+    }
+  ]
+}
