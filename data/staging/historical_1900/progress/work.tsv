@@ -711,12 +711,12 @@ gap:selangor	人口	部分有据	正在进行	四邦两期原数、25 县、五�
 gap:negeri_sembilan	人口	部分有据	正在进行	四邦两期原数、25 县、五市镇	population/malaya_scope.tsv + population/federated_malay_districts.tsv + population/british_census_towns.tsv	不得合入海峡殖民地，经济数额偏高
 gap:pahang	人口	部分有据	正在进行	四邦两期原数、25 县、五市镇	population/malaya_scope.tsv + population/federated_malay_districts.tsv + population/british_census_towns.tsv	不得合入海峡殖民地，经济数额偏高
 cshapes_gw_827	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
-gap:penang	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
-gap:dindings	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
+gap:penang	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根合账范围待核，市镇与辖区有别
+gap:dindings	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根合账范围待核，市镇与辖区有别
 gap:singapore	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
-gap:malacca	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
-gap:christmas	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
-gap:cocos	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根低于新加坡市，市镇与辖区有别
+gap:malacca	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根合账范围待核，市镇与辖区有别
+gap:christmas	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根合账范围待核，市镇与辖区有别
+gap:cocos	人口	部分有据	正在进行	殖民地两期原数、居民、城乡分项	population/malaya_scope.tsv + population/straits_residents.tsv	经济根合账范围待核，市镇与辖区有别
 cshapes_gw_822	人口	部分有据	正在进行	柔佛约数，未普查	population/malaya_scope.tsv#johore_state	原经济数范围不明
 cshapes_gw_430	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
 cshapes_gw_433	人口	直接调查	正在进行	多辖地共用总量、按面积分配	population/economic_components.tsv + population/population_controls.tsv	按面积权重分摊，需查分区实测人口
@@ -1543,12 +1543,12 @@ principality_of_bulgaria	经济	部分有据	正在进行	1899年末欧洲银行
 russian_empire	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
 sweden_norway_union	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
 swiss_confederation	经济	部分有据	正在进行	1899年末欧洲银行国库金属存量	economy/treasury_european_banks_1899.tsv	合列不分摊，单项不代表全市场
-cshapes_gw_420	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
-cshapes_gw_451	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
-cshapes_gw_452	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
+cshapes_gw_420	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，部分地区未普查
+cshapes_gw_451	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，部分地区未普查
+cshapes_gw_452	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，部分地区未普查
 cshapes_gw_4781	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
-gap:ashanti	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
-gap:gold_coast_north	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
+gap:ashanti	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，部分地区未普查
+gap:gold_coast_north	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，部分地区未普查
 gap:ibadan	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
 gap:oyo	人口	部分有据	正在进行	1891、1901年比较，保护地、登记市镇、补估或联合统计	population/west_africa_returns.tsv	时点和边界不一，伊巴丹与奥约为合报，部分地区未普查
 cshapes_gw_940	政治	部分有据	正在进行	英德约、美德英三国约及分岛交接沿革	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
@@ -1722,18 +1722,18 @@ gap:st_vincent	交通	部分有据	正在进行	通讯、船籍与航运报告	t
 gap:turks_caicos	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
 gap:virgin_islands	交通	部分有据	正在进行	通讯、船籍与航运报告	transport/british_possessions_communications.tsv + transport/british_possessions_ship_tonnage.tsv + transport/suez_steam_trade.tsv	共线、进出重复，不作运力
 cshapes_gw_561	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
-cshapes_gw_562	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
-south_african_republic	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
-british_isles_1900	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
-united_states_1900	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
-german_empire	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+cshapes_gw_562	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	南非跨境联系不等于本地覆盖
+south_african_republic	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	南非跨境联系不等于本地覆盖
+british_isles_1900	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	南非跨境联系不等于本地覆盖
+united_states_1900	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	南非跨境联系不等于本地覆盖
+german_empire	组织	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	organizations/southern_africa_civic.json	南非跨境联系不等于本地覆盖
 cshapes_gw_561	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
-cshapes_gw_562	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
-south_african_republic	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
-british_isles_1900	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
-united_states_1900	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+cshapes_gw_562	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	南非跨境联系不等于本地覆盖
+south_african_republic	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	南非跨境联系不等于本地覆盖
+british_isles_1900	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	南非跨境联系不等于本地覆盖
+united_states_1900	人物	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	characters/southern_africa_civic.json	南非跨境联系不等于本地覆盖
 cshapes_gw_561	科技	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	technology/southern_africa_civic.json + milestones/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
-cshapes_gw_562	科技	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	technology/southern_africa_civic.json + milestones/southern_africa_civic.json	开普为主，跨境联系不等于本地覆盖
+cshapes_gw_562	科技	部分有据	正在进行	南非教会、学校、报业、教育及海外关联	technology/southern_africa_civic.json + milestones/southern_africa_civic.json	南非跨境联系不等于本地覆盖
 cshapes_gw_912	政治	部分有据	正在进行	西班牙让与、德美各岛行政和保护宣告	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
 gap:carolines	政治	部分有据	正在进行	西班牙让与、德美各岛行政和保护宣告	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
 gap:guam	政治	部分有据	正在进行	西班牙让与、德美各岛行政和保护宣告	geography/pacific_transfers.tsv	签署、换约、公告、实控与后续追认日期分列，地方执行待补
@@ -1856,9 +1856,9 @@ gap:barbuda	政治	部分有据	正在进行	政体与实控	geography/governmen
 gap:redonda	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:redonda	地方私人土地及采矿权不同于行政管辖
 gap:anguilla	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:anguilla	无证据将7个名额分到各岛
 gap:sombrero	政治	部分有据	正在进行	政体与实控	geography/governments.tsv#gap:sombrero	灯塔所需金额不能转作岛上人口、经济总量或政权机构
-cshapes_gw_552	政治	部分有据	正在进行	法令签署、公布和效力分项，开局公司管辖与后出快照区别	geography/rhodesia_administration.tsv	东北部一般条款公布日起算。南部修正令原件仍待核
-cshapes_gw_5518	政治	部分有据	正在进行	法令签署、公布和效力分项，开局公司管辖与后出快照区别	geography/rhodesia_administration.tsv	东北部一般条款公布日起算。南部修正令原件仍待核
-cshapes_gw_5519	政治	部分有据	正在进行	法令签署、公布和效力分项，开局公司管辖与后出快照区别	geography/rhodesia_administration.tsv	东北部一般条款公布日起算。南部修正令原件仍待核
+cshapes_gw_552	政治	部分有据	正在进行	法令签署、公布和效力分项，开局公司管辖与后出快照区别	geography/rhodesia_administration.tsv	南部修正令原件仍待核
+cshapes_gw_5518	政治	部分有据	正在进行	法令签署、公布和效力分项，开局公司管辖与后出快照区别	geography/rhodesia_administration.tsv	东北部一般条款须查当地官报公布日
+cshapes_gw_5519	政治	部分有据	正在进行	法令签署、公布和效力分项，开局公司管辖与后出快照区别	geography/rhodesia_administration.tsv	西北部命令于1900年9月公布生效，早期实际管辖待补
 gap:alwar	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
 gap:bahawalpur	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
 gap:bharatpur	军事	部分有据	正在进行	英印土邦帝国服役部队，同期与已裁、后出编制分列	military/indian_states_forces.json	公布初额与1902年报数不能代表元旦实数，地方军警待核
@@ -1945,117 +1945,117 @@ gap:amirantes	资源	部分有据	正在进行	属岛农牧渔业和咸鱼记录
 gap:st_brandon	资源	部分有据	正在进行	属岛农牧渔业和咸鱼记录	resources/mauritius_environment.tsv	未推定数量
 gap:seychelles	交通	部分有据	正在进行	属地邮局及海缆	transport/mauritius_communications.tsv + transport/mauritius_seychelles_cable.tsv	各线和岛群分别核对
 gap:rodrigues	交通	部分有据	正在进行	属地邮局及海缆	transport/mauritius_communications.tsv + transport/mauritius_seychelles_cable.tsv	各线和岛群分别核对
-argentina_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-austria_hungary	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-beylicate_of_tunis	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-bolivia_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-brazil_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-british_isles_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-chile_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-country_fra	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_110	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_120	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_338	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_3461	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_3462	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_402	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_404	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_420	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_433	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_434	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_437	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_438	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_451	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_452	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_460	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_470	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_4781	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_4783	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_481	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_501	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_510	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_522	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_531	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_540	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_541	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_5518	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_5519	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_552	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_561	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_562	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_580	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_590	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_615	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_625	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_750	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_780	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_823	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_840	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_850	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_901	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_902	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_903	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_904	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_905	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_906	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_920	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-cshapes_gw_930	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-emirate_of_bukhara	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-empire_of_japan	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:annam	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:ascension	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:azores	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:burma	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:canary	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:cochinchina	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:crete	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:cyprus	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:gibraltar	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:hong_kong	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:labuan	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:macau	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:madeira	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:malacca	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:penang	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:perim	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:sao_tome	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:seychelles	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:singapore	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:st_helena	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:tonkin	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-gap:tripoli	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-german_empire	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-grand_duchy_of_luxembourg	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-khedivate_of_egypt	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-kingdom_of_belgium	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-kingdom_of_denmark	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-kingdom_of_greece	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-kingdom_of_italy	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-kingdom_of_netherlands	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-kingdom_of_portugal	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-kingdom_of_romania	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-kingdom_of_serbia	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-kingdom_of_siam	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-kingdom_of_spain	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-korean_empire	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-map_authority:arabia_aden_settlement_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-moroccan_sultanate	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-orange_free_state	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-ottoman_empire	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-paraguay_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-persia_qajar	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-peru_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-principality_of_bulgaria	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-principality_of_montenegro	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-qing_empire	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-russian_empire	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-south_african_republic	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-sultanate_of_zanzibar	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-sweden_norway_union	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-swiss_confederation	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-taiwan_under_japan	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-united_states_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
-uruguay_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	价目不能推出直接连接，罗得西亚按元旦地图管辖
+argentina_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+austria_hungary	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+beylicate_of_tunis	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+bolivia_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+brazil_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+british_isles_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+chile_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+country_fra	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_110	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_120	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_338	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_3461	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_3462	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_402	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_404	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_420	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_433	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_434	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_437	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_438	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_451	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_452	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_460	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_470	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_4781	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_4783	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_481	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_501	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_510	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_522	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_531	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_540	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_541	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_5518	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	罗得西亚按元旦地图管辖
+cshapes_gw_5519	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	罗得西亚按元旦地图管辖
+cshapes_gw_552	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	罗得西亚按元旦地图管辖
+cshapes_gw_561	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_562	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_580	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_590	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_615	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_625	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_750	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_780	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_823	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_840	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_850	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_901	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_902	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_903	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_904	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_905	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_906	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_920	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+cshapes_gw_930	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+emirate_of_bukhara	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+empire_of_japan	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:annam	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:ascension	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:azores	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:burma	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:canary	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:cochinchina	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:crete	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:cyprus	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:gibraltar	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:hong_kong	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:labuan	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:macau	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:madeira	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:malacca	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:penang	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:perim	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:sao_tome	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:seychelles	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:singapore	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:st_helena	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:tonkin	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+gap:tripoli	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+german_empire	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+grand_duchy_of_luxembourg	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+khedivate_of_egypt	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+kingdom_of_belgium	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+kingdom_of_denmark	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+kingdom_of_greece	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+kingdom_of_italy	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+kingdom_of_netherlands	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+kingdom_of_portugal	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+kingdom_of_romania	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+kingdom_of_serbia	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+kingdom_of_siam	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+kingdom_of_spain	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+korean_empire	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+map_authority:arabia_aden_settlement_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+moroccan_sultanate	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+orange_free_state	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+ottoman_empire	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+paraguay_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+persia_qajar	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+peru_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+principality_of_bulgaria	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+principality_of_montenegro	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+qing_empire	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+russian_empire	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+south_african_republic	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+sultanate_of_zanzibar	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+sweden_norway_union	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+swiss_confederation	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+taiwan_under_japan	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+united_states_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
+uruguay_1900	交通	部分有据	正在进行	毛里求斯和塞舌尔各地每词电缆报价	transport/mauritius_seychelles_cable.tsv	电缆实接路径待查
 british_isles_1900	经济	部分有据	正在进行	1899毛里求斯邮政汇款	economy/mauritius_postal_orders.tsv	限定单一渠道
 cshapes_gw_561	经济	部分有据	正在进行	1899毛里求斯邮政汇款	economy/mauritius_postal_orders.tsv	限定单一渠道
 cshapes_gw_562	经济	部分有据	正在进行	1899毛里求斯邮政汇款	economy/mauritius_postal_orders.tsv	限定单一渠道
@@ -2353,8 +2353,8 @@ cshapes_gw_53	人物	部分有据	正在进行	西非与加勒比教育、行政
 cshapes_gw_434	人物	部分有据	正在进行	西非与加勒比教育、行政人物既有人物键及跨地关系	characters/dahomey_council.json	同名同人及跨地关系未重复增员
 cshapes_gw_451	人物	部分有据	正在进行	西非与加勒比教育、行政人物既有人物键及跨地关系	characters/sierra_leone_education.json	同名同人及跨地关系未重复增员
 republic_of_liberia	人物	部分有据	正在进行	西非与加勒比教育、行政人物既有人物键及跨地关系	characters/sierra_leone_education.json	同名同人及跨地关系未重复增员
-cshapes_gw_451	组织	部分有据	正在进行	弗里敦市议会及市政条例	organizations/sierra_leone_education.json + milestones/sierra_leone_education.json	弗里敦1899年贷款为批准记录，利比里亚学院早年史未作元旦员额
-republic_of_liberia	组织	部分有据	正在进行	利比里亚学院开课及校长就职	organizations/sierra_leone_education.json + milestones/sierra_leone_education.json	弗里敦1899年贷款为批准记录，利比里亚学院早年史未作元旦员额
+cshapes_gw_451	组织	部分有据	正在进行	弗里敦市议会及市政条例	organizations/sierra_leone_education.json + milestones/sierra_leone_education.json	弗里敦1899年贷款为批准记录
+republic_of_liberia	组织	部分有据	正在进行	利比里亚学院开课及校长就职	organizations/sierra_leone_education.json + milestones/sierra_leone_education.json	利比里亚学院早年史未作元旦员额
 cshapes_gw_780	人口	部分有据	正在进行	1901年含军船读写，1900年一季度九省、21登记区、八地种植园、27座城镇及九街区	population/ceylon_literacy_1901.tsv + data/historical_population_1900/opening_social_v46.json + population/ceylon_district_registers_1900.tsv + population/ceylon_estates_q1_1900.tsv + population/ceylon_town_registers_1900.tsv + population/ceylon_colombo_wards_1900.tsv	按区只累计生死。移民未分摊，1891年基数异文分列
 cshapes_gw_780	政治	部分有据	正在进行	省区与登记界线、三市政区及地方卫生改良局	population/ceylon_district_registers_1900.tsv + population/ceylon_town_registers_1900.tsv + population/ceylon_colombo_wards_1900.tsv + progress/subregions.tsv	尼甘布登记另报。奇洛1909年后才与普塔勒姆合并
 cshapes_gw_911	经济	部分有据	正在进行	海关税收与贸易	economy/british_new_guinea_customs.tsv + economy/british_new_guinea_trade_values.tsv	英殖民部1900及1901版，分年及发证、港务各义另记
@@ -2484,9 +2484,9 @@ cshapes_gw_912	交通	部分有据	正在进行	俾斯麦群岛和威廉皇帝�
 cshapes_gw_912	组织	部分有据	正在进行	政府机构、驻站、舰船和人员任职	organizations/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
 cshapes_gw_912	人物	部分有据	正在进行	政府机构、驻站、舰船和人员任职	characters/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
 cshapes_gw_912	军事	部分有据	正在进行	政府机构、驻站、舰船和人员任职	military/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
-gap:kaiser_wilhelmsland	组织	部分有据	正在进行	政府机构、驻站、舰船和人员任职	organizations/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
-gap:kaiser_wilhelmsland	人物	部分有据	正在进行	政府机构、驻站、舰船和人员任职	characters/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
-gap:kaiser_wilhelmsland	军事	部分有据	正在进行	政府机构、驻站、舰船和人员任职	military/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
+gap:kaiser_wilhelmsland	组织	部分有据	正在进行	政府机构、驻站、舰船和人员任职	organizations/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	名录任职与驻地分别登记
+gap:kaiser_wilhelmsland	人物	部分有据	正在进行	政府机构、驻站、舰船和人员任职	characters/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	名录任职与驻地分别登记
+gap:kaiser_wilhelmsland	军事	部分有据	正在进行	政府机构、驻站、舰船和人员任职	military/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	名录任职与驻地分别登记
 gap:bismarck	组织	部分有据	正在进行	政府机构、驻站、舰船和人员任职	organizations/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
 gap:bismarck	人物	部分有据	正在进行	政府机构、驻站、舰船和人员任职	characters/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
 gap:bismarck	军事	部分有据	正在进行	政府机构、驻站、舰船和人员任职	military/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
@@ -2554,3 +2554,10 @@ cshapes_gw_930	人物	部分有据	正在进行	努美阿与利富岛教育机�
 cshapes_gw_930	科技	部分有据	正在进行	努美阿与利富岛教育机构、报刊、教师和技术	technology/noumea_lifou_schools.json + milestones/noumea_lifou_schools.json	舍佩内埃设校决定与实际开办分开，亚韦令晚于元旦
 cshapes_gw_522	经济	部分有据	正在进行	吉布提海关及市价	economy/djibouti_customs_goods.tsv + economy/djibouti_customs_partners.tsv + economy/djibouti_customs_totals.tsv + economy/djibouti_quotations.tsv	海关为1899年5至12月，运费及周边港市异价分列
 cshapes_gw_522	交通	部分有据	正在进行	商队、海线和泽拉运价对照	transport/djibouti_bunkering.tsv + transport/djibouti_caravans.tsv + transport/djibouti_sea_services.tsv + transport/djibouti_zeila_estimate.tsv	海关为1899年5至12月，运费及周边港市异价分列
+cshapes_gw_930	组织	部分有据	正在进行	本地博物调查与发表	organizations/noumea_lyon_naturalists.json + milestones/noumea_lyon_naturalists.json	考察、报告和发表分列，早期活动不证元旦在职
+cshapes_gw_930	人物	部分有据	正在进行	本地博物调查与发表	characters/noumea_lyon_naturalists.json + milestones/noumea_lyon_naturalists.json	考察、报告和发表分列，早期活动不证元旦在职
+cshapes_gw_930	科技	部分有据	正在进行	本地博物调查与发表	technology/noumea_lyon_naturalists.json + milestones/noumea_lyon_naturalists.json	考察、报告和发表分列，早期活动不证元旦在职
+country_fra	组织	部分有据	正在进行	里昂学会、院系、收藏和相关作者	organizations/noumea_lyon_naturalists.json + milestones/noumea_lyon_naturalists.json	考察、报告和发表分列，早期活动不证元旦在职
+country_fra	人物	部分有据	正在进行	里昂学会、院系、收藏和相关作者	characters/noumea_lyon_naturalists.json + milestones/noumea_lyon_naturalists.json	考察、报告和发表分列，早期活动不证元旦在职
+country_fra	科技	部分有据	正在进行	里昂学会、院系、收藏和相关作者	technology/noumea_lyon_naturalists.json + milestones/noumea_lyon_naturalists.json	考察、报告和发表分列，早期活动不证元旦在职
+cshapes_gw_911	科技	部分有据	正在进行	岛屿昆虫和鱼类调查	technology/noumea_lyon_naturalists.json + milestones/noumea_lyon_naturalists.json	考察、报告和发表分列，早期活动不证元旦在职

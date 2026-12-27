@@ -16,6 +16,10 @@
 4. [行政索引](progress/administrative_links.tsv) 根据[自然属性表](../../resource-geography/district_natural_traits_1900.json)所用 9,058 个编号连到[编号注册表](../../world_map/historical/admin_id_registry.json)。其中 `catalogue` 为 1,429 个既有名录键，`qing_proxy` 为 11 个以现代行政参考合并的清代名录键，`coextensive` 为与阿拉斯加、夏威夷、纽芬兰和六个澳洲殖民地对应的 9 个整区键。另有 `modern` 7,448 个现代参考回退及 `polity` 161 个政治整区回退。注册表另存 671 个未在自然属性表使用的现代键。这些数目不衡量历史边界准确率。8,722 个资源表市场归属仅作索引，不能代替统治关系。未改编号、栅格或水陆界。
 5. [人口范围](progress/population_scopes.tsv) 为 v45 继承链中 1,470 条统计分区引用。名称来自历史统计口径，地点绑定不是市界相等的证据。澳洲六殖民地共用统计根并各有分区。卢森堡的旧根名不反映政体。波斯尼亚、黑塞哥维那共用一份区域统计。人口根、上下级、城市、港口和常住人口不能相加。经济根重分配见[政治与人口口径](../../../docs/historical-1900-polities-population.md)。
 
+## 跨地区资料的口径
+
+[毛里求斯和塞舌尔电缆价目](transport/mauritius_seychelles_cable.tsv)给出 1899 年按目的地及路由计收的每词报价。价目不能推出两地直接连接，沿途接入、实际线路和启用日期须另取当地记录。表内 Northern Rhodesia、Southern Rhodesia 的开局管辖只对应[罗得西亚三项](geography/rhodesia_administration.tsv)。[西非人口报告](population/west_africa_returns.tsv)将伊巴丹与奥约列作一省合报，其他地区依各自统计时点及辖境处理。[海峡殖民地](population/malaya_scope.tsv)的市镇、辖区及开局经济根按不同统计范围留录。[南部非洲社会组织](organizations/southern_africa_civic.json)以开普为主，其他地区仅据具体往来登记。
+
 ## 当前进度摘要
 
 下表以 [工作明细](progress/work.tsv) 为限，按任务去重。身份行按至少一个领域计入调查或有据，须十个领域均完整才计完成。分领域行按该领域计。调查数包含有据数，有据数包含能定位的修改和未接入的候选。后出快照与待厘定范围不算新的开局政体。各行彼此有交集。
