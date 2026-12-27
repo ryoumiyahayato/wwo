@@ -2985,3 +2985,14 @@ gap:curacao	资源	部分有据	正在进行	库拉索各岛矿产	resources/dut
 gap:curacao	产业	部分有据	正在进行	阿鲁巴黄金及萨巴生产	industry/dutch_antilles_{gold,saba}.tsv	按实际各岛范围，圣马丁只及荷属
 gap:curacao	经济	部分有据	正在进行	库拉索磷矿收支	economy/dutch_antilles_phosphate.tsv	按实际各岛范围，圣马丁只及荷属
 gap:curacao	交通	部分有据	正在进行	阿鲁巴贸易及货流	transport/dutch_antilles_aruba_trade.tsv	按实际各岛范围，圣马丁只及荷属
+british_isles_1900	人口	部分有据	正在进行	威尔士五郡年满三岁按年龄、性别及语言回答数，另列三岁以下	population/wales_1901_county_scopes.tsv | population/wales_1901_language.tsv	另七郡行政郡与历史郡不同界，格拉摩根合栏含加的夫和斯旺西
+gap:mozambique_company	人物	部分有据	正在进行	公司名册与贝拉职员	characters/{mozambique_company,beira_works}.json	1898名册与1899年末公函异时，未据特许边界推全境
+gap:mozambique_company	组织	部分有据	正在进行	特许公司、铁路及贝拉工程机构	organizations/{mozambique_company,beira_works}.json	1898名册与1899年末公函异时，未据特许边界推全境
+gap:mozambique_company	科技	部分有据	正在进行	贝拉工程与技术	technology/beira_works.json	1898名册与1899年末公函异时，未据特许边界推全境
+gap:mozambique_company	军事	部分有据	正在进行	公司军警	military/beira_works.json	1898名册与1899年末公函异时，未据特许边界推全境
+gap:tientsin	产业	部分有据	正在进行	租区水厂与德界开平办事处	industry/china_tientsin_{works,water_directory}.tsv | industry/china_kaiping_office.tsv	租界与华城供水分开
+gap:tientsin	经济	部分有据	正在进行	给水契约、市政与股款	economy/china_tientsin_{contracts,municipal,british_shares}.tsv	租界与华城供水分开
+gap:tientsin	交通	部分有据	正在进行	租界码头	transport/china_tientsin_wharves.tsv	租区码头不代表全港
+qing_empire	产业	部分有据	正在进行	天津华城给水厂、开平各矿及同业产量	industry/china_tientsin_city_water.tsv | industry/china_kaiping_{directory,output,comparators}.tsv	后期日界接用华城给水年份有异，胶州矿址未明
+qing_empire	经济	部分有据	正在进行	开平工资	economy/china_kaiping_wages.tsv	局部工资不推全国
+qing_empire	交通	部分有据	正在进行	开平铁路	transport/china_kaiping_rail.tsv	局部货运不推全国

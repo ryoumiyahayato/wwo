@@ -8,6 +8,19 @@
     "rights": "Published historical numeric facts"
   },
   {
+    "id": "wales_1901_language_by_county",
+    "title": "Census of England and Wales, 1901. County reports, language spoken",
+    "publisher": "General Register Office / HMSO",
+    "url": "https://archive.org/details/b32183161_0006/page/n14/mode/1up",
+    "locator": "Summary Tables II, p. 5, ancient counties compared to administrative counties including county boroughs by acreage, inhabited houses and population. County reports, Table 40, administrative county or aggregate row, ages three and over by sex. Individual volumes linked below.",
+    "rights": "Published historical numeric facts",
+    "anglesey_url": "https://archive.org/details/b32183161_0002/page/n46/mode/1up",
+    "carmarthenshire_url": "https://archive.org/details/b32183161_0002/page/n460/mode/1up",
+    "glamorgan_url": "https://archive.org/details/b32183161_0003/page/n229/mode/1up",
+    "montgomeryshire_url": "https://archive.org/details/b32183161_0004/page/n250/mode/1up",
+    "radnorshire_url": "https://archive.org/details/b32183161_0004/page/n774/mode/1up"
+  },
+  {
     "id": "uk_general_census_report_1901",
     "title": "Census of England and Wales, 1901. General Report with Appendices",
     "publisher": "General Register Office / HMSO (London, 1904)",

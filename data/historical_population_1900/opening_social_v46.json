@@ -4325,6 +4325,27 @@
             "Wood, Furniture, Fittings, and Decorations": 78
           },
           "unknown": 28964
+        },
+        "language": {
+          "classification_id": "wales_1901_reported_language",
+          "source_ids": [
+            "wales_1901_language_by_county"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "uk_ancient_area_anglesey",
+          "observed_scope": "Administrative county of Anglesey, coextensive with the ancient county.",
+          "locator": "County of Anglesey, Table 40 p. 33 and Summary Tables II p. 5.",
+          "observed_total": 50606,
+          "observed_unknown": 3162,
+          "method": "Apply the shares over all persons to the existing county opening control by integer largest remainders, breaking ties by category key.",
+          "definition": "Language spoken as stated in the occupiers’ schedules for persons aged three and up. The four response classes are mutually exclusive. Unknown retains 3,102 children below the age limit and 60 persons without a statement.",
+          "counts": {
+            "仅英语": 3788,
+            "仅威尔士语": 22763,
+            "英语和威尔士语": 20737,
+            "其他语言": 97
+          },
+          "unknown": 3158
         }
       }
     },
@@ -4351,6 +4372,27 @@
             "Over two persons per room in a one- to four-room tenement": 7026
           },
           "unknown": 0
+        },
+        "language": {
+          "classification_id": "wales_1901_reported_language",
+          "source_ids": [
+            "wales_1901_language_by_county"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "uk_ancient_area_carmarthenshire",
+          "observed_scope": "Administrative county of Carmarthen, coextensive with the ancient county.",
+          "locator": "County of Carmarthen, Table 40 p. 41 and Summary Tables II p. 5.",
+          "observed_total": 135328,
+          "observed_unknown": 9317,
+          "method": "Apply the shares over all persons to the existing county opening control by integer largest remainders, breaking ties by category key.",
+          "definition": "Language spoken as stated in the occupiers’ schedules for persons aged three and up. The four response classes are mutually exclusive. Unknown retains 9,162 children below the age limit and 155 persons without a statement.",
+          "counts": {
+            "仅英语": 11965,
+            "仅威尔士语": 44704,
+            "英语和威尔士语": 68744,
+            "其他语言": 46
+          },
+          "unknown": 9276
         }
       }
     },
@@ -4429,6 +4471,54 @@
             "Over two persons per room in a one- to four-room tenement": 38576
           },
           "unknown": 0
+        },
+        "language": {
+          "classification_id": "wales_1901_reported_language",
+          "source_ids": [
+            "wales_1901_language_by_county"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "uk_ancient_area_glamorganshire",
+          "observed_scope": "Administrative county of Glamorgan, including Cardiff and Swansea county boroughs, coextensive with the ancient county.",
+          "locator": "County of Glamorgan, Table 40 p. 68 and Summary Tables II p. 5.",
+          "observed_total": 859931,
+          "observed_unknown": 69845,
+          "method": "Apply the shares over all persons to the existing county opening control by integer largest remainders, breaking ties by category key.",
+          "definition": "Language spoken as stated in the occupiers’ schedules for persons aged three and up. The four response classes are mutually exclusive. Unknown retains 68,084 children below the age limit and 1,761 persons without a statement.",
+          "counts": {
+            "仅英语": 431053,
+            "仅威尔士语": 51181,
+            "英语和威尔士语": 285088,
+            "其他语言": 3010
+          },
+          "unknown": 68099
+        }
+      }
+    },
+    {
+      "unit_id": "administrative_region:gb_historic_montgomeryshire",
+      "opening_total": 55287,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "wales_1901_reported_language",
+          "source_ids": [
+            "wales_1901_language_by_county"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "uk_ancient_area_montgomeryshire",
+          "observed_scope": "Administrative county of Montgomery, coextensive with the ancient county.",
+          "locator": "County of Montgomery, Table 40 p. 37 and Summary Tables II p. 5.",
+          "observed_total": 54901,
+          "observed_unknown": 3645,
+          "method": "Apply the shares over all persons to the existing county opening control by integer largest remainders, breaking ties by category key.",
+          "definition": "Language spoken as stated in the occupiers’ schedules for persons aged three and up. The four response classes are mutually exclusive. Unknown retains 3,591 children below the age limit and 54 persons without a statement.",
+          "counts": {
+            "仅英语": 27102,
+            "仅威尔士语": 8036,
+            "英语和威尔士语": 16476,
+            "其他语言": 2
+          },
+          "unknown": 3671
         }
       }
     },
@@ -4455,6 +4545,27 @@
             "Over two persons per room in a one- to four-room tenement": 524
           },
           "unknown": 0
+        },
+        "language": {
+          "classification_id": "wales_1901_reported_language",
+          "source_ids": [
+            "wales_1901_language_by_county"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "uk_ancient_area_radnorshire",
+          "observed_scope": "Administrative county of Radnor, coextensive with the ancient county.",
+          "locator": "County of Radnor, Table 40 p. 33 and Summary Tables II p. 5.",
+          "observed_total": 23281,
+          "observed_unknown": 1547,
+          "method": "Apply the shares over all persons to the existing county opening control by integer largest remainders, breaking ties by category key.",
+          "definition": "Language spoken as stated in the occupiers’ schedules for persons aged three and up. The four response classes are mutually exclusive. Unknown retains 1,527 children below the age limit and 20 persons without a statement.",
+          "counts": {
+            "仅英语": 20208,
+            "仅威尔士语": 50,
+            "英语和威尔士语": 1299,
+            "其他语言": 4
+          },
+          "unknown": 1535
         }
       }
     },
