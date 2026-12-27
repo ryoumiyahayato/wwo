@@ -44,6 +44,9 @@ impl View<'_> {
     fn permitted(&self, a: &StrategicArmy) -> bool {
         self.world.military_counter_public(a)
     }
+    fn command_selected(&self, id: &str) -> bool {
+        self.selected_army == Some(id) && self.world.player_commands_army(id)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -400,6 +403,14 @@ impl Layer {
                 status(a),
                 selected,
             );
+            // The gold corners belong to inspection. This blue tab follows
+            // the player's command selection without adding a hit target.
+            if v.command_selected(id) {
+                let [x, y, w, _] = r;
+                let cx = x + w * 0.5;
+                base.rect(cx-8., y, 16., 4., [8, 34, 65, 255]);
+                base.rect(cx-7., y, 14., 3., [101, 203, 255, 255]);
+            }
             frame.hits.push((r, target));
             blocked.push(r);
         }
@@ -550,8 +561,8 @@ fn counter(
     if selected {
         for (dx, sx) in [(x, 1.), (x+w, -1.)] {
             for (dy, sy) in [(y, 1.), (y+h, -1.)] {
-                m.line([dx, dy+sy], [dx+sx*8., dy+sy], 2., p.gold);
-                m.line([dx+sx, dy], [dx+sx, dy+sy*6.], 2., p.gold);
+                m.line([dx, dy+sy*1.5], [dx+sx*9., dy+sy*1.5], 3., p.gold);
+                m.line([dx+sx*1.5, dy], [dx+sx*1.5, dy+sy*7.], 3., p.gold);
             }
         }
     }

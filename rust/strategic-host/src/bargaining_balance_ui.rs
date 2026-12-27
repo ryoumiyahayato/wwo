@@ -377,22 +377,28 @@ impl Canvas for HudCanvas<'_> {
         let scores = format!("{} {net:+.1}   ·   {} {threshold:.1}",
             skin.choose("净分", "Net"), skin.choose("门槛", "Threshold"));
         let status = if accepted {
-            skin.choose("达到条件", "Conditions met").to_owned()
+            skin.choose("当前达标", "Conditions met").to_owned()
         } else if net < threshold {
             let gap = threshold - net;
             let amount = if gap < 0.05 { "<0.05".to_owned() } else { format!("{gap:.1}") };
-            format!("{} {amount}", skin.choose("未达到条件 · 仍差", "Conditions unmet · short by"))
+            format!("{} {amount}", skin.choose("当前未达标 · 仍差", "Conditions unmet · short by"))
         } else {
             skin.choose("分值达标 · 条件未满足", "Score sufficient · conditions unmet").to_owned()
         };
         let note = if !message.is_empty() { message }
         else if self.meeting.balance.is_animating() {
-            skin.choose("条款已计分 · 砝码落定中", "Terms counted · weights settling")
+            skin.choose("砝码摆动中 · 以当前计分为准", "Weights settling · use the current score")
         } else {
             skin.choose("上盘条款计分 · 右盘含门槛配重", "Placed terms count · right pan includes threshold")
         };
+        let status_ink = if accepted { p.success } else { p.warning };
+        let band_y = top + 2. * row + 1.;
+        self.solid.rect(x + 8., band_y, w - 16., row - 2., crate::skin1900::alpha(p.shade, 150));
+        for left in [x + 8., x + w - 10.] {
+            self.solid.rect(left, band_y, 2., row - 2., status_ink);
+        }
         for (line, label, ink) in [(1., scores.as_str(), p.ivory),
-                (2., status.as_str(), if accepted { p.gold } else { p.ivory }),
+                (2., status.as_str(), status_ink),
                 (3., note, if message.is_empty() { p.muted } else { p.gold })] {
             skin.tab_label(self.text, label, [x + 8., top + line * row, w - 16., row], ink);
         }

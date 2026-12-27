@@ -198,6 +198,7 @@ fn medallion_disc(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32, color: [u8; 4]
 #[derive(Clone)]
 enum Entry {
     RouteControls(Vec<(String, Action)>),
+    DiplomaticRow(String, String, Option<Action>),
     FinanceTabs(usize),
     Text(String, [u8; 4]),
     Headline(String, Action),
@@ -526,14 +527,14 @@ impl Display<'_> {
         };
         let msg=&desk.message;
         let diplomatic=desk.drawer==Drawer::Diplomacy && msg.contains('\n');
-        let message_scale=if diplomatic {1.} else {0.84};
+        let receipt=desk.drawer==Drawer::Commerce && !msg.is_empty();
+        let message_scale=if diplomatic || receipt {1.} else {0.84};
         let message_height=if diplomatic {
             let lines=self.skin.wrapped_lines(msg,0,width-20.,message_scale).len().max(2);
             (lines as f32*(super::HUD_FONT_EMS[0]+5.)+15.).ceil().min((h-149.).max(40.))
-        } else if !list.route_summary.is_empty() && !msg.is_empty() {
-            let lines = self.skin.wrapped_lines(msg, 0, width, message_scale).len();
-            let em = super::HUD_FONT_EMS[0];
-            ((lines as f32 * (em + 5.) + 2.) * message_scale).ceil().max(26.).min((h-174.).max(26.))
+        } else if receipt {
+            let lines = self.skin.wrapped_lines(msg, 0, width-20., message_scale).len();
+            (lines as f32 * (super::HUD_FONT_EMS[0] + 5.) + 10.).ceil().min((h-174.).max(30.))
         } else {40.};
         let bottom=y+h-if msg.is_empty(){51.}else{54.+message_height};
         // Keep the current route in view while the player pages through controls.
@@ -577,14 +578,28 @@ impl Display<'_> {
         let mut end=offset;
         for entry in &entries[offset..] {
             let height=match entry {
-                Entry::Text(_,_) | Entry::Headline(_,_)=>24.,
+                Entry::Text(_,_) | Entry::Headline(_,_) | Entry::DiplomaticRow(_,_,None)=>24.,
                 Entry::Person(name,_)=>if self.skin.width(name,0)<=width-1. {24.} else {44.},
                 Entry::Button(_,_) if register=>36.,
+                _ if receipt && !list.route_summary.is_empty() && h < 410. => 32.,
                 _=>34.,
             };
             if yy+height>bottom {break;}
             let a=[left,yy,width,29.];
             match entry {
+                Entry::DiplomaticRow(name, score, action) => {
+                    if let Some(action) = action {
+                        self.button_face(m, a, false, true);
+                        hits.push(Hit { area: a, action: *action });
+                    }
+                    let ink = if action.is_some() { p.ivory } else { p.gold };
+                    let cy = yy + if action.is_some() { 14.5 } else { 10. };
+                    let score_width = 66.;
+                    let span = width - score_width - 22.;
+                    let scale = (span / (self.skin.width(name, 0) + 1.)).min(1.);
+                    self.skin.text_scaled(t, name, 0, [left+9., cy-10.*scale, span], ink, scale, false);
+                    self.skin.text_scaled(t, score, 0, [left+width-9., cy-10., score_width], p.gold, 1., true);
+                }
                 Entry::RouteControls(buttons) => {
                     let stride = (width + 6.) / buttons.len() as f32;
                     for (i, (label, action)) in buttons.iter().enumerate() {
@@ -652,12 +667,13 @@ impl Display<'_> {
             yy+=height;
             end+=1;
         }
-        if diplomatic {
+        if diplomatic || receipt {
             // Keep the recorded outcome beside the controls even on a tall drawer.
             let top=(yy+6.).min(bottom+2.);
             m.rect(left,top,width,message_height,p.shade);
             m.rect(left,top,3.,message_height,p.gold);
-            self.skin.paragraph(t,msg,0,[left+12.,top+6.,width-20.,message_height-6.],p.ivory,message_scale);
+            let inset=if receipt {4.} else {6.};
+            self.skin.paragraph(t,msg,0,[left+12.,top+inset,width-20.,message_height-inset],p.ivory,message_scale);
         } else if !msg.is_empty() {
             self.skin.paragraph(t,msg,0,[left,bottom+2.,width,message_height],p.gold,message_scale);
         }

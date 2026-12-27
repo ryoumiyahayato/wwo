@@ -21,10 +21,19 @@ pub(super) fn materials(catalog: &Catalog) -> BTreeMap<GpuMeshId, f32> {
             "site_coal_mine" => 2.,
             "site_oil_derrick" => 3.,
             "site_iron_quarry" => 4.,
-            "site_sea_port" | "site_river_wharf" => 5.,
-            "grain_elevator_1900" | "plantation_estate_1900" | "timber_sawmill_1900" => 6.,
+            // Only 1..=4 participate in activity. These static finishes
+            // are keyed by the actual mesh already chosen by placement.
+            "site_sea_port" => 5.,
+            "grain_elevator_1900" => 6.,
             "railhead_1900" => 7.,
             _ if name.ends_with("_railway_station") => 7.,
+            "site_river_wharf" => 8.,
+            "plantation_estate_1900" => 9.,
+            "timber_sawmill_1900" => 10.,
+            "village_east_asia" => 11.,
+            "village_med_ottoman" => 12.,
+            "village_west_europe" => 13.,
+            "village_industrial_farm" => 14.,
             _ => return None,
         };
         Some((asset.id, finish))

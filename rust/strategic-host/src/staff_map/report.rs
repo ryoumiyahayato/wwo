@@ -112,7 +112,14 @@ fn force(
     };
     let o = &a.ordnance;
     let c = a.effective_composition();
-    let [fit, morale, supply] = status(a).map(percent);
+    let [fit, morale, supply] = status(a);
+    let fit = percent(fit);
+    let morale = percent(morale);
+    let missing = if o.last_day.is_none() {
+        l("待结算", "Pending")
+    } else {
+        l("无记录", "No record")
+    };
     let ammo = ratio(
         o.field_stores_milli.get("ammunition").copied().unwrap_or(0),
         o.last_demand_milli.get("ammunition"),
@@ -157,26 +164,26 @@ fn force(
     let link = match a.supply {
         ArmySupply::Connected => l("联通", "Open"),
         ArmySupply::CutOff => l("中断", "Cut"),
-        _ => "—",
+        _ => l("未判定", "Unknown"),
     };
     let theme=crate::skin1900::palette();
-    rows.push((format!(
-        "{} {}   {} {}   {} {}",
-        l("补给线", "Line"),
-        link,
-        l("军需最低满足", "Issue minimum"),
-        supply,
-        l("铁路支援", "Rail"),
-        if o.rail_supported {
-            l("有", "Yes")
-        } else {
-            "—"
-        }
-    ),if matches!(a.supply,ArmySupply::CutOff) {theme.danger} else {ink}));
+    let rail = if supply.is_none() {
+        l("无记录", "No record")
+    } else if o.rail_supported {
+        l("有", "Yes")
+    } else {
+        l("无", "No")
+    };
+    let issue = supply.map_or_else(|| missing.to_owned(), |v| percent(Some(v)));
+    // A cut line is a known fault. Keep missing issue and rail readings neutral.
+    rows.push((format!("{} {}", l("补给线", "Supply line"), link),
+        if matches!(a.supply,ArmySupply::CutOff) {theme.danger} else {ink}));
+    rows.push((format!("{} {}   {} {}", l("军需最低满足", "Issue minimum"), issue,
+        l("铁路支援", "Rail"), rail), ink));
     rows.push((format!(
         "{} {}   {} {}   {} {:.1}%",
         l("余弹/日需", "Ammo/day"),
-        percent(ammo),
+        ammo.map_or_else(|| missing.to_owned(), |v| percent(Some(v))),
         l("步枪配齐", "Rifles"),
         percent(arms),
         l("装备", "Kit"),
@@ -201,14 +208,14 @@ fn force(
     } else {
         l("驻地格", "Station")
     };
-    let location = if v.selected_army == Some(id) && v.world.player_commands_army(id) {
+    let location = if v.command_selected(id) {
         let [lon,lat] = a.cell.center_lon_lat();
         let east = if lon < 0. { "W" } else { "E" };
         let north = if lat < 0. { "S" } else { "N" };
         let label = if facts.defending_objective {
-            l("目标格 · 军团格心", "Objective · Corps centre")
+            l("军团驻格中心（目标格）", "Corps centre (objective)")
         } else {
-            l("驻地格心", "Station centre")
+            l("军团驻格中心", "Corps cell centre")
         };
         format!("{label} {}km {:.2}°{east} {:.2}°{north}",a.cell.size_km,lon.abs(),lat.abs())
     } else {
@@ -272,7 +279,22 @@ pub(super) fn draw(
                 .into_iter()
                 .find(|t| v.world.staff_force(*t) == Some(id.as_str()));
             force(&mut rows, v, id, side, cache);
-            l("陆军兵牌  /  只读", "ARMY   /   INSPECT")
+            if rows.is_empty() { return None; }
+            let army = v.world.armies().get(id)?;
+            let branch = match emblem(army.effective_composition()) {
+                Emblem::Infantry => l("步兵", "Infantry"),
+                Emblem::Cavalry => l("骑兵", "Cavalry"),
+                Emblem::Artillery => l("炮兵", "Artillery"),
+                Emblem::Armor => l("装甲兵", "Armour"),
+                _ => "—",
+            };
+            rows.push((format!("{} {}   ·   {}", l("主力", "Main arm"), branch,
+                l("金条 可用兵力 · 蓝条 士气 · 绿条 军需", "Gold: fit · Blue: morale · Green: supply")), theme.muted));
+            if v.command_selected(id) {
+                l("陆军兵牌 · 金角查阅 · 蓝标已选指挥", "Army · Inspect (gold) · Command (blue)")
+            } else {
+                l("陆军兵牌 · 金角查阅 · 只读", "Army · Gold inspection · Read only")
+            }
         }
         Target::Contact(id) => {
             v.world.staff_contact().filter(|b| b.id == *id)?;

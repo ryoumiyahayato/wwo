@@ -137,7 +137,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
         shaded=mix(lit,(frosted+sky)*(light*.81+vec3f(.13,.15,.18)),canopy);
     }
     if raw_x.w<= -16. && raw_z.w>0. {
-        shaded=facility_surface(raw_z.w,raw_origin.w,color.rgb,normal,height,sun);
+        shaded=facility_surface(raw_z.w,raw_origin.w,color.rgb,normal,p,sun);
     } else if district {
         // The packed finish belongs only to raised, upward-facing facets.
         // Keep the plinth on the same stone swatch as the ground below it.
@@ -151,7 +151,9 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // Keep the roof planes subordinate to the named sites. A cool
         // return and a narrower warm facet follow the authored normals.
         let plane=smoothstep(-.31,.87,sun);
-        let slate=roof*mix(vec3f(.76,.83,.93),vec3f(.96,.936,.87),plane);
+        let rake=clamp(dot(normal.xz,vec2f(.64,-.48))+.28*(value-.42),-.56,.56);
+        let slate=roof*mix(vec3f(.74,.81,.92),vec3f(.93,.91,.858),plane)
+            *(1.+.135*rake);
         let paint = mix(stone,slate,upper);
         let skylight=mix(vec3f(.83,.89,.98),vec3f(1.05,1.01,.93),smoothstep(-.57,.55,sun));
         shaded = pow(paint*skylight*(.70+.34*sun+.165*ao),vec3f(2.2));
@@ -159,13 +161,19 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let paint = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
         let value = dot(paint,vec3f(.2126,.7152,.0722));
         let side=smoothstep(-.55,.68,sun);
-        let tone = .56+.67*(value-.42)+.46*(side-.31)+.35*(ao-1.);
+        let tone = .45+.64*(value-.42)+.35*(side-.31)+.30*(ao-1.);
         let slope = smoothstep(.32,.87,normal.y);
         let bounce=mix(vec3f(.71,.84,1.06),vec3f(1.08,1.024,.91),max(.68*slope,side));
         let cornice=(.67*side+.33*slope)*smoothstep(.65,1.,ao);
         let finish=paint*bounce*(max(.04,tone)/max(.09,value));
-        let edge=mix(vec3f(.052,.077,.108),vec3f(.172,.141,.087),side);
-        shaded = pow(min(vec3f(.98),finish+cornice*edge),vec3f(2.2));
+        let edge=mix(vec3f(.027,.046,.076),vec3f(.099,.078,.042),side);
+        let coat=finish+cornice*edge;
+        // Roll all channels together so pale stone retains its authored
+        // hue and a sunward facet is still distinct from the cornice.
+        let peak=max(coat.r,max(coat.g,coat.b));
+        let excess=max(0.,peak-.72);
+        let shoulder=1.-excess*excess/((.22+excess)*max(.72,peak));
+        shaded = pow(coat*shoulder,vec3f(2.2));
     }
     // Linear baseColorFactor * COLOR_0 was packed per primitive at cold upload.
     return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),select(origin.w,1.,architecture),height);

@@ -1,12 +1,26 @@
 // Local y is in the asset's original metres. Preserve authored differences
 // between masonry, timber, iron, cargo and the wet stone of the quay.
-fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, height:f32, sun:f32) -> vec3f {
+fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:f32) -> vec3f {
+    let height=p.y;
     let roof=smoothstep(.26,.86,normal.y);
     let raised=smoothstep(-.06,.55,height);
     let key=smoothstep(-.18,.84,sun);
     let edge=smoothstep(.52,.97,sun)*raised;
     let pigment=mix(vec3f(.62,.73,.84),vec3f(1.31,1.19,.99),key);
     let glaze=paint*pigment*mix(.69,1.,raised);
+    if code==7. {
+        let station=mix(vec3f(1.37,.88,.66),vec3f(.70,1.05,1.31),roof);
+        return glaze*station+vec3f(.111,.114,.122)*edge;
+    }
+    // Broad strokes are interpolated from the original faces. Follow the
+    // long axis on a roof, and carry the wash up the exposed side below.
+    let along=mix(p.y*.78+.19*dot(normal.xz,p.xz),p.x*.29+p.z*.66,roof);
+    let pass_light=smoothstep(-.75,.98,along+.42*normal.x-.30*normal.z);
+    let wash=mix(vec3f(.78,.84,.94),vec3f(1.13,1.07,.95),pass_light);
+    let upper=roof*raised;
+    let cool_face=vec3f(.65,.89,1.17);
+    let wood=vec3f(1.36,1.05,.77);
+    let iron=mix(vec3f(.69,.84,1.06),vec3f(1.06,1.14,1.19),key);
     var light=vec3f(0.);
     var coat=vec3f(1.);
     if code==1. {
@@ -15,25 +29,54 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, height:f32, s
         let shop=raised*(1.-smoothstep(1.,2.6,height))*(1.-roof);
         let stack=smoothstep(2.6,5.2,height)*(1.-roof);
         light=vec3f(1.25,.245,.032)*load*(shop+.13*edge)+vec3f(.164,.166,.168)*roof*edge;
-        coat=mix(vec3f(1.73,.87,.57),vec3f(.76,1.10,1.42),roof);
+        coat=mix(vec3f(1.64,.87,.61),iron*vec3f(.82,.97,1.10),upper);
         coat=mix(coat,vec3f(1.78,.64,.39),stack);
     } else if code==2. || code==3. {
         let tower=smoothstep(1.2,4.5,height);
         let ore=select(vec3f(.71,.85,.98),vec3f(1.35,.78,.50),code==3.);
-        coat=mix(ore,vec3f(1.28,1.12,.88),tower);
+        let frame=select(wood,iron,code==3.);
+        coat=mix(mix(ore,cool_face,upper*.54),frame,tower);
         light=vec3f(.155,.128,.085)*(edge+.32*load)*tower;
     } else if code==4. {
-        coat=mix(vec3f(.91,.74,.67),vec3f(1.28,1.07,.91),roof);
+        let ledge=smoothstep(-.13,.48,normal.y)*(.64+.36*pass_light);
+        coat=mix(vec3f(.76,.65,.64),vec3f(1.41,1.10,.86),ledge);
         light=vec3f(.071,.041,.025)*load*edge;
-    } else if code==5. {
-        let quay=mix(vec3f(.61,.76,.84),vec3f(1.44,1.07,.68),raised);
-        coat=mix(quay,vec3f(.77,.99,1.31),raised*roof);
-        light=vec3f(.188,.174,.151)*edge+vec3f(.060,.044,.029)*(1.-raised)*roof;
+    } else if code==5. || code==8. {
+        let river=code==8.;
+        let quay=select(vec3f(.57,.75,.87),vec3f(.87,.78,.61),river);
+        let deck=select(iron,wood,river);
+        coat=mix(quay,wood,raised);
+        coat=mix(coat,deck,upper);
+        light=select(vec3f(.145,.154,.169),vec3f(.12,.086,.049),river)*edge
+            +vec3f(.064,.051,.034)*(1.-raised)*roof;
     } else if code==6. {
-        coat=mix(vec3f(1.16,1.12,.86),vec3f(1.15,.89,.74),roof);
+        let bin=mix(wood,vec3f(1.24,1.22,1.06),smoothstep(.14,2.4,height));
+        coat=mix(bin,cool_face,upper);
+    } else if code==9. {
+        coat=mix(vec3f(1.14,1.16,1.08),vec3f(1.48,.83,.57),upper);
+    } else if code==10. {
+        coat=mix(wood,vec3f(.79,.88,.91),upper);
     } else {
-        coat=mix(vec3f(1.37,.88,.66),vec3f(.70,1.05,1.31),roof);
-        light=vec3f(.111,.114,.122)*edge;
+        // The four village meshes are selected by the existing regional
+        // kit. Keep the low courtyard distinct from the pitched roofs.
+        var tiles=vec3f(1.24,.84,.70);
+        var walls=vec3f(1.04,1.06,1.08);
+        if code==11. {
+            tiles=vec3f(.66,.81,1.08);
+            walls=vec3f(1.20,1.09,.91);
+        } else if code==12. {
+            tiles=vec3f(1.41,.88,.64);
+            walls=vec3f(1.19,1.18,1.04);
+        } else if code==13. {
+            tiles=mix(cool_face,vec3f(1.31,.83,.62),smoothstep(.018,.13,paint.r-paint.b));
+        } else {
+            walls=wood;
+        }
+        coat=mix(vec3f(.83,.84,.75),mix(walls,tiles,roof),raised);
     }
-    return glaze*coat+light;
+    let body=glaze*coat*wash;
+    // Compress sunlit pigment before adding the existing active-work
+    // contribution. No passive finish receives a workload signal.
+    let peak=max(body.r,max(body.g,body.b));
+    return body/(1.+.89*max(0.,peak-.43))+light;
 }

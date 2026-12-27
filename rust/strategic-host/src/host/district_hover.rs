@@ -287,6 +287,8 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
     let h = 177.;
     if w < 222. || height < h + 16. { return None; }
     // Reserve the actual HUD controls as well as the floating window frames.
+    let commerce = hits.iter().find_map(|hit| matches!(hit.action,
+        Action::Floating(Kind::Desk(crate::formal_ui::gameplay::Drawer::Commerce))).then_some(hit.area));
     let windows = hits.iter().filter_map(|hit| match hit.action {
         Action::Floating(kind) => Some((hit.area, kind == Kind::Country)),
         Action::Hud(Command::Messages | Command::PortraitAction(_) | Command::Market("open", _)
@@ -319,6 +321,9 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
             let overlap = |[a,b,c,d]: [f32;4]| {
                 ((a+c).min(x+w) - a.max(x)).max(0.) * ((b+d).min(y+h) - b.max(y)).max(0.)
             };
+            // The drawer is drawn above this card. Never leave a partial district
+            // name or market quotation peeking out behind a shipment.
+            if commerce.is_some_and(|area| overlap(area) > 0.) { continue; }
             let covers_cursor = x <= px && px <= x+w && y <= py && py <= y+h;
             let mut priority = overlap([px - 18., py - 17., 36., 34.]);
             let mut other = 0.;

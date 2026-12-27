@@ -338,7 +338,7 @@ impl Panel {
                 let mut peaks=goods.iter().filter(|g|high>0. && g.amount==Some(high));
                 let key=if let Some(g)=peaks.next() {
                     let n=peaks.count()+1;
-                    let label=if n==1 {ui.word(("已报最高","Highest reported")).to_owned()}
+                    let label=if n==1 {ui.word(("已报日成交额最高","Highest reported daily turnover")).to_owned()}
                         else {format!("{} {n} {}",ui.word(("并列最高","Top tie")),ui.word(("种","goods")))};
                     format!("{label}   {}   {high:.2} Fr",g.name[en as usize])
                 } else if goods.iter().any(|g|g.amount.is_some()) {

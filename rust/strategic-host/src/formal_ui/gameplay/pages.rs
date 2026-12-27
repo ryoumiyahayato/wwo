@@ -529,26 +529,22 @@ impl Display<'_> {
     pub(super) fn diplomacy(&self, list: &mut List, map: &World, w: &InitialWorld) {
         let desk = &self.hud.desk;
         let issuer = owner(w);
+        let relation = |score: i16| if score == 0 { "0".to_owned() } else { format!("{score:+}") };
         let Some(i) = desk.partner else {
-            list.heading("选择交涉政府");
+            list.entries.push(Entry::DiplomaticRow(
+                self.skin.choose("选择交涉政府", "Choose government").into(),
+                self.skin.choose("关系", "Relation").into(), None));
             for (i, p) in map.polities.iter().enumerate() {
                 let target = format!("organization:gov_{}", p.id);
                 let Some(pair) = w.bilateral_relation(&issuer, &target) else {
                     continue;
                 };
-                list.button(
-                    format!(
-                        "{}    {:+}{}",
-                        self.skin.country_name(p),
-                        pair.score,
-                        if pair.conflict == Conflict::War {
-                            "  ·  交战"
-                        } else {
-                            ""
-                        }
-                    ),
-                    Control::Partner(i),
-                );
+                let war = if pair.conflict == Conflict::War {
+                    self.skin.choose("  ·  交战", "  ·  At war")
+                } else { "" };
+                list.entries.push(Entry::DiplomaticRow(
+                    format!("{}{war}", self.skin.country_name(p)), relation(pair.score),
+                    Some(act(Control::Partner(i)))));
             }
             return;
         };
@@ -561,8 +557,8 @@ impl Display<'_> {
         };
         list.heading(self.skin.country_name(p));
         list.text(format!(
-            "双边关系   {:+}   ·   当前状态   {}",
-            pair.score,
+            "双边关系   {}   ·   当前状态   {}",
+            relation(pair.score),
             match pair.conflict {
                 Conflict::Peace => "和平",
                 Conflict::War => "交战",

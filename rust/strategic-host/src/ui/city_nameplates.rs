@@ -404,7 +404,50 @@ pub(super) struct Plate {
 }
 
 impl Plate {
+    // Leave the centre legible when houses are resolved. Only the label
+    // moves. Both the icon and its original pick remain at the map anchor.
+    fn clear_centre(&self, size: [f32; 2], screen: [f32; 2], occupied: &[Rect],
+                    map: &mut Mesh, local_scale: f32) -> Option<Rect> {
+        let [x,y,w,h]=self.anchor;
+        let [cx,cy]=[x+w*0.5,y+h*0.5];
+        let radius=match self.tier {
+            Tier::Town => 26.,
+            Tier::City => 36.,
+            Tier::Hub => 43.,
+            Tier::Capital => 49.,
+        };
+        let reach=radius*local_scale;
+        if reach<8. {return None;}
+        let [width,height]=size;
+        for [u,v] in [[0.0f32,-1.0f32],[0.,1.],[1.,0.],[-1.,0.]] {
+            let rim=(w*u.abs()+h*v.abs())*0.5;
+            let distance=reach.max(rim+7.);
+            let left=(cx+u*(distance+width*0.5)-width*0.5).round();
+            let top=(cy+v*(distance+height*0.5)-height*0.5).round();
+            let pad=[left-3.,top-3.,width+6.,height+6.];
+            if left<4. || top<4. || left+width>screen[0]-4. || top+height>screen[1]-4.
+                || occupied.iter().any(|&r|intersects(pad,r)) {continue;}
+            let from=[cx+u*(rim+2.),cy+v*(rim+2.)];
+            let to=[cx.clamp(left,left+width),cy.clamp(top,top+height)];
+            let leader=[from[0].min(to[0])-1.,from[1].min(to[1])-1.,
+                (from[0]-to[0]).abs()+2.,(from[1]-to[1]).abs()+2.];
+            if occupied.iter().any(|&r|intersects(leader,r)) {continue;}
+            let palette=crate::skin1900::palette();
+            map.line(from,to,2.4,fade(palette.shade,self.opacity*0.77));
+            map.line(from,to,1.,fade(palette.gold,self.opacity));
+            return Some([left,top,width,height]);
+        }
+        None
+    }
+
     pub(super) fn draw(
+        &self, skin: &Skin, name: &str, screen: [f32; 2], occupied: &[Rect],
+        map: &mut Mesh, text: &mut Mesh,
+    ) -> Option<Rect> {
+        self.draw_local(skin,name,screen,occupied,map,text,0.)
+    }
+
+    pub(super) fn draw_local(
         &self,
         skin: &Skin,
         name: &str,
@@ -412,6 +455,7 @@ impl Plate {
         occupied: &[Rect],
         map: &mut Mesh,
         text: &mut Mesh,
+        local_scale: f32,
     ) -> Option<Rect> {
         if self.opacity <= 0. {
             return None;
@@ -432,7 +476,8 @@ impl Plate {
             (width * scale).ceil() + badge + 12.,
             (height * scale).ceil().max(16.) + 3.,
         ];
-        let area = locate(self.anchor, size, screen, occupied).or_else(|| {
+        let area = self.clear_centre(size,screen,occupied,map,local_scale)
+            .or_else(||locate(self.anchor, size, screen, occupied)).or_else(|| {
             if self.tier!=Tier::Capital {return None;}
             let [x,y,w,h]=self.anchor;
             let [cx,cy]=[x+w*0.5,y+h*0.5];

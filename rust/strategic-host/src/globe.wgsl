@@ -3623,7 +3623,8 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
 }
 
 @fragment fn river_ink(stroke:RiverStroke) -> @location(0) vec4f {
-    let direction=vec2f(dpdx(stroke.side),-dpdy(stroke.side)*view.chart_origin.z);
+    let pixel_gradient=vec2f(dpdx(stroke.side),dpdy(stroke.side));
+    let direction=pixel_gradient*vec2f(1.,-view.chart_origin.z);
     let xy=(stroke.clip.xy-view.chart_origin.xy)*view.viewport.z*vec2f(1.,-1./view.chart_origin.z);
     let r=length(xy);
     if r>=1.+view.viewport.w*(PI*.5-1.) {discard;}
@@ -3650,7 +3651,13 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
         // surveyed ground and water while using only its valid footprint.
         surveyed=clamp(1.+close_terrain(ll,mpp,vec4f(0.,0.,0.,-1.)).a,0.,1.);
     }
-    let alpha=stroke.ink.a*(1.-smoothstep(.25,.995,abs(stroke.side)))
+    // A diagonal edge crosses both pixel axes. Blend toward a linear
+    // coverage ramp inside the same ink band. Both ramps integrate to
+    // the same width and keep the original core, caps and outer limit.
+    let diagonal=near*smoothstep(.06,.66,min(abs(pixel_gradient.x),abs(pixel_gradient.y)));
+    let ramp=clamp((.995-abs(stroke.side))/(.995-.25),0.,1.);
+    let coverage=mix(ramp*ramp*(3.-2.*ramp),ramp,.56*diagonal);
+    let alpha=stroke.ink.a*coverage
         *(1.-smoothstep(.22,.57,water))*(1.-surveyed)*distinct;
     let centre=1.-smoothstep(.08,.74,abs(stroke.side));
     let glimmer=centre*(.52+.48*ground_field(world*EARTH/max(480.,view.viewport.z*EARTH*9.)));
@@ -3901,7 +3908,14 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
     var light=cached.a*2.;
     if !inside || cached.a>.60 || shore.wet!=0. || (sample&3u)!=1u {
         var edge=shore;
-        if sample==0u {edge=Shore(0u,0u,0.);}
+        if sample==0u {
+            edge=Shore(0u,0u,0.);
+        } else if mpp<125. && shore.wet>0. && shore.wet<1. {
+            // Reuse the geographic pass's projected edge only on an
+            // already mixed pixel. Keep the political centre class and
+            // basin, including the fast paths for solid land and water.
+            edge.wet=screen_shore(p.xy,ll,world).wet;
+        }
         let terrain=natural_ground(ll,p.xy,world,edge,vec3f(.50,.48,.40));
         wet=terrain.a;
         let surface=landscape_relief(terrain.rgb,ll,world,wet,mpp,true);

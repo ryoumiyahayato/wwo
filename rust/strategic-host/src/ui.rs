@@ -313,6 +313,10 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
     occupied.extend_from_slice(ui.terminal_bounds);
     occupied.extend(legend);
     placed.sort_by_key(|&(_,_,_,chosen,tier,_)|std::cmp::Reverse((chosen,tier)));
+    let local_scale=if regional && ui.mode.landmarks() && !ui.formal.population_debug {
+        let mpp=ui.camera.mpp;
+        ((1.-crate::camera::smooth(45.,115.,mpp))*(25.5/mpp.max(25.5)).sqrt()) as f32
+    } else {0.};
     for (i,place,anchor,chosen,tier,opacity) in placed {
         if opacity<=0. {continue;}
         // Keep world symbols through the region transition. The larger
@@ -339,7 +343,12 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
             } else {opacity};
             let anchor=city_nameplates::caption_anchor(anchor,ui.terminal_bounds,ui.camera.mpp);
             let plate=Plate {tier,opacity,anchor,chosen};
-            if let Some(area)=plate.draw(skin,name,[w,h],occupied,plates,text) {
+            let area=if local_scale>0. && city_nameplates::urban(map_facilities::symbol(&place.symbol)) {
+                plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale)
+            } else {
+                plate.draw(skin,name,[w,h],occupied,plates,text)
+            };
+            if let Some(area)=area {
                 occupied.push(area);
                 if place.selectable {hits.push(Hit{area,action:Action::Select(object)});}
             }

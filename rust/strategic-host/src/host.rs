@@ -893,16 +893,25 @@ impl Host {
             message.push_str(self.skin.choose("  ·  格心在屏外", "  ·  Centre off screen"));
         }
         if selection.cell.size_km > 1 && !self.observing() {
+            let end_of_cell_label = message.len();
             message.push('\n');
             message.push_str(self.skin.military_keys());
-            if let Some((world, army)) = self.selected_army.as_ref().and_then(|id| {
+            if let Some((world, id, army)) = self.selected_army.as_ref().and_then(|id| {
                 let world = self.written_world()?;
-                Some((world, world.armies().get(id)?))
+                Some((world, id, world.armies().get(id)?))
             }) {
                 let organization = world.organization_display_name(&army.government, self.skin.english());
                 let label = self.skin.choose("军团", "army");
                 let people = self.skin.choose("人", "troops");
-                message.push_str(&format!("  {organization} · {label} ({} {people})", army.strength));
+                let serial = if world.player_commands_army(id) && world.military_counter_public(army) {
+                    if army.cell.size_km == km && army.cell != selection.cell {
+                        let note = self.skin.choose(" · 与军团驻格不同", " · Different from corps cell");
+                        message.insert_str(end_of_cell_label, note);
+                    }
+                    id.strip_prefix("army:levy_").and_then(|s| s.parse::<u64>().ok())
+                        .map_or_else(String::new, |n| format!(" #{n}"))
+                } else { String::new() };
+                message.push_str(&format!("  {organization} · {label}{serial} ({} {people})", army.strength));
             }
         }
         Some(message)

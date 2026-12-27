@@ -16,6 +16,7 @@ impl Display<'_> {
         let valid=self.hud.quantity.as_ref().is_some_and(|s|parse_quantity(s,q.scale).is_some());
         let submitted=self.hud.purchase_token==Some(q.token);
         let ready=q.accepted && !editing && !submitted;
+        let shipping=self.session.is_some_and(|s|s.transport.is_some());
         let shown=format_quantity(q.quoted_quantity as i64,q.scale as i64);
         let input=self.hud.quantity.clone().unwrap_or_else(||format_quantity(q.quantity as i64,q.scale as i64));
         self.good_header(m,t,hits,v,[left,top,width],"quote_back");
@@ -50,6 +51,7 @@ impl Display<'_> {
         m.rect(left,card,3.,card_h,if ready {p.gold} else {p.line});
         let heading=if editing {skin.choose("上次报价 · 仅供对照","Previous quote · reference only")}
             else if submitted {skin.choose("提交的报价","Submitted quote")}
+            else if ready && q.onsite && shipping {skin.choose("两种购入方式共用货款报价 · 运费另计","Same goods quote for both options · shipping extra")}
             else if ready {skin.choose("核对本次采购","Review purchase")}
             else {skin.choose("无法按此数量购买","Unable to buy this quantity")};
         self.ledger_text(t,heading,[left+13.,card+6.,width-26.],if ready {p.gold} else {p.muted},false);
@@ -71,13 +73,12 @@ impl Display<'_> {
         } else {
             self.ledger_text(t,&names::text(&q.error,skin.english()),[left+13.,card+44.,width-26.],p.warning,false);
         }
-        let shipping=self.session.is_some_and(|s|s.transport.is_some());
         let bw=if shipping {(width-12.)*0.5} else {width};
         let buttons=card+card_h+16.;
-        let buy=if q.onsite {skin.choose("购买 · 入个人持有物","Buy for personal use")} else {skin.choose("购买","Buy")};
+        let buy=if q.onsite {skin.choose("个人购入 · 存入持有物","Buy for personal use")} else {skin.choose("购买","Buy")};
         self.market_tab(m,t,hits,[left,buttons,bw,34.],buy,ready.then(||command("buy",0)).flatten(),ready);
         if shipping {
-            self.market_tab(m,t,hits,[left+bw+12.,buttons,bw,34.],skin.choose("采购货批 · 另办运输","Buy freight lot"),
+            self.market_tab(m,t,hits,[left+bw+12.,buttons,bw,34.],skin.choose("购入货批 · 另办运输","Buy freight lot · ship separately"),
                 ready.then(||command("freight_buy",0)).flatten(),false);
         }
         if buttons+68.<y+h-28. {

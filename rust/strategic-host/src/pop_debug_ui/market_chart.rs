@@ -597,7 +597,12 @@ impl Panel {
         if self.details_open {
             ui.row(&labels, &COLUMNS, [x, y, w - 7., ROW_H], true);
         } else {
-            ui.market_note(ui.word(("商品涨跌幅 · 较目录基价","Price change vs catalogue")),[x,y+3.,w-7.,ROW_H],theme.gold);
+            let basis = if matches!(chart.scope, Scope::World) {
+                ("全球行情价（按服务人口加权）较目录基价", "Population-weighted quote vs catalogue")
+            } else {
+                ("行情价较目录基价", "Quote vs catalogue")
+            };
+            ui.market_note(ui.word(basis),[x,y+3.,w-7.,ROW_H],theme.gold);
         }
         let column = match chart.sort { Sort::Name => 0, Sort::Move => 2, Sort::Gap => 3 };
         let arrow_x = if column==0 {x+(w-7.)*COLUMNS[0]-10.}
@@ -627,7 +632,7 @@ impl Panel {
                 ui.fitted_right(&cells[2],[x+w*0.73,top+3.,w*0.27-9.,20.],ink);
                 if let Some(p)=self.chart_cursor.filter(|&p|inside([x,top,w-7.,ROW_H],p)) {
                     tip=Some((p,vec![row.name.clone(),format!("{} {denomination}",money.average(row.price)),
-                        format!("{} {}   ·   {} {}",ui.word(("涨跌","Move")),cells[2],ui.word(("缺口","Gap")),cells[3])]));
+                        format!("{} {}   ·   {} {}",ui.word(("较目录基价","vs catalogue")),cells[2],ui.word(("缺口","Gap")),cells[3])]));
                 }
             }
             if row.product == market.product {
@@ -653,7 +658,9 @@ impl Panel {
         ui.button(("<", "<"), layout.arrows[0], window.start > 0);
         ui.button((">", ">"), layout.arrows[1], window.end < bars.len());
         let [x, y, w, h] = layout.plot;
-        let basis = if aggregate {
+        let basis = if aggregate && chart.period == Period::Day {
+            ui.word(("日均价 VWAP（成交额 ÷ 成交量）", "Daily VWAP (turnover / volume)"))
+        } else if aggregate {
             ui.word(("成交量加权均价 VWAP", "Volume-weighted price (VWAP)"))
         } else { "OHLC" };
         let title = format!("{basis}  ·  {}  ·  {}  ·  {} / {}    {} {}",
@@ -729,9 +736,13 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
         String::new()
     } else { date_label(current.start) };
     if current.end > current.start { label += &format!(" - {}", date_label(current.end)); }
+    let mut prices = candles.iter().enumerate().filter_map(|(i, c)| c.vwap.map(|v| (i, v)));
+    let single = prices.next().filter(|_| vwap_line && prices.next().is_none());
     let detail = match (current.bar, current.vwap) {
+        (_, Some(_)) if single.is_some() && split - top >= 62. =>
+            format!("{label}   {} {} {unit}", ui.word(("成交量", "Volume")), magnitude(current.volume, ui.skin)),
         (_, Some(vwap)) => format!("{label}   VWAP {}   {} {} {unit}", display_price(vwap),
-            ui.word(("量", "V")), magnitude(current.volume, ui.skin)),
+            ui.word(("成交量", "Volume")), magnitude(current.volume, ui.skin)),
         (Some(bar), None) => format!("{label}   {} {}   {} {}   {} {}   {} {}   {} {} {unit}",
             ui.word(("开", "O")), display_price(bar.open), ui.word(("高", "H")), display_price(bar.high),
             ui.word(("低", "L")), display_price(bar.low), ui.word(("收", "C")), display_price(bar.close),
@@ -749,7 +760,7 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
     ui.market_note(&magnitude(volume, ui.skin), [axis, bottom - 18., 76., 18.], theme.ivory);
     for (i, candle) in candles.iter().enumerate() {
         let cx = left + (i as f32 + 0.5) * step;
-        if candle.start == current.start {
+        if candle.start == current.start && single.is_none() {
             let [r, g, b, _] = theme.gold;
             ui.fill.rect(cx - 0.5, top, 1., height, [r, g, b, 130]);
         }
@@ -765,6 +776,23 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
     } else {
         ui.text(&date_label(start), [x, bottom + 3., w / 2., 20.], theme.muted);
         ui.right(&date_label(end), [x + w / 2., bottom + 3., w / 2. - 3., 20.], theme.muted);
+    }
+    // A single published daily average has no high/low range or trend.
+    if let Some((i, value)) = single {
+        let cx = left + (i as f32 + 0.5) * step;
+        let cy = (top + split) * 0.5;
+        ui.fill.rect(cx - 4., cy - 4., 8., 8., candles[i].color);
+        if split - top >= 62. {
+            let point = if start != end && candles[i].start != current.start {
+                format!("{}   VWAP {}", date_label(candles[i].start), display_price(value))
+            } else {
+                format!("VWAP {}", display_price(value))
+            };
+            let span = (ui.skin.width(&point, 0) + 8.).min(width);
+            let tx = (cx - span * 0.5).clamp(left, (left + width - span).max(left));
+            ui.market_note(&point, [tx, cy - 30., span, 21.], theme.ivory);
+        }
+        return;
     }
     let mut traded = candles.iter().filter_map(|c| c.bar);
     let Some(first) = traded.next() else {

@@ -1467,7 +1467,8 @@ impl Panel {
                     if self.overview.relation == "containing_population_account" {
                         let id = self.overview.account.as_deref().unwrap_or_default();
                         let account = wwo_map_lab::display_names::name_ref(id, skin.english()).unwrap_or(id);
-                        let scope = format!("{} {}  ·  {}", skin.choose("上级统计范围", "Parent scope"), account, title);
+                        let scope = format!("{} {}  ·  {} {}", skin.choose("统计范围", "Scope"), account,
+                            skin.choose("地图选区", "Map selection"), title);
                         ui.market_note(&scope, area, palette().ivory);
                     } else { ui.market_note(title, area, palette().ivory); }
                 }
@@ -1758,7 +1759,13 @@ impl Panel {
             else if data.relation == "containing_population_account" { ("上级统计账户总人口", "Parent account population") }
             else { ("当地总人口", "Local population") };
         ui.fill.rect(x, y, w, 68., palette().shade);
-        ui.label(local_label, [x + 11., y + 7., w - 22., 17.], palette().muted);
+        let heading = [x + 11., y + 7., w - 22., 17.];
+        if let Some(id) = data.account.as_deref().filter(|_| data.relation == "containing_population_account") {
+            let account = wwo_map_lab::display_names::name_ref(id, ui.skin.english()).unwrap_or(id);
+            ui.market_note(&format!("{account} · {}", ui.word(local_label)), heading, palette().muted);
+        } else {
+            ui.label(local_label, heading, palette().muted);
+        }
         ui.text(&data.current.map(number).unwrap_or_else(|| ui.word(("未知", "Unknown")).into()),
             [x + 11., y + 28., w - 22., 22.], palette().ivory);
         if !present {
@@ -1798,7 +1805,8 @@ impl Panel {
         }
         if y + 305. <= y + h {
             if let Some(parent) = &data.parent {
-                ui.pair(("上级账户", "Parent account"), parent, [x, y + 271., w, 24.]);
+                let name = if parent == "world" { ui.word(("世界", "World")) } else { parent.as_str() };
+                ui.pair(("上级账户", "Parent account"), name, [x, y + 271., w, 24.]);
             }
         }
     }

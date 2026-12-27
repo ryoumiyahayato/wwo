@@ -65,6 +65,38 @@ fn details(list: &mut List, w: &InitialWorld, req: &ShipmentRequest) {
 
 const PAGE: usize = 16;
 const DEFAULT_BATCH_MILLI: i64 = 1000;
+
+fn destination_label(w: &InitialWorld, places: &[String], i: usize) -> String {
+    use wwo_map_lab::transport::NodeKind;
+    let id = &places[i];
+    let name = w.place_name(id);
+    let mut label = match name.strip_suffix(" (unlocated Table II-A difference)") {
+        Some(place) => format!("{place}（表 II-A 差额，未定位）"),
+        None => name.to_owned(),
+    };
+    // The sorted list can split a city and its identically named pier across pages.
+    if ![i.checked_sub(1), Some(i + 1)].into_iter().flatten()
+        .any(|j| places.get(j).is_some_and(|other| w.place_name(other) == name)) {
+        return label;
+    }
+    if let Some(node) = w.transport().node(id) {
+        label.push_str(match node.kind {
+            NodeKind::City => " · 城市",
+            NodeKind::Port if id.starts_with("landing:") => " · 河运码头",
+            NodeKind::Port => " · 港口",
+            NodeKind::Junction => " · 枢纽",
+            NodeKind::Area => " · 地区",
+            NodeKind::Identity if w.transport().population_parent(id).is_some_and(|p| p != id.as_str()) => " · 人口分区",
+            NodeKind::Identity => " · 地点",
+        });
+    }
+    if let Some(market) = w.market_unit_at(id)
+        .and_then(|unit| names::entity_ref("political_units", unit, false)) {
+        label.push_str(&format!(" · {market}市场"));
+    }
+    label
+}
+
 impl Desk {
     pub(crate) fn commerce_back(&self) -> Control {
         self.commerce.back()
@@ -122,11 +154,21 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
     }
     if state.selecting {
         let Some(req) = &state.draft else {
-            list.heading("选定商号与货品 · 新商路计划");
+            let single = state.choices.first().filter(|(org, _)|
+                state.choices.iter().all(|(other, _)| other == org)
+                && w.org_can_manage_standing_route(org, &w.character().id));
+            if let Some((org, _)) = single {
+                list.route_summary.push("选定货品 · 新商路计划".into());
+                list.route_summary.push(w.organization_display_name(org, false));
+            } else {
+                list.heading("选定商号与货品 · 新商路计划");
+            }
             for (i, (org, good)) in state.choices.iter().enumerate() {
                 if w.org_can_manage_standing_route(org, &w.character().id) {
-                    list.button(format!("{} · 计划每批 {}", w.organization_display_name(org, false),
-                        goods(w, good, DEFAULT_BATCH_MILLI)), Control::Commerce(Pick(i)));
+                    let batch = format!("计划每批 {}", goods(w, good, DEFAULT_BATCH_MILLI));
+                    let label = if single.is_some() { batch }
+                        else { format!("{} · {batch}", w.organization_display_name(org, false)) };
+                    list.button(label, Control::Commerce(Pick(i)));
                 }
             }
             return;
@@ -138,8 +180,8 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
             list.route_summary.push(firm);
             list.route_summary.push(format!("计划每批 {cargo}"));
             if state.page > 0 { list.button("上一页", Control::Commerce(Page(state.page-1))); }
-            for (i,id) in state.destinations.iter().enumerate().skip(state.page*PAGE).take(PAGE) {
-                list.button(w.place_name(id), Control::Commerce(Destination(i)));
+            for i in (0..state.destinations.len()).skip(state.page*PAGE).take(PAGE) {
+                list.button(destination_label(w, &state.destinations, i), Control::Commerce(Destination(i)));
             }
             if state.destinations.len() > (state.page+1)*PAGE {
                 list.button("下一页", Control::Commerce(Page(state.page+1)));
@@ -148,7 +190,11 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
         }
         list.route_summary.push(format!("登记长期商路 · {firm}"));
         if let Some(org) = w.organization(&req.organization) {
-            list.route_summary.push(format!("{} → {}", w.place_name(&org.place), w.place_name(&req.destination)));
+            let destination = state.destinations.iter().enumerate().skip(state.page*PAGE).take(PAGE)
+                .find(|(_, id)| *id == &req.destination)
+                .map(|(i, _)| destination_label(w, &state.destinations, i))
+                .unwrap_or_else(|| w.place_name(&req.destination).to_owned());
+            list.route_summary.push(format!("{} → {destination}", w.place_name(&org.place)));
         }
         list.route_summary.push(format!("计划每批 {cargo} · 净利下限 {}",
             w.organization_currency(&req.organization).amount(req.minimum_margin_centimes)));

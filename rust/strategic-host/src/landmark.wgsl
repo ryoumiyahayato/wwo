@@ -124,10 +124,14 @@ fn shade_model(input: Output, metre_dx: vec3f, metre_dy: vec3f) -> vec4f {
     if input.city_material.x<0. {
         // AUTHORED_LANDMARK in render.rs. Collect warm light on the
         // raised facets while keeping the original vertex pigments.
-        let side=smoothstep(.46,.91,light);
-        let lit_face=mix(vec3f(.72,.84,1.12),vec3f(1.32,1.19,.96),side);
-        let return_light=vec3f(.049,.036,.017)*side*side;
-        linear=min(linear*lit_face+return_light,vec3f(.956));
+        let side=smoothstep(.46,.99,light);
+        let roof=smoothstep(.28,.90,input.normal.y);
+        let lit_face=mix(vec3f(.64,.77,1.03),vec3f(1.14,1.058,.906),side);
+        let return_light=vec3f(.036,.027,.013)*side*side*(1.-.54*roof);
+        let coat=linear*lit_face+return_light;
+        let peak=max(coat.r,max(coat.g,coat.b));
+        let excess=max(0.,peak-.46);
+        linear=coat*(1.-excess*excess/((.36+excess)*max(.46,peak)));
     } else if input.city_material.x>0.5 {
         let axis=abs(input.normal);
         let roof=axis.y>.37;
