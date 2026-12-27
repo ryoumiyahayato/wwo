@@ -1,0 +1,21 @@
+local_task_id	period	place	subject	amount	unit	scope_zh	printed_page	source
+gap:canary	1895	Tenerife	exports	769924	GBP	全货物。	168	https://archive.org/details/africapilotvol1-1899/page/n199/mode/1up
+gap:canary	1895	Tenerife	imports	710332	GBP	全货物。	168	https://archive.org/details/africapilotvol1-1899/page/n199/mode/1up
+gap:canary	1898	Tenerife	coal imports	133480	tons	英国领航书。	168	https://archive.org/details/africapilotvol1-1899/page/n199/mode/1up
+gap:canary	1898	Teneriffe	coal from Great Britain	138480	tons	主要来源国进口表，与印262有异。	258	https://archive.org/details/commercialrelat14unkngoog/page/n268/mode/1up
+gap:canary	1899	Teneriffe	coal from Great Britain	206709	tons	主要来源国进口表。	258	https://archive.org/details/commercialrelat14unkngoog/page/n268/mode/1up
+gap:canary	1895	Teneriffe	coal imports	114365	tons	领事六年序列，次页脚注见1900。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1896	Teneriffe	coal imports	146673	tons	同序列。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1897	Teneriffe	coal imports	160859	tons	同序列。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1898	Teneriffe	coal imports	133480	tons	同序列，原报称美西战争致下降。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1899	Teneriffe	coal imports	206709	tons	同序列。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1900	Teneriffe	coal imports	272385	tons	印263脚注明言另据私人渠道。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1900	Teneriffe	coal from Great Britain	128782.5	tons	海关舱单抄表，含末格半吨，来源按最后申报装运地。	263	https://archive.org/details/commercialrelat14unkngoog/page/n273/mode/1up
+gap:canary	1901-01-24	United States–Canary Islands	coal trial order	10000	tons	一家商号下单，不据此补海关美国来煤栏。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1900	Teneriffe	petroleum landed	33600	cases	美国来油，含转运。	261	https://archive.org/details/commercialrelat14unkngoog/page/n271/mode/1up
+gap:canary	1900	Grand Canary	petroleum landed	42500	cases	美国来油，含转运。	261	https://archive.org/details/commercialrelat14unkngoog/page/n271/mode/1up
+gap:canary	1900	Canary Islands	petroleum case	10	gallons	原报未注明美英加仑。	261	https://archive.org/details/commercialrelat14unkngoog/page/n271/mode/1up
+gap:canary	1900	Canary Islands–Sierra Leone; Liberia	petroleum storage			Grand Canary Coaling Company 和 Teneriffe Coaling Company 使用岛上库场，向塞拉利昂、利比里亚等地转运。	261	https://archive.org/details/commercialrelat14unkngoog/page/n271/mode/1up
+gap:canary	1900	Canary Islands	onions	>=5000	tons	无发票申领的发运下限，未按目的地拆。	261	https://archive.org/details/commercialrelat14unkngoog/page/n271/mode/1up
+gap:canary	1900	Canary Islands	chick peas and potatoes	1500	tons	无发票申领的两品合量，承接至少的表述。	261	https://archive.org/details/commercialrelat14unkngoog/page/n271/mode/1up
+gap:canary	1900	Canary Islands–Cuba; Porto Rico	onions, potatoes and chick peas	6000	tons	续印262，另约数，三项合计。	261	https://archive.org/details/commercialrelat14unkngoog/page/n271/mode/1up

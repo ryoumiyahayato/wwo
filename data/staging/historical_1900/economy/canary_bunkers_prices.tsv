@@ -1,0 +1,21 @@
+local_task_id	period	place	subject	amount	unit	scope_zh	printed_page	source
+gap:canary	1901-01-24	Canary Islands	petroleum	2.75	USD/10 gallons	约售价。	261	https://archive.org/details/commercialrelat14unkngoog/page/n271/mode/1up
+gap:canary	1901-01-24	Canary Islands	consumer tax on petroleum	1	USD/case	同页一箱十加仑，未另加到售价。	261	https://archive.org/details/commercialrelat14unkngoog/page/n271/mode/1up
+gap:canary	1901-01-24	Canary Islands	electric light	1–1.50	USD/light/month	灯烛光度不同价异。	261	https://archive.org/details/commercialrelat14unkngoog/page/n271/mode/1up
+gap:canary	1901-01-24	Canary Islands	telephone	2	USD/month	按月。	261	https://archive.org/details/commercialrelat14unkngoog/page/n271/mode/1up
+gap:canary	1901-01-24	Teneriffe	coal f.o.b. contract	30–32	shillings	原段未重列每吨，约折7.30至7.79美元。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1901-01-24	Teneriffe	coal f.o.b. outside	33s6d	GBP sd	合同外报价，约折8.13美元。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1901-01-24	Cardiff–Canary Islands	freight	7s6d–8s6d	GBP sd	原报约折1.82至2.06美元。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1901-01-24	Cardiff	coal f.o.b.	16–20	shillings	按质，约折3.89至4.87美元。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1901-01-24	Canary Islands	discharge	250	tons/day	通常议定卸率，非港年吞吐。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1901-01-24	Canary Islands	freight settlement deduction	2	percent	按提单数扣除代替实秤。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1901-01-24	Canary Islands	discharge with port dues	1s3d	GBP sd/ton	连港费，原报30.4美分。	262	https://archive.org/details/commercialrelat14unkngoog/page/n272/mode/1up
+gap:canary	1901-01-24	Canary Islands	textiles and manufactures	6	months credit	欧洲委托商经本地代理通常条件。	263	https://archive.org/details/commercialrelat14unkngoog/page/n273/mode/1up
+gap:canary	1901-01-24	Canary Islands	provisions	3	months credit	同类代理通常条件。	263	https://archive.org/details/commercialrelat14unkngoog/page/n273/mode/1up
+gap:canary	1901-01-24	Canary Islands	provisions extension	3	months additional	延期。	263	https://archive.org/details/commercialrelat14unkngoog/page/n273/mode/1up
+gap:canary	1901-01-24	Canary Islands	extension commission	2.5	percent	延期加收佣金。	263	https://archive.org/details/commercialrelat14unkngoog/page/n273/mode/1up
+gap:canary	1901-01-24	Canary Islands	interest	6	percent	另收通行利率，原文未明计息期。	263	https://archive.org/details/commercialrelat14unkngoog/page/n273/mode/1up
+gap:canary	1901-01-24	Canary Islands	Bank of Spain			特内里费分行及大加那利下属分办，另有商人兼营存款，分行买入存户对欧洲汇票，信用设限。	263	https://archive.org/details/commercialrelat14unkngoog/page/n273/mode/1up
+gap:canary	1901-06-30	Canary Islands	Bank of Spain salaries	50	percent increase	银行雇员已加薪，无原工资额。	237	https://archive.org/details/commercialrelat02unkngoog/page/n244/mode/1up
+gap:canary	1901-06-30	Canary Islands	military and naval officers	50	percent increase	军官拟增薪，从原文将来时。	237	https://archive.org/details/commercialrelat02unkngoog/page/n244/mode/1up
+gap:canary	1901-04-18	Teneriffe	octroi repeal			市议撤销黄油、玉米、乳酪、奶、秸秆、蛋、小麦、面粉等食品和物资入市税，即日生效。	237	https://archive.org/details/commercialrelat02unkngoog/page/n244/mode/1up
