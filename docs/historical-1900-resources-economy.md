@@ -339,3 +339,11 @@
 - [科托努栈桥和港费](../data/staging/historical_1900/transport/dahomey_wharf.tsv)区分 1891 年 12 月开工安排与 1893 年 3 月 7 日通商。承建者 Daydé et Pillé 与经营公司分别记述。引桥双线轨距 80 厘米，装卸平台四轨四吊车，海轮仍需小艇转驳。[陆路、内河和铁路](../data/staging/historical_1900/transport/dahomey_routes.tsv)将桥上轨道与 700 公里规划干线分开。潟湖和湖泊的长度、Mono 河通航点距海的深入距离、Ouémé 河汛期可达纬度都不能直接转成全国通航里程。现有水运零值不能解释为当地无航运。
 - [1899 年分港和船旗](../data/staging/historical_1900/transport/dahomey_shipping_1899.tsv)为同一批船次，含沿岸运行，勿将船吨作装卸货吨数。[邮运](../data/staging/historical_1900/transport/dahomey_mail_service.tsv)中 Chargeurs réunis 自 1899 年 8 月 11 日增开非补贴船后合为月班，与第 29 页法国方向共每月两班分开。波尔多开船日期和几内亚海关主管所述一致。
 - [分舱客票](../data/staging/historical_1900/transport/dahomey_passages.tsv)均以科托努为目的港。[海运价目](../data/staging/historical_1900/transport/dahomey_freight.tsv)接于该公司客票之后，去程一般每立方米或 700 公斤、回程每立方米或 1,000 公斤。袋米、锅、象牙、贵重物、无价样品和议价项目分别记录。回程棕榈油、橡胶运价与第 484 页出口成本示例有别。第 489 页明确运费随承运人和批量变化，表价不能替代实际成交或双边运价。
+
+### X1 西瓦与西奈半岛南部
+
+[地点与轮廓](../data/staging/historical_1900/resources/egypt_x1_localities.tsv)以六个现代地名中心对照原区轮廓，另用[阿拉伯语达哈卜条目](https://ar.wikipedia.org/wiki/دهب)的粗坐标 34.50°E、28.50°N 确认与英文条目指同一海岸片。9480 是上层覆盖，不能再计一份土地。现场证据分别见[土地水源](../data/staging/historical_1900/resources/egypt_x1_land_water.tsv)、[矿业](../data/staging/historical_1900/industry/egypt_x1_mines.tsv)、[西瓦交易](../data/staging/historical_1900/economy/siwa_oasis.tsv)与[商路港口](../data/staging/historical_1900/transport/egypt_x1_routes.tsv)。三地原资源点均在本区干地，与正值区轮廓无面交叠，但不能把聚落位置移作资源点。
+
+- 3112 的西瓦绿洲据 [Arthur Silva White 1898 年旅程，1899 年刊](https://archive.org/details/fromsphinxtoora00whitgoog)第 141–144、155–158 页。泉灌有轮次，椰枣和橄榄以树计税，谷物不足自给。丰年外销逾万驼与输埃约三万英担口径重叠。树数不能代替耕地面积，X1 的 LUH2 与 HYDE 同格取小合计 480.5693913 平方公里覆盖整区，远超能从绿洲记述确认的范围。巴哈里亚绿洲中心落在 3119，未把该地调查转入西瓦。
+- 3135 的达哈卜独立海岸片约 397.64 平方公里，未登记法定归属，khedivate_of_egypt 为既有市场键。[埃及地调 Hume 东南西奈卷](https://archive.org/details/topographyandge00skilgoog)第 65、201 页记三片枣林、两井、小块园地与近岸捕捞，1899 年 4 月 5 日有现场天气记录。X1 同格取小只得 0.00234288 平方公里，向下保留两位会消失。现有零值不等于无生产，不能改按整条海岸计算。
+- 3136 的图尔及西部山地据 [Barron 西奈西部卷](https://archive.org/details/topographyandge00barrgoog)序、第 15、209–210 页，调查自 1898 年 10 月中至 1899 年 3 月末，1907 年刊。[Baedeker 1885 年第二版](https://archive.org/details/egypthand00karl)第 495 页补费兰灌园制度。X1 同格取小 1.50486723 平方公里，缺同界总面积，不能从果园笔记确认。马加拉山 1899 年初仍采绿松石，塞拉比特已弃。绿松石不能借铜矿或磷矿键入账，未新增矿种或改地区面积。

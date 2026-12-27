@@ -1,0 +1,7 @@
+admin_id	task_id	registry_id	locality	longitude	latitude	containing_outline_ids	locator_source	site_scope_zh
+3112	khedivate_of_egypt	modern_admin1_fallback:EGY-1540:khedivate_of_egypt	Siwa	25.51944	29.20528	3112;9480	https://en.wikipedia.org/wiki/Siwa_Oasis	绿洲聚落中心，非全部园地。
+3135	khedivate_of_egypt	modern_admin1_fallback:EGY-1557	Dahab	34.50472	28.49306	3135	https://en.wikipedia.org/wiki/Dahab	半岛沿岸地名，非井址坐标。
+3136	khedivate_of_egypt	modern_admin1_fallback:EGY-1557:khedivate_of_egypt	El Tor	33.62222	28.24167	3136;9480	https://en.wikipedia.org/wiki/El_Tor,_Egypt	城镇及周边，非各果园界线。
+3136	khedivate_of_egypt	modern_admin1_fallback:EGY-1557:khedivate_of_egypt	Feiran	33.6202	28.7187	3136;9480	https://en.wikipedia.org/wiki/Wadi_Feiran	河谷绿洲，非所有果园。
+3136	khedivate_of_egypt	modern_admin1_fallback:EGY-1557:khedivate_of_egypt	Wadi Maghareh	33.3726	28.8973	3136;9480	https://en.wikipedia.org/wiki/Wadi_Maghareh	河谷矿区，不定位各井口。
+3136	khedivate_of_egypt	modern_admin1_fallback:EGY-1557:khedivate_of_egypt	Serabit el-Khadim	33.45917	29.03667	3136;9480	https://en.wikipedia.org/wiki/Serabit_el-Khadim	古矿区地名。

@@ -1,0 +1,8 @@
+admin_id	task_id	locality	reference_period	item	measure	relation	amount	unit	observation_zh	printed_page	source
+3112	khedivate_of_egypt	Siwa	1898	money	circulation				当地长官引进土耳其和埃及货币，逐渐代替以物易物。	155	https://archive.org/details/fromsphinxtoora00whitgoog
+3112	khedivate_of_egypt	Siwa	1898	date_palm;olive	tax	eq	2	piastre_per_tree	每株税，普通饲用椰枣树豁免。	155	https://archive.org/details/fromsphinxtoora00whitgoog
+3112	khedivate_of_egypt	Siwa	1898	dates	exports_to_Egypt	about	30000	cwt	交换谷物、豆、生活用品、茶糖、织物、烟叶等，未另定公担制。	156	https://archive.org/details/fromsphinxtoora00whitgoog
+3112	khedivate_of_egypt	Siwa	1898	dates	western_trade				向西贸易换羊、谷物、干肉、衣物及饰品等。	156	https://archive.org/details/fromsphinxtoora00whitgoog
+3112	khedivate_of_egypt	Siwa	1898	dates	exports_good_year	gt	10000	camel_load	丰年外销量，约占总收成四分之三，与输埃量重合。	157	https://archive.org/details/fromsphinxtoora00whitgoog
+3112	khedivate_of_egypt	Siwa	1898	dates	load	eq	3	cwt_per_camel_load	每驼负重。	157	https://archive.org/details/fromsphinxtoora00whitgoog
+3112	khedivate_of_egypt	Siwa	1898	labour	field_labour				有奴役劳动，不能全作雇工。	157	https://archive.org/details/fromsphinxtoora00whitgoog
