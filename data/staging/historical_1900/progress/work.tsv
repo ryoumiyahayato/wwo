@@ -2235,3 +2235,35 @@ empire_of_japan	产业	部分有据	正在进行	1902年主要矿山实产、矿
 taiwan_under_japan	产业	部分有据	正在进行	1902年主要矿山实产、矿权与劳工，日治台湾3金矿	industry/japan_principal_mines_1902.tsv	限定主要矿山，后两年资料不能当作元旦数
 german_empire	组织	部分有据	正在进行	帝国与普鲁士及阿尔萨斯-洛林行政机构11项	organizations/germany_imperial_prussian.json	帝国与普鲁士兼职分列，帝国铁路局和阿尔萨斯-洛林铁路管理局区分
 german_empire	人物	部分有据	正在进行	16名任职对读，帝国六名正式及提尔皮茨显示	characters/germany_imperial_prussian.json + data/world_map/historical/government_offices_1900.json + data/world_map/historical/display_names_zh.json	帝国与普鲁士兼职分列，帝国铁路局和阿尔萨斯-洛林铁路管理局区分
+cshapes_gw_840	政治	部分有据	正在进行	军政府驻地、条约线与战时控制、英名及地方省域延续	geography/political_review.tsv + geography/jurisdiction_candidates.tsv + geography/opening_names_and_relations.tsv + geography/philippines_provinces.tsv	地方实控及苏禄条约待考
+gap:philippine_republic	政治	部分有据	正在进行	马洛洛斯宪法、战时政府转移与独立宣言旗式	geography/jurisdiction_candidates.tsv + geography/political_review.tsv#cshapes_gw_840	元旦固定治所未证，与军政府区不重复分配人口
+cshapes_gw_840	人口	部分有据	正在进行	七区及马尼拉婚姻、读写、职业。保和年龄及两省市镇。苏里高另补两项社会分布	geography/philippines_provinces.tsv + population/philippines_1903_municipalities.tsv + population/philippines_1903_returns.tsv + population/philippines_bohol_comparison.tsv + data/historical_population_1900/opening_structure_v46.json + data/historical_population_1900/opening_social_v46.json	安蒂克等五省暂不跨期，马尼拉元旦市界待考
+dominion_of_canada	资源	部分有据	正在进行	高尔特投产和不列颠哥伦比亚矿场	industry/canada_galt_chronology.tsv + industry/canada_bc_operations.tsv + data/world_map/historical/district_resources_1900.json#9689	旧惠灵顿停采与最早商业开采时间另查
+dominion_of_canada	产业	部分有据	正在进行	高尔特1883–1903实产、温哥华岛申报与报刊数	industry/canada_galt_output.tsv + industry/canada_bc_coal_returns.tsv + industry/canada_bc_press_coal.tsv	旧惠灵顿停采与最早商业开采时间另查
+dominion_of_canada	经济	部分有据	正在进行	温哥华岛煤矿工资	economy/canada_bc_colliery_wages.tsv	旧惠灵顿停采与最早商业开采时间另查
+dominion_of_canada	交通	部分有据	正在进行	温哥华岛煤炭销运	transport/canada_bc_press_shipments.tsv	旧惠灵顿停采与最早商业开采时间另查
+empire_of_japan	资源	部分有据	正在进行	1902年主要矿山身份对照26条	industry/japan_mine_links_1902.tsv	前表关联，不增加观察量
+empire_of_japan	产业	部分有据	正在进行	1902年主要矿山身份对照26条	industry/japan_mine_links_1902.tsv	前表关联，不增加观察量
+taiwan_under_japan	资源	部分有据	正在进行	1902年主要矿山身份对照2条	industry/japan_mine_links_1902.tsv	前表关联，不增加观察量
+taiwan_under_japan	产业	部分有据	正在进行	1902年主要矿山身份对照2条	industry/japan_mine_links_1902.tsv	前表关联，不增加观察量
+german_empire	组织	部分有据	正在进行	军港机构及船厂十处	organizations/germany_naval_commands.json	基尔、威廉港与东亚交接分列，既有机构复用
+german_empire	人物	部分有据	正在进行	十一名海军军官	characters/germany_naval_commands.json	基尔、威廉港与东亚交接分列，既有机构复用
+german_empire	军事	部分有据	正在进行	十四艘军舰	military/germany_naval_commands.json	基尔、威廉港与东亚交接分列，既有机构复用
+german_empire	科技	部分有据	正在进行	四项技术及五个节点	technology/germany_naval_commands.json + milestones/germany_naval_commands.json	基尔、威廉港与东亚交接分列，既有机构复用
+cshapes_gw_901	资源	部分有据	正在进行	科巴铜矿投产、产出与股本	industry/new_south_wales_cobar_operations.tsv + industry/new_south_wales_cobar_output.tsv + data/world_map/historical/district_resources_1900.json#9579	1871首运，发现年份异说
+cshapes_gw_901	产业	部分有据	正在进行	科巴铜矿投产、产出与股本	industry/new_south_wales_cobar_operations.tsv + industry/new_south_wales_cobar_output.tsv + data/world_map/historical/district_resources_1900.json#9579	1871首运，发现年份异说
+cshapes_gw_901	经济	部分有据	正在进行	科巴铜矿投产、产出与股本	industry/new_south_wales_cobar_operations.tsv + industry/new_south_wales_cobar_output.tsv + data/world_map/historical/district_resources_1900.json#9579	1871首运，发现年份异说
+cshapes_gw_905	产业	部分有据	正在进行	伊普斯威奇煤产与原报金额	industry/queensland_ipswich_output.tsv	早期开采时点待考
+cshapes_gw_905	经济	部分有据	正在进行	伊普斯威奇煤产与原报金额	industry/queensland_ipswich_output.tsv	早期开采时点待考
+cshapes_gw_906	资源	部分有据	正在进行	莱尔山矿租及首炉	industry/tasmania_mount_lyell_leases.tsv + industry/tasmania_mount_lyell_operations.tsv	六月合同另列，商业投产时间待考
+cshapes_gw_906	产业	部分有据	正在进行	莱尔山矿租及首炉	industry/tasmania_mount_lyell_leases.tsv + industry/tasmania_mount_lyell_operations.tsv	六月合同另列，商业投产时间待考
+cshapes_gw_906	交通	部分有据	正在进行	莱尔山矿运铁路	transport/tasmania_mount_lyell_rail.tsv	与首批商业生产区分
+cshapes_gw_434	资源	部分有据	正在进行	阿拉达试种及多格巴特许地	industry/dahomey_farm_and_concession.tsv	名录无统一定日，特许范围不作耕地
+cshapes_gw_434	产业	部分有据	正在进行	十二地组商号和代理	industry/dahomey_merchant_directory.tsv + industry/dahomey_merchant_agents.tsv	名录无统一定日，特许范围不作耕地
+cshapes_gw_434	经济	部分有据	正在进行	月薪、土地及分地盐价	economy/dahomey_land_and_labor.tsv + economy/dahomey_import_prices.tsv	名录无统一定日，特许范围不作耕地
+cshapes_gw_434	组织	部分有据	正在进行	维达学校及教育、医疗和园艺机构	organizations/dahomey_education.json + milestones/dahomey_education.json	合校地名与独立校址区分
+cshapes_gw_434	人物	部分有据	正在进行	学校等六位相关人员	characters/dahomey_education.json	合校地名与独立校址区分
+cshapes_gw_434	组织	部分有据	正在进行	行政会等18项	organizations/dahomey_council.json	行政会主席名录与代理状态分列
+cshapes_gw_434	人物	部分有据	正在进行	元旦名册13位及后任1位	characters/dahomey_council.json	行政会主席名录与代理状态分列
+cshapes_gw_434	军事	部分有据	正在进行	军警运输四项及具名艇三艘	military/dahomey_council.json	行政会主席名录与代理状态分列
+cshapes_gw_434	科技	部分有据	正在进行	五项技术及五节点	technology/dahomey_council.json + milestones/dahomey_council.json	行政会主席名录与代理状态分列

@@ -1,0 +1,8 @@
+task_id	地点或范围	来源或日期	原人数	单位	处理	来源URL	定位
+cshapes_gw_840	Siquijor	1892		历史归属	1854–1892由保和管辖，后转东内格罗斯。地图册将该岛列于东内格罗斯	https://siquijorprovince.com/about-siquijor/ https://en.wikisource.org/wiki/Atlas_of_the_Philippine_Islands/Introduction#POPULATION.	省政府 Brief History，Atlas p.5 Negros (oriental)
+cshapes_gw_840	Siquijor	1903-03-02	46023	岛	统计归东内格罗斯	https://www2.census.gov/library/publications/decennial/island-areas/1903/1903-census-phillipine-islands-vol2.pdf	II Table 2 p.127
+cshapes_gw_840	Bohol	委员会报告	260000	区	书中沿旧属将锡基霍尔并入。与地图册异，未采此区数	https://archive.org/details/aex9637.0001.003.umich.edu	III p.95 Island of Bohol, General character and Inhabitants
+cshapes_gw_840	Tagbilaran	委员会报告	9471	town	旧称省治，是否包括外围聚落待考	https://archive.org/details/aex9637.0001.003.umich.edu	III p.95 Towns
+cshapes_gw_840	Panglao	委员会报告	6865	town	同名镇，非全岛	https://archive.org/details/aex9637.0001.003.umich.edu	III p.96 Western Coast
+cshapes_gw_840	Danis	委员会报告	7985	town	照原转写，Dauis疑为同地，不自动合并	https://archive.org/details/aex9637.0001.003.umich.edu	III p.96 Western Coast
+cshapes_gw_840	Panglao	1903-03-02	14437	岛	属保和。辖镇与岛界口径不同，勿与市镇表相加	https://www2.census.gov/library/publications/decennial/island-areas/1903/1903-census-phillipine-islands-vol2.pdf	II Table 2 p.126

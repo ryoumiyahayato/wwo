@@ -172179,6 +172179,211 @@
       "observed_date": "1899-11-10",
       "locator": "Report on the Census of Porto Rico, 1899, Table IX p. 174, Porto Rico, All classes. Census reference date in the Population chapter.",
       "uncertainty": "The census preceded opening by 52 days. The existing population control uses nominal midyear anchors. Migration, omissions and age heaping are unquantified."
+    },
+    {
+      "unit_id": "ph_atlas_1900_bohol",
+      "opening_total": 248000,
+      "observed_total": 269223,
+      "method": "Hold the observed provincial age-by-sex shares at opening. Keep the pre-existing Atlas estimate as the population control.",
+      "bands": [
+        {
+          "label": "Under 1 year",
+          "age_min": 0,
+          "age_max": 0,
+          "male": 3202,
+          "female": 2960,
+          "id": "age_0_0"
+        },
+        {
+          "label": "1 to 4 years",
+          "age_min": 1,
+          "age_max": 4,
+          "male": 19349,
+          "female": 18610,
+          "id": "age_1_4"
+        },
+        {
+          "label": "5 to 9 years",
+          "age_min": 5,
+          "age_max": 9,
+          "male": 18827,
+          "female": 18201,
+          "id": "age_5_9"
+        },
+        {
+          "label": "10 to 14 years",
+          "age_min": 10,
+          "age_max": 14,
+          "male": 16685,
+          "female": 16370,
+          "id": "age_10_14"
+        },
+        {
+          "label": "15 to 17 years",
+          "age_min": 15,
+          "age_max": 17,
+          "male": 8966,
+          "female": 8993,
+          "id": "age_15_17"
+        },
+        {
+          "label": "18 to 19 years",
+          "age_min": 18,
+          "age_max": 19,
+          "male": 4741,
+          "female": 5304,
+          "id": "age_18_19"
+        },
+        {
+          "label": "20 years",
+          "age_min": 20,
+          "age_max": 20,
+          "male": 2501,
+          "female": 3564,
+          "id": "age_20_20"
+        },
+        {
+          "label": "21 to 24 years",
+          "age_min": 21,
+          "age_max": 24,
+          "male": 7399,
+          "female": 8339,
+          "id": "age_21_24"
+        },
+        {
+          "label": "25 to 29 years",
+          "age_min": 25,
+          "age_max": 29,
+          "male": 8928,
+          "female": 10582,
+          "id": "age_25_29"
+        },
+        {
+          "label": "30 to 34 years",
+          "age_min": 30,
+          "age_max": 34,
+          "male": 6979,
+          "female": 8472,
+          "id": "age_30_34"
+        },
+        {
+          "label": "35 to 39 years",
+          "age_min": 35,
+          "age_max": 39,
+          "male": 6984,
+          "female": 7534,
+          "id": "age_35_39"
+        },
+        {
+          "label": "40 to 44 years",
+          "age_min": 40,
+          "age_max": 44,
+          "male": 5734,
+          "female": 6603,
+          "id": "age_40_44"
+        },
+        {
+          "label": "45 to 49 years",
+          "age_min": 45,
+          "age_max": 49,
+          "male": 4835,
+          "female": 5013,
+          "id": "age_45_49"
+        },
+        {
+          "label": "50 to 54 years",
+          "age_min": 50,
+          "age_max": 54,
+          "male": 3779,
+          "female": 4597,
+          "id": "age_50_54"
+        },
+        {
+          "label": "55 to 59 years",
+          "age_min": 55,
+          "age_max": 59,
+          "male": 3780,
+          "female": 3944,
+          "id": "age_55_59"
+        },
+        {
+          "label": "60 to 64 years",
+          "age_min": 60,
+          "age_max": 64,
+          "male": 3402,
+          "female": 4037,
+          "id": "age_60_64"
+        },
+        {
+          "label": "65 to 69 years",
+          "age_min": 65,
+          "age_max": 69,
+          "male": 1830,
+          "female": 2329,
+          "id": "age_65_69"
+        },
+        {
+          "label": "70 to 74 years",
+          "age_min": 70,
+          "age_max": 74,
+          "male": 1081,
+          "female": 1573,
+          "id": "age_70_74"
+        },
+        {
+          "label": "75 to 79 years",
+          "age_min": 75,
+          "age_max": 79,
+          "male": 509,
+          "female": 632,
+          "id": "age_75_79"
+        },
+        {
+          "label": "80 to 84 years",
+          "age_min": 80,
+          "age_max": 84,
+          "male": 452,
+          "female": 649,
+          "id": "age_80_84"
+        },
+        {
+          "label": "85 to 89 years",
+          "age_min": 85,
+          "age_max": 89,
+          "male": 153,
+          "female": 200,
+          "id": "age_85_89"
+        },
+        {
+          "label": "90 to 94 years",
+          "age_min": 90,
+          "age_max": 94,
+          "male": 140,
+          "female": 202,
+          "id": "age_90_94"
+        },
+        {
+          "label": "95 to 99 years",
+          "age_min": 95,
+          "age_max": 99,
+          "male": 62,
+          "female": 70,
+          "id": "age_95_99"
+        },
+        {
+          "label": "100 years and over",
+          "age_min": 100,
+          "age_max": null,
+          "male": 54,
+          "female": 73,
+          "id": "age_100_plus"
+        }
+      ],
+      "source_id": "ph_census_1903_vol2",
+      "observed_unit_id": "ph_1903_bohol",
+      "observed_date": "1903-03-02",
+      "locator": "Vol. II, Table 18, pp. 350–351, rows 210 and 221. Province coverage in Tables 1–3. The 1900 Atlas and the census both place Siquijor in Negros Oriental. Act 117 section 1 retained Bohol and adjoining islands.",
+      "uncertainty": "March 1903 is after the conflict on Bohol. Mortality, population movements, age reporting, the undated Atlas coverage and differences among minor islands can affect the comparison. No trend correction."
     }
   ]
 }

@@ -37369,6 +37369,46 @@
             "Trade and transportation": 562
           },
           "unknown": 55391
+        },
+        "marital_status": {
+          "classification_id": "ph_surigao_1903_marital_status",
+          "source_ids": [
+            "ph_census_1903_vol2"
+          ],
+          "observed_date": "1903-03-02",
+          "observed_unit_id": "ph_1903_surigao",
+          "observed_scope": "Main schedule of the former district including Butuan. Excludes 15,814 persons in the separate return. Act 787 changed this boundary after the census.",
+          "locator": "Vol. II Table 25 p.412, Surigao.",
+          "observed_total": 99298,
+          "observed_unknown": 0,
+          "method": "Apply separate observed proportions to the existing opening control by integer largest remainders, including any residual. Break ties by key. Wartime shifts, losses and reporting differences are not estimated.",
+          "definition": "All ages. Single includes children. Consensual unions are separate from legal marriage.",
+          "counts": {
+            "未婚": 53591,
+            "已婚": 31337,
+            "双方自愿同居": 287,
+            "丧偶": 4476
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "ph_surigao_1903_literacy",
+          "source_ids": [
+            "ph_census_1903_vol2"
+          ],
+          "observed_date": "1903-03-02",
+          "observed_unit_id": "ph_1903_surigao",
+          "observed_scope": "Main schedule of the former district including Butuan. Excludes 15,814 persons in the separate return. Act 787 changed this boundary after the census.",
+          "locator": "Vol. II Table 40 p.603, Surigao.",
+          "observed_total": 99298,
+          "observed_unknown": 30202,
+          "method": "Apply separate observed proportions to the existing opening control by integer largest remainders, including any residual. Break ties by key. Wartime shifts, losses and reporting differences are not estimated.",
+          "definition": "Persons ten and over. The census includes those able to read but unable to write among illiterates. The younger population outside the table remains unallocated.",
+          "counts": {
+            "识字": 9311,
+            "文盲": 53100
+          },
+          "unknown": 27280
         }
       }
     },
@@ -53372,6 +53412,74 @@
             "识字": 83870
           },
           "unknown": 25755
+        }
+      }
+    },
+    {
+      "unit_id": "ph_atlas_1900_bohol",
+      "opening_total": 248000,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "ph_bohol_1903_marital_status",
+          "source_ids": [
+            "ph_census_1903_vol2"
+          ],
+          "observed_date": "1903-03-02",
+          "observed_unit_id": "ph_1903_bohol",
+          "observed_scope": "Bohol province, including adjacent islands. The main schedule is the full province count, excluding Siquijor which both the Atlas and census put in Negros Oriental.",
+          "locator": "Vol. II Table 25 p.412, Bohol.",
+          "observed_total": 269223,
+          "observed_unknown": 0,
+          "method": "Apply separate observed proportions to the existing opening control by integer largest remainders, including any residual. Break ties by key. Wartime shifts, losses and reporting differences are not estimated.",
+          "definition": "All ages. Single includes children. Consensual unions are separate from legal marriage.",
+          "counts": {
+            "未婚": 157509,
+            "已婚": 75924,
+            "双方自愿同居": 634,
+            "丧偶": 13933
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "ph_bohol_1903_literacy",
+          "source_ids": [
+            "ph_census_1903_vol2"
+          ],
+          "observed_date": "1903-03-02",
+          "observed_unit_id": "ph_1903_bohol",
+          "observed_scope": "Bohol province, including adjacent islands. The main schedule is the full province count, excluding Siquijor which both the Atlas and census put in Negros Oriental.",
+          "locator": "Vol. II Table 40 p.602, Bohol.",
+          "observed_total": 269223,
+          "observed_unknown": 81149,
+          "method": "Apply separate observed proportions to the existing opening control by integer largest remainders, including any residual. Break ties by key. Wartime shifts, losses and reporting differences are not estimated.",
+          "definition": "Persons ten and over. The census includes those able to read but unable to write among illiterates. The younger population outside the table remains unallocated.",
+          "counts": {
+            "识字": 26947,
+            "文盲": 146301
+          },
+          "unknown": 74752
+        },
+        "occupation": {
+          "classification_id": "ph_bohol_1903_occupation",
+          "source_ids": [
+            "ph_census_1903_vol2"
+          ],
+          "observed_date": "1903-03-02",
+          "observed_unit_id": "ph_1903_bohol",
+          "observed_scope": "Bohol province, including adjacent islands. The main schedule is the full province count, excluding Siquijor which both the Atlas and census put in Negros Oriental.",
+          "locator": "Vol. II Table 53 p.865, Bohol.",
+          "observed_total": 269223,
+          "observed_unknown": 196224,
+          "method": "Apply separate observed proportions to the existing opening control by integer largest remainders, including any residual. Break ties by key. Wartime shifts, losses and reporting differences are not estimated.",
+          "definition": "Five gainful occupation groups. Persons without a gainful occupation or of unknown occupation remain unallocated.",
+          "counts": {
+            "农业": 41632,
+            "专业服务": 512,
+            "家务和个人服务": 6107,
+            "商业和运输业": 5515,
+            "制造业和机械业": 13478
+          },
+          "unknown": 180756
         }
       }
     }
