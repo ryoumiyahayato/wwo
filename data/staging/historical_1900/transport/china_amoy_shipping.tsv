@@ -1,0 +1,26 @@
+task_id	period	locality	service	feature	amount	unit	basis	source
+qing_empire	1900_directory	Amoy	granite_docks	number	3	dock	foreign_owned_and_managed	https://archive.org/details/directorychina1900/page/265/mode/1up
+qing_empire	1900_directory	Amoy	largest_dock	length	310	ft	unnamed	https://archive.org/details/directorychina1900/page/265/mode/1up
+qing_empire	1900_directory	Amoy	largest_dock	breadth	60	ft	unnamed	https://archive.org/details/directorychina1900/page/265/mode/1up
+qing_empire	1897	Amoy	New Amoy Dock Company	added_length	50	ft	granite_dock	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1897	Amoy	New Amoy Dock Company	added_centre_breadth	10	ft	granite_dock	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1897	Amoy	New Amoy Dock Company	admissible_ship	3000	ton	after_expansion	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	report_1901	Kulangsu	tree_lined_roads	length		mile	several	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=85
+qing_empire	report_1901	Amoy district	roads	cart_access			unsuitable	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=89
+qing_empire	1892	Amoy	seagoing_junk	entries	206	movement	inward	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	1892	Amoy	seagoing_junk	capacity	149010	picul	inward	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	1901	Amoy	seagoing_junk	entries	108	movement	inward	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	1901	Amoy	seagoing_junk	capacity	85321	picul	inward	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	annual_report_1901	Amoy	inland_junk	clearances	3000	movement	approximate	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	annual_report_1901	Amoy	inland_junk	capacity	1340000	picul	estimated	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	report_1901	Amoy	hsiang-chih-pei	trades_to			Formosa	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	report_1901	Amoy	ta-pei	trades_to			Chefoo;Newchwang;Tientsin	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	report_1901	Amoy	hsiao-pei	trades_to			Wenchow;Ningpo;Shanghai	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	report_1901	Amoy	po-tzŭ	trades_to			Namoa Island;Swatow;Hongkong	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	from_1894-04	Amoy	hulks	used_intermittently	3	hulk	handling	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1899	Amoy	hulks	withdrawn	1	hulk	to_another_port	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	report_1901	Amoy	hulks	remaining	2	hulk	Butterfield & Swire;China Merchants Steam Navigation Company	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1898_start	Amoy	steam_launch	fleet	9	launch	inland_waters_regulations	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	report_1901	Amoy	steam_launch	fleet	24	launch	inland_waters_regulations	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1898_1901	Amoy	steam_launch	passengers	2155675	passenger_movement	combined_to_and_from_hinterland	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1898_1901	Amoy	steam_launch	cargo			none_carried	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92

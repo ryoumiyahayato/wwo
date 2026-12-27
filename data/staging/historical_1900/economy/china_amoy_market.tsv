@@ -1,0 +1,17 @@
+task_id	period	locality	subject	low	high	unit	basis	source
+gap:amoy	1896-07-08	British Concession	Butterfield & Swire				dispute_over_handling_charges_no_rate_quoted	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=79
+qing_empire	1900-07	Amoy	Bamboo_Section_offer	15	15	dollar_per_month	plus_food_4_months_guaranteed_declined	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=80
+qing_empire	1900-07	Amoy	Bamboo_Section_target	2000	2000	person	recruitment_declined	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=80
+qing_empire	1900	Amoy	salt_fish_import	27320	27320	picul	Hongkong_and_south	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=88
+qing_empire	1900	Amoy	salt_fish_import	4064	4064	picul	north	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=88
+qing_empire	report_1901	Fuhkien	camphor_collection_deposit	6000	6000	tael	required_Lin_Chao_tung	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=89
+qing_empire	report_1901	Fuhkien	camphor_tax	5	5	dollar_per_picul	provincial	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=89
+qing_empire	report_1901	Amoy	bank_deposit_rate	6	8	per_mille_per_month	interest_collectible_annually_after_1896	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	report_1901	Amoy	northern_draft_commission		2	per_mille	upper_end_only_lower_fraction_unclear	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	1892_1901	Amoy	banks	33	33	firm	ever_operated	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	1892_1901	Amoy	bankruptcies	11	11	firm	included_in_33	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	1901	Amoy	banks	22	22	firm	remaining	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	1892	Amoy	Japanese_dollar	72.8	73.3	tael_per_100_dollars	market	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	summer_1900	Amoy	Japanese_dollar	75.2	75.2	tael_per_100_dollars	high_several_months	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	report_1901	Amoy	private_post_letter	20	30	cash_per_letter	regular_customer_example	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=91
+qing_empire	report_1901	Amoy	private_post_letter	200		cash_per_letter	rural_example_or_more	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=91

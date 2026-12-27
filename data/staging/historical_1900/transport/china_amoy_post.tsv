@@ -1,0 +1,16 @@
+task_id	period	locality	item	amount	unit	basis	source
+qing_empire	1897-02-02	Amoy	Imperial Chinese Post Office			opened_to_public	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=79
+qing_empire	report_1901	Amoy and surroundings	registered_private_post	30	hong	excludes_unregistered	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=90
+qing_empire	report_1901	Amoy and surroundings	private_post	6	month	remote_letter_example	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=91
+qing_empire	1898	Amoy district office	Chinese_letters	222236	letter	included	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1898	Amoy office	all_correspondence	278986	article	handled	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1898	Amoy	money_orders	7801	dollar	issued_and_cashed	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1899	Amoy district office	Chinese_letters	229976	letter	included	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1899	Amoy office	all_correspondence	279142	article	handled	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1899	Amoy	money_orders	26156	dollar	issued_and_cashed	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1900	Amoy district office	Chinese_letters	290512	letter	included	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1900	Amoy office	all_correspondence	361101	article	handled	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1900	Amoy	money_orders	23594	dollar	issued_and_cashed	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1901	Amoy district office	Chinese_letters	275846	letter	included	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1901	Amoy office	all_correspondence	349926	article	handled	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
+qing_empire	1901	Amoy	money_orders	35891	dollar	issued_and_cashed	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
