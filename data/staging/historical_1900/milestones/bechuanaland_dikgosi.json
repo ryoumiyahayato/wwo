@@ -1,0 +1,165 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_571",
+  "sources": {
+    "bwly169": "https://archive.org/details/threegreatafric00lloygoog/page/169/mode/1up",
+    "bwly249": "https://archive.org/details/threegreatafric00lloygoog/page/249/mode/1up",
+    "bwly111": "https://archive.org/details/threegreatafric00lloygoog/page/111/mode/1up",
+    "bwhr82": "https://archive.org/details/khamagreatafrica00harr/page/82/mode/1up",
+    "bwly134": "https://archive.org/details/threegreatafric00lloygoog/page/134/mode/1up",
+    "bwly265": "https://archive.org/details/threegreatafric00lloygoog/page/265/mode/1up",
+    "bwbob": "https://www.bankofbotswana.bw/notes-and-coin/p100",
+    "bwly273": "https://archive.org/details/threegreatafric00lloygoog/page/273/mode/1up",
+    "bwly274": "https://archive.org/details/threegreatafric00lloygoog/page/274/mode/1up",
+    "bwly276": "https://archive.org/details/threegreatafric00lloygoog/page/276/mode/1up",
+    "bwly279": "https://archive.org/details/threegreatafric00lloygoog/page/279/mode/1up",
+    "co331": "https://archive.org/details/colonial-office-list-1900/page/n331/mode/1up",
+    "bwly280": "https://archive.org/details/threegreatafric00lloygoog/page/280/mode/1up"
+  },
+  "reference_scope_zh": "bwly 为劳埃德《Three Great African Chiefs》修订增补本，bwbr 为 Knight-Bruce 1893年卡马传，bwhr 为 Harris 1922年传记，后接印页。五部只指首领治理体系，原名是名录所用群体称呼，不把全体居民作为会籍，亦不视为殖民政府属员。传教记述仅引具体见闻。",
+  "records": [
+    {
+      "record_id": "history:bw_kopong",
+      "name_zh": "科蓬会商房屋税及交通线路",
+      "date": "1889-02",
+      "organization_ids": [
+        "organization:bw_bamangwato",
+        "organization:bw_bangwaketse",
+        "organization:bw_bakwena",
+        "organization:bw_bakhatla"
+      ],
+      "scope_zh": "希帕德召集首领。巴托恩逐项答复并拒绝房屋税，塞贝莱与伦奇韦发言，劳埃德记卡马未发言。议题涉及铁路线和电报线通行。",
+      "source_ids": [
+        "bwly169",
+        "bwly249"
+      ],
+      "person_ids": [
+        "person:historical_bw_khama_iii",
+        "person:historical_bw_bathoen_i",
+        "person:historical_bw_sebele_i",
+        "person:historical_bw_linchwe"
+      ]
+    },
+    {
+      "record_id": "history:bw_move",
+      "name_zh": "因缺水迁离绍雄",
+      "date": "1889",
+      "organization_ids": [
+        "organization:bw_bamangwato"
+      ],
+      "scope_zh": "年初宣布，首领划定各部落脚处，居民数月间分批迁移至旧帕拉派。",
+      "source_ids": [
+        "bwly111",
+        "bwhr82"
+      ],
+      "person_ids": [
+        "person:historical_bw_khama_iii"
+      ]
+    },
+    {
+      "record_id": "history:bw_lake_teaching",
+      "name_zh": "恩加米湖首领同意扩大授课对象",
+      "date": "1895",
+      "organization_ids": [
+        "organization:bw_batawana"
+      ],
+      "scope_zh": "卡马赴英前，塞科米来访，归后改变对 Makoba 受教的限制。未将许可作新学校已经成立。",
+      "source_ids": [
+        "bwly134"
+      ],
+      "person_ids": [
+        "person:historical_bw_sekgomi",
+        "person:historical_bw_khama_iii"
+      ]
+    },
+    {
+      "record_id": "history:bw_uk",
+      "name_zh": "三首领抵普利茅斯",
+      "date": "1895-09-06",
+      "organization_ids": [
+        "organization:bw_bamangwato",
+        "organization:bw_bangwaketse",
+        "organization:bw_bakwena",
+        "organization:london_missionary_society"
+      ],
+      "scope_zh": "乘 Tantallon Castle 号抵英。所请包括免由公司接管并保留处理内部事务的权限。",
+      "source_ids": [
+        "bwly265",
+        "bwbob"
+      ],
+      "person_ids": [
+        "person:historical_bw_khama_iii",
+        "person:historical_bw_bathoen_i",
+        "person:historical_bw_sebele_i",
+        "person:historical_bw_edwin_lloyd"
+      ]
+    },
+    {
+      "record_id": "history:bw_interview",
+      "name_zh": "殖民部与两位首领及公司代表会谈",
+      "date": "1895-11-06",
+      "organization_ids": [
+        "organization:bw_bamangwato",
+        "organization:bw_bangwaketse",
+        "organization:london_missionary_society",
+        "organization:british_south_africa_company"
+      ],
+      "scope_zh": "卡马和巴托恩出席，塞贝莱因病缺席。张伯伦主持，劳埃德传译，马圭尔为公司一方代表之一。",
+      "source_ids": [
+        "bwly273"
+      ],
+      "person_ids": [
+        "person:historical_bw_khama_iii",
+        "person:historical_bw_bathoen_i",
+        "person:historical_joseph_chamberlain",
+        "person:historical_bw_edwin_lloyd",
+        "person:historical_mz_maguire"
+      ]
+    },
+    {
+      "record_id": "history:bw_fairfield",
+      "name_zh": "费尔菲尔德函告三地安排",
+      "date": "1895-11-07",
+      "organization_ids": [
+        "organization:bw_bamangwato",
+        "organization:bw_bangwaketse",
+        "organization:bw_bakwena",
+        "organization:british_south_africa_company"
+      ],
+      "scope_zh": "复函说明保留地、拟划铁路走廊、牲畜通道及司法分工，准首领暂代征税。首领回函对以现金缴税和上诉安排提出顾虑。保留地外拟交公司管理的安排后来未实行。",
+      "source_ids": [
+        "bwly273",
+        "bwly274",
+        "bwly276",
+        "bwly279",
+        "co331"
+      ],
+      "person_ids": [
+        "person:historical_bw_khama_iii",
+        "person:historical_bw_bathoen_i",
+        "person:historical_bw_sebele_i"
+      ]
+    },
+    {
+      "record_id": "history:bw_windsor",
+      "name_zh": "三位首领在温莎觐见维多利亚",
+      "date": "1895-11-20",
+      "organization_ids": [
+        "organization:bw_bamangwato",
+        "organization:bw_bangwaketse",
+        "organization:bw_bakwena"
+      ],
+      "scope_zh": "劳埃德称三人于19日赴张伯伦家用餐，次日面见女王。后者向三人确认大臣所议安排。",
+      "source_ids": [
+        "bwly280"
+      ],
+      "person_ids": [
+        "person:historical_bw_khama_iii",
+        "person:historical_bw_bathoen_i",
+        "person:historical_bw_sebele_i",
+        "person:historical_victoria"
+      ]
+    }
+  ]
+}

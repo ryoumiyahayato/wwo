@@ -742,3 +742,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [博茨瓦纳铁路年表](https://www.botswanarailways.co.bw/timeline)和[工程史](https://www.tothevictoriafalls.com/vfpages/railway/bulawayo.html)区分业主、开普官铁、施工队与勘测队。分段长度、公告班次和改名口径沿 `transport/bechuanaland_rail.tsv`。陶尔勘线、进口夹板误期、木栈桥、河床临时轨和钢枕道砟为5项具体工程事实，合同速度、改名登记及各桥永久改建未另算。罗得斯的董事身份据[殖民部名录印221](https://archive.org/details/colonial-office-list-1900/page/n333/mode/1up)，[当地传记](https://www.sahistory.org.za/people/cecil-john-rhodes)所述金伯利活动不当作军衔。
 - [Burrett](https://www.samilitaryhistory.org/vol132rb.html)记 HM Powerful 为装甲列车。斯瓦特一方遭该列车攻击。1899年10月鳄鱼潭桥防、11月底德兰士瓦一方增援和1900年1月罗得西亚团抵达在两批依时分列，未由战后估计倒推元旦驻军。
+
+### C85　贝专纳兰地方首领与教育
+
+`bechuanaland_dikgosi.json` 四表新增10键、7人、7节点、4项技术。C83组织表对齐帕拉派译名。累计1394键，主体772、附属与场所531、其他91。人物885，事件533，技术517，军事293及另列舰档。五部以治理主体计，不将群体名称解释为正式社团或全部独立政体。
+
+- [劳埃德1895年修订增补本](https://archive.org/details/threegreatafric00lloygoog)，印20页洗礼簿、111至117页迁治与亲属、134页恩加米湖亲属和授课许可。卡马的父亲、外甥和儿子有相近的译写，分开处理。印155至176页、246至255页与两版名册对读，保留巴托恩住处与卡涅活动、塞贝莱起年异说。
+- 印265、273至282页述9月6日抵英，11月6日仅两位首领出席，7日复函原文、回函异议及20日三人觐见。与马圭尔、维多利亚及张伯伦旧身份相连。拟划线不是交地或通车日。[1893年卡马传](https://archive.org/details/storyanafricanc00brugoog)印60、68页述牛拉犁、分区教室与电报局。[哈里斯1922年传记](https://archive.org/details/khamagreatafrica00harr)印82及97页回溯教室、通报和迁都申请。卡涅学校讲授见闻按知识传播计。

@@ -1,0 +1,167 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_571",
+  "sources": {
+    "co331": "https://archive.org/details/colonial-office-list-1900/page/n331/mode/1up",
+    "cn370": "https://archive.org/details/ldpd_11897910_001/page/n370/mode/1up",
+    "bwly111": "https://archive.org/details/threegreatafric00lloygoog/page/111/mode/1up",
+    "bwhert192": "https://archive.org/details/mapofafricabytr01hert/page/192/mode/1up",
+    "bwly165": "https://archive.org/details/threegreatafric00lloygoog/page/165/mode/1up",
+    "bwly169": "https://archive.org/details/threegreatafric00lloygoog/page/169/mode/1up",
+    "bwly173": "https://archive.org/details/threegreatafric00lloygoog/page/173/mode/1up",
+    "bwly176": "https://archive.org/details/threegreatafric00lloygoog/page/176/mode/1up",
+    "bwly246": "https://archive.org/details/threegreatafric00lloygoog/page/246/mode/1up",
+    "bwly251": "https://archive.org/details/threegreatafric00lloygoog/page/251/mode/1up",
+    "bwly249": "https://archive.org/details/threegreatafric00lloygoog/page/249/mode/1up",
+    "bwly134": "https://archive.org/details/threegreatafric00lloygoog/page/134/mode/1up",
+    "bwbr68": "https://archive.org/details/storyanafricanc00brugoog/page/68/mode/1up",
+    "bwhr82": "https://archive.org/details/khamagreatafrica00harr/page/82/mode/1up",
+    "bwhr97": "https://archive.org/details/khamagreatafrica00harr/page/97/mode/1up",
+    "bwly188": "https://archive.org/details/threegreatafric00lloygoog/page/188/mode/1up",
+    "bwly252": "https://archive.org/details/threegreatafric00lloygoog/page/252/mode/1up",
+    "bwly254": "https://archive.org/details/threegreatafric00lloygoog/page/254/mode/1up"
+  },
+  "reference_scope_zh": "bwly 为劳埃德《Three Great African Chiefs》修订增补本，bwbr 为 Knight-Bruce 1893年卡马传，bwhr 为 Harris 1922年传记，后接印页。五部只指首领治理体系，原名是名录所用群体称呼，不把全体居民作为会籍，亦不视为殖民政府属员。传教记述仅引具体见闻。",
+  "organizations": [
+    {
+      "organization_id": "organization:bw_bamangwato",
+      "name_zh": "巴曼瓦托首领政权",
+      "name_original": "Bamangwato",
+      "kind": "chiefdom_authority",
+      "scope_zh": "卡马决定迁往旧帕拉派，指给各首领安置居民的地段。1891年司法公告将南纬22度以北属卡马的地域一并列入贝专纳兰驻地专员权限。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwly111",
+        "bwhert192"
+      ],
+      "seat_original": "Palapye",
+      "aliases": [
+        "Bangwato",
+        "Ngwato"
+      ],
+      "leader_person_id": "person:historical_bw_khama_iii"
+    },
+    {
+      "organization_id": "organization:bw_bangwaketse",
+      "name_zh": "邦瓦克策首领政权",
+      "name_original": "Bangwaketse",
+      "kind": "chiefdom_authority",
+      "scope_zh": "巴托恩处理证言、边界和征税交涉。两版殖民部名录把首领住处列作 Ramoutsa，劳埃德书中讲到首领一行归返 Kanye 以及当地教堂、学校活动。1891年司法公告将两地分别列为巡回开庭地点，未合并地名。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwly165",
+        "bwly169",
+        "bwly173",
+        "bwly176",
+        "bwhert192"
+      ],
+      "leader_person_id": "person:historical_bw_bathoen_i"
+    },
+    {
+      "organization_id": "organization:bw_bakwena",
+      "name_zh": "巴奎纳首领政权",
+      "name_original": "Bakwena",
+      "kind": "chiefdom_authority",
+      "scope_zh": "塞贝莱继父亲塞切莱掌权。父子曾授铁路、电报、电话、照明、银行及矿业等特许。颁发特许与设施实际建成区分。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwly246",
+        "bwly251"
+      ],
+      "seat_original": "Molepolole",
+      "leader_person_id": "person:historical_bw_sebele_i"
+    },
+    {
+      "organization_id": "organization:bw_bakhatla",
+      "name_zh": "巴卡特拉首领政权",
+      "name_original": "Bakhatla",
+      "kind": "chiefdom_authority",
+      "scope_zh": "驻莫丘迪，曾由伦奇韦率部抵抗巴奎纳人征取贡赋。莫丘迪另列为助理专员巡回审案地点。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwly249",
+        "bwhert192"
+      ],
+      "seat_original": "Mochudi",
+      "leader_person_id": "person:historical_bw_linchwe"
+    },
+    {
+      "organization_id": "organization:bw_batawana",
+      "name_zh": "巴塔瓦纳首领政权",
+      "name_original": "Batauana",
+      "kind": "chiefdom_authority",
+      "scope_zh": "恩加米湖一带。1895年记首领可决定是否准传教士为 Makoba 授课。英国名录在湖畔另记一小队警察。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwly134"
+      ],
+      "aliases": [
+        "Batawana"
+      ],
+      "leader_person_id": "person:historical_bw_sekgomi"
+    },
+    {
+      "organization_id": "organization:bw_palapye_schoolrooms",
+      "name_zh": "旧帕拉派分区教室",
+      "name_original": "Phalapye",
+      "kind": "school_facilities",
+      "scope_zh": "1893年书称十个分区各建一间教室，由传教士培养的当地教师教授读写与圣经。1922年传记复述十间。只记设施群，不能据此认定十所独立学校或1900年仍开十班。",
+      "source_ids": [
+        "bwbr68",
+        "bwhr82"
+      ],
+      "sponsor_id": "organization:bw_bamangwato"
+    },
+    {
+      "organization_id": "organization:bw_palapye_telegraph",
+      "name_zh": "旧帕拉派电报局",
+      "name_original": "Phalapye",
+      "kind": "telegraph_office",
+      "scope_zh": "1893年出版物描述局舍为镀锌铁皮小屋，1922年传记追记1890年当地通电报。经营人未明。",
+      "source_ids": [
+        "bwbr68",
+        "bwhr97"
+      ]
+    },
+    {
+      "organization_id": "organization:bw_kanye_school",
+      "name_zh": "卡涅学校",
+      "name_original": "Kanye School",
+      "kind": "school",
+      "scope_zh": "首领随员自开普归来在此向学生讲述所见通信和交通设施。未确定办学隶属。",
+      "source_ids": [
+        "bwly173",
+        "bwly176"
+      ]
+    },
+    {
+      "organization_id": "organization:bw_kanye_church",
+      "name_zh": "卡涅教会",
+      "name_original": "Church in Kanye",
+      "kind": "congregation",
+      "scope_zh": "作者记1887年约百名会友，1895年写作时近千名，另有自愿讲道人。巴托恩建的新堂可容千人，旧堂和儿童等礼拜人数不累加作会籍。",
+      "source_ids": [
+        "bwly165",
+        "bwly188"
+      ]
+    },
+    {
+      "organization_id": "organization:bw_molepolole_lms",
+      "name_zh": "伦敦传道会莫莱波洛莱站",
+      "name_original": "Molepolole",
+      "kind": "mission_station",
+      "scope_zh": "劳埃德1895年记霍华德·威廉斯为当时传教士，A. J. Wookey 已转往恩加米湖。当地新教堂建于1891年，塞切莱父子均曾协力。",
+      "source_ids": [
+        "bwly252",
+        "bwly254"
+      ],
+      "parent_id": "organization:london_missionary_society"
+    }
+  ]
+}

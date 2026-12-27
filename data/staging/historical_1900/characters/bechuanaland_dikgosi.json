@@ -1,0 +1,201 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_571",
+  "sources": {
+    "co331": "https://archive.org/details/colonial-office-list-1900/page/n331/mode/1up",
+    "cn370": "https://archive.org/details/ldpd_11897910_001/page/n370/mode/1up",
+    "bwly20": "https://archive.org/details/threegreatafric00lloygoog/page/20/mode/1up",
+    "bwly": "https://archive.org/details/threegreatafric00lloygoog",
+    "bwly111": "https://archive.org/details/threegreatafric00lloygoog/page/111/mode/1up",
+    "bwly117": "https://archive.org/details/threegreatafric00lloygoog/page/117/mode/1up",
+    "bwly273": "https://archive.org/details/threegreatafric00lloygoog/page/273/mode/1up",
+    "bwkh1": "https://www.britannica.com/biography/Khama-III",
+    "bwk": "https://en.wikipedia.org/wiki/Khama_III",
+    "bwhr97": "https://archive.org/details/khamagreatafrica00harr/page/97/mode/1up",
+    "bwly155": "https://archive.org/details/threegreatafric00lloygoog/page/155/mode/1up",
+    "bwly156": "https://archive.org/details/threegreatafric00lloygoog/page/156/mode/1up",
+    "bwly165": "https://archive.org/details/threegreatafric00lloygoog/page/165/mode/1up",
+    "bwly169": "https://archive.org/details/threegreatafric00lloygoog/page/169/mode/1up",
+    "bwly173": "https://archive.org/details/threegreatafric00lloygoog/page/173/mode/1up",
+    "bwb": "https://en.wikipedia.org/wiki/Bathoen_I",
+    "bwly246": "https://archive.org/details/threegreatafric00lloygoog/page/246/mode/1up",
+    "bwly249": "https://archive.org/details/threegreatafric00lloygoog/page/249/mode/1up",
+    "bwly254": "https://archive.org/details/threegreatafric00lloygoog/page/254/mode/1up",
+    "bws": "https://en.wikipedia.org/wiki/Sebele_I",
+    "bwly134": "https://archive.org/details/threegreatafric00lloygoog/page/134/mode/1up",
+    "bwasp": "https://en.wikipedia.org/wiki/Sekgoma_II"
+  },
+  "reference_scope_zh": "bwly 为劳埃德《Three Great African Chiefs》修订增补本，bwbr 为 Knight-Bruce 1893年卡马传，bwhr 为 Harris 1922年传记，后接印页。五部只指首领治理体系，原名是名录所用群体称呼，不把全体居民作为会籍，亦不视为殖民政府属员。传教记述仅引具体见闻。",
+  "people": [
+    {
+      "person_id": "person:historical_bw_khama_iii",
+      "name_zh": "卡马三世",
+      "name_original": "Khama III",
+      "opening_office": {
+        "organization_id": "organization:bw_bamangwato",
+        "title_zh": "巴曼瓦托首领",
+        "title_original": "Kgosi"
+      },
+      "career_to_opening_zh": "向劳埃德自述生于穆舒。约1856年在莫莱波洛莱随传教士学读写。1860年5月6日受洗。1875年取得首领权，1889年因缺水迁治旧帕拉派。1893年派援军参加对恩德贝莱战争，1895年赴英反对公司接管。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwly20",
+        "bwly",
+        "bwly111",
+        "bwly117",
+        "bwly273",
+        "bwkh1",
+        "bwk",
+        "bwhr97"
+      ],
+      "birth_place_original": "Mushu",
+      "birth_estimate_zh": "《大英百科》约1835年，1860年洗礼簿年龄25岁。英语维基作约1837年。",
+      "family_zh": "父塞科马。1862年5月22日与 Elisabeta Gobitsamang 成婚，妻于1889年11月去世。子塞科马二世，外甥为恩加米湖的塞科米。",
+      "aliases": [
+        "Khame Boikanyo"
+      ],
+      "death_date": "1923-02-21",
+      "death_place_original": "Serowe",
+      "after_opening_zh": "1902年申请迁往塞罗韦，获准后逐步迁移，不以新址代旧帕拉派。"
+    },
+    {
+      "person_id": "person:historical_bw_bathoen_i",
+      "name_zh": "巴托恩一世",
+      "name_original": "Bathoen I",
+      "opening_office": {
+        "organization_id": "organization:bw_bangwaketse",
+        "title_zh": "邦瓦克策首领",
+        "title_original": "Kgosi"
+      },
+      "career_to_opening_zh": "在传教学校学读写。1889年2月代表本部反对拟议房屋税。父 Gaseitsiwe 于当年7月8日去世后继位。1892年至开普敦见洛赫，商谈边界。1895年参加赴英交涉。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwly155",
+        "bwly156",
+        "bwly165",
+        "bwly169",
+        "bwly173",
+        "bwly273",
+        "bwb"
+      ],
+      "aliases": [
+        "Bathoeng",
+        "Batwing"
+      ],
+      "birth_estimate_zh": "劳埃德记1845年，英语维基作约1845年。",
+      "death_date": "1910-07-01",
+      "family_zh": "1890年与加戈昂韦行教会婚礼。她是塞切莱之女、塞贝莱之姊妹，前夫为皮拉内。",
+      "related_person_ids": [
+        "person:historical_bw_sebele_i"
+      ]
+    },
+    {
+      "person_id": "person:historical_bw_sebele_i",
+      "name_zh": "塞贝莱一世",
+      "name_original": "Sebele I",
+      "opening_office": {
+        "organization_id": "organization:bw_bakwena",
+        "title_zh": "巴奎纳首领",
+        "title_original": "Kgosi"
+      },
+      "career_to_opening_zh": "曾率巴奎纳人与巴卡特拉人作战。1891年为当地新教堂提供讲坛，后继父位。与巴托恩同到加贝罗内斯的土地法庭为本人和父辈发出的特许作证。1895年赴英，因病缺席11月6日会谈。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwly165",
+        "bwly173",
+        "bwly246",
+        "bwly249",
+        "bwly254",
+        "bwly273",
+        "bws"
+      ],
+      "family_zh": "塞切莱之子，加戈昂韦之兄弟。",
+      "death_year": 1911,
+      "source_note_zh": "英语条目起任1892年，劳埃德印246页称父卒1893年。暂不定继位日。",
+      "related_person_ids": [
+        "person:historical_bw_bathoen_i"
+      ]
+    },
+    {
+      "person_id": "person:historical_bw_linchwe",
+      "name_zh": "伦奇韦",
+      "name_original": "Linchwe",
+      "opening_office": {
+        "organization_id": "organization:bw_bakhatla",
+        "title_zh": "巴卡特拉首领",
+        "title_original": "Chief"
+      },
+      "career_to_opening_zh": "Khamanyane 之子，组织部众击退塞贝莱，1889年2月在科蓬集会发言。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwly169",
+        "bwly249"
+      ],
+      "aliases": [
+        "Lenchwe"
+      ]
+    },
+    {
+      "person_id": "person:historical_bw_sekgomi",
+      "name_zh": "塞科米",
+      "name_original": "Sekgomi",
+      "opening_office": {
+        "organization_id": "organization:bw_batawana",
+        "title_zh": "恩加米湖巴塔瓦纳首领",
+        "title_original": "Chief"
+      },
+      "career_to_opening_zh": "父 Lecholathebê，母为卡马之姊妹，与已故首领 Moremi 为兄弟。1895年拜访舅父，返回后准 A. J. Wookey 教授 Makoba。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwly134"
+      ],
+      "aliases": [
+        "Sekhomé"
+      ],
+      "related_person_ids": [
+        "person:historical_bw_khama_iii"
+      ],
+      "source_note_zh": "按同地、同职及亲属关系对读异拼。未据名录简称判定实授或摄政。"
+    },
+    {
+      "person_id": "person:historical_bw_sekgoma_ii",
+      "name_zh": "塞科马二世",
+      "name_original": "Sekgoma II",
+      "opening_office": null,
+      "career_to_opening_zh": "卡马与 Ma-Bessie 之子。母逝后曾在开普洛夫代尔就学两年，继而回帕拉派。",
+      "source_ids": [
+        "bwly",
+        "bwly117",
+        "bwasp"
+      ],
+      "birth_year": 1869,
+      "death_date": "1925-11-17",
+      "related_person_ids": [
+        "person:historical_bw_khama_iii"
+      ],
+      "education_organization_id": "organization:za_lovedale",
+      "after_opening_zh": "1923年继父位。"
+    },
+    {
+      "person_id": "person:historical_bw_edwin_lloyd",
+      "name_zh": "埃德温·劳埃德",
+      "name_original": "Edwin Lloyd",
+      "opening_office": null,
+      "career_to_opening_zh": "在绍雄授课，记录卡马迁治经过。1895年以伦敦传道会牧师身份随三首领赴英，在11月6日殖民部会谈担任译员，并在修订版《三位非洲大首领》中刊录复函。",
+      "source_ids": [
+        "bwly",
+        "bwly111",
+        "bwly273"
+      ],
+      "related_organization_ids": [
+        "organization:london_missionary_society"
+      ]
+    }
+  ]
+}

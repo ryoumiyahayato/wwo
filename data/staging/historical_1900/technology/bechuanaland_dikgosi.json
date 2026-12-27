@@ -1,0 +1,75 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_571",
+  "sources": {
+    "bwbr60": "https://archive.org/details/storyanafricanc00brugoog/page/60/mode/1up",
+    "bwly111": "https://archive.org/details/threegreatafric00lloygoog/page/111/mode/1up",
+    "bwly115": "https://archive.org/details/threegreatafric00lloygoog/page/115/mode/1up",
+    "bwhr97": "https://archive.org/details/khamagreatafrica00harr/page/97/mode/1up",
+    "bwbr68": "https://archive.org/details/storyanafricanc00brugoog/page/68/mode/1up",
+    "bwly173": "https://archive.org/details/threegreatafric00lloygoog/page/173/mode/1up",
+    "bwly176": "https://archive.org/details/threegreatafric00lloygoog/page/176/mode/1up"
+  },
+  "reference_scope_zh": "bwly 为劳埃德《Three Great African Chiefs》修订增补本，bwbr 为 Knight-Bruce 1893年卡马传，bwhr 为 Harris 1922年传记，后接印页。五部只指首领治理体系，原名是名录所用群体称呼，不把全体居民作为会籍，亦不视为殖民政府属员。传教记述仅引具体见闻。",
+  "records": [
+    {
+      "record_id": "technology:bw_ploughs",
+      "name_zh": "卡马推广牛拉犁",
+      "date": "by 1893",
+      "stage": "local_promotion",
+      "organization_ids": [
+        "organization:bw_bamangwato"
+      ],
+      "scope_zh": "1893年出版物称用双牛拉犁，卡马倡用以分担妇女锄耕工作。没有农户采用率或可归因增产数字。",
+      "source_ids": [
+        "bwbr60"
+      ],
+      "person_ids": [
+        "person:historical_bw_khama_iii"
+      ]
+    },
+    {
+      "record_id": "technology:bw_brick",
+      "name_zh": "旧帕拉派住房施工",
+      "date": "1889",
+      "stage": "local_construction",
+      "organization_ids": [
+        "organization:bw_bamangwato"
+      ],
+      "scope_zh": "迁居时备砖、伐木、割草，以单砖墙、木杆和草顶建屋。住宅间距较绍雄宽，劳埃德认为可减轻延烧。未明确砖是否烧制。",
+      "source_ids": [
+        "bwly111",
+        "bwly115"
+      ]
+    },
+    {
+      "record_id": "technology:bw_wire",
+      "name_zh": "电报抵达旧帕拉派",
+      "date": "1890",
+      "stage": "local_connection",
+      "organization_ids": [
+        "organization:bw_palapye_telegraph"
+      ],
+      "scope_zh": "哈里斯追记1890年通报。1893年书具体描述电报局所用的小型镀锌铁皮屋，未载开通日。",
+      "source_ids": [
+        "bwhr97",
+        "bwbr68"
+      ]
+    },
+    {
+      "record_id": "technology:bw_lecture",
+      "name_zh": "卡涅学校讲述开普交通与通信",
+      "date": "1892 visit",
+      "stage": "knowledge_transfer",
+      "organization_ids": [
+        "organization:bw_kanye_school"
+      ],
+      "scope_zh": "巴托恩一行1892年访问开普敦，一名随员返乡讲述电话、电报、铁路、电灯和轮船。只证明见闻传播，授课确日不详。",
+      "source_ids": [
+        "bwly173",
+        "bwly176"
+      ]
+    }
+  ]
+}
