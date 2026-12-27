@@ -603,3 +603,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `gaza_district.json` 五表增10键、3人、4技术、3事件、8军情。累计1256键，主体685、附属与场所485、其他86。人物键752，技术466，事件422，军事272。技术分战地实作2、邮电章程与岗位表2。
 
 [1897年10月9日令](https://archive.org/details/providenciaspub00albugoog/page/n645/mode/1up)船艇与警队属法定编制。另据[辅助队报告](https://archive.org/details/acampanhacontra00ultrgoog/page/n158/mode/1up)和[葡总统博物馆](https://www.museu.presidencia.pt/pt/conhecer/presidentes-da-republica-biografias/presidentes-da-ditadura/gomes-da-costa/)分辨在希布托署名的上尉与北部同姓区长，分列签报地和实际作业地。
+
+### C64　洛伦索马贵斯与伊尼扬巴内港务
+
+`lourenco_marques_ports.json` 五表增12键、1人、4项设备与勤务规定、6事件、4军情。累计1268键，主体688、附属与场所494、其他86。人物键753，技术470，事件428，军事276。
+
+[引航员公会](https://archive.org/details/providenciaspub00albugoog/page/n376/mode/1up)早于新章。公会管理委员会和收款柜持钥人是两组职务。[港章第3条](https://archive.org/details/providenciaspub00albugoog/page/n664/mode/1up)代理顺序与8月临时任事分开。[奥尔内拉斯署名](https://archive.org/details/providenciaspub00albugoog/page/n702/mode/1up)和军报均称参谋长，葡文百科导语的总督说未采。

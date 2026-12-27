@@ -1,0 +1,56 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ma675": "https://archive.org/details/providenciaspub00albugoog/page/n675/mode/1up",
+    "ma403": "https://archive.org/details/providenciaspub00albugoog/page/n403/mode/1up",
+    "ma404": "https://archive.org/details/providenciaspub00albugoog/page/n404/mode/1up",
+    "g1900": "https://archive.org/details/almanachdegotha00unse_81/page/1021/mode/1up"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。港务卫生见第308至309、386页，引航见第351至363页，调防第379至380页，港章第617至661页。技术只收专门设备和勤务规则，不推算完工或普及。g1900 为哥达年鉴1900年版第1021页注。",
+  "records": [
+    {
+      "record_id": "military:mz_lm_mooring",
+      "name_zh": "军舰锚地划界",
+      "date": "1897-11-16",
+      "organization_id": "organization:mz_lm_capitania",
+      "scope_zh": "第63至65条定信号桅经线以东为军舰锚地，以西为海关锚地。海关锚地中划邮船区，其东另置储煤趸船与解除武装船只泊区。",
+      "source_ids": [
+        "ma675"
+      ]
+    },
+    {
+      "record_id": "military:mz_inhambane_transfer",
+      "name_zh": "第六连补编与调防令",
+      "date": "1897-08-28",
+      "organization_id": "organization:mz_sixth_war_company",
+      "scope_zh": "伊尼扬巴内第六连先补足第七连，再就地招募当地士兵，补足后转莫桑比克区。",
+      "source_ids": [
+        "ma403",
+        "ma404"
+      ]
+    },
+    {
+      "record_id": "military:mz_inhambane_station",
+      "name_zh": "第七连调驻令",
+      "date": "1897-08-28",
+      "organization_id": "organization:mz_seventh_war_company",
+      "scope_zh": "连部改驻伊尼扬巴内，按区长需要向内地分遣。",
+      "source_ids": [
+        "ma403",
+        "ma404"
+      ]
+    },
+    {
+      "record_id": "military:mz_lm_reinforcement",
+      "name_zh": "洛伦索马贵斯增援令",
+      "date": "1898-07-13",
+      "organization_id": "organization:mz_provincia_governo_geral",
+      "scope_zh": "哥达年鉴据王令列骑兵两分队、步兵两连、配炮四门的山炮连及勤务分队等。合计军官24名，其余数字书脊遮挡。未按元旦全港兵力计。",
+      "source_ids": [
+        "g1900"
+      ]
+    }
+  ]
+}

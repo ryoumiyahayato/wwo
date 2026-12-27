@@ -1,0 +1,133 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ma334": "https://archive.org/details/providenciaspub00albugoog/page/n334/mode/1up",
+    "ma335": "https://archive.org/details/providenciaspub00albugoog/page/n335/mode/1up",
+    "ma375": "https://archive.org/details/providenciaspub00albugoog/page/n375/mode/1up",
+    "ma376": "https://archive.org/details/providenciaspub00albugoog/page/n376/mode/1up",
+    "ma377": "https://archive.org/details/providenciaspub00albugoog/page/n377/mode/1up",
+    "ma387": "https://archive.org/details/providenciaspub00albugoog/page/n387/mode/1up",
+    "ma403": "https://archive.org/details/providenciaspub00albugoog/page/n403/mode/1up",
+    "ma664": "https://archive.org/details/providenciaspub00albugoog/page/n664/mode/1up",
+    "ma412": "https://archive.org/details/providenciaspub00albugoog/page/n412/mode/1up",
+    "ma637": "https://archive.org/details/providenciaspub00albugoog/page/n637/mode/1up",
+    "ma638": "https://archive.org/details/providenciaspub00albugoog/page/n638/mode/1up",
+    "ma665": "https://archive.org/details/providenciaspub00albugoog/page/n665/mode/1up",
+    "ma666": "https://archive.org/details/providenciaspub00albugoog/page/n666/mode/1up",
+    "ma702": "https://archive.org/details/providenciaspub00albugoog/page/n702/mode/1up"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。港务卫生见第308至309、386页，引航见第351至363页，调防第379至380页，港章第617至661页。技术只收专门设备和勤务规则，不推算完工或普及。g1900 为哥达年鉴1900年版第1021页注。",
+  "records": [
+    {
+      "record_id": "history:mz_lm_guard",
+      "name_zh": "洛伦索马贵斯设港口卫生主管",
+      "date": "1897-05-29",
+      "organization_ids": [
+        "organization:mz_lm_capitania"
+      ],
+      "scope_zh": "因船运增长和卫生服务不足设职，以1月21日海事卫生规章准收的规费为薪酬。",
+      "source_ids": [
+        "ma334",
+        "ma335"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho"
+      ]
+    },
+    {
+      "record_id": "history:mz_lm_pilot_law",
+      "name_zh": "洛伦索马贵斯引航规章",
+      "date": "1897-07-27",
+      "organization_ids": [
+        "organization:mz_lm_pilots",
+        "organization:mz_lm_capitania",
+        "organization:mz_inhaca_signals"
+      ],
+      "scope_zh": "入会须年满21岁至40岁，能读写算、连续从事港口入口勤务或捕鱼逾三年，熟悉水道、海流及操船。两次考试失败后不得再考。",
+      "source_ids": [
+        "ma375",
+        "ma376",
+        "ma377",
+        "ma387"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho"
+      ]
+    },
+    {
+      "record_id": "history:mz_inhambane_rep",
+      "name_zh": "伊尼扬巴内港务代表改任",
+      "date": "1897-08-28",
+      "organization_ids": [
+        "organization:mz_lm_capitania",
+        "organization:mz_inhambane_delegacao"
+      ],
+      "scope_zh": "因当地已有商船军官任港口领班，命由领班行使分处职务。11月总章另定海军军官优先。",
+      "source_ids": [
+        "ma403",
+        "ma664"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho"
+      ]
+    },
+    {
+      "record_id": "history:mz_lm_guard_reports",
+      "name_zh": "港口卫生主管转隶港长",
+      "date": "1897-10-01",
+      "organization_ids": [
+        "organization:mz_lm_capitania"
+      ],
+      "scope_zh": "为统一洛伦索马贵斯港务，将卫生主管置于港长领导下。",
+      "source_ids": [
+        "ma412"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho"
+      ]
+    },
+    {
+      "record_id": "history:mz_lm_transit",
+      "name_zh": "德兰士瓦转口免税清单",
+      "date": "1897-10-06",
+      "organization_ids": [
+        "organization:mz_lm_customs",
+        "organization:mz_provincia_secretaria"
+      ],
+      "scope_zh": "限定经洛伦索马贵斯海关转往德兰士瓦共和国的列明商品。",
+      "source_ids": [
+        "ma637",
+        "ma638"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho",
+        "person:historical_mz_balthazar_cabral"
+      ]
+    },
+    {
+      "record_id": "history:mz_lm_port_law",
+      "name_zh": "洛伦索马贵斯及伊尼扬巴内港务总章",
+      "date": "1897-11-16",
+      "organization_ids": [
+        "organization:mz_lm_capitania",
+        "organization:mz_inhambane_delegacao",
+        "organization:mz_inhampura_delegacao",
+        "organization:mz_bazaruto_delegacao",
+        "organization:mz_provincia_secretaria_militar"
+      ],
+      "scope_zh": "第1至3条规定总部、三处分支和代理层级。港章第14条令港长监督航标、登记船货，处理一定金额以内的碰撞与工资纠纷。",
+      "source_ids": [
+        "ma664",
+        "ma665",
+        "ma666",
+        "ma702"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho",
+        "person:historical_mz_ayres_ornellas"
+      ]
+    }
+  ]
+}

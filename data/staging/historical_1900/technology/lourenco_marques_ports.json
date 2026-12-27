@@ -1,0 +1,70 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ma386": "https://archive.org/details/providenciaspub00albugoog/page/n386/mode/1up",
+    "ma387": "https://archive.org/details/providenciaspub00albugoog/page/n387/mode/1up",
+    "ma666": "https://archive.org/details/providenciaspub00albugoog/page/n666/mode/1up",
+    "ma674": "https://archive.org/details/providenciaspub00albugoog/page/n674/mode/1up",
+    "ma673": "https://archive.org/details/providenciaspub00albugoog/page/n673/mode/1up"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。港务卫生见第308至309、386页，引航见第351至363页，调防第379至380页，港章第617至661页。技术只收专门设备和勤务规则，不推算完工或普及。g1900 为哥达年鉴1900年版第1021页注。",
+  "records": [
+    {
+      "record_id": "technology:mz_lm_port_boat",
+      "name_zh": "引航船配置",
+      "date": "1897-07-27",
+      "stage": "service_regulation",
+      "organization_ids": [
+        "organization:mz_lm_pilots"
+      ],
+      "scope_zh": "第58条要求公会自备拖船一、快帆船或游艇一、给养帆艇一及救生艇等小艇三。仅为最低配置。",
+      "source_ids": [
+        "ma386",
+        "ma387"
+      ]
+    },
+    {
+      "record_id": "technology:mz_lm_port_signal",
+      "name_zh": "伊尼亚卡引航信号日报",
+      "date": "1897-07-27",
+      "stage": "service_regulation",
+      "organization_ids": [
+        "organization:mz_inhaca_signals",
+        "organization:mz_lm_pilots"
+      ],
+      "scope_zh": "第61条以信号站的船位和引航交接记录供港长裁定港外未配引航员的责任。未获逐日日报。",
+      "source_ids": [
+        "ma387"
+      ]
+    },
+    {
+      "record_id": "technology:mz_lm_port_wire",
+      "name_zh": "港口信号与电话联络",
+      "date": "1897-11-16",
+      "stage": "service_regulation",
+      "organization_ids": [
+        "organization:mz_lm_capitania"
+      ],
+      "scope_zh": "第14、47条列向视距内船只传信及信号员电话通信职责。未证每个站点已有电话。",
+      "source_ids": [
+        "ma666",
+        "ma674"
+      ]
+    },
+    {
+      "record_id": "technology:mz_lm_port_pump",
+      "name_zh": "船艇修理与消防泵管理",
+      "date": "1897-11-16",
+      "stage": "service_regulation",
+      "organization_ids": [
+        "organization:mz_lm_capitania"
+      ],
+      "scope_zh": "第44条至少配一名船木匠，领木工和捻缝工维修船只，负责消防泵清洁与使用时指挥。",
+      "source_ids": [
+        "ma673"
+      ]
+    }
+  ]
+}

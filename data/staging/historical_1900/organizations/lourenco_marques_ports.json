@@ -1,0 +1,169 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ma664": "https://archive.org/details/providenciaspub00albugoog/page/n664/mode/1up",
+    "ma665": "https://archive.org/details/providenciaspub00albugoog/page/n665/mode/1up",
+    "ma666": "https://archive.org/details/providenciaspub00albugoog/page/n666/mode/1up",
+    "ma637": "https://archive.org/details/providenciaspub00albugoog/page/n637/mode/1up",
+    "ma638": "https://archive.org/details/providenciaspub00albugoog/page/n638/mode/1up",
+    "ma387": "https://archive.org/details/providenciaspub00albugoog/page/n387/mode/1up",
+    "ancam158": "https://archive.org/details/acampanhacontra00ultrgoog/page/n158/mode/1up",
+    "ma": "https://archive.org/details/providenciaspub00albugoog",
+    "ma702": "https://archive.org/details/providenciaspub00albugoog/page/n702/mode/1up",
+    "ma375": "https://archive.org/details/providenciaspub00albugoog/page/n375/mode/1up",
+    "ma376": "https://archive.org/details/providenciaspub00albugoog/page/n376/mode/1up",
+    "ma377": "https://archive.org/details/providenciaspub00albugoog/page/n377/mode/1up",
+    "ma379": "https://archive.org/details/providenciaspub00albugoog/page/n379/mode/1up",
+    "ma380": "https://archive.org/details/providenciaspub00albugoog/page/n380/mode/1up",
+    "ma386": "https://archive.org/details/providenciaspub00albugoog/page/n386/mode/1up",
+    "ma403": "https://archive.org/details/providenciaspub00albugoog/page/n403/mode/1up",
+    "ma404": "https://archive.org/details/providenciaspub00albugoog/page/n404/mode/1up"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。港务卫生见第308至309、386页，引航见第351至363页，调防第379至380页，港章第617至661页。技术只收专门设备和勤务规则，不推算完工或普及。g1900 为哥达年鉴1900年版第1021页注。",
+  "organizations": [
+    {
+      "organization_id": "organization:mz_lm_capitania",
+      "name_zh": "洛伦索马贵斯及伊尼扬巴内港务署",
+      "name_original": "Capitania dos portos de Lourenço Marques e Inhambane",
+      "kind": "port_authority",
+      "source_ids": [
+        "ma664",
+        "ma665",
+        "ma666"
+      ],
+      "seat": "Lourenço Marques",
+      "scope_zh": "管辖洛伦索马贵斯、加扎和伊尼扬巴内直接受国家管理部分的沿岸。负责港警、渔业监督、商船登记和港岸设施许可，港长主持海事商事审判。"
+    },
+    {
+      "organization_id": "organization:mz_inhampura_delegacao",
+      "name_zh": "伊尼扬普拉港务分处",
+      "name_original": "Delegação de Inhampura",
+      "kind": "port_branch",
+      "source_ids": [
+        "ma664"
+      ],
+      "scope_zh": "1897年11月章程。加扎小舰队指挥官兼任。海军军官缺位时由合格的港口领班代理，再缺由海关代表代理。",
+      "parent_organization_id": "organization:mz_lm_capitania",
+      "linked_organization_id": "organization:mz_gaza_flotilla"
+    },
+    {
+      "organization_id": "organization:mz_inhambane_delegacao",
+      "name_zh": "伊尼扬巴内港务分处",
+      "name_original": "Delegação de Inhambane",
+      "kind": "port_branch",
+      "source_ids": [
+        "ma664"
+      ],
+      "scope_zh": "1897年11月章程。由常驻港内舰船指挥官中资级最高的海军军官兼任。海军军官缺位时由合格的港口领班代理，再缺由海关代表代理。",
+      "parent_organization_id": "organization:mz_lm_capitania"
+    },
+    {
+      "organization_id": "organization:mz_bazaruto_delegacao",
+      "name_zh": "巴扎鲁托圣卡罗利纳港务分处",
+      "name_original": "Delegação de Santa Carolina do Bazaruto",
+      "kind": "port_branch",
+      "source_ids": [
+        "ma664"
+      ],
+      "scope_zh": "1897年11月章程。圣卡罗利纳驻军长官兼任。海军军官缺位时由合格的港口领班代理，再缺由海关代表代理。",
+      "parent_organization_id": "organization:mz_lm_capitania"
+    },
+    {
+      "organization_id": "organization:mz_lm_customs",
+      "name_zh": "洛伦索马贵斯海关",
+      "name_original": "Alfandega de Lourenço Marques",
+      "kind": "customs_office",
+      "source_ids": [
+        "ma637",
+        "ma638"
+      ],
+      "scope_zh": "办理从此地转运德兰士瓦的货品通关。1897年10月免税清单列钢材、铁器、玻璃器皿、砖等。"
+    },
+    {
+      "organization_id": "organization:mz_inhaca_signals",
+      "name_zh": "伊尼亚卡信号站",
+      "name_original": "Posto semaphorico da Inhaca",
+      "kind": "semaphore_station",
+      "source_ids": [
+        "ma387"
+      ],
+      "scope_zh": "按引航规章向港长日报引航船位置、派接引航员和港外船舶状况，供裁决引航争议。"
+    },
+    {
+      "organization_id": "organization:mz_provincia_secretaria_militar",
+      "name_zh": "莫桑比克省总督府军事秘书处",
+      "name_original": "Secretaria militar do governo geral de Moçambique",
+      "kind": "provincial_office",
+      "source_ids": [
+        "ancam158",
+        "ma",
+        "ma702"
+      ],
+      "parent_organization_id": "organization:mz_provincia_governo_geral",
+      "scope_zh": "1897年6月署发纳马赖斯作战辅助队军官表，同年11月署发新港章。"
+    },
+    {
+      "organization_id": "organization:mz_lm_pilots",
+      "name_zh": "洛伦索马贵斯引航员公会",
+      "name_original": "Corporação dos pilotos",
+      "kind": "pilots_association",
+      "source_ids": [
+        "ma375",
+        "ma376",
+        "ma377",
+        "ma379",
+        "ma380",
+        "ma386",
+        "ma387"
+      ],
+      "scope_zh": "1897年7月前已承担港口引航。依新规分港内和港口外两班，设领班2、引航员8，另有水手、划手、轮机员、司炉、运煤工和书记。港长主持资格考试，录用须省政府最后任命。引航员可按需增补，编额未作实有会员。"
+    },
+    {
+      "organization_id": "organization:mz_lm_pilots_committee",
+      "name_zh": "引航员公会管理委员会",
+      "name_original": "Commissão de administração",
+      "kind": "elected_committee",
+      "source_ids": [
+        "ma379",
+        "ma380"
+      ],
+      "parent_organization_id": "organization:mz_lm_pilots",
+      "scope_zh": "公会选出两位领班与一位引航员，负责设备采购、维修等经费。收款柜三钥分别由港务署书记、资深领班、公会书记保管。"
+    },
+    {
+      "organization_id": "organization:mz_sixth_war_company",
+      "name_zh": "莫桑比克第六战斗连",
+      "name_original": "6.ª companhia de guerra",
+      "kind": "colonial_company",
+      "source_ids": [
+        "ma403",
+        "ma404"
+      ],
+      "scope_zh": "先拨人补第七连，余部暂附伊尼扬巴内补充连。依据1897年8月28日命令，未载执行结束日期。"
+    },
+    {
+      "organization_id": "organization:mz_seventh_war_company",
+      "name_zh": "莫桑比克第七战斗连",
+      "name_original": "7.ª companhia de guerra",
+      "kind": "colonial_company",
+      "source_ids": [
+        "ma403",
+        "ma404"
+      ],
+      "scope_zh": "奉令将连部由伊尼亚里梅迁至伊尼扬巴内。依据1897年8月28日命令，未载执行结束日期。"
+    },
+    {
+      "organization_id": "organization:mz_inhambane_depot_war_company",
+      "name_zh": "莫桑比克伊尼扬巴内补充连",
+      "name_original": "Companhia de deposito em Inhambane",
+      "kind": "colonial_company",
+      "source_ids": [
+        "ma403",
+        "ma404"
+      ],
+      "scope_zh": "接收改编中的第六连临时骨干。依据1897年8月28日命令，未载执行结束日期。"
+    }
+  ]
+}

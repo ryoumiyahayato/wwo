@@ -1,0 +1,44 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ay2": "https://pt.wikipedia.org/wiki/Aires_de_Ornelas",
+    "ayb1": "https://gfrochao.wordpress.com/2008/07/17/conselheiro-aires-de-ornelas/",
+    "ancam158": "https://archive.org/details/acampanhacontra00ultrgoog/page/n158/mode/1up",
+    "ma": "https://archive.org/details/providenciaspub00albugoog",
+    "ma702": "https://archive.org/details/providenciaspub00albugoog/page/n702/mode/1up"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。港务卫生见第308至309、386页，引航见第351至363页，调防第379至380页，港章第617至661页。技术只收专门设备和勤务规则，不推算完工或普及。g1900 为哥达年鉴1900年版第1021页注。",
+  "people": [
+    {
+      "person_id": "person:historical_mz_ayres_ornellas",
+      "name_zh": "艾雷斯·德奥尔内拉斯",
+      "name_original": "Aires de Ornelas e Vasconcelos",
+      "opening_office": null,
+      "career_to_opening_zh": "马德拉人，父阿戈什蒂纽，母玛丽亚·若阿基娜。就读坎波利德学校、理工学校和陆军学校，1889年授少尉。1895年赴洛伦索马贵斯，次年任穆齐尼奥参谋长。1897年以参谋长上尉署发军官名录和港务规章。1898年返葡，继续参与军刊和殖民地报刊。",
+      "source_ids": [
+        "ay2",
+        "ayb1",
+        "ancam158",
+        "ma",
+        "ma702"
+      ],
+      "aliases": [
+        "Ayres de Ornellas"
+      ],
+      "birth_date": "1866-03-05",
+      "birth_place": "Camacha, Madeira",
+      "death_date": "1930-12-14",
+      "death_place": "Lisboa",
+      "dated_office": {
+        "year": 1897,
+        "organization_id": "organization:mz_provincia_secretaria_militar",
+        "title_zh": "参谋长",
+        "title_original": "Chefe do estado maior"
+      },
+      "scope_zh": "按原署名及传记正文。葡文百科导语称其任总督，与原件不符。",
+      "later_zh": "1907年任海军暨海外大臣。"
+    }
+  ]
+}
