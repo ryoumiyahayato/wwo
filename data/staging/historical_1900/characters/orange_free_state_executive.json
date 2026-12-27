@@ -1,0 +1,200 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "orange_free_state",
+  "sources": {
+    "goth977": "https://archive.org/details/almanachdegotha00unse_81/page/n1014/mode/1up",
+    "ostn": "https://af.wikipedia.org/wiki/Marthinus_Theunis_Steyn",
+    "osan": "https://en.wikipedia.org/wiki/Martinus_Theunis_Steyn",
+    "osbr11": "https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Steyn,_Martinus_Theunis",
+    "osws": "https://www.worldstatesmen.org/South_Africa.html",
+    "m258": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/258/mode/1up",
+    "m273": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/273/mode/1up",
+    "m381": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/381/mode/1up",
+    "osab": "https://en.wikipedia.org/wiki/Pieter_Jeremias_Blignaut",
+    "ostb": "https://af.wikipedia.org/wiki/P.J._Blignaut",
+    "d305": "https://archive.org/details/cu31924030542165/page/305/mode/1up",
+    "ostx": "https://af.wikipedia.org/wiki/Abraham_Fischer",
+    "zab": "https://en.wikipedia.org/wiki/Abraham_Fischer",
+    "m264": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/264/mode/1up",
+    "m383": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/383/mode/1up",
+    "osdt": "https://af.wikipedia.org/wiki/Melius_de_Villiers",
+    "osdt0": "https://www.sahistory.org.za/dated-event/melius-de-villiers-88-chief-justice-orange-free-state-dies-stellenbosch",
+    "osz": "https://af.wikipedia.org/wiki/Barry_Hertzog",
+    "osz2": "https://web.archive.org/web/20181003011358/https://www.afrikanergeskiedenis.co.za/generaals/biografiese-profiele/profiel-generaal-jbm-hertzog/",
+    "osbrh": "https://www.britannica.com/biography/J-B-M-Hertzog",
+    "d294": "https://archive.org/details/cu31924030542165/page/294/mode/1up"
+  },
+  "reference_scope_zh": "goth977 为1900年哥达印977页，d 为 Eybers 双语文献集，m 为克鲁格回忆录及所附政府文书，按印刷页。gov_orange_free_state 及 place:bloemfontein 沿用既有机构、首府。当地红十字会使用政体兜底且未绑定首府，不据此指定正式官署行政区。",
+  "people": [
+    {
+      "person_id": "person:historical_marthinus_theunis_steyn",
+      "name_zh": "马蒂纳斯·特尼斯·斯泰恩",
+      "name_original": "Marthinus Theunis Steyn",
+      "birth_date": "1857-10-02",
+      "birthplace_original": "Rietfontein, Winburg",
+      "death_date": "1916-11-28",
+      "directory_office": {
+        "organization_id": "organization:za_ofs_executive",
+        "title_zh": "国家总统兼行政委员会主席"
+      },
+      "career_to_opening_zh": "1877年赴荷兰代芬特尔求学，后至伦敦内殿律师学院，1882年取得律师资格。回国在布隆方丹执业，1889年出任国家检察长，数月后转任法官。赖茨因病辞职后，1896年2月赢得总统选举。1899年促成布隆方丹会谈。",
+      "source_ids": [
+        "goth977",
+        "ostn",
+        "osan",
+        "osbr11",
+        "osws",
+        "m258",
+        "m273",
+        "m381"
+      ],
+      "aliases": [
+        "Martinus Theunis Steyn",
+        "M. Th. Steijn"
+      ],
+      "deathplace_original": "Bloemfontein",
+      "family_zh": "1887年3月娶 Rachel Isabella Fraser，竞选对手 J. G. Fraser 为其妻叔伯辈亲属。",
+      "scope_zh": "年鉴起日为1896年2月19日。南非语传记记3月宣誓，World Statesmen 列3月4日交接。南非语传记另称1892年任首席法官，与1911年百科记1893年任首席副法官及德维利尔斯经历有异。",
+      "later_zh": "1900年4月2日在克龙斯塔德致辞，说明政府已由布隆方丹暂迁。"
+    },
+    {
+      "person_id": "person:historical_pieter_jeremias_blignaut",
+      "name_zh": "彼得·耶雷米亚斯·布利尼奥",
+      "name_original": "Pieter Jeremias Blignaut",
+      "birth_date": "1841-06-26",
+      "birthplace_original": "Paarl",
+      "death_date": "1909-11-01",
+      "directory_office": {
+        "organization_id": "organization:za_ofs_secretariat",
+        "title_zh": "政府秘书兼外交事务主管"
+      },
+      "career_to_opening_zh": "在帕尔就学，1861年通过开普文官考试，1862年移居自由邦，先任菲利波利斯地方长官文书。1866年10月25日升福雷史密斯地方长官，1870年9月28日调克龙斯塔德。1879年5月20日获任政府秘书。布兰德逝世及赖茨辞职后两次代行总统职务。",
+      "source_ids": [
+        "goth977",
+        "osab",
+        "ostb",
+        "osws",
+        "d305"
+      ],
+      "deathplace_original": "Bloemfontein",
+      "later_zh": "1900年3月组织政府及档案转移，1901年1月因病离队。"
+    },
+    {
+      "person_id": "person:historical_abraham_fischer",
+      "name_zh": "亚伯拉罕·费舍尔",
+      "name_original": "Abraham Fischer",
+      "birth_date": "1850-04-09",
+      "birthplace_original": "Green Point, Cape Town",
+      "death_date": "1913-11-16",
+      "directory_office": {
+        "organization_id": "organization:za_ofs_executive",
+        "title_zh": "行政委员会委员"
+      },
+      "career_to_opening_zh": "就学于南非学院，入开普律师界。1878年当选自由邦议员，1893年任副议长，1896年成为行政委员。1898年获选出任南非共和国国务秘书但未接受，该职后由赖茨担任。1899年5月底在两方会谈中任翻译。",
+      "source_ids": [
+        "goth977",
+        "ostx",
+        "zab",
+        "m264",
+        "m273",
+        "m383"
+      ],
+      "family_zh": "1873年与苏格兰移民之女 Ana Robertson 结婚。",
+      "later_zh": "1900年两共和国派往欧美的代表之一。日后奥兰治河殖民地总理职务不属自由邦官署。"
+    },
+    {
+      "person_id": "person:historical_melius_de_villiers",
+      "name_zh": "梅利乌斯·德维利尔斯",
+      "name_original": "Melius de Villiers",
+      "birth_date": "1849-09-05",
+      "birthplace_original": "Paarl",
+      "death_date": "1938-07-06",
+      "directory_office": {
+        "organization_id": "organization:za_ofs_high_court",
+        "title_zh": "首席法官"
+      },
+      "career_to_opening_zh": "在帕尔文理学校与南非学院学校就学。1872年7月取得开普律师资格，1876年5月15日宣誓就任自由邦法官，与赖茨、布坎南共事。1889年赖茨当选总统后继任首席法官。",
+      "source_ids": [
+        "goth977",
+        "osdt",
+        "osdt0"
+      ],
+      "deathplace_original": "Stellenbosch",
+      "family_zh": "父为测量员 Carel Christian De Villiers，母为 Dorothea Elizabeth Retief。1879年与 Adelaide Holmes-Orr 结婚。"
+    },
+    {
+      "person_id": "person:historical_james_barry_munnik_hertzog",
+      "name_zh": "詹姆斯·巴里·芒尼克·赫尔佐格",
+      "name_original": "James Barry Munnik Hertzog",
+      "birth_date": "1866-04-03",
+      "birthplace_original": "Wellington",
+      "death_date": "1942-11-21",
+      "directory_office": {
+        "organization_id": "organization:za_ofs_high_court",
+        "title_zh": "高等法院法官"
+      },
+      "career_to_opening_zh": "在维多利亚学院、阿姆斯特丹大学学习法律，获博士学位。1892年起在比勒陀利亚执业，1895年迁布隆方丹任法官，1899年战争爆发时以指挥官衔随军担任法律代表。",
+      "source_ids": [
+        "goth977",
+        "osz",
+        "osz2",
+        "osbrh"
+      ],
+      "deathplace_original": "Pretoria",
+      "family_zh": "1894年娶 Wilhelmina Jacoba Neethling。"
+    },
+    {
+      "person_id": "person:historical_za_hfd_papenfus",
+      "name_original": "H. F. D. Papenfus",
+      "directory_office": {
+        "organization_id": "organization:za_ofs_landdrost",
+        "title_zh": "布隆方丹地方长官兼行政委员会委员"
+      },
+      "source_ids": [
+        "goth977",
+        "d294"
+      ],
+      "scope_zh": "年鉴名录。未凭缩写展开全名或推定战时在场。"
+    },
+    {
+      "person_id": "person:historical_za_g_van_tonder",
+      "name_original": "G. van Tonder",
+      "directory_office": {
+        "organization_id": "organization:za_ofs_executive",
+        "title_zh": "行政委员会委员"
+      },
+      "source_ids": [
+        "goth977",
+        "d294"
+      ],
+      "scope_zh": "年鉴名录。未凭缩写展开全名或推定战时在场。"
+    },
+    {
+      "person_id": "person:historical_za_j_palmer",
+      "name_original": "J. Palmer",
+      "directory_office": {
+        "organization_id": "organization:za_ofs_executive",
+        "title_zh": "行政委员会委员"
+      },
+      "source_ids": [
+        "goth977",
+        "d294"
+      ],
+      "scope_zh": "年鉴名录。未凭缩写展开全名或推定战时在场。"
+    },
+    {
+      "person_id": "person:historical_za_ch_wessels",
+      "name_original": "C. H. Wessels",
+      "directory_office": {
+        "organization_id": "organization:za_ofs_volksraad",
+        "title_zh": "国民议会议长"
+      },
+      "source_ids": [
+        "goth977",
+        "m383"
+      ],
+      "scope_zh": "1900年4月总统咨文仍作议长，随后为联合出使人选。"
+    }
+  ]
+}

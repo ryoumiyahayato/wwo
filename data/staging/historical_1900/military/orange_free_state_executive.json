@@ -1,0 +1,25 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "orange_free_state",
+  "sources": {
+    "osz2": "https://web.archive.org/web/20181003011358/https://www.afrikanergeskiedenis.co.za/generaals/biografiese-profiele/profiel-generaal-jbm-hertzog/",
+    "osz": "https://af.wikipedia.org/wiki/Barry_Hertzog"
+  },
+  "reference_scope_zh": "goth977 为1900年哥达印977页，d 为 Eybers 双语文献集，m 为克鲁格回忆录及所附政府文书，按印刷页。gov_orange_free_state 及 place:bloemfontein 沿用既有机构、首府。当地红十字会使用政体兜底且未绑定首府，不据此指定正式官署行政区。",
+  "records": [
+    {
+      "record_id": "military:ofs_hertzog",
+      "name_zh": "赫尔佐格随军办理法律事务",
+      "date": "1899",
+      "person_ids": [
+        "person:historical_james_barry_munnik_hertzog"
+      ],
+      "scope_zh": "自由邦一方，以指挥官军衔随军担任法律代表。未把战争后期的高级指挥职务前移。",
+      "source_ids": [
+        "osz2",
+        "osz"
+      ]
+    }
+  ]
+}

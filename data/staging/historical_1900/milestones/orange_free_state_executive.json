@@ -1,0 +1,109 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "orange_free_state",
+  "sources": {
+    "osab": "https://en.wikipedia.org/wiki/Pieter_Jeremias_Blignaut",
+    "ostb": "https://af.wikipedia.org/wiki/P.J._Blignaut",
+    "osws": "https://www.worldstatesmen.org/South_Africa.html",
+    "m258": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/258/mode/1up",
+    "ostn": "https://af.wikipedia.org/wiki/Marthinus_Theunis_Steyn",
+    "goth977": "https://archive.org/details/almanachdegotha00unse_81/page/n1014/mode/1up",
+    "osbr11": "https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Steyn,_Martinus_Theunis",
+    "m264": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/264/mode/1up",
+    "m381": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/381/mode/1up",
+    "m383": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/383/mode/1up"
+  },
+  "reference_scope_zh": "goth977 为1900年哥达印977页，d 为 Eybers 双语文献集，m 为克鲁格回忆录及所附政府文书，按印刷页。gov_orange_free_state 及 place:bloemfontein 沿用既有机构、首府。当地红十字会使用政体兜底且未绑定首府，不据此指定正式官署行政区。",
+  "records": [
+    {
+      "record_id": "history:ofs_secretary",
+      "name_zh": "布利尼奥任自由邦政府秘书",
+      "date": "1879-05-20",
+      "organization_ids": [
+        "organization:za_ofs_executive"
+      ],
+      "person_ids": [
+        "person:historical_pieter_jeremias_blignaut"
+      ],
+      "source_ids": [
+        "osab",
+        "ostb"
+      ],
+      "scope_zh": "继任去世的前任。"
+    },
+    {
+      "record_id": "history:ofs_interim",
+      "name_zh": "赖茨辞职后布利尼奥第二次代理总统",
+      "date": "1895-12-11",
+      "organization_ids": [
+        "organization:za_ofs_executive"
+      ],
+      "person_ids": [
+        "person:historical_pieter_jeremias_blignaut",
+        "person:historical_francis_william_reitz"
+      ],
+      "source_ids": [
+        "osws",
+        "osab",
+        "m258"
+      ],
+      "scope_zh": "期间举行总统选举。"
+    },
+    {
+      "record_id": "history:ofs_presidency",
+      "name_zh": "斯泰恩接掌自由邦政府",
+      "date": "1896-03",
+      "organization_ids": [
+        "organization:za_ofs_executive"
+      ],
+      "person_ids": [
+        "person:historical_pieter_jeremias_blignaut",
+        "person:historical_marthinus_theunis_steyn"
+      ],
+      "source_ids": [
+        "osws",
+        "ostn",
+        "goth977",
+        "osbr11"
+      ],
+      "scope_zh": "2月选举和3月交接分开。"
+    },
+    {
+      "record_id": "history:ofs_declined",
+      "name_zh": "费舍尔辞谢南非共和国国务秘书职务",
+      "date": "1898",
+      "organization_ids": [
+        "organization:za_ofs_executive"
+      ],
+      "person_ids": [
+        "person:historical_abraham_fischer",
+        "person:historical_francis_william_reitz",
+        "person:historical_jan_smuts"
+      ],
+      "source_ids": [
+        "m264"
+      ],
+      "scope_zh": "克鲁格称费舍尔拒任后赖茨当选，史末资同时出任国家检察长。"
+    },
+    {
+      "record_id": "history:ofs_kroonstad",
+      "name_zh": "自由邦议会在克龙斯塔德开会",
+      "date": "1900-04-02",
+      "organization_ids": [
+        "organization:za_ofs_executive"
+      ],
+      "person_ids": [
+        "person:historical_marthinus_theunis_steyn",
+        "person:historical_abraham_fischer",
+        "person:historical_za_ch_wessels",
+        "person:historical_andreas_daniel_wynand_wolmarans"
+      ],
+      "source_ids": [
+        "m381",
+        "m383"
+      ],
+      "scope_zh": "总统说明暂迁及两共和国联合出使计划，沃尔马兰斯代表南非共和国。"
+    }
+  ]
+}

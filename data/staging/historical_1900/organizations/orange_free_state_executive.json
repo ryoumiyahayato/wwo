@@ -1,0 +1,102 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "orange_free_state",
+  "sources": {
+    "goth977": "https://archive.org/details/almanachdegotha00unse_81/page/n1014/mode/1up",
+    "d293": "https://archive.org/details/cu31924030542165/page/293/mode/1up",
+    "d294": "https://archive.org/details/cu31924030542165/page/294/mode/1up",
+    "d305": "https://archive.org/details/cu31924030542165/page/305/mode/1up",
+    "m381": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/381/mode/1up",
+    "m383": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/383/mode/1up",
+    "osdt": "https://af.wikipedia.org/wiki/Melius_de_Villiers",
+    "osz2": "https://web.archive.org/web/20181003011358/https://www.afrikanergeskiedenis.co.za/generaals/biografiese-profiele/profiel-generaal-jbm-hertzog/",
+    "osbr11": "https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Steyn,_Martinus_Theunis",
+    "osab": "https://en.wikipedia.org/wiki/Pieter_Jeremias_Blignaut",
+    "ostb": "https://af.wikipedia.org/wiki/P.J._Blignaut"
+  },
+  "reference_scope_zh": "goth977 为1900年哥达印977页，d 为 Eybers 双语文献集，m 为克鲁格回忆录及所附政府文书，按印刷页。gov_orange_free_state 及 place:bloemfontein 沿用既有机构、首府。当地红十字会使用政体兜底且未绑定首府，不据此指定正式官署行政区。",
+  "organizations": [
+    {
+      "organization_id": "organization:za_ofs_executive",
+      "name_zh": "奥兰治自由邦行政委员会",
+      "name_original": "Uitvoerende Raad",
+      "kind": "executive_council",
+      "source_ids": [
+        "goth977",
+        "d293",
+        "d294",
+        "d305",
+        "m381",
+        "m383"
+      ],
+      "parent_organization_id": "organization:gov_orange_free_state",
+      "chairperson_id": "person:historical_marthinus_theunis_steyn",
+      "seat": "place:bloemfontein",
+      "scope_zh": "原宪法第42至46条列总统主持，首府地方长官与政府秘书依职加入，另三委员由国民议会选出。1856年补充规定当职代理人可据两官席参与，三委员足法定人数。1900年年鉴仍依此两类列员。秘书记录员 R. de Villiers 未另算作委员。",
+      "official_members": [
+        "person:historical_za_hfd_papenfus",
+        "person:historical_pieter_jeremias_blignaut"
+      ],
+      "elected_members": [
+        "person:historical_za_g_van_tonder",
+        "person:historical_za_j_palmer",
+        "person:historical_abraham_fischer"
+      ]
+    },
+    {
+      "organization_id": "organization:za_ofs_volksraad",
+      "name_zh": "奥兰治自由邦国民议会",
+      "name_original": "Volksraad",
+      "kind": "legislature",
+      "source_ids": [
+        "goth977",
+        "d294",
+        "m381",
+        "m383"
+      ],
+      "scope_zh": "年鉴记60席，按选区选出，任期四年，每两年改选一半。1899至1900年议长 C. H. Wessels，副议长 E. R. Grobler，记录员 A. N. M. de Villiers。次年4月临时迁往克龙斯塔德开会。"
+    },
+    {
+      "organization_id": "organization:za_ofs_high_court",
+      "name_zh": "奥兰治自由邦高等法院",
+      "name_original": "Hooggeregshof",
+      "kind": "court",
+      "source_ids": [
+        "goth977",
+        "osdt",
+        "osz2",
+        "osbr11"
+      ],
+      "head_person_id": "person:historical_melius_de_villiers",
+      "scope_zh": "年鉴同时列为上诉法院。赫尔佐格转赴前线后，未据旧名册推定仍在开庭。登记员 C. J. Müller。"
+    },
+    {
+      "organization_id": "organization:za_ofs_landdrost",
+      "name_zh": "布隆方丹地方长官署",
+      "name_original": "Landdrost van de hoofdplaats",
+      "kind": "district_office",
+      "source_ids": [
+        "d293",
+        "d294",
+        "d305",
+        "goth977"
+      ],
+      "scope_zh": "地方长官兼具民政与驻地司法职权，首府长官依职参与行政委员会。"
+    },
+    {
+      "organization_id": "organization:za_ofs_secretariat",
+      "name_zh": "奥兰治自由邦政府秘书处",
+      "name_original": "Gouvernementssecretaris",
+      "kind": "government_secretariat",
+      "source_ids": [
+        "goth977",
+        "osab",
+        "ostb"
+      ],
+      "parent_organization_id": "organization:gov_orange_free_state",
+      "head_person_id": "person:historical_pieter_jeremias_blignaut",
+      "scope_zh": "政府秘书兼领外交，年鉴分列内政次长 J. A. Collins 及农务次长 M. F. Proksch。"
+    }
+  ]
+}
