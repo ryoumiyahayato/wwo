@@ -254,15 +254,18 @@
         "short_name_zh": "塞内加尔"
       },
       "cshapes_gw_434": {
-        "name_zh": "达荷美",
+        "name_zh": "达荷美及属地",
+        "name_en": "Dahomey and Dependencies",
         "short_name_zh": "达荷美"
       },
       "cshapes_gw_437": {
         "name_zh": "象牙海岸",
+        "name_en": "Ivory Coast",
         "short_name_zh": "象牙海岸"
       },
       "cshapes_gw_438": {
         "name_zh": "法属几内亚",
+        "name_en": "French Guinea",
         "short_name_zh": "法属几内亚"
       },
       "republic_of_liberia": {

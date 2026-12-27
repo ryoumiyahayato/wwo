@@ -5604,3 +5604,89 @@ cshapes_gw_570	be1901_570_district_mafeteng			普查分区	Mafeteng	data/staging
 cshapes_gw_570	be1901_570_district_mohaleshoek			普查分区	Mohaleshoek	data/staging/historical_1900/population/british_census_local.tsv	正在进行
 cshapes_gw_570	be1901_570_district_quthing			普查分区	Quthing	data/staging/historical_1900/population/british_census_local.tsv	正在进行
 cshapes_gw_570	be1901_570_district_quachas_nek			普查分区	Quachas Nek	data/staging/historical_1900/population/british_census_local.tsv	正在进行
+cshapes_gw_430	aof_430_kayes			cercle	Kayes	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_bafoulabe			cercle	Bafoulabé	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_kita			cercle	Kita	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_satadougou			cercle	Satadougou	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_bamako			cercle	Bamako	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_segou			cercle	Ségou	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_djenne			cercle	Djenné	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_nioro			cercle	Nioro	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_goumbou			cercle	Goumbou	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_sokolo			cercle	Sokolo	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_bougouni			cercle	Bougouni	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_tombouctou			cercle ou résidence	Tombouctou	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_sumpi			cercle ou résidence	Sumpi	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_goundam			cercle ou résidence	Goundam	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_bandiagara			cercle ou résidence	Bandiagara	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_dori			cercle ou résidence	Dori	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_ouahigouya			cercle ou résidence	Ouahigouya	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_san			cercle ou résidence	San	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_ouagadougou			cercle ou résidence	Ouagadougou	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_leo			cercle ou résidence	Léo	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_koury			cercle ou résidence	Koury	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_sikasso			cercle ou résidence	Sikasso	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_bobo_dioulasso			cercle ou résidence	Bobo-Dioulasso	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_430	aof_430_diebougou			cercle ou résidence	Diébougou	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_438	aof_438_dinguiray			cercle	Dinguiray	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_438	aof_438_siguiri			cercle	Siguiri	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_438	aof_438_kouroussa			cercle	Kouroussa	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_438	aof_438_kankan			cercle	Kankan	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_438	aof_438_kissidougou			cercle	Kissidougou	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_438	aof_438_beyla			cercle	Beyla	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_437	aof_437_odjenne			cercle ou résidence	Odjenné	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_437	aof_437_kong			cercle ou résidence	Kong	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_437	aof_437_bouna			cercle ou résidence	Bouna	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_434	aof_434_kouala_ou_nebba			canton	Kouala ou Nebba	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_434	aof_434_say			territoire	Say	data/staging/historical_1900/geography/west_africa_transfers.tsv	正在进行
+cshapes_gw_433	aof_433_saint_louis			commune de plein exercice	Saint-Louis	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_dakar			commune de plein exercice	Dakar	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_goree			commune de plein exercice	Gorée	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_rufisque			commune de plein exercice	Rufisque	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_dakar_thies			cercle，人口表	Dakar-Thiès	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_sine_saloum			cercle，人口表	Sine-Saloum	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_nioro_du_rip			cercle，人口表	Nioro du Rip	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_niani_ouli			cercle，人口表	Niani-Ouli	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_haute_gambie			cercle，人口表	Haute-Gambie	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_casamance			cercle，人口表	Casamance	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_cayor			cercle，人口表	Cayor	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_louga			cercle，人口表	Louga	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_dagana			cercle，人口表	Dagana	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_podor			cercle，人口表	Podor	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_kaedi			cercle，人口表	Kaëdi	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_matam			cercle，人口表	Matam	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_433	aof_433_bakel			cercle，人口表	Bakel	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_438	aof_438_rio_nunez			cercle，人口表	Rio-Nuñez	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_438	aof_438_rio_pongo			cercle，人口表	Rio-Pongo	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_438	aof_438_konakry_dubreka			cercle，人口表	Konakry-Dubréka	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_438	aof_438_canea			cercle，人口表	Canéa	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_438	aof_438_mellacoree			cercle，人口表	Mellacorée	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_438	aof_438_tamisso			cercle，人口表	Tamisso	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_438	aof_438_farana			cercle，人口表	Farana	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_438	aof_438_timbo			cercle，人口表	Timbo	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_438	aof_438_labe			cercle，人口表	Labé	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_438	aof_438_ndama			cercle，人口表	N’Dama	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_437	aof_437_assinie			circonscription，人口表	Assinie	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_437	aof_437_grand_bassam			circonscription，人口表	Grand-Bassam	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_437	aof_437_dabou			circonscription，人口表	Dabou	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_437	aof_437_lahou			circonscription，人口表	Lahou	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_437	aof_437_passandra			circonscription，人口表	Passandra	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_437	aof_437_san_pedro			circonscription，人口表	San Pedro	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_437	aof_437_bereby			circonscription，人口表	Béréby	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_437	aof_437_cavally			circonscription，人口表	Cavally	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_437	aof_437_indenie			circonscription，人口表	Indénie	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_437	aof_437_bondoukou			circonscription，人口表	Bondoukou	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_437	aof_437_baoule			circonscription，人口表	Baoulé	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_434	aof_434_grand_popo			cercle，1899年普查	Grand-Popo	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_434	aof_434_ouidah			cercle，1899年普查	Ouidah	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_434	aof_434_kotonou			cercle，1899年普查	Kotonou	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_434	aof_434_porto_novo			cercle，1899年普查	Porto-Novo	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_434	aof_434_allada			cercle，1899年普查	Allada	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_434	aof_434_ouatchi			cercle，1899年普查	Ouatchi	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_434	aof_434_abomey			cercle，1899年普查	Abomey	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_434	aof_434_zagnanado			cercle，1899年普查	Zagnanado	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_434	aof_434_savalou_carnotville			cercle，1899年普查	Savalou-Carnotville	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_434	aof_434_borgou			cercle，1899年普查	Borgou	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_434	aof_434_djougou_kouande			cercle，1899年普查	Djougou-Kouandé	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_434	aof_434_gourma			cercle，1899年普查	Gourma	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行
+cshapes_gw_434	aof_434_moyen_niger			cercle，1899年普查	Moyen-Niger	data/staging/historical_1900/population/french_west_africa_returns.tsv	正在进行

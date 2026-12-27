@@ -2164,3 +2164,26 @@ cshapes_gw_552	经济	部分有据	正在进行	贝专纳兰铁路票价、初�
 cshapes_gw_553	组织	部分有据	正在进行	英属中非保护地军政名录八职	organizations/central_africa_offices.json + characters/central_africa_offices.json	四名仅见缩写，暂不另建人物
 cshapes_gw_553	人物	部分有据	正在进行	英属中非保护地军政名录八职	organizations/central_africa_offices.json + characters/central_africa_offices.json	四名仅见缩写，暂不另建人物
 cshapes_gw_590	组织	部分有据	正在进行	三年互助抚恤名录十一家	organizations/mauritius_friendly_societies.json	法人特许不等于开办，各家会员不加总
+cshapes_gw_430	政治	部分有据	正在进行	卡伊代表、圣路易总督及两个军管区	geography/political_review.tsv + geography/west_africa_transfers.tsv	现有图形与跨殖民地分治关系未逐区配准
+cshapes_gw_430	人口	部分有据	正在进行	内陆11区、军管区、卡伊和廷巴克图固定与流动人口	population/french_west_africa_returns.tsv	1898年城数与后设军管区不累加
+cshapes_gw_433	政治	部分有据	正在进行	圣路易两职共驻、达喀尔单列市镇及内陆附属地	geography/political_review.tsv + geography/west_africa_transfers.tsv	治所与相邻地点绑定待解
+cshapes_gw_433	人口	部分有据	正在进行	四市镇和13区的区数与辖制	population/french_west_africa_returns.tsv	原表无具体统计日，直辖和保护地范围相交
+cshapes_gw_434	政治	部分有据	正在进行	达荷美及属地全名、王国及行政关系、Say 转隶	geography/political_review.tsv + geography/west_africa_transfers.tsv	阿波美废王决议和施行日待对读
+cshapes_gw_434	人口	部分有据	正在进行	波多诺伏市人口正式约五万，另列王国、13圈和市内10至50岁普查	population/french_west_africa_returns.tsv + data/world_map/historical/opening_cities_1900.jsonl#place:porto_novo	普查年龄限制和辖境转换待续
+cshapes_gw_437	政治	部分有据	正在进行	大巴萨姆与迁署时间、三区转隶	geography/political_review.tsv + geography/west_africa_transfers.tsv	当日内地实控范围另查
+cshapes_gw_437	人口	部分有据	正在进行	11区及三区合报，大巴萨姆和孔城	population/french_west_africa_returns.tsv	迁署和毁城前后统计日待核
+cshapes_gw_438	政治	部分有据	正在进行	总督驻科纳克里和六区转隶	geography/political_review.tsv + geography/west_africa_transfers.tsv	民政范围与地方权力待续
+cshapes_gw_438	人口	部分有据	正在进行	16区和科纳克里城分类	population/french_west_africa_returns.tsv	城与管理区互含待查，原报分项差6人
+cshapes_gw_570	资源	部分有据	正在进行	畜群农机、1897年畜群损失及冷暖雨量	resources/basutoland_stock.tsv + resources/basutoland_environment.tsv	1875及1891畜群不作开局存栏
+cshapes_gw_570	产业	部分有据	正在进行	粮毛矿产与两处供应本地的煤矿	industry/basutoland_production.tsv	矿址、日产量待续
+cshapes_gw_570	经济	部分有据	正在进行	1891–1900年报、贸易关税、邮储及实物纳税	economy/southern_africa_protectorate_accounts.tsv + economy/basutoland_trade.tsv + economy/basutoland_finance.tsv	统计年度和开局存量分开
+cshapes_gw_570	交通	部分有据	正在进行	无可航河道及铁路，邮车邮程和电报站	transport/basutoland_services.tsv	后版多五站，启用日期待查
+cshapes_gw_571	经济	部分有据	正在进行	两期预算及补贴	economy/southern_africa_protectorate_accounts.tsv	预算与战时实收分列
+cshapes_gw_572	资源	部分有据	正在进行	Piggs Peak 金矿	industry/swaziland_wartime.tsv	战时产量、库存及通行量待核
+cshapes_gw_572	产业	部分有据	正在进行	矿业商会撤离家属及报馆停刊	industry/swaziland_wartime.tsv	战时产量、库存及通行量待核
+cshapes_gw_572	经济	部分有据	正在进行	商号留货和被掠记录	industry/swaziland_wartime.tsv	战时产量、库存及通行量待核
+cshapes_gw_572	交通	部分有据	正在进行	Lubombo 战时中转	industry/swaziland_wartime.tsv	战时产量、库存及通行量待核
+gap:guam	经济	部分有据	正在进行	161税目、进出口许可、教师薪资、椰干报价、土地与劳工、地税	economy/guam_foreign_import_tariff.tsv + economy/guam_trade_rules.tsv + economy/guam_land_and_labour.tsv + economy/guam_land_tax.tsv + economy/guam_land_tax_relief.tsv + economy/guam_prices_wages.tsv	1月5日地税不倒推元旦，未有独立市场
+cshapes_gw_590	组织	部分有据	正在进行	农业商会、两局与市政，九区选民	organizations/mauritius_councils.json + data/world_map/historical/civic_organizations_1900.json	局员代理终期及农业技术来源待核
+cshapes_gw_590	人物	部分有据	正在进行	两局与市政任职	characters/mauritius_councils.json	局员代理终期及农业技术来源待核
+cshapes_gw_590	科技	部分有据	正在进行	选育、引种与糖厂应用	technology/mauritius_councils.json + milestones/mauritius_councils.json	局员代理终期及农业技术来源待核

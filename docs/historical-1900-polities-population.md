@@ -208,3 +208,11 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [两期年龄、房屋及邻近地区估数](../data/staging/historical_1900/population/high_commission_returns.tsv)保留历史分类。Cd. 2660 第 160 页表 1–2 的 1904 年 4 月 18 日普查共 348,848 人，男 163,873，女 184,975。分龄仅列 347,731 人。第一档未满 15 岁，第二档原文 over 15，两档穷尽整栏，按 15 岁及以上解释。其余两栏男 657、女 460 有性别无年龄。v46 年龄表保留这六格的普查人数，重分时按实际居民余额乘原比例。1891 年原报的住宅与年龄只供对照。马塞卢镇 862 人见两版名录，未见统计日期，不替换同名区或市镇人口。
 
 [宗教分项](../data/staging/historical_1900/population/british_census_social.tsv)取第 161 页表 4 的人数，不取教会学童数。巴黎福音传教会、圣公会、天主教分别为 40,956、3,383、5,701 人。参见 Martin 第 68–69 页、[传教会史](https://archive.org/details/historyofbasutol00unse)第 22–23 页和[学校调查](https://archive.org/details/reportoneducati00sarggoog)第 143 页和第 166 页第 LII 节。科洛的[复临教会史](https://encyclopedia.adventist.org/article?id=6DCS)记 1899 年设站，1901 年 8 月 17 日才有该站第一次洗礼。[非洲卫理公会史](https://www.ame-church.com/our-church/our-history/)只证实 1896 年进入南非。上述两项顺次为 40 人和 798 人，留在[普查原表](../data/staging/historical_1900/population/basutoland_schools.tsv)。另有 297,970 人确实未报。未分配合计 298,808，按开局历史根 305,255 人折算为 261,468 人，已选三类依次 35,838、2,960、4,989。经济根仍为 219,865 人，宿主会另行重标。战后登记比例是近年参照，无法反映战时迁移和改宗。
+
+## 法属西非的元旦改组与城镇口径
+
+[总督府行政沿革](https://archive.org/details/lehautsngaletni00afrigoog) 91–93 页把 1899 年 10 月 17 日法令的实施日定为 1900 年 1 月 1 日。[法语沿革](https://fr.wikipedia.org/wiki/Afrique-Occidentale_fran%C3%A7aise)另列 Say 的四乡，先保留官书层级。[转隶表](../data/staging/historical_1900/geography/west_africa_transfers.tsv)以开局图幅作检索入口，行政所属另列。旧法属苏丹 11 个民政区与两个军管区的 13 个单位附属塞内加尔，款项另由卡伊管理。军务仍直隶总督。划归几内亚、象牙海岸及达荷美的各地纳入各殖民地预算。第三军管区在 1900 年 12 月才设。
+
+[戈达年鉴](https://archive.org/details/almanachdegotha00unse_81) 780–781 页列总督驻圣路易，兼任塞内加尔总督。[Petit 主编第一卷](https://archive.org/details/lescoloniesfranc01peti) 608–610、633–636 页列圣路易和达喀尔为两个完整市镇。圣路易现挂 430，433 的达喀尔仍是另一地点。保留城市键和运输绑定，双重治所关系见[政体记录](../data/staging/historical_1900/geography/political_review.tsv)。同卷 720 页注 2 区分象牙海岸总督 11 月 25 日迁署及 12 月 1 日地方命令，开局仍用大巴萨姆。
+
+[分地人口](../data/staging/historical_1900/population/french_west_africa_returns.tsv)保留原书的调查日与刊载口径。[Brunet、Giethlen 1900 年博览会卷](https://archive.org/details/dahomeyetdpenda01gietgoog) 44–47 页把王国及属地 13 万与波多诺伏市 5 万分开。取同期市区约数写入既有地点 `place:porto_novo` 的 `population`，只供城市人口字段使用。Petit 卷末注 1 转录 1899 年 10 至 50 岁普查，本市 16,229 已在全圈 76,786 内。卷一 640、642 页所列廷巴克图约 8,000 至 9,000，另引 1898 年固定 5,000 及流动 4,000。科纳克里全城 14,350 包括流动人口，分项少 6 人。未据此反推开局常住人口或改写法属西非合并根及其面积分配。

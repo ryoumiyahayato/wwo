@@ -1,0 +1,115 @@
+task_id	reference_id	既有城市键	原地名或范围	口径	调查或出版时点	人数或下界	人数上界	来源URL	页码或章节	包含关系和处理
+cshapes_gw_433	aof_433_saint_louis	place:saint_louis_senegal	Saint-Louis	完整市镇	Petit 卷一，调查日未列	20200		https://archive.org/details/lescoloniesfranc01peti	pp.608、633注1	市镇统计，不与区级及总数加计
+cshapes_gw_433	aof_433_dakar	place:dakar	Dakar	完整市镇	Petit 卷一，调查日未列	8737		https://archive.org/details/lescoloniesfranc01peti	pp.608、633注1	市镇统计，不与区级及总数加计
+cshapes_gw_433	aof_433_goree		Gorée	完整市镇	Petit 卷一，调查日未列	2068		https://archive.org/details/lescoloniesfranc01peti	pp.608、633注1	市镇统计，不与区级及总数加计
+cshapes_gw_433	aof_433_rufisque		Rufisque	完整市镇	Petit 卷一，调查日未列	8091		https://archive.org/details/lescoloniesfranc01peti	pp.608、633注1	市镇统计，不与区级及总数加计
+cshapes_gw_433	aof_433_dakar_thies		Dakar-Thiès	统计区	Petit 卷一，调查日未列	182153		https://archive.org/details/lescoloniesfranc01peti	pp.608–609、633注1	兼直接行政与保护地
+cshapes_gw_433	aof_433_sine_saloum		Sine-Saloum	统计区	Petit 卷一，调查日未列	131219		https://archive.org/details/lescoloniesfranc01peti	pp.608–609、633注1	兼直接行政与保护地
+cshapes_gw_433	aof_433_nioro_du_rip		Nioro du Rip	统计区	Petit 卷一，调查日未列	22405		https://archive.org/details/lescoloniesfranc01peti	pp.608–609、633注1	区别于内陆 Nioro du Sahel
+cshapes_gw_433	aof_433_niani_ouli		Niani-Ouli	统计区	Petit 卷一，调查日未列	18453		https://archive.org/details/lescoloniesfranc01peti	pp.608–609、633注1	行政表异拼 Niari-Ouli
+cshapes_gw_433	aof_433_haute_gambie		Haute-Gambie	统计区	Petit 卷一，调查日未列	21904		https://archive.org/details/lescoloniesfranc01peti	pp.608–609、633注1	行政表未同列
+cshapes_gw_433	aof_433_casamance		Casamance	统计区	Petit 卷一，调查日未列	129602		https://archive.org/details/lescoloniesfranc01peti	pp.608–609、633注1	部分并入，保护区另列 Sédhiou、Carabane
+cshapes_gw_433	aof_433_cayor		Cayor	统计区	Petit 卷一，调查日未列	123275		https://archive.org/details/lescoloniesfranc01peti	pp.608–609、633注1	兼直接行政与保护地
+cshapes_gw_433	aof_433_louga		Louga	统计区	Petit 卷一，调查日未列	111792		https://archive.org/details/lescoloniesfranc01peti	pp.608–609、633注1	兼直接行政与保护地
+cshapes_gw_433	aof_433_dagana		Dagana	统计区	Petit 卷一，调查日未列	54086		https://archive.org/details/lescoloniesfranc01peti	pp.608–609、633注1	兼直接行政与保护地
+cshapes_gw_433	aof_433_podor		Podor	统计区	Petit 卷一，调查日未列	87155		https://archive.org/details/lescoloniesfranc01peti	pp.608–609、633注1	兼直接行政与保护地
+cshapes_gw_433	aof_433_kaedi		Kaëdi	统计区	Petit 卷一，调查日未列	32047		https://archive.org/details/lescoloniesfranc01peti	pp.608–609、633注1	保护区
+cshapes_gw_433	aof_433_matam		Matam	统计区	Petit 卷一，调查日未列	67602		https://archive.org/details/lescoloniesfranc01peti	pp.608–609、633注1	兼直接行政与保护地
+cshapes_gw_433	aof_433_bakel		Bakel	统计区	Petit 卷一，调查日未列	31990		https://archive.org/details/lescoloniesfranc01peti	pp.608–609、633注1	兼直接行政与保护地
+cshapes_gw_433			Sénégal proprement dit	本地合计	Petit 卷一，调查日未列	1013283		https://archive.org/details/lescoloniesfranc01peti	p.633注1	四市及区数见同表，原刊小计照录
+cshapes_gw_433			Trarzas, Braknas, Oulad-Ely, Douaïchs	右岸约数	Petit 卷一，调查日未列	80000		https://archive.org/details/lescoloniesfranc01peti	pp.609、633注1	行政段另估约十万，未同列 Oulad-Ely
+cshapes_gw_430			Haut Sénégal et moyen Niger	区间	Petit 卷一，调查日未列	2887900	3390000	https://archive.org/details/lescoloniesfranc01peti	p.633注1	续表已列第三军管区，不作元旦实控合计
+cshapes_gw_430			Sénégal + Haut Sénégal et moyen Niger	跨区合报	Petit 卷一，调查日未列	4403283		https://archive.org/details/lescoloniesfranc01peti	p.633注1	含塞内加尔本地及内陆估计上限
+cshapes_gw_430	aof_430_kayes		Kayes	内陆民政区	Petit 卷一，调查日未列	68800		https://archive.org/details/lescoloniesfranc01peti	p.633注1	非同名城镇
+cshapes_gw_430	aof_430_bafoulabe		Bafoulabé	内陆民政区	Petit 卷一，调查日未列	60000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	非同名城镇
+cshapes_gw_430	aof_430_kita		Kita	内陆民政区	Petit 卷一，调查日未列	34000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	非同名城镇
+cshapes_gw_430	aof_430_satadougou		Sakadougou	内陆民政区	Petit 卷一，调查日未列	30000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	Sakadougou 与 Satadougou 暂按同序对应，待核异拼
+cshapes_gw_430	aof_430_bamako		Bammako	内陆民政区	Petit 卷一，调查日未列	156500		https://archive.org/details/lescoloniesfranc01peti	p.633注1	非同名城镇
+cshapes_gw_430	aof_430_segou		Ségou	内陆民政区	Petit 卷一，调查日未列	132500		https://archive.org/details/lescoloniesfranc01peti	p.633注1	非同名城镇
+cshapes_gw_430	aof_430_djenne		Djenné	内陆民政区	Petit 卷一，调查日未列	80000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	非同名城镇
+cshapes_gw_430	aof_430_nioro		Nioro du Sahel	内陆民政区	Petit 卷一，调查日未列	115000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	非同名城镇
+cshapes_gw_430	aof_430_goumbou		Goumbou	内陆民政区	Petit 卷一，调查日未列	72500		https://archive.org/details/lescoloniesfranc01peti	p.633注1	非同名城镇
+cshapes_gw_430	aof_430_sokolo		Sokolo	内陆民政区	Petit 卷一，调查日未列	36100		https://archive.org/details/lescoloniesfranc01peti	p.633注1	非同名城镇
+cshapes_gw_430	aof_430_bougouni		Bougouni	内陆民政区	Petit 卷一，调查日未列	50000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	非同名城镇
+cshapes_gw_430			Tombouctou	军管区分项	Petit 卷一，调查日未列	100000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	后期分组，不能逐一对应元旦圈界
+cshapes_gw_430			Sumpi	军管区分项	Petit 卷一，调查日未列	21800		https://archive.org/details/lescoloniesfranc01peti	p.633注1	后期分组，不能逐一对应元旦圈界
+cshapes_gw_430			Dori, Macina et Yalenga	军管区分项	Petit 卷一，调查日未列	1000000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	后期分组，不能逐一对应元旦圈界
+cshapes_gw_430			Koutiala	军管区分项	Petit 卷一，调查日未列	150000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	后期分组，不能逐一对应元旦圈界
+cshapes_gw_430			Sikasso	军管区分项	Petit 卷一，调查日未列	100000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	后期分组，不能逐一对应元旦圈界
+cshapes_gw_430			Bobo-Dioulasso	军管区分项	Petit 卷一，调查日未列	50000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	后期分组，不能逐一对应元旦圈界
+cshapes_gw_430			Koury	军管区分项	Petit 卷一，调查日未列	150000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	后期分组，不能逐一对应元旦圈界
+cshapes_gw_430			Lobi	军管区分项	Petit 卷一，调查日未列	50000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	后期分组，不能逐一对应元旦圈界
+cshapes_gw_430			Mossi	军管区分项	Petit 卷一，调查日未列	500000		https://archive.org/details/lescoloniesfranc01peti	p.633注1	后期分组，不能逐一对应元旦圈界
+cshapes_gw_430			Kayes	城镇	Petit 卷一，调查日未列	9000		https://archive.org/details/lescoloniesfranc01peti	p.638	城镇，不与管理区加计
+cshapes_gw_430			Médine	城镇	Petit 卷一，调查日未列	8000		https://archive.org/details/lescoloniesfranc01peti	p.638	城镇，不与管理区加计
+cshapes_gw_430			Ségou-Sikoro	城镇	Petit 卷一，调查日未列	36000		https://archive.org/details/lescoloniesfranc01peti	p.640	沿河数镇约数
+cshapes_gw_430			Tombouctou	城区约数	Petit 卷一，调查日未列	8000	9000	https://archive.org/details/lescoloniesfranc01peti	p.640	原文为估计，另见1898分项
+cshapes_gw_430			Tombouctou	固定人口	1898年普查转引	5000		https://archive.org/details/lescoloniesfranc01peti	p.642	两项分别列报，不并入上级或另推开局总数
+cshapes_gw_430			Tombouctou	流动人口	1898年普查转引	4000		https://archive.org/details/lescoloniesfranc01peti	p.642	两项分别列报，不并入上级或另推开局总数
+cshapes_gw_438			Guinée	全境约数	Petit 卷一，调查日未列	1500000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	
+cshapes_gw_438	aof_438_rio_nunez		Rio-Nuñez	统计区	Petit 卷一，调查日未列	150000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	未同科纳克里市相加
+cshapes_gw_438	aof_438_rio_pongo		Rio-Pongo	统计区	Petit 卷一，调查日未列	50000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	未同科纳克里市相加
+cshapes_gw_438	aof_438_konakry_dubreka		Konakry-Dubréka	统计区	Petit 卷一，调查日未列	45000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	未同科纳克里市相加
+cshapes_gw_438	aof_438_canea		Canéa	统计区	Petit 卷一，调查日未列	110000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	未同科纳克里市相加
+cshapes_gw_438	aof_438_mellacoree		Mellacorée	统计区	Petit 卷一，调查日未列	35000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	未同科纳克里市相加
+cshapes_gw_438	aof_438_tamisso		Tamisso	统计区	Petit 卷一，调查日未列	20000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	未同科纳克里市相加
+cshapes_gw_438	aof_438_farana		Farana	统计区	Petit 卷一，调查日未列	175000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	未同科纳克里市相加
+cshapes_gw_438	aof_438_timbo		Timbo	统计区	Petit 卷一，调查日未列	400000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	未同科纳克里市相加
+cshapes_gw_438	aof_438_labe		Labé	统计区	Petit 卷一，调查日未列	200000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	未同科纳克里市相加
+cshapes_gw_438	aof_438_ndama		N’Dama	统计区	Petit 卷一，调查日未列	50000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	未同科纳克里市相加
+cshapes_gw_438	aof_438_dinguiray		Dingurai	统计区	Petit 卷一，调查日未列	35000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	按同名或近似拼法关联，具体边界另核
+cshapes_gw_438	aof_438_siguiri		Siguiri	统计区	Petit 卷一，调查日未列	38500		https://archive.org/details/lescoloniesfranc01peti	p.678注1	按同名或近似拼法关联，具体边界另核
+cshapes_gw_438	aof_438_kankan		Kankan	统计区	Petit 卷一，调查日未列	40000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	按同名或近似拼法关联，具体边界另核
+cshapes_gw_438	aof_438_kouroussa		Kouroussa	统计区	Petit 卷一，调查日未列	36700		https://archive.org/details/lescoloniesfranc01peti	p.678注1	按同名或近似拼法关联，具体边界另核
+cshapes_gw_438	aof_438_beyla		Beyla	统计区	Petit 卷一，调查日未列	60000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	按同名或近似拼法关联，具体边界另核
+cshapes_gw_438	aof_438_kissidougou		Kissidougou	统计区	Petit 卷一，调查日未列	60000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	按同名或近似拼法关联，具体边界另核
+cshapes_gw_438		place:conakry	Konakry	城市总计	Petit 卷一，调查日未列	14350		https://archive.org/details/lescoloniesfranc01peti	p.678注1	原刊合计与分项差6人，分类混有身份和居住状况
+cshapes_gw_438		place:conakry	Konakry	欧洲人	Petit 卷一，调查日未列	224		https://archive.org/details/lescoloniesfranc01peti	p.678注1	原刊合计与分项差6人，分类混有身份和居住状况
+cshapes_gw_438		place:conakry	Konakry	叙利亚人	Petit 卷一，调查日未列	115		https://archive.org/details/lescoloniesfranc01peti	p.678注1	原刊合计与分项差6人，分类混有身份和居住状况
+cshapes_gw_438		place:conakry	Konakry	摩洛哥人	Petit 卷一，调查日未列	5		https://archive.org/details/lescoloniesfranc01peti	p.678注1	原刊合计与分项差6人，分类混有身份和居住状况
+cshapes_gw_438		place:conakry	Konakry	当地定居居民	Petit 卷一，调查日未列	11000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	原刊合计与分项差6人，分类混有身份和居住状况
+cshapes_gw_438		place:conakry	Konakry	流动人口	Petit 卷一，调查日未列	3000		https://archive.org/details/lescoloniesfranc01peti	p.678注1	原刊合计与分项差6人，分类混有身份和居住状况
+cshapes_gw_437			Côte d’Ivoire	全境约数	Petit 卷一，调查日未列	2400000		https://archive.org/details/lescoloniesfranc01peti	p.720注1	
+cshapes_gw_437	aof_437_assinie		Assinie	行政区	Petit 卷一，调查日未列	40000		https://archive.org/details/lescoloniesfranc01peti	p.720注1	区数不与同名城镇累加
+cshapes_gw_437	aof_437_grand_bassam		Grand-Bassam	行政区	Petit 卷一，调查日未列	62300		https://archive.org/details/lescoloniesfranc01peti	p.720注1	区数不与同名城镇累加
+cshapes_gw_437	aof_437_dabou		Dabou	行政区	Petit 卷一，调查日未列	103000		https://archive.org/details/lescoloniesfranc01peti	p.720注1	区数不与同名城镇累加
+cshapes_gw_437	aof_437_lahou		Lahou	行政区	Petit 卷一，调查日未列	25000		https://archive.org/details/lescoloniesfranc01peti	p.720注1	区数不与同名城镇累加
+cshapes_gw_437	aof_437_passandra		Passandra	行政区	Petit 卷一，调查日未列	228000		https://archive.org/details/lescoloniesfranc01peti	p.720注1	原表如此拼写，Sassandra 异拼待核
+cshapes_gw_437	aof_437_san_pedro		San Pedro	行政区	Petit 卷一，调查日未列	93000		https://archive.org/details/lescoloniesfranc01peti	p.720注1	区数不与同名城镇累加
+cshapes_gw_437	aof_437_bereby		Béréby	行政区	Petit 卷一，调查日未列	142500		https://archive.org/details/lescoloniesfranc01peti	p.720注1	区数不与同名城镇累加
+cshapes_gw_437	aof_437_cavally		Cavally	行政区	Petit 卷一，调查日未列	114500		https://archive.org/details/lescoloniesfranc01peti	p.720注1	区数不与同名城镇累加
+cshapes_gw_437	aof_437_indenie		Indénie	行政区	Petit 卷一，调查日未列	17000		https://archive.org/details/lescoloniesfranc01peti	p.720注1	区数不与同名城镇累加
+cshapes_gw_437	aof_437_bondoukou		Bondoukou	行政区	Petit 卷一，调查日未列	83000		https://archive.org/details/lescoloniesfranc01peti	p.720注1	区数不与同名城镇累加
+cshapes_gw_437	aof_437_baoule		Baoulé	行政区	Petit 卷一，调查日未列	1230000		https://archive.org/details/lescoloniesfranc01peti	p.720注1	区数不与同名城镇累加
+cshapes_gw_437			Bouna, Kong et Odienné	三区合报	Petit 卷一，调查日未列	250000		https://archive.org/details/lescoloniesfranc01peti	p.720注1	对应转隶表三项，不均摊
+cshapes_gw_437		place:grand_bassam	Grand-Bassam	城镇	Petit 卷一，调查日未列	2500		https://archive.org/details/lescoloniesfranc01peti	pp.720、722	描述已在迁署后，不能视作元旦在城人数
+cshapes_gw_437			Kong	城镇	Petit 卷一，调查日未列	10000		https://archive.org/details/lescoloniesfranc01peti	p.722	毁城前后时点待辨
+cshapes_gw_434			Dahomey	全境估数	Petit 卷一，调查日未列	1000000		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	
+cshapes_gw_434			Dahomey	10–50岁约数	1899年普查转引	500000		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	
+cshapes_gw_434		place:porto_novo	Porto-Novo	市内10–50岁	1899年普查转引	16229		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	已计在同名圈内，不作城市总人口
+cshapes_gw_434	aof_434_grand_popo		Grand-Popo	圈内10–50岁	1899年普查转引	7676		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	普查时辖境，另查元旦转隶前后范围
+cshapes_gw_434	aof_434_ouidah		Ouidah	圈内10–50岁	1899年普查转引	14406		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	普查时辖境，另查元旦转隶前后范围
+cshapes_gw_434	aof_434_kotonou		Kotonou	圈内10–50岁	1899年普查转引	6587		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	普查时辖境，另查元旦转隶前后范围
+cshapes_gw_434	aof_434_porto_novo		Porto-Novo	圈内10–50岁	1899年普查转引	76786		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	包括同名城市
+cshapes_gw_434	aof_434_allada		Allada	圈内10–50岁	1899年普查转引	43978		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	普查时辖境，另查元旦转隶前后范围
+cshapes_gw_434	aof_434_ouatchi		Ouatchi	圈内10–50岁	1899年普查转引	8884		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	普查时辖境，另查元旦转隶前后范围
+cshapes_gw_434	aof_434_abomey		Abomey	圈内10–50岁	1899年普查转引	48000		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	普查时辖境，另查元旦转隶前后范围
+cshapes_gw_434	aof_434_zagnanado		Zagnanado	圈内10–50岁	1899年普查转引	16212		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	普查时辖境，另查元旦转隶前后范围
+cshapes_gw_434	aof_434_savalou_carnotville		Savalou-Carnotville	圈内10–50岁	1899年普查转引	36445		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	普查时辖境，另查元旦转隶前后范围
+cshapes_gw_434	aof_434_borgou		Borgou	圈内10–50岁	1899年普查转引	35557		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	普查时辖境，另查元旦转隶前后范围
+cshapes_gw_434	aof_434_djougou_kouande		Djougou-Kouandé	圈内10–50岁	1899年普查转引	54629		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	普查时辖境，另查元旦转隶前后范围
+cshapes_gw_434	aof_434_gourma		Gourma	圈内10–50岁	1899年普查转引	98639		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	普查时辖境，另查元旦转隶前后范围
+cshapes_gw_434	aof_434_moyen_niger		Moyen-Niger	圈内10–50岁	1899年普查转引	35955		https://archive.org/details/lescoloniesfranc01peti	卷末 Villes principales 注1	普查时辖境，另查元旦转隶前后范围
+cshapes_gw_434			Royaume de Porto-Novo et dépendances	地方估数或最近调查	1900年刊，调查日未列	130000		https://archive.org/details/dahomeyetdpenda01gietgoog	pp.44–45	上达荷美为约数。各地无统一统计日
+cshapes_gw_434			Popos	地方估数或最近调查	1900年刊，调查日未列	31000		https://archive.org/details/dahomeyetdpenda01gietgoog	pp.44–45	上达荷美为约数。各地无统一统计日
+cshapes_gw_434			Dahomey proprement dit	地方估数或最近调查	1900年刊，调查日未列	400000		https://archive.org/details/dahomeyetdpenda01gietgoog	pp.44–45	上达荷美为约数。各地无统一统计日
+cshapes_gw_434			Haut-Dahomey	地方估数或最近调查	1900年刊，调查日未列	500000		https://archive.org/details/dahomeyetdpenda01gietgoog	pp.44–45	上达荷美为约数。各地无统一统计日
+cshapes_gw_434			Kotonou	城镇或村落	1900年刊，调查日未列	1000		https://archive.org/details/dahomeyetdpenda01gietgoog	p.45	与同名圈统计年龄和范围均不同
+cshapes_gw_434			Avansori	城镇或村落	1900年刊，调查日未列	1500		https://archive.org/details/dahomeyetdpenda01gietgoog	p.45	与同名圈统计年龄和范围均不同
+cshapes_gw_434			Afotonou	城镇或村落	1900年刊，调查日未列	3000		https://archive.org/details/dahomeyetdpenda01gietgoog	p.45	与同名圈统计年龄和范围均不同
+cshapes_gw_434		place:porto_novo	Porto-Novo	城镇或村落	1900年刊，调查日未列	50000		https://archive.org/details/dahomeyetdpenda01gietgoog	p.46	正式城市人口采用同年刊所述市区约数，不改上级控制
+cshapes_gw_434			Godomey-ville	城镇或村落	1900年刊，调查日未列	5000		https://archive.org/details/dahomeyetdpenda01gietgoog	p.46	与同名圈统计年龄和范围均不同
+cshapes_gw_434			Whydah	城镇或村落	1900年刊，调查日未列	20000		https://archive.org/details/dahomeyetdpenda01gietgoog	p.47	与同名圈统计年龄和范围均不同
+cshapes_gw_434			Grand-Popo	城镇或村落	1900年刊，调查日未列	2000		https://archive.org/details/dahomeyetdpenda01gietgoog	p.47	与同名圈统计年龄和范围均不同
+cshapes_gw_434			Savi	城镇或村落	1900年刊，调查日未列	4000		https://archive.org/details/dahomeyetdpenda01gietgoog	p.47	与同名圈统计年龄和范围均不同
+cshapes_gw_434			Allada	城镇或村落	1900年刊，调查日未列	10000		https://archive.org/details/dahomeyetdpenda01gietgoog	p.47	与同名圈统计年龄和范围均不同

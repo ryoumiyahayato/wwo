@@ -290,7 +290,7 @@
 {"id":"place:port_moresby","name":"Port Moresby","name_zh":"莫尔兹比港","capital_of":"cshapes_gw_911","coordinates":[147.193,-9.46471]}
 {"id":"place:port_of_spain","name":"Port-of-Spain","name_zh":"西班牙港","capital_of":"cshapes_gw_52","coordinates":[-61.5167,10.65]}
 {"id":"place:porto","name":"Porto","city_id":"reba:chandler:1041","coordinates":[-8.627064,41.167972],"population":175000}
-{"id":"place:porto_novo","name":"Porto-Novo","name_zh":"波多诺伏","capital_of":"cshapes_gw_434","coordinates":[2.61667,6.48333]}
+{"id":"place:porto_novo","name":"Porto-Novo","name_zh":"波多诺伏","capital_of":"cshapes_gw_434","coordinates":[2.61667,6.48333],"population":50000}
 {"id":"place:portsmouth","name":"Portsmouth","city_id":"reba:chandler:1135","coordinates":[-1.083383,50.816661],"population":188133}
 {"id":"place:posen","name":"Posen","city_id":"reba:chandler:1138","coordinates":[16.92993,52.40692],"population":117014}
 {"id":"place:prague","name":"Prague","city_id":"reba:chandler:1139","coordinates":[14.422939,50.086967],"population":202000}
