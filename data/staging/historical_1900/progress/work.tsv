@@ -3375,3 +3375,30 @@ republic_of_liberia	产业	部分有据	正在进行	领事报告矿业	industry
 cshapes_gw_571	组织	部分有据	正在进行	贝专纳兰官署、军政任职与沿革	organizations/bechuanaland_authorities.json | milestones/bechuanaland_authorities.json	战时驻地与法定管辖另列
 cshapes_gw_571	人物	部分有据	正在进行	贝专纳兰官署、军政任职与沿革	characters/bechuanaland_authorities.json | milestones/bechuanaland_authorities.json | characters/colonial_officeholders.json	战时驻地与法定管辖另列
 cshapes_gw_571	军事	部分有据	正在进行	贝专纳兰官署、军政任职与沿革	military/bechuanaland_authorities.json | milestones/bechuanaland_authorities.json	战时驻地与法定管辖另列
+cshapes_gw_500	政治	部分有据	正在进行	保护地历次公告、恩德培半岛迁署与门戈的分工	geography/political_review.tsv | geography/jurisdiction_candidates.tsv | geography/opening_names_and_relations.tsv	专员名录与机关驻地不同，保留旧地点
+gap:buganda	政治	部分有据	正在进行	三人摄政，三月约二十县	geography/jurisdiction_candidates.tsv | geography/uganda_local_divisions.tsv	各地分期定约，不据后界推元旦实控
+gap:bunyoro	政治	部分有据	正在进行	驻军及十二税收参考地分	geography/jurisdiction_candidates.tsv | geography/uganda_local_divisions.tsv	各地分期定约，不据后界推元旦实控
+gap:busoga	政治	部分有据	正在进行	多首领与册立关系	geography/jurisdiction_candidates.tsv	各地分期定约，不据后界推元旦实控
+gap:toro	政治	部分有据	正在进行	卡萨加马复立、六月定约及六行政区	geography/jurisdiction_candidates.tsv | geography/uganda_local_divisions.tsv	各地分期定约，不据后界推元旦实控
+gap:ankole	政治	部分有据	正在进行	本部、受约地及未归王权边地，十项十二名	geography/jurisdiction_candidates.tsv | geography/uganda_local_divisions.tsv	各地分期定约，不据后界推元旦实控
+gap:buganda	人口	部分有据	正在进行	门戈广义市镇两版估数	population/uganda_local_returns.tsv	不转填单山
+gap:bunyoro	人口	部分有据	正在进行	布尼奥罗行政区估计上限	population/uganda_local_returns.tsv	未含旧王国失地
+gap:busoga	人口	部分有据	正在进行	布索加班图语群人口估数	population/uganda_local_returns.tsv	非全区分母
+cshapes_gw_571	组织	部分有据	正在进行	跨境铁路及战时桥防	organizations/bechuanaland_rail.json | milestones/bechuanaland_rail.json	原驻地、事件地点和后续安排分列
+cshapes_gw_571	人物	部分有据	正在进行	跨境铁路及战时桥防	characters/bechuanaland_rail.json | milestones/bechuanaland_rail.json	原驻地、事件地点和后续安排分列
+cshapes_gw_571	军事	部分有据	正在进行	跨境铁路及战时桥防	military/bechuanaland_rail.json | milestones/bechuanaland_rail.json	原驻地、事件地点和后续安排分列
+cshapes_gw_571	科技	部分有据	正在进行	跨境铁路及战时桥防	technology/bechuanaland_rail.json | milestones/bechuanaland_rail.json	原驻地、事件地点和后续安排分列
+cshapes_gw_571	组织	部分有据	正在进行	三首领、保留地与地方事务	organizations/bechuanaland_dikgosi.json | milestones/bechuanaland_dikgosi.json	原驻地、事件地点和后续安排分列
+cshapes_gw_571	人物	部分有据	正在进行	三首领、保留地与地方事务	characters/bechuanaland_dikgosi.json | milestones/bechuanaland_dikgosi.json	原驻地、事件地点和后续安排分列
+cshapes_gw_571	科技	部分有据	正在进行	三首领、保留地与地方事务	technology/bechuanaland_dikgosi.json | milestones/bechuanaland_dikgosi.json	原驻地、事件地点和后续安排分列
+cshapes_gw_561	组织	部分有据	正在进行	开普政府铁路局经营通往布拉瓦约线	organizations/bechuanaland_rail.json	运营方与路产分开
+south_african_republic	军事	部分有据	正在进行	贝专纳兰铁路防务与战时行动	military/bechuanaland_rail.json	仅记参战单位，不依事件地点判驻防
+cshapes_gw_552	军事	部分有据	正在进行	贝专纳兰铁路防务与战时行动	military/bechuanaland_rail.json	仅记参战单位，不依事件地点判驻防
+cshapes_gw_565	经济	部分有据	正在进行	铁路分段、营业日期及长度修订	transport/southwest_africa_rail_{schedule,opening,operations}.tsv	首段完工与通车年月异文
+cshapes_gw_565	交通	部分有据	正在进行	铁路分段、营业日期及长度修订	transport/southwest_africa_rail_{schedule,opening,operations}.tsv	首段完工与通车年月异文
+cshapes_gw_565	资源	部分有据	正在进行	卡拉哈里边缘水源、土地利用与旱路	resources/kalahari_kung_{locators,water}.tsv	6352与邻幅参照，位置和归属分列
+cshapes_gw_565	产业	部分有据	正在进行	卡拉哈里边缘水源、土地利用与旱路	industry/kalahari_kung_land_use.tsv	6352与邻幅参照，位置和归属分列
+cshapes_gw_565	交通	部分有据	正在进行	卡拉哈里边缘水源、土地利用与旱路	transport/kalahari_kung_travel.tsv	6352与邻幅参照，位置和归属分列
+cshapes_gw_571	资源	部分有据	正在进行	卡拉哈里边缘水源、土地利用与旱路	resources/kalahari_kung_{locators,water}.tsv	6352与邻幅参照，位置和归属分列
+cshapes_gw_571	产业	部分有据	正在进行	卡拉哈里边缘水源、土地利用与旱路	industry/kalahari_kung_land_use.tsv	6352与邻幅参照，位置和归属分列
+cshapes_gw_571	交通	部分有据	正在进行	卡拉哈里边缘水源、土地利用与旱路	transport/kalahari_kung_travel.tsv	6352与邻幅参照，位置和归属分列

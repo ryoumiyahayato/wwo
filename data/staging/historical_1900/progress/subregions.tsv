@@ -6968,3 +6968,53 @@ gap:rwanda	rw_bugessera		gap:rwanda	省份	Bugessera	geography/great_lakes_autho
 gap:burundi	bi_usumbura		gap:burundi	德方分站	Usumbura	geography/great_lakes_authorities.tsv	正在进行
 gap:burundi	bi_usige		gap:burundi	教站	Usige	geography/great_lakes_authorities.tsv	正在进行
 gap:burundi	bi_misugi		gap:burundi	教站	Misugi	geography/great_lakes_authorities.tsv	正在进行
+gap:buganda	ug_buganda_01			administrative county (1900-03)	Kiagwe	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_02			administrative county (1900-03)	Bugerere	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_03			administrative county (1900-03)	Bulemezi	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_04			administrative county (1900-03)	Buruli	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_05			administrative county (1900-03)	Bugangadzi	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_06			administrative county (1900-03)	Buyaga	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_07			administrative county (1900-03)	Bwekula	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_08			administrative county (1900-03)	Singo	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_09			administrative county (1900-03)	Busuju	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_10			administrative county (1900-03)	Gomba	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_11			administrative county (1900-03)	Butambala	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_12			administrative county (1900-03)	Kiadondo	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_13			administrative county (1900-03)	Busiro	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_14			administrative county (1900-03)	Mawokoto	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_15			administrative county (1900-03)	Buvuma	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_16			administrative county (1900-03)	Sese	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_17			administrative county (1900-03)	Buddu	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_18			administrative county (1900-03)	Koki	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_19			administrative county (1900-03)	Mawogola	geography/uganda_local_divisions.tsv	正在进行
+gap:buganda	ug_buganda_20			administrative county (1900-03)	Kabula	geography/uganda_local_divisions.tsv	正在进行
+gap:toro	ug_toro_01			administrative division (1900-06)	Toru	geography/uganda_local_divisions.tsv	正在进行
+gap:toro	ug_toro_02			administrative division (1900-06)	Mwengi	geography/uganda_local_divisions.tsv	正在进行
+gap:toro	ug_toro_03			administrative division (1900-06)	Kitawenda	geography/uganda_local_divisions.tsv	正在进行
+gap:toro	ug_toro_04			administrative division (1900-06)	Kitakweta	geography/uganda_local_divisions.tsv	正在进行
+gap:toro	ug_toro_05			administrative division (1900-06)	East Chaka	geography/uganda_local_divisions.tsv	正在进行
+gap:toro	ug_toro_06			administrative division (1900-06)	Nakabimba	geography/uganda_local_divisions.tsv	正在进行
+gap:ankole	ug_ankole_01			administrative division (1901)	Mitoma	geography/uganda_local_divisions.tsv	正在进行
+gap:ankole	ug_ankole_02			administrative division (1901)	Nyabushozi	geography/uganda_local_divisions.tsv	正在进行
+gap:ankole	ug_ankole_03			administrative division (1901)	Nshara	geography/uganda_local_divisions.tsv	正在进行
+gap:ankole	ug_ankole_04			administrative division (1901)	Ishingiro	geography/uganda_local_divisions.tsv	正在进行
+gap:ankole	ug_ankole_05			administrative division (1901)	Ruampara	geography/uganda_local_divisions.tsv	正在进行
+gap:ankole	ug_ankole_06			administrative division (1901)	Buzimba	geography/uganda_local_divisions.tsv	正在进行
+gap:ankole	ug_ankole_07			administrative division (1901)	Ngarama	geography/uganda_local_divisions.tsv	正在进行
+gap:ankole	ug_ankole_08			administrative division (1901)	Shema	geography/uganda_local_divisions.tsv	正在进行
+gap:ankole	ug_ankole_09			administrative division (1901)	Kashari	geography/uganda_local_divisions.tsv	正在进行
+gap:ankole	ug_ankole_10			administrative division (1901)	Igara	geography/uganda_local_divisions.tsv	正在进行
+gap:ankole	ug_ankole_11			administrative division (1901)	Bwawezo	geography/uganda_local_divisions.tsv	正在进行
+gap:ankole	ug_ankole_12			administrative division (1901)	Bunyaruguru	geography/uganda_local_divisions.tsv	正在进行
+gap:bunyoro	ug_bunyoro_01			local subdivision (Unyoro)	Bugoma	geography/uganda_local_divisions.tsv	正在进行
+gap:bunyoro	ug_bunyoro_02			local subdivision (Unyoro)	Bugaya	geography/uganda_local_divisions.tsv	正在进行
+gap:bunyoro	ug_bunyoro_03			local subdivision (Unyoro)	Kibanda	geography/uganda_local_divisions.tsv	正在进行
+gap:bunyoro	ug_bunyoro_04			local subdivision (Unyoro)	Kihukya	geography/uganda_local_divisions.tsv	正在进行
+gap:bunyoro	ug_bunyoro_05			local subdivision (Unyoro)	Bugungu	geography/uganda_local_divisions.tsv	正在进行
+gap:bunyoro	ug_bunyoro_06			local subdivision (Unyoro)	Kahara	geography/uganda_local_divisions.tsv	正在进行
+gap:bunyoro	ug_bunyoro_07			local subdivision (Unyoro)	Bisu	geography/uganda_local_divisions.tsv	正在进行
+gap:bunyoro	ug_bunyoro_08			local subdivision (Unyoro)	Busindi	geography/uganda_local_divisions.tsv	正在进行
+gap:bunyoro	ug_bunyoro_09			local subdivision (Unyoro)	Buruli	geography/uganda_local_divisions.tsv	正在进行
+gap:bunyoro	ug_bunyoro_10			local subdivision (Unyoro)	Chiope	geography/uganda_local_divisions.tsv	正在进行
+gap:bunyoro	ug_bunyoro_11			local subdivision (Unyoro)	Kikangara	geography/uganda_local_divisions.tsv	正在进行
+gap:bunyoro	ug_bunyoro_12			local subdivision (Unyoro)	Kibero	geography/uganda_local_divisions.tsv	正在进行
