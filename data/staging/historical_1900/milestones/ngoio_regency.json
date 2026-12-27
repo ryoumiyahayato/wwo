@@ -1,0 +1,105 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:cabinda",
+  "sources": {
+    "resp324": "https://archive.org/details/resenhadasfamili01silvuoft/page/324/mode/1up",
+    "resp325": "https://archive.org/details/resenhadasfamili01silvuoft/page/325/mode/1up",
+    "capu": "https://pt.wikipedia.org/wiki/Manuel_Jos%C3%A9_Puna",
+    "ms162": "https://archive.org/details/contribuioparao00silvgoog/page/n162/mode/1up",
+    "ms163": "https://archive.org/details/contribuioparao00silvgoog/page/n163/mode/1up",
+    "ms15": "https://archive.org/details/contribuioparao00silvgoog/page/n15/mode/1up",
+    "ms159": "https://archive.org/details/contribuioparao00silvgoog/page/n159/mode/1up",
+    "ms160": "https://archive.org/details/contribuioparao00silvgoog/page/n160/mode/1up",
+    "ms161": "https://archive.org/details/contribuioparao00silvgoog/page/n161/mode/1up",
+    "catr": "https://pt.wikipedia.org/wiki/Tratado_de_Simulambuco"
+  },
+  "reference_scope_zh": "ms 为João de Mattos e Silva《Contribuição para o estudo da região de Cabinda》，里斯本1904年刊，后缀数字为扫描页。作者自述在卡宾达为卫生代表近九年，主要记述港镇及周边情况。第8至10、143至150页。家族为亲属群体。署名、代理、认签与在场分列，人物按当年文书身份。resp324与325为1883年葡文《Resenha das famílias titulares e grandes de Portugal》卷一。",
+  "records": [
+    {
+      "record_id": "history:ao_puna_title",
+      "name_zh": "卡宾达男爵敕授",
+      "date": "1871-09-07",
+      "organization_ids": [
+        "organization:ao_puna_house"
+      ],
+      "scope_zh": "葡王路易斯一世同日下令并颁敕书，1883年爵谱列为世袭爵位。",
+      "source_ids": [
+        "resp324",
+        "resp325",
+        "capu"
+      ],
+      "person_ids": [
+        "person:historical_ao_manuel_puna"
+      ]
+    },
+    {
+      "record_id": "history:ao_ngoio_petition",
+      "name_zh": "西梅兰布科请愿",
+      "date": "1885-01-22",
+      "organization_ids": [
+        "organization:ao_ngoio_regencia",
+        "organization:ao_puna_house",
+        "organization:ao_franque_house"
+      ],
+      "scope_zh": "请求葡萄牙王后号舰长约定正式签约时间。列举具名地方首领和代理，不作全体到场名单。",
+      "source_ids": [
+        "ms162",
+        "ms163"
+      ],
+      "person_ids": [
+        "person:historical_ao_ibiala",
+        "person:historical_ao_maria_cimbo",
+        "person:historical_ao_manuel_puna",
+        "person:historical_ao_sambo_franque",
+        "person:historical_ao_manuel_bonzola",
+        "person:historical_ao_rodrigues_franque",
+        "person:historical_ao_king_jack"
+      ]
+    },
+    {
+      "record_id": "history:ao_ngoio_treaty",
+      "name_zh": "西梅兰布科条约",
+      "date": "1885-02-01",
+      "organization_ids": [
+        "organization:ao_ngoio_regencia",
+        "organization:ao_puna_house",
+        "organization:ao_franque_house"
+      ],
+      "scope_zh": "葡方卡佩洛与当地代表订约，条文分别列保护、按习俗承认首领、土地权利、贸易和废止奴隶贸易。第11条规定从签字执行，最后效力以葡政府批准为条件。名单节录，不把葡海军或摄政职务赋予其他参与者。",
+      "source_ids": [
+        "ms15",
+        "ms159",
+        "ms160",
+        "ms161",
+        "ms162",
+        "catr"
+      ],
+      "local_names": [
+        "person:historical_ao_ibiala",
+        "person:historical_ao_maria_cimbo",
+        "person:historical_ao_muanafumo_mahundo",
+        "person:historical_ao_manuel_puna",
+        "person:historical_ao_sambo_franque",
+        "person:historical_ao_luemba_sambo",
+        "person:historical_ao_manuel_bonzola",
+        "person:historical_ao_rodrigues_franque"
+      ],
+      "represented_by_proxy": [
+        "person:historical_ao_king_jack"
+      ],
+      "portuguese_signatory": "person:historical_ao_brito_capello",
+      "recording_secretary": "person:historical_ao_serra_moura",
+      "attestations": [
+        "person:historical_ao_joao_puna",
+        "person:historical_ao_vicente_puna",
+        "person:historical_ao_joao_barros",
+        "person:historical_ao_guilherme_franque"
+      ],
+      "merchant_observer": "person:historical_ao_manuel_silva",
+      "not_in_attendance": [
+        "person:historical_ao_luemba_opponent"
+      ]
+    }
+  ]
+}

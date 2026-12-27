@@ -1,0 +1,27 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:cabinda",
+  "sources": {
+    "ms14": "https://archive.org/details/contribuioparao00silvgoog/page/n14/mode/1up"
+  },
+  "reference_scope_zh": "ms 为João de Mattos e Silva《Contribuição para o estudo da região de Cabinda》，里斯本1904年刊，后缀数字为扫描页。作者自述在卡宾达为卫生代表近九年，主要记述港镇及周边情况。第8至10、143至150页。家族为亲属群体。署名、代理、认签与在场分列，人物按当年文书身份。resp324与325为1883年葡文《Resenha das famílias titulares e grandes de Portugal》卷一。",
+  "records": [
+    {
+      "record_id": "technology:ao_simelambuko_mark",
+      "name_zh": "普纳宅作为锚地辨识标志",
+      "date": "1904",
+      "stage": "reported_navigation_practice",
+      "organization_ids": [
+        "organization:ao_puna_house"
+      ],
+      "scope_zh": "地方记述称湾里高地的木屋为船只寻找锚地的标志。按出版年记述，非专建航标，也未见设用起日。",
+      "source_ids": [
+        "ms14"
+      ],
+      "person_ids": [
+        "person:historical_ao_manuel_puna"
+      ]
+    }
+  ]
+}

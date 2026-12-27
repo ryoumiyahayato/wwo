@@ -1,0 +1,73 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:cabinda",
+  "sources": {
+    "ms15": "https://archive.org/details/contribuioparao00silvgoog/page/n15/mode/1up",
+    "ms156": "https://archive.org/details/contribuioparao00silvgoog/page/n156/mode/1up",
+    "ms157": "https://archive.org/details/contribuioparao00silvgoog/page/n157/mode/1up",
+    "ms158": "https://archive.org/details/contribuioparao00silvgoog/page/n158/mode/1up",
+    "ms161": "https://archive.org/details/contribuioparao00silvgoog/page/n161/mode/1up",
+    "ms163": "https://archive.org/details/contribuioparao00silvgoog/page/n163/mode/1up",
+    "caet": "https://en.wikipedia.org/wiki/Treaty_of_Simulambuco",
+    "catr": "https://pt.wikipedia.org/wiki/Tratado_de_Simulambuco",
+    "ms13": "https://archive.org/details/contribuioparao00silvgoog/page/n13/mode/1up",
+    "ms14": "https://archive.org/details/contribuioparao00silvgoog/page/n14/mode/1up",
+    "ms162": "https://archive.org/details/contribuioparao00silvgoog/page/n162/mode/1up"
+  },
+  "reference_scope_zh": "ms 为João de Mattos e Silva《Contribuição para o estudo da região de Cabinda》，里斯本1904年刊，后缀数字为扫描页。作者自述在卡宾达为卫生代表近九年，主要记述港镇及周边情况。第8至10、143至150页。家族为亲属群体。署名、代理、认签与在场分列，人物按当年文书身份。resp324与325为1883年葡文《Resenha das famílias titulares e grandes de Portugal》卷一。",
+  "organizations": [
+    {
+      "organization_id": "organization:ao_ngoio_regencia",
+      "name_zh": "恩戈约摄政会议",
+      "name_original": "Regência do reino de Negôio",
+      "kind": "regency",
+      "source_ids": [
+        "ms15",
+        "ms156",
+        "ms157",
+        "ms158",
+        "ms161",
+        "ms163",
+        "caet",
+        "catr"
+      ],
+      "aliases": [
+        "Legênça",
+        "NGôio",
+        "Ngoio",
+        "N’Goyo",
+        "Angoio"
+      ],
+      "scope_zh": "地方记述称前王去世后新王未选出，旧王首席大臣、居首的遗孀和长子组成会议。1885年请愿、条约中列明代表，未证1900年仍为同一批人。"
+    },
+    {
+      "organization_id": "organization:ao_puna_house",
+      "name_zh": "卡宾达普纳家族",
+      "name_original": "Família Puna",
+      "kind": "kin_group",
+      "source_ids": [
+        "ms13",
+        "ms14",
+        "ms158",
+        "ms161",
+        "ms162"
+      ],
+      "scope_zh": "以西梅兰布科的普纳男爵及子弟为线索。作者记男爵曾支持一位兄弟角逐王位，但当事人拒绝，不将其与具名弟兄强配。"
+    },
+    {
+      "organization_id": "organization:ao_franque_house",
+      "name_zh": "卡宾达弗兰克家族",
+      "name_original": "Família Franque",
+      "kind": "kin_group",
+      "source_ids": [
+        "ms13",
+        "ms14",
+        "ms15",
+        "ms161",
+        "ms162"
+      ],
+      "scope_zh": "家族与波多里科有关，弗朗西斯科死后原有权力分散。不同成员对葡方条约立场有别，家族并非统一政治团体。"
+    }
+  ]
+}

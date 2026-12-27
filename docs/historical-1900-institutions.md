@@ -617,3 +617,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 [卡宾达驻地医生所编名表](https://archive.org/details/contribuioparao00silvgoog/page/n168/mode/1up)的到任、离港栏与任免脚注有时相隔数月。以[1900年鉴](https://archive.org/details/almanachdegotha00unse_81/page/1011/mode/1up)补各区署年鉴职称和驻地，另据葡文传记分开未到任人选与相邻地区实职。卡宾达港、驻地与葡属刚果区沿用地理表层级。
 
 人物计数修订。C54贝拉与C61安戈谢原各计一档，误用了同一键。C64时753份对应752键。本批将 `angoche_ports.json` 人物、里程碑及军事三表的全名军官分至 `mz_eduardo_ferreira_costa`，贝拉电文仍用 `mz_eduardo_costa`。拆分1，合并0。[美国国会图书馆著者记录](https://id.loc.gov/authorities/names/no97008640.json)证实军官著作使用简称，未足以确认贝拉署名也指此人。累计按档案键，不能据此断定为两位不同人物。
+
+### C66　恩戈约摄政会议与两家署名
+
+`ngoio_regency.json` 组织、人物、里程碑、技术四表增1个摄政机构、2个亲属群体、18份人物档案、3事件和1项后出航海实务记载。累计1282键，主体694、附属与场所500、其他88。人物784，其中开局前已故新增3人。技术471，事件441，军事276。
+
+[摄政说明](https://archive.org/details/contribuioparao00silvgoog/page/n156/mode/1up)、[当地亲属辨析](https://archive.org/details/contribuioparao00silvgoog/page/n14/mode/1up)与[签名及附证](https://archive.org/details/contribuioparao00silvgoog/page/n161/mode/1up)对读。叔侄均称希科，卢恩巴另有同名者，两组各占两档。西梅兰布科请愿、条约列名和实际出席各有范围。[葡爵谱卷一](https://archive.org/details/resenhadasfamili01silvuoft/page/325/mode/1up)载1871年封爵与儿子姓名，地方继嗣另议。

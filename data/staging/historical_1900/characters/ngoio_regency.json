@@ -1,0 +1,340 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:cabinda",
+  "sources": {
+    "ms13": "https://archive.org/details/contribuioparao00silvgoog/page/n13/mode/1up",
+    "ms14": "https://archive.org/details/contribuioparao00silvgoog/page/n14/mode/1up",
+    "ms161": "https://archive.org/details/contribuioparao00silvgoog/page/n161/mode/1up",
+    "ms162": "https://archive.org/details/contribuioparao00silvgoog/page/n162/mode/1up",
+    "ms163": "https://archive.org/details/contribuioparao00silvgoog/page/n163/mode/1up",
+    "ms15": "https://archive.org/details/contribuioparao00silvgoog/page/n15/mode/1up",
+    "resp324": "https://archive.org/details/resenhadasfamili01silvuoft/page/324/mode/1up",
+    "resp325": "https://archive.org/details/resenhadasfamili01silvuoft/page/325/mode/1up",
+    "capu": "https://pt.wikipedia.org/wiki/Manuel_Jos%C3%A9_Puna",
+    "ms156": "https://archive.org/details/contribuioparao00silvgoog/page/n156/mode/1up",
+    "ms159": "https://archive.org/details/contribuioparao00silvgoog/page/n159/mode/1up",
+    "ms167": "https://archive.org/details/contribuioparao00silvgoog/page/n167/mode/1up",
+    "cagc": "https://pt.wikipedia.org/wiki/Guilherme_Augusto_de_Brito_Capelo",
+    "caal": "https://pt.wikipedia.org/wiki/Lista_de_governadores_de_Angola",
+    "canv1": "https://www.worldstatesmen.org/Angola.html#Cabinda"
+  },
+  "reference_scope_zh": "ms 为João de Mattos e Silva《Contribuição para o estudo da região de Cabinda》，里斯本1904年刊，后缀数字为扫描页。作者自述在卡宾达为卫生代表近九年，主要记述港镇及周边情况。第8至10、143至150页。家族为亲属群体。署名、代理、认签与在场分列，人物按当年文书身份。resp324与325为1883年葡文《Resenha das famílias titulares e grandes de Portugal》卷一。",
+  "people": [
+    {
+      "person_id": "person:historical_ao_francisco_franque",
+      "name_zh": "弗朗西斯科·弗兰克",
+      "name_original": "Francisco Franque",
+      "opening_office": null,
+      "career_to_opening_zh": "据普纳口述，两人少年时赴里约热内卢途中被贩卖，靠弗兰克携带的财物及葡方帮助脱身。回乡后以波多里科为主要聚落，死后地方权力由亲属分掌。1885年签署文件称其为已故名誉上校。",
+      "source_ids": [
+        "ms13",
+        "ms14",
+        "ms161",
+        "ms162"
+      ],
+      "family_group_id": "organization:ao_franque_house",
+      "kinship": {},
+      "aliases": [
+        "Chico Franque"
+      ],
+      "death_before": "1885-02-01"
+    },
+    {
+      "person_id": "person:historical_ao_rodrigues_franque",
+      "name_zh": "弗朗西斯科·罗德里格斯·弗兰克",
+      "name_original": "Francisco Rodrigues Franque",
+      "opening_office": null,
+      "career_to_opening_zh": "也称希科。1885年请愿书与条约署Francisco R. Franque，管伯南布科与维多利亚。曾为条约事务担任口译。",
+      "source_ids": [
+        "ms14",
+        "ms161",
+        "ms163"
+      ],
+      "family_group_id": "organization:ao_franque_house",
+      "kinship": {
+        "uncle": "person:historical_ao_francisco_franque"
+      },
+      "aliases": [
+        "Chico Franque",
+        "Francisco R. Franque"
+      ],
+      "death_date": "1895-03-12",
+      "scope_zh": "死亡日期据1904年印本第9页，叔侄别称相同。"
+    },
+    {
+      "person_id": "person:historical_ao_joao_barros",
+      "name_zh": "若昂·巴罗斯·弗兰克",
+      "name_original": "João Barros Franque",
+      "opening_office": null,
+      "career_to_opening_zh": "1885年2月1日条约后附认签证明，父为已故名誉上校。",
+      "source_ids": [
+        "ms162"
+      ],
+      "family_group_id": "organization:ao_franque_house",
+      "kinship": {
+        "father": "person:historical_ao_francisco_franque"
+      }
+    },
+    {
+      "person_id": "person:historical_ao_guilherme_franque",
+      "name_zh": "吉列尔梅·弗兰克",
+      "name_original": "Guilherme Franque",
+      "opening_office": null,
+      "career_to_opening_zh": "1885年2月1日条约后附认签证明，父为已故名誉上校。",
+      "source_ids": [
+        "ms162"
+      ],
+      "family_group_id": "organization:ao_franque_house",
+      "kinship": {
+        "father": "person:historical_ao_francisco_franque"
+      }
+    },
+    {
+      "person_id": "person:historical_ao_manuel_bonzola",
+      "name_zh": "曼努埃尔·邦佐拉·弗兰克",
+      "name_original": "Manuel Bonzola Franque",
+      "opening_office": null,
+      "career_to_opening_zh": "掌波多里科及穆坦巴。1885年1月请愿书作Manuel B. Franque，2月条约具全名。",
+      "source_ids": [
+        "ms161",
+        "ms163"
+      ],
+      "family_group_id": "organization:ao_franque_house",
+      "kinship": {},
+      "aliases": [
+        "Manuel B. Franque"
+      ]
+    },
+    {
+      "person_id": "person:historical_ao_sambo_franque",
+      "name_zh": "桑博·弗兰克",
+      "name_original": "Sambo Franque",
+      "opening_office": null,
+      "career_to_opening_zh": "欣加首领，列于请愿及条约。姓名后的Governador指聚落首领。",
+      "source_ids": [
+        "ms161",
+        "ms162",
+        "ms163"
+      ],
+      "family_group_id": "organization:ao_franque_house",
+      "kinship": {
+        "sibling": "person:historical_ao_luemba_sambo"
+      }
+    },
+    {
+      "person_id": "person:historical_ao_luemba_sambo",
+      "name_zh": "卢恩巴·弗兰克",
+      "name_original": "Luêmba Franque",
+      "opening_office": null,
+      "career_to_opening_zh": "1885年2月条约末列名，以其兄弟欣加首领桑博识别。",
+      "source_ids": [
+        "ms15",
+        "ms162"
+      ],
+      "family_group_id": "organization:ao_franque_house",
+      "kinship": {
+        "sibling": "person:historical_ao_sambo_franque"
+      }
+    },
+    {
+      "person_id": "person:historical_ao_luemba_opponent",
+      "name_zh": "卢恩巴·弗兰克",
+      "name_original": "Luemba Franque",
+      "opening_office": null,
+      "career_to_opening_zh": "据在场海军医生叙述，反对条约且未到会，当时居地后来建为区政府官邸。与桑博兄弟同名。",
+      "source_ids": [
+        "ms13",
+        "ms15",
+        "ms162"
+      ],
+      "family_group_id": "organization:ao_franque_house",
+      "kinship": {},
+      "distinct_from": "person:historical_ao_luemba_sambo"
+    },
+    {
+      "person_id": "person:historical_ao_king_jack",
+      "name_zh": "金·杰克",
+      "name_original": "King Jack",
+      "opening_office": null,
+      "career_to_opening_zh": "塔费角地方首领。1885年请愿及条约列名，作者说明派代表到会，条约注释同样说明由代理人办理。与布科辛托的Jack区别。",
+      "source_ids": [
+        "ms13",
+        "ms15",
+        "ms161",
+        "ms163"
+      ],
+      "family_group_id": "organization:ao_franque_house",
+      "kinship": {}
+    },
+    {
+      "person_id": "person:historical_ao_manuel_puna",
+      "name_zh": "曼努埃尔·若泽·普纳",
+      "name_original": "Manuel José Puna",
+      "opening_office": null,
+      "career_to_opening_zh": "在巴西受教育，回乡后成为地方首领，赴葡期间入天主教。获葡海外陆军名誉上校衔。1871年封卡宾达男爵。1885年署请愿书及条约，居于西梅兰布科。",
+      "source_ids": [
+        "ms13",
+        "ms14",
+        "ms161",
+        "ms163",
+        "resp324",
+        "resp325",
+        "capu"
+      ],
+      "family_group_id": "organization:ao_puna_house",
+      "kinship": {
+        "children": [
+          "person:historical_ao_joao_puna",
+          "person:historical_ao_vicente_puna"
+        ]
+      },
+      "aliases": [
+        "Barão de Cabinda"
+      ],
+      "scope_zh": "早年经历据作者转述普纳口述。1883年爵谱仅列两名儿子并说明另有其他子女传闻，不把葡爵继承与地方首领选继相混。"
+    },
+    {
+      "person_id": "person:historical_ao_joao_puna",
+      "name_zh": "若昂·普纳",
+      "name_original": "João Puna",
+      "opening_office": null,
+      "career_to_opening_zh": "与兄弟在葡萄牙受教育，参加科英布拉中学考试。1885年2月署条约附证。条约附证中列在兄长之前。",
+      "source_ids": [
+        "ms14",
+        "ms162",
+        "resp325"
+      ],
+      "family_group_id": "organization:ao_puna_house",
+      "kinship": {
+        "father": "person:historical_ao_manuel_puna"
+      }
+    },
+    {
+      "person_id": "person:historical_ao_vicente_puna",
+      "name_zh": "维森特·普纳",
+      "name_original": "Vicente Puna",
+      "opening_office": null,
+      "career_to_opening_zh": "与兄弟在葡萄牙受教育，参加科英布拉中学考试。1885年2月署条约附证。曾在商行任职，教授读写，后任官署文员。",
+      "source_ids": [
+        "ms14",
+        "ms162",
+        "resp325"
+      ],
+      "family_group_id": "organization:ao_puna_house",
+      "kinship": {
+        "father": "person:historical_ao_manuel_puna"
+      },
+      "death_year": 1895
+    },
+    {
+      "person_id": "person:historical_ao_ibiala",
+      "name_zh": "伊比亚拉",
+      "name_original": "Ibiála",
+      "opening_office": null,
+      "career_to_opening_zh": "前王首席大臣，以摄政会议代表身份列入1885年请愿书和条约。",
+      "source_ids": [
+        "ms156",
+        "ms161",
+        "ms163"
+      ],
+      "dated_office": {
+        "date": "1885-02-01",
+        "organization_id": "organization:ao_ngoio_regencia",
+        "title_zh": "摄政代表",
+        "title_original": "mambôma do rei e representante da Regência"
+      }
+    },
+    {
+      "person_id": "person:historical_ao_maria_cimbo",
+      "name_zh": "玛丽亚·辛博",
+      "name_original": "Maria Cimbo",
+      "opening_office": null,
+      "career_to_opening_zh": "1885年1月请愿书作Maria Simbo，2月条约作Maria Cimbo，均称公主且具mambuko头衔。地方作者将居首遗孀列为摄政成员。",
+      "source_ids": [
+        "ms156",
+        "ms161",
+        "ms163"
+      ],
+      "aliases": [
+        "Maria Simbo"
+      ],
+      "dated_office": {
+        "date": "1885-02-01",
+        "organization_id": "organization:ao_ngoio_regencia",
+        "title_zh": "摄政成员",
+        "title_original": "Princeza, mambuko"
+      },
+      "scope_zh": "摄政身份按第143页指引与署名次序对读，未据称谓确定亲生子女。"
+    },
+    {
+      "person_id": "person:historical_ao_muanafumo_mahundo",
+      "name_zh": "马洪多",
+      "name_original": "Muanafúmo Mahundo",
+      "opening_office": null,
+      "career_to_opening_zh": "条约列为前王之子，地方作者记前王长子加入摄政。Muanafúmo为头衔。",
+      "source_ids": [
+        "ms156",
+        "ms161"
+      ],
+      "dated_office": {
+        "date": "1885-02-01",
+        "organization_id": "organization:ao_ngoio_regencia",
+        "title_zh": "摄政成员",
+        "title_original": "Muanafúmo"
+      },
+      "scope_zh": "据第143页指向的条约人名对应，未明生母。"
+    },
+    {
+      "person_id": "person:historical_ao_manuel_silva",
+      "name_zh": "曼努埃尔·安东尼奥·达席尔瓦",
+      "name_original": "Manuel Antonio da Silva",
+      "opening_office": null,
+      "career_to_opening_zh": "卡宾达商人，参与条约前期居间谈判，列于签订仪式在场人。",
+      "source_ids": [
+        "ms15",
+        "ms162"
+      ]
+    },
+    {
+      "person_id": "person:historical_ao_serra_moura",
+      "name_zh": "安东尼奥·努内斯·德塞拉·莫拉",
+      "name_original": "Antonio Nunes de Serra e Moura",
+      "opening_office": null,
+      "career_to_opening_zh": "1885年担任葡方议约书记，条约附记说明当地与会者在其面前署名或画押。",
+      "source_ids": [
+        "ms162"
+      ],
+      "dated_office": {
+        "date": "1885-02-01",
+        "organization_id": "organization:pt_armada_real",
+        "title_original": "aspirante effectivo de fazenda da Armada"
+      }
+    },
+    {
+      "person_id": "person:historical_ao_brito_capello",
+      "name_zh": "吉列尔梅·奥古斯托·德布里托·卡佩洛",
+      "name_original": "Guilherme Augusto de Brito Capello",
+      "opening_office": null,
+      "career_to_opening_zh": "1853年加入海军。1885年任葡萄牙王后号舰长，代表葡方签订条约。曾获任葡属刚果区长，改任安哥拉总督而未赴区职，1896至1897年任安哥拉王室专员。",
+      "source_ids": [
+        "ms159",
+        "ms161",
+        "ms167",
+        "cagc",
+        "caal",
+        "canv1"
+      ],
+      "aliases": [
+        "Guilherme Augusto de Brito Capelo"
+      ],
+      "birth_date": "1839-08-05",
+      "death_date": "1926-03-21",
+      "dated_office": {
+        "date": "1885-02-01",
+        "organization_id": "organization:pt_armada_real",
+        "title_original": "Capitão-tenente, commandante da corveta Rainha de Portugal"
+      }
+    }
+  ]
+}
