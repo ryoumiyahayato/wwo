@@ -1,0 +1,21 @@
+task_id	year	commodity	scope	amount_low	amount_high	unit	detail_zh	mineral_industry_volume	page	source
+cshapes_gw_930	reported_1900	chrome	Lucky Hit	13000	13000	tons	矿体累计所出，未给年期。	9	85	https://archive.org/details/gri_33125014726935
+cshapes_gw_930	reported_1900	chrome	Pensee	14000	15000	tons	累计量。	9	85	https://archive.org/details/gri_33125014726935
+cshapes_gw_930	reported_1900	chrome	Josephene	18000	18000	tons	累计量，文称仍在采。	9	85	https://archive.org/details/gri_33125014726935
+cshapes_gw_930	reported_1900	chrome	Alice Louise	10000	10000	tons	累计量，文称仍在采。	9	85	https://archive.org/details/gri_33125014726935
+cshapes_gw_930	reported_1900	chrome	market_minimum	50		percent_Cr2O3	商品等级下限。	9	85	https://archive.org/details/gri_33125014726935
+cshapes_gw_930	1900_H1	nickel	shipments	42315	42315	metric_t	上半年外运。	9	478	https://archive.org/details/gri_33125014726935
+cshapes_gw_930	1900_H1	cobalt	shipments	745	745	metric_t	上半年外运。	9	478	https://archive.org/details/gri_33125014726935
+cshapes_gw_930	1900	nickel	exports	100318	100318	metric_t	与 Barré 一致。	10	488	https://archive.org/details/gri_33125014726992
+cshapes_gw_930	1901	nickel	exports	133098	133098	metric_t	Barré 表列132814。	10	488	https://archive.org/details/gri_33125014726992
+cshapes_gw_930	1900	cobalt	exports	2437	2437	metric_t	Barré 表列2438。	10	488	https://archive.org/details/gri_33125014726992
+cshapes_gw_930	1901	cobalt	exports	2872	2872	metric_t	Barré 表列3123。	10	488	https://archive.org/details/gri_33125014726992
+cshapes_gw_930	1900	cobalt	reported_output	2437	2437	metric_t	Power 称产量，与本卷外运数同值。	10	491	https://archive.org/details/gri_33125014726992
+cshapes_gw_930	1901	cobalt	reported_output	3123	3123	metric_t	Power 称产量，与 Barré 所列外运数同值。	10	491	https://archive.org/details/gri_33125014726992
+cshapes_gw_930	reported_1901	cobalt	dressed_ore	3	8	percent_CoO	选后矿石。	10	491-492	https://archive.org/details/gri_33125014726992
+cshapes_gw_930	reported_1901	cobalt	blended_shipping_grade	4.75	5	percent_CoO	混配外运等级。	10	492	https://archive.org/details/gri_33125014726992
+cshapes_gw_930	reported_1901	cobalt	concentration_ratio	3	9	parts_per_part	文列冲洗前后用料比，不据此反推年度原矿。	10	492	https://archive.org/details/gri_33125014726992
+cshapes_gw_930	late_1901	nickel	Thio Mission Bay				开始建高炉，进度有限，未证开局投产。	10	488	https://archive.org/details/gri_33125014726992
+cshapes_gw_930	early_1902	nickel	Prise de l’Alma;Prise de Rivoa				Bardey 与 Roland 买下矿权，计划当年开采。	10	488	https://archive.org/details/gri_33125014726992
+cshapes_gw_930	early_1902	nickel	Puy-de-Dome	3	3	km	Bruthiaux 开工，至 Port Bouquet 运矿轨道在建。	10	488	https://archive.org/details/gri_33125014726992
+cshapes_gw_930	1902	nickel	International Nickel Company				购入 La Société Minière Calédonienne 业务和资产，控制伦敦 Nickel Corporation，未倒填1900。	11	489	https://archive.org/details/gri_33125014727057

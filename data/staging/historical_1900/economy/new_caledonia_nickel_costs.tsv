@@ -1,0 +1,15 @@
+task_id	period	indicator	low	high	unit	basis_zh	mineral_industry_volume	page	source
+cshapes_gw_930	1900	extraction	25	25	francs_per_ton	英方巴黎博览会报告估含镍7%至8%矿石。	9	477	https://archive.org/details/gri_33125014726935
+cshapes_gw_930	1900	ocean_freight	40	40	francs_per_ton	输欧含镍7.5%矿石，约数。	9	477	https://archive.org/details/gri_33125014726935
+cshapes_gw_930	reported_1903_volume	mining_fob_floor	25		francs_per_dry_ton	引 Glasser 成本。	12	280	https://archive.org/details/gri_33125014727115
+cshapes_gw_930	reported_1903_volume	general_expenses	10	15	francs_per_dry_ton	附加管理费。	12	280	https://archive.org/details/gri_33125014727115
+cshapes_gw_930	reported_1903_volume	total_minimum	35	40	francs_per_dry_ton	含上两项。	12	280	https://archive.org/details/gri_33125014727115
+cshapes_gw_930	reported_1903_volume	value	42	49	francs_per_ton	按7%含镍计。	12	280	https://archive.org/details/gri_33125014727115
+cshapes_gw_930	reported_1903_volume	freight_to_Europe	30	40	francs_per_ton	原装运吨。	12	280	https://archive.org/details/gri_33125014727115
+cshapes_gw_930	reported_1903_volume	dry_freight_equivalent	45	50	francs_per_dry_ton	同笔海运费折干重。	12	280	https://archive.org/details/gri_33125014727115
+cshapes_gw_930	reported_1903_volume	metal_freight_equivalent	0.70	0.75	francs_per_kg_Ni	同笔海运费折含镍量。	12	280	https://archive.org/details/gri_33125014727115
+cshapes_gw_930	reported_1903_volume	European_treatment	1	1	francs_per_kg_Ni	约数。	12	280	https://archive.org/details/gri_33125014727115
+cshapes_gw_930	1900-1901	Le_Nickel_net_profit	1982747	1982747	francs	公司净利。	12	492	https://archive.org/details/gri_33125014727115
+cshapes_gw_930	1901-1902	Le_Nickel_net_profit	2306305	2306305	francs	与 Barré 所报利润口径未统一。	12	492	https://archive.org/details/gri_33125014727115
+cshapes_gw_930	1900-1901	Le_Nickel_dividend	22.5	22.5	francs_per_share	每股。	12	492	https://archive.org/details/gri_33125014727115
+cshapes_gw_930	1901-1902	Le_Nickel_dividend	25	25	francs_per_share	每股。	12	492	https://archive.org/details/gri_33125014727115

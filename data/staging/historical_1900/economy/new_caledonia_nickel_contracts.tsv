@@ -1,0 +1,3 @@
+task_id	organization_id	date	metric	earlier	accepted	unit	source_basis_zh	paragraph	source
+cshapes_gw_930	organization:nc_le_nickel	1900-06-11	Japanese_men_pay	32	38	francs_per_month	公司董事会记录所涉日方提薪要求。	30	https://journals.openedition.org/jso/6725
+cshapes_gw_930	organization:nc_le_nickel	1900-06-11	passage	7	9	GBP_per_person	船公司改报每人运价，非实付总额。	30	https://journals.openedition.org/jso/6725

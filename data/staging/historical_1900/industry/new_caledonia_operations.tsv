@@ -16,8 +16,8 @@ cshapes_gw_930	reported_1900	Népoui;Thio	nickel	method				露天台阶开采。
 cshapes_gw_930	reported_1900	Bienvenue near Nakéty	nickel	method				地下开采。	1900	54	https://archive.org/details/enqutescolonial00carogoog/page/n89/mode/1up
 cshapes_gw_930	1895	Népoui	nickel	central_facilities				中央设施起始年，不据以定首产。	1900	55	https://archive.org/details/enqutescolonial00carogoog/page/n90/mode/1up
 cshapes_gw_930	reported_1900	Népoui-Mouéo	nickel	current_output	3000	3000	t_per_month	受当时用工限制，未外推年量。	1900	62	https://archive.org/details/enqutescolonial00carogoog/page/n97/mode/1up
-cshapes_gw_930	1900	organization:nc_le_nickel	mine_sites	convict_labor	1400	1400	persons	Le Nickel 所属工地强迫劳动，合同次年到期。	1906	263	https://archive.org/details/lescoloniesfran01unkngoog/page/n267/mode/1up
-cshapes_gw_930	1900	organization:nc_exploitation_miniere	mine_sites	convict_labor	350	350	persons	Société d’Exploitation Minière，合同次年到期。	1906	263	https://archive.org/details/lescoloniesfran01unkngoog/page/n267/mode/1up
+cshapes_gw_930	1900	organization:nc_le_nickel	mine_sites	convict_labor	1400	1400	persons	Barré 称工地服刑劳工人数，另有合同上限约此数而实际供应更低的研究，不作实到人数。	1906	263	https://archive.org/details/lescoloniesfran01unkngoog/page/n267/mode/1up
+cshapes_gw_930	1900	organization:nc_exploitation_miniere	mine_sites	convict_labor	350	350	persons	Barré 所记 Société d’Exploitation Minière 服刑劳工。	1906	263	https://archive.org/details/lescoloniesfran01unkngoog/page/n267/mode/1up
 cshapes_gw_930	1898-1899	Nouvelle-Calédonie	copper	active_mines	12	12	mines	其后曾停。	1906	275	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
 cshapes_gw_930	1898-1899	Nouvelle-Calédonie	lead	active_mines	1	1	mines	其后曾停。	1906	275	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
 cshapes_gw_930	1898-1899	Nouvelle-Calédonie	gold	active_mines	4	4	mines	其后曾停。	1906	275	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
