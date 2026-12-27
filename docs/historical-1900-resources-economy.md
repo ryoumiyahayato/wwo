@@ -573,6 +573,8 @@ Vignéras [第 56–64 页](https://archive.org/download/noticesurlactef00vigngo
 - Martin 在[第 300–301 页](https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=320)称 1906 年各地议事会首次按地类、龄级和品种详细调查。[地类和龄级表](../data/staging/historical_1900/resources/algeria_palms_1906.tsv) 16 行，含原表小计和总计。gharsa 未结果，aardha 已收一二季，mekernefa 第三至五季，bekra 盛果，kebira 衰退，charefa 老树。总数 1,429,652 株含幼树、雄树等。第 306 页明言各区旱地漏报，两版不能据差额推死亡、砍伐或种植变化。
 - [估产表](../data/staging/historical_1900/industry/algeria_date_yield_estimates.tsv) 13 行依[第 304–305 页](https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=324)。wet 合并园地和湿地，dry 指旱地，空格保留原表未计产的龄级。估产按雄树占三十分之一扣减，单位为公担。第 305 页盛果栏印 Tekra，前表和正文为 Bekra。古拉拉园地及湿地 aardha 原印 1,864.67，与三地合计 7,202.60 不相合，保留两数。全书估常年 212,815.82 公担，1905 年外运 14,000 驮。作者另估常年出口约 2 万公担、当地可用约 19.2 万公担。这些数不能作 1899 年实收或面积。
 
+在这两批绿洲资料中，task_id 保留 430 旧图键，local_task_id 分别采用 `gap:gourara`、`gap:touat`、`gap:tidikelt`。以竖线联列的记录标明跨地、共同调查范围或过境关系，数值只计一次。依 Martin [第 194–195 页](https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=214)及[第 246 页](https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=266)定位，Teçabit 属古拉拉，1670 水册曾列图阿特。Sebâ 在图阿特名下，1891 地志却将 Sba 列古拉拉，故该书古拉拉总数关联两地而保留原书区域。当地分区键只对应地理范围，不把 1906 年官署管辖追溯到 1900 年。
+
 ### 三片绿洲的粮源、驼队和现价
 
 以下均据 [Martin 第一卷](https://archive.org/details/lesoasissaharien00mart) 占领后的考察和各站报告，归入同地后年比较。缺确切观察年的树价和季节采矿以 1908 版标识。

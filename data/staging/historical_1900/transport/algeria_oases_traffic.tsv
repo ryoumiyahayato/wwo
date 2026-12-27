@@ -1,9 +1,9 @@
-task_id	year	scope	origin	destination	donkey_loads	camel_loads	sheep_out	outward	return_goods	note_zh	printed_pages	source
-cshapes_gw_430	1905	reported_gap	Gourara	Touat						作者明确月报有缺。	315-316	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
-cshapes_gw_430	1905	route	Gourara	Tidikelt		29	188	Céréales, cotonnades, moutons	Peaux, divers		315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
-cshapes_gw_430	1905	route	Touat	Gourara	66	76	129	Henné, tabac, moutons	Dattes, céréales, cotonnades		315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
-cshapes_gw_430	1905	route	Touat	Tidikelt		43		Céréales, tabac, henné	Dattes, divers		315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
-cshapes_gw_430	1905	route	Tidikelt	Gourara		14		Peaux, fromages, divers	Céréales, dattes, divers	原表倒数第二线。	315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
-cshapes_gw_430	1905	route	Tidikelt	Gourara		17		Dattes, divers	Céréales	原表末线与上行同名。	315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
-cshapes_gw_430	1905	one_way			66	179				原表单向合计。	315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
-cshapes_gw_430	1905	both_ways			132	358				作者将单向合计乘二。	315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
+task_id	local_task_id	year	scope	origin	destination	donkey_loads	camel_loads	sheep_out	outward	return_goods	note_zh	printed_pages	source
+cshapes_gw_430	gap:gourara|gap:touat	1905	reported_gap	Gourara	Touat						作者明确月报有缺。	315-316	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
+cshapes_gw_430	gap:gourara|gap:tidikelt	1905	route	Gourara	Tidikelt		29	188	Céréales, cotonnades, moutons	Peaux, divers		315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
+cshapes_gw_430	gap:gourara|gap:touat	1905	route	Touat	Gourara	66	76	129	Henné, tabac, moutons	Dattes, céréales, cotonnades		315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
+cshapes_gw_430	gap:touat|gap:tidikelt	1905	route	Touat	Tidikelt		43		Céréales, tabac, henné	Dattes, divers		315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
+cshapes_gw_430	gap:gourara|gap:tidikelt	1905	route	Tidikelt	Gourara		14		Peaux, fromages, divers	Céréales, dattes, divers	原表倒数第二线。	315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
+cshapes_gw_430	gap:gourara|gap:tidikelt	1905	route	Tidikelt	Gourara		17		Dattes, divers	Céréales	原表末线与上行同名。	315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1905	one_way			66	179				原表单向合计。	315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1905	both_ways			132	358				作者将单向合计乘二。	315	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=337

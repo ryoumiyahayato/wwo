@@ -1,17 +1,17 @@
-task_id	survey_year	annexe	land	gharsa_palm	aardha_palm	mekernefa_palm	bekra_palm	kebira_palm	charefa_palm	total_palm	printed_page	source
-cshapes_gw_430	1906	Gourara	jardins	50363	53779	71741	116352	108584	93942	494761	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	Gourara	terres humides	10269	5490	9372	14219	12134	10408	61892	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	Gourara	terres sèches	9061	6919	10869	22531	18863	19551	87794	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	Gourara	all							644447	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	Touat	jardins	38475	47893	58366	82172	80421	53739	361066	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	Touat	terres humides	9450	9076	7753	10733	13789	10083	60884	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	Touat	terres sèches	4378	3606	5539	5583	6744	5690	31540	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	Touat	all							453490	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	Tidikelt	jardins	17143	22036	53907	52637	77720	29850	253293	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	Tidikelt	terres humides	10834	10745	9018	9070	3787	4846	48300	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	Tidikelt	terres sèches	35	54	2020	3243	11115	13655	30122	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	Tidikelt	all							331715	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	all	jardins	105981	123708	184014	251161	266725	177531	1109120	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	all	terres humides	30553	25311	26143	34022	29710	25337	171076	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	all	terres sèches	13474	10579	18428	31357	36722	38896	149456	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
-cshapes_gw_430	1906	all	all	150008	159598	228585	316540	333157	241764	1429652	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+task_id	local_task_id	survey_year	annexe	land	gharsa_palm	aardha_palm	mekernefa_palm	bekra_palm	kebira_palm	charefa_palm	total_palm	printed_page	source
+cshapes_gw_430	gap:gourara	1906	Gourara	jardins	50363	53779	71741	116352	108584	93942	494761	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:gourara	1906	Gourara	terres humides	10269	5490	9372	14219	12134	10408	61892	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:gourara	1906	Gourara	terres sèches	9061	6919	10869	22531	18863	19551	87794	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:gourara	1906	Gourara	all							644447	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:touat	1906	Touat	jardins	38475	47893	58366	82172	80421	53739	361066	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:touat	1906	Touat	terres humides	9450	9076	7753	10733	13789	10083	60884	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:touat	1906	Touat	terres sèches	4378	3606	5539	5583	6744	5690	31540	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:touat	1906	Touat	all							453490	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:tidikelt	1906	Tidikelt	jardins	17143	22036	53907	52637	77720	29850	253293	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:tidikelt	1906	Tidikelt	terres humides	10834	10745	9018	9070	3787	4846	48300	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:tidikelt	1906	Tidikelt	terres sèches	35	54	2020	3243	11115	13655	30122	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:tidikelt	1906	Tidikelt	all							331715	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1906	all	jardins	105981	123708	184014	251161	266725	177531	1109120	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1906	all	terres humides	30553	25311	26143	34022	29710	25337	171076	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1906	all	terres sèches	13474	10579	18428	31357	36722	38896	149456	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1906	all	all	150008	159598	228585	316540	333157	241764	1429652	301	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=321

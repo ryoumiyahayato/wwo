@@ -1,17 +1,17 @@
-task_id	reference_year	region	grain	measure	figure	unit	basis_zh	printed_pages	source
-cshapes_gw_430	1904	Touat	blé et orge	winter_harvest	17000	quintal	当地区长估数。	306-307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=328
-cshapes_gw_430	1904	Gourara	blé et orge	winter_harvest_text	21000	quintal	作者按旧时产量比例推估，原文与表异。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
-cshapes_gw_430	1904	Gourara	blé et orge	winter_harvest_table	23000	quintal	同区表列值。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
-cshapes_gw_430	1904	Tidikelt	blé et orge	winter_harvest	8000	quintal	作者以约一半粮源来自图阿特估当地收成。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
-cshapes_gw_430	1904	Oasis	blé et orge	winter_harvest	48000	quintal	上列三地区表列合计。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
-cshapes_gw_430	1904	Oasis	millet et sorgho	summer_harvest	32000	quintal	夏种面积估较冬季少约三分之一，原书推算。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
-cshapes_gw_430	1904	Sud-Oranais	blé et orge	imports_origin	700	quintal	来自南奥兰商队。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
-cshapes_gw_430	1904	Oasis	blé et orge	imports	1000	quintal	作者另估阿尔及尔南方约为南奥兰之半，取整。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
-cshapes_gw_430	1904	Oasis	all	available	81000	quintal	夏冬收成和输入合计，尚未扣外销。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
-cshapes_gw_430	1904	Oasis	all	denominator	49100	persons	作者采用人口基数。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
-cshapes_gw_430	1904	Oasis	all	gross_per_head	168	kg/year	原刊人均可用量，未扣销售。	308	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=330
-cshapes_gw_430	1904	Oasis	all	gross_per_head	460	g/day	原刊日均可用量，未扣销售。	308	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=330
-cshapes_gw_430	1904	Oasis	all	net_per_head	300	g/day	扣除售予驻军和图阿雷格人的估计余量。	308	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=330
-cshapes_gw_430	1905	Oasis	all	harvest_decline	2/3	share	较上年丰年减少比例。	308	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=330
-cshapes_gw_430	1904-1905	Oasis	all	gross_per_head	112	kg/year	两年平均，尚未减去驻军采购。	308	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=330
-cshapes_gw_430	1904-1905	Oasis	all	gross_per_head	300	g/day	两年日均，作者称驻军采购令此数再减半。	308	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=330
+task_id	local_task_id	reference_year	region	grain	measure	figure	unit	basis_zh	printed_pages	source
+cshapes_gw_430	gap:touat	1904	Touat	blé et orge	winter_harvest	17000	quintal	当地区长估数。	306-307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=328
+cshapes_gw_430	gap:gourara	1904	Gourara	blé et orge	winter_harvest_text	21000	quintal	作者按旧时产量比例推估，原文与表异。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
+cshapes_gw_430	gap:gourara	1904	Gourara	blé et orge	winter_harvest_table	23000	quintal	同区表列值。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
+cshapes_gw_430	gap:tidikelt	1904	Tidikelt	blé et orge	winter_harvest	8000	quintal	作者以约一半粮源来自图阿特估当地收成。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1904	Oasis	blé et orge	winter_harvest	48000	quintal	上列三地区表列合计。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1904	Oasis	millet et sorgho	summer_harvest	32000	quintal	夏种面积估较冬季少约三分之一，原书推算。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1904	Sud-Oranais	blé et orge	imports_origin	700	quintal	来自南奥兰商队。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1904	Oasis	blé et orge	imports	1000	quintal	作者另估阿尔及尔南方约为南奥兰之半，取整。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1904	Oasis	all	available	81000	quintal	夏冬收成和输入合计，尚未扣外销。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1904	Oasis	all	denominator	49100	persons	作者采用人口基数。	307	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=329
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1904	Oasis	all	gross_per_head	168	kg/year	原刊人均可用量，未扣销售。	308	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=330
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1904	Oasis	all	gross_per_head	460	g/day	原刊日均可用量，未扣销售。	308	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=330
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1904	Oasis	all	net_per_head	300	g/day	扣除售予驻军和图阿雷格人的估计余量。	308	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=330
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1905	Oasis	all	harvest_decline	2/3	share	较上年丰年减少比例。	308	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=330
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1904-1905	Oasis	all	gross_per_head	112	kg/year	两年平均，尚未减去驻军采购。	308	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=330
+cshapes_gw_430	gap:gourara|gap:touat|gap:tidikelt	1904-1905	Oasis	all	gross_per_head	300	g/day	两年日均，作者称驻军采购令此数再减半。	308	https://archive.org/download/lesoasissaharien00mart/lesoasissaharien00mart.pdf#page=330
