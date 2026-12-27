@@ -1,0 +1,13 @@
+task_id	authority	effective_on	flow	geography	item	provision	page	source
+gap:guam	GO1	1899-08-16	distribution	Guam	intoxicating spirituous liquors	不得向1899年8月7日前非本岛居民销售、发放或转让。	39	https://archive.org/details/reportonislandof00whee/page/n80/mode/1up
+gap:guam	GO2	1899-09-15	import	all	intoxicating spirituous liquors	须政府专许，含威士忌、白兰地、朗姆酒、杜松子酒和烧酒。	39	https://archive.org/details/reportonislandof00whee/page/n80/mode/1up
+gap:guam	GO6.1	1899-10-04	export	all	cattle, hogs, fowl, eggs, rice, corn, sweet potatoes	禁止出口，直至另令。	40	https://archive.org/details/reportonislandof00whee/page/n81/mode/1up
+gap:guam	GO6.2-3	1899-10-04	provisioning	ships	food	须政府批准，限船员及乘客在港和航行至下一港所需。	40	https://archive.org/details/reportonislandof00whee/page/n81/mode/1up
+gap:guam	GO8.1	1899-11-03	import_and_distribution	all	intoxicating stimulants	液态、胶状或固态均须专许，适用于居民及来访者。	41	https://archive.org/details/reportonislandof00whee/page/n82/mode/1up
+gap:guam	GO8.2	1899-11-03	purchase	Guam	intoxicating stimulants	居民和来访者购买或取得均须政府许可。	41	https://archive.org/details/reportonislandof00whee/page/n82/mode/1up
+gap:guam	tariff.1	1899-11-03	export	foreign_ports	copra	每吨3墨西哥比索，吨制未注明。	42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	tariff.1	1899-11-03	export	US_ports	copra	免出口税。	42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	tariff.2	1899-11-03	import	US_territory	goods_except_alcoholic_liquors	免进口税。	42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	tariff.2	1899-11-03	import	US_territory	alcoholic_liquors	按外国同类货物税率。	42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	tariff.3	1899-11-03	import	foreign_countries	scheduled_goods	依分项税则。	42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	tariff.note	1899-11-03	settlement	all	scheduled_goods	墨西哥货币或等值支付。	46	https://archive.org/details/reportonislandof00whee/page/n87/mode/1up

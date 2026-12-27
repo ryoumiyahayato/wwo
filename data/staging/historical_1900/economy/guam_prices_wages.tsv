@@ -1,0 +1,7 @@
+task_id	observation	place	measure	low	high	unit	scope	page	source
+gap:guam	1900-02	Guam	copra_local_purchase	3	4	Mexican_peso_per_hundredweight	商人向当地生产者的收购价，重量制未细分。	14	https://archive.org/details/reportonislandof00whee/page/n39/mode/1up
+gap:guam	1900-02	Japan	copra_merchant_return	2	2	multiple_of_local_price	转售约为当地价格两倍，非净利。	15	https://archive.org/details/reportonislandof00whee/page/n44/mode/1up
+gap:guam	1900-02	England	copra_sale	75	75	gold_dollar_per_ton	以金元计价，未明吨制。	15	https://archive.org/details/reportonislandof00whee/page/n44/mode/1up
+gap:guam	1900-02	Umata	teacher_pay	3	3	peso_per_month	一名教师。	17	https://archive.org/details/reportonislandof00whee/page/n50/mode/1up
+gap:guam	1900-02	Umata	teacher_pay_equivalent	1.5	1.5	gold_dollar_per_month	同笔折价约数。	17	https://archive.org/details/reportonislandof00whee/page/n50/mode/1up
+gap:guam	1900-02	Umata	teacher_pay_proposed	6	6	Mexican_peso_per_month	作者未能确定是否已经调薪。	17	https://archive.org/details/reportonislandof00whee/page/n50/mode/1up

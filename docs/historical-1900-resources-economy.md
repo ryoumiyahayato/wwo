@@ -304,3 +304,12 @@
 - [贸易](../data/staging/historical_1900/economy/basutoland_trade.tsv)为不同年界全期，出口属估算。主要往来地为开普和奥兰治一带，未按国别拆分。[财政金融](../data/staging/historical_1900/economy/basutoland_finance.tsv)保留政府邮政储蓄及以物交纳的记述，未将关税入账和开普拨款当两笔独立收入。
 - [巴苏陀兰交通和通信](../data/staging/historical_1900/transport/basutoland_services.tsv)中无铁路和无可航水道均为两版明载，与正式两表相符。Maseru 支线开通在 1905 年。1900 版列两站通电，后版列七站，未据此判定其余五站的启用日。经 Bloemfontein 的邮车原报 bi-weekly，未改写为确定班次。
 - [斯威士兰战时生产与流通](../data/staging/historical_1900/industry/swaziland_wartime.tsv)采 D. Hugh Gillis, The Kingdom of Swaziland: Studies in Political History，1999 年第 114–116 页。金矿发现年另取[英维](https://en.wikipedia.org/wiki/Piggs_Peak)及[德维](https://de.wikipedia.org/wiki/Piggs_Peak)，原引地方报纸与辞典未核。Piggs Peak 矿业公司撤离的是家属，不能据此判定全部工人撤出或停产。商号留货、被掠与个别家庭迁畜均缺具体存量。
+
+## 关岛的口岸税则、土地和报酬
+
+[Joseph Wheeler, Report on the Island of Guam](https://archive.org/details/reportonislandof00whee)，美国陆军部副官长办公室第 123 号文件，1900 年。第 36–37 页说明税则日期和实地访问时的征收情况。第 39–47 页转录总督令、公告和货物税则。此处用 gap:guam，不能直接充作美国全国政策或邻近德属岛群的税率。
+
+- [外国进口税目](../data/staging/historical_1900/economy/guam_foreign_import_tariff.tsv)据第 42–46 页保留 161 条。1899 年 11 月 3 日起，依从价百分数或每单位墨西哥分记录，原表每元折一百分。毛毯同时按磅收 22 分和从价 30%。活株列禁入，园艺种子免税。铁制镀锡板每磅 1.5 分，另列 Tin plates 每磅 1.25 分。同一商品的不同加工、包装或品级分列，related_commodity_id 只提示相关商品。免税及禁入行均未以数值零代替法律类别。
+- [进出口和补给规则](../data/staging/historical_1900/economy/guam_trade_rules.tsv)同读第 1、2、6、8 号令。美国领土来货原则免税，酒类例外。即使税目列价，仍须另看进口与购销许可。椰干进口从价 20%，出口外国港每吨 3 比索，运美国港免税。牛、猪、禽、蛋、米、玉米、甘薯禁出口与在港补给许可分列。仓内关税基点及双边规则未改。
+- [土地与劳动](../data/staging/historical_1900/economy/guam_land_and_labour.tsv)区分缺乏谋生职业者的最低饲养要求和实际畜群。元旦起按年领取养犬证，但没有记载费额。禁债役公告元旦签署，2 月 22 日生效。第 10 号令至 1 月 5 日才取代旧地税，[分级税额](../data/staging/historical_1900/economy/guam_land_tax.tsv)按公顷年额，[运输不便区](../data/staging/historical_1900/economy/guam_land_tax_relief.tsv)按地区减免。税区与聚落可能不同界，相关键沿用[人口表](../data/staging/historical_1900/population/pacific_local_reports.tsv)。第 37 页称访问时尚未征收地税，口述未改良山地每公顷 10 分与第 47 页第六类明文 5 分有异，保留法令数字。
+- [报价和教师月薪](../data/staging/historical_1900/economy/guam_prices_wages.tsv)据第 14–17 页。访问时点为 1900 年 2 月。日本及英国为报告中提及的转售市场，未核当地成交。墨西哥银币、金元和以物支付不能直接换算为其他市场的基础生丁价。

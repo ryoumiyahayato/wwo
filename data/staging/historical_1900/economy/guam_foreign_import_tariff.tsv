@@ -1,0 +1,162 @@
+task_id	effective_on	item	related_commodity_id	duty_type	ad_valorem_percent	mexican_cents_per_unit	unit	page	source
+gap:guam	1899-11-03	Absinthe		specific		800	gallon	42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	1899-11-03	Alcohol, amylic or fusel oil		specific		0.25	lb	42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	1899-11-03	Animals		free				42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	1899-11-03	Anisette		specific		800	gallon	42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	1899-11-03	Baking powder, yeast preparations		free				42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	1899-11-03	Beads, coral		ad_valorem	35			42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	1899-11-03	Beads, glass		ad_valorem	35			42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	1899-11-03	Beef, mutton, and pork	meat	specific		2	lb	42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	1899-11-03	Beer, ale, porter, in bottles		specific		40	gallon	42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	1899-11-03	Blankets		compound	30	22	lb	42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	1899-11-03	Books, charts, maps		free				42	https://archive.org/details/reportonislandof00whee/page/n83/mode/1up
+gap:guam	1899-11-03	Boots and shoes		ad_valorem	20			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Brandy	fine_wine_spirits	specific		800	gallon	43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Brass screws		ad_valorem	10			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Bricks, fire and other		free				43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Brooms		ad_valorem	20			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Brushes		ad_valorem	40			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Buckets and tubs		ad_valorem	20			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Butter and substitutes	butter	specific		6	lb	43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Buttons, sleeve and collar, gilt		ad_valorem	50			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Candles	candles_matches	ad_valorem	20			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Carts		free				43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Cement, hydraulic and other kinds	cement	free				43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Charcoal		free				43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Cheese, all kinds		specific		6	lb	43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Chocolate		ad_valorem	50			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Chromolithographs		ad_valorem	50			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Cigars and cigarettes	cigars	ad_valorem	25			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Clocks		ad_valorem	40			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Clothing, ready-made	clothing	ad_valorem	50			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Coal	coal	free				43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Coffee	coffee	ad_valorem	25			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Confectionery, all sugar		ad_valorem	25			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Copper, manufactures of		ad_valorem	45			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Copra		ad_valorem	20			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Cordage		ad_valorem	10			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Cotton gloves		ad_valorem	25			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Cotton handkerchiefs		ad_valorem	25			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Cotton hosiery		ad_valorem	15			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Cotton piece goods	cotton_cloth	ad_valorem	10			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Cotton shirts and drawers	clothing	ad_valorem	25			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Cotton webbing		ad_valorem	25			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Cotton curtains		ad_valorem	50			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Cutlery		ad_valorem	25			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Disinfectants		free				43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Drugs, chemicals, and druggists’ wares		free				43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Dyes		ad_valorem	25			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Earthenware, common		ad_valorem	5			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Earthenware, porcelain	porcelain_fine_glass	ad_valorem	10			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Eggs		free				43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Engravings		free				43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Essences, flavoring		ad_valorem	40			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Extracts, meat		specific		35	lb	43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Fertilizers, guanos, etc.	phosphate_guano	free				43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Firearms	small_arms	ad_valorem	50			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Fire hose		free				43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Fish, preserved	preserved_food	specific		1	lb	43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Fishing tackle		free				43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Flannels		ad_valorem	33			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Flax, manufactures of		ad_valorem	45			43	https://archive.org/details/reportonislandof00whee/page/n84/mode/1up
+gap:guam	1899-11-03	Flour	flour	free				44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Flowers, artificial		ad_valorem	50			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Fruits, preserved	preserved_food	ad_valorem	35			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Furniture, wood		ad_valorem	10			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Gin	fine_wine_spirits	specific		800	gallon	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Glassware	glass	ad_valorem	30			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Glass, window	glass	ad_valorem	10			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Gloves		ad_valorem	40			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Glue		specific		2.5	lb	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Hams and bacon	meat	specific		5	lb	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Hemp cordage		specific		2	lb	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Hose, rubber		free				44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	India rubber, manufactures of		ad_valorem	30			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Instruments, metal		free				44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Iron, corrugated		free				44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Iron, manufactures of		ad_valorem	10			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Iron, not manufactured		free				44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Iron screws		free				44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Iron, tinned plates		specific		1.5	lb	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Jewelry	jewelry_watches	ad_valorem	60			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Kerosene	kerosene	ad_valorem	20			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Knit goods, woolen		specific		30	lb	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Knit goods, silk	silk_goods	ad_valorem	60			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Kummel		specific		800	gallon	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Lace		ad_valorem	25			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Lard		specific		2	lb	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Lead		specific		2.5	lb	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Lead pipe		specific		2.5	lb	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Leather, manufactures of	leather_goods	ad_valorem	35			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Lime		free				44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Linen goods		ad_valorem	50			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Liqueurs, curacoa, maraschino, chartreuse, etc.	fine_wine_spirits	specific		800	gallon	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Lumber	lumber	free				44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Macaroni		specific		1.5	lb	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Matches, friction	candles_matches	ad_valorem	25			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Matting		specific		6	square_yard	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Meerschaum, pipes		ad_valorem	60			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Milk, condensed		specific		2	lb	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Molasses		specific		3	gallon	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Musical instruments		free				44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Nails		free				44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Newspapers, periodicals		free				44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Oilcloth		specific		8	square_yard	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Oil, linseed	vegetable_oil	specific		10	gallon	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Oil, olive	vegetable_oil	specific		20	gallon	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Oil, whale and seal		specific		8	gallon	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Onions		specific		40	bushel	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Opium, liquid preparations		ad_valorem	100			44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Opium, crude and unadulterated		specific		500	lb	44	https://archive.org/details/reportonislandof00whee/page/n85/mode/1up
+gap:guam	1899-11-03	Paints, oil and water color		free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Paintings and statuary		free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Paper, manufactures		ad_valorem	35			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Pepper, cayenne		specific		2.5	lb	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Perfumery, alcoholic	perfume_cosmetics	ad_valorem	50			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Photograph albums		free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Photographs		free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Pickles	preserved_food	ad_valorem	40			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Pins, metallic		ad_valorem	35			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Pipes, common		ad_valorem	25			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Plants, growing		prohibited				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Potatoes	potatoes	free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Quinine, sulphate and salts		free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Rattan		free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Rattan furniture		free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Ribbons		ad_valorem	10			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Rice	rice	ad_valorem	10			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Rum	fine_wine_spirits	specific		800	gallon	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Saki		specific		800	gallon	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Salmon, dried or smoked		specific		1	lb	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Salmon, preserved	preserved_food	ad_valorem	30			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Salt	salt	specific		8	lb	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Sauces		ad_valorem	40			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Sausages		ad_valorem	25			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Seeds, garden		free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Silk, material	silk_goods	ad_valorem	10			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Slates		free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Slippers		ad_valorem	20			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Soap, castile	soap	specific		1.25	lb	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Soap, toilet, perfumed	soap	ad_valorem	15			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Spirits, except bay rum	fine_wine_spirits	specific		400	gallon	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Sugar	sugar	specific		2	lb	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Tapioca		ad_valorem	33			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Tea	tea	free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Tiles		free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Tin plates		specific		1.25	lb	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Tobacco, not manufactured	tobacco	specific		35	lb	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Toys		ad_valorem	10			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Umbrellas, silk or alpaca		ad_valorem	50			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Umbrellas, cotton or paper		ad_valorem	25			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Vegetables, natural		free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Vegetables, preserved	preserved_food	ad_valorem	40			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Watches	jewelry_watches	ad_valorem	40			45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Wheat	wheat	free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Whisky	fine_wine_spirits	specific		800	gallon	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Willow, manufactures of		free				45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Wines, champagne	fine_wine_spirits	specific		800	gallon	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Wines, claret, hock, sauterne, and burgundy	fine_wine_spirits	specific		200	gallon	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Wines, sherry, port, etc.	fine_wine_spirits	specific		400	gallon	45	https://archive.org/details/reportonislandof00whee/page/n86/mode/1up
+gap:guam	1899-11-03	Woods	timber	free				46	https://archive.org/details/reportonislandof00whee/page/n87/mode/1up
+gap:guam	1899-11-03	Wool or worsted yarns		ad_valorem	33			46	https://archive.org/details/reportonislandof00whee/page/n87/mode/1up
+gap:guam	1899-11-03	Woolen clothing	clothing	ad_valorem	50			46	https://archive.org/details/reportonislandof00whee/page/n87/mode/1up
