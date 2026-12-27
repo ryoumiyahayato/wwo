@@ -1,0 +1,50 @@
+task_id	year	organization_id	subject	amount	unit	within	scope_zh	printed_page	source
+cshapes_gw_840	1902	organization:ph_tranvias	route	4.35	mile		通多至坦博邦又名马拉邦，仅客运	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_tranvias	gauge	3.5	ft		砂道床	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_tranvias	rail_weight	35.3	lb/yd		钢轨	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_tranvias	passenger_locomotives	4	engine		客运	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_tranvias	average_weight	20500	lb		带满载煤水车	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_tranvias	passenger_cars	10	car		无一等车，手制动链式车钩	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_tranvias	baggage	1	car		行李车	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_tranvias	small_bridges	3	bridge		含于资产	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_tranvias	passengers	562089	passenger		全年	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	route	121.79	mile		马尼拉至达古潘	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	stations	29	station		战前沿线，调查时除端站外多损毁，棚屋和修补站房办理业务	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	gauge	3.5	ft		砂和碎砟	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	yard_tracks	16.2	mile		道岔和站场侧轨	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	rail_weight_light	45	lb/yd		部分区段	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	rail_weight_heavy	60	lb/yd		部分区段	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	locomotives	34	engine		使用中	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	passenger_locomotives	15	engine	locomotives	客运	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	freight_locomotives	15	engine	locomotives	货运	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	other_locomotives	4	engine	locomotives	调车等	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	passenger_engine_weight	32	ton		平均最大重量	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	freight_engine_weight	34	ton		平均最大重量	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	other_engine_weight	14	ton		平均最大重量	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	passenger_cars	76	car		客车真空制动	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	private	2	car	passenger_cars	专用或私人	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	first	6	car	passenger_cars	一等	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	second	11	car	passenger_cars	二等	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	third	52	car	passenger_cars	三等	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	mixed	5	car	passenger_cars	一二等合造	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	baggage	16	car		行李	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	mail	2	car		邮车	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	freight_cars	537	car		货车手制动	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	box	421	car	freight_cars	棚车	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	open	79	car	freight_cars	敞车	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	flat	37	car	freight_cars	平车	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	hand_cars	40	car		手动车	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	other_cars	98	car		建设救援等	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	bridges	254	bridge		格兰德河桥设沉箱	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	short	177	bridge	bridges	跨度不足17英尺	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	medium	47	bridge	bridges	17至60英尺	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	long	8	bridge	bridges	60至100英尺	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	very_long	22	bridge	bridges	超过100英尺	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	culverts	11	culvert		涵洞	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	passengers	1104372	passenger		全年	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	passengers_first	19679	passenger	passengers	一等	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	passengers_second	32134	passenger	passengers	二等	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	passengers_third	1052559	passenger	passengers	三等	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	passenger_miles	23591024	passenger-mile		全年	597	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n674/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	freight	165760	ton		全年	597	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n674/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	freight_miles	9706855	ton-mile		全年	597	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n674/mode/1up

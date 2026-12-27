@@ -1,0 +1,15 @@
+task_id	year	organization_id	subject	amount	unit	within	scope_zh	printed_page	source
+cshapes_gw_840	1902	organization:ph_tranvias	income	53965	Mexican peso		全年	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_tranvias	operating_cost	33034	Mexican peso		全年	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_tranvias	gross_profit	20931	Mexican peso		全年	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_tranvias	property	115800	Mexican peso		公司估价含车辆站地路基和三座小桥	595	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n672/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	property	17270620	Mexican peso		12月31日资产总值	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	franchise	7000000	Mexican peso	property	特许权估值	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	liabilities	19650900	Mexican peso		12月31日负债含股本	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	capital_stock	12300000	Mexican peso	liabilities	原报含在负债内	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	excess_over_assets	2380280	Mexican peso		含股本负债超过资产额	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	gross_income	1238235	Mexican peso		全年	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	gross_expenditures	864532	Mexican peso		全年	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	gross_profit	373703	Mexican peso		全年	596	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n673/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	passenger_revenue	683206	Mexican peso	gross_income	客运毛收入	597	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n674/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	freight_revenue	397699	Mexican peso	gross_income	货运毛收入	597	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n674/mode/1up

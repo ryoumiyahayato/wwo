@@ -1,0 +1,81 @@
+task_id	year	organization_id	department	occupation	average_employees	days_per_week	hours_per_day	schedule	pay_period	average_wage	currency	printed_page	source
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Assistant freight and telegraph clerks	11			as_required	month	20	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Brakemen	20			as_required	month	20	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Car cleaners	10			as_required	month	10	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Conductors	17			as_required	month	30	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Freight clerks	28			as_required	month	24	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Inspectors	3			as_required	month	100	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Lampmen	5			as_required	month	12	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Porters	64			as_required	month	10	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Shunters and couplers	9			as_required	month	15	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Station masters	35			as_required	month	50	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Subinspectors	3			as_required	month	60	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Switchmen	51			as_required	month	14	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Telegraph clerks	15			as_required	month	26	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Ticket clerks	6			as_required	month	26	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Ticket revisors	9			as_required	month	27	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Watchmen	7			as_required	month	18	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Traffic	Other stationmen	18			as_required	month	16	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Apprentices	4	6	9.5	fixed	day	0.50	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Blacksmiths	5	6	9.5	fixed	day	1.50	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Boilermakers	5	6	9.5	fixed	day	2.00	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Boys (faginantes)	3	6	9.5	fixed	day	0.50	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Carpenters	41	6	9.5	fixed	day	1.50	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Chinese smiths	14	6	9.5	fixed	day	2.00	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Filers	2	6	9.5	fixed	day	1.10	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Fitters	60	6	9.5	fixed	day	1.75	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Laborers	14	6	9.5	fixed	day	0.50	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Lathemen	5	6	9.5	fixed	day	2.00	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Painters	14	6	9.5	fixed	day	1.10	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Planers	2	6	9.5	fixed	day	1.60	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Shunters	3	6	9.5	fixed	month	25	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Strikers	4	6	9.5	fixed	day	0.75	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Timekeepers	3	6	9.5	fixed	month	30	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Tinsmiths	2	6	9.5	fixed	day	1.50	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Cleaners	18			unreported	month	15	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Coalmen	19			unreported	month	14	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Drivers, freight	12			unreported	month	45	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Drivers, passenger	13			unreported	month	65	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Drivers, switch	2			unreported	month	35	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Firemen, freight	17			unreported	month	20	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Firemen, passenger	13			unreported	month	25	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Firemen, switch	4			unreported	month	20	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Oilers	16			unreported	month	20	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Watchmen	5			unreported	month	40	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Workshop foremen	4			unreported	month	100	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Locomotive	Shed foremen	4			as_required	month	100	Mexican peso	444	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n501/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Blacksmiths	1	6	10	fixed	day	1.125	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Carpenters	10	6	10	fixed	day	1.50	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Gaugers	56	6	10	fixed	day	0.52	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Inspectors	3	6	10	fixed	month	250	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Painters	9	6	10	fixed	day	0.75	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Plate layers	263	6	10	fixed	day	0.42	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Strikers	1	6	10	fixed	day	0.80	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Subinspectors	10	6	10	fixed	month	25	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Switchmen	2	6	10	fixed	month	10	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Timekeepers	1	6	10	fixed	day	0.75	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Track walkers	30	6	10	fixed	month	12	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Works foremen	1	6	10	fixed	month	100	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Bridge watchmen	9			as_required	month	10	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Drivers, pile	1			as_required	month	32	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Level crossing keepers	33			as_required	month	2	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Trolley boys	8			as_required	month	12	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Way and works	Watchmen	1			as_required	month	10	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Telegraph	Inspectors	2			as_required	month	50	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Telegraph	Linemen	6			as_required	month	15	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Store	Helpers	6	6	9.5	fixed	month	15	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Store	Foremen	2	6	9.5	fixed	month	30	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Store	Laborers	11	6	9.5	fixed	day	0.50	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	Store	Watchmen	2	6	9.5	fixed	month	40	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	General	Clerks, auditor’s department	10	6	7.5	fixed	month	36	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	General	Clerks, general office	6	6	7.5	fixed	month	40	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	General	Clerks, locomotive department	9	6	7.5	fixed	month	30	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	General	Clerks, stores department	9	6	7.5	fixed	month	40	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	General	Clerks, traffic department	7	6	7.5	fixed	month	30	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	General	Clerks, way and works	5	6	7.5	fixed	month	36	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	General	Draftsmen	3	6	7.5	fixed	month	70	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	General	Messengers	10	6	7.5	fixed	month	12	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	General	Ticket printers	2	6	7.5	fixed	month	50	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	General	Caretakers	1			as_required	month	30	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	General	Pay clerks	4			as_required	month	45	Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
+cshapes_gw_840	1902	organization:ph_manila_railway	General	Salaried officials	18			as_required	unreported		Mexican peso	445	https://archive.org/details/ajb5834.0004.001.umich.edu/page/n502/mode/1up
