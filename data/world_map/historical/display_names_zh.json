@@ -3776,9 +3776,33 @@
         "name_zh": "大山岩",
         "title_zh": "参谋总长"
       },
+      "person:historical_saigo_tsugumichi": {
+        "name_zh": "西乡从道",
+        "title_zh": "内务大臣"
+      },
+      "person:historical_kiyoura_keigo": {
+        "name_zh": "清浦奎吾",
+        "title_zh": "司法大臣"
+      },
+      "person:historical_kabayama_sukenori": {
+        "name_zh": "桦山资纪",
+        "title_zh": "文部大臣"
+      },
+      "person:historical_sone_arasuke": {
+        "name_zh": "曾祢荒助",
+        "title_zh": "农商务大臣"
+      },
+      "person:historical_yoshikawa_akimasa": {
+        "name_zh": "芳川显正",
+        "title_zh": "递信大臣"
+      },
+      "person:historical_kuroda_kiyotaka": {
+        "name_zh": "黑田清隆",
+        "title_zh": "枢密院议长"
+      },
       "person:historical_ito_hirobumi": {
         "name_zh": "伊藤博文",
-        "title_zh": "枢密院议长"
+        "title_zh": "帝室制度调查局总裁"
       },
       "person:historical_emile_loubet": {
         "name_zh": "埃米尔·卢贝",

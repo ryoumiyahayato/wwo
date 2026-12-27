@@ -1,0 +1,217 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "government_seat_id": "place:tokyo",
+  "reference_scope_zh": "内阁和各省按第二次山县内阁名册关联。农商务省与递信省的主体沿用冶铁和电业资料，负责人详见同名人物表。参谋本部、枢密院和帝室制度调查局分列，均无内阁下属关系。东京为政府登记城市。",
+  "polity_id": "empire_of_japan",
+  "sources": {
+    "kanpo_1895": "https://dl.ndl.go.jp/pid/2946785/1/2",
+    "kanpo_1898": "https://dl.ndl.go.jp/pid/2947898/1/10",
+    "kantei": "https://web.archive.org/web/19980415153520/https://www.kantei.go.jp/jp/rekidai/kakuryo/09.html",
+    "gotha_949": "https://archive.org/details/almanachdegotha00unse_81/page/949/mode/1up",
+    "gotha_950": "https://archive.org/details/almanachdegotha00unse_81/page/950/mode/1up",
+    "shiokawa_34_35": "https://www.jstage.jst.go.jp/article/shintostudies/2024/273/2024_23/_pdf/-char/ja",
+    "kokubu_1545_1548": "https://www.jstage.jst.go.jp/article/shigaku/124/9/124_KJ00010133323/_pdf/-char/ja",
+    "jp2": "https://ja.wikipedia.org/wiki/%E7%AC%AC2%E6%AC%A1%E5%B1%B1%E7%B8%A3%E5%86%85%E9%96%A3",
+    "jpit": "https://ja.wikipedia.org/wiki/%E4%BC%8A%E8%97%A4%E5%8D%9A%E6%96%87",
+    "jpku": "https://ja.wikipedia.org/wiki/%E9%BB%92%E7%94%B0%E6%B8%85%E9%9A%86",
+    "jpfu": "https://ja.wikipedia.org/wiki/%E6%9E%A2%E5%AF%86%E9%99%A2_%28%E6%97%A5%E6%9C%AC%29",
+    "jpsa": "https://ja.wikipedia.org/wiki/%E8%A5%BF%E9%83%B7%E5%BE%93%E9%81%93",
+    "jpki": "https://ja.wikipedia.org/wiki/%E6%B8%85%E6%B5%A6%E5%A5%8E%E5%90%BE",
+    "jpka": "https://ja.wikipedia.org/wiki/%E6%A8%BA%E5%B1%B1%E8%B3%87%E7%B4%80",
+    "jpso": "https://ja.wikipedia.org/wiki/%E6%9B%BE%E7%A6%B0%E8%8D%92%E5%8A%A9",
+    "jpyo": "https://ja.wikipedia.org/wiki/%E8%8A%B3%E5%B7%9D%E9%A1%95%E6%AD%A3",
+    "jpcho": "https://ja.wikipedia.org/wiki/%E5%B8%9D%E5%AE%A4%E5%88%B6%E5%BA%A6%E8%AA%BF%E6%9F%BB%E5%B1%80",
+    "jpo": "https://ja.wikipedia.org/wiki/%E5%A4%A7%E5%B1%B1%E5%B7%96",
+    "jpsan": "https://ja.wikipedia.org/wiki/%E5%8F%82%E8%AC%80%E6%9C%AC%E9%83%A8_%28%E6%97%A5%E6%9C%AC%29",
+    "jpya": "https://ja.wikipedia.org/wiki/%E5%AE%89%E5%BA%83%E4%BC%B4%E4%B8%80%E9%83%8E",
+    "jphi": "https://ja.wikipedia.org/wiki/%E5%B9%B3%E7%94%B0%E6%9D%B1%E5%8A%A9",
+    "ndl_208": "https://www.ndl.go.jp/portrait/datas/208/",
+    "ndl_1": "https://www.ndl.go.jp/portrait/datas/1/",
+    "ndl_86": "https://www.ndl.go.jp/portrait/datas/86/",
+    "ndl_194": "https://www.ndl.go.jp/portrait/datas/194/",
+    "ndl_52": "https://www.ndl.go.jp/portrait/datas/52/",
+    "ndl_213": "https://www.ndl.go.jp/portrait/datas/213/",
+    "ndl_67": "https://www.ndl.go.jp/portrait/datas/67/",
+    "ndl_58": "https://www.ndl.go.jp/portrait/datas/58/",
+    "ndl_117": "https://www.ndl.go.jp/portrait/datas/117/",
+    "ndl_471": "https://www.ndl.go.jp/portrait/datas/471/",
+    "ndl_71": "https://www.ndl.go.jp/portrait/datas/71/",
+    "ndl_12": "https://www.ndl.go.jp/portrait/datas/12/",
+    "ndl_39": "https://www.ndl.go.jp/portrait/datas/39/",
+    "ndl_178": "https://www.ndl.go.jp/portrait/datas/178/"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:historical_japanese_cabinet",
+      "name_zh": "日本内阁",
+      "name_original": "内閣",
+      "kind": "cabinet",
+      "head_person_id": "person:historical_yamagata_aritomo",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "ndl_208"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_gaimu",
+      "name_zh": "外务省",
+      "name_original": "外務省",
+      "kind": "ministry",
+      "head_person_id": "person:historical_aoki_shuzo",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "ndl_1"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_naimu",
+      "name_zh": "内务省",
+      "name_original": "内務省",
+      "kind": "ministry",
+      "head_person_id": "person:historical_saigo_tsugumichi",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "jpsa",
+        "ndl_86"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_okura",
+      "name_zh": "大藏省",
+      "name_original": "大蔵省",
+      "kind": "ministry",
+      "head_person_id": "person:historical_matsukata_masayoshi",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "ndl_194"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_rikugun",
+      "name_zh": "陆军省",
+      "name_original": "陸軍省",
+      "kind": "ministry",
+      "head_person_id": "person:historical_katsura_taro",
+      "source_ids": [
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "ndl_52"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_kaigun",
+      "name_zh": "海军省",
+      "name_original": "海軍省",
+      "kind": "ministry",
+      "head_person_id": "person:historical_yamamoto_gonnohyoe",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "ndl_213"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_shiho",
+      "name_zh": "司法省",
+      "name_original": "司法省",
+      "kind": "ministry",
+      "head_person_id": "person:historical_kiyoura_keigo",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "jpki",
+        "ndl_67"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_monbu",
+      "name_zh": "文部省",
+      "name_original": "文部省",
+      "kind": "ministry",
+      "head_person_id": "person:historical_kabayama_sukenori",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "jpka",
+        "ndl_58"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_sumitsuin",
+      "name_zh": "枢密院",
+      "name_original": "枢密院",
+      "kind": "privy_council",
+      "head_person_id": "person:historical_kuroda_kiyotaka",
+      "source_ids": [
+        "kanpo_1895",
+        "gotha_950",
+        "jpku",
+        "jpfu",
+        "ndl_71"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_teishitsu_seido",
+      "name_zh": "帝室制度调查局",
+      "name_original": "帝室制度調査局",
+      "kind": "imperial_household_bureau",
+      "head_person_id": "person:historical_ito_hirobumi",
+      "source_ids": [
+        "shiokawa_34_35",
+        "kokubu_1545_1548",
+        "jpcho",
+        "jpit",
+        "jpfu",
+        "ndl_12"
+      ],
+      "established": "1899-08-24",
+      "staff_designated": "1899-09-05",
+      "first_plenary": "1899-09-11"
+    },
+    {
+      "organization_id": "organization:jp_sanbo_honbu",
+      "name_zh": "参谋本部",
+      "name_original": "参謀本部",
+      "kind": "army_general_staff",
+      "head_person_id": "person:historical_oyama_iwao",
+      "source_ids": [
+        "jpsan",
+        "jpo",
+        "ndl_39"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_hosei",
+      "name_zh": "法制局",
+      "name_original": "法制局",
+      "kind": "legislative_bureau",
+      "head_person_id": "person:historical_hirata_tosuke",
+      "source_ids": [
+        "kantei",
+        "gotha_950",
+        "jphi",
+        "ndl_178"
+      ]
+    }
+  ]
+}

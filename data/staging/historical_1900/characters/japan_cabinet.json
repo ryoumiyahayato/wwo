@@ -1,0 +1,423 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "reference_scope_zh": "首相及九位大臣以首相官邸存档、组阁辞令和年鉴分工对照。桂太郎留任，未将组阁日记作就任日。安广、平田两名内阁事务官单独保留为参考。政府键标识场景登记归属，department_id 所指为实际任职机构。出身府县采用国立国会图书馆的出身地分类，生日同时保留旧历和公历，卒日只供传记。",
+  "polity_id": "empire_of_japan",
+  "sources": {
+    "kanpo_1895": "https://dl.ndl.go.jp/pid/2946785/1/2",
+    "kanpo_1898": "https://dl.ndl.go.jp/pid/2947898/1/10",
+    "kantei": "https://web.archive.org/web/19980415153520/https://www.kantei.go.jp/jp/rekidai/kakuryo/09.html",
+    "gotha_949": "https://archive.org/details/almanachdegotha00unse_81/page/949/mode/1up",
+    "gotha_950": "https://archive.org/details/almanachdegotha00unse_81/page/950/mode/1up",
+    "shiokawa_34_35": "https://www.jstage.jst.go.jp/article/shintostudies/2024/273/2024_23/_pdf/-char/ja",
+    "kokubu_1545_1548": "https://www.jstage.jst.go.jp/article/shigaku/124/9/124_KJ00010133323/_pdf/-char/ja",
+    "jp2": "https://ja.wikipedia.org/wiki/%E7%AC%AC2%E6%AC%A1%E5%B1%B1%E7%B8%A3%E5%86%85%E9%96%A3",
+    "jpit": "https://ja.wikipedia.org/wiki/%E4%BC%8A%E8%97%A4%E5%8D%9A%E6%96%87",
+    "jpku": "https://ja.wikipedia.org/wiki/%E9%BB%92%E7%94%B0%E6%B8%85%E9%9A%86",
+    "jpfu": "https://ja.wikipedia.org/wiki/%E6%9E%A2%E5%AF%86%E9%99%A2_%28%E6%97%A5%E6%9C%AC%29",
+    "jpsa": "https://ja.wikipedia.org/wiki/%E8%A5%BF%E9%83%B7%E5%BE%93%E9%81%93",
+    "jpki": "https://ja.wikipedia.org/wiki/%E6%B8%85%E6%B5%A6%E5%A5%8E%E5%90%BE",
+    "jpka": "https://ja.wikipedia.org/wiki/%E6%A8%BA%E5%B1%B1%E8%B3%87%E7%B4%80",
+    "jpso": "https://ja.wikipedia.org/wiki/%E6%9B%BE%E7%A6%B0%E8%8D%92%E5%8A%A9",
+    "jpyo": "https://ja.wikipedia.org/wiki/%E8%8A%B3%E5%B7%9D%E9%A1%95%E6%AD%A3",
+    "jpcho": "https://ja.wikipedia.org/wiki/%E5%B8%9D%E5%AE%A4%E5%88%B6%E5%BA%A6%E8%AA%BF%E6%9F%BB%E5%B1%80",
+    "jpo": "https://ja.wikipedia.org/wiki/%E5%A4%A7%E5%B1%B1%E5%B7%96",
+    "jpsan": "https://ja.wikipedia.org/wiki/%E5%8F%82%E8%AC%80%E6%9C%AC%E9%83%A8_%28%E6%97%A5%E6%9C%AC%29",
+    "jpya": "https://ja.wikipedia.org/wiki/%E5%AE%89%E5%BA%83%E4%BC%B4%E4%B8%80%E9%83%8E",
+    "jphi": "https://ja.wikipedia.org/wiki/%E5%B9%B3%E7%94%B0%E6%9D%B1%E5%8A%A9",
+    "ndl_208": "https://www.ndl.go.jp/portrait/datas/208/",
+    "ndl_1": "https://www.ndl.go.jp/portrait/datas/1/",
+    "ndl_86": "https://www.ndl.go.jp/portrait/datas/86/",
+    "ndl_194": "https://www.ndl.go.jp/portrait/datas/194/",
+    "ndl_52": "https://www.ndl.go.jp/portrait/datas/52/",
+    "ndl_213": "https://www.ndl.go.jp/portrait/datas/213/",
+    "ndl_67": "https://www.ndl.go.jp/portrait/datas/67/",
+    "ndl_58": "https://www.ndl.go.jp/portrait/datas/58/",
+    "ndl_117": "https://www.ndl.go.jp/portrait/datas/117/",
+    "ndl_471": "https://www.ndl.go.jp/portrait/datas/471/",
+    "ndl_71": "https://www.ndl.go.jp/portrait/datas/71/",
+    "ndl_12": "https://www.ndl.go.jp/portrait/datas/12/",
+    "ndl_39": "https://www.ndl.go.jp/portrait/datas/39/",
+    "ndl_178": "https://www.ndl.go.jp/portrait/datas/178/"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_yamagata_aritomo",
+      "name_zh": "山县有朋",
+      "name_original": "山縣有朋",
+      "birth_date": "1838-06-14",
+      "birth_date_original": "天保9年閏4月22日",
+      "death_date": "1922-02-01",
+      "name_variants": [
+        "山県有朋"
+      ],
+      "origin_prefecture": "山口県",
+      "opening_office": {
+        "organization_id": "organization:historical_japanese_cabinet",
+        "department_id": "organization:historical_japanese_cabinet",
+        "title_zh": "内阁总理大臣",
+        "title_original": "内閣総理大臣",
+        "from": "1898-11-08"
+      },
+      "career_to_opening_zh": "曾任陆军卿、参谋本部长和内务大臣。1889年首次组阁，1898年再任总理。",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "ndl_208"
+      ]
+    },
+    {
+      "person_id": "person:historical_aoki_shuzo",
+      "name_zh": "青木周藏",
+      "name_original": "青木周藏",
+      "birth_date": "1844-03-03",
+      "birth_date_original": "天保15年1月15日",
+      "death_date": "1914-02-16",
+      "name_variants": [
+        "青木周蔵"
+      ],
+      "origin_prefecture": "山口県",
+      "opening_office": {
+        "organization_id": "organization:gov_empire_of_japan",
+        "department_id": "organization:jp_gaimu",
+        "title_zh": "外务大臣",
+        "title_original": "外務大臣",
+        "from": "1898-11-08"
+      },
+      "career_to_opening_zh": "曾任驻德公使及外务次官，后以驻英公使身份参与日英通商航海条约改订。",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "ndl_1"
+      ]
+    },
+    {
+      "person_id": "person:historical_saigo_tsugumichi",
+      "name_zh": "西乡从道",
+      "name_original": "西郷從道",
+      "birth_date": "1843-06-01",
+      "birth_date_original": "天保14年5月4日",
+      "death_date": "1902-07-18",
+      "name_variants": [
+        "西郷従道"
+      ],
+      "origin_prefecture": "鹿児島県",
+      "opening_office": {
+        "organization_id": "organization:gov_empire_of_japan",
+        "department_id": "organization:jp_naimu",
+        "title_zh": "内务大臣",
+        "title_original": "内務大臣",
+        "from": "1898-11-08"
+      },
+      "career_to_opening_zh": "历任文部卿、陆军卿和农商务卿。内阁制建立后多次主管海军，1898年11月改掌内务。",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "jpsa",
+        "ndl_86"
+      ]
+    },
+    {
+      "person_id": "person:historical_matsukata_masayoshi",
+      "name_zh": "松方正义",
+      "name_original": "松方正義",
+      "birth_date": "1835-03-23",
+      "birth_date_original": "天保6年2月25日",
+      "death_date": "1924-07-02",
+      "origin_prefecture": "鹿児島県",
+      "opening_office": {
+        "organization_id": "organization:gov_empire_of_japan",
+        "department_id": "organization:jp_okura",
+        "title_zh": "大藏大臣",
+        "title_original": "大蔵大臣",
+        "from": "1898-11-08"
+      },
+      "career_to_opening_zh": "曾任大藏卿，两次组阁兼掌财政，参与创立日本银行、确立金本位。",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "ndl_194"
+      ]
+    },
+    {
+      "person_id": "person:historical_katsura_taro",
+      "name_zh": "桂太郎",
+      "name_original": "桂太郎",
+      "birth_date": "1848-01-04",
+      "birth_date_original": "弘化4年11月28日",
+      "death_date": "1913-10-10",
+      "origin_prefecture": "山口県",
+      "opening_office": {
+        "organization_id": "organization:gov_empire_of_japan",
+        "department_id": "organization:jp_rikugun",
+        "title_zh": "陆军大臣",
+        "title_original": "陸軍大臣"
+      },
+      "career_to_opening_zh": "曾赴德国考察军制，历任陆军次官、第三师团长和台湾总督。第三次伊藤内阁任陆军大臣，经第一次大隈内阁留任至本届。",
+      "source_ids": [
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "ndl_52"
+      ]
+    },
+    {
+      "person_id": "person:historical_yamamoto_gonnohyoe",
+      "name_zh": "山本权兵卫",
+      "name_original": "山本權兵衞",
+      "birth_date": "1852-11-26",
+      "birth_date_original": "嘉永5年10月15日",
+      "death_date": "1933-12-08",
+      "name_variants": [
+        "山本権兵衛"
+      ],
+      "origin_prefecture": "鹿児島県",
+      "opening_office": {
+        "organization_id": "organization:gov_empire_of_japan",
+        "department_id": "organization:jp_kaigun",
+        "title_zh": "海军大臣",
+        "title_original": "海軍大臣",
+        "from": "1898-11-08"
+      },
+      "career_to_opening_zh": "曾任天城、高雄与高千穗各舰舰长，参与海军军令部独立，后任海军省军务局长。",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "ndl_213"
+      ]
+    },
+    {
+      "person_id": "person:historical_kiyoura_keigo",
+      "name_zh": "清浦奎吾",
+      "name_original": "清浦奎吾",
+      "birth_date": "1850-03-27",
+      "birth_date_original": "嘉永3年2月14日",
+      "death_date": "1942-11-05",
+      "origin_prefecture": "熊本県",
+      "opening_office": {
+        "organization_id": "organization:gov_empire_of_japan",
+        "department_id": "organization:jp_shiho",
+        "title_zh": "司法大臣",
+        "title_original": "司法大臣",
+        "from": "1898-11-08"
+      },
+      "career_to_opening_zh": "从埼玉县转入司法省，后任内务省警保局长。1891年获敕选为贵族院议员，曾在第二次松方内阁任司法大臣。",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "jpki",
+        "ndl_67"
+      ]
+    },
+    {
+      "person_id": "person:historical_kabayama_sukenori",
+      "name_zh": "桦山资纪",
+      "name_original": "樺山資紀",
+      "birth_date": "1837-12-09",
+      "birth_date_original": "天保8年11月12日",
+      "death_date": "1922-02-08",
+      "origin_prefecture": "鹿児島県",
+      "opening_office": {
+        "organization_id": "organization:gov_empire_of_japan",
+        "department_id": "organization:jp_monbu",
+        "title_zh": "文部大臣",
+        "title_original": "文部大臣",
+        "from": "1898-11-08"
+      },
+      "career_to_opening_zh": "曾任警视总监、海军次官、海军大臣和海军军令部长，1895年出任首任台湾总督。",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "jpka",
+        "ndl_58"
+      ]
+    },
+    {
+      "person_id": "person:historical_sone_arasuke",
+      "name_zh": "曾祢荒助",
+      "name_original": "曾禰荒助",
+      "birth_date": "1849-02-20",
+      "birth_date_original": "嘉永2年1月28日",
+      "death_date": "1910-09-13",
+      "origin_prefecture": "山口県",
+      "opening_office": {
+        "organization_id": "organization:gov_empire_of_japan",
+        "department_id": "organization:jp_noshomu",
+        "title_zh": "农商务大臣",
+        "title_original": "農商務大臣",
+        "from": "1898-11-08"
+      },
+      "career_to_opening_zh": "曾赴法国留学，历任众议院书记官长、副议长和驻法公使。1898年初任司法大臣，11月改掌农商务。",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "jpso",
+        "ndl_117"
+      ]
+    },
+    {
+      "person_id": "person:historical_yoshikawa_akimasa",
+      "name_zh": "芳川显正",
+      "name_original": "芳川顯正",
+      "birth_date": "1842-01-21",
+      "birth_date_original": "天保12年12月10日",
+      "death_date": "1920-01-10",
+      "name_variants": [
+        "芳川顕正"
+      ],
+      "origin_prefecture": "徳島県",
+      "opening_office": {
+        "organization_id": "organization:gov_empire_of_japan",
+        "department_id": "organization:jp_teishin",
+        "title_zh": "递信大臣",
+        "title_original": "逓信大臣",
+        "from": "1898-11-08"
+      },
+      "career_to_opening_zh": "随伊藤博文赴美调查货币和金融制度，任东京府知事时推动市区改造与筑港，曾任文部大臣。",
+      "source_ids": [
+        "kanpo_1898",
+        "kantei",
+        "jp2",
+        "gotha_949",
+        "jpyo",
+        "ndl_471"
+      ]
+    },
+    {
+      "person_id": "person:historical_kuroda_kiyotaka",
+      "name_zh": "黑田清隆",
+      "name_original": "黒田清隆",
+      "birth_date": "1840-11-09",
+      "birth_date_original": "天保11年10月16日",
+      "death_date": "1900-08-23",
+      "origin_prefecture": "鹿児島県",
+      "opening_office": {
+        "organization_id": "organization:gov_empire_of_japan",
+        "department_id": "organization:jp_sumitsuin",
+        "title_zh": "枢密院议长",
+        "title_original": "枢密院議長",
+        "from": "1895-03-17"
+      },
+      "career_to_opening_zh": "历任北海道开拓长官、农商务大臣和总理大臣。1895年由递信大臣改任枢密院议长。",
+      "source_ids": [
+        "kanpo_1895",
+        "gotha_950",
+        "jpku",
+        "jpfu",
+        "ndl_71"
+      ]
+    },
+    {
+      "person_id": "person:historical_ito_hirobumi",
+      "name_zh": "伊藤博文",
+      "name_original": "伊藤博文",
+      "birth_date": "1841-10-16",
+      "birth_date_original": "天保12年9月2日",
+      "death_date": "1909-10-26",
+      "origin_prefecture": "山口県",
+      "opening_office": {
+        "organization_id": "organization:gov_empire_of_japan",
+        "department_id": "organization:jp_teishitsu_seido",
+        "title_zh": "帝室制度调查局总裁",
+        "title_original": "帝室制度調査局総裁",
+        "from": "1899-08-24"
+      },
+      "career_to_opening_zh": "参与岩仓使节团，曾赴欧洲调查宪制，1885年任首任内阁总理大臣。1899年主持有关皇室制度的调查。",
+      "source_ids": [
+        "shiokawa_34_35",
+        "kokubu_1545_1548",
+        "jpcho",
+        "jpit",
+        "jpfu",
+        "ndl_12"
+      ]
+    },
+    {
+      "person_id": "person:historical_oyama_iwao",
+      "name_zh": "大山岩",
+      "name_original": "大山巌",
+      "birth_date": "1842-11-12",
+      "birth_date_original": "天保13年10月10日",
+      "death_date": "1916-12-10",
+      "name_variants": [
+        "大山巖"
+      ],
+      "origin_prefecture": "鹿児島県",
+      "opening_office": {
+        "organization_id": "organization:gov_empire_of_japan",
+        "department_id": "organization:jp_sanbo_honbu",
+        "title_zh": "参谋总长",
+        "title_original": "参謀総長",
+        "from": "1899-05-16"
+      },
+      "career_to_opening_zh": "曾赴法国留学并观察普法战争，历任陆军卿、陆军大臣和第二军司令官。1899年任参谋总长。",
+      "source_ids": [
+        "jpsan",
+        "jpo",
+        "ndl_39"
+      ]
+    },
+    {
+      "person_id": "person:historical_yasuhiro_banichiro",
+      "name_zh": "安广伴一郎",
+      "name_original": "安廣伴一郎",
+      "birth_date": "1859-11-07",
+      "birth_date_original": "安政6年10月13日",
+      "death_date": "1951-05-27",
+      "name_variants": [
+        "安広伴一郎"
+      ],
+      "opening_office": {
+        "organization_id": "organization:historical_japanese_cabinet",
+        "department_id": "organization:historical_japanese_cabinet",
+        "title_zh": "内阁书记官长",
+        "title_original": "内閣書記官長"
+      },
+      "career_to_opening_zh": "历经内务、文部、递信等省，1898年11月出任内阁书记官长。",
+      "source_ids": [
+        "kantei",
+        "gotha_950",
+        "jpya"
+      ]
+    },
+    {
+      "person_id": "person:historical_hirata_tosuke",
+      "name_zh": "平田东助",
+      "name_original": "平田東助",
+      "birth_date": "1849-03-26",
+      "birth_date_original": "嘉永2年3月3日",
+      "death_date": "1925-04-14",
+      "origin_prefecture": "山形県",
+      "opening_office": {
+        "organization_id": "organization:gov_empire_of_japan",
+        "department_id": "organization:jp_hosei",
+        "title_zh": "法制局长官",
+        "title_original": "法制局長官",
+        "from": "1898-11-08"
+      },
+      "career_to_opening_zh": "随岩仓使节团赴欧，在德国留学，曾任太政官文书局长、法制局部长和枢密院书记官长。",
+      "source_ids": [
+        "kantei",
+        "gotha_950",
+        "jphi",
+        "ndl_178"
+      ]
+    }
+  ]
+}
