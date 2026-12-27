@@ -1,0 +1,145 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ma38": "https://archive.org/details/providenciaspub00albugoog/page/n38/mode/1up",
+    "ma39": "https://archive.org/details/providenciaspub00albugoog/page/n39/mode/1up",
+    "ma40": "https://archive.org/details/providenciaspub00albugoog/page/n40/mode/1up",
+    "ma326": "https://archive.org/details/providenciaspub00albugoog/page/n326/mode/1up",
+    "ma327": "https://archive.org/details/providenciaspub00albugoog/page/n327/mode/1up",
+    "ma328": "https://archive.org/details/providenciaspub00albugoog/page/n328/mode/1up",
+    "ma329": "https://archive.org/details/providenciaspub00albugoog/page/n329/mode/1up",
+    "ma330": "https://archive.org/details/providenciaspub00albugoog/page/n330/mode/1up",
+    "ma638": "https://archive.org/details/providenciaspub00albugoog/page/n638/mode/1up",
+    "ma639": "https://archive.org/details/providenciaspub00albugoog/page/n639/mode/1up",
+    "ma640": "https://archive.org/details/providenciaspub00albugoog/page/n640/mode/1up",
+    "ma654": "https://archive.org/details/providenciaspub00albugoog/page/n654/mode/1up"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。第33至35、300至304、310、589至593、607页。市政撤改按法令日期，未把时限认作办理完毕日期。",
+  "records": [
+    {
+      "record_id": "history:mz_camara_transfer",
+      "name_zh": "太特、安戈谢与伊博市政移交令",
+      "date": "1896-12-10",
+      "organization_ids": [
+        "organization:mz_camara_tete",
+        "organization:mz_camara_angoche",
+        "organization:mz_camara_ibo",
+        "organization:mz_provincia_governo_geral"
+      ],
+      "scope_zh": "县行政长官须在六个月内提呈规章，旧规在核准前延续。原市税废止的全面执行也以核准为条件。国税除印花税外另加3%用于地方市务。",
+      "source_ids": [
+        "ma38",
+        "ma39",
+        "ma40"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho"
+      ]
+    },
+    {
+      "record_id": "history:mz_camara_company",
+      "name_zh": "塞纳与索法拉议会财产及档案移交令",
+      "date": "1896-12-10",
+      "organization_ids": [
+        "organization:mz_camara_sena",
+        "organization:mz_camara_sofala",
+        "organization:mz_provincia_fazenda",
+        "organization:mz_provincia_tesouro",
+        "organization:mz_provincia_secretaria"
+      ],
+      "scope_zh": "同令第8条另订结余转库、监督专员保管财产及档案上交程序，非另三市的附加税规则。",
+      "source_ids": [
+        "ma39",
+        "ma40"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho"
+      ]
+    },
+    {
+      "record_id": "history:mz_mossuril",
+      "name_zh": "莫苏里尔市务分离",
+      "date": "1897-04-07",
+      "organization_ids": [
+        "organization:mz_camara_mocambique",
+        "organization:mz_mossuril"
+      ],
+      "scope_zh": "终止莫桑比克市对该片区的管辖，由当地长官承办。区茅屋税收入分给原市的比例，原文按收额到三千五百万、四千五百万、五千五百万雷伊斯先后列10%、9%、8%，以上维持7%。未作边际累进推算。",
+      "source_ids": [
+        "ma326",
+        "ma327"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho"
+      ]
+    },
+    {
+      "record_id": "history:mz_ponta_vermelha",
+      "name_zh": "蓬塔韦尔梅利亚旧租地归属",
+      "date": "1897-04-07",
+      "organization_ids": [
+        "organization:mz_camara_lourenco_marques"
+      ],
+      "scope_zh": "并入洛伦索马贵斯以前已经批出的永佃地，地租由国家而非市议会收取。",
+      "source_ids": [
+        "ma328"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho"
+      ]
+    },
+    {
+      "record_id": "history:mz_municipal_term",
+      "name_zh": "市政委员会三年任期令",
+      "date": "1897-05-20",
+      "organization_ids": [
+        "organization:mz_camara_lourenco_marques"
+      ],
+      "scope_zh": "任命权归总督，补缺由区长提名。原令在洛伦索马贵斯签发并称本市，未列新机关实到人数。",
+      "source_ids": [
+        "ma329",
+        "ma330"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho"
+      ]
+    },
+    {
+      "record_id": "history:mz_lm_land",
+      "name_zh": "洛伦索马贵斯市地登记与招租令",
+      "date": "1897-10-08",
+      "organization_ids": [
+        "organization:mz_camara_lourenco_marques"
+      ],
+      "scope_zh": "公告起60日内申报地块面积、四至、占有起日及行为。租期可定十九年半，可依条件续租。通常按2500平方米分块，余地不足1000平方米准并入。按曼努埃尔大道南北分别限半年或一年建房。",
+      "source_ids": [
+        "ma638",
+        "ma639",
+        "ma640"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho"
+      ]
+    },
+    {
+      "record_id": "history:mz_macuana",
+      "name_zh": "马夸纳设署与驻点调整",
+      "date": "1897-10-19",
+      "organization_ids": [
+        "organization:mz_distrito_mocambique",
+        "organization:mz_macuana",
+        "organization:mz_itoculo",
+        "organization:mz_second_war_company"
+      ],
+      "scope_zh": "编列设置费六百万雷伊斯。纳图莱和马蒂巴内由军事指挥部降为设防驻站，门巴湾驻站列作待设。",
+      "source_ids": [
+        "ma654"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho"
+      ]
+    }
+  ]
+}

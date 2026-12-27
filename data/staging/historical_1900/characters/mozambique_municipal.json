@@ -1,0 +1,36 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ma38": "https://archive.org/details/providenciaspub00albugoog/page/n38/mode/1up",
+    "ma636": "https://archive.org/details/providenciaspub00albugoog/page/n636/mode/1up",
+    "ma637": "https://archive.org/details/providenciaspub00albugoog/page/n637/mode/1up",
+    "ma638": "https://archive.org/details/providenciaspub00albugoog/page/n638/mode/1up"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。第33至35、300至304、310、589至593、607页。市政撤改按法令日期，未把时限认作办理完毕日期。",
+  "people": [
+    {
+      "person_id": "person:historical_mz_balthazar_cabral",
+      "name_zh": "巴尔塔萨尔·弗雷雷·卡布拉尔",
+      "name_original": "Balthazar Freire Cabral",
+      "opening_office": null,
+      "career_to_opening_zh": "1896年12月以省总秘书身份签署地方行政登记表。1897年10月2日署名省收支预算，10月6日签发转运免税清单与电报收费、服务时间表。",
+      "source_ids": [
+        "ma38",
+        "ma636",
+        "ma637",
+        "ma638"
+      ],
+      "aliases": [
+        "Balthasar Freire Cabral"
+      ],
+      "dated_office": {
+        "year": 1897,
+        "organization_id": "organization:mz_provincia_secretaria",
+        "title_zh": "省总秘书",
+        "title_original": "Secretário geral"
+      }
+    }
+  ]
+}

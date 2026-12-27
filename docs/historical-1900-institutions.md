@@ -591,3 +591,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `angoche_ports.json` 五表增海军及区政府2、分支场所5、生产者合记1、人物8、技术10、事件4、军事10。旧档 `characters/angoche_succession.json` 两人补同期称谓。累计1231键，主体671、附属与场所474、其他86。人物键748，技术462，事件412，军事262。
 
 [1897年军报第33页](https://archive.org/details/acampanhacontra00ultrgoog/page/n38/mode/1up)与[第78页](https://archive.org/details/acampanhacontra00ultrgoog/page/n83/mode/1up)均称易卜拉欣为苏丹，后页载马托斯测量港口入口。[舰员名录](https://archive.org/details/acampanhacontra00ultrgoog/page/n85/mode/1up)有卢皮早年海军任职。技术分开局前港测2、后续调查4、后出地方手艺记录4。1899年三站不套用后续十三处计划。
+
+### C62　葡属莫桑比克市政及区署
+
+`mozambique_municipal.json` 组织、人物、里程碑与军事四表增15键、1人、7事件、2军情。累计1246键，主体682、附属与场所478、其他86。人物键749，技术462，事件419，军事264。主体含已撤销的历史机关，不等同开局仍在运作的机关总数。
+
+[1896年12月10日令](https://archive.org/details/providenciaspub00albugoog/page/n39/mode/1up)第1至7条适用太特、安戈谢、伊博，第8条另定塞纳、索法拉市产处理。接续[莫苏里尔分离](https://archive.org/details/providenciaspub00albugoog/page/n327/mode/1up)、[洛伦索马贵斯市地](https://archive.org/details/providenciaspub00albugoog/page/n638/mode/1up)和[马夸纳新署](https://archive.org/details/providenciaspub00albugoog/page/n654/mode/1up)。条例与实际办理分开。

@@ -1,0 +1,33 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ma654": "https://archive.org/details/providenciaspub00albugoog/page/n654/mode/1up",
+    "ancam39": "https://archive.org/details/acampanhacontra00ultrgoog/page/n39/mode/1up"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。第33至35、300至304、310、589至593、607页。市政撤改按法令日期，未把时限认作办理完毕日期。",
+  "records": [
+    {
+      "record_id": "military:mz_macuana_company",
+      "name_zh": "第二战斗连移驻令",
+      "date": "1897-10-19",
+      "organization_id": "organization:mz_second_war_company",
+      "scope_zh": "令连部移驻马里雷并派驻伊托库卢，门巴湾拟设站也由该连出人。未载实员。",
+      "source_ids": [
+        "ma654"
+      ]
+    },
+    {
+      "record_id": "military:mz_matibane_fort",
+      "name_zh": "马蒂巴内驻点改制",
+      "date": "1897-10-19",
+      "organization_id": "organization:mz_distrito_mocambique",
+      "scope_zh": "1896年12月军报称既有围垒防御能力不足，1897年10月法令撤销原指挥部并将其改列设防驻站，未说明驻军人数。",
+      "source_ids": [
+        "ancam39",
+        "ma654"
+      ]
+    }
+  ]
+}

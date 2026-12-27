@@ -1,0 +1,227 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ma": "https://archive.org/details/providenciaspub00albugoog",
+    "ma39": "https://archive.org/details/providenciaspub00albugoog/page/n39/mode/1up",
+    "ma327": "https://archive.org/details/providenciaspub00albugoog/page/n327/mode/1up",
+    "ma636": "https://archive.org/details/providenciaspub00albugoog/page/n636/mode/1up",
+    "anc4": "https://pt.wikipedia.org/wiki/Joaquim_Augusto_Mouzinho_de_Albuquerque",
+    "mp": "https://archive.org/details/providenciaspub01albugoog",
+    "ma40": "https://archive.org/details/providenciaspub00albugoog/page/n40/mode/1up",
+    "ma38": "https://archive.org/details/providenciaspub00albugoog/page/n38/mode/1up",
+    "ma326": "https://archive.org/details/providenciaspub00albugoog/page/n326/mode/1up",
+    "ma328": "https://archive.org/details/providenciaspub00albugoog/page/n328/mode/1up",
+    "ma329": "https://archive.org/details/providenciaspub00albugoog/page/n329/mode/1up",
+    "ma330": "https://archive.org/details/providenciaspub00albugoog/page/n330/mode/1up",
+    "ma638": "https://archive.org/details/providenciaspub00albugoog/page/n638/mode/1up",
+    "ma639": "https://archive.org/details/providenciaspub00albugoog/page/n639/mode/1up",
+    "ma640": "https://archive.org/details/providenciaspub00albugoog/page/n640/mode/1up",
+    "ma654": "https://archive.org/details/providenciaspub00albugoog/page/n654/mode/1up",
+    "ml221": "https://archive.org/details/angochebrevemem00lupigoog/page/n221/mode/1up"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。第33至35、300至304、310、589至593、607页。市政撤改按法令日期，未把时限认作办理完毕日期。",
+  "organizations": [
+    {
+      "organization_id": "organization:mz_provincia_governo_geral",
+      "name_zh": "莫桑比克省总督府",
+      "name_original": "Governo geral da província de Moçambique",
+      "kind": "colonial_government",
+      "source_ids": [
+        "ma",
+        "ma39",
+        "ma327",
+        "ma636",
+        "anc4",
+        "mp"
+      ],
+      "scope_zh": "葡方全省行政机关，处理市政规章、财政和地方任命。1896至1898年间另有王室专员职权。与莫桑比克区政府和两家公司领地政府分开。"
+    },
+    {
+      "organization_id": "organization:mz_provincia_secretaria",
+      "name_zh": "莫桑比克总秘书处",
+      "name_original": "Secretaria geral",
+      "kind": "provincial_office",
+      "source_ids": [
+        "ma40",
+        "ma636"
+      ],
+      "parent_organization_id": "organization:mz_provincia_governo_geral",
+      "scope_zh": "1896年12月10日法令第8条规定。保管移交的塞纳和索法拉市议会档案，署发省级预算附表和通告。"
+    },
+    {
+      "organization_id": "organization:mz_provincia_fazenda",
+      "name_zh": "莫桑比克省财政处",
+      "name_original": "Repartição de fazenda provincial",
+      "kind": "provincial_office",
+      "source_ids": [
+        "ma40",
+        "ma636"
+      ],
+      "parent_organization_id": "organization:mz_provincia_governo_geral",
+      "scope_zh": "1896年12月10日法令第8条规定。负责转交两市结余资金。"
+    },
+    {
+      "organization_id": "organization:mz_provincia_tesouro",
+      "name_zh": "莫桑比克总金库",
+      "name_original": "Thesouraria geral",
+      "kind": "provincial_office",
+      "source_ids": [
+        "ma40",
+        "ma636"
+      ],
+      "parent_organization_id": "organization:mz_provincia_governo_geral",
+      "scope_zh": "1896年12月10日法令第8条规定。收缴两市清偿法定债务以后的账款。"
+    },
+    {
+      "organization_id": "organization:mz_camara_tete",
+      "name_zh": "太特市议会",
+      "name_original": "Câmara municipal de Tete",
+      "kind": "municipal_council",
+      "source_ids": [
+        "ma38",
+        "ma39",
+        "ma40"
+      ],
+      "task_id": "cshapes_gw_541",
+      "dissolution_decree": "1896-12-10",
+      "scope_zh": "法令撤销原市议会。第1至7条将市务转交县行政长官或代理。自接到刊令公报起十五天内交接。未据此排除日后另行改组。"
+    },
+    {
+      "organization_id": "organization:mz_camara_angoche",
+      "name_zh": "安戈谢市议会",
+      "name_original": "Câmara municipal de Angoche",
+      "kind": "municipal_council",
+      "source_ids": [
+        "ma38",
+        "ma39",
+        "ma40"
+      ],
+      "task_id": "gap:angoche",
+      "dissolution_decree": "1896-12-10",
+      "scope_zh": "法令撤销原市议会。第1至7条将市务转交县行政长官或代理。自接到刊令公报起十五天内交接。未据此排除日后另行改组。"
+    },
+    {
+      "organization_id": "organization:mz_camara_ibo",
+      "name_zh": "伊博市议会",
+      "name_original": "Câmara municipal de Ibo",
+      "kind": "municipal_council",
+      "source_ids": [
+        "ma38",
+        "ma39",
+        "ma40"
+      ],
+      "task_id": "gap:niassa_company",
+      "dissolution_decree": "1896-12-10",
+      "scope_zh": "法令撤销原市议会。第1至7条将市务转交县行政长官或代理。自接到刊令公报起十五天内交接。未据此排除日后另行改组。"
+    },
+    {
+      "organization_id": "organization:mz_camara_sena",
+      "name_zh": "塞纳市议会",
+      "name_original": "Câmara municipal de Sena",
+      "kind": "municipal_council",
+      "source_ids": [
+        "ma38",
+        "ma39",
+        "ma40"
+      ],
+      "task_id": "gap:mozambique_company",
+      "dissolution_decree": "1896-12-10",
+      "scope_zh": "法令撤销原市议会。第8条适用莫桑比克公司范围，财产归国家，由当地监督专员管理。未据此排除日后另行改组。",
+      "district_key": "mz_company_sena"
+    },
+    {
+      "organization_id": "organization:mz_camara_sofala",
+      "name_zh": "索法拉市议会",
+      "name_original": "Câmara municipal de Sofala",
+      "kind": "municipal_council",
+      "source_ids": [
+        "ma38",
+        "ma39",
+        "ma40"
+      ],
+      "task_id": "gap:mozambique_company",
+      "dissolution_decree": "1896-12-10",
+      "scope_zh": "法令撤销原市议会。第8条适用莫桑比克公司范围，财产归国家，由当地监督专员管理。未据此排除日后另行改组。",
+      "district_key": "mz_company_sofala"
+    },
+    {
+      "organization_id": "organization:mz_camara_mocambique",
+      "name_zh": "莫桑比克市议会",
+      "name_original": "Câmara municipal de Moçambique",
+      "kind": "municipal_council",
+      "source_ids": [
+        "ma326",
+        "ma327",
+        "ma"
+      ],
+      "scope_zh": "1884年起管理莫苏里尔，1897年分出该地后以区茅屋税分成补偿。5月31日获准在市规内对每次违例处最高五万雷伊斯罚款。"
+    },
+    {
+      "organization_id": "organization:mz_mossuril",
+      "name_zh": "莫苏里尔地方长官署",
+      "name_original": "Capitania-mór das Terras Firmes",
+      "kind": "local_command",
+      "source_ids": [
+        "ma",
+        "ma326",
+        "ma327"
+      ],
+      "scope_zh": "主管莫桑比克岛对岸地方。1897年4月起地方长官以县行政长官身份接管分离出来的莫苏里尔市务。"
+    },
+    {
+      "organization_id": "organization:mz_camara_lourenco_marques",
+      "name_zh": "洛伦索马贵斯市议会",
+      "name_original": "Câmara municipal de Lourenço Marques",
+      "kind": "municipal_council",
+      "source_ids": [
+        "ma",
+        "ma328",
+        "ma329",
+        "ma330",
+        "ma638",
+        "ma639",
+        "ma640"
+      ],
+      "scope_zh": "1897年4月及10月的土地法令仍称Câmara。5月20日当地颁令以总督任命、任期三年的市政委员会承担议会职责，未由称谓差异另建同地机关。",
+      "aliases": [
+        "Commissão municipal"
+      ]
+    },
+    {
+      "organization_id": "organization:mz_macuana",
+      "name_zh": "马夸纳地方长官署",
+      "name_original": "Capitania mór de Macuana",
+      "kind": "local_command",
+      "source_ids": [
+        "ma654"
+      ],
+      "parent_organization_id": "organization:mz_distrito_mocambique",
+      "seat": "Marire",
+      "scope_zh": "1897年10月19日设，文书声称范围由卢里奥至伊托库卢，涉及马里卡、姆希利普及门巴首领。不能据此推定已实际控制全境。"
+    },
+    {
+      "organization_id": "organization:mz_itoculo",
+      "name_zh": "伊托库卢军事指挥部",
+      "name_original": "Commando militar do Itoculo",
+      "kind": "military_command",
+      "source_ids": [
+        "ma654",
+        "ml221"
+      ],
+      "parent_organization_id": "organization:mz_macuana",
+      "scope_zh": "纳马赖斯战役期间设点，1897年10月转隶马夸纳。"
+    },
+    {
+      "organization_id": "organization:mz_second_war_company",
+      "name_zh": "莫桑比克第二战斗连",
+      "name_original": "Segunda companhia de guerra",
+      "kind": "colonial_company",
+      "source_ids": [
+        "ma654"
+      ],
+      "scope_zh": "奉令移驻马里雷，负责伊托库卢和拟设门巴驻站的分遣任务。"
+    }
+  ]
+}
