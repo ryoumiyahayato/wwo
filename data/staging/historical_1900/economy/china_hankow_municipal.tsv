@@ -1,0 +1,7 @@
+task_id	locality	period	item	amount	unit	basis	source
+gap:hankow	British	report_1901	main revenues			land and house taxes	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
+gap:hankow	British	1901	loan	100000	taels	debentures	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
+gap:hankow	British	1901	interest	7	percent	same loan	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
+gap:hankow	British	1901	oversubscription	40	percent	above issue	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
+gap:hankow	British	Victoria jubilee	Public Hall	15000	taels	grounds of Hankow Club	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
+gap:hankow	British, Russian, French and German	report_1901	Land and Rice Tax			paid annually to Chinese authorities	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180

@@ -1,0 +1,9 @@
+task_id	locality	period	item	low	high	unit	basis	source
+qing_empire	Hankow	before_rise	duck egg	3	4	cash_each	wholesale	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=187
+qing_empire	Hankow	after_rise	duck egg	6	8	cash_each	wholesale, upper extreme	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=187
+qing_empire	Hankow	1892-1901	brick and tablet tea customs value	26415574	26415574	haikwan_taels	ten years combined	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	Hankow to London	1892	tea	2 5 0	2 5 0	GBP_shillings_pence_per_ton	through	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=181
+qing_empire	Hankow to London	1895	tea	2 2 6	2 2 6	GBP_shillings_pence_per_ton	through	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=181
+qing_empire	Hankow to London	report_1901	tea	2 17 6	2 17 6	GBP_shillings_pence_per_ton	approximately	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=181
+qing_empire	Hankow to London	report_1901	general cargo	2 12 6	2 12 6	GBP_shillings_pence_per_ton	quote	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=181
+qing_empire	Hankow to Shanghai	report_1901	general cargo	2.60	2.60	taels_per_ton	river	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=181

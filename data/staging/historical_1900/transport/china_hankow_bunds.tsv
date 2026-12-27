@@ -1,0 +1,10 @@
+task_id	locality	period	feature	length	length_unit	qualifier	cost_taels	basis	source
+gap:hankow	British, Russian, French and German	report_1901	continuous bunded frontage	2	miles	reported		aggregate	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=179
+gap:hankow	British	1861	river frontage	0.5	mile	over		initial grant	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=179
+gap:hankow	British	1865	Bund completed				200000	then GBP 50000	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=179
+gap:hankow	Russian	report_1901	Bund just completed	772	yards	reported	215000	approximately GBP 27000 at report date	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
+gap:hankow	French	report_1901	river frontage	0.25	mile	slightly over		settlement	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
+gap:hankow	French	1901-05	Bund opened				150000	embankment	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
+gap:hankow	German	report_1901	Bund	0.75	mile	nearly	260000	over stated cost	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
+gap:hankow	Japanese	report_1901	river frontage	400	yards	over		grant	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
+gap:hankow	foreign quarter	report_1901	telephone in use					electric lighting not yet general	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
