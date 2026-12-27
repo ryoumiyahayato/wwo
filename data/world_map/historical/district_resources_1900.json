@@ -10212,8 +10212,8 @@
         "capacity_ceiling_milli": 90000000,
         "available_1900_bp": 750,
         "opening_output_milli": 0,
-        "first_commercial_year": null,
-        "source": "https://pubs.usgs.gov/of/1997/of97-447/Appalachian.htm",
+        "first_commercial_year": 1883,
+        "source": "https://archive.org/details/mineralresources1900dayd/page/n457/mode/1up",
         "note": "Virginia side of the Pocahontas field in Tazewell County."
       },
       {

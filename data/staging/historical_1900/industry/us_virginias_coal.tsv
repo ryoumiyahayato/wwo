@@ -1,0 +1,54 @@
+task_id	state	year	county_or_total	loaded_at_mines_short_tons	local_and_employee_short_tons	steam_heat_short_tons	made_into_coke_short_tons	total_short_tons	value_usd	avg_price_usd_per_short_ton	avg_days_active	avg_employees	page	source
+united_states_1900	VA	1899	Montgomery	7230	12785	523		20538	40781	1.99	152	70	444	https://archive.org/details/mineralresources1900dayd/page/n449/mode/1up
+united_states_1900	VA	1899	Tazewell	603916	4127	10920	225064	844027	461288	0.54	219	730	444	https://archive.org/details/mineralresources1900dayd/page/n449/mode/1up
+united_states_1900	VA	1899	Wise	557202	5265	7561	662585	1232613	793174	0.64	284	1113	444	https://archive.org/details/mineralresources1900dayd/page/n449/mode/1up
+united_states_1900	VA	1899	Henrico|Pulaski	7156	1457			8613	8998	1.04	110	47	444	https://archive.org/details/mineralresources1900dayd/page/n449/mode/1up
+united_states_1900	VA	1899	Total	1175504	23634	19004	887649	2105791	1304241	0.62	252	1960	444	https://archive.org/details/mineralresources1900dayd/page/n449/mode/1up
+united_states_1900	VA	1900	Montgomery	6065	3594	155		9814	20589	2.10	186	55	444	https://archive.org/details/mineralresources1900dayd/page/n449/mode/1up
+united_states_1900	VA	1900	Tazewell	722160	4310	10876	233520	970866	869066	0.90	222	850	444	https://archive.org/details/mineralresources1900dayd/page/n449/mode/1up
+united_states_1900	VA	1900	Wise	574171	37576	12592	739231	1363570	1144715	0.84	245	2633	444	https://archive.org/details/mineralresources1900dayd/page/n449/mode/1up
+united_states_1900	VA	1900	Chesterfield|Henrico|Pulaski	32263	225	17016		49504	88852	1.79	255	93	444	https://archive.org/details/mineralresources1900dayd/page/n449/mode/1up
+united_states_1900	VA	1900	Total	1334659	45705	40639	972751	2393754	2123222	0.89	239	3631	444	https://archive.org/details/mineralresources1900dayd/page/n449/mode/1up
+united_states_1900	WV	1899	Barbour	65255	1321	396	12763	79735	54031	0.68	186	145	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Brooke	64982	12189	75		77246	56536	0.73	208	141	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Fayette	4118101	54526	36071	831117	5039815	3197411	0.63	231	7098	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Harrison	597854	4737	3681	34750	641022	347507	0.54	230	1007	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Kanawha	1420006	40115	3859	41161	1505141	1149562	0.76	198	2893	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	McDowell	2763298	21337	11591	1494686	4290912	2366576	0.55	245	3702	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Marion	2285972	16117	7530	423542	2733161	1671061	0.61	286	2651	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Marshall	224127	13526	1783		239436	166008	0.69	283	280	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Mason	52540	42576	2117		97233	77610	0.80	206	278	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Mercer	636242	5035	3020	254108	898405	503874	0.56	264	1016	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Mineral	623380	2987	2172		628539	458346	0.73	277	530	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Mingo	475326	4144	1680		481150	298861	0.62	276	704	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Ohio	70487	68514	1220	19636	159857	116262	0.73	226	201	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Preston	244799	1248	905	34462	281414	202525	0.72	262	359	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Putnam	207179	3042	600		210821	158116	0.75	215	553	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Randolph	44641	2550	100		47291	44684	0.94	218	72	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Taylor	372485	6280			378765	191730	0.51	218	628	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Tucker	693814	6538	9774	447344	1157470	825703	0.71	302	1130	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Hancock|Monongalia|Raleigh	83784	45214	448	51136	180582	141865	0.79	224	227	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Small mines		125000			125000	125000				449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1899	Total	15044272	476996	87022	3644705	19252995	12053268	0.63	242	23625	449	https://archive.org/details/mineralresources1900dayd/page/n454/mode/1up
+united_states_1900	WV	1900	Barbour	189031	1796	3050	22354	216231	146149	0.68	150	689	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Brooke	46905	13965	100		60970	54364	0.89	270	91	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Fayette	4896223	47903	39560	758452	5742138	5028501	0.88	235	7779	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Harrison	912837	11227	9092	12799	945955	687882	0.74	178	1969	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Kanawha	1930930	38704	11991	81116	2062741	1883095	0.91	232	3501	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	McDowell	3203626	26510	22181	1668918	4921235	3873297	0.80	246	4452	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Marion	2806370	17173	24652	393480	3241675	2570780	0.79	246	3355	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Marshall	209296	17417	4858		231571	219949	0.95	275	277	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Mason	112953	28710	546		142209	129036	0.91	252	250	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Mercer	744604	5977	3941	255014	1009536	762351	0.76	241	995	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Mineral	609412	31522	222		641156	446854	0.70	220	589	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Mingo	567338	4914	1904		574156	425144	0.74	261	995	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Monongalia	71766	616	1386	13632	87400	97375	1.11	191	108	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Ohio	84577	51964	1255		137796	127073	0.92	177	260	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Preston	369960	1148	3203	7636	381947	299033	0.78	245	512	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Putnam	137285	185	400		137870	154502	1.12	191	386	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Randolph	159108	443	765	19272	179588	117620	0.65	257	325	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Taylor	514330	7696	1232		523258	392317	0.75	182	810	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Tucker	711898	42866	11313	413976	1180053	782764	0.66	235	1588	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Hancock|Raleigh	69713	18315	420	16274	104722	93785	0.90	249	232	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Small mines		125000			125000	125000				450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up
+united_states_1900	WV	1900	Total	18348162	494051	142071	3662923	22647207	18416871	0.81	231	29163	450	https://archive.org/details/mineralresources1900dayd/page/n455/mode/1up

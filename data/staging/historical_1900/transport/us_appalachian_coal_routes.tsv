@@ -1,0 +1,7 @@
+task_id	reported_for	district	counties	mode	carrier_or_river	page	source
+united_states_1900	1900	Upper Potomac	Mineral|Tucker|Randolph	rail	Baltimore and Ohio Railroad	452	https://archive.org/details/mineralresources1900dayd/page/n457/mode/1up
+united_states_1900	1900	Upper Potomac	Mineral|Tucker|Randolph	rail	West Virginia Central and Pittsburg Railroad	452	https://archive.org/details/mineralresources1900dayd/page/n457/mode/1up
+united_states_1900	1900	Upper Monongahela	Harrison|Marion	rail	Baltimore and Ohio Railroad	452	https://archive.org/details/mineralresources1900dayd/page/n457/mode/1up
+united_states_1900	1900	New and Kanawha River	Fayette|Kanawha	rail	Chesapeake and Ohio Railroad	452	https://archive.org/details/mineralresources1900dayd/page/n457/mode/1up
+united_states_1900	1900	New and Kanawha River	Fayette|Kanawha	river	Kanawha River	452	https://archive.org/details/mineralresources1900dayd/page/n457/mode/1up
+united_states_1900	1900	Pocahontas / Flat Top	McDowell|Mercer|Tazewell	rail	Norfolk and Western Railroad	452	https://archive.org/details/mineralresources1900dayd/page/n457/mode/1up

@@ -1,0 +1,16 @@
+task_id	year	establishments	ovens_built	ovens_building	coal_used_short_tons	coke_produced_short_tons	value_at_ovens_usd	usd_per_short_ton	yield_pct	includes_tug_river_plants	page	source
+united_states_1900	1886	2	10	38	1075	658	1316	2.00	61.2		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1887	5	348	642	76274	51071	100738	1.97	67		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1888	13	882	200	164818	103947	183938	1.77	63		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1889	16	1433	431	387533	240386	405635	1.69	64		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1890	17	1584	252	566118	325576	571239	1.75	57.5		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1891	19	1889	358	537847	312421	545367	1.70	58		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1892	30	2848	933	595734	353696	596911	1.69	59.3		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1893	34	4349	80	746051	451503	713261	1.58	60.5		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1894	36	4648	18	1229136	746762	989876	1.325	60.7		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1895	36	4648	18	858913	524252	656494	1.25	61		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1896	36	4648	18	1400369	852120	1100312	1.291	60.8		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1897	36	4648	18	1172206	720988	868484	1.20	61.5		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1898	36	4667	27	1701404	1057626	1216059	1.15	62.2		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1899	35	4623	214	1861570	1138389	1453601	1.28	61.1		530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up
+united_states_1900	1900	38	5290	666	1952274	1208838	2290947	1.895	61.9	1	530	https://archive.org/details/mineralresources1900dayd/page/n535/mode/1up

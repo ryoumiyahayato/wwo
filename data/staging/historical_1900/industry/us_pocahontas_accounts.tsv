@@ -1,0 +1,8 @@
+task_id	year	place	event	value	unit	page	source
+united_states_1900	1881	Pocahontas / Flat Top	development_begins			452	https://archive.org/details/mineralresources1900dayd/page/n457/mode/1up
+united_states_1900	1883	Pocahontas / Flat Top	first_shipments			452	https://archive.org/details/mineralresources1900dayd/page/n457/mode/1up
+united_states_1900	1883	Tazewell VA|Mercer WV	coal_output	105805	tons	452	https://archive.org/details/mineralresources1900dayd/page/n457/mode/1up
+united_states_1900	1888	Tazewell VA|Mercer WV	coal_output	1376010	tons	452	https://archive.org/details/mineralresources1900dayd/page/n457/mode/1up
+united_states_1900	1889	Tazewell VA|Mercer WV|McDowell WV	coal_output_with_new_mines_in_McDowell	2292288	tons	452	https://archive.org/details/mineralresources1900dayd/page/n457/mode/1up
+united_states_1900	1900	Virginia	avg_coal_price	91	cents_per_ton	443	https://archive.org/details/mineralresources1900dayd/page/n448/mode/1up
+united_states_1900	1883	Pocahontas Coal Fields	coal_output	60828	tons	9	https://archive.org/details/storyofpocahonta00poca/page/n16/mode/1up
