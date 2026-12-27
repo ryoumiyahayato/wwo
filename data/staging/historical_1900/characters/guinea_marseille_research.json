@@ -1,0 +1,297 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "分别收录有传记的研究者、企业家与馆方合影及物产目录中的专业人员。仅有报告时职务者不推定元旦在职。",
+  "sources": {
+    "he148": "https://cths.fr/an/savant.php?id=105382",
+    "gnheck": "https://fr.wikipedia.org/wiki/%C3%89douard_Marie_Heckel",
+    "gnedb": "https://en.wikipedia.org/wiki/%C3%89douard_Heckel",
+    "hrbo22": "https://books.openedition.org/pup/57847",
+    "m0": "https://archive.org/details/linstitutetlemus00inst/page/n8/mode/1up",
+    "m4": "https://archive.org/details/linstitutetlemus00inst/page/n13/mode/1up",
+    "m23": "https://archive.org/details/linstitutetlemus00inst/page/n32/mode/1up",
+    "m24": "https://archive.org/details/linstitutetlemus00inst/page/n33/mode/1up",
+    "m27": "https://archive.org/details/linstitutetlemus00inst/page/n36/mode/1up",
+    "m28": "https://archive.org/details/linstitutetlemus00inst/page/n37/mode/1up",
+    "gre": "https://archive.org/details/lesgrainesgrass00heckgoog",
+    "hjum": "https://cths.fr/an/savant.php?id=119484",
+    "hrj": "https://fr.wikipedia.org/wiki/Henri_Jumelle",
+    "jum": "https://archive.org/details/lesplantescaout02jumegoog",
+    "j93": "https://archive.org/details/lesplantescaout02jumegoog/page/93/mode/1up",
+    "he109": "https://cths.fr/an/savant.php?id=4716",
+    "hrdy": "https://cths.fr/an/savant.php?id=122013",
+    "gnpu": "https://fr.wikipedia.org/wiki/Jean_Dybowski",
+    "gndyb": "https://en.wikipedia.org/wiki/Jean_Dybowski",
+    "hrgar": "https://fr.wikipedia.org/wiki/Jardin_d'agronomie_tropicale_de_Paris",
+    "hrbo20": "https://journals.openedition.org/cdlm/8278",
+    "hrbo": "https://fr.wikipedia.org/wiki/Fr%C3%A9d%C3%A9ric_Bohn",
+    "m15": "https://archive.org/details/linstitutetlemus00inst/page/n24/mode/1up",
+    "hrra": "https://fr.wikipedia.org/wiki/Andr%C3%A9_Ran%C3%A7on",
+    "m11": "https://archive.org/details/linstitutetlemus00inst/page/n20/mode/1up",
+    "m12": "https://archive.org/details/linstitutetlemus00inst/page/n21/mode/1up",
+    "m5": "https://archive.org/details/linstitutetlemus00inst/page/n14/mode/1up",
+    "m25": "https://archive.org/details/linstitutetlemus00inst/page/n34/mode/1up",
+    "m57": "https://archive.org/details/linstitutetlemus00inst/page/n66/mode/1up",
+    "fame": "https://archive.org/details/noticesurlaguin00fameuoft",
+    "f103": "https://archive.org/details/noticesurlaguin00fameuoft/page/n106/mode/1up",
+    "f106": "https://archive.org/details/noticesurlaguin00fameuoft/page/n109/mode/1up",
+    "g168": "https://archive.org/details/lesgrainesgrass00heckgoog/page/168/mode/1up",
+    "g181": "https://archive.org/details/lesgrainesgrass00heckgoog/page/181/mode/1up",
+    "g182": "https://archive.org/details/lesgrainesgrass00heckgoog/page/182/mode/1up",
+    "m14": "https://archive.org/details/linstitutetlemus00inst/page/n23/mode/1up"
+  },
+  "related_task_ids": [
+    "country_fra"
+  ],
+  "source_notes_zh": "m0为1900年马赛馆书卷首合影，m加数字为书页。f为法默雄几内亚官书。g加数字为埃克尔1902年油籽专著页次。",
+  "people": [
+    {
+      "person_id": "person:historical_edouard_heckel",
+      "name_zh": "爱德华·埃克尔",
+      "name_original": "Édouard Marie Heckel",
+      "career_to_opening_zh": "海军药剂师出身。1871至1876年间任蒙彼利埃医院主任药师，曾在南锡和格勒诺布尔任教。1877年接任马赛理学院植物学教席，兼领市植物园。1893年募资创馆并主持研究，编印年报，研究西非可乐果和油籽。",
+      "source_ids": [
+        "he148",
+        "gnheck",
+        "gnedb",
+        "hrbo22",
+        "m0",
+        "m4",
+        "m23",
+        "m24",
+        "m27",
+        "m28",
+        "gre"
+      ],
+      "organization_ids": [
+        "organization:fr_marseille_musee_colonial",
+        "organization:fr_marseille_laboratoire_colonial",
+        "organization:fr_marseille_faculte_sciences",
+        "organization:fr_marseille_jardin_botanique",
+        "organization:fr_marseille_chambre_commerce"
+      ],
+      "birthplace_original": "Toulon",
+      "deathplace_original": "Marseille",
+      "family_zh": "父约瑟夫为海军陆战队军官。母玛格丽特·埃莉丝·布雷约早逝。1871年与玛丽·罗莎莉·拉布瓦松结婚，儿子弗朗西斯于1897年获医学博士学位。",
+      "education_zh": "1859年进入土伦海军医学院学药学，1861年考取海军药剂职。",
+      "chronology_zh": "英条目将理学院任教列为1875年，采用法文履历与Daumalin注6均载的1877年。",
+      "birth_date": "1843-03-24",
+      "death_date": "1916-01-20"
+    },
+    {
+      "person_id": "person:historical_henri_jumelle",
+      "name_zh": "亨利·朱梅勒",
+      "name_original": "Henri Lucien Jumelle",
+      "career_to_opening_zh": "1889年获自然科学博士，1893年在巴黎理学院主持实践教学，1894年转任马赛讲师，1897年升副教授。借助植物园设备研究橡胶、古塔胶和可可，1898及1899年先后发表专著。",
+      "source_ids": [
+        "hjum",
+        "hrj",
+        "jum",
+        "j93",
+        "m0",
+        "m24",
+        "m28"
+      ],
+      "organization_ids": [
+        "organization:fr_marseille_faculte_sciences",
+        "organization:fr_marseille_laboratoire_colonial",
+        "organization:fr_marseille_jardin_botanique"
+      ],
+      "birthplace_original": "Dreux",
+      "deathplace_original": "Marseille",
+      "family_zh": "父欧仁·阿道夫·朱梅勒，母吕西·奥古斯丁·德西蕾·萨拉丹。",
+      "opening_title_original": "Professeur-adjoint à la Faculté des sciences de Marseille",
+      "later_zh": "1904年代理农业植物学教席，1913年任植物学教授。职级取CTHS与1898年扉页，未将后来的正教授头衔提早。",
+      "birth_date": "1866-11-25",
+      "death_date": "1935-12-06"
+    },
+    {
+      "person_id": "person:historical_frederic_schlagdenhauffen",
+      "name_zh": "弗雷德里克·施拉格登豪芬",
+      "name_original": "Frédéric Charles Schlagdenhauffen",
+      "career_to_opening_zh": "1870年离开斯特拉斯堡，后在南锡教授药学，长期与埃克尔合著热带植物原料研究。1882年成为法国医学科学院物理化学部通讯成员，1898年当选国内协理院士。",
+      "source_ids": [
+        "he109",
+        "m24",
+        "m27"
+      ],
+      "organization_ids": [
+        "organization:fr_nancy_pharmacie"
+      ],
+      "birthplace_original": "Strasbourg",
+      "deathplace_original": "Nancy",
+      "collaborator_ids": [
+        "person:historical_edouard_heckel"
+      ],
+      "birth_date": "1830-01-07",
+      "death_date": "1907-07-18"
+    },
+    {
+      "person_id": "person:historical_jean_dybowski",
+      "name_zh": "让·迪博夫斯基",
+      "name_original": "Jean Thadée Emmanuel Dybowski",
+      "career_to_opening_zh": "在格里尼翁农学院就学并留校讲授园艺。1889年赴阿尔及利亚南部调查，1891年率队考察刚果与乌班吉河流域。1897年发表《试验园》，1899年创办马恩河畔诺让试验园。",
+      "source_ids": [
+        "hrdy",
+        "gnpu",
+        "gndyb",
+        "hrgar"
+      ],
+      "organization_ids": [
+        "organization:fr_jardin_colonial"
+      ],
+      "birthplace_original": "Charonne",
+      "deathplace_original": "Mandres",
+      "family_zh": "父亲约瑟夫为流亡法国的波兰军官，动物学家贝内迪克特·迪博夫斯基是其表亲。",
+      "birth_month": "1856-04",
+      "birth_date_reports": {
+        "hrdy": "1856-04-18",
+        "gnpu": "1856-04-20"
+      },
+      "chronology_zh": "英法传记起教年份1877、1886有异，未确定初任年。未据园内报告认定由其亲自完成油品分析。",
+      "death_date": "1928-12-18"
+    },
+    {
+      "person_id": "person:historical_frederic_bohn",
+      "name_zh": "弗雷德里克·博恩",
+      "name_original": "Frédéric Bohn",
+      "career_to_opening_zh": "中学毕业后在美因茨学习德语。1874年赴马赛进入韦尔曼克商号，1876年任经理。1881年起任塞内加尔与非洲西海岸公司执行董事，1887年在继任企业法国西非公司续任。",
+      "source_ids": [
+        "hrbo20",
+        "hrbo",
+        "m15"
+      ],
+      "organization_ids": [
+        "organization:cscoa",
+        "organization:cfao"
+      ],
+      "birthplace_original": "Alais",
+      "deathplace_original": "Marseille",
+      "family_zh": "父让·夏尔经营花生贸易，母维尔日妮·朱莉·勒鲁。1878年9月3日与雇主之女波利娜·韦尔曼克结婚。",
+      "opening_title_original": "administrateur-directeur",
+      "birth_month": "1852-01",
+      "death_month": "1923-04",
+      "birth_date_reports": {
+        "hrbo20": "1852-01-18",
+        "hrbo": "1852-01-17"
+      },
+      "death_date_reports": {
+        "hrbo20": "1923-04-16",
+        "hrbo": "1923-04-26"
+      },
+      "later_zh": "1911年才任董事长。1900年馆书仅列姓及商号近名，塞内加尔藏品捐赠按职务识别。"
+    },
+    {
+      "person_id": "person:historical_andre_rancon",
+      "name_zh": "安德烈·朗松",
+      "name_original": "Laurent Raoul Ferdinand Moïse André Rançon",
+      "career_to_opening_zh": "1880年起任殖民地医师，曾驻塞内加尔。1891年5月从圣路易出发考察冈比亚河上游，翌年到塞内加尔河上游。考察记录刊入马赛年报第2卷。1896年离开波尔多商业地理学会副秘书职位，赴马达加斯加任职。",
+      "source_ids": [
+        "hrra",
+        "m15",
+        "m27"
+      ],
+      "organization_ids": [],
+      "birthplace_original": "Vars, Charente",
+      "deathplace_original": "Pondichéry",
+      "collection_organization_id": "organization:fr_marseille_musee_colonial",
+      "chronology_zh": "馆书第15页的1894指带回资料，非出发年。年报卷二书目在第27页列1894，第15页记1895，未将卷年视为刊行日。",
+      "birth_date": "1858-10-13",
+      "death_date": "1900-11-25"
+    },
+    {
+      "person_id": "person:historical_jacob_cordemoy_marseille",
+      "name_zh": "雅各布·德·科德穆瓦",
+      "name_original": "Jacob de Cordemoy",
+      "career_to_opening_zh": "研究树胶和树脂，成果列入1899年度马赛年报。",
+      "source_ids": [
+        "m0",
+        "m24",
+        "m28"
+      ],
+      "organization_ids": [
+        "organization:fr_marseille_laboratoire_colonial",
+        "organization:fr_marseille_faculte_sciences",
+        "organization:fr_marseille_ecole_medecine"
+      ],
+      "reported_role_zh": "馆书另列其为动物产品讲师。按原书Jacob与J.两种写法留档，未按姓氏连到留尼汪岛其他植物学者。"
+    },
+    {
+      "person_id": "person:historical_eberlin_marseille",
+      "name_zh": "埃贝兰",
+      "name_original": "Eberlin",
+      "source_ids": [
+        "m0",
+        "m11",
+        "m12"
+      ],
+      "organization_ids": [
+        "organization:fr_marseille_musee_colonial",
+        "organization:fr_marseille_bibliotheque_coloniale"
+      ],
+      "reported_role_zh": "馆藏保管员，负责登记和标签，兼管图书。"
+    },
+    {
+      "person_id": "person:historical_jalabert_marseille",
+      "name_zh": "雅拉贝尔",
+      "name_original": "Jalabert",
+      "source_ids": [
+        "m0",
+        "m5"
+      ],
+      "organization_ids": [
+        "organization:fr_marseille_laboratoire_colonial"
+      ],
+      "reported_role_original": "Garçon de Laboratoire",
+      "reported_role_zh": "实验室勤务，卷首合影指名。"
+    },
+    {
+      "person_id": "person:historical_laurent_marseille",
+      "name_zh": "洛朗",
+      "name_original": "Laurent",
+      "source_ids": [
+        "m0",
+        "m24",
+        "m25",
+        "m57"
+      ],
+      "organization_ids": [
+        "organization:fr_marseille_laboratoire_colonial"
+      ],
+      "reported_role_zh": "矿产品讲师，1900年馆书记其正在准备烟草专著。"
+    },
+    {
+      "person_id": "person:historical_famechon_conakry",
+      "name_zh": "法默雄",
+      "name_original": "Famechon",
+      "source_ids": [
+        "fame",
+        "f103",
+        "f106",
+        "m57",
+        "gre",
+        "g168",
+        "g181",
+        "g182"
+      ],
+      "organization_ids": [
+        "organization:gn_douanes"
+      ],
+      "reported_role_original": "Chef du Service des Douanes à Conakry",
+      "reported_role_zh": "科纳克里海关负责人，编写1900年博览会《法属几内亚概况》，向埃克尔提供油籽和商业调查，记述1896年商号试运。官书只列姓。"
+    },
+    {
+      "person_id": "person:historical_bouery_guinee",
+      "name_zh": "布埃里",
+      "name_original": "Bouëry",
+      "source_ids": [
+        "m14",
+        "m15"
+      ],
+      "organization_ids": [],
+      "reported_role_zh": "在法属几内亚居住的工程师，从事产胶榕树栽培，向马赛提供实物和照片。",
+      "collection_organization_id": "organization:fr_marseille_musee_colonial"
+    }
+  ]
+}

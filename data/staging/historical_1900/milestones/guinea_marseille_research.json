@@ -1,0 +1,161 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "日期区分馆所创办、揭幕、出版、议款与实际开课。留出1900年博览会及后出回述。",
+  "sources": {
+    "m4": "https://archive.org/details/linstitutetlemus00inst/page/n13/mode/1up",
+    "m5": "https://archive.org/details/linstitutetlemus00inst/page/n14/mode/1up",
+    "m27": "https://archive.org/details/linstitutetlemus00inst/page/n36/mode/1up",
+    "g173": "https://archive.org/details/lesgrainesgrass00heckgoog/page/173/mode/1up",
+    "g181": "https://archive.org/details/lesgrainesgrass00heckgoog/page/181/mode/1up",
+    "g182": "https://archive.org/details/lesgrainesgrass00heckgoog/page/182/mode/1up",
+    "m2": "https://archive.org/details/linstitutetlemus00inst/page/n11/mode/1up",
+    "m3": "https://archive.org/details/linstitutetlemus00inst/page/n12/mode/1up",
+    "m6": "https://archive.org/details/linstitutetlemus00inst/page/n15/mode/1up",
+    "hrgar": "https://fr.wikipedia.org/wiki/Jardin_d'agronomie_tropicale_de_Paris",
+    "gnpu": "https://fr.wikipedia.org/wiki/Jean_Dybowski",
+    "m57": "https://archive.org/details/linstitutetlemus00inst/page/n66/mode/1up"
+  },
+  "related_task_ids": [
+    "country_fra"
+  ],
+  "source_notes_zh": "m0为1900年马赛馆书卷首合影，m加数字为书页。f为法默雄几内亚官书。g加数字为埃克尔1902年油籽专著页次。",
+  "records": [
+    {
+      "record_id": "history:marseille_museum_creation",
+      "name_zh": "马赛殖民博物馆与研究所创设",
+      "stage": "founded",
+      "organization_ids": [
+        "organization:fr_marseille_musee_colonial"
+      ],
+      "person_ids": [
+        "person:historical_edouard_heckel"
+      ],
+      "scope_zh": "馆书据私人募资、原有藏品及仪器说明创办经过。",
+      "source_ids": [
+        "m4",
+        "m5"
+      ],
+      "month": "1893-01"
+    },
+    {
+      "record_id": "history:marseille_first_annales",
+      "name_zh": "马赛年报首卷",
+      "stage": "published",
+      "organization_ids": [
+        "organization:fr_marseille_musee_colonial",
+        "organization:fr_nancy_pharmacie"
+      ],
+      "person_ids": [
+        "person:historical_edouard_heckel",
+        "person:historical_frederic_schlagdenhauffen"
+      ],
+      "scope_zh": "载非洲可乐果和植物油脂研究。埃克尔后来追述拉米籽早在此卷已有论述。",
+      "source_ids": [
+        "m27",
+        "g173"
+      ],
+      "year": 1893
+    },
+    {
+      "record_id": "history:marseille_museum_inauguration",
+      "name_zh": "马赛殖民博物馆揭幕",
+      "stage": "inaugurated",
+      "organization_ids": [
+        "organization:fr_marseille_musee_colonial"
+      ],
+      "person_ids": [
+        "person:historical_edouard_heckel"
+      ],
+      "scope_zh": "商务部长梅叙勒出席。与实际创设相隔三年。",
+      "source_ids": [
+        "m4"
+      ],
+      "month": "1896-02"
+    },
+    {
+      "record_id": "history:gn_lamy_rotterdam",
+      "name_zh": "科纳克里商号向鹿特丹试运拉米籽",
+      "stage": "trial_shipment_discontinued",
+      "organization_ids": [],
+      "person_ids": [
+        "person:historical_famechon_conakry"
+      ],
+      "scope_zh": "据埃克尔1902年专著第181至182页收录的法默雄来信，一家商号试运两三吨，因货源、受潮发芽等问题中止。法默雄另认为收购价过低。次季200吨设想不算实绩。",
+      "source_ids": [
+        "g181",
+        "g182"
+      ],
+      "year": 1896,
+      "subregion_id": "aof_438_konakry_dubreka",
+      "shipment_tonnes_reported": [
+        2,
+        3
+      ],
+      "source_role_zh": "法默雄提供回顾，非商号经营者。"
+    },
+    {
+      "record_id": "history:marseille_plant_lecture",
+      "name_zh": "马赛商会植物产品课程开讲",
+      "stage": "teaching_started",
+      "organization_ids": [
+        "organization:fr_marseille_chambre_commerce"
+      ],
+      "person_ids": [],
+      "scope_zh": "六项课程先从植物产品开始。拟由高等商学院殖民科学生听课属1900年10月计划。",
+      "source_ids": [
+        "m2",
+        "m3"
+      ],
+      "month": "1899-05"
+    },
+    {
+      "record_id": "history:marseille_medical_grant",
+      "name_zh": "马赛市议会通过医学课程经费",
+      "stage": "funding_voted",
+      "organization_ids": [
+        "organization:fr_marseille_ecole_medecine"
+      ],
+      "person_ids": [],
+      "scope_zh": "议决一万法郎供五门课程，属拨款表决。",
+      "source_ids": [
+        "m6"
+      ],
+      "date": "1899-07-20",
+      "amount_francs": 10000
+    },
+    {
+      "record_id": "history:fr_nogent_garden",
+      "name_zh": "马恩河畔诺让试验园创设",
+      "stage": "founded",
+      "organization_ids": [
+        "organization:fr_jardin_colonial"
+      ],
+      "person_ids": [
+        "person:historical_jean_dybowski"
+      ],
+      "scope_zh": "基础为农学试验园，未提前使用后设学校的机构身份。",
+      "source_ids": [
+        "hrgar",
+        "gnpu"
+      ],
+      "year": 1899
+    },
+    {
+      "record_id": "history:gn_marseille_exposition",
+      "name_zh": "马赛馆在巴黎世界博览会展出",
+      "stage": "post_opening",
+      "organization_ids": [
+        "organization:fr_marseille_musee_colonial"
+      ],
+      "person_ids": [],
+      "scope_zh": "场地为殖民部展馆，年内展出成果，不能作为元旦在展记录。",
+      "source_ids": [
+        "m4",
+        "m57"
+      ],
+      "year": 1900
+    }
+  ]
+}

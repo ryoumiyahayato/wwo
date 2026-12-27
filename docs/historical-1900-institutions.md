@@ -271,3 +271,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `organizations`、`characters`、`technology`、`milestones` 的 `rio_pongo_mission.json` 新列 21 个机构、21 名人物、6 项技术及教育活动、7 条年表。另引用已有达勒姆大学、泰勒·史密斯与克劳瑟。以英格兰委员会秘书 [Barrow 1900 年原书](https://archive.org/details/fiftyyearsinwest00barriala/page/151/mode/1up)及附录为主，结合[巴巴多斯科德林顿学院校史](https://www.codringtoncollege.edu.bb/history/)及《殖民部名录》区分 1899 年关闭决定与筹款后继续办学。苏苏语教材分别标作者、出版者及活动阶段。
 
 九个站点跨时期、跨辖区。里奥努涅斯已于 1877 年撤站。科纳克里于 1899 年设站，教堂至 1900 年 1 月 4 日才举行礼拜。洛斯群岛沿用 `be_sierra_los`，区分卡萨设站、男校开办与女校开办。迟至 1891 年的法语教学要求已使部分学校停课，不能按早期教堂名录推在办学校。
+
+### 几内亚油料、产胶植物与马赛研究机构
+
+四张 `guinea_marseille_research.json` 分存 14 个组织及附属设施、12 位人物、14 项技术记录、8 条年表。经[1900 年马赛馆方自述](https://archive.org/details/linstitutetlemus00inst/page/n13/mode/1up)、[几内亚海关负责人法默雄的记载](https://archive.org/details/noticesurlaguin00fameuoft/page/n106/mode/1up)、朱梅勒 1898 年专著和埃克尔 1902 年回述，把当地食用、手工制皂、外来引种、研究与工业试用分开。[1896 年向鹿特丹试运拉米籽](https://archive.org/details/lesgrainesgrass00heckgoog/page/181/mode/1up)后商号停止采购，次季收购预测和巴黎展品均不记为元旦产量。
+
+博物馆和研究所按当时自述合记，1893 年创设与 1896 年揭幕分列，馆书第 5 页补贴各分项与合计有出入。企业键 `organization:cfao` 与经济专题协调。未按塞内加尔花生藏品将努涅斯匿名引种商号定为该公司。人物履历并用法国 CTHS 学者名录与 [Daumalin 对博恩的研究](https://journals.openedition.org/cdlm/8278)，迪博夫斯基与博恩日期分歧保留原说。

@@ -1,0 +1,282 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "地方应用、外来引种、实验分析、论文、展品、拟议工业试用分别记录。研究和报道单位不代表生产者。",
+  "sources": {
+    "f103": "https://archive.org/details/noticesurlaguin00fameuoft/page/n106/mode/1up",
+    "f104": "https://archive.org/details/noticesurlaguin00fameuoft/page/n107/mode/1up",
+    "f105": "https://archive.org/details/noticesurlaguin00fameuoft/page/n108/mode/1up",
+    "f106": "https://archive.org/details/noticesurlaguin00fameuoft/page/n109/mode/1up",
+    "g173": "https://archive.org/details/lesgrainesgrass00heckgoog/page/173/mode/1up",
+    "m57": "https://archive.org/details/linstitutetlemus00inst/page/n66/mode/1up",
+    "g168": "https://archive.org/details/lesgrainesgrass00heckgoog/page/168/mode/1up",
+    "m15": "https://archive.org/details/linstitutetlemus00inst/page/n24/mode/1up",
+    "m27": "https://archive.org/details/linstitutetlemus00inst/page/n36/mode/1up",
+    "m28": "https://archive.org/details/linstitutetlemus00inst/page/n37/mode/1up",
+    "m53": "https://archive.org/details/linstitutetlemus00inst/page/n62/mode/1up",
+    "g181": "https://archive.org/details/lesgrainesgrass00heckgoog/page/181/mode/1up",
+    "m54": "https://archive.org/details/linstitutetlemus00inst/page/n63/mode/1up",
+    "gre": "https://archive.org/details/lesgrainesgrass00heckgoog",
+    "f158": "https://archive.org/details/noticesurlaguin00fameuoft/page/n161/mode/1up",
+    "j93": "https://archive.org/details/lesplantescaout02jumegoog/page/93/mode/1up",
+    "jum": "https://archive.org/details/lesplantescaout02jumegoog",
+    "m14": "https://archive.org/details/linstitutetlemus00inst/page/n23/mode/1up",
+    "f125": "https://archive.org/details/noticesurlaguin00fameuoft/page/n128/mode/1up",
+    "m24": "https://archive.org/details/linstitutetlemus00inst/page/n33/mode/1up"
+  },
+  "related_task_ids": [
+    "country_fra"
+  ],
+  "source_notes_zh": "m0为1900年马赛馆书卷首合影，m加数字为书页。f为法默雄几内亚官书。g加数字为埃克尔1902年油籽专著页次。",
+  "records": [
+    {
+      "record_id": "history:gn_black_soap",
+      "name_zh": "几内亚内地黑皂制作",
+      "stage": "established_local_processing",
+      "organization_ids": [],
+      "person_ids": [],
+      "scope_zh": "内地居民用麻风树籽油和草木灰制黑皂，富塔亦用这种植物做篱笆。当地已有的制皂经验，与法国拟试用拉米及梅内的项目分开。",
+      "source_ids": [
+        "f103",
+        "f104"
+      ],
+      "terms_original": [
+        "Pourghère",
+        "Baha",
+        "Jatropha curcas"
+      ]
+    },
+    {
+      "record_id": "history:gn_lamy_food",
+      "name_zh": "下几内亚拉米脂食用",
+      "stage": "established_local_use",
+      "organization_ids": [],
+      "person_ids": [],
+      "scope_zh": "下几内亚居民使用种子所含的油脂烹调。法默雄记载河畔生长与布拉马亚的林带。",
+      "source_ids": [
+        "f105",
+        "f106",
+        "g173"
+      ],
+      "terms_original": [
+        "Lamy",
+        "Kanya",
+        "Pentadesma butyracea"
+      ]
+    },
+    {
+      "record_id": "history:gn_mene_food",
+      "name_zh": "梅内籽油食用",
+      "stage": "reported_local_use",
+      "organization_ids": [],
+      "person_ids": [],
+      "scope_zh": "法默雄记载从科纳克里往尼日尔河源头一带的树种和食用油，埃克尔的书录当地苏苏语名称，馆书另举冈比亚林地。未将文献当时使用的学名转换成现代物种分类。",
+      "source_ids": [
+        "f103",
+        "m57",
+        "g168"
+      ],
+      "terms_original": [
+        "Mené",
+        "Méné",
+        "Lophira alata"
+      ]
+    },
+    {
+      "record_id": "history:gn_oilseeds_analysis",
+      "name_zh": "几内亚油籽的化学研究",
+      "stage": "research_reported_by_1900",
+      "organization_ids": [
+        "organization:fr_marseille_musee_colonial",
+        "organization:gn_douanes",
+        "organization:fr_jardin_colonial"
+      ],
+      "person_ids": [
+        "person:historical_edouard_heckel",
+        "person:historical_famechon_conakry"
+      ],
+      "scope_zh": "马赛研究拉米、梅内。官书另指万塞讷殖民园实验室分析梅内油，未提该园参与拉米研究。馆书第27至28页列油籽文章于1897与1898两卷，第53页回顾分期却述及1894与1899，不据此定两种油籽首析年。",
+      "source_ids": [
+        "m15",
+        "m27",
+        "m28",
+        "m53",
+        "f103",
+        "f106",
+        "g168",
+        "g181"
+      ]
+    },
+    {
+      "record_id": "history:gn_oilseeds_soap",
+      "name_zh": "马赛与里尔的油籽制皂计划",
+      "stage": "proposed_trial",
+      "organization_ids": [
+        "organization:gn_douanes"
+      ],
+      "person_ids": [
+        "person:historical_famechon_conakry"
+      ],
+      "scope_zh": "法默雄说两类籽油拟在来春试用于制皂。未证实开工时间或工厂规模。",
+      "source_ids": [
+        "f103",
+        "f106"
+      ]
+    },
+    {
+      "record_id": "history:gn_oilseeds_candles",
+      "name_zh": "西非植物脂蜡烛展样",
+      "stage": "post_opening_exhibit",
+      "organization_ids": [
+        "organization:fr_marseille_musee_colonial",
+        "organization:fr_marseille_laboratoire_colonial"
+      ],
+      "person_ids": [
+        "person:historical_edouard_heckel"
+      ],
+      "scope_zh": "1900年馆书将拉米列为硬脂工业原料，记有梅内硬脂蜡烛及多类油脂衍生展品，不能据展品推定元旦几内亚开有制造厂。1902年埃克尔序言自述两种油籽进入马赛商业和工业，仍无产量。",
+      "source_ids": [
+        "m28",
+        "m54",
+        "m57",
+        "gre"
+      ],
+      "report_year": 1900
+    },
+    {
+      "record_id": "history:gn_groundnut_reintroduction",
+      "name_zh": "努涅斯河谷重新扩大花生种植",
+      "stage": "imported_seed_and_local_diffusion",
+      "organization_ids": [],
+      "person_ids": [],
+      "scope_zh": "商号自塞内加尔引种并承诺收购，附近河谷居民扩大种植，其他商人相继收购。属当地恢复出口、引种与推广，非花生初入当地。收获量沿用经济专题分期，不将匿名商号定为博恩公司。",
+      "source_ids": [
+        "f158"
+      ],
+      "subregion_id": "aof_438_rio_nunez",
+      "related_table": "industry/guinea_crops_and_livestock.tsv"
+    },
+    {
+      "record_id": "history:gn_hevea_trials",
+      "name_zh": "法属几内亚橡胶树引种",
+      "stage": "private_planting",
+      "organization_ids": [
+        "organization:fr_marseille_faculte_sciences"
+      ],
+      "person_ids": [
+        "person:historical_henri_jumelle"
+      ],
+      "scope_zh": "朱梅勒1898年书称少数私营机构已种植巴西橡胶树，未列园名及产量。另述出口中包括来自苏丹地区的转运胶，不能据此估当地收获。理学院为作者单位。",
+      "source_ids": [
+        "j93",
+        "jum"
+      ],
+      "report_year": 1898,
+      "terms_original": [
+        "Hevea brasiliensis"
+      ]
+    },
+    {
+      "record_id": "history:gn_ficus_collection",
+      "name_zh": "几内亚产胶榕树栽培与标本",
+      "stage": "local_cultivation_and_exhibition",
+      "organization_ids": [
+        "organization:fr_marseille_musee_colonial"
+      ],
+      "person_ids": [
+        "person:historical_bouery_guinee"
+      ],
+      "scope_zh": "工程师布埃里栽培产胶榕树，向马赛送交树干、叶片、照片和胶类。未把展品认作1898年所述巴西橡胶树种植园。",
+      "source_ids": [
+        "m14",
+        "m15"
+      ]
+    },
+    {
+      "record_id": "history:gn_conakry_introductions",
+      "name_zh": "科纳克里近郊引种试验",
+      "stage": "introduced_trial",
+      "organization_ids": [
+        "organization:gn_jardin_essai"
+      ],
+      "person_ids": [],
+      "scope_zh": "官书称试种多种引入植物，提到日后向种植者提供参考。未将园内试种等同全境推广。",
+      "source_ids": [
+        "f125"
+      ],
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "record_id": "history:gn_timbo_livestock",
+      "name_zh": "廷博近郊畜牧示范",
+      "stage": "demonstration",
+      "organization_ids": [
+        "organization:gn_ferme_timbo"
+      ],
+      "person_ids": [],
+      "scope_zh": "农业示范机构以畜牧为主。未列畜群数量或引入品种。",
+      "source_ids": [
+        "f125"
+      ],
+      "subregion_id": "aof_438_timbo"
+    },
+    {
+      "record_id": "history:marseille_rubber_gutta",
+      "name_zh": "马赛产胶植物比较研究",
+      "stage": "published_research",
+      "organization_ids": [
+        "organization:fr_marseille_faculte_sciences",
+        "organization:fr_marseille_laboratoire_colonial",
+        "organization:fr_marseille_jardin_botanique"
+      ],
+      "person_ids": [
+        "person:historical_henri_jumelle"
+      ],
+      "scope_zh": "博物馆、植物园协作研究，1898年出版专著。区分法属几内亚的本地出产、内陆来胶与中间商转售，记录里奥努涅斯、里奥庞戈和梅拉科雷耶沿河植物。",
+      "source_ids": [
+        "m24",
+        "m28",
+        "jum",
+        "j93"
+      ],
+      "publication_year": 1898
+    },
+    {
+      "record_id": "history:marseille_gums",
+      "name_zh": "树胶及树脂研究",
+      "stage": "published_research",
+      "organization_ids": [
+        "organization:fr_marseille_faculte_sciences",
+        "organization:fr_marseille_ecole_medecine"
+      ],
+      "person_ids": [
+        "person:historical_jacob_cordemoy_marseille"
+      ],
+      "scope_zh": "马赛理学院植物学实验室与医学院参与，成果载于1899年度年报。",
+      "source_ids": [
+        "m24",
+        "m28"
+      ],
+      "volume_year": 1899
+    },
+    {
+      "record_id": "history:marseille_cacao",
+      "name_zh": "可可栽培和产地辨别研究",
+      "stage": "published_research",
+      "organization_ids": [
+        "organization:fr_marseille_jardin_botanique",
+        "organization:fr_marseille_faculte_sciences"
+      ],
+      "person_ids": [
+        "person:historical_henri_jumelle"
+      ],
+      "scope_zh": "1899年度年报载可可树栽培与经营研究。1900年馆书还介绍以种子特征区分产地的工作，未据此推定商贸检验制度已经推广。",
+      "source_ids": [
+        "m24",
+        "m28"
+      ],
+      "volume_year": 1899
+    }
+  ]
+}

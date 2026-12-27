@@ -1,0 +1,285 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "1900年马赛馆书及几内亚官书。实验室与图书室按附属设施记，前身商号单列。",
+  "sources": {
+    "m4": "https://archive.org/details/linstitutetlemus00inst/page/n13/mode/1up",
+    "m5": "https://archive.org/details/linstitutetlemus00inst/page/n14/mode/1up",
+    "m11": "https://archive.org/details/linstitutetlemus00inst/page/n20/mode/1up",
+    "m12": "https://archive.org/details/linstitutetlemus00inst/page/n21/mode/1up",
+    "m14": "https://archive.org/details/linstitutetlemus00inst/page/n23/mode/1up",
+    "m15": "https://archive.org/details/linstitutetlemus00inst/page/n24/mode/1up",
+    "hrmus": "https://fr.wikipedia.org/wiki/Mus%C3%A9e_colonial_de_Marseille",
+    "hrbo22": "https://books.openedition.org/pup/57847",
+    "m0": "https://archive.org/details/linstitutetlemus00inst/page/n8/mode/1up",
+    "m23": "https://archive.org/details/linstitutetlemus00inst/page/n32/mode/1up",
+    "m24": "https://archive.org/details/linstitutetlemus00inst/page/n33/mode/1up",
+    "m2": "https://archive.org/details/linstitutetlemus00inst/page/n11/mode/1up",
+    "m3": "https://archive.org/details/linstitutetlemus00inst/page/n12/mode/1up",
+    "gre": "https://archive.org/details/lesgrainesgrass00heckgoog",
+    "hjum": "https://cths.fr/an/savant.php?id=119484",
+    "m6": "https://archive.org/details/linstitutetlemus00inst/page/n15/mode/1up",
+    "m7": "https://archive.org/details/linstitutetlemus00inst/page/n16/mode/1up",
+    "he109": "https://cths.fr/an/savant.php?id=4716",
+    "hrgar": "https://fr.wikipedia.org/wiki/Jardin_d'agronomie_tropicale_de_Paris",
+    "gnpu": "https://fr.wikipedia.org/wiki/Jean_Dybowski",
+    "f103": "https://archive.org/details/noticesurlaguin00fameuoft/page/n106/mode/1up",
+    "fame": "https://archive.org/details/noticesurlaguin00fameuoft",
+    "f125": "https://archive.org/details/noticesurlaguin00fameuoft/page/n128/mode/1up",
+    "f126": "https://archive.org/details/noticesurlaguin00fameuoft/page/n129/mode/1up",
+    "g168": "https://archive.org/details/lesgrainesgrass00heckgoog/page/168/mode/1up",
+    "hrbo20": "https://journals.openedition.org/cdlm/8278",
+    "hrbo": "https://fr.wikipedia.org/wiki/Fr%C3%A9d%C3%A9ric_Bohn"
+  },
+  "related_task_ids": [
+    "country_fra"
+  ],
+  "source_notes_zh": "m0为1900年马赛馆书卷首合影，m加数字为书页。f为法默雄几内亚官书。g加数字为埃克尔1902年油籽专著页次。",
+  "organizations": [
+    {
+      "organization_id": "organization:fr_marseille_musee_colonial",
+      "name_zh": "马赛殖民博物馆与研究所",
+      "name_original": "Musée et Institut colonial de Marseille",
+      "kind": "museum_research_hub",
+      "source_ids": [
+        "m4",
+        "m5",
+        "m11",
+        "m12",
+        "m14",
+        "m15",
+        "hrmus",
+        "hrbo22"
+      ],
+      "scope_zh": "埃克尔以个人收藏为基础募款购置陈列柜、书柜与仪器。殖民部在 boulevard des Dames 63号提供馆舍。1899年日均20人参观，每周一闭馆。1900年自述合称馆与研究所，按一机构处理，不提前采用1906年法定机构身份。",
+      "place_id": "place:marseille",
+      "administrative_region_id": "administrative_region:france_arrondissement_133",
+      "founded_month": "1893-01",
+      "inaugurated_month": "1896-02",
+      "subscription_francs": 32000,
+      "receipts_notes_zh": "第5页印殖民部年补助5400法郎、看守兼实验室勤务年薪1400、省议会补助250、实际合计4050，数值未能相合，均不代算。另载1893至1898年每年1250法郎。",
+      "chronology_zh": "第4页明确创设和揭幕两个日期。Daumalin注6所述博物馆1898与此相异。",
+      "collections": [
+        {
+          "origin": "Dahomey",
+          "donor_original": "Borelli et Mante frères",
+          "possible_organization_id": "organization:mante_freres_borelli_de_regis",
+          "identity_limit_zh": "达荷美商号名录有较长近名，不据此确认法人。",
+          "products_zh": "油棕果串、棕榈油、拉菲亚纤维带和班巴拉豆"
+        },
+        {
+          "origin": "Guinée française",
+          "donor_person_id": "person:historical_bouery_guinee",
+          "products_zh": "橡胶、古塔胶、榕属树材与叶片、照片"
+        },
+        {
+          "origin": "Sénégal",
+          "donor_person_id": "person:historical_frederic_bohn",
+          "products_zh": "吕菲斯克和若阿勒花生，另有橡胶、蜡、米及柯巴树脂"
+        },
+        {
+          "origin": "Soudan et Haute Gambie",
+          "donor_person_id": "person:historical_andre_rancon",
+          "products_zh": "考察照片、植物与兵器"
+        }
+      ],
+      "place_original": "Marseille"
+    },
+    {
+      "organization_id": "organization:fr_marseille_laboratoire_colonial",
+      "name_zh": "马赛殖民博物馆实验室",
+      "name_original": "Laboratoire de l’Institut colonial de Marseille",
+      "kind": "research_laboratory",
+      "source_ids": [
+        "m0",
+        "m11",
+        "m23",
+        "m24"
+      ],
+      "scope_zh": "馆内先行鉴定原料，与博雷利公园植物园、理学院、医学院及南锡药学院分工。卷首照片标出六位工作人员，不据此推定全部领取薪酬或元旦全数在任。",
+      "place_id": "place:marseille",
+      "administrative_region_id": "administrative_region:france_arrondissement_133",
+      "parent_organization_id": "organization:fr_marseille_musee_colonial",
+      "place_original": "Marseille"
+    },
+    {
+      "organization_id": "organization:fr_marseille_bibliotheque_coloniale",
+      "name_zh": "马赛殖民博物馆图书室",
+      "name_original": "Bibliothèque du Musée colonial",
+      "kind": "research_library",
+      "source_ids": [
+        "m5",
+        "m12"
+      ],
+      "scope_zh": "藏有拉乌尔遗赠的农学及植物学藏书、马迪尼耶剪报、地图和各地期刊。由保管员兼管，供研究与备课，不对公众开放。",
+      "place_id": "place:marseille",
+      "administrative_region_id": "administrative_region:france_arrondissement_133",
+      "parent_organization_id": "organization:fr_marseille_musee_colonial",
+      "place_original": "Marseille"
+    },
+    {
+      "organization_id": "organization:fr_marseille_chambre_commerce",
+      "name_zh": "马赛商会",
+      "name_original": "Chambre de commerce de Marseille",
+      "kind": "chamber_of_commerce",
+      "source_ids": [
+        "m2",
+        "m3",
+        "gre"
+      ],
+      "scope_zh": "资助六门殖民地专题讲座，植物产品课程先开。埃克尔1902年自述序言第I至II页追记商会资助油籽研究。",
+      "place_id": "place:marseille",
+      "administrative_region_id": "administrative_region:france_arrondissement_133",
+      "place_original": "Marseille"
+    },
+    {
+      "organization_id": "organization:fr_marseille_jardin_botanique",
+      "name_zh": "马赛市植物园",
+      "name_original": "Jardin botanique de la ville de Marseille",
+      "kind": "municipal_botanical_garden",
+      "source_ids": [
+        "m4",
+        "m23",
+        "m24"
+      ],
+      "scope_zh": "博雷利公园内的市立园圃设热带植物温室及显微观察室、化学研究室，协助鉴别殖民地送交的原料。",
+      "place_id": "place:marseille",
+      "administrative_region_id": "administrative_region:france_arrondissement_133",
+      "place_original": "Marseille"
+    },
+    {
+      "organization_id": "organization:fr_marseille_faculte_sciences",
+      "name_zh": "马赛理学院",
+      "name_original": "Faculté des sciences de Marseille",
+      "kind": "faculty",
+      "source_ids": [
+        "m4",
+        "m24",
+        "hjum"
+      ],
+      "scope_zh": "植物学实验室与医学院合作研究树胶和树脂。",
+      "place_id": "place:marseille",
+      "administrative_region_id": "administrative_region:france_arrondissement_133",
+      "place_original": "Marseille"
+    },
+    {
+      "organization_id": "organization:fr_marseille_ecole_medecine",
+      "name_zh": "马赛医学院",
+      "name_original": "École de médecine de Marseille",
+      "kind": "medical_school",
+      "source_ids": [
+        "m6",
+        "m7",
+        "m24"
+      ],
+      "scope_zh": "1899年市议会拨款开设五项课程，1900年刊本注称三项已开课，不能倒推五项均在元旦开课。",
+      "place_id": "place:marseille",
+      "administrative_region_id": "administrative_region:france_arrondissement_133",
+      "place_original": "Marseille"
+    },
+    {
+      "organization_id": "organization:fr_nancy_pharmacie",
+      "name_zh": "南锡高等药学院",
+      "name_original": "École supérieure de pharmacie de Nancy",
+      "kind": "pharmacy_school",
+      "source_ids": [
+        "m24",
+        "he109"
+      ],
+      "scope_zh": "化学实验室的施拉格登豪芬与马赛的埃克尔长期合作研究植物原料。",
+      "place_original": "Nancy"
+    },
+    {
+      "organization_id": "organization:fr_jardin_colonial",
+      "name_zh": "殖民试验园",
+      "name_original": "Jardin colonial",
+      "kind": "experimental_garden",
+      "source_ids": [
+        "hrgar",
+        "gnpu",
+        "f103"
+      ],
+      "scope_zh": "1899年由迪博夫斯基在万塞讷森林东北一侧创办，协调农学试验。几内亚官书称其为万塞讷殖民园，记该园实验室分析梅内籽油。",
+      "administrative_region_id": "administrative_region:france_seine",
+      "aliases_original": [
+        "Jardin colonial de Vincennes",
+        "station agronomique de Nogent-sur-Marne"
+      ],
+      "founded_year": 1899,
+      "place_original": "Nogent-sur-Marne"
+    },
+    {
+      "organization_id": "organization:gn_douanes",
+      "name_zh": "法属几内亚海关",
+      "name_original": "Service des douanes de la Guinée française",
+      "kind": "customs_service",
+      "source_ids": [
+        "fame",
+        "f125",
+        "f126",
+        "g168"
+      ],
+      "scope_zh": "海关兼管贸易统计和边境事务，部分站兼办邮政及税款征收。负责人向马赛提供两种油籽的产地和交易资料。",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_jardin_essai",
+      "name_zh": "科纳克里试验园",
+      "name_original": "Jardin d’essai près de Conakry",
+      "kind": "experimental_garden",
+      "source_ids": [
+        "f125"
+      ],
+      "scope_zh": "设在距科纳克里数公里处，引进多种作物试种，殖民当局以此推广农业知识。1900年官书称设立已有三年，不据此确定开园日。",
+      "place_original": "environs de Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_ferme_timbo",
+      "name_zh": "廷博示范农场",
+      "name_original": "Ferme modèle près de Timbo",
+      "kind": "demonstration_farm",
+      "source_ids": [
+        "f125"
+      ],
+      "scope_zh": "受富塔行政官管理，以畜牧为主。",
+      "place_original": "environs de Timbo",
+      "subregion_id": "aof_438_timbo"
+    },
+    {
+      "organization_id": "organization:cscoa",
+      "name_zh": "塞内加尔与非洲西海岸公司",
+      "name_original": "Compagnie du Sénégal et de la Côte occidentale d’Afrique",
+      "kind": "trading_company",
+      "source_ids": [
+        "hrbo20",
+        "hrbo"
+      ],
+      "scope_zh": "博恩于1881年担任执行董事。1887年由法国西非公司接替。",
+      "place_id": "place:marseille",
+      "administrative_region_id": "administrative_region:france_arrondissement_133",
+      "successor_organization_id": "organization:cfao",
+      "opening_status": "predecessor",
+      "place_original": "Marseille"
+    },
+    {
+      "organization_id": "organization:cfao",
+      "name_zh": "法国西非公司",
+      "name_original": "Compagnie française de l’Afrique occidentale",
+      "kind": "trading_company",
+      "source_ids": [
+        "hrbo20",
+        "hrbo",
+        "m15"
+      ],
+      "scope_zh": "1887年承继原公司业务。博恩领导其西非贸易。馆书以Société française de la Côte occidentale d’Afrique称其所任职商号，保留该异文。",
+      "place_id": "place:marseille",
+      "administrative_region_id": "administrative_region:france_arrondissement_133",
+      "founded_year": 1887,
+      "predecessor_organization_id": "organization:cscoa",
+      "place_original": "Marseille"
+    }
+  ]
+}
