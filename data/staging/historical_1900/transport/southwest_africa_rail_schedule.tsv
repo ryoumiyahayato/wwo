@@ -1,0 +1,16 @@
+task_id	locality	subregion_id	period	item	quantity	unit	basis	source_locator	source
+cshapes_gw_565	Richthofen	swa_04_06	project	distance	20	km	约在此离开斯瓦科普河	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up
+cshapes_gw_565	Roessing	swa_04_07	project	distance	40	km	印 Rössing，北上交通在此分岔	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up
+cshapes_gw_565	Khanrivier		project	crossing_approx	60	km	跨河	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up
+cshapes_gw_565	Jakalswater	swa_04_09	project	distance	98.5	km	此后北行	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up
+cshapes_gw_565	Dorstrivier	swa_05_06	project	distance	130	km	位于手册 Abbabis 之前	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up
+cshapes_gw_565	Abbabis		project	turn			转东，原名保留	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up
+cshapes_gw_565	Karibib	swa_05_14	spring_1900	anticipated	180	km	预计通车	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up
+cshapes_gw_565	Okahandja	swa_01_19	project	distance	303	km	转南	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up
+cshapes_gw_565	Windhoek		project	distance	380.9	km	全程计划	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up
+cshapes_gw_565	Otavi		project	mining_railway			另议接续线	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	construction	gauge	60	cm	国铁	f160	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n173/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	project	estimated_cost	30000	Mark/km	每公里概算	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	handbook	single_class_III	10	Pf/km	只开三等	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	handbook	inbound_freight	50	Pf/km	未印重量分母	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	handbook	outbound_freight	20	Pf/km	未印重量分母	f161	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n174/mode/1up

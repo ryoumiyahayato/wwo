@@ -1,0 +1,15 @@
+task_id	locality	subregion_id	period	item	quantity	unit	basis	source_locator	source
+cshapes_gw_565	Swakopmund	swa_04_01	1899	construction_workers_W	192	people	Harris 原分类 white	u129	https://archive.org/details/commercialrelat14unkngoog/page/n139/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	1899	construction_workers_C	204	people	Harris 原分类 colored	u129	https://archive.org/details/commercialrelat14unkngoog/page/n139/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	1900-05-07	proposed_docks	285600	USD	港池工程估计	u129	https://archive.org/details/commercialrelat14unkngoog/page/n139/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	1899_review	revised_estimate	13734000	Mark	Gerding 新概算	m75	https://archive.org/details/dieeisenbahneni00meyegoog/page/n92/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	1899_review	unit_cost_approx	36000	Mark/km	上述按382公里折	m75	https://archive.org/details/dieeisenbahneni00meyegoog/page/n92/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	FY1901	further_appropriation	3000000	Mark	续建经费	h112	https://archive.org/details/commercialrelat02unkngoog/page/n119/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	future_full_line	goods_trains	2	trains/day	全程计划	h112	https://archive.org/details/commercialrelat02unkngoog/page/n119/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	future_full_line	passenger_trains	2	trains/week	全程计划	h112	https://archive.org/details/commercialrelat02unkngoog/page/n119/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	future_full_line	double_engines	28	pairs	计划	h112	https://archive.org/details/commercialrelat02unkngoog/page/n119/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	future_full_line	single_engines	4	engines	计划，主要协助爬坡	h112	https://archive.org/details/commercialrelat02unkngoog/page/n119/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	retrospect	construction_cost	15315700	Mark	全程实际	b80	https://archive.org/details/diekolonialbahn00baltgoog/page/n85/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	retrospect	unit_cost	40094	Mark/km	全程实际	b80	https://archive.org/details/diekolonialbahn00baltgoog/page/n85/mode/1up
+cshapes_gw_565	Khan		retrospect	maximum_gradient	1:21	ratio	坡度	b80	https://archive.org/details/diekolonialbahn00baltgoog/page/n85/mode/1up
+cshapes_gw_565	Khan		retrospect	minimum_radius	60	m	曲线半径	b80	https://archive.org/details/diekolonialbahn00baltgoog/page/n85/mode/1up

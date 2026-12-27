@@ -1,0 +1,32 @@
+task_id	locality	subregion_id	period	item	quantity	unit	basis	source_locator	source
+cshapes_gw_565	Swakopmund	swa_04_01	1897-09	construction_start			Leutwein记开建	l133	https://archive.org/details/elfjahregouvern00leutgoog/page/133/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	1897-09-11	railway_brigade			建设队登陆	d53	https://www.klausdierks.com/Chronology/53.htm
+cshapes_gw_565	Swakopmund	swa_04_01	1897-09-26	track_laid	1	km	首公里铺轨	d53	https://www.klausdierks.com/Chronology/53.htm
+cshapes_gw_565	Nonidas	swa_04_05	1897-11-20	completion	10	km	编年史首段完工	d53	https://www.klausdierks.com/Chronology/53.htm
+cshapes_gw_565	Nonidas	swa_04_05	1898-11-20	opened	10	km	手册称1898开建并报该日通车	f190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Jakalswater	swa_04_09	1898-04-01	opened			Dierks 记 Jakkalswater	d54	https://www.klausdierks.com/Chronology/54.htm
+cshapes_gw_565	Roessing	swa_04_07	1898-06-16	post_office			中途站邮局	d54	https://www.klausdierks.com/Chronology/54.htm
+cshapes_gw_565	Khan River		1898-08-10	post_office			河中站以东，1900年5月更名 Welwitsch	d54	https://www.klausdierks.com/Chronology/54.htm
+cshapes_gw_565	Jakalswater	swa_04_09	1899-04	water_branch	7	km	至 Modderfontein 供水	w2	https://www.stillgelegt.de/staatsbahn/099_wasserbahn1.htm
+cshapes_gw_565	Modderfontein	swa_04_08	later	extension	8	km	续至 Riet	w2	https://www.stillgelegt.de/staatsbahn/099_wasserbahn1.htm
+cshapes_gw_565	Khan River		1899-04-28	post_office_closed			邮局关闭	d55	https://www.klausdierks.com/Chronology/55.htm
+cshapes_gw_565	Jakalswater	swa_04_09	1899-05-01	post_office			服务 Khan River	d55	https://www.klausdierks.com/Chronology/55.htm
+cshapes_gw_565	Jakalswater	swa_04_09	old_alignment	station	98.63	km	Wollmann 旧线记录	w1	https://www.stillgelegt.de/staatsbahn/098_jakalswater.htm
+cshapes_gw_565	Jakalswater	swa_04_09	1917_map	station	99	km	SL 61第9节 Jackalswater	s3	https://www.railwaystationlists.co.uk/pdfs/pdfafrica/namibiarlys.pdf#page=3
+cshapes_gw_565	Jakalswater	swa_04_09	1902_report	station	99	km	Gerding 自海岸向东，随后转东北	g384	https://archive.org/details/bub_gb__MABAAAAYAAJ/page/n405/mode/1up
+cshapes_gw_565	Dorstrivier	swa_05_06	Board_of_Trade_Journal	building_beyond_nearly	81	miles	由此继续向东，营业终点未指明	u130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	Board_of_Trade_Journal	completed_portion	2	trains/day	已成段行车，方向未分	u130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	expected_December	anticipated_distance	93	miles	预期到达	u130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+cshapes_gw_565	Karibib	swa_05_14	expected_spring	remaining_to_Windhoek	124	miles	预计春季抵此	u130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+cshapes_gw_565	Swakopmund	swa_04_01	Board_of_Trade_Journal	reported_progress	3.4	miles/month	施工进度	u130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+cshapes_gw_565	Karibib	swa_05_14	1900-06-01	first_train			编年史首车日期	d57	https://www.klausdierks.com/Chronology/57.htm
+cshapes_gw_565	Karibib	swa_05_14	1900-07-01	post_office			开邮局	d57	https://www.klausdierks.com/Chronology/57.htm
+cshapes_gw_565	Okatjimukuju		1900-08-01	reached	209	km	到达	d57	https://www.klausdierks.com/Chronology/57.htm
+cshapes_gw_565	Karibib	swa_05_14	1900	completed	194	km	1901年8月28日报告称该段于数月前通车	h112	https://archive.org/details/commercialrelat02unkngoog/page/n119/mode/1up
+cshapes_gw_565	Karibib	swa_05_14	1902_report	station	194.5	km	工程记录	g384	https://archive.org/details/bub_gb__MABAAAAYAAJ/page/n405/mode/1up
+cshapes_gw_565	Windhoek		1901-08-01	telegraph			电报抵达	g381	https://archive.org/details/bub_gb__MABAAAAYAAJ/page/n402/mode/1up
+cshapes_gw_565	Okahandja	swa_01_19	1901-12	track	311	km	铺轨	g381	https://archive.org/details/bub_gb__MABAAAAYAAJ/page/n402/mode/1up
+cshapes_gw_565	Otjihavera		1901-12	substructure	350	km	路基	g381	https://archive.org/details/bub_gb__MABAAAAYAAJ/page/n402/mode/1up
+cshapes_gw_565	Windhoek		1902-10-01	planned_opening			Gerding 计划	g381	https://archive.org/details/bub_gb__MABAAAAYAAJ/page/n402/mode/1up
+cshapes_gw_565	Windhoek		1902-06-19	first_passenger_train			Leutwein 记首客车	l133	https://archive.org/details/elfjahregouvern00leutgoog/page/133/mode/1up
+cshapes_gw_565	Windhoek		1902-06	completion	382	km	Baltzer 回顾全程	b80	https://archive.org/details/diekolonialbahn00baltgoog/page/n85/mode/1up
