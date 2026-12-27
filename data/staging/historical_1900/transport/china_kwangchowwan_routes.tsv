@@ -1,0 +1,13 @@
+task_id	period	locality	mode	detail	basis	source
+gap:guangzhouwan	1900_notice	Tonkin network	rail	connection_advocated	proposal	https://archive.org/details/noticessurlindoc00nico_0/page/244/mode/1up
+gap:guangzhouwan	1900_notice	Si-Kiang	rail	connection_discussed	proposal	https://archive.org/details/noticessurlindoc00nico_0/page/244/mode/1up
+gap:guangzhouwan	1900_notice	Haiphong to Hongkong	steam	Marty_via_Pakhoi_Hoihow	Kwangchowwan_call_proposed	https://archive.org/details/noticessurlindoc00nico_0/page/244/mode/1up
+gap:guangzhouwan	1900_notice	Hongkong	steam	British_and_Chinese_service	prospective	https://archive.org/details/noticessurlindoc00nico_0/page/244/mode/1up
+gap:guangzhouwan	15_March_year_unspecified	Haiphong to Kouang-Tchéou	mail	fortnightly_each_direction	call_for_bids	https://archive.org/details/noticessurlindoc00nico_0/page/246/mode/1up
+gap:guangzhouwan	1900-06-07	Haiphong to Hongkong	French_mail	first_arrival_at_Pakhoi	fortnightly_both_ways	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=256
+gap:guangzhouwan	1900	Haiphong to Hongkong	French_mail	Haiphong;Pakhoi;Hoihow;Kwangchowwan;Hongkong	listed_itinerary_and_reverse	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=256
+gap:guangzhouwan	report_1901	Canton to Kwangchowwan	French_steamer	in_operation	Canton_account	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=109
+gap:guangzhouwan	report_1901	Macao and Hongkong	steam_and_launches	Chinese_operators	French_or_Portuguese_flags	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=149
+gap:guangzhouwan	1901	Kwangchowwan to Macao	small_junks	French_flag	masters_report_salt_cargo_restriction	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=152
+gap:guangzhouwan	report_1901	Hongkong to Kwangchowwan	steam	increasing_service	Lappa_account	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=154
+gap:guangzhouwan	report_1901	Kwangchowwan	subsidised_steamers	A. R. Marty	Pakhoi_account	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=265

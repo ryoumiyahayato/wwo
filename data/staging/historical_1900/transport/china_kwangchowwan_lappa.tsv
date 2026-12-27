@@ -1,0 +1,4 @@
+task_id	period	customs_scope	direction	trips	ballast_tons	cargo_tons	basis	source
+gap:guangzhouwan	1901	Lappa	from_Kwangchowwan	42		1047	blank_ballast	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=156
+gap:guangzhouwan	1901	Lappa	to_Kwangchowwan	10	197	102	reported	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=156
+gap:guangzhouwan	1901	Lappa	both	52	197	1149	includes_both_directions	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=156

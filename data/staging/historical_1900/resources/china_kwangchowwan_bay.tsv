@@ -1,0 +1,18 @@
+task_id	period	locality	measure	low	high	unit	basis	source
+gap:guangzhouwan	1900_notice	bay	latitude	21°15′	21°15′	north	descriptive	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	bay	longitude	110°30′	110°30′	east_Greenwich	descriptive	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	bay	length	20	20	mille	reported	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	bay	length	37	37	km	same_length_printed_equivalent	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	bay	depth	3.5	10	brasse	general	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	eastern_entrance	width	2000	2000	m	outer_sand_banks	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	eastern_approach	depth	7	7	brasse	ordinary	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	eastern_approach	depth	5.5	5.5	brasse	minimum_at_one_point	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	eastern_entrance	depth	12	12	brasse	at_entrance	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	inner_port	depth	9	9	brasse	six_milles_inside	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	inner_port	east_west	16	16	km	reported	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	inner_port	north_south	11	11	km	reported	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	other_channel	width	2.5	3	km	reported	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	other_channel	length	24	24	km	reported	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	other_channel	depth	4	4	brasse	reported	https://archive.org/details/noticessurlindoc00nico_0/page/243/mode/1up
+gap:guangzhouwan	1900_notice	narrow_channel	tidal_current				especially_strong	https://archive.org/details/noticessurlindoc00nico_0/page/244/mode/1up
+gap:guangzhouwan	1900_notice	port_vicinity	coal				claimed_no_mine_or_production_evidence	https://archive.org/details/noticessurlindoc00nico_0/page/244/mode/1up

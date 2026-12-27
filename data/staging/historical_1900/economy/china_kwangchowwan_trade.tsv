@@ -1,0 +1,17 @@
+task_id	period	locality	flow	good	quantity	unit	basis	source
+gap:guangzhouwan	1900_notice	Chek-Hom	commercial_links				Macao_and_Kong_Moun	https://archive.org/details/noticessurlindoc00nico_0/page/244/mode/1up
+gap:guangzhouwan	1900_notice	Chek-Hom	import	cotton_yarn			reported	https://archive.org/details/noticessurlindoc00nico_0/page/244/mode/1up
+gap:guangzhouwan	1900_notice	Chek-Hom	import	textiles			reported	https://archive.org/details/noticessurlindoc00nico_0/page/244/mode/1up
+gap:guangzhouwan	1900_notice	Chek-Hom	import	opium			reported	https://archive.org/details/noticessurlindoc00nico_0/page/244/mode/1up
+gap:guangzhouwan	1900_notice	Chek-Hom	export	groundnuts			principal	https://archive.org/details/noticessurlindoc00nico_0/page/244/mode/1up
+gap:guangzhouwan	1900_notice	Chek-Hom	export	matting			packing_sacks_junk_sails	https://archive.org/details/noticessurlindoc00nico_0/page/244/mode/1up
+gap:guangzhouwan	1900_H2	Hongkong to Kwangchowwan	forwarded	opium	592	picul	Hongkong_harbour_advices	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=148
+gap:guangzhouwan	1901	Hongkong to Kwangchowwan	forwarded	opium	974	picul	Hongkong_harbour_advices	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=148
+gap:guangzhouwan	1900_H2_through_1901	Hongkong to Kwangchowwan	forwarded	opium	1566	picul	subtotal_of_two_periods	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=148
+gap:guangzhouwan	1901	Kwangchowwan to Macao	outward	salt			junk_cargo_not_proof_of_origin	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=152
+gap:guangzhouwan	report_1901	Kwangchowwan	inward	salt			French_subsidised_steamers	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=265
+gap:guangzhouwan	report_1901	Kwangchowwan	inward	opium			French_subsidised_steamers	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=265
+gap:guangzhouwan	report_1901	Kwangchowwan to China	onward	kerosene			Pakhoi_account	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=265
+gap:guangzhouwan	report_1901	Kwangchowwan to China	onward	cotton_yarn			Pakhoi_account	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=265
+gap:guangzhouwan	report_1901	Kwangchowwan to China	onward	matches			Pakhoi_account	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=265
+gap:guangzhouwan	1900_notice	Territoire	budget_authority				administrator_compiles_executes_governor_general_approves_reallocation	https://archive.org/details/noticessurlindoc00nico_0/page/246/mode/1up
