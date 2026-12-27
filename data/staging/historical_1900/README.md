@@ -12,7 +12,7 @@
 
 1. [政治名录](../../world_map/historical/political_units_1900.json) 是 1900 年 3 月 12 日的 151 条地理身份。宿主开局按有效期激活其中 148 条，包含属地及其他非独立身份。另三条 `cshapes_gw_552`、`cshapes_gw_5518`、`cshapes_gw_5519` 至 1 月 29 日才开始。在[地图管辖补表](../../world_map/historical/historical_authorities_1900.json)中分别对应 `map_authority:gw_552`、`map_authority:gw_5518`、`map_authority:gw_5519`。这三项跟踪公司管辖与后出快照的差异，不能倒推机构生效日或另加三份人口。
 2. 补表中另列九项阿拉伯管辖关系，保留原 `map_authority:` 键。地方管理、名义主权和控制证据分别判断，不产生新经济单位。其余 `gap:` 键只供查找待厘定范围，含小国、殖民地、地方政权、租借地、争议区域和偏远岛屿。它们可能嵌套在已有范围内，也可能只代表部分实际活动。所列名称本身不证明独立性、主权、实控或人口。初次筛选参照[多年份索引](https://en.wikipedia.org/wiki/List_of_sovereign_states_in_the_1900s)、仓库[岛屿参考](../../world_map/historical/island_political_references_1900.json)和[统计范围](../../historical_population_1900/world_accounts.json)。跨年索引含时点错误，不能直接作开局证据。
-3. [下级地区名录](progress/subregions.tsv) 收录 5,864 条参考记录。其中 5,372 条的文件名从 `data/world_map/historical/` 下取对应的 JSON。优先沿用英、法、德、俄的历史身份及全球二级矢量名录，其余按历史一级名录的 `entity_id::名称` 引用。不同层级、联合县、历史郡、自治市和面积近似记录不可相加。空编号表示未在该层建立编号映射。另 120 条沿用人口库的分区标识，为瑞士 25 州及半州、葡萄牙 21 区、罗马尼亚 32 县、台湾 6 县厅、阿根廷 20 处、毛里求斯 9 区及罗德里格斯岛、菲律宾 6 个图册省份。各自资料目录见来源列。只列可对应的历史分区，未把几省合列或普查遗漏余额当成行政实体。这些引用与统计范围重合，不累加覆盖数。另列 46 个西非官书分区，沿用 [1901 年统计](population/west_africa_returns.tsv) 的调查范围键。保护地和普查地理单元的口径分别标注，均未生成地图编号。按[1901 年地方表](population/british_census_local.tsv)另列 67 项马耳他及戈佐、纽芬兰及拉布拉多、巴哈马、特立尼达和多巴哥、英属洪都拉斯、斐济和罗图马、北婆罗洲及巴苏陀兰地方范围。岛组不等同法定行政区，罗图马同时有单列的调查任务。法属西非另增 86 项，见[元旦转隶](geography/west_africa_transfers.tsv)和[分区与城镇人口](population/french_west_africa_returns.tsv)。同一区的转隶与统计尽量共用引用，合报和城镇子项不另计。另有[关岛六个居民地和德辖马里亚纳七岛](population/marianas_census.tsv)，按 1901 年及 1902 年普查分列，前者仅计常住居民。按 1899 年两份美国战争部普查另列[古巴六省和波多黎各七部](population/antilles_1899_districts.tsv)。[153 城](population/antilles_1899_cities.tsv)与辖区有包含关系，城镇数不计入下级名录。锡兰另按[季报](population/ceylon_district_registers_1900.tsv)列九省、21 个登记区及[科伦坡九个街区](population/ceylon_colombo_wards_1900.tsv)。1901 年普查只列 20 个区，尼甘布的登记边界与普查范围有别。[海峡殖民地七处与马来联邦 25 区](geography/malaya_seats_and_districts.tsv)按普查地理与地方名录分别对照。四邦沿用原任务键。[马尔代夫](geography/maldive_divisions.tsv)另列 13 个行政岛组和马累四街区。[荷印特尔纳特驻扎区](geography/new_guinea_administration.tsv)另列新几内亚两区，行政区、控制官巡访与临时代管分列。荷属美洲按 1899 年末地方表列[苏里南首府与 12 区](population/suriname_settlements_1899.tsv)及[库拉索六岛](population/curacao_islands_1899.tsv)，圣马丁限荷方。波纳佩五个首领辖区和其中两处地方辖地共用[原组织名录键](organizations/pohnpei_nanpei.json)，上下级不相加。
+3. [下级地区名录](progress/subregions.tsv) 收录 5,916 条参考记录。其中 5,372 条的文件名从 `data/world_map/historical/` 下取对应的 JSON。优先沿用英、法、德、俄的历史身份及全球二级矢量名录，其余按历史一级名录的 `entity_id::名称` 引用。不同层级、联合县、历史郡、自治市和面积近似记录不可相加。空编号表示未在该层建立编号映射。另 120 条沿用人口库的分区标识，为瑞士 25 州及半州、葡萄牙 21 区、罗马尼亚 32 县、台湾 6 县厅、阿根廷 20 处、毛里求斯 9 区及罗德里格斯岛、菲律宾 6 个图册省份。各自资料目录见来源列。只列可对应的历史分区，未把几省合列或普查遗漏余额当成行政实体。这些引用与统计范围重合，不累加覆盖数。另列 46 个西非官书分区，沿用 [1901 年统计](population/west_africa_returns.tsv) 的调查范围键。保护地和普查地理单元的口径分别标注，均未生成地图编号。按[1901 年地方表](population/british_census_local.tsv)另列 67 项马耳他及戈佐、纽芬兰及拉布拉多、巴哈马、特立尼达和多巴哥、英属洪都拉斯、斐济和罗图马、北婆罗洲及巴苏陀兰地方范围。岛组不等同法定行政区，罗图马同时有单列的调查任务。法属西非另增 86 项，见[元旦转隶](geography/west_africa_transfers.tsv)和[分区与城镇人口](population/french_west_africa_returns.tsv)。同一区的转隶与统计尽量共用引用，合报和城镇子项不另计。另有[关岛六个居民地和德辖马里亚纳七岛](population/marianas_census.tsv)，按 1901 年及 1902 年普查分列，前者仅计常住居民。按 1899 年两份美国战争部普查另列[古巴六省和波多黎各七部](population/antilles_1899_districts.tsv)。[153 城](population/antilles_1899_cities.tsv)与辖区有包含关系，城镇数不计入下级名录。锡兰另按[季报](population/ceylon_district_registers_1900.tsv)列九省、21 个登记区及[科伦坡九个街区](population/ceylon_colombo_wards_1900.tsv)。1901 年普查只列 20 个区，尼甘布的登记边界与普查范围有别。[海峡殖民地七处与马来联邦 25 区](geography/malaya_seats_and_districts.tsv)按普查地理与地方名录分别对照。四邦沿用原任务键。[马尔代夫](geography/maldive_divisions.tsv)另列 13 个行政岛组和马累四街区。[荷印特尔纳特驻扎区](geography/new_guinea_administration.tsv)另列新几内亚两区，行政区、控制官巡访与临时代管分列。荷属美洲按 1899 年末地方表列[苏里南首府与 12 区](population/suriname_settlements_1899.tsv)及[库拉索六岛](population/curacao_islands_1899.tsv)，圣马丁限荷方。波纳佩五个首领辖区和其中两处地方辖地共用[原组织名录键](organizations/pohnpei_nanpei.json)，上下级不相加。另据[法属海外地方资料](population/french_overseas_localities.tsv)列法属圭亚那 15 公社、留尼汪 21 公社、马提尼克 10 市镇、瓜德罗普三个属岛或群岛和圣皮埃尔密克隆三处居民中心。法属圣马丁与圣巴泰勒米沿用任务键。
 4. [行政索引](progress/administrative_links.tsv) 根据[自然属性表](../../resource-geography/district_natural_traits_1900.json)所用 9,058 个编号连到[编号注册表](../../world_map/historical/admin_id_registry.json)。其中 `catalogue` 为 1,429 个既有名录键，`qing_proxy` 为 11 个以现代行政参考合并的清代名录键，`coextensive` 为与阿拉斯加、夏威夷、纽芬兰和六个澳洲殖民地对应的 9 个整区键。另有 `modern` 7,448 个现代参考回退及 `polity` 161 个政治整区回退。注册表另存 671 个未在自然属性表使用的现代键。这些数目不衡量历史边界准确率。8,722 个资源表市场归属仅作索引，不能代替统治关系。未改编号、栅格或水陆界。
 5. [人口范围](progress/population_scopes.tsv) 为 v45 继承链中 1,470 条统计分区引用。名称来自历史统计口径，地点绑定不是市界相等的证据。澳洲六殖民地共用统计根并各有分区。卢森堡的旧根名不反映政体。波斯尼亚、黑塞哥维那共用一份区域统计。人口根、上下级、城市、港口和常住人口不能相加。经济根重分配见[政治与人口口径](../../../docs/historical-1900-polities-population.md)。
 
@@ -22,23 +22,23 @@
 
 | 范围 | 列入名录 | 已调查 | 至少部分有据 | 完成 |
 |---|---:|---:|---:|---:|
-| 所有任务 | 515 | 412 | 400 | 0 |
+| 所有任务 | 515 | 413 | 403 | 0 |
 | 开局政体 | 148 | 148 | 148 | 0 |
 | 后出快照与开局管辖对照 | 3 | 3 | 3 | 0 |
 | 开局地图管辖项 | 9 | 9 | 9 | 0 |
-| 待厘定范围 | 355 | 252 | 240 | 0 |
-| 政治 | 515 | 297 | 297 | 0 |
-| 人口 | 515 | 322 | 200 | 0 |
+| 待厘定范围 | 355 | 253 | 243 | 0 |
+| 政治 | 515 | 305 | 305 | 0 |
+| 人口 | 515 | 323 | 207 | 0 |
 | 资源 | 515 | 156 | 156 | 0 |
 | 产业 | 515 | 58 | 58 | 0 |
-| 经济 | 515 | 101 | 101 | 0 |
+| 经济 | 515 | 102 | 102 | 0 |
 | 交通 | 515 | 174 | 174 | 0 |
-| 组织 | 515 | 110 | 100 | 0 |
-| 人物 | 515 | 113 | 108 | 0 |
+| 组织 | 515 | 111 | 101 | 0 |
+| 人物 | 515 | 114 | 109 | 0 |
 | 科技 | 515 | 74 | 74 | 0 |
 | 军事 | 515 | 108 | 96 | 0 |
 
-下级地区参考 5,864 条中，543 条对应已开展的分项调查，0 条完成。其中法国 16 省有[1899 年消费合作社价格](economy/france_cooperative_retail_1899.tsv)，仅计经济分项。美国部分另有[阿拉斯加普查区和夏威夷各岛分区](population/alaska_hawaii_1900_districts.tsv)，[80 行城村记录](population/us_1900_localities.tsv)及[社会原表](population/alaska_hawaii_1900_social.tsv)与其交叉。弗吉尼亚、西弗吉尼亚的[煤矿](industry/us_virginias_coal.tsv)、哥伦比亚特区、日德九处地方参考仅按人口、舰船、矿业或任职等直接涉及分项登记。
+下级地区参考 5,916 条中，595 条对应已开展的分项调查，0 条完成。其中法国 16 省有[1899 年消费合作社价格](economy/france_cooperative_retail_1899.tsv)，仅计经济分项。美国部分另有[阿拉斯加普查区和夏威夷各岛分区](population/alaska_hawaii_1900_districts.tsv)，[80 行城村记录](population/us_1900_localities.tsv)及[社会原表](population/alaska_hawaii_1900_social.tsv)与其交叉。弗吉尼亚、西弗吉尼亚的[煤矿](industry/us_virginias_coal.tsv)、哥伦比亚特区、日德九处地方参考仅按人口、舰船、矿业或任职等直接涉及分项登记。
 统计分区参考 1,470 条中，158 条对应已开展的分项调查，0 条完成。菲律宾的六省和苏里高统计区均有[同名省域对读](geography/philippines_provinces.tsv)及[战后分项](population/philippines_1903_returns.tsv)。[两省市镇](population/philippines_1903_municipalities.tsv)不纳入元旦政区计数。爪哇、马都拉 17 个统计区新增[原报职业](population/java_madoera_occupations_1900.tsv)及[驻地人口](population/java_madoera_seats_1900.tsv)，17 区只在统计分区中计一次。
 
 [法国内河跨境货重](transport/france_inland_international.tsv)按法国进出口方向列示。比利时和德国各只关联本国对应列，三方均仅计交通分项。

@@ -1,0 +1,95 @@
+task_id	reference_id	地域	统计期	口径	人数	来源URL	章页	限制
+cshapes_gw_120	gf_cayenne	Cayenne	1895-12-30	公社平民	11896	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_mana	Mana	1895-12-30	公社平民	1602	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_sinnamary	Sinnamary	1895-12-30	公社平民	1376	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_maroni	Maroni	1895-12-30	公社平民	1196	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_oyapock	Oyapock	1895-12-30	公社平民	866	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_kourou	Kourou	1895-12-30	公社平民	801	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_macouria	Macouria	1895-12-30	公社平民	754	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_roura	Roura	1895-12-30	公社平民	747	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_iracoubo	Iracoubo	1895-12-30	公社平民	614	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_remire	Rémire	1895-12-30	公社平民	577	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_approuague	Approuague	1895-12-30	公社平民	554	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_matoury	Matoury	1895-12-30	公社平民	343	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_montsinery	Montsinéry	1895-12-30	公社平民	325	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_tonnegrande	Tonnégrande	1895-12-30	公社平民	291	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	gf_kaw	Kaw	1895-12-30	公社平民	213	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.4、36–37	原报平民口径。Maroni刑罚公社仅计平民，p.4另拼Mathoury
+cshapes_gw_120	place:cayenne	Cayenne	1900年版	城市约数	12000	https://archive.org/details/noticesurlaguyan00bass	Bassières 前言 n12	另列13乡镇，不与1895年公社平民累加
+cshapes_gw_120	place:cayenne	Cayenne	全境附注1901，城市未另标日期	城市	12612	https://archive.org/details/lescoloniesfran02petiuoft | https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Cayenne	Petit II pp.674–678 | EB1911 V p.588	城区沿海约两公里、面积约250公顷。英百科约12600，未再加军港、乡地或刑区人数
+cshapes_gw_585	re_st_denis	Saint-Denis	原书未定日	du Vent公社	28387	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_bras_panon	Bras-Panon	原书未定日	du Vent公社	2977	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_plaine	Plaine des Palmistes	原书未定日	du Vent公社	1374	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_st_andre	Saint-André	原书未定日	du Vent公社	9443	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_st_benoit	Saint-Benoît	原书未定日	du Vent公社	12528	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_ste_marie	Sainte-Marie	原书未定日	du Vent公社	6209	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_ste_rose	Sainte-Rose	原书未定日	du Vent公社	3367	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_ste_suzanne	Sainte-Suzanne	原书未定日	du Vent公社	6688	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_salazie	Salazie	原书未定日	du Vent公社	5036	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_avirons	Avirons	原书未定日	Sous le Vent公社	1750	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_entre_deux	Entre-Deux	原书未定日	Sous le Vent公社	3116	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_etang_sale	Étang-Salé	原书未定日	Sous le Vent公社	3037	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_possession	La Possession	原书未定日	Sous le Vent公社	4227	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_port	Le Port de la Pointe des Galets	原书未定日	Sous le Vent公社	3654	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_st_joseph	Saint-Joseph	原书未定日	Sous le Vent公社	9639	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_st_leu	Saint-Leu	原书未定日	Sous le Vent公社	6798	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_st_louis	Saint-Louis	原书未定日	Sous le Vent公社	12528	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	正文12528以外另记12728
+cshapes_gw_585	re_st_paul	Saint-Paul	原书未定日	Sous le Vent公社	19708	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_st_philippe	Saint-Philippe	原书未定日	Sous le Vent公社	1677	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_st_pierre	Saint-Pierre	原书未定日	Sous le Vent公社	27520	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585	re_trois_bassins	Trois-Bassins	原书未定日	Sous le Vent公社	2034	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	市镇范围可能包括山地和近郊
+cshapes_gw_585		La Réunion	原书未定日	全岛原表合计	173192	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.243 n.1	原表总计照录，不以合计调整公社
+cshapes_gw_585	re_st_denis	St Denis	1902	城镇	27392	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Réunion	EB1911, Towns and Communication	未明是否含公社乡地，与Petit数字并存
+cshapes_gw_585	re_st_pierre	St Pierre	同节，未另定日	城镇	28885	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Réunion	EB1911, Towns and Communication	未明是否含公社乡地，与Petit数字并存
+cshapes_gw_585	re_st_louis	St Louis	同节，未另定日	城镇	12541	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Réunion	EB1911, Towns and Communication	未明是否含公社乡地，与Petit数字并存
+cshapes_gw_585	re_st_paul	St Paul	同节，未另定日	城镇	19617	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Réunion	EB1911, Towns and Communication	未明是否含公社乡地，与Petit数字并存
+cshapes_gw_66	mq_fort_de_france	Fort-de-France	原书未定日	主要城市与公社	22164	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.586 n.1	主城另有不同数，圣皮埃尔为火山灾前
+cshapes_gw_66	mq_st_pierre	Saint-Pierre	原书未定日	主要城市与公社	26011	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.586 n.1	主城另有不同数，圣皮埃尔为火山灾前
+cshapes_gw_66	mq_lamentin	Lamentin	原书未定日	主要城市与公社	19928	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.586 n.1	主城另有不同数，圣皮埃尔为火山灾前
+cshapes_gw_66	mq_robert	Le Robert	原书未定日	主要城市与公社	8817	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.586 n.1	主城另有不同数，圣皮埃尔为火山灾前
+cshapes_gw_66	mq_st_joseph	Saint-Joseph	原书未定日	主要城市与公社	8417	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.586 n.1	主城另有不同数，圣皮埃尔为火山灾前
+cshapes_gw_66	mq_trinite	La Trinité	原书未定日	主要城市与公社	7212	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.586 n.1	主城另有不同数，圣皮埃尔为火山灾前
+cshapes_gw_66	mq_vauclin	Le Vauclin	原书未定日	主要城市与公社	7128	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.586 n.1	主城另有不同数，圣皮埃尔为火山灾前
+cshapes_gw_66	mq_ste_marie	Sainte-Marie	原书未定日	主要城市与公社	10862	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.586 n.1	主城另有不同数，圣皮埃尔为火山灾前
+cshapes_gw_66	mq_gros_morne	Gros-Morne	原书未定日	主要城市与公社	8114	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.586 n.1	主城另有不同数，圣皮埃尔为火山灾前
+cshapes_gw_66	mq_francois	Le François	原书未定日	主要城市与公社	12452	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.586 n.1	主城另有不同数，圣皮埃尔为火山灾前
+cshapes_gw_66	mq_fort_de_france	Fort-de-France	原书未定日	城区介绍约数	15000	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.589–591	与本书表注异。市界及日期均待考
+cshapes_gw_66	mq_st_pierre	Saint-Pierre	原书未定日	城区介绍约数	25500	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.589–591	与本书表注异。市界及日期均待考
+cshapes_gw_66	mq_fort_de_france	Fort-de-France	1901	市镇长序列	24692	https://fr.wikipedia.org/wiki/Fort-de-France	Démographie	与Petit的城市和市镇表均异，待追普查原表
+cshapes_gw_66		Martinique	正文未定日	全岛概数	180000	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.586	另见脚注和卷末更新
+cshapes_gw_66		Martinique	英百科指1901	全岛估数	203781	https://archive.org/details/lescoloniesfran02petiuoft | https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Martinique	Petit II p.586 n.1 | EB1911, Population	与卷末所列异，后年受火山灾害影响
+cshapes_gw_66		Martinique	原书未定日	全岛修订数	207011	https://archive.org/details/lescoloniesfran02petiuoft	Petit II 卷末补正 Page 586	补正未重列市镇
+cshapes_gw_65		Guadeloupe et dépendances	原书未定日	全殖民地	182112	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+cshapes_gw_65		Dépendances	原书未定日	属岛合计	22000	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+cshapes_gw_65	gp_marie_galante	Marie-Galante	原书未定日	属岛	15000	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+cshapes_gw_65	gp_desirade	Désirade	原书未定日	属岛	1450	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+gap:st_martin	gap:st_martin	Saint-Martin	原书未定日	法属部分	3450	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+gap:st_barthelemy	gap:st_barthelemy	Saint-Barthélemy	原书未定日	属岛	2680	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+cshapes_gw_65	gp_saintes	Les Saintes	原书未定日	属岛群	1540	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+cshapes_gw_65	gp_basse_terre	Basse-Terre	原书未定日	主要中心	7456	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+cshapes_gw_65	gp_pointe_a_pitre	Pointe-à-Pitre	原书未定日	主要中心	18942	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+cshapes_gw_65	gp_moule	Le Moule	原书未定日	主要中心	10378	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+cshapes_gw_65	gp_ste_anne	Sainte-Anne	原书未定日	主要中心	9497	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+cshapes_gw_65	gp_morne	Morne à l’eau	原书未定日	主要中心	8442	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+cshapes_gw_65	gp_grand_bourg	Grand-Bourg	原书未定日	主要中心	6000	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+cshapes_gw_65	gp_terre_haut	Terre de haut	原书未定日	主要中心	800	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+cshapes_gw_65	gp_terre_bas	Terre de bas	原书未定日	主要中心	800	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.579 n.1	全境含属岛，属岛原报合计与各岛不可调平。主要中心可能指公社，不能与岛数相加
+cshapes_gw_65	gp_basse_terre	Basse-Terre	原书未定日	地方介绍	7000	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.583–585	与脚注有异，圣马丁和圣巴泰勒米正文显著偏大，未作正式值
+cshapes_gw_65	gp_pointe_a_pitre	Pointe-à-Pitre	原书未定日	地方介绍	17000	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.583–585	与脚注有异，圣马丁和圣巴泰勒米正文显著偏大，未作正式值
+cshapes_gw_65	gp_marie_galante	Marie-Galante	原书未定日	地方介绍	12000	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.583–585	与脚注有异，圣马丁和圣巴泰勒米正文显著偏大，未作正式值
+cshapes_gw_65	gp_desirade	Désirade	原书未定日	地方介绍	1500	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.583–585	与脚注有异，圣马丁和圣巴泰勒米正文显著偏大，未作正式值
+gap:st_martin	gap:st_martin	Saint-Martin	原书未定日	地方介绍	8000	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.583–585	与脚注有异，圣马丁和圣巴泰勒米正文显著偏大，未作正式值
+gap:st_barthelemy	gap:st_barthelemy	Saint-Barthélemy	原书未定日	地方介绍	18000	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.583–585	与脚注有异，圣马丁和圣巴泰勒米正文显著偏大，未作正式值
+cshapes_gw_65	gp_basse_terre	Basse-Terre	1911年版	城镇	7762	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guadeloupe	EB1911, Guadeloupe	原条未明确统计日
+cshapes_gw_65	gp_pointe_a_pitre	Pointe-à-Pitre	1911年版	城镇	17242	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Guadeloupe	EB1911, Guadeloupe	原条未明确统计日
+gap:st_pierre	sp_st_pierre	Saint-Pierre	1897-11	三中心	5239	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.561	统计分列，Île aux Chiens隶属首府公社，人口有季节流动
+gap:st_pierre	sp_chiens	Île aux Chiens	1897-11	三中心	594	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.561	统计分列，Île aux Chiens隶属首府公社，人口有季节流动
+gap:st_pierre	sp_miquelon	Miquelon-Langlade	1897-11	三中心	519	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.561	统计分列，Île aux Chiens隶属首府公社，人口有季节流动
+gap:st_pierre		Saint-Pierre et Miquelon	1897-11	三中心合计	6352	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.561	统计分列，Île aux Chiens隶属首府公社，人口有季节流动
+gap:st_pierre		Saint-Pierre et Miquelon	1897-09-28	Anglais	983	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.561 n.1	国别分项，不与11月居民地总数相加
+gap:st_pierre		Saint-Pierre et Miquelon	1897-09-28	Espagnols	55	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.561 n.1	国别分项，不与11月居民地总数相加
+gap:st_pierre		Saint-Pierre et Miquelon	1897-09-28	Syrien	1	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.561 n.1	国别分项，不与11月居民地总数相加
+gap:st_pierre		Saint-Pierre et Miquelon	1897-09-28	Chilien	1	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.561 n.1	国别分项，不与11月居民地总数相加
+gap:st_pierre		Saint-Pierre et Miquelon	1897-09-28	Italiens	2	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.561 n.1	国别分项，不与11月居民地总数相加
+gap:st_pierre		Saint-Pierre et Miquelon	1897-09-28	Suisses	2	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.561 n.1	国别分项，不与11月居民地总数相加
+gap:st_pierre		Saint-Pierre et Miquelon	1897-09-28	Américains	6	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.561 n.1	国别分项，不与11月居民地总数相加
+gap:st_pierre		Saint-Pierre et Miquelon	1897-09-28	Français	5302	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.561 n.1	国别分项，不与11月居民地总数相加

@@ -2518,3 +2518,25 @@ gap:marshall	科技	部分有据	正在进行	驻署、任官与地方交接分�
 united_states_1900	产业	部分有据	正在进行	普尔曼公司改名、财务、工资和运量分表	industry/us_pullman_chronology.tsv + industry/us_pullman_accounts.tsv	年度财务与交割时点分列
 united_states_1900	经济	部分有据	正在进行	普尔曼公司改名、财务、工资和运量分表	economy/us_pullman_payroll.tsv + industry/us_pullman_accounts.tsv	年度财务与交割时点分列
 united_states_1900	交通	部分有据	正在进行	普尔曼公司改名、财务、工资和运量分表	transport/us_pullman_service.tsv	年度财务与交割时点分列
+cshapes_gw_585	政治	部分有据	正在进行	两区21公社及岛北首府	geography/political_review.tsv + geography/opening_names_and_relations.tsv	地方执行、统计地域及沿革仍须分区调查
+cshapes_gw_65	政治	部分有据	正在进行	瓜德罗普与属岛、行政和商业中心	geography/political_review.tsv + geography/opening_names_and_relations.tsv + geography/jurisdiction_candidates.tsv	地方执行、统计地域及沿革仍须分区调查
+cshapes_gw_66	政治	部分有据	正在进行	马提尼克两区、军商港与总督驻地	geography/political_review.tsv + geography/opening_names_and_relations.tsv	地方执行、统计地域及沿革仍须分区调查
+cshapes_gw_120	政治	部分有据	正在进行	殖民地总议会、14公社和刑罚公社、英译名及法巴争界	geography/political_review.tsv + geography/opening_names_and_relations.tsv + geography/jurisdiction_candidates.tsv	地方执行、统计地域及沿革仍须分区调查
+gap:st_barthelemy	政治	部分有据	正在进行	瑞典条约、正式接收和驻地古斯塔维亚	geography/jurisdiction_candidates.tsv	按实际管辖材料登记，未推定具体边界或面积
+gap:st_martin	政治	部分有据	正在进行	法方归瓜德罗普，治所马里戈	geography/jurisdiction_candidates.tsv	按实际管辖材料登记，未推定具体边界或面积
+gap:st_pierre	政治	部分有据	正在进行	1897撤总议会和1899内务组织	geography/jurisdiction_candidates.tsv	按实际管辖材料登记，未推定具体边界或面积
+brazil_1900	政治	部分有据	正在进行	1897法巴提交仲裁，1900年12月始裁定	geography/jurisdiction_candidates.tsv	按实际管辖材料登记，未推定具体边界或面积
+cshapes_gw_585	人口	部分有据	正在进行	21公社和圣但尼异数	population/french_overseas_localities.tsv	统计日期或城乡范围不一，保留异数
+cshapes_gw_66	人口	部分有据	正在进行	十市镇、灾前概数与卷末补正	population/french_overseas_localities.tsv	统计日期或城乡范围不一，保留异数
+cshapes_gw_65	人口	部分有据	正在进行	属岛和主要中心，同卷异说	population/french_overseas_localities.tsv	统计日期或城乡范围不一，保留异数
+gap:st_martin	人口	部分有据	正在进行	法方北部人口异说	population/french_overseas_localities.tsv	统计日期或城乡范围不一，保留异数
+gap:st_barthelemy	人口	部分有据	正在进行	属岛人口正文与附注异数	population/french_overseas_localities.tsv	统计日期或城乡范围不一，保留异数
+gap:st_pierre	人口	部分有据	正在进行	三中心人口与国别分时列报	population/french_overseas_localities.tsv	统计日期或城乡范围不一，保留异数
+cshapes_gw_120	人口	部分有据	正在进行	卡宴城区12612，1895年15公社平民、军港驻地和1901年普查合项	population/french_overseas_localities.tsv + population/french_guiana_returns.tsv + geography/opening_names_and_relations.tsv	军港与公社范围分列，未更改全境归账
+united_states_1900	产业	部分有据	正在进行	伯利恒租约、经营及股权分列	industry/us_bethlehem_lease.tsv	1860年代旧主体与1899经营方有别
+united_states_1900	经济	部分有据	正在进行	伯利恒租约、经营及股权分列	industry/us_bethlehem_accounts.tsv	1860年代旧主体与1899经营方有别
+argentina_1900	资源	部分有据	正在进行	圣克鲁斯牧业名目与港口、商贸	resources/argentina_santa_cruz_locators.tsv + resources/argentina_santa_cruz_x1.tsv + resources/argentina_santa_cruz_stock.tsv	牧地实量与渔采岸线仍缺
+argentina_1900	经济	部分有据	正在进行	圣克鲁斯牧业名目与港口、商贸	economy/argentina_santa_cruz_returns.tsv	牧地实量与渔采岸线仍缺
+argentina_1900	交通	部分有据	正在进行	圣克鲁斯牧业名目与港口、商贸	transport/argentina_santa_cruz_links.tsv	牧地实量与渔采岸线仍缺
+cshapes_gw_930	组织	部分有据	正在进行	努美阿商会及总议会、市议会	organizations/noumea_councils.json + milestones/noumea_councils.json	1898年选后、1899年机关改属及不同议会分列
+cshapes_gw_930	人物	部分有据	正在进行	努美阿商会及总议会、市议会	characters/noumea_councils.json + milestones/noumea_councils.json	1898年选后、1899年机关改属及不同议会分列

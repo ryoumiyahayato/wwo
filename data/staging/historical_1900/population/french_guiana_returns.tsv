@@ -1,0 +1,22 @@
+task_id	统计期	范围	分组	项目	人数	来源URL	定位	限制
+cshapes_gw_120	1895-12-30	Guyane	原报人口	总数	30310	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–39	内陆人数为估计且作者指有低估。平民不含服刑者。驻军与海军站另表标1896年
+cshapes_gw_120	1895-12-30	Guyane	原报人口	平民	22155	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–39	内陆人数为估计且作者指有低估。平民不含服刑者。驻军与海军站另表标1896年
+cshapes_gw_120	1895-12-30	Guyane	原报人口	平民男	11937	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–39	内陆人数为估计且作者指有低估。平民不含服刑者。驻军与海军站另表标1896年
+cshapes_gw_120	1895-12-30	Guyane	原报人口	平民女	10218	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–39	内陆人数为估计且作者指有低估。平民不含服刑者。驻军与海军站另表标1896年
+cshapes_gw_120	1895-12-30	Guyane	原报人口	守军和海军站	559	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–39	内陆人数为估计且作者指有低估。平民不含服刑者。驻军与海军站另表标1896年
+cshapes_gw_120	1895-12-30	Guyane	原报人口	原住民估数	1500	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–39	内陆人数为估计且作者指有低估。平民不含服刑者。驻军与海军站另表标1896年
+cshapes_gw_120	1895-12-30	Guyane	原报人口	Boschs et Bonis	300	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–39	内陆人数为估计且作者指有低估。平民不含服刑者。驻军与海军站另表标1896年
+cshapes_gw_120	1895-12-30	Guyane	原报人口	Relégués collectifs	1817	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–39	内陆人数为估计且作者指有低估。平民不含服刑者。驻军与海军站另表标1896年
+cshapes_gw_120	1895-12-30	Guyane	原报人口	Transportés en cours de peine	3979	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–39	内陆人数为估计且作者指有低估。平民不含服刑者。驻军与海军站另表标1896年
+cshapes_gw_120	1895-12-30	Guyane	平民婚姻	儿童和未婚者男	9969	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–37	含流动劳工，儿童与单身者合报。性别分项与总数不全相合，不校补
+cshapes_gw_120	1895-12-30	Guyane	平民婚姻	儿童和未婚者女	7932	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–37	含流动劳工，儿童与单身者合报。性别分项与总数不全相合，不校补
+cshapes_gw_120	1895-12-30	Guyane	平民婚姻	已婚男	1580	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–37	含流动劳工，儿童与单身者合报。性别分项与总数不全相合，不校补
+cshapes_gw_120	1895-12-30	Guyane	平民婚姻	已婚女	1321	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–37	含流动劳工，儿童与单身者合报。性别分项与总数不全相合，不校补
+cshapes_gw_120	1895-12-30	Guyane	平民婚姻	丧偶男	387	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–37	含流动劳工，儿童与单身者合报。性别分项与总数不全相合，不校补
+cshapes_gw_120	1895-12-30	Guyane	平民婚姻	丧偶女	965	https://archive.org/details/noticesurlaguyan00bass	Bassières pp.36–37	含流动劳工，儿童与单身者合报。性别分项与总数不全相合，不校补
+cshapes_gw_120	1896-12-30	Cayenne	军事人口	驻军和海军站	455	https://archive.org/details/noticesurlaguyan00bass	Bassières p.38	与p.36总数相同但年份不同，不能逐地补入1895平民或城内
+cshapes_gw_120	1896-12-30	Kourou	军事人口	驻军和海军站	21	https://archive.org/details/noticesurlaguyan00bass	Bassières p.38	与p.36总数相同但年份不同，不能逐地补入1895平民或城内
+cshapes_gw_120	1896-12-30	Maroni	军事人口	驻军和海军站	83	https://archive.org/details/noticesurlaguyan00bass	Bassières p.38	与p.36总数相同但年份不同，不能逐地补入1895平民或城内
+cshapes_gw_120	1901	Guyane	原报普查合项	平民含公务员及约1500名获释者	21806	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.674 n.1	淘金者与军人等合报，不能与1895年分组直接配比
+cshapes_gw_120	1901	Guyane	原报普查合项	军人、淘金者和原住民	11102	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.674 n.1	淘金者与军人等合报，不能与1895年分组直接配比
+cshapes_gw_120	1901	Guyane	原报普查合项	被集体流放及仍在服刑人员	6290	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.674 n.1	淘金者与军人等合报，不能与1895年分组直接配比

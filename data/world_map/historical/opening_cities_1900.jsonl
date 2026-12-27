@@ -80,7 +80,7 @@
 {"id":"place:cardiff","name":"Cardiff","city_id":"reba:chandler:261","coordinates":[-3.17909,51.481581],"population":164333}
 {"id":"place:catania","name":"Catania","city_id":"reba:chandler:267","coordinates":[15.08719,37.50213],"population":143184}
 {"id":"place:cawnpore","name":"Cawnpore","city_id":"reba:chandler:680","coordinates":[80.34627,26.4478],"population":197170}
-{"id":"place:cayenne","name":"Cayenne","name_zh":"卡宴","capital_of":"cshapes_gw_120","coordinates":[-52.33,4.93299]}
+{"id":"place:cayenne","name":"Cayenne","name_zh":"卡宴","capital_of":"cshapes_gw_120","coordinates":[-52.33,4.93299],"population":12612}
 {"id":"place:cetinje","name":"Cetinje","name_zh":"采蒂涅","capital_of":"principality_of_montenegro","coordinates":[18.9116,42.3931]}
 {"id":"place:changsha","name":"Changsha","city_id":"reba:chandler:278","coordinates":[112.972222,28.196111],"population":220000}
 {"id":"place:charlottenburg","name":"Charlottenburg","city_id":"landscape:charlottenburg","coordinates":[13.296,52.519],"population":189290}
@@ -314,7 +314,7 @@
 {"id":"place:roubaix","name":"Roubaix","city_id":"reba:chandler:1209","coordinates":[3.177847,50.692706],"population":124365}
 {"id":"place:rouen","name":"Rouen","city_id":"reba:chandler:1210","coordinates":[1.0993,49.4431],"population":116316}
 {"id":"place:saigon","name":"Saigon","city_id":"reba:chandler:576","coordinates":[106.702985,10.762125],"population":170000}
-{"id":"place:saint_denis_reunion","name":"Saint-Denis, Réunion","name_zh":"圣但尼（留尼汪）","capital_of":"cshapes_gw_585","coordinates":[55.4551,-20.8907]}
+{"id":"place:saint_denis_reunion","name":"Saint-Denis, Réunion","name_zh":"圣但尼","capital_of":"cshapes_gw_585","coordinates":[55.4551,-20.8907]}
 {"id":"place:saint_etienne","name":"Saint-Étienne","city_id":"landscape:saint_etienne","coordinates":[4.388,45.435],"population":146559}
 {"id":"place:saint_louis_senegal","name":"Saint-Louis","name_zh":"圣路易","capital_of":"cshapes_gw_430","coordinates":[-16.51,16.02]}
 {"id":"place:salford","name":"Salford","city_id":"landscape:salford","coordinates":[-2.275,53.486],"population":220957}

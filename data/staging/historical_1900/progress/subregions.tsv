@@ -5863,3 +5863,55 @@ gap:pohnpei	organization:fsm_not			chiefdom	Not	organizations/pohnpei_nanpei.jso
 gap:pohnpei	organization:fsm_jakoij			chiefdom	Jakoij	organizations/pohnpei_nanpei.json	正在进行
 gap:pohnpei	organization:fsm_awak		organization:fsm_uh	local district with separate authority	Auak	organizations/pohnpei_nanpei.json	正在进行
 gap:pohnpei	organization:fsm_peleker		organization:fsm_jakoij	local district with separate authority	Peleker	organizations/pohnpei_nanpei.json	正在进行
+cshapes_gw_120	gf_cayenne			commune	Cayenne	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_mana			commune	Mana	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_sinnamary			commune	Sinnamary	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_maroni			commune pénitentiaire	Maroni	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_oyapock			commune	Oyapock	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_kourou			commune	Kourou	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_macouria			commune	Macouria	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_roura			commune	Roura	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_iracoubo			commune	Iracoubo	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_remire			commune	Rémire	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_approuague			commune	Approuague	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_matoury			commune	Matoury	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_montsinery			commune	Montsinéry	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_tonnegrande			commune	Tonnégrande	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_120	gf_kaw			commune	Kaw	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_st_denis			commune, arrondissement du Vent	Saint-Denis	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_bras_panon			commune, arrondissement du Vent	Bras-Panon	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_plaine			commune, arrondissement du Vent	Plaine des Palmistes	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_st_andre			commune, arrondissement du Vent	Saint-André	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_st_benoit			commune, arrondissement du Vent	Saint-Benoît	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_ste_marie			commune, arrondissement du Vent	Sainte-Marie	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_ste_rose			commune, arrondissement du Vent	Sainte-Rose	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_ste_suzanne			commune, arrondissement du Vent	Sainte-Suzanne	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_salazie			commune, arrondissement du Vent	Salazie	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_avirons			commune, arrondissement Sous le Vent	Avirons	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_entre_deux			commune, arrondissement Sous le Vent	Entre-Deux	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_etang_sale			commune, arrondissement Sous le Vent	Étang-Salé	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_possession			commune, arrondissement Sous le Vent	La Possession	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_port			commune, arrondissement Sous le Vent	Le Port de la Pointe des Galets	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_st_joseph			commune, arrondissement Sous le Vent	Saint-Joseph	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_st_leu			commune, arrondissement Sous le Vent	Saint-Leu	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_st_louis			commune, arrondissement Sous le Vent	Saint-Louis	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_st_paul			commune, arrondissement Sous le Vent	Saint-Paul	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_st_philippe			commune, arrondissement Sous le Vent	Saint-Philippe	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_st_pierre			commune, arrondissement Sous le Vent	Saint-Pierre	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_585	re_trois_bassins			commune, arrondissement Sous le Vent	Trois-Bassins	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_66	mq_fort_de_france			villes et communes principales	Fort-de-France	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_66	mq_st_pierre			villes et communes principales	Saint-Pierre	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_66	mq_lamentin			villes et communes principales	Lamentin	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_66	mq_robert			villes et communes principales	Le Robert	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_66	mq_st_joseph			villes et communes principales	Saint-Joseph	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_66	mq_trinite			villes et communes principales	La Trinité	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_66	mq_vauclin			villes et communes principales	Le Vauclin	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_66	mq_ste_marie			villes et communes principales	Sainte-Marie	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_66	mq_gros_morne			villes et communes principales	Gros-Morne	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_66	mq_francois			villes et communes principales	Le François	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_65	gp_marie_galante			île	Marie-Galante	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_65	gp_desirade			île	Désirade	population/french_overseas_localities.tsv	正在进行
+cshapes_gw_65	gp_saintes			groupe d’îles	Les Saintes	population/french_overseas_localities.tsv	正在进行
+gap:st_pierre	sp_st_pierre			centre	Saint-Pierre	population/french_overseas_localities.tsv	正在进行
+gap:st_pierre	sp_chiens			section de Saint-Pierre	Île aux Chiens	population/french_overseas_localities.tsv	正在进行
+gap:st_pierre	sp_miquelon			centre	Miquelon-Langlade	population/french_overseas_localities.tsv	正在进行
