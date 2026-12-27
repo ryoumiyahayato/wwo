@@ -1,0 +1,318 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "dcn306": "https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306",
+    "d192": "https://archive.org/details/directorychina1900/page/n266/mode/1up",
+    "n272": "https://archive.org/details/directorychina1900/page/n272/mode/1up",
+    "d184": "https://archive.org/details/directorychina1900/page/n254/mode/1up",
+    "d188": "https://archive.org/details/directorychina1900/page/n258/mode/1up",
+    "d193": "https://archive.org/details/directorychina1900/page/n269/mode/1up",
+    "n413": "https://archive.org/details/directorychina1900/page/n413/mode/1up",
+    "dcn307": "https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=307",
+    "d195": "https://archive.org/details/directorychina1900/page/n271/mode/1up",
+    "d211": "https://archive.org/details/directorychina1900/page/211/mode/1up",
+    "d212": "https://archive.org/details/directorychina1900/page/212/mode/1up",
+    "n241": "https://archive.org/details/directorychina1900/page/n241/mode/1up",
+    "n240": "https://archive.org/details/directorychina1900/page/n240/mode/1up"
+  },
+  "reference_scope_zh": "d 加印页数指1900年版在华商录，dcn 加扫描页数指海关1892至1901年十年报告第一卷。商录反映编印时的归属，未单独证明元旦实到。五家洋行沿商录管理或代理业务联接棉纺公司，不把公司经营权折作出资份额。人名只列可辨职务，未确定汉字的人名保留商录拼写。",
+  "people": [
+    {
+      "person_id": "person:historical_cn_aw_danforth",
+      "name_zh": "A.W.丹福思",
+      "name_original": "A. W. Danforth",
+      "directory_entry_original": "A. W. Danforth, M.E., consultg. engnr.",
+      "opening_office": {
+        "organization_id": "organization:cn_hua_sheng_cheong",
+        "title_zh": "顾问工程师",
+        "title_original": "consultg. engnr."
+      },
+      "career_to_opening_zh": "先后设计并督造上海机器织布局和华盛新厂，任纺织稽查公局外方负责人。商录华盛列顾问工程师。",
+      "source_ids": [
+        "dcn306",
+        "d192",
+        "n272"
+      ],
+      "earlier_organization_ids": [
+        "organization:cn_shanghai_cotton_cloth",
+        "organization:cn_hua_sheng_cheong",
+        "organization:cn_cotton_cloth_yarn_administration"
+      ],
+      "other_listed_offices": [
+        {
+          "organization_id": "organization:cn_wenyou_furen",
+          "title_zh": "名誉司库",
+          "title_original": "Hon. Treasurer"
+        }
+      ],
+      "identity_scope_zh": "同年度上海会务使用相同姓名缩写，按本地同名记录关联，未推定全名。"
+    },
+    {
+      "person_id": "person:historical_cn_sheng_zhouhuai",
+      "name_zh": "盛宙怀",
+      "name_original": "盛宙懷 · Shêng Chou-huai",
+      "opening_office": null,
+      "career_to_opening_zh": "海关印513页在纺织稽查公局项下与丹福思并列中方董事。",
+      "source_ids": [
+        "dcn306"
+      ],
+      "earlier_offices": [
+        {
+          "organization_id": "organization:cn_cotton_cloth_yarn_administration",
+          "title_zh": "中方董事",
+          "title_original": "Chinese director"
+        }
+      ],
+      "identity_scope_zh": "本页另称盛宣怀。未据同姓绑定商录中另两位盛姓董事，亦未将已停办的公局职务延续到元旦。"
+    },
+    {
+      "person_id": "person:historical_cn_g_pilkington",
+      "name_zh": "G.皮尔金顿",
+      "name_original": "G. Pilkington",
+      "opening_office": {
+        "organization_id": "organization:cn_new_chinese_spinning",
+        "title_zh": "经理兼工程师",
+        "title_original": "manager and engineer"
+      },
+      "career_to_opening_zh": "杨树浦路22号，商录同列经理与工程师两职。",
+      "source_ids": [
+        "d184"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_u_y_pond",
+      "name_zh": null,
+      "name_original": "U. Y. Pond",
+      "opening_office": {
+        "organization_id": "organization:cn_hua_sheng_cheong",
+        "title_zh": "秘书兼翻译",
+        "title_original": "secretary and translator"
+      },
+      "career_to_opening_zh": "列于华盛办事处与工厂合项。",
+      "source_ids": [
+        "d192"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_r_inglis",
+      "name_zh": "R.英格利斯",
+      "name_original": "R. Inglis",
+      "opening_office": {
+        "organization_id": "organization:cn_ewo_cotton",
+        "title_zh": "董事长",
+        "title_original": "chairman"
+      },
+      "career_to_opening_zh": "上海棉纺公司董事长。怡和香港商号同时注明其在上海，上海洋行名单也列其名。",
+      "source_ids": [
+        "d188",
+        "d193",
+        "n413"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_jas_kerfoot",
+      "name_zh": "J.克富特",
+      "name_original": "Jas. Kerfoot",
+      "opening_office": {
+        "organization_id": "organization:cn_ewo_cotton",
+        "title_zh": "厂经理",
+        "title_original": "manager"
+      },
+      "career_to_opening_zh": "厂经理列在总经理怡和洋行之下。",
+      "source_ids": [
+        "d188"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_rowbotton",
+      "name_zh": "E.罗博顿",
+      "name_original": "E. Rowbotton",
+      "opening_office": {
+        "organization_id": "organization:cn_ewo_cotton",
+        "title_zh": "工程师",
+        "title_original": "engineer"
+      },
+      "career_to_opening_zh": "同一厂内另列机械技师，工程师保留商录印法。",
+      "source_ids": [
+        "d188"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_jas_partington",
+      "name_zh": "J.帕廷顿",
+      "name_original": "Jas. Partington",
+      "opening_office": {
+        "organization_id": "organization:cn_ewo_cotton",
+        "title_zh": "机械技师",
+        "title_original": "mechanic"
+      },
+      "career_to_opening_zh": "怡和棉纺项内机械技师，非同页丝厂职。",
+      "source_ids": [
+        "d188"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_probst",
+      "name_zh": "E.A.普罗布斯特",
+      "name_original": "E. A. Probst",
+      "opening_office": {
+        "organization_id": "organization:cn_international_cotton",
+        "title_zh": "董事长",
+        "title_original": "chairman"
+      },
+      "career_to_opening_zh": "1899年初股东董事会接管，1900年商录所见董事长。任职起点未定。",
+      "source_ids": [
+        "d193",
+        "dcn307"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_jas_jones",
+      "name_zh": "J.琼斯",
+      "name_original": "Jas. Jones",
+      "opening_office": {
+        "organization_id": "organization:cn_international_cotton",
+        "title_zh": "公司经理",
+        "title_original": "manager"
+      },
+      "career_to_opening_zh": "商录列公司管理层，另栏列浦东厂工程负责人。",
+      "source_ids": [
+        "d193"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_turner_ew",
+      "name_zh": "E.W.特纳",
+      "name_original": "E. W. Turner",
+      "opening_office": {
+        "organization_id": "organization:cn_international_cotton",
+        "title_zh": "厂工程负责人",
+        "title_original": "engineer-in-charge"
+      },
+      "career_to_opening_zh": "列于浦东厂项内，与公司经理分列。",
+      "source_ids": [
+        "d193"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_dudgeon",
+      "name_zh": "C.J.达琼",
+      "name_original": "C. J. Dudgeon",
+      "opening_office": {
+        "organization_id": "organization:cn_laou_kung_mow",
+        "title_zh": "董事长",
+        "title_original": "chmn."
+      },
+      "career_to_opening_zh": "董事会下另列洋行经理。该洋行江西路名录亦有相同署名。",
+      "source_ids": [
+        "d192",
+        "d195"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_ar_murphine",
+      "name_zh": "A.R.默芬",
+      "name_original": "A. R. Murphine",
+      "opening_office": {
+        "organization_id": "organization:cn_laou_kung_mow",
+        "title_zh": "厂经理",
+        "title_original": "manager"
+      },
+      "career_to_opening_zh": "商录另列梳棉主管 A. Murphine，缩写不同，未据同姓归并或另计人员。",
+      "source_ids": [
+        "d195"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_etchells",
+      "name_zh": "T.埃切尔斯",
+      "name_original": "T. Etchells",
+      "opening_office": {
+        "organization_id": "organization:cn_laou_kung_mow",
+        "title_zh": "工程师",
+        "title_original": "engineer"
+      },
+      "career_to_opening_zh": "另列梳棉和纺纱主管。",
+      "source_ids": [
+        "d195"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_fooks",
+      "name_zh": "H.富克斯",
+      "name_original": "H. Fooks",
+      "opening_office": {
+        "organization_id": "organization:cn_laou_kung_mow",
+        "title_zh": "纺纱主管",
+        "title_original": "spinning master"
+      },
+      "career_to_opening_zh": "在厂内主持纺纱，梳棉另列。",
+      "source_ids": [
+        "d195"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_noelting",
+      "name_zh": "J.讷尔廷",
+      "name_original": "Joh. Nölting",
+      "opening_office": {
+        "organization_id": "organization:cn_soy_chee",
+        "title_zh": "董事",
+        "title_original": "director"
+      },
+      "career_to_opening_zh": "商录列五名董事之一，未标董事长。",
+      "source_ids": [
+        "d211",
+        "d212"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_lehmann",
+      "name_zh": "H.莱曼",
+      "name_original": "H. Lehmann",
+      "opening_office": {
+        "organization_id": "organization:cn_soy_chee",
+        "title_zh": "总经理",
+        "title_original": "general manager"
+      },
+      "career_to_opening_zh": "商录跨页续列个人职务，亦见于九江路瑞记洋行职员中。",
+      "source_ids": [
+        "d211",
+        "d212",
+        "n241"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_hartmann",
+      "name_zh": "A.哈特曼",
+      "name_original": "A. Hartmann",
+      "opening_office": {
+        "organization_id": "organization:cn_soy_chee",
+        "title_zh": "副经理",
+        "title_original": "sub-manager"
+      },
+      "career_to_opening_zh": "商录承接上页瑞记棉纱厂另列副经理。",
+      "source_ids": [
+        "d211",
+        "d212"
+      ]
+    },
+    {
+      "person_id": "person:historical_cn_ball_fp",
+      "name_zh": "弗兰克·P.鲍尔",
+      "name_original": "Frank P. Ball",
+      "opening_office": {
+        "organization_id": "organization:cn_american_trading",
+        "title_zh": "代理经办人",
+        "title_original": "acting agent"
+      },
+      "career_to_opening_zh": "汉口路商号代理经办人。未据洋行旧有管理业务推定兼领浦东棉纺厂。",
+      "source_ids": [
+        "n240",
+        "n241"
+      ]
+    }
+  ]
+}

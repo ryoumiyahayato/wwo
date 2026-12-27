@@ -635,3 +635,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `shanghai_cotton.json` 组织、技术、里程碑三表增12个主体、11项应用与生产记录、7事件。累计1304键，主体710、附属与场所506、其他88。人物785、技术490、事件454、军事278。12个目录键全部复用工业及资本表引用，含2家旧厂和1个业务停顿的公局，未按元旦同期开业数计。
 
 [十年报告印513](https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306)把厂产和专利分列，[清史稿卷471](https://zh.wikisource.org/wiki/清史稿/卷471)记盛宣怀筹办华盛。商录夹广告处按扫描序号回到[华盛](https://archive.org/details/directorychina1900/page/n266/mode/1up)与[浦东茂生](https://archive.org/details/directorychina1900/page/n269/mode/1up)。据英文商名保留不同来源的中文题名，尤须注意大纯与大生、洋行与同名纱厂、丝厂与棉厂之别。
+
+### C69　洋行、厂务与文友辅仁会
+
+`shanghai_cotton_staff.json` 组织、人物两表增6个主体、19份人物档案。累计1310键，主体716、附属与场所506、其他88。人物804、技术490、事件454、军事278。怡和复用香港行业表，另4家洋行及1社团新增。
+
+[上海商录](https://archive.org/details/directorychina1900/page/n241/mode/1up)列瑞记经理棉纺与缫丝两业，[香港部分](https://archive.org/details/directorychina1900/page/n413/mode/1up)列怡和各项代理。洋行在企业所任总经理与厂内另列的个人经理均保留。[文友辅仁会](https://archive.org/details/directorychina1900/page/n272/mode/1up)所列丹福思与工程人员同地同名缩写合记一档。老公茂经理和梳棉主管只凭同姓不能归并，后者保留在关系说明。

@@ -1,0 +1,112 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "d188": "https://archive.org/details/directorychina1900/page/n258/mode/1up",
+    "d193": "https://archive.org/details/directorychina1900/page/n269/mode/1up",
+    "n413": "https://archive.org/details/directorychina1900/page/n413/mode/1up",
+    "d192": "https://archive.org/details/directorychina1900/page/n266/mode/1up",
+    "d195": "https://archive.org/details/directorychina1900/page/n271/mode/1up",
+    "d216": "https://archive.org/details/directorychina1900/page/216/mode/1up",
+    "n240": "https://archive.org/details/directorychina1900/page/n240/mode/1up",
+    "n241": "https://archive.org/details/directorychina1900/page/n241/mode/1up",
+    "dcn307": "https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=307",
+    "d211": "https://archive.org/details/directorychina1900/page/211/mode/1up",
+    "d212": "https://archive.org/details/directorychina1900/page/212/mode/1up",
+    "n272": "https://archive.org/details/directorychina1900/page/n272/mode/1up"
+  },
+  "reference_scope_zh": "d 加印页数指1900年版在华商录，dcn 加扫描页数指海关1892至1901年十年报告第一卷。商录反映编印时的归属，未单独证明元旦实到。五家洋行沿商录管理或代理业务联接棉纺公司，不把公司经营权折作出资份额。人名只列可辨职务，未确定汉字的人名保留商录拼写。",
+  "organizations": [
+    {
+      "organization_id": "organization:hk_jardine_matheson",
+      "name_zh": "怡和洋行",
+      "name_original": "怡和 · Jardine, Matheson & Co.",
+      "kind": "merchant_house",
+      "source_ids": [
+        "d188",
+        "d193",
+        "n413"
+      ],
+      "scope_zh": "香港址东角及毕打街，香港商录把怡和棉纺列于代理项目。上海外滩商号在棉纺公司项下任总经理，也经理另一家丝业公司。",
+      "management_link": {
+        "organization_id": "organization:cn_ewo_cotton",
+        "period": "1900_directory"
+      }
+    },
+    {
+      "organization_id": "organization:cn_ilbert",
+      "name_zh": "老公茂洋行",
+      "name_original": "老公茂 · Ilbert & Co.",
+      "kind": "merchant_house",
+      "source_ids": [
+        "d192",
+        "d193",
+        "d195"
+      ],
+      "scope_zh": "江西路商行。洋行项下列代理业务，棉纺公司项下明记为总经理。",
+      "management_link": {
+        "organization_id": "organization:cn_laou_kung_mow",
+        "period": "1900_directory"
+      }
+    },
+    {
+      "organization_id": "organization:cn_fearon_daniel",
+      "name_zh": "协隆洋行",
+      "name_original": "協隆 · Fearon, Daniel & Co.",
+      "kind": "merchant_house",
+      "source_ids": [
+        "d188",
+        "d216"
+      ],
+      "scope_zh": "商行名下分列协隆纺织公司管理与轮船代理业务，棉纺公司条目亦列其为总经理。",
+      "management_link": {
+        "organization_id": "organization:cn_yah_loong",
+        "period": "1900_directory"
+      }
+    },
+    {
+      "organization_id": "organization:cn_american_trading",
+      "name_zh": "茂生洋行",
+      "name_original": "茂生 · American Trading Co.",
+      "kind": "merchant_house",
+      "source_ids": [
+        "n240",
+        "n241",
+        "dcn307",
+        "d193"
+      ],
+      "scope_zh": "汉口路2、3号。1900年商录列米厂、卷烟和纸厂经理业务。浦东棉纺公司的管理权已经在1899年初移交股东选出的董事会。",
+      "management_link": {
+        "organization_id": "organization:cn_international_cotton",
+        "period": "until_1899-01-01"
+      }
+    },
+    {
+      "organization_id": "organization:cn_arnhold_karberg",
+      "name_zh": "瑞记洋行",
+      "name_original": "瑞記 · Arnhold, Karberg & Co.",
+      "kind": "merchant_house",
+      "source_ids": [
+        "n241",
+        "d211",
+        "d212"
+      ],
+      "scope_zh": "九江路10号。商录总经理项目分别列 Soylun Silk Filature 与 Soychee Spinning 两厂。瑞记棉纱厂另列本厂总经理和副经理。",
+      "management_link": {
+        "organization_id": "organization:cn_soy_chee",
+        "period": "1900_directory"
+      }
+    },
+    {
+      "organization_id": "organization:cn_wenyou_furen",
+      "name_zh": "文友辅仁会",
+      "name_original": "文友輔仁會 · Literary and Debating Society",
+      "kind": "literary_society",
+      "source_ids": [
+        "n272"
+      ],
+      "scope_zh": "上海商录列会长 John Goodnow、副会长 J. C. Ferguson 和 F. S. A. Bourne、名誉司库 A. W. Danforth。名誉书记一栏空白。"
+    }
+  ]
+}
