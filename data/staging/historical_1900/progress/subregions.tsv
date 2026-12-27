@@ -7197,3 +7197,16 @@ gap:aussa	awsa_buldugum		gap:aussa	季节驻地	Buldugum	geography/awsa_province
 gap:aussa	awsa_alhalnaba		gap:aussa	其他驻地	Alḥalnaba	geography/awsa_provinces.tsv	正在进行
 gap:aussa	awsa_gargori		gap:aussa	其他驻地	Gargori	geography/awsa_provinces.tsv	正在进行
 cshapes_gw_531	er_massaua		cshapes_gw_531	港城	Massaua	population/horn_ethiopia_eritrea.tsv	正在进行
+cshapes_gw_5200	so_itala		cshapes_gw_5200	沿海站	Itala | Hel-Atàle	geography/somalia_localities.tsv	正在进行
+cshapes_gw_5200	so_warsheikh		cshapes_gw_5200	沿海站	Uarsceik | Warsheikh	geography/somalia_localities.tsv	正在进行
+cshapes_gw_5200	so_gesira		cshapes_gw_5200	沿海站	Gesira	geography/somalia_localities.tsv	正在进行
+cshapes_gw_5200	so_merca		cshapes_gw_5200	沿海站	Merca | Meurka | Merka	geography/somalia_localities.tsv	正在进行
+cshapes_gw_5200	so_brava		cshapes_gw_5200	沿海站	Brava | Brawa	geography/somalia_localities.tsv	正在进行
+cshapes_gw_5200	so_giumbo		cshapes_gw_5200	沿海站	Giumbo	geography/somalia_localities.tsv	正在进行
+cshapes_gw_5200	so_hamaruyn		place:mogadishu	城区	Hamaruyn | Hamerween	geography/somalia_localities.tsv	正在进行
+cshapes_gw_5200	so_cingani		place:mogadishu	城区	Cingani | Shangani	geography/somalia_localities.tsv	正在进行
+cshapes_gw_5200	so_scidle		cshapes_gw_5200	河谷地区	Scidle	geography/somalia_localities.tsv	正在进行
+gap:majeerteen	so_alula		gap:majeerteen	港口	Bender Alula	geography/somalia_localities.tsv	正在进行
+gap:majeerteen	so_filuk		gap:majeerteen	港口	Bender Filuk	geography/somalia_localities.tsv	正在进行
+gap:majeerteen	so_cassem		gap:majeerteen	港口	Bender Cassem	geography/somalia_localities.tsv	正在进行
+gap:warsangali	so_gori		gap:warsangali	签约地点	Bander Gori	geography/somalia_localities.tsv	正在进行

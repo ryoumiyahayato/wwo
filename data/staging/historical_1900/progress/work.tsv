@@ -3459,3 +3459,37 @@ cshapes_gw_565	组织	部分有据	正在进行	雷霍博特、马林塔尔地�
 cshapes_gw_565	人物	部分有据	正在进行	雷霍博特、马林塔尔地方机构、人员与驻站	characters/southwest_africa_rehoboth.json | characters/southwest_africa_marienthal.json	驻站与整个行政区不互代
 cshapes_gw_565	科技	部分有据	正在进行	雷霍博特、马林塔尔地方机构、人员与驻站	technology/southwest_africa_rehoboth.json | technology/southwest_africa_marienthal.json	驻站与整个行政区不互代
 cshapes_gw_565	军事	部分有据	正在进行	雷霍博特、马林塔尔地方机构、人员与驻站	military/southwest_africa_rehoboth.json | military/southwest_africa_marienthal.json	驻站与整个行政区不互代
+cshapes_gw_5200	政治	部分有据	正在进行	保护地域与租管四港、公司约、七站及两城区	geography/political_review.tsv | geography/jurisdiction_candidates.tsv | geography/opening_names_and_relations.tsv | geography/somalia_localities.tsv	港口权利与内陆军政分开，英称仅作区域通名
+cshapes_gw_5200	人口	部分有据	正在进行	1897年报告摩加迪沙两区及沿岸站人口和住房	population/somalia_benadir_stations.tsv	全城取作者约数，不拆补两区缺额
+sultanate_of_zanzibar	政治	部分有据	正在进行	四港租约范围、季租改订与代理旗帜	geography/jurisdiction_candidates.tsv	1905年购港不前移
+gap:hobyo	政治	部分有据	正在进行	两次保护通知及苏丹南界交涉	geography/jurisdiction_candidates.tsv	通知与实地未定界分开
+gap:majeerteen	政治	部分有据	正在进行	条约保护范围、争地与三港	geography/jurisdiction_candidates.tsv | geography/somalia_localities.tsv	1901年全境重订在后
+gap:geledi	政治	部分有据	正在进行	1897年议和使者、王室称号和实控	geography/jurisdiction_candidates.tsv	待查归服条件履行与驻防
+gap:warsangali	政治	部分有据	正在进行	1886年长老条约与英方沿海分段	geography/jurisdiction_candidates.tsv | geography/somalia_localities.tsv	不据沿岸线推内陆界
+cshapes_gw_521	政治	部分有据	正在进行	1886年长老条约与英方沿海分段	geography/jurisdiction_candidates.tsv | geography/somalia_localities.tsv	不据沿岸线推内陆界
+cshapes_gw_433	经济	部分有据	正在进行	西非各港商报进出口	economy/senegal_soudan_foreign_trade.tsv | economy/senegal_soudan_trade_goods.tsv | economy/senegal_soudan_senegal_francs.tsv	报关与本地产销分开
+cshapes_gw_430	经济	部分有据	正在进行	西非各港商报进出口	economy/senegal_soudan_foreign_trade.tsv	报关与本地产销分开
+cshapes_gw_434	经济	部分有据	正在进行	西非各港商报进出口	economy/senegal_soudan_foreign_trade.tsv | economy/senegal_soudan_trade_goods.tsv	报关与本地产销分开
+cshapes_gw_437	经济	部分有据	正在进行	西非各港商报进出口	economy/senegal_soudan_foreign_trade.tsv | economy/senegal_soudan_trade_goods.tsv	报关与本地产销分开
+cshapes_gw_438	经济	部分有据	正在进行	西非各港商报进出口	economy/senegal_soudan_foreign_trade.tsv | economy/senegal_soudan_trade_goods.tsv	报关与本地产销分开
+cshapes_gw_481	经济	部分有据	正在进行	西非商报进出口，刚果与加蓬按联合口径	economy/senegal_soudan_foreign_trade.tsv	报关与本地产销分开
+cshapes_gw_484	经济	部分有据	正在进行	西非商报进出口，刚果与加蓬按联合口径	economy/senegal_soudan_foreign_trade.tsv	报关与本地产销分开
+cshapes_gw_433	产业	部分有据	正在进行	农业产销与原报作物	industry/senegal_soudan_crops.tsv	未据单品推全境产业
+cshapes_gw_430	产业	部分有据	正在进行	农业产销与原报作物	industry/senegal_soudan_crops.tsv	未据单品推全境产业
+cshapes_gw_434	产业	部分有据	正在进行	农业产销与原报作物	industry/senegal_soudan_crops.tsv	未据单品推全境产业
+cshapes_gw_437	产业	部分有据	正在进行	农业产销与原报作物	industry/senegal_soudan_crops.tsv	未据单品推全境产业
+cshapes_gw_437	资源	部分有据	正在进行	大巴萨姆金产资料	industry/senegal_soudan_crops.tsv	未折储量
+cshapes_gw_433	交通	部分有据	正在进行	烟草转运	transport/senegal_soudan_tobacco.tsv	非当地总产
+cshapes_gw_610	经济	部分有据	正在进行	里奥德奥罗港湾、渔贸及邻接腹地	economy/western_sahara_oro_barter.tsv	近年对照，港地与腹地分开
+cshapes_gw_610	交通	部分有据	正在进行	里奥德奥罗港湾、渔贸及邻接腹地	transport/western_sahara_oro_shipping.tsv	近年对照，港地与腹地分开
+cshapes_gw_610	产业	部分有据	正在进行	里奥德奥罗港湾、渔贸及邻接腹地	industry/western_sahara_oro_fishery.tsv	近年对照，港地与腹地分开
+cshapes_gw_610	资源	部分有据	正在进行	里奥德奥罗港湾、渔贸及邻接腹地	resources/western_sahara_oro_locators.tsv | resources/western_sahara_oro_land.tsv	近年对照，港地与腹地分开
+gap:canary	资源	部分有据	正在进行	特内里费与大加那利渔贸农业、煤栈及口岸	resources/canary_fishery_grounds.tsv	近年对照，港地与腹地分开
+gap:canary	产业	部分有据	正在进行	特内里费与大加那利渔贸农业、煤栈及口岸	industry/canary_fishery_boats.tsv | industry/canary_farm_cane.tsv	近年对照，港地与腹地分开
+gap:canary	经济	部分有据	正在进行	特内里费与大加那利渔贸农业、煤栈及口岸	economy/canary_fishery_sales.tsv | economy/canary_farm_exports.tsv | economy/canary_bunkers_imports.tsv | economy/canary_bunkers_prices.tsv | economy/canary_bunkers_branches.tsv	近年对照，港地与腹地分开
+gap:canary	交通	部分有据	正在进行	特内里费与大加那利渔贸农业、煤栈及口岸	transport/canary_bunkers_clearances.tsv | transport/canary_bunkers_arrivals.tsv | transport/canary_bunkers_facilities.tsv	近年对照，港地与腹地分开
+gap:adrar	经济	部分有据	正在进行	里奥德奥罗干鱼商队交易	economy/western_sahara_oro_barter.tsv	不据港货推本地产量
+cshapes_gw_565	组织	部分有据	正在进行	瑙豪斯、驻军和温得和克地区人事、教育与军制分项	organizations/southwest_africa_nauchas.json | organizations/southwest_africa_field_force.json | organizations/southwest_africa_windhoek.json | organizations/southwest_africa_augustineum.json	驻地、机构与管区分别归集
+cshapes_gw_565	人物	部分有据	正在进行	瑙豪斯、驻军和温得和克地区人事、教育与军制分项	characters/southwest_africa_nauchas.json | characters/southwest_africa_field_force.json | characters/southwest_africa_windhoek.json | characters/southwest_africa_augustineum.json	驻地、机构与管区分别归集
+cshapes_gw_565	科技	部分有据	正在进行	瑙豪斯、驻军和温得和克地区人事、教育与军制分项	technology/southwest_africa_nauchas.json | technology/southwest_africa_windhoek.json | technology/southwest_africa_augustineum.json	驻地、机构与管区分别归集
+cshapes_gw_565	军事	部分有据	正在进行	瑙豪斯、驻军和温得和克地区人事、教育与军制分项	military/southwest_africa_nauchas.json | military/southwest_africa_field_force.json	驻地、机构与管区分别归集

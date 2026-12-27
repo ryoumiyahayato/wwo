@@ -235,7 +235,7 @@
 {"id":"place:milan","name":"Milan","city_id":"reba:chandler:928","coordinates":[9.203063,45.471921],"population":463971}
 {"id":"place:milwaukee","name":"Milwaukee","city_id":"reba:chandler:930","coordinates":[-87.90647,43.0389],"population":285315}
 {"id":"place:minneapolis","name":"Minneapolis","city_id":"reba:chandler:931","coordinates":[-93.265,44.98],"population":202718}
-{"id":"place:mogadishu","name":"Mogadishu","name_zh":"摩加迪沙","capital_of":"cshapes_gw_5200","coordinates":[45.3182,2.04693]}
+{"id":"place:mogadishu","name":"Mogadishu","name_zh":"摩加迪沙","capital_of":"cshapes_gw_5200","coordinates":[45.3182,2.04693],"population":8000}
 {"id":"place:mombasa","name":"Mombasa","name_zh":"蒙巴萨","capital_of":"cshapes_gw_501","coordinates":[39.6996,-4.03688],"population":20000}
 {"id":"place:monrovia","name":"Monrovia","name_zh":"蒙罗维亚","capital_of":"republic_of_liberia","coordinates":[-10.8047,6.31056]}
 {"id":"place:montevideo","name":"Montevideo","city_id":"reba:chandler:944","capital_of":"uruguay_1900","coordinates":[-56.186823,-34.905376],"population":268000}
