@@ -1,0 +1,9 @@
+market_index	study_admin_ids	geoname_id	locator	feature	longitude	latitude	containing_outline_ids	scope_zh	source
+cshapes_gw_430	6160	2378940	Sebkhet ej Jill	SBKH	-12.90643	22.81195	6160;9395	盐沼 Sebkha d’Idjil 位置，非同名山。	https://www.geonames.org/2378940/
+cshapes_gw_430	6160	2378941	Kediet ej Jill	MT	-12.56895	22.66194	6160;9395	Kediet 山地独立参照，不把盐沼产品当铁矿。	https://www.geonames.org/2378941/
+cshapes_gw_430	6181	2381334	Atar	PPLA	-13.04637	20.51875	6181;9395	采用阿塔尔城点。	https://www.geonames.org/2381334/
+cshapes_gw_430	6181	2380519	Chingueṭṭi	PPL	-12.362	20.463	6181;9395	Chingueti 聚落，非同名机场或行政区。	https://www.geonames.org/2380519/
+cshapes_gw_430	6181	2377339	Ouadane	PPL	-11.62138	20.92767	6181;9395	Ouadan 北方聚落，与南方同名聚落区别。	https://www.geonames.org/2377339/
+cshapes_gw_430	6181	2377262	Oujeft	PPL	-13.05944	19.96222	6181;9395	Oudjeft 同名点甲。	https://www.geonames.org/2377262/
+cshapes_gw_430	6181	7395349	Oujeft	PPL	-12.96572	20.01845	6181;9395	Oudjeft 同名点乙，均落 6181，不能算两处历史产区。	https://www.geonames.org/7395349/
+cshapes_gw_430	6185	2376218	Tîchît	PPL	-9.49394	18.44134	6185;9395	Tichitt 商路去向，非盐沼本身。	https://www.geonames.org/2376218/
