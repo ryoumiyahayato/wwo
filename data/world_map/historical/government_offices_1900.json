@@ -866,7 +866,7 @@
       "seat": "hub:kingdom_of_spain:madrid",
       "residence_pool": "es_census_1900_province_29",
       "district": "modern_admin1_fallback:ESP-5833:kingdom_of_spain",
-      "source": "https://www.boe.es/gazeta/dias/1900/01/18/pdfs/GMD-1900-18.pdf ; https://en.wikipedia.org/wiki/Alfonso_XIII ; https://en.wikipedia.org/wiki/Eduardo_Dato",
+      "source": "https://www.boe.es/gazeta/dias/1900/01/18/pdfs/GMD-1900-18.pdf ; https://en.wikipedia.org/wiki/Alfonso_XIII ; https://en.wikipedia.org/wiki/Eduardo_Dato ; https://archive.org/details/almanachdegotha00unse_81/page/n795/mode/1up ; https://www.boe.es/gazeta/dias/1899/03/07/pdfs/GMD-1899-66.pdf ; https://www.boe.es/gazeta/dias/1899/10/05/pdfs/GMD-1899-278.pdf ; https://www.boe.es/gazeta/dias/1899/10/25/pdfs/GMD-1899-298.pdf ; https://www.boe.es/gazeta/dias/1900/04/19/pdfs/GMD-1900-109.pdf#page=5 ; https://web.archive.org/web/20160303165043/http://humanidades.cchs.csic.es/ih/paginas/jrug/diccionario/titulares/depar_mn.htm ; https://es.wikipedia.org/wiki/Jos%C3%A9_G%C3%B3mez-Imaz_Sim%C3%B3n ; https://es.wikipedia.org/wiki/Marcelo_Azc%C3%A1rraga_Palmero ; https://es.wikipedia.org/wiki/Raimundo_Fern%C3%A1ndez_Villaverde ; https://www.senado.es/web/conocersenado/senadohistoria/senado18341923/senadores/fichasenador/index.html?id1=2930 ; https://www.senado.es/web/conocersenado/senadohistoria/senado18341923/senadores/fichasenador/index.html?id1=2241 ; https://www.rae.es/academico/francisco-silvela",
       "members": [
         {
           "person": "person:historical_maria_cristina",
@@ -880,7 +880,7 @@
           "name": "弗朗西斯科·西尔韦拉",
           "birth_year": 1843,
           "sex": "male",
-          "title": "大臣会议主席"
+          "title": "大臣会议主席兼外交大臣"
         },
         {
           "person": "person:historical_alfonso_xiii",
@@ -895,6 +895,41 @@
           "birth_year": 1856,
           "sex": "male",
           "title": "内政大臣"
+        },
+        {
+          "person": "person:historical_jose_gomez_imaz",
+          "name": "何塞·戈麦斯·伊马斯",
+          "birth_year": 1838,
+          "sex": "male",
+          "title": "海军大臣"
+        },
+        {
+          "person": "person:historical_marcelo_azcarraga",
+          "name": "马塞洛·阿斯卡拉加",
+          "birth_year": 1832,
+          "sex": "male",
+          "title": "陆军大臣"
+        },
+        {
+          "person": "person:historical_raimundo_fernandez_villaverde",
+          "name": "雷蒙多·费尔南德斯·比利亚韦尔德",
+          "birth_year": 1848,
+          "sex": "male",
+          "title": "财政大臣"
+        },
+        {
+          "person": "person:historical_luis_maria_de_la_torre",
+          "name": "路易斯·马里亚·德拉托雷",
+          "birth_year": 1827,
+          "sex": "male",
+          "title": "司法大臣"
+        },
+        {
+          "person": "person:historical_luis_pidal",
+          "name": "路易斯·皮达尔",
+          "birth_year": 1842,
+          "sex": "male",
+          "title": "发展大臣"
         }
       ]
     },

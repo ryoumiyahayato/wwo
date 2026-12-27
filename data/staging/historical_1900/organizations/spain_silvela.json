@@ -1,0 +1,128 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "kingdom_of_spain",
+  "sources": {
+    "goth758": "https://archive.org/details/almanachdegotha00unse_81/page/n795/mode/1up",
+    "esp10.pdf": "https://www.boe.es/gazeta/dias/1899/03/07/pdfs/GMD-1899-66.pdf",
+    "royal_april": "https://www.boe.es/gazeta/dias/1900/04/19/pdfs/GMD-1900-109.pdf#page=5",
+    "esjgrf2": "https://web.archive.org/web/20160303223115/http://humanidades.cchs.csic.es/ih/paginas/jrug/diccionario/ministros/minis_sz.htm",
+    "royal_march2": "https://www.boe.es/gazeta/dias/1899/03/07/pdfs/GMD-1899-66.pdf#page=2",
+    "esp8.pdf": "https://www.boe.es/gazeta/dias/1900/01/18/pdfs/GMD-1900-18.pdf",
+    "esfjrf4": "https://web.archive.org/web/20200407060222/http://humanidades.cchs.csic.es/ih/paginas/jrug/diccionario/ministros/minis_af.htm",
+    "esgimrf1": "https://web.archive.org/web/20160303165043/http://humanidades.cchs.csic.es/ih/paginas/jrug/diccionario/titulares/depar_mn.htm",
+    "esp24.pdf": "https://www.boe.es/gazeta/dias/1899/10/05/pdfs/GMD-1899-278.pdf",
+    "royal_july": "https://www.boe.es/gazeta/dias/1900/07/07/pdfs/GMD-1900-188.pdf#page=2",
+    "esp18.pdf": "https://www.boe.es/gazeta/dias/1899/10/25/pdfs/GMD-1899-298.pdf",
+    "esmp": "https://es.wikipedia.org/wiki/Luis_Pidal_y_Mon"
+  },
+  "reference_scope_zh": "据西班牙王令签署日期而非刊登日。《哥达年鉴》1900年版印758页的1899年3月4日为组阁起点，不能给10月两位新任大臣套用。国家元首与摄政、内阁首席与所兼部务分别辨识。",
+  "organizations": [
+    {
+      "organization_id": "organization:es_estado",
+      "parent_organization_id": "organization:gov_kingdom_of_spain",
+      "head_person_id": "person:historical_francisco_silvela",
+      "name_zh": "西班牙外交部",
+      "name_original": "Ministerio de Estado",
+      "kind": "ministry",
+      "scope_zh": "大臣会议主席兼领。1900年4月改组前由西尔韦拉主持。",
+      "source_ids": [
+        "goth758",
+        "esp10.pdf",
+        "royal_april",
+        "esjgrf2"
+      ]
+    },
+    {
+      "organization_id": "organization:es_gobernacion",
+      "parent_organization_id": "organization:gov_kingdom_of_spain",
+      "head_person_id": "person:historical_eduardo_dato",
+      "name_zh": "西班牙内政部",
+      "name_original": "Ministerio de Gobernación",
+      "kind": "ministry",
+      "scope_zh": "达托于1899年3月4日获任，1900年1月仍署部令。",
+      "source_ids": [
+        "goth758",
+        "esp10.pdf",
+        "royal_march2",
+        "esp8.pdf",
+        "esfjrf4"
+      ]
+    },
+    {
+      "organization_id": "organization:es_marina",
+      "parent_organization_id": "organization:gov_kingdom_of_spain",
+      "head_person_id": "person:historical_jose_gomez_imaz",
+      "name_zh": "西班牙海军部",
+      "name_original": "Ministerio de Marina",
+      "kind": "ministry",
+      "scope_zh": "1899年3月5日由海军少将戈麦斯·伊马斯接掌，5月曾由 Manuel Mozo 代办部务。1900年4月改由西尔韦拉兼领。",
+      "source_ids": [
+        "goth758",
+        "esp10.pdf",
+        "royal_april",
+        "esgimrf1"
+      ]
+    },
+    {
+      "organization_id": "organization:es_guerra",
+      "parent_organization_id": "organization:gov_kingdom_of_spain",
+      "head_person_id": "person:historical_marcelo_azcarraga",
+      "name_zh": "西班牙陆军部",
+      "name_original": "Ministerio de Guerra",
+      "kind": "ministry",
+      "scope_zh": "1899年3月入阁的波拉维耶哈于10月由阿斯卡拉加接替。",
+      "source_ids": [
+        "goth758",
+        "esp10.pdf",
+        "esp24.pdf",
+        "esfjrf4"
+      ]
+    },
+    {
+      "organization_id": "organization:es_hacienda",
+      "parent_organization_id": "organization:gov_kingdom_of_spain",
+      "head_person_id": "person:historical_raimundo_fernandez_villaverde",
+      "name_zh": "西班牙财政部",
+      "name_original": "Ministerio de Hacienda",
+      "kind": "ministry",
+      "scope_zh": "财政大臣曾受命兼办海外部未结事务，此项差遣于1899年4月已结束。",
+      "source_ids": [
+        "goth758",
+        "esp10.pdf",
+        "esfjrf4",
+        "royal_july"
+      ]
+    },
+    {
+      "organization_id": "organization:es_gracia_justicia",
+      "parent_organization_id": "organization:gov_kingdom_of_spain",
+      "head_person_id": "person:historical_luis_maria_de_la_torre",
+      "name_zh": "西班牙司法部",
+      "name_original": "Ministerio de Gracia y Justicia",
+      "kind": "ministry",
+      "scope_zh": "1899年10月24日由托雷阿纳斯伯爵接替杜兰。",
+      "source_ids": [
+        "goth758",
+        "esp18.pdf",
+        "royal_april",
+        "esjgrf2"
+      ]
+    },
+    {
+      "organization_id": "organization:es_fomento",
+      "parent_organization_id": "organization:gov_kingdom_of_spain",
+      "head_person_id": "person:historical_luis_pidal",
+      "name_zh": "西班牙发展部",
+      "name_original": "Ministerio de Fomento",
+      "kind": "ministry",
+      "scope_zh": "皮达尔侯爵主持，管农业、商业和公共工程等。另有中等教育改革。1900年4月改组另设公共教育与美术部。",
+      "source_ids": [
+        "goth758",
+        "royal_march2",
+        "royal_april",
+        "esmp"
+      ]
+    }
+  ]
+}

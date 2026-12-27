@@ -1,0 +1,145 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "kingdom_of_spain",
+  "sources": {
+    "esp10.pdf": "https://www.boe.es/gazeta/dias/1899/03/07/pdfs/GMD-1899-66.pdf",
+    "royal_march2": "https://www.boe.es/gazeta/dias/1899/03/07/pdfs/GMD-1899-66.pdf#page=2",
+    "esp24.pdf": "https://www.boe.es/gazeta/dias/1899/10/05/pdfs/GMD-1899-278.pdf",
+    "esp18.pdf": "https://www.boe.es/gazeta/dias/1899/10/25/pdfs/GMD-1899-298.pdf",
+    "royal_april": "https://www.boe.es/gazeta/dias/1900/04/19/pdfs/GMD-1900-109.pdf#page=5",
+    "esfjrf4": "https://web.archive.org/web/20200407060222/http://humanidades.cchs.csic.es/ih/paginas/jrug/diccionario/ministros/minis_af.htm",
+    "royal_july": "https://www.boe.es/gazeta/dias/1900/07/07/pdfs/GMD-1900-188.pdf#page=2",
+    "esp21.pdf": "https://www.boe.es/gazeta/dias/1900/10/19/pdfs/GMD-1900-292.pdf",
+    "esjgrf2": "https://web.archive.org/web/20160303223115/http://humanidades.cchs.csic.es/ih/paginas/jrug/diccionario/ministros/minis_sz.htm",
+    "esp22.pdf": "https://www.boe.es/gazeta/dias/1900/10/24/pdfs/GMD-1900-297.pdf"
+  },
+  "reference_scope_zh": "据西班牙王令签署日期而非刊登日。《哥达年鉴》1900年版印758页的1899年3月4日为组阁起点，不能给10月两位新任大臣套用。国家元首与摄政、内阁首席与所兼部务分别辨识。",
+  "records": [
+    {
+      "record_id": "history:es_silvela_cabinet",
+      "name_zh": "西尔韦拉组阁兼掌外交",
+      "date": "1899-03-04",
+      "organization_ids": [
+        "organization:gov_kingdom_of_spain"
+      ],
+      "person_ids": [
+        "person:historical_maria_cristina",
+        "person:historical_francisco_silvela",
+        "person:historical_eduardo_dato",
+        "person:historical_raimundo_fernandez_villaverde",
+        "person:historical_luis_pidal"
+      ],
+      "source_ids": [
+        "esp10.pdf",
+        "royal_march2"
+      ]
+    },
+    {
+      "record_id": "history:es_silvela_navy",
+      "name_zh": "戈麦斯·伊马斯出任海军大臣",
+      "date": "1899-03-05",
+      "organization_ids": [
+        "organization:gov_kingdom_of_spain"
+      ],
+      "person_ids": [
+        "person:historical_jose_gomez_imaz"
+      ],
+      "source_ids": [
+        "esp10.pdf"
+      ]
+    },
+    {
+      "record_id": "history:es_silvela_war",
+      "name_zh": "阿斯卡拉加接替波拉维耶哈",
+      "date": "1899-10-02",
+      "organization_ids": [
+        "organization:gov_kingdom_of_spain"
+      ],
+      "person_ids": [
+        "person:historical_marcelo_azcarraga"
+      ],
+      "source_ids": [
+        "esp24.pdf"
+      ]
+    },
+    {
+      "record_id": "history:es_silvela_justice",
+      "name_zh": "德拉托雷接替杜兰",
+      "date": "1899-10-24",
+      "organization_ids": [
+        "organization:gov_kingdom_of_spain"
+      ],
+      "person_ids": [
+        "person:historical_luis_maria_de_la_torre"
+      ],
+      "source_ids": [
+        "esp18.pdf"
+      ]
+    },
+    {
+      "record_id": "history:es_silvela_april",
+      "name_zh": "西尔韦拉改兼海军及司法与发展部门改组",
+      "date": "1900-04-18",
+      "organization_ids": [
+        "organization:gov_kingdom_of_spain"
+      ],
+      "person_ids": [
+        "person:historical_francisco_silvela",
+        "person:historical_jose_gomez_imaz",
+        "person:historical_luis_maria_de_la_torre",
+        "person:historical_luis_pidal"
+      ],
+      "source_ids": [
+        "royal_april"
+      ]
+    },
+    {
+      "record_id": "history:es_silvela_finance",
+      "name_zh": "比利亚韦尔德辞去财政大臣",
+      "date": "1900-07-06",
+      "organization_ids": [
+        "organization:gov_kingdom_of_spain"
+      ],
+      "person_ids": [
+        "person:historical_raimundo_fernandez_villaverde"
+      ],
+      "source_ids": [
+        "esfjrf4",
+        "royal_july"
+      ]
+    },
+    {
+      "record_id": "history:es_silvela_oct",
+      "name_zh": "阿斯卡拉加卸任陆军大臣",
+      "date": "1900-10-18",
+      "organization_ids": [
+        "organization:gov_kingdom_of_spain"
+      ],
+      "person_ids": [
+        "person:historical_marcelo_azcarraga"
+      ],
+      "source_ids": [
+        "esfjrf4",
+        "esp21.pdf"
+      ]
+    },
+    {
+      "record_id": "history:es_silvela_fall",
+      "name_zh": "西尔韦拉内阁任期结束",
+      "date": "1900-10-23",
+      "organization_ids": [
+        "organization:gov_kingdom_of_spain"
+      ],
+      "person_ids": [
+        "person:historical_francisco_silvela",
+        "person:historical_eduardo_dato"
+      ],
+      "source_ids": [
+        "esjgrf2",
+        "esfjrf4",
+        "esp22.pdf"
+      ]
+    }
+  ]
+}

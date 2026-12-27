@@ -1,0 +1,280 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "kingdom_of_spain",
+  "sources": {
+    "goth758": "https://archive.org/details/almanachdegotha00unse_81/page/n795/mode/1up",
+    "esmt": "https://es.wikipedia.org/wiki/Mar%C3%ADa_Cristina_de_Habsburgo-Lorena",
+    "esp10.pdf": "https://www.boe.es/gazeta/dias/1899/03/07/pdfs/GMD-1899-66.pdf",
+    "esp24.pdf": "https://www.boe.es/gazeta/dias/1899/10/05/pdfs/GMD-1899-278.pdf",
+    "esp18.pdf": "https://www.boe.es/gazeta/dias/1899/10/25/pdfs/GMD-1899-298.pdf",
+    "esalfo": "https://en.wikipedia.org/wiki/Alfonso_XIII",
+    "rae2": "https://www.rae.es/academico/francisco-silvela",
+    "essilv": "https://es.wikipedia.org/wiki/Francisco_Silvela_y_de_Le_Vielleuze",
+    "esfsi": "https://en.wikipedia.org/wiki/Francisco_Silvela",
+    "essf": "https://fr.wikipedia.org/wiki/Francisco_Silvela",
+    "esjgrf2": "https://web.archive.org/web/20160303223115/http://humanidades.cchs.csic.es/ih/paginas/jrug/diccionario/ministros/minis_sz.htm",
+    "royal_april": "https://www.boe.es/gazeta/dias/1900/04/19/pdfs/GMD-1900-109.pdf#page=5",
+    "esp22.pdf": "https://www.boe.es/gazeta/dias/1900/10/24/pdfs/GMD-1900-297.pdf",
+    "esed": "https://es.wikipedia.org/wiki/Eduardo_Dato",
+    "esfjrf4": "https://web.archive.org/web/20200407060222/http://humanidades.cchs.csic.es/ih/paginas/jrug/diccionario/ministros/minis_af.htm",
+    "royal_march2": "https://www.boe.es/gazeta/dias/1899/03/07/pdfs/GMD-1899-66.pdf#page=2",
+    "esgim": "https://es.wikipedia.org/wiki/Jos%C3%A9_G%C3%B3mez-Imaz_Sim%C3%B3n",
+    "esgimrf0": "https://www.senado.es/web/conocersenado/senadohistoria/senado18341923/senadores/fichasenador/index.html?id1=1252",
+    "esgimrf1": "https://web.archive.org/web/20160303165043/http://humanidades.cchs.csic.es/ih/paginas/jrug/diccionario/titulares/depar_mn.htm",
+    "esaxz": "https://es.wikipedia.org/wiki/Marcelo_Azc%C3%A1rraga_Palmero",
+    "esp21.pdf": "https://www.boe.es/gazeta/dias/1900/10/19/pdfs/GMD-1900-292.pdf",
+    "esfj": "https://es.wikipedia.org/wiki/Raimundo_Fern%C3%A1ndez_Villaverde",
+    "royal_july": "https://www.boe.es/gazeta/dias/1900/07/07/pdfs/GMD-1900-188.pdf#page=2",
+    "esjg": "https://es.wikipedia.org/wiki/Luis_Mar%C3%ADa_de_la_Torre_y_de_la_Hoz",
+    "esjgrf1": "https://www.senado.es/web/conocersenado/senadohistoria/senado18341923/senadores/fichasenador/index.html?id1=2930",
+    "esmp": "https://es.wikipedia.org/wiki/Luis_Pidal_y_Mon",
+    "esmprf6": "https://www.senado.es/web/conocersenado/senadohistoria/senado18341923/senadores/fichasenador/index.html?id1=2241"
+  },
+  "reference_scope_zh": "据西班牙王令签署日期而非刊登日。《哥达年鉴》1900年版印758页的1899年3月4日为组阁起点，不能给10月两位新任大臣套用。国家元首与摄政、内阁首席与所兼部务分别辨识。",
+  "people": [
+    {
+      "person_id": "person:historical_maria_cristina",
+      "name_zh": "玛丽亚·克里斯蒂娜",
+      "name_original": "María Cristina de Habsburgo-Lorena",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_spain",
+        "title_zh": "摄政王太后",
+        "title_original": "Reina Regente",
+        "start_date": "1885"
+      },
+      "career_to_opening_zh": "阿方索十二世去世后摄政，代未成年国王签发王令。1899年3月任命西尔韦拉，10月两度签署内阁人事命令。",
+      "source_ids": [
+        "goth758",
+        "esmt",
+        "esp10.pdf",
+        "esp24.pdf",
+        "esp18.pdf",
+        "esalfo"
+      ],
+      "family_zh": "阿方索十二世第二任妻子，阿方索十三世之母。",
+      "later_zh": "1902年国王成年后结束摄政。",
+      "birth_date": "1858-07-21",
+      "birthplace_original": "Groß Seelowitz, Moravia",
+      "death_date": "1929-02-06",
+      "deathplace_original": "Palacio Real, Madrid"
+    },
+    {
+      "person_id": "person:historical_francisco_silvela",
+      "name_zh": "弗朗西斯科·西尔韦拉",
+      "name_original": "Francisco Silvela y de Le Vielleuze",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_spain",
+        "title_zh": "大臣会议主席兼外交大臣",
+        "title_original": "Presidente del Consejo de Ministros y Ministro de Estado",
+        "start_date": "1899-03-04",
+        "department_id": "organization:es_estado"
+      },
+      "career_to_opening_zh": "1862年毕业于中央大学法律专业，1868年革命后代表阿维拉参加制宪议会，曾任内政、司法大臣。1893年4月30日在西班牙皇家学院就席。1899年3月组阁并兼领外交。",
+      "source_ids": [
+        "goth758",
+        "rae2",
+        "essilv",
+        "esfsi",
+        "essf",
+        "esp10.pdf",
+        "esjgrf2",
+        "royal_april",
+        "esp22.pdf"
+      ],
+      "scope_zh": "英法语条目生年作1843，依西班牙皇家学院维持1845。研究委员会任职表还把1840年司法职列在同名之下，早于本人出生，未采。",
+      "later_zh": "1900年4月18日从外交改兼海军，10月23日离任。",
+      "birth_date": "1845-12-15",
+      "birthplace_original": "Madrid",
+      "death_date": "1905-05-29",
+      "deathplace_original": "Madrid"
+    },
+    {
+      "person_id": "person:historical_alfonso_xiii",
+      "name_zh": "阿方索十三世",
+      "name_original": "Alfonso XIII",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_spain",
+        "title_zh": "西班牙国王",
+        "title_original": "Rey de España",
+        "start_date": "1886-05-17"
+      },
+      "career_to_opening_zh": "阿方索十二世遗腹子，出生即为国王，年幼期间由母亲玛丽亚·克里斯蒂娜摄政。",
+      "source_ids": [
+        "goth758",
+        "esalfo",
+        "esmt",
+        "esp10.pdf"
+      ],
+      "later_zh": "1902年5月年满十六岁，开始亲政。",
+      "birth_date": "1886-05-17",
+      "birthplace_original": "Palacio Real, Madrid",
+      "death_date": "1941-02-28",
+      "deathplace_original": "Roma"
+    },
+    {
+      "person_id": "person:historical_eduardo_dato",
+      "name_zh": "爱德华多·达托",
+      "name_original": "Eduardo Dato e Iradier",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_spain",
+        "title_zh": "内政大臣",
+        "title_original": "Ministro de la Gobernación",
+        "start_date": "1899-03-04",
+        "department_id": "organization:es_gobernacion"
+      },
+      "career_to_opening_zh": "1875年取得民法及教会法学位，执律师业，当选议员。1899年3月4日获任内政大臣，任内着手劳动立法。",
+      "source_ids": [
+        "goth758",
+        "esed",
+        "esfjrf4",
+        "esp10.pdf",
+        "royal_march2",
+        "esp22.pdf"
+      ],
+      "later_zh": "1900年10月23日离任。",
+      "birth_date": "1856-08-12",
+      "birthplace_original": "La Coruña",
+      "death_date": "1921-03-08",
+      "deathplace_original": "Madrid"
+    },
+    {
+      "person_id": "person:historical_jose_gomez_imaz",
+      "name_zh": "何塞·戈麦斯·伊马斯",
+      "name_original": "José Gómez Imaz y Simón",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_spain",
+        "title_zh": "海军大臣",
+        "title_original": "Ministro de Marina",
+        "start_date": "1899-03-05",
+        "department_id": "organization:es_marina"
+      },
+      "career_to_opening_zh": "主持水道测量委员会，主笔马略卡岛1889至1893年水道测量工作总结。1899年3月5日以海军少将身份获任海军大臣。参议院档案列巴利阿里群岛选举记录日期4月30日、宣誓证明6月10日。",
+      "source_ids": [
+        "goth758",
+        "esgim",
+        "esgimrf0",
+        "esgimrf1",
+        "esp10.pdf",
+        "royal_april"
+      ],
+      "aliases": [
+        "José Gómez-Imaz Simón"
+      ],
+      "birth_year": 1838,
+      "death_year": 1903,
+      "later_zh": "1900年4月18日卸任海军大臣，终身参议员为此年后续身份。"
+    },
+    {
+      "person_id": "person:historical_marcelo_azcarraga",
+      "name_zh": "马塞洛·阿斯卡拉加",
+      "name_original": "Marcelo de Azcárraga y Palmero",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_spain",
+        "title_zh": "陆军大臣",
+        "title_original": "Ministro de la Guerra",
+        "start_date": "1899-10-02",
+        "department_id": "organization:es_guerra"
+      },
+      "career_to_opening_zh": "在马尼拉圣托马斯大学修读法律，转入航海学校，再赴西班牙入军校。曾派驻墨西哥、古巴和圣多明各，数度执掌陆军部。1897年8月先代理后出任大臣会议主席。1899年10月2日以中将身份重掌陆军。",
+      "source_ids": [
+        "goth758",
+        "esaxz",
+        "esp24.pdf",
+        "esfjrf4",
+        "esp21.pdf"
+      ],
+      "family_zh": "父 José Azcárraga，母 María Palmero。",
+      "later_zh": "1900年10月18日结束本次陆军大臣任期。",
+      "birth_date": "1832-09-04",
+      "birthplace_original": "Manila",
+      "death_date": "1915-05-30",
+      "deathplace_original": "Madrid"
+    },
+    {
+      "person_id": "person:historical_raimundo_fernandez_villaverde",
+      "name_zh": "雷蒙多·费尔南德斯·比利亚韦尔德",
+      "name_original": "Raimundo Fernández Villaverde y García del Rivero",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_spain",
+        "title_zh": "财政大臣",
+        "title_original": "Ministro de Hacienda",
+        "start_date": "1899-03-04",
+        "department_id": "organization:es_hacienda"
+      },
+      "career_to_opening_zh": "在中央大学学习法律，先后任内政和司法大臣。1899年3月接任财政大臣，另兼办海外部未结事务至4月25日。6月17日提出1899至1900年度预算案。",
+      "source_ids": [
+        "goth758",
+        "esfj",
+        "esp10.pdf",
+        "esfjrf4",
+        "royal_july"
+      ],
+      "later_zh": "1900年7月6日结束本次财政大臣任期。",
+      "noble_title_original": "Marqués de Pozo Rubio",
+      "birth_date": "1848-01-20",
+      "birthplace_original": "Madrid",
+      "death_date": "1905-07-15",
+      "deathplace_original": "Madrid"
+    },
+    {
+      "person_id": "person:historical_luis_maria_de_la_torre",
+      "name_zh": "路易斯·马里亚·德拉托雷",
+      "name_original": "Luis María de la Torre de la Hoz Quintanilla y Vega",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_spain",
+        "title_zh": "司法大臣",
+        "title_original": "Ministro de Gracia y Justicia",
+        "start_date": "1899-10-24",
+        "department_id": "organization:es_gracia_justicia"
+      },
+      "career_to_opening_zh": "在巴黎波旁学院等校就学，1849年取得马德里中央大学法学博士学位。1858年起代表塞哥维亚任议员，1875年获封伯爵。1899年10月24日以参议员身份出任司法大臣。",
+      "source_ids": [
+        "goth758",
+        "esjg",
+        "esjgrf1",
+        "esjgrf2",
+        "esp18.pdf",
+        "royal_april"
+      ],
+      "family_zh": "父 Marcelino de la Torre，母 Benigna de la Hoz。",
+      "aliases": [
+        "Luis María de la Torre y de la Hoz"
+      ],
+      "noble_title_original": "Conde de Torreanaz",
+      "scope_zh": "参议院所存受洗证明和传记生辰同日。",
+      "later_zh": "1900年4月18日卸任。",
+      "birth_date": "1827-05-24",
+      "birthplace_original": "Anaz",
+      "death_date": "1901-07-30",
+      "deathplace_original": "Madrid"
+    },
+    {
+      "person_id": "person:historical_luis_pidal",
+      "name_zh": "路易斯·皮达尔",
+      "name_original": "Luis Pidal y Mon",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_spain",
+        "title_zh": "发展大臣",
+        "title_original": "Ministro de Fomento",
+        "start_date": "1899-03-04",
+        "department_id": "organization:es_fomento"
+      },
+      "career_to_opening_zh": "在奥维耶多和马德里就学，1864年入外交界，先任驻巴黎使馆随员。1867年当选奥维耶多议员，后任参议员，1890至1893年出使教廷。1899年3月获任发展大臣。",
+      "source_ids": [
+        "goth758",
+        "esmp",
+        "esmprf6",
+        "royal_march2",
+        "royal_april"
+      ],
+      "family_zh": "父 Pedro José Pidal，兄弟 Alejandro Pidal y Mon 曾与其共同推动天主教联盟。",
+      "noble_title_original": "Marqués de Pidal",
+      "later_zh": "1900年4月18日卸任。",
+      "birth_date": "1842-02-07",
+      "birthplace_original": "Madrid",
+      "death_date": "1913-12-19",
+      "deathplace_original": "Madrid"
+    }
+  ]
+}
