@@ -1,0 +1,15 @@
+task_id	place	measure	category	minimum	maximum	unit	qualifier	edition	printed_page	source
+cshapes_gw_522	Djibouti	traders_hoteliers_restaurateurs_bakers	Français	27		persons	recent_census	1900	52	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=68
+cshapes_gw_522	Djibouti	traders_hoteliers_restaurateurs_bakers	Grecs	29		persons	recent_census	1900	52	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=68
+cshapes_gw_522	Djibouti	traders_hoteliers_restaurateurs_bakers	Arménien	1		persons	recent_census	1900	52	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=68
+cshapes_gw_522	Djibouti	traders_hoteliers_restaurateurs_bakers	Arabes, Indiens ou indigènes	192		persons	recent_census	1900	52	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=68
+cshapes_gw_522	Djibouti	price	eau	0.50	2	FRF_per_m3		1900	94	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=102
+cshapes_gw_522	Djibouti	price	glace	0.40		FRF_per_kg	average	1900	95	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=103
+cshapes_gw_522	Djibouti	price	mouton	8	12	FRF	basis_unspecified	1900	95	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=103
+cshapes_gw_522	Djibouti	price	bœuf	40	50	FRF	basis_unspecified	1900	95	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=103
+cshapes_gw_522	Djibouti	price	chèvre	3	20	FRF	basis_unspecified	1900	95	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=103
+cshapes_gw_522	Djibouti–Harrar	rail_workforce	total	2500		persons	approx	1900	78	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=86
+cshapes_gw_522	Djibouti–Harrar	rail_workforce	Européens	600		persons	mostly_Italians	1900	78	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=86
+cshapes_gw_522	Djibouti–Harrar	rail_wage	Européens	7	8	FRF_per_day	mainly_track	1900	78	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=86
+cshapes_gw_522	Djibouti–Harrar	rail_wage	indigènes	1.50	2	FRF_per_day	mainly_earthworks	1900	78	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=86
+cshapes_gw_522	Djibouti–Harrar	working_day	rail	8		hours	4_morning_4_evening	1900	78	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=86

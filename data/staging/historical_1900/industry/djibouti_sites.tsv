@@ -1,0 +1,16 @@
+task_id	organization_id	place	actor_or_process	measure	value	unit	status	edition	printed_page	source
+cshapes_gw_522	organization:dj_societe_industrielle	Djibouti	Société industrielle de Djibouti	distribution	jetée du Marabout		operating	1900	52-53	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=68
+cshapes_gw_522	organization:dj_societe_industrielle	plateau du Marabout	Société industrielle de Djibouti	ice_plant			operating	1900	53	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=69
+cshapes_gw_522	organization:dj_societe_industrielle	Ambouli	galerie	water_supply_capacity	600	m3_per_day	approx	1900	94	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=102
+cshapes_gw_522	organization:dj_societe_industrielle	Djibouti	Compagnie des eaux	ice_start	1899-06	month	operating	1900	95	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=103
+cshapes_gw_522	organization:dj_societe_industrielle	Djibouti	Compagnie des eaux	ice_monopoly	10	years	reported	1900	95	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=103
+cshapes_gw_522	organization:dj_societe_industrielle	Djibouti	Compagnie des eaux	ice_receipts	2500	FRF	March_1900	1900	95	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=103
+cshapes_gw_522		plateau du Serpent	Schweitzer	mill_wheat_origin	Bombay		completed_grinding_prospective	1900	53	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=69
+cshapes_gw_522	organization:dj_comptoir	Gahalmahen	Comptoir de Djibouti	lime_kilns	2	kilns	installed	1900	53	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=69
+cshapes_gw_522	organization:dj_comptoir	Gahalmahen	Comptoir de Djibouti	lime_output	10	t_per_day	combined	1900	53	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=69
+cshapes_gw_522	organization:dj_comptoir	Gahalmahen	Decauville	materials_handling			operating	1900	53	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=69
+cshapes_gw_522	organization:dj_comptoir	Gahalmahen	Comptoir de Djibouti	coral_sawmill_jetty	180	m	operating	1900	53	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=69
+cshapes_gw_522		Ambouli	François	brickworks			operating	1900	54	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=70
+cshapes_gw_522	organization:dj_comptoir	Golfe de Tadjourah	Tristan Lacroix et Comptoir de Djibouti	pearl_oyster_concession			exploration	1900	54	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=70
+cshapes_gw_522		Djibouti	Solon Guès	permanent_coal_stock	5000	t	planned	1900	54	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=70
+cshapes_gw_522		Djibouti–Ambouli	tramway monorail	test_vehicle	1	car	study	1900	54	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=70

@@ -1,0 +1,14 @@
+task_id	historical_place	geoname_id	locator	feature	longitude	latitude	containing_outline_ids	scope_zh	locator_source
+cshapes_gw_522	Pass islet	225712	Abou Mâya	ISL	42.68333	11.55333		古贝特海口岛，非大陆岸。	https://www.geonames.org/225712/
+cshapes_gw_522	Île des Boutres	224418	Île des Boutres	ISL	42.7025	11.55083		南侧入口外遮风岛。	https://www.geonames.org/224418/
+cshapes_gw_522	Boutres anchorage	224419	Mouillage des Boutres	ANCH	42.7	11.55		锚地水域。	https://www.geonames.org/224419/
+cshapes_gw_522	Ras Eiro	224360	Daba Libâh	HDLD	42.85306	11.59583		角点本身未落入岸上轮廓。	https://www.geonames.org/224360/
+cshapes_gw_522	Malloûdléï	221805	Malloûdléï	STM	42.87222	11.57861	2889	角点邻近陆地参照，今河名不作旧水源。	https://www.geonames.org/221805/
+cshapes_gw_522	Khor Ambada	225210	‘Ambâda	INLT	43	11.58333	2887	邻区水源地。	https://www.geonames.org/225210/
+cshapes_gw_522	Chébelé	224400	Chabêlléï	RSTN	43.0775	11.48917	2890;9416	车站定位铁路里程点，不代替桥址。	https://www.geonames.org/224400/
+cshapes_gw_522	Chébelé	12036312	Chabelley	PPL	43.07528	11.4895	2890;9416	同名居民点。	https://www.geonames.org/12036312/
+cshapes_gw_522	Holl-Holl	222596	Holhol	PPL	42.92944	11.31028	2885;9416	同名居民点，不代替桥址。	https://www.geonames.org/222596/
+cshapes_gw_522	Ambouli	222570	Ambouli	PPL	43.13667	11.56944	2887	有记载的井灌园圃所在地。	https://www.geonames.org/222570/
+cshapes_gw_522	Douda	223762	Douda	WLL	43.16667	11.53333	2890;9416	往泽拉方向的井点，缺报载农场同名证据。	https://www.geonames.org/223762/
+cshapes_gw_522	Doûda	223760	Doûda	STM	43.18417	11.53361	9416	海岸附近河流。	https://www.geonames.org/223760/
+cshapes_gw_522	Arta	225037	Arta	PPLA	42.85194	11.52639	2889	内陆居民点。	https://www.geonames.org/225037/

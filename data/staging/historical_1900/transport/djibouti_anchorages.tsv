@@ -1,0 +1,10 @@
+task_id	location	measure	minimum	maximum	unit	detail	edition	printed_page	source
+cshapes_gw_522	Boutres	anchorage_depth	15	17	fathom	mud	1900	363-364	https://archive.org/details/redseaadenpilot1900/page/363/mode/1up
+cshapes_gw_522	Boutres	offshore_distance	3		cable	sheltered_from_east	1900	364	https://archive.org/details/redseaadenpilot1900/page/364/mode/1up
+cshapes_gw_522	Boutres–Khor Ambada	distance	18		nautical_mile		1900	364	https://archive.org/details/redseaadenpilot1900/page/364/mode/1up
+cshapes_gw_522	Boutres–Khor Ambada	usual_cliff_depth	20	50	fathom	except_Eiro_and_minor_sites	1900	364	https://archive.org/details/redseaadenpilot1900/page/364/mode/1up
+cshapes_gw_522	Eiro	anchorage_depth	12		fathom	east_wind_shelter_indifferent_holding	1900	364	https://archive.org/details/redseaadenpilot1900/page/364/mode/1up
+cshapes_gw_522	Khor Ambada	anchorage_depth	12	15	fathom		1900	364	https://archive.org/details/redseaadenpilot1900/page/364/mode/1up
+cshapes_gw_522	Khor Ambada	preferred_depth	12	14	fathom	sand_mud_both_monsoons	1900	364	https://archive.org/details/redseaadenpilot1900/page/364/mode/1up
+cshapes_gw_522	Khor Ambada	springs_access	half_tide			collect_on_flood	1900	365	https://archive.org/details/redseaadenpilot1900/page/365/mode/1up
+cshapes_gw_522	Khor Ambada	inland_lakes	2		lakes	drinkable_but_not_storable	1900	365	https://archive.org/details/redseaadenpilot1900/page/365/mode/1up

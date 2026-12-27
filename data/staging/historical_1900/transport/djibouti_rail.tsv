@@ -1,0 +1,23 @@
+task_id	organization_id	period	location	measure	value	unit	qualifier	edition	printed_page	source
+cshapes_gw_522	organization:dj_cie	late_1897	Djibouti–Harrar	construction_started			reported	1900	77	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=85
+cshapes_gw_522	organization:dj_cie	1900-07-14	Djibouti	traffic_opened	108	km	first_section	1900	77	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=85
+cshapes_gw_522	organization:dj_cie		Djibouti–Harrar	prospective_length	290	km	planned	1900	12	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=18
+cshapes_gw_522	organization:dj_cie		Djibouti	near_term_length	110	km	uncertain_completion	1900	12	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=18
+cshapes_gw_522	organization:dj_cie		km 20 and 52	viaduct_opening	160	m	each	1900	12	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=18
+cshapes_gw_522	organization:dj_cie		Djibouti–Harrar	gradient_bound	0.025	m_per_m	reported	1900	12	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=18
+cshapes_gw_522	organization:dj_cie		Chébelé	chainage	19	km		1900	79	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=87
+cshapes_gw_522	organization:dj_cie		Chébelé	total_opening	156	m		1900	79	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=87
+cshapes_gw_522	organization:dj_cie		Chébelé	height_above_masonry	18	m	five_central_trestles	1900	79	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=87
+cshapes_gw_522	organization:dj_cie		Holl-Holl	chainage	52	km		1900	79	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=87
+cshapes_gw_522	organization:dj_cie		Djibouti–Harrar	gauge	1	m		1900	80	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=88
+cshapes_gw_522	organization:dj_cie		Djibouti–Harrar	sleepers	steel		termite_risk	1900	80	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=88
+cshapes_gw_522	organization:dj_cie		Djibouti–Harrar	gradient_bound	0.035	m_per_m	reported	1900	80	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=88
+cshapes_gw_522	organization:dj_cie		Djibouti–Harrar	minimum_curve_radius	100	m		1900	80	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=88
+cshapes_gw_522	organization:dj_cie		Djibouti–Harrar	fuel	pétrole ou charbon		dual_fireboxes	1900	81	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=89
+cshapes_gw_522	organization:dj_cie		Djibouti–Addis-Harrar	travel_time	13	hours	projected	1900	81	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=89
+cshapes_gw_522	organization:dj_cie		Djibouti–Addis-Harrar	wagon_salon	2	FRF_per_km	projected_min_4_people	1900	81	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=89
+cshapes_gw_522	organization:dj_cie		Djibouti–Addis-Harrar	first_class	1	FRF_per_km	projected	1900	81	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=89
+cshapes_gw_522	organization:dj_cie		Djibouti–Addis-Harrar	second_class	0.30	FRF_per_km	projected	1900	81	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=89
+cshapes_gw_522	organization:dj_cie		Djibouti–Addis-Harrar	third_class	0.08	FRF_per_km	projected_reserved	1900	81	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=89
+cshapes_gw_522	organization:dj_cie		Djibouti–Harrar	minimum_traffic_estimate	10000	t	company_forecast	1900	81-82	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=89
+cshapes_gw_522	organization:dj_cie	1900-07-14	railhead–Harrar	onward_transport	caravans		contracted_both_ways	1900	82-83	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=90
