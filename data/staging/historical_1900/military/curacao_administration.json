@@ -1,0 +1,187 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:curacao",
+  "sources": {
+    "k940": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n940/mode/1up",
+    "k941": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n941/mode/1up",
+    "f793": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n793/mode/1up",
+    "p792": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n792/mode/1up",
+    "k942": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n942/mode/1up"
+  },
+  "reference_scope_zh": "荷属库拉索及属岛，六岛为一辖区，圣马丁仅荷方。k为荷兰1900年《殖民报告》第三篇扫描序号，g为1900年《哥达年鉴》印刷页。p792及f793分别为1899及1901年卷扫描页。同职更替以第2页明载任免令为据。名录仅作所载时期，司法三栏按1899年案件与裁定分记，原表空数符号记零。附表B²另列其他业务，不累加。",
+  "records": [
+    {
+      "record_id": "military:cw_garrison",
+      "name_zh": "库拉索驻军编制及实有",
+      "date": "1899-12-31",
+      "organization_id": "organization:cw_garnizoen",
+      "scope_zh": "按年报原列。年末无派驻宪兵队者，3人列军纪惩戒组。年度增加72含宪兵归队2及另列宪兵入额6。",
+      "source_ids": [
+        "k940",
+        "k941",
+        "f793"
+      ],
+      "columns": [
+        "branch",
+        "establishment",
+        "actual_1898_end",
+        "entered",
+        "left",
+        "actual_1899_end"
+      ],
+      "rows": [
+        [
+          "Infanterieofficieren",
+          5,
+          5,
+          0,
+          0,
+          5
+        ],
+        [
+          "Luitenant der artillerie",
+          1,
+          1,
+          0,
+          0,
+          1
+        ],
+        [
+          "Officieren van gezondheid",
+          2,
+          2,
+          0,
+          0,
+          2
+        ],
+        [
+          "Apotheker 2de klasse",
+          1,
+          1,
+          0,
+          0,
+          1
+        ],
+        [
+          "Onderofficieren en manschappen",
+          225,
+          160,
+          72,
+          57,
+          175
+        ]
+      ],
+      "later_zh": "次卷回列1899年底士官兵175。1900年编制255不可倒用。"
+    },
+    {
+      "record_id": "military:cw_city",
+      "name_zh": "库拉索市民兵团员额",
+      "date": "1899-12-31",
+      "organization_id": "organization:cw_stedelijke",
+      "scope_zh": "少校兼乡村民兵指挥。上尉含军需官1、武器服装官1，尉官含副官1。",
+      "source_ids": [
+        "k940",
+        "p792",
+        "f793"
+      ],
+      "major": 1,
+      "captains": 6,
+      "lieutenants": 13,
+      "ncos_and_men": 229
+    },
+    {
+      "record_id": "military:cw_rural",
+      "name_zh": "库拉索乡村民兵团员额",
+      "date": "1899-12-31",
+      "organization_id": "organization:cw_landelijke",
+      "scope_zh": "与市民兵共用指挥，不再补计少校。",
+      "source_ids": [
+        "k940"
+      ],
+      "officers": 8,
+      "ncos_and_men": 120
+    },
+    {
+      "record_id": "military:cw_police",
+      "name_zh": "库拉索宪兵及乡警",
+      "date": "1899-12-31",
+      "organization_id": "organization:cw_marechaussee",
+      "scope_zh": "第一等宪兵和乡警各缺1。年末未有驻军借调，全年军警间流动另列驻军。",
+      "source_ids": [
+        "k942",
+        "k940",
+        "k941"
+      ],
+      "commandant": 1,
+      "brigadiers": 4,
+      "marechaussees_first": 14,
+      "marechaussees_second": 32,
+      "veldwachters": 46
+    },
+    {
+      "record_id": "military:cw_hospital",
+      "name_zh": "库拉索军医院收治",
+      "date": "1899-12-31",
+      "organization_id": "organization:cw_hospitaal",
+      "scope_zh": "年初在院10，全年新收148，离院141，死亡1，年末在院16。患者数非兵额。",
+      "source_ids": [
+        "k941"
+      ],
+      "columns": [
+        "service",
+        "initial",
+        "admitted",
+        "released",
+        "died",
+        "remaining"
+      ],
+      "rows": [
+        [
+          "Compagnie infanterie",
+          10,
+          96,
+          97,
+          0,
+          9
+        ],
+        [
+          "Hr. Ms. zeemacht",
+          0,
+          40,
+          35,
+          0,
+          5
+        ],
+        [
+          "Marechaussees",
+          0,
+          11,
+          8,
+          1,
+          2
+        ],
+        [
+          "Koopvaardij",
+          0,
+          1,
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "record_id": "military:cw_zeeland_visit",
+      "name_zh": "泽兰号访问库拉索",
+      "date": "1900-03-02",
+      "organization_id": "organization:nl_marine",
+      "vessel_original": "Hr. Ms. pantserdekschip Zeeland",
+      "source_ids": [
+        "k941"
+      ],
+      "opening_status": "not_present_on_opening",
+      "scope_zh": "3月2日到库拉索，3月28日出发赴博奈尔，4月14日经阿鲁巴返回。4月24日赴委内瑞拉，5月2日返港，翌日启程回荷。不得与元旦索默尔斯代克号重复计驻。"
+    }
+  ]
+}

@@ -1,0 +1,356 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:curacao",
+  "sources": {
+    "k939": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n939/mode/1up",
+    "g987": "https://archive.org/details/almanachdegotha00unse_81/page/987/mode/1up",
+    "cbpar": "https://parlement.com/id/vg09lkxqcotx",
+    "k940": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n940/mode/1up",
+    "k941": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n941/mode/1up",
+    "k942": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n942/mode/1up",
+    "k953": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n953/mode/1up",
+    "p792": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n792/mode/1up"
+  },
+  "reference_scope_zh": "荷属库拉索及属岛，六岛为一辖区，圣马丁仅荷方。k为荷兰1900年《殖民报告》第三篇扫描序号，g为1900年《哥达年鉴》印刷页。p792及f793分别为1899及1901年卷扫描页。同职更替以第2页明载任免令为据。名录仅作所载时期，司法三栏按1899年案件与裁定分记，原表空数符号记零。附表B²另列其他业务，不累加。",
+  "organizations": [
+    {
+      "organization_id": "organization:cw_gouvernement",
+      "name_zh": "库拉索及属岛总督署",
+      "name_original": "Gouvernement van Curaçao",
+      "kind": "colonial_administration",
+      "source_ids": [
+        "k939",
+        "g987",
+        "cbpar"
+      ],
+      "seat": "Willemstad",
+      "governor_id": "person:historical_cw_barge",
+      "related_organization_ids": [
+        "organization:nl_kolonien"
+      ]
+    },
+    {
+      "organization_id": "organization:cw_bestuur",
+      "name_zh": "库拉索行政会议",
+      "name_original": "Raad van Bestuur",
+      "kind": "executive_council",
+      "source_ids": [
+        "g987",
+        "k940"
+      ],
+      "chair_id": "person:historical_cw_barge",
+      "vice_chair_id": "person:historical_cw_henriques",
+      "scope_zh": "总督和检察长分任正副主席，年鉴另列3席。奥利维耶辞职、赫尔蒙德去世后出现的空额在1900年2月补任，不作元旦在职人数。"
+    },
+    {
+      "organization_id": "organization:cw_koloniale_raad",
+      "name_zh": "库拉索殖民议会",
+      "name_original": "Koloniale Raad",
+      "kind": "colonial_council",
+      "source_ids": [
+        "g987",
+        "k940"
+      ],
+      "chair_id": "person:historical_cw_barge",
+      "vice_chair_id": "person:historical_cw_henriques",
+      "scope_zh": "总督任主席，检察长任副主席，另有11名议员。M. P. Curiel和W. G. T. Hellmund的续任令在1900年2月28日。"
+    },
+    {
+      "organization_id": "organization:cw_secretarie",
+      "name_zh": "库拉索政府秘书处",
+      "name_original": "Gouvernementssecretarie",
+      "kind": "government_secretariat",
+      "source_ids": [
+        "g987",
+        "k940"
+      ],
+      "office_holder_id": "person:historical_cw_van_romondt",
+      "scope_zh": "年鉴旧任G. W. F. Hellmund于1899年10月28日获准辞职，第626号政府决定。新任命令为12月19日第758号。"
+    },
+    {
+      "organization_id": "organization:cw_financien",
+      "name_zh": "库拉索财政署",
+      "name_original": "Administratie van financiën",
+      "kind": "financial_administration",
+      "source_ids": [
+        "g987",
+        "k940"
+      ],
+      "office_holder_id": "person:historical_cw_statius_muller",
+      "scope_zh": "年鉴与年报行政会议段均作F. J. Olivier，财政段作T. J. Olivier。1899年10月13日第37号王令改任C. Statius Muller。"
+    },
+    {
+      "organization_id": "organization:cw_parket",
+      "name_zh": "库拉索总检察署",
+      "name_original": "Procureur-generaal",
+      "kind": "public_prosecutor",
+      "source_ids": [
+        "g987",
+        "k940"
+      ],
+      "office_holder_id": "person:historical_cw_henriques",
+      "advocate_general": "J. B. Gorsira",
+      "scope_zh": "1900年1月18日第11号王令另任检察长，不能提前用新任姓名。"
+    },
+    {
+      "organization_id": "organization:cw_openbare_werken",
+      "name_zh": "库拉索公共工程处",
+      "name_original": "Travaux publics",
+      "kind": "public_works",
+      "source_ids": [
+        "g987"
+      ],
+      "director_as_listed": "M. J. Selhorst"
+    },
+    {
+      "organization_id": "organization:cw_hof_curacao",
+      "name_zh": "库拉索高等法院",
+      "name_original": "Hof van Justitie Curaçao",
+      "kind": "court",
+      "source_ids": [
+        "k941",
+        "k942",
+        "k953",
+        "g987"
+      ],
+      "subregion_id": "cw_curacao",
+      "judicial_business_1899": {
+        "civil": 58,
+        "criminal": 57,
+        "decisions": 132
+      },
+      "president": "R. M. Ribbius",
+      "other_members": 4
+    },
+    {
+      "organization_id": "organization:cw_kanton_curacao",
+      "name_zh": "库拉索区法院",
+      "name_original": "Kantongerecht Curaçao",
+      "kind": "court",
+      "source_ids": [
+        "k941",
+        "k942",
+        "k953"
+      ],
+      "subregion_id": "cw_curacao",
+      "judicial_business_1899": {
+        "civil": 14,
+        "criminal": 175,
+        "decisions": 0
+      }
+    },
+    {
+      "organization_id": "organization:cw_kanton_bonaire",
+      "name_zh": "博奈尔区法院",
+      "name_original": "Kantongerecht Bonaire",
+      "kind": "court",
+      "source_ids": [
+        "k941",
+        "k942",
+        "k953"
+      ],
+      "subregion_id": "cw_bonaire",
+      "judicial_business_1899": {
+        "civil": 0,
+        "criminal": 16,
+        "decisions": 4
+      }
+    },
+    {
+      "organization_id": "organization:cw_kanton_aruba",
+      "name_zh": "阿鲁巴区法院",
+      "name_original": "Kantongerecht Aruba",
+      "kind": "court",
+      "source_ids": [
+        "k941",
+        "k942",
+        "k953"
+      ],
+      "subregion_id": "cw_aruba",
+      "judicial_business_1899": {
+        "civil": 16,
+        "criminal": 26,
+        "decisions": 2
+      }
+    },
+    {
+      "organization_id": "organization:cw_raad_st_martin_nl",
+      "name_zh": "荷属圣马丁司法委员会",
+      "name_original": "Raad van Justitie St. Martin (Ned. ged.)",
+      "kind": "court",
+      "source_ids": [
+        "k941",
+        "k942",
+        "k953"
+      ],
+      "subregion_id": "cw_st_martin_nl",
+      "judicial_business_1899": {
+        "civil": 4,
+        "criminal": 7,
+        "decisions": 6
+      }
+    },
+    {
+      "organization_id": "organization:cw_kanton_st_martin_nl",
+      "name_zh": "荷属圣马丁区法院",
+      "name_original": "Kantongerecht St. Martin (Ned. ged.)",
+      "kind": "court",
+      "source_ids": [
+        "k941",
+        "k942",
+        "k953"
+      ],
+      "subregion_id": "cw_st_martin_nl",
+      "judicial_business_1899": {
+        "civil": 12,
+        "criminal": 29,
+        "decisions": 1
+      }
+    },
+    {
+      "organization_id": "organization:cw_raad_st_eustatius",
+      "name_zh": "圣尤斯特歇斯司法委员会",
+      "name_original": "Raad van Justitie St. Eustatius",
+      "kind": "court",
+      "source_ids": [
+        "k941",
+        "k942",
+        "k953"
+      ],
+      "subregion_id": "cw_st_eustatius",
+      "judicial_business_1899": {
+        "civil": 2,
+        "criminal": 4,
+        "decisions": 1
+      }
+    },
+    {
+      "organization_id": "organization:cw_kanton_st_eustatius",
+      "name_zh": "圣尤斯特歇斯区法院",
+      "name_original": "Kantongerecht St. Eustatius",
+      "kind": "court",
+      "source_ids": [
+        "k941",
+        "k942",
+        "k953"
+      ],
+      "subregion_id": "cw_st_eustatius",
+      "judicial_business_1899": {
+        "civil": 2,
+        "criminal": 26,
+        "decisions": 0
+      }
+    },
+    {
+      "organization_id": "organization:cw_kanton_saba",
+      "name_zh": "萨巴区法院",
+      "name_original": "Kantongerecht Saba",
+      "kind": "court",
+      "source_ids": [
+        "k941",
+        "k942",
+        "k953"
+      ],
+      "subregion_id": "cw_saba",
+      "judicial_business_1899": {
+        "civil": 0,
+        "criminal": 6,
+        "decisions": 0
+      }
+    },
+    {
+      "organization_id": "organization:cw_garnizoen",
+      "name_zh": "库拉索驻军",
+      "name_original": "Garnizoen",
+      "kind": "garrison",
+      "source_ids": [
+        "k940",
+        "k941",
+        "g987"
+      ],
+      "scope_zh": "步兵、炮兵教官与军医药剂部门分列。哥达年鉴陆军指挥官留空，不用海军指挥官代填。"
+    },
+    {
+      "organization_id": "organization:cw_stedelijke",
+      "name_zh": "库拉索市民兵团",
+      "name_original": "Stedelijke schutterij",
+      "kind": "city_militia",
+      "source_ids": [
+        "k940",
+        "p792"
+      ],
+      "scope_zh": "少校兼管乡村民兵。两团分别报数。"
+    },
+    {
+      "organization_id": "organization:cw_landelijke",
+      "name_zh": "库拉索乡村民兵团",
+      "name_original": "Landelijke schutterij",
+      "kind": "rural_militia",
+      "source_ids": [
+        "k940",
+        "p792"
+      ],
+      "scope_zh": "1898年底与1899年底数相同，指挥官另见市民兵。"
+    },
+    {
+      "organization_id": "organization:cw_marechaussee",
+      "name_zh": "库拉索宪兵队",
+      "name_original": "Brigade marechaussee",
+      "kind": "police",
+      "source_ids": [
+        "k940",
+        "k941",
+        "k942"
+      ],
+      "scope_zh": "宪兵与乡警合列，不并入驻军年底实数。"
+    },
+    {
+      "organization_id": "organization:cw_school_militair",
+      "name_zh": "库拉索驻军学校",
+      "name_original": "Militaire school",
+      "kind": "military_school",
+      "source_ids": [
+        "k941"
+      ],
+      "parent_id": "organization:cw_garnizoen",
+      "scope_zh": "全部下士与部分士兵就读，课程包括读写、算术、地理初步和军报写作。"
+    },
+    {
+      "organization_id": "organization:cw_boekerij",
+      "name_zh": "库拉索驻军图书馆",
+      "name_original": "Militaire boekerij",
+      "kind": "military_library",
+      "source_ids": [
+        "k941"
+      ],
+      "parent_id": "organization:cw_garnizoen",
+      "books": 1281,
+      "as_of": "1899-12-31"
+    },
+    {
+      "organization_id": "organization:cw_hospitaal",
+      "name_zh": "库拉索军医院",
+      "name_original": "Militair hospitaal",
+      "kind": "military_hospital",
+      "source_ids": [
+        "k941",
+        "k942"
+      ],
+      "scope_zh": "收治驻军、海军、宪兵及商船人员。与年报另述的gasthuis分开。"
+    },
+    {
+      "organization_id": "organization:cw_gevangenis",
+      "name_zh": "库拉索市政厅监狱",
+      "name_original": "Gevangenissen onder en achter het raadhuis",
+      "kind": "prison_sites",
+      "source_ids": [
+        "k942"
+      ],
+      "as_of": "1899-12-31",
+      "male": 62,
+      "female": 4,
+      "scope_zh": "市政厅下方与后方监狱合报，年初59人，年内入监177人。"
+    }
+  ]
+}

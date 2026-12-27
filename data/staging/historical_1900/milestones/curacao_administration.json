@@ -1,0 +1,85 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:curacao",
+  "sources": {
+    "k940": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n940/mode/1up",
+    "g987": "https://archive.org/details/almanachdegotha00unse_81/page/987/mode/1up"
+  },
+  "reference_scope_zh": "荷属库拉索及属岛，六岛为一辖区，圣马丁仅荷方。k为荷兰1900年《殖民报告》第三篇扫描序号，g为1900年《哥达年鉴》印刷页。p792及f793分别为1899及1901年卷扫描页。同职更替以第2页明载任免令为据。名录仅作所载时期，司法三栏按1899年案件与裁定分记，原表空数符号记零。附表B²另列其他业务，不累加。",
+  "records": [
+    {
+      "record_id": "history:cw_finance",
+      "name_zh": "库拉索财政主管更替",
+      "date": "1899-10-13",
+      "organization_ids": [
+        "organization:cw_financien"
+      ],
+      "scope_zh": "第37号王令准奥利维耶辞职，任命斯塔蒂乌斯·米勒。",
+      "source_ids": [
+        "k940",
+        "g987"
+      ],
+      "person_ids": [
+        "person:historical_cw_statius_muller"
+      ]
+    },
+    {
+      "record_id": "history:cw_secretary",
+      "name_zh": "库拉索政府秘书获任",
+      "date": "1899-12-19",
+      "organization_ids": [
+        "organization:cw_secretarie"
+      ],
+      "scope_zh": "第758号决定任命范罗蒙特。",
+      "source_ids": [
+        "k940"
+      ],
+      "person_ids": [
+        "person:historical_cw_van_romondt"
+      ]
+    },
+    {
+      "record_id": "history:cw_prosecutor",
+      "name_zh": "库拉索检察长更替",
+      "date": "1900-01-18",
+      "organization_ids": [
+        "organization:cw_parket"
+      ],
+      "scope_zh": "第11号王令准恩里克斯辞职，任命T. J. A. Nuijens。",
+      "source_ids": [
+        "k940"
+      ],
+      "person_ids": [
+        "person:historical_cw_henriques"
+      ]
+    },
+    {
+      "record_id": "history:cw_executive",
+      "name_zh": "库拉索补行政会议两缺",
+      "date": "1900-02-19",
+      "organization_ids": [
+        "organization:cw_bestuur"
+      ],
+      "scope_zh": "第58号王令补任S. C. Henriques与L. V. Leyba。",
+      "source_ids": [
+        "k940"
+      ],
+      "person_ids": [
+        "person:historical_cw_henriques"
+      ]
+    },
+    {
+      "record_id": "history:cw_legislative",
+      "name_zh": "库拉索殖民议员续任",
+      "date": "1900-02-28",
+      "organization_ids": [
+        "organization:cw_koloniale_raad"
+      ],
+      "scope_zh": "第47号王令续任M. P. Curiel及W. G. T. Hellmund。与前任政府秘书首字母不同。",
+      "source_ids": [
+        "k940"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:curacao",
+  "sources": {
+    "cbpar": "https://parlement.com/id/vg09lkxqcotx",
+    "cg2": "https://nl.wikipedia.org/wiki/Lijst_van_gouverneurs_van_Cura%C3%A7ao",
+    "cba": "https://nl.wikipedia.org/wiki/Harry_Barge",
+    "g987": "https://archive.org/details/almanachdegotha00unse_81/page/987/mode/1up",
+    "k940": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n940/mode/1up"
+  },
+  "reference_scope_zh": "荷属库拉索及属岛，六岛为一辖区，圣马丁仅荷方。k为荷兰1900年《殖民报告》第三篇扫描序号，g为1900年《哥达年鉴》印刷页。p792及f793分别为1899及1901年卷扫描页。同职更替以第2页明载任免令为据。名录仅作所载时期，司法三栏按1899年案件与裁定分记，原表空数符号记零。附表B²另列其他业务，不累加。",
+  "people": [
+    {
+      "person_id": "person:historical_cw_barge",
+      "name_zh": "夏尔·奥古斯图斯·亨利·巴尔热",
+      "name_original": "Charles Augustus Henry Barge",
+      "opening_office": {
+        "organization_id": "organization:cw_gouvernement",
+        "title_zh": "库拉索及属岛总督",
+        "title_original": "Gouverneur van Curaçao"
+      },
+      "career_to_opening_zh": "出身阿姆斯特丹商人家庭，曾在阿姆斯特丹、鲁汶求学，1872年1月20日在莱顿获罗马法与现代法博士学位。在奈梅亨执业为律师，1875年任市议员，1877年起代表埃因霍温进入荷兰议会第二院。1880年9月1日至1890年5月1日任库拉索高等法院法官及院长。1890年3月8日奉王令任总督，5月7日就职。",
+      "source_ids": [
+        "cbpar",
+        "cg2",
+        "cba",
+        "g987"
+      ],
+      "birth_date": "1844-11-02",
+      "birth_place": "Amsterdam",
+      "death_date": "1919-09-25",
+      "death_place": "Voorburg",
+      "aliases": [
+        "Henri Barge",
+        "Harry Barge",
+        "Charles Augustinus Henry Barge"
+      ],
+      "source_conflict_zh": "第二名取蒙特斯奎研究所所编议员传记的Augustus，总督表的Augustinus留作异名。",
+      "appointed": "1890-03-08",
+      "started": "1890-05-07",
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:cw_bestuur",
+          "title_zh": "主席",
+          "title_original": "voorzitter"
+        },
+        {
+          "organization_id": "organization:cw_koloniale_raad",
+          "title_zh": "主席",
+          "title_original": "voorzitter"
+        }
+      ],
+      "later_zh": "1901年9月1日卸任总督。1909年12月27日至1913年9月9日任荷兰议会第一院议员。"
+    },
+    {
+      "person_id": "person:historical_cw_henriques",
+      "name_zh": "恩里克斯",
+      "name_original": "S. C. Henriques",
+      "opening_office": {
+        "organization_id": "organization:cw_parket",
+        "title_zh": "检察长",
+        "title_original": "procureur-generaal"
+      },
+      "career_to_opening_zh": "任检察长并兼两议事机关副主席。",
+      "source_ids": [
+        "g987",
+        "k940"
+      ],
+      "aliases": [
+        "S. C. Henriquez"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:cw_bestuur",
+          "title_zh": "副主席",
+          "title_original": "ondervoorzitter"
+        },
+        {
+          "organization_id": "organization:cw_koloniale_raad",
+          "title_zh": "副主席",
+          "title_original": "ondervoorzitter"
+        }
+      ],
+      "later_zh": "1900年1月18日王令准辞，2月19日另获任行政会议委员。"
+    },
+    {
+      "person_id": "person:historical_cw_statius_muller",
+      "name_zh": "斯塔蒂乌斯·米勒",
+      "name_original": "C. Statius Muller",
+      "opening_office": {
+        "organization_id": "organization:cw_financien",
+        "title_zh": "财政主管",
+        "title_original": "administrateur van financiën"
+      },
+      "career_to_opening_zh": "1899年10月13日第37号王令任命，接替获准辞职的奥利维耶。",
+      "source_ids": [
+        "g987",
+        "k940"
+      ],
+      "appointed": "1899-10-13"
+    },
+    {
+      "person_id": "person:historical_cw_van_romondt",
+      "name_zh": "范罗蒙特",
+      "name_original": "C. C. J. van Romondt",
+      "opening_office": {
+        "organization_id": "organization:cw_secretarie",
+        "title_zh": "政府秘书",
+        "title_original": "gouvernements-secretaris"
+      },
+      "career_to_opening_zh": "前任于1899年10月28日获准辞职。12月19日第758号政府决定任命范罗蒙特。",
+      "source_ids": [
+        "g987",
+        "k940"
+      ],
+      "appointed": "1899-12-19"
+    }
+  ]
+}

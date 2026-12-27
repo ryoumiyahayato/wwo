@@ -519,3 +519,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `suriname_telecommunications.json` 五表增电话处与法国电报电缆公司2主体，堡垒、7站、电报站9个场所，人物3，技术8，事件1，军事3。累计1072键，主体616、附属与场所380、其他76。人物672、技术417、事件356、军事233。
 
 [1898年电话报告](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n789/mode/1up)的14名军职人员不滚用。[年鉴电话名录](https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=69)按7局站与警察收件点区分。市区号码只摘组织和公用点。[元旦136部电话](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n686/mode/1up)含政府专用47部。新阿姆斯特丹堡木杆处理和电话机维修为当地应用，采购地与制造地分开，海缆修船离港日不作完工日。年鉴驻堡名录与年末分驻数分开。
+
+### C50　库拉索及属岛行政、司法及军警
+
+`curacao_administration.json` 四表按 `gap:curacao` 新增24键，行政与法院16、军警4、附属场所4。新增人物4、任命5、军事6。累计1096键，主体636、附属与场所384、其他76。人物676、技术417、事件361、军事239。无正式政体键，未改政府或舰队配置。
+
+[《哥达年鉴》第987页](https://archive.org/details/almanachdegotha00unse_81/page/987/mode/1up)仍列旧财政主管与旧秘书，按[《殖民报告》第三篇第2页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n940/mode/1up)分列1899年10月及12月改任、1900年1月检察长变动。[巴尔热传记](https://parlement.com/id/vg09lkxqcotx)区分任命与到任。六岛的九所法院另见[附表B²](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n953/mode/1up)。驻军士官兵编制225，实有175，军医、药剂及军官分栏。泽兰号3月到访不作元旦驻舰，原索默尔斯代克号仍在苏里南表。
