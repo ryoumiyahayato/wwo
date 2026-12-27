@@ -1,0 +1,22 @@
+task_id	admin_id	mineral	period	subject	measure	quantity	unit	scope	page	source
+united_states_1900	9672	Lima / northwestern Ohio oil	1885	Lima Straw Board Works	first_six_days	200	bbl	纸厂井改抽原油，初产伴盐水，旋即减产。	61	https://archive.org/details/preliminaryrepo00ortogoog/page/61/mode/1up
+united_states_1900	9672	Lima / northwestern Ohio oil	1885	Citizens’ Gas Company	regular_supply			州地调称夏季下钻，为首口稳定供油井。	61	https://archive.org/details/preliminaryrepo00ortogoog/page/61/mode/1up
+united_states_1900	9672	Lima / northwestern Ohio oil	1885	Citizens’ Gas Company	test_consignment	40	bbl	匹兹堡炼厂试炼，未见交货月份、价格及结算。	62	https://archive.org/details/preliminaryrepo00ortogoog/page/62/mode/1up
+united_states_1900	9672	Lima / northwestern Ohio oil	1885-12	Citizens’ Gas Company	monthly_output	1450	bbl	第二井持续抽油。该月售量、库存与货主去向未分报。	179	https://archive.org/details/historyofallenco01mill/page/179/mode/1up
+united_states_1900	9672	Lima / northwestern Ohio oil	1886-Q1	Citizens’ Gas Company	daily_mean	26	bbl/day	一至三月该井日均。	179	https://archive.org/details/historyofallenco01mill/page/179/mode/1up
+united_states_1900	9672	Lima / northwestern Ohio oil	1886-04-20	Citizens’ Gas Company	cumulative_about	5000	bbl	第二井至该日的累计约数。	62	https://archive.org/details/preliminaryrepo00ortogoog/page/62/mode/1up
+united_states_1900	9672	Lima / northwestern Ohio oil	1886-04-01	Lima field	operating	14	wells	地方报每井日均24桶。	62	https://archive.org/details/preliminaryrepo00ortogoog/page/62/mode/1up
+united_states_1900	9672	Lima / northwestern Ohio oil	1886-05-01	Lima field	operating	22	wells	油区合数。	62	https://archive.org/details/preliminaryrepo00ortogoog/page/62/mode/1up
+united_states_1900	9672	Lima / northwestern Ohio oil	1886-07-01	Lima field	cumulative	51000	bbl	油区累计，含先前所产。	62	https://archive.org/details/preliminaryrepo00ortogoog/page/62/mode/1up
+united_states_1900	9672	Lima / northwestern Ohio oil	1886-07-01	Lima field	producing	57	wells	其中6口自流。	63	https://archive.org/details/preliminaryrepo00ortogoog/page/63/mode/1up
+united_states_1900	9672	Lima / northwestern Ohio oil	1886	Lima	drilling_cost_about	2500	USD/well	约1300英尺，工期约60天。	459	https://archive.org/details/mineralresources00dayd/page/459/mode/1up
+united_states_1900	9672	Lima / northwestern Ohio oil	1885	Lima field	development			联邦地调回溯认定开发始年。	319	https://archive.org/details/mineralresources89dayd/page/319/mode/1up
+united_states_1900	9651	Montpelier / Indiana oil	1889	Montpelier citizens	test	1	well	封井，至1891年4月尚未利用所产。	348	https://archive.org/details/mineralresources89dayd/page/348/mode/1up
+united_states_1900	9651	Montpelier / Indiana oil	1889	Montpelier local firm	producing	1	well	另井小产，报称供采石场锅炉并偶售罐车油，以利马价为准，未明首售年份。	349	https://archive.org/details/mineralresources89dayd/page/349/mode/1up
+united_states_1900	9641	Florence / Colorado oil	1862/1865	A. M. Cassady	earlier_other_site			Oil Creek浅层采炼，货售普韦布洛、丹佛与圣菲，与弗洛伦斯矿点分列。	333	https://archive.org/details/mineralresources89dayd/page/333/mode/1up
+united_states_1900	9641	Florence / Colorado oil	1881	Coal Creek	water_well_strike	1260	ft	早期水井见油深度，按此版年份。	333	https://archive.org/details/mineralresources89dayd/page/333/mode/1up
+united_states_1900	9641	Florence / Colorado oil	1883-04-07	Land Investment Coal and Oil Company	strike	20000	USD_about	1882年11月开工至洛巴赫农场见油约耗此款，后并入Colorado Oil Company。	333	https://archive.org/details/mineralresources89dayd/page/333/mode/1up
+united_states_1900	9641	Florence / Colorado oil	1887	United Oil Company	organization			由Colorado Oil Company、Arkansas Valley Oil and Land Company等合组。	334	https://archive.org/details/mineralresources89dayd/page/334/mode/1up
+united_states_1900	9641	Florence / Colorado oil	1887	United Oil Company	output	56295	bbl	当年科罗拉多州报告列两家，桶合42美制加仑。	456	https://archive.org/details/mineralresources87dayd/page/456/mode/1up
+united_states_1900	9641	Florence / Colorado oil	1887	Florence Oil Company	output	20000	bbl	当年科罗拉多州报告列两家，桶合42美制加仑。	456	https://archive.org/details/mineralresources87dayd/page/456/mode/1up
+united_states_1900	9641	Florence / Colorado oil	1889	United Oil Company | Florence Oil and Refining Company	operators	2	companies	全区两家，保留此版第二家全名。	334	https://archive.org/details/mineralresources89dayd/page/334/mode/1up

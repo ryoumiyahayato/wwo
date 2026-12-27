@@ -1,0 +1,41 @@
+task_id	year	state_or_group	area	crude_bbl	value_usd	page	source
+united_states_1900	1899	CA	California	2642095	2508751	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	CA	California	4099484	3863225	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	CO	Colorado	390278	404110	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	CO	Colorado	317385	323434	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	IL	Illinois	360	1800	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	IL	Illinois	250	1500	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	IN	Indiana	3848182	3363738	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	IN	Indiana	4874392	4693983	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	KS	Kansas	69700	52275	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	KS	Kansas	74714	69142	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	KY	Kentucky	18280	17256	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	KY	Kentucky	29384	23410	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	IT|MI|MO	Indian Territory|Michigan|Missouri	132	205	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	IT|MI|MO	Indian Territory|Michigan|Missouri	8074	6031	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	NY	New York	1320909	1708926	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	NY	New York	1300925	1759501	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	OH	Ohio	21142108	20966304	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	OH	Ohio	22362730	24091601	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	PA	Franklin	61085	244340	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	PA	Franklin	59036	236144	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	PA	Pennsylvania district	12991368	16807582	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	PA	Pennsylvania district	13197866	17850114	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	PA	Smiths Ferry	1150	1488	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	PA	Smiths Ferry	1300	1758	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	PA	Pennsylvania	13053603	17053410	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	PA	Pennsylvania	13258202	18088016	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	TX	Texas	669013	473443	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	TX	Texas	836039	871996	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	WV	Burning Springs|West Virginia	13892906	17973947	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	WV	Burning Springs|West Virginia	16176757	21879064	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	WV	Petroleum|Volcano	17724	40819	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	WV	Petroleum|Volcano	18918	43638	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	WV	West Virginia	13910630	18014766	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	WV	West Virginia	16195675	21922702	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	WY	Wyoming	5560	38920	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	WY	Wyoming	5450	38150	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	US	valued total	57070850	64603904	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	US	valued total	63362704	75752691	540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1899	KY|TN	unused outside total	13578		540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
+united_states_1900	1900	KY|TN	unused outside total	19712		540	https://archive.org/details/mineralresources1900dayd/page/n545/mode/1up
