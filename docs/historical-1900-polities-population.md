@@ -194,3 +194,17 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 ### 驻地名称与地点身份
 
 同一地点可由不同表用不同拼法指代。例如冈比亚首府和港口的历史显示名为巴瑟斯特（Bathurst），交通资料仍用 Banjul。宿主的 `transport/historical.rs` 第 361、412、633 行由 `political_units_1900.json` 的 `capital.name` 派生交通节点。改动原文可能切断港口连接，或把以前分立的同名节点合在一起。`display_names.rs` 第 157、225 行允许按政体键读取 `display_names_zh.json` 中的 `entities.capitals.*.name_en` 覆盖显示，并从原文派生别名。因此 411、420、541、562、文莱、850、912 及后出 552 的历史英文用显示字段，保留原文字段作技术引用。圣彼得堡两种拼法在两个读取位置均归并为 `st_petersburg`，原文字段可直接使用开局城名。开局城市表按 `id` 合并已有地点，有 `city_id` 的中文由原城市译名表提供。所有同址更正保留城市键与坐标。未接入这套翻译的原始字段或读取处仍可能使用旧的技术拼写。
+
+### 南非高级专员辖境与战时驻地
+
+[巴苏陀兰、贝专纳兰与斯威士兰](../data/staging/historical_1900/geography/political_review.tsv)的英文显示分别使用 Basutoland、Bechuanaland Protectorate、Swaziland，保留地理来源中的现代索引。贝专纳兰保护地的中文全名及简称消除与南部旧殖民地的歧义。三地的转交、撤员与实权记录在[驻地表](../data/staging/historical_1900/geography/administrative_seats.tsv)。
+
+- [巴苏陀兰地方年报 1938 年版](https://archive.org/details/b31410030)第 3–4 页引 1868 年 3 月 12 日公告，明确英国领土与英国臣民身份。1871 年合入开普，1883 年开普脱离法第 3 条以公布批准为生效条件。1884 年 2 月 2 日枢密令经 3 月 18 日第 75A 号公告施行，恢复英王通过南非高级专员的直接管辖。参看 [Hertslet I 第 20 号](https://archive.org/details/mapofafricabytr01hert)第 184–186 页。1900 年[殖民部名录](https://archive.org/details/colonial-office-list-1900/)第 217 页和[次年版](https://archive.org/details/ldpd_11897910_001)第 261 页将政府着手直辖写在 3 月 13 日，保留异文。1900 年开普章 n124 的 independent colony 说明与开普分立。引言第 xxiii 页 1b 指无立法局且英王未保留一般枢密令立法权，专题载高级专员以公告立法。所查法令未直接给出 Crown Colony 称谓，正式关系使用既有一般属地类别。首领与酋长法庭及马塞卢驻地另见 [Minnie Martin 1903](https://archive.org/details/basutolanditsleg00martrich)第 66–68 页。
+- 南部英属贝专纳兰并入开普的总督公告日期取 Hertslet I 第 179 页和名录开普章的 1895 年 11 月 16 日。名录保护地章作 15 日。保护地北区与南区均在该旧殖民地之外。马弗京围城中的[当地报纸](https://archive.org/details/mafekingmail00mafe)第 36 号登载简易法庭通知，驻地专员古尔德亚当斯参与当地事务。第 42 号于 1900 年元旦发行。1901 年名录第 263–264 页把驻地、军队指挥与解围分别记载。普卢默于一月初率部到帕拉派，不能断定元旦已到，也不能据军事调动迁移整个行政机关。哈博罗内的原地图挂接关系未改。
+- [Hertslet I 第 32 号](https://archive.org/details/mapofafricabytr01hert)第 255–260 页，1894 年 12 月 10 日签署的协约第 II 条保留斯威士兰领土与本地习惯。南非共和国议会 1895 年 2 月 13 日批准。[Gillis](https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf)第 110–116、186 页，章 11 注 9 引 1899 年 10 月 9 日茹贝尔致布努函 CO 879/57/573 no.59 enc.6，战时权力交还当地；克罗赫与英国领事斯穆茨均已撤离。[王太后传记](https://en.wikipedia.org/wiki/Labotsibeni_Mdluli)载布努卒于 12 月 10 日，Gillis 章 10 注 30 转引摄政与议事会 1900 年 1 月 24 日通知 CO 879/64/634 no.439 enc.1，作 12 月 11 日。不据撤员推定条约已经废止，也不将后来战火毁镇提前至开局。
+
+### 巴苏陀兰普查分册和宗教
+
+[两期年龄、房屋及邻近地区估数](../data/staging/historical_1900/population/high_commission_returns.tsv)保留历史分类。Cd. 2660 第 160 页表 1–2 的 1904 年 4 月 18 日普查共 348,848 人，男 163,873，女 184,975。分龄仅列 347,731 人。第一档未满 15 岁，第二档原文 over 15，两档穷尽整栏，按 15 岁及以上解释。其余两栏男 657、女 460 有性别无年龄。v46 年龄表保留这六格的普查人数，重分时按实际居民余额乘原比例。1891 年原报的住宅与年龄只供对照。马塞卢镇 862 人见两版名录，未见统计日期，不替换同名区或市镇人口。
+
+[宗教分项](../data/staging/historical_1900/population/british_census_social.tsv)取第 161 页表 4 的人数，不取教会学童数。巴黎福音传教会、圣公会、天主教分别为 40,956、3,383、5,701 人。参见 Martin 第 68–69 页、[传教会史](https://archive.org/details/historyofbasutol00unse)第 22–23 页和[学校调查](https://archive.org/details/reportoneducati00sarggoog)第 143 页和第 166 页第 LII 节。科洛的[复临教会史](https://encyclopedia.adventist.org/article?id=6DCS)记 1899 年设站，1901 年 8 月 17 日才有该站第一次洗礼。[非洲卫理公会史](https://www.ame-church.com/our-church/our-history/)只证实 1896 年进入南非。上述两项顺次为 40 人和 798 人，留在[普查原表](../data/staging/historical_1900/population/basutoland_schools.tsv)。另有 297,970 人确实未报。未分配合计 298,808，按开局历史根 305,255 人折算为 261,468 人，已选三类依次 35,838、2,960、4,989。经济根仍为 219,865 人，宿主会另行重标。战后登记比例是近年参照，无法反映战时迁移和改宗。

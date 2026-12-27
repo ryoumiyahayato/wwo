@@ -171,8 +171,8 @@ cshapes_gw_824	政治	部分有据	正在进行	relationship · protected_state	
 cshapes_gw_3	政治	部分有据	正在进行	capital · Sitka 西特卡	geography/jurisdiction_candidates.tsv#capital	候选，异地治所与既有地点绑定
 cshapes_gw_510	政治	部分有据	正在进行	capital · Dar-es-Salaam 达累斯萨拉姆	geography/jurisdiction_candidates.tsv#capital	候选，异地首府与既有地点绑定
 cshapes_gw_553	政治	部分有据	正在进行	capital · Zomba 松巴	geography/jurisdiction_candidates.tsv#capital	候选，异地首府与既有地点绑定
-cshapes_gw_571	政治	部分有据	正在进行	capital · Mafeking 马弗京	geography/jurisdiction_candidates.tsv#capital	候选，实驻地及战时状态待续
-cshapes_gw_572	政治	部分有据	正在进行	capital · Bremersdorp 布雷默斯多普	geography/jurisdiction_candidates.tsv#capital	候选，异地治所与战时实控待续
+cshapes_gw_571	政治	部分有据	正在进行	capital · Mafeking 马弗京	geography/jurisdiction_candidates.tsv#capital	驻地专员在开普境内，围城通讯与代办公务待续
+cshapes_gw_572	政治	部分有据	正在进行	capital · Bremersdorp 布雷默斯多普	geography/jurisdiction_candidates.tsv#capital	战前行政中心、撤员和王廷分列，继承日期待辨
 cshapes_gw_500	政治	部分有据	正在进行	capital · Entebbe 恩德培	geography/jurisdiction_candidates.tsv#capital	候选，保护地与王国治所需分层
 cshapes_gw_433	政治	部分有据	正在进行	capital · Saint-Louis 圣路易	geography/jurisdiction_candidates.tsv#capital	候选，联盟与地方需分层
 sultanate_of_zanzibar	政治	部分有据	正在进行	relationship · protected_state	geography/jurisdiction_candidates.tsv#relationship	候选，独立类别控制政府创建
@@ -2115,10 +2115,52 @@ cshapes_gw_510	政治	部分有据	正在进行	治所及职能、旗制资料	g
 cshapes_gw_500	政治	部分有据	正在进行	治所及职能	geography/administrative_seats.tsv#cshapes_gw_500	
 cshapes_gw_501	政治	部分有据	正在进行	治所及职能、旗制资料	geography/administrative_seats.tsv#cshapes_gw_501 + geography/flags.tsv#cshapes_gw_501	
 sultanate_of_zanzibar	政治	部分有据	正在进行	旗制资料	geography/flags.tsv#sultanate_of_zanzibar	
-country_fra	经济	部分有据	正在进行	1899年16省和全国消费合作社分季零售价格及全国销量	economy/france_cooperative_retail_1899.tsv	仅报表合作社，首季家数和三季度煤量另核
+country_fra	经济	部分有据	正在进行	1899年16省和全国消费合作社分季零售价格及全国销量	economy/france_cooperative_retail_1899.tsv	仅报表合作社，首季452家，三季度煤量待原刊对读
 country_fra	经济	部分有据	正在进行	1896–1899年全国矿工年薪与1899年巴黎建筑工种时薪	economy/france_mine_building_wages.tsv	年度与小时单位分列，不能推广到全体工人
-country_fra	交通	部分有据	正在进行	1899年内河通行河段、线路、汽船子集及1898年里程对照	transport/france_inland_reaches.tsv + transport/france_inland_lines.tsv + transport/france_inland_lengths.tsv	通行记录与法定可航里程待辨，摩泽尔河两栏待核
+country_fra	交通	部分有据	正在进行	1899年内河通行河段、线路、汽船子集及1898年里程对照	transport/france_inland_reaches.tsv + transport/france_inland_lines.tsv + transport/france_inland_lengths.tsv	通行记录与法定可航里程待辨，摩泽尔两栏已补，其他模糊末位待原报
 country_fra	交通	部分有据	正在进行	1899年内河分货类及区段出入、过境周转量	transport/france_inland_cargo.tsv + transport/france_inland_flows.tsv	吨公里按不同分类交叉，非进出口货重
 country_fra	交通	部分有据	正在进行	1899年法国对比利时及德国的内河分货类进出口吨数	transport/france_inland_international.tsv	两侧分项与合计重叠
 kingdom_of_belgium	交通	部分有据	正在进行	1899年法国内河进出口货重的比利时分项	transport/france_inland_international.tsv#partner_task_id=kingdom_of_belgium	法国报表视角，仅法比水运
 german_empire	交通	部分有据	正在进行	1899年法国内河进出口货重的德国分项	transport/france_inland_international.tsv#partner_task_id=german_empire	法国报表视角，仅法德水运
+country_fra	交通	部分有据	正在进行	1898与1902列名、浮运、可航、通行及九项特许对照	transport/france_inland_classification.tsv + transport/france_inland_concessions.tsv	1899年通行长度尚未分出浮运
+cshapes_gw_570	政治	部分有据	正在进行	英王直辖与首领司法、南非高级专员权限	geography/political_review.tsv + geography/administrative_seats.tsv + geography/opening_names_and_relations.tsv	保护关系已更正，王室殖民地法定称谓另核
+cshapes_gw_571	政治	部分有据	正在进行	保护地与开普分辖、围城专员与地方驻站	geography/political_review.tsv + geography/administrative_seats.tsv + geography/opening_names_and_relations.tsv	北部治所及部族辖界待核
+cshapes_gw_572	政治	部分有据	正在进行	协约权限、战时撤员与摄政	geography/political_review.tsv + geography/administrative_seats.tsv + geography/opening_names_and_relations.tsv	布努卒日有一日异文
+cshapes_gw_570	人口	部分有据	正在进行	住宅、两档年龄性别及三类宗教纳入v46，另录马塞卢镇人口与两期学童	population/high_commission_returns.tsv + population/british_census_social.tsv + data/historical_population_1900/opening_structure_v46.json + data/historical_population_1900/opening_social_v46.json	分龄未覆盖1117人，两宗派838人不作开局归属
+cshapes_gw_571	人口	部分有据	正在进行	保护地人口约数及上限	population/high_commission_returns.tsv	版本重录，未定统计日
+cshapes_gw_338	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_338	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_780	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_780	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_827	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_827	合表未统一定日，兵力与驻军等口径需逐地复核
+gap:labuan	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_labuan	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_824	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_824	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_562	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_562	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_590	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章，另录路易港区两堡两炮台及全岛军费	military/colonial_defence_returns.json#military:cl01_cshapes_gw_590	合表未统一定日，兵力与驻军等口径需逐地复核
+gap:st_helena	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_st_helena	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_420	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_420	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_452	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_452	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_4781	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_4781	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_4783	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_4783	合表未统一定日，兵力与驻军等口径需逐地复核
+gap:bermuda	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_bermuda	合表未统一定日，兵力与驻军等口径需逐地复核
+dominion_of_canada	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_dominion_of_canada	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_110	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_110	合表未统一定日，兵力与驻军等口径需逐地复核
+gap:falklands	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_falklands	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_51	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_51	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_52	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_52	合表未统一定日，兵力与驻军等口径需逐地复核
+gap:grenada	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_grenada	合表未统一定日，兵力与驻军等口径需逐地复核
+gap:antigua	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_antigua	合表未统一定日，兵力与驻军等口径需逐地复核
+gap:st_kitts	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_st_kitts	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_901	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_901	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_904	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_904	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_905	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章，另录盖恩达号	military/colonial_defence_returns.json#military:cl01_cshapes_gw_905	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_903	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_903	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_906	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_906	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_920	军事	部分有据	正在进行	1901殖民部名录地方军力表及两期地方章	military/colonial_defence_returns.json#military:cl01_cshapes_gw_920	合表未统一定日，兵力与驻军等口径需逐地复核
+cshapes_gw_561	交通	部分有据	正在进行	贝专纳兰铁路分段通车、运营与邮务	transport/bechuanaland_rail.tsv + data/alpha/historical_transport_network_1900/named_rail.json	境内里程、战时通行待核
+cshapes_gw_561	经济	部分有据	正在进行	贝专纳兰铁路票价、初期月收或年化债息	economy/bechuanaland_rail_accounts.tsv	仅限相关区段或共同线路，非开局实收
+cshapes_gw_571	交通	部分有据	正在进行	贝专纳兰铁路分段通车、运营与邮务	transport/bechuanaland_rail.tsv + data/alpha/historical_transport_network_1900/named_rail.json	境内里程、战时通行待核
+cshapes_gw_571	经济	部分有据	正在进行	贝专纳兰铁路票价、初期月收或年化债息	economy/bechuanaland_rail_accounts.tsv	仅限相关区段或共同线路，非开局实收
+cshapes_gw_552	交通	部分有据	正在进行	贝专纳兰铁路分段通车、运营与邮务，元旦管辖参照map_authority:gw_552	transport/bechuanaland_rail.tsv + data/alpha/historical_transport_network_1900/named_rail.json	境内里程、战时通行待核
+cshapes_gw_552	经济	部分有据	正在进行	贝专纳兰铁路票价、初期月收或年化债息，元旦管辖参照map_authority:gw_552	economy/bechuanaland_rail_accounts.tsv	仅限相关区段或共同线路，非开局实收
+cshapes_gw_553	组织	部分有据	正在进行	英属中非保护地军政名录八职	organizations/central_africa_offices.json + characters/central_africa_offices.json	四名仅见缩写，暂不另建人物
+cshapes_gw_553	人物	部分有据	正在进行	英属中非保护地军政名录八职	organizations/central_africa_offices.json + characters/central_africa_offices.json	四名仅见缩写，暂不另建人物
+cshapes_gw_590	组织	部分有据	正在进行	三年互助抚恤名录十一家	organizations/mauritius_friendly_societies.json	法人特许不等于开办，各家会员不加总

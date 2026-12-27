@@ -53017,6 +53017,32 @@
           "unknown": 27
         }
       }
+    },
+    {
+      "unit_id": "cshapes_gw_570",
+      "opening_total": 305255,
+      "marginal_distributions": {
+        "religion": {
+          "classification_id": "be_1904_cshapes_gw_570_religion",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1904-04-18",
+          "observed_unit_id": "cshapes_gw_570",
+          "observed_scope": "Basutoland, including gaols and hospitals. The population control is from Table 1, p. 160. The census followed the South African War.",
+          "locator": "Cd. 2660, p. 161 Table 4, Religions of the Population and note. Date on p. 71.",
+          "observed_total": 348848,
+          "observed_unknown": 298808,
+          "method": "Apply the three established affiliation counts and the residual to the interpolated opening population by integer largest remainders. Changes between 1900 and 1904 are unmeasured.",
+          "definition": "Anglican is the Church of England row. Paris Evangelical Mission Society and Roman Catholic are separate. The 297,970 non-returns and the 798 African Methodist Episcopal and 40 Seventh Day Adventist returns stay unallocated. Pupil counts are excluded.",
+          "counts": {
+            "巴黎福音传教会": 35838,
+            "Anglican": 2960,
+            "Roman Catholic": 4989
+          },
+          "unknown": 261468
+        }
+      }
     }
   ]
 }

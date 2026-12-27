@@ -1,0 +1,21 @@
+task_id	area	source_date	series	measure	scope	value	unit	qualifier	source_id	locator
+cshapes_gw_570	Basutoland	1891	census	huts_occupied	Native	49452	huts	不等于住户或家庭	british_empire_census_1901	p.160 Table 2
+cshapes_gw_570	Basutoland	1891	census	under_15_male	Native	57126	persons	仅本分册	british_empire_census_1901	p.160 Table 2
+cshapes_gw_570	Basutoland	1891	census	under_15_female	Native	54998	persons	仅本分册	british_empire_census_1901	p.160 Table 2
+cshapes_gw_570	Basutoland	1891	census	15_plus_male	Native	48080	persons	两档穷尽分册，第二档原文over 15	british_empire_census_1901	p.160 Table 2
+cshapes_gw_570	Basutoland	1891	census	15_plus_female	Native	58120	persons	两档穷尽分册，第二档原文over 15	british_empire_census_1901	p.160 Table 2
+cshapes_gw_570	Basutoland	1904-04-18	census	huts_occupied	Native	86690	huts	不等于住户或家庭	british_empire_census_1901	p.160 Tables 1–2
+cshapes_gw_570	Basutoland	1904-04-18	census	huts_unoccupied	Native	19026	huts	1891年无同栏资料	british_empire_census_1901	p.160 Tables 1–2
+cshapes_gw_570	Basutoland	1904-04-18	census	under_15_male	Native	87915	persons	仅本分册	british_empire_census_1901	p.160 Table 2
+cshapes_gw_570	Basutoland	1904-04-18	census	under_15_female	Native	86128	persons	仅本分册	british_empire_census_1901	p.160 Table 2
+cshapes_gw_570	Basutoland	1904-04-18	census	15_plus_male	Native	75301	persons	两档穷尽分册，第二档原文over 15	british_empire_census_1901	p.160 Table 2
+cshapes_gw_570	Basutoland	1904-04-18	census	15_plus_female	Native	98387	persons	两档穷尽分册，第二档原文over 15	british_empire_census_1901	p.160 Table 2
+cshapes_gw_570	Basutoland	1904-04-18	census	no_age_breakdown_male	Whites + Other Coloured Races	657	persons	520+137，未按另一分册分龄	british_empire_census_1901	p.160 Table 1
+cshapes_gw_570	Basutoland	1904-04-18	census	no_age_breakdown_female	Whites + Other Coloured Races	460	persons	375+85，未按另一分册分龄	british_empire_census_1901	p.160 Table 1
+cshapes_gw_570	Maseru		official_list	town_population	total	862	persons	两期名录重复，数值日期不详	https://archive.org/details/colonial-office-list-1900/	p.216 Population and Industry
+cshapes_gw_570	Maseru		official_list	town_population	European	99	persons	包含在镇合计中	https://archive.org/details/ldpd_11897910_001	p.260 Population and Industry
+cshapes_gw_570	Basutoland		official_list	attending_school	scholars	8458	persons	1900版列144校，邻栏拨款年度1897–98，学童日期未标	https://archive.org/details/colonial-office-list-1900/	p.218 Education
+cshapes_gw_570	Basutoland		official_list	attending_school	scholars	11134	persons	1901版列177校，邻栏拨款年度1899–1900，学童日期未标	https://archive.org/details/ldpd_11897910_001	p.262 Education
+cshapes_gw_570	Basutoland		estimate	population	Native	260000	persons	1901版约数，未列统计日，不含全体	https://archive.org/details/ldpd_11897910_001	p.260 Population and Industry
+cshapes_gw_571	Bechuanaland Protectorate		estimate	population	Native	100000	persons	两版约数，不含南部并开普部分	https://archive.org/details/colonial-office-list-1900/	p.218 Situation and Area
+cshapes_gw_571	Bechuanaland Protectorate		upper_bound	population	European	500	persons	至多，非实报人数	https://archive.org/details/ldpd_11897910_001	p.262 Situation and Area
