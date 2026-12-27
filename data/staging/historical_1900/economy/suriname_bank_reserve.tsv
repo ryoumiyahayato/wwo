@@ -1,0 +1,9 @@
+task_id	organization_id	year	period	item	parent	amount_guilders	source
+cshapes_gw_115	organization:surinaamsche_bank	1899	annual_mean	metaalvoorraad		832641.62	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n677/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	annual_mean	above_prescribed_cover	metaalvoorraad	227946.62	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n677/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	annual_mean	opvraagbare_verbintenissen		1814085	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n677/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	annual_flow	coin_imports		244500	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n677/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	annual_flow	Dutch_silver	coin_imports	100000	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n677/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	annual_flow	foreign_coin	coin_imports	144500	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n677/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	annual_flow	foreign_coin_sold_to_private_parties		77437.15	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n677/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	annual_flow	reduction_of_coin_stock_from_circulation		114457.14	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n677/mode/1up

@@ -1,0 +1,20 @@
+task_id	organization_id	year	scope	event	class	count	amount_guilders	source
+cshapes_gw_115		1899	colonial_register	registered	all	251	633378.05	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115		1899	colonial_register	registered	contingent	11	55988	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115		1899	colonial_register	registered	interest_free	3	6685	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115		1899	colonial_register	registered	immigration_fund	0		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115		1899	colonial_register	subrogation	all	3		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115		1899	colonial_register	cancelled	all	164	574505.775	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115		1899	colonial_register	cancelled	interest_free	4	5080	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115		1899	colonial_register	cancelled	credit_mortgages	4	130150	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115		1899	colonial_register	cancelled	immigration_fund	5	72415.20	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115		1899	colonial_register	partially_cancelled_no_reduction	all	9		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115		1899	colonial_register	outstanding_dec31	principal		2863653.59	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115		1899	colonial_register	outstanding_dec31	contingent	54	517112.35	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	bank	registered	houses_and_lots	37	74440	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	bank	registered	plantations_and_lands	2	2800	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	bank	registered	credit_mortgages	2	3700	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	bank	cancelled	houses_and_lots	31	50570	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	bank	cancelled	plantations_and_lands	2	800	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	bank	cancelled	credit_mortgages	2	121700	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
+cshapes_gw_115	organization:surinaamsche_bank	1899	bank	partially_cancelled_no_reduction	all	2		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n678/mode/1up
