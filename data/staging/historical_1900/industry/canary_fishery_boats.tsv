@@ -1,0 +1,19 @@
+local_task_id	period	place	subject	amount	unit	scope_zh	printed_page	source
+gap:canary	Dundas_by_1881	Canarias	flotilla	20	buques	海岸渔船总数。	169	https://archive.org/details/eltabacocanario00torogoog/page/n173/mode/1up
+gap:canary	Dundas_by_1881	Gran Canaria	flotilla	14	buques	总数内。	169	https://archive.org/details/eltabacocanario00torogoog/page/n173/mode/1up
+gap:canary	Dundas_by_1881	Palma; Fuerteventura; Lanzarote	flotilla	6	buques	合计，未分岛。	169	https://archive.org/details/eltabacocanario00torogoog/page/n173/mode/1up
+gap:canary	Dundas_by_1881	Canarias	pailebotes	25–50	toneladas/vessel	报告所述船舶载量范围。	168	https://archive.org/details/eltabacocanario00torogoog/page/n172/mode/1up
+gap:canary	Dundas_by_1881	Gran Canaria	pailebotes	20–35	toneladas/vessel	当地转述另报，非额外船型。	169	https://archive.org/details/eltabacocanario00torogoog/page/n173/mode/1up
+gap:canary	Dundas_by_1881	Canarias	tripulaciones	18 or 20 to 30 or 40	persons/vessel	含少年，分润不领固定薪水。	169	https://archive.org/details/eltabacocanario00torogoog/page/n173/mode/1up
+gap:canary	Dundas_by_1881	Canarias	botes	3–4	boats/vessel	船上另载小艇。	169	https://archive.org/details/eltabacocanario00torogoog/page/n173/mode/1up
+gap:canary	Dundas_by_1881	Canarias	botalones	5–6	pies	钓杆，末系约五尺多钩绳，无网。	169	https://archive.org/details/eltabacocanario00torogoog/page/n173/mode/1up
+gap:canary	Dundas_by_1881	Canarias	salazón			每日鱼货腌毕才进餐。	169	https://archive.org/details/eltabacocanario00torogoog/page/n173/mode/1up
+gap:canary	Dundas_by_1881	Canarias	40 toneladas vessel	3	days	通常装满所需，不作日均实产。	170	https://archive.org/details/eltabacocanario00torogoog/page/n174/mode/1up
+gap:canary	Dundas_by_1881	Canarias	30 toneladas vessel	2	days	遇密集鱼群的实例。	170	https://archive.org/details/eltabacocanario00torogoog/page/n174/mode/1up
+gap:canary	Dundas_by_1881	Canarias	catch	30–60	quintales/boat/day	另有人估，不明是否公担。	170	https://archive.org/details/eltabacocanario00torogoog/page/n174/mode/1up
+gap:canary	Dundas_by_1881	Canarias	catch extremes	20 or 100	quintales/boat/day	另述极端值。	170	https://archive.org/details/eltabacocanario00torogoog/page/n174/mode/1up
+gap:canary	Dundas_by_1881	Gran Canaria–African coast	annual catch	5000–8000	toneladas/year	约北纬15至32或33度海区总估，不分岛港。	171	https://archive.org/details/eltabacocanario00torogoog/page/n175/mode/1up
+gap:canary	Dundas_by_1881	Canarias	bacalao	1/3 or 1/4	seasonal upper share	鳕鱼名目按季节占比上限，未定具体鱼种。	173	https://archive.org/details/eltabacocanario00torogoog/page/n177/mode/1up
+gap:canary	1864	Canarias	fishing concession			公司获大规模捕鱼特许，从英格兰和苏格兰引入工人，干鱼和腌鱼曾运西班牙，发起人死后资金不足停业。	173	https://archive.org/details/eltabacocanario00torogoog/page/n177/mode/1up
+gap:canary	1899_pilot	Santa Cruz de Tenerife	small sailing vessels and boats	645	craft	领航书海捕鱼作业小帆船及艇口径，非专营非洲渔船数。	168	https://archive.org/details/africapilotvol1-1899/page/n199/mode/1up
+gap:canary	1899_pilot	Tanife point	salt works	1	nautical mile west	约距，渔船取盐腌存非洲海岸渔获。	180	https://archive.org/details/africapilotvol1-1899/page/n211/mode/1up
