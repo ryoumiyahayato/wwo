@@ -1,0 +1,7 @@
+task_id	范围	时点	人群	人数	口径	史料URL	定位	限制
+gap:midway	Midway Islands	1900年末至1901年1月	日本居民	6	美国国务卿代理致海军部长，转东京来报	https://archive.org/details/digestofinternat01mooriala | https://ja.wikipedia.org/wiki/ミッドウェー島	Moore I p.555，1901-01-10 | 歴史	非全岛定日登记，不作元旦人数
+gap:midway	Midway Islands	1900	全部人口	21	后出维基汇表	https://en.wikipedia.org/wiki/Midway_Atoll	Historical population	未取得对应原始普查，和六人未必相同日期与范围，仅留追索
+gap:wake	Wake Atoll	未定日	原住人口		美国内政部地理说明	https://www.doi.gov/oia/islands/wakeatoll	Hydrography	缺淡水，文称无原住居民。不能据此推实际到访、过境或留驻人数为零
+gap:guano_islands	Baker and Howland	1898-05-07	公司雇员		Cridler致Lewis函	https://archive.org/details/digestofinternat01mooriala	Moore I p.572，228 MS Dom. Let.320	美方写据认为有人在岛，未实地计数。与英商活动年代异说并存，Jarvis另表
+gap:navassa	Navassa	1901-05-31	滞留者	4	Moore转引当时报刊	https://archive.org/details/digestofinternat01mooriala | https://en.wikipedia.org/wiki/Navassa_Island	Moore I pp.577–578 引N.Y. Times | 1504 to 1901	与接收人出售公司权益后的争执有关，非元旦岛上人口
+gap:cook	Penrhyn	1900年版	全岛	300	名录所载人口	https://archive.org/details/colonial-office-list-1900/page/n434/mode/1up	Colonial Office List p.302	未有原报统计日期，不加到拉罗汤加或南部联邦

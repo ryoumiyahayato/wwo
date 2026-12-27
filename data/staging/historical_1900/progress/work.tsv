@@ -2447,3 +2447,29 @@ gap:bismarck	科技	部分有据	正在进行	新几内亚公司经营区及附�
 gap:kaiser_wilhelmsland	组织	部分有据	正在进行	新几内亚公司经营区及附属机构	organizations/new_guinea_company.json	经营区与行政司法区分开，跨辖区名册不累加
 gap:kaiser_wilhelmsland	人物	部分有据	正在进行	新几内亚公司经营区及附属机构	characters/new_guinea_company.json	经营区与行政司法区分开，跨辖区名册不累加
 gap:kaiser_wilhelmsland	科技	部分有据	正在进行	新几内亚公司经营区及附属机构	technology/new_guinea_company.json + milestones/new_guinea_company.json	经营区与行政司法区分开，跨辖区名册不累加
+gap:midway	政治	部分有据	正在进行	1867美国占领与1900年底对日照会	geography/outlying_island_claims.tsv	证书、私权、保护和实控分开，部分日期及地方执行未明
+gap:wake	政治	部分有据	正在进行	1899年1月17日占领与美国函件	geography/outlying_island_claims.tsv	证书、私权、保护和实控分开，部分日期及地方执行未明
+gap:johnston	政治	部分有据	正在进行	美英争议及英方撤回脚注	geography/outlying_island_claims.tsv	证书、私权、保护和实控分开，部分日期及地方执行未明
+gap:line	政治	部分有据	正在进行	莱恩群岛分别归属及帕尔米拉异说	geography/outlying_island_claims.tsv	证书、私权、保护和实控分开，部分日期及地方执行未明
+gap:phoenix	政治	部分有据	正在进行	五岛保护与租权	geography/outlying_island_claims.tsv	证书、私权、保护和实控分开，部分日期及地方执行未明
+gap:cook	政治	部分有据	正在进行	北方四岛分别并入	geography/outlying_island_claims.tsv	证书、私权、保护和实控分开，部分日期及地方执行未明
+cshapes_gw_4	政治	部分有据	正在进行	约翰斯顿和帕尔米拉不同记载	geography/outlying_island_claims.tsv	证书、私权、保护和实控分开，部分日期及地方执行未明
+gap:guano_islands	政治	部分有据	正在进行	美方权利证书与英方对贾维斯保护	geography/outlying_island_claims.tsv	证书、私权、保护和实控分开，部分日期及地方执行未明
+united_states_1900	政治	部分有据	正在进行	鸟粪岛法、担保和海外管辖	geography/outlying_island_claims.tsv	证书、私权、保护和实控分开，部分日期及地方执行未明
+gap:navassa	政治	部分有据	正在进行	海地异议、刑事管辖判例与实际登陆	geography/outlying_island_claims.tsv	证书、私权、保护和实控分开，部分日期及地方执行未明
+gap:midway	人口	部分有据	正在进行	日侨6人及后出汇表21人	population/outlying_island_reports.tsv	日期或范围有限，不作元旦人数
+gap:wake	人口	部分有据	正在进行	内政部所述原住情况	population/outlying_island_reports.tsv	日期或范围有限，不作元旦人数
+gap:guano_islands	人口	部分有据	正在进行	贝克与豪兰公司雇员	population/outlying_island_reports.tsv	日期或范围有限，不作元旦人数
+gap:navassa	人口	部分有据	正在进行	1901年报载滞留者	population/outlying_island_reports.tsv	日期或范围有限，不作元旦人数
+gap:cook	人口	部分有据	正在进行	彭林岛人口	population/outlying_island_reports.tsv	日期或范围有限，不作元旦人数
+cshapes_gw_912	资源	部分有据	正在进行	庄园、公司及分站的土地、设施、雇工、贸易和船只分项	resources/german_new_guinea_estate_land.tsv + resources/german_new_guinea_estate_stock.tsv	主园及分站范围有别，船运与到岸统计分开
+cshapes_gw_912	产业	部分有据	正在进行	庄园、公司及分站的土地、设施、雇工、贸易和船只分项	industry/german_new_guinea_company_labour.tsv + industry/german_new_guinea_estate_labour.tsv + industry/german_new_guinea_estate_output.tsv + industry/german_new_guinea_estate_works.tsv	主园及分站范围有别，船运与到岸统计分开
+cshapes_gw_912	经济	部分有据	正在进行	庄园、公司及分站的土地、设施、雇工、贸易和船只分项	economy/german_new_guinea_herbertshohe_trade.tsv + economy/german_new_guinea_mouton_terms.tsv	主园及分站范围有别，船运与到岸统计分开
+cshapes_gw_912	交通	部分有据	正在进行	庄园、公司及分站的土地、设施、雇工、贸易和船只分项	transport/german_new_guinea_herbertshohe_services.tsv + transport/german_new_guinea_muruna.tsv	主园及分站范围有别，船运与到岸统计分开
+cshapes_gw_912	组织	部分有据	正在进行	跨岛商行、分站及原经营者	organizations/bismarck_traders.json	原经营者复用，岛间分站和商号不重计
+cshapes_gw_912	人物	部分有据	正在进行	跨岛商行、分站及原经营者	characters/bismarck_traders.json + characters/ralum_forsayth.json	原经营者复用，岛间分站和商号不重计
+cshapes_gw_912	科技	部分有据	正在进行	跨岛商行、分站及原经营者	technology/bismarck_traders.json + milestones/bismarck_traders.json	原经营者复用，岛间分站和商号不重计
+gap:bismarck	组织	部分有据	正在进行	跨岛商行、分站及原经营者	organizations/bismarck_traders.json	原经营者复用，岛间分站和商号不重计
+gap:bismarck	人物	部分有据	正在进行	跨岛商行、分站及原经营者	characters/bismarck_traders.json + characters/ralum_forsayth.json	原经营者复用，岛间分站和商号不重计
+gap:bismarck	科技	部分有据	正在进行	跨岛商行、分站及原经营者	technology/bismarck_traders.json + milestones/bismarck_traders.json	原经营者复用，岛间分站和商号不重计
+gap:marshall	组织	部分有据	正在进行	跨岛商行、分站及原经营者	organizations/bismarck_traders.json + milestones/bismarck_traders.json	原经营者复用，岛间分站和商号不重计
