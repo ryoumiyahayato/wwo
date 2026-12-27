@@ -3133,3 +3133,8 @@ gap:cabinda	人物	部分有据	正在进行	卡宾达区长及驻地	characters
 cshapes_gw_540	人物	部分有据	正在进行	卡宾达区长及驻地	characters/cabinda_governors.json	任命与抵任分别计时
 gap:cabinda	人物	部分有据	正在进行	恩戈约摄政会议及两家族	characters/ngoio_regency.json	代理与在场分列，后年事项不前推
 gap:cabinda	科技	部分有据	正在进行	后出航海实务	technology/ngoio_regency.json	代理与在场分列，后年事项不前推
+gap:ahaggar	人口	部分有据	正在进行	两支贵族名录婚姻、亲属、子女与同住关系	population/ahaggar_family_registers.tsv	仅后出两支特定群体，有同名及跨表同户可能，未合报
+gap:cabinda	组织	部分有据	正在进行	卡宾达医院及业务	organizations/cabinda_hospital.json | organizations/cabinda_hospital_months.tsv	月度就诊与人员身份不合并
+gap:cabinda	人物	部分有据	正在进行	卡宾达医院及业务	characters/cabinda_hospital.json	月度就诊与人员身份不合并
+gap:cabinda	科技	部分有据	正在进行	卡宾达医院及业务	technology/cabinda_hospital.json	月度就诊与人员身份不合并
+gap:cabinda	军事	部分有据	正在进行	卡宾达医院及业务	military/cabinda_hospital.json	月度就诊与人员身份不合并

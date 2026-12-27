@@ -40,6 +40,8 @@
 
 [阿哈加尔、阿杰尔与廷杜夫](geography/jurisdiction_candidates.tsv)各列一个实地范围，沿 519 项快照增至 522 项。3007、3004、2993 和市场 430 保留原图检索，不表明开局当地实控。加特沿奥斯曼原键，驻防与贾奈分列。[营地与绿洲](population/sahara_encampments.tsv)按原报保留帐篷数与持械能力，四项与 sahara_ahaggar_herds 同一来源，营地、家族、可持械人数不混作总人口。数字以原书约数计，同值两端不提高精度，空格未报。Tedjehé-n-Efis 有全组上限及三地内数，不能重复加总。廷杜夫房屋数记录在袭击以前，贾奈系六处合报。
 
+[阿哈加尔关系名册](population/ahaggar_family_registers.tsv)据 Benhazera 第 140–143、170–172 页。以 1905 年调查为背景的 1908 年刊本，两表各限贵族，54 和 28 是原序条目数，不代表住户总数，不另算村落或编制。亲属说明中的数字指本表序号，另一表明列组名。婚姻按原书直述，配偶栏含亡故及离异者。明确无子女才填双零。空格可指未报、无法确定总数、只有个别亲属关系等。前婚子女、异地和同住另记。Abbah ag Emmed 两处同名且妻族对应，Ichadh ag Ouankila 两处同名而婚姻不合，暂不汇总。
+
 ## 当前进度摘要
 
 下表以 [工作明细](progress/work.tsv) 为限，按任务去重。身份行按至少一个领域计入调查或有据，须十个领域均完整才计完成。分领域行按该领域计。调查数包含有据数，有据数包含能定位的修改和未接入的候选。后出快照与待厘定范围不算新的开局政体。各行彼此有交集。
@@ -60,7 +62,7 @@
 | 组织 | 522 | 121 | 113 | 0 |
 | 人物 | 522 | 126 | 121 | 0 |
 | 科技 | 522 | 81 | 81 | 0 |
-| 军事 | 522 | 118 | 106 | 0 |
+| 军事 | 522 | 119 | 107 | 0 |
 
 下级地区参考 6,531 条中，1,278 条对应已开展的分项调查，0 条完成。其中法国 16 省有[1899 年消费合作社价格](economy/france_cooperative_retail_1899.tsv)，仅计经济分项。美国部分另有[阿拉斯加普查区和夏威夷各岛分区](population/alaska_hawaii_1900_districts.tsv)，[80 行城村记录](population/us_1900_localities.tsv)及[社会原表](population/alaska_hawaii_1900_social.tsv)与其交叉。另计汉堡与符腾堡[工会驻址](organizations/civic_affiliations.json)，密歇根、威斯康星、俄亥俄及加利福尼亚四州矿区和阿根廷[圣克鲁斯牧业](resources/argentina_santa_cruz_stock.tsv)。弗吉尼亚、西弗吉尼亚的[煤矿](industry/us_virginias_coal.tsv)、哥伦比亚特区、日德九处地方参考仅按人口、舰船、矿业或任职等直接涉及分项登记。
 统计分区参考 1,470 条中，245 条对应已开展的分项调查，0 条完成。西班牙[四十省年龄性别](population/spain_1900_provincial_age.tsv)和[四十九省婚姻与读写](population/spain_1900_provincial_social.tsv)同时列出下级行政区和统计分区原键，两个名录重合。人口范围表保留原统计父级，现行社会分布已分省。苏格兰 33 个民政郡按[原报盖尔语](population/scotland_1901_gaelic.tsv)和[城乡表](population/scotland_1901_residence.tsv)登记，只计统计分区。历史郡、市和民政郡界不直接互代。威尔士[五郡同界人口](population/wales_1901_county_scopes.tsv)与[语言原表](population/wales_1901_language.tsv)采用历史郡键，行政区和统计分区重合。旧分配见 c8faa66 同名 v46 快照。西班牙加的斯省[在场人数与休达分报](population/spain_african_possessions.tsv)另列，省级统计与行政身份使用不同键。菲律宾的六省和苏里高统计区均有[同名省域对读](geography/philippines_provinces.tsv)及[战后分项](population/philippines_1903_returns.tsv)。[两省市镇](population/philippines_1903_municipalities.tsv)不纳入元旦政区计数。爪哇、马都拉 17 个统计区新增[原报职业](population/java_madoera_occupations_1900.tsv)及[驻地人口](population/java_madoera_seats_1900.tsv)，17 区只在统计分区中计一次。
