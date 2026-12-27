@@ -1,0 +1,69 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_911",
+  "reference_scope_zh": "名录分村警和武装警队，另记一艘政府蒸汽船。",
+  "source_notes_zh": "col和nxt分别指《殖民部名录》1900、1901两版扫描序号。nbch为Hank Nelson《Black, White and Gold》各章。adb为《澳大利亚传记辞典》传记题头及摘要。",
+  "sources": {
+    "col92": "https://archive.org/details/colonial-office-list-1900/page/n92/mode/1up",
+    "col94": "https://archive.org/details/colonial-office-list-1900/page/n94/mode/1up",
+    "nxt117": "https://archive.org/details/ldpd_11897910_001/page/n117/mode/1up",
+    "nxt119": "https://archive.org/details/ldpd_11897910_001/page/n119/mode/1up",
+    "nxt528": "https://archive.org/details/ldpd_11897910_001/page/n528/mode/1up",
+    "nxt562": "https://archive.org/details/ldpd_11897910_001/page/n562/mode/1up"
+  },
+  "units": [
+    {
+      "unit_id": "unit:pg_constabulary",
+      "name_zh": "英属新几内亚武装警队",
+      "name_original": "Armed Native Constabulary",
+      "kind": "armed_constabulary",
+      "scope_zh": "两版正文均称从各地招募约110名当地人。相同近似数不能视作两次点名结果。指挥官和兼任警官的仓管员另列职务，不并入该约数。",
+      "source_ids": [
+        "col92",
+        "col94",
+        "nxt117",
+        "nxt119",
+        "nxt528"
+      ],
+      "organization_id": "organization:pg_armed_constabulary",
+      "approx_local_enlisted": 110,
+      "commander_id": "person:historical_archibald_william_butterworth",
+      "additional_officer_id": "person:historical_pg_hn_chester"
+    },
+    {
+      "unit_id": "unit:pg_village_police",
+      "name_zh": "英属新几内亚村警",
+      "name_original": "Village policemen",
+      "kind": "local_police",
+      "scope_zh": "政府逐步在各村设置，未给员额。与武装警队分开。",
+      "source_ids": [
+        "col92",
+        "nxt117"
+      ],
+      "organization_id": "organization:pg_village_police"
+    },
+    {
+      "unit_id": "unit:pg_government_yacht",
+      "name_zh": "英属新几内亚政府船",
+      "name_original": "Government yacht",
+      "kind": "government_vessel",
+      "scope_zh": "船长有海军预备役身份，不据此作为战舰。1901年版另有船舶检查员津贴。",
+      "source_ids": [
+        "col94",
+        "nxt119",
+        "nxt562"
+      ],
+      "vessels": [
+        {
+          "vessel_id": "vessel:pg_merrie_england",
+          "name_original": "Merrie England",
+          "name_zh": "欢乐英格兰号",
+          "kind_original": "ss.",
+          "master_id": "person:historical_pg_rh_harvey",
+          "former_master_id": "person:historical_pg_jm_hennessy"
+        }
+      ]
+    }
+  ]
+}

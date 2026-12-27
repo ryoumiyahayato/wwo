@@ -1,0 +1,380 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_911",
+  "reference_scope_zh": "英属新几内亚1900年职表、两局名单、分人履历。副总督沿用colonial_officeholders.json。首字母异文、同期姓名不全者及前后任分列。",
+  "source_notes_zh": "col和nxt分别指《殖民部名录》1900、1901两版扫描序号。nbch为Hank Nelson《Black, White and Gold》各章。adb为《澳大利亚传记辞典》传记题头及摘要。",
+  "sources": {
+    "col94": "https://archive.org/details/colonial-office-list-1900/page/n94/mode/1up",
+    "nxt119": "https://archive.org/details/ldpd_11897910_001/page/n119/mode/1up",
+    "nxt624": "https://archive.org/details/ldpd_11897910_001/page/n624/mode/1up",
+    "pgwt": "https://en.wikipedia.org/wiki/Francis_Pratt_Winter",
+    "nxt588": "https://archive.org/details/ldpd_11897910_001/page/n588/mode/1up",
+    "pgmm": "https://en.wikipedia.org/wiki/Anthony_Musgrave",
+    "col521": "https://archive.org/details/colonial-office-list-1900/page/n521/mode/1up",
+    "nxt522": "https://archive.org/details/ldpd_11897910_001/page/n522/mode/1up",
+    "col516": "https://archive.org/details/colonial-office-list-1900/page/n516/mode/1up",
+    "nxt517": "https://archive.org/details/ldpd_11897910_001/page/n517/mode/1up",
+    "nbch04.pdf": "https://press-files.anu.edu.au/downloads/press/p347033/pdf/ch04.pdf",
+    "nbindex.pdf": "https://press-files.anu.edu.au/downloads/press/p347033/pdf/index.pdf",
+    "nbch08.pdf": "https://press-files.anu.edu.au/downloads/press/p347033/pdf/ch08.pdf",
+    "pgaadb": "https://adb.anu.edu.au/biography/armit-william-edington-de-marguerittes-2897",
+    "pga": "https://en.wikipedia.org/wiki/William_Edington_Armit",
+    "nbch09.pdf": "https://press-files.anu.edu.au/downloads/press/p347033/pdf/ch09.pdf",
+    "nxt528": "https://archive.org/details/ldpd_11897910_001/page/n528/mode/1up",
+    "nbch07.pdf": "https://press-files.anu.edu.au/downloads/press/p347033/pdf/ch07.pdf",
+    "nbch06.pdf": "https://press-files.anu.edu.au/downloads/press/p347033/pdf/ch06.pdf",
+    "nxt562": "https://archive.org/details/ldpd_11897910_001/page/n562/mode/1up"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_francis_pratt_winter",
+      "name_zh": "弗朗西斯·普拉特·温特",
+      "name_original": "Francis Pratt Winter",
+      "related_organization_ids": [
+        "organization:pg_central_court",
+        "organization:pg_executive_council",
+        "organization:pg_legislative_council"
+      ],
+      "career_to_opening_zh": "1887至1888年代理斐济律政司。1888年任英属新几内亚司法长官兼两局议员。1894年9月至1895年6月、1898年10月至1899年3月两度代理行政长官。",
+      "source_ids": [
+        "col94",
+        "nxt119",
+        "nxt624",
+        "pgwt"
+      ],
+      "birth_date": "1848-02-23",
+      "death_date": "1919-03-29",
+      "post_opening_zh": "爵士封授见1900年，未据此在元旦加衔。"
+    },
+    {
+      "person_id": "person:historical_pg_anthony_musgrave_jr",
+      "name_zh": "小安东尼·马斯格雷夫",
+      "name_original": "Anthony Musgrave, Junr.",
+      "related_organization_ids": [
+        "organization:pg_government_secretary",
+        "organization:pg_executive_council",
+        "organization:pg_legislative_council"
+      ],
+      "career_to_opening_zh": "1868年起在纽芬兰、英属哥伦比亚、纳塔尔、南澳大利亚、牙买加等地任总督私人秘书，并曾兼行政局书记。1883年在昆士兰任安东尼·马斯格雷夫爵士的秘书。1885年调新几内亚，1888年任政府秘书，1890年11月兼地方审计，任两局议员。",
+      "source_ids": [
+        "col94",
+        "nxt119",
+        "nxt588",
+        "pgmm"
+      ],
+      "identity_scope_zh": "与1888年已故的同名总督分列，Junr.不据以建立父子关系。"
+    },
+    {
+      "person_id": "person:historical_pg_ja_blayney",
+      "name_zh": "J·阿尔伯特·布莱尼",
+      "name_original": "J. Albert Blayney",
+      "related_organization_ids": [
+        "organization:pg_central_magistrate",
+        "organization:pg_executive_council",
+        "organization:pg_legislative_council"
+      ],
+      "career_to_opening_zh": "政府医官。1895年任中央区驻地治安官，1896年入两局，1898年10月至1899年1月代理注册总署及海关事务，1899年10月任医务主管。",
+      "source_ids": [
+        "col94",
+        "col521",
+        "nxt119",
+        "nxt522"
+      ],
+      "qualifications_original": [
+        "L.R.C.P. Edin.",
+        "L.R.C.S. Edin.",
+        "L.F.P.S. Glas."
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_david_ballantine",
+      "name_zh": "戴维·巴兰坦",
+      "name_original": "David Ballantine",
+      "related_organization_ids": [
+        "organization:pg_treasury",
+        "organization:pg_customs",
+        "organization:pg_post",
+        "organization:pg_executive_council",
+        "organization:pg_legislative_council"
+      ],
+      "career_to_opening_zh": "1889年7月任海关分署主管，1890年11月任原住民事务治安官。1893年12月起兼掌海关、邮政与财政，名列两局。",
+      "source_ids": [
+        "col94",
+        "col516",
+        "nxt119",
+        "nxt517"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_ba_hely",
+      "name_zh": "宾厄姆·赫利",
+      "name_original": "B. A. Hely",
+      "related_organization_ids": [
+        "organization:pg_western_magistrate",
+        "organization:pg_executive_council"
+      ],
+      "career_to_opening_zh": "曾报告伍德拉克岛一带政府船与岛民接触的情况。1900年名录列西区驻地治安官兼行政局议员，未入立法局。",
+      "source_ids": [
+        "col94",
+        "nxt119",
+        "nbch04.pdf",
+        "nbindex.pdf"
+      ],
+      "reported_name": "Bingham Hely",
+      "post_opening_zh": "次年名录行政局和西区驻地治安官均改列他人。"
+    },
+    {
+      "person_id": "person:historical_walter_gors",
+      "name_zh": "沃尔特·戈尔斯",
+      "name_original": "Walter Gors",
+      "related_organization_ids": [
+        "organization:burns_philp"
+      ],
+      "career_to_opening_zh": "任伯恩斯菲尔普公司莫尔兹比港经理。曼巴雷采金热期间附议麦格雷戈对矿工的警告。",
+      "source_ids": [
+        "nbch08.pdf",
+        "nbindex.pdf",
+        "col94",
+        "nxt119"
+      ],
+      "probable_office_id": "organization:pg_legislative_council",
+      "identity_scope_zh": "按次年名录W. Gors与商人姓名及驻地联系，前版W. Gore保留异文。"
+    },
+    {
+      "person_id": "person:historical_pg_fr_barton",
+      "name_zh": "F·R·巴顿",
+      "name_original": "F. R. Barton",
+      "related_organization_ids": [
+        "organization:gov_cshapes_gw_911"
+      ],
+      "career_to_opening_zh": "上尉，副总督私人秘书。",
+      "source_ids": [
+        "col94",
+        "nxt119",
+        "nbindex.pdf"
+      ],
+      "possible_name": "Francis Barton",
+      "identity_scope_zh": "委员会书记两版皆作J. R.，不能仅据姓与军衔相同确立兼职。"
+    },
+    {
+      "person_id": "person:historical_william_edington_armit",
+      "name_zh": "威廉·埃丁顿·阿米特",
+      "name_original": "William Edington Armit",
+      "related_organization_ids": [
+        "organization:pg_mambare_magistrate",
+        "organization:pg_armed_constabulary"
+      ],
+      "career_to_opening_zh": "曾任昆士兰原住民警队警官，后遭免职。兼事新闻写作、探险及博物调查。1895年任萨马赖海关官员，离职后参与橡胶种植，1899年重回殖民行政部门，任曼巴雷驻地治安官，驻塔马塔。",
+      "source_ids": [
+        "col94",
+        "nxt119",
+        "pgaadb",
+        "pga",
+        "nbch09.pdf"
+      ],
+      "birth_date": "1848-05-10",
+      "birthplace_original": "Liège, Belgium",
+      "father_original": "John Lees Armit",
+      "alias_original": "William Edington de Marguerittes Armit",
+      "death_date": "1901-01-03",
+      "deathplace_original": "Tamata",
+      "post_opening_zh": "1900年带领警察巡视约达金矿区，所部在帕帕基等地射杀当地居民。总督要求交代开枪人及受伤者情况。1901年初死于塔马塔。"
+    },
+    {
+      "person_id": "person:historical_archibald_william_butterworth",
+      "name_zh": "阿奇博尔德·威廉·巴特沃思",
+      "name_original": "Archibald William Butterworth",
+      "related_organization_ids": [
+        "organization:pg_armed_constabulary"
+      ],
+      "career_to_opening_zh": "1890年10月任政府仓管，1891年2月任武装警队总部警官，另任港务及治安职。曾与莫顿前往曼巴雷地区，名录列警队指挥官。",
+      "source_ids": [
+        "col94",
+        "nxt119",
+        "nxt528",
+        "nbch07.pdf"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_mh_moreton",
+      "name_zh": "马修·莫顿",
+      "name_original": "M. H. Moreton",
+      "related_organization_ids": [
+        "organization:pg_eastern_magistrate"
+      ],
+      "career_to_opening_zh": "东区驻地治安官，曾就克拉克探险队交通问题与麦格雷戈交涉，后率队抵塔马塔。",
+      "source_ids": [
+        "col94",
+        "nxt119",
+        "nbch06.pdf",
+        "nbch07.pdf",
+        "nbindex.pdf"
+      ],
+      "reported_name": "Matthew Moreton"
+    },
+    {
+      "person_id": "person:historical_pg_am_campbell",
+      "name_zh": "A·M·坎贝尔",
+      "name_original": "A. M. Campbell",
+      "related_organization_ids": [
+        "organization:pg_louisiades_magistrate"
+      ],
+      "career_to_opening_zh": "路易西亚德群岛驻地治安官。",
+      "source_ids": [
+        "col94",
+        "nxt119"
+      ],
+      "post_opening_zh": "次年名录列东南区驻地治安官。"
+    },
+    {
+      "person_id": "person:historical_charles_gideon_murray",
+      "name_zh": "查尔斯·吉迪恩·默里",
+      "name_original": "Charles Gideon Murray",
+      "related_organization_ids": [
+        "organization:pg_government_secretary"
+      ],
+      "career_to_opening_zh": "1898年任副总督助理私人秘书兼副官，1899年转秘书处办事员。",
+      "source_ids": [
+        "nxt588",
+        "nxt119",
+        "col94"
+      ],
+      "post_opening_zh": "1900年任西区驻地治安官，具体任命月日未定。",
+      "later_organization_id": "organization:pg_western_magistrate"
+    },
+    {
+      "person_id": "person:historical_pg_stuart_russell",
+      "name_zh": "H·H·斯图尔特·罗素",
+      "name_original": "H. H. Stuart Russell",
+      "related_organization_ids": [
+        "organization:gov_cshapes_gw_911"
+      ],
+      "career_to_opening_zh": "政府测量员。",
+      "source_ids": [
+        "col94",
+        "nxt119"
+      ],
+      "post_opening_zh": "1901年版列首席测量员兼行政局议员，未入立法局。",
+      "later_organization_id": "organization:pg_executive_council"
+    },
+    {
+      "person_id": "person:historical_pg_bw_bramel",
+      "name_zh": "B·W·布拉梅尔",
+      "name_original": "B. W. Bramel",
+      "related_organization_ids": [
+        "organization:pg_treasury"
+      ],
+      "career_to_opening_zh": "财政处主任办事员。",
+      "source_ids": [
+        "col94",
+        "nxt119"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_james_wood",
+      "name_zh": "詹姆斯·伍德",
+      "name_original": "James Wood",
+      "related_organization_ids": [
+        "organization:gov_cshapes_gw_911"
+      ],
+      "career_to_opening_zh": "政府印刷员。",
+      "source_ids": [
+        "col94",
+        "nxt119"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_john_macdonald",
+      "name_zh": "约翰·麦克唐纳",
+      "name_original": "John MacDonald",
+      "related_organization_ids": [
+        "organization:gov_cshapes_gw_911"
+      ],
+      "career_to_opening_zh": "工程监督兼监狱主管。",
+      "source_ids": [
+        "col94",
+        "nxt119"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_ac_english",
+      "name_zh": "A·C·英格利希",
+      "name_original": "A. C. English",
+      "related_organization_ids": [
+        "organization:pg_rigo_agent"
+      ],
+      "career_to_opening_zh": "里戈政府代理员。",
+      "source_ids": [
+        "col94",
+        "nxt119"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_ah_symons",
+      "name_zh": "A·H·西蒙斯",
+      "name_original": "A. H. Symons",
+      "related_organization_ids": [
+        "organization:pg_customs_samarai"
+      ],
+      "career_to_opening_zh": "萨马赖海关分署主管。",
+      "source_ids": [
+        "col94",
+        "nxt119"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_t_wood",
+      "name_zh": "T·伍德",
+      "name_original": "T. Wood",
+      "related_organization_ids": [
+        "organization:pg_customs_daru"
+      ],
+      "career_to_opening_zh": "达鲁海关分署主管。",
+      "source_ids": [
+        "col94",
+        "nxt119"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_hn_chester",
+      "name_zh": "H·N·切斯特",
+      "name_original": "H. N. Chester",
+      "related_organization_ids": [
+        "organization:pg_armed_constabulary",
+        "organization:gov_cshapes_gw_911"
+      ],
+      "career_to_opening_zh": "政府仓管兼警队警官。",
+      "source_ids": [
+        "col94",
+        "nxt119"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_rh_harvey",
+      "name_zh": "R·H·哈维",
+      "name_original": "R. H. Harvey",
+      "related_organization_ids": [
+        "organization:gov_cshapes_gw_911"
+      ],
+      "career_to_opening_zh": "皇家海军预备役军官，任政府蒸汽船欢乐英格兰号船长。",
+      "source_ids": [
+        "col94",
+        "nxt119"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_jm_hennessy",
+      "name_zh": "詹姆斯·马丁·亨尼西",
+      "name_original": "James Martin Hennessy",
+      "related_organization_ids": [
+        "organization:pg_eastern_magistrate"
+      ],
+      "career_to_opening_zh": "1889年8月任欢乐英格兰号船长，1892年4月升东区驻地治安官，1895年5月调尼日尔海岸保护地政府船务部门。",
+      "source_ids": [
+        "nxt562"
+      ],
+      "opening_scope_zh": "仅记船舶与驻地职务前任。"
+    }
+  ]
+}

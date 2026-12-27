@@ -1,0 +1,143 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_911",
+  "reference_scope_zh": "任命与代理、年度变动及1900年内警队事件分列。未将本年后事提前到元旦。",
+  "source_notes_zh": "col和nxt分别指《殖民部名录》1900、1901两版扫描序号。nbch为Hank Nelson《Black, White and Gold》各章。adb为《澳大利亚传记辞典》传记题头及摘要。",
+  "sources": {
+    "col92": "https://archive.org/details/colonial-office-list-1900/page/n92/mode/1up",
+    "nxt624": "https://archive.org/details/ldpd_11897910_001/page/n624/mode/1up",
+    "col38": "https://archive.org/details/colonial-office-list-1900/page/n38/mode/1up",
+    "nxt575": "https://archive.org/details/ldpd_11897910_001/page/n575/mode/1up",
+    "col521": "https://archive.org/details/colonial-office-list-1900/page/n521/mode/1up",
+    "nxt522": "https://archive.org/details/ldpd_11897910_001/page/n522/mode/1up",
+    "col94": "https://archive.org/details/colonial-office-list-1900/page/n94/mode/1up",
+    "nbch09.pdf": "https://press-files.anu.edu.au/downloads/press/p347033/pdf/ch09.pdf",
+    "nxt588": "https://archive.org/details/ldpd_11897910_001/page/n588/mode/1up",
+    "nxt119": "https://archive.org/details/ldpd_11897910_001/page/n119/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_charter",
+      "name_zh": "英属新几内亚政制特许状",
+      "stage": "letters_patent",
+      "organization_ids": [
+        "organization:gov_cshapes_gw_911",
+        "organization:pg_executive_council",
+        "organization:pg_legislative_council"
+      ],
+      "person_ids": [],
+      "scope_zh": "殖民部名录所述政府和两局依据，不能推定两局同日成立。",
+      "source_ids": [
+        "col92"
+      ],
+      "date": "1888-06"
+    },
+    {
+      "record_id": "history:pg_winter_first",
+      "name_zh": "温特第一次代理行政长官",
+      "stage": "acting_term",
+      "organization_ids": [
+        "organization:gov_cshapes_gw_911"
+      ],
+      "person_ids": [
+        "person:historical_francis_pratt_winter"
+      ],
+      "scope_zh": "任期以月为精度。",
+      "source_ids": [
+        "nxt624"
+      ],
+      "start": "1894-09",
+      "end": "1895-06"
+    },
+    {
+      "record_id": "history:pg_le_hunte",
+      "name_zh": "勒亨特获任副总督",
+      "stage": "appointment",
+      "organization_ids": [
+        "organization:gov_cshapes_gw_911"
+      ],
+      "person_ids": [
+        "person:historical_gr_le_hunte"
+      ],
+      "scope_zh": "任命日与到任日分开。",
+      "source_ids": [
+        "col38",
+        "nxt575"
+      ],
+      "date": "1898-08-12",
+      "office_id": "office:colonial_british_new_guinea_lieutenant_governor"
+    },
+    {
+      "record_id": "history:pg_winter_second",
+      "name_zh": "温特再次代理行政长官",
+      "stage": "acting_term",
+      "organization_ids": [
+        "organization:gov_cshapes_gw_911"
+      ],
+      "person_ids": [
+        "person:historical_francis_pratt_winter"
+      ],
+      "scope_zh": "1901年版履历记至1899年3月。",
+      "source_ids": [
+        "nxt624"
+      ],
+      "start": "1898-10",
+      "end": "1899-03"
+    },
+    {
+      "record_id": "history:pg_blayney",
+      "name_zh": "布莱尼任医务主管",
+      "stage": "appointment",
+      "organization_ids": [
+        "organization:pg_central_magistrate"
+      ],
+      "person_ids": [
+        "person:historical_pg_ja_blayney"
+      ],
+      "scope_zh": "中央区驻地治安官原已由其担任。",
+      "source_ids": [
+        "col521",
+        "nxt522",
+        "col94"
+      ],
+      "date": "1899-10"
+    },
+    {
+      "record_id": "history:pg_papaki",
+      "name_zh": "约达巡逻队在帕帕基开枪",
+      "stage": "post_opening",
+      "organization_ids": [
+        "organization:pg_armed_constabulary",
+        "organization:pg_mambare_magistrate"
+      ],
+      "person_ids": [
+        "person:historical_william_edington_armit",
+        "person:historical_gr_le_hunte"
+      ],
+      "scope_zh": "阿米特率队从塔马塔出发。据纳尔逊引政府报告，警察在帕帕基杀死13人，三天后又杀死17人，其中两名女性。两数仅指两次事件，未计此行其他死伤。勒亨特事后要求补充说明。",
+      "source_ids": [
+        "nbch09.pdf"
+      ],
+      "date": "1900"
+    },
+    {
+      "record_id": "history:pg_west_murray",
+      "name_zh": "默里出任西区驻地治安官",
+      "stage": "appointment_year_only",
+      "organization_ids": [
+        "organization:pg_western_magistrate"
+      ],
+      "person_ids": [
+        "person:historical_charles_gideon_murray"
+      ],
+      "scope_zh": "仅知1900年内，未用后版取代元旦名录。",
+      "source_ids": [
+        "nxt588",
+        "nxt119",
+        "col94"
+      ],
+      "date": "1900"
+    }
+  ]
+}

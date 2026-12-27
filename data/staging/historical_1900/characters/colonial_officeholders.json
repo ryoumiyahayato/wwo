@@ -4,7 +4,12 @@
   "sources": {
     "xx": "https://archive.org/details/colonial-office-list-1900/page/n38/mode/1up",
     "xxi": "https://archive.org/details/colonial-office-list-1900/page/n39/mode/1up",
-    "nz15": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_3710"
+    "nz15": "https://www3.stats.govt.nz/New_Zealand_Official_Yearbooks/1900/NZOYB_1900.html#idchapter_1_3710",
+    "col94": "https://archive.org/details/colonial-office-list-1900/page/n94/mode/1up",
+    "nxt575": "https://archive.org/details/ldpd_11897910_001/page/n575/mode/1up",
+    "nxt624": "https://archive.org/details/ldpd_11897910_001/page/n624/mode/1up",
+    "pghadb": "https://adb.anu.edu.au/biography/le-hunte-sir-george-ruthven-7162",
+    "pgh": "https://en.wikipedia.org/wiki/George_Le_Hunte"
   },
   "reference_scope_zh": "英国殖民部1900年名录第xx至xxi页。原名保留表中爵称或姓名缩写，略去勋衔。职务与同目录上层 organizations/colonial_offices.json 按 office_id 对应。任命与到任分记。名录不能排除代理、休假或出版前后换任，所有 reported_offices 仅为同期名录记录。蒙特塞拉特、纳闽不据任命推定到任。",
   "people": [
@@ -430,8 +435,29 @@
         }
       ],
       "source_ids": [
-        "xx"
-      ]
+        "xx",
+        "col94",
+        "nxt575",
+        "nxt624",
+        "pghadb",
+        "pgh"
+      ],
+      "full_name_original": "George Ruthven Le Hunte",
+      "birth_date": "1852-08-20",
+      "death_date": "1925-01-29",
+      "birthplace_reports": {
+        "pghadb": "Artramont, Wexford, Ireland",
+        "pgh": "Porthgain, Pembrokeshire, Wales"
+      },
+      "family_zh": "父乔治，母玛丽。1884年2月14日与卡罗琳·雷切尔·克洛斯结婚。",
+      "education_zh": "就读伊顿公学和剑桥大学三一学院，1880年获硕士学位，1881年5月取得出庭律师资格。",
+      "career_to_opening_zh": "1875年起任斐济总督秘书及治安官，继任驻扎官，代理警队指挥、殖民秘书、律政司等职。1883年任西太平洋高级专员公署司法委员，1887年出任多米尼克行政首长，1894年任巴巴多斯殖民秘书，1897年转任毛里求斯同职。1898年获任英属新几内亚副总督，1900年名录列两局。",
+      "related_organization_ids": [
+        "organization:pg_executive_council",
+        "organization:pg_legislative_council"
+      ],
+      "post_opening_zh": "1903年转任南澳大利亚总督。",
+      "source_scope_zh": "任命日沿用名录第xx页。温特代理至1899年3月。出生地保留澳大利亚传记辞典及英文条目异说。"
     },
     {
       "person_id": "person:historical_augustus_hemming",

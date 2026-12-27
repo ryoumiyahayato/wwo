@@ -1,0 +1,459 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_911",
+  "reference_scope_zh": "两版名录分列。1900年正文称四区，职表列五项，1901年列六区。逐项保存机构和职位，不按后版拼合。",
+  "source_notes_zh": "col和nxt分别指《殖民部名录》1900、1901两版扫描序号。nbch为Hank Nelson《Black, White and Gold》各章。adb为《澳大利亚传记辞典》传记题头及摘要。",
+  "sources": {
+    "col92": "https://archive.org/details/colonial-office-list-1900/page/n92/mode/1up",
+    "col94": "https://archive.org/details/colonial-office-list-1900/page/n94/mode/1up",
+    "nxt119": "https://archive.org/details/ldpd_11897910_001/page/n119/mode/1up",
+    "nbch08.pdf": "https://press-files.anu.edu.au/downloads/press/p347033/pdf/ch08.pdf",
+    "nxt588": "https://archive.org/details/ldpd_11897910_001/page/n588/mode/1up",
+    "col93": "https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up",
+    "nxt624": "https://archive.org/details/ldpd_11897910_001/page/n624/mode/1up",
+    "nxt517": "https://archive.org/details/ldpd_11897910_001/page/n517/mode/1up",
+    "nxt117": "https://archive.org/details/ldpd_11897910_001/page/n117/mode/1up",
+    "nxt528": "https://archive.org/details/ldpd_11897910_001/page/n528/mode/1up",
+    "nbindex.pdf": "https://press-files.anu.edu.au/downloads/press/p347033/pdf/index.pdf",
+    "nbch09.pdf": "https://press-files.anu.edu.au/downloads/press/p347033/pdf/ch09.pdf"
+  },
+  "establishment_1900": {
+    "source_ids": [
+      "col94"
+    ],
+    "scope_zh": "名录所列年薪英镑。幅度列下限，另存上限与津贴说明。未据兼任增加职位工资。副总督与colonial_offices表同职。",
+    "posts": [
+      {
+        "title_original": "Lieut.-Governor",
+        "listed_gbp": 1500,
+        "person_id": "person:historical_gr_le_hunte",
+        "supplement_or_limit_zh": "另有津贴200"
+      },
+      {
+        "title_original": "Private Secretary",
+        "listed_gbp": 300,
+        "person_id": "person:historical_pg_fr_barton"
+      },
+      {
+        "title_original": "Chief Judicial Officer",
+        "listed_gbp": 1000,
+        "person_id": "person:historical_francis_pratt_winter"
+      },
+      {
+        "title_original": "Government Secretary",
+        "listed_gbp": 500,
+        "person_id": "person:historical_pg_anthony_musgrave_jr",
+        "supplement_or_limit_zh": "另有津贴200"
+      },
+      {
+        "title_original": "Treasurer, Collector of Customs, and Postmaster",
+        "listed_gbp": 400,
+        "person_id": "person:historical_pg_david_ballantine"
+      },
+      {
+        "title_original": "Chief Clerk, Treasury",
+        "listed_gbp": 225,
+        "person_id": "person:historical_pg_bw_bramel"
+      },
+      {
+        "title_original": "Resident Magistrate, Western Division",
+        "listed_gbp": 500,
+        "person_id": "person:historical_pg_ba_hely"
+      },
+      {
+        "title_original": "Resident Magistrate, Central Division, and Chief Medical Officer",
+        "listed_gbp": 450,
+        "person_id": "person:historical_pg_ja_blayney"
+      },
+      {
+        "title_original": "Resident Magistrate, Eastern Division",
+        "listed_gbp": 400,
+        "person_id": "person:historical_pg_mh_moreton"
+      },
+      {
+        "title_original": "Resident Magistrate, Louisiades",
+        "listed_gbp": 300,
+        "person_id": "person:historical_pg_am_campbell"
+      },
+      {
+        "title_original": "Resident Magistrate, Mambare",
+        "listed_gbp": 300,
+        "person_id": "person:historical_william_edington_armit"
+      },
+      {
+        "title_original": "Commandant of Armed Native Constabulary",
+        "listed_gbp": 300,
+        "person_id": "person:historical_archibald_william_butterworth",
+        "supplement_or_limit_zh": "另供住所"
+      },
+      {
+        "title_original": "Government Printer",
+        "listed_gbp": 250,
+        "person_id": "person:historical_pg_james_wood",
+        "supplement_or_limit_zh": "最高300"
+      },
+      {
+        "title_original": "Government Surveyor",
+        "listed_gbp": 400,
+        "person_id": "person:historical_pg_stuart_russell"
+      },
+      {
+        "title_original": "Overseer of Works and Principal Gaoler",
+        "listed_gbp": 220,
+        "person_id": "person:historical_pg_john_macdonald",
+        "supplement_or_limit_zh": "最高250，另供住所"
+      },
+      {
+        "title_original": "Government Agent, Rigo",
+        "listed_gbp": 225,
+        "person_id": "person:historical_pg_ac_english"
+      },
+      {
+        "title_original": "Government Agent, Mekeo",
+        "listed_gbp": 225,
+        "supplement_or_limit_zh": "未列姓名"
+      },
+      {
+        "title_original": "Sub-Collector of Customs, Samarai",
+        "listed_gbp": 250,
+        "person_id": "person:historical_pg_ah_symons"
+      },
+      {
+        "title_original": "Sub-Collector of Customs, Daru",
+        "listed_gbp": 150,
+        "person_id": "person:historical_pg_t_wood"
+      },
+      {
+        "title_original": "Storekeeper",
+        "listed_gbp": 225,
+        "person_id": "person:historical_pg_hn_chester",
+        "supplement_or_limit_zh": "兼警官另有50"
+      },
+      {
+        "title_original": "Commander ss. Merrie England",
+        "listed_gbp": 300,
+        "person_id": "person:historical_pg_rh_harvey"
+      }
+    ]
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:pg_executive_council",
+      "name_zh": "英属新几内亚行政局",
+      "name_original": "Executive Council",
+      "kind": "executive_council",
+      "scope_zh": "副总督与五名官员列席，书记另录。次年名录测量主管罗素取代赫利，换任日未明。",
+      "source_ids": [
+        "col92",
+        "col94",
+        "nxt119"
+      ],
+      "parent_id": "organization:gov_cshapes_gw_911",
+      "listed_1900": [
+        "person:historical_gr_le_hunte",
+        "person:historical_francis_pratt_winter",
+        "person:historical_pg_ja_blayney",
+        "person:historical_pg_anthony_musgrave_jr",
+        "person:historical_pg_david_ballantine",
+        "person:historical_pg_ba_hely"
+      ],
+      "listed_1901": [
+        "person:historical_gr_le_hunte",
+        "person:historical_francis_pratt_winter",
+        "person:historical_pg_ja_blayney",
+        "person:historical_pg_anthony_musgrave_jr",
+        "person:historical_pg_david_ballantine",
+        "person:historical_pg_stuart_russell"
+      ],
+      "secretariat": {
+        "clerk_as_printed": "Capt. J. R. Barton",
+        "possible_person_id": "person:historical_pg_fr_barton",
+        "scope_zh": "1900及1901两版书记均作J. R.，而私人秘书均作F. R.。不确认为同一人，不据此另增议员或人物。"
+      }
+    },
+    {
+      "organization_id": "organization:pg_legislative_council",
+      "name_zh": "英属新几内亚立法局",
+      "name_original": "Legislative Council",
+      "kind": "legislative_council",
+      "scope_zh": "行政局名单减赫利，再加一名非官守议员。草案须先提昆士兰总督。1901年同样排除该版行政局独有的罗素。",
+      "source_ids": [
+        "col92",
+        "col94",
+        "nxt119",
+        "nbch08.pdf"
+      ],
+      "parent_id": "organization:gov_cshapes_gw_911",
+      "official_members": [
+        "person:historical_gr_le_hunte",
+        "person:historical_francis_pratt_winter",
+        "person:historical_pg_ja_blayney",
+        "person:historical_pg_anthony_musgrave_jr",
+        "person:historical_pg_david_ballantine"
+      ],
+      "unofficial_member_variants": {
+        "col94": "W. Gore",
+        "nxt119": "W. Gors"
+      },
+      "probable_unofficial_member_id": "person:historical_walter_gors",
+      "secretariat": {
+        "clerk_as_printed": "Capt. J. R. Barton",
+        "possible_person_id": "person:historical_pg_fr_barton",
+        "scope_zh": "1900及1901两版书记均作J. R.，而私人秘书均作F. R.。不确认为同一人，不据此另增议员或人物。"
+      }
+    },
+    {
+      "organization_id": "organization:pg_government_secretary",
+      "name_zh": "英属新几内亚政府秘书处",
+      "name_original": "Government Secretary’s Office",
+      "kind": "secretariat",
+      "scope_zh": "政府秘书兼地方审计，1901年表另列主任办事员。",
+      "source_ids": [
+        "col94",
+        "nxt119",
+        "nxt588"
+      ],
+      "parent_id": "organization:gov_cshapes_gw_911",
+      "officer_id": "person:historical_pg_anthony_musgrave_jr"
+    },
+    {
+      "organization_id": "organization:pg_central_court",
+      "name_zh": "英属新几内亚中央法院",
+      "name_original": "Central Court",
+      "kind": "court",
+      "scope_zh": "随需开庭。重大民刑案件可上诉至昆士兰最高法院。",
+      "source_ids": [
+        "col92",
+        "col93",
+        "col94",
+        "nxt624"
+      ],
+      "related_officer_id": "person:historical_francis_pratt_winter"
+    },
+    {
+      "organization_id": "organization:pg_treasury",
+      "name_zh": "英属新几内亚财政处",
+      "name_original": "Treasury",
+      "kind": "treasury",
+      "scope_zh": "财政司兼任海关主管和邮政主管，主任办事员两版不同。",
+      "source_ids": [
+        "col94",
+        "nxt119",
+        "nxt517"
+      ],
+      "head_id": "person:historical_pg_david_ballantine",
+      "chief_clerk_1900_id": "person:historical_pg_bw_bramel"
+    },
+    {
+      "organization_id": "organization:pg_customs",
+      "name_zh": "英属新几内亚海关",
+      "name_original": "Customs",
+      "kind": "customs",
+      "scope_zh": "莫尔兹比港、萨马赖、达鲁为三个入境口岸。",
+      "source_ids": [
+        "col93",
+        "col94",
+        "nxt517"
+      ],
+      "head_id": "person:historical_pg_david_ballantine"
+    },
+    {
+      "organization_id": "organization:pg_post",
+      "name_zh": "英属新几内亚邮政",
+      "name_original": "Postmaster",
+      "kind": "postal_service",
+      "scope_zh": "邮政主管由财政司兼任，不另计人员或薪额。",
+      "source_ids": [
+        "col94",
+        "nxt517"
+      ],
+      "head_id": "person:historical_pg_david_ballantine",
+      "identity_scope_zh": "以职务标识服务，未证明另设独立行政厅。"
+    },
+    {
+      "organization_id": "organization:pg_customs_samarai",
+      "name_zh": "萨马赖海关分署",
+      "name_original": "Sub-Collector of Customs, Samarai",
+      "kind": "customs_station",
+      "scope_zh": "东南海域的入境口岸，也是矿工与采珠者主要补给地。",
+      "source_ids": [
+        "col93",
+        "col94",
+        "nxt119"
+      ],
+      "place_original": "Samarai",
+      "parent_id": "organization:pg_customs",
+      "officer_id": "person:historical_pg_ah_symons"
+    },
+    {
+      "organization_id": "organization:pg_customs_daru",
+      "name_zh": "达鲁海关分署",
+      "name_original": "Sub-Collector of Customs, Daru",
+      "kind": "customs_station",
+      "scope_zh": "西区入境口岸。1901年改列A. H. Jicar。",
+      "source_ids": [
+        "col93",
+        "col94",
+        "nxt119"
+      ],
+      "place_original": "Daru",
+      "parent_id": "organization:pg_customs",
+      "officer_1900_id": "person:historical_pg_t_wood"
+    },
+    {
+      "organization_id": "organization:pg_armed_constabulary",
+      "name_zh": "英属新几内亚武装警队",
+      "name_original": "Armed Native Constabulary",
+      "kind": "constabulary",
+      "scope_zh": "由各地征募，另有专任指挥和仓管员兼警官。",
+      "source_ids": [
+        "col92",
+        "col94",
+        "nxt117",
+        "nxt119",
+        "nxt528"
+      ],
+      "commander_id": "person:historical_archibald_william_butterworth",
+      "unit_id": "unit:pg_constabulary"
+    },
+    {
+      "organization_id": "organization:pg_village_police",
+      "name_zh": "英属新几内亚村警",
+      "name_original": "Village policemen",
+      "kind": "village_police",
+      "scope_zh": "分村发展中的警务制度。与武装警队分别列述，未见同口径人数。",
+      "source_ids": [
+        "col92",
+        "nxt117"
+      ],
+      "unit_id": "unit:pg_village_police"
+    },
+    {
+      "organization_id": "organization:burns_philp",
+      "name_zh": "伯恩斯菲尔普公司",
+      "name_original": "Burns Philp",
+      "kind": "trading_company",
+      "scope_zh": "沃尔特·戈尔斯在莫尔兹比港任该公司经理，曾公开提醒矿工曼巴雷矿区的风险。",
+      "source_ids": [
+        "nbch08.pdf",
+        "nbindex.pdf"
+      ],
+      "branch_place_original": "Port Moresby",
+      "historical_manager_id": "person:historical_walter_gors",
+      "identity_scope_zh": "以公司键关联当地商人。未把政府职掌或议席视作企业权利。"
+    },
+    {
+      "organization_id": "organization:pg_western_magistrate",
+      "name_zh": "西区驻地治安官署",
+      "name_original": "Resident Magistrate, Western Division",
+      "kind": "resident_magistracy",
+      "scope_zh": "达鲁岛为西区驻地。次年名录列默里。",
+      "source_ids": [
+        "col93",
+        "col94",
+        "nxt119",
+        "nxt588",
+        "nbch09.pdf"
+      ],
+      "division_original": "Western Division",
+      "officer_1900_id": "person:historical_pg_ba_hely",
+      "related_table": "geography/western_pacific_districts.tsv"
+    },
+    {
+      "organization_id": "organization:pg_central_magistrate",
+      "name_zh": "中央区驻地治安官署",
+      "name_original": "Resident Magistrate, Central Division",
+      "kind": "resident_magistracy",
+      "scope_zh": "由医务主管兼任。",
+      "source_ids": [
+        "col93",
+        "col94",
+        "nxt119",
+        "nxt588",
+        "nbch09.pdf"
+      ],
+      "division_original": "Central Division",
+      "officer_1900_id": "person:historical_pg_ja_blayney",
+      "related_table": "geography/western_pacific_districts.tsv"
+    },
+    {
+      "organization_id": "organization:pg_eastern_magistrate",
+      "name_zh": "东区驻地治安官署",
+      "name_original": "Resident Magistrate, Eastern Division",
+      "kind": "resident_magistracy",
+      "scope_zh": "莫顿列两版。萨马赖岛有驻地治安官，具体区名在正文未明。",
+      "source_ids": [
+        "col93",
+        "col94",
+        "nxt119",
+        "nxt588",
+        "nbch09.pdf"
+      ],
+      "division_original": "Eastern Division",
+      "officer_1900_id": "person:historical_pg_mh_moreton",
+      "related_table": "geography/western_pacific_districts.tsv"
+    },
+    {
+      "organization_id": "organization:pg_louisiades_magistrate",
+      "name_zh": "路易西亚德群岛驻地治安官署",
+      "name_original": "Resident Magistrate, Louisiades",
+      "kind": "resident_magistracy",
+      "scope_zh": "1901年东南区也由坎贝尔任职，未据人员连续认定区界相同。",
+      "source_ids": [
+        "col93",
+        "col94",
+        "nxt119",
+        "nxt588",
+        "nbch09.pdf"
+      ],
+      "division_original": "Louisiades",
+      "officer_1900_id": "person:historical_pg_am_campbell",
+      "related_table": "geography/western_pacific_districts.tsv"
+    },
+    {
+      "organization_id": "organization:pg_mambare_magistrate",
+      "name_zh": "曼巴雷驻地治安官署",
+      "name_original": "Resident Magistrate, Mambare",
+      "kind": "resident_magistracy",
+      "scope_zh": "驻塔马塔。1901年名录作北区，仍列阿米特。",
+      "source_ids": [
+        "col93",
+        "col94",
+        "nxt119",
+        "nxt588",
+        "nbch09.pdf"
+      ],
+      "division_original": "Mambare",
+      "officer_1900_id": "person:historical_william_edington_armit",
+      "related_table": "geography/western_pacific_districts.tsv"
+    },
+    {
+      "organization_id": "organization:pg_rigo_agent",
+      "name_zh": "里戈政府代理处",
+      "name_original": "Government Agent, Rigo",
+      "kind": "government_agent",
+      "scope_zh": "代理员的司法权限有限。名录列英格利希。",
+      "source_ids": [
+        "col93",
+        "col94",
+        "nxt119"
+      ],
+      "place_original": "Rigo",
+      "officer_id": "person:historical_pg_ac_english"
+    },
+    {
+      "organization_id": "organization:pg_mekeo_agent",
+      "name_zh": "梅凯奥政府代理处",
+      "name_original": "Government Agent, Mekeo",
+      "kind": "government_agent",
+      "scope_zh": "代理员的司法权限有限。名录未列姓名。",
+      "source_ids": [
+        "col93",
+        "col94",
+        "nxt119"
+      ],
+      "place_original": "Mekeo"
+    }
+  ]
+}
