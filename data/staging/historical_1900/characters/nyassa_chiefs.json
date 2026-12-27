@@ -1,0 +1,262 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:niassa_company",
+  "sources": {
+    "mpn": "https://archive.org/details/portuguesenyass00edgcgoog",
+    "mph": "https://archive.org/details/handbkportuguesenyasaland",
+    "mn270": "https://archive.org/details/companhiadenyas00vilhgoog/page/n270/mode/1up",
+    "mn251": "https://archive.org/details/companhiadenyas00vilhgoog/page/n251/mode/1up",
+    "mn267": "https://archive.org/details/companhiadenyas00vilhgoog/page/n267/mode/1up",
+    "mn295": "https://archive.org/details/companhiadenyas00vilhgoog/page/n295/mode/1up",
+    "mn252": "https://archive.org/details/companhiadenyas00vilhgoog/page/n252/mode/1up",
+    "mn268": "https://archive.org/details/companhiadenyas00vilhgoog/page/n268/mode/1up",
+    "mn296": "https://archive.org/details/companhiadenyas00vilhgoog/page/n296/mode/1up",
+    "mn111": "https://archive.org/details/companhiadenyas00vilhgoog/page/n111/mode/1up",
+    "mn253": "https://archive.org/details/companhiadenyas00vilhgoog/page/n253/mode/1up",
+    "mn254": "https://archive.org/details/companhiadenyas00vilhgoog/page/n254/mode/1up",
+    "mn250": "https://archive.org/details/companhiadenyas00vilhgoog/page/n250/mode/1up",
+    "mn297": "https://archive.org/details/companhiadenyas00vilhgoog/page/n297/mode/1up"
+  },
+  "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。mnh为1910年《Handbook of Nyasaland》。首领辖地在公司特许范围内按地理关系联结，不表示臣属。早年同号、首领本人和后继者分开。开局以后军情独立按观测日记录。",
+  "people": [
+    {
+      "person_id": "person:historical_mz_mataca",
+      "name_zh": "马塔卡",
+      "name_original": "Mataca",
+      "opening_office": {
+        "organization_id": "organization:mz_mataca_court",
+        "title_zh": "首领",
+        "title_original": "Régulo"
+      },
+      "career_to_opening_zh": "1895年阻止惠特利继续向湖区测线。1897年公司收到以其名义提出的请旗请求。1899年葡军攻入姆温贝后退往鲁伍马河彼岸，英书记其旋即返回。",
+      "source_ids": [
+        "mpn",
+        "mph",
+        "mn270",
+        "mn251",
+        "mn267",
+        "mn295"
+      ],
+      "aliases": [
+        "Mataka"
+      ],
+      "death_date": "1903-05",
+      "later_zh": "1900年2月仍拒认葡方统治。1903年5月去世，后继者沿用马塔卡称号。",
+      "scope_zh": "按跨开局战事及卒年识别本任，更早同号活动未全数归此人。"
+    },
+    {
+      "person_id": "person:historical_mz_mtarica",
+      "name_zh": "姆塔里卡",
+      "name_original": "M’tarica",
+      "opening_office": {
+        "organization_id": "organization:mz_mtarica_court",
+        "title_zh": "苏丹",
+        "title_original": "Sultão"
+      },
+      "career_to_opening_zh": "曾接待奥古斯托·卡多佐和特林达德·多斯桑托斯。1899年向马沙多纵队送象牙避战。",
+      "source_ids": [
+        "mph",
+        "mn251",
+        "mn252",
+        "mn267",
+        "mn268",
+        "mn296"
+      ],
+      "aliases": [
+        "Mtarika",
+        "Metarica"
+      ],
+      "death_place": "Ilha do Lujenda",
+      "death_date_range": [
+        "1903-06-23",
+        "1903-06-24"
+      ],
+      "later_zh": "1900年11月底接待维加斯，拒为进入马塔卡辖地的远征队供给搬运工，也禁止儿子随队进入。1903年6月23日至24日夜间卒于河岛。"
+    },
+    {
+      "person_id": "person:historical_mz_mualia",
+      "name_zh": "穆阿利亚",
+      "name_original": "Mualia",
+      "opening_office": {
+        "organization_id": "organization:mz_mualia_court",
+        "title_zh": "首领",
+        "title_original": "Régulo"
+      },
+      "career_to_opening_zh": "1899年试图夺回葡军驻点未果，向东南卢里奥河方向撤退。",
+      "source_ids": [
+        "mph",
+        "mn111"
+      ],
+      "aliases": [
+        "Mwalia"
+      ],
+      "later_zh": "总督记其拒与葡方交往，英手册记其在随后数年间时有冲突。"
+    },
+    {
+      "person_id": "person:historical_mz_cuirassio",
+      "name_zh": "奎拉西奥",
+      "name_original": "Cuirassio",
+      "opening_office": {
+        "organization_id": "organization:mz_cuirassio_court",
+        "title_zh": "首领",
+        "title_original": "Régulo"
+      },
+      "career_to_opening_zh": "与卡多佐及恩里克·德马塞多使团先后接触。",
+      "source_ids": [
+        "mn252",
+        "mph"
+      ],
+      "aliases": [
+        "Kwirasya"
+      ],
+      "later_zh": "1900年12月11日到纵队营地再度表示归附。次日引荐四位首领，后又与葡辖姆塔里卡县发生冲突。"
+    },
+    {
+      "person_id": "person:historical_mz_zarafi",
+      "name_zh": "扎拉菲",
+      "name_original": "Zarafi",
+      "opening_office": null,
+      "career_to_opening_zh": "1899年马沙多所部渡河进攻其在姆桑古拉附近的驻地，焚毁房屋后撤。",
+      "source_ids": [
+        "mn251",
+        "mn253"
+      ]
+    },
+    {
+      "person_id": "person:historical_mz_cattur",
+      "name_zh": "卡图尔",
+      "name_original": "Cattur",
+      "opening_office": null,
+      "career_to_opening_zh": "葡方引夏普1899年3月9日函，称其与马塔卡共同袭击英方辖下村落。",
+      "source_ids": [
+        "mn267",
+        "mn268"
+      ],
+      "later_zh": "后来却向姆卢卢卡站报告受到马塔卡部众袭击。"
+    },
+    {
+      "person_id": "person:historical_mz_cuamba",
+      "name_zh": "库安巴",
+      "name_original": "Cuamba",
+      "opening_office": null,
+      "career_to_opening_zh": "马塔卡亲属及属地首领，经历1899年远征队焚毁作物。",
+      "source_ids": [
+        "mn253",
+        "mn254",
+        "mn267"
+      ],
+      "aliases": [
+        "Chipota"
+      ],
+      "later_zh": "1900年2月与马塔卡、姆塔里卡并见于拒认葡方统治的报告。年底转向葡方诉说与马塔卡失和并称庄稼受损。"
+    },
+    {
+      "person_id": "person:historical_mz_chinunga",
+      "name_zh": "希农加",
+      "name_original": "Chinunga",
+      "opening_office": null,
+      "career_to_opening_zh": "马塔卡的甥侄一辈亲属，1899年远征队曾经过其村落。",
+      "source_ids": [
+        "mn253",
+        "mn254",
+        "mn295"
+      ],
+      "later_zh": "1900年12月葡方记其归附，1903年首份继承报告称其因此失去继承资格。"
+    },
+    {
+      "person_id": "person:historical_mz_souza_machado",
+      "name_zh": "索萨·马沙多",
+      "name_original": "Souza Machado",
+      "opening_office": null,
+      "career_to_opening_zh": "1899年以中校军衔率队进攻马塔卡与扎拉菲，随后撤至纳普卢。",
+      "source_ids": [
+        "mn250",
+        "mn251",
+        "mph"
+      ],
+      "dated_office": {
+        "year": 1899,
+        "organization_id": "organization:mz_machado_column",
+        "title_zh": "远征队指挥官",
+        "title_original": "tenente-coronel comandante"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_pires_viegas",
+      "name_zh": "皮雷斯·维加斯",
+      "name_original": "Pires Viegas",
+      "opening_office": null,
+      "career_to_opening_zh": null,
+      "source_ids": [
+        "mn251",
+        "mn252",
+        "mph"
+      ],
+      "later_zh": "1900年率公司纵队经姆塔里卡向卢安巴拉推进，葡方据队长报告称上尉，英海军部手册称中尉。",
+      "dated_office": {
+        "year": 1900,
+        "organization_id": "organization:mz_viegas_column",
+        "title_zh": "纵队指挥官",
+        "title_original": "capitão comandante"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_said_mtarica",
+      "name_zh": "赛义德",
+      "name_original": "Said",
+      "opening_office": null,
+      "career_to_opening_zh": null,
+      "source_ids": [
+        "mn251",
+        "mn296",
+        "mn297"
+      ],
+      "kinship": [
+        {
+          "person_id": "person:historical_mz_mtarica",
+          "relationship_zh": "长子"
+        }
+      ],
+      "later_zh": "1900年11月30日迎接纵队至河岸。1903年父丧后主持摄政会，参与继位竞争，后来带百名武装随从迎接继任者。"
+    },
+    {
+      "person_id": "person:historical_mz_mangueza",
+      "name_zh": "曼格扎",
+      "name_original": "Mangúeza",
+      "opening_office": null,
+      "career_to_opening_zh": null,
+      "source_ids": [
+        "mn251",
+        "mn296",
+        "mn297"
+      ],
+      "kinship": [
+        {
+          "person_id": "person:historical_mz_mtarica",
+          "relationship_zh": "甥侄"
+        }
+      ],
+      "later_zh": "1903年为卢阿蒂泽河一带村落首领，获长老支持，回岛继位。"
+    },
+    {
+      "person_id": "person:historical_mz_matolla_mtarica",
+      "name_zh": "马托拉",
+      "name_original": "Matolla",
+      "opening_office": null,
+      "career_to_opening_zh": null,
+      "source_ids": [
+        "mn251",
+        "mn296",
+        "mn297"
+      ],
+      "kinship": [
+        {
+          "person_id": "person:historical_mz_mtarica",
+          "relationship_zh": "甥侄"
+        }
+      ],
+      "later_zh": "1903年苏丹继承竞争中的第三位候选人，往来于两派间。未与卢安巴拉一带同名者合并。"
+    }
+  ]
+}

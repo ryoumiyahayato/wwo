@@ -1,0 +1,144 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:niassa_company",
+  "sources": {
+    "mn270": "https://archive.org/details/companhiadenyas00vilhgoog/page/n270/mode/1up",
+    "mpn": "https://archive.org/details/portuguesenyass00edgcgoog",
+    "mn267": "https://archive.org/details/companhiadenyas00vilhgoog/page/n267/mode/1up",
+    "mn268": "https://archive.org/details/companhiadenyas00vilhgoog/page/n268/mode/1up",
+    "mn251": "https://archive.org/details/companhiadenyas00vilhgoog/page/n251/mode/1up",
+    "mn252": "https://archive.org/details/companhiadenyas00vilhgoog/page/n252/mode/1up",
+    "mn295": "https://archive.org/details/companhiadenyas00vilhgoog/page/n295/mode/1up",
+    "mn296": "https://archive.org/details/companhiadenyas00vilhgoog/page/n296/mode/1up",
+    "mn297": "https://archive.org/details/companhiadenyas00vilhgoog/page/n297/mode/1up"
+  },
+  "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。mnh为1910年《Handbook of Nyasaland》。首领辖地在公司特许范围内按地理关系联结，不表示臣属。早年同号、首领本人和后继者分开。开局以后军情独立按观测日记录。",
+  "records": [
+    {
+      "record_id": "history:mz_mataca_flag",
+      "name_zh": "公司收到马塔卡请旗请求",
+      "date": "1897-07-21",
+      "organization_ids": [
+        "organization:mz_mataca_court",
+        "organization:mz_companhia_niassa"
+      ],
+      "scope_zh": "葡书第257页引董事会致阿莫林函记收到请求，英书第140页称已正式归附。后续驻防与交战材料表明未据此确立统治。",
+      "source_ids": [
+        "mn270",
+        "mpn"
+      ],
+      "person_ids": [
+        "person:historical_mz_mataca",
+        "person:historical_mz_guerreiro_amorim"
+      ]
+    },
+    {
+      "record_id": "history:mz_sharpe_report",
+      "name_zh": "夏普就尧人越境袭击致函葡方",
+      "date": "1899-03-09",
+      "organization_ids": [
+        "organization:mz_mataca_court"
+      ],
+      "scope_zh": "按转引来函日期，非袭击日期。",
+      "source_ids": [
+        "mn267",
+        "mn268"
+      ],
+      "person_ids": [
+        "person:historical_mz_mataca",
+        "person:historical_mz_cattur",
+        "person:historical_alfred_sharpe"
+      ]
+    },
+    {
+      "record_id": "history:mz_mataca_denial",
+      "name_zh": "纳普卢驻站报告三位首领拒认葡方统治",
+      "date": "1900-02",
+      "organization_ids": [
+        "organization:mz_mataca_court",
+        "organization:mz_mtarica_court"
+      ],
+      "scope_zh": "驻站军士点名马塔卡、姆塔里卡及库安巴。",
+      "source_ids": [
+        "mn267"
+      ],
+      "person_ids": [
+        "person:historical_mz_mataca",
+        "person:historical_mz_mtarica",
+        "person:historical_mz_cuamba"
+      ]
+    },
+    {
+      "record_id": "history:mz_mtarica_reception",
+      "name_zh": "姆塔里卡接待维加斯",
+      "date": "1900-11-30",
+      "organization_ids": [
+        "organization:mz_mtarica_court",
+        "organization:mz_viegas_column"
+      ],
+      "scope_zh": "赛义德迎至河岸，苏丹与顾问、军事首领接待来人。接待与拒为进攻马塔卡提供人力并存。",
+      "source_ids": [
+        "mn251",
+        "mn252"
+      ],
+      "person_ids": [
+        "person:historical_mz_said_mtarica",
+        "person:historical_mz_mtarica",
+        "person:historical_mz_pires_viegas"
+      ]
+    },
+    {
+      "record_id": "history:mz_cuirassio_visit",
+      "name_zh": "奎拉西奥引见地方首领",
+      "date": "1900-12-11/1900-12-12",
+      "organization_ids": [
+        "organization:mz_cuirassio_court",
+        "organization:mz_viegas_column"
+      ],
+      "scope_zh": "先行到访，翌日引见Messena、Gipende、M’pelembe和M’tende。葡方记四人随后派出搬运工。",
+      "source_ids": [
+        "mn252"
+      ],
+      "person_ids": [
+        "person:historical_mz_cuirassio"
+      ]
+    },
+    {
+      "record_id": "history:mz_mataca_succession",
+      "name_zh": "马塔卡去世及继位异报",
+      "date": "1903-05",
+      "organization_ids": [
+        "organization:mz_mataca_court"
+      ],
+      "scope_zh": "7月报告称其弟Quissonga继位。10月追述拉戈报称新君名Xéchittonga，姆塔里卡方面则称是甥侄Mecuébo。共同点是承袭马塔卡称号。",
+      "source_ids": [
+        "mn295"
+      ],
+      "person_ids": [
+        "person:historical_mz_mataca",
+        "person:historical_mz_chinunga"
+      ]
+    },
+    {
+      "record_id": "history:mz_mtarica_succession",
+      "name_zh": "姆塔里卡继承之争",
+      "date": "1903-06/1903-09",
+      "organization_ids": [
+        "organization:mz_mtarica_court",
+        "organization:mz_mtarica_regency"
+      ],
+      "scope_zh": "赛义德主持摄政会。曼格扎获长老与县署支持并回岛，9月8日所述正式承认仪式预定在9月28日，非实录举行日。",
+      "source_ids": [
+        "mn296",
+        "mn297"
+      ],
+      "person_ids": [
+        "person:historical_mz_mtarica",
+        "person:historical_mz_said_mtarica",
+        "person:historical_mz_mangueza",
+        "person:historical_mz_matolla_mtarica"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:niassa_company",
+  "sources": {
+    "mph": "https://archive.org/details/handbkportuguesenyasaland",
+    "mn250": "https://archive.org/details/companhiadenyas00vilhgoog/page/n250/mode/1up",
+    "mn251": "https://archive.org/details/companhiadenyas00vilhgoog/page/n251/mode/1up",
+    "mn270": "https://archive.org/details/companhiadenyas00vilhgoog/page/n270/mode/1up",
+    "mn295": "https://archive.org/details/companhiadenyas00vilhgoog/page/n295/mode/1up",
+    "mn252": "https://archive.org/details/companhiadenyas00vilhgoog/page/n252/mode/1up",
+    "mn296": "https://archive.org/details/companhiadenyas00vilhgoog/page/n296/mode/1up",
+    "mn111": "https://archive.org/details/companhiadenyas00vilhgoog/page/n111/mode/1up",
+    "mn254": "https://archive.org/details/companhiadenyas00vilhgoog/page/n254/mode/1up",
+    "mnh": "https://archive.org/details/handbookofnyasal00unse",
+    "mn297": "https://archive.org/details/companhiadenyas00vilhgoog/page/n297/mode/1up"
+  },
+  "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。mnh为1910年《Handbook of Nyasaland》。首领辖地在公司特许范围内按地理关系联结，不表示臣属。早年同号、首领本人和后继者分开。开局以后军情独立按观测日记录。",
+  "organizations": [
+    {
+      "organization_id": "organization:mz_mataca_court",
+      "name_zh": "马塔卡首领辖地",
+      "name_original": "Mataca",
+      "kind": "chiefdom",
+      "source_ids": [
+        "mph",
+        "mn250",
+        "mn251",
+        "mn270",
+        "mn295"
+      ],
+      "place": "Muembe",
+      "scope_zh": "高地马扎尼加一支的尧人政权。首领使用承袭名号。葡方虽有收取归附请求的记录，1899年远征后未能驻守其中心。"
+    },
+    {
+      "organization_id": "organization:mz_mtarica_court",
+      "name_zh": "姆塔里卡首领辖地",
+      "name_original": "M’tarica",
+      "kind": "chiefdom",
+      "source_ids": [
+        "mph",
+        "mn251",
+        "mn252",
+        "mn296"
+      ],
+      "place": "Lujenda",
+      "scope_zh": "卢热恩达河岛上的尧人苏丹政权。英书记为马奇宁加一支。苏丹身边有顾问和军事首领，接待外来使团，调停各方关系。与后来同名葡辖县有别。"
+    },
+    {
+      "organization_id": "organization:mz_mualia_court",
+      "name_zh": "穆阿利亚首领辖地",
+      "name_original": "Mualia",
+      "kind": "chiefdom",
+      "source_ids": [
+        "mph",
+        "mn111"
+      ],
+      "place": "Medo",
+      "scope_zh": "马夸人首领辖地。葡方在同名聚落设站后，其人南撤并抵制征税，与马塔卡保持往来。"
+    },
+    {
+      "organization_id": "organization:mz_cuirassio_court",
+      "name_zh": "奎拉西奥首领辖地",
+      "name_original": "Cuirassio",
+      "kind": "chiefdom",
+      "source_ids": [
+        "mph",
+        "mn252"
+      ],
+      "place": "Lujenda",
+      "scope_zh": "英手册称与卡多佐订约，葡方追记其另向恩里克·德马塞多使团重申归附，1900年底再次允诺协助。"
+    },
+    {
+      "organization_id": "organization:mz_medo_concelho",
+      "name_zh": "梅多县署",
+      "name_original": "Concelho do Medo",
+      "kind": "district_office",
+      "source_ids": [
+        "mph",
+        "mn111"
+      ],
+      "seat": "Montepuezi",
+      "parent_organization_id": "organization:mz_nyassa_governo",
+      "scope_zh": "1899年设，暂驻蒙特普埃西。后来的总督报告仍称地方驻站难以普遍行使税权。"
+    },
+    {
+      "organization_id": "organization:mz_machado_column",
+      "name_zh": "马沙多远征队",
+      "name_original": "Columna Machado",
+      "kind": "military_expedition",
+      "source_ids": [
+        "mn250",
+        "mn251",
+        "mn254",
+        "mnh"
+      ],
+      "scope_zh": "1899年葡方出动，另有非正规武装参与，英属中非部队协同。已撤。"
+    },
+    {
+      "organization_id": "organization:mz_viegas_column",
+      "name_zh": "维加斯纵队",
+      "name_original": "Columna de operações",
+      "kind": "military_expedition",
+      "source_ids": [
+        "mn251",
+        "mn252",
+        "mph"
+      ],
+      "parent_organization_id": "organization:mz_companhia_niassa",
+      "scope_zh": "1900年后期向内陆推进的公司军队，与先行的工程考察团分列。"
+    },
+    {
+      "organization_id": "organization:mz_mtarica_regency",
+      "name_zh": "姆塔里卡摄政会",
+      "name_original": "Conselho de regência",
+      "kind": "regency",
+      "source_ids": [
+        "mn296",
+        "mn297"
+      ],
+      "parent_organization_id": "organization:mz_mtarica_court",
+      "scope_zh": "1903年苏丹去世后由葡方县长任命赛义德为主席，另有两位首领出任委员，临时处理继承空缺。",
+      "start_year": 1903
+    }
+  ]
+}

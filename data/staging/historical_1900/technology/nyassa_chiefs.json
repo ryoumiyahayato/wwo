@@ -1,0 +1,27 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:niassa_company",
+  "sources": {
+    "mn251": "https://archive.org/details/companhiadenyas00vilhgoog/page/n251/mode/1up"
+  },
+  "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。mnh为1910年《Handbook of Nyasaland》。首领辖地在公司特许范围内按地理关系联结，不表示臣属。早年同号、首领本人和后继者分开。开局以后军情独立按观测日记录。",
+  "records": [
+    {
+      "record_id": "technology:mz_mtarica_firearms",
+      "name_zh": "姆塔里卡武装随从用枪",
+      "date": "1900-11-30",
+      "stage": "observed_equipment",
+      "organization_ids": [
+        "organization:mz_mtarica_court"
+      ],
+      "scope_zh": "葡书第238页原作Snyders，另列前装枪。只能证明接待时部分人持有这类武器，不据此认定制造来源或普及率。",
+      "source_ids": [
+        "mn251"
+      ],
+      "related_record_ids": [
+        "military:mz_mtarica_escort"
+      ]
+    }
+  ]
+}

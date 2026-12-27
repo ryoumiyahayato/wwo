@@ -573,3 +573,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `nyassa_survey.json` 四表增学会1、沿线生产者合记1、考察队2、人物10、技术12、事件4。累计1208键，主体663、附属与场所465、其他80。人物716，技术451，事件396，军事244。
 
 [科普兰来函](https://archive.org/details/portuguesenyass00edgcgoog/page/n164/mode/1up)记录村庄手艺。[化验表](https://archive.org/details/portuguesenyass00edgcgoog/page/n240/mode/1up)与[总督报告](https://archive.org/details/companhiadenyas00vilhgoog/page/n334/mode/1up)分辨拉里科河淘样、卢里奥河北送验石英及后续勘探。铁路桥位均为勘察，电报材料按发运记录。
+
+### C59　尼亚萨内地首领与军队
+
+`nyassa_chiefs.json` 五表增首领辖地4、县署与摄政会2、远征队2、人物13、技术1、事件7、军事8。累计1216键，主体667、附属与场所467、其他82。人物729，技术452，事件403，军事252。
+
+[葡方远征报告](https://archive.org/details/companhiadenyas00vilhgoog/page/n251/mode/1up)载1899年焚毁村庄后撤走。1900年维加斯纵队按葡方集结名册与[英手册](https://archive.org/details/handbkportuguesenyasaland)回述分列，不相加。[马塔卡、姆塔里卡两家继承](https://archive.org/details/companhiadenyas00vilhgoog/page/n295/mode/1up)均在1903年，前者三种异报保留，后者区分摄政和继位。

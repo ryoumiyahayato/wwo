@@ -1,0 +1,167 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:niassa_company",
+  "sources": {
+    "mph": "https://archive.org/details/handbkportuguesenyasaland",
+    "mn111": "https://archive.org/details/companhiadenyas00vilhgoog/page/n111/mode/1up",
+    "mn250": "https://archive.org/details/companhiadenyas00vilhgoog/page/n250/mode/1up",
+    "mn251": "https://archive.org/details/companhiadenyas00vilhgoog/page/n251/mode/1up",
+    "mn253": "https://archive.org/details/companhiadenyas00vilhgoog/page/n253/mode/1up",
+    "mn254": "https://archive.org/details/companhiadenyas00vilhgoog/page/n254/mode/1up",
+    "mnh": "https://archive.org/details/handbookofnyasal00unse",
+    "mn252": "https://archive.org/details/companhiadenyas00vilhgoog/page/n252/mode/1up",
+    "mn295": "https://archive.org/details/companhiadenyas00vilhgoog/page/n295/mode/1up"
+  },
+  "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。mnh为1910年《Handbook of Nyasaland》。首领辖地在公司特许范围内按地理关系联结，不表示臣属。早年同号、首领本人和后继者分开。开局以后军情独立按观测日记录。",
+  "records": [
+    {
+      "record_id": "military:mz_medo_garrison",
+      "name_zh": "穆阿利亚驻站",
+      "date": "1899",
+      "organization_id": "organization:mz_medo_concelho",
+      "scope_zh": "1899年葡方在穆阿利亚聚落设军站。未见元旦实员。",
+      "source_ids": [
+        "mph",
+        "mn111"
+      ],
+      "person_ids": [
+        "person:historical_mz_mualia"
+      ]
+    },
+    {
+      "record_id": "military:mz_machado_mataca",
+      "name_zh": "马沙多远征与英属中非协同",
+      "date": "1899",
+      "organization_id": "organization:mz_machado_column",
+      "scope_zh": "葡军焚毁姆温贝、扎拉菲驻地、沿途庄稼和住宅后退往纳普卢，未常驻。1910年英册第237页记第一营与锡克部队协同，未列派出人数。沿用当时英属中非名录身份。",
+      "source_ids": [
+        "mn250",
+        "mn251",
+        "mn253",
+        "mn254",
+        "mph",
+        "mnh"
+      ],
+      "person_ids": [
+        "person:historical_mz_souza_machado",
+        "person:historical_mz_mataca",
+        "person:historical_mz_zarafi"
+      ],
+      "related_record_ids": [
+        "history:bca_sikh",
+        "history:bca_rifles"
+      ]
+    },
+    {
+      "record_id": "military:mz_quissanga_muster",
+      "name_zh": "基桑加纵队集结名册",
+      "date": "1900",
+      "organization_id": "organization:mz_viegas_column",
+      "scope_zh": "葡书第238页分列上尉指挥官、少尉副官、步兵中尉、军士、欧洲和本地军伍。两类军伍均含下士。11月26日向姆塔里卡进发时已有病缺和分驻。",
+      "source_ids": [
+        "mn251",
+        "mn252"
+      ],
+      "reported_strength": {
+        "captain": 1,
+        "ensign_adjutant": 1,
+        "infantry_lieutenants": 2,
+        "sergeants": 15,
+        "european_corporals_and_privates": 63,
+        "indigenous_corporals_and_privates": 151
+      },
+      "person_ids": [
+        "person:historical_mz_pires_viegas"
+      ]
+    },
+    {
+      "record_id": "military:mz_viegas_retrospective",
+      "name_zh": "英方回述维加斯纵队",
+      "date": "1900",
+      "organization_id": "organization:mz_viegas_column",
+      "scope_zh": "英手册第58页称中尉率葡人99、本地士兵226。未明与葡书集结名册统计时点和所含人员的差别，两种记载指同一纵队。",
+      "source_ids": [
+        "mph",
+        "mn251"
+      ],
+      "reported_strength": {
+        "portuguese": 99,
+        "indigenous": 226
+      },
+      "person_ids": [
+        "person:historical_mz_pires_viegas"
+      ]
+    },
+    {
+      "record_id": "military:mz_mtarica_escort",
+      "name_zh": "姆塔里卡接待时武装随从",
+      "date": "1900-11-30",
+      "organization_id": "organization:mz_mtarica_court",
+      "scope_zh": "来访方估三百至四百人，有斯奈德枪、前装枪及长矛。仅当日所见。",
+      "source_ids": [
+        "mn251"
+      ],
+      "observed_range": [
+        300,
+        400
+      ],
+      "person_ids": [
+        "person:historical_mz_mtarica"
+      ]
+    },
+    {
+      "record_id": "military:mz_luiz_philippe",
+      "name_zh": "路易斯·菲利佩堡设防",
+      "date": "1900-12-03/1900-12-20",
+      "organization_id": "organization:mz_viegas_column",
+      "scope_zh": "12月3日在卢热恩达左岸近苏丹驻岛处开工，20日纵队离开时留维加中尉和本地军人36名守堡。另有病员未随队。",
+      "source_ids": [
+        "mn252",
+        "mn253"
+      ],
+      "name_original": "Forte D. Luiz Philippe",
+      "person_ids": [
+        "person:historical_mz_pires_viegas"
+      ]
+    },
+    {
+      "record_id": "military:mz_mluluca",
+      "name_zh": "姆卢卢卡驻站",
+      "date": "1900-12-23",
+      "organization_id": "organization:mz_viegas_column",
+      "scope_zh": "12月23日抵卢安巴拉左岸姆卢卢卡，渡河设站。沿途村落仍可见前次战事的破坏。",
+      "source_ids": [
+        "mn253",
+        "mn254"
+      ],
+      "person_ids": [
+        "person:historical_mz_pires_viegas"
+      ]
+    },
+    {
+      "record_id": "military:mz_mtarica_posts",
+      "name_zh": "姆塔里卡县两站合报",
+      "date": "1903-07",
+      "organization_id": "organization:mz_nyassa_governo",
+      "scope_zh": "1903年7月报告两站军警与地方武装合计，未逐站分配。姆塔里卡县按英手册第52页于1901年设。",
+      "source_ids": [
+        "mn295",
+        "mph"
+      ],
+      "reported_strength": {
+        "officers": 2,
+        "sergeant": 1,
+        "european_corporal": 1,
+        "indigenous_corporal": 1,
+        "european_private": 1,
+        "indigenous_troops_and_cypaes": 100
+      },
+      "equipment": {
+        "Mannlicher": 120,
+        "cartridges": 60000,
+        "artillery_pieces": 2
+      }
+    }
+  ]
+}
