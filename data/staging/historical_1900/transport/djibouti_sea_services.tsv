@@ -1,0 +1,23 @@
+task_id	route_or_place	carrier_or_mode	measure	value	upper	unit	scope	edition	printed_page	source
+cshapes_gw_522	Marseille–Djibouti	Messageries Maritimes	outward_and_return	3		ships_per_month		1900	50	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=66
+cshapes_gw_522	Djibouti	Messageries Maritimes	outward_and_return	1		call_per_month		1900	83	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=91
+cshapes_gw_522	Jibuti	Messagerie mail steamers	calls	1		per_fortnight		1900	366	https://archive.org/details/redseaadenpilot1900/page/366/mode/1up
+cshapes_gw_522	Le Havre–Saint-Nazaire–Bordeaux–Marseille–Djibouti	Compagnie Havraise Péninsulaire	departures	1		per_month	Le Havre	1900	50	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=66
+cshapes_gw_522	Djibouti–Indo-Chine	Compagnie Nationale de Navigation	passages	1		per_month	outbound_only	1900	50	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=66
+cshapes_gw_522	Angleterre–Marseille–Djibouti–golfe Persique	Arabian Persian	service	1		per_month	outbound_only	1900	50	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=66
+cshapes_gw_522	Djibouti	Lloyds autrichien	calls	freight			unspecified	1900	51	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=67
+cshapes_gw_522	Djibouti	Compagnie des Chemins de fer Ethiopiens	chartered_calls	freight			unspecified	1900	51	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=67
+cshapes_gw_522	Djibouti–Aden–Zeilah	coasting	service	1		per_week	planned_1900_H1	1900	51	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=67
+cshapes_gw_522	Tadjourah–Djibouti–Zeïlah–Aden	coasting	service	regular			newly_established	1900	83	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=91
+cshapes_gw_522	Zeilah–Aden	steamers	cargo	including_coffee			Harrari_resold_as_Moka	1900	70	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=78
+cshapes_gw_522	France–Djibouti	steamers	freight_rate	30	35	FRF_per_m3		1900	51	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=67
+cshapes_gw_522	France–Djibouti	steamers	freight_rate	40	45	FRF_per_t	commodity_dependent	1900	51	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=67
+cshapes_gw_522	Angleterre–Djibouti	steamers	freight_rate	30	35	FRF_per_m3		1900	51	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=67
+cshapes_gw_522	Angleterre–Djibouti	steamers	freight_rate	35	45	FRF_per_t		1900	51	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=67
+cshapes_gw_522	Djibouti	Compagnie anglaise	freight_rate	33	45	FRF_per_t		1900	84	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=92
+cshapes_gw_522	Djibouti	Société commerciale d’affrètement et de commission	landing_rate	5.50		FRF_per_t	Messageries Maritimes	1900	51	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=67
+cshapes_gw_522	Djibouti	Société commerciale d’affrètement et de commission	landing_rate	5		FRF_per_t	other_ships	1900	51	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=67
+cshapes_gw_522	Djibouti	Société commerciale d’affrètement et de commission	Dwina	1600		tonnes_de_jauge	pontoon_and_storage	1900	51	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=67
+cshapes_gw_522	Obock–Périm	Eastern Telegraph Company	cable	operating				1900	52	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=68
+cshapes_gw_522	Malte–Suez	cable	ordinary_rate	4.50		FRF_per_word	via_Marseille_or_Italy	1900	52	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=68
+cshapes_gw_522	Italie–Turquie–El-Arich–Suez	cable	ordinary_rate	5.30		FRF_per_word		1900	52	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=68

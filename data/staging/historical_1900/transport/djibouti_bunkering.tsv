@@ -1,0 +1,11 @@
+task_id	route_or_place	carrier_or_mode	measure	value	upper	unit	scope	edition	printed_page	source
+cshapes_gw_522	Marabout	Messageries maritimes	coal_depot	operating			barges_and_tugs	1900	19	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=35
+cshapes_gw_522	Djibouti	Messageries Maritimes	state_supply_contract	at_cost				1900	93	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=101
+cshapes_gw_522	Jibuti	port	coal_in_stock	4000	5000	tons	bulk_by_lighter	1900	366	https://archive.org/details/redseaadenpilot1900/page/366/mode/1up
+cshapes_gw_522	Aden	Messageries maritimes	earlier_fuel_lift	25000		tonnes_per_year	prior_period_unspecified	1900	91	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=99
+cshapes_gw_522	Djibouti	new_company	coal_price	36		FRF_per_t	hoped_for	1900	93	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=101
+cshapes_gw_522	Perim and Aden	market	coal_price	43		FRF_per_t	comparison	1900	93	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=101
+cshapes_gw_522	Marabout	port	pier	under_construction				1900	366	https://archive.org/details/redseaadenpilot1900/page/366/mode/1up
+cshapes_gw_522	Residency	port	pier	to_low_water_mark				1900	366	https://archive.org/details/redseaadenpilot1900/page/366/mode/1up
+cshapes_gw_522	Jibuti	port	landing	all_tides				1900	366	https://archive.org/details/redseaadenpilot1900/page/366/mode/1up
+cshapes_gw_522	Jibuti	port	pilots	absent				1900	367	https://archive.org/details/redseaadenpilot1900/page/367/mode/1up
