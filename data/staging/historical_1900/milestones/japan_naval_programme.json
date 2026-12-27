@@ -1,0 +1,136 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "empire_of_japan",
+  "reference_scope_zh": "海军分类令截取部分舰种。下水、完工及交接分开记录，1900年1月1日以后仅供年表。",
+  "sources": {
+    "ministry_60_61": "https://dl.ndl.go.jp/pid/1886716/1/50",
+    "asa5": "https://ja.wikipedia.org/wiki/%E5%85%AB%E5%B3%B6_%28%E6%88%A6%E8%89%A6%29",
+    "izumo": "https://dl.ndl.go.jp/pid/2948159/1/2",
+    "cr4": "https://ja.wikipedia.org/wiki/%E5%87%BA%E9%9B%B2_%28%E8%A3%85%E7%94%B2%E5%B7%A1%E6%B4%8B%E8%89%A6%29",
+    "asa1": "https://ja.wikipedia.org/wiki/%E6%95%B7%E5%B3%B6_%28%E6%88%A6%E8%89%A6%29",
+    "asab1": "https://en.wikipedia.org/wiki/Japanese_battleship_Shikishima",
+    "ministry_9": "https://dl.ndl.go.jp/pid/1886716/1/24",
+    "asa3": "https://ja.wikipedia.org/wiki/%E4%B8%89%E7%AC%A0_%28%E6%88%A6%E8%89%A6%29",
+    "asab3": "https://en.wikipedia.org/wiki/Japanese_battleship_Mikasa"
+  },
+  "records": [
+    {
+      "record_id": "history:jp_navy_classification",
+      "name_zh": "海军省颁行军舰及水雷艇类别等级表",
+      "stage": "classification_order",
+      "date": "1898-03-21",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "organization_ids": [
+        "organization:jp_kaigun",
+        "organization:uk_thames_ironworks",
+        "organization:uk_elswick_yard",
+        "organization:uk_clydebank_yard",
+        "organization:de_vulcan_stettin",
+        "organization:fr_ateliers_chantiers_loire"
+      ],
+      "vessel_ids": [
+        "vessel:ijn_fuji",
+        "vessel:ijn_yashima",
+        "vessel:ijn_shikishima",
+        "vessel:ijn_asahi",
+        "vessel:ijn_asama",
+        "vessel:ijn_tokiwa",
+        "vessel:ijn_yakumo",
+        "vessel:ijn_azuma"
+      ],
+      "scope_zh": "摘录一等战舰和一等巡洋舰。表中含在建舰。",
+      "source_ids": [
+        "ministry_60_61",
+        "asa5"
+      ],
+      "order_original": "達第三十五号"
+    },
+    {
+      "record_id": "history:jp_navy_launch_izumo",
+      "name_zh": "出云在英国下水",
+      "stage": "launch",
+      "date": "1899-09-19",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "organization_ids": [
+        "organization:jp_kaigun",
+        "organization:uk_elswick_yard"
+      ],
+      "vessel_ids": [
+        "vessel:ijn_izumo"
+      ],
+      "scope_zh": "日本海军省通报刊于9月21日。",
+      "source_ids": [
+        "izumo",
+        "cr4"
+      ]
+    },
+    {
+      "record_id": "history:jp_navy_classification_add",
+      "name_zh": "军舰及水雷艇类别等级表增列",
+      "stage": "classification_order",
+      "date": "1899-10-18",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "organization_ids": [
+        "organization:jp_kaigun",
+        "organization:uk_elswick_yard",
+        "organization:uk_barrow_yard"
+      ],
+      "vessel_ids": [
+        "vessel:ijn_hatsuse",
+        "vessel:ijn_mikasa",
+        "vessel:ijn_izumo",
+        "vessel:ijn_iwate"
+      ],
+      "scope_zh": "列入初濑、三笠、出云、磐手。表中另有水雷艇，未在此展开。",
+      "source_ids": [
+        "ministry_60_61"
+      ],
+      "order_original": "達第百七十八号"
+    },
+    {
+      "record_id": "history:jp_navy_future_first",
+      "name_zh": "敷岛在英国完工",
+      "stage": "post_opening_completion",
+      "date": "1900-01-26",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "organization_ids": [
+        "organization:jp_kaigun",
+        "organization:uk_thames_ironworks"
+      ],
+      "vessel_ids": [
+        "vessel:ijn_shikishima"
+      ],
+      "scope_zh": "继富士和八岛后另一艘英造战列舰于元旦后完工，4月到达吴。",
+      "source_ids": [
+        "asa1",
+        "asab1",
+        "ministry_9"
+      ]
+    },
+    {
+      "record_id": "history:jp_navy_future_last",
+      "name_zh": "三笠交接",
+      "stage": "post_opening_delivery",
+      "date": "1902-03-01",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "organization_ids": [
+        "organization:jp_kaigun",
+        "organization:uk_barrow_yard"
+      ],
+      "vessel_ids": [
+        "vessel:ijn_mikasa"
+      ],
+      "scope_zh": "在南安普敦交接，5月抵达横须贺。",
+      "source_ids": [
+        "asa3",
+        "asab3"
+      ]
+    }
+  ]
+}

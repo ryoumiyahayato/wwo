@@ -1,0 +1,196 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "empire_of_japan",
+  "reference_scope_zh": "造舰与引进实例。每条日期为所述阶段的最后一项实绩，逐舰事件以同名军事表为准。海外订造、下水、进口与日本船厂实际制造分列，未判定首创、普及、技术所有权或技术树状态。",
+  "sources": {
+    "fuji": "https://dl.ndl.go.jp/pid/2947590/1/7",
+    "yashima": "https://dl.ndl.go.jp/pid/1920411/1/99",
+    "ministry_9": "https://dl.ndl.go.jp/pid/1886716/1/24",
+    "asa4": "https://ja.wikipedia.org/wiki/%E5%AF%8C%E5%A3%AB_%28%E6%88%A6%E8%89%A6%29",
+    "asa5": "https://ja.wikipedia.org/wiki/%E5%85%AB%E5%B3%B6_%28%E6%88%A6%E8%89%A6%29",
+    "jpcrp0": "https://ja.wikipedia.org/wiki/%E7%AC%A0%E7%BD%AE_(%E9%98%B2%E8%AD%B7%E5%B7%A1%E6%B4%8B%E8%89%A6)",
+    "jpcrp1": "https://ja.wikipedia.org/wiki/%E5%8D%83%E6%AD%B3_(%E9%98%B2%E8%AD%B7%E5%B7%A1%E6%B4%8B%E8%89%A6)",
+    "jpcrp2": "https://ja.wikipedia.org/wiki/%E9%AB%98%E7%A0%82_(%E9%98%B2%E8%AD%B7%E5%B7%A1%E6%B4%8B%E8%89%A6)",
+    "kasagi": "https://dl.ndl.go.jp/pid/2948051/1/4",
+    "cr2": "https://ja.wikipedia.org/wiki/%E6%B5%85%E9%96%93_%28%E8%A3%85%E7%94%B2%E5%B7%A1%E6%B4%8B%E8%89%A6%29",
+    "cr3": "https://ja.wikipedia.org/wiki/%E5%B8%B8%E7%A3%90_%28%E8%A3%85%E7%94%B2%E5%B7%A1%E6%B4%8B%E8%89%A6%29",
+    "cren2": "https://en.wikipedia.org/wiki/Japanese_cruiser_Asama",
+    "cren3": "https://en.wikipedia.org/wiki/Japanese_cruiser_Tokiwa",
+    "y3": "https://ja.wikipedia.org/wiki/%E6%98%8E%E7%9F%B3_(%E9%98%B2%E8%AD%B7%E5%B7%A1%E6%B4%8B%E8%89%A6)",
+    "y7": "https://ja.wikipedia.org/wiki/%E9%A0%88%E7%A3%A8_(%E9%98%B2%E8%AD%B7%E5%B7%A1%E6%B4%8B%E8%89%A6)",
+    "y2": "https://ja.wikipedia.org/wiki/%E6%A8%AA%E9%A0%88%E8%B3%80%E6%B5%B7%E8%BB%8D%E5%B7%A5%E5%BB%A0",
+    "y4": "https://ja.wikipedia.org/wiki/%E5%AE%AE%E5%8F%A4_(%E9%80%9A%E5%A0%B1%E8%89%A6)",
+    "y1": "https://ja.wikipedia.org/wiki/%E5%91%89%E6%B5%B7%E8%BB%8D%E5%B7%A5%E5%BB%A0",
+    "y5": "https://ja.wikipedia.org/wiki/%E5%8D%83%E6%97%A9_(%E9%80%9A%E5%A0%B1%E8%89%A6)",
+    "cr0": "https://ja.wikipedia.org/wiki/%E5%85%AB%E9%9B%B2_%28%E8%A3%85%E7%94%B2%E5%B7%A1%E6%B4%8B%E8%89%A6%29",
+    "cr1": "https://ja.wikipedia.org/wiki/%E5%90%BE%E5%A6%BB_%28%E8%A3%85%E7%94%B2%E5%B7%A1%E6%B4%8B%E8%89%A6%29",
+    "cren0": "https://en.wikipedia.org/wiki/Japanese_cruiser_Yakumo",
+    "cren1": "https://en.wikipedia.org/wiki/Japanese_cruiser_Azuma"
+  },
+  "records": [
+    {
+      "record_id": "history:jp_navy_fuji",
+      "name_zh": "英国建造战列舰抵日",
+      "stage": "import",
+      "date": "1897-11-30",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "organization_ids": [
+        "organization:jp_kaigun",
+        "organization:uk_thames_ironworks",
+        "organization:uk_elswick_yard"
+      ],
+      "vessel_ids": [
+        "vessel:ijn_fuji",
+        "vessel:ijn_yashima"
+      ],
+      "scope_zh": "富士10月31日到达横须贺，八岛11月30日到港。英国建造、交接与日本接收使用分列，不能由回航认定本土制造。",
+      "source_ids": [
+        "fuji",
+        "yashima",
+        "ministry_9",
+        "asa4",
+        "asa5"
+      ]
+    },
+    {
+      "record_id": "history:jp_navy_cruisers",
+      "name_zh": "从英美引进二等巡洋舰",
+      "stage": "import",
+      "date": "1899-05-16",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "organization_ids": [
+        "organization:jp_kaigun",
+        "organization:us_cramp_shipyard",
+        "organization:us_union_iron_works",
+        "organization:uk_elswick_yard"
+      ],
+      "vessel_ids": [
+        "vessel:ijn_kasagi",
+        "vessel:ijn_chitose",
+        "vessel:ijn_takasago"
+      ],
+      "scope_zh": "美国两岸船厂各承造一艘，分别于1899年4月、5月抵日。英国船厂在建的高砂则已于1898年8月到达。",
+      "source_ids": [
+        "jpcrp0",
+        "jpcrp1",
+        "jpcrp2",
+        "kasagi"
+      ]
+    },
+    {
+      "record_id": "history:jp_navy_armour",
+      "name_zh": "英国装甲巡洋舰抵达横须贺",
+      "stage": "import",
+      "date": "1899-07-16",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "organization_ids": [
+        "organization:jp_kaigun",
+        "organization:uk_elswick_yard"
+      ],
+      "vessel_ids": [
+        "vessel:ijn_asama",
+        "vessel:ijn_tokiwa"
+      ],
+      "scope_zh": "两舰均由埃尔斯威克船厂建造，浅间5月先到，常磐7月抵港。",
+      "source_ids": [
+        "cr2",
+        "cr3",
+        "cren2",
+        "cren3"
+      ]
+    },
+    {
+      "record_id": "history:jp_navy_yokosuka",
+      "name_zh": "横须贺建造三等巡洋舰",
+      "stage": "domestic_production",
+      "date": "1899-03-30",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "organization_ids": [
+        "organization:jp_kaigun",
+        "organization:jp_yokosuka_shipyard"
+      ],
+      "vessel_ids": [
+        "vessel:ijn_suma",
+        "vessel:ijn_akashi"
+      ],
+      "scope_zh": "横须贺的须磨与明石先后于1896年和1899年完工。船厂名称变更发生在明石开工与下水之间。",
+      "source_ids": [
+        "y3",
+        "y7",
+        "y2",
+        "ministry_9"
+      ]
+    },
+    {
+      "record_id": "history:jp_navy_kure",
+      "name_zh": "吴海军造船厂完成通报舰",
+      "stage": "domestic_production",
+      "date": "1899-03-31",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "organization_ids": [
+        "organization:jp_kaigun",
+        "organization:jp_kure_shipyard"
+      ],
+      "vessel_ids": [
+        "vessel:ijn_miyako"
+      ],
+      "scope_zh": "造船部承建宫古，船厂机构改组后于1899年完成。此为吴的造舰实例，未外推为战列舰独立建造能力。",
+      "source_ids": [
+        "y4",
+        "y1",
+        "ministry_9"
+      ]
+    },
+    {
+      "record_id": "history:jp_navy_chihaya",
+      "name_zh": "横须贺续造通报舰",
+      "stage": "under_construction",
+      "date": "1898-05-07",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "organization_ids": [
+        "organization:jp_kaigun",
+        "organization:jp_yokosuka_shipyard"
+      ],
+      "vessel_ids": [
+        "vessel:ijn_chihaya"
+      ],
+      "scope_zh": "千早已开工，尚未下水。",
+      "source_ids": [
+        "y5",
+        "ministry_9"
+      ]
+    },
+    {
+      "record_id": "history:jp_navy_continental",
+      "name_zh": "向德法船厂订造装甲巡洋舰",
+      "stage": "foreign_construction",
+      "date": "1899-07-08",
+      "task_id": "empire_of_japan",
+      "polity_id": "empire_of_japan",
+      "organization_ids": [
+        "organization:jp_kaigun",
+        "organization:de_vulcan_stettin",
+        "organization:fr_ateliers_chantiers_loire"
+      ],
+      "vessel_ids": [
+        "vessel:ijn_yakumo",
+        "vessel:ijn_azuma"
+      ],
+      "scope_zh": "法国的吾妻于6月下水，德国的八云于7月下水。两舰在基准日仍未完成。",
+      "source_ids": [
+        "cr0",
+        "cr1",
+        "cren0",
+        "cren1",
+        "ministry_9"
+      ]
+    }
+  ]
+}

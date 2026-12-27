@@ -1,0 +1,187 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "empire_of_japan",
+  "reference_scope_zh": "军职按基准日，军衔取同时期记录。仅有旧历生月或日期的未自行推算公历月日。卒日只供传记参考。军令部及镇守府与舰队分列，东乡、鲛岛等1900年5月调动未提前。",
+  "sources": {
+    "j_ndl95": "https://www.ndl.go.jp/portrait/datas/95/",
+    "orders_jan": "https://dl.ndl.go.jp/pid/2947955/1/2",
+    "yearbook": "https://archive.org/details/almanachdegotha00unse_81/page/951/mode/1up",
+    "sea0": "https://ja.wikipedia.org/wiki/%E5%B8%B8%E5%82%99%E8%89%A6%E9%9A%8A",
+    "same": "https://ja.wikipedia.org/wiki/%E9%AE%AB%E5%B3%B6%E5%93%A1%E8%A6%8F",
+    "ensame": "https://en.wikipedia.org/wiki/Samejima_Kazunori",
+    "orders_may": "https://dl.ndl.go.jp/pid/2948356/1/2",
+    "kenen": "https://kotobank.jp/word/%E9%81%A0%E8%97%A4%E5%96%9C%E5%A4%AA%E9%83%8E",
+    "orders_feb": "https://dl.ndl.go.jp/pid/2947965/1/2",
+    "kenai": "https://kotobank.jp/word/%E7%9B%B8%E6%B5%A6%E7%B4%80%E9%81%93",
+    "sea3": "https://ja.wikipedia.org/wiki/%E6%A8%AA%E9%A0%88%E8%B3%80%E9%8E%AE%E5%AE%88%E5%BA%9C",
+    "j_ndl19": "https://www.ndl.go.jp/portrait/datas/19/",
+    "sea4": "https://ja.wikipedia.org/wiki/%E5%91%89%E9%8E%AE%E5%AE%88%E5%BA%9C",
+    "enino": "https://en.wikipedia.org/wiki/Inoue_Yoshika",
+    "j_ndl141": "https://www.ndl.go.jp/portrait/datas/141/",
+    "sea5": "https://ja.wikipedia.org/wiki/%E4%BD%90%E4%B8%96%E4%BF%9D%E9%8E%AE%E5%AE%88%E5%BA%9C",
+    "entogo": "https://en.wikipedia.org/wiki/T%C5%8Dg%C5%8D_Heihachir%C5%8D",
+    "j_ndl15": "https://www.ndl.go.jp/portrait/datas/15/",
+    "sea2": "https://ja.wikipedia.org/wiki/%E8%BB%8D%E4%BB%A4%E9%83%A8",
+    "enitoy": "https://en.wikipedia.org/wiki/It%C5%8D_Sukeyuki",
+    "kenij": "https://kotobank.jp/word/%E4%BC%8A%E9%9B%86%E9%99%A2%E4%BA%94%E9%83%8E",
+    "ijju": "https://en.wikipedia.org/wiki/Ijuin_Goro",
+    "orders_sep": "https://dl.ndl.go.jp/pid/2948163/1/2"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_samejima_kazunori",
+      "name_zh": "鲛岛员规",
+      "name_original": "鮫島員規",
+      "birth_date": "1845-06-14",
+      "birth_date_original": "弘化2年5月10日",
+      "death_date": "1910-10-14",
+      "opening_office": {
+        "command_id": "command:ijn_standing",
+        "title_original": "司令長官",
+        "rank_original": "海軍中将",
+        "appointed": "1899-01-19"
+      },
+      "career_to_opening_zh": "曾任松岛舰长、海军大学校长、横须贺镇守府司令长官。",
+      "source_ids": [
+        "j_ndl95",
+        "orders_jan",
+        "yearbook",
+        "sea0",
+        "same",
+        "ensame",
+        "orders_may"
+      ]
+    },
+    {
+      "person_id": "person:historical_endo_kitaro",
+      "name_zh": "远藤喜太郎",
+      "name_original": "遠藤喜太郎",
+      "birth_date": "1856",
+      "birth_date_original": "安政3年2月16日",
+      "death_date": "1902-07-16",
+      "opening_office": {
+        "command_id": "command:ijn_standing",
+        "title_original": "参謀長",
+        "rank_original": "海軍大佐",
+        "appointed": "1899-02-01"
+      },
+      "career_to_opening_zh": "曾任驻英公使馆武官，由松岛舰长转任常备舰队参谋长。",
+      "source_ids": [
+        "kenen",
+        "orders_feb",
+        "sea0"
+      ]
+    },
+    {
+      "person_id": "person:historical_ainoura_norimichi",
+      "name_zh": "相浦纪道",
+      "name_original": "相浦紀道",
+      "birth_date": "1841",
+      "birth_date_original": "天保12年6月23日",
+      "death_date": "1911-04-01",
+      "opening_office": {
+        "command_id": "command:ijn_yokosuka",
+        "title_original": "司令長官",
+        "rank_original": "海軍中将",
+        "appointed": "1899-01-19"
+      },
+      "career_to_opening_zh": "佐贺藩出身，曾任常备舰队司令长官，1899年从佐世保转任横须贺镇守府司令长官。",
+      "source_ids": [
+        "kenai",
+        "orders_jan",
+        "yearbook",
+        "sea3",
+        "orders_may"
+      ]
+    },
+    {
+      "person_id": "person:historical_inoue_yoshika",
+      "name_zh": "井上良馨",
+      "name_original": "井上良馨",
+      "birth_date": "1845",
+      "birth_date_original": "弘化2年11月",
+      "death_date": "1929-03-22",
+      "opening_office": {
+        "command_id": "command:ijn_kure",
+        "title_original": "司令長官",
+        "rank_original": "海軍中将",
+        "appointed": "1896-02-26"
+      },
+      "career_to_opening_zh": "曾任云扬舰长、军务局长、常备舰队司令长官和横须贺镇守府司令长官。",
+      "source_ids": [
+        "j_ndl19",
+        "yearbook",
+        "sea4",
+        "enino",
+        "orders_may"
+      ]
+    },
+    {
+      "person_id": "person:historical_togo_heihachiro",
+      "name_zh": "东乡平八郎",
+      "name_original": "東郷平八郎",
+      "birth_date": "1848-01-27",
+      "birth_date_original": "弘化4年12月22日",
+      "death_date": "1934-05-30",
+      "opening_office": {
+        "command_id": "command:ijn_sasebo",
+        "title_original": "司令長官",
+        "rank_original": "海軍中将",
+        "appointed": "1899-01-19"
+      },
+      "career_to_opening_zh": "曾赴英国留学，历任浪速舰长、海军大学校长，1899年出掌佐世保镇守府。",
+      "source_ids": [
+        "j_ndl141",
+        "orders_jan",
+        "yearbook",
+        "sea5",
+        "entogo",
+        "orders_may"
+      ]
+    },
+    {
+      "person_id": "person:historical_ito_sukeyuki",
+      "name_zh": "伊东祐亨",
+      "name_original": "伊東祐亨",
+      "birth_date": "1843-06-09",
+      "birth_date_original": "天保14年5月12日",
+      "death_date": "1914-01-16",
+      "opening_office": {
+        "command_id": "command:ijn_staff",
+        "title_original": "海軍軍令部長",
+        "rank_original": "海軍大将",
+        "appointed": "1895-05-11"
+      },
+      "career_to_opening_zh": "曾任常备舰队司令长官，甲午战争时统率联合舰队，1898年晋大将。",
+      "source_ids": [
+        "j_ndl15",
+        "yearbook",
+        "sea2",
+        "enitoy"
+      ]
+    },
+    {
+      "person_id": "person:historical_ijuin_goro",
+      "name_zh": "伊集院五郎",
+      "name_original": "伊集院五郎",
+      "birth_date": "1852-11-09",
+      "birth_date_original": "嘉永5年9月28日",
+      "death_date": "1921-01-13",
+      "opening_office": {
+        "command_id": "command:ijn_staff",
+        "title_original": "海軍軍令部次長",
+        "rank_original": "海軍少将",
+        "appointed": "1899-09-26"
+      },
+      "career_to_opening_zh": "留学英国，曾任千代田副长。1899年9月晋海军少将，兼任海军技术会议议员和海军将官会议议员。",
+      "source_ids": [
+        "kenij",
+        "ijju",
+        "yearbook",
+        "sea2",
+        "orders_sep"
+      ]
+    }
+  ]
+}

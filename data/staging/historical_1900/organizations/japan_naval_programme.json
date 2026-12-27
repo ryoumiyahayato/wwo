@@ -1,0 +1,178 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "empire_of_japan",
+  "reference_scope_zh": "按舰艇建造地点登记，船厂与历次承造公司分开理解。同一厂址沿用一键。polity_id 表示厂址所在政体，表头为订造国。",
+  "sources": {
+    "asa4": "https://ja.wikipedia.org/wiki/%E5%AF%8C%E5%A3%AB_%28%E6%88%A6%E8%89%A6%29",
+    "asa1": "https://ja.wikipedia.org/wiki/%E6%95%B7%E5%B3%B6_%28%E6%88%A6%E8%89%A6%29",
+    "asab1": "https://en.wikipedia.org/wiki/Japanese_battleship_Shikishima",
+    "asa5": "https://ja.wikipedia.org/wiki/%E5%85%AB%E5%B3%B6_%28%E6%88%A6%E8%89%A6%29",
+    "asa2": "https://ja.wikipedia.org/wiki/%E5%88%9D%E7%80%AC_%28%E6%88%A6%E8%89%A6%29",
+    "cr2": "https://ja.wikipedia.org/wiki/%E6%B5%85%E9%96%93_%28%E8%A3%85%E7%94%B2%E5%B7%A1%E6%B4%8B%E8%89%A6%29",
+    "cr3": "https://ja.wikipedia.org/wiki/%E5%B8%B8%E7%A3%90_%28%E8%A3%85%E7%94%B2%E5%B7%A1%E6%B4%8B%E8%89%A6%29",
+    "cr4": "https://ja.wikipedia.org/wiki/%E5%87%BA%E9%9B%B2_%28%E8%A3%85%E7%94%B2%E5%B7%A1%E6%B4%8B%E8%89%A6%29",
+    "cr5": "https://ja.wikipedia.org/wiki/%E7%A3%90%E6%89%8B_%28%E8%A3%85%E7%94%B2%E5%B7%A1%E6%B4%8B%E8%89%A6%29",
+    "jpcrp2": "https://ja.wikipedia.org/wiki/%E9%AB%98%E7%A0%82_(%E9%98%B2%E8%AD%B7%E5%B7%A1%E6%B4%8B%E8%89%A6)",
+    "asahien": "https://en.wikipedia.org/wiki/Japanese_battleship_Asahi",
+    "asahija": "https://ja.wikipedia.org/wiki/%E6%9C%9D%E6%97%A5_%28%E6%88%A6%E8%89%A6%29",
+    "asa3": "https://ja.wikipedia.org/wiki/%E4%B8%89%E7%AC%A0_%28%E6%88%A6%E8%89%A6%29",
+    "asab3": "https://en.wikipedia.org/wiki/Japanese_battleship_Mikasa",
+    "cr0": "https://ja.wikipedia.org/wiki/%E5%85%AB%E9%9B%B2_%28%E8%A3%85%E7%94%B2%E5%B7%A1%E6%B4%8B%E8%89%A6%29",
+    "cren0": "https://en.wikipedia.org/wiki/Japanese_cruiser_Yakumo",
+    "cr1": "https://ja.wikipedia.org/wiki/%E5%90%BE%E5%A6%BB_%28%E8%A3%85%E7%94%B2%E5%B7%A1%E6%B4%8B%E8%89%A6%29",
+    "cren1": "https://en.wikipedia.org/wiki/Japanese_cruiser_Azuma",
+    "jpcrp0": "https://ja.wikipedia.org/wiki/%E7%AC%A0%E7%BD%AE_(%E9%98%B2%E8%AD%B7%E5%B7%A1%E6%B4%8B%E8%89%A6)",
+    "encrp0": "https://en.wikipedia.org/wiki/Japanese_cruiser_Kasagi",
+    "jpcrp1": "https://ja.wikipedia.org/wiki/%E5%8D%83%E6%AD%B3_(%E9%98%B2%E8%AD%B7%E5%B7%A1%E6%B4%8B%E8%89%A6)",
+    "encrp1": "https://en.wikipedia.org/wiki/Japanese_cruiser_Chitose",
+    "y2": "https://ja.wikipedia.org/wiki/%E6%A8%AA%E9%A0%88%E8%B3%80%E6%B5%B7%E8%BB%8D%E5%B7%A5%E5%BB%A0",
+    "y3": "https://ja.wikipedia.org/wiki/%E6%98%8E%E7%9F%B3_(%E9%98%B2%E8%AD%B7%E5%B7%A1%E6%B4%8B%E8%89%A6)",
+    "y5": "https://ja.wikipedia.org/wiki/%E5%8D%83%E6%97%A9_(%E9%80%9A%E5%A0%B1%E8%89%A6)",
+    "y7": "https://ja.wikipedia.org/wiki/%E9%A0%88%E7%A3%A8_(%E9%98%B2%E8%AD%B7%E5%B7%A1%E6%B4%8B%E8%89%A6)",
+    "ministry_9": "https://dl.ndl.go.jp/pid/1886716/1/24",
+    "y1": "https://ja.wikipedia.org/wiki/%E5%91%89%E6%B5%B7%E8%BB%8D%E5%B7%A5%E5%BB%A0",
+    "y4": "https://ja.wikipedia.org/wiki/%E5%AE%AE%E5%8F%A4_(%E9%80%9A%E5%A0%B1%E8%89%A6)"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:uk_thames_ironworks",
+      "polity_id": "british_isles_1900",
+      "name_zh": "泰晤士铁工造船厂",
+      "name_original": "Thames Iron Works",
+      "kind": "shipyard",
+      "place_original": "London",
+      "source_ids": [
+        "asa4",
+        "asa1",
+        "asab1"
+      ]
+    },
+    {
+      "organization_id": "organization:uk_elswick_yard",
+      "polity_id": "british_isles_1900",
+      "name_zh": "埃尔斯威克造船厂",
+      "name_original": "Elswick yard",
+      "kind": "shipyard",
+      "place_original": "Elswick",
+      "source_ids": [
+        "asa5",
+        "asa2",
+        "cr2",
+        "cr3",
+        "cr4",
+        "cr5",
+        "jpcrp2"
+      ],
+      "scope_zh": "按生产地点归并阿姆斯特朗公司在不同时期承建的舰艇，未将合并后的公司名称追溯至早期合同。"
+    },
+    {
+      "organization_id": "organization:uk_clydebank_yard",
+      "polity_id": "british_isles_1900",
+      "name_zh": "克莱德班克造船厂",
+      "name_original": "Clydebank Engineering & Shipbuilding Co.",
+      "kind": "shipyard",
+      "place_original": "Clydebank",
+      "source_ids": [
+        "asahien",
+        "asahija"
+      ],
+      "scope_zh": "朝日由克莱德班克造船厂承造，厂被约翰·布朗公司收购后由后者完成。"
+    },
+    {
+      "organization_id": "organization:uk_barrow_yard",
+      "polity_id": "british_isles_1900",
+      "name_zh": "巴罗造船厂",
+      "name_original": "Vickers, Sons & Maxim",
+      "kind": "shipyard",
+      "place_original": "Barrow-in-Furness",
+      "source_ids": [
+        "asa3",
+        "asab3"
+      ]
+    },
+    {
+      "organization_id": "organization:de_vulcan_stettin",
+      "polity_id": "german_empire",
+      "name_zh": "斯德丁伏尔铿造船厂",
+      "name_original": "AG Vulcan Stettin",
+      "kind": "shipyard",
+      "place_original": "Stettin",
+      "source_ids": [
+        "cr0",
+        "cren0"
+      ]
+    },
+    {
+      "organization_id": "organization:fr_ateliers_chantiers_loire",
+      "polity_id": "country_fra",
+      "name_zh": "卢瓦尔造船厂",
+      "name_original": "Ateliers et Chantiers de la Loire",
+      "kind": "shipyard",
+      "place_original": "Saint-Nazaire",
+      "source_ids": [
+        "cr1",
+        "cren1"
+      ]
+    },
+    {
+      "organization_id": "organization:us_cramp_shipyard",
+      "polity_id": "united_states_1900",
+      "name_zh": "克朗普造船厂",
+      "name_original": "William Cramp & Sons",
+      "kind": "shipyard",
+      "place_original": "Philadelphia",
+      "source_ids": [
+        "jpcrp0",
+        "encrp0"
+      ]
+    },
+    {
+      "organization_id": "organization:us_union_iron_works",
+      "polity_id": "united_states_1900",
+      "name_zh": "联合铁工厂",
+      "name_original": "Union Iron Works",
+      "kind": "shipyard",
+      "place_original": "San Francisco",
+      "source_ids": [
+        "jpcrp1",
+        "encrp1"
+      ]
+    },
+    {
+      "organization_id": "organization:jp_yokosuka_shipyard",
+      "polity_id": "empire_of_japan",
+      "name_zh": "横须贺海军造船厂",
+      "name_original": "横須賀海軍造船廠",
+      "kind": "shipyard",
+      "place_original": "横須賀",
+      "source_ids": [
+        "y2",
+        "y3",
+        "y5",
+        "y7",
+        "ministry_9"
+      ],
+      "district_id": "administrative_region:codh_jp_14",
+      "previous_name_original": "横須賀鎮守府造船部",
+      "renamed": "1897-09-03",
+      "scope_zh": "须磨及明石开工时为镇守府造船部。1903年才与兵器厂合为海军工厂。"
+    },
+    {
+      "organization_id": "organization:jp_kure_shipyard",
+      "polity_id": "empire_of_japan",
+      "name_zh": "吴海军造船厂",
+      "name_original": "呉海軍造船廠",
+      "kind": "shipyard",
+      "place_original": "呉",
+      "source_ids": [
+        "y1",
+        "y4",
+        "ministry_9"
+      ],
+      "district_id": "administrative_region:codh_jp_34",
+      "previous_name_original": "呉鎮守府造船部",
+      "scope_zh": "宫古开工后，1897年造船部与造机部合并为造船厂。1903年才与造兵厂合为海军工厂。"
+    }
+  ]
+}
