@@ -322,3 +322,12 @@
 - [土地水源](../data/staging/historical_1900/resources/guam_land_water.tsv)及[生产和劳力](../data/staging/historical_1900/industry/guam_production.tsv)区分适用木材、实际加工与生计活动。Safford 第 242 页的[椰园树数](../data/staging/historical_1900/industry/guam_coconut_plantations.tsv)为五名经营者各自所辖地块合计，未列调查日期、树龄和结果株数。每株年产椰干 25–30 磅是一般较好收成，不能推算企业实产。当地行距 5–6 米，作者建议 7–10 米。
 - [1900 年两次风灾](../data/staging/historical_1900/resources/guam_storm_losses.tsv)按地点记录。5 月水毁三桥，11 月后椰干停产与停止出口分见第 44、242 页，不能倒推元旦。[阿加尼亚海军站逐月观测](../data/staging/historical_1900/resources/guam_agana_weather_1902.tsv)据第 41–43 页 Cleveland Abbe Jr. 汇编。温度与雨量双单位照印，4 月 3.87 英寸与 98.04 毫米换算不合。雨日按超越各阈值累计，风向天数含半日，原表点线留空。单站 1902 年记录不能替代多年均值。
 - [1903 年商品来路、椰干与现币](../data/staging/historical_1900/economy/guam_trade_1903.tsv)分列财政年度和原文单记年份。[随后工价与零售](../data/staging/historical_1900/economy/guam_later_quotes.tsv)据第 136 页来信，1904 年 3 月粮价与无确切日期的工价分别记录。后者未给工时，前者米袋无重量，不用于折算 1900 年实际工资。
+
+### 法属几内亚海关、商路和农业
+
+据科纳克里海关主管 Famechon 为 1900 年世界博览会编写的 [Notice sur la Guinée française](https://archive.org/details/noticesurlaguin00fameuoft/page/n12/mode/1up)。第 141 页说明 1900 年接收原法属苏丹辖圈的变化。1899 年报表所列 Haut-Niger 是该报的贸易统计区，和元旦新辖境应分别使用。以下均用 cshapes_gw_438。
+
+- [科纳克里船次](../data/staging/historical_1900/transport/conakry_calls_1899.tsv)据第 164、166 页。第 162 页特别指出，船次、船吨和船员涵盖所有航次，装卸吨数仅含对外贸易。分别按船组和起讫地、船旗列示，年计同为进港 3,425、出港 3,348，外贸卸货 31,549 吨、装货 6,019 吨。第 166 页英国船进港船吨放大读作 135,686，按船旗各行合计超过表印 289,030 达 800，未逆算修改。第 164 页部分小字笔画缺损，待另印本。» 与不计的内运吨数均留空，按备注区分。
+- [定班、加班与转运](../data/staging/historical_1900/transport/conakry_services.tsv)及[河口接驳与内陆商站](../data/staging/historical_1900/transport/guinea_agent_network.tsv)以出版时叙述为限。两家共营班次不拆为各自全额，安特卫普月班仍属拟议。橡胶可开往安特卫普的直达提单而在汉堡转船。五家企业的组织键供跨表关联，未据此新建运行航线。正式港口与商船指数 11、3 没有与船次、货吨一一换算的史料依据。
+- [1899 年外贸](../data/staging/historical_1900/economy/guinea_trade_1899.tsv)按来源国和目的国、海关辖区分列，共用一组总计。Mellacorée 出口十位模糊，待另版。第 149、152 页说明港口工程材料、11–12 月备货及次年初出货的跨年差异。出口按官价，橡胶每公斤 5 法郎与科纳克里均价 6.50 法郎有别。[价格、运费及课税](../data/staging/historical_1900/economy/guinea_prices_and_duties.tsv)区分 1897 年间接进口特别税、1900 年 1 月 15 日才开征的新消费税。[1899 年海关实收](../data/staging/historical_1900/economy/guinea_customs_receipts.tsv)含航运和没收项，不能直接除以贸易额作税率。
+- [作物和牲畜](../data/staging/historical_1900/industry/guinea_crops_and_livestock.tsv)区分 Nunez 河谷花生实收与全境棕仁出口量。富塔牛群外销受税额上调影响，出口头数不能填为存栏，母牛禁运生效日未明。矿产、水系与各商品海关细目另续。

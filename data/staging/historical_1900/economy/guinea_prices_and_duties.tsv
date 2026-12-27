@@ -1,0 +1,8 @@
+task_id	period	place	item	measure	value_low	value_high	unit	scope_zh	printed_page	source
+cshapes_gw_438	1897-04-17	Guinée	foreign_European_goods	indirect_import_duty			route_specific	间接输入外国欧洲货物的特别税，塞拉利昂陆海转运适用，科纳克里班船、河道包船直运及由科纳克里沿岸转运豁免此项。	148	https://archive.org/details/noticesurlaguin00fameuoft/page/n151/mode/1up
+cshapes_gw_438	1900-01-15	Guinée	manufactures	consumption_tax	5	5	percent_ad_valorem	商人提前采购以避新消费税，元旦尚未实施。	152	https://archive.org/details/noticesurlaguin00fameuoft/page/n155/mode/1up
+cshapes_gw_438	1899	Guinée	rubber	customs_valuation	5	5	franc_per_kg	出口统计所用官价。	152	https://archive.org/details/noticesurlaguin00fameuoft/page/n155/mode/1up
+cshapes_gw_438	1899	Conakry	rubber	average_price	6.50	6.50	franc_per_kg	当地平均价。	152	https://archive.org/details/noticesurlaguin00fameuoft/page/n155/mode/1up
+cshapes_gw_438	reported_1900	Guinée	cloth_beads_amber_tobacco	gross_weight_value	2	4	franc_per_gross_kg	货值区间，未逐品分列。	161	https://archive.org/details/noticesurlaguin00fameuoft/page/n164/mode/1up
+cshapes_gw_438	reported_1900	Guinée	pirogue	vessel_price	500	2000	franc_per_craft	本地所造大型独木舟。	162	https://archive.org/details/noticesurlaguin00fameuoft/page/n165/mode/1up
+cshapes_gw_438	reported_1900	Conakry	rubber	return_freight	60	60	franc_per_tonne	北行回程运费约数。	164	https://archive.org/details/noticesurlaguin00fameuoft/page/n167/mode/1up

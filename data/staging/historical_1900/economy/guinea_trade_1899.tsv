@@ -1,0 +1,15 @@
+task_id	year	dimension	partner	imports_fr	exports_fr	combined_fr	scope_zh	printed_page	source
+cshapes_gw_438	1899	country	France	3980004	747373		按来源与去向。	149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up
+cshapes_gw_438	1899	country	Colonies françaises	145893	214475		进口数字较淡。	149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up
+cshapes_gw_438	1899	country	Angleterre	7570192	5581763			149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up
+cshapes_gw_438	1899	country	Allemagne	2327459	1377269		德国方向可能再转往比利时。	149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up
+cshapes_gw_438	1899	country	États-Unis	402371			出口栏印»。	149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up
+cshapes_gw_438	1899	country	Sierra-Leone	791715	1327103			149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up
+cshapes_gw_438	1899	country	Autres pays	224076	213513			149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up
+cshapes_gw_438	1899	district	Conakry	14789884	7457723	22247607	进口中段较淡。	149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up
+cshapes_gw_438	1899	district	Nunez	204234	234918	439152	分区数字较淡。	149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up
+cshapes_gw_438	1899	district	Pongo	1024	15322	16346		149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up
+cshapes_gw_438	1899	district	Dubréka	203731	531867	735598		149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up
+cshapes_gw_438	1899	district	Mellacorée	71436		866303	出口十位印迹不清，似794857或794867，合计亦偏淡。	149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up
+cshapes_gw_438	1899	district	Haut-Niger	211401	376799	588200	按原报范围，行政归属变更另计。	149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up
+cshapes_gw_438	1899	total	Guinée	15441710	9461496	24903206	两维度共用合计。	149	https://archive.org/details/noticesurlaguin00fameuoft/page/n152/mode/1up

@@ -1,0 +1,15 @@
+task_id	period	region	commodity	measure	quantity	unit	scope_zh	printed_page	source
+cshapes_gw_438	first_season	Nunez	groundnut	harvest	30	tonne	引塞内加尔种子后第一季，未据此倒推年份。	158	https://archive.org/details/noticesurlaguin00fameuoft/page/n161/mode/1up
+cshapes_gw_438	1898	Nunez	groundnut	harvest	600	tonne	河谷收获量。	158	https://archive.org/details/noticesurlaguin00fameuoft/page/n161/mode/1up
+cshapes_gw_438	1899	Nunez	groundnut	harvest	1200	tonne	商号提供种子并承诺收购，原文未具名。	158	https://archive.org/details/noticesurlaguin00fameuoft/page/n161/mode/1up
+cshapes_gw_438	reported_1900	Nunez	wild_rubber	depletion			过量采集后藤本橡胶稀少，需远行寻找，沿河转种花生。	158	https://archive.org/details/noticesurlaguin00fameuoft/page/n161/mode/1up
+cshapes_gw_438	1899	Guinée	rubber	export_direct_to_Antwerp	32	tonne	另经汉堡转运，不作为比利时收到的全部吨数。	157	https://archive.org/details/noticesurlaguin00fameuoft/page/n160/mode/1up
+cshapes_gw_438	1899	Guinée	palm_kernels	exports	2700	tonne	海滨低地有油棕林，出口并非林地总产量。	160	https://archive.org/details/noticesurlaguin00fameuoft/page/n163/mode/1up
+cshapes_gw_438	reported_1900	Guinée	sesame;gum;wax	declining			原报称采集或经营日趋减少。	160	https://archive.org/details/noticesurlaguin00fameuoft/page/n163/mode/1up
+cshapes_gw_438	1898	Guinée	cattle	exports	6400	head	不作存栏。	160	https://archive.org/details/noticesurlaguin00fameuoft/page/n163/mode/1up
+cshapes_gw_438	1899	Guinée	cattle	exports	3400	head	富塔牛群为重要来源。	160	https://archive.org/details/noticesurlaguin00fameuoft/page/n163/mode/1up
+cshapes_gw_438	before_rise_1899	Guinée	cattle	export_duty	5.60	franc_per_head	调高前税额。	160	https://archive.org/details/noticesurlaguin00fameuoft/page/n163/mode/1up
+cshapes_gw_438	early_1899	Guinée	cattle	customs_valuation	300	franc_per_head	提高官估价以限制出口。	160	https://archive.org/details/noticesurlaguin00fameuoft/page/n163/mode/1up
+cshapes_gw_438	early_1899	Guinée	cattle	export_duty	21	franc_per_head	调高后税额。	160	https://archive.org/details/noticesurlaguin00fameuoft/page/n163/mode/1up
+cshapes_gw_438	reported_1900	Guinée	cows	export_ban			原报称新令禁止母牛出口，未列生效日。	160	https://archive.org/details/noticesurlaguin00fameuoft/page/n163/mode/1up
+cshapes_gw_438	reported_1900	Guinée	hides	customs_valuation	4	franc_per_hide	每张官估，非活牛成交价。	160	https://archive.org/details/noticesurlaguin00fameuoft/page/n163/mode/1up

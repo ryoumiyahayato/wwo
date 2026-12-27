@@ -1,0 +1,13 @@
+task_id	period	operator_key	service	origin	via	destination	frequency_zh	scope_zh	printed_page	source
+cshapes_gw_438	reported_1900	organization:fraissinet	regular	Marseille		Conakry	每月25日开航	南方回程亦停靠。	163	https://archive.org/details/noticesurlaguin00fameuoft/page/n166/mode/1up
+cshapes_gw_438	reported_1900	organization:fraissinet	additional	Marseille		Conakry	自1月15日起每45日加班	南方回程亦停靠。	163	https://archive.org/details/noticesurlaguin00fameuoft/page/n166/mode/1up
+cshapes_gw_438	reported_1900	organization:chargeurs_reunis	regular	Le Havre	Bordeaux	Conakry	每月15日离开波尔多	南方回程亦停靠。	163	https://archive.org/details/noticesurlaguin00fameuoft/page/n166/mode/1up
+cshapes_gw_438	reported_1900	organization:british_african_steam_navigation;organization:african_steamship	alternating	Liverpool		Conakry	两家轮流，每两周首个周五开航	合计频次。	163	https://archive.org/details/noticesurlaguin00fameuoft/page/n166/mode/1up
+cshapes_gw_438	reported_1900	organization:british_african_steam_navigation;organization:african_steamship	additional	Liverpool		Conakry	另每月至少两艘汽船	合计频次。	163	https://archive.org/details/noticesurlaguin00fameuoft/page/n166/mode/1up
+cshapes_gw_438	reported_1900	organization:african_steamship	regular	Hamburg	Rotterdam;Madère	Conakry	每月一艘汽船	沿途站点不另计船次。	163	https://archive.org/details/noticesurlaguin00fameuoft/page/n166/mode/1up
+cshapes_gw_438	reported_1900	organization:woermann_line	regular	Hamburg		Conakry	每月至少一艘	定班。	163	https://archive.org/details/noticesurlaguin00fameuoft/page/n166/mode/1up
+cshapes_gw_438	reported_1900		proposed_regular	Anvers		Conakry	拟改为每月定班	比利时商号已有来船。	164	https://archive.org/details/noticesurlaguin00fameuoft/page/n167/mode/1up
+cshapes_gw_438	reported_1900		all	Europe		Conakry	作者估每月至少十艘	与分线记述重合。	164	https://archive.org/details/noticesurlaguin00fameuoft/page/n167/mode/1up
+cshapes_gw_438	reported_1900		return	Conakry		Europe	英德比回程不定期	有约50吨货可揽时往往停靠。	164	https://archive.org/details/noticesurlaguin00fameuoft/page/n167/mode/1up
+cshapes_gw_438	reported_1900	organization:woermann_line	transshipment	Guinée	Hamburg	Anvers	未详	橡胶直达提单，汉堡转支线。	158	https://archive.org/details/noticesurlaguin00fameuoft/page/n161/mode/1up
+cshapes_gw_438	reported_1900	organization:chargeurs_reunis	transshipment	Guinée	Le Havre	Anvers	有两三次先例	法国线相近转运做法，增班仍为设想。	158	https://archive.org/details/noticesurlaguin00fameuoft/page/n161/mode/1up

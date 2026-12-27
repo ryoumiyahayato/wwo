@@ -1,0 +1,15 @@
+task_id	year	breakdown	vessel_group	partner	entries	inward_vessel_tonnage	external_tons_unloaded	exits	outward_vessel_tonnage	external_tons_loaded	note_zh	printed_page	source
+cshapes_gw_438	1899	route	French	France et colonies françaises	49	57369	5095	45	54732	380	船吨首格较淡。	164	https://archive.org/details/noticesurlaguin00fameuoft/page/n167/mode/1up
+cshapes_gw_438	1899	route	French	Étranger	6	4690	671	6	6904	87		164	https://archive.org/details/noticesurlaguin00fameuoft/page/n167/mode/1up
+cshapes_gw_438	1899	route	Foreign	France et colonies françaises	20	21653	7230	21	24508	681	船吨与卸货吨位末位较淡。	164	https://archive.org/details/noticesurlaguin00fameuoft/page/n167/mode/1up
+cshapes_gw_438	1899	route	Foreign	Étranger	393	178305	18384	383	171860	4631		164	https://archive.org/details/noticesurlaguin00fameuoft/page/n167/mode/1up
+cshapes_gw_438	1899	route	Caboteurs de la Colonie	France et colonies françaises	1	33	45				出港栏印»。	164	https://archive.org/details/noticesurlaguin00fameuoft/page/n167/mode/1up
+cshapes_gw_438	1899	route	Caboteurs de la Colonie	Étranger	55	856	118	66	854	240		164	https://archive.org/details/noticesurlaguin00fameuoft/page/n167/mode/1up
+cshapes_gw_438	1899	route	Caboteurs de la Colonie	Autres points de la Colonie	2901	26124		2827	26379		殖民地内装卸量不在统计内。	164	https://archive.org/details/noticesurlaguin00fameuoft/page/n167/mode/1up
+cshapes_gw_438	1899	route	Total	Total	3425	289030	31549	3348	285237	6019	同下表总计。	164	https://archive.org/details/noticesurlaguin00fameuoft/page/n167/mode/1up
+cshapes_gw_438	1899	flag	Français	all	55	62059	5766	51	61636	467		166	https://archive.org/details/noticesurlaguin00fameuoft/page/n169/mode/1up
+cshapes_gw_438	1899	flag	Anglais	all	350	135686	16008	342	134431	4129	原表进港船吨与分项合计存在差异。	166	https://archive.org/details/noticesurlaguin00fameuoft/page/n169/mode/1up
+cshapes_gw_438	1899	flag	Allemands	all	43	55111	3659	42	54326	895		166	https://archive.org/details/noticesurlaguin00fameuoft/page/n169/mode/1up
+cshapes_gw_438	1899	flag	Autres	all	20	9961	5953	20	7611	288	第164页称几乎全为租用的美国或意大利帆船。	166	https://archive.org/details/noticesurlaguin00fameuoft/page/n169/mode/1up
+cshapes_gw_438	1899	flag	Caboteurs de la Colonie	all	2957	27013	163	2893	27233	240		166	https://archive.org/details/noticesurlaguin00fameuoft/page/n169/mode/1up
+cshapes_gw_438	1899	flag	Total	all	3425	289030	31549	3348	285237	6019	两表为同一批船次。	166	https://archive.org/details/noticesurlaguin00fameuoft/page/n169/mode/1up
