@@ -1,0 +1,14 @@
+market_index	study_admin_ids	geoname_id	locator	feature	longitude	latitude	containing_outline_ids	scope_zh	source
+cshapes_gw_430	6168	7506885	Iraïf	LKI	-16.47265	19.27673	6168	轮廓内间歇湖名，只定位，不把英书两片水面合并到此点。	https://www.geonames.org/7506885/
+cshapes_gw_430	6168	13520197	Jreiv	PPL	-16.47194	19.26251		近原点今聚落，不能认作1899年渔棚。	https://www.geonames.org/13520197/
+cshapes_gw_430	6168	7506888	Boû Zbeïra	LKI	-16.45969	19.30756	6169;9395	东北一带间歇湖，落入邻区。	https://www.geonames.org/7506888/
+cshapes_gw_430	6168	7506886	Et Toûrjâya	WLL	-16.47966	19.35311	6169;9395	今井位只为定位，不能替原报确定水质。	https://www.geonames.org/7506886/
+cshapes_gw_430	6168	2376110	Râs Timirist	PT	-16.54391	19.38512		异名 Cap Mirik，半岛端点在碎轮廓外。	https://www.geonames.org/2376110/
+cshapes_gw_430	6168	2377442	Nouâmghâr	PPL	-16.51389	19.35644		圣让湾沿岸，Mahambar 位置候选。	https://www.geonames.org/2377442/
+cshapes_gw_430	6168	2379876	Khchoûmet et Mahârrât	DUNE	-16.28454	19.11276	9395	异名 El Mahara 今沙丘，不能把同名渔站精确定位于此。	https://www.geonames.org/2379876/
+cshapes_gw_430	6168	2376191	Et Tîdra	ISL	-16.40132	19.73006	6165	北方岛屿，英 Tider 法 Tidra，非6168岛产。	https://www.geonames.org/2376191/
+cshapes_gw_430	6168	2378536	Kîji	ISL	-16.4847	19.70286	6165	北方岛屿，法 Kiji 或 Kidji，非6168岛产。	https://www.geonames.org/2378536/
+cshapes_gw_430	6168	2378883	Râs Iouîk	PT	-16.31751	19.87776		Jouick 岬候选，作北方渔区参照。	https://www.geonames.org/2378883/
+cshapes_gw_430	6168;6172	2376463	Tânît	BAY	-16.09995	18.57873	6172;9395	今同名湾纬度与领航书自米里克角27海里不能相合。	https://www.geonames.org/2376463/
+cshapes_gw_430	6172	2377053	Portendick	PPLQ	-16.11667	18.58333	9395	同名废弃聚落点，纬度与领航书地物先后次序不合。	https://www.geonames.org/2377053/
+cshapes_gw_430	6172	2377450	Nouakchott	PPLC	-15.9785	18.08581	6170;9395	现代城区点仅为原报1905年哨所附近参考。	https://www.geonames.org/2377450/

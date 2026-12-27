@@ -1,0 +1,16 @@
+market_index	study_admin_ids	local_task_id	period	reported_place	subject	amount	unit	scope_zh	printed_page	source
+cshapes_gw_430	6168		1899_edition	south_of_Cape_Mirik	approach_minimum	8	fathoms	领航建议保持水深。	207	https://archive.org/details/africapilotvol1-1899/page/n238/mode/1up
+cshapes_gw_430	6168;6172		1899_edition	south_of_Tanit	bank_from_bay_approx	14	sea_miles	浅滩离岸伸约4海里，向南延约7海里，水深1¾至2¾英寻。	207	https://archive.org/details/africapilotvol1-1899/page/n238/mode/1up
+cshapes_gw_430	6172		1899_edition	Angel bank	extent_offshore	7	sea_miles	小船可泊。	208	https://archive.org/details/africapilotvol1-1899/page/n239/mode/1up
+cshapes_gw_430	6172		1899_edition	Portendick	south_of_landmark_approx	2	sea_miles	地标矮棕榈在Angel沙丘以南12海里。	208	https://archive.org/details/africapilotvol1-1899/page/n239/mode/1up
+cshapes_gw_430	6172		1899_edition	Portendick	roadstead_depth	4–5	fathoms	沙贝底，装货可泊草棚南偏西约半海里、水深约4英寻处。	208	https://archive.org/details/africapilotvol1-1899/page/n239/mode/1up
+cshapes_gw_430	6172		1899_edition	Portendick	spring_rise	6	feet	朔望高潮10时。	209	https://archive.org/details/africapilotvol1-1899/page/n240/mode/1up
+cshapes_gw_430	6172		1899_edition	Marigot des Maringouins	north_of_St_Louis_approx	36	sea_miles	雨季涨水小船可越过入口沙坝，碎浪大。	209	https://archive.org/details/africapilotvol1-1899/page/n240/mode/1up
+cshapes_gw_430	6172		1905_mission	Marsa–Nouakchott	south	18	km	沿岸行程。	175	https://archive.org/details/lespcheriesdela00unkngoog/page/n231/mode/1up
+cshapes_gw_430	6172		1905_mission	Marsa–Djeïl	north_approx	23	km	渔站。	175	https://archive.org/details/lespcheriesdela00unkngoog/page/n231/mode/1up
+cshapes_gw_430	6168;6172		1905_mission	Djeïl–Blaiouak	north_approx	20	km	渔站。	175	https://archive.org/details/lespcheriesdela00unkngoog/page/n231/mode/1up
+cshapes_gw_430	6168;6172		1905_mission	Blaiouak–Lemheijerat	north_approx	32	km	渔站。	175	https://archive.org/details/lespcheriesdela00unkngoog/page/n231/mode/1up
+cshapes_gw_430	6168		1905_mission	Lemheijerat–El Mahara	approx	12	km	接印175页末。	176	https://archive.org/details/lespcheriesdela00unkngoog/page/n232/mode/1up
+cshapes_gw_430	6168		1905_mission	El Mahara–Mahambar	north_approx	40	km	圣让湾米里克角附近。	176	https://archive.org/details/lespcheriesdela00unkngoog/page/n232/mode/1up
+cshapes_gw_430	6168		1905_mission	Mahambar–Tidra group	straight_less_than	30	km	岛群。	176	https://archive.org/details/lespcheriesdela00unkngoog/page/n232/mode/1up
+cshapes_gw_430	6168		1905_mission	Mahambar–Tidra group	overland	45	km	绕圣让湾，不与直距相加。	176	https://archive.org/details/lespcheriesdela00unkngoog/page/n232/mode/1up
