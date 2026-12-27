@@ -31,7 +31,10 @@
     "q111": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=115",
     "q112": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=116",
     "q107": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=111",
-    "a306": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=306"
+    "a306": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=306",
+    "q167": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=171",
+    "b304": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=304",
+    "q166": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=170"
   },
   "reference_scope_zh": "a为《1900年苏里南年鉴》荷兰文学数字图书馆文字版PDF页码，1899年出版。g为1900年《哥达年鉴》印刷页。k为《殖民报告》1900年版卷内扫描序号，苏里南篇第1至4页、附表E¹及库拉索篇第3页。人名表与休假、代理、回任分别据名录及年报。",
   "people": [
@@ -207,9 +210,23 @@
         "srb",
         "a288",
         "k668",
-        "g987"
+        "g987",
+        "q167",
+        "b304"
       ],
-      "later_zh": "1900年1月回任，3月1日任特别行政委员。1910年卸任督学，后与斯内勒曼共同主编《荷属西印度百科全书》。"
+      "later_zh": "1900年1月回任，3月1日任特别行政委员。1910年卸任督学，后与斯内勒曼共同主编《荷属西印度百科全书》。",
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:sr_bibliotheek",
+          "title_zh": "馆长",
+          "title_original": "directeur"
+        },
+        {
+          "organization_id": "organization:sr_museum",
+          "title_zh": "馆长",
+          "title_original": "directeur"
+        }
+      ]
     },
     {
       "person_id": "person:historical_sr_d_h_havelaar",
@@ -225,7 +242,8 @@
         "a280",
         "k667",
         "k668",
-        "g987"
+        "g987",
+        "q166"
       ],
       "concurrent_offices": [
         {
@@ -233,6 +251,11 @@
           "title_zh": "特别行政委员",
           "title_original": "buitengewoon lid",
           "from": "1898-06-30"
+        },
+        {
+          "organization_id": "organization:sr_ambacht",
+          "title_zh": "董事会主席",
+          "title_original": "voorzitter"
         }
       ],
       "later_zh": "1900年3月1日第9号王令改授普通委员。"
@@ -289,7 +312,8 @@
         "a286",
         "q103",
         "q110",
-        "q111"
+        "q111",
+        "q166"
       ],
       "birth_date": "1844-04-11",
       "birth_place": "Paramaribo",
@@ -315,6 +339,11 @@
           "organization_id": "organization:sr_caecilia",
           "title_zh": "音乐协会主席",
           "title_original": "voorzitter"
+        },
+        {
+          "organization_id": "organization:sr_ambacht",
+          "title_zh": "董事及实习教学分委员会委员",
+          "title_original": "lid"
         }
       ]
     }

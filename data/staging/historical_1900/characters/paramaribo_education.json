@@ -1,0 +1,178 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "q163": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=167",
+    "b296": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=296",
+    "hel4": "https://www.dbnl.org/tekst/_ema001eman01_01/_ema001eman01_01_0009.php/",
+    "hel6": "https://www.uu.nl/publicatie/een-opera-voor-suriname-over-het-pand-der-goden-van-jn-helstone",
+    "hel0": "https://werkgroepcaraibischeletteren.nl/helstones-opera-het-pand-der-goden-na-een-eeuw-weer-opgevoerd",
+    "shel": "https://nl.wikipedia.org/wiki/Johannes_Nicolaas_Helstone",
+    "q162": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=166",
+    "q166": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=170",
+    "q167": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=171",
+    "k725": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n725/mode/1up",
+    "b294": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=294",
+    "q112": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=116",
+    "b304": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=304"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。k为1900年《殖民报告》苏里南篇印刷第6页及附表G¹扫描页号。年鉴人员为编印时记录，人数各依所注明的日期。later_roll为1900年元旦以后。天主教校的市区女校合数与四校分列不合，不推算差额；幼儿班另计。",
+  "people": [
+    {
+      "person_id": "person:historical_sr_j_n_helstone",
+      "name_zh": "约翰内斯·尼古拉斯·赫尔斯通",
+      "name_original": "Johannes Nicolaas Helstone",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_ulo",
+          "title_zh": "声乐教师",
+          "title_original": "onderwijzer in den zang"
+        },
+        {
+          "organization_id": "organization:sr_sypesteyn",
+          "title_zh": "声乐教师",
+          "title_original": "onderwijzer in den zang"
+        },
+        {
+          "organization_id": "organization:sr_emma",
+          "title_zh": "声乐教师",
+          "title_original": "onderwijzer in den zang"
+        }
+      ],
+      "career_to_opening_zh": "生于奴隶制下的贝赫恩达尔，14岁赴帕拉马里博，在孔贝学习，1868至1872年在弟兄会中央师范学校就读。曾赴德国莱比锡学习音乐，1893年4月26日以第6242号入学，1894年7月1日以优异成绩毕业。1891年与钢琴家米莉·乌克尔曼结婚，1899年离婚。1899年火灾中遗失手稿及两架钢琴。年鉴三校同列其名并附休假标记，埃玛学校另列临时声乐教师。",
+      "source_ids": [
+        "q163",
+        "b296",
+        "hel4",
+        "hel6",
+        "hel0",
+        "shel"
+      ],
+      "birth_date": "1853-01-11",
+      "birth_place": "Berg en Dal, Boven-Suriname",
+      "death_date": "1927-04-24",
+      "aliases": [
+        "Nicodemus Johannes Helstone"
+      ],
+      "education_organization_ids": [
+        "organization:sr_ebg_centraal"
+      ],
+      "source_conflict_zh": "莱比锡证书译文为1854年，列乌温另见1855年，正文与墓碑均作1853年。",
+      "later_zh": "1900至1901年间再次赴德，未据年鉴休假标记推断起程日。"
+    },
+    {
+      "person_id": "person:historical_sr_j_j_heilbron",
+      "name_zh": "海尔布龙",
+      "name_original": "J. J. Heilbron",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_normaal",
+          "title_zh": "校长",
+          "title_original": "directeur"
+        },
+        {
+          "organization_id": "organization:sr_ulo",
+          "title_zh": "校长",
+          "title_original": "directeur"
+        },
+        {
+          "organization_id": "organization:sr_ambacht",
+          "title_zh": "理论教学分委员会主席",
+          "title_original": "voorzitter sub-commissie theoretisch onderwijs"
+        }
+      ],
+      "career_to_opening_zh": "主持公立师范学校和扩展小学，另任工艺学校董事及理论教学分委员会主席。1899年底师范学校有两级学员62人。",
+      "source_ids": [
+        "q162",
+        "q163",
+        "q166",
+        "q167",
+        "k725",
+        "b294"
+      ],
+      "aliases": [
+        "J. J. Heibron"
+      ]
+    },
+    {
+      "person_id": "person:historical_sr_j_a_h_reiziger",
+      "name_zh": "赖齐赫",
+      "name_original": "J. A. H. Reiziger",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_normaal",
+          "title_zh": "教师",
+          "title_original": "onderwijzer"
+        },
+        {
+          "organization_id": "organization:sr_ulo",
+          "title_zh": "教师",
+          "title_original": "leeraar"
+        },
+        {
+          "organization_id": "organization:sr_ambacht",
+          "title_zh": "理论教学分委员会秘书",
+          "title_original": "secretaris"
+        },
+        {
+          "organization_id": "organization:sr_onderwijzers",
+          "title_zh": "会长",
+          "title_original": "voorzitter"
+        }
+      ],
+      "career_to_opening_zh": "兼教公立师范学校与扩展小学，担任教师协会会长，并参与工艺学校董事会及理论教学分委员会。",
+      "source_ids": [
+        "q112",
+        "q162",
+        "q163",
+        "q166",
+        "q167",
+        "k725"
+      ]
+    },
+    {
+      "person_id": "person:historical_sr_f_m_l_willemse",
+      "name_zh": "威廉瑟",
+      "name_original": "F. M. L. Willemse",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_ambacht",
+          "title_zh": "实习监督及绘图建筑教师",
+          "title_original": "toezicht op het practisch onderwijs"
+        }
+      ],
+      "career_to_opening_zh": "任工艺学校实习监督，并教授徒手画、直线制图和建筑学。",
+      "source_ids": [
+        "q167",
+        "b304"
+      ],
+      "later_zh": "次版该职留空，未推定离任日期。"
+    },
+    {
+      "person_id": "person:historical_sr_e_b_j_luitink",
+      "name_zh": "吕廷克",
+      "name_original": "E. B. J. Luitink",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_ulo",
+          "title_zh": "教师",
+          "title_original": "leeraar"
+        },
+        {
+          "organization_id": "organization:sr_ambacht",
+          "title_zh": "物理与力学教师",
+          "title_original": "leeraar in de natuur- en werktuigkunde"
+        }
+      ],
+      "career_to_opening_zh": "在扩展小学任教，兼授工艺学校物理和力学课程。",
+      "source_ids": [
+        "q163",
+        "q167",
+        "b304"
+      ],
+      "later_zh": "次版另列算术、代数和几何。"
+    }
+  ]
+}

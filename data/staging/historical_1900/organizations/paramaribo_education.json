@@ -1,0 +1,895 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "q162": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=166",
+    "b294": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=294",
+    "k672": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n672/mode/1up",
+    "k725": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n725/mode/1up",
+    "q163": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=167",
+    "b295": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=295",
+    "b296": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=296",
+    "k721": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n721/mode/1up",
+    "k722": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n722/mode/1up",
+    "q112": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=116",
+    "q164": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=168",
+    "b299": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=299",
+    "q165": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=169",
+    "b300": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=300",
+    "q111": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=115",
+    "b301": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=301",
+    "q166": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=170",
+    "b302": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=302",
+    "b297": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=297",
+    "q167": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=171",
+    "b304": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=304"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。k为1900年《殖民报告》苏里南篇印刷第6页及附表G¹扫描页号。年鉴人员为编印时记录，人数各依所注明的日期。later_roll为1900年元旦以后。天主教校的市区女校合数与四校分列不合，不推算差额；幼儿班另计。",
+  "organizations": [
+    {
+      "organization_id": "organization:sr_normaal",
+      "name_zh": "帕拉马里博公立师范学校",
+      "name_original": "Normaalschool",
+      "kind": "government_normal_school",
+      "source_ids": [
+        "q162",
+        "b294",
+        "k672",
+        "k725"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "J. J. Heilbron",
+      "rolls": [
+        {
+          "date": "1898-12-31",
+          "pupils": 58,
+          "boys": 31,
+          "girls": 27,
+          "by_course": [
+            [
+              14,
+              14
+            ],
+            [
+              17,
+              13
+            ]
+          ]
+        },
+        {
+          "date": "1899-12-31",
+          "pupils": 62,
+          "boys": 26,
+          "girls": 36,
+          "by_course": [
+            [
+              15,
+              23
+            ],
+            [
+              11,
+              13
+            ]
+          ]
+        }
+      ],
+      "head_id": "person:historical_sr_j_j_heilbron",
+      "teacher_id": "person:historical_sr_j_a_h_reiziger",
+      "drawing_teacher": "S. del Castilho",
+      "scope_zh": "各级按男、女次序。1900年版排作Heibron，次版与同组教师及扩展小学名录作Heilbron。",
+      "entrance_exam_1899": {
+        "start": "1899-10-31",
+        "end": "1899-11-01",
+        "candidates": 25,
+        "admitted": 14,
+        "male_admitted": 6,
+        "female_admitted": 8,
+        "additional_girls_by_certificate": 6
+      }
+    },
+    {
+      "organization_id": "organization:sr_ulo",
+      "name_zh": "公立扩展小学",
+      "name_original": "Openbare School voor U.L.O.",
+      "kind": "government_school",
+      "source_ids": [
+        "q163",
+        "b295",
+        "b296",
+        "k721"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "J. J. Heilbron",
+      "rolls": [
+        {
+          "date": "1899-07-31",
+          "pupils": 375,
+          "boys": 252,
+          "girls": 123
+        }
+      ],
+      "later_roll": {
+        "date": "1900-06-30",
+        "pupils": 379,
+        "boys": 254,
+        "girls": 125
+      },
+      "head_id": "person:historical_sr_j_j_heilbron",
+      "teacher_ids": [
+        "person:historical_sr_j_a_h_reiziger",
+        "person:historical_sr_e_b_j_luitink"
+      ],
+      "singing_teacher_id": "person:historical_sr_j_n_helstone",
+      "specialists": {
+        "botany": "J. R. Wigman",
+        "drawing": "W. J. L. Cramer",
+        "handwork": "C. G. Price"
+      },
+      "street": "Gravenstraat"
+    },
+    {
+      "organization_id": "organization:sr_sypesteyn",
+      "name_zh": "范瑟佩斯泰恩学校",
+      "name_original": "Van Sypesteynschool",
+      "kind": "government_school",
+      "source_ids": [
+        "q163",
+        "b296",
+        "k722"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "Th. E. Juda",
+      "rolls": [
+        {
+          "date": "1899-07-31",
+          "pupils": 194,
+          "boys": 190,
+          "girls": 4
+        }
+      ],
+      "later_roll": {
+        "date": "1900-06-30",
+        "pupils": 39,
+        "boys": 37,
+        "girls": 2
+      },
+      "singing_teacher_id": "person:historical_sr_j_n_helstone",
+      "teachers": [
+        "A. S. Gomperts",
+        "J. D. Abercrombie",
+        "M. A. P. Rhenardus",
+        "M. J. Goudberg",
+        "M. Evertsz"
+      ],
+      "fee_exemption_revoked": {
+        "date": "1899-12-30",
+        "registered": 181,
+        "paying": 20
+      },
+      "scope_zh": "撤销旧生学费豁免时登记181人，20人缴费。1900年1月原免缴学生转往其他公立学校。年报另有4月31日日期异常，不采用。"
+    },
+    {
+      "organization_id": "organization:sr_willem",
+      "name_zh": "威廉学校",
+      "name_original": "Willemschool",
+      "kind": "government_school",
+      "source_ids": [
+        "q163",
+        "b296",
+        "q112",
+        "k722"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "J. M. M. de Vries",
+      "rolls": [
+        {
+          "date": "1899-07-31",
+          "pupils": 408,
+          "boys": 345,
+          "girls": 63
+        }
+      ],
+      "later_roll": {
+        "date": "1900-06-30",
+        "pupils": 363,
+        "boys": 363
+      },
+      "staff_zh": "教师协会秘书J. G. D. Stolting在此任教。",
+      "related_organization_ids": [
+        "organization:sr_onderwijzers"
+      ],
+      "scope_zh": "1899年底仍为男女同校。按12月30日命令，自1900年元旦只收男生。"
+    },
+    {
+      "organization_id": "organization:sr_emma",
+      "name_zh": "埃玛学校",
+      "name_original": "Emmaschool",
+      "kind": "government_school",
+      "source_ids": [
+        "q163",
+        "b296"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "H. Meurs",
+      "rolls": [
+        {
+          "date": "1899-07-31",
+          "pupils": 222,
+          "girls": 222
+        }
+      ],
+      "later_roll": {
+        "date": "1900-06-30",
+        "pupils": 227,
+        "girls": 227
+      },
+      "singing_teacher_id": "person:historical_sr_j_n_helstone",
+      "temporary_singing_teacher": "C. A. Knoch"
+    },
+    {
+      "organization_id": "organization:sr_wester",
+      "name_zh": "西区学校",
+      "name_original": "Westerschool",
+      "kind": "government_school",
+      "source_ids": [
+        "q163",
+        "b296"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "G. Petzoldt",
+      "rolls": [
+        {
+          "date": "1899-07-31",
+          "pupils": 141,
+          "boys": 113,
+          "girls": 28
+        }
+      ],
+      "later_roll": {
+        "date": "1900-06-30",
+        "pupils": 169,
+        "boys": 130,
+        "girls": 39
+      },
+      "scope_zh": "1900年版校长为临时任职。"
+    },
+    {
+      "organization_id": "organization:sr_wilhelmina_school",
+      "name_zh": "威廉明娜学校",
+      "name_original": "Wilhelminaschool",
+      "kind": "government_school",
+      "source_ids": [
+        "q163",
+        "b296"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "J. T. de Miranda",
+      "rolls": [
+        {
+          "date": "1899-07-31",
+          "pupils": 301,
+          "girls": 301
+        }
+      ],
+      "later_roll": {
+        "date": "1900-06-30",
+        "pupils": 336,
+        "girls": 336
+      }
+    },
+    {
+      "organization_id": "organization:sr_school_maij",
+      "name_zh": "迈伊私塾",
+      "name_original": "P. J. G. Maij",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "q164"
+      ],
+      "place_id": "place:paramaribo",
+      "rolls": [
+        {
+          "date": "1899-07-31",
+          "pupils": 115,
+          "girls": 115
+        }
+      ],
+      "scope_zh": "年鉴私立学校栏以个人姓名列校，未见专名。"
+    },
+    {
+      "organization_id": "organization:sr_school_schipper",
+      "name_zh": "斯希珀·扎尔贝赫私塾",
+      "name_original": "Schipper-Zaalberg",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "q164"
+      ],
+      "place_id": "place:paramaribo",
+      "rolls": [
+        {
+          "date": "1899-07-31",
+          "pupils": 55,
+          "boys": 11,
+          "girls": 44
+        }
+      ],
+      "scope_zh": "年鉴私立学校栏以个人姓名列校，未见专名。"
+    },
+    {
+      "organization_id": "organization:sr_school_rellum",
+      "name_zh": "雷勒姆私塾",
+      "name_original": "J. R. Rellum",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "q164"
+      ],
+      "place_id": "place:paramaribo",
+      "rolls": [
+        {
+          "date": "1899-07-31",
+          "pupils": 68,
+          "boys": 50,
+          "girls": 18
+        }
+      ],
+      "scope_zh": "年鉴私立学校栏以个人姓名列校，未见专名。"
+    },
+    {
+      "organization_id": "organization:sr_school_brandon",
+      "name_zh": "布兰登私塾",
+      "name_original": "M. E. Brandon",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "q164"
+      ],
+      "place_id": "place:paramaribo",
+      "rolls": [
+        {
+          "date": "1899-07-31",
+          "pupils": 14,
+          "boys": 6,
+          "girls": 8
+        }
+      ],
+      "scope_zh": "年鉴私立学校栏以个人姓名列校，未见专名。"
+    },
+    {
+      "organization_id": "organization:sr_school_bergen",
+      "name_zh": "贝尔亨私塾",
+      "name_original": "K. H. Bergen",
+      "kind": "private_school_listing",
+      "source_ids": [
+        "q164"
+      ],
+      "place_id": "place:paramaribo",
+      "rolls": [
+        {
+          "date": "1899-07-31",
+          "pupils": 109,
+          "boys": 88,
+          "girls": 21
+        }
+      ],
+      "scope_zh": "年鉴私立学校栏以个人姓名列校，未见专名。"
+    },
+    {
+      "organization_id": "organization:sr_petrus_paulus",
+      "name_zh": "圣伯多禄与保禄学校",
+      "name_original": "St. Petrus en Paulusschool",
+      "kind": "catholic_school",
+      "source_ids": [
+        "q164",
+        "b299"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "G. A. van Tooren",
+      "rolls": [
+        {
+          "date": "1899-01-01",
+          "pupils": 570,
+          "boys": 570
+        }
+      ],
+      "street": "Gravenstr.",
+      "later_roll": {
+        "date": "1900-07-31",
+        "pupils": 620,
+        "by_division": {
+          "A": 229,
+          "B": 391
+        }
+      },
+      "scope_zh": "次版为两部合计，元旦仅有全市男校合数。"
+    },
+    {
+      "organization_id": "organization:sr_joseph_boys",
+      "name_zh": "圣若瑟男校",
+      "name_original": "St. Josephschool",
+      "kind": "catholic_school",
+      "source_ids": [
+        "q164",
+        "b299"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "G. J. Blokkerius",
+      "rolls": [
+        {
+          "date": "1899-01-01",
+          "pupils": 315,
+          "boys": 315
+        }
+      ],
+      "street": "Wanicastr. b/d St. Bonifac. Kerk",
+      "later_roll": {
+        "date": "1900-07-31",
+        "pupils": 240,
+        "boys": 240
+      },
+      "later_head": "L. Verheijen"
+    },
+    {
+      "organization_id": "organization:sr_louisa",
+      "name_zh": "圣路易莎学校",
+      "name_original": "St. Louisaschool",
+      "kind": "catholic_school",
+      "source_ids": [
+        "q165",
+        "b300"
+      ],
+      "place_id": "place:paramaribo",
+      "rolls": [
+        {
+          "date": "1899-01-01",
+          "pupils": 254,
+          "girls": 254,
+          "preschool_separate": 101
+        },
+        {
+          "date": "1900-01-01",
+          "pupils": 265,
+          "girls": 265,
+          "preschool_separate": 120
+        }
+      ],
+      "street": "Gravenstr.",
+      "teacher_listing": "M. M. Hamakers / A. M. van Hoogstraten"
+    },
+    {
+      "organization_id": "organization:sr_anna",
+      "name_zh": "圣安娜学校",
+      "name_original": "St. Annaschool",
+      "kind": "catholic_school",
+      "source_ids": [
+        "q165",
+        "b300"
+      ],
+      "place_id": "place:paramaribo",
+      "rolls": [
+        {
+          "date": "1899-01-01",
+          "pupils": 349,
+          "girls": 349,
+          "preschool_separate": 149
+        },
+        {
+          "date": "1900-01-01",
+          "pupils": 337,
+          "girls": 337,
+          "preschool_separate": 160
+        }
+      ],
+      "street": "Gravenstr.",
+      "teacher_listing": "M. H. van Lammeren"
+    },
+    {
+      "organization_id": "organization:sr_rosa",
+      "name_zh": "圣罗莎学校",
+      "name_original": "St. Rosaschool",
+      "kind": "catholic_school",
+      "source_ids": [
+        "q165",
+        "b300"
+      ],
+      "place_id": "place:paramaribo",
+      "rolls": [
+        {
+          "date": "1899-01-01",
+          "pupils": 220,
+          "girls": 220,
+          "preschool_separate": 215
+        },
+        {
+          "date": "1900-01-01",
+          "pupils": 207,
+          "girls": 207,
+          "preschool_separate": 156
+        }
+      ],
+      "street": "Burenstr.",
+      "teacher_listing": "J. Kuyper"
+    },
+    {
+      "organization_id": "organization:sr_joseph_girls",
+      "name_zh": "圣若瑟女校",
+      "name_original": "St. Joseph-meisjesschool",
+      "kind": "catholic_school",
+      "source_ids": [
+        "q165",
+        "b300"
+      ],
+      "place_id": "place:paramaribo",
+      "rolls": [
+        {
+          "date": "1899-01-01",
+          "pupils": 65,
+          "girls": 65,
+          "preschool_separate": 59
+        },
+        {
+          "date": "1900-01-01",
+          "pupils": 77,
+          "girls": 77,
+          "preschool_separate": 80
+        }
+      ],
+      "street": "Pontewerfstr.",
+      "teacher_listing": "A. P. Oonincks"
+    },
+    {
+      "organization_id": "organization:sr_ebg_centraal",
+      "name_zh": "弟兄会中央师范学校",
+      "name_original": "Centraalsch. tot opleid. van onderwijzers",
+      "kind": "moravian_school",
+      "source_ids": [
+        "q165",
+        "b300",
+        "k672",
+        "q111"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "G. W. Stolz",
+      "rolls": [
+        {
+          "date": "1899-01-01",
+          "pupils": 12
+        },
+        {
+          "date": "1900-01-01",
+          "pupils": 15
+        }
+      ],
+      "teacher": "M. J. Jessurun",
+      "acting_head_in_next_edition": "G. Wiegand",
+      "scope_zh": "男生。殖民报告另给1899年底15人。教师为兄弟会秘书。",
+      "related_organization_ids": [
+        "organization:sr_broederschap"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_ebg_boys",
+      "name_zh": "弟兄会男校",
+      "name_original": "Jongensschool",
+      "kind": "moravian_school",
+      "source_ids": [
+        "q165",
+        "b300"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "G. Wiegand",
+      "rolls": [
+        {
+          "date": "1899-01-01",
+          "pupils": 410
+        },
+        {
+          "date": "1900-01-01",
+          "pupils": 404
+        }
+      ]
+    },
+    {
+      "organization_id": "organization:sr_ebg_girls",
+      "name_zh": "弟兄会女校",
+      "name_original": "Meisjesschool",
+      "kind": "moravian_school",
+      "source_ids": [
+        "q165",
+        "b301"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "H. J. van der Sluijs",
+      "rolls": [
+        {
+          "date": "1899-01-01",
+          "pupils": 580
+        },
+        {
+          "date": "1900-01-01",
+          "pupils": 575
+        }
+      ],
+      "scope_zh": "前版Dominéstr.，后版Gravenstraat、校长拼Sluys。按同类唯一女校和校长并列，未推定迁址日期。"
+    },
+    {
+      "organization_id": "organization:sr_ebg_rust",
+      "name_zh": "弟兄会安宁街学校",
+      "name_original": "School – Rust en Vredestr.",
+      "kind": "moravian_school",
+      "source_ids": [
+        "q166",
+        "b302"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "M. Wehl",
+      "rolls": [
+        {
+          "date": "1899-01-01",
+          "pupils": 320
+        },
+        {
+          "date": "1900-01-01",
+          "pupils": 292
+        }
+      ]
+    },
+    {
+      "organization_id": "organization:sr_ebg_wanica",
+      "name_zh": "弟兄会瓦尼卡街学校",
+      "name_original": "School – Wanicastr.",
+      "kind": "moravian_school",
+      "source_ids": [
+        "q166",
+        "b302"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "J. T. Ritfeld",
+      "rolls": [
+        {
+          "date": "1899-01-01",
+          "pupils": 238
+        },
+        {
+          "date": "1900-01-01",
+          "pupils": 243
+        }
+      ]
+    },
+    {
+      "organization_id": "organization:sr_ebg_combe",
+      "name_zh": "弟兄会孔贝学校",
+      "name_original": "School op Combé",
+      "kind": "moravian_school",
+      "source_ids": [
+        "q166",
+        "b302",
+        "q111"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "E. R. Noorde",
+      "rolls": [
+        {
+          "date": "1899-01-01",
+          "pupils": 175
+        },
+        {
+          "date": "1900-01-01",
+          "pupils": 183
+        }
+      ],
+      "related_organization_ids": [
+        "organization:sr_broederschap"
+      ],
+      "scope_zh": "校长另任教师兄弟会主席。"
+    },
+    {
+      "organization_id": "organization:sr_vrije_ulo",
+      "name_zh": "自由福音会扩展小学",
+      "name_original": "Vrije Evangelisatie voor U.L. Onderwijs",
+      "kind": "free_gospel_school",
+      "source_ids": [
+        "q166",
+        "b302"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "B. de Jonge",
+      "rolls": [
+        {
+          "date": "1899-08-01",
+          "pupils": 134
+        }
+      ],
+      "singing_teacher": "M. J. Bromet",
+      "later_roll": {
+        "date": "1900-10-31",
+        "pupils": 120
+      }
+    },
+    {
+      "organization_id": "organization:sr_frobel",
+      "name_zh": "自由福音会福禄贝尔幼儿园",
+      "name_original": "Fröbelschool",
+      "kind": "free_gospel_school",
+      "source_ids": [
+        "q166",
+        "b302"
+      ],
+      "place_id": "place:paramaribo",
+      "head": "N. Alvares",
+      "rolls": [
+        {
+          "date": "1899-08-01",
+          "pupils": 65
+        }
+      ],
+      "teachers": [
+        "E. Alvares",
+        "N. Kreps"
+      ],
+      "later_roll": {
+        "date": "1900-08-01",
+        "pupils": 53
+      }
+    },
+    {
+      "organization_id": "organization:sr_oranje",
+      "name_zh": "奥兰治学校",
+      "name_original": "Oranjeschool",
+      "kind": "government_school",
+      "source_ids": [
+        "k722",
+        "b297"
+      ],
+      "opened": "1900-01-08",
+      "opening_status": "not_open_yet",
+      "scope_zh": "1899年12月30日第9244号决议命名，男女同校。原精神病收容场所用地，位于Wagenweg与Gravenstraat之间。",
+      "later_roll": {
+        "date": "1900-06-30",
+        "pupils": 230,
+        "boys": 195,
+        "girls": 35
+      },
+      "later_head": "A. A. Heckers"
+    },
+    {
+      "organization_id": "organization:sr_ambacht",
+      "name_zh": "帕拉马里博工艺学校",
+      "name_original": "Ambachtsschool te Paramaribo",
+      "kind": "vocational_school_foundation",
+      "source_ids": [
+        "q166",
+        "q167",
+        "k672",
+        "k722",
+        "b304"
+      ],
+      "opened": "1899-07-31",
+      "opening_enrollment": 18,
+      "opening_auditors": 35,
+      "chair_id": "person:historical_sr_d_h_havelaar",
+      "vice_chair": "C. F. Schoch",
+      "secretary": "A. J. van der Houven van Oordt",
+      "treasurer": "H. Salm",
+      "other_board_member_ids": [
+        "person:historical_sr_j_j_heilbron",
+        "person:historical_sr_w_l_loth",
+        "person:historical_sr_j_a_h_reiziger",
+        "person:historical_sr_j_van_west"
+      ],
+      "other_board_members": [
+        "A. van ’t Hoogerhuijs",
+        "A. E. J. W. Juta",
+        "J. E. Muller",
+        "R. A. P. C. O’Ferrall",
+        "M. F. A. del Prado",
+        "J. da Silva",
+        "L. Schütz"
+      ],
+      "practice_committee": {
+        "chair": "A. E. J. W. Juta",
+        "secretary": "L. Schütz",
+        "member_ids": [
+          "person:historical_sr_w_l_loth"
+        ]
+      },
+      "theory_committee": {
+        "chair_id": "person:historical_sr_j_j_heilbron",
+        "secretary_id": "person:historical_sr_j_a_h_reiziger"
+      },
+      "practice_supervisor_id": "person:historical_sr_f_m_l_willemse",
+      "teachers": {
+        "mechanics_and_physics": "person:historical_sr_e_b_j_luitink",
+        "mathematics": "J. D. Abercrombie",
+        "Dutch": "J. W. Lobato",
+        "carpentry": "J. van Breet"
+      },
+      "scope_zh": "由政府补助与民间资助，接手奥费拉尔所办手工业者夜校及木工实习工场。1899年开学时学生与旁听者分列。",
+      "later_zh": "1901年版实习监督空缺，数学改列吕廷克。"
+    },
+    {
+      "organization_id": "organization:sr_rustwijk",
+      "name_zh": "吕斯特韦克绘画学校",
+      "name_original": "Teekenschool van den heer C. G. F. Rustwijk",
+      "kind": "private_drawing_school",
+      "source_ids": [
+        "k722"
+      ],
+      "rolls": [
+        {
+          "date": "1899-12-31",
+          "pupils": 25
+        }
+      ],
+      "scope_zh": "1898年11月以来使用威廉学校地块上的专门校舍。",
+      "related_organization_ids": [
+        "organization:sr_willem"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_herv_naai",
+      "name_zh": "改革宗教会孤女缝纫编织学校",
+      "name_original": "Naai- en breischool voor de weesmeisjes der Hervormde gemeente",
+      "kind": "church_training_school",
+      "source_ids": [
+        "k722"
+      ],
+      "founded": "1892",
+      "average_pupils_1899": 32
+    },
+    {
+      "organization_id": "organization:sr_rk_knip",
+      "name_zh": "天主教修女裁剪制衣班",
+      "name_original": "Knip- en modeklasse der Roomsch-Katholieke zusters",
+      "kind": "church_training_course",
+      "source_ids": [
+        "k722"
+      ],
+      "founded": "1896-12",
+      "period": "1898-12/1899-12",
+      "average_approximate": 40,
+      "scope_zh": "招收完成学校学业、有针线基础的女生，教授女装和童装裁剪、缝制。"
+    },
+    {
+      "organization_id": "organization:sr_luth_naai",
+      "name_zh": "信义宗教会缝纫编织学校",
+      "name_original": "Naai- en breischool der Luthersche gemeente",
+      "kind": "church_training_school",
+      "source_ids": [
+        "k722"
+      ],
+      "founded": "1897",
+      "rolls": [
+        {
+          "date": "1899-12-31",
+          "pupils": 72
+        }
+      ]
+    },
+    {
+      "organization_id": "organization:sr_bibliotheek",
+      "name_zh": "苏里南殖民地图书馆",
+      "name_original": "Koloniale Bibliotheek",
+      "kind": "public_bibliotheek",
+      "source_ids": [
+        "q167",
+        "b304"
+      ],
+      "director_id": "person:historical_herman_daniel_benjamins",
+      "custodian": "G. Wildeboer",
+      "scope_zh": "图书馆与博物馆同列一名主管与一名保管员，未据此认定为同一馆藏。"
+    },
+    {
+      "organization_id": "organization:sr_museum",
+      "name_zh": "苏里南殖民地博物馆",
+      "name_original": "Koloniaal Museum",
+      "kind": "public_museum",
+      "source_ids": [
+        "q167",
+        "b304"
+      ],
+      "director_id": "person:historical_herman_daniel_benjamins",
+      "custodian": "G. Wildeboer",
+      "scope_zh": "图书馆与博物馆同列一名主管与一名保管员，未据此认定为同一馆藏。"
+    }
+  ]
+}

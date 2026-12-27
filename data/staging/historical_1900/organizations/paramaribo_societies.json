@@ -18,7 +18,8 @@
     "k670": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n670/mode/1up",
     "q111": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=115",
     "q112": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=116",
-    "q113": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=117"
+    "q113": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=117",
+    "k722": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n722/mode/1up"
   },
   "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。各会人员属于编印期名录，省略号处不补后任。1901年版仅作对照。同人可列多个组织，受助、收容与会员人数分开。荷语名称保留原作，中文为释名。",
   "organizations": [
@@ -741,7 +742,8 @@
       "name_original": "Surinaamsch Onderwijzers Genootschap",
       "kind": "teachers_association",
       "source_ids": [
-        "q112"
+        "q112",
+        "k722"
       ],
       "founded": "1895-09-30",
       "founding_members": 78,
@@ -751,7 +753,15 @@
       "men": 102,
       "honorary_separate": 6,
       "chair": "J. A. H. Reiziger",
-      "secretary": "J. G. D. Stolting"
+      "secretary": "J. G. D. Stolting",
+      "chair_id": "person:historical_sr_j_a_h_reiziger",
+      "year_end": {
+        "as_of": "1899-12-31",
+        "members": 135,
+        "women": 35,
+        "men": 100,
+        "honorary_separate": 5
+      }
     },
     {
       "organization_id": "organization:sr_scherpschutters",

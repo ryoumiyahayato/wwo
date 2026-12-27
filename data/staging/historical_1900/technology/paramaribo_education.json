@@ -1,0 +1,63 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "q167": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=171",
+    "k672": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n672/mode/1up",
+    "q163": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=167",
+    "k721": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n721/mode/1up"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。k为1900年《殖民报告》苏里南篇印刷第6页及附表G¹扫描页号。年鉴人员为编印时记录，人数各依所注明的日期。later_roll为1900年元旦以后。天主教校的市区女校合数与四校分列不合，不推算差额；幼儿班另计。",
+  "records": [
+    {
+      "record_id": "technology:sr_ambacht_teekenen",
+      "name_zh": "工艺学校制图与建筑教学",
+      "year": "1899",
+      "stage": "technical_instruction",
+      "organization_ids": [
+        "organization:sr_ambacht"
+      ],
+      "person_ids": [
+        "person:historical_sr_f_m_l_willemse"
+      ],
+      "scope_zh": "实习监督兼授徒手画、直线制图及建筑学。木工由另一教师J. van Breet指导。",
+      "source_ids": [
+        "q167",
+        "k672"
+      ]
+    },
+    {
+      "record_id": "technology:sr_ambacht_werktuigkunde",
+      "name_zh": "工艺学校物理与力学教学",
+      "year": "1899",
+      "stage": "technical_instruction",
+      "organization_ids": [
+        "organization:sr_ambacht"
+      ],
+      "person_ids": [
+        "person:historical_sr_e_b_j_luitink"
+      ],
+      "scope_zh": "理论课程另列数学教师，不能据课程推定已有机械制造产线。",
+      "source_ids": [
+        "q167"
+      ]
+    },
+    {
+      "record_id": "technology:sr_ulo_botanie",
+      "name_zh": "扩展小学试设植物学",
+      "year": "1899",
+      "stage": "classroom_trial",
+      "organization_ids": [
+        "organization:sr_ulo"
+      ],
+      "person_ids": [],
+      "scope_zh": "1899年5月第3085号决议，五、六年级每周各一、二小时，女生选修。名录列J. R. Wigman，报告称由栽培园负责人讲授。仅有课堂部分已开展，园内实习仍待开始。",
+      "source_ids": [
+        "q163",
+        "k721"
+      ]
+    }
+  ]
+}

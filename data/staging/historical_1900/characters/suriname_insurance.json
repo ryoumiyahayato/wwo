@@ -13,7 +13,8 @@
     "q108": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=112",
     "a307": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=307",
     "q109": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=113",
-    "a328": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=328"
+    "a328": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=328",
+    "q166": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=170"
   },
   "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。代理与医务顾问按1900年版印刷第106、107页。later_agent只指次版第110、111页改列对象，未推定具体换任日期。异域机构只取其苏里南关系，非当地注册企业。未据姓名缩写扩写全名。",
   "people": [
@@ -102,6 +103,11 @@
           "organization_id": "organization:nl_eerste_nederlandsche",
           "title_zh": "医务顾问",
           "title_original": "geneeskundig adviseur"
+        },
+        {
+          "organization_id": "organization:sr_ambacht",
+          "title_zh": "董事",
+          "title_original": "lid"
         }
       ],
       "career_to_opening_zh": "帕拉马里博第四医疗区贫民诊疗医生，负责F区及第二外区南部。在实用保障会行医，兼任四家保险机构的医务顾问。",
@@ -110,7 +116,8 @@
         "q108",
         "a306",
         "a307",
-        "a308"
+        "a308",
+        "q166"
       ]
     },
     {

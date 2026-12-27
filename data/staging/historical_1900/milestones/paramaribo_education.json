@@ -1,0 +1,62 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "k672": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n672/mode/1up",
+    "k722": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n722/mode/1up"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。k为1900年《殖民报告》苏里南篇印刷第6页及附表G¹扫描页号。年鉴人员为编印时记录，人数各依所注明的日期。later_roll为1900年元旦以后。天主教校的市区女校合数与四校分列不合，不推算差额；幼儿班另计。",
+  "records": [
+    {
+      "record_id": "history:sr_ambacht",
+      "name_zh": "帕拉马里博工艺学校开学",
+      "date": "1899-07-31",
+      "organization_ids": [
+        "organization:sr_ambacht"
+      ],
+      "source_ids": [
+        "k672",
+        "k722"
+      ],
+      "scope_zh": "1899年1月总督委托临时委员会筹划，合并手工业夜校和实习工场，开学有18名学生与35名旁听者。"
+    },
+    {
+      "record_id": "history:sr_sypesteyn",
+      "name_zh": "范瑟佩斯泰恩学校取消旧生学费豁免",
+      "date": "1899-12-30",
+      "organization_ids": [
+        "organization:sr_sypesteyn"
+      ],
+      "source_ids": [
+        "k722"
+      ],
+      "scope_zh": "废止1898年10月14日命令的例外条款。旧生转校在翌年1月。"
+    },
+    {
+      "record_id": "history:sr_willem",
+      "name_zh": "威廉学校改为男校",
+      "date": "1900-01-01",
+      "organization_ids": [
+        "organization:sr_willem"
+      ],
+      "source_ids": [
+        "k722"
+      ],
+      "scope_zh": "据1899年12月30日第9244号决议。"
+    },
+    {
+      "record_id": "history:sr_oranje",
+      "name_zh": "奥兰治学校开学",
+      "date": "1900-01-08",
+      "organization_ids": [
+        "organization:sr_oranje"
+      ],
+      "source_ids": [
+        "k722"
+      ],
+      "scope_zh": "男女兼收，命名早于开学。"
+    }
+  ]
+}
