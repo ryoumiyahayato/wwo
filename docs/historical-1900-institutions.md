@@ -489,3 +489,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 [《1900年苏里南年鉴》第26页](https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=45)刊印时代理总督任末留空。[总督传](https://parlement.com/node/21224)载1896年5月12日正式上任。[殖民报告](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n669/mode/1up)明确代理至1899年12月18日止。教育督学1月才返回，3月与工程局长的新任命后列。
 
 [警察附表E¹](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n714/mode/2up)列1900年元旦21个外派栏、8级编制，含4人休假。[驻军](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n668/mode/1up)两张表按兵种、驻地各述一遍，另有17名士官兵住院。海军据[库拉索第3页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n941/mode/1up)与苏里南第3页互证，索默尔斯代克号不在元旦的苏里南驻地数内。
+
+### C45　帕拉马里博病助、演艺与测绘
+
+`paramaribo_societies.json` 三表新增目录58键。主体44含银行、公产局、25家以本身名义列管理或医药人员的病助组织、两协会、12家演艺团体、两教师组织及射击协会。另列总会分支2、共济会阅览场所1、救济和收容机构场所5、专项基金及委员会6。5份专业人士职务记录。沿原人物档补洛特与范奥斯特泽，技术4。累计956目录键，主体587、附属与场所296、其他73。人物660，技术405。
+
+[《1900年苏里南年鉴》影印本第107至113页](https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=111)的26条病助记录含第7416分会。该分会在110页另有专条，首席与秘书同名，按一键记。两家基金自设药房，年鉴省略职员的空格未据次年补入。仅塔利亚剧社在所列演艺团体中自有会所。1899年9月教师协会普通会员136名，名誉会员6名另列。[《西方报》1916年9月29日洛特讣闻](https://resolver.kb.nl/resolve?urn=ddd:011091076:mpeg21:a0021)将民兵、道路与地图履历串联，刊载年份见[荷语传记](https://nl.wikipedia.org/wiki/Willem_Lodewijk_Loth)。

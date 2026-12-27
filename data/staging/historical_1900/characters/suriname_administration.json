@@ -22,7 +22,14 @@
     "srb": "https://nl.wikipedia.org/wiki/Herman_Dani%C3%ABl_Benjamins",
     "k668": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n668/mode/1up",
     "a310": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=310",
-    "a312": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=312"
+    "a312": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=312",
+    "swl": "https://nl.wikipedia.org/wiki/Willem_Lodewijk_Loth",
+    "wl5": "https://resolver.kb.nl/resolve?urn=ddd:011091076:mpeg21:a0021",
+    "a286": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=286",
+    "q103": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=107",
+    "q110": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=114",
+    "q111": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=115",
+    "q112": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=116"
   },
   "reference_scope_zh": "a为《1900年苏里南年鉴》荷兰文学数字图书馆文字版PDF页码，1899年出版。g为1900年《哥达年鉴》印刷页。k为《殖民报告》1900年版卷内扫描序号，苏里南篇第1至4页、附表E¹及库拉索篇第3页。人名表与休假、代理、回任分别据名录及年报。",
   "people": [
@@ -85,13 +92,19 @@
         "a284",
         "k667",
         "k669",
-        "g987"
+        "g987",
+        "q112"
       ],
       "concurrent_offices": [
         {
           "organization_id": "organization:sr_bestuur",
           "title_zh": "行政会议副主席",
           "title_original": "ondervoorzitter"
+        },
+        {
+          "organization_id": "organization:sr_scherpschutters",
+          "title_zh": "射击协会名誉主席",
+          "title_original": "eere-voorzitter"
         }
       ],
       "later_zh": "检察长任至1903年。"
@@ -240,16 +253,48 @@
     },
     {
       "person_id": "person:historical_sr_w_l_loth",
-      "name_zh": "洛特",
-      "name_original": "W. L. Loth",
+      "name_zh": "威廉·洛德韦克·洛特",
+      "name_original": "Willem Lodewijk Loth",
       "opening_office": {
         "organization_id": "organization:sr_schutterij",
         "title_zh": "市民兵团指挥官",
         "title_original": "Majoor-commandant"
       },
-      "career_to_opening_zh": "少校，兼市民兵团管理委员会主席。",
+      "career_to_opening_zh": "父亲丹尼尔·雅各布为度量衡检定员，母亲雅克利娜·弗雷德里卡·罗布莱斯。1862年入工程部门，次年参加市民兵。1874年参加马罗韦讷河考察，1875年任政府测量员，主持内陆道路测设。1898年出版帕拉马里博地图，翌年增订苏里南地图。晋少校，指挥市民兵团并主持其管理委员会。",
       "source_ids": [
-        "a310"
+        "a310",
+        "swl",
+        "wl5",
+        "a286",
+        "q103",
+        "q110",
+        "q111"
+      ],
+      "birth_date": "1844-04-11",
+      "birth_place": "Paramaribo",
+      "death_date": "1916-09-29",
+      "later_zh": "1911年3月退休。",
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:sr_domein",
+          "title_zh": "政府测量员",
+          "title_original": "gouvernementslandmeter"
+        },
+        {
+          "organization_id": "organization:surinaamsche_bank",
+          "title_zh": "帕拉马里博监督委员",
+          "title_original": "lid der commissie van toezicht"
+        },
+        {
+          "organization_id": "organization:sr_concordia",
+          "title_zh": "分会会长",
+          "title_original": "Reg. Mr."
+        },
+        {
+          "organization_id": "organization:sr_caecilia",
+          "title_zh": "音乐协会主席",
+          "title_original": "voorzitter"
+        }
       ]
     }
   ]

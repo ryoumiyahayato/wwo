@@ -1,0 +1,887 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "q107": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=111",
+    "a308": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=308",
+    "q108": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=112",
+    "sx85": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01_0085.php",
+    "q110": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=114",
+    "q109": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=113",
+    "q103": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=107",
+    "a192": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=192",
+    "sx81": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01_0081.php",
+    "a286": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=286",
+    "a183": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=183",
+    "k670": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n670/mode/1up",
+    "q111": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=115",
+    "q112": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=116",
+    "q113": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=117"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。各会人员属于编印期名录，省略号处不补后任。1901年版仅作对照。同人可列多个组织，受助、收容与会员人数分开。荷语名称保留原作，中文为释名。",
+  "organizations": [
+    {
+      "organization_id": "organization:sr_tot_onderlinge_hulp",
+      "name_zh": "相互扶助会",
+      "name_original": "Tot Onderlinge Hulp",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q107",
+        "a308"
+      ],
+      "chair": "H. A. Sussenbach",
+      "secretary": "J. C. W. Arduin",
+      "physicians": [
+        "J. A. Dragten",
+        "M. P. Heilbron"
+      ],
+      "pharmacy_listing": "L. C. van Amson"
+    },
+    {
+      "organization_id": "organization:sr_tot_onderlinge_voorzorg",
+      "name_zh": "共同保障会",
+      "name_original": "Tot Onderlinge Voorzorg",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q108",
+        "a308"
+      ],
+      "chair": "J. M. Oldenstam",
+      "secretary": "R. A. de Vries",
+      "physicians": [
+        "M. P. Heilbron",
+        "L. van de Leuv"
+      ],
+      "pharmacy_listing": "W. Cabenda"
+    },
+    {
+      "organization_id": "organization:sr_onderlinge_liefdadigheid",
+      "name_zh": "互助慈善会",
+      "name_original": "Onderlinge Liefdadigheid",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q108",
+        "a308",
+        "sx85"
+      ],
+      "chair": "Wed. M. E. Emanuels",
+      "secretary": "M. C. Robles",
+      "physicians": [
+        "L. F. Voet"
+      ],
+      "pharmacy_listing": "R. C. Buth",
+      "later_zh": "1901年版改列J. R. L. Colaço Belmonte为医生。"
+    },
+    {
+      "organization_id": "organization:sr_nuttige_voorzorg",
+      "name_zh": "实用保障会",
+      "name_original": "De Nuttige Voorzorg",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q108",
+        "a308"
+      ],
+      "chair": "C. B. Samuels",
+      "secretary": "R. Heydoorn",
+      "physicians": [
+        "J. van West"
+      ],
+      "pharmacy_listing": "W. Cabenda"
+    },
+    {
+      "organization_id": "organization:sr_onderlinge_bijstand",
+      "name_zh": "同济会",
+      "name_original": "Onderlinge Bijstand",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q108",
+        "a308"
+      ],
+      "secretary": "J. W. Lobato",
+      "physicians": [
+        "H. R. Juda"
+      ],
+      "pharmacy_listing": "W. Cabenda",
+      "dentist": "A. B. Bibaz"
+    },
+    {
+      "organization_id": "organization:sr_herrnhutter_voorzorg",
+      "name_zh": "摩拉维亚弟兄会保障基金",
+      "name_original": "Herrnhutter Voorzorg",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q108",
+        "a308",
+        "sx85"
+      ],
+      "chair": "A. F. Graaf",
+      "secretary": "J. M. C. Oldenstam",
+      "physicians": [
+        "J. A. Dragtea",
+        "J. Fernandes",
+        "M. P. Heilbron"
+      ],
+      "pharmacy_listing": "W. Engelbrecht",
+      "own_pharmacy": true,
+      "scope_zh": "基金在自有房屋内设药房。名录首医师印作Dragtea，次年及执业名录作Dragten。",
+      "later_zh": "1901年版作J. A. Dragten。"
+    },
+    {
+      "organization_id": "organization:sr_rk_ziekenfonds",
+      "name_zh": "天主教医疗基金",
+      "name_original": "Roomsch Katholiek Ziekenfonds",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q108",
+        "a308"
+      ],
+      "chair": "L. B. van Utrecht",
+      "secretary": "J. D. Wolff",
+      "physicians": [
+        "J. Fernandes"
+      ],
+      "pharmacy_listing": "W. F. van de Leuv"
+    },
+    {
+      "organization_id": "organization:sr_hulp",
+      "name_zh": "援助会",
+      "name_original": "Hulp",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q108",
+        "a308"
+      ],
+      "chair": "S. J. Robles",
+      "secretary": "J. E. Abarbanel",
+      "physicians": [
+        "M. P. Heilbron"
+      ],
+      "pharmacy_listing": "L. C. van Amson"
+    },
+    {
+      "organization_id": "organization:sr_court_charity",
+      "name_zh": "古代林务员互助会慈善第7416分会",
+      "name_original": "Court Charity No. 7416",
+      "kind": "friendly_society_branch",
+      "source_ids": [
+        "q108",
+        "a308",
+        "sx85",
+        "q110"
+      ],
+      "chief_ranger": "J. B. Leckie",
+      "secretary": "E. T. L. Godet",
+      "physicians": [
+        "H. R. Juda",
+        "L. F. Voet"
+      ],
+      "pharmacy_listing": "W. Cabenda",
+      "parent_name": "Ancient Order of Foresters",
+      "founded": "1886",
+      "founding_members": 37,
+      "members": 80,
+      "as_of": "1899-08-01",
+      "scope_zh": "每月第一、第二及第四个星期四开会。病助名录及兄弟会专条的会号、首席与秘书一致。",
+      "later_zh": "1901年版医疗基金名录首席改列A. F. Graaf，秘书E. R. van Eijck。"
+    },
+    {
+      "organization_id": "organization:sr_hulp_en_voorzorg",
+      "name_zh": "援助与保障会",
+      "name_original": "Hulp en Voorzorg",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q108",
+        "a308"
+      ],
+      "physicians": [
+        "A. da Silva Pereyra"
+      ],
+      "pharmacy_listing": "W. Cabenda"
+    },
+    {
+      "organization_id": "organization:sr_tot_onderlingen_steun",
+      "name_zh": "互相支援会",
+      "name_original": "Tot Onderlingen Steun",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q108",
+        "a308"
+      ],
+      "chair": "H. Goudman Wildeboer",
+      "secretary": "J. Oldenstam",
+      "physicians": [
+        "H. R. Juda"
+      ],
+      "pharmacy_listing": "A. L. van Amson"
+    },
+    {
+      "organization_id": "organization:sr_groote_hulp",
+      "name_zh": "大援助会",
+      "name_original": "Groote Hulp",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q108",
+        "a308"
+      ],
+      "chair": "Jb. Arrias",
+      "physicians": [
+        "J. Fernandes"
+      ],
+      "pharmacy_listing": "A. J. Bueno de Mesquita"
+    },
+    {
+      "organization_id": "organization:sr_voorzorg",
+      "name_zh": "保障会",
+      "name_original": "Voorzorg",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q109",
+        "a308"
+      ],
+      "physicians": [
+        "L. F. Voet"
+      ],
+      "pharmacy_listing": "L. C. van Amson",
+      "treasurer_secretary": "J. M. M. de Vries",
+      "scope_zh": "医生与药剂师兼任管理人。"
+    },
+    {
+      "organization_id": "organization:sr_algemeene_hulp",
+      "name_zh": "普济会",
+      "name_original": "Algemeene Hulp",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q109",
+        "a308"
+      ],
+      "physicians": [
+        "A. da Silva Pereyra"
+      ],
+      "pharmacy_listing": "L. C. van Amson"
+    },
+    {
+      "organization_id": "organization:sr_goede_voorzorg",
+      "name_zh": "良善保障会",
+      "name_original": "De Goede Voorzorg",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q109",
+        "a308"
+      ],
+      "chair": "G. W. Telting",
+      "secretary": "Jacqs. da Costa",
+      "physicians": [
+        "A. da Silva Pereyra"
+      ],
+      "pharmacy_listing": "W. F. van de Leuv"
+    },
+    {
+      "organization_id": "organization:sr_hulp_in_ziekte",
+      "name_zh": "病中援助会",
+      "name_original": "Hulp in Ziekte",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q109",
+        "a308"
+      ],
+      "chair": "A. J. Walther",
+      "physicians": [
+        "H. R. Juda"
+      ],
+      "pharmacy_listing": "W. F. van de Leuv"
+    },
+    {
+      "organization_id": "organization:sr_ons_vertrouwen",
+      "name_zh": "我们的信赖会",
+      "name_original": "Ons Vertrouwen",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q109",
+        "a308"
+      ],
+      "chair": "J. J. Heilbron",
+      "secretary": "U. Fernandes",
+      "physicians": [
+        "M. P. Heilbron"
+      ],
+      "pharmacy_listing": "A. J. Bueno de Mesquita"
+    },
+    {
+      "organization_id": "organization:sr_goede_verwachting",
+      "name_zh": "美好期望会",
+      "name_original": "De Goede Verwachting",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q109",
+        "a308"
+      ],
+      "secretary": "G. Petzoldt",
+      "physicians": [
+        "L. F. Voet"
+      ],
+      "pharmacy_listing": "L. C. van Amson"
+    },
+    {
+      "organization_id": "organization:sr_nieuwe_ziekenfonds",
+      "name_zh": "新医疗基金",
+      "name_original": "Het Nieuwe Ziekenfonds",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q109",
+        "a308"
+      ],
+      "chair": "D. Fernandes Jr.",
+      "secretary": "Jacqs. J. Lobato",
+      "physicians": [
+        "M. P. Heilbron"
+      ],
+      "pharmacy_listing": "W. Cabenda"
+    },
+    {
+      "organization_id": "organization:sr_steun_in_ziekte",
+      "name_zh": "病中支援会",
+      "name_original": "Steun in Ziekte",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q109",
+        "a308"
+      ],
+      "chair": "J. L. Guicherit",
+      "secretary": "J. L. Engelbrecht",
+      "physicians": [
+        "J. A. Dragten"
+      ],
+      "pharmacy_listing": "W. F. van de Leuv"
+    },
+    {
+      "organization_id": "organization:sr_burger_ziekenfonds",
+      "name_zh": "苏里南市民医疗基金",
+      "name_original": "Surinaamsch Burger-Ziekenfonds",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q109",
+        "a308"
+      ],
+      "chair": "J. H. Faverey",
+      "secretary": "A. G. Wyers",
+      "physicians": [
+        "J. F. Nassy",
+        "J. A. Dragten"
+      ],
+      "pharmacy_listing": "E. Essed",
+      "own_pharmacy": true,
+      "scope_zh": "基金在自有房屋内设药房。"
+    },
+    {
+      "organization_id": "organization:sr_nut_algemeen",
+      "name_zh": "公益会",
+      "name_original": "Vereeniging Tot Nut van ’t Algemeen",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q109",
+        "a308"
+      ],
+      "chair": "A. J. Walther",
+      "secretary": "J. A. da Costa",
+      "physicians": [
+        "M. P. Heilbron"
+      ],
+      "pharmacy_listing": "W. F. van de Leuv"
+    },
+    {
+      "organization_id": "organization:sr_hulp_in_nood",
+      "name_zh": "急难援助会",
+      "name_original": "Hulp in Nood",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q109",
+        "a308"
+      ],
+      "chair": "J. M. L. Coster",
+      "secretary": "Js. Gomperts",
+      "physicians": [
+        "J. R. L. Colaço Belmonte"
+      ],
+      "pharmacy_listing": "R. C. Buth"
+    },
+    {
+      "organization_id": "organization:sr_onderlinge_steun",
+      "name_zh": "相助会",
+      "name_original": "Onderlinge Steun",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q110",
+        "a308"
+      ],
+      "chair": "S. de Vries Jz.",
+      "physicians": [
+        "H. R. Juda"
+      ],
+      "pharmacy_listing": "A. L. van Amson",
+      "director_administrator": "A. H. Brandon"
+    },
+    {
+      "organization_id": "organization:sr_ziekenhulp",
+      "name_zh": "助病会",
+      "name_original": "Ziekenhulp",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q110",
+        "a308"
+      ],
+      "chair": "K. H. Bergen",
+      "secretary": "T. H. Rens",
+      "physicians": [
+        "G. J. Vanier"
+      ],
+      "pharmacy_listing": "G. B. J. K. Seiler"
+    },
+    {
+      "organization_id": "organization:sr_nieuw_surin_fonds",
+      "name_zh": "苏里南新医疗基金",
+      "name_original": "Nieuw Surin. Ziekenfonds",
+      "kind": "sickness_fund",
+      "source_ids": [
+        "q110",
+        "a308"
+      ],
+      "chair": "M. T. Samson",
+      "secretary": "M. Ph. Samson",
+      "physicians": [
+        "L. G. van de Leuv"
+      ],
+      "pharmacy_listing": "A. Ph. Samson"
+    },
+    {
+      "organization_id": "organization:surinaamsche_bank",
+      "name_zh": "苏里南银行",
+      "name_original": "Surinaamsche Bank",
+      "kind": "bank",
+      "related_organization_ids": [
+        "organization:civic_paramaribo_surinaamsche_bank"
+      ],
+      "source_ids": [
+        "q103",
+        "a192",
+        "sx81"
+      ],
+      "amsterdam": {
+        "address": "Weteringschans 128",
+        "hoofddirectie": [
+          "L. H. Endhoven",
+          "A. d’Angremond"
+        ]
+      },
+      "paramaribo": {
+        "address": "Gravenstr. A 13",
+        "directie": [
+          "W. van Esveld",
+          "H. d’Angremond"
+        ],
+        "supervisory_chair": "A. Salomons",
+        "supervisory_secretary": "J. F. H. Voet",
+        "supervisors": [
+          "R. Bo. de Mesquita",
+          "W. L. Loth",
+          "G. H. Samson"
+        ],
+        "colonial_commissioner": "J. C. P. Ulrich",
+        "cashier": "W. Schipper",
+        "bookkeeper": "J. A. Faverey"
+      },
+      "scope_zh": "1864年11月2日第65号王令与1889年6月26日殖民地条例为章程依据。两地管理、帕拉马里博监督委员会和政府派驻委员分列。两地同姓董事姓名首字母不同。"
+    },
+    {
+      "organization_id": "organization:sr_domein",
+      "name_zh": "苏里南公产局",
+      "name_original": "Domein-kantoor",
+      "kind": "land_administration",
+      "source_ids": [
+        "a286"
+      ],
+      "surveyor_id": "person:historical_sr_w_l_loth"
+    },
+    {
+      "organization_id": "organization:sr_concordia",
+      "name_zh": "和谐共济会分会",
+      "name_original": "Loge Concordia",
+      "kind": "masonic_lodge",
+      "source_ids": [
+        "q110"
+      ],
+      "parent_name": "Groot Oosten der Nederlanden",
+      "founded": "1773",
+      "as_of": "1899-07-01",
+      "members": 61,
+      "master_id": "person:historical_sr_w_l_loth",
+      "deputy": "S. M. Swijt",
+      "secretary": "S. H. Pos",
+      "scope_zh": "每月最后一个星期三集会。"
+    },
+    {
+      "organization_id": "organization:sr_maconniek_fonds",
+      "name_zh": "共济会教育救助基金",
+      "name_original": "Maçonniek Opvoedings- en Ondersteuningsfonds",
+      "kind": "fund",
+      "source_ids": [
+        "q110"
+      ],
+      "chair": "S. M. Swijt",
+      "secretary": "S. H. Pos",
+      "treasurer": "F. C. Curiel"
+    },
+    {
+      "organization_id": "organization:sr_maconniek_lectuur",
+      "name_zh": "共济会读书会及图书馆",
+      "name_original": "Maçonn. Leesgezelschap en Maçonn. Bibliotheek",
+      "kind": "library_and_reading_society",
+      "source_ids": [
+        "q110"
+      ],
+      "directors": [
+        "W. L. Loth",
+        "S. H. Pos"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_nationale_feesten",
+      "name_zh": "帕拉马里博国家节庆协会",
+      "name_original": "Vereeniging voor Nationale Feesten te Paramaribo",
+      "kind": "festival_association",
+      "source_ids": [
+        "a183",
+        "k670"
+      ],
+      "chair": "D. Juda",
+      "vice_chair": "A. Conradi",
+      "secretary": "Th. E. Juda",
+      "treasurer": "R. Bueno de Mesquita",
+      "scope_zh": "总督为名誉主席。年鉴称尤达休假，年报称其1899年12月已回。"
+    },
+    {
+      "organization_id": "organization:sr_landbouwvereeniging",
+      "name_zh": "苏里南农业协会",
+      "name_original": "Surinaamsche Landbouwvereeniging",
+      "kind": "agricultural_society",
+      "source_ids": [
+        "a183"
+      ],
+      "approved": "1899-06-14",
+      "chair": "S. Muller van Voorst",
+      "secretary": "A. A. Ter Laag",
+      "treasurer": "P. M. Nahar"
+    },
+    {
+      "organization_id": "organization:sr_thalia",
+      "name_zh": "塔利亚剧社",
+      "name_original": "Tooneelgenootschap Thalia",
+      "kind": "performing_arts_society",
+      "source_ids": [
+        "q111"
+      ],
+      "chair": "S. J. Samuels",
+      "secretary": "J. J. Bo. de Mesquita",
+      "owns_building": true
+    },
+    {
+      "organization_id": "organization:sr_sociable_drama",
+      "name_zh": "联谊剧社",
+      "name_original": "Sociable Dramatic Club",
+      "kind": "performing_arts_society",
+      "source_ids": [
+        "q111"
+      ],
+      "chair": "A. de Vries",
+      "secretary": "A. Arlaud",
+      "owns_building": false
+    },
+    {
+      "organization_id": "organization:sr_wilhelmina",
+      "name_zh": "威廉明娜戏剧音乐协会",
+      "name_original": "Tooneel- en Muziekvereeniging Wilhelmina",
+      "kind": "performing_arts_society",
+      "source_ids": [
+        "q111"
+      ],
+      "chair": "W. Colaço Belmonte",
+      "secretary": "E. Bo. de Mesquita",
+      "owns_building": false
+    },
+    {
+      "organization_id": "organization:sr_excelsior",
+      "name_zh": "精进音乐社",
+      "name_original": "Muziekgezelschap Excelsior",
+      "kind": "performing_arts_society",
+      "source_ids": [
+        "q111"
+      ],
+      "chair": "A. J. J. de Vries",
+      "secretary": "H. Lobato",
+      "owns_building": false,
+      "director": "M. Stenhuijs"
+    },
+    {
+      "organization_id": "organization:sr_oefening",
+      "name_zh": "勤学音乐社",
+      "name_original": "Muziekgezelschap Oefening Baart Kennis",
+      "kind": "performing_arts_society",
+      "source_ids": [
+        "q111"
+      ],
+      "chair": "J. K. de Lemmert",
+      "secretary": "L. Sendar",
+      "owns_building": false
+    },
+    {
+      "organization_id": "organization:sr_semper_crescendo",
+      "name_zh": "渐强音乐社",
+      "name_original": "Muziekgenootschap Semper Crescendo",
+      "kind": "performing_arts_society",
+      "source_ids": [
+        "q111"
+      ],
+      "chair": "C. A. Pierssens",
+      "secretary": "M. F. A. Lichtveld",
+      "owns_building": false
+    },
+    {
+      "organization_id": "organization:sr_amour",
+      "name_zh": "爱之青年合唱团",
+      "name_original": "Jongelings-Zangvereeniging L’Amour",
+      "kind": "performing_arts_society",
+      "source_ids": [
+        "q111"
+      ],
+      "chair": "A. J. Vredeberg",
+      "secretary": "J. Duijcker",
+      "owns_building": false
+    },
+    {
+      "organization_id": "organization:sr_eendracht",
+      "name_zh": "协力合唱团",
+      "name_original": "Zangvereeniging Eendracht",
+      "kind": "performing_arts_society",
+      "source_ids": [
+        "q111"
+      ],
+      "chair": "J. L. Oldenstam",
+      "secretary": "F. J. Mesquita",
+      "owns_building": false
+    },
+    {
+      "organization_id": "organization:sr_caecilia",
+      "name_zh": "塞西莉亚音乐协会",
+      "name_original": "Muziekvereeniging Caecilia",
+      "kind": "performing_arts_society",
+      "source_ids": [
+        "q111"
+      ],
+      "chair": "W. L. Loth",
+      "secretary": "H. Schouten",
+      "owns_building": false,
+      "director": "J. W. Bueno de Mesquita",
+      "chair_id": "person:historical_sr_w_l_loth"
+    },
+    {
+      "organization_id": "organization:sr_dilettanten",
+      "name_zh": "业余艺术俱乐部",
+      "name_original": "Dilettanten-Club",
+      "kind": "performing_arts_society",
+      "source_ids": [
+        "q111"
+      ],
+      "chair": "J. H. Oliviera",
+      "secretary": "H. F. Esser",
+      "owns_building": false
+    },
+    {
+      "organization_id": "organization:sr_sociable_string",
+      "name_zh": "联谊弦乐团",
+      "name_original": "Sociable String Band",
+      "kind": "performing_arts_society",
+      "source_ids": [
+        "q111"
+      ],
+      "chair": "D. Abrahams",
+      "secretary": "A. Bahlinge",
+      "owns_building": false
+    },
+    {
+      "organization_id": "organization:sr_uitspanning",
+      "name_zh": "劳余剧社",
+      "name_original": "Tooneelgezelschap Uitspanning nà Inspanning",
+      "kind": "performing_arts_society",
+      "source_ids": [
+        "q111"
+      ],
+      "chair": "M. A. d’Fonseca",
+      "secretary": "E. A. Bo. de Mesquita",
+      "owns_building": false
+    },
+    {
+      "organization_id": "organization:sr_broederschap",
+      "name_zh": "教师兄弟会",
+      "name_original": "Onderwijzers Vereeniging Broederschap",
+      "kind": "teachers_association",
+      "source_ids": [
+        "q111"
+      ],
+      "founded": "1892-03",
+      "founding_members": 27,
+      "as_of": "1899-09-01",
+      "members": 26,
+      "chair": "E. R. Noorde",
+      "secretary": "M. J. Jessurun"
+    },
+    {
+      "organization_id": "organization:sr_onderwijzers",
+      "name_zh": "苏里南教师协会",
+      "name_original": "Surinaamsch Onderwijzers Genootschap",
+      "kind": "teachers_association",
+      "source_ids": [
+        "q112"
+      ],
+      "founded": "1895-09-30",
+      "founding_members": 78,
+      "as_of": "1899-09-01",
+      "members": 136,
+      "women": 34,
+      "men": 102,
+      "honorary_separate": 6,
+      "chair": "J. A. H. Reiziger",
+      "secretary": "J. G. D. Stolting"
+    },
+    {
+      "organization_id": "organization:sr_scherpschutters",
+      "name_zh": "苏里南射击协会",
+      "name_original": "Surinaamsche Scherpschutters Vereeniging",
+      "kind": "shooting_association",
+      "source_ids": [
+        "q112"
+      ],
+      "founded": "1893-03-14",
+      "founding_members": 33,
+      "as_of": "1899-08-01",
+      "members": 60,
+      "chair": "R. E. van Lier",
+      "honorary_chair_id": "person:historical_jan_wouter_van_oosterzee",
+      "secretary": "J. d’Fonseca"
+    },
+    {
+      "organization_id": "organization:sr_boniface",
+      "name_zh": "博尼法斯救济院",
+      "name_original": "’s Landsgrond Boniface",
+      "kind": "care_home",
+      "source_ids": [
+        "q112"
+      ],
+      "director": "H. F. Meurs",
+      "as_of": "1899-09-30",
+      "residents": 295,
+      "men": 167,
+      "women": 99,
+      "boys": 19,
+      "girls": 10
+    },
+    {
+      "organization_id": "organization:sr_gerardus_majella",
+      "name_zh": "杰拉德·马耶拉慈善院",
+      "name_original": "Gerardus Majella Stichting",
+      "kind": "care_home",
+      "source_ids": [
+        "q112"
+      ],
+      "as_of": "1899-08-01",
+      "residents": 44,
+      "scope_zh": "天主教修女管理，收养年长及患病人士。"
+    },
+    {
+      "organization_id": "organization:sr_rk_wanica",
+      "name_zh": "瓦尼卡街天主教孤儿院",
+      "name_original": "R.K. Weeshuis aan de Wanicastraat",
+      "kind": "orphanage",
+      "source_ids": [
+        "q112"
+      ],
+      "boys": 122
+    },
+    {
+      "organization_id": "organization:sr_rk_graven",
+      "name_zh": "赫拉芬街天主教孤儿院",
+      "name_original": "R.K. Weeshuis aan de Gravenstraat",
+      "kind": "orphanage",
+      "source_ids": [
+        "q112"
+      ],
+      "girls": 109
+    },
+    {
+      "organization_id": "organization:sr_weesfonds",
+      "name_zh": "改革宗与信义宗孤儿基金",
+      "name_original": "Herv. Luth. Weezenstichting",
+      "kind": "fund",
+      "source_ids": [
+        "q112"
+      ],
+      "treasurer": "W. van Esveld",
+      "secretary": "E. A. Cabell"
+    },
+    {
+      "organization_id": "organization:sr_politie_begrafenisfonds",
+      "name_zh": "警察丧葬基金",
+      "name_original": "Politie Begrafenisfonds",
+      "kind": "fund",
+      "source_ids": [
+        "q112"
+      ],
+      "chair": "J. J. Esser",
+      "secretary": "G. M. IJvel"
+    },
+    {
+      "organization_id": "organization:sr_vrede_arbeid",
+      "name_zh": "和平与劳动丧葬基金",
+      "name_original": "Begrafenisfonds Vrede en Arbeid",
+      "kind": "fund",
+      "source_ids": [
+        "q113"
+      ],
+      "chair": "R. J. Gravenberch",
+      "secretary": "H. J. Putscher"
+    },
+    {
+      "organization_id": "organization:sr_liefdevereeniging",
+      "name_zh": "仁爱会丧葬委员会",
+      "name_original": "Comité tot lijkbew. Liefdevereeniging",
+      "kind": "welfare_committee",
+      "source_ids": [
+        "q113"
+      ],
+      "chair": "B. M. Sanches",
+      "secretary": "A. F. Vriesde"
+    },
+    {
+      "organization_id": "organization:sr_liefdewerk",
+      "name_zh": "改革宗教会慈善会",
+      "name_original": "Liefdewerk der Herv. Gem.",
+      "kind": "welfare_committee",
+      "source_ids": [
+        "q113"
+      ],
+      "president": "Mevr. de Wed. Bos",
+      "secretary": "E. Vereul",
+      "scope_zh": "兼任小额捐助会管理机构。"
+    },
+    {
+      "organization_id": "organization:sr_bewaarplaats",
+      "name_zh": "精神病人收容院",
+      "name_original": "Bewaarplaats voor Krankzinnigen",
+      "kind": "care_home",
+      "source_ids": [
+        "q113"
+      ],
+      "acting_director": "H. A. Meerdink"
+    }
+  ]
+}

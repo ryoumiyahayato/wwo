@@ -1,0 +1,207 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "q103": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=107",
+    "q112": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=116",
+    "a282": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=282",
+    "a306": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=306",
+    "q107": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=111",
+    "q108": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=112",
+    "q109": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=113",
+    "a308": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=308",
+    "q110": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=114"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。各会人员属于编印期名录，省略号处不补后任。1901年版仅作对照。同人可列多个组织，受助、收容与会员人数分开。荷语名称保留原作，中文为释名。",
+  "people": [
+    {
+      "person_id": "person:historical_sr_w_van_esveld",
+      "name_zh": "范埃斯费尔德",
+      "name_original": "W. van Esveld",
+      "record_scope_zh": "当地年鉴所载职务，姓名仅保留确知首字母。",
+      "documented_offices": [
+        {
+          "organization_id": "organization:surinaamsche_bank",
+          "title_zh": "帕拉马里博董事长",
+          "title_original": "directeur-voorzitter"
+        },
+        {
+          "organization_id": "organization:sr_weesfonds",
+          "title_zh": "司库",
+          "title_original": "thesaurier"
+        }
+      ],
+      "career_to_opening_zh": "主持苏里南银行帕拉马里博董事会，在改革宗与信义宗孤儿基金主管财务。",
+      "source_ids": [
+        "q103",
+        "q112"
+      ]
+    },
+    {
+      "person_id": "person:historical_sr_a_salomons",
+      "name_zh": "萨洛蒙斯",
+      "name_original": "A. Salomons",
+      "record_scope_zh": "当地年鉴所载职务，姓名仅保留确知首字母。",
+      "documented_offices": [
+        {
+          "organization_id": "organization:surinaamsche_bank",
+          "title_zh": "帕拉马里博监督委员会主席",
+          "title_original": "voorzitter"
+        },
+        {
+          "organization_id": "organization:sr_staten",
+          "title_zh": "殖民议会副议长",
+          "title_original": "ondervoorzitter"
+        },
+        {
+          "organization_id": "organization:sr_gouvernement",
+          "title_zh": "民政卫生督察",
+          "title_original": "geneeskundig inspecteur"
+        }
+      ],
+      "career_to_opening_zh": "医生，任卫生督察并主持医疗委员会，兼任议会副议长和银行监督委员会主席。",
+      "source_ids": [
+        "q103",
+        "a282",
+        "a306"
+      ]
+    },
+    {
+      "person_id": "person:historical_sr_m_p_heilbron",
+      "name_zh": "海尔布龙",
+      "name_original": "M. P. Heilbron",
+      "record_scope_zh": "当地年鉴所载职务，姓名仅保留确知首字母。",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_tot_onderlinge_hulp",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:sr_tot_onderlinge_voorzorg",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:sr_herrnhutter_voorzorg",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:sr_hulp",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:sr_ons_vertrouwen",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:sr_nieuwe_ziekenfonds",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:sr_nut_algemeen",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        }
+      ],
+      "career_to_opening_zh": "帕拉马里博执业医生，代管第一医疗区的贫民诊疗，并在多家互助基金任职。与担任基金主席的J. J. Heilbron分别记录。",
+      "source_ids": [
+        "q107",
+        "q108",
+        "q109",
+        "a306",
+        "a308"
+      ]
+    },
+    {
+      "person_id": "person:historical_sr_h_r_juda",
+      "name_zh": "尤达",
+      "name_original": "H. R. Juda",
+      "record_scope_zh": "当地年鉴所载职务，姓名仅保留确知首字母。",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_onderlinge_bijstand",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:sr_court_charity",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:sr_tot_onderlingen_steun",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:sr_hulp_in_ziekte",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:sr_onderlinge_steun",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        }
+      ],
+      "career_to_opening_zh": "帕拉马里博执业医生，在慈善第7416分会与另一位医生L. F. Voet同列，与法院院长D. Juda分开。",
+      "source_ids": [
+        "q108",
+        "q109",
+        "q110",
+        "a308"
+      ]
+    },
+    {
+      "person_id": "person:historical_sr_w_cabenda",
+      "name_zh": "卡本达",
+      "name_original": "W. Cabenda",
+      "record_scope_zh": "当地年鉴所载职务，姓名仅保留确知首字母。",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_tot_onderlinge_voorzorg",
+          "title_zh": "药剂师",
+          "title_original": "apotheker"
+        },
+        {
+          "organization_id": "organization:sr_nuttige_voorzorg",
+          "title_zh": "药剂师",
+          "title_original": "apotheker"
+        },
+        {
+          "organization_id": "organization:sr_onderlinge_bijstand",
+          "title_zh": "药剂师",
+          "title_original": "apotheker"
+        },
+        {
+          "organization_id": "organization:sr_court_charity",
+          "title_zh": "药剂师",
+          "title_original": "apotheker"
+        },
+        {
+          "organization_id": "organization:sr_hulp_en_voorzorg",
+          "title_zh": "药剂师",
+          "title_original": "apotheker"
+        },
+        {
+          "organization_id": "organization:sr_nieuwe_ziekenfonds",
+          "title_zh": "药剂师",
+          "title_original": "apotheker"
+        }
+      ],
+      "career_to_opening_zh": "列入当地药剂师与药商名册，为多家互助会提供药事服务。",
+      "source_ids": [
+        "q108",
+        "q109",
+        "a308"
+      ]
+    }
+  ]
+}

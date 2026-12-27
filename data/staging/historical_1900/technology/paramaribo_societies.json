@@ -1,0 +1,67 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "swl": "https://nl.wikipedia.org/wiki/Willem_Lodewijk_Loth",
+    "wl5": "https://resolver.kb.nl/resolve?urn=ddd:011091076:mpeg21:a0021"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。各会人员属于编印期名录，省略号处不补后任。1901年版仅作对照。同人可列多个组织，受助、收容与会员人数分开。荷语名称保留原作，中文为释名。",
+  "records": [
+    {
+      "record_id": "technology:sr_boven_suriname",
+      "name_zh": "苏里南河上游地质调查",
+      "date": "1885",
+      "stage": "field_observation",
+      "scope_zh": "卡尔·马丁带队，洛特和本亚明斯参加，前往托莱多一带调查流域地质。",
+      "person_ids": [
+        "person:historical_sr_w_l_loth",
+        "person:historical_herman_daniel_benjamins"
+      ],
+      "source_ids": [
+        "swl"
+      ]
+    },
+    {
+      "record_id": "technology:sr_gonini",
+      "name_zh": "戈尼尼河汇流点调查",
+      "date": "1892",
+      "stage": "field_observation",
+      "scope_zh": "洛特实测时记录两源河的汇合，并分别称其威廉明娜河、埃玛河。1903年上游调查另属后续阶段。",
+      "person_ids": [
+        "person:historical_sr_w_l_loth"
+      ],
+      "source_ids": [
+        "swl"
+      ]
+    },
+    {
+      "record_id": "technology:sr_paramaribo",
+      "name_zh": "帕拉马里博市区测绘成果出版",
+      "date": "1898",
+      "stage": "first_edition",
+      "scope_zh": "洛特1889至1896年间编绘，纳入新街区。首版与1904年修订版分开。",
+      "person_ids": [
+        "person:historical_sr_w_l_loth"
+      ],
+      "source_ids": [
+        "swl"
+      ]
+    },
+    {
+      "record_id": "technology:sr_kaart",
+      "name_zh": "《苏里南地图》增订",
+      "date": "1899",
+      "stage": "revised_edition",
+      "scope_zh": "洛特以卡托·范罗瑟费尔特与范兰斯贝赫的旧图为底本，补入自己1876至1892年的实测资料。",
+      "person_ids": [
+        "person:historical_sr_w_l_loth"
+      ],
+      "source_ids": [
+        "swl",
+        "wl5"
+      ]
+    }
+  ]
+}
