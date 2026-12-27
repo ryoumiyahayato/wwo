@@ -1,0 +1,73 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ma640": "https://archive.org/details/providenciaspub00albugoog/page/n640/mode/1up",
+    "ma641": "https://archive.org/details/providenciaspub00albugoog/page/n641/mode/1up",
+    "ma644": "https://archive.org/details/providenciaspub00albugoog/page/n644/mode/1up",
+    "ma645": "https://archive.org/details/providenciaspub00albugoog/page/n645/mode/1up",
+    "ma646": "https://archive.org/details/providenciaspub00albugoog/page/n646/mode/1up",
+    "ma411": "https://archive.org/details/providenciaspub00albugoog/page/n411/mode/1up",
+    "ma412": "https://archive.org/details/providenciaspub00albugoog/page/n412/mode/1up",
+    "ma637": "https://archive.org/details/providenciaspub00albugoog/page/n637/mode/1up",
+    "ma638": "https://archive.org/details/providenciaspub00albugoog/page/n638/mode/1up"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。第10至11、385至386、590至591、593至606页。军警船艇按章程与附表，未作1900年实员实舰。ancam 为纳马赖斯战役军报第151至153页，gc6 为葡萄牙总统博物馆传记。",
+  "records": [
+    {
+      "record_id": "history:mz_gaza_reorganization",
+      "name_zh": "加扎军区改组",
+      "date": "1897-10-09",
+      "organization_ids": [
+        "organization:mz_gaza",
+        "organization:mz_provincia_governo_geral"
+      ],
+      "scope_zh": "改订1895年12月7日原制。把伊尼扬巴内、洛伦索马贵斯两区王室土地各分区以外地方暂划军区，司法、教务和海关仍归原区。第17条允许省总督在条件满足后撤区。",
+      "source_ids": [
+        "ma640",
+        "ma641",
+        "ma644",
+        "ma645",
+        "ma646"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho"
+      ]
+    },
+    {
+      "record_id": "history:mz_chibuto_rates",
+      "name_zh": "希布托两路电报价目",
+      "date": "1897-09-22",
+      "organization_ids": [
+        "organization:mz_gaza"
+      ],
+      "scope_zh": "至马拉夸内及洛伦索马贵斯私电底费均150雷伊斯，每词分别50和60，急电加倍，核对每件40，收据10。",
+      "source_ids": [
+        "ma411",
+        "ma412"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho"
+      ]
+    },
+    {
+      "record_id": "history:mz_gaza_rates",
+      "name_zh": "南部三区电报章程",
+      "date": "1897-10-06",
+      "organization_ids": [
+        "organization:mz_provincia_governo_geral",
+        "organization:mz_gaza"
+      ],
+      "scope_zh": "洛伦索马贵斯、加扎及伊尼扬巴内私电底费100雷伊斯，每词30。平日9至18时，星期日10至14时，特殊情况另定。",
+      "source_ids": [
+        "ma637",
+        "ma638"
+      ],
+      "person_ids": [
+        "person:historical_mz_mouzinho",
+        "person:historical_mz_balthazar_cabral"
+      ]
+    }
+  ]
+}

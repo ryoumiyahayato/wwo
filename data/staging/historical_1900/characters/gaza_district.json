@@ -1,0 +1,77 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ancam156": "https://archive.org/details/acampanhacontra00ultrgoog/page/n156/mode/1up",
+    "ancam157": "https://archive.org/details/acampanhacontra00ultrgoog/page/n157/mode/1up",
+    "ancam158": "https://archive.org/details/acampanhacontra00ultrgoog/page/n158/mode/1up",
+    "gc6": "https://www.museu.presidencia.pt/pt/conhecer/presidentes-da-republica-biografias/presidentes-da-ditadura/gomes-da-costa/",
+    "gc4": "https://www.presidencia.pt/presidente-da-republica/a-presidencia/antigos-presidentes/manuel-gomes-da-costa/",
+    "gcp": "https://pt.wikipedia.org/wiki/Manuel_Gomes_da_Costa"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。第10至11、385至386、590至591、593至606页。军警船艇按章程与附表，未作1900年实员实舰。ancam 为纳马赖斯战役军报第151至153页，gc6 为葡萄牙总统博物馆传记。",
+  "people": [
+    {
+      "person_id": "person:historical_mz_gomes_costa",
+      "name_zh": "曼努埃尔·戈梅斯·达科斯塔",
+      "name_original": "Manuel de Oliveira Gomes da Costa",
+      "opening_office": null,
+      "career_to_opening_zh": "父卡洛斯为陆军军人，母马达莱娜。幼年随父居澳门，后入里斯本军事学院。1880年志愿从军，1881年入陆军学校，两年后毕业。1886年与恩里凯塔·茹利娅·德米拉·戈迪尼奥结婚。1893年任葡属印度总督副官，1894年管理果阿岛县并绘总督肖像水彩105幅。1896年赴莫桑比克，1897年指挥远征辅助队，5月20日以加扎上尉身份在希布托署报。",
+      "source_ids": [
+        "ancam156",
+        "ancam157",
+        "ancam158",
+        "gc6",
+        "gc4",
+        "gcp"
+      ],
+      "birth_date": "1863-01-14",
+      "birth_place": "Lisboa",
+      "death_date": "1929-12-17",
+      "death_place": "Lisboa",
+      "dated_office": {
+        "year": 1897,
+        "organization_id": "organization:mz_namarrais_auxiliaries",
+        "title_zh": "步兵上尉",
+        "title_original": "Capitão de infantaria"
+      },
+      "scope_zh": "军报附表明列步兵，葡总统府概述作骑兵，按当次名册。与莫桑比克区长爱德华多分人。",
+      "later_zh": "1906至1907年任莫苏里尔地方长官，1926年6月17日至7月9日任国家元首。"
+    },
+    {
+      "person_id": "person:historical_mz_trindade_santos",
+      "name_zh": "安东尼奥·特林达德·多斯桑托斯",
+      "name_original": "Antonio Trindade dos Santos",
+      "opening_office": null,
+      "career_to_opening_zh": "1897年接替巴蒂斯塔·德卡瓦略，随辅助队开路，军报附表列其参与四战。",
+      "source_ids": [
+        "ancam156",
+        "ancam158"
+      ],
+      "dated_office": {
+        "year": 1897,
+        "organization_id": "organization:mz_namarrais_auxiliaries",
+        "title_zh": "授衔中尉",
+        "title_original": "Tenente graduado de infantaria"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_mascarenhas_galvao",
+      "name_zh": "路易斯·德马斯卡雷尼亚斯·加尔旺",
+      "name_original": "Luiz de Mascarenhas Galvão",
+      "opening_office": null,
+      "career_to_opening_zh": "1897年随葡军辅助队督导清理灌丛，戈梅斯·达科斯塔在5月20日军报中具名表扬。",
+      "source_ids": [
+        "ancam156",
+        "ancam158"
+      ],
+      "dated_office": {
+        "year": 1897,
+        "organization_id": "organization:mz_namarrais_auxiliaries",
+        "title_zh": "林务员",
+        "title_original": "Silvicultor"
+      }
+    }
+  ]
+}

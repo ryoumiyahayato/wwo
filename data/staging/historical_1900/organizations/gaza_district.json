@@ -1,0 +1,160 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ma640": "https://archive.org/details/providenciaspub00albugoog/page/n640/mode/1up",
+    "ma641": "https://archive.org/details/providenciaspub00albugoog/page/n641/mode/1up",
+    "ma642": "https://archive.org/details/providenciaspub00albugoog/page/n642/mode/1up",
+    "ma644": "https://archive.org/details/providenciaspub00albugoog/page/n644/mode/1up",
+    "ma645": "https://archive.org/details/providenciaspub00albugoog/page/n645/mode/1up",
+    "ma646": "https://archive.org/details/providenciaspub00albugoog/page/n646/mode/1up",
+    "mp": "https://archive.org/details/providenciaspub01albugoog",
+    "ma643": "https://archive.org/details/providenciaspub00albugoog/page/n643/mode/1up",
+    "ma647": "https://archive.org/details/providenciaspub00albugoog/page/n647/mode/1up",
+    "ma648": "https://archive.org/details/providenciaspub00albugoog/page/n648/mode/1up",
+    "ma649": "https://archive.org/details/providenciaspub00albugoog/page/n649/mode/1up",
+    "ma651": "https://archive.org/details/providenciaspub00albugoog/page/n651/mode/1up",
+    "ma652": "https://archive.org/details/providenciaspub00albugoog/page/n652/mode/1up",
+    "ma653": "https://archive.org/details/providenciaspub00albugoog/page/n653/mode/1up",
+    "ancam": "https://archive.org/details/acampanhacontra00ultrgoog",
+    "ancam156": "https://archive.org/details/acampanhacontra00ultrgoog/page/n156/mode/1up",
+    "ancam157": "https://archive.org/details/acampanhacontra00ultrgoog/page/n157/mode/1up",
+    "ancam158": "https://archive.org/details/acampanhacontra00ultrgoog/page/n158/mode/1up"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。第10至11、385至386、590至591、593至606页。军警船艇按章程与附表，未作1900年实员实舰。ancam 为纳马赖斯战役军报第151至153页，gc6 为葡萄牙总统博物馆传记。",
+  "organizations": [
+    {
+      "organization_id": "organization:mz_gaza",
+      "name_zh": "加扎军区政府",
+      "name_original": "Governo do districto militar de Gaza",
+      "kind": "military_district",
+      "source_ids": [
+        "ma640",
+        "ma641",
+        "ma642",
+        "ma644",
+        "ma645",
+        "ma646",
+        "mp"
+      ],
+      "seat": "Praça do Chibuto",
+      "parent_organization_id": "organization:mz_provincia_governo_geral",
+      "scope_zh": "1897年10月改组。军事长官兼掌县政和警察，直接隶属省总督。1898至1899年度预算另列加扎收入。与此前加扎王国分开。"
+    },
+    {
+      "organization_id": "organization:mz_gaza_police",
+      "name_zh": "加扎警察队",
+      "name_original": "Corpo de policia de Gaza",
+      "kind": "constabulary",
+      "source_ids": [
+        "ma642",
+        "ma643",
+        "ma647",
+        "ma648",
+        "ma649"
+      ],
+      "parent_organization_id": "organization:mz_gaza",
+      "scope_zh": "在本土或省内按三年期招募，可调军队人员暂补。军区军事处兼办警队文书。"
+    },
+    {
+      "organization_id": "organization:mz_gaza_flotilla",
+      "name_zh": "加扎小舰队",
+      "name_original": "Esquadrilha de Gaza",
+      "kind": "river_flotilla",
+      "source_ids": [
+        "ma644",
+        "ma645",
+        "ma651",
+        "ma652"
+      ],
+      "parent_organization_id": "organization:mz_gaza",
+      "scope_zh": "负责林波波河及支流勤务、辖港至洛伦索马贵斯、伊尼扬巴内和莫桑比克的运输联络。船长由省总督向海军暨海外部调请任命。"
+    },
+    {
+      "organization_id": "organization:mz_gaza_works",
+      "name_zh": "加扎军区工务邮电科",
+      "name_original": "Secção de obras publicas, correio e telegrapho",
+      "kind": "district_service",
+      "source_ids": [
+        "ma642",
+        "ma646"
+      ],
+      "parent_organization_id": "organization:mz_gaza",
+      "scope_zh": "设在民政处，主管由军事长官提名、省总督任命。"
+    },
+    {
+      "organization_id": "organization:mz_gaza_stores",
+      "name_zh": "加扎军区物资处",
+      "name_original": "Almoxarifado de fazenda",
+      "kind": "district_service",
+      "source_ids": [
+        "ma645",
+        "ma652"
+      ],
+      "parent_organization_id": "organization:mz_gaza",
+      "scope_zh": "经办一般采购与供应，军需武器物资与药品另办。"
+    },
+    {
+      "organization_id": "organization:mz_chibuto_infirmary",
+      "name_zh": "希布托医务所",
+      "name_original": "Enfermaria do Chibuto",
+      "kind": "district_service",
+      "source_ids": [
+        "ma645",
+        "ma653"
+      ],
+      "parent_organization_id": "organization:mz_gaza",
+      "scope_zh": "归省卫生编制一等或二等医师管理。"
+    },
+    {
+      "organization_id": "organization:mz_limpopo_infirmary",
+      "name_zh": "林波波河口医务所",
+      "name_original": "Enfermaria da barra",
+      "kind": "district_service",
+      "source_ids": [
+        "ma645",
+        "ma653"
+      ],
+      "parent_organization_id": "organization:mz_gaza",
+      "scope_zh": "由小舰队医生负责。"
+    },
+    {
+      "organization_id": "organization:mz_limpopo_workshop",
+      "name_zh": "林波波河口工场",
+      "name_original": "Officinas da barra",
+      "kind": "flotilla_facility",
+      "source_ids": [
+        "ma645",
+        "ma652"
+      ],
+      "parent_organization_id": "organization:mz_gaza_flotilla",
+      "scope_zh": "定由海军三等轮机员主管，列工人和司炉等工种。"
+    },
+    {
+      "organization_id": "organization:mz_limpopo_depot",
+      "name_zh": "加扎小舰队仓库",
+      "name_original": "Deposito da esquadrilha",
+      "kind": "flotilla_facility",
+      "source_ids": [
+        "ma645",
+        "ma652"
+      ],
+      "parent_organization_id": "organization:mz_gaza_flotilla",
+      "scope_zh": "粮秣与炮械各设保管职。"
+    },
+    {
+      "organization_id": "organization:mz_namarrais_auxiliaries",
+      "name_zh": "葡军纳马赖斯远征纵队辅助队",
+      "name_original": "Auxiliares da columna",
+      "kind": "campaign_detachment",
+      "source_ids": [
+        "ancam",
+        "ancam156",
+        "ancam157",
+        "ancam158"
+      ],
+      "scope_zh": "1897年随葡军对纳马赖斯作战，承担开路和工事等任务。报告在希布托签发，所述行动发生在北部，未列为加扎常驻队。"
+    }
+  ]
+}

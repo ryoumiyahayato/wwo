@@ -1,0 +1,90 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ancam156": "https://archive.org/details/acampanhacontra00ultrgoog/page/n156/mode/1up",
+    "ma7": "https://archive.org/details/providenciaspub00albugoog/page/n7/mode/1up",
+    "ma15": "https://archive.org/details/providenciaspub00albugoog/page/n15/mode/1up",
+    "ma16": "https://archive.org/details/providenciaspub00albugoog/page/n16/mode/1up",
+    "ma411": "https://archive.org/details/providenciaspub00albugoog/page/n411/mode/1up",
+    "ma412": "https://archive.org/details/providenciaspub00albugoog/page/n412/mode/1up",
+    "ma637": "https://archive.org/details/providenciaspub00albugoog/page/n637/mode/1up",
+    "ma638": "https://archive.org/details/providenciaspub00albugoog/page/n638/mode/1up",
+    "ma642": "https://archive.org/details/providenciaspub00albugoog/page/n642/mode/1up",
+    "ma650": "https://archive.org/details/providenciaspub00albugoog/page/n650/mode/1up",
+    "ma651": "https://archive.org/details/providenciaspub00albugoog/page/n651/mode/1up"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。第10至11、385至386、590至591、593至606页。军警船艇按章程与附表，未作1900年实员实舰。ancam 为纳马赖斯战役军报第151至153页，gc6 为葡萄牙总统博物馆传记。",
+  "records": [
+    {
+      "record_id": "technology:mz_miquete",
+      "name_zh": "米克特湿地临时通道",
+      "date": "1897-02-27",
+      "stage": "field_application",
+      "organization_ids": [
+        "organization:mz_namarrais_auxiliaries"
+      ],
+      "scope_zh": "葡军辅助队以树干树枝跨越溪流形成的沼地，次日继续施工。",
+      "source_ids": [
+        "ancam156"
+      ],
+      "person_ids": [
+        "person:historical_mz_gomes_costa",
+        "person:historical_mz_trindade_santos",
+        "person:historical_mz_mascarenhas_galvao"
+      ]
+    },
+    {
+      "record_id": "technology:mz_micuto",
+      "name_zh": "米库托简桥施工",
+      "date": "1897-03-02",
+      "stage": "field_application",
+      "organization_ids": [
+        "organization:mz_namarrais_auxiliaries"
+      ],
+      "scope_zh": "通往易卜拉欣方向的道路工程，2日在米库托建小桥，3日在另两处水道建桥。",
+      "source_ids": [
+        "ancam156"
+      ],
+      "person_ids": [
+        "person:historical_mz_gomes_costa"
+      ]
+    },
+    {
+      "record_id": "technology:mz_lm_lines",
+      "name_zh": "洛伦索马贵斯分区电报维护规程",
+      "date": "1896-12-02",
+      "stage": "service_regulation",
+      "organization_ids": [
+        "organization:mz_provincia_governo_geral"
+      ],
+      "scope_zh": "第27至34条规定发收、清点原件、维护仪器和巡线，允许合资格军士任电报员和受训当地人任护线员。第三分区拟在雷萨诺加西亚接铁路电报线，未证建成。",
+      "source_ids": [
+        "ma7",
+        "ma15",
+        "ma16"
+      ]
+    },
+    {
+      "record_id": "technology:mz_gaza_telegraph",
+      "name_zh": "加扎邮电岗位合设",
+      "date": "1897-10-09",
+      "stage": "service_establishment_table",
+      "organization_ids": [
+        "organization:mz_gaza",
+        "organization:mz_gaza_works"
+      ],
+      "scope_zh": "民政处工务邮电科和各指挥区邮电兼任列入章程。与9月计费及10月6日公布服务时间相参，未见各站报务量。",
+      "source_ids": [
+        "ma411",
+        "ma412",
+        "ma637",
+        "ma638",
+        "ma642",
+        "ma650",
+        "ma651"
+      ]
+    }
+  ]
+}

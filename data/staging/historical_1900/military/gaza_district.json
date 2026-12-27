@@ -1,0 +1,122 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_541",
+  "sources": {
+    "ma643": "https://archive.org/details/providenciaspub00albugoog/page/n643/mode/1up",
+    "ma650": "https://archive.org/details/providenciaspub00albugoog/page/n650/mode/1up",
+    "ma651": "https://archive.org/details/providenciaspub00albugoog/page/n651/mode/1up",
+    "ma642": "https://archive.org/details/providenciaspub00albugoog/page/n642/mode/1up",
+    "ma648": "https://archive.org/details/providenciaspub00albugoog/page/n648/mode/1up",
+    "ma649": "https://archive.org/details/providenciaspub00albugoog/page/n649/mode/1up",
+    "ma644": "https://archive.org/details/providenciaspub00albugoog/page/n644/mode/1up",
+    "ma645": "https://archive.org/details/providenciaspub00albugoog/page/n645/mode/1up",
+    "ancam156": "https://archive.org/details/acampanhacontra00ultrgoog/page/n156/mode/1up",
+    "ancam157": "https://archive.org/details/acampanhacontra00ultrgoog/page/n157/mode/1up",
+    "ancam158": "https://archive.org/details/acampanhacontra00ultrgoog/page/n158/mode/1up"
+  },
+  "reference_scope_zh": "ma 为穆齐尼奥《Providencias publicadas pelo commissario régio na província de Moçambique》，里斯本国家印刷所1898年刊，收1896年12月至1897年11月法令。后缀为扫描序号。第10至11、385至386、590至591、593至606页。军警船艇按章程与附表，未作1900年实员实舰。ancam 为纳马赖斯战役军报第151至153页，gc6 为葡萄牙总统博物馆传记。",
+  "records": [
+    {
+      "record_id": "military:mz_gaza_command",
+      "name_zh": "军区指挥点",
+      "date": "1897-10-09",
+      "organization_id": "organization:mz_gaza",
+      "scope_zh": "分六个指挥区。每区表列指挥官一、文书二、电报员兼邮局长一、护线员一、翻译一，邮差数不定。可另设联络哨。",
+      "source_ids": [
+        "ma643",
+        "ma650",
+        "ma651"
+      ],
+      "basis": "statutory"
+    },
+    {
+      "record_id": "military:mz_gaza_garrison",
+      "name_zh": "军区治安力量",
+      "date": "1897-10-09",
+      "organization_id": "organization:mz_gaza",
+      "scope_zh": "警察队、省驻军分遣队、当地首领的非正规兵三类。需要时可向省总督或邻区长官调请兵力。",
+      "source_ids": [
+        "ma642",
+        "ma643"
+      ],
+      "basis": "statutory"
+    },
+    {
+      "record_id": "military:mz_gaza_lancers",
+      "name_zh": "第一骑兵中队附警令",
+      "date": "1897-10-09",
+      "organization_id": "organization:mz_gaza_police",
+      "scope_zh": "维托里奥·埃马努埃莱枪骑兵中队留在省内又未另签警务合约的士兵暂附警队。",
+      "source_ids": [
+        "ma643"
+      ],
+      "basis": "statutory"
+    },
+    {
+      "record_id": "military:mz_gaza_artillery",
+      "name_zh": "加扎骑炮分队",
+      "date": "1897-10-09",
+      "organization_id": "organization:mz_gaza_police",
+      "scope_zh": "编制表列长官一、一等军士一、二等军士三、一等下士四、蹄铁匠一、号兵一、士兵三十二。",
+      "source_ids": [
+        "ma648"
+      ],
+      "basis": "statutory"
+    },
+    {
+      "record_id": "military:mz_gaza_dragoons",
+      "name_zh": "加扎龙骑中队",
+      "date": "1897-10-09",
+      "organization_id": "organization:mz_gaza_police",
+      "scope_zh": "四排，每排长官一、二等军士二、一等下士二、蹄铁匠一、号兵一、士兵三十一。",
+      "source_ids": [
+        "ma648",
+        "ma649"
+      ],
+      "basis": "statutory"
+    },
+    {
+      "record_id": "military:mz_gaza_cypaes",
+      "name_zh": "加扎本地兵连",
+      "date": "1897-10-09",
+      "organization_id": "organization:mz_gaza_police",
+      "scope_zh": "连长上尉兼军区军事处长，另列少尉二。欧洲和本地军士各二、下士各五，号兵四、士兵一百九十。",
+      "source_ids": [
+        "ma642",
+        "ma649"
+      ],
+      "basis": "statutory"
+    },
+    {
+      "record_id": "military:mz_gaza_boats",
+      "name_zh": "加扎河防船艇编制",
+      "date": "1897-10-09",
+      "organization_id": "organization:mz_gaza_flotilla",
+      "scope_zh": "列一艘100至150吨汽船，Ivens、Serpa Pinto、Capelo三艘炮艇，两艘Catembe型或替代艇及原属洛伦索马贵斯的林波波河小艇。两邻区另可调船协防，均未按实舰计数。",
+      "source_ids": [
+        "ma644",
+        "ma645",
+        "ma651"
+      ],
+      "basis": "statutory"
+    },
+    {
+      "record_id": "military:mz_namarrais_engineers",
+      "name_zh": "纳马赖斯战事中的葡军辅助队",
+      "date": "1897-05-20",
+      "organization_id": "organization:mz_namarrais_auxiliaries",
+      "scope_zh": "希布托报告叙述先在莫苏里尔集结，后经纳图莱一线开路、架桥、修筑据点，葡方军官附表列四次接战。日期取签报日。",
+      "source_ids": [
+        "ancam156",
+        "ancam157",
+        "ancam158"
+      ],
+      "person_ids": [
+        "person:historical_mz_gomes_costa",
+        "person:historical_mz_trindade_santos",
+        "person:historical_mz_mascarenhas_galvao"
+      ]
+    }
+  ]
+}

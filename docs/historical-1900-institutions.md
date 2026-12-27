@@ -597,3 +597,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `mozambique_municipal.json` 组织、人物、里程碑与军事四表增15键、1人、7事件、2军情。累计1246键，主体682、附属与场所478、其他86。人物键749，技术462，事件419，军事264。主体含已撤销的历史机关，不等同开局仍在运作的机关总数。
 
 [1896年12月10日令](https://archive.org/details/providenciaspub00albugoog/page/n39/mode/1up)第1至7条适用太特、安戈谢、伊博，第8条另定塞纳、索法拉市产处理。接续[莫苏里尔分离](https://archive.org/details/providenciaspub00albugoog/page/n327/mode/1up)、[洛伦索马贵斯市地](https://archive.org/details/providenciaspub00albugoog/page/n638/mode/1up)和[马夸纳新署](https://archive.org/details/providenciaspub00albugoog/page/n654/mode/1up)。条例与实际办理分开。
+
+### C63　加扎军区与纳马赖斯战地工程
+
+`gaza_district.json` 五表增10键、3人、4技术、3事件、8军情。累计1256键，主体685、附属与场所485、其他86。人物键752，技术466，事件422，军事272。技术分战地实作2、邮电章程与岗位表2。
+
+[1897年10月9日令](https://archive.org/details/providenciaspub00albugoog/page/n645/mode/1up)船艇与警队属法定编制。另据[辅助队报告](https://archive.org/details/acampanhacontra00ultrgoog/page/n158/mode/1up)和[葡总统博物馆](https://www.museu.presidencia.pt/pt/conhecer/presidentes-da-republica-biografias/presidentes-da-ditadura/gomes-da-costa/)分辨在希布托署名的上尉与北部同姓区长，分列签报地和实际作业地。
