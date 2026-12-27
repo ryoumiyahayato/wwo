@@ -108,7 +108,7 @@
 {"id":"place:dodoma","name":"Dodoma","name_zh":"多多马","capital_of":"cshapes_gw_510","coordinates":[35.7419,-6.173]}
 {"id":"place:dortmund","name":"Dortmund","city_id":"reba:chandler:394","coordinates":[7.466,51.51494],"population":142418}
 {"id":"place:dresden","name":"Dresden","city_id":"reba:chandler:396","coordinates":[13.73832,51.05089],"population":395350}
-{"id":"place:duala","name":"Duala","name_zh":"杜阿拉","capital_of":"cshapes_gw_470","coordinates":[9.70999,4.06041]}
+{"id":"place:duala","name":"Kamerunstadt","name_zh":"喀麦隆城","capital_of":"cshapes_gw_470","coordinates":[9.70999,4.06041]}
 {"id":"place:dublin","name":"Dublin","city_id":"reba:chandler:397","coordinates":[-6.24889,53.33306],"population":290638}
 {"id":"place:dundee","name":"Dundee","city_id":"reba:chandler:402","coordinates":[-2.96667,56.5],"population":161173}
 {"id":"place:dusseldorf","name":"Düsseldorf","city_id":"reba:chandler:408","coordinates":[6.77616,51.22172],"population":213767}

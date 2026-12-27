@@ -1,0 +1,12 @@
+task_id	subregion_id	上级	原名	别称	类别	时点	来源	定位	说明
+cshapes_gw_470	km_bezirk_kamerun	cshapes_gw_470	Kamerun	Cameroun	Bezirksamt	1900年鉴及1901版	https://archive.org/details/almanachdegotha00unse_81/page/n556/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n100/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n106/mode/1up	Gotha p.519 | Fitzner pp.88,94	喀麦隆水系，萨纳加流域除外
+cshapes_gw_470	km_bezirk_victoria	cshapes_gw_470	Victoria	Viktoria	Bezirksamt	1900年鉴及1901版	https://archive.org/details/almanachdegotha00unse_81/page/n556/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n100/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n106/mode/1up	Gotha p.519 | Fitzner pp.88,94	驻地同名，辖界待考
+cshapes_gw_470	km_bezirk_kribi	cshapes_gw_470	Kribi		Bezirksamt	1900年鉴及1901版	https://archive.org/details/almanachdegotha00unse_81/page/n556/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n100/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n106/mode/1up	Gotha p.519 | Fitzner pp.88,94	驻地同名，辖界待考
+cshapes_gw_470	km_bezirk_edea	cshapes_gw_470	Edea		Bezirksamt	1900年鉴及1901版	https://archive.org/details/almanachdegotha00unse_81/page/n556/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n100/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n106/mode/1up	Gotha p.519 | Fitzner pp.88,94	驻地同名，辖界待考
+cshapes_gw_470	km_stadt_01	place:duala	Joßplatte	Jossplatte	Gouvernement	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n106/mode/1up	Fitzner p.94	左岸
+cshapes_gw_470	km_stadt_02	place:duala	Belldorf	Bonamandone	Platz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n106/mode/1up	Fitzner p.94	左岸
+cshapes_gw_470	km_stadt_03	place:duala	Joßdorf	Bonapriso	Platz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n106/mode/1up	Fitzner p.94	左岸
+cshapes_gw_470	km_stadt_04	place:duala	Akwadorf	Bonaku	Platz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n106/mode/1up	Fitzner p.94	左岸
+cshapes_gw_470	km_stadt_05	place:duala	John Akwadorf	Bonamuang	Platz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n106/mode/1up	Fitzner p.94	左岸
+cshapes_gw_470	km_stadt_06	place:duala	Didodorf	Bonebela	Platz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n106/mode/1up	Fitzner p.94	左岸
+cshapes_gw_470	km_stadt_07	place:duala	Hickory	Bonaberi	Platz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n106/mode/1up	Fitzner p.94	右岸

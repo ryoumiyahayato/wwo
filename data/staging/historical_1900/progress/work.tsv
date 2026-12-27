@@ -3153,3 +3153,20 @@ gap:rabih	军事	部分有据	正在进行	四处据点及古尔费守军估计	
 gap:tindouf	资源	部分有据	正在进行	廷杜夫旧镇及商队沿途	resources/sahara_tindouf_{locators,x1}.tsv	1880年同访德法版本，不推劫后
 gap:tindouf	经济	部分有据	正在进行	廷杜夫旧镇及商队沿途	economy/sahara_tindouf_market.tsv	1880年同访德法版本，不推劫后
 gap:tindouf	交通	部分有据	正在进行	廷杜夫旧镇及商队沿途	transport/sahara_tindouf_caravans.tsv	1880年同访德法版本，不推劫后
+cshapes_gw_470	政治	部分有据	正在进行	总督四区、首府旧名与两岸驻地	geography/political_review.tsv | geography/opening_names_and_relations.tsv | geography/kamerun_districts.tsv | geography/jurisdiction_candidates.tsv	后版兼职和迁驻时点待续
+cshapes_gw_470	人口	部分有据	正在进行	五期在地德国籍和外籍定居者及1899职业	population/kamerun_residents.tsv | population/kamerun_occupations_1899.tsv	职业列与原国籍合计有差，未推广至全人口
+qing_empire	组织	部分有据	正在进行	上海棉厂前身、设施及开办年	organizations/shanghai_cotton.json | milestones/shanghai_cotton.json	停办及前身不重计
+qing_empire	科技	部分有据	正在进行	上海棉厂前身、设施及开办年	technology/shanghai_cotton.json | milestones/shanghai_cotton.json	停办及前身不重计
+gap:shanghai_int	组织	部分有据	正在进行	上海棉厂前身、设施及开办年	organizations/shanghai_cotton.json | milestones/shanghai_cotton.json	停办及前身不重计
+gap:shanghai_int	科技	部分有据	正在进行	上海棉厂前身、设施及开办年	technology/shanghai_cotton.json | milestones/shanghai_cotton.json	停办及前身不重计
+qing_empire	组织	部分有据	正在进行	涉沪棉厂洋行及人员	organizations/shanghai_cotton_staff.json	跨地商号与任职个人分开
+qing_empire	人物	部分有据	正在进行	涉沪棉厂洋行及人员	characters/shanghai_cotton_staff.json	跨地商号与任职个人分开
+gap:shanghai_int	组织	部分有据	正在进行	涉沪棉厂洋行及人员	organizations/shanghai_cotton_staff.json	跨地商号与任职个人分开
+gap:shanghai_int	人物	部分有据	正在进行	涉沪棉厂洋行及人员	characters/shanghai_cotton_staff.json	跨地商号与任职个人分开
+gap:hong_kong	组织	部分有据	正在进行	涉沪棉厂洋行及人员	organizations/shanghai_cotton_staff.json	跨地商号与任职个人分开
+gap:hong_kong	人物	部分有据	正在进行	涉沪棉厂洋行及人员	characters/shanghai_cotton_staff.json	跨地商号与任职个人分开
+qing_empire	组织	部分有据	正在进行	两广总督署任与到任	organizations/liangguang.json | milestones/liangguang.json	李鸿章元旦获命未到任
+qing_empire	人物	部分有据	正在进行	两广总督署任与到任	characters/liangguang.json | milestones/liangguang.json	李鸿章元旦获命未到任
+beylicate_of_tunis	交通	部分有据	正在进行	突尼斯铁路开通最晚界、车站与班次	transport/tunisia_rail_{chronology,stations,timetable,receipts}.tsv	1881国内段与1884跨境另计，未换合报总量
+beylicate_of_tunis	经济	部分有据	正在进行	突尼斯铁路旅费	economy/tunisia_rail_travel.tsv	1881国内段与1884跨境另计，未换合报总量
+beylicate_of_tunis	产业	部分有据	正在进行	突尼斯铁路沿线厂市	industry/tunisia_rail_corridor.tsv	1881国内段与1884跨境另计，未换合报总量

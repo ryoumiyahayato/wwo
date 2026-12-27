@@ -6547,3 +6547,14 @@ gap:kanem	chari_ngouri		gap:kanem	驻地	N’Gouri	geography/chari_authorities.t
 gap:kanem	chari_mao		gap:kanem	绿洲	Mâo	geography/chari_authorities.tsv	正在进行
 gap:kanem	chari_mondo		gap:kanem	绿洲	Mondo	geography/chari_authorities.tsv	正在进行
 gap:kanem	chari_biralali		gap:kanem	教团据点	Bir Alali	geography/chari_authorities.tsv	正在进行
+cshapes_gw_470	km_bezirk_kamerun		cshapes_gw_470	Bezirksamt	Kamerun	geography/kamerun_districts.tsv	正在进行
+cshapes_gw_470	km_bezirk_victoria		cshapes_gw_470	Bezirksamt	Victoria	geography/kamerun_districts.tsv	正在进行
+cshapes_gw_470	km_bezirk_kribi		cshapes_gw_470	Bezirksamt	Kribi	geography/kamerun_districts.tsv	正在进行
+cshapes_gw_470	km_bezirk_edea		cshapes_gw_470	Bezirksamt	Edea	geography/kamerun_districts.tsv	正在进行
+cshapes_gw_470	km_stadt_01		place:duala	Gouvernement	Joßplatte	geography/kamerun_districts.tsv	正在进行
+cshapes_gw_470	km_stadt_02		place:duala	Platz	Belldorf	geography/kamerun_districts.tsv	正在进行
+cshapes_gw_470	km_stadt_03		place:duala	Platz	Joßdorf	geography/kamerun_districts.tsv	正在进行
+cshapes_gw_470	km_stadt_04		place:duala	Platz	Akwadorf	geography/kamerun_districts.tsv	正在进行
+cshapes_gw_470	km_stadt_05		place:duala	Platz	John Akwadorf	geography/kamerun_districts.tsv	正在进行
+cshapes_gw_470	km_stadt_06		place:duala	Platz	Didodorf	geography/kamerun_districts.tsv	正在进行
+cshapes_gw_470	km_stadt_07		place:duala	Platz	Hickory	geography/kamerun_districts.tsv	正在进行
