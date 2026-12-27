@@ -53043,6 +53043,180 @@
           "unknown": 261468
         }
       }
+    },
+    {
+      "unit_id": "cshapes_gw_6",
+      "opening_total": 960208,
+      "marginal_distributions": {
+        "residence": {
+          "classification_id": "pr_1899_reported_residence",
+          "source_ids": [
+            "us_census_puerto_rico_1899"
+          ],
+          "observed_date": "1899-11-10",
+          "observed_unit_id": "cshapes_gw_6",
+          "observed_scope": "Porto Rico, all classes, all residents in the island census.",
+          "locator": "Report on the Census of Porto Rico, 1899, pp. 43–44 and Table IV p. 163",
+          "observed_total": 953243,
+          "observed_unknown": 0,
+          "method": "Carry the observed shares to the existing opening control by integer largest remainders including the residual. Break ties by category key. No joint distribution or adjustment for change between dates.",
+          "definition": "Urban population in the four cities over 8,000, counting all of San Juan municipal district and Ponce with its port. The residual includes smaller settlements. The alternative 1,000-person definition is kept separately.",
+          "counts": {
+            "城市": 83803,
+            "农村": 876405
+          },
+          "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "pr_1899_reported_marital_status",
+          "source_ids": [
+            "us_census_puerto_rico_1899"
+          ],
+          "observed_date": "1899-11-10",
+          "observed_unit_id": "cshapes_gw_6",
+          "observed_scope": "Porto Rico, all classes, all residents in the island census.",
+          "locator": "Report on the Census of Porto Rico, 1899, pp. 65–66 and Table XIII p. 194",
+          "observed_total": 953243,
+          "observed_unknown": 303,
+          "method": "Carry the observed shares to the existing opening control by integer largest remainders including the residual. Break ties by category key. No joint distribution or adjustment for change between dates.",
+          "definition": "All ages. Single includes children. Couples living together as husband and wife by mutual consent are reported separately from married persons. Unstated status remains unknown.",
+          "counts": {
+            "未婚": 668929,
+            "已婚": 159729,
+            "双方自愿同居": 84857,
+            "丧偶": 46388
+          },
+          "unknown": 305
+        },
+        "literacy": {
+          "classification_id": "pr_1899_reported_literacy",
+          "source_ids": [
+            "us_census_puerto_rico_1899"
+          ],
+          "observed_date": "1899-11-10",
+          "observed_unit_id": "cshapes_gw_6",
+          "observed_scope": "Porto Rico, all classes, all residents in the island census.",
+          "locator": "Report on the Census of Porto Rico, 1899, p. 73 and Tables XVII–XVIII pp. 243, 245",
+          "observed_total": 953243,
+          "observed_unknown": 311105,
+          "method": "Carry the observed shares to the existing opening control by integer largest remainders including the residual. Break ties by category key. No joint distribution or adjustment for change between dates.",
+          "definition": "Direct reading returns only. Read only and read and write both count as literate. The unknown group covers all under ten, students in the ten-and-over column and unstated replies. The ten-and-over return does not separate the 107 persons of unknown age in the age table. No age or literacy is imputed to individuals.",
+          "counts": {
+            "识字": 133609,
+            "文盲": 513221
+          },
+          "unknown": 313378
+        },
+        "occupation": {
+          "classification_id": "pr_1899_reported_occupation",
+          "source_ids": [
+            "us_census_puerto_rico_1899"
+          ],
+          "observed_date": "1899-11-10",
+          "observed_unit_id": "cshapes_gw_6",
+          "observed_scope": "Porto Rico, all classes, all residents in the island census.",
+          "locator": "Report on the Census of Porto Rico, 1899, Table XXIV p. 306",
+          "observed_total": 953243,
+          "observed_unknown": 636878,
+          "method": "Carry the observed shares to the existing opening control by integer largest remainders including the residual. Break ties by category key. No joint distribution or adjustment for change between dates.",
+          "definition": "Five reported gainful occupation groups, including the under-ten returns printed in the table despite the age-ten instruction. Those without gainful occupation remain unallocated. This group includes children and is not an unemployment count.",
+          "counts": {
+            "农业、渔业和采矿业": 200213,
+            "商业和运输业": 24252,
+            "制造业和机械业": 26709,
+            "专业服务": 2210,
+            "家务和个人服务": 65293
+          },
+          "unknown": 641531
+        }
+      }
+    },
+    {
+      "unit_id": "cuba_occupation_1900",
+      "opening_total": 1585419,
+      "marginal_distributions": {
+        "residence": {
+          "classification_id": "cu_1899_reported_residence",
+          "source_ids": [
+            "cu_census_1899_table_ix"
+          ],
+          "observed_date": "1899-10-16",
+          "observed_unit_id": "cuba_occupation_1900",
+          "observed_scope": "Cuba, all classes, all residents in the island census.",
+          "locator": "Report on the Census of Cuba, 1899, p. 76 and Table IV p. 190",
+          "observed_total": 1572797,
+          "observed_unknown": 0,
+          "method": "Carry the observed shares to the existing opening control by integer largest remainders including the residual. Break ties by category key. No joint distribution or adjustment for change between dates.",
+          "definition": "Urban population in the sixteen cities of at least 8,000. Ward boundaries can cross from town to countryside. The residual includes smaller settlements. The alternative 1,000-person definition is kept separately.",
+          "counts": {
+            "城市": 511906,
+            "农村": 1073513
+          },
+          "unknown": 0
+        },
+        "marital_status": {
+          "classification_id": "cu_1899_reported_marital_status",
+          "source_ids": [
+            "cu_census_1899_table_ix"
+          ],
+          "observed_date": "1899-10-16",
+          "observed_unit_id": "cuba_occupation_1900",
+          "observed_scope": "Cuba, all classes, all residents in the island census.",
+          "locator": "Report on the Census of Cuba, 1899, Table XV p. 299",
+          "observed_total": 1572797,
+          "observed_unknown": 838,
+          "method": "Carry the observed shares to the existing opening control by integer largest remainders including the residual. Break ties by category key. No joint distribution or adjustment for change between dates.",
+          "definition": "All ages. Single includes children. Couples living together as husband and wife by mutual consent are reported separately from married persons. Unstated status remains unknown.",
+          "counts": {
+            "未婚": 1117607,
+            "已婚": 248328,
+            "双方自愿同居": 132789,
+            "丧偶": 85850
+          },
+          "unknown": 845
+        },
+        "literacy": {
+          "classification_id": "cu_1899_reported_literacy",
+          "source_ids": [
+            "cu_census_1899_table_ix"
+          ],
+          "observed_date": "1899-10-16",
+          "observed_unit_id": "cuba_occupation_1900",
+          "observed_scope": "Cuba, all classes, all residents in the island census.",
+          "locator": "Report on the Census of Cuba, 1899, Tables XIX–XX pp. 358, 361",
+          "observed_total": 1572797,
+          "observed_unknown": 405790,
+          "method": "Carry the observed shares to the existing opening control by integer largest remainders including the residual. Break ties by category key. No joint distribution or adjustment for change between dates.",
+          "definition": "Direct reading returns only. Read only and read and write both count as literate. The unknown group covers all under ten, students in the ten-and-over column and unstated replies. The ten-and-over return does not separate the 85 persons of unknown age in the age table. No age or literacy is imputed to individuals.",
+          "counts": {
+            "识字": 480265,
+            "文盲": 696107
+          },
+          "unknown": 409047
+        },
+        "occupation": {
+          "classification_id": "cu_1899_reported_occupation",
+          "source_ids": [
+            "cu_census_1899_table_ix"
+          ],
+          "observed_date": "1899-10-16",
+          "observed_unit_id": "cuba_occupation_1900",
+          "observed_scope": "Cuba, all classes, all residents in the island census.",
+          "locator": "Report on the Census of Cuba, 1899, Table XXV p. 438",
+          "observed_total": 1572797,
+          "observed_unknown": 950467,
+          "method": "Carry the observed shares to the existing opening control by integer largest remainders including the residual. Break ties by category key. No joint distribution or adjustment for change between dates.",
+          "definition": "Five reported gainful occupation groups, including the under-ten returns printed in the table despite the age-ten instruction. Those without gainful occupation remain unallocated. This group includes children and is not an unemployment count.",
+          "counts": {
+            "农业、渔业和采矿业": 301598,
+            "商业和运输业": 80064,
+            "制造业和机械业": 93781,
+            "专业服务": 8806,
+            "个人服务": 143075
+          },
+          "unknown": 958095
+        }
+      }
     }
   ]
 }

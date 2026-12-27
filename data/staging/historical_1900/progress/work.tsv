@@ -2193,3 +2193,19 @@ gap:guam	资源	部分有据	正在进行	土地、水源、阿加尼亚观测�
 gap:guam	产业	部分有据	正在进行	渔业、椰园五经营者及生产记录	industry/guam_coconut_plantations.tsv + industry/guam_production.tsv	后出站点及产销统计不作开局实测数
 gap:guam	交通	部分有据	正在进行	到访报告港口和道路	transport/guam_routes.tsv	后出站点及产销统计不作开局实测数
 gap:guam	经济	部分有据	正在进行	后期物价与1903年贸易对读	economy/guam_later_quotes.tsv + economy/guam_trade_1903.tsv	后出站点及产销统计不作开局实测数
+cshapes_gw_6	政治	部分有据	正在进行	美辖军事总督任期及民政交接，Porto Rico 英文官名	geography/political_review.tsv + geography/jurisdiction_candidates.tsv + geography/opening_names_and_relations.tsv	地方军政指令及旗制适用细节待续
+cshapes_gw_6	人口	部分有据	正在进行	七部、57城、28组年龄和性别、婚姻读写职业及城乡，圣胡安市人口	population/antilles_1899_cities.tsv + population/antilles_1899_districts.tsv + population/antilles_1899_social.tsv + data/historical_population_1900/opening_social_v46.json + population/porto_rico_1899_age.tsv + data/historical_population_1900/opening_structure_v46.json + data/world_map/historical/opening_cities_1900.jsonl#place:san_juan	全市辖区定义。普查日与既有控制锚点不同
+cuba_occupation_1900	政治	部分有据	正在进行	巴黎和约第一条和占领政府与省市权属	geography/political_review.tsv	地方军政指令及旗制适用细节待续
+cuba_occupation_1900	人口	部分有据	正在进行	六省、96城、婚姻读写职业及城乡，哈瓦那市与省分列	population/antilles_1899_cities.tsv + population/antilles_1899_districts.tsv + population/antilles_1899_social.tsv + data/historical_population_1900/opening_social_v46.json	千人界城镇各层异数待续
+cshapes_gw_438	交通	部分有据	正在进行	科纳克里港船次、五航商、运费与代理网	transport/conakry_calls_1899.tsv + transport/conakry_services.tsv + transport/guinea_agent_network.tsv	1899年Haut-Niger贸易区不能直接转作元旦行政区
+cshapes_gw_438	经济	部分有据	正在进行	1899年来源和辖区贸易、税收、官价与市价	economy/guinea_trade_1899.tsv + economy/guinea_customs_receipts.tsv + economy/guinea_prices_and_duties.tsv	1899年Haut-Niger贸易区不能直接转作元旦行政区
+cshapes_gw_438	产业	部分有据	正在进行	Nunez河谷花生实收及畜产	industry/guinea_crops_and_livestock.tsv	1899年Haut-Niger贸易区不能直接转作元旦行政区
+cshapes_gw_434	交通	部分有据	正在进行	科托努桥轨及潟湖、通商道路与计划线、五港船次、航商邮运及客货费率	transport/dahomey_shipping_1899.tsv + transport/dahomey_wharf.tsv + transport/dahomey_routes.tsv + transport/dahomey_passages.tsv + transport/dahomey_mail_service.tsv + transport/dahomey_freight.tsv	正式里程待查
+empire_of_japan	组织	部分有据	正在进行	第二次山县内阁、各省、参谋本部、枢密院与帝室制度调查局	organizations/japan_cabinet.json	非内阁机构领导职权另列
+empire_of_japan	人物	部分有据	正在进行	日本六职及伊藤博文任帝室制度调查局总裁	characters/japan_cabinet.json + data/world_map/historical/government_offices_1900.json + data/world_map/historical/display_names_zh.json	安广伴一郎、平田东助保留候选
+german_empire	组织	部分有据	正在进行	工会总委员会及金属工人协会	organizations/civic_affiliations.json + data/world_map/historical/civic_organizations_1900.json	总部汉堡与柏林绑定分列
+german_empire	人物	部分有据	正在进行	卡尔·莱金	characters/civic_affiliations.json	总部汉堡与柏林绑定分列
+empire_of_japan	组织	部分有据	正在进行	宪政党和宪政本党	organizations/civic_affiliations.json + data/world_map/historical/civic_organizations_1900.json	派系异称和正式领导权分列
+empire_of_japan	人物	部分有据	正在进行	星亨及大隈重信	characters/civic_affiliations.json	派系异称和正式领导权分列
+uruguay_1900	组织	部分有据	正在进行	乌拉圭民族党	organizations/civic_affiliations.json + data/world_map/historical/civic_organizations_1900.json	武装首领与党首区分
+uruguay_1900	人物	部分有据	正在进行	阿帕里西奥·萨拉维亚	characters/civic_affiliations.json	武装首领与党首区分

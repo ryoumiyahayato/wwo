@@ -216,3 +216,12 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [戈达年鉴](https://archive.org/details/almanachdegotha00unse_81) 780–781 页列总督驻圣路易，兼任塞内加尔总督。[Petit 主编第一卷](https://archive.org/details/lescoloniesfranc01peti) 608–610、633–636 页列圣路易和达喀尔为两个完整市镇。圣路易现挂 430，433 的达喀尔仍是另一地点。保留城市键和运输绑定，双重治所关系见[政体记录](../data/staging/historical_1900/geography/political_review.tsv)。同卷 720 页注 2 区分象牙海岸总督 11 月 25 日迁署及 12 月 1 日地方命令，开局仍用大巴萨姆。
 
 [分地人口](../data/staging/historical_1900/population/french_west_africa_returns.tsv)保留原书的调查日与刊载口径。[Brunet、Giethlen 1900 年博览会卷](https://archive.org/details/dahomeyetdpenda01gietgoog) 44–47 页把王国及属地 13 万与波多诺伏市 5 万分开。取同期市区约数写入既有地点 `place:porto_novo` 的 `population`，只供城市人口字段使用。Petit 卷末注 1 转录 1899 年 10 至 50 岁普查，本市 16,229 已在全圈 76,786 内。卷一 640、642 页所列廷巴克图约 8,000 至 9,000，另引 1898 年固定 5,000 及流动 4,000。科纳克里全城 14,350 包括流动人口，分项少 6 人。未据此反推开局常住人口或改写法属西非合并根及其面积分配。
+
+## 古巴和波多黎各的 1899 年普查
+
+[巴黎和约](https://avalon.law.yale.edu/19th_century/sp1898.asp)第一条为西班牙放弃古巴主权主张和美军占领，第二条为西班牙让与波多黎各。波多黎各当时由军事总督管理，1900 年 5 月 1 日转入民政。保留其属地关系，见[管辖对照](../data/staging/historical_1900/geography/jurisdiction_candidates.tsv)。同期美国英文官书用 Porto Rico，联邦 1932 年更名决议见[47 Stat. 158](https://www.govinfo.gov/content/pkg/STATUTE-47/pdf/STATUTE-47-Pg158.pdf)。
+
+[古巴卷](https://archive.org/details/reportofcensusof00unit)的 1899 年 10 月 16 日人口为 1,572,797，[波多黎各卷](https://archive.org/details/reportoncensusof00unitiala)的 11 月 10 日人口为 953,243。两岛仍用既有开局历史控制 1,585,419 和 960,208。波多黎各第 IX 表 174 页的[年龄分性别](../data/staging/historical_1900/population/porto_rico_1899_age.tsv)录入 v46，28 组保留男女观测人数，年龄不详男 63、女 44。旧人口根使用名义年中值，不能据此把普查日期写成年中。古巴沿用已有年龄表。
+
+- [分省部](../data/staging/historical_1900/population/antilles_1899_districts.tsv)和[逐城数](../data/staging/historical_1900/population/antilles_1899_cities.tsv)按两份原报的城镇定义分别整理。古巴第 76 页以千人为界的全岛数 741,273 与分省合计 740,283 不同，第 190 页的哈瓦那和马坦萨斯逐城合计与分省也有异。八千人界则有分城及汇总同据。故两岛城乡分布分别取古巴 16 城 507,831 人和波多黎各 4 城 83,195 人，其他居民包括较小城镇。波多黎各第 43 页和第 IV 表将整个圣胡安市辖区算作一城，正式城市名录取 32,048。庞塞包含港区。哈瓦那 235,981 与原地点一致。
+- [四项独立分布](../data/staging/historical_1900/population/antilles_1899_social.tsv)分别将原报各项及余项以整数最大余数法分至开局控制。读写取波多黎各 XVII 和古巴 XIX 直接列报，只读与读写均计识字。未满十岁、其余在校和未报不分配。后两页的读写详表把在校与未报并入能读写，未沿用。年龄表中的 107 和 85 名年龄不详者在读写表的十岁以上口径内不能拆出，不另补年龄。婚姻将自愿同居与已婚分开，未婚包括儿童。职业按五个有酬职业组，无有酬职业者留未分配。调查指示要求十岁以上才问职业，但表中另有未满十岁者，保留出版项，不反推就业率。

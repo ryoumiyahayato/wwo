@@ -322,7 +322,7 @@
 {"id":"place:salvador","name":"Salvador","city_id":"reba:chandler:1230","coordinates":[-38.51083,-12.97111],"population":205000}
 {"id":"place:san_francisco","name":"San Francisco","city_id":"reba:chandler:1240","coordinates":[-122.3996,37.784263],"population":342782}
 {"id":"place:san_jose","name":"San Jose","name_zh":"圣何塞","capital_of":"costa_rica_1900","coordinates":[-84.0833,9.93333]}
-{"id":"place:san_juan","name":"San Juan","name_zh":"圣胡安","capital_of":"cshapes_gw_6","coordinates":[-66.113,18.465]}
+{"id":"place:san_juan","name":"San Juan","name_zh":"圣胡安","capital_of":"cshapes_gw_6","coordinates":[-66.113,18.465],"population":32048}
 {"id":"place:san_salvador","name":"San Salvador","name_zh":"圣萨尔瓦多","capital_of":"el_salvador_1900","coordinates":[-89.2031,13.7086]}
 {"id":"place:sandakan","name":"Sandakan","name_zh":"山打根","capital_of":"cshapes_gw_823","coordinates":[118.108,5.84296]}
 {"id":"place:santiago","name":"Santiago","city_id":"reba:chandler:1250","capital_of":"chile_1900","coordinates":[-70.650504,-33.440205],"population":256403}

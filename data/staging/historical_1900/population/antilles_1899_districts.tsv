@@ -1,0 +1,14 @@
+task_id	普查日	reference_id	省或部	人口	千人起城镇	八千人界城镇	逐城合计	单身	已婚	双方自愿同居	丧偶	婚姻未报	来源URL	定位	范围
+cshapes_gw_6	1899-11-10	pr_1899_aguadilla	Aguadilla	99645	15518	0	15518	68257	20674	5385	5286	43	https://archive.org/details/reportoncensusof00unitiala	pp.43–44、163、194 Tables IV、XIII	八千人界按四个具名城市归部，印刷分部仅有千人界
+cshapes_gw_6	1899-11-10	pr_1899_arecibo	Arecibo	162308	21166	8008	21166	111162	31027	11840	8249	30	https://archive.org/details/reportoncensusof00unitiala	pp.43–44、163、194 Tables IV、XIII	八千人界按四个具名城市归部，印刷分部仅有千人界
+cshapes_gw_6	1899-11-10	pr_1899_bayamon	Bayamon	160046	46728	32048	46728	114476	24346	13989	7204	31	https://archive.org/details/reportoncensusof00unitiala	pp.43–44、163、194 Tables IV、XIII	八千人界按四个具名城市归部，印刷分部仅有千人界
+cshapes_gw_6	1899-11-10	pr_1899_guayama	Guayama	111986	26829	0	26829	78285	17031	11608	5054	8	https://archive.org/details/reportoncensusof00unitiala	pp.43–44、163、194 Tables IV、XIII	八千人界按四个具名城市归部，印刷分部仅有千人界
+cshapes_gw_6	1899-11-10	pr_1899_humacao	Humacao	88501	18219	0	18219	61739	11962	10908	3825	67	https://archive.org/details/reportoncensusof00unitiala	pp.43–44、163、194 Tables IV、XIII	八千人界按四个具名城市归部，印刷分部仅有千人界
+cshapes_gw_6	1899-11-10	pr_1899_mayaguez	Mayaguez	127566	29463	15187	29463	87294	22573	10428	7180	91	https://archive.org/details/reportoncensusof00unitiala	pp.43–44、163、194 Tables IV、XIII	八千人界按四个具名城市归部，印刷分部仅有千人界
+cshapes_gw_6	1899-11-10	pr_1899_ponce	Ponce	203191	45869	27952	45869	142864	30957	20083	9254	33	https://archive.org/details/reportoncensusof00unitiala	pp.43–44、163、194 Tables IV、XIII	八千人界按四个具名城市归部，印刷分部仅有千人界
+cuba_occupation_1900	1899-10-16	cu_1899_habana	Habana	424804	328947	277636	328347	289770	77546	28730	28612	146	https://archive.org/details/reportofcensusof00unit	pp.76、190、299 Tables IV、XV	千人界全岛数、分省数和城镇明细有异，逐城合计与原报分省并列
+cuba_occupation_1900	1899-10-16	cu_1899_matanzas	Matanzas	202444	103578	58314	103548	143988	27087	20942	10089	338	https://archive.org/details/reportofcensusof00unit	pp.76、190、299 Tables IV、XV	千人界全岛数、分省数和城镇明细有异，逐城合计与原报分省并列
+cuba_occupation_1900	1899-10-16	cu_1899_pinar_del_rio	Pinar del Rio	173064	22337	8880	22337	124482	27100	12386	8964	132	https://archive.org/details/reportofcensusof00unit	pp.76、190、299 Tables IV、XV	千人界全岛数、分省数和城镇明细有异，逐城合计与原报分省并列
+cuba_occupation_1900	1899-10-16	cu_1899_puerto_principe	Puerto Principe	88234	35543	25102	35543	62369	17210	3505	5129	21	https://archive.org/details/reportofcensusof00unit	pp.76、190、299 Tables IV、XV	千人界全岛数、分省数和城镇明细有异，逐城合计与原报分省并列
+cuba_occupation_1900	1899-10-16	cu_1899_santa_clara	Santa Clara	356536	141131	80345	141131	252757	56925	26607	20110	137	https://archive.org/details/reportofcensusof00unit	pp.76、190、299 Tables IV、XV	千人界全岛数、分省数和城镇明细有异，逐城合计与原报分省并列
+cuba_occupation_1900	1899-10-16	cu_1899_santiago	Santiago	327715	108747	57554	108747	235343	40483	39562	12263	64	https://archive.org/details/reportofcensusof00unit	pp.76、190、299 Tables IV、XV	千人界全岛数、分省数和城镇明细有异，逐城合计与原报分省并列

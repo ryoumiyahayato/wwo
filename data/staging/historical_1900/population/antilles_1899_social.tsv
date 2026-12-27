@@ -1,0 +1,53 @@
+task_id	普查日	统计项	分组	人数	正式处理	来源URL	原报页表	口径
+cshapes_gw_6	1899-11-10	居住地	千人及以上城镇	203792	只作对照	https://archive.org/details/reportoncensusof00unitiala	pp. 43–44 and Table IV p. 163	原报另列的较宽城镇口径。古巴原刊全岛、分省及分城数有异
+cshapes_gw_6	1899-11-10	居住地	八千人界城镇	83195	城市	https://archive.org/details/reportoncensusof00unitiala	pp. 43–44 and Table IV p. 163	波多黎各列超过八千，古巴列八千及以上，两地均无恰好八千人的城市
+cshapes_gw_6	1899-11-10	居住地	八千人界以外	870048	农村	https://archive.org/details/reportoncensusof00unitiala	pp. 43–44 and Table IV p. 163	全岛人口减前项，沿原报定义，包括小城镇
+cshapes_gw_6	1899-11-10	婚姻	未婚	664077	未婚	https://archive.org/details/reportoncensusof00unitiala	pp. 65–66 and Table XIII p. 194	未婚含儿童。原报按双方同意以夫妻身份共同生活者单列
+cshapes_gw_6	1899-11-10	婚姻	已婚	158570	已婚	https://archive.org/details/reportoncensusof00unitiala	pp. 65–66 and Table XIII p. 194	未婚含儿童。原报按双方同意以夫妻身份共同生活者单列
+cshapes_gw_6	1899-11-10	婚姻	双方自愿同居	84241	双方自愿同居	https://archive.org/details/reportoncensusof00unitiala	pp. 65–66 and Table XIII p. 194	未婚含儿童。原报按双方同意以夫妻身份共同生活者单列
+cshapes_gw_6	1899-11-10	婚姻	丧偶	46052	丧偶	https://archive.org/details/reportoncensusof00unitiala	pp. 65–66 and Table XIII p. 194	未婚含儿童。原报按双方同意以夫妻身份共同生活者单列
+cshapes_gw_6	1899-11-10	婚姻	未报	303	未分配	https://archive.org/details/reportoncensusof00unitiala	pp. 65–66 and Table XIII p. 194	未婚含儿童。原报按双方同意以夫妻身份共同生活者单列
+cshapes_gw_6	1899-11-10	读写	未满十岁在校	10463	未分配	https://archive.org/details/reportoncensusof00unitiala	p. 73 and Tables XVII–XVIII pp. 243, 245	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cshapes_gw_6	1899-11-10	读写	未满十岁不在校	283486	未分配	https://archive.org/details/reportoncensusof00unitiala	p. 73 and Tables XVII–XVIII pp. 243, 245	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cshapes_gw_6	1899-11-10	读写	原表十岁及以上在校	15749	未分配	https://archive.org/details/reportoncensusof00unitiala	p. 73 and Tables XVII–XVIII pp. 243, 245	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cshapes_gw_6	1899-11-10	读写	不能读写	509498	文盲	https://archive.org/details/reportoncensusof00unitiala	p. 73 and Tables XVII–XVIII pp. 243, 245	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cshapes_gw_6	1899-11-10	读写	只读不写	15380	识字	https://archive.org/details/reportoncensusof00unitiala	p. 73 and Tables XVII–XVIII pp. 243, 245	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cshapes_gw_6	1899-11-10	读写	能读写	117260	识字	https://archive.org/details/reportoncensusof00unitiala	p. 73 and Tables XVII–XVIII pp. 243, 245	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cshapes_gw_6	1899-11-10	读写	读写未报	1407	未分配	https://archive.org/details/reportoncensusof00unitiala	p. 73 and Tables XVII–XVIII pp. 243, 245	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cshapes_gw_6	1899-11-10	职业	农业、渔业和采矿业	198761	农业、渔业和采矿业	https://archive.org/details/reportoncensusof00unitiala	Table XXIV p. 306	普查有酬职业原组。无有酬职业含儿童，不能推作失业人数
+cshapes_gw_6	1899-11-10	职业未满十岁子项	农业、渔业和采矿业	116	已包含	https://archive.org/details/reportoncensusof00unitiala	Table XXIV p. 306	调查说明以十岁及以上为对象，出版表仍单列未满十岁，不重复加计
+cshapes_gw_6	1899-11-10	职业	商业和运输业	24076	商业和运输业	https://archive.org/details/reportoncensusof00unitiala	Table XXIV p. 306	普查有酬职业原组。无有酬职业含儿童，不能推作失业人数
+cshapes_gw_6	1899-11-10	职业未满十岁子项	商业和运输业	172	已包含	https://archive.org/details/reportoncensusof00unitiala	Table XXIV p. 306	调查说明以十岁及以上为对象，出版表仍单列未满十岁，不重复加计
+cshapes_gw_6	1899-11-10	职业	制造业和机械业	26515	制造业和机械业	https://archive.org/details/reportoncensusof00unitiala	Table XXIV p. 306	普查有酬职业原组。无有酬职业含儿童，不能推作失业人数
+cshapes_gw_6	1899-11-10	职业未满十岁子项	制造业和机械业	34	已包含	https://archive.org/details/reportoncensusof00unitiala	Table XXIV p. 306	调查说明以十岁及以上为对象，出版表仍单列未满十岁，不重复加计
+cshapes_gw_6	1899-11-10	职业	专业服务	2194	专业服务	https://archive.org/details/reportoncensusof00unitiala	Table XXIV p. 306	普查有酬职业原组。无有酬职业含儿童，不能推作失业人数
+cshapes_gw_6	1899-11-10	职业未满十岁子项	专业服务	1	已包含	https://archive.org/details/reportoncensusof00unitiala	Table XXIV p. 306	调查说明以十岁及以上为对象，出版表仍单列未满十岁，不重复加计
+cshapes_gw_6	1899-11-10	职业	家务和个人服务	64819	家务和个人服务	https://archive.org/details/reportoncensusof00unitiala	Table XXIV p. 306	普查有酬职业原组。无有酬职业含儿童，不能推作失业人数
+cshapes_gw_6	1899-11-10	职业未满十岁子项	家务和个人服务	1347	已包含	https://archive.org/details/reportoncensusof00unitiala	Table XXIV p. 306	调查说明以十岁及以上为对象，出版表仍单列未满十岁，不重复加计
+cshapes_gw_6	1899-11-10	职业	无有酬职业	636878	未分配	https://archive.org/details/reportoncensusof00unitiala	Table XXIV p. 306	普查有酬职业原组。无有酬职业含儿童，不能推作失业人数
+cuba_occupation_1900	1899-10-16	居住地	千人及以上城镇	741273	只作对照	https://archive.org/details/reportofcensusof00unit	p. 76 and Table IV p. 190	原报另列的较宽城镇口径。古巴原刊全岛、分省及分城数有异
+cuba_occupation_1900	1899-10-16	居住地	八千人界城镇	507831	城市	https://archive.org/details/reportofcensusof00unit	p. 76 and Table IV p. 190	波多黎各列超过八千，古巴列八千及以上，两地均无恰好八千人的城市
+cuba_occupation_1900	1899-10-16	居住地	八千人界以外	1064966	农村	https://archive.org/details/reportofcensusof00unit	p. 76 and Table IV p. 190	全岛人口减前项，沿原报定义，包括小城镇
+cuba_occupation_1900	1899-10-16	婚姻	未婚	1108709	未婚	https://archive.org/details/reportofcensusof00unit	Table XV p. 299	未婚含儿童。原报按双方同意以夫妻身份共同生活者单列
+cuba_occupation_1900	1899-10-16	婚姻	已婚	246351	已婚	https://archive.org/details/reportofcensusof00unit	Table XV p. 299	未婚含儿童。原报按双方同意以夫妻身份共同生活者单列
+cuba_occupation_1900	1899-10-16	婚姻	双方自愿同居	131732	双方自愿同居	https://archive.org/details/reportofcensusof00unit	Table XV p. 299	未婚含儿童。原报按双方同意以夫妻身份共同生活者单列
+cuba_occupation_1900	1899-10-16	婚姻	丧偶	85167	丧偶	https://archive.org/details/reportofcensusof00unit	Table XV p. 299	未婚含儿童。原报按双方同意以夫妻身份共同生活者单列
+cuba_occupation_1900	1899-10-16	婚姻	未报	838	未分配	https://archive.org/details/reportofcensusof00unit	Table XV p. 299	未婚含儿童。原报按双方同意以夫妻身份共同生活者单列
+cuba_occupation_1900	1899-10-16	读写	未满十岁在校	40559	未分配	https://archive.org/details/reportofcensusof00unit	Tables XIX–XX pp. 358, 361	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cuba_occupation_1900	1899-10-16	读写	未满十岁不在校	316428	未分配	https://archive.org/details/reportofcensusof00unit	Tables XIX–XX pp. 358, 361	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cuba_occupation_1900	1899-10-16	读写	原表十岁及以上在校	47376	未分配	https://archive.org/details/reportofcensusof00unit	Tables XIX–XX pp. 358, 361	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cuba_occupation_1900	1899-10-16	读写	不能读写	690565	文盲	https://archive.org/details/reportofcensusof00unit	Tables XIX–XX pp. 358, 361	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cuba_occupation_1900	1899-10-16	读写	只读不写	32772	识字	https://archive.org/details/reportofcensusof00unit	Tables XIX–XX pp. 358, 361	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cuba_occupation_1900	1899-10-16	读写	能读写	443670	识字	https://archive.org/details/reportofcensusof00unit	Tables XIX–XX pp. 358, 361	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cuba_occupation_1900	1899-10-16	读写	读写未报	1427	未分配	https://archive.org/details/reportofcensusof00unit	Tables XIX–XX pp. 358, 361	原报较详读写表将学生及未报计入能读写，正式只按教育表直接三栏。年龄未知者未单列
+cuba_occupation_1900	1899-10-16	职业	农业、渔业和采矿业	299197	农业、渔业和采矿业	https://archive.org/details/reportofcensusof00unit	Table XXV p. 438	普查有酬职业原组。无有酬职业含儿童，不能推作失业人数
+cuba_occupation_1900	1899-10-16	职业未满十岁子项	农业、渔业和采矿业	1193	已包含	https://archive.org/details/reportofcensusof00unit	Table XXV p. 438	调查说明以十岁及以上为对象，出版表仍单列未满十岁，不重复加计
+cuba_occupation_1900	1899-10-16	职业	商业和运输业	79427	商业和运输业	https://archive.org/details/reportofcensusof00unit	Table XXV p. 438	普查有酬职业原组。无有酬职业含儿童，不能推作失业人数
+cuba_occupation_1900	1899-10-16	职业未满十岁子项	商业和运输业	46	已包含	https://archive.org/details/reportofcensusof00unit	Table XXV p. 438	调查说明以十岁及以上为对象，出版表仍单列未满十岁，不重复加计
+cuba_occupation_1900	1899-10-16	职业	制造业和机械业	93034	制造业和机械业	https://archive.org/details/reportofcensusof00unit	Table XXV p. 438	普查有酬职业原组。无有酬职业含儿童，不能推作失业人数
+cuba_occupation_1900	1899-10-16	职业未满十岁子项	制造业和机械业	91	已包含	https://archive.org/details/reportofcensusof00unit	Table XXV p. 438	调查说明以十岁及以上为对象，出版表仍单列未满十岁，不重复加计
+cuba_occupation_1900	1899-10-16	职业	专业服务	8736	专业服务	https://archive.org/details/reportofcensusof00unit	Table XXV p. 438	普查有酬职业原组。无有酬职业含儿童，不能推作失业人数
+cuba_occupation_1900	1899-10-16	职业未满十岁子项	专业服务	3	已包含	https://archive.org/details/reportofcensusof00unit	Table XXV p. 438	调查说明以十岁及以上为对象，出版表仍单列未满十岁，不重复加计
+cuba_occupation_1900	1899-10-16	职业	个人服务	141936	个人服务	https://archive.org/details/reportofcensusof00unit	Table XXV p. 438	普查有酬职业原组。无有酬职业含儿童，不能推作失业人数
+cuba_occupation_1900	1899-10-16	职业未满十岁子项	个人服务	720	已包含	https://archive.org/details/reportofcensusof00unit	Table XXV p. 438	调查说明以十岁及以上为对象，出版表仍单列未满十岁，不重复加计
+cuba_occupation_1900	1899-10-16	职业	无有酬职业	950467	未分配	https://archive.org/details/reportofcensusof00unit	Table XXV p. 438	普查有酬职业原组。无有酬职业含儿童，不能推作失业人数

@@ -5703,3 +5703,16 @@ gap:northern_marianas	de_marianen1902_sarigan			普查岛屿	Sarigan (or Sarigua
 gap:northern_marianas	de_marianen1902_alamagan			普查岛屿	Alamágan	data/staging/historical_1900/population/marianas_census.tsv	正在进行
 gap:northern_marianas	de_marianen1902_pagan			普查岛屿	Págan	data/staging/historical_1900/population/marianas_census.tsv	正在进行
 gap:northern_marianas	de_marianen1902_agrigan			普查岛屿	Agrigan	data/staging/historical_1900/population/marianas_census.tsv	正在进行
+cshapes_gw_6	pr_1899_aguadilla			department	Aguadilla	data/staging/historical_1900/population/antilles_1899_districts.tsv	正在进行
+cshapes_gw_6	pr_1899_arecibo			department	Arecibo	data/staging/historical_1900/population/antilles_1899_districts.tsv	正在进行
+cshapes_gw_6	pr_1899_bayamon			department	Bayamon	data/staging/historical_1900/population/antilles_1899_districts.tsv	正在进行
+cshapes_gw_6	pr_1899_guayama			department	Guayama	data/staging/historical_1900/population/antilles_1899_districts.tsv	正在进行
+cshapes_gw_6	pr_1899_humacao			department	Humacao	data/staging/historical_1900/population/antilles_1899_districts.tsv	正在进行
+cshapes_gw_6	pr_1899_mayaguez			department	Mayaguez	data/staging/historical_1900/population/antilles_1899_districts.tsv	正在进行
+cshapes_gw_6	pr_1899_ponce			department	Ponce	data/staging/historical_1900/population/antilles_1899_districts.tsv	正在进行
+cuba_occupation_1900	cu_1899_habana			province	Habana	data/staging/historical_1900/population/antilles_1899_districts.tsv	正在进行
+cuba_occupation_1900	cu_1899_matanzas			province	Matanzas	data/staging/historical_1900/population/antilles_1899_districts.tsv	正在进行
+cuba_occupation_1900	cu_1899_pinar_del_rio			province	Pinar del Rio	data/staging/historical_1900/population/antilles_1899_districts.tsv	正在进行
+cuba_occupation_1900	cu_1899_puerto_principe			province	Puerto Principe	data/staging/historical_1900/population/antilles_1899_districts.tsv	正在进行
+cuba_occupation_1900	cu_1899_santa_clara			province	Santa Clara	data/staging/historical_1900/population/antilles_1899_districts.tsv	正在进行
+cuba_occupation_1900	cu_1899_santiago			province	Santiago	data/staging/historical_1900/population/antilles_1899_districts.tsv	正在进行
