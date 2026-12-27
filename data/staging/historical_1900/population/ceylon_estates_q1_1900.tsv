@@ -1,0 +1,9 @@
+task_id	地区键	登记区	种植园泰米尔人估计	一季度泰米尔出生	一季度泰米尔死亡	年化出生千分率	年化死亡千分率	种植园全体出生	种植园全体死亡	范围	史料URL	定位
+cshapes_gw_780	lk_1900_registration_district_kandy	Kandy	102174	618	681	24.5	27.0	653	696	人口和比率限1900年第一季园区泰米尔人，非劳工岗位或全区人口	https://noolaham.net/project/1023/102287/102287.pdf	Gazette 5741 pp.5–6 Table D, §57
+cshapes_gw_780	lk_1900_registration_district_matale	Matale	16112	100	145	25.2	36.5	103	149	人口和比率限1900年第一季园区泰米尔人，非劳工岗位或全区人口	https://noolaham.net/project/1023/102287/102287.pdf	Gazette 5741 pp.5–6 Table D, §58
+cshapes_gw_780	lk_1900_registration_district_nuwara_eliya	Nuwara Eliya	76969	388	311	20.3	16.4	394	318	人口和比率限1900年第一季园区泰米尔人，非劳工岗位或全区人口。原报分组出生数与总数不合，两项照录	https://noolaham.net/project/1023/102287/102287.pdf	Gazette 5741 pp.5–6 Table D, §59
+cshapes_gw_780	lk_1900_registration_district_badulla	Badulla	35262	274	235	31.5	27.0	282	241	人口和比率限1900年第一季园区泰米尔人，非劳工岗位或全区人口	https://noolaham.net/project/1023/102287/102287.pdf	Gazette 5741 pp.5–6 Table D, §60
+cshapes_gw_780	lk_1900_registration_district_ratnapura	Ratnapura	8554	68	68	32.2	32.2	78	73	人口和比率限1900年第一季园区泰米尔人，非劳工岗位或全区人口	https://noolaham.net/project/1023/102287/102287.pdf	Gazette 5741 pp.5–6 Table D, §61
+cshapes_gw_780	lk_1900_registration_district_kegalla	Kegalla	32238	190	260	23.9	32.7	215	273	人口和比率限1900年第一季园区泰米尔人，非劳工岗位或全区人口	https://noolaham.net/project/1023/102287/102287.pdf	Gazette 5741 pp.5–6 Table D, §62
+cshapes_gw_780	lk_1900_registration_district_colombo	Colombo	5164	17	100	13.4	78.5	19	100	人口和比率限1900年第一季园区泰米尔人，非劳工岗位或全区人口。本区限Avisawella	https://noolaham.net/project/1023/102287/102287.pdf	Gazette 5741 pp.5–6 Table D, §63
+cshapes_gw_780	lk_1900_registration_district_kalutara	Kalutara	10278	46	129	18.1	50.9	51	132	人口和比率限1900年第一季园区泰米尔人，非劳工岗位或全区人口	https://noolaham.net/project/1023/102287/102287.pdf	Gazette 5741 pp.5–6 Table D, §64

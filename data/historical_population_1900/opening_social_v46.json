@@ -52621,6 +52621,25 @@
       "unit_id": "cshapes_gw_780",
       "opening_total": 3469224,
       "marginal_distributions": {
+        "literacy": {
+          "classification_id": "be_1901_cshapes_gw_780_literacy",
+          "source_ids": [
+            "british_empire_census_1901"
+          ],
+          "observed_date": "1901-03-01",
+          "observed_unit_id": "cshapes_gw_780",
+          "observed_scope": "Ceylon, all ages. Civil residents, military and shipping. Excludes 4,914 prisoners of war in line with the age table.",
+          "locator": "Cd. 2660 pp. 110, 121, Tables 1–2 and 9 including notes. The 1901 instructions are quoted in E. B. Denham, Ceylon at the Census of 1911, pp. 398–399, https://archive.org/details/b28069365.",
+          "observed_total": 3573419,
+          "observed_unknown": 0,
+          "method": "Add 657,615 males and 115,581 females in the civil schedule to 2,909 military and 2,468 aboard ship. Take the other response by subtraction. Use integer largest remainders against the earlier opening estimate, keeping shares fixed.",
+          "definition": "The 1901 question required both reading and writing in any language, with Yes and No as the two responses. English literacy is a subset. All ages including children.",
+          "counts": {
+            "Read and write": 755871,
+            "文盲": 2713353
+          },
+          "unknown": 0
+        },
         "marital_status": {
           "classification_id": "be_1901_cshapes_gw_780_marital_status",
           "source_ids": [

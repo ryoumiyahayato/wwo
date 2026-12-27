@@ -2355,3 +2355,17 @@ cshapes_gw_451	人物	部分有据	正在进行	西非与加勒比教育、行�
 republic_of_liberia	人物	部分有据	正在进行	西非与加勒比教育、行政人物既有人物键及跨地关系	characters/sierra_leone_education.json	同名同人及跨地关系未重复增员
 cshapes_gw_451	组织	部分有据	正在进行	弗里敦市议会及市政条例	organizations/sierra_leone_education.json + milestones/sierra_leone_education.json	弗里敦1899年贷款为批准记录，利比里亚学院早年史未作元旦员额
 republic_of_liberia	组织	部分有据	正在进行	利比里亚学院开课及校长就职	organizations/sierra_leone_education.json + milestones/sierra_leone_education.json	弗里敦1899年贷款为批准记录，利比里亚学院早年史未作元旦员额
+cshapes_gw_780	人口	部分有据	正在进行	1901年含军船读写，1900年一季度九省、21登记区、八地种植园、27座城镇及九街区	population/ceylon_literacy_1901.tsv + data/historical_population_1900/opening_social_v46.json + population/ceylon_district_registers_1900.tsv + population/ceylon_estates_q1_1900.tsv + population/ceylon_town_registers_1900.tsv + population/ceylon_colombo_wards_1900.tsv	按区只累计生死。移民未分摊，1891年基数异文分列
+cshapes_gw_780	政治	部分有据	正在进行	省区与登记界线、三市政区及地方卫生改良局	population/ceylon_district_registers_1900.tsv + population/ceylon_town_registers_1900.tsv + population/ceylon_colombo_wards_1900.tsv + progress/subregions.tsv	尼甘布登记另报。奇洛1909年后才与普塔勒姆合并
+cshapes_gw_911	经济	部分有据	正在进行	海关税收与贸易	economy/british_new_guinea_customs.tsv + economy/british_new_guinea_trade_values.tsv	英殖民部1900及1901版，分年及发证、港务各义另记
+cshapes_gw_911	产业	部分有据	正在进行	矿业	industry/british_new_guinea_mining.tsv	英殖民部1900及1901版，分年及发证、港务各义另记
+cshapes_gw_911	交通	部分有据	正在进行	三港及两河、船务	transport/british_new_guinea_routes.tsv + transport/british_new_guinea_shipping.tsv	英殖民部1900及1901版，分年及发证、港务各义另记
+cshapes_gw_911	资源	部分有据	正在进行	雨量与物产	resources/british_new_guinea_commodities.tsv + resources/british_new_guinea_rainfall.tsv	英殖民部1900及1901版，分年及发证、港务各义另记
+cshapes_gw_950	经济	部分有据	正在进行	17省实物税、两镇和教育收支及贸易	economy/fiji_assessment.tsv + economy/fiji_finance.tsv + economy/fiji_local_accounts.tsv + economy/fiji_other_exports.tsv + economy/fiji_postage.tsv + economy/fiji_produce_tax.tsv + economy/fiji_staples.tsv + economy/fiji_trade.tsv	英殖民部1900及1901版，分年及发证、港务各义另记
+cshapes_gw_950	交通	部分有据	正在进行	船舶与通信	transport/fiji_connections.tsv + transport/fiji_entered_cleared.tsv + transport/fiji_vessels.tsv	英殖民部1900及1901版，分年及发证、港务各义另记
+cshapes_gw_438	组织	部分有据	正在进行	18组织及地方首领辖地、12人、5编制、7节点	organizations/guinea_administration.json + milestones/guinea_administration.json	关税警力与驻军分列，边界、工程、邮电与调查保留原时点
+cshapes_gw_438	人物	部分有据	正在进行	18组织及地方首领辖地、12人、5编制、7节点	characters/guinea_administration.json	关税警力与驻军分列，边界、工程、邮电与调查保留原时点
+cshapes_gw_438	军事	部分有据	正在进行	18组织及地方首领辖地、12人、5编制、7节点	military/guinea_administration.json	关税警力与驻军分列，边界、工程、邮电与调查保留原时点
+cshapes_gw_438	组织	部分有据	正在进行	10机关及临时队、15人、9技术、12节点	organizations/guinea_surveys.json + milestones/guinea_surveys.json	关税警力与驻军分列，边界、工程、邮电与调查保留原时点
+cshapes_gw_438	人物	部分有据	正在进行	10机关及临时队、15人、9技术、12节点	characters/guinea_surveys.json	关税警力与驻军分列，边界、工程、邮电与调查保留原时点
+cshapes_gw_438	科技	部分有据	正在进行	10机关及临时队、15人、9技术、12节点	technology/guinea_surveys.json	关税警力与驻军分列，边界、工程、邮电与调查保留原时点
