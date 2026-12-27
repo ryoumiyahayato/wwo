@@ -513,3 +513,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `suriname_district_schools.json` 四表新增学校场所41、人物1、技术1、事件2。累计1061键，主体614、附属与场所371、其他76。人物669，技术409，事件355。
 
 [年报附表G¹第6至8页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n726/mode/1up)分别列外区29校1652人、马罗恩社区8校185人和英属印度移民子女4校148人。仅第一项在7140名普通与扩展小学学生之内。市区女生附表2765，正文2767。两版年鉴辨明克莱维亚迁校及斯帕尔堡转任。同一糖业统计单元内马里恩堡两校与祖伦一校分列。[范肯彭书目](https://www.dbnl.org/tekst/kemp009suri02_01/kemp009suri02_01_0019.php)与[作者档案](https://www.dbnl.org/auteurs/auteur.php?id=spal003)补足斯帕尔堡著述和生卒。
+
+### C49　苏里南电话网、海缆与军警
+
+`suriname_telecommunications.json` 五表增电话处与法国电报电缆公司2主体，堡垒、7站、电报站9个场所，人物3，技术8，事件1，军事3。累计1072键，主体616、附属与场所380、其他76。人物672、技术417、事件356、军事233。
+
+[1898年电话报告](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n789/mode/1up)的14名军职人员不滚用。[年鉴电话名录](https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=69)按7局站与警察收件点区分。市区号码只摘组织和公用点。[元旦136部电话](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n686/mode/1up)含政府专用47部。新阿姆斯特丹堡木杆处理和电话机维修为当地应用，采购地与制造地分开，海缆修船离港日不作完工日。年鉴驻堡名录与年末分驻数分开。

@@ -1,0 +1,24 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "kr686": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n686/mode/1up"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。kr为荷兰《殖民报告》1899、1900及1901年卷扫描页。电话名录按年鉴印刷第65至67页，按局站编排，不以名录推算在用机器总量。",
+  "records": [
+    {
+      "record_id": "history:sr_havre_notice",
+      "name_zh": "帕拉马里博电报站公布邮轮抵港时间",
+      "date": "1900-03-01",
+      "organization_ids": [
+        "organization:sr_cfct"
+      ],
+      "scope_zh": "免费公布皇家西印度邮船公司自苏里南驶往阿姆斯特丹、途经勒阿弗尔的船只抵达勒阿弗尔的时间。",
+      "source_ids": [
+        "kr686"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "kr789": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n789/mode/1up",
+    "kr686": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n686/mode/1up",
+    "kr590": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n590/mode/1up",
+    "q183": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=187",
+    "q184": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=188",
+    "kr668": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n668/mode/1up",
+    "q192": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=196",
+    "q193": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=197"
+  },
+  "reference_scope_zh": "年鉴未标具体日期者为1899年印的1900年版，不替代《殖民报告》年末实数。kr为报告扫描页，q为年鉴印刷页。",
+  "records": [
+    {
+      "record_id": "military:sr_telephone_staff_1898",
+      "name_zh": "苏里南电话军职人员",
+      "date": "1898-12-31",
+      "organization_id": "organization:sr_telephoon",
+      "person_ids": [
+        "person:historical_sr_f_smith"
+      ],
+      "personnel": 14,
+      "scope_zh": "1898年末全由军人组成。1900年报告未重列这一数字，1901年报告列属员监督1、工人2、接线员9、勤务员3；均不当元旦新增兵员。",
+      "source_ids": [
+        "kr789",
+        "kr686",
+        "kr590"
+      ]
+    },
+    {
+      "record_id": "military:sr_fort_directory",
+      "name_zh": "新阿姆斯特丹堡指挥与编制名录",
+      "organization_id": "organization:sr_fort_nieuw_amsterdam",
+      "person_ids": [
+        "person:historical_sr_f_smith",
+        "person:historical_sr_j_n_van_den_berg"
+      ],
+      "source_ids": [
+        "q183",
+        "q184",
+        "kr668"
+      ],
+      "scope_zh": "年鉴列士官兵65及炮兵士官兵22、医生D. Hartogh兼驻军卫生官及检疫。与年末分驻表日期和口径不同，不能替代原表的军官2、士官兵59。"
+    },
+    {
+      "record_id": "military:sr_lawa_waneka",
+      "name_zh": "拉瓦与塔帕纳霍尼之间的警力",
+      "organization_id": "organization:sr_politie",
+      "source_ids": [
+        "q192",
+        "q193"
+      ],
+      "scope_zh": "年鉴列总警员J. J. Smit兼通译。区内警力为总警员1、警员8，8人中2人常派拉瓦三号哨、2人派瓦内溪口。与元旦阿尔比纳警务分配不另相加。"
+    }
+  ]
+}

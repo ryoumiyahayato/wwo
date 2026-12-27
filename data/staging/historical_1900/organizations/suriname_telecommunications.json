@@ -1,0 +1,307 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "q65": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=69",
+    "q66": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=70",
+    "q67": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=71",
+    "kr789": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n789/mode/1up",
+    "kr686": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n686/mode/1up",
+    "kr590": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n590/mode/1up",
+    "b120": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=120",
+    "q183": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=187",
+    "q184": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=188",
+    "kr668": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n668/mode/1up",
+    "a122": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=122",
+    "kr944": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n944/mode/1up",
+    "b126": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=126"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。kr为荷兰《殖民报告》1899、1900及1901年卷扫描页。电话名录按年鉴印刷第65至67页，按局站编排，不以名录推算在用机器总量。",
+  "organizations": [
+    {
+      "organization_id": "organization:sr_telephoon",
+      "name_zh": "苏里南电话处",
+      "name_original": "Telephoonwezen",
+      "kind": "government_telephone_service",
+      "source_ids": [
+        "q65",
+        "q66",
+        "q67",
+        "kr789",
+        "kr686",
+        "kr590",
+        "b120"
+      ],
+      "manager_id": "person:historical_sr_f_smith",
+      "police_message_points": [
+        "Sommelsdijk",
+        "Poelepantje",
+        "Uitkijk"
+      ],
+      "telephone_station_ids": [
+        "organization:sr_exchange_paramaribo",
+        "organization:sr_exchange_fort",
+        "organization:sr_exchange_marienburg",
+        "organization:sr_exchange_frederiksdorp",
+        "organization:sr_exchange_monsouci",
+        "organization:sr_exchange_nieuw_meerzorg",
+        "organization:sr_exchange_domburg"
+      ],
+      "voice_charge": {
+        "cents": 10,
+        "minutes": 5,
+        "partial_interval_billed": true
+      },
+      "scope_zh": "帕拉马里博总局本身不供公众通话，教堂广场亭、码头、屠宰场和名录带星号地点可用。电传口信须书面提交荷文，另有递送费和非营业时段加费。"
+    },
+    {
+      "organization_id": "organization:sr_fort_nieuw_amsterdam",
+      "name_zh": "新阿姆斯特丹堡",
+      "name_original": "Fort Nieuw-Amsterdam",
+      "kind": "garrison_site",
+      "source_ids": [
+        "q183",
+        "q184",
+        "kr668",
+        "kr686"
+      ],
+      "commandant_id": "person:historical_sr_f_smith",
+      "parent_id": "organization:sr_troepen",
+      "scope_zh": "堡垒指挥官兼掌炮兵分队、信号与检疫监督和电话业务。步兵分队另有指挥官。处理电话杆及修理电话设备。"
+    },
+    {
+      "organization_id": "organization:sr_exchange_paramaribo",
+      "name_zh": "帕拉马里博电话站",
+      "name_original": "Station Paramaribo",
+      "kind": "government_telephone_station",
+      "source_ids": [
+        "q65",
+        "q66"
+      ],
+      "parent_id": "organization:sr_telephoon",
+      "connections_as_printed": [
+        {
+          "number": 2,
+          "organization_id": "organization:sr_parket"
+        },
+        {
+          "number": 3,
+          "organization_id": "organization:sr_bouw"
+        },
+        {
+          "number": 6,
+          "organization_id": "organization:surinaamsche_bank"
+        },
+        {
+          "number": 15,
+          "organization_id": "organization:sr_politie"
+        },
+        {
+          "number": 49,
+          "organization_id": "organization:sr_staten"
+        },
+        {
+          "number": 52,
+          "organization_id": "organization:su_dranger"
+        },
+        {
+          "number": 56,
+          "organization_id": "organization:sr_hospitaal"
+        },
+        {
+          "number": 71,
+          "organization_id": "organization:sr_secretarie"
+        },
+        {
+          "number": 76,
+          "organization_id": "organization:sr_burger_ziekenfonds"
+        },
+        {
+          "number": 80,
+          "organization_id": "organization:nl_nhm"
+        }
+      ],
+      "scope_zh": "市区名录只摘已有组织可对应的号码。第15号含警察总局及分局。84个号码与全殖民地136部电话不同口径。",
+      "public_numbers": [
+        33,
+        40,
+        50,
+        65,
+        67,
+        72,
+        73,
+        75,
+        78,
+        84
+      ]
+    },
+    {
+      "organization_id": "organization:sr_exchange_fort",
+      "name_zh": "新阿姆斯特丹堡电话站",
+      "name_original": "Station Fort Nw. Amsterdam",
+      "kind": "government_telephone_station",
+      "source_ids": [
+        "q65",
+        "q66",
+        "q183"
+      ],
+      "parent_id": "organization:sr_telephoon",
+      "connections_as_printed": [
+        "Luit. Smith",
+        "Gefken, Voorburg",
+        "Green, Belwaarde",
+        "F. Ricker, Direct.-Gevangenis",
+        "Boelma, Jagtlust"
+      ],
+      "site_organization_id": "organization:sr_fort_nieuw_amsterdam",
+      "scope_zh": "监狱线路按原名录保留，监狱长休假期间的代理另计。"
+    },
+    {
+      "organization_id": "organization:sr_exchange_marienburg",
+      "name_zh": "马里恩堡电话站",
+      "name_original": "Station Mariënburg",
+      "kind": "government_telephone_station",
+      "source_ids": [
+        "q65",
+        "q66"
+      ],
+      "parent_id": "organization:sr_telephoon",
+      "connections_as_printed": [
+        "De Ruyter, Fabriek Mariënburg",
+        "Salomons, Sorgvliet",
+        "van Heerdt, Montrésor",
+        "Gonggrijp, Nijd en Spijt",
+        "van Niel, Geertruidenberg",
+        "Mackintosch, Zoelen",
+        "Calgren, Alkmaar"
+      ],
+      "related_estate_group_ids": [
+        "site:su_zoelen_marienburg"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_exchange_frederiksdorp",
+      "name_zh": "弗雷德里克斯多普电话站",
+      "name_original": "Station Frederiksdorp",
+      "kind": "government_telephone_station",
+      "source_ids": [
+        "q65",
+        "q66"
+      ],
+      "parent_id": "organization:sr_telephoon",
+      "connections_as_printed": [
+        "van Breen, distr.-commiss.",
+        "Smith, Johannisburg",
+        "van Lierop, Rust en Werk",
+        "Bender, Berlijn",
+        "Piepers, Mariënbosch",
+        "Curiel, Brouwerslust",
+        "Quarant.etabl., P. Leijden"
+      ],
+      "related_estate_group_ids": [
+        "site:su_rust_en_werk"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_exchange_monsouci",
+      "name_zh": "蒙苏西电话站",
+      "name_original": "Station Monsouci",
+      "kind": "government_telephone_station",
+      "source_ids": [
+        "q65",
+        "q66"
+      ],
+      "parent_id": "organization:sr_telephoon",
+      "connections_as_printed": [
+        "Cramer, Wederzorg",
+        "Buschman, Vriendsbel. en Ouderz.",
+        "Bray, Spieringshoek",
+        "Hordijk, Nieuwgrond",
+        "Distr. geneesh., Hecht en Sterk"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_exchange_nieuw_meerzorg",
+      "name_zh": "新梅尔佐赫电话站",
+      "name_original": "Station Nieuw Meerzorg",
+      "kind": "government_telephone_station",
+      "source_ids": [
+        "q65",
+        "q66"
+      ],
+      "parent_id": "organization:sr_telephoon",
+      "connections_as_printed": [
+        "Post Sommelsdijk",
+        "Shedden, Alliance",
+        "Man-a-Sam, Alliance",
+        "Braumuller, Nw. Meerzorg",
+        "Tjin-Foeck, Nw. Meerzorg"
+      ],
+      "related_estate_group_ids": [
+        "site:su_alliance"
+      ]
+    },
+    {
+      "organization_id": "organization:sr_exchange_domburg",
+      "name_zh": "东堡电话站",
+      "name_original": "Station Domburg",
+      "kind": "government_telephone_station",
+      "source_ids": [
+        "q65",
+        "q66"
+      ],
+      "parent_id": "organization:sr_telephoon",
+      "connections_as_printed": [
+        "la Parra, Petersburg"
+      ]
+    },
+    {
+      "organization_id": "organization:fr_cfct",
+      "name_zh": "法国电报电缆公司",
+      "name_original": "Compagnie française des câbles télégraphiques",
+      "kind": "submarine_telegraph_company",
+      "head_office": "38 Avenue de l’Opéra, Paris",
+      "former_name": "Société Française des Télégraphes Sous-Marins",
+      "capital_francs": 24000000,
+      "management_as_printed": [
+        "J. Depelly, Paris",
+        "F. Jallabert, Fort de France"
+      ],
+      "source_ids": [
+        "q67",
+        "a122",
+        "kr686",
+        "kr944"
+      ],
+      "scope_zh": "据当地年鉴保留巴黎与法兰西堡两地经理的拼法。苏里南每年补助24000盾。库拉索按收入担保另计。"
+    },
+    {
+      "organization_id": "organization:sr_cfct",
+      "name_zh": "法国电报电缆公司帕拉马里博站",
+      "name_original": "Directie te Paramaribo",
+      "kind": "cable_station",
+      "source_ids": [
+        "q67",
+        "a122",
+        "b126",
+        "kr686"
+      ],
+      "parent_id": "organization:fr_cfct",
+      "station_chief_id": "person:historical_sr_h_dongier",
+      "clerks": [
+        "M. Goedman",
+        "K. Goede",
+        "Chs. van Amson"
+      ],
+      "assistants": [
+        "H. Cramer",
+        "F. Stift"
+      ],
+      "messenger": "A. F. Jonkers",
+      "daily_hours": "07:30–20:00",
+      "later_zh": "次版站长相同，办事员改列M. Goedman、M. Mignard、H. Cramer，助理J. Maurits Morpurgo，递送员H. Amsterdam。"
+    }
+  ]
+}

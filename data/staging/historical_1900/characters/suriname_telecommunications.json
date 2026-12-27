@@ -1,0 +1,88 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "q65": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=69",
+    "q179": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=183",
+    "q183": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=187",
+    "kr769": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n769/mode/1up",
+    "kr789": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n789/mode/1up",
+    "kr668": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n668/mode/1up",
+    "kr686": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n686/mode/1up",
+    "kr590": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n590/mode/1up",
+    "q67": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=71",
+    "a122": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=122",
+    "b126": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=126",
+    "q184": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=188"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。kr为荷兰《殖民报告》1899、1900及1901年卷扫描页。电话名录按年鉴印刷第65至67页，按局站编排，不以名录推算在用机器总量。",
+  "people": [
+    {
+      "person_id": "person:historical_sr_f_smith",
+      "name_zh": "史密斯",
+      "name_original": "F. Smith",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_fort_nieuw_amsterdam",
+          "title_zh": "堡垒及炮兵分队指挥官",
+          "title_original": "commandant van het fort en van het detachement artillerie"
+        },
+        {
+          "organization_id": "organization:sr_telephoon",
+          "title_zh": "电话主管",
+          "title_original": "beheerder"
+        }
+      ],
+      "career_to_opening_zh": "炮兵中尉，1898与1899年主管苏里南电话事务，监督堡内信号及检疫。1899年5月下科默韦讷区长范布雷恩病休赴荷，由史密斯暂代区务。",
+      "source_ids": [
+        "q65",
+        "q179",
+        "q183",
+        "kr769",
+        "kr789",
+        "kr668",
+        "kr686",
+        "kr590"
+      ],
+      "later_zh": "1900年3月区务调整时由M. Nassy接管下科默韦讷，史密斯仍主管电话。"
+    },
+    {
+      "person_id": "person:historical_sr_h_dongier",
+      "name_zh": "东吉耶",
+      "name_original": "H. Dongier",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_cfct",
+          "title_zh": "帕拉马里博电报站站长",
+          "title_original": "stationschef"
+        }
+      ],
+      "career_to_opening_zh": "在法国电报电缆公司的帕拉马里博站主持业务，站内有办事员、助理与递送员。",
+      "source_ids": [
+        "q67",
+        "a122",
+        "b126"
+      ],
+      "later_zh": "次版仍列站长。"
+    },
+    {
+      "person_id": "person:historical_sr_j_n_van_den_berg",
+      "name_zh": "范登贝赫",
+      "name_original": "J. N. van den Berg",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_fort_nieuw_amsterdam",
+          "title_zh": "步兵分队指挥官",
+          "title_original": "commandant van het detachement infanterie"
+        }
+      ],
+      "career_to_opening_zh": "步兵少尉，驻新阿姆斯特丹堡。炮兵分队另由堡垒指挥官兼管。",
+      "source_ids": [
+        "q183",
+        "q184"
+      ]
+    }
+  ]
+}

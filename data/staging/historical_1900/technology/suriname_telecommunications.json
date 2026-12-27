@@ -1,0 +1,165 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "kr789": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n789/mode/1up",
+    "kr686": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n686/mode/1up",
+    "kr590": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n590/mode/1up",
+    "q65": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=69",
+    "q66": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=70",
+    "q67": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=71"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。kr为荷兰《殖民报告》1899、1900及1901年卷扫描页。电话名录按年鉴印刷第65至67页，按局站编排，不以名录推算在用机器总量。",
+  "records": [
+    {
+      "record_id": "technology:sr_telephoon_1898",
+      "name_zh": "电话网增设复线与警务接入",
+      "date": "1898",
+      "stage": "network_extension",
+      "organization_ids": [
+        "organization:sr_telephoon",
+        "organization:sr_exchange_marienburg",
+        "organization:sr_exchange_frederiksdorp",
+        "organization:sr_politie"
+      ],
+      "scope_zh": "马里恩堡至弗雷德里克斯多普加设第二条连接，厄伊特凯克警所接帕拉马里博，工程局主管住宅也接总局。",
+      "source_ids": [
+        "kr789"
+      ],
+      "private_connections": 73,
+      "wire_km_approx": 335,
+      "poles_approx": 1850,
+      "instruments": 116
+    },
+    {
+      "record_id": "technology:sr_telephoon_1899",
+      "name_zh": "苏里南政府电话网",
+      "date": "1900-01-01",
+      "stage": "operational_network",
+      "organization_ids": [
+        "organization:sr_telephoon"
+      ],
+      "scope_zh": "新增政府秘书处、屠宰场、消防主管与兽医住宅的线路，旱季火警值守临时接线。长度为导线公里。次年数据为后续节点。",
+      "source_ids": [
+        "kr686",
+        "kr590"
+      ],
+      "private_connections": 89,
+      "government_only_instruments": 47,
+      "instruments": 136,
+      "wire_km_approx": 350,
+      "person_ids": [
+        "person:historical_sr_f_smith"
+      ],
+      "later": {
+        "date": "1901-01-01",
+        "private_connections": 102,
+        "government_only_instruments": 49,
+        "instruments": 151
+      }
+    },
+    {
+      "record_id": "technology:sr_telephoon_materials",
+      "name_zh": "电话杆及器材采购",
+      "date": "1899",
+      "stage": "procurement_and_import",
+      "organization_ids": [
+        "organization:sr_telephoon"
+      ],
+      "scope_zh": "电话杆与部分工具在当地采购，其余器材向荷兰订购。采购地不能证明制造地。",
+      "source_ids": [
+        "kr789",
+        "kr686"
+      ]
+    },
+    {
+      "record_id": "technology:sr_telephoon_maintenance",
+      "name_zh": "新阿姆斯特丹堡电话杆处理与器材修理",
+      "date": "1899",
+      "stage": "local_maintenance",
+      "organization_ids": [
+        "organization:sr_telephoon",
+        "organization:sr_fort_nieuw_amsterdam"
+      ],
+      "scope_zh": "堡内将木杆表面烧炙并涂以焦油，修理电话机和仪器。使用中的电话尽可能每季度查看一次，局内设备更频繁。",
+      "source_ids": [
+        "kr686"
+      ]
+    },
+    {
+      "record_id": "technology:sr_public_calls",
+      "name_zh": "公用电话与警所代传",
+      "date": "1899",
+      "stage": "public_service",
+      "organization_ids": [
+        "organization:sr_telephoon",
+        "organization:sr_politie"
+      ],
+      "scope_zh": "公众通话按每五分钟10分计，超出部分不足五分钟另算一节。三所警站另收书面口信。",
+      "source_ids": [
+        "q65",
+        "q66",
+        "q67"
+      ]
+    },
+    {
+      "record_id": "technology:sr_estates_telephone",
+      "name_zh": "庄园与糖厂电话接入",
+      "date": "1899",
+      "stage": "commercial_use",
+      "organization_ids": [
+        "organization:sr_telephoon",
+        "organization:sr_exchange_marienburg",
+        "organization:sr_exchange_frederiksdorp",
+        "organization:sr_exchange_nieuw_meerzorg"
+      ],
+      "scope_zh": "马里恩堡糖厂和祖伦均在马里恩堡站名下。联盟庄园两个接入条目在新梅尔佐赫站，和平与劳动庄园在弗雷德里克斯多普站。",
+      "source_ids": [
+        "q66"
+      ],
+      "estate_group_ids": [
+        "site:su_zoelen_marienburg",
+        "site:su_alliance",
+        "site:su_rust_en_werk"
+      ]
+    },
+    {
+      "record_id": "technology:sr_cayenne_cable",
+      "name_zh": "卡宴海缆修复",
+      "date": "1899",
+      "stage": "maintenance",
+      "organization_ids": [
+        "organization:sr_cfct"
+      ],
+      "scope_zh": "Contre-Amiral Caubet号3月28日抵达，修复前往卡宴的海缆后于4月18日离开帕拉马里博锚地。未将离港日当作完工日，未推定船舶归属。",
+      "source_ids": [
+        "kr686"
+      ]
+    },
+    {
+      "record_id": "technology:sr_international_telegraph",
+      "name_zh": "苏里南国际电报收发",
+      "date": "1899",
+      "stage": "operational_traffic",
+      "organization_ids": [
+        "organization:sr_cfct",
+        "organization:fr_cfct"
+      ],
+      "scope_zh": "按年报目的地与发出地分别列报。",
+      "source_ids": [
+        "kr686",
+        "q67"
+      ],
+      "received": {
+        "messages": 862,
+        "words": 5835
+      },
+      "sent": {
+        "messages": 1000,
+        "words": 6610
+      }
+    }
+  ]
+}
