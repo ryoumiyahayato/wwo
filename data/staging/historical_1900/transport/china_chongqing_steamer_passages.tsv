@@ -1,0 +1,18 @@
+task_id	period	vessel_or_route	event	amount	unit	basis	source
+gap:chongqing	1898_low_water	Leechuan	ascent	7	tons	launch of A. J. Little. trackers required above Ichang	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=93
+gap:chongqing	after_1898_ascent	Leechuan	towing			small chartered junks locally. too small to carry cargo	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=93
+gap:chongqing	1899	Leechuan	return			to Shanghai	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=93
+gap:chongqing	1899-06-20	Pioneer	merchant_steamer_arrival	331	register_tons	Clyde-built	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=93
+gap:chongqing	1899-06-20	Pioneer	ascent_distance	400	miles	Ichang to Chungking	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=93
+gap:chongqing	1899-06-20	Pioneer	steaming_time	73	hours	under steam	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=93
+gap:chongqing	1899-06-20	Pioneer	elapsed_time	7	days	about	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=93
+gap:chongqing	1899-06-20	Pioneer	Yeh-tan_delay	3.5	days	within passage	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=93
+gap:chongqing	1899-06-20	Pioneer	engines	1000	horsepower	reported	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=93
+gap:chongqing	1899-06-20	Pioneer	dimensions	180×30×10	feet	paddle diameter 14 ft 6 in	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=93
+gap:chongqing	1900-06	Pioneer	detained			at Chungking by British consul	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=94
+gap:chongqing	after_1900_evacuation	Pioneer	withdrawn_from_commerce			acquired by British government and converted at Shanghai to HMS Kinsha	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=94
+gap:chongqing	report_1901	upstream junks	water_damage	1/10	fraction_of_arrivals	customs officers estimate. usually partial	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=95
+gap:chongqing	report_1901	Shanghai to Chungking	wait	3–6	months	occasionally from purchase to receipt	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=95
+gap:chongqing	report_1901	Ichang to Chungking	accidental_damage	10	percent_of_cargo_value	rough loss estimate	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=111
+gap:chongqing	report_1901	Chungking urban freight	local_porters			street and jetty headmen guarantee delivery if contracted directly	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=112
+gap:chongqing	report_1901	Chungking sedan chairs	hongs	35	firms	fixed rates	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=112

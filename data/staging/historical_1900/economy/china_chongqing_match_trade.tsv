@@ -1,0 +1,6 @@
+task_id	period	metric	amount_low	amount_high	unit	basis	source
+gap:chongqing	report_1901	guild_deduction	10	10	percent	deducted from proceeds due to factories	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=94
+gap:chongqing	report_1901	box_piecework	40	40	cash_per_100_boxes	at home or factory	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=94
+gap:chongqing	report_1901	box_maker_earnings	60	60	cash_per_day	approximate average for women	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=94
+gap:chongqing	report_1901	retail_price	4	5	cash_per_box	shops and streets	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=94
+gap:chongqing	report_1901	contents	70	70	matches_per_box	approximate	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=94
