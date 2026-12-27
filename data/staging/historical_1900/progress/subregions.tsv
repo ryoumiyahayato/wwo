@@ -6697,3 +6697,13 @@ cshapes_gw_470	km_fitzner_143		km_bezirk_kribi	Regierungsstation	Lolodorf	geogra
 cshapes_gw_470	km_fitzner_144		km_bezirk_kribi	Regierungsstation	Yaünde-Station	geography/kamerun_places.tsv	正在进行
 cshapes_gw_470	km_fitzner_145		cshapes_gw_470	Regierungsstation	Yoko	geography/kamerun_places.tsv	正在进行
 cshapes_gw_470	km_fitzner_146		cshapes_gw_470	Regierungsstation	Ngoko	geography/kamerun_places.tsv	正在进行
+cshapes_gw_460	tg_area_01		cshapes_gw_460	Bezirksamt	Lome	geography/togo_districts.tsv	正在进行
+cshapes_gw_460	tg_area_02		cshapes_gw_460	Bezirksamt	Klein-Popo	geography/togo_districts.tsv	正在进行
+cshapes_gw_460	tg_area_03		cshapes_gw_460	Stationsbezirk	Misahöhe	geography/togo_districts.tsv	正在进行
+cshapes_gw_460	tg_area_04		cshapes_gw_460	Stationsbezirk	Atakpame	geography/togo_districts.tsv	正在进行
+cshapes_gw_460	tg_area_05		cshapes_gw_460	Stationsbezirk	Kete-Kratschi	geography/togo_districts.tsv	正在进行
+cshapes_gw_460	tg_area_06		cshapes_gw_460	Stationsbezirk	Sokode	geography/togo_districts.tsv	正在进行
+cshapes_gw_460	tg_area_07		cshapes_gw_460	Stationsbezirk	Sansanne-Mangu	geography/togo_districts.tsv	正在进行
+cshapes_gw_460	tg_area_08		tg_area_03	Station	Kpandu	geography/togo_districts.tsv	正在进行
+cshapes_gw_460	tg_area_09		tg_area_05	Station	Bismarckburg	geography/togo_districts.tsv	正在进行
+cshapes_gw_460	tg_area_10		tg_area_06	Station	Bassari	geography/togo_districts.tsv	正在进行

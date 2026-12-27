@@ -3178,3 +3178,12 @@ beylicate_of_tunis	产业	部分有据	正在进行	加夫萨特许和磷矿	ind
 qing_empire	组织	部分有据	正在进行	南洋及跨省电报	organizations/nanyang.json | milestones/nanyang.json	附属班时点在后
 qing_empire	人物	部分有据	正在进行	南洋及跨省电报	characters/nanyang.json | milestones/nanyang.json	附属班时点在后
 qing_empire	科技	部分有据	正在进行	南洋及跨省电报	technology/nanyang.json | milestones/nanyang.json	附属班时点在后
+cshapes_gw_460	政治	部分有据	正在进行	多哥兰总督驻地、辖区及司法	geography/political_review.tsv | geography/togo_districts.tsv | geography/jurisdiction_candidates.tsv	内地后出五站区尚待定日
+cshapes_gw_460	人口	部分有据	正在进行	五期在地外来居民，首府及东部港口人口	population/togo_residents.tsv | population/togo_enumerations.tsv	异说并存，未将局部人群相加
+cshapes_gw_460	政治	部分有据	正在进行	英德中立区划分约推迟至2月换约生效	geography/jurisdiction_candidates.tsv	地方实际控制与后续现场划界另查
+cshapes_gw_452	政治	部分有据	正在进行	英德中立区划分约推迟至2月换约生效	geography/jurisdiction_candidates.tsv	地方实际控制与后续现场划界另查
+gap:gold_coast_north	政治	部分有据	正在进行	英德中立区划分约推迟至2月换约生效	geography/jurisdiction_candidates.tsv	地方实际控制与后续现场划界另查
+cshapes_gw_434	政治	部分有据	正在进行	多哥兰东界与达荷美的1897年法德协约	geography/jurisdiction_candidates.tsv	换约不等同实地勘界
+qing_empire	组织	部分有据	正在进行	经正女学及电报沪局	organizations/jingzheng.json | milestones/jingzheng.json	按原机构及任职范围对照
+qing_empire	人物	部分有据	正在进行	经正女学及电报沪局	characters/jingzheng.json | milestones/jingzheng.json	按原机构及任职范围对照
+qing_empire	科技	部分有据	正在进行	经正女学及电报沪局	technology/jingzheng.json | milestones/jingzheng.json	按原机构及任职范围对照

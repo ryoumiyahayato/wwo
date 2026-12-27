@@ -202,7 +202,7 @@
 {"id":"place:liverpool","name":"Liverpool","city_id":"reba:chandler:813","coordinates":[-2.961934,53.405068],"population":684958}
 {"id":"place:lodz","name":"Lodz","city_id":"reba:chandler:816","coordinates":[19.46667,51.75],"population":314020}
 {"id":"place:lokoja","name":"Lokoja","name_zh":"洛科贾","capital_of":"cshapes_gw_4784","coordinates":[6.73994,7.80039]}
-{"id":"place:lome","name":"Lome","name_zh":"洛美","capital_of":"cshapes_gw_460","coordinates":[1.23136,6.1725]}
+{"id":"place:lome","name":"Lome","name_zh":"洛美","capital_of":"cshapes_gw_460","coordinates":[1.23136,6.1725],"population":4000}
 {"id":"place:london","name":"London","city_id":"reba:chandler:817","capital_of":"british_isles_1900","coordinates":[-0.118668,51.501941],"population":4536541}
 {"id":"place:los_angeles","name":"Los Angeles","city_id":"reba:chandler:822","coordinates":[-118.243685,34.052234],"population":102479}
 {"id":"place:louisville","name":"Louisville","city_id":"reba:chandler:823","coordinates":[-85.758367,38.252563],"population":204731}
