@@ -1,0 +1,257 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "博法、博凯与科纳克里。首都女子教育和护理人次不作会员数。附表四地共四名教师，未按一地一人拆分，未指定学校名称。",
+  "sources": {
+    "gnbo": "https://www.archidiocese-conakry.org/histoire.html",
+    "gnct": "https://www.archidioceseconakry.fr/archidiocese-de-conakry.html",
+    "f124": "https://archive.org/details/noticesurlaguin00fameuoft/page/n127/mode/1up",
+    "petit": "https://archive.org/details/lescoloniesfranc01peti/page/667/mode/1up",
+    "gnpls": "https://www.archidioceseconakry.fr/sanctuaire-marial-de-boffa.html",
+    "f121": "https://archive.org/details/noticesurlaguin00fameuoft/page/n124/mode/1up",
+    "gnarc": "https://fr.wikipedia.org/wiki/Archidioc%C3%A8se_de_Conakry",
+    "gncn": "https://www.catholic-hierarchy.org/diocese/dcnkr.html",
+    "f125": "https://archive.org/details/noticesurlaguin00fameuoft/page/n128/mode/1up"
+  },
+  "reported_teaching_posts": {
+    "places_original": [
+      "Benty",
+      "Bramaya",
+      "Sobaneh",
+      "Taboria"
+    ],
+    "teachers": 4,
+    "source_ids": [
+      "f124"
+    ]
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:fr_saint_esprit",
+      "name_zh": "圣神会",
+      "name_original": "Congrégation du Saint-Esprit",
+      "kind": "mission_society",
+      "source_ids": [
+        "gnbo",
+        "gnct",
+        "f124",
+        "petit"
+      ],
+      "scope_zh": "圣神会在达喀尔教育里奥庞戈卡蒂家族子弟。在几内亚经营沿海学校及传教站。"
+    },
+    {
+      "organization_id": "organization:civic_boffa_saint_joseph",
+      "name_zh": "博法圣若瑟传教站",
+      "name_original": "Mission Saint-Joseph de Boffa",
+      "kind": "mission",
+      "source_ids": [
+        "gnbo",
+        "gnct",
+        "gnpls",
+        "f121",
+        "f124"
+      ],
+      "scope_zh": "1875年当地发信请派传教士，圣神会同年批准选址，1877年小堂启用，后核准设立会院。翌年2月协议确认村西土地捐赠。",
+      "binding": "existing_civic",
+      "parent_id": "organization:fr_saint_esprit",
+      "alias_original": "Communauté Saint-Joseph de Boffa",
+      "first_superior_id": "person:historical_ildefonse_muller",
+      "place_original": "Boffa",
+      "subregion_id": "aof_438_rio_pongo"
+    },
+    {
+      "organization_id": "organization:gn_sainte_marie",
+      "name_zh": "科纳克里圣母传教站",
+      "name_original": "Mission Sainte-Marie de Conakry",
+      "kind": "mission",
+      "source_ids": [
+        "gnbo",
+        "gnct",
+        "f121",
+        "f124"
+      ],
+      "scope_zh": "1890年抵达建站，1891年因负责人患病离境而中断，后复办。1893年8月小堂启用。",
+      "parent_id": "organization:fr_saint_esprit",
+      "established": "1890",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_sacre_coeur_boke",
+      "name_zh": "博凯圣心堂",
+      "name_original": "Paroisse Sacré-Cœur de Boké",
+      "kind": "mission",
+      "source_ids": [
+        "gnct",
+        "f121",
+        "f124"
+      ],
+      "scope_zh": "教区名录追溯至1897年，1900年地方刊物同时记载里奥努涅斯有圣神会传教站。",
+      "established": "1897",
+      "place_original": "Boké",
+      "subregion_id": "aof_438_rio_nunez"
+    },
+    {
+      "organization_id": "organization:gn_prefecture_apostolique",
+      "name_zh": "法属几内亚宗座监牧区",
+      "name_original": "Préfecture apostolique de la Guinée française",
+      "kind": "ecclesiastical_jurisdiction",
+      "source_ids": [
+        "gnbo",
+        "gnct",
+        "gnarc",
+        "gncn",
+        "f124"
+      ],
+      "scope_zh": "1897年设立，1920年始升代牧区。首任监牧任期记至1899年，不据此延任。",
+      "established": "1897-10-18"
+    },
+    {
+      "organization_id": "organization:gn_boffa_sp_school",
+      "name_zh": "博法圣神会小学",
+      "name_original": "École primaire de Boffa",
+      "kind": "primary_school",
+      "source_ids": [
+        "f121",
+        "f124",
+        "petit"
+      ],
+      "scope_zh": "地方经费补助的教会学校。具体校名未详，按办学者和驻地标识。",
+      "parent_id": "organization:fr_saint_esprit",
+      "place_original": "Boffa",
+      "subregion_id": "aof_438_rio_pongo"
+    },
+    {
+      "organization_id": "organization:gn_boke_sp_school",
+      "name_zh": "博凯圣神会小学",
+      "name_original": "École primaire de Boké",
+      "kind": "primary_school",
+      "source_ids": [
+        "f121",
+        "f124",
+        "petit"
+      ],
+      "scope_zh": "地方经费补助的教会学校。具体校名未详，按办学者和驻地标识。",
+      "parent_id": "organization:fr_saint_esprit",
+      "place_original": "Boké",
+      "subregion_id": "aof_438_rio_nunez"
+    },
+    {
+      "organization_id": "organization:gn_conakry_sp_school",
+      "name_zh": "科纳克里圣神会小学",
+      "name_original": "École primaire de Conakry",
+      "kind": "primary_school",
+      "source_ids": [
+        "f121",
+        "f124",
+        "petit"
+      ],
+      "scope_zh": "地方经费补助的教会学校。具体校名未详，按办学者和驻地标识。",
+      "parent_id": "organization:fr_saint_esprit",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_sp_vocational",
+      "name_zh": "几内亚圣神会男子职业学校",
+      "name_original": "École professionnelle de garçons",
+      "kind": "vocational_school",
+      "source_ids": [
+        "f124",
+        "petit"
+      ],
+      "scope_zh": "1900年资料记连续拨款建校，1902年汇编记已办学。尚无元旦开学证明，未指定校址。",
+      "parent_id": "organization:fr_saint_esprit",
+      "opening_operation": "unresolved"
+    },
+    {
+      "organization_id": "organization:fr_saint_joseph_cluny",
+      "name_zh": "克吕尼圣若瑟修女会",
+      "name_original": "Sœurs de Saint-Joseph de Cluny",
+      "kind": "congregation",
+      "source_ids": [
+        "gnbo",
+        "f124",
+        "petit"
+      ],
+      "scope_zh": "在科纳克里承担医院护理、女子教育与孤儿照护。医院由政府负担，学校由传教站负担。"
+    },
+    {
+      "organization_id": "organization:gn_cluny_conakry",
+      "name_zh": "科纳克里克吕尼修女院",
+      "name_original": "Maison des Sœurs de Saint-Joseph de Cluny à Conakry",
+      "kind": "religious_house",
+      "source_ids": [
+        "gnbo",
+        "f124",
+        "petit"
+      ],
+      "scope_zh": "1893年12月24日三名修女抵达，初借住医院，1894年10月入住新屋。地方行政会曾核准建屋经费和两名护理修女的年度经费。",
+      "parent_id": "organization:fr_saint_joseph_cluny",
+      "construction_credit_francs": 35000,
+      "annual_credit_for_two_nursing_sisters_francs": 3300,
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_cluny_school",
+      "name_zh": "科纳克里克吕尼女校",
+      "name_original": "École de filles des Sœurs de Cluny",
+      "kind": "girls_school",
+      "source_ids": [
+        "gnbo",
+        "f124",
+        "petit"
+      ],
+      "scope_zh": "先借用公房授课。早期记约二十名走读生，另有孤女。1900年地方刊物提及两年前建女校，未将建筑年代当首次开课年。",
+      "parent_id": "organization:gn_cluny_conakry",
+      "early_external_pupils_approx": 20,
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_cluny_orphelinat",
+      "name_zh": "科纳克里克吕尼孤儿院",
+      "name_original": "Orphelinat des Sœurs de Cluny",
+      "kind": "orphanage",
+      "source_ids": [
+        "gnbo"
+      ],
+      "scope_zh": "早期约三十名儿童，由修女照顾。与女校的孤女相重，不作两份人数。",
+      "parent_id": "organization:gn_cluny_conakry",
+      "early_children_approx": 30,
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_conakry_hospital",
+      "name_zh": "科纳克里医院",
+      "name_original": "Hôpital de Conakry",
+      "kind": "hospital",
+      "source_ids": [
+        "gnbo",
+        "f125"
+      ],
+      "scope_zh": "1894年2月7日接收首批患者。地方刊物称市内旧院设一等医师一名、护理员一名，岛东南新院正施工。修女的护理职责另有记述，不能据两项岗位推全院人数。",
+      "opened": "1894-02-07",
+      "support_organization_id": "organization:gn_cluny_conakry",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_public_school",
+      "name_zh": "科纳克里公立学校",
+      "name_original": "École de Conakry",
+      "kind": "public_school",
+      "source_ids": [
+        "f124",
+        "petit"
+      ],
+      "scope_zh": "1900年刊记新校舍已建，一名世俗教师列入1900年预算。后出汇编称当年派出，不确认元旦到岗。",
+      "opening_operation": "unresolved",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    }
+  ]
+}

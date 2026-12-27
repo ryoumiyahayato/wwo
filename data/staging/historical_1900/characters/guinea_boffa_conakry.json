@@ -1,0 +1,197 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "按信件、签署、建站和医疗教育经历登记，非1900年在任名册。博法地方签署人未因同姓合并。",
+  "sources": {
+    "gnbo": "https://www.archidiocese-conakry.org/histoire.html",
+    "gnct": "https://www.archidioceseconakry.fr/archidiocese-de-conakry.html",
+    "gnpls": "https://www.archidioceseconakry.fr/sanctuaire-marial-de-boffa.html",
+    "gncn": "https://www.catholic-hierarchy.org/diocese/dcnkr.html",
+    "gnball2": "https://cths.fr/an/savant.php?id=110071",
+    "gnball": "https://fr.wikipedia.org/wiki/No%C3%ABl_Ballay",
+    "gneba": "https://en.wikipedia.org/wiki/No%C3%ABl_Ballay",
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81/page/781/mode/1up"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_jean_jacques_katty",
+      "name_zh": "让-雅克·卡蒂",
+      "name_original": "Jean-Jacques Katty",
+      "career_to_opening_zh": "曾在达喀尔接受教育，1858年受洗。1875年2月17日从蒂亚写信请求派驻传教士，1878年签署赠地协议。署名与国王印记分列。",
+      "source_ids": [
+        "gnbo",
+        "gnct"
+      ],
+      "related_organization_ids": [
+        "organization:civic_boffa_saint_joseph",
+        "organization:fr_saint_esprit"
+      ],
+      "father_original": "Coulon Katty",
+      "family_alias_original": "Khoulon Katty"
+    },
+    {
+      "person_id": "person:historical_charles_gommenginger",
+      "name_zh": "夏尔·戈门金格",
+      "name_original": "Charles Gommenginger",
+      "career_to_opening_zh": "从塞拉利昂赴里奥庞戈考察，1877年主持祝福礼，1878年在赠地协议署名。",
+      "source_ids": [
+        "gnbo",
+        "gnct",
+        "gnpls"
+      ],
+      "related_organization_ids": [
+        "organization:fr_saint_esprit",
+        "organization:civic_boffa_saint_joseph"
+      ],
+      "alias_original": "Charles Gommengenger"
+    },
+    {
+      "person_id": "person:historical_ildefonse_muller",
+      "name_zh": "伊尔德丰斯·米勒",
+      "name_original": "Ildefonse Muller",
+      "career_to_opening_zh": "1875年12月首次赴博法筹地备料，后任当地传教站负责人。1878年赠地协议署 Ild. Muller。",
+      "source_ids": [
+        "gnbo",
+        "gnct",
+        "gnpls"
+      ],
+      "related_organization_ids": [
+        "organization:fr_saint_esprit",
+        "organization:civic_boffa_saint_joseph"
+      ],
+      "alias_original": "Jean Idelfonse Muler"
+    },
+    {
+      "person_id": "person:historical_gn_raimbault",
+      "name_zh": "兰博神父",
+      "name_original": "Père Raimbault",
+      "career_to_opening_zh": "1890年2月8日抵科纳克里，次年3月9日因病乘船回法国。",
+      "source_ids": [
+        "gnbo",
+        "gnct"
+      ],
+      "related_organization_ids": [
+        "organization:fr_saint_esprit",
+        "organization:gn_sainte_marie"
+      ]
+    },
+    {
+      "person_id": "person:historical_gn_feger",
+      "name_zh": "费热神父",
+      "name_original": "Père Féger",
+      "career_to_opening_zh": "兰博离去后曾主持科纳克里传教站，筹建1893年启用的小堂。",
+      "source_ids": [
+        "gnbo"
+      ],
+      "related_organization_ids": [
+        "organization:fr_saint_esprit",
+        "organization:gn_sainte_marie"
+      ]
+    },
+    {
+      "person_id": "person:historical_auguste_lorber",
+      "name_zh": "奥古斯特·洛贝尔",
+      "name_original": "Auguste Lorber",
+      "career_to_opening_zh": "曾在弗里敦主持会务，1894年10月到科纳克里，1897至1899年任首任宗座监牧。",
+      "source_ids": [
+        "gnbo",
+        "gncn"
+      ],
+      "related_organization_ids": [
+        "organization:fr_saint_esprit",
+        "organization:gn_sainte_marie",
+        "organization:gn_prefecture_apostolique"
+      ]
+    },
+    {
+      "person_id": "person:historical_edouard_kuntzmann",
+      "name_zh": "爱德华·昆茨曼",
+      "name_original": "Édouard Kuntzmann",
+      "career_to_opening_zh": "1893年在塞拉利昂协助洛贝尔，后又赴科纳克里。",
+      "source_ids": [
+        "gnbo"
+      ],
+      "related_organization_ids": [
+        "organization:fr_saint_esprit",
+        "organization:gn_sainte_marie"
+      ]
+    },
+    {
+      "person_id": "person:historical_othilie_tyrode",
+      "name_zh": "奥蒂莉·蒂罗德",
+      "name_original": "Othilie de Jésus Tyrode",
+      "career_to_opening_zh": "生于法国杜省，随首批克吕尼修女赴科纳克里，参与早期医疗与女学事业。",
+      "source_ids": [
+        "gnbo"
+      ],
+      "related_organization_ids": [
+        "organization:fr_saint_joseph_cluny",
+        "organization:gn_cluny_conakry"
+      ],
+      "death_year": 1895,
+      "date_note_zh": "教区小传把11月21日列为卒日，叙事又作当日发病、七日后去世，日有歧义。",
+      "birth_date": "1870-06-13"
+    },
+    {
+      "person_id": "person:historical_takore_boffa",
+      "name_zh": "塔科雷",
+      "name_original": "Takoré",
+      "career_to_opening_zh": "博法首领，名见1878年2月18日博法赠地协议。未据早年文书续任至1900年。",
+      "source_ids": [
+        "gnbo"
+      ],
+      "related_organization_ids": [
+        "organization:civic_boffa_saint_joseph"
+      ]
+    },
+    {
+      "person_id": "person:historical_ali_thia",
+      "name_zh": "蒂亚的阿里",
+      "name_original": "Ali de Thiâ",
+      "career_to_opening_zh": "蒂亚签约者，名见1878年2月18日博法赠地协议。未据早年文书续任至1900年。",
+      "source_ids": [
+        "gnbo"
+      ],
+      "related_organization_ids": [
+        "organization:civic_boffa_saint_joseph"
+      ]
+    },
+    {
+      "person_id": "person:historical_gn_jb_huber",
+      "name_zh": "J. B. 于贝尔",
+      "name_original": "J.B. Huber",
+      "career_to_opening_zh": "传教士，名见1878年2月18日博法赠地协议。未据早年文书续任至1900年。",
+      "source_ids": [
+        "gnbo"
+      ],
+      "related_organization_ids": [
+        "organization:civic_boffa_saint_joseph"
+      ]
+    },
+    {
+      "person_id": "person:historical_noel_ballay",
+      "name_zh": "诺埃尔·巴莱",
+      "name_original": "Noël Eugène Ballay",
+      "career_to_opening_zh": "法国海军医师，随布拉柴考察非洲，后任加蓬与法属几内亚总督。倡议延请克吕尼修女护理科纳克里医院。1900年11月才任法属西非总督。",
+      "source_ids": [
+        "gnball2",
+        "gnball",
+        "gneba",
+        "gotha",
+        "gnbo"
+      ],
+      "related_organization_ids": [
+        "organization:gn_conakry_hospital",
+        "organization:gn_cluny_conakry"
+      ],
+      "death_year": 1902,
+      "death_date_reports": [
+        "1902-01-26",
+        "1902-01-27"
+      ],
+      "reported_title_original": "Gouverneur de Guinée française",
+      "birth_date": "1847-07-14"
+    }
+  ]
+}

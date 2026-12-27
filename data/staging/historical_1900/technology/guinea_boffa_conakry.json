@@ -1,0 +1,25 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "具体课程与实作，仅支持地方职业训练，未据此确定工场产业规模。",
+  "sources": {
+    "gnbo": "https://www.archidiocese-conakry.org/histoire.html"
+  },
+  "records": [
+    {
+      "record_id": "history:gn_cluny_sewing",
+      "name_zh": "科纳克里女校缝纫与布品整理",
+      "stage": "vocational_training",
+      "organization_ids": [
+        "organization:gn_cluny_school",
+        "organization:gn_cluny_orphelinat",
+        "organization:gn_conakry_hospital"
+      ],
+      "scope_zh": "早期女校教授缝纫、洗熨，为传教站及医院制作和整理布品。扩大工场接收孤女仍属设想。",
+      "source_ids": [
+        "gnbo"
+      ]
+    }
+  ]
+}

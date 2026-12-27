@@ -7736,7 +7736,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 10,
-      "opening_note": "几内亚沿海早期天主教团体，区别于后来设在科纳克里的传教站。",
+      "opening_note": "1875年，让-雅克·卡蒂致信主教，请求派遣传教士到里奥庞戈。1877年6月17日，圣神会在博法为圣若瑟小堂举行祝福礼。",
       "polity": "cshapes_gw_438",
       "continent": "Africa",
       "id": "organization:civic_boffa_saint_joseph",
@@ -7758,7 +7758,11 @@
       "source": [
         {
           "url": "https://www.archidiocese-conakry.org/histoire.html",
-          "claim": "科纳克里总教区沿革记载 Mission Saint-Joseph de Boffa 于1877年6月17日正式设立。"
+          "claim": "科纳克里总教区刊载1875年2月17日卡蒂的信、1877年6月17日祝福礼及1878年2月18日赠地协议。"
+        },
+        {
+          "url": "https://www.archidioceseconakry.fr/archidiocese-de-conakry.html",
+          "claim": "教区另一版沿革述卡蒂来信、会院核准及首任院长，另列科纳克里1890年建站。"
         }
       ],
       "entity_form": "association_network",

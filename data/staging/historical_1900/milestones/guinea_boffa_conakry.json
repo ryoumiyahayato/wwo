@@ -1,0 +1,156 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "将筹办授权、小堂祝福、会院核准及土地赠与分开。1877年8月核准依旧版教区沿革原句，日期与6月祝福礼所指不一。",
+  "sources": {
+    "gnbo": "https://www.archidiocese-conakry.org/histoire.html",
+    "gnct": "https://www.archidioceseconakry.fr/archidiocese-de-conakry.html",
+    "gndur": "https://fr.wikipedia.org/wiki/Jean-Claude_Duret",
+    "gndak": "https://www.catholic-hierarchy.org/diocese/ddaka.html",
+    "gnarc": "https://fr.wikipedia.org/wiki/Archidioc%C3%A8se_de_Conakry",
+    "gncn": "https://www.catholic-hierarchy.org/diocese/dcnkr.html"
+  },
+  "records": [
+    {
+      "record_id": "history:gn_sp_letter",
+      "name_zh": "卡蒂请求派遣传教士",
+      "date": "1875-02-17",
+      "stage": "request",
+      "organization_id": "organization:civic_boffa_saint_joseph",
+      "source_ids": [
+        "gnbo",
+        "gnct",
+        "gndur",
+        "gndak"
+      ],
+      "author_id": "person:historical_jean_jacques_katty",
+      "place_original": "Thias, Rio Pongo",
+      "recipient_note_zh": "信中称主教并提及已故科贝斯。旧版沿革作迪雷，所记驻地与塞内冈比亚代牧表存在疑问，未据此指定驻地。"
+    },
+    {
+      "record_id": "history:gn_sp_authorization",
+      "name_zh": "准予在博法筹建传教站",
+      "date": "1875-09-08",
+      "stage": "authorization",
+      "organization_id": "organization:civic_boffa_saint_joseph",
+      "source_ids": [
+        "gnbo"
+      ]
+    },
+    {
+      "record_id": "history:gn_sp_chapel",
+      "name_zh": "博法圣若瑟小堂祝福礼",
+      "date": "1877-06-17",
+      "stage": "dedication",
+      "organization_id": "organization:civic_boffa_saint_joseph",
+      "source_ids": [
+        "gnbo"
+      ]
+    },
+    {
+      "record_id": "history:gn_sp_house",
+      "name_zh": "圣神会核准博法会院",
+      "date": "1877-08-15",
+      "stage": "community_approval",
+      "organization_id": "organization:civic_boffa_saint_joseph",
+      "source_ids": [
+        "gnct"
+      ]
+    },
+    {
+      "record_id": "history:gn_sp_land",
+      "name_zh": "博法赠地协议",
+      "date": "1878-02-18",
+      "stage": "land_grant",
+      "organization_id": "organization:civic_boffa_saint_joseph",
+      "source_ids": [
+        "gnbo"
+      ],
+      "signatories": [
+        "person:historical_charles_gommenginger",
+        "person:historical_ildefonse_muller",
+        "person:historical_gn_jb_huber",
+        "person:historical_jean_jacques_katty",
+        "person:historical_takore_boffa",
+        "person:historical_ali_thia"
+      ],
+      "king_mark_original": "Roi Katty",
+      "commandant_original": "L. Cartou",
+      "scope_zh": "第四、五条确认捐赠和边界。签名与国王印记区别，未将 John Katty 和 Jean-Jacques 合并。"
+    },
+    {
+      "record_id": "history:gn_sp_arrival",
+      "name_zh": "兰博抵科纳克里",
+      "date": "1890-02-08",
+      "stage": "arrival",
+      "organization_id": "organization:gn_sainte_marie",
+      "source_ids": [
+        "gnbo",
+        "gnct"
+      ]
+    },
+    {
+      "record_id": "history:gn_sp_interruption",
+      "name_zh": "兰博离开科纳克里",
+      "date": "1891-03-09",
+      "stage": "interruption",
+      "organization_id": "organization:gn_sainte_marie",
+      "source_ids": [
+        "gnbo"
+      ]
+    },
+    {
+      "record_id": "history:gn_sp_mary",
+      "name_zh": "科纳克里圣母小堂启用",
+      "date": "1893-08",
+      "stage": "dedication",
+      "organization_id": "organization:gn_sainte_marie",
+      "source_ids": [
+        "gnbo"
+      ]
+    },
+    {
+      "record_id": "history:gn_sp_sisters",
+      "name_zh": "首批克吕尼修女抵达",
+      "date": "1893-12-24",
+      "stage": "arrival",
+      "organization_id": "organization:gn_cluny_conakry",
+      "source_ids": [
+        "gnbo"
+      ]
+    },
+    {
+      "record_id": "history:gn_sp_hospital",
+      "name_zh": "科纳克里医院接收首批病人",
+      "date": "1894-02-07",
+      "stage": "opened",
+      "organization_id": "organization:gn_conakry_hospital",
+      "source_ids": [
+        "gnbo"
+      ]
+    },
+    {
+      "record_id": "history:gn_sp_move",
+      "name_zh": "克吕尼修女入住新屋",
+      "date": "1894-10",
+      "stage": "relocation",
+      "organization_id": "organization:gn_cluny_conakry",
+      "source_ids": [
+        "gnbo"
+      ]
+    },
+    {
+      "record_id": "history:gn_sp_prefecture",
+      "name_zh": "法属几内亚宗座监牧区设立",
+      "date": "1897-10-18",
+      "stage": "established",
+      "organization_id": "organization:gn_prefecture_apostolique",
+      "source_ids": [
+        "gnarc",
+        "gncn",
+        "gnbo"
+      ]
+    }
+  ]
+}

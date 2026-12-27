@@ -253,3 +253,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 五个专题目录的 `dahomey_council.json` 收录 18 个机构、14 人、4 个军警及运输单位、3 艘具名公务艇、5 项技术活动、5 条年表。[元旦行政会名册](https://archive.org/details/dahomeyetdpenda01gietgoog/page/n534/mode/1up)列主席、官员、地方正选、候补及档案秘书共 13 人，另列 1900 年 9 月才获任命的利奥塔尔。巴洛名列主席，秘书长帕斯卡尔在总督缺席时代理。代理起日另据历任表，未见委任原件。与 `industry/dahomey_merchant_directory.tsv` 对照的蒙泰尼亚克、博德里仅是同姓同业候选。
 
 卫生处、医院、四处医疗站和三港卫生理事会分列。印刷厂、装订工场和受训人员据[第 199 页](https://archive.org/details/dahomeyetdpenda01gietgoog/page/n217/mode/1up)。正规驻军、民事卫队、警察及公务船队分列，后出著作的 480 人编制未加入元旦人数。日期只精确到刊本的事项不按元旦实绩使用。
+
+### 博法与科纳克里教育、医疗和地方捐地
+
+`organizations`、`characters`、`milestones`、`technology` 下的 `guinea_boffa_conakry.json` 收录 15 个机构（博法复用正式键）、12 名人物、12 条年表和一项女校职业训练。[科纳克里教区所录来信、赠地协议及修女回忆](https://www.archidiocese-conakry.org/histoire.html)与[另一版沿革](https://www.archidioceseconakry.fr/archidiocese-de-conakry.html)可区分筹建、祝福礼、会院设立及捐地。卡蒂国王的印记与让-雅克签署分列。正式博法简介只取 1875 年致信主教和 1877 年 6 月祝福礼。教区版本间主教职掌所指待考。
+
+[Famechon 1900 年刊第 124 至 125 页](https://archive.org/details/noticesurlaguin00fameuoft/page/n127/mode/1up)与 Petit 第 667 至 668 页分列已办学、建校拨款及教师派遣。女子教育从借屋开课开始，迁居和校舍建成另计。医院原址、另建新院与护理人员也分别记录。
