@@ -1,0 +1,210 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "公司报告第144至156页分列订购、装船、试种、初获、运营与在建项目。无单独日期者只作报告期观察。",
+  "source_notes_zh": "ra接印刷页码为Peter Sack及Dymphna Clark编译德属新几内亚公司与帝国历年报告《German New Guinea, The Annual Reports》。park为帕金森《Im Bismarck-Archipel》1887年版。rad2为巴布亚新几内亚澳大利亚协会家族相册引言。",
+  "sources": {
+    "ra144": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=162",
+    "ra145": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=163",
+    "ra156": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=174",
+    "ra165": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=183",
+    "ra148": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=166",
+    "ra202": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=220",
+    "ra152": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=170",
+    "ra153": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=171",
+    "ra154": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=172",
+    "ra155": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=173"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_ngc_coir",
+      "name_zh": "赫伯茨赫厄椰纤维制绳",
+      "stage": "local_production",
+      "organization_ids": [
+        "organization:pg_herbertshohe_plantation"
+      ],
+      "person_ids": [
+        "person:historical_hubert_franz_geisler"
+      ],
+      "scope_zh": "两座水泥池处理椰纤维，制成绳缆和细绳供本地使用。",
+      "source_ids": [
+        "ra144"
+      ]
+    },
+    {
+      "record_id": "history:pg_ngc_warangoi_order",
+      "name_zh": "瓦朗戈伊锯木设备订购",
+      "stage": "equipment_order",
+      "organization_ids": [
+        "organization:pg_warangoi_sawmill",
+        "organization:pg_ngc_herbertshohe"
+      ],
+      "person_ids": [
+        "person:historical_hubert_franz_geisler"
+      ],
+      "scope_zh": "订购10马力可移动蒸汽动力机、卧式框锯、圆锯、刨床、开槽机、传动和运输轨道等。图纸先寄，厂房可与设备制造同时进行。",
+      "source_ids": [
+        "ra144",
+        "ra145"
+      ]
+    },
+    {
+      "record_id": "history:pg_ngc_warangoi_delivery",
+      "name_zh": "瓦朗戈伊锅炉与机械转运",
+      "stage": "equipment_shipment",
+      "organization_ids": [
+        "organization:pg_warangoi_sawmill",
+        "organization:pg_ngc_friedrich_wilhelmshafen"
+      ],
+      "person_ids": [],
+      "scope_zh": "约翰·阿尔布雷希特公爵号从腓特烈威廉港出航，载有锅炉与配套设备。明确起运，无到厂日期。",
+      "source_ids": [
+        "ra156",
+        "ra165"
+      ],
+      "date": "1899-11-15"
+    },
+    {
+      "record_id": "history:pg_ngc_warangoi_service",
+      "name_zh": "瓦朗戈伊锯木厂投运",
+      "stage": "reported_operation_date_uncertain",
+      "organization_ids": [
+        "organization:pg_warangoi_sawmill"
+      ],
+      "person_ids": [
+        "person:historical_pg_buhl"
+      ],
+      "scope_zh": "续报称已卸机、安装并投运。报告载有1900年3月来文，不能仅以1898至1899财年标题认定元旦前投运。",
+      "source_ids": [
+        "ra148",
+        "ra156",
+        "ra202"
+      ],
+      "dated_confirmation": "1900-04-01"
+    },
+    {
+      "record_id": "history:pg_ngc_wells",
+      "name_zh": "赫伯茨赫厄井水供应",
+      "stage": "local_use",
+      "organization_ids": [
+        "organization:pg_ngc_herbertshohe"
+      ],
+      "person_ids": [],
+      "scope_zh": "公司报告三口阿比西尼亚式井供饮水。",
+      "source_ids": [
+        "ra152"
+      ],
+      "equipment_original": "Abyssinian wells"
+    },
+    {
+      "record_id": "history:pg_ngc_funicular",
+      "name_zh": "种植园越谷缆索铁路",
+      "stage": "local_use",
+      "organization_ids": [
+        "organization:pg_raniolo",
+        "organization:pg_herbertshohe_plantation"
+      ],
+      "person_ids": [],
+      "scope_zh": "园内简易缆索铁路跨越陡谷运输重物，拉尼奥洛有车棚。与新码头拟运货的窄轨车分开。",
+      "source_ids": [
+        "ra153"
+      ]
+    },
+    {
+      "record_id": "history:pg_ngc_boat_harbour",
+      "name_zh": "赫伯茨赫厄避风艇港",
+      "stage": "construction",
+      "organization_ids": [
+        "organization:pg_ngc_herbertshohe",
+        "organization:pg_ngc_boatyard"
+      ],
+      "person_ids": [
+        "person:historical_hubert_franz_geisler"
+      ],
+      "scope_zh": "既有码头长90米。以外礁和石堤屏护的艇港至1899年11月中完工约半，计划再建约30米码头、转运棚和船场。",
+      "source_ids": [
+        "ra152",
+        "ra153",
+        "ra202"
+      ],
+      "date": "1899-11"
+    },
+    {
+      "record_id": "history:pg_ngc_coffee",
+      "name_zh": "利比里亚咖啡首次收获",
+      "stage": "trial_harvest",
+      "organization_ids": [
+        "organization:pg_herbertshohe_plantation"
+      ],
+      "person_ids": [],
+      "scope_zh": "公司12公顷试验园首次收获约32公斤。拟寄样到德国，未见发运日。",
+      "source_ids": [
+        "ra152",
+        "ra154"
+      ]
+    },
+    {
+      "record_id": "history:pg_ngc_vanilla",
+      "name_zh": "古纳努尔香荚兰插条栽培",
+      "stage": "propagation_trial",
+      "organization_ids": [
+        "organization:pg_gunanur"
+      ],
+      "person_ids": [],
+      "scope_zh": "插条成活，尚无产量。",
+      "source_ids": [
+        "ra154"
+      ]
+    },
+    {
+      "record_id": "history:pg_ngc_cocoa",
+      "name_zh": "马萨瓦引入可可苗",
+      "stage": "plant_introduction",
+      "organization_ids": [
+        "organization:pg_massava"
+      ],
+      "person_ids": [
+        "person:historical_pg_e_kusserow"
+      ],
+      "scope_zh": "少量苗自新加坡运抵并栽下，另拟从爪哇大批进口种子。续报10公顷为清地，不能等同已种面积。",
+      "source_ids": [
+        "ra144",
+        "ra156"
+      ]
+    },
+    {
+      "record_id": "history:pg_ngc_copra_racks",
+      "name_zh": "武纳塔利椰干干燥架",
+      "stage": "processing_equipment",
+      "organization_ids": [
+        "organization:pg_vunatali"
+      ],
+      "person_ids": [],
+      "scope_zh": "干燥棚配有干燥架。经营区产量另含其他园地。",
+      "source_ids": [
+        "ra153",
+        "ra155"
+      ]
+    },
+    {
+      "record_id": "history:pg_ngc_alexandra",
+      "name_zh": "亚历山德拉号改装与首航",
+      "stage": "vessel_adaptation",
+      "organization_ids": [
+        "organization:pg_ngc_herbertshohe",
+        "organization:pg_ngc_friedrich_wilhelmshafen"
+      ],
+      "person_ids": [],
+      "scope_zh": "购自悉尼，2月2日抵赫伯茨赫厄，改装后首次环岛航行4月4日结束。公司另称调往西区遇损不能使用，第165页却记洛阿格5月乘该船访问贸易站，两说并存。",
+      "source_ids": [
+        "ra154",
+        "ra155",
+        "ra156",
+        "ra165"
+      ],
+      "date": "1899-02-02",
+      "vessel_original": "Alexandra"
+    }
+  ]
+}

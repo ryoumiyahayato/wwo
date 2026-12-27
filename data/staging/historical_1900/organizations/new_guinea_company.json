@@ -1,0 +1,319 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "新几内亚公司与帝国政府按行政权移交前后分列。商业经理管辖区域不代替行政区。医院、设施区、商栈、期刊、在建船场均按从属关系记录。",
+  "source_notes_zh": "ra接印刷页码为Peter Sack及Dymphna Clark编译德属新几内亚公司与帝国历年报告《German New Guinea, The Annual Reports》。park为帕金森《Im Bismarck-Archipel》1887年版。rad2为巴布亚新几内亚澳大利亚协会家族相册引言。",
+  "sources": {
+    "ra147": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=165",
+    "ra148": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=166",
+    "ra149": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=167",
+    "ra150": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=168",
+    "ra151": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=169",
+    "ngr": "https://de.wikipedia.org/wiki/Neuguinea-Kompagnie",
+    "ra152": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=170",
+    "ra166": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=184",
+    "ra153": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=171",
+    "ra174": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=192",
+    "ra201": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=219",
+    "ra202": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=220",
+    "ra154": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=172",
+    "ra144": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=162",
+    "ra156": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=174",
+    "ra145": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=163",
+    "ra155": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=173"
+  },
+  "labour_return": {
+    "organization_id": "organization:pg_ngc_herbertshohe",
+    "report_pages": [
+      153,
+      154
+    ],
+    "reported_total": 746,
+    "plantation": 544,
+    "other_duties": 202,
+    "assignments": {
+      "ships": 30,
+      "hospital": 3,
+      "livestock_and_draught": 15,
+      "stores_trade": 17,
+      "carpenters": 7,
+      "hired_out": 19,
+      "ramu_expedition": 9,
+      "plantation": 544,
+      "trading_posts": 58,
+      "massava": 27,
+      "warangoi": 17
+    },
+    "scope_zh": "全经营区的劳工岗位。船员含亚历山德拉号13和森塔号17。11月增配96人的消息在原表之后，不累加为元旦实点。"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:neu_guinea_compagnie",
+      "name_zh": "新几内亚公司",
+      "name_original": "Neu Guinea Compagnie",
+      "kind": "chartered_company",
+      "scope_zh": "从事种植、贸易、航运和考察。1899年向帝国交出行政权，不再另派海外总经理，四个经营区经理直属董事会。经营区边界与司法区不同。",
+      "source_ids": [
+        "ra147",
+        "ra148",
+        "ra149",
+        "ra150",
+        "ra151",
+        "ngr"
+      ],
+      "aliases": [
+        "Neuguinea-Kompagnie",
+        "Neuguinea-Compagnie"
+      ],
+      "management_area_ids": [
+        "organization:pg_ngc_herbertshohe",
+        "organization:pg_ngc_friedrich_wilhelmshafen",
+        "organization:pg_ngc_seleo",
+        "organization:pg_ngc_stephansort"
+      ],
+      "jurisdiction_scope_zh": "报告把1899年4月权力移交、7月总督抵达与8月前任完成交接分列，不能把经营经理当作地方长官。"
+    },
+    {
+      "organization_id": "organization:pg_ngc_board",
+      "name_zh": "新几内亚公司董事会",
+      "name_original": "Board of Directors",
+      "kind": "company_board",
+      "scope_zh": "1899年3月股东会选举。5月30日决议旧董事会留任至新章获准或联邦参议院承认新体制。人名为旧制，另列新制拟任人。",
+      "source_ids": [
+        "ra147",
+        "ra148",
+        "ra149"
+      ],
+      "parent_id": "organization:neu_guinea_compagnie",
+      "chair_id": "person:historical_adolph_von_hansemann",
+      "deputy_ids": [
+        "person:historical_pg_e_russell",
+        "person:historical_pg_a_lent"
+      ],
+      "prospective_directors": [
+        "person:historical_pg_carl_von_beck",
+        "person:historical_carl_adolf_georg_lauterbach"
+      ]
+    },
+    {
+      "organization_id": "organization:pg_ngc_gazette",
+      "name_zh": "威廉皇帝地与俾斯麦群岛通讯",
+      "name_original": "Nachrichten über Kaiser Wilhelmsland und den Bismarck-Archipel",
+      "kind": "company_periodical",
+      "scope_zh": "公司自1885年不定期发行。行政移交后停刊，经营消息改见年报。末期具体月份不明。",
+      "source_ids": [
+        "ra149"
+      ],
+      "publisher_id": "organization:neu_guinea_compagnie"
+    },
+    {
+      "organization_id": "organization:pg_ngc_herbertshohe",
+      "name_zh": "新几内亚公司赫伯茨赫厄经营区",
+      "name_original": "Herbertshöhe Management Area",
+      "kind": "commercial_management_area",
+      "scope_zh": "统辖俾斯麦群岛及仍归德国的所罗门部分，负责船舶调度和当地劳工招募。",
+      "source_ids": [
+        "ra150",
+        "ra151",
+        "ra152",
+        "ra166"
+      ],
+      "parent_id": "organization:neu_guinea_compagnie",
+      "reported_manager_id": "person:historical_hubert_franz_geisler"
+    },
+    {
+      "organization_id": "organization:pg_ngc_friedrich_wilhelmshafen",
+      "name_zh": "新几内亚公司腓特烈威廉港经营区",
+      "name_original": "Friedrich Wilhelmshafen Management Area",
+      "kind": "commercial_management_area",
+      "scope_zh": "辖威廉皇帝地若干沿海地段及拉穆河等内陆区域，主管该地船舶、招工分派，供应拉穆考察队并设总出纳处。",
+      "source_ids": [
+        "ra150",
+        "ra151",
+        "ra152",
+        "ra166"
+      ],
+      "parent_id": "organization:neu_guinea_compagnie",
+      "reported_manager_id": "person:historical_pg_joseph_loag"
+    },
+    {
+      "organization_id": "organization:pg_ngc_seleo",
+      "name_zh": "新几内亚公司塞莱奥经营区",
+      "name_original": "Seleo Management Area",
+      "kind": "commercial_management_area",
+      "scope_zh": "从拉托雷角至西界及斯豪滕和阿德米勒尔蒂群岛，经理为代理。",
+      "source_ids": [
+        "ra150",
+        "ra151",
+        "ra152",
+        "ra166"
+      ],
+      "parent_id": "organization:neu_guinea_compagnie",
+      "reported_manager_id": "person:historical_pg_paul_behse"
+    },
+    {
+      "organization_id": "organization:pg_ngc_stephansort",
+      "name_zh": "新几内亚公司施特凡索特经营区",
+      "name_original": "Stephansort Management Area",
+      "kind": "commercial_management_area",
+      "scope_zh": "辖里尼角至戈戈尔河，含康斯坦丁港和埃里马。由腓特烈威廉港经理兼代。",
+      "source_ids": [
+        "ra150",
+        "ra151",
+        "ra152",
+        "ra166"
+      ],
+      "parent_id": "organization:neu_guinea_compagnie",
+      "reported_manager_id": "person:historical_pg_joseph_loag"
+    },
+    {
+      "organization_id": "organization:pg_herbertshohe_plantation",
+      "name_zh": "赫伯茨赫厄种植园",
+      "name_original": "Herbertshöhe plantation",
+      "kind": "estate",
+      "scope_zh": "1899年4月1日的751.5公顷不含科科波旧站，列三处分站。11月底公司农作物分项931公顷不含道路、房屋等。1900年4月1日的968.5公顷包括道路与住宅地。",
+      "source_ids": [
+        "ra152",
+        "ra153",
+        "ra174",
+        "ra201",
+        "ra202"
+      ],
+      "parent_id": "organization:pg_ngc_herbertshohe",
+      "identity_scope_zh": "同名政府驻地、种植园和负责群岛的经营区分列。"
+    },
+    {
+      "organization_id": "organization:pg_kenabot",
+      "name_zh": "凯纳博特种植园设施区",
+      "name_original": "Kenabot complex",
+      "kind": "estate_complex",
+      "scope_zh": "两座助理住宅、两座大型劳工宿舍和马厩等。",
+      "source_ids": [
+        "ra153",
+        "ra154",
+        "ra174"
+      ],
+      "parent_id": "organization:pg_herbertshohe_plantation"
+    },
+    {
+      "organization_id": "organization:pg_raniolo",
+      "name_zh": "拉尼奥洛种植园设施区",
+      "name_original": "Raniolo complex",
+      "kind": "estate_complex",
+      "scope_zh": "劳工宿舍、欧洲人住宅及缆索铁路棚。",
+      "source_ids": [
+        "ra153",
+        "ra154",
+        "ra174"
+      ],
+      "parent_id": "organization:pg_herbertshohe_plantation"
+    },
+    {
+      "organization_id": "organization:pg_gunanur",
+      "name_zh": "古纳努尔种植园设施区",
+      "name_original": "Gunanur complex",
+      "kind": "estate_complex",
+      "scope_zh": "有宿舍，另见试插香荚兰。",
+      "source_ids": [
+        "ra153",
+        "ra154",
+        "ra174"
+      ],
+      "parent_id": "organization:pg_herbertshohe_plantation"
+    },
+    {
+      "organization_id": "organization:pg_vunatali",
+      "name_zh": "武纳塔利种植园设施区",
+      "name_original": "Vunatali complex",
+      "kind": "estate_complex",
+      "scope_zh": "设仓库、畜舍和配有木架的椰干干燥棚。未列入帝国年报三处分站名单。",
+      "source_ids": [
+        "ra153",
+        "ra154",
+        "ra174"
+      ],
+      "parent_id": "organization:pg_herbertshohe_plantation"
+    },
+    {
+      "organization_id": "organization:pg_massava",
+      "name_zh": "马萨瓦分站",
+      "name_original": "Massava",
+      "kind": "plantation_outstation",
+      "scope_zh": "位于加泽尔半岛北岸。站务住宅在近岸岛屿。平均27名劳工，1899年10月达到计划50人，续报53人。",
+      "source_ids": [
+        "ra144",
+        "ra150",
+        "ra153",
+        "ra154",
+        "ra156",
+        "ra174",
+        "ra202"
+      ],
+      "aliases": [
+        "Massawa"
+      ],
+      "parent_id": "organization:pg_ngc_herbertshohe",
+      "manager_id": "person:historical_pg_e_kusserow"
+    },
+    {
+      "organization_id": "organization:pg_warangoi_sawmill",
+      "name_zh": "瓦朗戈伊蒸汽锯木厂",
+      "name_original": "Warangoi steam sawmill",
+      "kind": "steam_sawmill",
+      "scope_zh": "左岸设厂，河运浮木。公司报表列17名劳工。先建厂房、基础，后装锅炉和机械。",
+      "source_ids": [
+        "ra145",
+        "ra150",
+        "ra153",
+        "ra154",
+        "ra156",
+        "ra202"
+      ],
+      "parent_id": "organization:pg_ngc_herbertshohe",
+      "manager_id": "person:historical_pg_buhl"
+    },
+    {
+      "organization_id": "organization:pg_ngc_hospital",
+      "name_zh": "赫伯茨赫厄公司医院",
+      "name_original": "Hospital at Herbertshöhe",
+      "kind": "company_hospital",
+      "scope_zh": "设妇女医院、手术室及病房，三名劳工列作医院勤杂人员。公司与政府另就互用医疗设施谈判。",
+      "source_ids": [
+        "ra150",
+        "ra152",
+        "ra153",
+        "ra154",
+        "ra202"
+      ],
+      "parent_id": "organization:pg_ngc_herbertshohe",
+      "doctor_id": "person:historical_pg_dr_fuhrmann"
+    },
+    {
+      "organization_id": "organization:pg_ngc_stores",
+      "name_zh": "赫伯茨赫厄公司商栈",
+      "name_original": "Stores Management and Trading Operations",
+      "kind": "trading_department",
+      "scope_zh": "负责仓储和贸易。公司分列1898至1899财年营业额及1898年12月至1899年12月收购出口，不能把收购椰干当成自产。",
+      "source_ids": [
+        "ra153",
+        "ra154",
+        "ra155"
+      ],
+      "parent_id": "organization:pg_ngc_herbertshohe",
+      "manager_id": "person:historical_pg_r_wolff",
+      "expected_successor_id": "person:historical_pg_georg_schuberth"
+    },
+    {
+      "organization_id": "organization:pg_ngc_boatyard",
+      "name_zh": "赫伯茨赫厄造艇场",
+      "name_original": "Boat-building yard",
+      "kind": "yard_under_construction",
+      "scope_zh": "计划利用当地木材自造小艇，减少澳大利亚进口。公司年报记在建，无开工投产日。",
+      "source_ids": [
+        "ra153"
+      ],
+      "parent_id": "organization:pg_ngc_herbertshohe"
+    }
+  ]
+}

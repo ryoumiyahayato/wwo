@@ -1,0 +1,411 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "公司报告第148至156页延伸至1900年3月。旧董事会与新章人选、同姓雇员、兼职经理、既往审计和已预告的接任均分开。德国传记辞典、荷兰植物标本馆及奥地利生物资料库补充学术和家族信息。",
+  "source_notes_zh": "ra接印刷页码为Peter Sack及Dymphna Clark编译德属新几内亚公司与帝国历年报告《German New Guinea, The Annual Reports》。park为帕金森《Im Bismarck-Archipel》1887年版。rad2为巴布亚新几内亚澳大利亚协会家族相册引言。",
+  "sources": {
+    "ngha1": "https://www.deutsche-biographie.de/pnd118701428.html#ndbcontent",
+    "ngha": "https://de.wikipedia.org/wiki/Adolph_von_Hansemann",
+    "ngr": "https://de.wikipedia.org/wiki/Neuguinea-Kompagnie",
+    "ngcl2": "https://www.deutsche-biographie.de/sfz48540.html",
+    "ra148": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=166",
+    "ngru": "https://de.wikipedia.org/wiki/Emil_Russell",
+    "ra149": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=167",
+    "ngcl1": "https://www.nationaalherbarium.nl/fmcollectors/L/LauterbachCAG.htm",
+    "ngcl": "https://en.wikipedia.org/wiki/Carl_Adolf_Georg_Lauterbach",
+    "ra150": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=168",
+    "ra167": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=185",
+    "ra168": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=186",
+    "flora": "https://archive.org/details/bub_gb_SEUYAAAAYAAJ",
+    "nge": "https://de.wikipedia.org/wiki/Hubert_Geisler",
+    "nge0": "https://www.zobodat.at/personen.php?id=7096&bio=full",
+    "ra110": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=128",
+    "ra122": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=140",
+    "ra144": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=162",
+    "ra145": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=163",
+    "ra151": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=169",
+    "ra152": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=170",
+    "ra153": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=171",
+    "ra165": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=183",
+    "ra166": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=184",
+    "ra156": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=174"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_adolph_von_hansemann",
+      "name_zh": "阿道夫·冯·汉泽曼",
+      "name_original": "Adolph von Hansemann",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_board",
+        "organization:disconto_gesellschaft"
+      ],
+      "career_to_opening_zh": "父亲戴维创办柏林贴现公司。早年在欧本呢绒厂合伙，1857年进入父亲的银行主持业务，1864年后接掌。1872年受封普鲁士贵族。参与创立新几内亚公司，1899年3月27日股东会选为董事长，获帝国宰相认可。",
+      "source_ids": [
+        "ngha1",
+        "ngha",
+        "ngr",
+        "ngcl2",
+        "ra148"
+      ],
+      "birth_date": "1827-07-27",
+      "birthplace_original": "Aachen",
+      "death_date": "1903-12-09",
+      "deathplace_original": "Berlin",
+      "father_original": "David Hansemann",
+      "spouse_original": "Ottilie von Kusserow",
+      "married_year": 1860
+    },
+    {
+      "person_id": "person:historical_pg_e_russell",
+      "name_zh": "E·拉塞尔",
+      "name_original": "E. Russell",
+      "related_organization_ids": [
+        "organization:pg_ngc_board"
+      ],
+      "career_to_opening_zh": "驻夏洛滕堡的总领事，1899年获准任公司副董事长。",
+      "source_ids": [
+        "ra148",
+        "ngru"
+      ],
+      "possible_name": "Emil Russell",
+      "identity_scope_zh": "同姓银行家与贴现公司及夏洛滕堡有关，尚缺总领事职衔对应，未据此移录生卒。"
+    },
+    {
+      "person_id": "person:historical_pg_a_lent",
+      "name_zh": "A·伦特",
+      "name_original": "A. Lent",
+      "related_organization_ids": [
+        "organization:pg_ngc_board"
+      ],
+      "career_to_opening_zh": "柏林建筑顾问，1899年获准任公司副董事长。",
+      "source_ids": [
+        "ra148"
+      ],
+      "title_original": "Baurath"
+    },
+    {
+      "person_id": "person:historical_pg_carl_von_beck",
+      "name_zh": "卡尔·冯·贝克",
+      "name_original": "Carl von Beck",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_board"
+      ],
+      "career_to_opening_zh": "公司特任董事，新章预计由他与劳特巴赫组成新董事会。",
+      "source_ids": [
+        "ra149"
+      ],
+      "office_original": "Special Director",
+      "opening_scope_zh": "保留当时职衔，拟任不作已任。"
+    },
+    {
+      "person_id": "person:historical_pg_valentin_weisbach",
+      "name_zh": "瓦伦丁·魏斯巴赫",
+      "name_original": "Valentin Weisbach",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie"
+      ],
+      "career_to_opening_zh": "自公司设立时任审计，后连续获选，1899年10月在柏林去世。",
+      "source_ids": [
+        "ra148"
+      ],
+      "death_date": "1899-10",
+      "deathplace_original": "Berlin",
+      "opening_scope_zh": "仅前任。"
+    },
+    {
+      "person_id": "person:historical_carl_adolf_georg_lauterbach",
+      "name_zh": "卡尔·阿道夫·格奥尔格·劳特巴赫",
+      "name_original": "Carl Adolf Georg Lauterbach",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_board"
+      ],
+      "career_to_opening_zh": "商人尤利乌斯与路易丝·克雷奇默之子，幼年丧亲，在姑姨家长大。于布雷斯劳学习自然科学和农业，在海德堡以仙人掌分泌腔研究获1888年博士学位。1890年到新几内亚，1896年再赴当地。1899年受公司委派巡视，同年10月至12月率拉穆河考察。",
+      "source_ids": [
+        "ngcl2",
+        "ngcl1",
+        "ngcl",
+        "ra149",
+        "ra150",
+        "ra167",
+        "ra168",
+        "flora"
+      ],
+      "birth_date": "1864-04-21",
+      "birthplace_original": "Breslau",
+      "death_date": "1937-09-01",
+      "deathplace_original": "Stabelwitz bei Breslau",
+      "spouse_original": "Gertrud Fuchs-Henel",
+      "married_year": 1892,
+      "aliases": [
+        "Karl Lauterbach",
+        "C. Lauterbach"
+      ],
+      "uncertainty_zh": "德传记作1898至1903年任董事，荷兰植物标本馆汇编作1899年起，任止有1903和1905两说。公司第149页所称拟任指新章董事。卒地采用德传记与荷兰汇编，英文条目宽列布雷斯劳。",
+      "post_opening_zh": "1900年1月9日离开保护地，2月底返回。与舒曼合作编写德属南海保护地植物志。"
+    },
+    {
+      "person_id": "person:historical_hubert_franz_geisler",
+      "name_zh": "胡贝特·弗朗茨·盖斯勒",
+      "name_original": "Hubert Franz Geisler",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_herbertshohe",
+        "organization:pg_herbertshohe_plantation",
+        "organization:pg_massava",
+        "organization:pg_warangoi_sawmill"
+      ],
+      "career_to_opening_zh": "与兄布鲁诺在锡兰、爪哇和新几内亚采集鸟类，为德累斯顿博物馆等提供标本。后任赫伯茨赫厄种植园经理，1896年接手合并站务及种植经营的管理区。勘选锯木厂厂址，兼管当地商贸。",
+      "source_ids": [
+        "nge",
+        "nge0",
+        "ra110",
+        "ra122",
+        "ra144",
+        "ra145",
+        "ra151",
+        "ra152",
+        "ra153"
+      ],
+      "birth_date": "1864-03-09",
+      "birthplace_original": "Mittelwalde, Landkreis Habelschwerdt",
+      "death_date": "1936",
+      "uncertainty_zh": "德文传记条目称1904年才任区域主管，但第122、151至153页已明确称区经理，依同期年报。兄长传略称弟Herbert，公司记Hubert。"
+    },
+    {
+      "person_id": "person:historical_pg_joseph_loag",
+      "name_zh": "约瑟夫·洛阿格",
+      "name_original": "Joseph Loag",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_friedrich_wilhelmshafen"
+      ],
+      "career_to_opening_zh": "腓特烈威廉港区经理，兼代施特凡索特经理。1899年3、5及9至10月出航查勘并设贸易站。",
+      "source_ids": [
+        "ra151",
+        "ra165"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_paul_behse",
+      "name_zh": "保罗·贝泽",
+      "name_original": "Paul Behse",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_seleo"
+      ],
+      "career_to_opening_zh": "1895年2月3日至1897年4月11日曾在公司服务。复任后接替合同到期的吕克尔代理塞莱奥经理。",
+      "source_ids": [
+        "ra151",
+        "ra152",
+        "ra166"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_wandres",
+      "name_zh": "万德雷斯",
+      "name_original": "Wandres",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_stephansort"
+      ],
+      "career_to_opening_zh": "施特凡索特经理，合同期满后不久因病回德国休养。",
+      "source_ids": [
+        "ra151"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_fw_linberger",
+      "name_zh": "F·W·林贝格",
+      "name_original": "F. W. Linberger",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_herbertshohe_plantation"
+      ],
+      "career_to_opening_zh": "种植园首席助理。",
+      "source_ids": [
+        "ra153"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_ferdinand_loag",
+      "name_zh": "费迪南德·洛阿格",
+      "name_original": "Ferdinand Loag",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_herbertshohe_plantation"
+      ],
+      "career_to_opening_zh": "种植园助理，与腓特烈威廉港区经理约瑟夫分列。",
+      "source_ids": [
+        "ra153"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_boedicker",
+      "name_zh": "伯迪克尔",
+      "name_original": "Boedicker",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_herbertshohe_plantation"
+      ],
+      "career_to_opening_zh": "种植园助理。新入职名录有Bodicker长幼两人，未明确此处对应哪位。",
+      "source_ids": [
+        "ra151",
+        "ra153"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_utermohl",
+      "name_zh": "于特默尔",
+      "name_original": "Utermohl",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_herbertshohe_plantation"
+      ],
+      "career_to_opening_zh": "种植园助理。",
+      "source_ids": [
+        "ra153"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_w_wernicke",
+      "name_zh": "W·韦尔尼克",
+      "name_original": "W. Wernicke",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_herbertshohe"
+      ],
+      "career_to_opening_zh": "负责经营区测量。",
+      "source_ids": [
+        "ra153"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_warneboldt",
+      "name_zh": "瓦尔内博尔特",
+      "name_original": "Warneboldt",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_herbertshohe"
+      ],
+      "career_to_opening_zh": "负责机械设备的机械师。",
+      "source_ids": [
+        "ra153"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_buhl",
+      "name_zh": "比尔",
+      "name_original": "Buhl",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_warangoi_sawmill"
+      ],
+      "career_to_opening_zh": "机械师，兼管瓦朗戈伊分站。",
+      "source_ids": [
+        "ra153",
+        "ra156"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_e_kusserow",
+      "name_zh": "E·库瑟罗",
+      "name_original": "E. Kusserow",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_massava"
+      ],
+      "career_to_opening_zh": "在当地有工作经验，受派管理马萨瓦分站。",
+      "source_ids": [
+        "ra144",
+        "ra153"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_dr_fuhrmann",
+      "name_zh": "富尔曼",
+      "name_original": "Dr Fuhrmann",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_hospital"
+      ],
+      "career_to_opening_zh": "主管公司医院和医疗业务。",
+      "source_ids": [
+        "ra153"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_h_dahne",
+      "name_zh": "H·德内",
+      "name_original": "H. Dahne",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_hospital"
+      ],
+      "career_to_opening_zh": "公司卫生员，协助富尔曼医师。",
+      "source_ids": [
+        "ra151",
+        "ra153"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_r_wolff",
+      "name_zh": "R·沃尔夫",
+      "name_original": "R. Wolff",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_stores"
+      ],
+      "career_to_opening_zh": "仓储及贸易主管，年报称合约将届满。",
+      "source_ids": [
+        "ra153"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_j_koning",
+      "name_zh": "J·克宁",
+      "name_original": "J. Koning",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_stores"
+      ],
+      "career_to_opening_zh": "商栈贸易人员。",
+      "source_ids": [
+        "ra153"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_fritz_jung",
+      "name_zh": "弗里茨·容",
+      "name_original": "Fritz Jung",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_stores"
+      ],
+      "career_to_opening_zh": "站务助理，兼办经营区文书。第153页商栈名单缩写F. Jung。",
+      "source_ids": [
+        "ra151",
+        "ra153"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_georg_schuberth",
+      "name_zh": "格奥尔格·舒伯特",
+      "name_original": "Georg Schuberth",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_stores"
+      ],
+      "career_to_opening_zh": "曾任公司警察军士，合同届满离职，后以仓管身份重新受雇。",
+      "source_ids": [
+        "ra151",
+        "ra152",
+        "ra153"
+      ],
+      "post_opening_zh": "公司年报预告1900年3月将接替沃尔夫主管仓储和贸易，未据此断定实际到职日。"
+    }
+  ]
+}

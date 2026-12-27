@@ -1,0 +1,190 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "法令、股东会议和移交的日期互不替代。三条元旦后史实或计划不得回填。",
+  "source_notes_zh": "ra接印刷页码为Peter Sack及Dymphna Clark编译德属新几内亚公司与帝国历年报告《German New Guinea, The Annual Reports》。park为帕金森《Im Bismarck-Archipel》1887年版。rad2为巴布亚新几内亚澳大利亚协会家族相册引言。",
+  "sources": {
+    "ra152": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=170",
+    "ra122": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=140",
+    "ra147": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=165",
+    "ra150": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=168",
+    "ra148": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=166",
+    "ra149": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=167",
+    "ra151": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=169",
+    "ra167": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=185",
+    "ra168": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=186",
+    "ngcl1": "https://www.nationaalherbarium.nl/fmcollectors/L/LauterbachCAG.htm",
+    "ra153": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=171"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_ngc_herbertshohe_station",
+      "name_zh": "公司设赫伯茨赫厄站",
+      "stage": "foundation",
+      "organization_ids": [
+        "organization:pg_ngc_herbertshohe"
+      ],
+      "person_ids": [],
+      "scope_zh": "站务组织早于经营区合并及政府迁入。",
+      "source_ids": [
+        "ra152"
+      ],
+      "date": "1890"
+    },
+    {
+      "record_id": "history:pg_ngc_geisler",
+      "name_zh": "盖斯勒接管赫伯茨赫厄经营区",
+      "stage": "manager_change",
+      "organization_ids": [
+        "organization:pg_ngc_herbertshohe",
+        "organization:pg_herbertshohe_plantation"
+      ],
+      "person_ids": [
+        "person:historical_hubert_franz_geisler"
+      ],
+      "scope_zh": "门德离任，原种植园经理兼管站务。",
+      "source_ids": [
+        "ra122",
+        "ra152"
+      ],
+      "date": "1896"
+    },
+    {
+      "record_id": "history:pg_ngc_agreement",
+      "name_zh": "新几内亚公司与帝国缔结移交协议",
+      "stage": "agreement",
+      "organization_ids": [
+        "organization:neu_guinea_compagnie"
+      ],
+      "person_ids": [],
+      "scope_zh": "后经修正，赠地范围限于威廉皇帝地并限三年。",
+      "source_ids": [
+        "ra147",
+        "ra150"
+      ],
+      "date": "1898-10-07"
+    },
+    {
+      "record_id": "history:pg_ngc_march_meeting",
+      "name_zh": "公司股东会同意协议修正并选举董事",
+      "stage": "meeting",
+      "organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_board"
+      ],
+      "person_ids": [
+        "person:historical_adolph_von_hansemann",
+        "person:historical_pg_e_russell",
+        "person:historical_pg_a_lent"
+      ],
+      "scope_zh": "同日另有帝国命令，4月3日见公报第77号。",
+      "source_ids": [
+        "ra147",
+        "ra148"
+      ],
+      "date": "1899-03-27"
+    },
+    {
+      "record_id": "history:pg_ngc_directors",
+      "name_zh": "旧董事会获准过渡留任",
+      "stage": "transitional_board",
+      "organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_board"
+      ],
+      "person_ids": [
+        "person:historical_adolph_von_hansemann"
+      ],
+      "scope_zh": "旧章体制下的董事会继续管理，另选新制管理委员会。",
+      "source_ids": [
+        "ra148",
+        "ra149"
+      ],
+      "date": "1899-05-30"
+    },
+    {
+      "record_id": "history:pg_ngc_personnel",
+      "name_zh": "公司修订雇佣及管理规章",
+      "stage": "employment_rules",
+      "organization_ids": [
+        "organization:neu_guinea_compagnie"
+      ],
+      "person_ids": [],
+      "scope_zh": "交出行政权后，解雇通常改按商法办理，允许就解雇提起诉讼。",
+      "source_ids": [
+        "ra151"
+      ],
+      "date": "1899-06-01"
+    },
+    {
+      "record_id": "history:pg_ngc_ramu_expedition",
+      "name_zh": "劳特巴赫率队溯拉穆河",
+      "stage": "expedition",
+      "organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_friedrich_wilhelmshafen"
+      ],
+      "person_ids": [
+        "person:historical_carl_adolf_georg_lauterbach"
+      ],
+      "scope_zh": "10月4日到内陆站，14日乘十九艘独木舟出发，11月24日越过1896年考察队最南点。水涨未达河源。",
+      "source_ids": [
+        "ra167",
+        "ra168",
+        "ngcl1"
+      ],
+      "date": "1899-10-14"
+    },
+    {
+      "record_id": "history:pg_ngc_ramu_departure",
+      "name_zh": "劳特巴赫离开保护地",
+      "stage": "post_opening",
+      "organization_ids": [
+        "organization:neu_guinea_compagnie"
+      ],
+      "person_ids": [
+        "person:historical_carl_adolf_georg_lauterbach"
+      ],
+      "scope_zh": "与罗达茨、克林克一同启程。",
+      "source_ids": [
+        "ra168",
+        "ra150"
+      ],
+      "date": "1900-01-09"
+    },
+    {
+      "record_id": "history:pg_ngc_recognition",
+      "name_zh": "新几内亚公司新章法人资格决议",
+      "stage": "post_opening",
+      "organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_ngc_board"
+      ],
+      "person_ids": [],
+      "scope_zh": "公司年报记3月2日外交部来函追述2月8日联邦参议院决议，不能认作两名拟任董事就职日。",
+      "source_ids": [
+        "ra148",
+        "ra149"
+      ],
+      "date": "1900-02-08"
+    },
+    {
+      "record_id": "history:pg_ngc_store_change",
+      "name_zh": "预定更换商栈主管",
+      "stage": "post_opening_planned",
+      "organization_ids": [
+        "organization:pg_ngc_stores"
+      ],
+      "person_ids": [
+        "person:historical_pg_georg_schuberth",
+        "person:historical_pg_r_wolff"
+      ],
+      "scope_zh": "原文用将来时，合同到期后接任计划，未核实是否如期。",
+      "source_ids": [
+        "ra153"
+      ],
+      "date": "1900-03"
+    }
+  ]
+}

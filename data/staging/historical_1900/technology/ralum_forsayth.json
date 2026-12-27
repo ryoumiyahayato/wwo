@@ -117,11 +117,12 @@
       "person_ids": [
         "person:historical_richard_robert_heinrich_parkinson"
       ],
-      "scope_zh": "帕金森将标本送至悉尼。柏林植物学者通过悉尼植物园主任梅登收到该批标本，采点不详。植物志刊年只作记载上限。",
+      "scope_zh": "帕金森将标本送至悉尼。柏林植物学者通过悉尼植物园主任梅登收到该批标本，采点不详。《植物志补编》题名页列1905年，前言署1906年2月。采集及转送日期未详。",
       "source_ids": [
         "flora"
       ],
-      "reported_by": "1901"
+      "volume_title_year": 1905,
+      "preface_date": "1906-02"
     }
   ]
 }
