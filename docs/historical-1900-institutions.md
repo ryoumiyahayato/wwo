@@ -629,3 +629,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `cabinda_hospital.json` 五表增10键、1人、8项技术应用、6事件、2军情。回接C65、C66两张事件表的医生身份。累计1292键，主体698、附属与场所506、其他88。人物785，技术479，事件447，军事278。
 
 [驻地医生记述](https://archive.org/details/contribuioparao00silvgoog/page/n58/mode/1up)以1897年离任为界，四栋建成，第五栋只有铁柱。[供水](https://archive.org/details/contribuioparao00silvgoog/page/n368/mode/1up)按井与院内地面两个参照点记水箱高度。`organizations/cabinda_hospital_months.tsv` 依[横排原表](https://archive.org/details/contribuioparao00silvgoog/page/n63/mode/1up)转录1891年1月至1896年6月共66个月，每日最高与日均在院人数、在院人日和入院人次各列。原表横线与两处辨读未明留空，未据平均值回填。医生休假时另有人主持，月表未作医生个人业绩或常住人口。
+
+### C68　上海棉纺业与稽查公局
+
+`shanghai_cotton.json` 组织、技术、里程碑三表增12个主体、11项应用与生产记录、7事件。累计1304键，主体710、附属与场所506、其他88。人物785、技术490、事件454、军事278。12个目录键全部复用工业及资本表引用，含2家旧厂和1个业务停顿的公局，未按元旦同期开业数计。
+
+[十年报告印513](https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306)把厂产和专利分列，[清史稿卷471](https://zh.wikisource.org/wiki/清史稿/卷471)记盛宣怀筹办华盛。商录夹广告处按扫描序号回到[华盛](https://archive.org/details/directorychina1900/page/n266/mode/1up)与[浦东茂生](https://archive.org/details/directorychina1900/page/n269/mode/1up)。据英文商名保留不同来源的中文题名，尤须注意大纯与大生、洋行与同名纱厂、丝厂与棉厂之别。
