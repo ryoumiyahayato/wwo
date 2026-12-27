@@ -1,0 +1,44 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "qtelr1": "https://web.archive.org/web/20161001205119/http://www.shtong.gov.cn/newsite/node2/node2245/node67155/node67164/node67228/node67247/userobject1ai63821.html",
+    "q471": "https://zh.wikisource.org/wiki/%E6%B8%85%E5%8F%B2%E7%A8%BF/%E5%8D%B7471"
+  },
+  "reference_scope_zh": "d 加印页数指1900年版在华商录，dcn 加扫描页数指海关1892至1901年十年报告第一卷。商录反映编印时的归属，未单独证明元旦实到。校史纪事日期按文内公历；师生数与募款额均保留原载时间。qtelr1 为《上海邮电志》机构篇中央驻沪电信条。南洋公学与三等公学分立，电报与轮船各按经营机构关联。",
+  "records": [
+    {
+      "record_id": "technology:cn_jin_hu_telegraph",
+      "name_zh": "津沪陆线收发电报",
+      "date": "光绪七年十一月",
+      "stage": "service_opened",
+      "organization_ids": [
+        "organization:cn_imperial_telegraphs"
+      ],
+      "scope_zh": "上海邮电志记二十三日全线竣工，二十七日沿线各局开放营业，全长3075里。线路建成和对外经营各记一节点，未将官办改商办当作开通日期。",
+      "source_ids": [
+        "qtelr1",
+        "q471"
+      ],
+      "person_ids": [
+        "person:historical_cn_sheng_xuanhuai",
+        "person:historical_li_hongzhang"
+      ]
+    },
+    {
+      "record_id": "technology:cn_telegraph_network",
+      "name_zh": "跨省电报干线扩建",
+      "date": "from_1884",
+      "stage": "network_extension",
+      "organization_ids": [
+        "organization:cn_imperial_telegraphs"
+      ],
+      "scope_zh": "上海邮电志将苏浙闽粤、长江、川汉等线列为总局陆续架设的干线，清史稿记苏浙闽粤线的经费调拨。未统一定为当年完工，也不据干线推辖境普及率。",
+      "source_ids": [
+        "qtelr1",
+        "q471"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,146 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "tjs2": "https://web.archive.org/web/20111109133459/http://jdxiaoshi.sjtu.edu.cn/szdjwz_view.jsp?id=2",
+    "q471": "https://zh.wikisource.org/wiki/%E6%B8%85%E5%8F%B2%E7%A8%BF/%E5%8D%B7471",
+    "dcn302": "https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=302",
+    "tjs0": "https://sjtuhistory.sjtu.edu.cn/info/1011/1464.htm",
+    "dcn303": "https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=303",
+    "qtelr1": "https://web.archive.org/web/20161001205119/http://www.shtong.gov.cn/newsite/node2/node2245/node67155/node67164/node67228/node67247/userobject1ai63821.html"
+  },
+  "reference_scope_zh": "d 加印页数指1900年版在华商录，dcn 加扫描页数指海关1892至1901年十年报告第一卷。商录反映编印时的归属，未单独证明元旦实到。校史纪事日期按文内公历；师生数与募款额均保留原载时间。qtelr1 为《上海邮电志》机构篇中央驻沪电信条。南洋公学与三等公学分立，电报与轮船各按经营机构关联。",
+  "records": [
+    {
+      "record_id": "history:cn_nanyang_sandeng",
+      "name_zh": "三等公学开学",
+      "date": "1896-03-14",
+      "organization_ids": [
+        "organization:cn_sandeng_school"
+      ],
+      "scope_zh": "初开三塾，计划以学有成效者升入南北洋学堂。",
+      "source_ids": [
+        "tjs2"
+      ],
+      "person_ids": [
+        "person:historical_cn_zhong_tianwei",
+        "person:historical_cn_sheng_xuanhuai"
+      ]
+    },
+    {
+      "record_id": "history:cn_nanyang_grant",
+      "name_zh": "批准常年助学款",
+      "date": "1896-09",
+      "organization_ids": [
+        "organization:cn_imperial_telegraphs",
+        "organization:cn_sandeng_school"
+      ],
+      "scope_zh": "盛宣怀批准电报总局拨助三等公学常年经费。批准额不作逐年实付。",
+      "source_ids": [
+        "tjs2"
+      ],
+      "person_ids": [
+        "person:historical_cn_sheng_xuanhuai"
+      ]
+    },
+    {
+      "record_id": "history:cn_nanyang_proposal",
+      "name_zh": "盛宣怀奏请设学",
+      "date": "1896-10-31",
+      "organization_ids": [
+        "organization:cn_nanyang"
+      ],
+      "scope_zh": "《条陈自强大计折》《请设学堂片》议设上海南洋公学，另议在京沪设达成馆。",
+      "source_ids": [
+        "tjs2",
+        "q471"
+      ],
+      "person_ids": [
+        "person:historical_cn_sheng_xuanhuai"
+      ]
+    },
+    {
+      "record_id": "history:cn_nanyang_edict",
+      "name_zh": "设学获准",
+      "date": "1896-12-06",
+      "organization_ids": [
+        "organization:cn_nanyang"
+      ],
+      "scope_zh": "校史引谕旨由户部筹款。后续轮船招商局与电报局资助另据海关报告。",
+      "source_ids": [
+        "tjs2",
+        "dcn302"
+      ],
+      "person_ids": [
+        "person:historical_cn_sheng_xuanhuai"
+      ]
+    },
+    {
+      "record_id": "history:cn_nanyang_classes",
+      "name_zh": "南洋公学开学",
+      "date": "1897-09",
+      "organization_ids": [
+        "organization:cn_nanyang"
+      ],
+      "scope_zh": "海关印505页所记学校开学月，未作校内各院同时招生。",
+      "source_ids": [
+        "dcn302"
+      ],
+      "person_ids": [
+        "person:historical_cn_sheng_xuanhuai",
+        "person:historical_cn_he_sikun"
+      ]
+    },
+    {
+      "record_id": "history:cn_nanyang_rail",
+      "name_zh": "北洋部分师生南迁",
+      "date": "1900_after_opening",
+      "organization_ids": [
+        "organization:cn_nanyang",
+        "organization:cn_nanyang_railway_class"
+      ],
+      "scope_zh": "南洋公学临时办铁路班。校史另记拟试办冶金而未成，未计入技术成果。",
+      "source_ids": [
+        "tjs0",
+        "dcn303"
+      ],
+      "person_ids": [
+        "person:historical_cn_sheng_xuanhuai"
+      ],
+      "after_opening": true
+    },
+    {
+      "record_id": "history:cn_nanyang_telegraph_shares",
+      "name_zh": "津沪电报总局招股",
+      "date": "1882-04-18",
+      "organization_ids": [
+        "organization:cn_imperial_telegraphs"
+      ],
+      "scope_zh": "上海邮电志载1000股，每股100银元，募集额分用于归还军饷垫款与继续建设线路。",
+      "source_ids": [
+        "qtelr1",
+        "q471"
+      ],
+      "person_ids": [
+        "person:historical_cn_sheng_xuanhuai",
+        "person:historical_li_hongzhang"
+      ]
+    },
+    {
+      "record_id": "history:cn_nanyang_telegraph_move",
+      "name_zh": "电报总局迁沪",
+      "date": "1884_spring",
+      "organization_ids": [
+        "organization:cn_imperial_telegraphs"
+      ],
+      "scope_zh": "由天津迁上海，便利东南沿海、长江线路建设及与大北公司的联络。改名在当年底。",
+      "source_ids": [
+        "qtelr1"
+      ],
+      "person_ids": [
+        "person:historical_cn_sheng_xuanhuai"
+      ]
+    }
+  ]
+}

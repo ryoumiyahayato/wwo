@@ -647,3 +647,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `liangguang.json` 组织、人物、里程碑三表增2个主体、2档、6事件。累计1312键，主体718、附属与场所506、其他88。人物806，含69个正式身份。技术490、事件460、军事278。正式表将原李鸿章的职衔改为署理两广总督，至本批恢复后职衔订正6项。省级暂署人员只列候选。
 
 [疆臣年表](https://zh.wikisource.org/wiki/清史稿/卷200)与史语所[李鸿章](https://newarchive.ihp.sinica.edu.tw/sncaccgi/sncacFtp?ACTION=TQ,sncacFtpqf,SN=002242,2nd,search_simple)、[德寿](https://newarchive.ihp.sinica.edu.tw/sncaccgi/sncacFtp?ACTION=TQ,sncacFtpqf,SN=001402,2nd,search_simple)资料分列署、暂署。李鸿章于[1900年1月16日赴督署](https://web.archive.org/web/20210125081259/https://hk.history.museum/documents/54401/4077214/Dec+2015.pdf)，[四月丁酉实授](https://zh.wikisource.org/wiki/清史稿/卷24)。未见日记或交代册证明接印日。
+
+### C71　南洋公学与轮电助学
+
+`nanyang.json` 组织、人物、里程碑、技术四表增4个主体、1个开局后附属班、4档、8事件、2项电报应用。累计1317键，主体722、附属与场所507、其他88。人物810，技术492，事件468，军事278。
+
+[交大校史](https://web.archive.org/web/20111109133459/http://jdxiaoshi.sjtu.edu.cn/szdjwz_view.jsp?id=2)区分1896年拟设两馆经费与谕旨。[海关报告印505](https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=302)记学校1897年9月开学与轮电两局各年拨五万两，和早先两馆合计十万两提议分列。按[商录](https://archive.org/details/directorychina1900/page/n277/mode/1up)区分督办、总理和监院。福开森1902年博士学位与[战乱中设班](https://sjtuhistory.sjtu.edu.cn/info/1011/1464.htm)均后置。津沪电报竣工与营业保留原记农历日次。

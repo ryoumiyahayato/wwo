@@ -1,0 +1,158 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "q471": "https://zh.wikisource.org/wiki/%E6%B8%85%E5%8F%B2%E7%A8%BF/%E5%8D%B7471",
+    "qhuel": "https://cbdb.fas.harvard.edu/cbdbapi/person.php?id=0055084&o=json",
+    "shl21": "https://newarchive.ihp.sinica.edu.tw/sncaccgi/sncacFtp?ACTION=TQ,sncacFtpqf,SN=005845,2nd,search_simple",
+    "dcn306": "https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306",
+    "dcn302": "https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=302",
+    "tjs2": "https://web.archive.org/web/20111109133459/http://jdxiaoshi.sjtu.edu.cn/szdjwz_view.jsp?id=2",
+    "n277": "https://archive.org/details/directorychina1900/page/n277/mode/1up",
+    "csh": "https://zh.wikipedia.org/wiki/%E7%9B%9B%E5%AE%A3%E6%80%80",
+    "qxx": "https://en.wikipedia.org/wiki/Sheng_Xuanhuai",
+    "tfc2": "https://archive.org/details/biographicalhist091913elio/page/n119/mode/1up",
+    "tfcimg122": "https://archive.org/download/biographicalhist091913elio/page/n122.jpg",
+    "tfc3": "https://web.archive.org/web/20160624142541/https://dictionaryofarthistorians.org/fergusonj.htm",
+    "qff": "https://zh.wikipedia.org/wiki/%E7%A6%8F%E9%96%8B%E6%A3%AE",
+    "qfer": "https://en.wikipedia.org/wiki/John_C._Ferguson",
+    "n272": "https://archive.org/details/directorychina1900/page/n272/mode/1up",
+    "qzw": "https://zh.wikipedia.org/wiki/%E9%92%9F%E5%A4%A9%E7%BA%AC",
+    "qzwr6": "https://cbdb.fas.harvard.edu/cbdbapi/person.php?id=0084887&o=json"
+  },
+  "reference_scope_zh": "d 加印页数指1900年版在华商录，dcn 加扫描页数指海关1892至1901年十年报告第一卷。商录反映编印时的归属，未单独证明元旦实到。校史纪事日期按文内公历；师生数与募款额均保留原载时间。qtelr1 为《上海邮电志》机构篇中央驻沪电信条。南洋公学与三等公学分立，电报与轮船各按经营机构关联。",
+  "people": [
+    {
+      "person_id": "person:historical_cn_sheng_xuanhuai",
+      "name_zh": "盛宣怀",
+      "name_original": "盛宣懷",
+      "opening_office": {
+        "organization_id": "organization:cn_nanyang",
+        "title_zh": "督办",
+        "title_original": "Director Gl."
+      },
+      "career_to_opening_zh": "武进人，字杏荪，盛康之子。1866年中秀才，1870年入李鸿章幕。历轮船招商局会办、津沪电报总局总办、登莱青道，筹设华盛总厂。光绪二十一年整顿轮船招商局及机器纺织厂事务，次年办理湖北铁厂、督办铁路总公司，又奏设南洋公学。",
+      "source_ids": [
+        "q471",
+        "qhuel",
+        "shl21",
+        "dcn306",
+        "dcn302",
+        "tjs2",
+        "n277",
+        "csh",
+        "qxx"
+      ],
+      "birth_date": "1844-11-04",
+      "death_date": "1916-04-27",
+      "native_place_zh": "江苏武进",
+      "aliases": [
+        "杏蓀",
+        "幼勗",
+        "愚齋",
+        "Shêng Hsuan Hwai",
+        "Sheng Xuanhuai"
+      ],
+      "related_organization_ids": [
+        "organization:china_merchants",
+        "organization:cn_imperial_telegraphs",
+        "organization:cn_hua_sheng_cheong",
+        "organization:cn_cotton_cloth_yarn_administration",
+        "organization:hanyang_iron_works"
+      ],
+      "identity_scope_zh": "史语所005845所引履历档案全编6册253页、宫中档149245号。办校经历该库从光绪二十三年计，校史从获准当年计。商录华盛项 Sheng Huang Suen 拼法与校方不同，未擅认。",
+      "later_history_zh": "1900年倡东南互保。校史载任南洋公学督办至1905年。"
+    },
+    {
+      "person_id": "person:historical_cn_he_sikun",
+      "name_zh": "何嗣焜",
+      "name_original": "何嗣焜",
+      "opening_office": {
+        "organization_id": "organization:cn_nanyang",
+        "title_zh": "总理",
+        "title_original": "Director"
+      },
+      "career_to_opening_zh": "江苏武进人，字眉孙。1871年入张树声幕。1896年受盛宣怀邀请主持南洋公学，赴天津考察中西学堂后主张招生先考本国语文读写。",
+      "source_ids": [
+        "tjs2",
+        "n277",
+        "dcn302"
+      ],
+      "birth_year": 1843,
+      "death_year": 1901,
+      "aliases": [
+        "梅生",
+        "Ho Sz-Kwan"
+      ],
+      "later_history_zh": "校史称任至1901年春。海关印505页称首任总理 Ho 于1901年2月卒。"
+    },
+    {
+      "person_id": "person:historical_cn_john_ferguson",
+      "name_zh": "福开森",
+      "name_original": "John Calvin Ferguson",
+      "opening_office": {
+        "organization_id": "organization:cn_nanyang",
+        "title_zh": "监院",
+        "title_original": "President"
+      },
+      "career_to_opening_zh": "约翰·弗格森与凯瑟琳·玛蒂尔达·波默罗伊之子。在安大略省受教育，读艾伯特学院，1886年毕业于波士顿大学。1887年来华，次年主持南京汇文书院，1897年受聘赴上海办学。",
+      "source_ids": [
+        "tfc2",
+        "tfcimg122",
+        "tfc3",
+        "qff",
+        "qfer",
+        "n277",
+        "n272"
+      ],
+      "birth_date": "1866-03-01",
+      "death_year": 1945,
+      "birthplace_zh": "加拿大安大略省朗斯代尔",
+      "deathplace_zh": "美国纽约州克利夫顿斯普林斯",
+      "aliases": [
+        "J. C. Ferguson",
+        "福開森"
+      ],
+      "earlier_offices": [
+        {
+          "organization_id": "organization:cn_huiwen",
+          "title_zh": "院长",
+          "title_original": "President"
+        }
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:cn_wenyou_furen",
+          "title_zh": "副会长",
+          "title_original": "Vice-President"
+        }
+      ],
+      "identity_scope_zh": "出生地依当时传记及艺术史家辞典，中文条目另作纳帕尼。南洋公学英文 President 与总理所用 Director 并存，中文职名依校长、监院分工。",
+      "later_history_zh": "1902年获波士顿大学博士学位，随后参与商务与铁路事务。"
+    },
+    {
+      "person_id": "person:historical_cn_zhong_tianwei",
+      "name_zh": "钟天纬",
+      "name_original": "鍾天緯",
+      "opening_office": null,
+      "career_to_opening_zh": "字鹤笙。曾入广方言馆，赴欧洲考察，回国后在江南制造局翻译馆参与科技著作翻译。1896年借经正书院旧屋开办三等公学。",
+      "source_ids": [
+        "qzw",
+        "qzwr6",
+        "tjs2"
+      ],
+      "birth_year": 1840,
+      "death_year": 1900,
+      "aliases": [
+        "锺天纬",
+        "鶴笙"
+      ],
+      "related_organization_ids": [
+        "organization:cn_sandeng_school",
+        "organization:jiangnan_arsenal"
+      ],
+      "identity_scope_zh": "CBDB 84887以华亭为索引地址，中文传记称金山亭林，未用作出生地。三等公学校址与后来的经正女塾不得混同。"
+    }
+  ]
+}
