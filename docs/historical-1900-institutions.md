@@ -537,3 +537,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `curacao_works.json` 三表新增7键，矿业公司3含后任受让人，银行2、停产砖窑1、渔户群体1。技术13、事件6。累计1150键，主体648、附属与场所425、其他77。人物678，技术430，事件371，军事239。
 
 [阿鲁巴前期合同](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up)、[延期复工](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up)、[1900年6月16日让渡](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up)、[出口附注](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up)分述旧公司停工、新公司接收与整修。风力抽水机属进口应用，铁矿化验与剑麻试种不作投产。[驻军造艇及港工](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n943/mode/1up)不增舰数。电报沿用苏里南表的法国电报电缆公司。
+
+### C53　莫桑比克公司与贝拉铁路
+
+`mozambique_company.json` 三表新增21键，特许公司、三家铁路及承包商5，董事会下设委员会及监事会4、领地政府与11总署12。11名人物，6事件。累计1171键，主体653、附属与场所441、其他77。人物689，技术430，事件377，军事239。
+
+[档案指南](https://www.aatt.org/site/index.php?op=Nucleo&id=1640)与[前总稽查的名册](https://archive.org/details/lacompagniedemoz00bonn/page/n31/mode/1up)分清1888年前身、1891年特许、1892年法定组成。1898年葡法英董事、监事及政府专员分列，未假定两年后全员在职。[1899年末律师函](https://archive.org/details/documentosoffic00mogoog/page/n17/mode/1up)与[1900年5月报告](https://archive.org/details/documentosoffic00mogoog/page/n32/mode/1up)区别两名董事缺席、委托与换任，两条葡境铁路的4名共同董事各一键。英国南非公司复用英属中非表。

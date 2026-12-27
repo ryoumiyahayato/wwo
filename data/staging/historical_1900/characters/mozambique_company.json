@@ -1,0 +1,259 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:mozambique_company",
+  "sources": {
+    "mztt": "https://www.aatt.org/site/index.php?op=Nucleo&id=1640",
+    "mzf": "https://pt.wikipedia.org/wiki/Marqu%C3%AAs_de_Fontes_Pereira_de_Melo",
+    "mb31": "https://archive.org/details/lacompagniedemoz00bonn/page/n31/mode/1up",
+    "md3": "https://archive.org/details/documentosoffic00mogoog/page/n3/mode/1up",
+    "md6": "https://archive.org/details/documentosoffic00mogoog/page/n6/mode/1up",
+    "md7": "https://archive.org/details/documentosoffic00mogoog/page/n7/mode/1up",
+    "md8": "https://archive.org/details/documentosoffic00mogoog/page/n8/mode/1up",
+    "md17": "https://archive.org/details/documentosoffic00mogoog/page/n17/mode/1up",
+    "md18": "https://archive.org/details/documentosoffic00mogoog/page/n18/mode/1up",
+    "md32": "https://archive.org/details/documentosoffic00mogoog/page/n32/mode/1up",
+    "mb32": "https://archive.org/details/lacompagniedemoz00bonn/page/n32/mode/1up",
+    "md5": "https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up",
+    "md12": "https://archive.org/details/documentosoffic00mogoog/page/n12/mode/1up",
+    "md15": "https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up",
+    "md19": "https://archive.org/details/documentosoffic00mogoog/page/n19/mode/1up"
+  },
+  "reference_scope_zh": "mb 为莫桑比克公司前总稽查1899年法文著作，md 为公司1904年刊与葡政府铁路往还公函，后缀数字为扫描序号。mb名册截至1898年1月，巴黎伦敦人名依原表，未认作元旦全数留任。md所收1899年12月28日律师函为两家铁路董事近期开列。公司业务兼英国南非公司与英界以西铁路，铁路工程承包者不占特许经营者席位。",
+  "people": [
+    {
+      "person_id": "person:historical_mz_fontes",
+      "name_zh": "安东尼奥·马里亚·德丰特斯·佩雷拉·德梅洛·加尼亚多",
+      "name_original": "António Maria de Fontes Pereira de Melo Ganhado",
+      "opening_office": {
+        "organization_id": "organization:mz_companhia_mocambique",
+        "title_zh": "执行董事",
+        "title_original": "administrador delegado"
+      },
+      "career_to_opening_zh": "1888年参与早期公司特许申请。1898年任执行委员会主席，1899年秋以执行董事名义向葡王室专员转呈贝拉铁路工务和车站资料。12月兼任两铁路公司董事，人不在英。",
+      "source_ids": [
+        "mztt",
+        "mzf",
+        "mb31",
+        "md3",
+        "md6",
+        "md7",
+        "md8",
+        "md17",
+        "md18",
+        "md32"
+      ],
+      "aliases": [
+        "Marquez de Fontes Pereira de Mello",
+        "Marquis de Fontes"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:mz_beira_railway",
+          "title_zh": "董事",
+          "title_original": "Director"
+        },
+        {
+          "organization_id": "organization:mz_beira_junction_railway",
+          "title_zh": "董事",
+          "title_original": "Director"
+        }
+      ],
+      "later_zh": "1900年1月17日仍以执行董事身份发函。5月31日公函报告公司决定更换在贝拉铁路的两位代表。"
+    },
+    {
+      "person_id": "person:historical_mz_tito_carvalho",
+      "name_zh": "蒂托·奥古斯托·德卡瓦略",
+      "name_original": "Tito Augusto de Carvalho",
+      "opening_office": {
+        "title_zh": "葡王室驻莫桑比克公司专员",
+        "title_original": "commissario régio",
+        "supervised_organization_id": "organization:mz_companhia_mocambique"
+      },
+      "career_to_opening_zh": "葡政府任命的监督官。1898年初名册与公司董事及监事分列，1899年10月至11月接收铁路公函。",
+      "source_ids": [
+        "mb31",
+        "mb32",
+        "md3",
+        "md6",
+        "md7",
+        "md8"
+      ],
+      "later_zh": "1900年4月2日仍列收函人。"
+    },
+    {
+      "person_id": "person:historical_mz_brito_cunha",
+      "name_zh": "阿尔瓦罗·德布里托·库尼亚",
+      "name_original": "Álvaro de Brito e Cunha",
+      "opening_office": null,
+      "career_to_opening_zh": "以领地总督私人秘书身份在贝拉签署沿线车站名称位置表。",
+      "source_ids": [
+        "md5"
+      ],
+      "dated_office": {
+        "date": "1899-09-07",
+        "organization_id": "organization:mz_manica_sofala",
+        "title_zh": "总督私人秘书",
+        "title_original": "Secretario particular"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_clulow",
+      "name_zh": "约翰·克卢洛",
+      "name_original": "John Clulow",
+      "opening_office": null,
+      "career_to_opening_zh": "1899年10月31日答复丰特斯侯爵，董事会尚无运营协议草案，波伊尔缺席期间重要文件可送侯爵。",
+      "source_ids": [
+        "md7"
+      ],
+      "dated_office": {
+        "date": "1899-10-31",
+        "organization_id": "organization:mz_beira_railway",
+        "title_zh": "公司秘书",
+        "title_original": "Secretary"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_kekewich",
+      "name_zh": "C·G·凯克威奇",
+      "name_original": "C. G. Kekewich",
+      "opening_office": null,
+      "career_to_opening_zh": "1899年12月15日从伦敦萨福克巷2号发函公司伦敦委员会，叙铁路债务和改轨费用。28日复布鲁塞尔蒂斯上校，分述两铁路公司代理表决权。",
+      "source_ids": [
+        "md12",
+        "md15",
+        "md17",
+        "md18",
+        "md19"
+      ],
+      "dated_office": {
+        "date": "1899-12",
+        "organization_id": "organization:mz_companhia_mocambique",
+        "title_zh": "驻伦敦法律顾问",
+        "title_original": "advogado da Companhia em Londres"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_beit",
+      "name_zh": "A·贝特",
+      "name_original": "A. Beit",
+      "opening_office": {
+        "organization_id": "organization:mz_beira_railway",
+        "title_zh": "董事",
+        "title_original": "Director"
+      },
+      "career_to_opening_zh": "英属南非公司提名董事之一，瓦格纳与其同商号。",
+      "source_ids": [
+        "md17",
+        "md18"
+      ],
+      "as_of": "1899-12-28",
+      "concurrent_offices": []
+    },
+    {
+      "person_id": "person:historical_mz_maguire",
+      "name_zh": "R·马圭尔",
+      "name_original": "R. Maguire",
+      "opening_office": {
+        "organization_id": "organization:mz_beira_railway",
+        "title_zh": "董事",
+        "title_original": "Director"
+      },
+      "career_to_opening_zh": "与贝特分占英属南非公司两个提名席位。",
+      "source_ids": [
+        "md17",
+        "md18"
+      ],
+      "as_of": "1899-12-28",
+      "concurrent_offices": []
+    },
+    {
+      "person_id": "person:historical_mz_wagner",
+      "name_zh": "L·瓦格纳",
+      "name_original": "L. Wagner",
+      "opening_office": {
+        "organization_id": "organization:mz_beira_railway",
+        "title_zh": "董事",
+        "title_original": "Director"
+      },
+      "career_to_opening_zh": "在贝特商号任事，同时任两铁路公司董事。",
+      "source_ids": [
+        "md17",
+        "md18"
+      ],
+      "as_of": "1899-12-28",
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:mz_beira_junction_railway",
+          "title_zh": "董事",
+          "title_original": "Director"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_mz_van_laun",
+      "name_zh": "H·T·范劳恩",
+      "name_original": "H. T. Van Laun",
+      "opening_office": {
+        "organization_id": "organization:mz_beira_railway",
+        "title_zh": "董事",
+        "title_original": "Director"
+      },
+      "career_to_opening_zh": "同时任两铁路公司董事，未列为英属南非公司的两名提名者。",
+      "source_ids": [
+        "md17",
+        "md18"
+      ],
+      "as_of": "1899-12-28",
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:mz_beira_junction_railway",
+          "title_zh": "董事",
+          "title_original": "Director"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_mz_boyle",
+      "name_zh": "L·R·C·波伊尔",
+      "name_original": "L. R. C. Boyle",
+      "opening_office": {
+        "organization_id": "organization:mz_beira_railway",
+        "title_zh": "董事",
+        "title_original": "Director"
+      },
+      "career_to_opening_zh": "莫桑比克公司提名，兼任两铁路公司董事，12月底不在英国。",
+      "source_ids": [
+        "md17",
+        "md18",
+        "md32"
+      ],
+      "as_of": "1899-12-28",
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:mz_beira_junction_railway",
+          "title_zh": "董事",
+          "title_original": "Director"
+        }
+      ],
+      "later_zh": "1900年5月31日公函称已决定更换贝拉铁路的公司代表。"
+    },
+    {
+      "person_id": "person:historical_mz_conybeare",
+      "name_zh": "C·A·V·科尼比尔",
+      "name_original": "C. A. V. Conybeare",
+      "opening_office": {
+        "organization_id": "organization:mz_beira_junction_railway",
+        "title_zh": "董事",
+        "title_original": "Director"
+      },
+      "career_to_opening_zh": "联络铁路五名董事之一。莫桑比克公司律师称其未与丰特斯侯爵及波伊尔共同出席投票。",
+      "source_ids": [
+        "md17",
+        "md18"
+      ],
+      "as_of": "1899-12-28",
+      "concurrent_offices": []
+    }
+  ]
+}

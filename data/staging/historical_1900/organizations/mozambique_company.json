@@ -1,0 +1,367 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:mozambique_company",
+  "sources": {
+    "mztt": "https://www.aatt.org/site/index.php?op=Nucleo&id=1640",
+    "mb6": "https://archive.org/details/lacompagniedemoz00bonn/page/n6/mode/1up",
+    "mb31": "https://archive.org/details/lacompagniedemoz00bonn/page/n31/mode/1up",
+    "mb32": "https://archive.org/details/lacompagniedemoz00bonn/page/n32/mode/1up",
+    "md4": "https://archive.org/details/documentosoffic00mogoog/page/n4/mode/1up",
+    "md7": "https://archive.org/details/documentosoffic00mogoog/page/n7/mode/1up",
+    "md8": "https://archive.org/details/documentosoffic00mogoog/page/n8/mode/1up",
+    "mb33": "https://archive.org/details/lacompagniedemoz00bonn/page/n33/mode/1up",
+    "mb34": "https://archive.org/details/lacompagniedemoz00bonn/page/n34/mode/1up",
+    "md5": "https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up",
+    "md6": "https://archive.org/details/documentosoffic00mogoog/page/n6/mode/1up",
+    "md15": "https://archive.org/details/documentosoffic00mogoog/page/n15/mode/1up",
+    "md17": "https://archive.org/details/documentosoffic00mogoog/page/n17/mode/1up",
+    "md18": "https://archive.org/details/documentosoffic00mogoog/page/n18/mode/1up",
+    "md19": "https://archive.org/details/documentosoffic00mogoog/page/n19/mode/1up"
+  },
+  "reference_scope_zh": "mb 为莫桑比克公司前总稽查1899年法文著作，md 为公司1904年刊与葡政府铁路往还公函，后缀数字为扫描序号。mb名册截至1898年1月，巴黎伦敦人名依原表，未认作元旦全数留任。md所收1899年12月28日律师函为两家铁路董事近期开列。公司业务兼英国南非公司与英界以西铁路，铁路工程承包者不占特许经营者席位。",
+  "organizations": [
+    {
+      "organization_id": "organization:mz_companhia_mocambique",
+      "name_zh": "莫桑比克公司",
+      "name_original": "Companhia de Moçambique",
+      "kind": "chartered_company",
+      "source_ids": [
+        "mztt",
+        "mb6",
+        "mb31",
+        "mb32",
+        "md4",
+        "md7",
+        "md8"
+      ],
+      "seat": "45, Rua do Alecrim, Lisboa",
+      "charter_decrees": [
+        "1891-02-11",
+        "1891-07"
+      ],
+      "legal_constitution": "1892-05-05",
+      "scope_zh": "1888年矿业前身与1891年获授权管辖马尼卡和索法拉的新公司分期。里斯本设董事会，王室另派专员监督。董事会1898年1月名册列葡籍8、法籍4、英籍3，主席Barbosa du Bocage。执行董事与董事长分职。",
+      "director_snapshot": "1898-01-01",
+      "portuguese_directors": [
+        "Barbosa du Bocage",
+        "Marquis de Fontes Pereira e Mello",
+        "Vicomte de Carnaxide",
+        "Dr. Carlos de Lima Mayer",
+        "Colonel de Santos Couvreur",
+        "Colonel de Paiva d’Andrade",
+        "Comte de Mendia",
+        "Comte de Penha Longa et d’Olivaes"
+      ],
+      "executive_director_id": "person:historical_mz_fontes"
+    },
+    {
+      "organization_id": "organization:mz_co_executivo",
+      "name_zh": "莫桑比克公司执行委员会",
+      "name_original": "Comité exécutif",
+      "kind": "committee",
+      "source_ids": [
+        "mb31",
+        "mb32"
+      ],
+      "parent_organization_id": "organization:mz_companhia_mocambique",
+      "seat": "Lisboa",
+      "members_as_printed": [
+        "Marquis de Fontes Pereira e Mello",
+        "Vicomte de Carnaxide",
+        "Dr. Carlos de Lima Mayer",
+        "Colonel de Santos Couvreur"
+      ],
+      "as_of": "1898-01-01",
+      "scope_zh": "成员已计入董事会。"
+    },
+    {
+      "organization_id": "organization:mz_co_paris",
+      "name_zh": "莫桑比克公司巴黎委员会",
+      "name_original": "Comité de Paris",
+      "kind": "committee",
+      "source_ids": [
+        "mb31",
+        "mb32"
+      ],
+      "parent_organization_id": "organization:mz_companhia_mocambique",
+      "seat": "7, rue Lafayette, Paris",
+      "members_as_printed": [
+        "Bartissol",
+        "Duparchy",
+        "T. Berger",
+        "J. Robert"
+      ],
+      "as_of": "1898-01-01",
+      "scope_zh": "成员已计入董事会。"
+    },
+    {
+      "organization_id": "organization:mz_co_london",
+      "name_zh": "莫桑比克公司伦敦委员会",
+      "name_original": "Comité de Londres",
+      "kind": "committee",
+      "source_ids": [
+        "mb31",
+        "mb32"
+      ],
+      "parent_organization_id": "organization:mz_companhia_mocambique",
+      "seat": "13, Austin Friars, London",
+      "members_as_printed": [
+        "A. Ochs",
+        "Pasteur",
+        "Conybeare"
+      ],
+      "as_of": "1898-01-01",
+      "scope_zh": "成员已计入董事会。"
+    },
+    {
+      "organization_id": "organization:mz_co_fiscal",
+      "name_zh": "莫桑比克公司监事会",
+      "name_original": "Conseil fiscal",
+      "kind": "supervisory_board",
+      "source_ids": [
+        "mb31",
+        "mb32"
+      ],
+      "parent_organization_id": "organization:mz_companhia_mocambique",
+      "seat": "Lisboa",
+      "members_as_printed": [
+        "Perestrello de Vasconcellos",
+        "Dr. Gomes d’Araujo",
+        "Comte de Geraz de Lima"
+      ],
+      "as_of": "1898-01-01",
+      "scope_zh": "监事由董事会以外三名葡萄牙人组成。"
+    },
+    {
+      "organization_id": "organization:mz_manica_sofala",
+      "name_zh": "马尼卡和索法拉领地政府",
+      "name_original": "Governo do território de Manica e Sofala",
+      "kind": "territorial_administration",
+      "source_ids": [
+        "mb32",
+        "mb33",
+        "mb34",
+        "md5",
+        "md6"
+      ],
+      "seat": "Beira",
+      "parent_organization_id": "organization:mz_companhia_mocambique",
+      "staff_as_of_1898_01_01": 170,
+      "scope_zh": "总督向里斯本董事会负责，掌民政军务。在贝拉透过11处总署施政，区级另有主管。名列13区只列治所，不能断言划界或掌控全境。1899年9月向里斯本送改轨工程及车站资料。"
+    },
+    {
+      "organization_id": "organization:mz_beira_secretaria",
+      "name_zh": "马尼卡和索法拉秘书处",
+      "name_original": "Secrétariat",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mb33"
+      ],
+      "parent_organization_id": "organization:mz_manica_sofala",
+      "seat": "Beira",
+      "as_of": "1898-01-01"
+    },
+    {
+      "organization_id": "organization:mz_beira_imprensa",
+      "name_zh": "马尼卡和索法拉印刷所",
+      "name_original": "Imprimerie",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mb33"
+      ],
+      "parent_organization_id": "organization:mz_manica_sofala",
+      "seat": "Beira",
+      "as_of": "1898-01-01"
+    },
+    {
+      "organization_id": "organization:mz_beira_indigenas",
+      "name_zh": "马尼卡和索法拉原住民事务处",
+      "name_original": "Affaires indigènes",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mb33"
+      ],
+      "parent_organization_id": "organization:mz_manica_sofala",
+      "seat": "Beira",
+      "as_of": "1898-01-01"
+    },
+    {
+      "organization_id": "organization:mz_beira_obras",
+      "name_zh": "马尼卡和索法拉工务处",
+      "name_original": "Travaux publics",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mb33"
+      ],
+      "parent_organization_id": "organization:mz_manica_sofala",
+      "seat": "Beira",
+      "as_of": "1898-01-01"
+    },
+    {
+      "organization_id": "organization:mz_beira_financas",
+      "name_zh": "马尼卡和索法拉财政处",
+      "name_original": "Finances",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mb33"
+      ],
+      "parent_organization_id": "organization:mz_manica_sofala",
+      "seat": "Beira",
+      "as_of": "1898-01-01"
+    },
+    {
+      "organization_id": "organization:mz_beira_cadastro",
+      "name_zh": "马尼卡和索法拉地籍处",
+      "name_original": "Cadastre",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mb33"
+      ],
+      "parent_organization_id": "organization:mz_manica_sofala",
+      "seat": "Beira",
+      "as_of": "1898-01-01"
+    },
+    {
+      "organization_id": "organization:mz_beira_medico",
+      "name_zh": "马尼卡和索法拉医务处",
+      "name_original": "Service médical",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mb33"
+      ],
+      "parent_organization_id": "organization:mz_manica_sofala",
+      "seat": "Beira",
+      "as_of": "1898-01-01"
+    },
+    {
+      "organization_id": "organization:mz_beira_militar",
+      "name_zh": "马尼卡和索法拉军事警察",
+      "name_original": "Police militaire",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mb33"
+      ],
+      "parent_organization_id": "organization:mz_manica_sofala",
+      "seat": "Beira",
+      "as_of": "1898-01-01"
+    },
+    {
+      "organization_id": "organization:mz_beira_civil",
+      "name_zh": "马尼卡和索法拉民事警察",
+      "name_original": "Police civile",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mb33"
+      ],
+      "parent_organization_id": "organization:mz_manica_sofala",
+      "seat": "Beira",
+      "as_of": "1898-01-01"
+    },
+    {
+      "organization_id": "organization:mz_beira_alfandega",
+      "name_zh": "马尼卡和索法拉海关",
+      "name_original": "Douanes",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mb33"
+      ],
+      "parent_organization_id": "organization:mz_manica_sofala",
+      "seat": "Beira",
+      "as_of": "1898-01-01"
+    },
+    {
+      "organization_id": "organization:mz_beira_correios",
+      "name_zh": "马尼卡和索法拉邮政处",
+      "name_original": "Postes",
+      "kind": "territorial_service",
+      "source_ids": [
+        "mb33"
+      ],
+      "parent_organization_id": "organization:mz_manica_sofala",
+      "seat": "Beira",
+      "as_of": "1898-01-01"
+    },
+    {
+      "organization_id": "organization:mz_beira_railway",
+      "name_zh": "贝拉铁路公司",
+      "name_original": "Beira Railway Company",
+      "kind": "railway_company",
+      "source_ids": [
+        "md7",
+        "md15",
+        "md17",
+        "md18",
+        "md19"
+      ],
+      "section": "Fontesville–frontier",
+      "as_of": "1899-12-28",
+      "board_person_ids": [
+        "person:historical_mz_beit",
+        "person:historical_mz_wagner",
+        "person:historical_mz_maguire",
+        "person:historical_mz_van_laun",
+        "person:historical_mz_fontes",
+        "person:historical_mz_boyle"
+      ],
+      "nominees": {
+        "organization:british_south_africa_company": [
+          "person:historical_mz_beit",
+          "person:historical_mz_maguire"
+        ],
+        "organization:mz_companhia_mocambique": [
+          "person:historical_mz_fontes",
+          "person:historical_mz_boyle"
+        ]
+      },
+      "scope_zh": "有自有车辆并承运直通货流。莫桑比克公司两名董事均不在英。董事无权直接任命替补，律师指出可经董事一致通过委托股东代理。"
+    },
+    {
+      "organization_id": "organization:mz_beira_junction_railway",
+      "name_zh": "贝拉联络铁路公司",
+      "name_original": "Beira Junction Railway",
+      "kind": "railway_company",
+      "source_ids": [
+        "md15",
+        "md18",
+        "md19"
+      ],
+      "section": "Beira–Fontesville",
+      "as_of": "1899-12-28",
+      "board_person_ids": [
+        "person:historical_mz_wagner",
+        "person:historical_mz_van_laun",
+        "person:historical_mz_fontes",
+        "person:historical_mz_conybeare",
+        "person:historical_mz_boyle"
+      ],
+      "scope_zh": "替补董事需其他董事过半同意。与贝拉铁路公司合并或由后者收购债券仍在讨论。"
+    },
+    {
+      "organization_id": "organization:mashonaland_railway",
+      "name_zh": "马绍纳兰铁路公司",
+      "name_original": "Mashonaland Railway",
+      "kind": "railway_company",
+      "source_ids": [
+        "md15",
+        "md19"
+      ],
+      "section": "frontier–Salisbury",
+      "as_of": "1899-12-28",
+      "chair_as_printed": "Mr. Rhodes",
+      "scope_zh": "为葡境改轨提供资金，两家铁路公司从净收益中支付每年42500英镑的优先非累积租金，清盘时约定本金另列。其债券获英国南非公司担保。",
+      "guarantor_id": "organization:british_south_africa_company"
+    },
+    {
+      "organization_id": "organization:uk_pauling",
+      "name_zh": "鲍林公司",
+      "name_original": "Pauling & Co.",
+      "kind": "construction_contractor",
+      "source_ids": [
+        "md6"
+      ],
+      "as_of": "1899-09-02",
+      "scope_zh": "负责乌姆塔利至贝拉方向改轨工程。"
+    }
+  ]
+}

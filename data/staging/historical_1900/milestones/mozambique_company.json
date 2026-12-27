@@ -1,0 +1,100 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:mozambique_company",
+  "sources": {
+    "mb6": "https://archive.org/details/lacompagniedemoz00bonn/page/n6/mode/1up",
+    "mztt": "https://www.aatt.org/site/index.php?op=Nucleo&id=1640",
+    "md3": "https://archive.org/details/documentosoffic00mogoog/page/n3/mode/1up",
+    "md5": "https://archive.org/details/documentosoffic00mogoog/page/n5/mode/1up",
+    "md17": "https://archive.org/details/documentosoffic00mogoog/page/n17/mode/1up",
+    "md18": "https://archive.org/details/documentosoffic00mogoog/page/n18/mode/1up",
+    "md19": "https://archive.org/details/documentosoffic00mogoog/page/n19/mode/1up",
+    "md32": "https://archive.org/details/documentosoffic00mogoog/page/n32/mode/1up"
+  },
+  "reference_scope_zh": "mb 为莫桑比克公司前总稽查1899年法文著作，md 为公司1904年刊与葡政府铁路往还公函，后缀数字为扫描序号。mb名册截至1898年1月，巴黎伦敦人名依原表，未认作元旦全数留任。md所收1899年12月28日律师函为两家铁路董事近期开列。公司业务兼英国南非公司与英界以西铁路，铁路工程承包者不占特许经营者席位。",
+  "records": [
+    {
+      "record_id": "history:mz_charter",
+      "name_zh": "马尼卡和索法拉特许令",
+      "date": "1891-02-11",
+      "organization_ids": [
+        "organization:mz_companhia_mocambique"
+      ],
+      "scope_zh": "早期矿业公司1888年形成，葡政府1891年授权新特许公司经营与管辖马尼卡和索法拉。",
+      "source_ids": [
+        "mb6",
+        "mztt"
+      ]
+    },
+    {
+      "record_id": "history:mz_charter_july",
+      "name_zh": "莫桑比克公司第二道特许法令",
+      "date": "1891-07",
+      "organization_ids": [
+        "organization:mz_companhia_mocambique"
+      ],
+      "scope_zh": "原著第一章列7月30日，档案指南作31日，暂存月。",
+      "source_ids": [
+        "mb6",
+        "mztt"
+      ]
+    },
+    {
+      "record_id": "history:mz_constituted",
+      "name_zh": "莫桑比克公司正式组成",
+      "date": "1892-05-05",
+      "organization_ids": [
+        "organization:mz_companhia_mocambique"
+      ],
+      "scope_zh": "档案指南记资本认缴延误，公司至此完成法律上的正式组成。",
+      "source_ids": [
+        "mztt"
+      ]
+    },
+    {
+      "record_id": "history:mz_stations",
+      "name_zh": "领地总督办公厅编列铁路车站",
+      "date": "1899-09-07",
+      "organization_ids": [
+        "organization:mz_manica_sofala",
+        "organization:mz_companhia_mocambique"
+      ],
+      "scope_zh": "贝拉私人秘书签署贝拉至英界各站名位表，10月14日由公司转呈王室专员。",
+      "source_ids": [
+        "md3",
+        "md5"
+      ]
+    },
+    {
+      "record_id": "history:mz_rail_control",
+      "name_zh": "伦敦律师报告沿线公司董事代表权",
+      "date": "1899-12-28",
+      "organization_ids": [
+        "organization:mz_companhia_mocambique",
+        "organization:mz_beira_railway",
+        "organization:mz_beira_junction_railway"
+      ],
+      "scope_zh": "两名莫桑比克公司提名董事实际不在英国。代理出席与合并讨论均未使董事自动离职。",
+      "source_ids": [
+        "md17",
+        "md18",
+        "md19"
+      ]
+    },
+    {
+      "record_id": "history:mz_rail_reps",
+      "name_zh": "公司报告改派贝拉铁路董事代表",
+      "date": "1900-05-31",
+      "organization_ids": [
+        "organization:mz_companhia_mocambique",
+        "organization:mz_beira_railway"
+      ],
+      "scope_zh": "莫桑比克公司报告决定以蒂斯上校及常驻伦敦的若昂·平托·莱特替换丰特斯侯爵和波伊尔。该日为报告日期。",
+      "source_ids": [
+        "md32"
+      ],
+      "phase": "after_opening"
+    }
+  ]
+}
