@@ -1,0 +1,232 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "co328": "https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up",
+    "cn369": "https://archive.org/details/ldpd_11897910_001/page/n369/mode/1up",
+    "bwsi": "https://en.wikipedia.org/wiki/Herbert_Sloley",
+    "cn608": "https://archive.org/details/ldpd_11897910_001/page/n608/mode/1up",
+    "cn609": "https://archive.org/details/ldpd_11897910_001/page/n609/mode/1up",
+    "lswm": "https://archive.org/details/countyfamiliesof59walf",
+    "lag610": "https://archive.org/details/basutosmountaine02lagd/page/610/mode/1up",
+    "lag676": "https://archive.org/details/basutosmountaine02lagd/page/676/mode/1up",
+    "bwles2": "https://www.worldstatesmen.org/Lesotho.htm",
+    "cn518": "https://archive.org/details/ldpd_11897910_001/page/n518/mode/1up",
+    "lag579": "https://archive.org/details/basutosmountaine02lagd/page/579/mode/1up",
+    "lag591": "https://archive.org/details/basutosmountaine02lagd/page/591/mode/1up",
+    "lag679": "https://archive.org/details/basutosmountaine02lagd/page/679/mode/1up",
+    "cn570": "https://archive.org/details/ldpd_11897910_001/page/n570/mode/1up",
+    "lag684": "https://archive.org/details/basutosmountaine02lagd/page/684/mode/1up",
+    "lag560": "https://archive.org/details/basutosmountaine02lagd/page/560/mode/1up",
+    "lag607": "https://archive.org/details/basutosmountaine02lagd/page/607/mode/1up",
+    "lag685": "https://archive.org/details/basutosmountaine02lagd/page/685/mode/1up",
+    "bwbot": "https://www.worldstatesmen.org/Botswana.html",
+    "g123": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=140",
+    "g124": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=141",
+    "lag683": "https://archive.org/details/basutosmountaine02lagd/page/683/mode/1up",
+    "lag680": "https://archive.org/details/basutosmountaine02lagd/page/680/mode/1up",
+    "lag609": "https://archive.org/details/basutosmountaine02lagd/page/609/mode/1up"
+  },
+  "reference_scope_zh": "co328、cn369 分别为《殖民部名录》1900年印218页及1901年印262页。lag 加数字指 G. Y. Lagden《The Basutos》第二卷印页，爬梳任职及战时活动时保留作者为在任一方的限制。lswm 指 Walford 1919 年《The County Families》按姓查。g123 至 g124 为 Gillis 研究印123、124页。职员按名录交集及履历留候选，后年事件未作元旦依据。",
+  "people": [
+    {
+      "person_id": "person:historical_ls_sloley",
+      "name_zh": "赫伯特·塞西尔·斯洛利",
+      "name_original": "Herbert Cecil Sloley",
+      "opening_office": {
+        "organization_id": "organization:ls_resident_commission",
+        "title_zh": "政府秘书",
+        "title_original": "Government Secretary"
+      },
+      "career_to_opening_zh": "曾在银行任职。赴南非加入开普骑步枪队，1880至1881年任地方部队上尉。1883年转开普警队，1884年转巴苏陀兰骑警队，1886年升督察，1889年任助理专员。1895年7月至12月代理驻地专员，1898年任政府秘书。",
+      "source_ids": [
+        "co328",
+        "cn369",
+        "bwsi",
+        "cn608",
+        "cn609",
+        "lswm",
+        "lag610",
+        "lag676",
+        "bwles2"
+      ],
+      "birth_date": "1855-02-04",
+      "birthplace_original": "Calcutta",
+      "death_date": "1937-09-22",
+      "death_place_original": "Cape Town",
+      "family_education_zh": "父母为 Robert Hugh Sloley 和 Marian Farrell。就读 Greenwich Proprietary School，与 Charlotte Dick 结婚。",
+      "after_opening_zh": "拉格登离任后接掌专员事务，拉格登所附不计代理者的名录从1902年起列其任职。任期汇编列1913年麦格雷戈曾代理，其后复职至1916年1月。",
+      "source_note_zh": "生卒日、地点和银行履历据英语传记。Walford 1919 把专员任期约作1900至1915年，但两版职官表仍列秘书，任期汇编记1901至1902年代理，故不前移。"
+    },
+    {
+      "person_id": "person:historical_ls_barrett",
+      "name_zh": "塞缪尔·巴雷特",
+      "name_original": "Samuel Barrett",
+      "opening_office": {
+        "organization_id": "organization:ls_resident_commission",
+        "title_zh": "助理专员",
+        "title_original": "Assistant Commissioner"
+      },
+      "career_to_opening_zh": "1875年任格雷厄姆斯敦原住民事务主管，1876年兼阿尔巴尼聚居区督察，1878年指挥芬戈征募队。1882年7月在库廷任裁判官，1886年11月任莱里贝助理专员，1891年9月代表巴苏陀兰勘定与奥兰治自由邦的边界。拉格登亦记其后来在库廷处置边地纠纷。",
+      "source_ids": [
+        "co328",
+        "cn369",
+        "cn518",
+        "lag579",
+        "lag591",
+        "lag679"
+      ]
+    },
+    {
+      "person_id": "person:historical_ls_kennan",
+      "name_zh": "托马斯·庞森比·K·肯南",
+      "name_original": "Thomas Ponsonby K. Kennan",
+      "opening_office": {
+        "organization_id": "organization:ls_resident_commission",
+        "title_zh": "助理专员",
+        "title_original": "Assistant Commissioner"
+      },
+      "career_to_opening_zh": "1877至1882年从军，经历格里夸和巴苏陀战争。1882年在莱里贝裁判官处任临时文员，1884年任巴苏陀警队副督察，1886年升督察，1889年任库廷助理专员。",
+      "source_ids": [
+        "co328",
+        "cn369",
+        "cn570",
+        "lag684"
+      ]
+    },
+    {
+      "person_id": "person:historical_ls_macgregor",
+      "name_zh": "詹姆斯·科明·麦格雷戈",
+      "name_original": "James Comyn MacGregor",
+      "opening_office": {
+        "organization_id": "organization:ls_resident_commission",
+        "title_zh": "助理专员",
+        "title_original": "Assistant Commissioner"
+      },
+      "career_to_opening_zh": "1884年1月随克拉克从英国出发，先任警官，后任助理专员。",
+      "source_ids": [
+        "co328",
+        "cn369",
+        "lag560",
+        "lag607",
+        "lag685",
+        "bwbot",
+        "bwles2"
+      ],
+      "birth_year": 1861,
+      "death_year": 1935,
+      "after_opening_zh": "英布战争期间在莱里贝任裁判官，协同博克斯韦尔处置当地首领之间的冲突。1913年及1917年代理巴苏陀兰驻地专员。1917至1920年、1920至1923年任贝专纳兰驻地专员，中间由朱尔·埃朗贝热代理。",
+      "source_note_zh": "同期职官表作 J. C. Macgregor。全名及生卒年采后期任期汇编。",
+      "related_person_ids": [
+        "person:historical_bw_ellenberger"
+      ]
+    },
+    {
+      "person_id": "person:historical_ls_enraght_moony",
+      "name_zh": "F·恩拉赫特-穆尼",
+      "name_original": "F. Enraght-Moony",
+      "opening_office": {
+        "organization_id": "organization:ls_resident_commission",
+        "title_zh": "助理专员",
+        "title_original": "Assistant Commissioner"
+      },
+      "career_to_opening_zh": "两版巴苏陀兰助理专员名单均载其名。",
+      "source_ids": [
+        "co328",
+        "cn369",
+        "g123",
+        "g124"
+      ],
+      "after_opening_zh": "后调佐特潘斯贝格。拉格登建议由他赴斯威士兰，1902年8月24日进入该国。",
+      "source_note_zh": "1900版印 F. Enraght. Moony，1901版以逗号隔开，依 Gillis 所载调出地、联系与复姓归为一人。"
+    },
+    {
+      "person_id": "person:historical_ls_c_griffith",
+      "name_zh": "C·格里菲思",
+      "name_original": "C. Griffith",
+      "opening_office": {
+        "organization_id": "organization:ls_resident_commission",
+        "title_zh": "助理专员",
+        "title_original": "Assistant Commissioner"
+      },
+      "career_to_opening_zh": "曾任巴苏陀兰警官，曾与巴雷特在莱里贝一带参与地方会谈。父亲为曾任总督代表的 C. D. Griffith 上校。",
+      "source_ids": [
+        "co328",
+        "cn369",
+        "lag579",
+        "lag683"
+      ],
+      "source_note_zh": "索引另列大首领之子 Griffith，与此人及另两名同姓副督察分列。"
+    },
+    {
+      "person_id": "person:historical_ls_bowker",
+      "name_zh": "J·W·鲍克",
+      "name_original": "J. W. Bowker",
+      "opening_office": {
+        "organization_id": "organization:ls_resident_commission",
+        "title_zh": "助理专员",
+        "title_original": "Assistant Commissioner"
+      },
+      "career_to_opening_zh": "两版均列为巴苏陀兰助理专员。",
+      "source_ids": [
+        "co328",
+        "cn369"
+      ],
+      "source_note_zh": "未定分区。"
+    },
+    {
+      "person_id": "person:historical_ls_wroughton",
+      "name_zh": "L·罗顿",
+      "name_original": "L. Wroughton",
+      "opening_office": {
+        "organization_id": "organization:ls_resident_commission",
+        "title_zh": "助理专员",
+        "title_original": "Assistant Commissioner"
+      },
+      "career_to_opening_zh": "两版均列为巴苏陀兰助理专员。",
+      "source_ids": [
+        "co328",
+        "cn369"
+      ],
+      "source_note_zh": "未定分区。"
+    },
+    {
+      "person_id": "person:historical_ls_boxwell",
+      "name_zh": "W·博克斯韦尔",
+      "name_original": "W. Boxwell",
+      "opening_office": {
+        "organization_id": "organization:ls_mounted_police",
+        "title_zh": "副督察",
+        "title_original": "Sub-Inspector of Police"
+      },
+      "career_to_opening_zh": "曾在纳塔尔骑警队任职，后入巴苏陀兰警队。",
+      "source_ids": [
+        "co328",
+        "cn369",
+        "lag680",
+        "lag607"
+      ],
+      "after_opening_zh": "战争期间驻乔尔一方，协助莱里贝裁判官麦格雷戈处理冲突。索引并记助理专员职，未定升任日期。"
+    },
+    {
+      "person_id": "person:historical_ls_long",
+      "name_zh": "E·C·朗",
+      "name_original": "E. C. Long",
+      "opening_office": {
+        "organization_id": "organization:ls_resident_commission",
+        "title_zh": "医官",
+        "title_original": "Medical Officer"
+      },
+      "career_to_opening_zh": "两版均列于巴苏陀兰医官名录。",
+      "source_ids": [
+        "co328",
+        "cn369",
+        "lag609",
+        "lag610"
+      ],
+      "after_opening_zh": "战争期间以首席医官身份组织资源收治伤病员。",
+      "source_note_zh": "未定首席医官起任日期。两版另见 N. M. McFarlane、W. R. Nattle。1900版列 L. Webb、D. M. Tomary，1901版相应位置作 A. S. Gardiner、D. M. Tomory，末名待辨。"
+    }
+  ]
+}

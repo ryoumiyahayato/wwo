@@ -1,0 +1,50 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "cn368": "https://archive.org/details/ldpd_11897910_001/page/n368/mode/1up",
+    "cn369": "https://archive.org/details/ldpd_11897910_001/page/n369/mode/1up",
+    "co328": "https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up",
+    "lag659": "https://archive.org/details/basutosmountaine02lagd/page/659/mode/1up",
+    "lag660": "https://archive.org/details/basutosmountaine02lagd/page/660/mode/1up",
+    "lag568": "https://archive.org/details/basutosmountaine02lagd/page/568/mode/1up",
+    "lag661": "https://archive.org/details/basutosmountaine02lagd/page/661/mode/1up",
+    "lswm": "https://archive.org/details/countyfamiliesof59walf"
+  },
+  "reference_scope_zh": "co328、cn369 分别为《殖民部名录》1900年印218页及1901年印262页。lag 加数字指 G. Y. Lagden《The Basutos》第二卷印页，爬梳任职及战时活动时保留作者为在任一方的限制。lswm 指 Walford 1919 年《The County Families》按姓查。g123 至 g124 为 Gillis 研究印123、124页。职员按名录交集及履历留候选，后年事件未作元旦依据。",
+  "organizations": [
+    {
+      "organization_id": "organization:ls_resident_commission",
+      "name_zh": "巴苏陀兰驻地专员署",
+      "name_original": "Resident Commissioner, Basutoland",
+      "kind": "administration",
+      "scope_zh": "1884年3月13日起由英国王室直接管理。南非高级专员以公告立法，驻地专员主持行政和审判，助理专员按委任状行使审判权。两版均列政府秘书、助理专员、会计员 C. Y. Brabant 和医官等。",
+      "source_ids": [
+        "cn368",
+        "cn369",
+        "co328",
+        "lag659",
+        "lag660"
+      ],
+      "office_id": "office:colonial_basutoland_resident_commissioner",
+      "source_note_zh": "1901版列出七区，不按排列顺序配给七名助理专员。两版驻地专员年俸均为1500镑，1901版另列个人津贴300镑。政府秘书均列600镑及150镑津贴。"
+    },
+    {
+      "organization_id": "organization:ls_mounted_police",
+      "name_zh": "巴苏陀兰骑警队",
+      "name_original": "Basutoland Mounted Police",
+      "kind": "mounted_police",
+      "scope_zh": "英国接管初期在本地招警，受兼掌政务的警官和助理专员分层指挥。督察按驻地专员规定处理指定案件。督察、副督察均可主持宣誓及受理宣誓书。",
+      "source_ids": [
+        "lag568",
+        "lag659",
+        "lag661",
+        "cn369",
+        "co328",
+        "lswm"
+      ],
+      "parent_id": "organization:ls_resident_commission"
+    }
+  ]
+}

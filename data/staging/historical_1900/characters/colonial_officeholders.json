@@ -19,7 +19,20 @@
     "bwbot": "https://www.worldstatesmen.org/Botswana.html",
     "maf73": "https://archive.org/details/mafekingmail00mafe/page/n73/mode/1up",
     "maf85": "https://archive.org/details/mafekingmail00mafe/page/n85/mode/1up",
-    "bail70": "https://archive.org/details/mafekingadiaryof00bail/page/70/mode/1up"
+    "bail70": "https://archive.org/details/mafekingadiaryof00bail/page/70/mode/1up",
+    "co328": "https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up",
+    "cn369": "https://archive.org/details/ldpd_11897910_001/page/n369/mode/1up",
+    "cn573": "https://archive.org/details/ldpd_11897910_001/page/n573/mode/1up",
+    "bwgl": "https://en.wikipedia.org/wiki/Godfrey_Lagden",
+    "bwgls3.pdf": "https://www.thegazette.co.uk/London/issue/26472/page/2/data.pdf",
+    "bwgls4.pdf": "https://www.thegazette.co.uk/London/issue/26864/page/3441/data.pdf",
+    "lswm": "https://archive.org/details/countyfamiliesof59walf",
+    "lag560": "https://archive.org/details/basutosmountaine02lagd/page/560/mode/1up",
+    "lag579": "https://archive.org/details/basutosmountaine02lagd/page/579/mode/1up",
+    "lag580": "https://archive.org/details/basutosmountaine02lagd/page/580/mode/1up",
+    "lag610": "https://archive.org/details/basutosmountaine02lagd/page/610/mode/1up",
+    "lag676": "https://archive.org/details/basutosmountaine02lagd/page/676/mode/1up",
+    "bwles2": "https://www.worldstatesmen.org/Lesotho.htm"
   },
   "reference_scope_zh": "英国殖民部1900年名录第xx至xxi页。原名保留表中爵称或姓名缩写，略去勋衔。职务与同目录上层 organizations/colonial_offices.json 按 office_id 对应。任命与到任分记。名录不能排除代理、休假或出版前后换任，所有 reported_offices 仅为同期名录记录。蒙特塞拉特、纳闽不据任命推定到任。",
   "people": [
@@ -837,7 +850,7 @@
     },
     {
       "person_id": "person:historical_gy_lagden",
-      "name_zh": "拉格登",
+      "name_zh": "戈弗雷·耶特曼·拉格登",
       "name_original": "G. Y. Lagden",
       "reported_offices": [
         {
@@ -849,8 +862,34 @@
         }
       ],
       "source_ids": [
-        "xxi"
-      ]
+        "xxi",
+        "co328",
+        "cn369",
+        "cn573",
+        "bwgl",
+        "bwgls3.pdf",
+        "bwgls4.pdf",
+        "lswm",
+        "lag560",
+        "lag579",
+        "lag580",
+        "lag610",
+        "lag676",
+        "bwles2"
+      ],
+      "full_name_original": "Godfrey Yeatman Lagden",
+      "birth_date": "1851-09-01",
+      "death_date": "1934-06-26",
+      "birthplace_original": "Yetminster, Dorset",
+      "family_education_zh": "父亲 Richard Dowse Lagden 为牧师，母亲 Mary Anne 为 John Davis 之女。就读舍伯恩学校。1887年与比勒陀利亚主教 H. B. Bousfield 之女 Frances Rebekah 成婚。",
+      "career_to_opening_zh": "1869至1877年在伦敦邮政总局任文员。1878年起在德兰士瓦担任政府文书、行政长官私人秘书等职。1882至1883年在埃及任战地记者。1884年随克拉克赴巴苏陀兰任秘书兼会计，翌年任助理专员，1886年在马苏帕辖区设裁判机构。1890年5至11月代理驻地专员，1892年4月代理斯威士兰管理委员会英方委员。自述1893年克拉克离开后接掌专员事务。开局任巴苏陀兰驻地专员。",
+      "opening_office": {
+        "organization_id": "organization:ls_resident_commission",
+        "title_zh": "驻地专员",
+        "title_original": "Resident Commissioner"
+      },
+      "after_opening_zh": "1901年初离任，赴德兰士瓦在米尔纳手下任职。1903至1905年主持南非原住民事务委员会。",
+      "source_note_zh": "生卒日、出生地、后期委员会据英语传记。1893年接任见本人叙述及署任者除外的附录，Walford 1919同年。World Statesmen 称先代理至1894年9月18日，1895年另有斯洛利代理。《伦敦公报》1894年1月2日与1897年6月22日授勋名单仍列秘书兼会计，1901版履历印458页作1898年任驻地专员。接掌事务、保留原衔与实授日期不能等同。"
     },
     {
       "person_id": "person:historical_wf_hely_hutchinson",

@@ -756,3 +756,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - 《马弗京邮报》[12月9日令](https://archive.org/details/mafekingmail00mafe/page/n73/mode/1up)、[第36号所刊20日令与21日勘误](https://archive.org/details/mafekingmail00mafe/page/n85/mode/1up)列法庭轮值、参谋长代理与铁路控制。莫尔的资序限现场可任事的官铁人员。[1月9日](https://archive.org/details/mafekingmail00mafe/page/n110/mode/1up)已见塞西尔本人签令，[次日](https://archive.org/details/mafekingmail00mafe/page/n112/mode/1up)始见潘泽拉获任法庭成员。通令排班未直接当作次日实到。
 - [元旦第42号](https://archive.org/details/mafekingmail00mafe/page/n96/mode/1up)载图书馆委员会募款消息与印行署名。[合订本序言](https://archive.org/details/mafekingmail00mafe/page/n2/mode/1up)载排字、机印与员工轮值守城。[步枪队与铁路分队名册](https://archive.org/details/mafekingmail00mafe/page/n4/mode/1up)分栏标题不通用，后编名册不作元旦人数。对读[贝利围城日记](https://archive.org/details/mafekingadiaryof00bail)印12、28至31、69至71及101页，城防队、保护地团与警察分列。
+
+### C87　巴苏陀兰驻地专员和骑警队
+
+`basutoland_commission.json` 四表增2键、10人、3节点、2条军事。旧人物表 `colonial_officeholders.json` 补拉格登。累计1405键，主体780、附属及场所533、其他92。人物899，事件540，技术519，军事299及另列舰档。
+
+- [1900版印218页](https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up)与[1901版印262页](https://archive.org/details/ldpd_11897910_001/page/n369/mode/1up)均列七位助理专员，复姓 Enraght-Moony 两版中间分别为句点和逗号，据 Gillis 印123至124页调出和推荐记录连读。副督察12名与拉格登[接管初期130人](https://archive.org/details/basutosmountaine02lagd/page/568/mode/1up)不合计。印659至661页所附1884年条例另有宣誓和裁判权限。
+- 拉格登自述[1893年接事](https://archive.org/details/basutosmountaine02lagd/page/580/mode/1up)，同书印676页与[1919年郡族名录](https://archive.org/details/countyfamiliesof59walf)同起年。[1894年授勋](https://www.thegazette.co.uk/London/issue/26472/page/2/data.pdf)和[1897年授勋](https://www.thegazette.co.uk/London/issue/26864/page/3441/data.pdf)均列政府秘书兼会计。[履历](https://archive.org/details/ldpd_11897910_001/page/n573/mode/1up)明印1898年。保留任期汇编先代理至1894年说，实授日待任命书。斯洛利[1895年代理](https://archive.org/details/ldpd_11897910_001/page/n609/mode/1up)和接替拉格登分列。

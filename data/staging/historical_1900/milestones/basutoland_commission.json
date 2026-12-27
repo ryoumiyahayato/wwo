@@ -1,0 +1,72 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "cn368": "https://archive.org/details/ldpd_11897910_001/page/n368/mode/1up",
+    "cn573": "https://archive.org/details/ldpd_11897910_001/page/n573/mode/1up",
+    "lag560": "https://archive.org/details/basutosmountaine02lagd/page/560/mode/1up",
+    "lag659": "https://archive.org/details/basutosmountaine02lagd/page/659/mode/1up",
+    "lag660": "https://archive.org/details/basutosmountaine02lagd/page/660/mode/1up",
+    "lag661": "https://archive.org/details/basutosmountaine02lagd/page/661/mode/1up",
+    "cn609": "https://archive.org/details/ldpd_11897910_001/page/n609/mode/1up",
+    "bwles2": "https://www.worldstatesmen.org/Lesotho.htm",
+    "co328": "https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up"
+  },
+  "reference_scope_zh": "co328、cn369 分别为《殖民部名录》1900年印218页及1901年印262页。lag 加数字指 G. Y. Lagden《The Basutos》第二卷印页，爬梳任职及战时活动时保留作者为在任一方的限制。lswm 指 Walford 1919 年《The County Families》按姓查。g123 至 g124 为 Gillis 研究印123、124页。职员按名录交集及履历留候选，后年事件未作元旦依据。",
+  "records": [
+    {
+      "record_id": "history:ls_direct_rule",
+      "name_zh": "巴苏陀兰改由英国王室直接管理",
+      "date": "1884-03-13",
+      "organization_ids": [
+        "organization:ls_resident_commission"
+      ],
+      "scope_zh": "脱离开普殖民地管辖。马苏帕起初不同意英国条件，至1886年才请求派驻裁判官。",
+      "source_ids": [
+        "cn368",
+        "cn573",
+        "lag560"
+      ],
+      "person_ids": [
+        "person:historical_gy_lagden",
+        "person:historical_ls_macgregor"
+      ]
+    },
+    {
+      "record_id": "history:ls_courts",
+      "name_zh": "巴苏陀兰分定各级审判权",
+      "date": "1884",
+      "organization_ids": [
+        "organization:ls_resident_commission",
+        "organization:ls_mounted_police"
+      ],
+      "scope_zh": "驻地专员可开庭审理境内民刑事案件。助理专员按委任范围、督察按规定行使审判权。获任首领依规审案，欧洲人一方涉诉时须全体当事人同意方可在首领处审理。",
+      "source_ids": [
+        "lag659",
+        "lag660",
+        "lag661",
+        "cn368"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:ls_sloley_acting",
+      "name_zh": "斯洛利代理巴苏陀兰驻地专员",
+      "date": "1895-07/1895-12",
+      "organization_ids": [
+        "organization:ls_resident_commission"
+      ],
+      "scope_zh": "助理专员斯洛利代理驻地专员。其后仍由拉格登主持。",
+      "source_ids": [
+        "cn609",
+        "bwles2",
+        "co328"
+      ],
+      "person_ids": [
+        "person:historical_ls_sloley",
+        "person:historical_gy_lagden"
+      ]
+    }
+  ]
+}
