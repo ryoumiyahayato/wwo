@@ -1,0 +1,94 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "or343": "https://archive.org/details/livredordelamiss00boeg/page/343/mode/1up",
+    "or378": "https://archive.org/details/livredordelamiss00boeg/page/378/mode/1up",
+    "or629": "https://archive.org/details/livredordelamiss00boeg/page/629/mode/1up",
+    "ann1": "https://archive.org/details/75thanniversaryo00pari/page/n1/mode/1up",
+    "or344": "https://archive.org/details/livredordelamiss00boeg/page/344/mode/1up",
+    "or628": "https://archive.org/details/livredordelamiss00boeg/page/628/mode/1up",
+    "or630": "https://archive.org/details/livredordelamiss00boeg/page/630/mode/1up",
+    "ann15": "https://archive.org/details/75thanniversaryo00pari/page/n15/mode/1up",
+    "lsed141": "https://archive.org/details/reportoneducati00sarggoog/page/n141/mode/1up",
+    "or631": "https://archive.org/details/livredordelamiss00boeg/page/631/mode/1up",
+    "or401": "https://archive.org/details/livredordelamiss00boeg/page/401/mode/1up",
+    "ell253": "https://archive.org/details/centuryofmission00elle/page/253/mode/1up",
+    "lag612": "https://archive.org/details/basutosmountaine02lagd/page/612/mode/1up",
+    "lag617": "https://archive.org/details/basutosmountaine02lagd/page/617/mode/1up",
+    "lsed204": "https://archive.org/details/reportoneducati00sarggoog/page/n204/mode/1up",
+    "lsed205": "https://archive.org/details/reportoneducati00sarggoog/page/n205/mode/1up"
+  },
+  "reference_scope_zh": "or 加数字指《Livre d’or de la mission du Lessouto》法文印页。ann 加数字为1908年75周年英册扫描页，卷首人员分布为1908年，任职名单另见印23至24页。ell 加数字为 V. Ellenberger 1938 年莫里贾英译本印页。lh 为英译第三版《History of the Basutoland Mission》印页，书名页止1905年。lsed 加数字为 E. B. Sargant 1906 年《Report on Education in Basutoland 1905–6》扫描页。lag 加数字为拉格登第二卷印页。按两所学校分别记录筹款、教务与实地训练。",
+  "organizations": [
+    {
+      "organization_id": "organization:ls_thabana_morena",
+      "name_zh": "塔巴纳莫雷纳传教站",
+      "name_original": "Thabana-Morèna",
+      "kind": "mission_station",
+      "scope_zh": "保罗·热尔蒙曾在这里自办手工班，1878年让普伦调来主持传教团实业教育。1895年起由路易·热尔蒙主持站务。",
+      "source_ids": [
+        "or343",
+        "or378",
+        "or629",
+        "ann1"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    },
+    {
+      "organization_id": "organization:ls_leloaleng",
+      "name_zh": "莱洛阿伦实业学校",
+      "name_original": "École industrielle de Léloaléng",
+      "kind": "industrial_school",
+      "scope_zh": "1878年先在塔巴纳莫雷纳试办，1880年5月在库廷旧裁判署址设校。首批12名学徒参与校舍建设，早期领班由毕业生担任。战争期间曾因物资短缺遣散学徒。",
+      "source_ids": [
+        "or343",
+        "or344",
+        "or628",
+        "or629",
+        "or630",
+        "ann15",
+        "lsed141",
+        "or631"
+      ],
+      "aliases": [
+        "Leloaleng Industrial Institute"
+      ],
+      "parent_id": "organization:ls_paris_mission",
+      "district_reference": "be1901_570_district_quthing",
+      "source_note_zh": "旧址与后来迁驻高地的 Moyeni 营地分开。法册印631页称25年间年补7500法郎，后增至15000法郎，未明确调整日。"
+    },
+    {
+      "organization_id": "organization:ls_leloaleng_mill",
+      "name_zh": "莱洛阿伦校办水磨",
+      "name_original": "Moulin de Léloaléng",
+      "kind": "watermill",
+      "scope_zh": "由学徒参与修建。莱洛阿伦之名与磨坊有关。",
+      "source_ids": [
+        "or401",
+        "or628",
+        "or629",
+        "ell253"
+      ],
+      "parent_id": "organization:ls_leloaleng"
+    },
+    {
+      "organization_id": "organization:ls_maseru_industrial",
+      "name_zh": "马塞卢官办实业学校",
+      "name_original": "Government Industrial School, Maseru",
+      "kind": "industrial_school",
+      "scope_zh": "大首领莱罗托利倡办，受到莱洛阿伦学校的影响。建校时由政府补助，首任管理人员在接收学徒之前已经就位。",
+      "source_ids": [
+        "lag612",
+        "lag617",
+        "or631",
+        "lsed204",
+        "lsed205"
+      ],
+      "status": "post_opening",
+      "parent_id": "organization:ls_resident_commission",
+      "source_note_zh": "法册称1905年运作，访校人明确写1906年1月底收徒，4月访问时校长 Nelson A. Fogarty。"
+    }
+  ]
+}

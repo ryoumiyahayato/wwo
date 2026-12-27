@@ -1,0 +1,128 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "or401": "https://archive.org/details/livredordelamiss00boeg/page/401/mode/1up",
+    "or628": "https://archive.org/details/livredordelamiss00boeg/page/628/mode/1up",
+    "or629": "https://archive.org/details/livredordelamiss00boeg/page/629/mode/1up",
+    "ell253": "https://archive.org/details/centuryofmission00elle/page/253/mode/1up",
+    "lh27": "https://archive.org/details/historyofbasutol00unse/page/27/mode/1up",
+    "lsed141": "https://archive.org/details/reportoneducati00sarggoog/page/n141/mode/1up",
+    "lsed142": "https://archive.org/details/reportoneducati00sarggoog/page/n142/mode/1up",
+    "lsed143": "https://archive.org/details/reportoneducati00sarggoog/page/n143/mode/1up",
+    "lsed205": "https://archive.org/details/reportoneducati00sarggoog/page/n205/mode/1up",
+    "lsed206": "https://archive.org/details/reportoneducati00sarggoog/page/n206/mode/1up",
+    "lsed208": "https://archive.org/details/reportoneducati00sarggoog/page/n208/mode/1up",
+    "lsed207": "https://archive.org/details/reportoneducati00sarggoog/page/n207/mode/1up",
+    "or631": "https://archive.org/details/livredordelamiss00boeg/page/631/mode/1up"
+  },
+  "reference_scope_zh": "or 加数字指《Livre d’or de la mission du Lessouto》法文印页。ann 加数字为1908年75周年英册扫描页，卷首人员分布为1908年，任职名单另见印23至24页。ell 加数字为 V. Ellenberger 1938 年莫里贾英译本印页。lh 为英译第三版《History of the Basutoland Mission》印页，书名页止1905年。lsed 加数字为 E. B. Sargant 1906 年《Report on Education in Basutoland 1905–6》扫描页。lag 加数字为拉格登第二卷印页。按两所学校分别记录筹款、教务与实地训练。",
+  "records": [
+    {
+      "record_id": "technology:ls_school_mill",
+      "name_zh": "学徒修建实业学校水磨",
+      "date": "1888年有建磨记录",
+      "stage": "local_construction",
+      "organization_ids": [
+        "organization:ls_leloaleng",
+        "organization:ls_leloaleng_mill"
+      ],
+      "scope_zh": "法册印401页和后出英史记1888年建磨。贝尔希称学校自创办以来即有水磨，未明是否重建，不取首创说。",
+      "source_ids": [
+        "or401",
+        "or628",
+        "or629",
+        "ell253"
+      ]
+    },
+    {
+      "record_id": "technology:ls_school_masonry",
+      "name_zh": "莱洛阿伦以校舍建设训练砌筑工",
+      "date": "1880年设校后分期",
+      "stage": "vocational_training",
+      "organization_ids": [
+        "organization:ls_leloaleng"
+      ],
+      "scope_zh": "学徒修补原裁判署并陆续建工场、教室、宿舍和教员住宅，使用料石等建材。1905年见石砖结构铁屋面和木工场上层宿舍。各栋实际竣工年未定。",
+      "source_ids": [
+        "or629",
+        "lh27",
+        "lsed141"
+      ]
+    },
+    {
+      "record_id": "technology:ls_leloaleng_workshops",
+      "name_zh": "莱洛阿伦的木作、砌筑和锻造训练",
+      "date": "1905-11-30",
+      "stage": "post_opening_field_observation",
+      "organization_ids": [
+        "organization:ls_leloaleng"
+      ],
+      "scope_zh": "实访登记31名学徒，原砌筑和木作各两年的合修制已改为择一修三年。造车和锻造修四年。当地铁匠也任教。松木由阿利瓦尔北陆运，课业涉及莫耶尼教堂工程。",
+      "source_ids": [
+        "lsed142",
+        "lsed143"
+      ]
+    },
+    {
+      "record_id": "technology:ls_leloaleng_contracts",
+      "name_zh": "莱洛阿伦学徒承担跨站建筑工程",
+      "date": "截至1905-11-30",
+      "stage": "reported_applications",
+      "organization_ids": [
+        "organization:ls_leloaleng",
+        "organization:ls_masitise",
+        "organization:ls_morija",
+        "organization:ls_maseru_industrial"
+      ],
+      "scope_zh": "除本校外，曾承建西洛埃教堂、马西蒂塞教堂扩建、莫里贾部分新建筑及马塞卢官办实业学校部分校舍。限访问时累积记述，未分派到具体开工年。",
+      "source_ids": [
+        "lsed143"
+      ]
+    },
+    {
+      "record_id": "technology:ls_maseru_smith",
+      "name_zh": "马塞卢实业学校实习修造车辆",
+      "date": "1906-04-05",
+      "stage": "post_opening_field_observation",
+      "organization_ids": [
+        "organization:ls_maseru_industrial"
+      ],
+      "scope_zh": "访问时木工6人、铁匠4人、造车5人、机工5人、建筑9人。造车师傅在修两辆货车和一辆开普车，另造三辆苏格兰式车。铁匠做铁件并为居民钉马掌。",
+      "source_ids": [
+        "lsed205",
+        "lsed206",
+        "lsed208"
+      ],
+      "source_note_zh": "学徒分项和正文为29人，另有一人将到，印192页费用评论用30人，拟容纳80人。"
+    },
+    {
+      "record_id": "technology:ls_maseru_water",
+      "name_zh": "马塞卢实业学校参与城镇与车站供水",
+      "date": "1906-04-05",
+      "stage": "post_opening_service",
+      "organization_ids": [
+        "organization:ls_maseru_industrial"
+      ],
+      "scope_zh": "访校人记机工承担城镇与铁路车站供水事务，学校持有年度合同。未见开局供水或自制泵机的证据。",
+      "source_ids": [
+        "lsed206",
+        "lsed207"
+      ]
+    },
+    {
+      "record_id": "technology:ls_leloaleng_leather",
+      "name_zh": "莱洛阿伦开办制鞋和鞍具工场",
+      "date": "1910",
+      "stage": "post_opening_workshop",
+      "organization_ids": [
+        "organization:ls_leloaleng"
+      ],
+      "scope_zh": "法册补注记巴尔主管皮革工场，包括制鞋、鞍具。附设制革厂仅为设想，不能把后期课程回推为开局生产。",
+      "source_ids": [
+        "or631"
+      ]
+    }
+  ]
+}

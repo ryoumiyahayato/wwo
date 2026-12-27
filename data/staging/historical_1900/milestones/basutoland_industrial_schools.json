@@ -1,0 +1,102 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "or343": "https://archive.org/details/livredordelamiss00boeg/page/343/mode/1up",
+    "or344": "https://archive.org/details/livredordelamiss00boeg/page/344/mode/1up",
+    "or628": "https://archive.org/details/livredordelamiss00boeg/page/628/mode/1up",
+    "or629": "https://archive.org/details/livredordelamiss00boeg/page/629/mode/1up",
+    "or378": "https://archive.org/details/livredordelamiss00boeg/page/378/mode/1up",
+    "or379": "https://archive.org/details/livredordelamiss00boeg/page/379/mode/1up",
+    "or630": "https://archive.org/details/livredordelamiss00boeg/page/630/mode/1up",
+    "ell275": "https://archive.org/details/centuryofmission00elle/page/275/mode/1up",
+    "ell276": "https://archive.org/details/centuryofmission00elle/page/276/mode/1up",
+    "lag612": "https://archive.org/details/basutosmountaine02lagd/page/612/mode/1up",
+    "or631": "https://archive.org/details/livredordelamiss00boeg/page/631/mode/1up",
+    "lsed204": "https://archive.org/details/reportoneducati00sarggoog/page/n204/mode/1up",
+    "lsed206": "https://archive.org/details/reportoneducati00sarggoog/page/n206/mode/1up",
+    "lag617": "https://archive.org/details/basutosmountaine02lagd/page/617/mode/1up"
+  },
+  "reference_scope_zh": "or 加数字指《Livre d’or de la mission du Lessouto》法文印页。ann 加数字为1908年75周年英册扫描页，卷首人员分布为1908年，任职名单另见印23至24页。ell 加数字为 V. Ellenberger 1938 年莫里贾英译本印页。lh 为英译第三版《History of the Basutoland Mission》印页，书名页止1905年。lsed 加数字为 E. B. Sargant 1906 年《Report on Education in Basutoland 1905–6》扫描页。lag 加数字为拉格登第二卷印页。按两所学校分别记录筹款、教务与实地训练。",
+  "records": [
+    {
+      "record_id": "history:ls_leloaleng_site",
+      "name_zh": "实业学校迁至库廷旧裁判署",
+      "date": "1880-05",
+      "organization_ids": [
+        "organization:ls_thabana_morena",
+        "organization:ls_leloaleng"
+      ],
+      "scope_zh": "1878年在塔巴纳莫雷纳试办，未获首选的中部校地，改在库廷旧裁判署设校并修复房屋。",
+      "source_ids": [
+        "or343",
+        "or344",
+        "or628",
+        "or629"
+      ],
+      "person_ids": [
+        "person:historical_ls_preen"
+      ]
+    },
+    {
+      "record_id": "history:ls_bertschy_acting",
+      "name_zh": "贝尔希代理莱洛阿伦实业学校校长",
+      "date": "1898",
+      "organization_ids": [
+        "organization:ls_leloaleng"
+      ],
+      "scope_zh": "克吕格事故身故后改由贝尔希代任。休战前曾因给养及材料不足中断工场教学。",
+      "source_ids": [
+        "or378",
+        "or379",
+        "or630",
+        "ell275",
+        "ell276"
+      ],
+      "person_ids": [
+        "person:historical_ls_edgar_kruger",
+        "person:historical_ls_bertschy"
+      ]
+    },
+    {
+      "record_id": "history:ls_school_fund",
+      "name_zh": "莱罗托利倡办本地实业学校",
+      "date": "1895",
+      "organization_ids": [
+        "organization:ls_paramount",
+        "organization:ls_resident_commission",
+        "organization:ls_leloaleng",
+        "organization:ls_maseru_industrial"
+      ],
+      "scope_zh": "拉格登记1895年提议，并记其后筹3184镑。贝尔希回忆大首领参观莱洛阿伦后募得75000法郎。金额按原币分别保留，未作为两次独立筹款。洛夫代尔等校此前也接收外送学生。",
+      "source_ids": [
+        "lag612",
+        "or631"
+      ],
+      "person_ids": [
+        "person:historical_ls_lerotholi",
+        "person:historical_gy_lagden"
+      ],
+      "related_organization_ids": [
+        "organization:za_lovedale"
+      ]
+    },
+    {
+      "record_id": "history:ls_industrial_enrolment",
+      "name_zh": "马塞卢官办实业学校招收学徒",
+      "date": "1906-01下旬",
+      "organization_ids": [
+        "organization:ls_maseru_industrial"
+      ],
+      "scope_zh": "1906年4月5日访校记录称当年1月底开始接收学徒，主管和部分教员受任早于开学一年以上。主楼首石在访问上月奠下，与开始收徒分记。",
+      "source_ids": [
+        "lsed204",
+        "lsed206",
+        "or631",
+        "lag617"
+      ],
+      "person_ids": []
+    }
+  ]
+}

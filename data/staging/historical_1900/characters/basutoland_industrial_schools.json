@@ -1,0 +1,123 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "or378": "https://archive.org/details/livredordelamiss00boeg/page/378/mode/1up",
+    "ann25": "https://archive.org/details/75thanniversaryo00pari/page/n25/mode/1up",
+    "ell263": "https://archive.org/details/centuryofmission00elle/page/263/mode/1up",
+    "or630": "https://archive.org/details/livredordelamiss00boeg/page/630/mode/1up",
+    "or631": "https://archive.org/details/livredordelamiss00boeg/page/631/mode/1up",
+    "or429": "https://archive.org/details/livredordelamiss00boeg/page/429/mode/1up",
+    "or430": "https://archive.org/details/livredordelamiss00boeg/page/430/mode/1up",
+    "ann15": "https://archive.org/details/75thanniversaryo00pari/page/n15/mode/1up",
+    "ell275": "https://archive.org/details/centuryofmission00elle/page/275/mode/1up",
+    "ell276": "https://archive.org/details/centuryofmission00elle/page/276/mode/1up",
+    "lsed142": "https://archive.org/details/reportoneducati00sarggoog/page/n142/mode/1up",
+    "or325": "https://archive.org/details/livredordelamiss00boeg/page/325/mode/1up",
+    "or628": "https://archive.org/details/livredordelamiss00boeg/page/628/mode/1up",
+    "or629": "https://archive.org/details/livredordelamiss00boeg/page/629/mode/1up",
+    "ell262": "https://archive.org/details/centuryofmission00elle/page/262/mode/1up",
+    "ann24": "https://archive.org/details/75thanniversaryo00pari/page/n24/mode/1up",
+    "or379": "https://archive.org/details/livredordelamiss00boeg/page/379/mode/1up",
+    "or401": "https://archive.org/details/livredordelamiss00boeg/page/401/mode/1up",
+    "or410": "https://archive.org/details/livredordelamiss00boeg/page/410/mode/1up",
+    "ell253": "https://archive.org/details/centuryofmission00elle/page/253/mode/1up"
+  },
+  "reference_scope_zh": "or 加数字指《Livre d’or de la mission du Lessouto》法文印页。ann 加数字为1908年75周年英册扫描页，卷首人员分布为1908年，任职名单另见印23至24页。ell 加数字为 V. Ellenberger 1938 年莫里贾英译本印页。lh 为英译第三版《History of the Basutoland Mission》印页，书名页止1905年。lsed 加数字为 E. B. Sargant 1906 年《Report on Education in Basutoland 1905–6》扫描页。lag 加数字为拉格登第二卷印页。按两所学校分别记录筹款、教务与实地训练。",
+  "people": [
+    {
+      "person_id": "person:historical_ls_louis_germond",
+      "name_zh": "路易·热尔蒙",
+      "name_original": "Louis Germond",
+      "opening_office": {
+        "organization_id": "organization:ls_thabana_morena",
+        "title_zh": "传教士",
+        "title_original": "Missionnaire"
+      },
+      "career_to_opening_zh": "生于贝塞斯达。1886年回到巴苏陀兰，1888年正式任职，先在西洛埃，1895年接替父亲保罗在塔巴纳莫雷纳的工作。",
+      "source_ids": [
+        "or378",
+        "ann25",
+        "ell263"
+      ],
+      "birth_year": 1861,
+      "birthplace_original": "Béthesda"
+    },
+    {
+      "person_id": "person:historical_ls_bertschy",
+      "name_zh": "亨利·贝尔希",
+      "name_original": "Henri Bertschy",
+      "opening_office": {
+        "organization_id": "organization:ls_leloaleng",
+        "title_zh": "代理校长",
+        "title_original": "Directeur intérimaire"
+      },
+      "career_to_opening_zh": "生于米卢斯。1885年抵巴苏陀兰，先在塞巴帕拉，1889年转帕巴隆，1898年克吕格去世后临时代理莱洛阿伦实业学校校长。",
+      "source_ids": [
+        "or378",
+        "or630",
+        "or631",
+        "or429",
+        "or430",
+        "ann15",
+        "ann25",
+        "ell275",
+        "ell276",
+        "lsed142"
+      ],
+      "birth_year": 1858,
+      "birthplace_original": "Mulhouse",
+      "after_opening_zh": "1905年11月仍主持学校，代理延续至1906年。1908年任赫尔蒙传教士。",
+      "source_note_zh": "本人印630页记韦尔迪耶1906年接任。法册印430页另列1908年为继任者任校长之年，未断定两年间任职手续。"
+    },
+    {
+      "person_id": "person:historical_ls_preen",
+      "name_zh": "让·普伦",
+      "name_original": "Jean Preen",
+      "birth_year": 1841,
+      "birthplace_original": "Labroque, Alsace",
+      "status": "retired_before_opening",
+      "career_to_opening_zh": "机械工出身，1869年派往塞内加尔，在圣路易任教。1872年赴巴苏陀兰，在莫里贾师范学校协助戴克。1875年赴马塔蒂埃莱设站。1878年调回主持手工教学，后任莱洛阿伦实业学校首任校长。1896年退休返法。",
+      "organization_ids": [
+        "organization:ls_leloaleng",
+        "organization:ls_thabana_morena",
+        "organization:ls_morija"
+      ],
+      "source_ids": [
+        "or325",
+        "or628",
+        "or629",
+        "or630",
+        "ell262",
+        "ann24"
+      ],
+      "source_note_zh": "法册印325页记出生地为 Labroque，退休居 Rothau。印628页记来自 Rothau。"
+    },
+    {
+      "person_id": "person:historical_ls_edgar_kruger",
+      "name_zh": "埃德加·克吕格",
+      "name_original": "Edgar Krüger",
+      "birth_year": 1866,
+      "birthplace_original": "Strasbourg",
+      "death_date": "1898-10-04",
+      "status": "died_before_opening",
+      "career_to_opening_zh": "在斯特拉斯堡中学和传教院学习，另在欧洲接受多门手艺训练。原拟赴赞比西河流域办学，途中留在莱洛阿伦协助普伦，后任校长。因枪支事故去世。",
+      "organization_ids": [
+        "organization:ls_leloaleng"
+      ],
+      "source_ids": [
+        "or379",
+        "or401",
+        "or410",
+        "or429",
+        "or630",
+        "ell253",
+        "ell262",
+        "ell275",
+        "ann25"
+      ],
+      "source_note_zh": "1892年开始协助与1893年抵达、1895年接任与1896年前任退休并存。1908英册印24页记卒于1904年，取接任者本人所记1898年10月4日，与法册履历及后出教会史合。"
+    }
+  ]
+}

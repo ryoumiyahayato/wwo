@@ -783,3 +783,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [莫里贾档案馆](https://www.morijamuseum.org/archivalcollection)的馆藏说明与[1908年分站表](https://archive.org/details/75thanniversaryo00pari/page/n1/mode/1up)、[法册印264、378页](https://archive.org/details/livredordelamiss00boeg/page/378/mode/1up)对读。[印637页](https://archive.org/details/livredordelamiss00boeg/page/637/mode/1up)明确圣经学校校长与休假代职。莫福洛据[百科传记](https://www.britannica.com/biography/Thomas-Mokopu-Mofolo)及[印659页](https://archive.org/details/livredordelamiss00boeg/page/659/mode/1up)，战时中断日期未定。
 - [印653至655页](https://archive.org/details/livredordelamiss00boeg/page/654/mode/1up)转引卡萨利斯1900年报告，书局年度销售与印刷所印本书价分列供经济专题复用。[英译第三版印28页](https://archive.org/details/historyofbasutol00unse/page/28/mode/1up)职工数为1890年。大型机移装两说、1882年引进滚筒机、1904年组装工场及1905年已投入运转的动力设备另列。对读[英册印15至16页](https://archive.org/details/75thanniversaryo00pari/page/n17/mode/1up)与[1938年史印276至277页](https://archive.org/details/centuryofmission00elle/page/276/mode/1up)，后期周刊和双周刊异说不倒推。
+
+### C91　莱洛阿伦与马塞卢的实业教育
+
+`basutoland_industrial_schools.json` 四表增4键、4人、4节点、7项技术。累计1425键，主体782、附属及场所548、其他95。人物918，含开局前已故39人，事件553，技术535，军事304及另列舰档。马塞卢学校是后续主体，当前人物分别保留退休、已故与代理状态。
+
+- [贝尔希署名的印628至631页](https://archive.org/details/livredordelamiss00boeg/page/630/mode/1up)写明前任1898年10月4日身故，与[履历](https://archive.org/details/livredordelamiss00boeg/page/379/mode/1up)和1938年英译校史印262、275页吻合。[1908年册](https://archive.org/details/75thanniversaryo00pari/page/n25/mode/1up)所记1904年卒与此冲突。机械工普伦的塞内加尔经历和退休年份见法册印325页。
+- [萨金特1905年11月30日实地记录](https://archive.org/details/reportoneducati00sarggoog/page/n141/mode/1up)印125至127页列31名学徒、分科及施工范围。[1906年4月5日](https://archive.org/details/reportoneducati00sarggoog/page/n204/mode/1up)印188至192页记政府学校1月底收徒、主楼上月奠基，五工种29人在读与一人将到分开。法册记1905年运作，不能将当时任教人员与实际招生合为一事。拉格登印612、617页的募款与奠基另列。
