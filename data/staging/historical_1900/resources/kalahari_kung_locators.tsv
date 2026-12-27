@@ -1,0 +1,9 @@
+task_id	study_admin_id	geoname_id	locator	feature	longitude	latitude	containing_outline_ids	scope_zh	source
+cshapes_gw_571	6352	12946886	Shamambungu	PPL	21.04199	-18.24447	6356;9424	碎区东北最近的现代聚落参照，不在碎区内。	https://www.geonames.org/12946886/
+cshapes_gw_571	6352	12946874	Ncorosa	FRM	20.88834	-18.29266	6351;9424	碎区西北侧的现代场址参照，不在碎区内。	https://www.geonames.org/12946874/
+cshapes_gw_571	6352	932985	Tshakujuwo	STM	21.13333	-18.35	2235;9426	Tschakuyuwa 比对候选，现代水道点在碎区以东约15公里，不能延伸至碎区。	https://www.geonames.org/932985/
+cshapes_gw_571	6352	933671	Kauhue	WTRH	21.13333	-18.4	2235;9426	同经度的另一水穴，未把名称相近的考察点并入。	https://www.geonames.org/933671/
+cshapes_gw_565	6351	876928	Nyangana	PPL	20.67771	-18.00274	6351;9424	尼扬加纳一带，核口述水道方向用。	https://www.geonames.org/876928/
+cshapes_gw_565	6356	877352	Andara	PPL	21.45	-18.06667	6356;9424	安达拉沿岸参照，十九世纪村址在岛上。	https://www.geonames.org/877352/
+cshapes_gw_565	6356	876914	Popa Falls	FLLS	21.58262	-18.1162	6356;9424	波帕瀑布参照，不能据此固定整段航路。	https://www.geonames.org/876914/
+cshapes_gw_571	2235	877170	Xaudum	STMI	21.65	-18.61667	2235;9426	现代季节河道参照，不把流域水量归给单点。	https://www.geonames.org/877170/

@@ -1,0 +1,23 @@
+task_id	outline_reference	x1_study_id	period	location	measure	quantity	unit	scope_zh	printed_page	source
+cshapes_gw_571	6352	6352	1890-07-01	20–21°E	boundary_turn	22	°S	沿20度经线至此向东折。	902	https://archive.org/details/mapofafricabytre03hert/page/902/mode/1up
+cshapes_gw_571	6352	6352	1890-07-01	21°E	boundary_turn	18	°S	沿21度经线北至此纬线再向东。碎区轮廓全在该南北段的西侧。	902	https://archive.org/details/mapofafricabytre03hert/page/902/mode/1up
+cshapes_gw_571	6352	6352	1890-07-01	access_to_Zambezi	strip_minimum	20	English miles	另有通赞比西的最低宽度条款，不能单凭正纬线外推整片。	902	https://archive.org/details/mapofafricabytre03hert/page/902/mode/1up
+cshapes_gw_571	6352	6352	expedition_synthesis	²Kungfeld	width_on_21E_approx	100	km	Schadum与奥卡万戈之间的沙地范围，含多条河床和积水洼地。	456	https://archive.org/details/diekalahariversu00pass/page/456/mode/1up
+cshapes_gw_571	6352	6352	expedition_synthesis	²Kungfeld	bed_width_frequent	100–300	m	区域概述，部分河岸沙壁高10至20米。	456	https://archive.org/details/diekalahariversu00pass/page/456/mode/1up
+cshapes_gw_571	6352	6352	expedition_synthesis	²Kaudum	orientation			西东走向，部分邻谷由西北向东南。	456	https://archive.org/details/diekalahariversu00pass/page/456/mode/1up
+cshapes_gw_571	6352	6352	expedition_synthesis	Tschakuyuwa	west_of_Jil_approx	6	km	作者据较早线路定位，非碎区内观测。	456	https://archive.org/details/diekalahariversu00pass/page/456/mode/1up
+cshapes_gw_565	6351	6352	oral_accounts	Tschakuyuwa–Niangana	channel_link			Mokwena、Andara居民、Tsabatau称河床可通至尼扬加纳附近奥卡万戈。	456	https://archive.org/details/diekalahariversu00pass/page/456/mode/1up
+cshapes_gw_565	6351	6352	hypothesis	Tschakuyuwa–Niangana	palaeoflow			作者据高差推测古水流自奥卡万戈向东南，未实测流向。	457	https://archive.org/details/diekalahariversu00pass/page/457/mode/1up
+cshapes_gw_571	6352	6352	expedition_synthesis	Tschakuyuwa	sand_gaps			河槽为沙阻断，不再能与东侧河槽连成一条。	464	https://archive.org/details/diekalahariversu00pass/page/464/mode/1up
+cshapes_gw_571	2235	6352	1898-06-03	²Kaubakäre	bank_height	3	m	距聚落向东行十分钟到达，灰色腐殖质砂岸，邻纸莎草沼泽。	443	https://archive.org/details/diekalahariversu00pass/page/443/mode/1up
+cshapes_gw_571	2235	6352	1898-06-03	Kapinga	bank_height	5	m	林岸，灰色腐殖质砂，东侧沼泽多林岛。	443	https://archive.org/details/diekalahariversu00pass/page/443/mode/1up
+cshapes_gw_571	2235	6352	1898-06-04	west_of_Kapinga	dry_bed_width	20	m	起段深5至6米，随后展开为浅洼地。	443	https://archive.org/details/diekalahariversu00pass/page/443/mode/1up
+cshapes_gw_571	2235	6352	1898-06-05	Gani	bed_width	300	m	河底灰色砂，两岸高约10米，红砂有林。	444	https://archive.org/details/diekalahariversu00pass/page/444/mode/1up
+cshapes_gw_571	2235	6352	1898-06-05	²Gatscha	upper_dry_sand	1	m	当地吸水井清理后的上层灰砂。	444	https://archive.org/details/diekalahariversu00pass/page/444/mode/1up
+cshapes_gw_571	2235	6352	1898-06-05	²Gatscha	wet_sand	0.5	m	下接富水白砂，隔水层物质未确定。	444	https://archive.org/details/diekalahariversu00pass/page/444/mode/1up
+cshapes_gw_571	2235	6352	1898-06-06	²Dúgamtscha	valley_width_approx	200	m	部分为苇沼，沼下方见盐霜，未证盐业。	444	https://archive.org/details/diekalahariversu00pass/page/444/mode/1up
+cshapes_gw_571	2235	6352	1898-06-06	²Dúgamtscha	water_width_approx	50	m	支槽苇缘圆水面，常年有水据当地人陈述。	444	https://archive.org/details/diekalahariversu00pass/page/444/mode/1up
+cshapes_gw_571	2235	6352	1898-06-06	Jil ²noa	bed_width	150	m	东西向，红砂林岸约6至8米，高草河床有苇沼及围护饮水坑。	445	https://archive.org/details/diekalahariversu00pass/page/445/mode/1up
+cshapes_gw_571	2235	6352	1898-06-06	Jil ²noa	soil			黑色泥炭土夹水合氧化铁，不作商业矿。	445	https://archive.org/details/diekalahariversu00pass/page/445/mode/1up
+cshapes_gw_565	6356	6352	1898-06-12	Andara	river_width_approx	300	m	水位上涨，有岩岛，东岸红砂壁高10至20米，西岸较平。	446	https://archive.org/details/diekalahariversu00pass/page/446/mode/1up
+cshapes_gw_565	6356	6352	1898-06-12	Andara–Popa	rapid_reach_width	200–250	m	岩脊多次横贯河道。	446	https://archive.org/details/diekalahariversu00pass/page/446/mode/1up
