@@ -1,0 +1,20 @@
+task_id	reference_id	原表名称	地理口径	原表时点	人	分类	备注	来源URL	定位
+cshapes_gw_402		Cabo Verde	群岛	1896年书，资料年未列	114127	约数	葡方地志所述，未与异期逐岛估数或经济控制合计	https://archive.org/details/ascoloniasportu00vascgoog/page/n23/mode/1up	Vasconcellos 1896 n23
+cshapes_gw_402	cv_c_sa	St. Antonio	单岛	1895	23735	居民	圣安唐岛，不含邻岛	https://archive.org/details/africapilotvol1-1899/page/n258/mode/1up	Africa Pilot I 1899 p.227
+cshapes_gw_402	cv_c_sv	St. Vincent	单岛	1895	6211	居民	与下年港镇数不同，保留年别	https://archive.org/details/africapilotvol1-1899/page/n260/mode/1up	Africa Pilot I 1899 p.229
+cshapes_gw_402	cv_t_sv	Mindello	城区	1896	6666	居民	波尔图格兰德东湾市镇居民，多受雇于煤栈。超过前一年全岛数	https://archive.org/details/africapilotvol1-1899/page/n261/mode/1up	Africa Pilot I 1899 p.230
+cshapes_gw_402	cv_c_sn	St. Nicholas	单岛	1895	12093	居民	原影末位作3	https://archive.org/details/africapilotvol1-1899/page/n265/mode/1up	Africa Pilot I 1899 p.234
+cshapes_gw_402	cv_c_sl	Sal	单岛	1895	550	居民	约数	https://archive.org/details/africapilotvol1-1899/page/n268/mode/1up	Africa Pilot I 1899 p.237
+cshapes_gw_402	cv_c_bv	Bonavista	单岛	1895	3776	居民	单岛	https://archive.org/details/africapilotvol1-1899/page/n270/mode/1up	Africa Pilot I 1899 p.239
+cshapes_gw_402	cv_i_ma	Mayo	单岛	1899年版，资料年未列	1000	居民	约数。另见普拉亚下马约岛圣母堂区	https://archive.org/details/africapilotvol1-1899/page/n273/mode/1up	Africa Pilot I 1899 p.242
+cshapes_gw_402	cv_i_st	St. Jago	单岛	1895	62530	居民	全岛跨两个市镇，不含另列的马约岛	https://archive.org/details/africapilotvol1-1899/page/n275/mode/1up	Africa Pilot I 1899 p.244
+cshapes_gw_402	cv_t_pr	Praya	城区	1899年版，资料年未列	4000	居民	原文The inhabitants number about 4,000。台地上的政府驻地，采用为place:praia城区人口近似值	https://archive.org/details/africapilotvol1-1899/page/n276/mode/1up	Africa Pilot I 1899 p.245
+cshapes_gw_402	cv_c_fg	Fogo	单岛	1895	20009	居民	单岛	https://archive.org/details/africapilotvol1-1899/page/n279/mode/1up	Africa Pilot I 1899 p.248
+cshapes_gw_402	cv_c_br	Brava	单岛	1895	9842	居民	单岛	https://archive.org/details/africapilotvol1-1899/page/n280/mode/1up	Africa Pilot I 1899 p.249
+gap:sao_tome	st_d_st	S. Thomé	单岛	1896年书，资料年未列	22000	全岛约数	各分组兼用工作、身份及族群称谓，非普查分布	https://archive.org/details/ascoloniasportu00vascgoog/page/n88/mode/1up	Vasconcellos 1896 p.76
+gap:sao_tome	st_d_st	S. Thomé	单岛	1896年书，资料年未列	12000	trabalhadores e serviçaes	劳工和服役人员合报，年龄及性别不明	https://archive.org/details/ascoloniasportu00vascgoog/page/n88/mode/1up	Vasconcellos 1896 p.76
+gap:sao_tome	st_d_st	S. Thomé	单岛	1896年书，资料年未列	2000	forros	原书列被释放的前奴隶	https://archive.org/details/ascoloniasportu00vascgoog/page/n88/mode/1up	Vasconcellos 1896 p.76
+gap:sao_tome	st_d_st	S. Thomé	单岛	1896年书，资料年未列	1500	angolares	沿原组，不按出生地再分	https://archive.org/details/ascoloniasportu00vascgoog/page/n88/mode/1up	Vasconcellos 1896 p.76
+gap:sao_tome	st_d_st	S. Thomé	单岛	1896年书，资料年未列	600	brancos	约数，原书提到业主、殖民者和农户	https://archive.org/details/ascoloniasportu00vascgoog/page/n88/mode/1up	Vasconcellos 1896 p.76
+gap:sao_tome	st_d_st	S. Thomé	单岛	1896年书，资料年未列	6000	população indígena civilisada	原书称扣减其余组后的余项。分组共22100，较所报22000多100，保留估数差，不重算	https://archive.org/details/ascoloniasportu00vascgoog/page/n88/mode/1up	Vasconcellos 1896 p.76
+gap:sao_tome	st_d_pr	Príncipe	单岛	1896年书，资料年未列	2662	全岛约数	不把岛总数给区治。原书仅定性谈劳工移入	https://archive.org/details/ascoloniasportu00vascgoog/page/n89/mode/1up	Vasconcellos 1896 p.77

@@ -3533,3 +3533,11 @@ gap:rwanda	组织	部分有据	正在进行	基伍湖考察、王廷及早期传
 gap:rwanda	人物	部分有据	正在进行	基伍湖考察、王廷及早期传教分项	characters/rwanda_kivu.json | characters/rwanda_court.json | characters/rwanda_white_fathers.json	两处传教站均后设
 gap:rwanda	军事	部分有据	正在进行	王廷变动与基伍湖驻防	military/rwanda_kivu.json | military/rwanda_court.json	驻防不等同整区控制
 gap:rwanda	科技	部分有据	正在进行	基伍湖考察与传教技术	technology/rwanda_kivu.json | technology/rwanda_white_fathers.json	两处传教站均后设
+cshapes_gw_402	政治	部分有据	正在进行	海外省和行政区、九市镇、二十九堂区、治所和司法区	geography/political_review.tsv | geography/jurisdiction_candidates.tsv | geography/opening_names_and_relations.tsv | geography/portuguese_atlantic_districts.tsv	布拉瓦等第与圣安唐治所有异
+cshapes_gw_402	人口	部分有据	正在进行	群岛、九岛及普拉亚和明德卢两城	population/portuguese_atlantic_islands.tsv	各年不齐，普拉亚城区取约4000，非辖区
+gap:sao_tome	政治	部分有据	正在进行	两行政区及治所、七处堂区驻地和维达葡堡	geography/jurisdiction_candidates.tsv | geography/portuguese_atlantic_districts.tsv	司法上属罗安达不推行政归属
+cshapes_gw_434	政治	部分有据	正在进行	维达葡堡与圣多美行政归属	geography/jurisdiction_candidates.tsv | geography/portuguese_atlantic_districts.tsv	不以堡垒推全城
+gap:sao_tome	人口	部分有据	正在进行	两岛人口估数及圣多美身份职业分项	population/portuguese_atlantic_islands.tsv	1896年书，岛内分组较全岛多100人
+gap:perim	资源	部分有据	正在进行	地貌、气候分录	resources/perim_island.tsv | resources/perim_climate.tsv	仅及丕林岛，不推亚丁总额
+gap:perim	产业	部分有据	正在进行	煤站库存、冷凝设施	industry/perim_station.tsv	仅及丕林岛，不推亚丁总额
+gap:perim	交通	部分有据	正在进行	锚地、灯塔和电缆	transport/perim_harbour.tsv | transport/perim_lights.tsv | transport/perim_cables.tsv	仅及丕林岛，不推亚丁总额

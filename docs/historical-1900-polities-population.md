@@ -460,3 +460,9 @@ v46 只在 32 个郡级统计范围和 6 个郡自治市增加读写分类。按
 1886 年 5 月 12 日[法葡约](https://archive.org/details/mapofafricabytre02hert/page/674/mode/1up)第 2 条的英译与 1899 年《Africa Pilot》卷一[印 288](https://archive.org/details/africapilotvol1-1899/page/n319/mode/1up)同称 Portuguese Guinea。据此补英文显示，保留原图源键。博拉马由葡方地志和英海军共同列为首府。1900 年《哥达年鉴》印 1011 指区长官在比绍，留作官署异说。1892 年改军区，1895 年复省名仍沿军区建制。[分区与聚落表](../data/staging/historical_1900/geography/guinea_local_authorities.tsv)把首府、原军事指挥区、城镇和街区分列。1870 年交接不证明群岛各首领均由葡方直接管辖。
 
 葡方承认法国在富塔贾隆的保护关系。1898 年后阿尔马米保留的是廷博、布里亚和科伦三省首领的管辖权，法方在廷博、拉贝、卡代另设三级别相同的区。福昆巴长老会议另记。廷博和拉贝的统计人口沿原表，不将 N’Dama 人口代填卡代。[葡方人口估计](../data/staging/historical_1900/population/portuguese_guinea_estimates.tsv)跨用邻区密度和后出税册，未改开局控制。
+
+### 佛得角、圣多美和普林西比两省
+
+葡萄牙[1892 年 12 月 24 日敕令](https://archive.org/details/organisaoadmini00portgoog/page/n14/mode/1up)及所附章程第 1–3、12–13 条与 Vasconcellos 1896 年地志[印 32](https://archive.org/details/ascoloniasportu00vascgoog/page/n42/mode/1up)均列九市镇、二十九堂区，布拉瓦等第有异，未据座次补议员。1899 年英国海军《Africa Pilot》卷一第七章及[印 245](https://archive.org/details/africapilotvol1-1899/page/n276/mode/1up)为 Cape Verde Islands 的来源。普拉亚镇人口取当版的约 4,000，无另列调查年。普拉亚辖圣地亚哥岛南部和马约岛，城市数不补入市镇或两岛合计。圣维森特岛 1895 年 6,211 人，明德卢镇 1896 年 6,666 人，两数在同版相邻页。各岛异期估数均不重建经济控制。
+
+[两省分区](../data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv)另记圣多美总督兼区长、普林西比另有区长和维达堡的葡方行政隶属，不以堡地代整城。[人口估数](../data/staging/historical_1900/population/portuguese_atlantic_islands.tsv)中圣多美岛五类 22,100 较全岛多 100，亦混用劳工、法律身份与族群口径，未以分项改总量。普林西比 2,662 是全岛人口。

@@ -7281,3 +7281,66 @@ gap:futa_jallon	fd_diwal_timbo		gap:futa_jallon	diwal	Timbo	data/staging/histori
 gap:futa_jallon	fd_diwal_bouria		gap:futa_jallon	diwal	Bouria	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
 gap:futa_jallon	fd_diwal_kolen		gap:futa_jallon	diwal	Kolen	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
 gap:futa_jallon	fd_focoumba		gap:futa_jallon	城镇	Focoumba	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_402	cv_c_sa		cshapes_gw_402	concelho	Santo Antão	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_t_sa		cv_c_sa	市镇治所	Vila Maria Pia	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_sa_1		cv_c_sa	freguezia	Nossa Senhora do Rosario	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_sa_2		cv_c_sa	freguezia	Crucifixo	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_sa_3		cv_c_sa	freguezia	S. Pedro Apostolo	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_sa_4		cv_c_sa	freguezia	Santo Antonio das Pombas	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_sa_5		cv_c_sa	freguezia	S. João Baptista	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_c_sv		cshapes_gw_402	concelho	S. Vicente	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_t_sv		cv_c_sv	市镇治所	Mindello	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_sv_1		cv_c_sv	freguezia	Nossa Senhora do Rosario	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_c_sn		cshapes_gw_402	concelho	S. Nicolau	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_t_sn		cv_c_sn	市镇治所	Ribeira Brava	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_sn_1		cv_c_sn	freguezia	Nossa Senhora do Rosario	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_sn_2		cv_c_sn	freguezia	Nossa Senhora da Lapa	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_c_pr		cshapes_gw_402	concelho	Praia	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_t_pr		cv_c_pr	市镇治所	Praia	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_pr_1		cv_c_pr	freguezia	Nossa Senhora da Luz	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_pr_2		cv_c_pr	freguezia	Nossa Senhora da Graça	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_pr_3		cv_c_pr	freguezia	S. Nicolau Tolentino	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_pr_4		cv_c_pr	freguezia	S. Thiago Maior	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_pr_5		cv_c_pr	freguezia	S. Lourenço dos Orgãos	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_pr_6		cv_c_pr	freguezia	S. Salvador do Mundo	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_pr_7		cv_c_pr	freguezia	S. João Baptista	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_pr_8		cv_c_pr	freguezia	Santissimo Nome de Jesus	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_pr_9		cv_c_pr	freguezia	Nossa Senhora da Luz	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_c_sc		cshapes_gw_402	concelho	Santa Catharina	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_t_sc		cv_c_sc	市镇治所	Mangue do Tarrafal	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_sc_1		cv_c_sc	freguezia	Santa Catharina	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_sc_2		cv_c_sc	freguezia	S. Miguel	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_sc_3		cv_c_sc	freguezia	Santo Amaro Abbade	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_c_fg		cshapes_gw_402	concelho	Fogo	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_t_fg		cv_c_fg	市镇治所	S. Filippe	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_fg_1		cv_c_fg	freguezia	Nossa Senhora da Conceição	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_fg_2		cv_c_fg	freguezia	S. Lourenço	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_fg_3		cv_c_fg	freguezia	Nossa Senhora da Ajuda	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_fg_4		cv_c_fg	freguezia	Santa Catharina	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_c_br		cshapes_gw_402	concelho	Brava	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_t_br		cv_c_br	市镇治所	Povoação	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_br_1		cv_c_br	freguezia	S. João Baptista	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_br_2		cv_c_br	freguezia	Nossa Senhora do Monte	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_c_sl		cshapes_gw_402	concelho	Sal	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_t_sl		cv_c_sl	市镇治所	Santa Maria	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_sl_1		cv_c_sl	freguezia	Nossa Senhora das Dôres	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_c_bv		cshapes_gw_402	concelho	Boa Vista	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_t_bv		cv_c_bv	市镇治所	Sal-Rei	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_bv_1		cv_c_bv	freguezia	Santa Izabel	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_f_bv_2		cv_c_bv	freguezia	S. João Baptista	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_j_barlavento		cshapes_gw_402	comarca	Barlavento	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_j_sotavento		cshapes_gw_402	comarca	Sotavento	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_i_st		cshapes_gw_402	单岛统计范围	S. Thiago	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+cshapes_gw_402	cv_i_ma		cshapes_gw_402	单岛统计范围	Maio	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+gap:sao_tome	st_d_st		gap:sao_tome	districto	S. Thomé	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+gap:sao_tome	st_t_st		st_d_st	区治所	Anna de Chaves	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+gap:sao_tome	st_d_pr		gap:sao_tome	districto	Príncipe	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+gap:sao_tome	st_t_pr		st_d_pr	区治所	Santo António	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+gap:sao_tome	st_v_1		st_d_st	堂区驻地	Trindade	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+gap:sao_tome	st_v_2		st_d_st	堂区驻地	Magdalena	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+gap:sao_tome	st_v_3		st_d_st	堂区驻地	Santo Amaro	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+gap:sao_tome	st_v_4		st_d_st	堂区驻地	Guadalupe	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+gap:sao_tome	st_v_5		st_d_st	堂区驻地	Nossa Senhora das Neves	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+gap:sao_tome	st_v_6		st_d_st	堂区驻地	Santa Cruz	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+gap:sao_tome	st_v_7		st_d_st	堂区驻地	Sant'Anna	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+gap:sao_tome	st_f_ajuda		gap:sao_tome	堡垒	S. João Baptista de Ajuda	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行

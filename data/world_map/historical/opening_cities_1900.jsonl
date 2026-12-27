@@ -294,7 +294,7 @@
 {"id":"place:portsmouth","name":"Portsmouth","city_id":"reba:chandler:1135","coordinates":[-1.083383,50.816661],"population":188133}
 {"id":"place:posen","name":"Posen","city_id":"reba:chandler:1138","coordinates":[16.92993,52.40692],"population":117014}
 {"id":"place:prague","name":"Prague","city_id":"reba:chandler:1139","coordinates":[14.422939,50.086967],"population":202000}
-{"id":"place:praia","name":"Praia","name_zh":"普拉亚","capital_of":"cshapes_gw_402","coordinates":[-23.5167,14.9167]}
+{"id":"place:praia","name":"Praia","name_zh":"普拉亚","capital_of":"cshapes_gw_402","coordinates":[-23.5167,14.9167],"population":4000}
 {"id":"place:preston","name":"Preston","city_id":"reba:chandler:1142","coordinates":[-2.71667,53.76667],"population":112989}
 {"id":"place:pretoria","name":"Pretoria","name_zh":"比勒陀利亚","capital_of":"south_african_republic","coordinates":[28.227483,-25.704975]}
 {"id":"place:providence","name":"Providence","city_id":"reba:chandler:1146","coordinates":[-71.412833,41.823989],"population":175597}
