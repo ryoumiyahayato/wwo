@@ -1,0 +1,44 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:burundi",
+  "sources": {
+    "vbp": "https://archive.org/details/ldpd_11899050_000"
+  },
+  "reference_scope_zh": "binpm、binpc 分别为布隆迪 Net Press 上的姆韦济统治史和德国殖民史。biy 为 Yaga 布隆迪史专栏，biva、bipd、bibde 为 Iwacu 当地访谈。bib18、bib19 为 Borgerhoff 1928年《Le Ruanda-Urundi》印17、18页。资料均据 J. M. van der Burgt 1903年《Un grand peuple de l’Afrique équatoriale》。vbp 为序言、卷首通信及卷末图说，vb 加数字为法文印页。调查者和传教会只记录所见，并非技术持有人。未见具名工场，按原文工种与地区收录。1903年为刊载上限，传承、制作、采用、改锻、维护分别说明，不作发明日期。",
+  "records": [
+    {
+      "record_id": "history:bi_burgt_craft_observations",
+      "name_zh": "布隆迪手艺调查记录",
+      "date": "1896-09-13/1898-01-15",
+      "organization_ids": [
+        "organization:white_fathers"
+      ],
+      "scope_zh": "作者称1896年9月13日收到柏林方面调查问卷，并利用范登比森关于陶业、渔业、锻造等的口述观察。终点为合作者卒日。仅可据此证明这些门类在此以前已被调查，未把1903年各条技术细节都归于已故合作者。",
+      "source_ids": [
+        "vbp"
+      ],
+      "person_ids": [
+        "person:historical_nl_van_der_burgt",
+        "person:historical_bi_van_den_biesen"
+      ],
+      "organization_role": "observer_affiliation"
+    },
+    {
+      "record_id": "history:bi_berlin_memo",
+      "name_zh": "柏林来函确认读到调查手稿",
+      "date": "1899-02-13",
+      "organization_ids": [
+        "organization:white_fathers"
+      ],
+      "scope_zh": "范德布尔赫特书前引冯·卢尚信，已读有关布隆迪的手稿。信中拟译印，不等于已出版。",
+      "source_ids": [
+        "vbp"
+      ],
+      "person_ids": [
+        "person:historical_nl_van_der_burgt"
+      ],
+      "organization_role": "observer_affiliation"
+    }
+  ]
+}

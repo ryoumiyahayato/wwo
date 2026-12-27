@@ -895,3 +895,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [范德布尔赫特1903年序](https://archive.org/details/ldpd_11899050_000)说明范登比森遗稿与1898年8月火灾。[同书印64至65页](https://archive.org/details/ldpd_11899050_000/page/64/mode/1up)区分1898年5月25日米苏吉迁穆亚加、乌济盖弃站和1899年2月11日另建穆盖拉圣安多尼站。[当地总教区史](https://archidiocesedebujumbura.bi/fr/at1297/9/)分别列1898与1899年。
 - [德国手册印335页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n348/mode/1up)和[人名附录印404页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n420/mode/1up)的地名、奉献名和恢复时间不尽对应。保留异文，未把两处名录人数重复计入实际驻员。
+
+### C107　布隆迪手工业与湖区渔业
+
+`gap:burundi` 里程碑和技术两表 `burundi_crafts.json` 增2个调查节点、12项工艺记录。累计人物997，组织目录1514键，事件634，技术568，军事329及另列舰档。
+
+- [原书序与卷首书信](https://archive.org/details/ldpd_11899050_000)明记1896年9月13日收到问卷，1898年1月15日之前已有合作者对陶业、渔业和锻造的口述。1899年2月13日柏林来函确认读到手稿。未把每条1903年刊载的具体工艺都推为开局现状。
+- [印14页](https://archive.org/details/ldpd_11899050_000/page/14/mode/1up)分舟体制造、跨湖购入与修补，[印51至52页](https://archive.org/details/ldpd_11899050_000/page/51/mode/1up)分进口铁器改锻与拉丝仿效。另据印99至100、104页及图说录渔具、鱼干与制陶分工。记录工匠群体，不将调查机构记作技术主体。

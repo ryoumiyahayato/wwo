@@ -1,0 +1,235 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:burundi",
+  "sources": {
+    "vb51": "https://archive.org/details/ldpd_11899050_000/page/51/mode/1up",
+    "vb100": "https://archive.org/details/ldpd_11899050_000/page/100/mode/1up",
+    "vbp": "https://archive.org/details/ldpd_11899050_000",
+    "vb52": "https://archive.org/details/ldpd_11899050_000/page/52/mode/1up",
+    "vb14": "https://archive.org/details/ldpd_11899050_000/page/14/mode/1up",
+    "vb99": "https://archive.org/details/ldpd_11899050_000/page/99/mode/1up",
+    "vb104": "https://archive.org/details/ldpd_11899050_000/page/104/mode/1up"
+  },
+  "reference_scope_zh": "binpm、binpc 分别为布隆迪 Net Press 上的姆韦济统治史和德国殖民史。biy 为 Yaga 布隆迪史专栏，biva、bipd、bibde 为 Iwacu 当地访谈。bib18、bib19 为 Borgerhoff 1928年《Le Ruanda-Urundi》印17、18页。资料均据 J. M. van der Burgt 1903年《Un grand peuple de l’Afrique équatoriale》。vbp 为序言、卷首通信及卷末图说，vb 加数字为法文印页。调查者和传教会只记录所见，并非技术持有人。未见具名工场，按原文工种与地区收录。1903年为刊载上限，传承、制作、采用、改锻、维护分别说明，不作发明日期。",
+  "records": [
+    {
+      "record_id": "technology:bi_tool_reworking",
+      "name_zh": "进口铁制农具的改锻",
+      "date": "1903 account",
+      "stage": "local_reworking",
+      "organization_ids": [],
+      "scope_zh": "乌济盖由乌维拉输入铁器，内地另有经瓦哈、瓦苏伊中转的乌津贾铁器。当地工匠把铁锄改锻为小斧、锛、刀和饰物。原书一处称无铁，一处称矿稀，均不用于判定矿藏。",
+      "source_ids": [
+        "vb51",
+        "vb100",
+        "vbp"
+      ],
+      "practitioners_original": "forgerons Warundi et Watwa",
+      "location_original": "Urundi, Uzige, Ruvuvu",
+      "account_by_year": 1903,
+      "observer_person_id": "person:historical_nl_van_der_burgt",
+      "source_locator": "pp.51–100",
+      "input_form_original": "pioches ou hachettes"
+    },
+    {
+      "record_id": "technology:bi_forge_bellows",
+      "name_zh": "木体双皮囊风箱与陶风管",
+      "date": "1903 account",
+      "stage": "workshop_equipment",
+      "organization_ids": [],
+      "scope_zh": "敞边草顶锻棚内设地炉。木体两孔蒙山羊皮，交替提压皮上手柄，经陶管送风。常用木炭，亦以炭化竹料代用。",
+      "source_ids": [
+        "vb51",
+        "vbp"
+      ],
+      "practitioners_original": "forgerons Warundi et Watwa",
+      "location_original": "Urundi",
+      "account_by_year": 1903,
+      "observer_person_id": "person:historical_nl_van_der_burgt",
+      "source_locator": "pp.51；fig. 36–37",
+      "terms": [
+        "uruganda",
+        "umuvuba",
+        "inkero"
+      ]
+    },
+    {
+      "record_id": "technology:bi_forge_tools",
+      "name_zh": "锻工修整与压纹工具",
+      "date": "1903 account",
+      "stage": "local_metalworking",
+      "organization_ids": [],
+      "scope_zh": "工匠使用带柄铁锤和石砧，亦可将锤柄埋地以锤代砧。锉削粗面，以圆芯卷制铃体，以冲子敲出器表纹样。",
+      "source_ids": [
+        "vb51",
+        "vb52",
+        "vbp"
+      ],
+      "practitioners_original": "forgerons Warundi et Watwa",
+      "location_original": "Urundi",
+      "account_by_year": 1903,
+      "observer_person_id": "person:historical_nl_van_der_burgt",
+      "source_locator": "pp.51–52；fig. 38–42"
+    },
+    {
+      "record_id": "technology:bi_wire_drawing",
+      "name_zh": "铜铁拉丝工艺的跨湖学习",
+      "date": "1903 account",
+      "stage": "skill_transfer",
+      "organization_ids": [],
+      "scope_zh": "维拉工匠能把市售粗铜丝拉细，铁丝亦同。作者仅称部分布隆迪铁匠仿效。内地特瓦工匠用进口铜材制作手镯和小铃，乌济盖则少见。",
+      "source_ids": [
+        "vb52",
+        "vbp"
+      ],
+      "practitioners_original": "Wavira；quelques forgerons Warundi",
+      "location_original": "Uvira, Urundi",
+      "account_by_year": 1903,
+      "observer_person_id": "person:historical_nl_van_der_burgt",
+      "source_locator": "pp.52"
+    },
+    {
+      "record_id": "technology:bi_dugout",
+      "name_zh": "独木舟制造与山地转运",
+      "date": "1903 account",
+      "stage": "local_boatbuilding",
+      "organization_ids": [],
+      "scope_zh": "特瓦工匠以小斧和锛从整木凿舟，部分在穆甘巴山区制成后拖至湖边。内地舟多长4至5米，湖岸多长8至10米，另有从湖对岸Ubembe购入者。",
+      "source_ids": [
+        "vb14",
+        "vbp"
+      ],
+      "practitioners_original": "Watwa",
+      "location_original": "Mugamba, Tanganika",
+      "account_by_year": 1903,
+      "observer_person_id": "person:historical_nl_van_der_burgt",
+      "source_locator": "pp.14；fig. 9"
+    },
+    {
+      "record_id": "technology:bi_canoe_repair",
+      "name_zh": "独木舟裂缝缝合与填缝",
+      "date": "1903 account",
+      "stage": "maintenance",
+      "organization_ids": [],
+      "scope_zh": "以特瓦工匠锻制的弯铁钩固定裂口，烙孔后用绳缝住剖开的芦竹，填棉或捣碎的树纤维。大孔另缝旧舟板。",
+      "source_ids": [
+        "vb14",
+        "vbp"
+      ],
+      "practitioners_original": "Warundi；Watwa",
+      "location_original": "Tanganika",
+      "account_by_year": 1903,
+      "observer_person_id": "person:historical_nl_van_der_burgt",
+      "source_locator": "pp.14"
+    },
+    {
+      "record_id": "technology:bi_torch_net",
+      "name_zh": "湖面火炬诱鱼网捕",
+      "date": "1903 account",
+      "stage": "local_application",
+      "organization_ids": [],
+      "scope_zh": "以香蕉纤维捆干芦苇制火炬。双人舟一人划桨照火，一人收放网具，离岸约300至800米以绳石锚定，借火光聚鱼。",
+      "source_ids": [
+        "vb99",
+        "vbp"
+      ],
+      "practitioners_original": "pêcheurs riverains",
+      "location_original": "Tanganika, Uzige",
+      "account_by_year": 1903,
+      "observer_person_id": "person:historical_nl_van_der_burgt",
+      "source_locator": "pp.99；fig. 102"
+    },
+    {
+      "record_id": "technology:bi_wing_net",
+      "name_zh": "双索加重拖网",
+      "date": "1903 account",
+      "stage": "fishing_gear",
+      "organization_ids": [],
+      "scope_zh": "itanda网以两长索收放，网圈附三石，网底另附一石，常带两翼。另见用棕榈纤维细绳编网。",
+      "source_ids": [
+        "vb99",
+        "vb100",
+        "vbp"
+      ],
+      "practitioners_original": "pêcheurs riverains",
+      "location_original": "Tanganika",
+      "account_by_year": 1903,
+      "observer_person_id": "person:historical_nl_van_der_burgt",
+      "source_locator": "pp.99–100；fig. 105",
+      "terms": [
+        "itanda",
+        "urushiswa"
+      ]
+    },
+    {
+      "record_id": "technology:bi_float_lines",
+      "name_zh": "浮标钓与舟拖多钩长线",
+      "date": "1903 account",
+      "stage": "fishing_gear",
+      "organization_ids": [],
+      "scope_zh": "岸边以芦竿、香蕉纤维线、二至四钩和小芦浮标配套。舟上另用草或棕榈纤维长线，系二十至四十钩与石坠。钩有当地锻造来源。",
+      "source_ids": [
+        "vb100",
+        "vbp"
+      ],
+      "practitioners_original": "pêcheurs riverains",
+      "location_original": "Tanganika",
+      "account_by_year": 1903,
+      "observer_person_id": "person:historical_nl_van_der_burgt",
+      "source_locator": "pp.100；fig. 107–108、110"
+    },
+    {
+      "record_id": "technology:bi_fish_drying",
+      "name_zh": "庭院摊晒小鱼",
+      "date": "1903 account",
+      "stage": "food_preservation",
+      "organization_ids": [],
+      "scope_zh": "在院落或屋间空地摊放渔获，间歇翻动晾干保存。与湖上捕捞分别记录，未定干鱼产量。",
+      "source_ids": [
+        "vb100",
+        "vbp"
+      ],
+      "practitioners_original": "Wazige",
+      "location_original": "Uzige",
+      "account_by_year": 1903,
+      "observer_person_id": "person:historical_nl_van_der_burgt",
+      "source_locator": "pp.100",
+      "place_ref": "bi_usige"
+    },
+    {
+      "record_id": "technology:bi_pot_forming",
+      "name_zh": "手捏陶器与表面处理",
+      "date": "1903 account",
+      "stage": "local_pottery",
+      "organization_ids": [],
+      "scope_zh": "特瓦妇女和女孩主要负责制坯，男子运送陶土和燃料。陶片承托湿泥，以手旋动成形，木拍修壁，树叶整口，初晒后用树皮和圆石修磨，再以刻具装饰。",
+      "source_ids": [
+        "vb104",
+        "vbp"
+      ],
+      "practitioners_original": "femmes et filles Watwa",
+      "location_original": "Urundi",
+      "account_by_year": 1903,
+      "observer_person_id": "person:historical_nl_van_der_burgt",
+      "source_locator": "pp.104；fig. 114–116"
+    },
+    {
+      "record_id": "technology:bi_open_firing",
+      "name_zh": "陶器露天支架烧制",
+      "date": "1903 account",
+      "stage": "local_firing",
+      "organization_ids": [],
+      "scope_zh": "旧陶器倒置支撑交叉木条，其上放坯，以秸秆从下点燃并覆盖。木条烧尽后陶器落入热灰，再覆秸复烧，待灰冷后取出。",
+      "source_ids": [
+        "vb104",
+        "vbp"
+      ],
+      "practitioners_original": "potiers Watwa",
+      "location_original": "Urundi",
+      "account_by_year": 1903,
+      "observer_person_id": "person:historical_nl_van_der_burgt",
+      "source_locator": "pp.104；fig. 118"
+    }
+  ]
+}
