@@ -1,0 +1,25 @@
+task_id	period	place	subject	amount	unit	scope_zh	printed_page	source
+cshapes_gw_433	1886	Sénégal	Erdnussproduktion	10000	Tonnen	达喀尔铁路沿海沙地开发段所述生产，未给各站范围。	14	https://archive.org/details/dieeisenbahneni00meyegoog/page/n31/mode/1up
+cshapes_gw_433	1900	Sénégal	Erdnussproduktion	>140000	Tonnen	同段，花生生产下限。	14	https://archive.org/details/dieeisenbahneni00meyegoog/page/n31/mode/1up
+cshapes_gw_433	1900	Sénégal	Erdnüsse	141000	Tons	花生出口。	14	https://archive.org/details/dieeisenbahneni00meyegoog/page/n31/mode/1up
+cshapes_gw_433	1901	Sénégal	Erdnüsse	123000	Tons	花生出口，作者归因少雨歉收。	14	https://archive.org/details/dieeisenbahneni00meyegoog/page/n31/mode/1up
+cshapes_gw_433	1900	Sénégal	Kautschuk	440	Tons	橡胶出口。	14	https://archive.org/details/dieeisenbahneni00meyegoog/page/n31/mode/1up
+cshapes_gw_433	1901	Sénégal	Kautschuk	361	Tons	橡胶出口。	14	https://archive.org/details/dieeisenbahneni00meyegoog/page/n31/mode/1up
+cshapes_gw_433	1900	Sénégal	Gummi	2500	Tons	树胶出口。	15	https://archive.org/details/dieeisenbahneni00meyegoog/page/n32/mode/1up
+cshapes_gw_433	1901	Sénégal	Gummi	3200	Tons	树胶出口。	15	https://archive.org/details/dieeisenbahneni00meyegoog/page/n32/mode/1up
+cshapes_gw_433	1900	Sénégal	arachide		tonnes	原印近一亿二千五百万吨，疑单位或倍率失误，不采。	38	https://archive.org/details/sngalsoudana00expo/page/n45/mode/1up
+cshapes_gw_433	1900_exhibition	Sénégal	arachide	0.05–0.10	m	果实入土深度。	38	https://archive.org/details/sngalsoudana00expo/page/n45/mode/1up
+cshapes_gw_433	1900_exhibition	Sénégal	arachide	2–3	seeds/pod	荚内种子可食。	38	https://archive.org/details/sngalsoudana00expo/page/n45/mode/1up
+cshapes_gw_433	1900_exhibition	Sénégal	feuille d’arachide			鲜干两用，就地喂畜。	38	https://archive.org/details/sngalsoudana00expo/page/n45/mode/1up
+cshapes_gw_433	1900_exhibition	Bordeaux; Marseille	arachide			两大销地。波尔多 Maurel Prom 和 Maurel frères 工厂提供油样。	38	https://archive.org/details/sngalsoudana00expo/page/n45/mode/1up
+cshapes_gw_433	1900_exhibition	France	huile d’arachide	25–30	percent	人造黄油中花生油比例，另述上等油调和橄榄油，低级油制皂。	38	https://archive.org/details/sngalsoudana00expo/page/n45/mode/1up
+cshapes_gw_433	1900_exhibition	France	tourteau			压榨残饼用作饲料与肥料。	38	https://archive.org/details/sngalsoudana00expo/page/n45/mode/1up
+cshapes_gw_433;cshapes_gw_430	1900_exhibition	fleuve Sénégal	acacias			苏丹耕地与沙漠间的河边林带，树胶贸易原以布匹、玻璃珠交换。	40	https://archive.org/details/sngalsoudana00expo/page/n47/mode/1up
+cshapes_gw_433	1900_exhibition	Podor	gomme			主要收胶地，商队来货。	42	https://archive.org/details/sngalsoudana00expo/page/n49/mode/1up
+cshapes_gw_433	1900_exhibition	Bordeaux	gomme	28 or 30	grades	筛选工厂分级品种。并见上浆、清漆、糖食和药用。	42	https://archive.org/details/sngalsoudana00expo/page/n49/mode/1up
+cshapes_gw_433;cshapes_gw_430	1900_exhibition	Casamance; Soudan	toli; gohine			同种藤本的两地称呼，卡萨芒斯为塞内加尔主要产地。	44	https://archive.org/details/sngalsoudana00expo/page/n51/mode/1up
+cshapes_gw_433;cshapes_gw_430	1900_exhibition	Casamance; Soudan	latex			切藤采乳，在藤上喷盐水或在容器中掺酸性汁液凝固。	44	https://archive.org/details/sngalsoudana00expo/page/n51/mode/1up
+cshapes_gw_433;cshapes_gw_430	1900_exhibition	Sénégal; Soudan	dob			原报作 ficus vogelii，胶质较差，未分别报道两地数量。	44	https://archive.org/details/sngalsoudana00expo/page/n51/mode/1up
+cshapes_gw_437	1900_report	Ivory Coast	cultivation			玉米、水稻、咖啡种植，椰子和橡胶采收。	127	https://archive.org/details/commercialrelat14unkngoog/page/n137/mode/1up
+cshapes_gw_437	1900_report	Grand Bassam	gold			附近见金，未报采量。	127	https://archive.org/details/commercialrelat14unkngoog/page/n137/mode/1up
+cshapes_gw_434	1901_report	Dahomey	cotton			Harris 自 Eibenstock 转述，当地人种植，棉田距海远，粗纺用，交通受限。	108	https://archive.org/details/commercialrelat02unkngoog/page/n115/mode/1up

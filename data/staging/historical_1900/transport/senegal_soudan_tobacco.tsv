@@ -1,0 +1,11 @@
+task_id	period	route	subject	amount	unit	scope_zh	printed_page	source
+cshapes_gw_433	FY1901	Gorée-Dakar–Europe–USA	declared exports to USA	0	declaration	该领区未申报，转欧后无从追踪，非美国实收为零。	106	https://archive.org/details/commercialrelat02unkngoog/page/n113/mode/1up
+cshapes_gw_433	1901_account	US leaf tobacco	cask net weight	800	lb	通常约数，转经欧洲。	107	https://archive.org/details/commercialrelat02unkngoog/page/n114/mode/1up
+cshapes_gw_433	1901_account	New York–Liverpool	distance	3100	mile	原估数。	107	https://archive.org/details/commercialrelat02unkngoog/page/n114/mode/1up
+cshapes_gw_433	1901_account	New York–Gorée-Dakar	distance	3300	mile	直航距离比较，未证直航班期。	107	https://archive.org/details/commercialrelat02unkngoog/page/n114/mode/1up
+cshapes_gw_433	1901_account	Liverpool–Gorée-Dakar	distance	2400	mile	原估数。	107	https://archive.org/details/commercialrelat02unkngoog/page/n114/mode/1up
+cshapes_gw_433	1901_account	Liverpool–Gorée-Dakar	freight	25	shilling per 40 ft³	依货种而异，运费吨按体积。	107	https://archive.org/details/commercialrelat02unkngoog/page/n114/mode/1up
+cshapes_gw_433	1901_account	Liverpool–Gorée-Dakar	freight equivalent	6.25	USD per 40 ft³	作者约折。	107	https://archive.org/details/commercialrelat02unkngoog/page/n114/mode/1up
+cshapes_gw_433	1901_account	Liverpool–Gorée-Dakar	cabin	18 10	GBP shilling	十八镑十先令。	107	https://archive.org/details/commercialrelat02unkngoog/page/n114/mode/1up
+cshapes_gw_433	1901_account	Liverpool–Gorée-Dakar	cabin equivalent	90	USD	作者约折。	107	https://archive.org/details/commercialrelat02unkngoog/page/n114/mode/1up
+cshapes_gw_433	1901_account	Liverpool–Gorée-Dakar	tobacco cost	>0.75	US cent/lb	按每桶约一运费吨估算。	107	https://archive.org/details/commercialrelat02unkngoog/page/n114/mode/1up
