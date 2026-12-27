@@ -1,0 +1,5 @@
+task_id	year_or_date	area	limits	production_1899_bbl	producing_wells_1900_06_30	drilled_approx	source
+united_states_1900	1899|1900-06-30	Central	Victor and Temple to Bonnie Brae and Miramar	446720	338		https://archive.org/details/oilandgasyieldi00wattgoog/page/n85/mode/1up
+united_states_1900	1899|1900-06-30	Eastern	Sisters’ Hospital to Catholic Cemetery	315316	150		https://archive.org/details/oilandgasyieldi00wattgoog/page/n85/mode/1up
+united_states_1900	1899|1900-06-30	Western	Bonnie Brae and Miramar to city limits	270000	175		https://archive.org/details/oilandgasyieldi00wattgoog/page/n85/mode/1up
+united_states_1900	1899|1900-06-30	Total	Los Angeles city field	1032036	663	1200	https://archive.org/details/oilandgasyieldi00wattgoog/page/n85/mode/1up

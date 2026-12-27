@@ -1,0 +1,9 @@
+task_id	year_or_date	place	commodity	unit	low_usd	high_usd	basis	source
+united_states_1900	1854-55 survey	Dryden	bitumen	40 gallons	5	5	occasional sale	https://archive.org/details/santaclaravalley00eldr/page/140/mode/1up
+united_states_1900	1897 bulletin	Maltman	brea	ton	1.5	2	on dump	https://archive.org/details/oilgasyieldingfo00wattrich/page/3/mode/1up
+united_states_1900	1895	Los Angeles	crude	barrel	0.6	0.6	approximate mean	https://archive.org/details/oilgasyieldingfo00wattrich/page/6/mode/1up
+united_states_1900	1895	Los Angeles	crude	barrel	0.25	0.25	reported low	https://archive.org/details/oilgasyieldingfo00wattrich/page/6/mode/1up
+united_states_1900	1896-07	Los Angeles	crude	barrel	1	1	market	https://archive.org/details/oilgasyieldingfo00wattrich/page/6/mode/1up
+united_states_1900	1900	Los Angeles City	crude	barrel	0.9879	0.9879	mean wellhead	https://archive.org/details/mineralresources1900dayd/page/n590/mode/1up
+united_states_1900	1900	Newhall|Puente|Whittier	crude	barrel	1.03	1.03	combined mean wellhead	https://archive.org/details/mineralresources1900dayd/page/n590/mode/1up
+united_states_1900	1900	Los Angeles County	crude	barrel	1	1	county mean wellhead	https://archive.org/details/mineralresources1900dayd/page/n590/mode/1up
