@@ -3443,3 +3443,9 @@ cshapes_gw_570	组织	部分有据	正在进行	巴索托首领与驻地、传�
 cshapes_gw_570	人物	部分有据	正在进行	巴索托首领与驻地、传讯、印刷教育及牧师分录	characters/basutoland_paramount.json | characters/basutoland_communications.json | characters/basutoland_morija.json | characters/basutoland_industrial_schools.json | characters/basutoland_pastors.json	王廷与专员署、近时与后设学校分别列示
 cshapes_gw_570	军事	部分有据	正在进行	大首领与地方力量	military/basutoland_paramount.json	王廷与专员署、近时与后设学校分别列示
 cshapes_gw_570	科技	部分有据	正在进行	巴索托首领与驻地、传讯、印刷教育及牧师分录	technology/basutoland_communications.json | technology/basutoland_morija.json | technology/basutoland_industrial_schools.json	王廷与专员署、近时与后设学校分别列示
+british_isles_1900	人口	部分有据	正在进行	爱尔兰六组128镇与全岛城乡，科克普通城市，另列都柏林警区和登记区	population/ireland_1901_towns.tsv | population/ireland_1901_city_areas.tsv	107处人口满2000计城镇，另21处只按地方政府列名
+british_isles_1900	政治	部分有据	正在进行	爱尔兰六郡自治市及都柏林扩界	geography/jurisdiction_candidates.tsv | population/ireland_1901_towns.tsv	都柏林普查按1900年内扩界，未重算旧界
+cshapes_gw_433	交通	部分有据	正在进行	达喀尔铁路车站与仓栈	transport/dakar_company_facilities.tsv	索尔终站与跨桥方案有别
+cshapes_gw_433	经济	部分有据	正在进行	铁路公司资产负债与票价	economy/dakar_company_balance.tsv | economy/dakar_company_rates.tsv	索尔终站与跨桥方案有别
+cshapes_gw_433	产业	部分有据	正在进行	塞内加尔与苏丹地区博览会名录及工艺	industry/senegal_exposition_{plants,workers,mentions,crafts}.tsv	按原地及展品分开，不推作开局产值
+cshapes_gw_430	产业	部分有据	正在进行	塞内加尔与苏丹地区博览会名录及工艺	industry/senegal_exposition_{plants,workers,mentions,crafts}.tsv	按原地及展品分开，不推作开局产值

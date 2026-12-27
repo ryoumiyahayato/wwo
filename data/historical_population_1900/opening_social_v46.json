@@ -20044,6 +20044,25 @@
             "Irish only": 21097
           },
           "unknown": 3843850
+        },
+        "residence": {
+          "classification_id": "ireland_1901_reported_residence",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "administrative_region:uk_constituent_ireland",
+          "observed_scope": "All Ireland, population enumerated in 1901.",
+          "locator": "Ireland 1901, Part II, pp. 14–15, Tables 53–58, pp. 178–181.",
+          "observed_total": 4458775,
+          "observed_unknown": 0,
+          "method": "Apply the observed all-island shares to the existing population control using integer largest remainders.",
+          "definition": "Civic Area comprises the 107 towns of at least 2,000 inhabitants. The remainder includes the 21 towns with local government below that threshold.",
+          "counts": {
+            "城市": 1394440,
+            "农村": 3094955
+          },
+          "unknown": 0
         }
       }
     },

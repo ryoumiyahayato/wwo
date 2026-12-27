@@ -408,3 +408,4 @@
 {"id":"place:paisley","name":"Paisley","name_zh":"佩斯利","coordinates":[-4.43254,55.83173],"population":79363}
 {"id":"place:coatbridge","name":"Coatbridge","name_zh":"科特布里奇","coordinates":[-4.02469,55.86216],"population":36991}
 {"id":"place:motherwell","name":"Motherwell","name_zh":"马瑟韦尔","coordinates":[-3.99187,55.78924],"population":30418}
+{"id":"place:cork","name":"Cork","name_zh":"科克","coordinates":[-8.47061,51.89797],"population":76122}
