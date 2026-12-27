@@ -1,0 +1,282 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "商会复用正式身份。官署同名册与地方史对读。市议会按1899年3月栏，不把总议会席数或请愿人数当作商会人数。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "ncwc": "https://fr.wikipedia.org/wiki/Chambre_de_commerce_et_d%E2%80%99industrie_de_Nouvelle-Cal%C3%A9donie",
+    "m16": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=16",
+    "m200": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=200",
+    "m229": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=229",
+    "m34": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=34",
+    "m242": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=242",
+    "g782": "https://archive.org/details/almanachdegotha00unse_81/page/782/mode/1up",
+    "m65": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=65",
+    "m83": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=83",
+    "m86": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=86",
+    "m53": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=53",
+    "m63": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=63",
+    "m241": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=241",
+    "m36": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=36",
+    "m253": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=253",
+    "m243": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=243"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:civic_noumea_chambre",
+      "name_zh": "努美阿商会",
+      "name_original": "Chambre de commerce de Nouméa",
+      "kind": "chamber_of_commerce",
+      "scope_zh": "1879年成立的地方咨议机构。1888年一份请愿有500名居民联署，与代表人数无关。矿石海运和咖啡减税案另列。",
+      "source_ids": [
+        "ncwc",
+        "m16",
+        "m200",
+        "m229"
+      ],
+      "later_zh": "法语条目载1924年取得法人资格，1953年称Chambre de commerce de la Nouvelle-Calédonie et dépendances，1976年冠以工商会之名。",
+      "seat_id": "place:noumea"
+    },
+    {
+      "organization_id": "organization:nc_gouvernement",
+      "name_zh": "新喀里多尼亚总督府",
+      "name_original": "Gouvernement de la Nouvelle-Calédonie et dépendances",
+      "kind": "colonial_administration",
+      "scope_zh": "1874年12月12日组织法令所授职权包括行政及经济事务。1899年10月将多项殖民地机关置于总督直接管辖。",
+      "source_ids": [
+        "m34",
+        "m242",
+        "g782"
+      ],
+      "governor_id": "person:historical_paul_feillet",
+      "seat_id": "place:noumea"
+    },
+    {
+      "organization_id": "organization:nc_conseil_prive",
+      "name_zh": "新喀里多尼亚枢密院",
+      "name_original": "Conseil privé",
+      "kind": "advisory_council",
+      "scope_zh": "总督主持，各主管长官及由国家元首任命的两名地方名流参与咨议。年鉴未列部队指挥官姓名，两名名流也未具名。",
+      "source_ids": [
+        "g782",
+        "m34",
+        "m242"
+      ],
+      "reported_officeholders": [
+        "person:historical_paul_feillet",
+        "person:historical_nc_hibon",
+        "person:historical_jb_colardeau",
+        "person:historical_nc_verrier",
+        "person:historical_edouard_telle"
+      ],
+      "seat_id": "place:noumea"
+    },
+    {
+      "organization_id": "organization:nc_conseil_general",
+      "name_zh": "新喀里多尼亚总议会",
+      "name_original": "Conseil général",
+      "kind": "legislature",
+      "scope_zh": "1898年9月换届后支持费耶者17席，反对者2席。主席计在19席以内。年鉴作Caubry，主席名从地方史及1893年信件所署职名。",
+      "source_ids": [
+        "m65",
+        "m229",
+        "m242",
+        "g782"
+      ],
+      "seats": 19,
+      "president_id": "person:historical_constant_caulry",
+      "seat_id": "place:noumea"
+    },
+    {
+      "organization_id": "organization:nc_noumea_municipal",
+      "name_zh": "努美阿市议会",
+      "name_original": "Conseil municipal de Nouméa",
+      "kind": "municipal_council",
+      "scope_zh": "市长和两位副市长以外，1899年3月2日栏另列12名议员。1900年5月表另易第二副市长。",
+      "source_ids": [
+        "m83",
+        "m86"
+      ],
+      "mayor_id": "person:historical_charles_loupias",
+      "deputies_in_order": [
+        "person:historical_pierre_isaac_puech",
+        "person:historical_nc_alphonse_fournier"
+      ],
+      "councillors_as_printed": [
+        "Antoine Bonnace",
+        "Charles Charbonneaux",
+        "Armand Degrenand",
+        "Albert Romany",
+        "L. Vidal",
+        "Yves Keromen",
+        "Pizany",
+        "Bœuf",
+        "Louis Beauvilliers",
+        "Émile Advisse-Desruisseaux",
+        "Louis Gagnon",
+        "Drez"
+      ],
+      "seat_id": "place:noumea"
+    },
+    {
+      "organization_id": "organization:nc_comite_republicain",
+      "name_zh": "新喀里多尼亚共和委员会",
+      "name_original": "Comité républicain de la Nouvelle-Calédonie",
+      "kind": "political_committee",
+      "scope_zh": "钟表匠卢皮亚在当选市长时已任委员会主席。",
+      "source_ids": [
+        "m83"
+      ],
+      "president_at_municipal_election": "person:historical_charles_loupias"
+    },
+    {
+      "organization_id": "organization:nc_union_agricole",
+      "name_zh": "新喀里多尼亚农业联合会",
+      "name_original": "Union agricole calédonienne",
+      "kind": "agricultural_society",
+      "scope_zh": "1894年10月16日成立，倡导以小农移民取代流放殖民。初会14人，包括商人及企业主管。1899年建议设劳动事务所。",
+      "source_ids": [
+        "m53",
+        "m63",
+        "m242"
+      ],
+      "first_meeting_attendees": 14,
+      "reported_attendees": [
+        "person:historical_nc_charles_devambez",
+        "person:historical_pierre_isaac_puech"
+      ],
+      "other_reported_attendees": [
+        "Eugène Charbonneaux",
+        "Eugène Mamelin",
+        "Louis Simon"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_syndicat_eleveurs",
+      "name_zh": "新喀里多尼亚畜主联合会",
+      "name_original": "Syndicat des Éleveurs Calédoniens",
+      "kind": "trade_association",
+      "scope_zh": "1896年担忧澳大利亚部分地区的蜱患，要求停输入澳牛。1898年9月23日与当局订肉类供应合同。",
+      "source_ids": [
+        "m241",
+        "m242"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_secretariat",
+      "name_zh": "总督府秘书处",
+      "name_original": "Secrétariat général",
+      "kind": "secretariat",
+      "scope_zh": "1899年10月14日命令把秘书长置于总督管辖。",
+      "source_ids": [
+        "m242",
+        "g782"
+      ],
+      "reported_head_id": "person:historical_nc_hibon"
+    },
+    {
+      "organization_id": "organization:nc_administratif",
+      "name_zh": "行政事务处",
+      "name_original": "Service administratif",
+      "kind": "government_department",
+      "scope_zh": "处长列入枢密院。",
+      "source_ids": [
+        "g782"
+      ],
+      "reported_head_id": "person:historical_jb_colardeau"
+    },
+    {
+      "organization_id": "organization:nc_penitentiaire",
+      "name_zh": "刑务管理局",
+      "name_original": "Administration pénitentiaire",
+      "kind": "government_department",
+      "scope_zh": "主管刑务的局长为枢密院当然成员。",
+      "source_ids": [
+        "g782",
+        "m36"
+      ],
+      "reported_head_id": "person:historical_edouard_telle"
+    },
+    {
+      "organization_id": "organization:nc_affaires_indigenes",
+      "name_zh": "原住民事务处",
+      "name_original": "Service des affaires indigènes",
+      "kind": "government_department",
+      "scope_zh": "1898年8月9日按令组建，直接听命于总督。1899年12月8日原住民事务与移民预算改列专账。",
+      "source_ids": [
+        "m242"
+      ],
+      "handover_1899_10_22": [
+        "person:historical_leon_de_sainte_marie",
+        "person:historical_nc_fawtier"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_domaine",
+      "name_zh": "公产移垦农业处",
+      "name_original": "Service du domaine, de la colonisation et de l’agriculture",
+      "kind": "government_department",
+      "scope_zh": "1899年10月25日设于总督直接管辖之下，区别于原先公产事务。",
+      "source_ids": [
+        "m242",
+        "m253"
+      ],
+      "reported_head_id": "person:historical_jean_coulombeix"
+    },
+    {
+      "organization_id": "organization:nc_travaux_publics",
+      "name_zh": "公共工程处",
+      "name_original": "Service des travaux publics",
+      "kind": "government_department",
+      "scope_zh": "1899年10月25日列设于总督直接管辖之下。",
+      "source_ids": [
+        "m242"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_topographie_mines",
+      "name_zh": "地形测量与矿务处",
+      "name_original": "Service topographique et des mines",
+      "kind": "government_department",
+      "scope_zh": "1899年10月25日改组，测量与矿务由同一机关承办。",
+      "source_ids": [
+        "m242",
+        "m253"
+      ],
+      "reported_head_id": "person:historical_jean_gustave_engler"
+    },
+    {
+      "organization_id": "organization:nc_office_travail",
+      "name_zh": "劳动事务所",
+      "name_original": "Office du travail",
+      "kind": "government_department",
+      "scope_zh": "1899年12月8日命令设立以便利招募欧洲工人，面向工商业与农业，未见当月实际到岗人数。",
+      "source_ids": [
+        "m242"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_nassirah_ouitchambo",
+      "name_zh": "纳西拉乌伊昌博社群",
+      "name_original": "Nassirah-Ouitchambo",
+      "kind": "local_community",
+      "scope_zh": "1899年10月5日命令编定，社群首领为萨缪尔。9月约定所及110人不作常住人口。",
+      "source_ids": [
+        "m242"
+      ],
+      "chief_id": "person:historical_nc_samuel_ouitchambo"
+    },
+    {
+      "organization_id": "organization:nc_wagap_enquete",
+      "name_zh": "瓦加普调查委员会",
+      "name_original": "Commission d’enquête",
+      "kind": "temporary_inquiry",
+      "scope_zh": "1899年11月18日因原住民申诉而任命。枢密院12月29日审议报告。调查结论所作归责仅代表殖民当局说法。",
+      "source_ids": [
+        "m242",
+        "m243"
+      ]
+    }
+  ]
+}

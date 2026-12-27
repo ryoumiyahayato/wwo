@@ -1,0 +1,270 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "海运公司复用毛里求斯邮轮表的公司键。议长函件、商会请愿与后续答复分列。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "m16": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=16",
+    "m229": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=229",
+    "m63": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=63",
+    "m200": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=200",
+    "m242": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=242",
+    "m65": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=65",
+    "m83": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=83",
+    "m86": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=86",
+    "m243": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=243"
+  },
+  "records": [
+    {
+      "record_id": "history:nc_forced_labour_petition",
+      "name_zh": "商会转呈反对劳工合同的请愿",
+      "stage": "petition",
+      "organization_ids": [
+        "organization:civic_noumea_chambre"
+      ],
+      "person_ids": [],
+      "scope_zh": "1888年商会把500名居民签署、抨击刑务劳工合同的请愿送交法国众议院。",
+      "source_ids": [
+        "m16"
+      ],
+      "year": 1888
+    },
+    {
+      "record_id": "history:nc_ore_letter",
+      "name_zh": "议长交涉矿石运输",
+      "stage": "letter",
+      "organization_ids": [
+        "organization:nc_conseil_general",
+        "organization:fr_messageries_maritimes"
+      ],
+      "person_ids": [
+        "person:historical_constant_caulry"
+      ],
+      "scope_zh": "信中称努美阿一名业主希望向法国运送200吨镍矿遭拒，同时船方拟在澳大利亚承运300吨铜矿。数字是投诉所述吨位。",
+      "source_ids": [
+        "m229"
+      ],
+      "date": "1893-02-16"
+    },
+    {
+      "record_id": "history:nc_agricultural_union",
+      "name_zh": "成立农业联合会",
+      "stage": "foundation",
+      "organization_ids": [
+        "organization:nc_union_agricole"
+      ],
+      "person_ids": [
+        "person:historical_pierre_isaac_puech",
+        "person:historical_nc_charles_devambez"
+      ],
+      "scope_zh": "联合会促进小规模农户移入。出席者并非全为农场经营者。",
+      "source_ids": [
+        "m63"
+      ],
+      "date": "1894-10-16"
+    },
+    {
+      "record_id": "history:nc_ore_petition",
+      "name_zh": "商会就矿石海运起草请愿书",
+      "stage": "petition",
+      "organization_ids": [
+        "organization:civic_noumea_chambre",
+        "organization:fr_messageries_maritimes"
+      ],
+      "person_ids": [],
+      "scope_zh": "补贴取消后商会起草请愿，翌年获航运公司答复。",
+      "source_ids": [
+        "m229"
+      ],
+      "date": "1894-11-14"
+    },
+    {
+      "record_id": "history:nc_ore_reply",
+      "name_zh": "海运公司答复商会",
+      "stage": "reply",
+      "organization_ids": [
+        "organization:civic_noumea_chambre",
+        "organization:fr_messageries_maritimes"
+      ],
+      "person_ids": [],
+      "scope_zh": "公司称邮轮需携带大量燃煤，运送矿石的载重量有限。",
+      "source_ids": [
+        "m229"
+      ],
+      "date": "1895-02-28"
+    },
+    {
+      "record_id": "history:nc_coffee_duty",
+      "name_zh": "商会建议减免咖啡税",
+      "stage": "petition",
+      "organization_ids": [
+        "organization:civic_noumea_chambre"
+      ],
+      "person_ids": [],
+      "scope_zh": "1913年回顾列出1897、1898两次开局前的减税主张。",
+      "source_ids": [
+        "m200"
+      ],
+      "years": [
+        1897,
+        1898
+      ]
+    },
+    {
+      "record_id": "history:nc_council_coffee",
+      "name_zh": "总议会一致支持咖啡减税",
+      "stage": "resolution",
+      "organization_ids": [
+        "organization:nc_conseil_general"
+      ],
+      "person_ids": [],
+      "scope_zh": "议会决议与商会请求分记，无法据此认定法国已经减税。",
+      "source_ids": [
+        "m242"
+      ],
+      "date": "1898-05-12"
+    },
+    {
+      "record_id": "history:nc_council_poll",
+      "name_zh": "总议会改选",
+      "stage": "election",
+      "organization_ids": [
+        "organization:nc_conseil_general"
+      ],
+      "person_ids": [
+        "person:historical_constant_caulry",
+        "person:historical_paul_feillet"
+      ],
+      "scope_zh": "支持总督者占19席中的17席。",
+      "source_ids": [
+        "m65",
+        "m242"
+      ],
+      "poll_dates": [
+        "1898-09-04",
+        "1898-09-11"
+      ]
+    },
+    {
+      "record_id": "history:nc_meat",
+      "name_zh": "当局与畜主联合会订立肉类合同",
+      "stage": "supply_contract",
+      "organization_ids": [
+        "organization:nc_gouvernement",
+        "organization:nc_syndicat_eleveurs"
+      ],
+      "person_ids": [],
+      "scope_zh": "仅列订约日，不推定供应量。",
+      "source_ids": [
+        "m242"
+      ],
+      "date": "1898-09-23"
+    },
+    {
+      "record_id": "history:nc_noumea_mayor",
+      "name_zh": "努美阿市政换届",
+      "stage": "election",
+      "organization_ids": [
+        "organization:nc_noumea_municipal"
+      ],
+      "person_ids": [
+        "person:historical_charles_loupias",
+        "person:historical_pierre_isaac_puech",
+        "person:historical_nc_alphonse_fournier"
+      ],
+      "scope_zh": "地方史第86页列3月2日选举及该届市长和两位副市长。",
+      "source_ids": [
+        "m83",
+        "m86"
+      ],
+      "poll_date": "1899-03-02"
+    },
+    {
+      "record_id": "history:nc_ouitchambo",
+      "name_zh": "乌伊昌博土地协议",
+      "stage": "agreement",
+      "organization_ids": [
+        "organization:nc_nassirah_ouitchambo"
+      ],
+      "person_ids": [
+        "person:historical_nc_samuel_ouitchambo"
+      ],
+      "scope_zh": "业主与萨缪尔约定向110人附条件让与330公顷。10月5日命令批准并任命首领。",
+      "source_ids": [
+        "m242"
+      ],
+      "date": "1899-09-13",
+      "approved": "1899-10-05"
+    },
+    {
+      "record_id": "history:nc_affairs_transfer",
+      "name_zh": "原住民事务交接",
+      "stage": "handover",
+      "organization_ids": [
+        "organization:nc_affaires_indigenes"
+      ],
+      "person_ids": [
+        "person:historical_leon_de_sainte_marie",
+        "person:historical_nc_fawtier"
+      ],
+      "scope_zh": "圣马里移交后赴东岸征税。",
+      "source_ids": [
+        "m242"
+      ],
+      "date": "1899-10-22"
+    },
+    {
+      "record_id": "history:nc_reorganization",
+      "name_zh": "总督直属部门调整",
+      "stage": "administrative_order",
+      "organization_ids": [
+        "organization:nc_gouvernement",
+        "organization:nc_domaine",
+        "organization:nc_travaux_publics",
+        "organization:nc_topographie_mines"
+      ],
+      "person_ids": [
+        "person:historical_jean_coulombeix",
+        "person:historical_jean_gustave_engler"
+      ],
+      "scope_zh": "增设公产移垦农业处与公共工程处，改组地形测量与矿务处。",
+      "source_ids": [
+        "m242"
+      ],
+      "date": "1899-10-25"
+    },
+    {
+      "record_id": "history:nc_labour_office",
+      "name_zh": "设立劳动事务所",
+      "stage": "administrative_order",
+      "organization_ids": [
+        "organization:nc_office_travail",
+        "organization:nc_union_agricole"
+      ],
+      "person_ids": [],
+      "scope_zh": "农业联合会所请，拟为当地行业招募欧洲工人。",
+      "source_ids": [
+        "m242"
+      ],
+      "date": "1899-12-08"
+    },
+    {
+      "record_id": "history:nc_wagap",
+      "name_zh": "枢密院审议瓦加普调查报告",
+      "stage": "report_review",
+      "organization_ids": [
+        "organization:nc_conseil_prive",
+        "organization:nc_wagap_enquete"
+      ],
+      "person_ids": [],
+      "scope_zh": "11月18日任命调查委员会听取原住民申诉，12月29日审议。",
+      "source_ids": [
+        "m242",
+        "m243"
+      ],
+      "date": "1899-12-29",
+      "later_zh": "1900年1月6日公报刊发调查结果，将抗拒缴税和当地冲突归责于圣母会。"
+    }
+  ]
+}

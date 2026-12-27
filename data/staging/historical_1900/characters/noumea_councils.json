@@ -1,0 +1,257 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "职务区分年鉴所列、当地任命和临时接管。未绑定既有正式职务。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "g782": "https://archive.org/details/almanachdegotha00unse_81/page/782/mode/1up",
+    "m3": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=3",
+    "m36": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=36",
+    "m47": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=47",
+    "m48": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=48",
+    "m49": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=49",
+    "m53": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=53",
+    "m242": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=242",
+    "m243": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=243",
+    "ncfe": "https://fr.wikipedia.org/wiki/Paul_Feillet",
+    "m65": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=65",
+    "m229": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=229",
+    "m253": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=253",
+    "m83": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=83",
+    "m86": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=86",
+    "m63": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=63",
+    "m254": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=254",
+    "m132": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=132"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_paul_feillet",
+      "name_zh": "保罗·费耶",
+      "name_original": "Paul Feillet",
+      "related_organization_ids": [
+        "organization:nc_gouvernement",
+        "organization:nc_conseil_prive"
+      ],
+      "career_to_opening_zh": "历史学家阿尔丰斯之子，学法律。1881年5月7日与牧师之女洛尔·路易丝·罗尼翁结婚，育有雅克和雅克琳。1888年1月任敦刻尔克副省长，6月任瓜德罗普内务主管，后任圣皮埃尔和密克隆总督。1894年4月受命，6月10日抵努美阿履职。推动自由移民和咖啡种植，任内大规模划限卡纳克人土地。",
+      "source_ids": [
+        "g782",
+        "m3",
+        "m36",
+        "m47",
+        "m48",
+        "m49",
+        "m53",
+        "m242",
+        "m243",
+        "ncfe"
+      ],
+      "birth_date": "1857-04-04",
+      "birthplace_original": "Paris",
+      "death_year": 1903,
+      "death_place_original": "Montpellier",
+      "took_office": "1894-06-10",
+      "variants_zh": "地方史第36页任命作4月27日，第48页及法文传记作21日。第47页全名含Ernest，法文条目含Edouard。地方史第36、49页卒日作9月2日，法文条目作3日。",
+      "later_zh": "1900年2月10日返法休假，1902年10月18日最后离开殖民地。"
+    },
+    {
+      "person_id": "person:historical_constant_caulry",
+      "name_zh": "康斯坦·科尔里",
+      "name_original": "Constant Caulry",
+      "related_organization_ids": [
+        "organization:nc_conseil_general"
+      ],
+      "career_to_opening_zh": "以总议会议长身份在1893年2月16日向殖民事务次长反映矿石承运问题。1898年9月改选后获任议长，支持费耶。",
+      "source_ids": [
+        "m65",
+        "m229",
+        "m253",
+        "g782"
+      ],
+      "name_variant": "Caubry",
+      "continuity_zh": "两次任职证据之间不补连续任期。"
+    },
+    {
+      "person_id": "person:historical_charles_loupias",
+      "name_zh": "夏尔·卢皮亚",
+      "name_original": "Charles Loupias",
+      "related_organization_ids": [
+        "organization:nc_noumea_municipal",
+        "organization:nc_comite_republicain"
+      ],
+      "career_to_opening_zh": "来自阿韦龙的钟表匠，1875年移居当地，任共和委员会主席，支持总督。1899年当选努美阿市长。",
+      "source_ids": [
+        "m83",
+        "m86"
+      ],
+      "birth_year": 1855,
+      "death_year": 1934,
+      "later_zh": "1900年5月改选后继续任市长，至1907年。"
+    },
+    {
+      "person_id": "person:historical_pierre_isaac_puech",
+      "name_zh": "皮埃尔·伊萨克·皮埃什",
+      "name_original": "Pierre-Isaac Puech",
+      "related_organization_ids": [
+        "organization:nc_noumea_municipal",
+        "organization:nc_union_agricole",
+        "organization:nc_conseil_general"
+      ],
+      "career_to_opening_zh": "1894年出席农业联合会初会。1899年3月名录为努美阿第一副市长，总议会议员另见书末索引。",
+      "source_ids": [
+        "m63",
+        "m86",
+        "m254"
+      ],
+      "later_zh": "1900年5月仍任第一副市长。"
+    },
+    {
+      "person_id": "person:historical_nc_alphonse_fournier",
+      "name_zh": "阿尔封斯·富尼耶",
+      "name_original": "Alphonse Fournier",
+      "related_organization_ids": [
+        "organization:nc_noumea_municipal"
+      ],
+      "career_to_opening_zh": "1899年3月市议会记录为第二副市长。",
+      "source_ids": [
+        "m86"
+      ],
+      "later_zh": "1900年5月12日名单改列L. Vidal。"
+    },
+    {
+      "person_id": "person:historical_nc_hibon",
+      "name_zh": "伊邦",
+      "name_original": "Hibon",
+      "related_organization_ids": [
+        "organization:nc_secretariat",
+        "organization:nc_conseil_prive"
+      ],
+      "career_to_opening_zh": "1900年鉴列秘书长兼枢密院成员。",
+      "source_ids": [
+        "g782",
+        "m242"
+      ]
+    },
+    {
+      "person_id": "person:historical_jb_colardeau",
+      "name_zh": "让-巴蒂斯特·科拉尔多",
+      "name_original": "Jean-Baptiste Colardeau",
+      "related_organization_ids": [
+        "organization:nc_administratif",
+        "organization:nc_conseil_prive"
+      ],
+      "career_to_opening_zh": "年鉴列行政事务处长兼枢密院成员。",
+      "source_ids": [
+        "g782",
+        "m36",
+        "m243"
+      ],
+      "later_zh": "1900年2月费耶离任休假后代理总督；12月转交泰勒。"
+    },
+    {
+      "person_id": "person:historical_edouard_telle",
+      "name_zh": "爱德华·泰勒",
+      "name_original": "Édouard Telle",
+      "related_organization_ids": [
+        "organization:nc_penitentiaire",
+        "organization:nc_conseil_prive"
+      ],
+      "career_to_opening_zh": "年鉴列刑务管理局长兼枢密院成员。",
+      "source_ids": [
+        "g782",
+        "m36",
+        "m243"
+      ],
+      "later_zh": "1900年12月起代理总督，地方史第36页起日作14日，第243页作13日，至1901年5月2日。1902年又短期代理。"
+    },
+    {
+      "person_id": "person:historical_nc_verrier",
+      "name_zh": "韦里耶",
+      "name_original": "Verrier",
+      "related_organization_ids": [
+        "organization:nc_conseil_prive"
+      ],
+      "career_to_opening_zh": "年鉴列总检察长兼司法部门长官，枢密院成员。",
+      "source_ids": [
+        "g782"
+      ]
+    },
+    {
+      "person_id": "person:historical_leon_de_sainte_marie",
+      "name_zh": "莱昂·德·圣马里",
+      "name_original": "Léon de Sainte-Marie",
+      "related_organization_ids": [
+        "organization:nc_affaires_indigenes"
+      ],
+      "career_to_opening_zh": "1898年8月任原住民事务主管。1899年10月22日交接职务后赴东岸，10月25日至11月14日在瓦伊卢至瓦加普一带威逼并动用暴力征收人头税。",
+      "source_ids": [
+        "m242"
+      ]
+    },
+    {
+      "person_id": "person:historical_nc_fawtier",
+      "name_zh": "福捷",
+      "name_original": "Fawtier",
+      "related_organization_ids": [
+        "organization:nc_affaires_indigenes"
+      ],
+      "career_to_opening_zh": "1899年10月22日从圣马里接管原住民事务。未据交接认定常任。",
+      "source_ids": [
+        "m242"
+      ]
+    },
+    {
+      "person_id": "person:historical_jean_coulombeix",
+      "name_zh": "让·库隆贝",
+      "name_original": "Jean Coulombeix",
+      "related_organization_ids": [
+        "organization:nc_domaine"
+      ],
+      "career_to_opening_zh": "1897年抵达后主管公产。1899年10月25日设公产移垦农业处时列名负责。",
+      "source_ids": [
+        "m132",
+        "m242",
+        "m253"
+      ],
+      "later_zh": "1912年署名公产移垦处报告，所列移民安置累计数不提前。"
+    },
+    {
+      "person_id": "person:historical_jean_gustave_engler",
+      "name_zh": "让-古斯塔夫·恩格勒",
+      "name_original": "Jean-Gustave Engler",
+      "related_organization_ids": [
+        "organization:nc_topographie_mines"
+      ],
+      "career_to_opening_zh": "1899年地形测量与矿务处改组记载列其名，地方史索引称测量主管。",
+      "source_ids": [
+        "m242",
+        "m253"
+      ]
+    },
+    {
+      "person_id": "person:historical_nc_samuel_ouitchambo",
+      "name_zh": "萨缪尔",
+      "name_original": "Samuel",
+      "related_organization_ids": [
+        "organization:nc_nassirah_ouitchambo"
+      ],
+      "career_to_opening_zh": "1899年9月代表社群与土地业主签订附条件的土地协议。10月5日受命为纳西拉乌伊昌博首领。",
+      "source_ids": [
+        "m242"
+      ]
+    },
+    {
+      "person_id": "person:historical_nc_charles_devambez",
+      "name_zh": "夏尔·德旺贝",
+      "name_original": "Charles Devambez",
+      "related_organization_ids": [
+        "organization:nc_union_agricole"
+      ],
+      "career_to_opening_zh": "1894年农业联合会首次集会具名与会者。",
+      "source_ids": [
+        "m63"
+      ],
+      "ambiguity_zh": "畜主联合会及乌伊昌博协议处仅列Devambez，未按同姓合并。"
+    }
+  ]
+}

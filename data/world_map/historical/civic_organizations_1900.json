@@ -9650,7 +9650,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 22,
-      "opening_note": "在努美阿代表当地商业利益，开局只计商会代表。",
+      "opening_note": "商会在1894年就矿石海运起草请愿书，又在1897年和1898年两度提议减免新喀里多尼亚咖啡输往法国的关税。",
       "polity": "cshapes_gw_930",
       "continent": "Oceania",
       "id": "organization:civic_noumea_chambre",
@@ -9673,10 +9673,22 @@
         {
           "url": "https://www.ccomptes.fr/sites/default/files/EzPublish/NCO2015-003-2.pdf#page=12",
           "claim": "法国审计法院所载地区审计报告确认新喀里多尼亚工商会创于1879年。"
+        },
+        {
+          "url": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=229",
+          "claim": "努美阿市博物馆2014年地方史第229页记商会于1894年11月14日起草请愿，1895年2月28日获海运公司回函。1893年另有总议会议长信件。"
+        },
+        {
+          "url": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=200",
+          "claim": "第200页引1913年商会报告，原名Chambre de Commerce de Nouméa，列出1897年和1898年两次要求咖啡减税。"
+        },
+        {
+          "url": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=16",
+          "claim": "第16页载1888年努美阿商会呈送联署请愿，500名居民并非商会名册。保留原业务代表人数估计。"
         }
       ],
       "entity_form": "business_network",
-      "name_zh": "新喀里多尼亚商会"
+      "name_zh": "努美阿商会"
     },
     {
       "organization_kind": "Syndicate",

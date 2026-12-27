@@ -373,3 +373,11 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 **另表与嵌套。** 组织目录另有既有58职、复工8职及11处达荷美学区。技术另有既有29处灯塔站点，沿革另有2条新西兰选举观察。军事既有另列194条船舶、59处站点、16项指挥、11项分支和15条经费，复工另列17个单位、34条顶层船舶及8条单位内船舶。船舶含历史、在建、未交付及政府运输船，不能求和作现役舰数。指挥机关引用与组织目录重合。
 
 **正式资料。** `data/world_map/historical/government_offices_1900.json` 既有新增瑞士2人、巴西4人。复工新增日本与德国各6人，改伊藤博文1项职称。中文显示表同步12个新增名及伊藤、提尔皮茨原有身份。`civic_organizations_1900.json` 复工修订11个原键的简介或出处，内含3项规模调整、3项名称括注移出、1处首府名订正，未新增社会组织。军事、科技与沿革仍为资料候选。
+
+### C27　努美阿商会与两级议会
+
+`noumea_councils.json` 组织18项，含16项机关团体、1个社群、1个临时调查委员会。商会复用正式键，余17项新列。人物新增15份候选，沿革15条。累计组织目录723键、人物560键、沿革263条。正式社会组织修订累计12键。
+
+[努美阿市博物馆地方史第16页](https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=16)和[第200页所引商会自述](https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=200)均称努美阿商会。正式表按此修订名称及简介。1894年11月14日商会起草海运请愿，1895年2月28日获公司答复。[第229页](https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=229)的1893年2月16日信件则出自总议会议长。保留22人的代表规模估计。
+
+[《哥达年鉴》第782页](https://archive.org/details/almanachdegotha00unse_81/page/782/mode/1up)与地方史第65页对读，总议会19席含主席，议长姓取Caulry，另存印本Caubry。市议会按第86页1899年3月2日栏，1900年换届另记。总督任命、卒日及代理交接有异文。瓦加普调查截至开局已经枢密院审议，公开刊登结果在1月6日。
