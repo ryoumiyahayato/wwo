@@ -258,7 +258,7 @@
 
 ## 旧版重制与现表的差异
 
-- 运输身份表 [map_identities.json](../data/alpha/historical_transport_network_1900/map_identities.json) 的 `polities` 按 [political_units_1900.json](../data/world_map/historical/political_units_1900.json) 同步阿拉斯加区、夏威夷群岛、冈比亚殖民地及保护地、英属中非保护地、不丹、柔佛苏丹国和拉各斯殖民地及保护地、贝专纳兰保护地八处中文名称。旧地图包中的称谓会随重新提取而回退。`transport/historical.rs` 的 `import_map_identities` 在身份尚未登记时使用第二列标签。该列不参与首府名称派生枢纽键，未动 `places` 或日期区间。
+- 运输身份表 [map_identities.json](../data/alpha/historical_transport_network_1900/map_identities.json) 的 `polities` 按 [political_units_1900.json](../data/world_map/historical/political_units_1900.json) 同步阿拉斯加区、夏威夷群岛、冈比亚殖民地及保护地、英属中非保护地、不丹、柔佛苏丹国和拉各斯殖民地及保护地、贝专纳兰保护地、达荷美及属地九处中文名称。旧地图包中的称谓会随重新提取而回退。`transport/historical.rs` 的 `import_map_identities` 在身份尚未登记时使用第二列标签。该列不参与首府名称派生枢纽键，未动 `places` 或日期区间。
 
 下列为数据来源和可能回退的项目。生成工具未改动，未执行。
 
@@ -331,3 +331,11 @@
 - [定班、加班与转运](../data/staging/historical_1900/transport/conakry_services.tsv)及[河口接驳与内陆商站](../data/staging/historical_1900/transport/guinea_agent_network.tsv)以出版时叙述为限。两家共营班次不拆为各自全额，安特卫普月班仍属拟议。橡胶可开往安特卫普的直达提单而在汉堡转船。五家企业的组织键供跨表关联，未据此新建运行航线。正式港口与商船指数 11、3 没有与船次、货吨一一换算的史料依据。
 - [1899 年外贸](../data/staging/historical_1900/economy/guinea_trade_1899.tsv)按来源国和目的国、海关辖区分列，共用一组总计。Mellacorée 出口十位模糊，待另版。第 149、152 页说明港口工程材料、11–12 月备货及次年初出货的跨年差异。出口按官价，橡胶每公斤 5 法郎与科纳克里均价 6.50 法郎有别。[价格、运费及课税](../data/staging/historical_1900/economy/guinea_prices_and_duties.tsv)区分 1897 年间接进口特别税、1900 年 1 月 15 日才开征的新消费税。[1899 年海关实收](../data/staging/historical_1900/economy/guinea_customs_receipts.tsv)含航运和没收项，不能直接除以贸易额作税率。
 - [作物和牲畜](../data/staging/historical_1900/industry/guinea_crops_and_livestock.tsv)区分 Nunez 河谷花生实收与全境棕仁出口量。富塔牛群外销受税额上调影响，出口头数不能填为存栏，母牛禁运生效日未明。矿产、水系与各商品海关细目另续。
+
+### 达荷美及属地的栈桥、内河与海运
+
+[1900 年世界博览会《Le Dahomey et dépendances》](https://archive.org/details/dahomeyetdpenda01gietgoog)，第 12–15、19–22、29–30、477–478、486–489 页。按 cshapes_gw_434 的正式全名同步运输备用标签，短名仍为达荷美，Kotonou 与正式港口键 Cotonou 对读。该扫描本后半缺页，各表按数字页定位。
+
+- [科托努栈桥和港费](../data/staging/historical_1900/transport/dahomey_wharf.tsv)区分 1891 年 12 月开工安排与 1893 年 3 月 7 日通商。承建者 Daydé et Pillé 与经营公司分别记述。引桥双线轨距 80 厘米，装卸平台四轨四吊车，海轮仍需小艇转驳。[陆路、内河和铁路](../data/staging/historical_1900/transport/dahomey_routes.tsv)将桥上轨道与 700 公里规划干线分开。潟湖和湖泊的长度、Mono 河通航点距海的深入距离、Ouémé 河汛期可达纬度都不能直接转成全国通航里程。现有水运零值不能解释为当地无航运。
+- [1899 年分港和船旗](../data/staging/historical_1900/transport/dahomey_shipping_1899.tsv)为同一批船次，含沿岸运行，勿将船吨作装卸货吨数。[邮运](../data/staging/historical_1900/transport/dahomey_mail_service.tsv)中 Chargeurs réunis 自 1899 年 8 月 11 日增开非补贴船后合为月班，与第 29 页法国方向共每月两班分开。波尔多开船日期和几内亚海关主管所述一致。
+- [分舱客票](../data/staging/historical_1900/transport/dahomey_passages.tsv)均以科托努为目的港。[海运价目](../data/staging/historical_1900/transport/dahomey_freight.tsv)接于该公司客票之后，去程一般每立方米或 700 公斤、回程每立方米或 1,000 公斤。袋米、锅、象牙、贵重物、无价样品和议价项目分别记录。回程棕榈油、橡胶运价与第 484 页出口成本示例有别。第 489 页明确运费随承运人和批量变化，表价不能替代实际成交或双边运价。

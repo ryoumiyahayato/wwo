@@ -1,0 +1,7 @@
+task_id	period	carrier	origin	destination	first_fr	second_fr	third_fr	printed_page	source
+cshapes_gw_434	reported_1900	organization:chargeurs_reunis	Le Havre;Cherbourg	Kotonou	945	810	360	487	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n489/mode/1up
+cshapes_gw_434	reported_1900	organization:chargeurs_reunis	Bordeaux	Kotonou	900	765	315	487	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n489/mode/1up
+cshapes_gw_434	reported_1900	organization:chargeurs_reunis	Sainte-Croix de Ténériffe	Kotonou	855	675	270	487	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n489/mode/1up
+cshapes_gw_434	reported_1900	organization:chargeurs_reunis	Dakar	Kotonou	495	360	180	487	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n489/mode/1up
+cshapes_gw_434	reported_1900	organization:chargeurs_reunis	Konakry	Kotonou	405	290	145	487	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n489/mode/1up
+cshapes_gw_434	reported_1900	organization:chargeurs_reunis	Grand-Bassam	Kotonou	160	110	55	487	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n489/mode/1up

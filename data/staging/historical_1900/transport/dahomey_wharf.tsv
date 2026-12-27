@@ -1,0 +1,23 @@
+task_id	location	period	measure	value	unit	context_zh	printed_page	source
+cshapes_gw_434	Dahomey coast	reported_1900	surf_loss	5	percent_of_consignment	商站估算穿越碎浪带的货物损失，不是使用栈桥后的损耗率。	12	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n29/mode/1up
+cshapes_gw_434	Kotonou	1891-12	work_begun			当局安排建造铁栈桥。	13	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n30/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	total_length	280	m	全长。	13	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n30/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	projection	212	m	自海岸向海伸出。	13	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n30/mode/1up
+cshapes_gw_434	Kotonou	construction	work_duration	6	month	Creil 的 Daydé et Pillé 卸料和施工。	14	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n31/mode/1up
+cshapes_gw_434	Kotonou	construction	equipment_landed	800	tonne	用浮具和往返缆绳卸下的材料量。	14	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n31/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	approach_length	236	m	引桥。	14	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n31/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	approach_width	3.30	m	引桥。	14	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n31/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	landing_length	44	m	装卸平台。	14	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n31/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	landing_width	12	m	装卸平台。	14	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n31/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	approach_tracks	2	track	引桥轨道。	14	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n31/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	approach_gauge	80	cm	引桥轨距。	14	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n31/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	landing_tracks	4	track	装卸平台。	14	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n31/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	rotating_cranes	4	crane	装卸平台。	14	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n31/mode/1up
+cshapes_gw_434	Kotonou	construction	capital_cost	900000	franc	约数，由总部设在当地的法企出资。	15	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n32/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	conditional_interest_guarantee	50000	franc	殖民地或有利息担保，非已支出。	15	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n32/mode/1up
+cshapes_gw_434	Kotonou	1893-03-07	commercial_opening			军用在先，后对商业开放。	15	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n32/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	lighterage			涌浪妨碍大船靠桥，由米纳人小艇转驳，间或汽艇拖带，夜间吊艇上桥。	15	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n32/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	import_dues	8	franc_per_tonne	栈桥公布进口费。	486	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n488/mode/1up
+cshapes_gw_434	Kotonou	reported_1900	export_dues	6	franc_per_tonne	栈桥公布出口费。	486	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n488/mode/1up
+cshapes_gw_434	Interior lagoons	reported_1900	foreign_anchorage	1	franc_per_tonneau_per_voyage	外国商船，仅内潟湖。	486	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n488/mode/1up
+cshapes_gw_434	Interior lagoons	reported_1900	french_anchorage	0.50	franc_per_tonneau_per_voyage	法国商船，仅内潟湖。	486	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n488/mode/1up

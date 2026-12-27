@@ -1,0 +1,25 @@
+task_id	period	mode	location	status	value	unit	context_zh	printed_page	source
+cshapes_gw_434	reported_1900	lagoon	Porto-Novo	waterbody_length	20	km	拉各斯潟湖延伸，托谢水道通诺库埃湖。	19	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n36/mode/1up
+cshapes_gw_434	reported_1900	lake	Nokoué;Denham	waterbody_length	27	km	科托努水道通海。	19	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n36/mode/1up
+cshapes_gw_434	reported_1900	lagoon	Whydah	waterbody_length	40	km	与东段之间有六公里地峡。	19	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n36/mode/1up
+cshapes_gw_434	reported_1900	lagoon	Grand-Popo	waterbody_length	13	km	接多哥潟湖。	19	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n36/mode/1up
+cshapes_gw_434	reported_1900	lagoon	Bénin	seasonal			可通小汽船，水深1至6米，9月底高水、3月底低水。	19	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n36/mode/1up
+cshapes_gw_434	reported_1900	lagoon	Bénin	maintenance			漂浮岛堵塞狭道，邻村出役疏通。	20	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n37/mode/1up
+cshapes_gw_434	reported_1900	lagoon	Kotonou	intermittent			海口开闭影响向东的水流，1893年11月曾自行冲开，旋闭。	21	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n38/mode/1up
+cshapes_gw_434	reported_1900	river	Ouémé	seasonal			高水期大型独木舟可上溯至北纬八度。	22	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n39/mode/1up
+cshapes_gw_434	reported_1900	river	Zou	navigable			右岸支流可进炮艇，通航里程未列。	22	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n39/mode/1up
+cshapes_gw_434	reported_1900	river	Mono	inland_distance	80	km	可航至 Togodo 堰，上游属德属多哥，所述为堰距海深入内陆的距离。	22	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n39/mode/1up
+cshapes_gw_434	reported_1900	road	Whydah–Nikki	existing			经 Savi、Tori、Allada、Ouagbo、Zobodomé、Cana、Goho、Abomey、Carnotville 等地。	29	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n46/mode/1up
+cshapes_gw_434	reported_1900	road	Goho–Kpomé	existing			经 Cotopa、Dohoué、Allagba。	29	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n46/mode/1up
+cshapes_gw_434	reported_1900	road	Abomey–Zou	existing			经 Locossou、Allahé。	29	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n46/mode/1up
+cshapes_gw_434	reported_1900	road	Dahomey	existing			其他村道由村民维护，宽度很少超过两米。	29	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n46/mode/1up
+cshapes_gw_434	reported_1900	portage	Dahomey	mean_load	25	kg	头顶运输货物，载客另有职业吊床脚夫。	29	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n46/mode/1up
+cshapes_gw_434	reported_1900	lagoon	Whydah–Porto-Novo	proposed			计划连通，非已有直航。	29	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n46/mode/1up
+cshapes_gw_434	reported_1900	steamer	Dahomey–France	combined	2	service_per_month	各公司合计。	29	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n46/mode/1up
+cshapes_gw_434	reported_1900	steamer	Dahomey–neighbouring British colonies	combined	1	service_per_week	未列各港班次。	29	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n46/mode/1up
+cshapes_gw_434	plan_1900	rail	Kotonou–Niger	planned_length	700	km	现场施工拟于1900年5月1日开始，工期预计约十年。	30	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n47/mode/1up
+cshapes_gw_434	plan_1900	rail	Kotonou–Atchéribé	alignment_studied	180	km	第一段拟由殖民地自筹，另已踏勘至 Tchaourou。	30	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n47/mode/1up
+cshapes_gw_434	plan_1900	rail	Whydah	proposed_branch	14	km	拟接干线。	30	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n47/mode/1up
+cshapes_gw_434	plan_1900	rail	Kotonou–Niger	planned_labour	2200	person	有酬徭役，未给实际到工数。	30	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n47/mode/1up
+cshapes_gw_434	plan_1900	rail	Kotonou–Niger	estimated_unit_cost	65000	franc_per_km	初估。	30	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n47/mode/1up
+cshapes_gw_434	plan_1900	rail	Kotonou–Niger	estimated_total_cost	45000000	franc	全线约数。	30	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n47/mode/1up
