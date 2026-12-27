@@ -12,7 +12,8 @@
     "q108": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=112",
     "q109": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=113",
     "a308": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=308",
-    "q110": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=114"
+    "q110": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=114",
+    "q106": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=110"
   },
   "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。各会人员属于编印期名录，省略号处不补后任。1901年版仅作对照。同人可列多个组织，受助、收容与会员人数分开。荷语名称保留原作，中文为释名。",
   "people": [
@@ -31,12 +32,18 @@
           "organization_id": "organization:sr_weesfonds",
           "title_zh": "司库",
           "title_original": "thesaurier"
+        },
+        {
+          "organization_id": "organization:uk_north_british_mercantile",
+          "title_zh": "代理",
+          "title_original": "agent"
         }
       ],
       "career_to_opening_zh": "主持苏里南银行帕拉马里博董事会，在改革宗与信义宗孤儿基金主管财务。",
       "source_ids": [
         "q103",
-        "q112"
+        "q112",
+        "q106"
       ]
     },
     {
@@ -59,6 +66,16 @@
           "organization_id": "organization:sr_gouvernement",
           "title_zh": "民政卫生督察",
           "title_original": "geneeskundig inspecteur"
+        },
+        {
+          "organization_id": "organization:sr_geneeskundige_commissie",
+          "title_zh": "主席",
+          "title_original": "voorzitter"
+        },
+        {
+          "organization_id": "organization:sr_melaatschheid",
+          "title_zh": "委员",
+          "title_original": "lid"
         }
       ],
       "career_to_opening_zh": "医生，任卫生督察并主持医疗委员会，兼任议会副议长和银行监督委员会主席。",
@@ -108,6 +125,11 @@
           "organization_id": "organization:sr_nut_algemeen",
           "title_zh": "医生",
           "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:uk_lancashire_insurance",
+          "title_zh": "医务顾问",
+          "title_original": "geneeskundig adviseur"
         }
       ],
       "career_to_opening_zh": "帕拉马里博执业医生，代管第一医疗区的贫民诊疗，并在多家互助基金任职。与担任基金主席的J. J. Heilbron分别记录。",
@@ -116,7 +138,8 @@
         "q108",
         "q109",
         "a306",
-        "a308"
+        "a308",
+        "q106"
       ]
     },
     {

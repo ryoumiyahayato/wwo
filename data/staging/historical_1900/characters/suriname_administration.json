@@ -29,7 +29,9 @@
     "q103": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=107",
     "q110": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=114",
     "q111": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=115",
-    "q112": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=116"
+    "q112": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=116",
+    "q107": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=111",
+    "a306": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=306"
   },
   "reference_scope_zh": "a为《1900年苏里南年鉴》荷兰文学数字图书馆文字版PDF页码，1899年出版。g为1900年《哥达年鉴》印刷页。k为《殖民报告》1900年版卷内扫描序号，苏里南篇第1至4页、附表E¹及库拉索篇第3页。人名表与休假、代理、回任分别据名录及年报。",
   "people": [
@@ -248,7 +250,26 @@
       "source_ids": [
         "a310",
         "a312",
-        "g987"
+        "g987",
+        "q107",
+        "a306"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:sr_geneeskundige_commissie",
+          "title_zh": "委员",
+          "title_original": "lid"
+        },
+        {
+          "organization_id": "organization:sr_melaatschheid",
+          "title_zh": "委员",
+          "title_original": "lid"
+        },
+        {
+          "organization_id": "organization:nl_algemeene_levensverzekering",
+          "title_zh": "医务顾问",
+          "title_original": "geneeskundig adviseur"
+        }
       ]
     },
     {

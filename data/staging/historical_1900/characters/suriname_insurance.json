@@ -1,0 +1,141 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "q106": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=110",
+    "q107": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=111",
+    "q110": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=114",
+    "a282": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=282",
+    "a306": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=306",
+    "a308": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=308",
+    "q108": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=112",
+    "a307": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=307",
+    "q109": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=113",
+    "a328": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=328"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。代理与医务顾问按1900年版印刷第106、107页。later_agent只指次版第110、111页改列对象，未推定具体换任日期。异域机构只取其苏里南关系，非当地注册企业。未据姓名缩写扩写全名。",
+  "people": [
+    {
+      "person_id": "person:historical_sr_g_j_vanier",
+      "name_zh": "瓦尼耶",
+      "name_original": "G. J. Vanier",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_staten",
+          "title_zh": "议员",
+          "title_original": "lid"
+        },
+        {
+          "organization_id": "organization:sr_ziekenhulp",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:sr_geneeskundige_commissie",
+          "title_zh": "委员",
+          "title_original": "lid"
+        },
+        {
+          "organization_id": "organization:sr_melaatschheid",
+          "title_zh": "委员",
+          "title_original": "lid"
+        },
+        {
+          "organization_id": "organization:uk_northern_assurance",
+          "title_zh": "医务顾问",
+          "title_original": "geneeskundig adviseur"
+        },
+        {
+          "organization_id": "organization:uk_standard_life",
+          "title_zh": "医务顾问",
+          "title_original": "geneeskundig adviseur"
+        }
+      ],
+      "career_to_opening_zh": "兼任殖民议员和两个医疗委员会委员，承担帕拉马里博第二医疗区C区、D区的贫民诊疗。另为北方保险与标准人寿提供医务咨询。",
+      "source_ids": [
+        "q106",
+        "q107",
+        "q110",
+        "a282",
+        "a306",
+        "a308"
+      ]
+    },
+    {
+      "person_id": "person:historical_sr_j_van_west",
+      "name_zh": "范韦斯特",
+      "name_original": "J. van West",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_nuttige_voorzorg",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:sr_geneeskundige_commissie",
+          "title_zh": "委员",
+          "title_original": "lid"
+        },
+        {
+          "organization_id": "organization:sr_melaatschheid",
+          "title_zh": "委员",
+          "title_original": "lid"
+        },
+        {
+          "organization_id": "organization:ca_sun_life",
+          "title_zh": "医务顾问",
+          "title_original": "geneeskundig adviseur"
+        },
+        {
+          "organization_id": "organization:uk_standard_life",
+          "title_zh": "医务顾问",
+          "title_original": "geneeskundig adviseur"
+        },
+        {
+          "organization_id": "organization:nl_dordrecht_levensverzekering",
+          "title_zh": "医务顾问",
+          "title_original": "geneeskundig adviseur"
+        },
+        {
+          "organization_id": "organization:nl_eerste_nederlandsche",
+          "title_zh": "医务顾问",
+          "title_original": "geneeskundig adviseur"
+        }
+      ],
+      "career_to_opening_zh": "帕拉马里博第四医疗区贫民诊疗医生，负责F区及第二外区南部。在实用保障会行医，兼任四家保险机构的医务顾问。",
+      "source_ids": [
+        "q107",
+        "q108",
+        "a306",
+        "a307",
+        "a308"
+      ]
+    },
+    {
+      "person_id": "person:historical_sr_j_f_nassy",
+      "name_zh": "纳西",
+      "name_original": "J. F. Nassy",
+      "documented_offices": [
+        {
+          "organization_id": "organization:sr_burger_ziekenfonds",
+          "title_zh": "医生",
+          "title_original": "geneesheer"
+        },
+        {
+          "organization_id": "organization:us_new_york_life",
+          "title_zh": "医务顾问",
+          "title_original": "geneeskundig adviseur"
+        }
+      ],
+      "career_to_opening_zh": "列为帕拉马里博执业医生，亦见下帕拉医疗名录。与德拉赫滕同任市民医疗基金医生。纽约人寿另列代理Js. B. Nassy。",
+      "source_ids": [
+        "q106",
+        "q109",
+        "a308",
+        "a328"
+      ]
+    }
+  ]
+}

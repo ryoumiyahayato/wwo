@@ -1,0 +1,453 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_115",
+  "polity_id": "cshapes_gw_115",
+  "sources": {
+    "q106": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=110",
+    "b207": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=207",
+    "b208": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=208",
+    "q107": "https://www.dbnl.org/arch/_sur001190001_01/pag/_sur001190001_01.pdf#page=111",
+    "b209": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=209",
+    "b210": "https://www.dbnl.org/tekst/_sur001190101_01/_sur001190101_01.pdf#page=210",
+    "a306": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=306",
+    "a280": "https://www.dbnl.org/tekst/_sur001190001_01/_sur001190001_01.pdf#page=280"
+  },
+  "reference_scope_zh": "《1900年苏里南年鉴》1899年印行。q为影印本印刷页码，a为文字版PDF序号。b为1900年印《1901年苏里南年鉴》文字版PDF序号。代理与医务顾问按1900年版印刷第106、107页。later_agent只指次版第110、111页改列对象，未推定具体换任日期。异域机构只取其苏里南关系，非当地注册企业。未据姓名缩写扩写全名。",
+  "organizations": [
+    {
+      "organization_id": "organization:su_gebrs_barnett",
+      "name_original": "Gebrs. Barnett",
+      "name_zh": "巴内特兄弟商行",
+      "kind": "local_insurance_agent_firm",
+      "source_ids": [
+        "q106",
+        "b207",
+        "b208"
+      ],
+      "scope_zh": "以商号名义承接保险代理，业务分见各保险机构。"
+    },
+    {
+      "organization_id": "organization:su_gebrs_benjamins",
+      "name_original": "Gebrs. Benjamins",
+      "name_zh": "本亚明斯兄弟商行",
+      "kind": "local_insurance_agent_firm",
+      "source_ids": [
+        "q106",
+        "b207",
+        "b208"
+      ],
+      "scope_zh": "以商号名义承接保险代理，业务分见各保险机构。"
+    },
+    {
+      "organization_id": "organization:su_dranger",
+      "name_original": "E. Dränger & Co.",
+      "name_zh": "德伦格商行",
+      "kind": "local_insurance_agent_firm",
+      "source_ids": [
+        "q107",
+        "b207",
+        "b209"
+      ],
+      "scope_zh": "以商号名义承接保险代理，业务分见各保险机构。"
+    },
+    {
+      "organization_id": "organization:nl_nationale_levensverzekering",
+      "name_original": "Nationale Levensverzekering Bank",
+      "name_zh": "国民人寿保险银行",
+      "kind": "insurer",
+      "source_ids": [
+        "q106",
+        "b207"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "Mr. Henri Benjamins",
+      "role_zh": "西印度群岛总代理",
+      "later_zh": "本版医务顾问处留空，次版列O. A. Peters。"
+    },
+    {
+      "organization_id": "organization:uk_north_british_mercantile",
+      "name_original": "North-British and Mercantile Insur. Co.",
+      "name_zh": "北英商业保险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q106",
+        "b207"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "W. van Esveld",
+      "agent_person_id": "person:historical_sr_w_van_esveld"
+    },
+    {
+      "organization_id": "organization:uk_northern_assurance",
+      "name_original": "The Northern Fire and Life Assur. Co.",
+      "name_zh": "北方火险人寿保险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q106",
+        "b207"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "F. G. Hanken",
+      "medical_adviser_ids": [
+        "person:historical_sr_g_j_vanier"
+      ]
+    },
+    {
+      "organization_id": "organization:us_equitable_life",
+      "name_original": "The Equitable Life Assur. Society of the United States",
+      "name_zh": "美国公平人寿保险社",
+      "kind": "insurer",
+      "source_ids": [
+        "q106",
+        "b207"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "premium_collector_id": "organization:surinaamsche_bank",
+      "scope_zh": "两版脚注均明确当地已无代理，原有保单保费由苏里南银行代收。"
+    },
+    {
+      "organization_id": "organization:us_new_york_life",
+      "name_original": "New-York Life Insur. Co.",
+      "name_zh": "纽约人寿保险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q106",
+        "b207"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "Js. B. Nassy",
+      "medical_adviser_ids": [
+        "person:historical_sr_j_f_nassy"
+      ],
+      "financial_agent_id": "organization:surinaamsche_bank"
+    },
+    {
+      "organization_id": "organization:nl_nederlanden_1845",
+      "name_original": "Assur. Maatsch. t/Brandsch. de Nederlanden van 1845",
+      "name_zh": "荷兰一八四五火险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q106",
+        "b207"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "Eli van Praag"
+    },
+    {
+      "organization_id": "organization:uk_royal_insurance",
+      "name_original": "Royal Fire and Life Insur. Co.",
+      "name_zh": "皇家火险人寿保险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q106",
+        "b207"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "Gebrs. Barnett",
+      "agent_organization_id": "organization:su_gebrs_barnett",
+      "later_agent": "I. Haas"
+    },
+    {
+      "organization_id": "organization:uk_lancashire_insurance",
+      "name_original": "The Lancashire Fire and Life Insur. Co.",
+      "name_zh": "兰开夏火险人寿保险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q106",
+        "b207"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "Gebrs. Benjamins",
+      "agent_organization_id": "organization:su_gebrs_benjamins",
+      "medical_adviser_ids": [
+        "person:historical_sr_m_p_heilbron"
+      ]
+    },
+    {
+      "organization_id": "organization:uk_lloyds_insurance",
+      "name_original": "Lloyds-Agenten",
+      "name_zh": "劳合社",
+      "kind": "underwriting_market",
+      "source_ids": [
+        "q106",
+        "b207"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "Gebrs. Barnett",
+      "agent_organization_id": "organization:su_gebrs_barnett",
+      "later_agent": "E. Dranger & Co.",
+      "scope_zh": "原栏标题为劳合社代理人。"
+    },
+    {
+      "organization_id": "organization:nl_amsterdam_assuradeuren",
+      "name_original": "Vereeniging van Assuradeuren te Amsterdam",
+      "name_zh": "阿姆斯特丹承保人协会",
+      "kind": "underwriters_association",
+      "source_ids": [
+        "q106",
+        "b207"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "P. A. Bruggemann"
+    },
+    {
+      "organization_id": "organization:uk_underwriters_agency",
+      "name_original": "Underwriters and Agency Association, Limited. London",
+      "name_zh": "伦敦承保人与代理协会有限公司",
+      "kind": "underwriters_association",
+      "source_ids": [
+        "q106",
+        "b208"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "Gebrs. Barnett",
+      "agent_organization_id": "organization:su_gebrs_barnett",
+      "scope_zh": "海损保险。次版此段未见，不能据此推定撤销时间。"
+    },
+    {
+      "organization_id": "organization:de_mannheimer_versicherung",
+      "name_original": "Mannh. Versicher. Gesellsch. in Mannheim",
+      "name_zh": "曼海姆保险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q106",
+        "b208"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "Gebrs. Barnett",
+      "agent_organization_id": "organization:su_gebrs_barnett",
+      "later_agent": "Tubbergen & Daam",
+      "scope_zh": "海损保险。"
+    },
+    {
+      "organization_id": "organization:uk_sun_insurance",
+      "name_original": "The Sun Insur. Co., London",
+      "name_zh": "伦敦太阳保险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q106",
+        "b208"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "Seml. van Praag",
+      "acting_agent": "Mr. J. van Praag"
+    },
+    {
+      "organization_id": "organization:us_new_york_underwriters",
+      "name_original": "Board of Underwriters of New-York",
+      "name_zh": "纽约承保人委员会",
+      "kind": "underwriters_association",
+      "source_ids": [
+        "q107",
+        "b208"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "Jacqs. B. Nassy",
+      "later_agent": "Gebrs. Benjamins",
+      "scope_zh": "次版见第208页。纽约人寿代理印作Js. B. Nassy，未合并个人。"
+    },
+    {
+      "organization_id": "organization:uk_commercial_union",
+      "name_original": "Commercial Union Assur. Co. Ltd., London",
+      "name_zh": "商业联合保险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q107",
+        "b209"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "D. Coutinho"
+    },
+    {
+      "organization_id": "organization:de_transatlantische_feuer",
+      "name_original": "Transatlant. Feuer Versicher. Actien-Gesellsch.",
+      "name_zh": "汉堡跨大西洋火险股份公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q107",
+        "b209"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "E. Dränger & Co.",
+      "agent_organization_id": "organization:su_dranger"
+    },
+    {
+      "organization_id": "organization:de_deutscher_lloyd",
+      "name_original": "Deutscher Lloyd. Transp. Versicher.-Actien-Gesellsch.",
+      "name_zh": "柏林德意志劳合运输保险股份公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q107",
+        "b209"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "E. Dränger & Co.",
+      "agent_organization_id": "organization:su_dranger"
+    },
+    {
+      "organization_id": "organization:ca_sun_life",
+      "name_original": "The Sun Life Assur. Co. of Canada",
+      "name_zh": "加拿大永明人寿保险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q107",
+        "b209"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "A. Haas",
+      "medical_adviser_ids": [
+        "person:historical_sr_j_van_west"
+      ]
+    },
+    {
+      "organization_id": "organization:uk_standard_life",
+      "name_original": "The Standard Life Assur. Co.",
+      "name_zh": "标准人寿保险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q107",
+        "b209"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "J. A. Favereij",
+      "medical_adviser_ids": [
+        "person:historical_sr_j_van_west",
+        "person:historical_sr_g_j_vanier"
+      ],
+      "financial_agent_id": "organization:surinaamsche_bank"
+    },
+    {
+      "organization_id": "organization:nl_nederlandsche_brandverzekering",
+      "name_original": "Nederl. Brandverzeker. Maatsch. gev. te Amsterdam",
+      "name_zh": "荷兰火险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q107",
+        "b209"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "A. A. Ter Laag",
+      "acting_agent": "P. Ter Laag"
+    },
+    {
+      "organization_id": "organization:nl_dordrecht_levensverzekering",
+      "name_original": "Levensverzeker.-Maatsch. Dordrecht",
+      "name_zh": "多德雷赫特人寿保险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q107",
+        "b209"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "P. van den Broek",
+      "medical_adviser_ids": [
+        "person:historical_sr_j_van_west"
+      ]
+    },
+    {
+      "organization_id": "organization:nl_eerste_nederlandsche",
+      "name_original": "De Eerste Nederl. Verzeker. Maatsch. op ’t leven, tegen invaliditeit en ongelukken te ’s Hage",
+      "name_zh": "荷兰第一人寿伤残意外保险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q107",
+        "b209"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "Mr. J. van Praag",
+      "medical_adviser_ids": [
+        "person:historical_sr_j_van_west"
+      ]
+    },
+    {
+      "organization_id": "organization:us_new_york_marine_underwriter",
+      "name_original": "The New-York Marine Underwriter",
+      "name_zh": "纽约海险承保处",
+      "kind": "marine_underwriter_listing",
+      "source_ids": [
+        "q107",
+        "b209"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "W. A. Joubert",
+      "scope_zh": "保留原栏单数拼法，法人形式与纽约承保人委员会的关系未定。"
+    },
+    {
+      "organization_id": "organization:nl_amsterdam_london",
+      "name_original": "Amsterdam London Verzeker. Maatsch.",
+      "name_zh": "阿姆斯特丹伦敦保险公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q107",
+        "b209",
+        "b210"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "F. G. Hanken",
+      "role_zh": "代表",
+      "later_zh": "次版文字转录为E. G. Henken，未确定为换人。"
+    },
+    {
+      "organization_id": "organization:nl_algemeene_levensverzekering",
+      "name_original": "Algem. Maatsch. van Levensverz. en Lijfr. gev. te Amsterd.",
+      "name_zh": "阿姆斯特丹普通人寿与年金公司",
+      "kind": "insurer",
+      "source_ids": [
+        "q107",
+        "b210"
+      ],
+      "territory_id": "cshapes_gw_115",
+      "local_agent": "P. Ter Laag",
+      "medical_adviser_ids": [
+        "person:historical_sr_o_a_peters"
+      ],
+      "role_zh": "总代理"
+    },
+    {
+      "organization_id": "organization:sr_geneeskundige_commissie",
+      "name_zh": "苏里南医疗委员会",
+      "name_original": "Geneeskundige Commissie",
+      "kind": "medical_committee",
+      "source_ids": [
+        "a306"
+      ],
+      "chair_id": "person:historical_sr_a_salomons",
+      "physician_ids": [
+        "person:historical_sr_j_van_west",
+        "person:historical_sr_o_a_peters",
+        "person:historical_sr_g_j_vanier"
+      ],
+      "pharmacist": "J. F. Pool",
+      "secretary": "A. T. Oliviera",
+      "alternates": [
+        "J. W. van Rijn",
+        "H. A. Meerdink",
+        "J. S. Surie"
+      ],
+      "scope_zh": "卫生督察兼主席，另承担1886年11月28日第31号王令第6条规定的公务员境内休假体检。"
+    },
+    {
+      "organization_id": "organization:sr_melaatschheid",
+      "name_zh": "苏里南麻风病检查委员会",
+      "name_original": "Commissie tot onderzoek naar de ziekte der melaatschheid",
+      "kind": "medical_committee",
+      "source_ids": [
+        "a306",
+        "a280"
+      ],
+      "chair_office": "Gouvernements-Secretaris",
+      "inspector_id": "person:historical_sr_a_salomons",
+      "physician_ids": [
+        "person:historical_sr_j_van_west",
+        "person:historical_sr_o_a_peters",
+        "person:historical_sr_g_j_vanier"
+      ],
+      "clerk": "A. T. Oliviera",
+      "alternates": [
+        "J. W. van Rijn",
+        "H. A. Meerdink"
+      ]
+    }
+  ]
+}
